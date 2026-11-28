@@ -1,11 +1,13 @@
-"""Production child-process launcher for runner command composition."""
+"""Production process wiring for runner commands and host infrastructure."""
 
 from dataclasses import dataclass
 
 from blizzard.foundation.clock import IMonotonicClock
 from blizzard.foundation.registry.interface import Lifetime, Registry, port
 from blizzard.runner.process.child_processes import IChildProcesses
+from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
+from blizzard.runner.process.probe import IProcessProbe
 
 
 def child_processes(clock: IMonotonicClock) -> IChildProcesses:
@@ -27,3 +29,8 @@ def _launcher(override: LauncherOverride, clock: IMonotonicClock) -> IChildProce
 def register(registry: Registry) -> None:
     registry.context(LAUNCHER_OVERRIDE, lifetime=Lifetime.COMMAND)
     registry.factory(_launcher, lifetime=Lifetime.COMMAND)
+def register_host_infrastructure(registry: Registry) -> None:
+    probe = registry.service(LinuxProcessProbe, lifetime=Lifetime.PROCESS)
+    registry.alias(port(IProcessProbe), probe)
+    launch = registry.service(SubprocessChildProcesses, lifetime=Lifetime.PROCESS)
+    registry.alias(port(IChildProcesses), launch)
