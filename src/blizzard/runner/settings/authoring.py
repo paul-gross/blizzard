@@ -101,6 +101,13 @@ class HostSettingsAuthoring:
         return moved
 
 
+def build_host_settings_authoring(
+    reader: HostSettingsValidator, store: IWriteHostSettings, registry: ConfigRegistry, drivers: IWakeDrivers
+) -> HostSettingsAuthoring:
+    """The host record's write path over ``store``, judged by ``reader``, waking ``drivers`` after an interval moves."""
+    return HostSettingsAuthoring(reader, store, registry, drivers=drivers)
+
+
 class HostSettingsApplication:
     """The host settings document's apply and export. An apply plans the document against the state its unit reads
     under its locks, judges every write beside the state the whole document leaves, and writes it in one

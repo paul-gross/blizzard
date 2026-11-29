@@ -59,6 +59,7 @@ from tests.support.harness_bundle import runtime as harness_runtime
 from tests.support.host_files import host_config_of
 from tests.support.runner_fakes import FakeSubscriptionSampler, migrated_store_at
 from tests.support.runner_mint import new_mint
+from tests.support.standalone import held_host_config
 
 _RUNNER_OWNED = (
     RunnerStores,
@@ -771,7 +772,7 @@ def test_the_boot_composes_each_runner_as_its_child_opens_and_closes_child_then_
     hosted = build_hosted_app_over_process(
         config,
         host,
-        host_config=host_config_of(config),
+        host_config=held_host_config(host),
         boot=[BuiltRunner(rid, dataclasses.replace(config, runner_id=rid)) for rid in ("rn_a", "rn_b")],
     )
     try:
@@ -813,7 +814,7 @@ def test_a_boot_compose_failure_fails_the_host_start_and_leaves_no_child_open(
             build_hosted_app_over_process(
                 config,
                 host,
-                host_config=host_config_of(config),
+                host_config=held_host_config(host),
                 boot=[BuiltRunner(rid, dataclasses.replace(config, runner_id=rid)) for rid in ("rn_a", "rn_b")],
             )
         [first] = opened

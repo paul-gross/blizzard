@@ -129,6 +129,8 @@ def test_infrastructure_composes_disk_over_borrowed_clock_and_leaves_borrowed_tr
         HostHubOptions(config.hub_url, "", unused_report, lambda: ()),
         HostTracingOptions(config.tracing, {}, (), platform_tracing=tracing),
         tick_in_force=HostTickInForce(HostTick(), ()),
+        host_config=host_config_of(config),
+        settings_in_force=False,
     )
     disposed: list[Engine] = []
     event.listen(owner.resolver.get(Engine), "engine_disposed", disposed.append)

@@ -97,7 +97,7 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import InMemoryTraceExporter
-from tests.support.standalone import hosted_app, open_standalone_of, standalone_of, standalone_runner
+from tests.support.standalone import held_host_config, hosted_app, open_standalone_of, standalone_of, standalone_runner
 
 _NO_HARNESSES = HarnessRegistry({})
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
@@ -762,7 +762,7 @@ def test_standalone_close_closes_borrowed_roots_before_infrastructure(tmp_path: 
     runner = standalone_runner(config)
     host = runner.host
     journal = Journal()
-    root = HostRoot[Any, Any].attach(host.infrastructure, host, standalone_of(config).host_config, eager=())
+    root = HostRoot[Any, Any].attach(host.infrastructure, host, held_host_config(host), eager=())
     fake = FakeRunner("rn_borrowed", journal)
     root.runners.place(LiveRunner(cast("RunnerProcess", fake), FakeResume(), wired=FakeWiring(fake.runner_id, journal)))
     runner.close()
@@ -784,7 +784,7 @@ def test_borrowed_close_joins_owner_driven_set_teardown(tmp_path: Path) -> None:
             assert release.wait(5)
             super().close_runner()
 
-    root = HostRoot[Any, Any].attach(host.infrastructure, host, standalone_of(config).host_config, eager=())
+    root = HostRoot[Any, Any].attach(host.infrastructure, host, held_host_config(host), eager=())
     fake = BlockingRunner("rn_borrowed", journal)
     root.runners.place(LiveRunner(cast("RunnerProcess", fake), FakeResume(), wired=FakeWiring(fake.runner_id, journal)))
 
@@ -833,7 +833,7 @@ def test_borrower_finalizer_can_reenter_owner_while_owner_waits(
             opened.root.close()
             super().close_runner()
 
-    root = HostRoot[Any, Any].attach(host.infrastructure, host, standalone_of(config).host_config, eager=())
+    root = HostRoot[Any, Any].attach(host.infrastructure, host, held_host_config(host), eager=())
     fake = ReenteringRunner("rn_borrowed", journal)
     root.runners.place(LiveRunner(cast("RunnerProcess", fake), FakeResume(), wired=FakeWiring(fake.runner_id, journal)))
     with ThreadPoolExecutor(1) as borrowed_pool, ThreadPoolExecutor(1, thread_name_prefix="owner-close") as owner_pool:
@@ -864,7 +864,7 @@ def test_borrower_finalizer_defers_owner_close_until_its_wiring_closes(tmp_path:
             assert not original.identity_client.is_closed
             super().close()
 
-    root = HostRoot[Any, Any].attach(host.infrastructure, host, standalone_of(config).host_config, eager=())
+    root = HostRoot[Any, Any].attach(host.infrastructure, host, held_host_config(host), eager=())
     fake = ReenteringRunner("rn_borrowed", journal)
     root.runners.place(LiveRunner(cast("RunnerProcess", fake), FakeResume(), wired=Wiring(fake.runner_id, journal)))
     root.close()
@@ -877,7 +877,7 @@ def test_concurrent_borrower_finalizers_can_close_each_other(tmp_path: Path, mon
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     opened = open_standalone_of(config)
     host = opened.host
-    host_config = standalone_of(config).host_config
+    host_config = held_host_config(host)
     first = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
     second = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
     attached: Any = opened.root._attached  # pyright: ignore[reportPrivateUsage]
@@ -926,9 +926,7 @@ def test_concurrent_borrower_finalizers_can_close_each_other(tmp_path: Path, mon
 def test_owner_close_from_active_runner_operation_is_refused(tmp_path: Path, operation: str) -> None:
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     opened = open_standalone_of(config)
-    root = HostRoot[Any, Any].attach(
-        opened.host.infrastructure, opened.host, standalone_of(config).host_config, eager=()
-    )
+    root = HostRoot[Any, Any].attach(opened.host.infrastructure, opened.host, held_host_config(opened.host), eager=())
     scope = root.runners.starting() if operation == "starting" else root.runners.retiring()
     with scope as admitted:
         assert admitted
@@ -944,9 +942,7 @@ def test_active_runner_cannot_reenter_owner_already_waiting_for_it(
 ) -> None:
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     opened = open_standalone_of(config)
-    root = HostRoot[Any, Any].attach(
-        opened.host.infrastructure, opened.host, standalone_of(config).host_config, eager=()
-    )
+    root = HostRoot[Any, Any].attach(opened.host.infrastructure, opened.host, held_host_config(opened.host), eager=())
     entered, owner_waiting = threading.Event(), threading.Event()
     condition = root.runners._condition  # pyright: ignore[reportPrivateUsage]
     wait = condition.wait
@@ -982,7 +978,7 @@ def test_independent_roots_update_shared_roster_without_lost_runners(tmp_path: P
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     opened = open_standalone_of(config)
     host = opened.host
-    host_config = standalone_of(config).host_config
+    host_config = held_host_config(host)
     first = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
     second = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
     journal = Journal()
@@ -1005,7 +1001,7 @@ def test_independent_roots_update_shared_roster_without_lost_runners(tmp_path: P
 def test_host_close_closes_borrowed_root_and_unplaced_runner(tmp_path: Path) -> None:
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     standalone = standalone_of(config)
-    host = composition.build_host_of_one(config, clock=composition.SystemClock())
+    host = composition.build_host_of_one(config, standalone.host_config, clock=composition.SystemClock())
     root = HostRoot[Any, Any].attach(host.infrastructure, host, standalone.host_config)
     runner, _ = root.runners.open_composed(standalone.built)
     host.close()
@@ -1017,7 +1013,7 @@ def test_owner_closes_all_borrowed_sets_even_when_cleanup_fails(tmp_path: Path) 
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     opened = open_standalone_of(config)
     host = opened.host
-    host_config = standalone_of(config).host_config
+    host_config = held_host_config(host)
     journal = Journal()
     first = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
     second = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
@@ -1059,7 +1055,7 @@ def test_borrowed_roots_close_independently_with_their_own_compose(tmp_path: Pat
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     opened = open_standalone_of(config)
     host = opened.host
-    host_config = standalone_of(config).host_config
+    host_config = held_host_config(host)
     compose_a, compose_b = RunnerCompose(environ={"WHICH": "a"}), RunnerCompose(environ={"WHICH": "b"})
     first = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, compose=compose_a, eager=())
     second = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, compose=compose_b, eager=())
@@ -1085,7 +1081,7 @@ def test_attached_roots_cannot_claim_the_same_runner_id(tmp_path: Path, reverse:
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     opened = open_standalone_of(config)
     host = opened.host
-    host_config = standalone_of(config).host_config
+    host_config = held_host_config(host)
     first = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
     second = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
     winner, loser = (second, first) if reverse else (first, second)
@@ -1163,7 +1159,7 @@ def test_failed_hosted_app_wiring_closes_partial_clients_and_only_its_own_graph(
             if ownership == "owned":
                 build_hosted_app(config, opened)
             else:
-                build_hosted_app_over_process(config, graph, host_config=standalone_of(config).host_config)
+                build_hosted_app_over_process(config, graph, host_config=held_host_config(graph))
         # The hub client, and the served runner's own two when the app serves the opened host's runner.
         assert len(clients) == (3 if ownership == "owned" else 1)
         assert all(instance.is_closed for instance in clients)
@@ -1513,7 +1509,7 @@ def test_host_runners_share_the_injected_exporter_guard(tmp_path: Path, monkeypa
         trace_exporter=transport,
     )
     root = composed_host.serving_root(
-        host_config_of(config), host, RunnerCompose(environ=env, trace_exporter=transport)
+        held_host_config(host), host, RunnerCompose(environ=env, trace_exporter=transport)
     )
     try:
         composed_host.start_on(root, BuiltRunner("rn_c", replace(config, runner_id="rn_c")))

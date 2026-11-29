@@ -118,7 +118,7 @@ from blizzard.runner.host_layout import (
     HostLayout,
 )
 from blizzard.runner.host_root import build_runner_process
-from blizzard.runner.host_settings_reader import HostSettingsReader
+from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosting.model import CLI, JOIN, SEED, HostingFact
 from blizzard.runner.hosting.names import stored_name
 from blizzard.runner.hub.bootstrap import (
@@ -177,6 +177,7 @@ from blizzard.runner.listeners import ListenerError, Uds
 from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.loop.periodic_pass_driver import PeriodicPassDriver
 from blizzard.runner.loop.step_passes import HostPassStepper
+from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.loop_wiring import LoopWiring, PeriodicDriver, RunnerStepper, host_pass_stepper
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.scratch_binding_files import ScratchBindingFiles
@@ -1555,34 +1556,25 @@ class _RunnerThreads:
         self.driver.stop()
 
 
-def tick_interval(host: HostProcess, tick_seconds: float) -> Callable[[], float]:
-    """The live tick interval: ``tick_seconds`` at the host record's current revision, else the boot value on a
-    host built from no host file."""
-    if host.host_settings is None:
-        return lambda: tick_seconds
-    return host.host_settings.reader.live(
-        lambda config: config.tick_seconds if config.tick_seconds is not None else DEFAULT_TICK_SECONDS
-    )
+def tick_interval(reader: HostSettingsReader) -> Callable[[], float]:
+    """The live tick interval: ``tick_seconds`` at the host record's current revision."""
+    return reader.live(lambda config: config.tick_seconds if config.tick_seconds is not None else DEFAULT_TICK_SECONDS)
 
 
-def sweep_interval(host: HostProcess, stepper: RunnerStepper) -> Callable[[], float]:
-    """The live trace-sweep interval: ``tracing.sweep_seconds`` at the host record's current revision, else the
-    runner's last sweep's on a host built from no host file."""
-    if host.host_settings is None:
-        return stepper.trace_interval
-    return host.host_settings.reader.live(lambda config: config.tracing.sweep_seconds)
+def sweep_interval(reader: HostSettingsReader) -> Callable[[], float]:
+    """The live trace-sweep interval: ``tracing.sweep_seconds`` at the host record's current revision."""
+    return reader.live(lambda config: config.tracing.sweep_seconds)
 
 
-def build_runner_threads(
-    host: HostProcess, runner: RunnerProcess, stepper: RunnerStepper, *, tick_seconds: float
-) -> _RunnerThreads:
+def build_runner_threads(host: HostProcess, runner: RunnerProcess, stepper: RunnerStepper) -> _RunnerThreads:
     """One runner's timed drivers, each waiting its live interval on its own wake signal."""
+    resolver = host.infrastructure.resolver
     driver = PeriodicDriver(
         runner.config,
-        interval=tick_interval(host, tick_seconds),
+        interval=tick_interval(resolver.get(HostSettingsReader)),
         process_graph=runner,
         stepper=stepper,
-        signal=host.wakes.signal(),
+        signal=resolver.get(WakeSignals).signal(),
         clock=host.monotonic_clock,
     )
     return _RunnerThreads(runner, driver, _pass_drivers(host, runner, stepper))
@@ -1598,15 +1590,14 @@ def _serve_host(
     listening_file: Path | None = None,
 ) -> None:
     """Serve ``hosted`` until stopped. A ``timed`` loop starts every pass on its timer, each runner's tick and the
-    host tick waiting the live ``tick_seconds`` (``tick_seconds`` here is its boot value) between passes; a ``stepped``
-    one starts none, and a pass runs only when
+    host tick waiting the live ``tick_seconds`` (``tick_seconds`` here is its boot value, echoed) between passes; a
+    ``stepped`` one starts none, and a pass runs only when
     requested through its stepper. A runner the host tick starts later is driven the same way."""
     app = hosted.app
-    interval = tick_seconds
     stepped = loop is LoopMode.STEPPED
 
     def drivers(runner: RunnerProcess, stepper: RunnerStepper) -> IRunnerDrivers:
-        return NoDrivers() if stepped else build_runner_threads(host, runner, stepper, tick_seconds=interval)
+        return NoDrivers() if stepped else build_runner_threads(host, runner, stepper)
 
     def no_scratch(_runner: RunnerProcess) -> None:
         return None
@@ -1619,14 +1610,18 @@ def _serve_host(
     host_tick = (
         None
         if stepped or hosted.host_stepper is None
-        else host_tick_driver(host, interval=tick_interval(host, interval), stepper=hosted.host_stepper)
+        else host_tick_driver(
+            host,
+            interval=tick_interval(host.infrastructure.resolver.get(HostSettingsReader)),
+            stepper=hosted.host_stepper,
+        )
     )
 
     # Two doors onto the one app, bound up front so a clash fails startup loudly and
     # served by the single `Server` below, which keeps the shutdown path on one frame.
     with click_exception_on(ListenerError):
         sockets = host.listeners.bound()
-    cadence = "stepped: a pass runs only on request" if stepped else f"loop tick {interval}s"
+    cadence = "stepped: a pass runs only on request" if stepped else f"loop tick {tick_seconds}s"
     click.echo(f"serving blizzard-runner on {config.host}:{config.port} and {config.socket_path} ({cadence})")
 
     host_tick_started = False
@@ -1698,7 +1693,7 @@ def host_tick_driver(
             or host_pass_stepper(
                 host.tick_in_force,
                 clock=host.clock,
-                settings=host.host_settings,
+                settings=host.infrastructure.resolver.get(HostSettingsInForce | None),
                 records=host.records_reconcile,
                 retirements=host.retirements,
             )
@@ -1708,7 +1703,7 @@ def host_tick_driver(
         log=get_logger("blizzard.runner.subscriptions"),
         interval=interval,
         jitter_seconds=0,
-        signal=host.wakes.signal(),
+        signal=host.infrastructure.resolver.get(WakeSignals).signal(),
         clock=host.monotonic_clock,
     )
 
@@ -1723,8 +1718,8 @@ def _pass_drivers(host: HostProcess, runner: RunnerProcess, stepper: RunnerStepp
                 name="blizzard-runner-trace-sweep",
                 label="lease trace sweep",
                 log=get_logger("blizzard.runner.trace_export"),
-                interval=sweep_interval(host, stepper),
-                signal=host.wakes.signal(),
+                interval=sweep_interval(host.infrastructure.resolver.get(HostSettingsReader)),
+                signal=host.infrastructure.resolver.get(WakeSignals).signal(),
                 clock=host.monotonic_clock,
             )
         )
@@ -1840,9 +1835,7 @@ def tick_cmd(ctx: click.Context, directory: str, runner: str | None, host_pass: 
                 config,
                 entry,
                 graph.stores.settings,
-                host_settings=HostSettingsReader(
-                    config, graph.host.host_stores.settings, host_record_reads(graph.host.host_stores)
-                ),
+                host_settings=graph.host.infrastructure.resolver.get(HostSettingsReader),
             )
             graph = replace(graph, settings_reader=reader, settings_seed=reader.seeder(graph.stores.settings))
             if snapshot := graph.harness_sets.current.bundle:

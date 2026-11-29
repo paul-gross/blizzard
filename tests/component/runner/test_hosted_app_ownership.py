@@ -9,7 +9,7 @@ from blizzard.runner.app import build_hosted_app_over_process
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_layout import HostLayout
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, migrated_store_at
-from tests.support.standalone import hosted_app, standalone_of, standalone_runner
+from tests.support.standalone import held_host_config, hosted_app, standalone_runner
 
 
 @pytest.mark.parametrize("ownership", ["owned", "host"])
@@ -21,7 +21,7 @@ def test_hosted_close_respects_engine_ownership(tmp_path: Path, ownership: str) 
     if graph is None:
         hosted = hosted_app(config)
     else:
-        hosted = build_hosted_app_over_process(config, graph.host, host_config=standalone_of(config).host_config)
+        hosted = build_hosted_app_over_process(config, graph.host, host_config=held_host_config(graph.host))
     usage_client = graph.host.usage_http_client() if graph is not None else None
 
     try:

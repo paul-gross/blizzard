@@ -401,7 +401,7 @@ def test_a_hub_side_retirement_stops_the_runners_threads_in_the_tick_that_notice
     host = world.host
 
     def drivers(runner: RunnerProcess, stepper: RunnerStepper) -> composition.IRunnerDrivers:
-        return build_runner_threads(host, runner, stepper, tick_seconds=3600)
+        return build_runner_threads(host, runner, stepper)
 
     world.hosted.start.serving(drivers=drivers, scratch=lambda _runner: None, said=lambda _note: None)
     live = world.live(TEST_RUNNER_ID)

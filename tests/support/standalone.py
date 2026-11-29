@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Unpack
 
 from blizzard.runner.app import HostedApp, build_hosted_app
-from blizzard.runner.composition import RunnerProcess
+from blizzard.runner.composition import HostProcess, RunnerProcess
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import OpenedHost, StandaloneOptions, build_runner_process, open_standalone
@@ -30,11 +30,16 @@ def standalone_runner(
 
 
 def open_standalone_of(
-    config: RunnerConfig, *, runner_id: str | None = None, **options: Unpack[StandaloneOptions]
+    config: RunnerConfig,
+    *,
+    runner_id: str | None = None,
+    host_config: HostConfig | None = None,
+    **options: Unpack[StandaloneOptions],
 ) -> OpenedHost:
-    """``config``'s runner opened on a host of one, its child not yet served."""
+    """``config``'s runner opened on a host of one, its child not yet served; ``host_config``, else the one derived
+    from ``config``, is the host's."""
     standalone = standalone_of(config, runner_id)
-    return open_standalone(standalone.host_config, standalone.built, **options)
+    return open_standalone(host_config or standalone.host_config, standalone.built, **options)
 
 
 def hosted_app(
@@ -42,3 +47,8 @@ def hosted_app(
 ) -> HostedApp:
     """The served app over ``config``'s runner on a host of one; closing the app closes the host."""
     return build_hosted_app(config, open_standalone_of(config, runner_id=runner_id, **options))
+
+
+def held_host_config(host: HostProcess) -> HostConfig:
+    """The ``HostConfig`` ``host`` was built from, the one a further root over it attaches with."""
+    return host.infrastructure.resolver.get(HostConfig)

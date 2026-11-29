@@ -459,7 +459,6 @@ class RunnerStepper:
         self.settings_in_force_since: str | None = None
         self.settings_failure: tuple[int, str, str] | None = None
         self._logged_failure: int | None = None
-        self._trace_interval = config.tracing.sweep_seconds
         self._trace_config = config.tracing
         self._logged_trace_failure: tuple[int | None] | None = None
         self._next_recovery_retry = 0.0
@@ -580,11 +579,7 @@ class RunnerStepper:
                 if self._logged_trace_failure != (revision,):
                     _log.error("trace sweep settings did not resolve", revision=revision, detail=str(exc))
                     self._logged_trace_failure = (revision,)
-        self._trace_interval = config.sweep_seconds
         sweep.sweep(config)
-
-    def trace_interval(self) -> float:
-        return self._trace_interval
 
     def settings_status(self, read: Callable[[], _T]) -> tuple[_T, int | None, str | None, tuple[int, str, str] | None]:
         """Read the store and the tick's published state without interleaving a rebuild."""

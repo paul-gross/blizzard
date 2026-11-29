@@ -26,6 +26,8 @@ def open_infrastructure(
     tracing_options: HostTracingOptions,
     *,
     tick_in_force: HostTickInForce[SubscriptionDeclaration],
+    host_config: HostConfig,
+    settings_in_force: bool,
 ) -> OwnedChild:
     """Open the host infrastructure with the disk area over the caller's borrowed inputs."""
     return open_host_infrastructure(
@@ -36,6 +38,8 @@ def open_infrastructure(
         hub_options,
         tracing_options,
         tick_in_force=tick_in_force,
+        host_config=host_config,
+        settings_in_force=settings_in_force,
         extend=disk.register,
     )
 
