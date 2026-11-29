@@ -150,14 +150,14 @@ describe('BoardList', () => {
       expect(gripped).toEqual(['ch_01q1', 'ch_01q2', 'ch_01b1', 'ch_01b2']);
     });
 
-    it('resolves a drop within READY to the anchor it landed after', async () => {
+    it('resolves a drop within READY to the neighbours it landed between', async () => {
       await render(LISTED, { canReorder: true });
       const moves: BoardReposition[] = [];
       fixture.componentInstance.reposition.subscribe((move) => moves.push(move));
 
       dropOn('list-ready', { previousIndex: 1, currentIndex: 0 });
 
-      expect(moves).toEqual([{ chunkId: 'ch_01q2', afterChunkId: null, list: 'ready' }]);
+      expect(moves).toEqual([{ chunkId: 'ch_01q2', afterChunkId: null, beforeChunkId: 'ch_01q1', list: 'ready' }]);
     });
 
     it('turns a drop across the line into a lane move — above it a promote, below it a demote', async () => {

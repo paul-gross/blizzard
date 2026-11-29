@@ -40,7 +40,8 @@ import { injectHubChunkCountsQuery } from './chunks/chunk-counts.query';
 import { injectDemoteChunkMutation, type DemoteVars } from './chunks/demote.mutations';
 import { injectPromoteChunkMutation, type PromoteVars } from './chunks/promote.mutations';
 import { injectRepositionBacklogMutation, injectRepositionQueueMutation, type RepositionVars } from './queue/queue.mutations';
-import { foldRepositions, gatedChunkIds, orderedChunkIds, placedMoves, resolveSelectedChunk, withPendingBoardChanges } from './board-page.model';
+import { foldRepositions, gatedChunkIds, orderedChunkIds, placedMoves, repositionPlacement, resolveSelectedChunk, withPendingBoardChanges } from './board-page.model';
+import { injectProjectFilter } from '../core/project-filter';
 import { laneSkeletonCounts, listSkeletonCount } from './board-shell/board-skeletons.model';
 import { injectProjectDomainsQuery } from '../core/projects.query';
 import { injectBoardWorkItemsQuery } from '../core/work-items/board-work-items.query';
@@ -193,12 +194,20 @@ export class BoardPage {
     foldRepositions(this.backlogOrder(), [...this.pendingRepositionBacklog(), ...placedMoves(this.pendingDemotes())]),
   );
 
-  /** A READY or BACKLOG card dropped somewhere new — placed after the anchor it
-   * landed on (`null` = the very top), routed to the matching list's mutation. */
+  /** The project lens the lanes are narrowed to, `null` for the whole tenant — it decides a reorder's placement. */
+  private readonly projectFilter = injectProjectFilter();
+
+  /** A READY or BACKLOG card dropped between two rendered neighbours, asked of the hub as the
+   * placement the lens calls for (`repositionPlacement`) and routed to the matching list's mutation.
+   * A refusal shows in the error line and the lane refetches; it is never retried another way. */
   protected reposition(move: BoardReposition): void {
     this.actionError.set(null);
     const mutation = move.list === 'notready' ? this.repositionBacklog : this.repositionQueue;
-    mutation.mutate({ chunkId: move.chunkId, afterChunkId: move.afterChunkId });
+    mutation.mutate({
+      chunkId: move.chunkId,
+      afterChunkId: move.afterChunkId,
+      placement: repositionPlacement(move.afterChunkId, move.beforeChunkId, this.projectFilter() !== null),
+    });
   }
 
   /** A card dropped into the other ranked list — a promote into READY or a demote into BACKLOG, placed

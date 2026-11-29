@@ -17,10 +17,11 @@ export type BoardDropMove =
   | { readonly kind: 'lane'; readonly move: BoardLaneMove };
 
 /**
- * A drop into `list`, whose chunks render in `ids` order, resolved to the anchor the chunk now
- * sits after — `null` at the very top, which the hub reads as "first". A drop from the other
- * list is a lane move; one within the list replays the order on a copy so the anchor is the
- * chunk that ends up immediately above. A drop that changed nothing resolves to `null`.
+ * A drop into `list`, whose chunks render in `ids` order. A drop from the other list is a lane
+ * move, anchored on the chunk it now sits after — `null` at the very top. One within the list
+ * replays the order on a copy and names the rendered neighbours the chunk ends up between: the
+ * one above (`null` at the top edge) and the one below (`null` at the bottom edge). A drop that
+ * changed nothing resolves to `null`.
  */
 export function resolveDrop(list: BoardReorderList, ids: readonly string[], drop: BoardDrop): BoardDropMove | null {
   if (drop.crossed) {
@@ -38,6 +39,11 @@ export function resolveDrop(list: BoardReorderList, ids: readonly string[], drop
   const order = movedItem(ids, drop.previousIndex, drop.currentIndex);
   return {
     kind: 'reposition',
-    move: { chunkId: order[drop.currentIndex], afterChunkId: drop.currentIndex === 0 ? null : order[drop.currentIndex - 1], list },
+    move: {
+      chunkId: order[drop.currentIndex],
+      afterChunkId: drop.currentIndex === 0 ? null : order[drop.currentIndex - 1],
+      beforeChunkId: drop.currentIndex === order.length - 1 ? null : order[drop.currentIndex + 1],
+      list,
+    },
   };
 }

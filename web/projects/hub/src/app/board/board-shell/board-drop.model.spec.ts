@@ -5,14 +5,28 @@ import { resolveDrop } from './board-drop.model';
 describe('resolveDrop', () => {
   const IDS = ['a', 'b', 'c'];
 
-  it('anchors a reorder on the chunk that ends up above it — none at the top', () => {
+  it('names no neighbour above a reorder that lands on the top edge', () => {
     expect(resolveDrop('ready', IDS, { chunkId: 'c', previousIndex: 2, currentIndex: 0, crossed: false })).toEqual({
       kind: 'reposition',
-      move: { chunkId: 'c', afterChunkId: null, list: 'ready' },
+      move: { chunkId: 'c', afterChunkId: null, beforeChunkId: 'a', list: 'ready' },
     });
+  });
+
+  it('names no neighbour below a reorder that lands on the bottom edge', () => {
     expect(resolveDrop('notready', IDS, { chunkId: 'a', previousIndex: 0, currentIndex: 2, crossed: false })).toEqual({
       kind: 'reposition',
-      move: { chunkId: 'a', afterChunkId: 'c', list: 'notready' },
+      move: { chunkId: 'a', afterChunkId: 'c', beforeChunkId: null, list: 'notready' },
+    });
+  });
+
+  it('names both rendered neighbours of a reorder that lands in the middle', () => {
+    expect(resolveDrop('ready', ['a', 'b', 'c', 'd'], { chunkId: 'd', previousIndex: 3, currentIndex: 1, crossed: false })).toEqual({
+      kind: 'reposition',
+      move: { chunkId: 'd', afterChunkId: 'a', beforeChunkId: 'b', list: 'ready' },
+    });
+    expect(resolveDrop('notready', ['a', 'b', 'c', 'd'], { chunkId: 'a', previousIndex: 0, currentIndex: 2, crossed: false })).toEqual({
+      kind: 'reposition',
+      move: { chunkId: 'a', afterChunkId: 'c', beforeChunkId: 'd', list: 'notready' },
     });
   });
 

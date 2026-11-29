@@ -70,6 +70,55 @@ test('test_project_lens_deep_links_resolve_in_the_browser', async ({ api, page, 
   await expect(page).not.toHaveURL(/\/p\//);
 });
 
+test('test_a_lensed_drag_lands_between_its_visible_neighbours_past_a_hidden_chunk', async ({ api, forge, issue, repository, project, page, wideViewport }) => {
+  const repo = await repository();
+  const ingest = async (title: string) => (await issue(title, { repository: repo })).chunk.chunk_id;
+  // A second project shares the repository, so one of its chunks can rank between the lensed project's.
+  const other = await api.post('/api/projects', { data: { slug: 'moraine', name: 'Moraine', description: '' } });
+  expect(other.status).toBe(201);
+  for (const kind of ['source-links', 'repository-links']) expect((await api.put(`/api/projects/moraine/${kind}/${repo.name}`)).ok).toBe(true);
+  const ingestElsewhere = async (title: string) => {
+    const filed = await forge.createIssue(`${repo.owner}/${repo.name}`, { title });
+    const ingested = await api.post('/api/chunks', { data: { tokens: [`${repo.tokenPrefix}:${filed.number}`], project: 'moraine' } });
+    expect(ingested.status).toBe(201);
+    return ingested.body.chunk_id as string;
+  };
+  const chunkA = await ingest('lensed A');
+  const hidden = await ingestElsewhere('hidden H');
+  const chunkB = await ingest('lensed B');
+  const chunkC = await ingest('lensed C');
+  const backlogOrder = async (): Promise<string[]> =>
+    (await api.get('/api/backlog')).body.entries.map((entry: { chunk_id: string }) => entry.chunk_id);
+  expect(await backlogOrder()).toEqual([chunkA, hidden, chunkB, chunkC]);
+
+  await page.setViewportSize(wideViewport);
+  await page.goto(`/p/${project.slug}/board`);
+  const backlog = page.locator('[data-col="notready"]');
+  const backlogCard = (chunkId: string) => backlog.locator(`[data-chunk="${chunkId}"]`);
+  await expect(backlog.getByTestId('chunk-card')).toHaveCount(3);
+  await expect(backlog.getByTestId('chunk-title-skeleton')).toHaveCount(0);
+
+  // C is dragged over B's upper edge, between its visible neighbours A and B, with H hidden between them.
+  const source = (await backlogCard(chunkC).boundingBox())!;
+  const target = (await backlogCard(chunkB).boundingBox())!;
+  const x = source.x + source.width / 2;
+  await page.mouse.move(x, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, source.y + source.height / 2 - 12, { steps: 4 });
+  await page.mouse.move(x, target.y + 2, { steps: 25 });
+  await page.mouse.move(x, target.y + 1, { steps: 2 });
+  await page.mouse.up();
+  await expect.poll(() => backlog.getByTestId('chunk-card').evaluateAll((cards) => cards.map((card) => card.getAttribute('data-chunk')))).toEqual([chunkA, chunkC, chunkB]);
+
+  // The hub lands C strictly between A and B, and H keeps its order against both.
+  await expect.poll(async () => {
+    const order = await backlogOrder();
+    const at = (chunkId: string) => order.indexOf(chunkId);
+    return at(chunkA) < at(chunkC) && at(chunkC) < at(chunkB) && at(chunkA) < at(hidden) && at(hidden) < at(chunkB);
+  }).toBe(true);
+  await expect(page.getByTestId('board-action-error')).toHaveCount(0);
+});
+
 test('proposal filters remain operable at the narrow viewport', async ({ page, narrowViewport }) => {
   await page.setViewportSize(narrowViewport);
   await page.goto('/gardening/proposals');
