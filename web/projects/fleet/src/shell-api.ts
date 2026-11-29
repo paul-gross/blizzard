@@ -9,8 +9,12 @@ export { BoardHeader } from './lib/shell/board-header/board-header';
 export { EVENT_SOURCE_FACTORY, FetchEventSource, SseService, type EventSourceFactory, type SseStatus } from './lib/sse/sse.service';
 export { INVALIDATION_COALESCE_WINDOW_MS, LiveInvalidationSpine } from './lib/sse/live-invalidation-spine';
 export { HUB_EVENT_TYPES, hubEventStreamUrl } from './lib/sse/hub-events';
-export { HubEventKind, hubEventTypeName, type HubEventType, type HubEventData, type ActivityFact } from './lib/sse/hub-events.domain';
-export { translateHubEvent } from './lib/sse/hub-events.translate';
+export {
+  HubChunkCauseKind, HubEventKind, HubRunnerKind, hubEventTypeName,
+  type ActivityFact, type HubChunkCause, type HubEventData, type HubEventType, type HubRunnerChangeKind,
+} from './lib/sse/hub-events.domain';
+export { translateCauseAndKind, translateChunkCause, translateHubEvent, translateRunnerKind } from './lib/sse/hub-events.translate';
+export { ActivityChunkChangeCause, ActivityRunnerChangeKind } from './lib/api/hub/types.gen';
 export { openLookup } from './lib/core/open-lookup';
 export { chunkDetailKey, chunkWorkItemsKey } from './lib/core/query-keys';
 export { FLEET_CLOCK, injectNowSignal } from './lib/core/now-signal/now-signal';

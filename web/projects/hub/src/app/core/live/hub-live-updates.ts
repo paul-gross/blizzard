@@ -1,10 +1,11 @@
-import { isActivityEvent } from './activity-event.domain';
+import { isActivityEvent } from './activity-event.translate';
 import { DestroyRef, type EffectRef, EnvironmentInjector, Injectable, type Signal, effect, inject, signal, untracked } from '@angular/core';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 
 import {
   FLEET_CLOCK,
   HUB_EVENT_TYPES,
+  HubChunkCauseKind,
   HubEventKind,
   INVALIDATION_COALESCE_WINDOW_MS,
   LiveInvalidationSpine,
@@ -80,7 +81,7 @@ function chunkEnded(data: HubEventData): boolean {
 
 /** Whether a chunk-changed frame reports the chunk deleted. */
 function chunkDeleted(data: HubEventData): boolean {
-  return data.cause === 'deleted';
+  return data.cause === HubChunkCauseKind.DELETED;
 }
 
 /** A question-asked/-answered frame invalidates the fleet-wide ask list (the right

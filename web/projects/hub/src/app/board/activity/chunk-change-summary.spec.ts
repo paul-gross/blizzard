@@ -1,3 +1,4 @@
+import { HubChunkCauseKind } from 'fleet/shell';
 import { summarizeChunkChange } from './chunk-change-summary';
 import { type LoggedEvent } from '../../core/live/hub-live-updates';
 
@@ -22,6 +23,42 @@ describe('summarizeChunkChange', () => {
     const summary = summarizeChunkChange(data, NO_HOSTS);
     expect(summary.transition).toBe('C-1RJ1 completed');
     expect(summary.runner).toBe('R-ABF3.r-claude');
+  });
+
+  const wording: Readonly<Record<HubChunkCauseKind, string>> = {
+    minted: 'minted',
+    promoted: 'promoted',
+    demoted: 'demoted',
+    grouped: 'grouped',
+    claimed: 'claimed',
+    'node-completed': 'completed',
+    migrated: 'migrated',
+    'decision-submitted': 'decision-submitted',
+    'decision-resolved': 'decision-resolved',
+    'question-asked': 'question-asked',
+    'question-answered': 'question-answered',
+    escalated: 'escalated',
+    requeued: 'requeued',
+    restarted: 'restarted',
+    detached: 'detached',
+    released: 'released',
+    paused: 'paused',
+    resumed: 'resumed',
+    stopped: 'stopped',
+    completed: 'completed',
+    'hub-advanced': 'transitioned',
+    deleted: 'deleted',
+    edited: 'edited',
+  };
+
+  it.each(Object.values(HubChunkCauseKind))('words the %s cause', (cause) => {
+    const data: ChunkChangedData = { chunk_id: 'ch_01KXKVVF1J3D6H6VYZ3XYN1RJ1', cause };
+    expect(summarizeChunkChange(data, NO_HOSTS).transition).toBe(`C-1RJ1 ${wording[cause]}`);
+  });
+
+  it('renders an unforeseen cause raw', () => {
+    const data: ChunkChangedData = { chunk_id: 'ch_01KXKVVF1J3D6H6VYZ3XYN1RJ1', cause: { kind: 'unknown', raw: 'quarantined' } };
+    expect(summarizeChunkChange(data, NO_HOSTS).transition).toBe('C-1RJ1 quarantined');
   });
 
   it('names the claiming runner by display name, a runner with no name by its compact id', () => {
