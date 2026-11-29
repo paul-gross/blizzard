@@ -184,7 +184,6 @@ class _AttachedRoots:
         self.sets: list[HostRunnerSet[Any, Any]] = []
         self.closed = False
         self.owner_claimed = False
-        self.roster_lock = threading.RLock()
         self.condition = threading.Condition(reference.roots_lock)
         self.closing: dict[int, int] = {}
         self.closing_sets: dict[int, HostRunnerSet[Any, Any]] = {}
@@ -364,7 +363,6 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
         runners.bind(
             owner,
             eager=eager,
-            roster_lock=attached.roster_lock,
             child_values=ScopeValues(
                 (
                     supply(port(HostConfig), host_config),
@@ -489,17 +487,23 @@ def open_host(
     closing = contextlib.ExitStack()
     try:
         closing.callback(host.close)
+        ids = {runner.runner_id for runner in host.runners}
+        for built in runners:
+            if built.id in ids:
+                raise RuntimeError(f"runner {built.id}: already held by the host")
+            ids.add(built.id)
         root = HostRoot[Any, Any].serving(
             host, host_config, compose=compose, registry=registry, owns_infrastructure=True
         )
         closing.callback(root.close)
         children: list[OwnedChild] = []
         composed: list[RunnerProcess] = []
-        for built in runners:
-            runner, child = root.runners.open_composed(built)
-            closing.callback(root.runners.close_graph, runner, child)
-            children.append(child)
-            composed.append(runner)
+        with root.runners.reserve_batch([built.id for built in runners]) as claims:
+            for built in runners:
+                runner, child = root.runners.open_composed(built, reservation=claims[built.id])
+                closing.callback(root.runners.close_graph, runner, child)
+                children.append(child)
+                composed.append(runner)
         host.runners = (*host.runners, *composed)
         return OpenedHost(host, root, tuple(children), tuple(composed), closing.pop_all())
     except BaseException as failure:

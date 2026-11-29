@@ -944,14 +944,15 @@ def _wire_hosted_app(
     """One app over ``host``, whether it serves runners or none: each runner's routes mount under its own id, over its
     own seams and its own authenticated hub clients; an app over no runner is the runnerless host. Each of ``opened``
     is a runner whose child already opened beneath ``root``; each of ``boot`` opens its child there."""
-    registry = HostRunnerRegistry(RunnerRegistry((), tuple(host.halted)))
     runners = root.runners
+    registry = HostRunnerRegistry(RunnerRegistry((), tuple(host.halted)))
     start = AppRunnerStart(config, host, registry)
-    for graph, child in opened:
-        _serve_at_boot(runners, start, graph, child)
-    for built in boot:
-        # Composed as the child opens: a bad entry raises, its child closed.
-        _serve_at_boot(runners, start, *runners.open_composed(built))
+    with runners.reserve_batch([built.id for built in boot]) as claims:
+        for graph, child in opened:
+            _serve_at_boot(runners, start, graph, child)
+        for built in boot:
+            # Composed as the child opens: a bad entry raises, its child closed.
+            _serve_at_boot(runners, start, *runners.open_composed(built, reservation=claims[built.id]))
     reconcile = (
         HostRunnerReconcile(host, runners, start, source) if host_config is not None and source is not None else None
     )
@@ -1037,6 +1038,7 @@ def _serve_at_boot(
     with runners.starting() as admitted:
         if not admitted:
             raise RuntimeError(f"runner {graph.runner_id}: the host's runners are closed")
+        runners.reserve_graph(graph, child)
         wired = None
         try:
             wired = start.wire(graph)
@@ -1046,6 +1048,8 @@ def _serve_at_boot(
             if wired is not None:
                 close_after(wired.close, failure)
             raise
+        finally:
+            runners.finish_boot(graph)
         start.serve(graph, wired)
 
 

@@ -11,7 +11,7 @@ from blizzard.foundation.registry.interface import Lifetime
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.runner.composition import HostProcess, IRunnerDrivers, LiveRunner, RunnerProcess
+from blizzard.runner.composition import HostProcess, HostRunnerRoster, IRunnerDrivers, LiveRunner, RunnerProcess
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner, HostConfig
 from blizzard.runner.host_root import HostRoot, register_host
@@ -71,6 +71,7 @@ class Borrowed:
     journal: Journal
     runners: tuple[RunnerProcess, ...] = ()
     halted: tuple[HaltedRunner, ...] = ()
+    runner_roster: HostRunnerRoster = field(default_factory=HostRunnerRoster)
 
     @property
     def clock(self) -> object:

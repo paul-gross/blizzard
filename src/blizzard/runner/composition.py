@@ -295,6 +295,8 @@ class HostRunnerRoster:
 
     def __init__(self) -> None:
         self._runners: tuple[RunnerProcess, ...] = ()
+        self.lock = threading.RLock()
+        self.claims: dict[str, _RunnerClaim] = {}
 
     def current(self) -> tuple[RunnerProcess, ...]:
         return self._runners
@@ -1234,6 +1236,18 @@ class LiveRunner[W: IWiredRunner, R: IRunnerResume]:
         return self.runner.runner_id
 
 
+@dataclass
+class _RunnerClaim:
+    owner: object
+    runner: RunnerProcess | None = None
+    child: OwnedChild | None = None
+    booting: bool = False
+    opening: bool = False
+
+    def matches(self, runner: RunnerProcess | None, child: OwnedChild | None) -> bool:
+        return (runner is not None and self.runner is runner) or (child is not None and self.child is child)
+
+
 class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
     """The host's live runners. Every change to ``host.runners``, the app's registry and each runner's drivers and
     clients goes through here, under one lock, so the host tick and a request never see a runner half-placed.
@@ -1243,7 +1257,8 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
     def __init__(self, host: HostProcess) -> None:
         self.host = host
         self._lock = threading.RLock()
-        self._roster_lock = threading.RLock()
+        self._roster = host.runner_roster
+        self._roster_lock = self._roster.lock
         self._live: dict[str, LiveRunner[W, R]] = {}
         self._parent: OwnedChild | None = None
         self._eager: tuple[type[Any], ...] = ()
@@ -1255,6 +1270,8 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
         self._opening: dict[int, int] = {}
         self._closing_graphs: dict[int, int] = {}
         self._retiring: dict[int, int] = {}
+        self._retirement_locks: dict[str, threading.RLock] = {}
+        self._retirement_owners: dict[str, int] = {}
         self._closing_all: int | None = None
         self._stopping: int | None = None
 
@@ -1264,14 +1281,11 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
         *,
         eager: Sequence[type[Any]] = (),
         child_values: ScopeValues | None = None,
-        roster_lock: Any = None,
     ) -> None:
         """Open runner children beneath the borrowed ``parent`` from now on, building ``eager`` as each opens."""
         self._parent = parent
         self._eager = tuple(eager)
         self._child_values = child_values or ScopeValues()
-        if roster_lock is not None:
-            self._roster_lock = roster_lock
 
     def active_on_this_thread(self) -> bool:
         """Whether closing the parent here would run ahead of this thread's own set operation."""
@@ -1323,25 +1337,45 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
                     del self._opening[thread]
                 self._condition.notify_all()
 
-    def open_composed(self, built: BuiltRunner) -> tuple[RunnerProcess, OwnedChild]:
+    def open_composed(
+        self, built: BuiltRunner, *, reservation: _RunnerClaim | None = None
+    ) -> tuple[RunnerProcess, OwnedChild]:
         """Open ``built``'s child and read the runner it composes; a failure closes the child. Refused unbound."""
         thread = threading.get_ident()
         with self._condition:
             if self._closed:
                 raise RuntimeError(f"runner {built.id}: the host's runners are closed")
             self._opening[thread] = self._opening.get(thread, 0) + 1
+        claim = reservation if reservation is not None else _RunnerClaim(self)
         try:
+            with self._roster_lock:
+                if reservation is None:
+                    if built.id in self._roster.claims or any(r.runner_id == built.id for r in self.host.runners):
+                        raise RuntimeError(f"runner {built.id}: already held by the host")
+                    self._roster.claims[built.id] = claim
+                elif self._roster.claims.get(built.id) is not claim or claim.opening:
+                    raise RuntimeError(f"runner {built.id}: already held by the host")
+                claim.opening = True
             child = self.open_runner(built)
             if child is None:
                 raise RuntimeError(f"runner {built.id}: the host's runners open no child")
+            with self._roster_lock:
+                claim.child = child
             try:
                 runner = child.resolver.get(RunnerProcess)
+                with self._roster_lock:
+                    claim.runner = runner
                 with self._lock:
                     self._children[id(child)] = (child, runner)
                 return runner, child
             except BaseException as failure:
                 close_after(functools.partial(self.close_graph, None, child, exception=failure), failure)
                 raise
+        except BaseException:
+            with self._roster_lock:
+                if self._roster.claims.get(built.id) is claim:
+                    del self._roster.claims[built.id]
+            raise
         finally:
             with self._condition:
                 self._opening[thread] -= 1
@@ -1355,6 +1389,11 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
         """Close one runner's graph, in reverse construction order: its process graph, then its child. ``runner`` is
         ``None`` for a child opened for a runner that was never composed."""
         thread = threading.get_ident()
+        with self._roster_lock:
+            if runner is not None:
+                claim = self._roster.claims.get(runner.runner_id)
+                if claim is not None and claim.owner is not self and claim.runner is runner:
+                    return
         keys = tuple(id(value) for value in (runner, child) if value is not None)
         with self._condition:
             while any(key in self._closing_graphs and self._closing_graphs[key] != thread for key in keys):
@@ -1397,6 +1436,15 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
                     else:
                         child.close(exception)
         finally:
+            with self._roster_lock:
+                for runner_id, claim in tuple(self._roster.claims.items()):
+                    if (
+                        claim.owner is self
+                        and not claim.booting
+                        and runner_id not in self._live
+                        and claim.matches(runner, child)
+                    ):
+                        del self._roster.claims[runner_id]
             with self._condition:
                 for key in keys:
                     del self._closing_graphs[key]
@@ -1432,18 +1480,89 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
         with self._lock:
             if self._closed:
                 raise RuntimeError(f"runner {runner.runner_id}: the host's runners are closed")
-            self._live[runner.runner_id] = live
             with self._roster_lock:
+                claim = self._roster.claims.get(runner.runner_id)
+                if (
+                    (claim is not None and (claim.owner is not self or claim.runner is not runner))
+                    or (runner.runner_id in self._live)
+                    or any(held.runner_id == runner.runner_id and held is not runner for held in self.host.runners)
+                ):
+                    raise RuntimeError(f"runner {runner.runner_id}: already held by the host")
+                if claim is None:
+                    self._roster.claims[runner.runner_id] = _RunnerClaim(self, runner, live.child)
+                self._live[runner.runner_id] = live
                 if all(held.runner_id != runner.runner_id for held in self.host.runners):
                     self.host.runners = (*self.host.runners, runner)
                 self.host.halted = tuple(halted for halted in self.host.halted if halted.id != runner.runner_id)
+
+    def reserve_graph(self, runner: RunnerProcess, child: OwnedChild | None) -> None:
+        """Claim a precomposed graph before any of its wiring runs."""
+        with self._roster_lock:
+            claim = self._roster.claims.get(runner.runner_id)
+            if claim is not None:
+                if (
+                    claim.owner is self
+                    and claim.runner is runner
+                    and not claim.booting
+                    and runner.runner_id not in self._live
+                ):
+                    claim.booting = True
+                    return
+                raise RuntimeError(f"runner {runner.runner_id}: already held by the host")
+            if any(held.runner_id == runner.runner_id and held is not runner for held in self.host.runners):
+                raise RuntimeError(f"runner {runner.runner_id}: already held by the host")
+            self._roster.claims[runner.runner_id] = _RunnerClaim(self, runner, child, booting=True)
+
+    def finish_boot(self, runner: RunnerProcess) -> None:
+        with self._roster_lock:
+            claim = self._roster.claims.get(runner.runner_id)
+            if claim is not None and claim.owner is self and claim.runner is runner:
+                claim.booting = False
+                if runner.runner_id not in self._live:
+                    del self._roster.claims[runner.runner_id]
+
+    def claimed(self, runner_id: str) -> bool:
+        with self._roster_lock:
+            return runner_id in self._roster.claims
+
+    @contextlib.contextmanager
+    def reserve_batch(self, ids: Sequence[str]) -> Generator[dict[str, _RunnerClaim]]:
+        """Reserve a whole boot batch before composing any runner."""
+        with self.starting() as admitted:
+            if not admitted:
+                raise RuntimeError("the host's runners are closed")
+            with self._roster_lock:
+                held = set(self._roster.claims) | {runner.runner_id for runner in self.host.runners}
+                for runner_id in ids:
+                    if runner_id in held:
+                        raise RuntimeError(f"runner {runner_id}: already held by the host")
+                    held.add(runner_id)
+                claims = {runner_id: _RunnerClaim(self) for runner_id in ids}
+                self._roster.claims.update(claims)
+            try:
+                yield claims
+            finally:
+                with self._roster_lock:
+                    for runner_id, claim in claims.items():
+                        if self._roster.claims.get(runner_id) is claim and claim.runner is None:
+                            del self._roster.claims[runner_id]
+
+    @contextlib.contextmanager
+    def unclaimed(self, runner_id: str) -> Generator[bool]:
+        """Keep a roster mutation behind any claim for this id."""
+        with self._roster_lock:
+            yield runner_id not in self._roster.claims
 
     def remove(self, runner_id: str) -> LiveRunner[W, R] | None:
         """Drop ``runner_id`` from the host's runners; the live runner it was, if any."""
         with self._lock:
             live = self._live.pop(runner_id, None)
             with self._roster_lock:
-                self.host.runners = tuple(runner for runner in self.host.runners if runner.runner_id != runner_id)
+                if live is not None:
+                    self.host.runners = tuple(runner for runner in self.host.runners if runner is not live.runner)
+                    claim = self._roster.claims.get(runner_id)
+                    if claim is not None and claim.owner is self and claim.runner is live.runner:
+                        del self._roster.claims[runner_id]
             return live
 
     def serve(self, live: LiveRunner[W, R], start: IRunnerStart[W, R]) -> None:
@@ -1478,15 +1597,13 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
     def abandon(self, runner_id: str, start: IRunnerStart[W, R]) -> None:
         """Undo a start that failed after its runner was placed: withdraw it, stop and close what it got, and drop it
         from the host's runners. Its graph closes before its wiring. Its sealed token stays — it is not retired."""
-        with self.retiring() as admitted:
-            if not admitted:
-                return
-            start.withdraw(runner_id)
-            live = self.remove(runner_id)
+        with self.retire_one(runner_id) as live:
             if live is None:
                 return
+            start.withdraw(runner_id)
             # Unwound last-registered first: the drivers, then the graph, then the wiring.
             with contextlib.ExitStack() as closing:
+                closing.callback(self.remove, runner_id)
                 if live.wired is not None:
                     closing.callback(live.wired.close)
                 closing.callback(self.close_graph, live.runner, live.child)
@@ -1510,6 +1627,27 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
                     if not self._retiring[thread]:
                         del self._retiring[thread]
                     self._condition.notify_all()
+
+    @contextlib.contextmanager
+    def retire_one(self, runner_id: str) -> Generator[LiveRunner[W, R] | None]:
+        """Serialize retirement of the live graph observed by this caller."""
+        with self.retiring() as admitted:
+            if not admitted:
+                yield None
+                return
+            with self._lock:
+                live = self._live.get(runner_id)
+                lock = self._retirement_locks.setdefault(runner_id, threading.RLock())
+            with lock:
+                thread = threading.get_ident()
+                if self._retirement_owners.get(runner_id) == thread:
+                    yield None
+                    return
+                self._retirement_owners[runner_id] = thread
+                try:
+                    yield live if live is not None and self.get(runner_id) is live else None
+                finally:
+                    del self._retirement_owners[runner_id]
 
     def halt(self, halted: HaltedRunner) -> None:
         """Hold ``halted`` among the host's halted runners, in place of any of its id."""
@@ -1609,6 +1747,8 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
                         failure = cleanup
                     else:
                         failure.add_note(f"closing another runner resource also failed: {cleanup!r}")
+            for live in lives:
+                self.remove(live.runner_id)
             with self._condition:
                 while any(owner != thread for owner in self._closing_graphs.values()):
                     self._condition.wait()
@@ -1750,10 +1890,7 @@ def drain_runner[W: IWiredRunner, R: IRunnerResume](
     """Remove one retired runner, touching no other: withdraw its routes, stop its drivers, wait out its in-flight
     pass, mark and drain its workers, close its graph then its wiring, drop it from the host's runners, then delete its
     sealed token. Its identity and settings rows stay. Whether it was running."""
-    with runners.retiring() as admitted:
-        if not admitted:
-            return False
-        live = runners.get(runner_id)
+    with runners.retire_one(runner_id) as live:
         if live is None:
             return False
         start.withdraw(runner_id)
@@ -1763,8 +1900,8 @@ def drain_runner[W: IWiredRunner, R: IRunnerResume](
             live.wired.quiesce()
         with contextlib.ExitStack() as draining:
             # Unwound last-registered first: the shutdown marking, then the graph, wiring, removal and token.
-            draining.callback(host.host_stores.hub_tokens.drop, runner_id)
             draining.callback(runners.remove, runner_id)
+            draining.callback(host.host_stores.hub_tokens.drop, runner_id)
             if live.wired is not None:
                 draining.callback(live.wired.close)
             draining.callback(runners.close_graph, live.runner, live.child)
@@ -1807,11 +1944,17 @@ class HostRunnerReconcile[W: IWiredRunner, R: IRunnerResume]:
             # leftover token dropped; only one still holding a token costs the tick a write.
             stale = retired - self.runners.running()
             for runner_id in sorted(stale & self.host.host_stores.hub_tokens.held_runner_ids()):
-                self.start.withdraw(runner_id)
-                self.host.host_stores.hub_tokens.drop(runner_id)
+                with self.runners.unclaimed(runner_id) as unclaimed:
+                    if not unclaimed:
+                        continue
+                    self.start.withdraw(runner_id)
+                    self.host.host_stores.hub_tokens.drop(runner_id)
             for runner_id in sorted(stale & {runner.id for runner in self.host.halted if runner.id is not None}):
-                self.start.withdraw(runner_id)
-                self.runners.unhalt(runner_id)
+                with self.runners.unclaimed(runner_id) as unclaimed:
+                    if not unclaimed:
+                        continue
+                    self.start.withdraw(runner_id)
+                    self.runners.unhalt(runner_id)
             starting = [prepared for runner_id in plan.start if (prepared := self._prepare(runner_id)) is not None]
             if not starting:
                 return
@@ -1833,6 +1976,8 @@ class HostRunnerReconcile[W: IWiredRunner, R: IRunnerResume]:
                     get_logger("blizzard.runner.host").info("started a hosted runner", runner_id=prepared.runner_id)
 
     def _prepare(self, runner_id: str) -> StartingRunner[W, R] | None:
+        if self.runners.claimed(runner_id):
+            return None
         try:
             with _start_step(runner_id, "seed"):
                 built = self.source.built(runner_id)
@@ -1844,6 +1989,12 @@ class HostRunnerReconcile[W: IWiredRunner, R: IRunnerResume]:
             return None
 
     def _failed(self, runner_id: str, exc: RunnerStartFailed) -> None:
+        with self.runners.unclaimed(runner_id) as unclaimed:
+            if not unclaimed:
+                return
+            self._hold_failure(runner_id, exc)
+
+    def _hold_failure(self, runner_id: str, exc: RunnerStartFailed) -> None:
         failure = RunnerStartFailure(exc.step, exc.error)
         if self.failures.hold(runner_id, failure):
             get_logger("blizzard.runner.host").error(

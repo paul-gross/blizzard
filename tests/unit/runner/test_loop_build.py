@@ -1080,6 +1080,28 @@ def test_borrowed_roots_close_independently_with_their_own_compose(tmp_path: Pat
     second.close()
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+def test_attached_roots_cannot_claim_the_same_runner_id(tmp_path: Path, reverse: bool) -> None:
+    config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
+    opened = open_standalone_of(config)
+    host = opened.host
+    host_config = standalone_of(config).host_config
+    first = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
+    second = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
+    winner, loser = (second, first) if reverse else (first, second)
+    graph, child = winner.runners.open_composed(BuiltRunner("rn_shared", config))
+    with pytest.raises(RuntimeError, match="already held"):
+        loser.runners.open_composed(BuiltRunner("rn_shared", config))
+    winner.runners.place(LiveRunner(graph, cast(Any, object()), child=child))
+    with pytest.raises(RuntimeError, match="already held"):
+        loser.runners.place(LiveRunner(graph, cast(Any, object())))
+    loser.close()
+    assert graph in host.runners
+    winner.close()
+    assert graph not in host.runners
+    opened.close()
+
+
 def test_hosted_close_delegates_owned_host_cleanup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     closed: list[str] = []

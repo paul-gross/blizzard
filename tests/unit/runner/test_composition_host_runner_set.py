@@ -17,6 +17,7 @@ import blizzard.runner.app as runner_app
 import blizzard.runner.composition as composition
 from blizzard.foundation.registry.interface import Lifetime, ScopeClosed
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
+from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues
 from blizzard.runner.composition import (
     HostProcess,
@@ -29,6 +30,7 @@ from blizzard.runner.composition import (
     start_runner,
 )
 from blizzard.runner.host_config import BuiltRunner, HostConfig
+from blizzard.runner.host_root import HostRoot, open_host, register_host
 from tests.support.host_runner_graph import (
     Borrowed,
     FakeResume,
@@ -144,6 +146,71 @@ def test_a_drain_closes_the_child_then_the_wiring_once() -> None:
     assert rig.journal.of("rn_1") == ["withdraw:rn_1", "drivers:rn_1", "graph:rn_1", "child:rn_1", "wiring:rn_1"]
 
 
+def test_concurrent_drains_do_not_remove_a_replacement(monkeypatch: pytest.MonkeyPatch) -> None:
+    rig = host_rig()
+    entered, release = threading.Event(), threading.Event()
+    second_entered, second_release = threading.Event(), threading.Event()
+
+    class Wiring(FakeWiring):
+        def close(self) -> None:
+            entered.set()
+            assert release.wait(5)
+
+    rig.root.runners.place(
+        LiveRunner(
+            cast("RunnerProcess", FakeRunner("rn_1", rig.journal)), FakeResume(), wired=Wiring("rn_1", rig.journal)
+        )
+    )
+    dropped: list[str] = []
+    host = cast(
+        "HostProcess", SimpleNamespace(host_stores=SimpleNamespace(hub_tokens=SimpleNamespace(drop=dropped.append)))
+    )
+    original_get = rig.root.runners.get
+
+    def get(runner_id: str) -> LiveRunner[FakeWiring, FakeResume] | None:
+        if threading.current_thread().name == "second-drain":
+            second_entered.set()
+            assert second_release.wait(5)
+        return original_get(runner_id)
+
+    monkeypatch.setattr(rig.root.runners, "get", get)
+    results: list[bool] = []
+    first = threading.Thread(
+        target=lambda: results.append(drain_runner(host, rig.root.runners, _seams(_Start(rig.journal)), "rn_1"))
+    )
+    second = threading.Thread(
+        name="second-drain",
+        target=lambda: results.append(drain_runner(host, rig.root.runners, _seams(_Start(rig.journal)), "rn_1")),
+    )
+    first.start()
+    assert entered.wait(5)
+    waiting = threading.Event()
+    lock = cast(Any, rig.root.runners)._retirement_locks["rn_1"]
+
+    class ObservedLock:
+        def __enter__(self) -> None:
+            waiting.set()
+            lock.acquire()
+
+        def __exit__(self, *_: object) -> None:
+            lock.release()
+
+    cast(Any, rig.root.runners)._retirement_locks["rn_1"] = ObservedLock()
+    second.start()
+    assert waiting.wait(5)
+    release.set()
+    assert second_entered.wait(5)
+    replacement = cast("RunnerProcess", FakeRunner("rn_1", rig.journal))
+    rig.root.runners.place(LiveRunner(replacement, FakeResume()))
+    second_release.set()
+    first.join(5)
+    second.join(5)
+    assert sorted(results) == [False, True]
+    assert rig.host.runners == (replacement,)
+    assert dropped == ["rn_1"]
+    rig.root.close()
+
+
 def test_an_abandon_closes_the_child_then_the_wiring_once() -> None:
     rig = host_rig()
     rig.place("rn_1", _Drivers(rig.journal, "rn_1"))
@@ -168,6 +235,231 @@ def test_a_set_bound_to_no_parent_scope_opens_no_child() -> None:
     runners = HostRunnerSet[FakeWiring, FakeResume](cast("HostProcess", Borrowed(Journal())))
 
     assert runners.open_runner(built_runner("rn_1")) is None
+
+
+def test_duplicate_boot_batch_is_rejected_before_composition(monkeypatch: pytest.MonkeyPatch) -> None:
+    rig = host_rig()
+    composed: list[str] = []
+    _compose_with(monkeypatch, lambda runner_id: composed.append(runner_id))
+    with pytest.raises(RuntimeError, match="already held"):
+        open_host(
+            cast("HostProcess", rig.host),
+            cast("HostConfig", object()),
+            (built_runner("rn_1"), built_runner("rn_1")),
+        )
+    assert composed == []
+    assert rig.journal.entries == ["close:borrowed-host"]
+    rig.root.close()
+
+
+def test_hosted_app_rejects_duplicate_boot_batch_before_opening(monkeypatch: pytest.MonkeyPatch) -> None:
+    rig = host_rig()
+    composed: list[str] = []
+    _compose_with(monkeypatch, lambda runner_id: composed.append(runner_id))
+    with pytest.raises(RuntimeError, match="already held"):
+        cast(Any, runner_app)._wire_hosted_app(
+            None,
+            rig.host,
+            rig.root,
+            None,
+            opened=(),
+            opened_host=None,
+            host_config=None,
+            source=None,
+            boot=(built_runner("rn_1"), built_runner("rn_1")),
+        )
+    assert composed == []
+    assert rig.host.runners == ()
+    rig.root.close()
+
+
+def test_boot_batch_rejects_foreign_unplaced_reservation_before_composition(monkeypatch: pytest.MonkeyPatch) -> None:
+    rig = host_rig()
+    _compose_fake(rig.journal, monkeypatch)
+    existing, child = rig.root.runners.open_composed(built_runner("rn_2"))
+    composed: list[str] = []
+    _compose_with(monkeypatch, lambda runner_id: composed.append(runner_id))
+    registry = LegacyRegistry()
+    register_host(registry)
+    with pytest.raises(RuntimeError, match=r"rn_2.*already held"):
+        open_host(
+            cast("HostProcess", rig.host),
+            cast("HostConfig", object()),
+            (built_runner("rn_1"), built_runner("rn_2")),
+            registry=registry,
+        )
+    assert composed == []
+    rig.root.runners.close_graph(existing, child)
+    rig.root.close()
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_attached_sets_refuse_duplicate_roster_ids_and_release_on_close(reverse: bool) -> None:
+    rig = host_rig()
+    registry = LegacyRegistry()
+    register_host(registry)
+    other = HostRoot[FakeWiring, FakeResume].open(registry, cast("HostProcess", rig.host), cast("HostConfig", object()))
+    first, second = (other, rig.root) if reverse else (rig.root, other)
+    runner = cast("RunnerProcess", FakeRunner("rn_1", rig.journal))
+    first.runners.place(LiveRunner(runner, FakeResume()))
+    competing = cast("RunnerProcess", FakeRunner("rn_1", rig.journal))
+    child = second.runners.open_runner(built_runner("rn_1"))
+    assert child is not None
+    with pytest.raises(RuntimeError, match="already held"):
+        second.runners.place(LiveRunner(competing, FakeResume(), child=child))
+    second.runners.close_graph(competing, child)
+    assert second.runners.remove("rn_1") is None
+    assert rig.host.runners == (runner,)
+    if reverse:
+        other.close()
+    else:
+        first.runners.close_all()
+    assert rig.host.runners == ()
+    second.runners.place(LiveRunner(cast("RunnerProcess", FakeRunner("rn_1", rig.journal)), FakeResume()))
+    rig.root.close()
+    other.close()
+
+
+def test_attached_sets_atomically_place_competing_ids_and_keep_different_ids() -> None:
+    rig = host_rig()
+    registry = LegacyRegistry()
+    register_host(registry)
+    other = HostRoot[FakeWiring, FakeResume].open(registry, cast("HostProcess", rig.host), cast("HostConfig", object()))
+    barrier = threading.Barrier(2)
+
+    def place(runners: HostRunnerSet[FakeWiring, FakeResume]) -> bool:
+        live = LiveRunner[FakeWiring, FakeResume](cast("RunnerProcess", FakeRunner("rn_1", rig.journal)), FakeResume())
+        barrier.wait()
+        try:
+            runners.place(live)
+        except RuntimeError:
+            return False
+        return True
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(place, (rig.root.runners, other.runners)))
+    assert sorted(outcomes) == [False, True]
+    other.runners.place(LiveRunner(cast("RunnerProcess", FakeRunner("rn_2", rig.journal)), FakeResume()))
+    assert {runner.runner_id for runner in rig.host.runners} == {"rn_1", "rn_2"}
+    other.close()
+    rig.root.close()
+
+
+def test_duplicate_start_closes_only_its_graph_and_cannot_withdraw_the_owner(monkeypatch: pytest.MonkeyPatch) -> None:
+    rig = host_rig()
+    registry = LegacyRegistry()
+    register_host(registry)
+    other = HostRoot[FakeWiring, FakeResume].open(registry, cast("HostProcess", rig.host), cast("HostConfig", object()))
+    rig.place("rn_1")
+    original = rig.host.runners[0]
+    _compose_fake(rig.journal, monkeypatch)
+    _no_startup_steps(monkeypatch)
+    start = _Start(rig.journal)
+    with pytest.raises(RunnerStartFailed, match="already held"):
+        start_runner(built_runner("rn_1"), _seams(start), other.runners)
+    other.runners.abandon("rn_1", _seams(start))
+    assert rig.host.runners == (original,)
+    assert rig.journal.of("rn_1") == []
+    other.close()
+    rig.root.close()
+
+
+def test_opening_reserves_id_before_composition_and_releases_after_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    rig = host_rig()
+    registry = LegacyRegistry()
+    register_host(registry)
+    other = HostRoot[FakeWiring, FakeResume].open(registry, cast("HostProcess", rig.host), cast("HostConfig", object()))
+    entered, release = threading.Event(), threading.Event()
+
+    def fail_after_wait() -> None:
+        entered.set()
+        assert release.wait(5)
+        raise ValueError("composition failed")
+
+    _compose_with(monkeypatch, lambda runner_id: FakeRunner(runner_id, rig.journal), then=fail_after_wait)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        opening = pool.submit(rig.root.runners.open_composed, built_runner("rn_1"))
+        try:
+            assert entered.wait(5)
+            with pytest.raises(RuntimeError, match="already held"):
+                other.runners.open_composed(built_runner("rn_1"))
+        finally:
+            release.set()
+        with pytest.raises(ValueError, match="composition failed"):
+            opening.result()
+    _compose_fake(rig.journal, monkeypatch)
+    graph, child = other.runners.open_composed(built_runner("rn_1"))
+    other.runners.close_graph(graph, child)
+    other.close()
+    rig.root.close()
+
+
+def test_shutdown_retains_id_until_wiring_finishes() -> None:
+    rig = host_rig()
+    registry = LegacyRegistry()
+    register_host(registry)
+    other = HostRoot[FakeWiring, FakeResume].open(registry, cast("HostProcess", rig.host), cast("HostConfig", object()))
+    entered, release = threading.Event(), threading.Event()
+
+    class BlockingWiring(FakeWiring):
+        def close(self) -> None:
+            entered.set()
+            assert release.wait(5)
+
+    runner = cast("RunnerProcess", FakeRunner("rn_1", rig.journal))
+    rig.root.runners.place(LiveRunner(runner, FakeResume(), wired=BlockingWiring("rn_1", rig.journal)))
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        closing = pool.submit(rig.root.runners.close_all)
+        try:
+            assert entered.wait(5)
+            with pytest.raises(RuntimeError, match="already held"):
+                other.runners.open_composed(built_runner("rn_1"))
+        finally:
+            release.set()
+        closing.result()
+    other.runners.place(LiveRunner(cast("RunnerProcess", FakeRunner("rn_1", rig.journal)), FakeResume()))
+    other.close()
+    rig.root.close()
+
+
+def test_boot_claim_is_exclusive_until_failed_wiring_cleanup_finishes() -> None:
+    rig = host_rig()
+    graph = cast("RunnerProcess", FakeRunner("rn_1", rig.journal))
+    wiring_started, resume_wiring = threading.Event(), threading.Event()
+    closing, finish_close = threading.Event(), threading.Event()
+
+    class Wiring(FakeWiring):
+        def close(self) -> None:
+            closing.set()
+            assert finish_close.wait(5)
+
+    class Start:
+        def wire(self, runner: RunnerProcess) -> Wiring:
+            wiring_started.set()
+            assert resume_wiring.wait(5)
+            return Wiring(runner.runner_id, rig.journal)
+
+        def resume(self, runner: RunnerProcess) -> NoReturn:
+            raise ValueError("resume failed")
+
+    start = cast(Any, Start())
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        boot = pool.submit(cast(Any, runner_app)._serve_at_boot, rig.root.runners, start, graph, None)
+        try:
+            assert wiring_started.wait(5)
+            with pytest.raises(RuntimeError, match="already held"):
+                cast(Any, runner_app)._serve_at_boot(rig.root.runners, start, graph, None)
+            resume_wiring.set()
+            assert closing.wait(5)
+            with pytest.raises(RuntimeError, match="already held"):
+                rig.root.runners.open_composed(built_runner("rn_1"))
+        finally:
+            resume_wiring.set()
+            finish_close.set()
+        with pytest.raises(ValueError, match="resume failed"):
+            boot.result()
+    assert not rig.root.runners.claimed("rn_1")
+    rig.root.close()
 
 
 def test_a_child_whose_eager_types_fail_is_closed_and_the_next_attempt_opens_a_new_one() -> None:

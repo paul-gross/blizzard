@@ -5,6 +5,7 @@ over a host, for the tests that start one more runner on it."""
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Mapping, Sequence
 from typing import Any, cast
 
@@ -59,13 +60,16 @@ def open_host(
     publish_bundles: bool = False,
     environ: Mapping[str, str] | None = None,
     trace_exporter: ITraceExporter | None = None,
+    settings: bool = True,
     **host_options: Any,
 ) -> OpenedHost:
     """The host ``host`` declares, opened under the production host root with a child for each of ``runners``, each
     composed under the options a boot would compose it with; a served app over it serves each, and closing the opened
     host closes them, the root and the host. The arguments are :func:`build_host_process`'s."""
     process = composition.build_host_process(host, environ=environ, **host_options)
-    compose = _compose(runners, bundles, selections, publish_bundles, environ, trace_exporter)
+    compose = dataclasses.replace(
+        _compose(runners, bundles, selections, publish_bundles, environ, trace_exporter), settings=settings
+    )
     return open_production_host(process, host, runners, compose=compose)
 
 
