@@ -20,7 +20,7 @@ const RUNNING = boardChunk({
   chunk_id: 'ch_01longnode000000000000000',
   graph_id: 'gr_1',
   status: 'running',
-  laneStatus: { kind: 'running' },
+  laneStatus: 'running',
   current_node_id: 'nd_long',
   current_node_name: LONG_NODE,
   work_refs: [],

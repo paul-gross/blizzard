@@ -10,6 +10,7 @@ import { ChunkArtifactSurvey } from './chunk-artifact-survey';
 import { parseBounceEnvelope, type ParsedBounceEnvelope } from './parse-bounce-envelope';
 import { parseFindingDelta } from './parse-finding-delta';
 import { parseFindingSurvey } from './parse-finding-survey';
+import { openWord } from '../../core/open-vocabulary.domain';
 
 /**
  * One artifact, rendered — the head (key, recency, kind) over a kind-dependent
@@ -75,11 +76,10 @@ export class ChunkArtifactBody {
   /** The commit's short hash; the full hash rides the element's title. */
   protected readonly shortHash = computed(() => shortCommitHash(this.artifact().commit_hash ?? ''));
   protected readonly kindLabel = computed(() => {
-    const kind = this.artifact().kind;
-    return kind.kind === 'unknown' ? kind.raw : kind.kind;
+    return openWord(this.artifact().kind);
   });
-  protected readonly isCommit = computed(() => this.artifact().kind.kind === 'git_commit');
-  protected readonly isAsset = computed(() => this.artifact().kind.kind === 'asset');
+  protected readonly isCommit = computed(() => this.artifact().kind === 'git_commit');
+  protected readonly isAsset = computed(() => this.artifact().kind === 'asset');
 
   /** The asset's content, parsed as a `FindingDelta` — `null` when there is no
    * content to try ({@link structuredCandidate}) or it fails
@@ -115,7 +115,7 @@ export class ChunkArtifactBody {
    * never spend a parse on content they don't render anyway. */
   private readonly structuredCandidate = computed<string | null>(() => {
     const artifact = this.artifact();
-    if (artifact.kind.kind !== 'asset' || this.body() !== 'full') return null;
+    if (artifact.kind !== 'asset' || this.body() !== 'full') return null;
     return artifact.content ?? null;
   });
 }

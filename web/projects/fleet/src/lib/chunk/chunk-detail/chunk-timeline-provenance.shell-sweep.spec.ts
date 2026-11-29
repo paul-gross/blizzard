@@ -36,7 +36,7 @@ const DETAIL: ChunkDetail = chunkDetail({
     chunkUsageView({
       node_id: 'nd_build',
       epoch: 1,
-      kind: { kind: 'spawn' },
+      kind: 'spawn',
       model: 'claude-opus-4-8',
       harness_id: 'claude_code',
       harness_version: '1.2.3',
@@ -51,7 +51,7 @@ const DETAIL: ChunkDetail = chunkDetail({
     chunkUsageView({
       node_id: 'nd_review',
       epoch: 2,
-      kind: { kind: 'spawn' },
+      kind: 'spawn',
       model: 'gpt-5.6',
       harness_id: 'codex',
       harness_version: '4.5.6',

@@ -1,13 +1,20 @@
 import { ChunkStatus, type ChunkCountsView } from '../api/hub';
 import { laneCountInput, laneStatus } from './chunk-lanes.translate';
-import { chunkLane, laneCounts, unknownLane } from './chunk-lanes';
+import { chunkLane, laneCounts, UNKNOWN_LANE, unknownLane } from './chunk-lanes';
+import { openWord } from './open-vocabulary.domain';
 
 describe('chunk lane wire translation', () => {
   it('maps every declared status and preserves unknown raw spelling', () => {
-    for (const status of Object.values(ChunkStatus)) expect(laneStatus(status)).toEqual({ kind: status });
+    for (const status of Object.values(ChunkStatus)) expect(laneStatus(status)).toBe(status);
     expect(laneStatus('Future Status')).toEqual({ kind: 'unknown', raw: 'Future Status' });
     expect(unknownLane([{ status: laneStatus('Future Status') }])?.label).toBe('Future Status');
     expect(chunkLane({ status: laneStatus('Future Status'), terminal: true })).toBe('done');
+  });
+
+  it('seats a future status in the unknown lane, read as its raw word', () => {
+    const status = laneStatus('Future Status');
+    expect(openWord(status)).toBe('Future Status');
+    expect(chunkLane({ status, terminal: false })).toBe(UNKNOWN_LANE);
   });
 
   it('retains backend total and terminal counts', () => {

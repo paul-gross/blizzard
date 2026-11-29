@@ -42,7 +42,7 @@ class TestDeliveryGlancePage {
   readonly now = FIXTURE_NOW;
   readonly list = deliveryList({
     chunks: [deliveryChunk({
-      chunk_id: deliveryId, laneStatus: { kind: 'needs_human' }, bounce_count: 1,
+      chunk_id: deliveryId, laneStatus: 'needs_human', bounce_count: 1,
       latest_bounce: domainBounce({ cause: 'poll-timeout', envelope: '{}', recorded_at: fixtureInstant(-60) }),
     })],
     flows: [], repositories: [], facts: new Map(), workItems: new Map(), projectColors: null, runnerHosts: new Map(), now: FIXTURE_NOW,

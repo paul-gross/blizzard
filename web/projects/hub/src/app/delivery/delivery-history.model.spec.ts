@@ -8,8 +8,8 @@ import { deliveryFlow, deliveryRepository } from './delivery.builders';
 const MIN = 60;
 type FlowFactView = ChunkDetail['flow_record'][number];
 type ChunkFlowPlaceView = ChunkDetail['flow_places'][number];
-type KnownFact = Exclude<FlowFactView['kind']['kind'], 'unknown'>;
-type KnownPlace = Exclude<ChunkFlowPlaceView['state']['kind'], 'unknown'>;
+type KnownFact = Extract<FlowFactView['kind'], string>;
+type KnownPlace = Extract<ChunkFlowPlaceView['state'], string>;
 
 const FLOWS = [deliveryFlow({ flow_id: 'fl_a', repository_id: 'rp_a' }), deliveryFlow({ flow_id: 'fl_b', repository_id: 'rp_b' })];
 const REPOSITORIES = [
@@ -25,15 +25,15 @@ const FORGES: ReadonlyMap<string, string> = new Map([
  * judge it: `landed` lands, the reserved waits wait, an interruption, a cut-off, an escalation, or a supersession
  * judges nothing, any other answer bounces, and a conflict bounces as rework. */
 const JUDGED: Readonly<Record<string, Pick<FlowFactView, 'verdict' | 'wait' | 'rework'>>> = {
-  landed: { verdict: { kind: 'landed' }, wait: false, rework: false },
+  landed: { verdict: 'landed', wait: false, rework: false },
   pending: { verdict: null, wait: true, rework: false },
   'awaiting-merge': { verdict: null, wait: true, rework: false },
   interrupted: { verdict: null, wait: false, rework: false },
   'cut-off': { verdict: null, wait: false, rework: false },
   escalated: { verdict: null, wait: false, rework: false },
   superseded: { verdict: null, wait: false, rework: false },
-  failure: { verdict: { kind: 'bounced' }, wait: false, rework: false },
-  conflict: { verdict: { kind: 'bounced' }, wait: false, rework: true },
+  failure: { verdict: 'bounced', wait: false, rework: false },
+  conflict: { verdict: 'bounced', wait: false, rework: true },
 };
 const judged = (kind: KnownFact, outcome: string | null | undefined): Pick<FlowFactView, 'verdict' | 'wait' | 'rework'> => {
   if (kind !== 'turn-ended') return { verdict: null, wait: false, rework: false };
@@ -48,7 +48,7 @@ const fact = (flowId: string, kind: KnownFact, minutesAgo: number, fields: Parti
   id: ++factId,
   flow_id: flowId,
   chunk_id: 'ch_1',
-  kind: { kind },
+  kind,
   at: fixtureInstant(-minutesAgo * MIN),
   outcome: null,
   revision: null,
@@ -58,7 +58,7 @@ const fact = (flowId: string, kind: KnownFact, minutesAgo: number, fields: Parti
 });
 
 const place = (flowId: string, position: number, state: KnownPlace | 'mystery', fields: Partial<ChunkFlowPlaceView> = {}): ChunkFlowPlaceView =>
-  ({ flow_id: flowId, position, state: state === 'mystery' ? { kind: 'unknown', raw: state } : { kind: state }, in_line: ['next', 'waiting', 'polling'].includes(state), ...fields, branch: 'master', next_poll_at: null, repository_name: null, repository_slug: null, resource: flowId });
+  ({ flow_id: flowId, position, state: state === 'mystery' ? { kind: 'unknown', raw: state } : state, in_line: ['next', 'waiting', 'polling'].includes(state), ...fields, branch: 'master', next_poll_at: null, repository_name: null, repository_slug: null, resource: flowId });
 
 const detail = (fields: Partial<ChunkDetail>): ChunkDetail => chunkDetail({ chunk_id: 'ch_1', history: [], ...fields });
 const texts = (d: ChunkDetail) => deliveryHistory(d, FORGES, FIXTURE_NOW).map((entry) => entry.text);

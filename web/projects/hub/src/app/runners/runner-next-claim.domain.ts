@@ -47,8 +47,3 @@ export interface PrerequisiteStatus {
   readonly chunk_id: string;
   readonly laneStatus: LaneStatus;
 }
-
-/** A lane status as the walk's display words it — the status itself, or the raw word for one this build cannot name. */
-export function laneStatusWord(status: LaneStatus): string {
-  return status.kind === 'unknown' ? status.raw : status.kind;
-}

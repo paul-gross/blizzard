@@ -28,7 +28,7 @@ const seg = (start: string, end: string | null, overrides: Partial<EnvTimelineSe
   epoch: 1,
   escalation: null,
   escalation_open: false,
-  executor: { kind: 'runner' },
+  executor: 'runner',
   exit_choice: null,
   failed: false,
   graph_id: null,
@@ -320,7 +320,7 @@ describe('tracksState', () => {
 
 describe('progressByChunk', () => {
   it('maps each chunk to its graph progress', () => {
-    const progress = [{ nodeId: 'nd_1', name: 'plan', state: { kind: 'passed' as const } }];
+    const progress = [{ nodeId: 'nd_1', name: 'plan', state: 'passed' }] as const;
     const chunks = [{ chunk_id: 'ch_1', graphProgress: progress }];
     expect(progressByChunk(chunks).get('ch_1')).toBe(progress);
   });

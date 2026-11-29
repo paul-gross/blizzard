@@ -28,7 +28,7 @@ export const EveryFact: Story = {
     detail: factsDetail({
       neighborhood: {
         prerequisites: [factsNeighbor()],
-        dependents: [factsNeighbor({ chunk_id: 'ch_01dependent0000000000000000', laneStatus: { kind: 'not_ready' } })],
+        dependents: [factsNeighbor({ chunk_id: 'ch_01dependent0000000000000000', laneStatus: 'not_ready' })],
       },
     }),
   },
@@ -41,10 +41,10 @@ export const NeighborsBlockingAndBlocked: Story = {
     detail: factsDetail({
       neighborhood: {
         prerequisites: [
-          factsNeighbor({ chunk_id: 'ch_01prereqdone000000000000000', laneStatus: { kind: 'done' } }),
-          factsNeighbor({ chunk_id: 'ch_01prereqrunning00000000000', laneStatus: { kind: 'running' } }),
+          factsNeighbor({ chunk_id: 'ch_01prereqdone000000000000000', laneStatus: 'done' }),
+          factsNeighbor({ chunk_id: 'ch_01prereqrunning00000000000', laneStatus: 'running' }),
         ],
-        dependents: [factsNeighbor({ chunk_id: 'ch_01dependent0000000000000000', laneStatus: { kind: 'not_ready' } })],
+        dependents: [factsNeighbor({ chunk_id: 'ch_01dependent0000000000000000', laneStatus: 'not_ready' })],
       },
     }),
   },

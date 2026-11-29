@@ -11,7 +11,7 @@ const REVIEW_FAIL_DETAIL: ChunkArtifactStore = chunkArtifactStore({
   artifacts: [
     commitChunkArtifact({
       key: 'build.widget.1',
-      kind: { kind: 'git_commit' },
+      kind: 'git_commit',
       name: 'widget',
       node_id: 'nd_build',
       node_name: 'build',
@@ -23,7 +23,7 @@ const REVIEW_FAIL_DETAIL: ChunkArtifactStore = chunkArtifactStore({
     }),
     assetChunkArtifact({
       key: 'review.review-findings.2',
-      kind: { kind: 'asset' },
+      kind: 'asset',
       name: 'review-findings',
       node_id: 'nd_review',
       node_name: 'review',
@@ -38,7 +38,7 @@ const NAMED_DETAIL: ChunkArtifactStore = chunkArtifactStore({
   artifacts: [
     commitChunkArtifact({
       key: 'build.widget.1',
-      kind: { kind: 'git_commit' },
+      kind: 'git_commit',
       name: 'widget',
       node_id: 'nd_build',
       node_name: 'build',
@@ -50,7 +50,7 @@ const NAMED_DETAIL: ChunkArtifactStore = chunkArtifactStore({
     }),
     commitChunkArtifact({
       key: 'build.orphan.1',
-      kind: { kind: 'git_commit' },
+      kind: 'git_commit',
       name: 'orphan',
       node_id: 'nd_build',
       node_name: 'build',

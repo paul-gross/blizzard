@@ -1,11 +1,12 @@
+import { openUnknown } from '../../core/open-vocabulary.domain';
 import type { ArtifactView } from '../../api/hub';
 import { openLookup } from '../../core/open-lookup';
 import type { ChunkArtifact } from './artifact.model';
 
 const artifactKind = openLookup<ArtifactView['kind'], ChunkArtifact['kind']>({
-  asset: { kind: 'asset' },
-  git_commit: { kind: 'git_commit' },
-}, (raw) => ({ kind: 'unknown', raw }));
+  asset: 'asset',
+  git_commit: 'git_commit',
+}, openUnknown);
 
 /** Copy the wire fields into the shared domain without mutating the cached response. */
 export function fromArtifactView(wire: ArtifactView): ChunkArtifact {

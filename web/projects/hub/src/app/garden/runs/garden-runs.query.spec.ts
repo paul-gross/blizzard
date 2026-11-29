@@ -49,7 +49,7 @@ describe('injectHubRunRowsQuery', () => {
     const fixture = TestBed.createComponent(TestRunsQueryHost);
     await settle(fixture);
 
-    expect(fixture.componentInstance.list.data()).toMatchObject([{ chunkId: 'ch_1', laneStatus: { kind: 'done' } }]);
+    expect(fixture.componentInstance.list.data()).toMatchObject([{ chunkId: 'ch_1', laneStatus: 'done' }]);
     expect(fixture.componentInstance.sweeps.data()).toEqual([{ scopeSlug: 'blizzard', mintedAt: '2026-01-10T00:00:00Z' }]);
     const calls = stub.forRoute('/api/runs', 'GET');
     expect(calls).toHaveLength(1);

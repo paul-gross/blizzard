@@ -52,14 +52,14 @@ describe('fromChunkSummary', () => {
   it('carries every field the list reads, and the hub\'s own terminal and landed', () => {
     const chunk = fromChunkSummary(wire);
     expect(chunk).toMatchObject({
-      chunk_id: 'ch_1', laneStatus: { kind: 'needs_human' }, terminal: true, landed: true, awaiting_external_merge: true,
+      chunk_id: 'ch_1', laneStatus: 'needs_human', terminal: true, landed: true, awaiting_external_merge: true,
       bounce_count: 3, project_id: 'pj_1', project_name: 'Fleet', completed_at: '2026-07-15T00:00:00Z',
       current_node_id: 'nd_1', current_node_name: 'build', graph_name: 'adv', runner_id: 'rn_1', runner_name: 'r-claude',
     });
     expect(chunk.landed_repos).toEqual([{ commit_hash: landedRepoView().commit_hash, repo: landedRepoView().repo, url: landedRepoView().url }]);
     expect(chunk.open_prs.map((pr) => pr.number)).toEqual([1]);
     expect(chunk.closed_prs.map((pr) => pr.number)).toEqual([2]);
-    expect(chunk.flow_places[0]).toMatchObject({ flow_id: 'fl_a', state: { kind: 'landing' }, in_line: false });
+    expect(chunk.flow_places[0]).toMatchObject({ flow_id: 'fl_a', state: 'landing', in_line: false });
     expect(chunk.latest_bounce).toMatchObject({ cause: 'conflict', rework: true, withdrawn: true });
     expect(chunk.work_refs).toEqual([{ label: workRefView({ ref: '9' }).label, ref: '9', source: workRefView().source, web_url: workRefView().web_url }]);
   });

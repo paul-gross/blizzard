@@ -79,7 +79,7 @@ describe('ChunkDetailPanel', () => {
   it('renders all three columns and their sibling components, mounted at once (AC3)', async () => {
     const fixture = TestBed.createComponent(ChunkDetailPanel);
     fixture.componentRef.setInput('detail', ISSUE_DETAIL);
-    fixture.componentRef.setInput('renderedStatus', ISSUE_DETAIL.status.kind);
+    fixture.componentRef.setInput('renderedStatus', ISSUE_DETAIL.status as string);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
@@ -106,7 +106,7 @@ describe('ChunkDetailPanel', () => {
   it('renders "Node history" exactly once (issue #205)', async () => {
     const fixture = TestBed.createComponent(ChunkDetailPanel);
     fixture.componentRef.setInput('detail', ISSUE_DETAIL);
-    fixture.componentRef.setInput('renderedStatus', ISSUE_DETAIL.status.kind);
+    fixture.componentRef.setInput('renderedStatus', ISSUE_DETAIL.status as string);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
@@ -128,7 +128,7 @@ describe('ChunkDetailPanel', () => {
         check_results: [], transitioned: false,
       }),
     }));
-    fixture.componentRef.setInput('renderedStatus', WAITING_QUESTION_DETAIL.status.kind);
+    fixture.componentRef.setInput('renderedStatus', WAITING_QUESTION_DETAIL.status as string);
     fixture.componentRef.setInput('canAnswer', true);
     fixture.componentRef.setInput('canResolve', true);
     const port = recordingAwaitingHumanActions();
@@ -159,7 +159,7 @@ describe('ChunkDetailPanel', () => {
   it('links the chunk longname to its dedicated page (issue #205)', async () => {
     const fixture = TestBed.createComponent(ChunkDetailPanel);
     fixture.componentRef.setInput('detail', ISSUE_DETAIL);
-    fixture.componentRef.setInput('renderedStatus', ISSUE_DETAIL.status.kind);
+    fixture.componentRef.setInput('renderedStatus', ISSUE_DETAIL.status as string);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
@@ -176,7 +176,7 @@ describe('ChunkDetailPanel', () => {
     };
     const fixture = TestBed.createComponent(ChunkDetailPanel);
     fixture.componentRef.setInput('detail', ISSUE_DETAIL);
-    fixture.componentRef.setInput('renderedStatus', ISSUE_DETAIL.status.kind);
+    fixture.componentRef.setInput('renderedStatus', ISSUE_DETAIL.status as string);
     fixture.componentRef.setInput('workItems', workItems);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
@@ -187,7 +187,7 @@ describe('ChunkDetailPanel', () => {
   it('surfaces the awaiting-human gate for a parked chunk', async () => {
     const fixture = TestBed.createComponent(ChunkDetailPanel);
     fixture.componentRef.setInput('detail', WAITING_QUESTION_DETAIL);
-    fixture.componentRef.setInput('renderedStatus', WAITING_QUESTION_DETAIL.status.kind);
+    fixture.componentRef.setInput('renderedStatus', WAITING_QUESTION_DETAIL.status as string);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
@@ -197,7 +197,7 @@ describe('ChunkDetailPanel', () => {
   it('emits dismiss when the close button is activated, through the header', async () => {
     const fixture = TestBed.createComponent(ChunkDetailPanel);
     fixture.componentRef.setInput('detail', ISSUE_DETAIL);
-    fixture.componentRef.setInput('renderedStatus', ISSUE_DETAIL.status.kind);
+    fixture.componentRef.setInput('renderedStatus', ISSUE_DETAIL.status as string);
     let closed = false;
     fixture.componentInstance.dismiss.subscribe(() => (closed = true));
     await fixture.whenStable();
@@ -210,7 +210,7 @@ describe('ChunkDetailPanel', () => {
   it('fires detach through the control port once the operator confirms in the header', async () => {
     const fixture = TestBed.createComponent(ChunkDetailPanel);
     fixture.componentRef.setInput('detail', ROUTED_DETAIL);
-    fixture.componentRef.setInput('renderedStatus', ROUTED_DETAIL.status.kind);
+    fixture.componentRef.setInput('renderedStatus', ROUTED_DETAIL.status as string);
     const control = chunkControlStub();
     fixture.componentRef.setInput('control', control);
     await fixture.whenStable();
@@ -228,7 +228,7 @@ describe('ChunkDetailPanel', () => {
   it('fires complete through the control port once the operator confirms in the header', async () => {
     const fixture = TestBed.createComponent(ChunkDetailPanel);
     fixture.componentRef.setInput('detail', ROUTED_DETAIL);
-    fixture.componentRef.setInput('renderedStatus', ROUTED_DETAIL.status.kind);
+    fixture.componentRef.setInput('renderedStatus', ROUTED_DETAIL.status as string);
     const control = chunkControlStub();
     fixture.componentRef.setInput('control', control);
     await fixture.whenStable();
@@ -274,7 +274,7 @@ describe('ChunkDetailPanel', () => {
   it('saves an answer from the awaiting-human column through its port', async () => {
     const fixture = TestBed.createComponent(ChunkDetailPanel);
     fixture.componentRef.setInput('detail', WAITING_QUESTION_DETAIL);
-    fixture.componentRef.setInput('renderedStatus', WAITING_QUESTION_DETAIL.status.kind);
+    fixture.componentRef.setInput('renderedStatus', WAITING_QUESTION_DETAIL.status as string);
     fixture.componentRef.setInput('canAnswer', true);
     const port = recordingAwaitingHumanActions();
     fixture.componentRef.setInput('awaitingHumanActions', port.actions);
@@ -300,7 +300,7 @@ describe('ChunkDetailPanel', () => {
   it('surfaces a detach error passed down from the container instead of swallowing it', async () => {
     const fixture = TestBed.createComponent(ChunkDetailPanel);
     fixture.componentRef.setInput('detail', ROUTED_DETAIL);
-    fixture.componentRef.setInput('renderedStatus', ROUTED_DETAIL.status.kind);
+    fixture.componentRef.setInput('renderedStatus', ROUTED_DETAIL.status as string);
     fixture.componentRef.setInput('actionError', 'chunk ch_01routed000000000000000000 has no live route');
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
@@ -311,7 +311,7 @@ describe('ChunkDetailPanel', () => {
   it('surfaces a pause error passed down from the container in the shared notice', async () => {
     const fixture = TestBed.createComponent(ChunkDetailPanel);
     fixture.componentRef.setInput('detail', ROUTED_DETAIL);
-    fixture.componentRef.setInput('renderedStatus', ROUTED_DETAIL.status.kind);
+    fixture.componentRef.setInput('renderedStatus', ROUTED_DETAIL.status as string);
     fixture.componentRef.setInput('actionError', 'chunk ch_01routed000000000000000000 is not pausable (done)');
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
@@ -322,7 +322,7 @@ describe('ChunkDetailPanel', () => {
   it('surfaces a complete error passed down from the container in the shared notice', async () => {
     const fixture = TestBed.createComponent(ChunkDetailPanel);
     fixture.componentRef.setInput('detail', ROUTED_DETAIL);
-    fixture.componentRef.setInput('renderedStatus', ROUTED_DETAIL.status.kind);
+    fixture.componentRef.setInput('renderedStatus', ROUTED_DETAIL.status as string);
     fixture.componentRef.setInput('actionError', 'unknown chunk ch_01routed000000000000000000');
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;

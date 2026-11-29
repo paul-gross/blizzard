@@ -5,7 +5,7 @@ import { parseSelectedKey, stepArtifacts } from './chunk-node-history.model';
 function artifact(overrides: Partial<ChunkArtifact>): ChunkArtifact {
   return assetChunkArtifact({
     key: 'k',
-    kind: { kind: 'asset' },
+    kind: 'asset',
     name: 'n',
     node_id: 'nd_build',
     node_name: 'build',

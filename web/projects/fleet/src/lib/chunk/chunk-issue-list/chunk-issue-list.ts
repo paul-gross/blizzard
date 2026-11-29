@@ -12,6 +12,7 @@ import type { Tone } from '../../kit/tone';
 import { injectRunnerHostNames, runnerDisplayName } from '../../core/runner-display-name';
 import { AppLink } from '../../core/app-scope';
 import { openLookup } from '../../core/open-lookup';
+import { openWord } from '../../core/open-vocabulary.domain';
 
 /** A stated priority's badge tone — advice for the triaging human, never
  * a queue position, so it borrows the shared urgency ladder rather than inventing one. A
@@ -114,12 +115,11 @@ export class ChunkIssueList {
 
   /** A stated priority's badge tone, or `null` when the item states none. */
   protected priorityTone(item: WorkItemEntry): Tone | null {
-    return item.stated_priority ? PRIORITY_TONE(item.stated_priority.kind) : null;
+    return item.stated_priority ? PRIORITY_TONE(openWord(item.stated_priority)) : null;
   }
 
   protected priorityLabel(item: WorkItemEntry): string {
-    const priority = item.stated_priority;
-    return priority?.kind === 'unknown' ? priority.raw : priority?.kind ?? '';
+    return item.stated_priority ? openWord(item.stated_priority) : '';
   }
 
   /** A `user`-authored item's legible name — the resolved login, falling back to the

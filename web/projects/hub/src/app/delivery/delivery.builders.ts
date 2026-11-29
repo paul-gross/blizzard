@@ -10,7 +10,7 @@ import type { DeliveryChunk, DeliveryFlow, DeliveryFlowFact, DeliveryRepository,
 export function deliveryChunk(overrides: Partial<DeliveryChunk> = {}): DeliveryChunk {
   return {
     chunk_id: 'ch_01',
-    laneStatus: { kind: 'running' },
+    laneStatus: 'running',
     terminal: false,
     landed: false,
     landed_repos: [],
@@ -49,7 +49,7 @@ export function deliveryFlowFact(overrides: Partial<DeliveryFlowFact> = {}): Del
     chunk_id: 'ch_01',
     flow_id: 'fl_a',
     id: 1,
-    kind: { kind: 'submitted' },
+    kind: 'submitted',
     outcome: null,
     revision: null,
     rework: false,

@@ -10,7 +10,7 @@ const DELIVERED_RUN = gardenRunRow({
   scopeSlug: 'blizzard',
   mode: 'full',
   mintedAt: '2026-01-10T00:00:00Z',
-  laneStatus: { kind: 'done' },
+  laneStatus: 'done',
   delivered: [
     gardenDeliveredSet({ addedCount: 1, observedCount: 11, goneCount: 0 }),
     gardenDeliveredSet({ addedCount: 0, observedCount: 0, goneCount: 2 }),
@@ -23,7 +23,7 @@ const ESCALATED_RUN = gardenRunRow({
   scopeSlug: 'web',
   mode: 'delta',
   mintedAt: '2026-01-11T00:00:00Z',
-  laneStatus: { kind: 'needs_human' },
+  laneStatus: 'needs_human',
   escalation: gardenRunEscalation({ takeoverCommand: 'blizzard hub chunk takeover ch_2' }),
 });
 
@@ -46,7 +46,7 @@ describe('runListRows', () => {
         scopeSlug: 'blizzard',
         mode: 'full',
         mintedAt: '2026-01-10T00:00:00Z',
-        laneStatus: { kind: 'done' },
+        laneStatus: 'done',
         escalated: false,
         counts: { added: 1, observed: 11, gone: 2 },
       },
@@ -56,7 +56,7 @@ describe('runListRows', () => {
         scopeSlug: 'web',
         mode: 'delta',
         mintedAt: '2026-01-11T00:00:00Z',
-        laneStatus: { kind: 'needs_human' },
+        laneStatus: 'needs_human',
         escalated: true,
         counts: null,
       },

@@ -13,7 +13,7 @@ describe('projectChunkDetail', () => {
     });
     const projected = projectChunkDetail(wire);
     expect(projected.status).toEqual({ kind: 'unknown', raw: 'future' });
-    expect(projected.neighborhood.prerequisites[0].laneStatus).toEqual({ kind: 'paused' });
+    expect(projected.neighborhood.prerequisites[0].laneStatus).toEqual('paused');
     expect(projected.neighborhood.dependents[0].laneStatus).toBeNull();
     expect(wire).not.toHaveProperty('laneStatus');
     expect(wire.neighborhood.prerequisites[0]).not.toHaveProperty('laneStatus');
@@ -25,7 +25,7 @@ describe('projectChunkDetail', () => {
     const projected = projectChunkDetail(wire);
     expect(projected.artifacts).not.toBe(wire.artifacts);
     expect(projected.artifacts[0]).not.toBe(wire.artifacts[0]);
-    expect(projected.artifacts).toEqual([{ ...artifact, kind: { kind: 'asset' } }]);
+    expect(projected.artifacts).toEqual([{ ...artifact, kind: 'asset' }]);
     expect(projectChunkDetail(chunkDetail({ artifacts: [] })).artifacts).toEqual([]);
   });
   it('copies history and projects transcript history and current-step facts', () => {

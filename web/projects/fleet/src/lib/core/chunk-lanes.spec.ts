@@ -5,19 +5,19 @@ const NEWER_STATUS = 'newer-status';
 
 describe('chunkLane', () => {
   it('sits a chunk the hub flags terminal in DONE, whatever its status', () => {
-    expect(chunkLane({ status: { kind: 'paused' }, terminal: true })).toBe('done');
+    expect(chunkLane({ status: 'paused', terminal: true })).toBe('done');
   });
 
   it('falls back to the status’s lane when the summary omits terminal', () => {
-    expect(chunkLane({ status: { kind: 'running' }, terminal: false })).toBe('running');
-    expect(chunkLane({ status: { kind: 'stopped' }, terminal: true })).toBe('done');
-    expect(chunkLane({ status: { kind: 'done' }, terminal: true })).toBe('done');
-    expect(chunkLane({ status: { kind: 'stopped' } })).toBe('done');
-    expect(chunkLane({ status: { kind: 'done' } })).toBe('done');
+    expect(chunkLane({ status: 'running', terminal: false })).toBe('running');
+    expect(chunkLane({ status: 'stopped', terminal: true })).toBe('done');
+    expect(chunkLane({ status: 'done', terminal: true })).toBe('done');
+    expect(chunkLane({ status: 'stopped' })).toBe('done');
+    expect(chunkLane({ status: 'done' })).toBe('done');
   });
 
   it('keeps a live status out of DONE when the hub says it is not terminal', () => {
-    expect(chunkLane({ status: { kind: 'needs_human' }, terminal: false })).toBe('needs');
+    expect(chunkLane({ status: 'needs_human', terminal: false })).toBe('needs');
   });
 
   it('sits a chunk with a status this build does not know in the unknown lane', () => {
@@ -28,11 +28,11 @@ describe('chunkLane', () => {
 
 describe('unknownLane', () => {
   it('is absent while every chunk carries a status this build knows', () => {
-    expect(unknownLane([{ status: { kind: 'running' }, terminal: false }, { status: { kind: 'ready' }, terminal: false }])).toBeNull();
+    expect(unknownLane([{ status: 'running', terminal: false }, { status: 'ready', terminal: false }])).toBeNull();
   });
 
   it('heads the lane with each raw status a chunk carries, once each', () => {
-    const lane = unknownLane([{ status: { kind: 'unknown', raw: NEWER_STATUS }, terminal: false }, { status: { kind: 'running' }, terminal: false }, { status: { kind: 'unknown', raw: NEWER_STATUS }, terminal: false }, { status: { kind: 'unknown', raw: 'other-newer-status' }, terminal: false }]);
+    const lane = unknownLane([{ status: { kind: 'unknown', raw: NEWER_STATUS }, terminal: false }, { status: 'running', terminal: false }, { status: { kind: 'unknown', raw: NEWER_STATUS }, terminal: false }, { status: { kind: 'unknown', raw: 'other-newer-status' }, terminal: false }]);
     expect(lane).toEqual({ key: UNKNOWN_LANE, label: 'newer-status · other-newer-status', headerLabel: 'newer-status · other-newer-status' });
   });
 

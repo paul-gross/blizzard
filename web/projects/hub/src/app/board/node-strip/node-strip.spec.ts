@@ -3,11 +3,11 @@ import { TestBed } from '@angular/core/testing';
 
 import { settle } from 'fleet/testing';
 import { NodeStrip } from './node-strip';
-import type { NodeBlock } from './node-strip.model';
+import type { BlockState, NodeBlock } from './node-strip.model';
 
 /** `n` nodes, each in the state `states` names at its index, else unvisited. */
-const progress = (n: number, states: readonly NodeBlock['state']['kind'][] = []): NodeBlock[] =>
-  Array.from({ length: n }, (_, i) => ({ nodeId: `nd_n${i}`, name: `n${i}`, state: states[i] === 'unknown' ? { kind: 'unknown', raw: 'unknown' } : { kind: states[i] ?? 'unvisited' } }));
+const progress = (n: number, states: readonly BlockState[] = []): NodeBlock[] =>
+  Array.from({ length: n }, (_, i) => ({ nodeId: `nd_n${i}`, name: `n${i}`, state: states[i] === 'unknown' ? { kind: 'unknown', raw: 'unknown' } : states[i] ?? 'unvisited' }));
 
 describe('NodeStrip', () => {
   beforeEach(() => TestBed.configureTestingModule({ imports: [NodeStrip], providers: [provideZonelessChangeDetection()] }));

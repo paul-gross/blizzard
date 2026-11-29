@@ -64,7 +64,7 @@ function surveyContent(): string {
 function artifact(content: string): ChunkArtifact {
   return assetChunkArtifact({
     key: 'reconcile.finding-set.1',
-    kind: { kind: 'asset' },
+    kind: 'asset',
     name: 'finding-set',
     node_id: 'nd_reconcile',
     node_name: 'reconcile',

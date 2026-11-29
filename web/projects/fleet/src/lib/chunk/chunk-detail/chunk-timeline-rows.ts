@@ -1,3 +1,4 @@
+import { openWord } from '../../core/open-vocabulary.domain';
 import type { ChunkDetail } from '../chunk-page/chunk-detail.model';
 import type { KnownLaneStatus } from '../../core/chunk-lanes';
 import { openLookup } from '../../core/open-lookup';
@@ -142,9 +143,9 @@ export function deriveHistoryRows(detail: TimelineDetail, now: Date): readonly H
     }));
   // Cross-graph migration steps — the chunk left `from_graph/from_node`
   // and re-queued at `to_graph/landed_node`, woven into the same timeline by time.
-  const migrations: HistoryRow[] = (detail.migrations ?? []).filter((m) => m.source?.kind !== 'restart').map((m) => ({
+  const migrations: HistoryRow[] = (detail.migrations ?? []).filter((m) => m.source !== 'restart').map((m) => ({
     kind: 'migration' as const,
-    key: m.source?.kind === 'authored-edge' && m.from_node_id !== null ? nodeStepKey(m.from_node_id, m.epoch) : null,
+    key: m.source === 'authored-edge' && m.from_node_id !== null ? nodeStepKey(m.from_node_id, m.epoch) : null,
     epoch: m.epoch,
     nodeId: m.from_node_id,
     nodeName: m.from_node_name ?? m.from_node_id ?? '·',
@@ -256,7 +257,7 @@ export function deriveMultiGraph(rows: readonly HistoryRow[]): boolean {
  * already used, and that reuse is not this lag window.
  */
 export function deriveActiveRow(detail: TimelineDetail): ActiveRow | null {
-  const verb = ACTIVE_VERBS(detail.status.kind);
+  const verb = ACTIVE_VERBS(openWord(detail.status));
   if (!verb || !detail.current_node_id) return null;
   const laggingBehind = (detail.history ?? []).some(
     (t) => t.epoch === detail.latest_epoch && t.to_node_id === detail.current_node_id,
@@ -295,6 +296,6 @@ export function usageForStep(detail: TimelineDetail, row: HistoryRow): StepUsage
     cost_partial: rows.some((u) => u.cost_partial === true),
     estimated_cost_usd: estimatedRows.length > 0 ? estimatedRows.reduce((sum, amount) => sum + amount, 0) : null,
     harnessId: stamped?.harness_id ?? null,
-    runnerId: (rows.find((u) => u.kind.kind === 'spawn' && u.runner_id) ?? rows.find((u) => u.runner_id))?.runner_id ?? null,
+    runnerId: (rows.find((u) => u.kind === 'spawn' && u.runner_id) ?? rows.find((u) => u.runner_id))?.runner_id ?? null,
   };
 }

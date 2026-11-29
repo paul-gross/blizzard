@@ -1,3 +1,4 @@
+import { openUnknown } from '../../core/open-vocabulary.domain';
 import type { WorkItemsView } from '../../api/hub';
 import type { WorkItem, WorkItemPriority } from '../chunk-detail/work-item.model';
 
@@ -6,9 +7,9 @@ function priority(raw: string): WorkItemPriority {
     case 'low':
     case 'normal':
     case 'high':
-      return { kind: raw };
+      return raw;
     default:
-      return { kind: 'unknown', raw };
+      return openUnknown(raw);
   }
 }
 

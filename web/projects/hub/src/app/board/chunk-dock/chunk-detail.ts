@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, input, output, si
 
 import { type WorkItemsState } from 'fleet/chunk-detail';
 import { type ChunkDetailAggregate, injectHubChunkDetailQuery, injectHubChunkWorkItemsQuery } from 'fleet/chunk-page';
-import { injectRunnerHostNames, injectPendingMutationVariables, asyncState } from 'fleet/core';
+import { asyncState, injectPendingMutationVariables, injectRunnerHostNames, openWord } from 'fleet/core';
 import { KitAsyncState, type KitAsyncStateValue } from 'fleet/kit';
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { injectProjectDomainsQuery } from '../../core/projects.query';
@@ -82,7 +82,7 @@ export class ChunkDetail {
   /** The chunk's rendered status — {@link overrideStatus} while it names one, else the
    * real `detail.status` (`bzh:frontend-pending-override`). */
   protected renderedStatus(detail: ChunkDetailAggregate): string {
-    return this.overrideStatus() ?? (detail.status.kind === 'unknown' ? detail.status.raw : detail.status.kind);
+    return this.overrideStatus() ?? openWord(detail.status);
   }
 
   /** The open chunk's last operator-action failure, or `null`. */

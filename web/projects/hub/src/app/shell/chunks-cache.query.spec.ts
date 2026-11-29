@@ -38,8 +38,8 @@ describe('shared chunks cache', () => {
       const fixture = TestBed.createComponent(TestSharedChunksQueryHost);
       await settle(fixture);
 
-      expect(fixture.componentInstance.board.data()?.chunks[0]).toMatchObject({ chunk_id: 'ch_held', laneStatus: { kind: 'ready' } });
-      expect(fixture.componentInstance.delivery.data()?.[0]).toMatchObject({ chunk_id: 'ch_held', runner_id: 'rn_1', laneStatus: { kind: 'ready' } });
+      expect(fixture.componentInstance.board.data()?.chunks[0]).toMatchObject({ chunk_id: 'ch_held', laneStatus: 'ready' });
+      expect(fixture.componentInstance.delivery.data()?.[0]).toMatchObject({ chunk_id: 'ch_held', runner_id: 'rn_1', laneStatus: 'ready' });
       expect(fixture.componentInstance.claims.data()?.[0]).toMatchObject({ chunk_id: 'ch_held', runner_id: 'rn_1', workspace_id: 'ws_1', environment_count: 2 });
       expect(TestBed.inject(QueryClient).getQueryData<BoardChunksRead>(boardChunksReadOptions(null).queryKey)?.chunks[0]).toEqual(row);
       expect(stub.forRoute('/api/chunks', 'GET')).toHaveLength(1);

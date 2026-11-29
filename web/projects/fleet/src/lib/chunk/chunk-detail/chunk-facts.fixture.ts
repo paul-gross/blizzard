@@ -2,7 +2,7 @@ import type { FactsDetail, FactsNeighbor } from './chunk-facts';
 
 /** Presentation inputs, independent of the generated response and its projection. */
 export function factsNeighbor(overrides: Partial<FactsNeighbor> = {}): FactsNeighbor {
-  return { chunk_id: 'ch_01neighbor00000000000000000', laneStatus: { kind: 'done' }, ...overrides };
+  return { chunk_id: 'ch_01neighbor00000000000000000', laneStatus: 'done', ...overrides };
 }
 
 export function factsDetail(overrides: Partial<FactsDetail> = {}): FactsDetail {

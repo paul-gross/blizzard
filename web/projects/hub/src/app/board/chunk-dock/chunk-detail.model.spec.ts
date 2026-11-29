@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 import { openDetail, openWorkItems, pendingStatusOverride } from './chunk-detail.model';
 
-type ChunkStatus = Exclude<ChunkDetailAggregate['status']['kind'], 'unknown'>;
+type ChunkStatus = Extract<ChunkDetailAggregate['status'], string>;
 const detail = (status: ChunkStatus, chunkId = 'ch_a', statusIfPaused?: ChunkStatus) =>
-  ({ chunk_id: chunkId, status: { kind: status }, status_if_paused: statusIfPaused ? { kind: statusIfPaused } : null });
+  ({ chunk_id: chunkId, status: status, status_if_paused: statusIfPaused ?? null });
 
 const STATUSES: readonly ChunkStatus[] = [
   'not_ready',

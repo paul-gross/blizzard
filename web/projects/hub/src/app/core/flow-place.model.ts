@@ -1,5 +1,5 @@
 import { type ChunkDetailAggregate } from 'fleet/chunk-page';
-import { openLookup } from 'fleet/core';
+import { openLookup, openWord, type Unknown } from 'fleet/core';
 import { type Tone } from 'fleet/kit';
 
 /** How a place's state reads, and the tone it is drawn in. A state this build does not know reads raw, in the idle
@@ -9,7 +9,7 @@ interface PlaceStateLook {
   readonly tone: Tone;
 }
 
-type KnownFlowState = Exclude<ChunkDetailAggregate['flow_places'][number]['state']['kind'], 'unknown'>;
+type KnownFlowState = Exclude<ChunkDetailAggregate['flow_places'][number]['state'], Unknown>;
 const PLACE_STATES = openLookup<KnownFlowState, PlaceStateLook>(
   {
     landing: { label: 'landing', tone: 'running' },
@@ -72,7 +72,7 @@ export interface FlowPlaceLine {
 type BoardFlowPlace = ChunkDetailAggregate['flow_places'][number];
 
 function placeState(place: BoardFlowPlace): string {
-  return place.state.kind === 'unknown' ? place.state.raw : place.state.kind;
+  return openWord(place.state);
 }
 
 export function placeText(place: BoardFlowPlace): string {

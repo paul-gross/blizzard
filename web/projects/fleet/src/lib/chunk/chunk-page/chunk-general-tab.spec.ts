@@ -141,7 +141,7 @@ describe('ChunkGeneralTab', () => {
     const fixture = TestBed.createComponent(ChunkGeneralTab);
     fixture.componentRef.setInput('detail', {
       ...DETAIL,
-      neighborhood: { prerequisites: [{ chunk_id: 'ch_01prereq00000000000000000', satisfied: true, status: 'done', laneStatus: { kind: 'done' } }], dependents: [] },
+      neighborhood: { prerequisites: [{ chunk_id: 'ch_01prereq00000000000000000', satisfied: true, status: 'done', laneStatus: 'done' }], dependents: [] },
     });
     fixture.componentRef.setInput('chunkLinkBase', ['/runner', 'chunk']);
     await fixture.whenStable();
@@ -224,7 +224,7 @@ describe('ChunkGeneralTab', () => {
   it('emits pickStep when a row in the node-history summary is activated', async () => {
     const withHistory: ChunkDetail = {
       ...DETAIL,
-      status: { kind: 'running' },
+      status: 'running',
       history: [
         transitionView({
           choice_name: 'pass',

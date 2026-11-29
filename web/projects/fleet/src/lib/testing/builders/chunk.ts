@@ -61,7 +61,7 @@ export function domainBounce(overrides: Partial<ChunkDetail['bounces'][number]> 
 }
 
 export function domainUsage(overrides: Partial<ChunkUsage> = {}): ChunkUsage {
-  return { node_id: 'nd_build', epoch: 1, kind: { kind: 'spawn' }, model: 'claude-sonnet-5-5', input_tokens: 12_000, output_tokens: 4_800,
+  return { node_id: 'nd_build', epoch: 1, kind: 'spawn', model: 'claude-sonnet-5-5', input_tokens: 12_000, output_tokens: 4_800,
     cache_read_tokens: 310_000, cache_create_tokens: 24_000, cost_usd: 0.86, cost_partial: false, estimated_cost_usd: null,
     harness_id: null, harness_version: null, runner_id: null, ...overrides };
 }
@@ -90,11 +90,11 @@ export function domainDecision(overrides: Partial<ChunkDecision> = {}): ChunkDec
 }
 
 /** A complete detail aggregate for presentation fixtures. Derived fields follow the supplied facts. */
-export function domainChunkDetail(overrides: Partial<Omit<ChunkDetail, 'status'>> & { status?: ChunkDetail['status'] | ChunkDetail['status']['kind']; questions?: ChunkQuestion[]; decision?: ChunkDecision | null } = {}): ChunkDetail {
+export function domainChunkDetail(overrides: Partial<Omit<ChunkDetail, 'status'>> & { status?: ChunkDetail['status']; questions?: ChunkQuestion[]; decision?: ChunkDecision | null } = {}): ChunkDetail {
   const { questions = [], decision = null, status, ...fields } = overrides;
   const base: ChunkDetail = {
     chunk_id: 'ch_fixture', graph_id: 'gr_build', graph_name: 'build', graph_created_at: null, graph_editable: false,
-    status: { kind: 'running' }, status_if_paused: null, terminal: false, current_node_id: 'nd_build', current_node_name: 'build',
+    status: 'running', status_if_paused: null, terminal: false, current_node_id: 'nd_build', current_node_name: 'build',
     current_node_terminal: false, latest_epoch: 1, artifacts: [], awaiting_external_merge: false, blocked: null, bounces: [],
     closed_prs: [], completable: false, cost: domainUsageTotal(), default_effort: null,
     default_harnesses: [], default_model: [], deletable: false, delete_refusal: null, escalation: null, flow_places: [],
@@ -105,7 +105,7 @@ export function domainChunkDetail(overrides: Partial<Omit<ChunkDetail, 'status'>
     awaitingHuman: awaitingHuman({ chunk_id: 'ch_fixture', terminal: false, questions: [], decision: null }),
     transcriptContext: { history: [], current: { nodeId: 'nd_build', nodeName: 'build', epoch: 1, terminal: false } },
   };
-  const detail = { ...base, ...fields, status: typeof status === 'string' ? (status === 'unknown' ? { kind: 'unknown' as const, raw: status } : { kind: status }) : status ?? base.status };
+  const detail = { ...base, ...fields, status: status ?? base.status };
   return { ...detail,
     awaitingHuman: overrides.awaitingHuman ?? awaitingHuman({ chunk_id: detail.chunk_id, terminal: detail.terminal,
       questions, decision }),

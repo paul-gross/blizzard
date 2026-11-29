@@ -22,8 +22,8 @@ describe('hasDelivery', () => {
   });
 
   it('holds for a parked wait with nothing opened yet, and not for another pending kind', () => {
-    expect(hasDelivery({ ...empty, pending: pending({ kind: 'awaiting-merge' }) })).toBe(true);
-    expect(hasDelivery({ ...empty, pending: pending({ kind: 'pending' }) })).toBe(false);
+    expect(hasDelivery({ ...empty, pending: pending('awaiting-merge') })).toBe(true);
+    expect(hasDelivery({ ...empty, pending: pending('pending') })).toBe(false);
     expect(hasDelivery({ ...empty, pending: pending({ kind: 'unknown', raw: 'future-kind' }) })).toBe(false);
   });
 });

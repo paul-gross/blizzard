@@ -12,7 +12,7 @@ import { fixtureInstant } from './clock';
 /** An asset whose content is plain text. */
 export function assetChunkArtifact(overrides: Partial<ChunkArtifact> = {}): ChunkArtifact {
   return {
-    kind: { kind: 'asset' },
+    kind: 'asset',
     key: 'plan',
     name: 'plan',
     epoch: 1,
@@ -32,7 +32,7 @@ export function assetChunkArtifact(overrides: Partial<ChunkArtifact> = {}): Chun
 /** A `git_commit` artifact with its repository, commit hash, and branch. */
 export function commitChunkArtifact(overrides: Partial<ChunkArtifact> = {}): ChunkArtifact {
   return {
-    kind: { kind: 'git_commit' },
+    kind: 'git_commit',
     key: 'commit:blizzard',
     name: 'commit',
     epoch: 1,

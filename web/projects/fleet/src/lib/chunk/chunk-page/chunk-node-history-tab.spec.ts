@@ -39,7 +39,7 @@ const STEP_ARTIFACT: ChunkArtifact = assetChunkArtifact({
   node_name: 'build',
   epoch: 1,
   name: 'plan',
-  kind: { kind: 'asset' },
+  kind: 'asset',
   content: 'the plan',
   recorded_at: '2026-08-09T00:00:00.000Z',
 });

@@ -9,7 +9,7 @@ describe('ChunkDelivery', () => {
     const fixture = TestBed.createComponent(ChunkDelivery);
     const pr = prView();
     fixture.componentRef.setInput('detail', chunkDetail({
-      pending: { node_name: 'park', next_poll_at: '2026-10-30T12:05:00Z', kind: { kind: 'awaiting-merge' }, since: '2026-10-30T12:00:00Z' },
+      pending: { node_name: 'park', next_poll_at: '2026-10-30T12:05:00Z', kind: 'awaiting-merge', since: '2026-10-30T12:00:00Z' },
       open_prs: [pr],
     }));
     await fixture.whenStable();
@@ -31,7 +31,7 @@ describe('ChunkDelivery', () => {
     expect(el.querySelector('[data-testid="delivery-park-wait"]')).toBeNull();
     expect(el.querySelector('[data-testid="delivery-merge-wait"]')).not.toBeNull();
     fixture.componentRef.setInput('detail', chunkDetail({
-      pending: { node_name: 'park', next_poll_at: '2026-10-30T12:05:00Z', kind: { kind: 'awaiting-merge' }, since: null },
+      pending: { node_name: 'park', next_poll_at: '2026-10-30T12:05:00Z', kind: 'awaiting-merge', since: null },
     }));
     await fixture.whenStable();
     expect(el.querySelector('[data-testid="delivery-park-wait"]')?.textContent?.trim()).toBe('Awaiting merge');

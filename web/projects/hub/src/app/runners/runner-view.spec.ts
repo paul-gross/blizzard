@@ -189,7 +189,7 @@ describe('RunnerPanelView', () => {
     const el = await render(
       [
         row('rn_full', {
-          claims: [{ chunkId: 'ch_01', shortId: 'C-01', node: 'build', status: { kind: 'running' as const } }],
+          claims: [{ chunkId: 'ch_01', shortId: 'C-01', node: 'build', status: 'running' }],
           served: ['Blizzard'],
           env_capacity: 4,
           used: 2,

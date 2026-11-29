@@ -31,7 +31,7 @@ export function gardenRunRow(overrides: Pick<RunRow, 'chunkId'> & Partial<RunRow
     scopeSlug: 'blizzard',
     mode: 'full',
     mintedAt: fixtureInstant(-24 * 3600),
-    laneStatus: { kind: 'done' },
+    laneStatus: 'done',
     escalation: null,
     delivered: [],
     ...overrides,

@@ -24,7 +24,7 @@ export class ChunkDelivery {
   readonly detail = input.required<Pick<ChunkDetail, 'open_prs' | 'closed_prs' | 'landed_repos' | 'pending' | 'awaiting_external_merge'>>();
 
   /** Whether the chunk is parked on its change's merge; a pending kind this build does not know is not. */
-  protected readonly parkWait = computed(() => this.detail().pending?.kind.kind === 'awaiting-merge');
+  protected readonly parkWait = computed(() => this.detail().pending?.kind === 'awaiting-merge');
 
   /** One row per repo, in order of first appearance across open PRs, closed PRs, then landed repos. */
   protected readonly rows = computed<readonly DeliveryRow[]>(() => {

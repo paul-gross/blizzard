@@ -1,3 +1,4 @@
+import type { Open } from '../../core/open-vocabulary.domain';
 import type { LaneStatus } from '../../core/chunk-lanes';
 import type { TranscriptContext } from '../../transcripts/transcript-turn';
 import type { AwaitingHuman } from '../awaiting-human/awaiting-human.domain';
@@ -5,12 +6,12 @@ import type { ChunkArtifact } from '../chunk-detail/artifact.model';
 import type { ChunkEscalationState } from '../chunk-detail/escalation.model';
 
 export type ChunkStatus = LaneStatus;
-export type MigrationSource = { kind: 'authored-edge' | 'intent' | 'follow-latest' | 'restart' } | { kind: 'unknown'; raw: string };
-export type MigrationMode = { kind: 'auto' | 'forced' } | { kind: 'unknown'; raw: string };
-export type UsageKind = { kind: 'spawn' | 'resume' | 'judge' } | { kind: 'unknown'; raw: string };
-export type FlowState = { kind: 'landing' | 'next' | 'waiting' | 'polling' | 'awaiting-merge' | 'passed-over' } | { kind: 'unknown'; raw: string };
-export type FlowFactKind = { kind: 'submitted' | 'turn-started' | 'turn-ended' | 'landed' | 'withdrawn' } | { kind: 'unknown'; raw: string };
-export type FlowVerdict = { kind: 'landed' | 'bounced' } | { kind: 'unknown'; raw: string };
+export type MigrationSource = Open<'authored-edge' | 'intent' | 'follow-latest' | 'restart'>;
+export type MigrationMode = Open<'auto' | 'forced'>;
+export type UsageKind = Open<'spawn' | 'resume' | 'judge'>;
+export type FlowState = Open<'landing' | 'next' | 'waiting' | 'polling' | 'awaiting-merge' | 'passed-over'>;
+export type FlowFactKind = Open<'submitted' | 'turn-started' | 'turn-ended' | 'landed' | 'withdrawn'>;
+export type FlowVerdict = Open<'landed' | 'bounced'>;
 
 export interface ChunkTransition {
   choice_name: string | null; epoch: number; from_node_id: string | null; from_node_name: string | null;
@@ -45,8 +46,8 @@ export interface ChunkLandedRepo { commit_hash: string; repo: string; url: strin
 export interface ChunkRoute { environment_ids: string[]; runner_id: string; runner_name: string | null; workspace_id: string; }
 export interface ChunkWorkRef { label: string | null; ref: string; source: string; web_url: string | null; }
 export interface ChunkPause { by: string; set_at: string; }
-export type ChunkWaitKind = { kind: 'pending' | 'awaiting-merge' } | { kind: 'unknown'; raw: string };
-export type ChunkDeleteRefusal = { kind: 'status' | 'dependents' } | { kind: 'unknown'; raw: string };
+export type ChunkWaitKind = Open<'pending' | 'awaiting-merge'>;
+export type ChunkDeleteRefusal = Open<'status' | 'dependents'>;
 export interface ChunkPending { kind: ChunkWaitKind; next_poll_at: string; node_name: string; since: string | null; }
 export interface ChunkNeighbor { chunk_id: string; satisfied: boolean; laneStatus: LaneStatus | null; }
 export interface ChunkMigration {

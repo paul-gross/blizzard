@@ -137,9 +137,9 @@ export function fromGlanceConnection(value: string): GlanceConnection {
     case 'never_connected':
     case 'online':
     case 'offline':
-      return { kind: value };
+      return value;
     default:
-      return { kind: 'unknown', raw: value };
+      return openUnknown(value);
   }
 }
 

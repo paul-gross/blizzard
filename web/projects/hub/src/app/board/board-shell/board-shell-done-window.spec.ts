@@ -17,7 +17,7 @@ describe('BoardShell DONE window', () => {
       terminal: true,
       chunk_id: `ch_01done${suffix}`,
       graph_id: 'gr_1',
-      status: 'done', laneStatus: { kind: 'done' },
+      status: 'done', laneStatus: 'done',
       current_node_id: 'done',
     });
 

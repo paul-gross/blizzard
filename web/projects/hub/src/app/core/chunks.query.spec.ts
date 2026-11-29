@@ -68,7 +68,7 @@ describe('injectDomainBoardChunksQuery', () => {
     });
     const fixture = mount();
     await settle(fixture);
-    expect(fixture.componentInstance.query.data()?.chunks[0].laneStatus).toEqual({ kind: 'ready' });
+    expect(fixture.componentInstance.query.data()?.chunks[0].laneStatus).toEqual('ready');
     const client = TestBed.inject(QueryClient);
     const cached = client.getQueryData<BoardChunksRead>(boardChunksReadOptions(null).queryKey);
     expect(cached?.chunks[0]).not.toHaveProperty('laneStatus');
@@ -114,7 +114,7 @@ describe('injectDomainBoardChunksQuery', () => {
     const raw = await client.fetchQuery(shared);
     expect(domain.queryKey).toEqual(shared.queryKey);
     expect(domain.select(raw)).toMatchObject({
-      chunks: [{ chunk_id: 'ch_1', terminal: true, promotable: false, laneStatus: { kind: 'ready' } }],
+      chunks: [{ chunk_id: 'ch_1', terminal: true, promotable: false, laneStatus: 'ready' }],
       pages: [{ next_cursor: null, board_done_policy: policy }],
     });
     expect(domain.select(raw).pages[0]).not.toHaveProperty('chunks');

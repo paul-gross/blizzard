@@ -23,7 +23,7 @@ const seg = (start: string, end: string | null, overrides: Partial<EnvTimelineSe
   epoch: 1,
   escalation: null,
   escalation_open: false,
-  executor: { kind: 'runner' },
+  executor: 'runner',
   exit_choice: null,
   failed: false,
   graph_id: null,

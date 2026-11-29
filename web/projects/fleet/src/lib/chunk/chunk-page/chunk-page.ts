@@ -23,6 +23,7 @@ import { boardBackParams, chunkProjectColor, chunkStatusText, chunkTabOptions, t
 import { ChunkPageHeader } from './chunk-page-header';
 import { ChunkPageShell } from './chunk-page-shell';
 import { AppLink, AppScope } from '../../core/app-scope';
+import { openWord } from '../../core/open-vocabulary.domain';
 
 /**
  * The chunk detail page (`/board/chunk/:chunkId`), written once for both daemons,
@@ -240,7 +241,7 @@ export class ChunkPage {
   protected readonly projectColor = computed<string | null>(() =>
     chunkProjectColor(this.detail()?.project_id, this.daemon.projectColor?.bind(this.daemon)),
   );
-  protected readonly tone = computed(() => STATUS_TONE(this.detail()?.status.kind ?? 'ready'));
+  protected readonly tone = computed(() => STATUS_TONE(openWord(this.detail()?.status ?? 'ready')));
   protected readonly statusText = computed(() => chunkStatusText(this.detail()?.status));
   /** The daemon's chunk-control port, or `null` — the header hides its ⋮ menu. */
   protected readonly control = this.actions?.control ?? null;

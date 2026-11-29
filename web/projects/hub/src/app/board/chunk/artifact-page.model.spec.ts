@@ -7,7 +7,7 @@ import { artifactByKey } from './artifact-page.model';
 const artifact = (key: string): ChunkArtifact => assetChunkArtifact({
   epoch: 0,
   key,
-  kind: { kind: 'asset' },
+  kind: 'asset',
   name: key,
   node_id: 'nd_build',
   node_name: 'build',

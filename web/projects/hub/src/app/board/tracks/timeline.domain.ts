@@ -1,8 +1,7 @@
+import type { Open } from 'fleet/core';
 import type { ChunkDetailAggregate } from 'fleet/chunk-page';
 
-export type StepExecutor =
-  | { readonly kind: 'runner' | 'hub' }
-  | { readonly kind: 'unknown'; readonly raw: string };
+export type StepExecutor = Open<'runner' | 'hub'>;
 
 export interface EnvTimelineSegment {
   readonly chunk_id: string;
@@ -59,9 +58,7 @@ export interface EnvTimelineView {
   readonly hosts: readonly EnvTimelineHost[];
 }
 
-export type InvocationKind =
-  | { readonly kind: 'spawn' | 'resume' | 'judge' }
-  | { readonly kind: 'unknown'; readonly raw: string };
+export type InvocationKind = Open<'spawn' | 'resume' | 'judge'>;
 
 export interface TimelineInvocation {
   readonly cache_create_tokens: number;

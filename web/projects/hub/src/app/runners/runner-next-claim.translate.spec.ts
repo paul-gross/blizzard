@@ -28,7 +28,7 @@ describe('next claim translation', () => {
   });
 
   it('projects a prerequisite to its id and lane status, an unforeseen status to unknown', () => {
-    expect(toPrerequisiteStatus({ chunk_id: 'ch_a', status: 'running' } as hubApi.ChunkDetail)).toEqual({ chunk_id: 'ch_a', laneStatus: { kind: 'running' } });
+    expect(toPrerequisiteStatus({ chunk_id: 'ch_a', status: 'running' } as hubApi.ChunkDetail)).toEqual({ chunk_id: 'ch_a', laneStatus: 'running' });
     expect(toPrerequisiteStatus({ chunk_id: 'ch_a', status: 'orbiting' } as unknown as hubApi.ChunkDetail).laneStatus).toEqual({ kind: 'unknown', raw: 'orbiting' });
   });
 });

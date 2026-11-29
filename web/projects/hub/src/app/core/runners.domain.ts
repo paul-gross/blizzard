@@ -15,9 +15,7 @@ export interface ProjectRunnerAssignment {
   readonly claimable: boolean;
 }
 
-export type GlanceConnection =
-  | { readonly kind: 'never_connected' | 'online' | 'offline' }
-  | { readonly kind: 'unknown'; readonly raw: string };
+export type GlanceConnection = Open<'never_connected' | 'online' | 'offline'>;
 
 export interface GlanceRunner {
   readonly runner_id: string;

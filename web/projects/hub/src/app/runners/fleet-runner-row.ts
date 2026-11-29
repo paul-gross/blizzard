@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, type TemplateRef, computed, input, output, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { type LaneStatus, compactRef, harnessName, domainStatusTone, openWord } from 'fleet/core';
+import { compactRef, domainStatusTone, harnessName, type LaneStatus, openWord } from 'fleet/core';
 import { GateBadgeGroup } from 'fleet/host';
 import { KitAsyncState, KitBadge, KitButton, type KitFact, KitFactList, type Tone } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
@@ -59,6 +59,7 @@ export class FleetRunnerRow {
   /** The row to flip the hub brake on; the container reads `hub_paused` off it. */
   readonly togglePause = output<RunnerRow>();
 
+  protected readonly openWord = openWord;
   protected readonly seenLabel = runnerSeenLabel;
   protected readonly ageTag = runnerSeenTag;
   protected readonly toggleHint = runnerToggleHint;
@@ -123,6 +124,6 @@ export class FleetRunnerRow {
   ]);
 
   protected toneFor(status: LaneStatus): Tone {
-    return domainStatusTone(status.kind);
+    return domainStatusTone(openWord(status));
   }
 }

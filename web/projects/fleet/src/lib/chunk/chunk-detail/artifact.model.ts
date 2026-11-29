@@ -1,6 +1,7 @@
+import type { Open } from '../../core/open-vocabulary.domain';
 /** A chunk artifact, independent of either daemon's transport. */
 export interface ChunkArtifact {
-  kind: { kind: 'asset' } | { kind: 'git_commit' } | { kind: 'unknown'; raw: string };
+  kind: Open<'asset' | 'git_commit'>;
   key: string;
   name: string;
   epoch: number;

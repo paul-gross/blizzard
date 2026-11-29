@@ -22,7 +22,7 @@ describe('BoardShell layouts', () => {
   const RUNNING = (suffix: string): BoardChunk => (boardChunk({
     chunk_id: `ch_01running${suffix}`,
     graph_id: 'gr_1',
-    status: 'running', laneStatus: { kind: 'running' },
+    status: 'running', laneStatus: 'running',
     current_node_id: 'nd_build',
     work_refs: [{ source: 'hub', ref: suffix, label: `hub#${suffix}`, web_url: null }],
   }));
@@ -57,9 +57,9 @@ describe('BoardShell layouts', () => {
   });
 
   it('lists what wants a person and work in flight, then READY and BACKLOG in their hub order, then DONE', async () => {
-    const done: BoardChunk = { ...RUNNING('b'), status: 'done', laneStatus: { kind: 'done' }, terminal: true };
-    const ready: BoardChunk = { ...RUNNING('c'), status: 'ready', laneStatus: { kind: 'ready' } };
-    const backlog: BoardChunk = { ...RUNNING('d'), status: 'not_ready', laneStatus: { kind: 'not_ready' } };
+    const done: BoardChunk = { ...RUNNING('b'), status: 'done', laneStatus: 'done', terminal: true };
+    const ready: BoardChunk = { ...RUNNING('c'), status: 'ready', laneStatus: 'ready' };
+    const backlog: BoardChunk = { ...RUNNING('d'), status: 'not_ready', laneStatus: 'not_ready' };
     const list = (await render('list', new Map(), [done, backlog, RUNNING('a'), ready])).nativeElement as HTMLElement;
 
     const rows = [...list.querySelectorAll('[data-testid="list-row"]')];

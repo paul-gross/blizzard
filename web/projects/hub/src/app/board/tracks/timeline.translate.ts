@@ -1,4 +1,4 @@
-import { unlisted } from 'fleet/core';
+import { openUnknown, unlisted } from 'fleet/core';
 import type { hubApi } from 'fleet/hub-api';
 import type { EnvTimelineSegment, EnvTimelineStep, EnvTimelineView, InvocationKind, PlacedStep, StepExecutor } from './timeline.domain';
 
@@ -6,8 +6,8 @@ export function fromStepExecutor(value: hubApi.Executor | null): StepExecutor | 
   switch (value) {
     case null: return null;
     case 'runner':
-    case 'hub': return { kind: value };
-    default: return { kind: 'unknown', raw: unlisted(value) };
+    case 'hub': return value;
+    default: return openUnknown(unlisted(value));
   }
 }
 
@@ -15,8 +15,8 @@ export function fromInvocationKind(value: hubApi.UsageKind): InvocationKind {
   switch (value) {
     case 'spawn':
     case 'resume':
-    case 'judge': return { kind: value };
-    default: return { kind: 'unknown', raw: unlisted(value) };
+    case 'judge': return value;
+    default: return openUnknown(unlisted(value));
   }
 }
 

@@ -27,7 +27,7 @@ const DETAIL: ChunkDetail = chunkDetail({
   current_node_name: null,
   chunk_id: 'ch_01dockwidth0000000000000000',
   graph_id: 'gr_1',
-  status: { kind: 'ready' },
+  status: 'ready',
   urgency: { urgency_id: 'normal', slug: 'normal' },
   pausable: true,
   completable: true,
@@ -81,7 +81,7 @@ async function renderHeader(
   }).compileComponents();
   const fixture = TestBed.createComponent(ChunkDetailHeader);
   fixture.componentRef.setInput('detail', detail);
-  fixture.componentRef.setInput('renderedStatus', detail.status.kind);
+  fixture.componentRef.setInput('renderedStatus', detail.status as string);
   fixture.componentRef.setInput('control', {
     ...chunkControlStub(),
     urgency: { values: signal([

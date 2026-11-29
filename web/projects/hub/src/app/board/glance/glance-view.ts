@@ -1,18 +1,7 @@
 import { urgencyPill } from '../../core/urgencies.model';
 import { type WorkLine, LaneIcon } from 'fleet/chunk-card';
 import { ChunkUrgency } from 'fleet/chunk-detail';
-import {
-  type Urgency,
-  DONE_LANE,
-  FleetWhen,
-  domainStatusTone,
-  laneTone,
-  type LaneStatus,
-  formatCost,
-  formatSeenTag,
-  injectNowSignal,
-  hasCostFigure,
-} from 'fleet/core';
+import { domainStatusTone, DONE_LANE, FleetWhen, formatCost, formatSeenTag, hasCostFigure, injectNowSignal, type LaneStatus, laneTone, openWord, type Urgency } from 'fleet/core';
 import {
   KitAsyncState,
   KitBadge,
@@ -152,6 +141,6 @@ export class GlanceView {
 
   /** A chunk's status tone as a color — the card's left edge, as a desktop list row's. */
   protected statusColor(status: LaneStatus): string {
-    return toneColor(domainStatusTone(status.kind));
+    return toneColor(domainStatusTone(openWord(status)));
   }
 }

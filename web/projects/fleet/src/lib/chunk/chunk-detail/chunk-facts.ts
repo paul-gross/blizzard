@@ -8,6 +8,7 @@ import type { SessionEfficiencyInput } from '../../core/session-efficiency';
 import { AppLink, AppPath } from '../../core/app-scope';
 import { SessionEfficiency } from '../../core/session-efficiency-view';
 import { LaneIcon } from '../chunk-card/lane-icon';
+import { openWord } from '../../core/open-vocabulary.domain';
 
 export interface FactsNeighbor { readonly chunk_id: string; readonly laneStatus: LaneStatus | null; }
 export interface FactsDetail {
@@ -46,6 +47,6 @@ export class ChunkFacts {
 
   /** A neighbor's board lane — read only for a neighbor whose status is known. */
   protected lane(status: LaneStatus): string {
-    return STATUS_LANE(status.kind);
+    return STATUS_LANE(openWord(status));
   }
 }
