@@ -22,8 +22,12 @@ from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
-from blizzard.runner.cli.runtime import StoreHostedRunners, seed_runners
-from blizzard.runner.composition import build_host_stores, build_running_host_runner_service
+from blizzard.runner.cli.runtime import seed_runners
+from blizzard.runner.composition import (
+    build_host_stores,
+    build_running_host_runner_service,
+    build_store_hosted_runners,
+)
 from blizzard.runner.host_config import HaltedRunner, HostConfig
 from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
 from blizzard.runner.host_layout import HostLayout
@@ -88,7 +92,7 @@ def _served(config: HostConfig, hub: _Hub, *, registered: bool = True) -> Genera
     opened = open_host(config, ready, halted=halted)
     graph = opened.host
     hosted = build_hosted_app(
-        ready[0].config, host=opened, host_config=config, source=StoreHostedRunners.over(config, graph)
+        ready[0].config, host=opened, host_config=config, source=build_store_hosted_runners(config, graph)
     )
     hosted.app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: False)
     hosted.app.state.hosted_runners = build_running_host_runner_service(config, graph, hub) if registered else None

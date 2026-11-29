@@ -17,8 +17,8 @@ from fastapi.testclient import TestClient
 
 import blizzard.foundation.store.engine as store_engine
 import blizzard.runner.app as runner_app
-import blizzard.runner.cli.runtime as cli_runtime
 import blizzard.runner.composition as composition
+import blizzard.runner.host_seeding as host_seeding
 import blizzard.runner.loop_wiring as loop_wiring
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.registry.interface import ScopeClosed
@@ -28,7 +28,7 @@ from blizzard.foundation.secrets.value import SecretValue
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.foundation.sweep_passes import SweepPassOutcome
 from blizzard.runner.app import HostedApp, build_hosted_app_over_process
-from blizzard.runner.cli.runtime import StoreHostedRunners, build_runner_threads, seed_runners
+from blizzard.runner.cli.runtime import build_runner_threads, seed_runners
 from blizzard.runner.composition import (
     HostProcess,
     HostRunnerSet,
@@ -37,6 +37,7 @@ from blizzard.runner.composition import (
     RunnerProcess,
     build_runner_admission,
 )
+from blizzard.runner.config_table import ConfigError
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import HostRoot
 from blizzard.runner.hosting.model import CLI, OPERATOR, HostedRunnerOp, HostingFact, RunnerAdmission
@@ -129,17 +130,18 @@ class _World:
     def tick(self, runner_id: str) -> None:
         assert self.stepper(runner_id).request().outcome is SweepPassOutcome.COMPLETED
 
-    def add(self, runner_id: str = _ADDED, name: str = "night-1") -> None:
+    def add(self, runner_id: str = _ADDED, name: str = "night-1", *, agents: object = 1, sealed: bool = True) -> None:
         """What an add writes: the runner's token, identity, first settings and hosting, as one admission."""
-        with host_hub_tokens(self.root, self.url) as tokens:
-            tokens.seal_if_absent(runner_id, SecretValue(f"token-{runner_id}"))
+        if sealed:
+            with host_hub_tokens(self.root, self.url) as tokens:
+                tokens.seal_if_absent(runner_id, SecretValue(f"token-{runner_id}"))
         store = make_store(self.url, runner_id)
         build_runner_admission(
             store.engine, errors=runner_store_errors(), runner_id=runner_id, clock=SystemClock()
         ).admit(
             RunnerAdmission(
                 identity=RunnerIdentity(runner_id, name, _NOW),
-                entries={"name": Entry(name), "projects": Entry([]), "agents": Entry(1)},
+                entries={"name": Entry(name), "projects": Entry([]), "agents": Entry(agents)},
                 actor="ada",
                 door="api",
                 at=_NOW,
@@ -178,7 +180,7 @@ def _boot(root: Path) -> tuple[HostConfig, HostProcess, HostedApp]:
         config.host_view(),
         host,
         host_config=config,
-        source=StoreHostedRunners.over(config, host),
+        source=composition.build_store_hosted_runners(config, host),
         boot=ready,
         compose=RunnerCompose(publish=frozenset(built.id for built in ready)),
     )
@@ -269,13 +271,13 @@ def test_a_runner_started_from_the_tick_imports_its_token_through_the_hosts_own_
 ) -> None:
     world.add()
     sealers: list[object] = []
-    import_hub_token = cli_runtime.import_hub_token
+    import_hub_token = host_seeding.import_hub_token
 
     def recording(tokens: Any, *args: Any) -> Any:
         sealers.append(tokens)
         return import_hub_token(tokens, *args)
 
-    monkeypatch.setattr(cli_runtime, "import_hub_token", recording)
+    monkeypatch.setattr(host_seeding, "import_hub_token", recording)
 
     world.host_pass()
 
@@ -353,6 +355,62 @@ def test_a_failing_start_is_retried_at_the_next_tick_while_its_neighbour_keeps_t
     world.tick(_ADDED)
     world.tick(TEST_RUNNER_ID)
     assert world.ticks.of(world.runner(TEST_RUNNER_ID)) == 2
+
+
+def _bad_entry(world: _World, monkeypatch: pytest.MonkeyPatch) -> None:
+    world.add(agents="many")
+
+
+def _unopenable_token(world: _World, monkeypatch: pytest.MonkeyPatch) -> None:
+    world.add()
+
+    def refused() -> None:
+        raise ConfigError("the host's key file cannot be read")
+
+    monkeypatch.setattr(cast(Any, world.host.hub_tokens)._keys, "opening", refused)
+
+
+def _refusing_sealer(world: _World, monkeypatch: pytest.MonkeyPatch) -> None:
+    world.add()
+
+    def refused() -> None:
+        raise ConfigError("the host's key variable is malformed")
+
+    monkeypatch.setattr(cast(Any, world.host.hub_tokens)._keys, "sealing", refused)
+
+
+@pytest.mark.parametrize("spoil", [_bad_entry, _unopenable_token, _refusing_sealer])
+def test_a_runner_its_seed_refuses_halts_while_its_neighbour_keeps_ticking(
+    world: _World, monkeypatch: pytest.MonkeyPatch, spoil: Callable[[_World, pytest.MonkeyPatch], None]
+) -> None:
+    spoil(world, monkeypatch)
+
+    world.host_pass()
+
+    reconcile = world.hosted.reconcile
+    assert reconcile is not None
+    failure = reconcile.failures.of(_ADDED)
+    assert failure is not None and failure.step == "seed"
+    halted = next(runner for runner in world.host.halted if runner.id == _ADDED)
+    assert halted.errors == (f"failed to start at seed: {failure.error}",)
+    assert world.served() == {TEST_RUNNER_ID}
+    world.tick(TEST_RUNNER_ID)
+    assert world.ticks.of(world.runner(TEST_RUNNER_ID)) == 1
+
+
+def test_a_runner_whose_row_no_key_opens_starts_with_the_warning_naming_its_remedy(
+    world: _World, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world.add(sealed=False)
+
+    world.host_pass()
+
+    assert world.served() == {TEST_RUNNER_ID, _ADDED}
+    assert (
+        "warning: runner night-1 (rn_night1): its hub token in the host store does not open under the host's key "
+        "(generation unused), so it refuses until its token is set again; set it with "
+        "`blizzard runner token set --runner night-1`\n"
+    ) in capsys.readouterr().out
 
 
 def test_a_retire_drains_only_its_own_runner(world: _World) -> None:

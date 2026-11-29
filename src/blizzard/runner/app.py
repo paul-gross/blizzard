@@ -121,7 +121,6 @@ from blizzard.runner.composition import (
     HostProcess,
     HostRunnerReconcile,
     HostRunnerSet,
-    IHostedRunnerSource,
     IRunnerDrivers,
     IRunnerStart,
     IWiredRunner,
@@ -144,6 +143,7 @@ from blizzard.runner.host_config import BuiltRunner, HaltedRunner, HostConfig
 from blizzard.runner.host_records.service import HostRecordServices
 from blizzard.runner.host_records_live import HostRecordsReconcile
 from blizzard.runner.host_root import HostRoot, OpenedHost, open_host_free
+from blizzard.runner.host_seeding import IHostedRunnerSource
 from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.hub.client import BindingDeclaration, ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken

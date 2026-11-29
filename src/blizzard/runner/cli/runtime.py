@@ -63,21 +63,19 @@ from blizzard.runner.cli.store_guard import (
 )
 from blizzard.runner.composition import (
     HostProcess,
-    IHostedRunnerSource,
     IRunnerDrivers,
     NoDrivers,
     RunnerCompose,
     RunnerProcess,
     RunnerStartFailed,
-    SeedingStore,
     StartupNote,
     build_host_process,
     build_host_read_stores,
     build_host_settings_store,
+    build_hosted_runner_seeder,
     build_read_stores,
-    build_running_host_seeding_store,
-    build_seeding_store,
     build_settings_stores,
+    build_store_hosted_runners,
     host_record_reads,
     recorded_host_config,
     run_startup_steps,
@@ -119,6 +117,7 @@ from blizzard.runner.host_layout import (
 )
 from blizzard.runner.host_records_live import HostRecordsReconcile
 from blizzard.runner.host_root import build_runner_process
+from blizzard.runner.host_seeding import IHostedRunnerSource, SeedRefused, source_words
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosting.model import CLI, JOIN, SEED, HostingFact
 from blizzard.runner.hosting.names import stored_name
@@ -157,17 +156,16 @@ from blizzard.runner.hub.host_bootstrap import (
     HostTokenNotWritten,
     JoinedHost,
 )
-from blizzard.runner.hub.identity import IRunnerIdentityStore, judged
+from blizzard.runner.hub.identity import judged
 from blizzard.runner.hub.internal.http_hub import HttpHostHubClient, HttpHubClient, HttpHubRunnerAdmin
 from blizzard.runner.hub.internal.token_file import HubTokenFile
 from blizzard.runner.hub.sealed_tokens import (
-    HubTokens,
     StoredToken,
     StoredTokenState,
     token_set_command,
     unreadable_token,
 )
-from blizzard.runner.hub.token_seed import RUNNER_SEEDED, import_hub_token
+from blizzard.runner.hub.token_seed import RUNNER_SEEDED
 from blizzard.runner.leases.record import IReadLeaseRecordRepository
 from blizzard.runner.lifecycle.identity_check import (
     ForeignStoreKind,
@@ -193,7 +191,6 @@ from blizzard.runner.runtime import (
     reset_command,
     runner_store_migrations,
 )
-from blizzard.runner.settings.ports import IWriteRunnerSettings
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store import MIGRATIONS_DIR
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
@@ -792,22 +789,11 @@ def _joining_of(
         hub_url=config.hub_url,
         name=entry.name,
         token_env=token_env,
-        overridden_by=None if token.source is TokenSource.DOTENV else _source_words(token, token_env, entry.name),
+        overridden_by=None if token.source is TokenSource.DOTENV else source_words(token, token_env, entry.name),
         host_id=host_id,
         from_store=token.source is TokenSource.STORE,
     )
     return joining, HubTokenFile.of(config.root, token_env)
-
-
-def _source_words(token: ResolvedToken, token_env: str, name: str) -> str:
-    """Where ``token`` came from, in words."""
-    if token.source is TokenSource.STORE:
-        return f"the host store, set with {token_set_command(name)}"
-    if token.source is TokenSource.HOST_FILE:
-        return f"[hub_tokens] in {HOST_CONFIG_FILENAME}"
-    if token.source is TokenSource.DOTENV:
-        return f"{token_env} in .env"
-    return f"${token_env}"
 
 
 def _in_tenant(tenant_id: str | None, tenant_name: str | None) -> str:
@@ -1198,14 +1184,11 @@ def seed_runners(
     entries = hosted_entries(config, clock=clock)
     engine = create_engine_from_url(config.db_url)
     try:
-        store = build_seeding_store(
-            engine,
-            config.root,
-            errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")),
-            environ=os.environ,
-            clock=clock,
-        )
-        projections = _seed_entries(config, store, entries, RUNNER_SEEDED.reached)
+        seeder = build_hosted_runner_seeder(config, engine, environ=os.environ, clock=clock)
+        try:
+            projections = seeder.seed(entries, click.echo, RUNNER_SEEDED.reached)
+        except SeedRefused as exc:
+            raise click.ClickException(exc.message) from exc
     finally:
         engine.dispose()
     for projection in projections:
@@ -1214,110 +1197,6 @@ def seed_runners(
         else:
             ready.append(projection)
     return ready, halted
-
-
-def _seed_entries(
-    config: HostConfig,
-    store: SeedingStore,
-    entries: Sequence[RunnerEntry],
-    after_each: Callable[[], None] | None = None,
-) -> list[BuiltRunner | HaltedRunner]:
-    """Each hosted runner's token imported, its settings seeded, and the runner projected over its stored token, in
-    ``store``, which the caller owns; ``after_each`` runs once each is seeded."""
-    errors = RunnerStoreErrorFactory(get_logger("blizzard.runner.store"))
-    projections: list[BuiltRunner | HaltedRunner] = []
-    host_settings = HostSettingsReader(config, store.host_stores.settings, host_record_reads(store.host_stores))
-    with click_exception_on(ConfigError):
-        tokens = store.tokens()
-    for entry in entries:
-        assert entry.id is not None
-        stored = _import_token(config, entry, tokens)
-        identity, settings = build_settings_stores(store.engine, errors=errors, runner_id=entry.id)
-        projections.append(_seed_runner(config, entry, stored, identity, settings, host_settings))
-        if after_each is not None:
-            after_each()
-    return projections
-
-
-@dataclass(frozen=True)
-class StoreHostedRunners:
-    """The running host's source of a runner the store hosts, seeded as a start seeds it: the ``[[runner]]`` naming
-    it, else its stored ``name``, its token imported and its settings seeded at the tick that starts it, over the
-    running host's own store."""
-
-    config: HostConfig
-    store: SeedingStore
-
-    @classmethod
-    def over(cls, config: HostConfig, host: HostProcess) -> StoreHostedRunners:
-        return cls(config, build_running_host_seeding_store(host))
-
-    def built(self, runner_id: str) -> BuiltRunner | HaltedRunner:
-        entry = next((entry for entry in self.config.runners if entry.id == runner_id), None)
-        if entry is None:
-            identity, settings = build_settings_stores(
-                self.store.engine,
-                errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")),
-                runner_id=runner_id,
-            )
-            entry = self.config.hosted_entry(runner_id, stored_name(identity, settings, runner_id))
-        try:
-            (projection,) = _seed_entries(self.config, self.store, [entry])
-        except click.ClickException as exc:
-            return HaltedRunner(entry.name, runner_id, (exc.message,))
-        return projection
-
-
-_hosted_runner_source_conforms: type[IHostedRunnerSource] = StoreHostedRunners
-
-
-def _import_token(config: HostConfig, entry: RunnerEntry, tokens: HubTokens) -> StoredToken:
-    """One runner's deprecated-source token sealed unless it holds a row, warning when its row does not open or a
-    deprecated source still holds a token the host no longer reads."""
-    assert entry.id is not None
-    resolved = config.token_for(entry)
-    outcome = import_hub_token(tokens, entry.id, resolved.value)
-    stored = outcome.stored
-    remedy = f"set it with {token_set_command(entry.name)}"
-    if stored.state is StoredTokenState.UNREADABLE:
-        click.echo(
-            f"warning: runner {entry.name} ({entry.id}): {unreadable_token(stored.key_id)}, so it refuses until its "
-            f"token is set again; {remedy}"
-        )
-    elif stored.state is StoredTokenState.OPENED and not outcome.imported and resolved.value:
-        click.echo(
-            f"warning: runner {entry.name} ({entry.id}): its hub token is sealed in the host store, so the token "
-            f"{_source_words(resolved, hub_token_variable(entry.name), entry.name)} still holds is no longer read; "
-            f"to change it, {remedy}, then remove it there"
-        )
-    return stored
-
-
-def _seed_runner(
-    config: HostConfig,
-    entry: RunnerEntry,
-    stored: StoredToken,
-    identity: IRunnerIdentityStore,
-    settings: IWriteRunnerSettings,
-    host_settings: HostSettingsReader,
-) -> BuiltRunner | HaltedRunner:
-    """One runner's settings seeded, then the runner projected over its stored token."""
-    assert entry.id is not None
-    reader = RunnerSettingsReader(config, entry, settings, host_settings=host_settings)
-    try:
-        if identity.runner_identity() is None:
-            # An adopted runner first obtains its identity from registration. Use its authored configuration until
-            # that happens; do not persist settings without the identity that owns them.
-            resolved = reader.preview_seed()
-        else:
-            reader.seeder(settings).run()
-            _, resolved = reader.snapshot()
-    except (SettingsInvalid, ValueError) as exc:
-        return HaltedRunner(entry.name, entry.id, (str(exc),))
-    projection = config.project(replace(entry, own=resolved, errors=()), stored, os.environ)
-    if isinstance(projection, HaltedRunner):
-        return projection
-    return replace(projection, config=replace(resolved, hub_token=stored.value), entry=entry)
 
 
 def held_runner_token(config: HostConfig, entry: RunnerEntry) -> ResolvedToken:
@@ -1384,7 +1263,7 @@ def start(
     try:
         # The app is built over the host's own keys, never a runner's.
         shared = config.host_view()
-        source: IHostedRunnerSource | None = StoreHostedRunners.over(config, process) if store_is_hosts else None
+        source: IHostedRunnerSource | None = build_store_hosted_runners(config, process) if store_is_hosts else None
         # A runner's bad entry, or a configured-but-missing prompt file, raises while the app composes and wires its
         # runners, before any socket binds. The boot publishes each runner's harness bundle; a later start does not.
         with click_exception_on(ConfigError):

@@ -27,7 +27,7 @@ from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.app import build_hosted_app
-from blizzard.runner.cli.runtime import StoreHostedRunners, seed_runners
+from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.cli.store_guard import host_roster, resolve_runner
 from blizzard.runner.composition import (
     RunnerProcess,
@@ -35,6 +35,7 @@ from blizzard.runner.composition import (
     build_host_stores,
     build_running_host_runner_service,
     build_settings_stores,
+    build_store_hosted_runners,
 )
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
@@ -768,7 +769,7 @@ def _serving(root: Path, hub: FakeInitHub) -> Generator[HostConfig]:
     opened = open_host(config, ready)
     graph = opened.host
     served = replace(ready[0].config, port=0)
-    hosted = build_hosted_app(served, opened, host_config=config, source=StoreHostedRunners.over(config, graph))
+    hosted = build_hosted_app(served, opened, host_config=config, source=build_store_hosted_runners(config, graph))
     with hub.host_clients(config.hub_url) as host_clients:
         hosted.app.state.hosted_runners = build_running_host_runner_service(
             config, graph, host_clients(config.host_token.value)

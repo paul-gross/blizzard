@@ -17,7 +17,8 @@ import uvicorn
 
 from blizzard.foundation.clock import SystemClock
 from blizzard.runner.app import build_hosted_app
-from blizzard.runner.cli.runtime import StoreHostedRunners, read_host_stores, seed_runners
+from blizzard.runner.cli.runtime import read_host_stores, seed_runners
+from blizzard.runner.composition import build_store_hosted_runners
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hub.token_file import ENV_FILENAME
@@ -55,7 +56,7 @@ def _serving(root: Path) -> Generator[HostConfig]:
     opened = open_host(config, ready)
     graph = opened.host
     served = replace(ready[0].config, port=0)
-    hosted = build_hosted_app(served, host=opened, host_config=config, source=StoreHostedRunners.over(config, graph))
+    hosted = build_hosted_app(served, host=opened, host_config=config, source=build_store_hosted_runners(config, graph))
     sockets = Listeners.of(served).bound()
     server = uvicorn.Server(uvicorn.Config(hosted.app, log_level="warning"))
     thread = threading.Thread(target=lambda: server.run(sockets=sockets), daemon=True)

@@ -127,6 +127,12 @@ from blizzard.runner.host_records_live import (
     credential_renewal_pass,
     external_usage_sample_pass,
 )
+from blizzard.runner.host_seeding import (
+    HostedRunnerSeeder,
+    IHostedRunnerSource,
+    RunnerSettingsStoreFactory,
+    StoreHostedRunners,
+)
 from blizzard.runner.host_settings_reader import (
     HostRecordReads,
     HostSettingsInForce,
@@ -275,16 +281,6 @@ def _receiver_tracing(host: HostConfig | RunnerConfig) -> ReceiverTracing:
         harness_telemetry=host.tracing.harness_telemetry,
         mapped_services=host.tracing.worker_program_services,
     )
-
-
-@dataclass(frozen=True)
-class SeedingStore:
-    """The open engine and host stores a hosted runner is seeded over, its opener's to dispose, and the sealed tokens
-    its token is imported into."""
-
-    engine: Engine
-    host_stores: HostStores
-    tokens: Callable[[], HubTokens]
 
 
 class HostRunnerRoster:
@@ -632,19 +628,39 @@ def _sealing_hub_tokens(
     return HubTokens(repository, host_token_keys(environ, HostLayout(root), repository), clock).ready_to_seal()
 
 
-def build_seeding_store(
-    engine: Engine, root: Path, *, errors: RunnerStoreErrorFactory, environ: Mapping[str, str], clock: IClock
-) -> SeedingStore:
-    """The seeding store of a stopped-host start over ``engine``, its tokens sealed as
-    :func:`build_sealing_hub_tokens` seals."""
-    stores = build_host_stores(engine, errors=errors, clock=clock)
-    tokens = functools.partial(_sealing_hub_tokens, stores.hub_tokens, root, environ=environ, clock=clock)
-    return SeedingStore(engine, stores, tokens)
+def runner_settings_store_factory(engine: Engine) -> RunnerSettingsStoreFactory:
+    """The runner-bound identity and settings stores over ``engine``, built per runner as
+    :func:`build_settings_stores` builds them."""
+    errors = RunnerStoreErrorFactory(get_logger("blizzard.runner.store"))
+    return RunnerSettingsStoreFactory(
+        lambda runner_id: build_settings_stores(engine, errors=errors, runner_id=runner_id)
+    )
 
 
-def build_running_host_seeding_store(host: HostProcess) -> SeedingStore:
-    """The running ``host``'s seeding store: its own engine, host stores and sealed tokens."""
-    return SeedingStore(host.engine, host.host_stores, host.hub_tokens.ready_to_seal)
+def build_hosted_runner_seeder(
+    config: HostConfig, engine: Engine, *, environ: Mapping[str, str], clock: IClock
+) -> HostedRunnerSeeder:
+    """The seeder of a stopped-host start over ``engine``, which the caller owns: its host settings read over the
+    host's stores, its tokens sealed as :func:`build_sealing_hub_tokens` seals, the sealer built only as it seeds."""
+    stores = build_host_stores(engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock)
+    return HostedRunnerSeeder(
+        config,
+        HostSettingsReader(config, stores.settings, host_record_reads(stores)),
+        functools.partial(_sealing_hub_tokens, stores.hub_tokens, config.root, environ=environ, clock=clock),
+        runner_settings_store_factory(engine),
+    )
+
+
+def build_store_hosted_runners(config: HostConfig, host: HostProcess) -> StoreHostedRunners:
+    """The running ``host``'s source of a runner its store hosts, seeded over its own engine, stores and tokens."""
+    settings_stores = runner_settings_store_factory(host.engine)
+    seeder = HostedRunnerSeeder(
+        config,
+        HostSettingsReader(config, host.host_stores.settings, host_record_reads(host.host_stores)),
+        host.hub_tokens.ready_to_seal,
+        settings_stores,
+    )
+    return StoreHostedRunners(config, seeder, settings_stores)
 
 
 def stored_hub_token(engine: Engine, root: Path, runner_id: str, *, environ: Mapping[str, str]) -> StoredToken:
@@ -1614,12 +1630,6 @@ def drain_runner[W: IWiredRunner, R: IRunnerResume](
                 live.resume.on_shutdown()
         get_logger("blizzard.runner.host").info("drained a retired runner", runner_id=runner_id)
         return True
-
-
-class IHostedRunnerSource(Protocol):
-    """What starts a runner the store hosts: its seeded projection, read at the tick that starts it."""
-
-    def built(self, runner_id: str) -> BuiltRunner | HaltedRunner: ...
 
 
 @dataclass
