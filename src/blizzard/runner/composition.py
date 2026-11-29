@@ -360,8 +360,7 @@ class HostProcess:
     #: The tool profile every host tool child launches under — the workspaces' ``git`` and ``winter``, credential
     #: renewal, the selftest's scratch ``git`` — set by the host tick from its snapshot.
     tool_profile: ToolProfileHolder = field(default_factory=lambda: ToolProfileHolder(ChildEnv(())))
-    #: The host settings document's apply and export, which wakes the host's drivers after an apply moving an interval;
-    #: ``None`` on a host that serves no settings.
+    #: The host settings document's apply and export; ``None`` on a host that serves no settings.
     host_settings_application: HostSettingsApplication | None = None
     #: Each runner's sealed hub token under the host's key — ``None`` on a host that holds no key yet.
     hub_tokens: HubTokens | None = None
@@ -2013,12 +2012,11 @@ def _build_host_graph(
     extend: Callable[[LegacyRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
 ) -> HostProcess:
-    """The host's own graph, with no runner on it yet. ``config`` carries the host's keys — listeners, tracing, the
-    workspaces, its hub — and ``subscriptions`` are the host's declarations, which its credential renewal covers.
-    ``host_token`` is the host's own credential; a host holding one is registered, and reports itself to its hub.
+    """The host's own graph, with no runner on it yet. ``config`` carries the host's keys; its credential renewal
+    covers ``subscriptions``. A host holding ``host_token``, its own credential, is registered and reports to its hub.
     ``host_config`` and ``settings_in_force`` are :func:`~blizzard.runner.host_root.open_host_infrastructure`'s.
-    Its flags are the resolution ``config``'s load made, or — for a config built in code — the registry it carries
-    at its defaults under its overrides; each override it ignores is warned of here, once."""
+    Flags are ``config``'s load resolution, else — for a config built in code — its registry's defaults under its
+    overrides, each ignored override warned of here, once."""
     install_runner_guard()
     from blizzard.runner.host_root import open_host_infrastructure
     from blizzard.runner.hub.host_options import HostHubOptions

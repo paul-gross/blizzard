@@ -128,9 +128,8 @@ def open_host_infrastructure(
 ) -> OwnedChild:
     """Open and eagerly acquire the host scope before assembling the legacy host.
 
-    The caller transfers this owner to the host and closes it after all runner scopes. ``host_config`` is borrowed by
-    the host scope and every runner child beneath it; ``settings_in_force`` registers the host record in force and its
-    authoring, which a host that runs a host tick and serves settings holds, else declares them absent.
+    The caller transfers this owner to the host and closes it after all runner scopes. The scope and its runner
+    children borrow ``host_config``; ``settings_in_force`` registers the settings in force and authoring, else absent.
     """
     registry = LegacyRegistry()
     runner_wiring.register_infrastructure_contexts(registry)
