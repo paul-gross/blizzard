@@ -161,6 +161,9 @@ function stateBadges(
     return [{ label: 'START FAILED', tone: 'needs', title }];
   }
   if (runner.state === 'retired') return [{ label: 'RETIRED', tone: 'idle', title: null }];
+  if (typeof runner.state !== 'string') {
+    return [{ label: runner.state.raw, tone: 'idle', title: runner.halted_reasons.join('; ') || null }];
+  }
   if (runner.state !== 'serving') {
     return [{ label: 'HALTED', tone: 'needs', title: runner.halted_reasons.join('; ') || null }];
   }

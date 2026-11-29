@@ -85,6 +85,18 @@ describe('hostRunnerRows', () => {
     expect(row.state).toEqual([{ label: 'HALTED', tone: 'needs', title: 'no token; no hub' }]);
   });
 
+  it('badges a runner in a state this build cannot name by its raw word, idle, never HALTED', () => {
+    const row = one(RUNNER({ state: { kind: 'unknown', raw: 'draining' }, served: false, halted_reasons: ['draining work'] }));
+
+    expect(row.tone).toBe('red');
+    expect(row.halted).toBe(true);
+    expect(row.state).toEqual([{ label: 'draining', tone: 'idle', title: 'draining work' }]);
+  });
+
+  it('badges a serving runner by its activity, never HALTED', () => {
+    expect(one(RUNNER()).state).toEqual([{ label: 'IDLE', tone: 'idle', title: null }]);
+  });
+
   it('badges a runner added and not yet started STARTING', () => {
     const row = one(RUNNER({ state: 'starting', served: false, pause: null, bindings: [] }));
 

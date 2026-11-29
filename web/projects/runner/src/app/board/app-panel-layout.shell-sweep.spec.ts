@@ -290,7 +290,7 @@ describe('host panel independent states shell sweep', () => {
     await TestBed.configureTestingModule({ imports: [HostPanelView], providers: [provideZonelessChangeDetection()] }).compileComponents();
     const fixture = TestBed.createComponent(HostPanelView);
     fixture.componentRef.setInput('subscriptions', [{ slug: 's', name: 'Claude', state: 'unsampled', windows: [], stale: false, age: null }]);
-    fixture.componentRef.setInput('runners', [{ key: 'r', runnerId: 'r', name: 'runner', tone: 'green', halted: false, haltedReasons: [], agentsInUse: 1, maxAgents: 2, bindings: [], localPause: null, hubPaused: false }]);
+    fixture.componentRef.setInput('runners', [{ key: 'r', runnerId: 'r', name: 'runner', tone: 'green', halted: false, badge: null, haltedReasons: [], agentsInUse: 1, maxAgents: 2, bindings: [], localPause: null, hubPaused: false }]);
     fixture.componentRef.setInput('pools', [{ workspaceId: 'workspace', capacity: 2, inUse: 1, envs: [], slots: [{ on: true, title: 'held' }, { on: false, title: 'free' }] }]);
     fixture.componentRef.setInput('subscriptionsState', 'loading');
     fixture.componentRef.setInput('poolsState', 'loading');

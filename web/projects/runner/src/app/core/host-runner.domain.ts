@@ -3,8 +3,9 @@ import type { Open } from 'fleet/core';
 import type { PauseState } from './pause-state.domain';
 import type { Throttle } from './throttle.domain';
 
-/** A runner's lifecycle on its host; `unknown` is one this build cannot name, read as not serving. */
-export type HostRunnerState = 'serving' | 'halted' | 'starting' | 'start_failed' | 'retired' | 'unknown';
+export type KnownHostRunnerState = 'serving' | 'halted' | 'starting' | 'start_failed' | 'retired';
+/** A runner's lifecycle on its host; an unknown one is one this build cannot name, read as not serving and shown raw. */
+export type HostRunnerState = Open<KnownHostRunnerState>;
 
 export type KnownStartStep =
   | 'seed'

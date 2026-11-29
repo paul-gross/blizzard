@@ -50,7 +50,7 @@ export function runnerFilterChoices(
       return {
         value: runner.name,
         label: runner.name,
-        title: runner.state !== 'serving' ? `${runner.name} is halted` : words === null ? runner.name : `${runner.name} · ${words}`,
+        title: typeof runner.state !== 'string' ? `${runner.name} is ${runner.state.raw}` : runner.state !== 'serving' ? `${runner.name} is halted` : words === null ? runner.name : `${runner.name} · ${words}`,
         disabled: !routable,
         brake: words === null ? null : runner.pause?.hub ? ('stop' as const) : ('pause' as const),
         color: null,

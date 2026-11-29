@@ -43,6 +43,9 @@ describe('settings model', () => {
     ).toBe('Failed to start at warm: x');
     expect(unservedReason(hostRunner({ state: 'start_failed', served: false }))).toBe('Failed to start.');
     expect(unservedReason(hostRunner({ state: 'retired', served: false }))).toBe('Retired — its host no longer serves it.');
+    expect(
+      unservedReason(hostRunner({ state: { kind: 'unknown', raw: 'draining' }, served: false, halted_reasons: ['a'] })),
+    ).toBe('draining — its host does not serve it.');
     expect(settingsRecords([hostRunner({ state: 'starting', served: false })], null)[1].unserved).toMatch(/^Starting/);
   });
 

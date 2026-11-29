@@ -29,6 +29,7 @@ export interface SettingsRecordRef {
 /** Why `runner`'s settings cannot be read, `null` while its host serves it. */
 export function unservedReason(runner: HostRunner): string | null {
   if (runner.served) return null;
+  if (typeof runner.state !== 'string') return `${runner.state.raw} — its host does not serve it.`;
   switch (runner.state) {
     case 'starting':
       return 'Starting — its settings read once its host serves it.';

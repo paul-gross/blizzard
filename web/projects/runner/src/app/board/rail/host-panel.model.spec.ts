@@ -88,9 +88,30 @@ describe('hostPanelRunners', () => {
       expect(only.tone).toBe('red');
       expect(only.halted).toBe(true);
       expect(only.haltedReasons).toEqual(['the hub refuses its token']);
+      expect(only.badge).toEqual({ label: 'HALTED', tone: 'needs' });
       expect(only.localPause).toBeNull();
       expect(only.hubPaused).toBe(false);
       expect(only.bindings).toEqual([]);
+    });
+
+    it('badges a runner in a state this build cannot name by its raw word, idle, with its reasons', () => {
+      const [only] = hostPanelRunners(
+        [runner({ state: { kind: 'unknown', raw: 'draining' }, served: false, halted_reasons: ['draining work'] })],
+        NO_STATUSES,
+      );
+      expect(only.badge).toEqual({ label: 'draining', tone: 'idle' });
+      expect(only.tone).toBe('red');
+      expect(only.halted).toBe(true);
+      expect(only.haltedReasons).toEqual(['draining work']);
+      expect(only.bindings).toEqual([]);
+    });
+
+    it('badges starting, start-failed and retired runners HALTED, and a serving one not at all', () => {
+      const badges = hostPanelRunners(
+        [runner(), runner({ state: 'starting', served: false }), runner({ state: 'start_failed', served: false }), runner({ state: 'retired', served: false })],
+        NO_STATUSES,
+      ).map((row) => row.badge);
+      expect(badges).toEqual([null, { label: 'HALTED', tone: 'needs' }, { label: 'HALTED', tone: 'needs' }, { label: 'HALTED', tone: 'needs' }]);
     });
 
     it('keeps no halted reasons for a serving runner', () => {

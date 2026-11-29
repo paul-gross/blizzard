@@ -21,3 +21,10 @@ type Story = StoryObj<HostRunnerRowView>;
 export const GateWarnings: Story = {};
 export const NoGates: Story = { args: { row: { ...row, gates: [], unenforceableGates: [] } } };
 export const Phone: Story = { globals: { viewport: { value: 'phone', isRotated: false } } };
+const unknownState: HostRunnerRow = {
+  ...row, name: 'r-draining', tone: 'red', halted: true, summary: null, gates: [], unenforceableGates: [],
+  state: [{ label: 'draining', tone: 'idle', title: 'draining work' }],
+};
+export const UnknownState: Story = { args: { row: unknownState } };
+export const UnknownStatePhone: Story = { args: UnknownState.args, globals: { viewport: { value: 'phone', isRotated: false } } };
+export const UnknownStatePhoneSm: Story = { args: UnknownState.args, globals: { viewport: { value: 'phone-sm', isRotated: false } } };

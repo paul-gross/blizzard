@@ -86,10 +86,10 @@ describe('runnerFilterChoices with a runner its hub halted', () => {
 });
 
 describe('runnerFilterChoices with a runner in a state this build cannot name', () => {
-  it('titles it as it does any runner not serving', () => {
-    const choice = runnerFilterChoices([runner('r-new', { state: 'unknown' })])[1];
+  it('titles it by the raw state word, never as halted', () => {
+    const choice = runnerFilterChoices([runner('r-new', { state: { kind: 'unknown', raw: 'draining' } })])[1];
 
-    expect(choice).toMatchObject({ value: 'r-new', title: 'r-new is halted', disabled: false });
+    expect(choice).toMatchObject({ value: 'r-new', title: 'r-new is draining', disabled: false });
   });
 });
 
