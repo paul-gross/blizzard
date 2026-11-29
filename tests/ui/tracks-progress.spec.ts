@@ -114,7 +114,9 @@ test('tracks shows real chunk graph progress while switching layouts', async ({ 
     await expect(approve).toHaveAttribute('aria-disabled', 'true');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Space');
-    await approve.click({ force: true });
+    // Dispatch directly: Playwright's click waits for aria-disabled to clear, but
+    // the request is deliberately held until these duplicate activations finish.
+    await approve.dispatchEvent('click');
     expect(resolutions).toBe(1);
   } finally {
     release();
