@@ -8,11 +8,12 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.clock import FixedClock
+from blizzard.foundation.clock import FixedClock, IClock
 from blizzard.runner import composition
 from blizzard.runner.app import HostedApp, build_hosted_app_over_process
 from blizzard.runner.composition import HostProcess
@@ -49,8 +50,9 @@ def _served_host(tmp_path: Path) -> Generator[tuple[TestClient, HostedApp, HostP
     """A served host declaring :data:`_PLAN`, its wall clock fixed at :data:`_NOW`."""
     config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}", subscriptions=(_PLAN,))
     make_store(config.db_url)
-    host = composition.build_host_process(host_config_of(config))
-    host.clock = FixedClock(_NOW)
+    clock = FixedClock(_NOW)
+    with patch.object(composition, "resolve_clock", return_value=clock):
+        host = composition.build_host_process(host_config_of(config))
     hosted = build_hosted_app_over_process(config, host, host_config=host_config_of(config))
     try:
         with TestClient(hosted.app) as client:
@@ -67,6 +69,12 @@ def test_a_subscription_clear_records_who_cleared_it(tmp_path: Path) -> None:
         assert resp.status_code == 200, resp.text
         assert resp.json() == {"slug": "team-plan", "cleared_at": "2026-10-22T12:00:00+00:00", "by": "alice"}
         assert host.host_stores.usage_limits.latest_floor_clear("team-plan") == FloorClear(_NOW, "alice")
+
+
+def test_served_host_graph_uses_its_injected_clock(tmp_path: Path) -> None:
+    with _served_host(tmp_path) as (_client, hosted, host):
+        assert host.clock.now() == _NOW
+        assert hosted.root.owner.resolver.get(IClock) is host.clock
 
 
 def test_a_subscription_clear_defaults_its_author_to_the_operator(tmp_path: Path) -> None:

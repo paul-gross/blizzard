@@ -223,8 +223,8 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
                     )
                 ),
             )
-            host.root_managed = True
             if owns_owner:
+                host.root_managed = True
                 host.infrastructure_transferred = True
         except BaseException as failure:
             if owns_owner:
