@@ -480,3 +480,18 @@ def test_deprecation_is_read_from_the_command_an_ancestor_group_or_the_option() 
         ("hub g c", "command removed", True),
         ("hub b --y", "option removed", True),
     ]
+
+
+def test_an_arguments_own_deprecation_admits_its_removal_and_an_unmarked_one_does_not() -> None:
+    base = _tree(
+        _node("hub a", _param("id", "argument", required=True), _param("position", "argument", deprecated=True)),
+        _node("hub b", _param("id", "argument", required=True), _param("position", "argument")),
+    )
+    head = _tree(
+        _node("hub a", _param("id", "argument", required=True)),
+        _node("hub b", _param("id", "argument", required=True)),
+    )
+    assert _reasons(classify_cli(base, head)) == [
+        ("hub a <argument 2>", "argument removed", True),
+        ("hub b <argument 2>", "argument removed", False),
+    ]

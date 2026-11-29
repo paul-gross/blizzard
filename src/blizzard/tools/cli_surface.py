@@ -31,7 +31,7 @@ _SHORT_HELP_LIMIT = 10_000
 
 
 def _param_shape(param: click.Parameter) -> dict[str, Any]:
-    """One parameter's spelling, kind, type, required/hidden flags, and option help."""
+    """One parameter's spelling, kind, type, required/hidden flags, option help, and deprecated mark."""
     shape: dict[str, Any] = {
         "name": param.name,
         "kind": "argument" if isinstance(param, click.Argument) else "option",
@@ -43,8 +43,8 @@ def _param_shape(param: click.Parameter) -> dict[str, Any]:
     }
     if isinstance(param, click.Option):
         shape["help"] = inspect.cleandoc(param.help) if param.help else ""
-        if param.deprecated:
-            shape["deprecated"] = True
+    if param.deprecated:
+        shape["deprecated"] = True
     return shape
 
 

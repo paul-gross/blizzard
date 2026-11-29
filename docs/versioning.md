@@ -89,7 +89,7 @@ cleanly is not breaking; nor is moving a config key's lifetime earlier.
 
 A consumer of the event stream ignores a frame kind and a payload field it does not know, which is what makes an added
 kind or field additive. A surface's deprecation mark is how a removal becomes one the window admits: a config key's
-`deprecated`, a CLI command or option marked `deprecated` in click (recorded in `contracts/cli/`), and for the stream a
+`deprecated`, a CLI command, option or argument marked `deprecated` in click (recorded in `contracts/cli/`), and for the stream a
 `deprecated` list in the scope's `manifest.json` naming a `<kind>` or `<kind>.<field>`.
 
 A release carries a surface whether or not a feature flag has it on, so it is held to these rules from that release on.
