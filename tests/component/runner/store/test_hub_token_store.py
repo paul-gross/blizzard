@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import event
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.runner.store.internal.host_hub_token_store import HostHubTokenStore
@@ -33,11 +34,32 @@ def test_insert_where_absent_keeps_the_first_row(tmp_path: Path) -> None:
 
 
 def test_a_store_behind_the_table_holds_no_row(tmp_path: Path) -> None:
-    """A runner is composed over such a store to report it not ready, and reads its token row as it composes."""
     store = make_store(f"sqlite:///{tmp_path / 'host.db'}")
     with store.engine.begin() as conn:
         conn.execute(sa.text("DROP TABLE runner_hub_tokens"))
     assert HostHubTokenStore(store.connections).sealed("rn_a") is None
+
+
+def test_a_read_failing_with_the_table_present_raises(tmp_path: Path) -> None:
+    store = make_store(f"sqlite:///{tmp_path / 'host.db'}")
+    with store.engine.begin() as conn:
+        conn.execute(sa.text("ALTER TABLE runner_hub_tokens RENAME COLUMN nonce TO renamed"))
+    with pytest.raises(DBAPIError):
+        HostHubTokenStore(store.connections).sealed("rn_a")
+
+
+def test_a_row_read_is_one_statement(tmp_path: Path) -> None:
+    store = make_store(f"sqlite:///{tmp_path / 'host.db'}")
+    tokens = HostHubTokenStore(store.connections)
+    tokens.seal_if_absent("rn_a", _sealed(b"a"), at=_AT)
+    statements: list[str] = []
+
+    def record(*args: object) -> None:
+        statements.append(str(args[2]))
+
+    event.listen(store.engine, "before_cursor_execute", record)
+    assert tokens.sealed("rn_a") is not None
+    assert len(statements) == 1, statements
 
 
 def test_replace_takes_the_next_revision_and_inserts_a_missing_row(tmp_path: Path) -> None:

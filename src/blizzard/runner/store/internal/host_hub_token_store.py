@@ -41,7 +41,6 @@ class HostHubTokenStore:
             try:
                 return _held(conn, runner_id)
             except DBAPIError:
-                # The table is looked for only once the read fails, so the read every identity check makes stays one.
                 conn.rollback()
                 if runner_hub_tokens.name in inspect(conn).get_table_names():
                     raise

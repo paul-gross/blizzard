@@ -174,8 +174,10 @@ class IHostTokenKeys(Protocol):
         ...
 
     def sealing(self) -> ISecretCipher:
-        """The cipher a seal is made under, minting the host's first generation when it holds none. Raises when the
-        key resolved is not the one the host's rows are sealed under."""
+        """The cipher a seal is made under, minting the host's first generation when it holds none. Raises
+        ``ConfigError`` for a malformed key variable, and when ``BZ_HOST_SECRET_KEY`` is set while a generation the
+        rows are sealed under, which it does not hold, is in ``data/secret-keys/``. Rows under a generation held
+        nowhere are no refusal."""
         ...
 
 

@@ -277,7 +277,7 @@ class RunnerWiring:
 
     def hub_tokens(self) -> HubTokens:
         tokens: HubTokens | None = self._seam("hub_tokens")
-        return tokens if tokens is not None else self._refuse("host key")
+        return tokens if tokens is not None else self._refuse("sealed hub tokens")
 
     def host_read_stores(self) -> HostReadStores:
         stores = self.maybe_host_read_stores()
