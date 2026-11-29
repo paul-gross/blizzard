@@ -2,8 +2,8 @@
 
 Two hosts on different builds must compute the same value for one account, so the derivation is a cross-host
 contract: the lowercase hex SHA-256 of the version tag, the provider id and the account parts, joined by ``\\x00``.
-Changing the tag or the separator re-keys every pool, so either change needs a new tag. The raw account parts never
-leave this module's caller — only the digest does."""
+Changing the tag or the separator re-keys every pool, so either change needs a new tag. Only the digest is reported;
+the raw account parts reach no fact and no log line."""
 
 from __future__ import annotations
 
