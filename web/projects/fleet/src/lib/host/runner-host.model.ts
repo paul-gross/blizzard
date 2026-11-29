@@ -39,7 +39,7 @@ export function sampledAgoLabel(sampledAt: string | null, now: number): string {
 export function conditionLabel(ok: boolean | null, missReason: SampleMiss | null): string {
   if (ok === null) return 'never sampled';
   if (ok) return 'ok';
-  return `miss: ${missReason === null ? 'unknown' : MISS_REASON_TEXT(openWord(missReason))}`;
+  return `miss: ${missReason === null ? 'unknown' : typeof missReason === 'string' ? MISS_REASON_TEXT(missReason) : openWord(missReason)}`;
 }
 
 /** The newest credential renewal in operator words, aged against `now` — `null` when the
@@ -56,7 +56,7 @@ export function renewalLabel(
     case 'renewed':
       return `renewed ${ago}`;
     case 'failed':
-      return `failed (${failureReason === null ? 'unknown cause' : RENEWAL_FAILURE_TEXT(openWord(failureReason))}) ${ago}`;
+      return `failed (${failureReason === null ? 'unknown cause' : typeof failureReason === 'string' ? RENEWAL_FAILURE_TEXT(failureReason) : openWord(failureReason)}) ${ago}`;
     case 'unrecorded':
       return `attempted ${ago}, outcome not recorded`;
     default:

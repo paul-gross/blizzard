@@ -29,7 +29,10 @@ export interface SettingsRecordRef {
 /** Why `runner`'s settings cannot be read, `null` while its host serves it. */
 export function unservedReason(runner: HostRunner): string | null {
   if (runner.served) return null;
-  if (typeof runner.state !== 'string') return `${runner.state.raw} — its host does not serve it.`;
+  const reasons = runner.halted_reasons.join('; ');
+  if (typeof runner.state !== 'string') {
+    return reasons === '' ? `${runner.state.raw} — its host does not serve it.` : `${runner.state.raw}: ${reasons}`;
+  }
   switch (runner.state) {
     case 'starting':
       return 'Starting — its settings read once its host serves it.';
@@ -40,10 +43,8 @@ export function unservedReason(runner: HostRunner): string | null {
     }
     case 'retired':
       return 'Retired — its host no longer serves it.';
-    default: {
-      const reasons = runner.halted_reasons.join('; ');
+    default:
       return reasons === '' ? 'Halted — its host does not serve it.' : `Halted: ${reasons}`;
-    }
   }
 }
 

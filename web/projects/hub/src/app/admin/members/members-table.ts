@@ -1,7 +1,7 @@
-import { type Member, type MemberRole, canChangeRole, canRevoke, isOwnMember, memberRoleLabel } from './members.domain';
+import { type Member, type MemberRole, canChangeRole, canRevoke, isOwnMember } from './members.domain';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { FleetWhen } from 'fleet/core';
+import { FleetWhen, openWord } from 'fleet/core';
 import { type KitAsyncStateValue, KitAsyncState, KitBadge, KitButton, KitPanel } from 'fleet/kit';
 import { type KitChipOption } from 'fleet/kit/chips';
 import { KitGrid, KitGridCell, KitGridRow, KitGridWidget } from 'fleet/kit/grid';
@@ -71,7 +71,7 @@ export class MembersTable {
     return typeof member.role === 'string' ? options : [{ value: member.role.raw, label: member.role.raw }, ...options];
   }
 
-  protected roleLabel = memberRoleLabel;
+  protected readonly openWord = openWord;
 
   protected onRoleChange(member: Member, role: string): void {
     const chosen = roleChoices(member).find((r) => r === role);

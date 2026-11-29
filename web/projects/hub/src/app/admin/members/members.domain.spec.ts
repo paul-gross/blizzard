@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { member } from './members.builders';
 import { openUnknown } from 'fleet/core';
-import { canChangeRole, canRevoke, isOwnMember, memberRoleLabel } from './members.domain';
+import { canChangeRole, canRevoke, isOwnMember } from './members.domain';
 
 describe('membership judgments', () => {
   const row = member({ userId: 'usr_ada', role: 'guest', assignableRoles: ['guest', 'admin'], revocable: true });
@@ -27,10 +27,3 @@ describe('membership judgments', () => {
   });
 });
 
-describe('memberRoleLabel', () => {
-  it('reads a known role as itself, an unknown one raw, and an empty one as empty', () => {
-    expect(memberRoleLabel('admin')).toBe('admin');
-    expect(memberRoleLabel(openUnknown('future'))).toBe('future');
-    expect(memberRoleLabel(openUnknown(''))).toBe('');
-  });
-});

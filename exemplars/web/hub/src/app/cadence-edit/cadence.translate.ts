@@ -1,18 +1,18 @@
 // exemplar: bzh:frontend-domain-boundary, bzh:frontend-edit-baseline, bzh:frontend-mutation-settles-on-refresh.
 
-import { openLookup } from 'fleet/core';
+import { type Open, openLookup, openUnknown } from 'fleet/core';
 import { type EditBaseline, type RefusalMap } from 'fleet/forms';
 import { type CadenceEditRequest, type CadenceView, CadenceAnchor as WireCadenceAnchor } from 'fleet/hub-api';
 
-import type { Cadence, CadenceAnchor, CadenceDraft, UnlistedAnchor } from './cadence.domain';
+import type { Cadence, CadenceAnchor, CadenceDraft } from './cadence.domain';
 
-const anchorOf = openLookup<WireCadenceAnchor, CadenceAnchor | UnlistedAnchor>(
+const anchorOf = openLookup<WireCadenceAnchor, Open<CadenceAnchor>>(
   {
     [WireCadenceAnchor.SCHEDULED]: 'scheduled',
     [WireCadenceAnchor.STARTED]: 'started',
     [WireCadenceAnchor.FINISHED]: 'finished',
   },
-  (raw) => ({ unlisted: raw }),
+  openUnknown,
 );
 
 /** A served cadence as the domain holds it. */

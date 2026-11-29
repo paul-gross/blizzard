@@ -41,7 +41,7 @@
                   <fleet-kit-select
                     #roleSelect
                     class="role-select"
-                    [attr.title]="roleLabel(member.role)"
+                    [attr.title]="openWord(member.role)"
                     [wrapOptions]="true"
                     fleetKitGridWidget
                     #roleWidget="fleetKitGridWidget"
@@ -56,12 +56,12 @@
                     [ariaLabel]="'Role for ' + member.username"
                     testid="members-table-role-select"
                     [options]="roleOptions(member)"
-                    [selectedValue]="roleLabel(member.role)"
+                    [selectedValue]="openWord(member.role)"
                     [disabled]="isPending(member)"
                     (choose)="onRoleChange(member, $event)"
                   />
                 } @else {
-                  <span data-testid="members-table-role-static">{{ roleLabel(member.role) }}{{ isSelf(member) ? ' (you)' : '' }}</span>
+                  <span data-testid="members-table-role-static">{{ openWord(member.role) }}{{ isSelf(member) ? ' (you)' : '' }}</span>
                 }
               </td>
               <td fleetKitGridCell>

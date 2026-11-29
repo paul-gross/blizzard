@@ -11,6 +11,6 @@ it('translates known values and preserves unknown state while omitting unknown v
     verbs: ['grant', 'renew' as PermitVerb], requested_at: '2026-10-01T09:00:00Z',
     requested_by: 'ada', changed_at: null, changed_by: null, revocation_note: null,
   });
-  expect(fromPermitView(wire)).toEqual({ ...wire, state: { unlisted: 'lapsed' }, verbs: ['grant'] });
+  expect(fromPermitView(wire)).toEqual({ ...wire, state: { kind: 'unknown', raw: 'lapsed' }, verbs: ['grant'] });
   expect(fromPermitView({ ...wire, state: 'granted' }).state).toBe('granted');
 });

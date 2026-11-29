@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { KitBadge } from '../kit/kit-badge';
-import { type UnenforceableGate, unenforceableReasonLabel } from './gate.domain';
+import { openWord } from '../core/open-vocabulary.domain';
+import type { UnenforceableGate } from './gate.domain';
 
 /**
  * The runner registry's gate render — "Gates:" followed by one badge per node name the
@@ -29,7 +30,7 @@ export class GateBadgeGroup {
   /** The reason `gate` is not enforceable, or `null` when it is — shown raw when unrecognized. */
   protected reasonOf(gate: string): string | null {
     const flag = this.unenforceable().find((candidate) => candidate.node === gate);
-    return flag === undefined ? null : unenforceableReasonLabel(flag.reason);
+    return flag === undefined ? null : openWord(flag.reason);
   }
 
   /** Whether the list carries its own "Gates:" label — off where a surrounding fact grid

@@ -1,8 +1,7 @@
 // exemplar: bzh:frontend-containers-compose, bzh:frontend-pending-override, bzh:frontend-open-vocabulary — the derivations the page composes.
 
-import { openLookup } from 'fleet/core';
+import { openLookup, openWord } from 'fleet/core';
 import type { Permit, PermitVerb } from './permits.domain';
-import { permitStateLabel } from './permits.domain';
 import type { PermitMoveVars, PermitRevokeVars } from './permits.mutations';
 
 /** The query param narrowing the listing to one holder. */
@@ -51,7 +50,7 @@ export function withPendingPermitChanges(
   return permits.map((permit) => {
     const verb = pending.get(permit.permit_id);
     return verb === undefined
-      ? { permit, state: permitStateLabel(permit.state), pending: false }
-      : { permit, state: STATE_AFTER(verb) ?? permitStateLabel(permit.state), pending: true };
+      ? { permit, state: openWord(permit.state), pending: false }
+      : { permit, state: STATE_AFTER(verb) ?? openWord(permit.state), pending: true };
   });
 }

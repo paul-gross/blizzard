@@ -8,7 +8,7 @@ describe('cadence translate', () => {
   it('reads an anchor this build does not know as its raw value, and opens it unstated', () => {
     const cadence = fromCadenceView(gardenCadenceView({ slug: 'evening', anchor: 'midnight' as never }));
 
-    expect(cadence.anchor).toEqual({ unlisted: 'midnight' });
+    expect(cadence.anchor).toEqual({ kind: 'unknown', raw: 'midnight' });
     expect(toEditBaseline(cadence).draft.anchor).toBe('unstated');
   });
 

@@ -1,8 +1,10 @@
 // exemplar: bzh:frontend-domain-boundary — the permit values the presentation reads.
 
+import type { Open } from 'fleet/core';
+
 export type PermitMove = 'grant' | 'suspend' | 'resume';
 export type PermitVerb = PermitMove | 'revoke';
-export type PermitState = 'requested' | 'granted' | 'suspended' | 'revoked' | { readonly unlisted: string };
+export type PermitState = Open<'requested' | 'granted' | 'suspended' | 'revoked'>;
 
 export interface Permit {
   readonly permit_id: string;
@@ -18,8 +20,4 @@ export interface Permit {
   readonly changed_at: string | null;
   readonly changed_by: string | null;
   readonly revocation_note: string | null;
-}
-
-export function permitStateLabel(state: PermitState): string {
-  return typeof state === 'string' ? state : state.unlisted;
 }

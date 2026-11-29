@@ -1,4 +1,4 @@
-import { type Open, openWord } from '../core/open-vocabulary.domain';
+import type { Open } from '../core/open-vocabulary.domain';
 
 /** Why a gate can never hold a chunk; an unknown one is a reason this build cannot name. */
 export type KnownUnenforceableGateReason = 'hub-executed' | 'unknown-node';
@@ -8,9 +8,4 @@ export type UnenforceableGateReason = Open<KnownUnenforceableGateReason>;
 export interface UnenforceableGate {
   readonly node: string;
   readonly reason: UnenforceableGateReason;
-}
-
-/** The reason as rendered — a known reason as itself, an unknown one as the raw word. */
-export function unenforceableReasonLabel(reason: UnenforceableGateReason): string {
-  return openWord(reason);
 }
