@@ -12,9 +12,12 @@ from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 
+import httpx2
 import pytest
 import uvicorn
+from click.testing import Result
 
+from blizzard.cli.main import blizzard
 from blizzard.foundation.clock import SystemClock
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.cli.runtime import StoreHostedRunners, read_host_stores, seed_runners
@@ -31,6 +34,7 @@ from tests.support.runner_add_retire import (
 )
 from tests.support.runner_cli_home import _await_socket  # pyright: ignore[reportPrivateUsage]
 from tests.support.runner_init_fakes import FakeInitHub
+from tests.support.worker_http import bind_transport
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 
@@ -187,3 +191,75 @@ def test_a_running_hosts_records_take_every_verb_through_its_routes(tmp_path: Pa
         ("create", "api"),
     ]
     assert _files(root) == before
+
+
+_VIEW: dict[str, object] = {"workspace_id": "ws-b", "max_environments": 1, "revision": 2}
+_UNNUMBERED: dict[str, object] = {"workspace_id": "ws-b", "max_environments": 1}
+
+
+def _against(root: Path, answers: dict[str, dict[str, object]], *args: str) -> tuple[Result, list[str]]:
+    """The verb ``args`` against a running host answering each method with ``answers``, and the methods it sent."""
+    sent: list[str] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        if request.url.path == "/api/health":
+            return httpx2.Response(200, json={})
+        sent.append(request.method)
+        return httpx2.Response(200, json=answers[request.method])
+
+    socket_path = load_host_config(root).layout.socket_path
+    socket_path.parent.mkdir(parents=True, exist_ok=True)
+    socket_path.touch()
+    result = bind_transport(answer).runner.invoke(blizzard, ["runner", *args, "--dir", str(root)])
+    return result, sent
+
+
+@pytest.mark.parametrize(
+    ("args", "answers"),
+    [
+        (("workspace", "list"), {"GET": {"items": [{"max_environments": 1}]}}),
+        (("workspace", "get", "ws-b"), {"GET": {"max_environments": 1}}),
+        (("workspace", "create", "ws-b", 'provider="basic"', 'root="/b"'), {"POST": {**_VIEW, "revision": "two"}}),
+        (("workspace", "edit", "ws-b", "max_environments=2"), {"GET": {**_VIEW, "revision": "two"}}),
+        (("workspace", "edit", "ws-b", "max_environments=2"), {"GET": _VIEW, "PATCH": {"revision": 3}}),
+        (("workspace", "retire", "ws-b"), {"GET": _VIEW, "POST": {"revision": 3}}),
+        (("subscription", "get", "sub-a"), {"GET": _VIEW}),
+        (("subscription", "list"), {"GET": {"items": [_VIEW]}}),
+    ],
+)
+def test_an_answer_the_served_model_rejects_is_refused_as_unreadable(
+    tmp_path: Path, fake_init_hub: FakeInitHub, args: tuple[str, ...], answers: dict[str, dict[str, object]]
+) -> None:
+    result, _ = _against(_registered(tmp_path, fake_init_hub), answers, *args)
+
+    assert result.exit_code == 1, result.output
+    assert isinstance(result.exception, SystemExit)
+    assert "unreadable answer from" in result.output and len(result.output.splitlines()) == 1
+
+
+@pytest.mark.parametrize("args", [("edit", "ws-b", "max_environments=2"), ("retire", "ws-b"), ("enable", "ws-b")])
+def test_a_read_naming_no_revision_sends_no_write(
+    tmp_path: Path, fake_init_hub: FakeInitHub, args: tuple[str, ...]
+) -> None:
+    result, sent = _against(_registered(tmp_path, fake_init_hub), {"GET": _UNNUMBERED}, "workspace", *args)
+
+    assert result.exit_code == 1, result.output
+    assert "named no revision for the record, so nothing was sent" in result.output
+    assert sent == ["GET"]
+
+
+@pytest.mark.parametrize(
+    ("args", "answers"),
+    [
+        (("create", "ws-b", 'provider="basic"', 'root="/b"'), {"POST": _UNNUMBERED}),
+        (("edit", "ws-b", "max_environments=2"), {"GET": _VIEW, "PATCH": _UNNUMBERED}),
+        (("retire", "ws-b"), {"GET": _VIEW, "POST": _UNNUMBERED}),
+    ],
+)
+def test_an_accepted_write_naming_no_revision_says_it_was_accepted(
+    tmp_path: Path, fake_init_hub: FakeInitHub, args: tuple[str, ...], answers: dict[str, dict[str, object]]
+) -> None:
+    result, _ = _against(_registered(tmp_path, fake_init_hub), answers, "workspace", *args)
+
+    assert result.exit_code == 1, result.output
+    assert "accepted the request to" in result.output and "named no revision" in result.output

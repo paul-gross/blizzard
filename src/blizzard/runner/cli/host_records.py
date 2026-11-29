@@ -40,9 +40,13 @@ from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.wiring import build_host_stores
 from blizzard.wire.runner_host import (
     HostSubscriptionCreateRequest,
+    HostSubscriptionListResponse,
     HostSubscriptionPatchRequest,
+    HostSubscriptionView,
     HostWorkspaceCreateRequest,
+    HostWorkspaceListResponse,
     HostWorkspacePatchRequest,
+    HostWorkspaceView,
 )
 
 _DIR_OPTION = click.option(
@@ -57,21 +61,35 @@ _DIR_OPTION = click.option(
 @collaborator
 @dataclass(frozen=True)
 class _Kind:
-    """One record kind's CLI surface: its routes, its write models and its words."""
+    """One record kind's CLI surface: its routes, its write and answer models and its words."""
 
     kind: RecordKind
     path: str
     create: type[HostWorkspaceCreateRequest] | type[HostSubscriptionCreateRequest]
     patch: type[HostWorkspacePatchRequest] | type[HostSubscriptionPatchRequest]
+    view: TypeAdapter[HostWorkspaceView | HostSubscriptionView]
+    listing: TypeAdapter[HostWorkspaceListResponse | HostSubscriptionListResponse]
 
     def route(self, key: str | None = None, verb: str | None = None) -> str:
         path = self.path if key is None else f"{self.path}/{quote(key, safe='')}"
         return path if verb is None else f"{path}/{verb}"
 
 
-WORKSPACE = _Kind(RecordKind.WORKSPACE, "/api/host/workspaces", HostWorkspaceCreateRequest, HostWorkspacePatchRequest)
+WORKSPACE = _Kind(
+    RecordKind.WORKSPACE,
+    "/api/host/workspaces",
+    HostWorkspaceCreateRequest,
+    HostWorkspacePatchRequest,
+    TypeAdapter(HostWorkspaceView),
+    TypeAdapter(HostWorkspaceListResponse),
+)
 _SUBSCRIPTION = _Kind(
-    RecordKind.SUBSCRIPTION, "/api/host/subscriptions", HostSubscriptionCreateRequest, HostSubscriptionPatchRequest
+    RecordKind.SUBSCRIPTION,
+    "/api/host/subscriptions",
+    HostSubscriptionCreateRequest,
+    HostSubscriptionPatchRequest,
+    TypeAdapter(HostSubscriptionView),
+    TypeAdapter(HostSubscriptionListResponse),
 )
 
 
@@ -114,10 +132,30 @@ def _refused(response: Response) -> str:
     return f"{message} ({refusal.type})" if refusal.type else message
 
 
-def _answer(daemon: RunnerDaemon, response: Response, what: str) -> dict[str, Any]:
+def read_answer[T](daemon: RunnerDaemon, response: Response, adapter: TypeAdapter[T], what: str) -> tuple[Any, T]:
+    """``(raw body, value)``: the body as the host sent it, which a verb echoes, and the value decoded against the
+    route's served model, which a verb reads. A refusal says the host did not ``what``."""
     if not response.is_success:
         raise click.ClickException(f"the running host at {daemon.where} did not {what}: {_refused(response)}")
-    return daemon.decode_answer(response, TypeAdapter(dict[str, Any]))[1]
+    return daemon.decode_answer(response, adapter)
+
+
+def _read_revision(daemon: RunnerDaemon, view: HostWorkspaceView | HostSubscriptionView, what: str) -> int:
+    """The revision of a record read before a write, which a write is conditional on and reported against."""
+    if view.revision is None:
+        raise click.ClickException(
+            f"the running host at {daemon.where} named no revision for the record, so nothing was sent to {what}"
+        )
+    return view.revision
+
+
+def _written_revision(daemon: RunnerDaemon, view: HostWorkspaceView | HostSubscriptionView, what: str) -> int:
+    """The revision a write the host accepted answers with."""
+    if view.revision is None:
+        raise click.ClickException(
+            f"the running host at {daemon.where} accepted the request to {what} but named no revision for the record"
+        )
+    return view.revision
 
 
 class _Host:
@@ -200,17 +238,15 @@ def edit_record(
     what = f"edit {kind.kind} {key}"
     if host.running:
         with host.reach(verb) as daemon:
-            before = _answer(daemon, daemon.send_to_host("get", kind.route(key)), what)
-            view = _answer(
-                daemon,
-                daemon.send_to_host(
-                    "patch", kind.route(key), json_body=dict(body), headers={"If-Match": str(before["revision"])}
-                ),
-                what,
+            _, before = read_answer(daemon, daemon.send_to_host("get", kind.route(key)), kind.view, what)
+            read = _read_revision(daemon, before, what)
+            response = daemon.send_to_host(
+                "patch", kind.route(key), json_body=dict(body), headers={"If-Match": str(read)}
             )
+            _, view = read_answer(daemon, response, kind.view, what)
+            revision = _written_revision(daemon, view, what)
             where = daemon.where
-        revision = int(view["revision"])
-        _report(kind, host, "edited", key, revision, wrote=revision != before["revision"], where=where)
+        _report(kind, host, "edited", key, revision, wrote=revision != read, where=where)
         return
     sets, cleared = request.stated()
 
@@ -245,9 +281,11 @@ def _record_group(kind: _Kind, name: str, metavar: str, noun: str) -> click.Grou
         what = f"create {kind.kind} {key}"
         if host.running:
             with host.reach(f"{name} create") as daemon:
-                view = _answer(daemon, daemon.send_to_host("post", kind.route(), json_body=body), what)
+                response = daemon.send_to_host("post", kind.route(), json_body=body)
+                _, view = read_answer(daemon, response, kind.view, what)
+                revision = _written_revision(daemon, view, what)
                 where = daemon.where
-            _report(kind, host, "created", key, int(view["revision"]), wrote=True, where=where)
+            _report(kind, host, "created", key, revision, wrote=True, where=where)
             return
         sets, _ = request.stated()
         record, _ = host.write(kind, what, lambda service: (service.create(key, sets, actor=OPERATOR, door=CLI), None))
@@ -262,7 +300,8 @@ def _record_group(kind: _Kind, name: str, metavar: str, noun: str) -> click.Grou
         if host.running:
             with host.reach(f"{name} list") as daemon:
                 suffix = "?retired=true" if retired else ""
-                _echo(_answer(daemon, daemon.send_to_host("get", kind.route() + suffix), f"list {noun}s"))
+                response = daemon.send_to_host("get", kind.route() + suffix)
+                _echo(read_answer(daemon, response, kind.listing, f"list {noun}s")[0])
             return
         _echo({"items": host.views(kind, retired=retired)})
 
@@ -274,7 +313,8 @@ def _record_group(kind: _Kind, name: str, metavar: str, noun: str) -> click.Grou
         host = _Host(ctx, directory)
         if host.running:
             with host.reach(f"{name} get") as daemon:
-                _echo(_answer(daemon, daemon.send_to_host("get", kind.route(key)), f"read {kind.kind} {key}"))
+                response = daemon.send_to_host("get", kind.route(key))
+                _echo(read_answer(daemon, response, kind.view, f"read {kind.kind} {key}")[0])
             return
         views = host.views(kind, retired=True, key=key)
         if not views:
@@ -307,11 +347,12 @@ def _record_group(kind: _Kind, name: str, metavar: str, noun: str) -> click.Grou
             what = f"{verb} {kind.kind} {key}"
             if host.running:
                 with host.reach(f"{name} {verb}") as daemon:
-                    before = _answer(daemon, daemon.send_to_host("get", kind.route(key)), what)
-                    view = _answer(daemon, daemon.send_to_host("post", kind.route(key, verb)), what)
+                    _, before = read_answer(daemon, daemon.send_to_host("get", kind.route(key)), kind.view, what)
+                    read = _read_revision(daemon, before, what)
+                    _, view = read_answer(daemon, daemon.send_to_host("post", kind.route(key, verb)), kind.view, what)
+                    revision = _written_revision(daemon, view, what)
                     where = daemon.where
-                revision = int(view["revision"])
-                _report(kind, host, done, key, revision, wrote=revision != before["revision"], where=where)
+                _report(kind, host, done, key, revision, wrote=revision != read, where=where)
                 return
 
             def act(service: HostRecordService) -> tuple[HostRecord, HostRecord | None]:
