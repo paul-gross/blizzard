@@ -114,6 +114,7 @@ from blizzard.runner.host_layout import (
     WORKER_SCRATCH_DIRNAME,
     HostLayout,
 )
+from blizzard.runner.host_pass import host_pass_stepper
 from blizzard.runner.host_records_live import HostRecordsReconcile
 from blizzard.runner.host_root import build_runner_process
 from blizzard.runner.host_seeding import SeedRefused, source_words
@@ -176,7 +177,7 @@ from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.loop.periodic_pass_driver import PeriodicPassDriver
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
-from blizzard.runner.loop_wiring import LoopWiring, PeriodicDriver, RunnerStepper, host_pass_stepper
+from blizzard.runner.loop_wiring import LoopWiring, PeriodicDriver, RunnerStepper
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.scratch_binding_files import ScratchBindingFiles
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs

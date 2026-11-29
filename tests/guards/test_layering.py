@@ -1602,7 +1602,7 @@ def _hosting_cli_imports(src_root: Path) -> list[str]:
 
 def test_the_hosting_area_imports_no_click_or_runner_cli() -> None:
     """The hosting area and the edge module seeding its runners are click-free: a refusal is typed, and the CLI
-    turns it into its own output (``bzh:domain-package-layers``)."""
+    turns it into its own output (``bzh:dependency-injection``)."""
     assert not (violations := _hosting_cli_imports(_SRC_DIR)), violations
 
 
@@ -3566,6 +3566,7 @@ _RUNNER_EDGE_MODULES = frozenset(
         "host_keys",
         "host_layout",
         "host_legacy",
+        "host_pass",
         "host_records_live",
         "host_root",
         "host_seeding",

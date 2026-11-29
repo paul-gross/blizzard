@@ -744,8 +744,7 @@ class HostedApp:
     #: The opened host the app serves from, which closing the app closes; ``None`` over a caller's host process.
     opened: OpenedHost | None = None
     host_stepper: HostPassStepper | None = None
-    #: The host tick's reconcile of its live runners against its hosted ones; ``None`` on a host whose store hosts
-    #: no runner it starts.
+    #: Reconciles live runners against hosted ones; ``None`` where the store hosts no runner to start.
     reconcile: HostRunnerReconcile[_WiredRunner, ResumeMarking] | None = None
 
     @property
@@ -954,7 +953,7 @@ def _wire_hosted_app(
         resolver.get(HostRunnerReconcile[Any, Any] | None),
     )
     if reconcile is not None:
-        reconcile.bind(start)
+        reconcile.bind(start, runners)
     settings_in_force = resolver.get(HostSettingsInForce | None)
     host_stepper = resolver.get(HostPassStepper)
     # The real, network-reaching hub client — only `host` wires one.

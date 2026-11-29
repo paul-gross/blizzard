@@ -136,5 +136,5 @@ def running_host_service(host_config: HostConfig, host: HostProcess, hub: IHostR
         resolver.get(HubTokens),
         resolver.get(IClock),
         resolver.get(HostSettingsInForce | None),
-        cast(Any, hub),
+        hub,
     )

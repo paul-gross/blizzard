@@ -100,7 +100,9 @@ def register_host_infrastructure(
     subscriptions.register_host_infrastructure(registry)
     tracing.register_host_infrastructure(registry)
     hosting.register_host_infrastructure(registry)
-    hub.register_host_infrastructure(registry, registered=registered)
+    hub_client = hub.register_host_infrastructure(registry, registered=registered)
+    if hub_client is not None:
+        hosting.register_host_hub_port(registry, hub_client)
     lifecycle.register_host_infrastructure(registry, registered=registered)
     runner_wiring.register_host_infrastructure(registry)
     host_legacy.register_runner_children(registry)
@@ -137,8 +139,7 @@ def open_host_infrastructure(
     """Open and eagerly acquire the host scope before assembling the legacy host.
 
     The caller transfers this owner to the host and closes it after all runner scopes; ``settings_in_force``
-    registers the settings in force and authoring, else absent; ``store_hosts`` registers the reconcile starting each
-    runner the store comes to host, else absent.
+    registers the settings in force and authoring, else absent.
     """
     registry = LegacyRegistry()
     runner_wiring.register_infrastructure_contexts(registry)

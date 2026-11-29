@@ -16,6 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import blizzard.runner.composition as composition
+import blizzard.runner.host_pass as host_pass
 import blizzard.runner.loop_wiring as loop_wiring
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
@@ -251,7 +252,7 @@ def test_a_workspace_retired_on_a_running_host_is_retired_before_its_runners_are
         seen.append((workspaces.acquisition_provider("ws-b") is None, workspaces.provider("ws-b") is not None))
 
     resolver = host.process.infrastructure.resolver
-    stepper = loop_wiring.host_pass_stepper(
+    stepper = host_pass.host_pass_stepper(
         host.process.tick_in_force,
         clock=host.process.clock,
         settings=resolver.get(HostSettingsInForce),

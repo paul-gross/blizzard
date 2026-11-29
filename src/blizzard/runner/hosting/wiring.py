@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
-from blizzard.runner.hosting.ports import IReadHostedRunnerRepository, IWriteHostedRunnerRepository
+from blizzard.runner.hosting.ports import IHostRunnerHub, IReadHostedRunnerRepository, IWriteHostedRunnerRepository
 from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.retirement import RetirementNotices
 
@@ -15,6 +15,11 @@ def register_host_store_ports(
     """Alias this area's host ports onto the adapters handed by the process root."""
     registry.alias(port(IReadHostedRunnerRepository), hosted_runners)
     registry.alias(port(IWriteHostedRunnerRepository), hosted_runners)
+
+
+def register_host_hub_port(registry: Registry, hub: Ref[IHostRunnerHub]) -> None:
+    """Alias the runner hub port onto the host hub client handed by the process root."""
+    registry.alias(port(IHostRunnerHub), hub)
 
 
 def register_host_infrastructure(registry: Registry) -> None:

@@ -226,7 +226,9 @@ def test_a_foreign_reconciler_leaves_claimed_runner_routes_and_token_alone(world
         original.source,
         RunnerStartFailures(),
     )
-    foreign.bind(world.hosted.start)
+    with pytest.raises(RuntimeError, match="another root's runner set"):
+        original.bind(world.hosted.start, root.runners)
+    foreign.bind(world.hosted.start, root.runners)
     try:
         foreign.run()
         cast(Any, foreign)._failed(

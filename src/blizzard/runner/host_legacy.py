@@ -1,4 +1,5 @@
-"""Named leaves for runner assembly still owned by the legacy composer."""
+"""Host registrations over what the legacy composer still owns: its named leaves, and the factories and
+absent declarations for objects it still builds."""
 
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from blizzard.runner.composition import (
 )
 from blizzard.runner.config import SubscriptionDeclaration
 from blizzard.runner.host_config import BuiltRunner, HostConfig
+from blizzard.runner.host_pass import host_pass_stepper
 from blizzard.runner.host_records_live import HostRecordsReconcile
 from blizzard.runner.host_seeding import IHostedRunnerSource
 from blizzard.runner.host_settings_reader import HostSettingsInForce
@@ -83,9 +85,6 @@ def registered_host_pass_stepper(
     retirements: RetirementNotices,
     reconcile: HostRunnerReconcile[Any, Any] | None,
 ) -> HostPassStepper:
-    # Deferred: the loop wiring imports the host root, which imports this module.
-    from blizzard.runner.loop_wiring import host_pass_stepper
-
     return host_pass_stepper(
         tick_in_force,
         clock=clock,

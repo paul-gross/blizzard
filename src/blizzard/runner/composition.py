@@ -1643,8 +1643,11 @@ class HostRunnerReconcile[W: IWiredRunner, R: IRunnerResume]:
     _start: IRunnerStart[W, R] | None = field(default=None, init=False, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
 
-    def bind(self, start: IRunnerStart[W, R]) -> None:
-        """Start and withdraw runners through ``start``, the serving app's, from now on; bound once."""
+    def bind(self, start: IRunnerStart[W, R], runners: HostRunnerSet[W, R]) -> None:
+        """Start and withdraw runners through ``start``, the serving app's, from now on; bound once. ``runners`` is
+        that app's set, refused unless it is the one this reconcile drains."""
+        if runners is not self.runners:
+            raise RuntimeError("the runner reconcile drains another root's runner set than the app serves")
         if self._start is start:
             return
         if self._start is not None:
@@ -1756,8 +1759,7 @@ def _build_host_graph(
 ) -> HostProcess:
     """The host's own graph, with no runner on it yet. ``config`` carries the host's keys; its credential renewal
     covers ``subscriptions``. A host holding ``host_token``, its own credential, is registered and reports to its hub.
-    ``host_config``, ``settings_in_force`` and ``store_hosts`` are
-    :func:`~blizzard.runner.host_root.open_host_infrastructure`'s.
+    ``host_config`` and ``settings_in_force`` are :func:`~blizzard.runner.host_root.open_host_infrastructure`'s.
     Flags are ``config``'s load resolution, else — for a config built in code — its registry's defaults under its
     overrides, each ignored override warned of here, once."""
     install_runner_guard()
@@ -2470,7 +2472,7 @@ def running_host_runner_service(
     tokens: HubTokens,
     clock: IClock,
     in_force: HostSettingsInForce | None,
-    hub: HttpHostHubClient,
+    hub: IHostRunnerHub,
 ) -> HostedRunnerService:
     """The service that adds and retires a running host's runners, under the host's token through ``hub``, over
     the host's own stores and sealed tokens. A host holding settings in force judges a new runner by its reader; any
