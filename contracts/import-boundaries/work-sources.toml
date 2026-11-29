@@ -1,0 +1,9 @@
+# The work-source family's forge import ban (bzh:forge-rate-budget), run over src/blizzard/hub/work_sources only by
+# `mise run import-boundaries`. Its own config, so the repo-wide ban list and its per-file exemptions never reach here.
+target-version = "py312"
+
+[lint]
+select = ["TID251"]
+
+[lint.flake8-tidy-imports.banned-api]
+"blizzard.hub.forge".msg = "Work sources take their own narrow forge-facing ports (bzh:forge-rate-budget)."

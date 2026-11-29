@@ -72,6 +72,7 @@ across that same scope.
 uv sync
 uv run ruff format --check .
 uv run ruff check .
+mise run import-boundaries
 uv run pyright
 mise run process-ref-lint
 mise run structural-gate

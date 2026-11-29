@@ -88,8 +88,12 @@ description = "blizzard:structural-gate — the ast-grep structural channel (con
 run = "uv run ast-grep scan --error=unused-suppression --no-ignore vcs --no-ignore dot --no-ignore exclude --no-ignore global --no-ignore parent --globs '!**/node_modules/**' --globs '!**/__pycache__/**' --globs '!/mutants/**' --globs '!/build/**' --globs '!/dist/**' --globs '!/web/dist/**' --globs '!/web/tmp/**' --globs '!/web/out-tsc/**' --globs '!/web/bazel-out/**' --globs '!/web/coverage/**' --globs '!/web/typings/**' --globs '!/src/blizzard/static/hub/**' --globs '!/src/blizzard/static/runner/**' . && uv run ast-grep test"
 
 [tasks.lint]
-description = "Lint with ruff"
-run = "uv run ruff check ."
+description = "Lint with ruff, then the import boundaries"
+run = ["uv run ruff check .", "mise run import-boundaries"]
+
+[tasks."import-boundaries"]
+description = "blizzard:import-boundaries — Ruff's banned-api rule, under its own config, keeps hub/work_sources/ off blizzard.hub.forge"
+run = "uv run ruff check --config contracts/import-boundaries/work-sources.toml src/blizzard/hub/work_sources"
 
 [tasks.format]
 description = "Format with ruff"
