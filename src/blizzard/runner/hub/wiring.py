@@ -19,7 +19,7 @@ from blizzard.runner.hub.internal.host_infrastructure import (
     open_host_hub_transport,
 )
 from blizzard.runner.hub.internal.http_hub import HttpHostHubClient
-from blizzard.runner.hub.sealed_tokens import IReadHubTokenRepository, IWriteHubTokenRepository
+from blizzard.runner.hub.sealed_tokens import HubTokens, IReadHubTokenRepository, IWriteHubTokenRepository
 
 
 def register_host_store_ports(
@@ -35,7 +35,8 @@ def register_host_store_ports(
 
 
 def register_host_infrastructure(registry: Registry, *, registered: bool) -> None:
-    """The host identity holder, shared by readers and the registration step."""
+    """The host identity holder, shared by readers and the registration step, and the host's one sealed hub tokens."""
+    registry.service(HubTokens, lifetime=Lifetime.PROCESS)
     identity = registry.factory(seeded_host_identity, lifetime=Lifetime.PROCESS)
     registry.alias(port(ICurrentHostIdentity), identity)
     holder = registry.factory(host_registration_holder, lifetime=Lifetime.PROCESS)

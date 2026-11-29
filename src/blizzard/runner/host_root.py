@@ -45,6 +45,7 @@ from blizzard.runner.hosting import wiring as hosting
 from blizzard.runner.hub import wiring as hub
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder
+from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.lifecycle import wiring as lifecycle
 from blizzard.runner.listeners import Listeners
 from blizzard.runner.loop.host_tick import HostTickInForce
@@ -153,6 +154,7 @@ def open_host_infrastructure(
     try:
         for key in (
             HostStores,
+            HubTokens,
             EventBroker | None,
             tzinfo,
             Listeners,

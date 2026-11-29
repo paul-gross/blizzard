@@ -8,13 +8,15 @@ the host's rows show is not the service's."""
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Mapping
 
-from blizzard.foundation.secrets.factories import key_exists, key_provider
+from blizzard.foundation.secrets.factories import key_exists, key_provider, secret_cipher
 from blizzard.foundation.secrets.key_variables import KeyVariables
-from blizzard.foundation.secrets.sealing import IRotatableKeyProvider
+from blizzard.foundation.secrets.sealing import IRotatableKeyProvider, ISecretCipher
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.hub.sealed_tokens import IHostTokenKeys, IReadHubTokenRepository
 
 ENV_HOST_SECRET_KEY = "BZ_HOST_SECRET_KEY"
 ENV_HOST_SECRET_KEY_PREVIOUS = "BZ_HOST_SECRET_KEY_PREVIOUS"
@@ -50,6 +52,47 @@ def sealing_key_provider(
             f"{ENV_HOST_SECRET_KEY} unset or set to the service's own"
         )
     return keys
+
+
+class HostTokenKeys:
+    """The host's key for its sealed tokens: the opening cipher is resolved at construction, and again while the host
+    holds no key; the sealing cipher is resolved at the first seal, minting and refusing as
+    :func:`sealing_key_provider` does. A malformed variable raises :class:`ConfigError` at construction."""
+
+    def __init__(self, environ: Mapping[str, str], layout: HostLayout, sealed: IReadHubTokenRepository) -> None:
+        self._environ = environ
+        self._layout = layout
+        self._sealed = sealed
+        # Held across a mint, so concurrent first seals mint one generation.
+        self._lock = threading.Lock()
+        self._opening = self._resolve_opening()
+        self._sealing: ISecretCipher | None = None
+
+    def opening(self) -> ISecretCipher | None:
+        with self._lock:
+            if self._opening is None:
+                self._opening = self._resolve_opening()
+            return self._opening
+
+    def sealing(self) -> ISecretCipher:
+        with self._lock:
+            # Never answered from the opening cipher, which was resolved without the stranding check.
+            if self._sealing is None:
+                keys = sealing_key_provider(self._environ, self._layout, sealed_under=self._sealed.key_ids())
+                self._sealing = secret_cipher(keys)
+            return self._sealing
+
+    def _resolve_opening(self) -> ISecretCipher | None:
+        keys = host_key_provider(self._environ, self._layout, mint=False)
+        return None if keys is None else secret_cipher(keys)
+
+
+_host_token_keys_conforms: type[IHostTokenKeys] = HostTokenKeys
+
+
+def host_token_keys(environ: Mapping[str, str], layout: HostLayout, sealed: IReadHubTokenRepository) -> IHostTokenKeys:
+    """The host directory's key as its sealed tokens use it, over the rows ``sealed`` reads."""
+    return HostTokenKeys(environ, layout, sealed)
 
 
 def key_source(environ: Mapping[str, str], layout: HostLayout) -> str:

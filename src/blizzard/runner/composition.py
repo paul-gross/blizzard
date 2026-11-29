@@ -113,7 +113,12 @@ from blizzard.runner.host_file import (
     string_literal,
     with_runner_values,
 )
-from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY, host_key_provider, sealing_key_provider
+from blizzard.runner.host_keys import (
+    ENV_HOST_SECRET_KEY,
+    host_key_provider,
+    host_token_keys,
+    sealing_key_provider,
+)
 from blizzard.runner.host_layout import (
     HOST_CONFIG_FILENAME,
     HostLayout,
@@ -340,6 +345,8 @@ class HostProcess:
     flag_registry: FlagRegistry
     flags: Flags
     infrastructure: OwnedChild = field(repr=False)
+    #: Each runner's sealed hub token under the host's key — the host's one instance, which mints only on a seal.
+    hub_tokens: HubTokens
     #: Platform spans — disabled unless a handle is supplied; every collaborator opens spans through it.
     platform_tracing: IPlatformTracing = field(default_factory=DisabledPlatformTracing)
     #: Where admitted metrics and logs leave — disabled unless a handle is supplied.
@@ -362,8 +369,6 @@ class HostProcess:
     tool_profile: ToolProfileHolder = field(default_factory=lambda: ToolProfileHolder(ChildEnv(())))
     #: The host settings document's apply and export; ``None`` on a host that serves no settings.
     host_settings_application: HostSettingsApplication | None = None
-    #: Each runner's sealed hub token under the host's key — ``None`` on a host that holds no key yet.
-    hub_tokens: HubTokens | None = None
     #: Whether the host tick's registration step recorded a runner retired, so the same pass drains it.
     retirements: RetirementNotices = field(default_factory=RetirementNotices)
     root_managed: bool = field(default=False, repr=False)
@@ -880,15 +885,6 @@ def _hub_token_store(engine: Engine) -> HostHubTokenStore:
     )
 
 
-def build_hub_tokens(
-    repository: IWriteHubTokenRepository, root: Path, *, environ: Mapping[str, str], clock: IClock
-) -> HubTokens | None:
-    """The host's sealed runner tokens under its key, never minted: ``None`` when the host holds no key yet. A
-    malformed key variable raises :class:`ConfigError`."""
-    keys = host_key_provider(environ, HostLayout(root), mint=False)
-    return None if keys is None else HubTokens(repository, secret_cipher(keys), clock)
-
-
 def build_sealing_hub_tokens(engine: Engine, root: Path, *, environ: Mapping[str, str], clock: IClock) -> HubTokens:
     """The host's sealed runner tokens under the key it seals under, its first generation minted when it holds none;
     refuses as :func:`~blizzard.runner.host_keys.sealing_key_provider` does."""
@@ -898,8 +894,7 @@ def build_sealing_hub_tokens(engine: Engine, root: Path, *, environ: Mapping[str
 def _sealing_hub_tokens(
     repository: IWriteHubTokenRepository, root: Path, *, environ: Mapping[str, str], clock: IClock
 ) -> HubTokens:
-    keys = sealing_key_provider(environ, HostLayout(root), sealed_under=repository.key_ids())
-    return HubTokens(repository, secret_cipher(keys), clock)
+    return HubTokens(repository, host_token_keys(environ, HostLayout(root), repository), clock).ready_to_seal()
 
 
 def build_seeding_store(
@@ -912,18 +907,17 @@ def build_seeding_store(
     return SeedingStore(engine, stores, tokens)
 
 
-def build_running_host_seeding_store(host: HostProcess, root: Path, *, environ: Mapping[str, str]) -> SeedingStore:
-    """The running ``host``'s seeding store: its own engine, host stores and token sealer."""
-    return SeedingStore(
-        host.engine, host.host_stores, functools.partial(_running_host_tokens, host, root, environ=environ)
-    )
+def build_running_host_seeding_store(host: HostProcess) -> SeedingStore:
+    """The running ``host``'s seeding store: its own engine, host stores and sealed tokens."""
+    return SeedingStore(host.engine, host.host_stores, host.hub_tokens.ready_to_seal)
 
 
 def stored_hub_token(engine: Engine, root: Path, runner_id: str, *, environ: Mapping[str, str]) -> StoredToken:
     """``runner_id``'s stored-token outcome, read without minting the host's key: a row with no key to open it is
     unreadable. A malformed key variable raises :class:`ConfigError`."""
-    keys = host_key_provider(environ, HostLayout(root), mint=False)
-    return StoredToken.of(_hub_token_store(engine).sealed(runner_id), None if keys is None else secret_cipher(keys))
+    store = _hub_token_store(engine)
+    cipher = host_token_keys(environ, HostLayout(root), store).opening()
+    return StoredToken.of(store.sealed(runner_id), cipher)
 
 
 @dataclass(frozen=True)
@@ -2084,9 +2078,7 @@ def _build_host_graph(
             process=process,
             children=children,
             invariants=resolver.get(HostInvariantCheck),
-            hub_tokens=build_hub_tokens(
-                host_stores.hub_tokens, config.root, environ=os.environ if environ is None else environ, clock=clock
-            ),
+            hub_tokens=resolver.get(HubTokens),
             telemetry_receiver=resolver.get(TelemetryReceiver),
             tick_in_force=tick_in_force,
             runner_roster=roster,
@@ -2410,9 +2402,7 @@ def _build_runner(
         trace_replay = LeaseTraceReplay(
             leases=stores.lease_traces, exporter=exporter, identity=identity, clock=clock, config=replay_tracing
         )
-        hub_token = held_hub_token(
-            config, token, None if host.hub_tokens is None else RunnerHubTokenSource(host.hub_tokens, runner_id)
-        )
+        hub_token = held_hub_token(config, token, RunnerHubTokenSource(host.hub_tokens, runner_id))
         # This runner's own identity client: the host tick's watch reads on its thread, so no loop or app client is
         # shared. The held token is read per request; the runner closes the client with itself.
         identity_client = httpx2.Client(
@@ -2762,10 +2752,10 @@ def build_hosted_runner_service(
 
 
 def build_running_host_runner_service(
-    host_config: HostConfig, host: HostProcess, hub: IHostRunnerHub, *, environ: Mapping[str, str] | None = None
+    host_config: HostConfig, host: HostProcess, hub: IHostRunnerHub
 ) -> HostedRunnerService:
     """The service that adds and retires a running ``host``'s runners, under the host's token through ``hub``, over
-    the host's own stores and token sealer. A host holding settings in force judges a new runner by its reader; any
+    the host's own stores and sealed tokens. A host holding settings in force judges a new runner by its reader; any
     other by ``host_config``."""
     resolver = host.infrastructure.resolver
     in_force = resolver.get(HostSettingsInForce | None)
@@ -2774,19 +2764,10 @@ def build_running_host_runner_service(
         host.engine,
         hub,
         host.host_stores,
-        functools.partial(
-            _running_host_tokens, host, host_config.root, environ=os.environ if environ is None else environ
-        ),
+        host.hub_tokens.ready_to_seal,
         host.clock,
         judged=in_force.reader.current if in_force is not None else lambda: host_config,
     )
-
-
-def _running_host_tokens(host: HostProcess, root: Path, *, environ: Mapping[str, str]) -> HubTokens:
-    """The running host's sealed tokens; on a host that holds no key yet, its first generation minted to seal under."""
-    if host.hub_tokens is not None:
-        return host.hub_tokens
-    return _sealing_hub_tokens(host.host_stores.hub_tokens, root, environ=environ, clock=host.clock)
 
 
 def _hosted_runner_service(

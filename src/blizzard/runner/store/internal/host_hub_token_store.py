@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import Connection, inspect, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.secrets.sealing import SealedValue
@@ -38,7 +38,13 @@ class HostHubTokenStore:
 
     def sealed(self, runner_id: str) -> SealedHubToken | None:
         with self._store.connect() as conn:
-            return _held(conn, runner_id)
+            try:
+                return _held(conn, runner_id)
+            except DBAPIError:
+                conn.rollback()
+                if runner_hub_tokens.name in inspect(conn).get_table_names():
+                    raise
+                return None
 
     def key_ids(self) -> frozenset[str]:
         with self._store.connect() as conn:

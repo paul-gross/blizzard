@@ -1249,7 +1249,7 @@ class StoreHostedRunners:
 
     @classmethod
     def over(cls, config: HostConfig, host: HostProcess) -> StoreHostedRunners:
-        return cls(config, build_running_host_seeding_store(host, config.root, environ=os.environ))
+        return cls(config, build_running_host_seeding_store(host))
 
     def built(self, runner_id: str) -> BuiltRunner | HaltedRunner:
         entry = next((entry for entry in self.config.runners if entry.id == runner_id), None)

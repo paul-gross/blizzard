@@ -562,7 +562,7 @@ def create_app(
     app.state.workspace_registry = workspace_registry
     # The host-scoped stores, narrowed for controllers the way each runner's are.
     app.state.host_read_stores = HostReadStores.of(host_stores) if host_stores is not None else None
-    # Each runner's sealed hub token, which the host's token route replaces; `None` on a host holding no key.
+    # Each runner's sealed hub token, which the host's token route replaces; `None` on an app built without a host.
     app.state.hub_tokens = hub_tokens
     # Where the host stands with its hub, as its registration step last found it.
     app.state.host_registration = host_registration or HostRegistrationHolder.for_host(registered=False)

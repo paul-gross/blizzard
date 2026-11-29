@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 
 import blizzard.runner.composition as composition
 import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.foundation.clock import SystemMonotonicClock
+from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
 from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
 from blizzard.foundation.registry.interface import ScopeClosed
 from blizzard.runner.app import build_hosted_app_over_process
@@ -821,3 +821,11 @@ def test_a_boot_compose_failure_fails_the_host_start_and_leaves_no_child_open(
         assert first.identity_client.is_closed
     finally:
         host.close()
+
+
+def test_a_malformed_host_key_variable_fails_the_host_build(tmp_path: Path) -> None:
+    config = _config(tmp_path)
+    with pytest.raises(ConfigError, match="BZ_HOST_SECRET_KEY"):
+        composition.build_host_of_one(
+            config, host_config_of(config), clock=SystemClock(), environ={"BZ_HOST_SECRET_KEY": "not-a-key"}
+        )
