@@ -30,6 +30,7 @@ from blizzard.foundation.clock import (
     resolve_clock,
 )
 from blizzard.foundation.flags import FlagRegistry, Flags, resolve_flags
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.platform_tracing.handle import (
     DisabledPlatformTracing,
@@ -119,7 +120,7 @@ from blizzard.runner.host_layout import (
     HostLayout,
     hold_host,
 )
-from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordKind
+from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, key_name
 from blizzard.runner.host_records.prompt import PromptChange
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
@@ -2344,9 +2345,9 @@ def _file_records(config: HostConfig, stores: HostStores | HostReadStores) -> tu
             if not isinstance(table, dict):
                 continue
             entry = cast(dict[str, object], table)
-            if not isinstance(key := entry.get(kind.key_name), str) or (kind, key.strip()) in records:
+            if not isinstance(key := entry.get(key_name(kind)), str) or (kind, key.strip()) in records:
                 continue
-            settings = {name: value for name, value in entry.items() if name != kind.key_name}
+            settings = {name: value for name, value in entry.items() if name != key_name(kind)}
             if kind is RecordKind.WORKSPACE:
                 override = stores.workspace_prompt.workspace_prompt_override(key.strip())
                 if override is not None:

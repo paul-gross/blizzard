@@ -8,16 +8,12 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
-from typing import Final
 
 from sqlalchemy import Connection, insert, select, update
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.settings_record.vocabulary import Door, Entry, FieldChange, Op
 from blizzard.runner.store.schema import host_setting_changes, host_setting_entries, host_settings
-
-#: The kind every change row of the host's own record carries.
-HOST_RECORD_KIND: Final = "host"
 
 _ROW = 1
 

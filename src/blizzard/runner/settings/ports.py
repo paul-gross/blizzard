@@ -8,10 +8,11 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Protocol
 
 from blizzard.foundation.config_keys import ConfigView
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.settings_record.validator import Validate
 from blizzard.foundation.settings_record.vocabulary import Change, Door, Entry, FieldChange
-from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordActor, RecordKind, RecordWrite
+from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordActor, RecordWrite
 
 if TYPE_CHECKING:
     from blizzard.runner.settings.apply import HeldHostState, HostSettingsPlan

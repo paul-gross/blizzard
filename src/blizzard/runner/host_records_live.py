@@ -8,6 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from blizzard.foundation.clock import IClock
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.logging import get_logger
 from blizzard.runner.config import HostWorkspace, RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.factory import WorkspaceLaunch, build_workspace_provider
@@ -19,7 +20,7 @@ from blizzard.runner.environments.workspaces import (
     WorkspaceRegistry,
 )
 from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_records.model import HostRecordsSnapshot, RecordKind
+from blizzard.runner.host_records.model import HostRecordsSnapshot
 from blizzard.runner.host_records.ports import IWriteHostSubscriptionRecords, IWriteHostWorkspaceRecords
 from blizzard.runner.host_records.service import HostRecordService, HostRecordServices
 from blizzard.runner.host_settings_reader import HostRecordValidation, HostSettingsReader, HostSettingsSnapshot

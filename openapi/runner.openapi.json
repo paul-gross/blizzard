@@ -721,16 +721,16 @@
             "type": "array"
           },
           "door": {
-            "title": "Door",
-            "type": "string"
+            "$ref": "#/components/schemas/Door",
+            "x-blizzard-open": true
           },
           "id": {
             "title": "Id",
             "type": "integer"
           },
           "op": {
-            "title": "Op",
-            "type": "string"
+            "$ref": "#/components/schemas/Op",
+            "x-blizzard-open": true
           },
           "recorded_at": {
             "title": "Recorded At",
@@ -2397,6 +2397,16 @@
         ],
         "title": "DecisionView",
         "type": "object"
+      },
+      "Door": {
+        "enum": [
+          "seed",
+          "cli",
+          "page",
+          "api",
+          "apply"
+        ],
+        "type": "string"
       },
       "EntryView": {
         "properties": {
@@ -4176,6 +4186,17 @@
         "title": "HistoryRowView",
         "type": "object"
       },
+      "HostChangeKind": {
+        "anyOf": [
+          {
+            "const": "host",
+            "type": "string"
+          },
+          {
+            "$ref": "#/components/schemas/RecordKind"
+          }
+        ]
+      },
       "HostChangeView": {
         "description": "A host change row: the runner's, naming which of the host's records it moved.",
         "properties": {
@@ -4202,16 +4223,16 @@
             "type": "array"
           },
           "door": {
-            "title": "Door",
-            "type": "string"
+            "$ref": "#/components/schemas/Door",
+            "x-blizzard-open": true
           },
           "id": {
             "title": "Id",
             "type": "integer"
           },
           "op": {
-            "title": "Op",
-            "type": "string"
+            "$ref": "#/components/schemas/Op",
+            "x-blizzard-open": true
           },
           "record_key": {
             "anyOf": [
@@ -4225,8 +4246,8 @@
             "title": "Record Key"
           },
           "record_kind": {
-            "title": "Record Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/HostChangeKind",
+            "x-blizzard-open": true
           },
           "recorded_at": {
             "title": "Recorded At",
@@ -6576,6 +6597,16 @@
         "title": "MigrationView",
         "type": "object"
       },
+      "Op": {
+        "enum": [
+          "seed",
+          "edit",
+          "create",
+          "retire",
+          "enable"
+        ],
+        "type": "string"
+      },
       "OpenDecisionsResponse": {
         "description": "The fleet's open (unresolved) decisions.",
         "properties": {
@@ -7117,6 +7148,15 @@
         ],
         "title": "ReceiverStatus",
         "type": "object"
+      },
+      "RecordKind": {
+        "description": "Which of the host's records a write names; the ``record_kind`` its change rows carry.",
+        "enum": [
+          "workspace",
+          "subscription"
+        ],
+        "title": "RecordKind",
+        "type": "string"
       },
       "RenewalFailureReason": {
         "description": "The closed set of reasons a due renewal attempt did not succeed: ``renewer_unavailable``,\nno renewer could be run; ``timed_out``, the attempt overran its bound; ``vendor_refused``,\nthe vendor declined to refresh; ``protocol_error``, the vendor's answer was unintelligible.",

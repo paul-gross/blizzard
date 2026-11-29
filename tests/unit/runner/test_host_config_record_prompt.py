@@ -6,9 +6,10 @@ from pathlib import Path
 
 import pytest
 
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.host_config import record_prompt
-from blizzard.runner.host_records.model import HostRecord, RecordKind
+from blizzard.runner.host_records.model import HostRecord
 from blizzard.runner.host_records.prompt import EffectiveWorkspacePrompt
 
 

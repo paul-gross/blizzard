@@ -11,8 +11,9 @@ import pytest
 import sqlalchemy as sa
 
 from blizzard.foundation.clock import FixedClock
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.settings_record.refusals import SettingsRevisionConflict
-from blizzard.runner.host_records.model import HostRecord, RecordActor, RecordExists, RecordKind
+from blizzard.runner.host_records.model import HostRecord, RecordActor, RecordExists
 from blizzard.runner.store import schema
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
 from blizzard.runner.store.internal.host_settings_store import HostSettingsStore

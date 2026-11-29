@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
-from blizzard.foundation.settings_record.vocabulary import Entry
+from blizzard.foundation.settings_record.vocabulary import Door, Entry, Op
 from blizzard.runner.api.federation import require_superuser
 from blizzard.runner.api.problems import RunnerProblem, problem, reject_worker_credential
 from blizzard.runner.api.wiring import RunnerWiring
@@ -29,6 +29,7 @@ from blizzard.wire.runner_settings import (
     SettingRow,
     SettingsView,
 )
+from blizzard.wire.vocabulary import open_value
 
 router = APIRouter(prefix="/api/settings", tags=["runner settings"], dependencies=[Depends(reject_worker_credential)])
 
@@ -176,8 +177,8 @@ def settings_changes(
                 id=c.id,
                 recorded_at=iso_utc(c.recorded_at),
                 revision=c.revision,
-                op=c.op,
-                door=c.door,
+                op=open_value(Op, c.op),
+                door=open_value(Door, c.door),
                 actor=c.actor,
                 apply_id=c.apply_id,
                 diff=[

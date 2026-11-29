@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.runner.host_records.model import HostRecord, RecordKind
+from blizzard.foundation.host_record_kind import RecordKind
+from blizzard.runner.host_records.model import HostRecord
 from blizzard.runner.host_records.prompt import PromptChange
 
 

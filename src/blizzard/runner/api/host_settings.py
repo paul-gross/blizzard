@@ -7,10 +7,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
+from pydantic import TypeAdapter
 
+from blizzard.foundation.host_record_kind import HostChangeKind
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
-from blizzard.foundation.settings_record.vocabulary import Entry
+from blizzard.foundation.settings_record.vocabulary import Door, Entry, Op
+from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.runner.api.federation import require_superuser
 from blizzard.runner.api.problems import reject_worker_credential
 from blizzard.runner.api.settings import (
@@ -39,6 +42,7 @@ from blizzard.wire.runner_settings import (
     SettingRow,
     SettingsView,
 )
+from blizzard.wire.vocabulary import OPEN, open_value
 
 router = APIRouter(
     prefix="/api/host/settings", tags=["host settings"], dependencies=[Depends(reject_worker_credential)]
@@ -114,6 +118,10 @@ def patch_host_settings(
     return _view(wiring)
 
 
+#: Parses a stored ``record_kind``. :func:`open_value` reads a ``Literal`` alias or an enum, not their union.
+_CHANGE_KIND: TypeAdapter[HostChangeKind | Unrecognized] = TypeAdapter(Annotated[HostChangeKind | Unrecognized, OPEN])
+
+
 @router.get("/changes", response_model=HostChangesPage)
 def host_settings_changes(
     request: Request,
@@ -131,8 +139,8 @@ def host_settings_changes(
                 id=c.id,
                 recorded_at=iso_utc(c.recorded_at),
                 revision=c.revision,
-                op=c.op,
-                door=c.door,
+                op=open_value(Op, c.op),
+                door=open_value(Door, c.door),
                 actor=c.actor,
                 apply_id=c.apply_id,
                 diff=[
@@ -141,7 +149,7 @@ def host_settings_changes(
                     )
                     for d in c.diff
                 ],
-                record_kind=c.record_kind,
+                record_kind=_CHANGE_KIND.validate_python(c.record_kind),
                 record_key=c.record_key,
             )
             for c in page

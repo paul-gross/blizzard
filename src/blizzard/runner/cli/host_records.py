@@ -16,6 +16,7 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 from blizzard.cli.collaborators import CliCollaborators, Response
 from blizzard.cli.get_group import GetGroup
 from blizzard.cli.refusal import refusal_of
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import collaborator
 from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
@@ -32,7 +33,7 @@ from blizzard.runner.composition import (
 )
 from blizzard.runner.config_table import ConfigError, decode_host_text
 from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_records.model import HostRecord, RecordExists, RecordKind, RecordUnknown
+from blizzard.runner.host_records.model import HostRecord, RecordExists, RecordUnknown, key_name
 from blizzard.runner.host_records.service import HostRecordService
 from blizzard.runner.host_records_live import build_host_record_services
 from blizzard.runner.hosting.model import CLI, OPERATOR
@@ -275,7 +276,7 @@ def _record_group(kind: _Kind, name: str, metavar: str, noun: str) -> click.Grou
     @_DIR_OPTION
     @click.pass_context
     def create(ctx: click.Context, key: str, pairs: tuple[str, ...], directory: str) -> None:
-        body = {kind.kind.key_name: key, **_settings(pairs)}
+        body = {key_name(kind.kind): key, **_settings(pairs)}
         request = _validated(kind.create, body)
         host = _Host(ctx, directory)
         what = f"create {kind.kind} {key}"

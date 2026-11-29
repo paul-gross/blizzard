@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.host_record_state import HostRecordState
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.settings_record.decision import decide
@@ -19,21 +20,14 @@ from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.foundation.settings_record.vocabulary import Change, Door, Entry, FieldChange, Op
 
 
-class RecordKind(StrEnum):
-    """Which of the host's records a write names; the ``record_kind`` its change rows carry."""
+def key_name(kind: RecordKind) -> str:
+    """The host-file table key a record of ``kind`` is keyed by."""
+    return _KEY_NAMES[kind]
 
-    WORKSPACE = "workspace"
-    SUBSCRIPTION = "subscription"
 
-    @property
-    def key_name(self) -> str:
-        """The host-file table key the record is keyed by."""
-        return _KEY_NAMES[self]
-
-    @property
-    def immutable(self) -> frozenset[str]:
-        """The settings no edit may name, beside the key itself."""
-        return _IMMUTABLE[self]
+def immutable_settings(kind: RecordKind) -> frozenset[str]:
+    """The settings no edit of a ``kind`` record may name, beside the key itself."""
+    return _IMMUTABLE[kind]
 
 
 _KEY_NAMES: Mapping[RecordKind, str] = {RecordKind.WORKSPACE: "id", RecordKind.SUBSCRIPTION: "slug"}
@@ -101,7 +95,7 @@ class HostRecord:
 
     def table(self) -> dict[str, object]:
         """The record as its host-file table: its key under the kind's key name, then its settings."""
-        return {self.kind.key_name: self.key, **deepcopy(dict(self.settings))}
+        return {key_name(self.kind): self.key, **deepcopy(dict(self.settings))}
 
     @classmethod
     def created(cls, kind: RecordKind, key: str, settings: Mapping[str, object], *, op: Op = "create") -> RecordWrite:
@@ -109,9 +103,9 @@ class HostRecord:
         key itself is refused, as is a blank key."""
         errors: dict[str, str] = {}
         if not key.strip():
-            errors[kind.key_name] = "must be a non-blank string"
-        if kind.key_name in settings:
-            errors[kind.key_name] = "is the record's key; give it once, as the key"
+            errors[key_name(kind)] = "must be a non-blank string"
+        if key_name(kind) in settings:
+            errors[key_name(kind)] = "is the record's key; give it once, as the key"
         if errors:
             raise SettingsInvalid(errors)
         record = cls(kind=kind, key=key.strip(), revision=1, settings=deepcopy(dict(settings)))
@@ -133,7 +127,7 @@ class HostRecord:
             Change("edit", deepcopy(dict(sets)), unsets),
             if_match=if_match,
         )
-        fixed = {self.kind.key_name, *self.kind.immutable}
+        fixed = {key_name(self.kind), *immutable_settings(self.kind)}
         named = sorted(fixed & (sets.keys() | unsets))
         if named:
             raise SettingsInvalid(dict.fromkeys(named, "is immutable; it cannot be edited"))

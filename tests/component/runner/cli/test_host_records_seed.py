@@ -9,11 +9,12 @@ from pathlib import Path
 import pytest
 
 from blizzard.foundation.clock import FixedClock
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.runner.cli.runtime import seed_host
 from blizzard.runner.composition import host_record_reads, host_settings_reader
 from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_records.model import HostRecord, RecordKind
+from blizzard.runner.host_records.model import HostRecord
 from blizzard.runner.host_records_live import build_host_record_services
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.stores import HostStores

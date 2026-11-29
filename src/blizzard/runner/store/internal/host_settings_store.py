@@ -12,6 +12,7 @@ from sqlalchemy import Connection, and_, select
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.config_keys import ConfigView
+from blizzard.foundation.host_record_kind import HOST_RECORD_KIND
 from blizzard.foundation.settings_record.decision import decide, plan_seed
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.foundation.settings_record.validator import Validate
@@ -24,7 +25,7 @@ from blizzard.runner.settings.ports import (
     SettingsSnapshot,
 )
 from blizzard.runner.store.internal.apply_handle import apply_of
-from blizzard.runner.store.internal.host_settings_record import HOST_RECORD_KIND, HostSettingsRecord
+from blizzard.runner.store.internal.host_settings_record import HostSettingsRecord
 from blizzard.runner.store.schema import host_setting_changes, host_setting_entries
 from blizzard.runner.store.scoped import RunnerStoreConnections
 

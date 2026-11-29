@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 import blizzard.runner.composition as composition
 import blizzard.runner.loop_wiring as loop_wiring
 from blizzard.foundation.clock import SystemClock
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.foundation.sweep_passes import SweepPassOutcome
 from blizzard.runner import host_records_live
@@ -28,7 +29,6 @@ from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.environments.factory import HeldIds, WorkspaceLaunch, WorkspaceSettings
 from blizzard.runner.environments.provider import AcquiredEnvironment, IWorkspaceProvider
 from blizzard.runner.environments.workspaces import HostWorkspaces
-from blizzard.runner.host_records.model import RecordKind
 from blizzard.runner.host_records.service import HostRecordService
 from blizzard.runner.host_records_live import HostRecordsReconcile, build_host_record_services
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader

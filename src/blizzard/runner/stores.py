@@ -18,6 +18,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.runner.auth.jti_cache import IJtiCache
 from blizzard.runner.auth.tokens import IReadTokenRepository, IWriteTokenRepository
 from blizzard.runner.environments.repository import (
@@ -30,7 +31,6 @@ from blizzard.runner.harness.selftest_result import (
     IWriteSelfTestResultRepository,
 )
 from blizzard.runner.harness.workspace_prompts import IReadWorkspacePromptRepository, IWriteWorkspacePromptRepository
-from blizzard.runner.host_records.model import RecordKind
 from blizzard.runner.host_records.ports import IReadHostRecordRepository, IWriteHostRecordRepository
 from blizzard.runner.hosting.names import RecordedName
 from blizzard.runner.hosting.ports import IReadHostedRunnerRepository, IWriteHostedRunnerRepository
