@@ -259,17 +259,23 @@ export function hubChunkWorkItemsKey(chunkId: string | null): readonly unknown[]
   return chunkWorkItemsKey('hub', chunkId);
 }
 
-/** One batch of the board's work-items read, keyed by its sorted chunk ids. Kept outside the
- * `[hub, chunk, id]` prefixes so a chunk's own change does not re-run the batch holding it. */
+/** The root of the board's own work-items cache — its batches and its per-chunk holds. Outside the `[hub, chunk, id]`
+ * prefixes, so a chunk's own change does not re-run the batch holding it, and left alone by a stream reopen. */
+export const hubBoardWorkItemsKey: readonly unknown[] = ['hub', 'board-work-items'];
+
+/** The root of the board's per-chunk holds, which a tenant change removes. */
+export const hubBoardChunkWorkItemsRootKey: readonly unknown[] = [...hubBoardWorkItemsKey, 'chunk'];
+
+/** One batch of the board's work-items read, keyed by its sorted chunk ids. */
 export function hubWorkItemsBatchKey(chunkIds: readonly string[]): readonly unknown[] {
-  return ['hub', 'work-items-batch', chunkIds];
+  return [...hubBoardWorkItemsKey, 'batch', chunkIds];
 }
 
-/** One chunk's work items as the board's bulk read answered them, without comments. Board-owned, outside the
- * `[hub, chunk, id]` prefix and apart from {@link hubChunkWorkItemsKey}: the dock reads that entry for its comments,
- * which a bulk answer does not carry, so the board never writes it. */
+/** One chunk's work items as the board's bulk read answered them, without comments, held apart from
+ * {@link hubChunkWorkItemsKey}: the dock reads that entry for its comments, which a bulk answer does not carry, so the
+ * board never writes it. */
 export function hubBoardChunkWorkItemsKey(chunkId: string): readonly unknown[] {
-  return ['hub', 'board-work-items', chunkId];
+  return [...hubBoardChunkWorkItemsRootKey, chunkId];
 }
 
 /** One minted graph's full structure, keyed by id. */

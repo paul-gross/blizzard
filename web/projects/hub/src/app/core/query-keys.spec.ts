@@ -128,8 +128,8 @@ describe('query key identity', () => {
     expect(hubRunDeltaKey('ch_1')).toEqual(['hub', 'run', 'ch_1']);
     expect(hubChunkKey('ch_1')).toEqual(['hub', 'chunk', 'ch_1']);
     expect(hubChunkWorkItemsKey('ch_1')).toEqual(['hub', 'chunk', 'ch_1', 'work-items']);
-    expect(hubWorkItemsBatchKey(['a', 'b'])).toEqual(['hub', 'work-items-batch', ['a', 'b']]);
-    expect(hubBoardChunkWorkItemsKey('ch_1')).toEqual(['hub', 'board-work-items', 'ch_1']);
+    expect(hubWorkItemsBatchKey(['a', 'b'])).toEqual(['hub', 'board-work-items', 'batch', ['a', 'b']]);
+    expect(hubBoardChunkWorkItemsKey('ch_1')).toEqual(['hub', 'board-work-items', 'chunk', 'ch_1']);
     expect(hubGraphKey('g1')).toEqual(['hub', 'graph', 'g1']);
   });
 

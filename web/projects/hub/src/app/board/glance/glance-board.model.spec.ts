@@ -235,7 +235,7 @@ describe('glanceListGroups', () => {
       { source: 'wsrc_web', ref: '3', label: 'toy-web#3', web_url: null },
     ];
     const read = new Map([
-      ['ch_1', { items: [{ source: 'wsrc_api', ref: '1', title: 'Rate-limit login', label: null, web_url: null }, { source: 'wsrc_web', ref: '3', title: 'Drop moment.js', label: null, web_url: null }] }],
+      ['ch_1', { items: [{ source: 'wsrc_api', ref: '1', title: 'Rate-limit login', label: null, web_url: null, error: null }, { source: 'wsrc_web', ref: '3', title: 'Drop moment.js', label: null, web_url: null, error: null }], failure: null }],
     ]);
     expect(groups([chunk('ch_1', 'running', { work_refs: refs })], { workItems: read }).live[0]).toMatchObject({
       itemsRead: true,
