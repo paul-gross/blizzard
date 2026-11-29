@@ -50,7 +50,6 @@ from blizzard.runner.leases.model import NewLease
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.store import schema as runner_schema
 from blizzard.runner.throttle.settings import HoldOrRelease, ThrottleSettings, UtilizationSettings
-from blizzard.tools.invariants import Invariants
 from tests.crash.flow_graph import landing_graph_yaml
 from tests.crash.opencode2 import Service, await_path, await_true, commit_and_declare, ingest, judge, once, script
 from tests.crash.opencode2 import graph_yaml as opencode2_graph_yaml
@@ -103,6 +102,7 @@ from tests.support.file_runners import add_file_runner
 from tests.support.fleet_world import BUILD_BRANCH, world_repos
 from tests.support.host_files import TEST_WORKSPACE_ID, declare_test_workspace, load_runner_config, with_runner
 from tests.support.hub_tokens import host_hub_tokens
+from tests.support.offline_invariants import offline_violations
 from tests.support.opencode2_store import seed_store
 from tests.support.otlp_sink import OtlpSink, otlp_sink
 from tests.support.runner_fakes import (
@@ -503,9 +503,9 @@ def _assert_invariants(runner_dir: Path, hub_dir: Path, *, when: str, after_reco
     instant a kill lands passes ``False``: ``ActiveLeaseProcessIsLive`` does not hold
     there by construction. A checkpoint reached only once REAP/RESUME reconciled it passes
     ``True``, so that check is asked for there."""
-    runner_db = load_runner_config(runner_dir).db_url
-    hub_db = load_hub_config(hub_dir).db_url
-    violations = Invariants(runner_db_url=runner_db, hub_db_url=hub_db).run(after_recovery=after_recovery)
+    violations = offline_violations(
+        runner=load_runner_config(runner_dir), hub=load_hub_config(hub_dir), after_recovery=after_recovery
+    )
     assert not violations, f"invariant violations {when}:\n" + "\n".join(str(v) for v in violations)
 
 
@@ -1003,7 +1003,7 @@ def test_kill9_at_attach_crash_point(crash_env: CrashEnv, tmp_path: Path, refuse
             engine2.dispose()
 
         # The invariant checker is green over the durable runner facts right after the crash.
-        violations = Invariants(runner_db_url=db_url).run()
+        violations = offline_violations(runner=load_runner_config(runner_dir))
         assert not violations, "invariant violations after the attach crash:\n" + "\n".join(str(v) for v in violations)
 
         # Restart the runner UNARMED; the attachment is still readable against the same store.
@@ -1149,7 +1149,7 @@ def test_kill9_at_declare_commit_crash_point(crash_env: CrashEnv, tmp_path: Path
             engine2.dispose()
 
         # The invariant checker is green over the durable runner facts right after the crash.
-        violations = Invariants(runner_db_url=db_url).run()
+        violations = offline_violations(runner=load_runner_config(runner_dir))
         assert not violations, "invariant violations after the declare-commit crash:\n" + "\n".join(
             str(v) for v in violations
         )
@@ -3574,7 +3574,7 @@ def test_kill9_at_takeover_crash_point(crash_env: CrashEnv, tmp_path: Path, refu
             pytest.fail(f"the armed entry answered {response.status_code}, not a kill")
         code = wait_death(runner_proc)
         assert code == -9, f"armed runner at {point} exited {code}, not SIGKILL (-9); point never reached?"
-        violations = Invariants(runner_db_url=db_url).run()
+        violations = offline_violations(runner=load_runner_config(runner_dir))
         assert not violations, "invariant violations after the takeover crash:\n" + "\n".join(map(str, violations))
 
         # Restart UNARMED: startup recovery finishes the displacement and ends the interrupted entry.
@@ -3587,7 +3587,7 @@ def test_kill9_at_takeover_crash_point(crash_env: CrashEnv, tmp_path: Path, refu
         # A fresh forced entry is admitted.
         reopened = runner.post(f"/api/chunks/{_TAKEOVER_CHUNK}/takeovers", json={"force": True})
         assert reopened.status_code == 201, reopened.text
-        violations = Invariants(runner_db_url=db_url).run()
+        violations = offline_violations(runner=load_runner_config(runner_dir))
         assert not violations, "invariant violations after recovery:\n" + "\n".join(map(str, violations))
     finally:
         if worker.poll() is None:
@@ -4289,7 +4289,7 @@ def _wait_deleted(hub_dir: Path, tenant: str, *, timeout: float) -> Row[tuple[ob
 
 
 def _assert_hub_invariants(hub_dir: Path, *, when: str) -> None:
-    violations = Invariants(hub_db_url=load_hub_config(hub_dir).db_url).run()
+    violations = offline_violations(hub=load_hub_config(hub_dir))
     assert not violations, f"invariant violations {when}:\n" + "\n".join(str(v) for v in violations)
 
 
@@ -4516,9 +4516,7 @@ def test_kill9_at_ingest_crash_point(crash_env: CrashEnv, tmp_path: Path, point:
         assert resumed.returncode == 0, resumed.stdout + resumed.stderr
         assert "completed the ingest of runner r2" in resumed.stdout, resumed.stdout
         for root in (here, there):
-            violations = Invariants(
-                runner_db_url=load_host_config(root).db_url, hub_db_url=load_hub_config(hub_dir).db_url
-            ).run(after_recovery=False)
+            violations = offline_violations(runner=load_host_config(root).host_view(), hub=load_hub_config(hub_dir))
             assert not violations, f"invariant violations in {root.name} after the re-run past {point}:\n" + "\n".join(
                 str(v) for v in violations
             )
@@ -4582,9 +4580,7 @@ def _await_listed(host_url: str, expected: dict[str, str], *, why: str, timeout:
 
 
 def _assert_hosting_invariants(runner_dir: Path, hub_dir: Path, *, when: str) -> None:
-    violations = Invariants(
-        runner_db_url=load_host_config(runner_dir).db_url, hub_db_url=load_hub_config(hub_dir).db_url
-    ).run(after_recovery=False)
+    violations = offline_violations(runner=load_host_config(runner_dir).host_view(), hub=load_hub_config(hub_dir))
     assert not violations, f"invariant violations {when}:\n" + "\n".join(str(v) for v in violations)
 
 
@@ -4720,9 +4716,7 @@ def test_kill9_at_seed_crash_point(crash_env: CrashEnv, tmp_path: Path, point: s
         assert _seed_rows(root) == {name: (1, token) for name, token in tokens.items()}, (
             f"{point}: the restart did not complete the import"
         )
-        violations = Invariants(
-            runner_db_url=load_host_config(root).db_url, hub_db_url=load_hub_config(hub_dir).db_url
-        ).run(after_recovery=False)
+        violations = offline_violations(runner=load_host_config(root).host_view(), hub=load_hub_config(hub_dir))
         assert not violations, f"invariant violations after the restart past {point}:\n" + "\n".join(
             str(v) for v in violations
         )

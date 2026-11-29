@@ -1,0 +1,102 @@
+"""Each graph ``dev check-invariants`` selects validates and keeps the registration rules (``bzh:dependency-injection``):
+the client's ``COMMAND`` areas, the hub half's area and the runner local root's, each against a planted violation."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager
+from typing import Any
+
+import httpx2
+import pytest
+
+from blizzard.cli import command_root
+from blizzard.cli.main import blizzard
+from blizzard.foundation.registry.interface import Lifetime
+from blizzard.foundation.registry.internal.recording import RecordingRegistry
+from blizzard.foundation.registry.internal.translation import (
+    COMMAND_LIFETIMES,
+    HOST_LIFETIMES,
+    HUB_LIFETIMES,
+    ProcessLifetimes,
+)
+from blizzard.foundation.registry.scopes import ScopeValues
+from blizzard.hub.cli import invariants as hub_half
+from blizzard.runner.cli import local_root as runner_root
+from tests.support.container_guards import (
+    alias_identity_violations,
+    default_factory_violations,
+    duplicate_owners,
+    graph_builds,
+    legacy_registrations,
+    lifetime_violations,
+    role_key_violations,
+    typed_accessor_violations,
+)
+from tests.support.worker_http import bind_transport
+
+
+class _Missing:
+    pass
+
+
+class _Needs:
+    def __init__(self, missing: _Missing) -> None:
+        self.missing = missing
+
+
+def _client_areas(monkeypatch: pytest.MonkeyPatch) -> list[command_root.Area]:
+    """The areas the command itself composes when both daemons are named."""
+    composed: list[command_root.Area] = []
+    scope: Callable[..., AbstractContextManager[dict[str, object]]] = command_root.command_scope
+
+    def recording(areas: Sequence[command_root.Area], **kwargs: Any) -> AbstractContextManager[dict[str, object]]:
+        composed.extend(areas)
+        return scope(areas, **kwargs)
+
+    monkeypatch.setattr(command_root, "command_scope", recording)
+    bound = bind_transport(lambda request: httpx2.Response(200, json={"violations": []}))
+    argv = ["dev", "check-invariants", "--hub-url", "http://hub.example", "--runner-url", "http://host.example"]
+    result = bound.runner.invoke(blizzard, argv)
+    assert result.exit_code == 0, result.output
+    return composed
+
+
+def _checks(lifetimes: ProcessLifetimes) -> list[Callable[[RecordingRegistry], list[str]]]:
+    return [
+        lambda registry: graph_builds(registry, lifetimes, ScopeValues()),
+        duplicate_owners,
+        lambda registry: lifetime_violations(registry, lifetimes),
+        alias_identity_violations,
+        role_key_violations,
+        default_factory_violations,
+        typed_accessor_violations,
+        legacy_registrations,
+    ]
+
+
+def _assert_clean_and_fails_a_plant(
+    areas: Sequence[command_root.Area], lifetimes: ProcessLifetimes, root: Lifetime
+) -> None:
+    def problems(registry: RecordingRegistry) -> list[str]:
+        return [problem for check in _checks(lifetimes) for problem in check(registry)]
+
+    assert problems(command_root.registered(areas)) == []
+    planted = command_root.registered(areas)
+    planted.service(_Needs, lifetime=root)
+    assert problems(planted) != []
+
+
+def test_the_client_graph_is_valid_on_the_command_lifetime(monkeypatch: pytest.MonkeyPatch) -> None:
+    areas = _client_areas(monkeypatch)
+
+    assert len(areas) == 3
+    _assert_clean_and_fails_a_plant(areas, COMMAND_LIFETIMES, Lifetime.COMMAND)
+
+
+def test_the_offline_hub_graph_is_valid_on_the_hub_translation() -> None:
+    _assert_clean_and_fails_a_plant((hub_half.invariant_area,), HUB_LIFETIMES, Lifetime.PROCESS)
+
+
+def test_the_offline_runner_graph_is_valid_on_the_host_translation() -> None:
+    _assert_clean_and_fails_a_plant(runner_root.AREAS, HOST_LIFETIMES, Lifetime.PROCESS)

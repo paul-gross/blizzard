@@ -352,6 +352,11 @@ def hub_invariant_checker(connections: HubStoreConnections, clock: IClock) -> Hu
     return HubInvariants(connections, tenant_reads, clock)
 
 
+def register_invariant_checker(registry: Registry) -> Ref[HubInvariants]:
+    """Declare the process's invariant checker over the registered connections and clock, handing back its ``Ref``."""
+    return registry.factory(hub_invariant_checker, lifetime=Lifetime.PROCESS)
+
+
 def register_observability(registry: Registry) -> ObservabilityRefs:
     """Declare the tenant's observability adapters and the process's invariant checker, handing back the ``Ref`` of
     each, which the observability area's ports alias."""
@@ -363,7 +368,7 @@ def register_observability(registry: Registry) -> ObservabilityRefs:
         operational=refs.of(AnalyticsOperationalStore),
         env_timeline=refs.of(EnvTimelineStore),
         annotations=refs.of(ForgeAnnotationStore),
-        invariants=registry.factory(hub_invariant_checker, lifetime=Lifetime.PROCESS),
+        invariants=register_invariant_checker(registry),
     )
 
 

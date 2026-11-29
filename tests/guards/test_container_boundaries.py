@@ -382,6 +382,9 @@ def test_the_area_root_gate_fails_a_registration_planted_in_each_cli_root(tmp_pa
         Path("hub/cli/command.py"): "def build(registry):\n    registry.factory(build, lifetime=1)\n",
         Path("hub/cli/local_command.py"): "def build(registry):\n    registry.service(Store, lifetime=1)\n",
         Path("hub/cli/local_root.py"): "def build(registry):\n    registry.alias(port(IRole), owned)\n",
+        Path("cli/dev.py"): "def build(registry):\n    registry.context(port(IRole), lifetime=1)\n",
+        Path("hub/cli/invariants.py"): "def build(registry):\n    registry.factory(build, lifetime=1)\n",
+        Path("runner/cli/local_root.py"): "def build(registry):\n    registry.resource(open_store, lifetime=1)\n",
         Path("runner/cli/container_command.py"): "def build(registry):\n    registry.service(Store, lifetime=1)\n",
         Path("runner/cli/daemon_command.py"): "def build(registry):\n    registry.resource(open_store, lifetime=1)\n",
         Path("runner/cli/command_base.py"): "def build(registry):\n    registry.alias(port(IRole), Store)\n",
@@ -390,10 +393,13 @@ def test_the_area_root_gate_fails_a_registration_planted_in_each_cli_root(tmp_pa
     root = _plant(tmp_path, {str(relative): text for relative, text in planted.items()})
     assert root_registration_violations(root, CLI_ROOTS) == [
         "cli/command_root.py:2: calls .context(...)",
+        "cli/dev.py:2: calls .context(...)",
         "hub/cli/command.py:2: calls .factory(...)",
+        "hub/cli/invariants.py:2: calls .factory(...)",
         "hub/cli/local_command.py:2: calls .service(...)",
         "hub/cli/local_root.py:2: calls .alias(...)",
         "runner/cli/command_base.py:2: calls .alias(...)",
         "runner/cli/container_command.py:2: calls .service(...)",
         "runner/cli/daemon_command.py:2: calls .resource(...)",
+        "runner/cli/local_root.py:2: calls .resource(...)",
     ]

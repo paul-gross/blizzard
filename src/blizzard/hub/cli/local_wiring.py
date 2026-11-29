@@ -3,7 +3,8 @@ the root lifetime of the hub translation the verb's one container is built on.""
 
 from __future__ import annotations
 
-from blizzard.foundation.registry.interface import Lifetime, Registry, port
+from blizzard.foundation.clock import IClock
+from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.hub.cli.local_services import (
     ForgePreflight,
     ImportTenants,
@@ -12,6 +13,7 @@ from blizzard.hub.cli.local_services import (
     RotationTenants,
 )
 from blizzard.hub.domain.config.legacy_keys import LegacyKeys
+from blizzard.hub.domain.observability.invariants import IHubInvariantChecker
 from blizzard.hub.store.errors import HubStoreConnections
 
 
@@ -32,3 +34,11 @@ def register_check_forges(registry: Registry) -> None:
     """Declare the borrowed store connections and the forge pre-flight over them; the verb opens no other graph."""
     registry.context(port(HubStoreConnections), lifetime=Lifetime.PROCESS)
     registry.service(ForgePreflight, lifetime=Lifetime.PROCESS)
+
+
+def register_check_invariants(registry: Registry, checker: Ref[IHubInvariantChecker]) -> None:
+    """Declare the borrowed store connections and clock, and the checker's port over ``checker``; the verb opens no
+    other graph."""
+    registry.context(port(HubStoreConnections), lifetime=Lifetime.PROCESS)
+    registry.context(port(IClock), lifetime=Lifetime.PROCESS)
+    registry.alias(port(IHubInvariantChecker), checker)

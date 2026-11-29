@@ -122,6 +122,13 @@ class HostStoreRefs:
     bundle: Ref[HostStores]
 
 
+def register_invariant_checker(registry: Registry) -> tuple[Ref[RunnerAudit], Ref[RunnerInvariants]]:
+    """Declare the runner audit, aliased onto its port, and the checker over it, handing back the ``Ref`` of each."""
+    runner_audit = registry.factory(build_runner_audit, lifetime=Lifetime.PROCESS)
+    registry.alias(port(IRunnerAudit), runner_audit)
+    return runner_audit, registry.factory(runner_invariant_checker, lifetime=Lifetime.PROCESS)
+
+
 def register_host_stores(registry: Registry) -> HostStoreRefs:
     """Declare the host adapters and checker, handing their refs to the process root."""
     workspace_prompt = registry.service(WorkspacePromptStore, lifetime=Lifetime.PROCESS)
@@ -138,9 +145,7 @@ def register_host_stores(registry: Registry) -> HostStoreRefs:
     settings = registry.service(HostSettingsStore, lifetime=Lifetime.PROCESS)
     workspaces = registry.service(HostWorkspaceStore, lifetime=Lifetime.PROCESS)
     subscriptions = registry.service(HostSubscriptionStore, lifetime=Lifetime.PROCESS)
-    runner_audit = registry.factory(build_runner_audit, lifetime=Lifetime.PROCESS)
-    registry.alias(port(IRunnerAudit), runner_audit)
-    checker = registry.factory(runner_invariant_checker, lifetime=Lifetime.PROCESS)
+    runner_audit, checker = register_invariant_checker(registry)
     bundle = registry.factory(assemble_host_stores, lifetime=Lifetime.PROCESS)
     return HostStoreRefs(
         workspace_prompt=workspace_prompt,

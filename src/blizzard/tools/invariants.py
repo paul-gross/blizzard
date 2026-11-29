@@ -1,20 +1,15 @@
-"""The invariant checker's composition root (``bzh:invariant-checker``): wires the runner half
-(``src/blizzard/runner/store/internal/invariants.py``) and the hub half
-(``src/blizzard/hub/store/internal/invariants.py``) to their stores and runs both. After any crash → restart →
-recover cycle, the durable facts in both stores must still satisfy the correctness conditions the design rests on."""
+"""The invariant checker over an engine its caller owns (``bzh:invariant-checker``): builds the runner half
+(``src/blizzard/runner/store/internal/invariants.py``) or the hub half
+(``src/blizzard/hub/store/internal/invariants.py``) for a caller already holding the store open. It opens and closes
+nothing."""
 
 from __future__ import annotations
-
-from dataclasses import dataclass
 
 from sqlalchemy import Engine
 
 from blizzard.foundation.clock import IClock, SystemClock
-from blizzard.foundation.invariants import Violation
 from blizzard.foundation.logging import get_logger
-from blizzard.foundation.roles import collaborator
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.composition import connections_for_engine, open_hub_store
+from blizzard.hub.composition import connections_for_engine
 from blizzard.hub.store.internal.invariants import HubInvariants
 from blizzard.hub.store.wiring import hub_invariant_checker
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
@@ -37,29 +32,3 @@ def runner_invariants(engine: Engine, *, process: IProcessProbe | None = None) -
 def hub_invariants(engine: Engine, *, clock: IClock | None = None) -> HubInvariants:
     """The hub half over ``engine``, built by the store wiring's registered factory over the engine's connections."""
     return hub_invariant_checker(connections_for_engine(engine), clock if clock is not None else SystemClock())
-
-
-@collaborator
-@dataclass(frozen=True)
-class Invariants:
-    """Both stores' durable invariants, over whichever URLs are given — each store is opened
-    read-only over its own engine, and an empty result means every checked invariant holds."""
-
-    runner_db_url: str | None = None
-    hub_db_url: str | None = None
-
-    def run(self, *, after_recovery: bool = False) -> list[Violation]:
-        """``after_recovery`` rides straight through to :meth:`RunnerInvariants.run` —
-        see its own docstring for why that one check needs it."""
-        violations: list[Violation] = []
-        if self.runner_db_url is not None:
-            violations.extend(
-                runner_invariants(create_engine_from_url(self.runner_db_url)).run(after_recovery=after_recovery)
-            )
-        if self.hub_db_url is not None:
-            engine, connections = open_hub_store(self.hub_db_url)
-            try:
-                violations.extend(hub_invariant_checker(connections, SystemClock()).run())
-            finally:
-                engine.dispose()
-        return violations

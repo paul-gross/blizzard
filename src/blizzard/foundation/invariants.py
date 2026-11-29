@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-
-from sqlalchemy import Connection
+from typing import TYPE_CHECKING
 
 from blizzard.foundation.roles import collaborator, domain_model
+
+# A client of a daemon reads violations and loads no store stack.
+if TYPE_CHECKING:
+    from sqlalchemy import Connection
 
 
 @domain_model
