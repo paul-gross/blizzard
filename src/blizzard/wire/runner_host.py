@@ -4,7 +4,7 @@ ISO-8601 strings with an explicit UTC offset (``bzh:utc-instants``)."""
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -14,6 +14,7 @@ from blizzard.foundation.host_runner_state import HostRunnerState
 from blizzard.foundation.runner_start_step import RunnerStartStep
 from blizzard.foundation.subscription_miss import SampleMissReason
 from blizzard.foundation.unrecognized import Unrecognized
+from blizzard.foundation.workspace_prompt_source import WorkspacePromptSource
 from blizzard.wire.base import WireModel
 from blizzard.wire.runner import ExternalSubscriptionUsageWindowView
 from blizzard.wire.runner_status import EnvironmentView, PauseStateView, SubscriptionView, ThrottleStatusView
@@ -173,10 +174,6 @@ class HostWorkspaceCreateRequest(HostWorkspacePatchRequest):
 
 class HostWorkspaceListResponse(WireModel):
     items: list[HostWorkspaceView] = []
-
-
-#: The effective prompt's source: its record's settings, none stated, or (from an older host) its override row.
-WorkspacePromptSource = Literal["override", "config", "default"]
 
 
 class WorkspacePromptResponse(WireModel):

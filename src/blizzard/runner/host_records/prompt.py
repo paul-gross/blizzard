@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Literal
 
 from blizzard.foundation.roles import domain_model
+from blizzard.foundation.workspace_prompt_source import EffectivePromptSource
 
 #: The prompt settings of a workspace record, each returned to its default when a route clears the prompt.
 PROMPT_SETTINGS = frozenset({"prompt", "prompt_file", "prompt_package"})
@@ -20,7 +20,7 @@ class EffectiveWorkspacePrompt:
     the setting it resolved from, in words."""
 
     prompt: str
-    source: Literal["config", "default"]
+    source: EffectivePromptSource
     origin: str = "none"
 
 
