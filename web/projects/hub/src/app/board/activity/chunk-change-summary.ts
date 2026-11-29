@@ -1,5 +1,39 @@
 import { compactRef, runnerDisplayName } from 'fleet/core';
+import { HubChunkCauseKind, type HubChunkCause } from 'fleet/shell';
 import { type LoggedEvent } from '../../core/live/hub-live-updates';
+
+/** The words each known cause reads as. */
+const CAUSE_WORDING: Readonly<Record<HubChunkCauseKind, string>> = {
+  [HubChunkCauseKind.MINTED]: 'minted',
+  [HubChunkCauseKind.PROMOTED]: 'promoted',
+  [HubChunkCauseKind.DEMOTED]: 'demoted',
+  [HubChunkCauseKind.GROUPED]: 'grouped',
+  [HubChunkCauseKind.CLAIMED]: 'claimed',
+  [HubChunkCauseKind.NODE_COMPLETED]: 'completed',
+  [HubChunkCauseKind.MIGRATED]: 'migrated',
+  [HubChunkCauseKind.DECISION_SUBMITTED]: 'decision-submitted',
+  [HubChunkCauseKind.DECISION_RESOLVED]: 'decision-resolved',
+  [HubChunkCauseKind.QUESTION_ASKED]: 'question-asked',
+  [HubChunkCauseKind.QUESTION_ANSWERED]: 'question-answered',
+  [HubChunkCauseKind.ESCALATED]: 'escalated',
+  [HubChunkCauseKind.REQUEUED]: 'requeued',
+  [HubChunkCauseKind.RESTARTED]: 'restarted',
+  [HubChunkCauseKind.DETACHED]: 'detached',
+  [HubChunkCauseKind.RELEASED]: 'released',
+  [HubChunkCauseKind.PAUSED]: 'paused',
+  [HubChunkCauseKind.RESUMED]: 'resumed',
+  [HubChunkCauseKind.STOPPED]: 'stopped',
+  [HubChunkCauseKind.COMPLETED]: 'completed',
+  [HubChunkCauseKind.HUB_ADVANCED]: 'transitioned',
+  [HubChunkCauseKind.DELETED]: 'deleted',
+  [HubChunkCauseKind.EDITED]: 'edited',
+};
+
+/** A cause's wording: an unknown cause reads raw, an absent one as nothing. */
+function causeWording(cause: HubChunkCause | null | undefined): string {
+  if (typeof cause === 'string') return CAUSE_WORDING[cause];
+  return cause?.raw ?? '';
+}
 
 /** A `chunk-changed` frame shaped into the Activity feed's two-line block. */
 export interface ChunkChangeSummary {
@@ -16,12 +50,12 @@ export interface ChunkChangeSummary {
  * `hostNames` resolves a runner id to its host.
  */
 export function summarizeChunkChange(data: LoggedEvent['data'], hostNames: ReadonlyMap<string, string>): ChunkChangeSummary {
-  const cause = data.cause === 'node-completed' ? 'completed' : data.cause === 'hub-advanced' ? 'transitioned' : data.cause;
-  const reason = data.cause === 'released' && data.reason ? ` (${data.reason})` : '';
-  const edge = (data.cause === 'node-completed' || data.cause === 'hub-advanced') && data.transition_from && data.transition_to
-    ? ` ${data.transition_from} → ${data.transition_to}` : '';
+  const cause = causeWording(data.cause);
+  const reason = data.cause === HubChunkCauseKind.RELEASED && data.reason ? ` (${data.reason})` : '';
+  const moved = data.cause === HubChunkCauseKind.NODE_COMPLETED || data.cause === HubChunkCauseKind.HUB_ADVANCED;
+  const edge = moved && data.transition_from && data.transition_to ? ` ${data.transition_from} → ${data.transition_to}` : '';
   const summary: ChunkChangeSummary = { transition: `${compactRef(data.chunk_id ?? '—')}${cause ? ` ${cause}` : ''}${edge}${reason}` };
   if (data.runner_id) return { ...summary, runner: runnerDisplayName(data.runner_id, data.runner_name, hostNames.get(data.runner_id)) };
-  if (data.cause === 'deleted' && data.by) return { ...summary, runner: data.by };
+  if (data.cause === HubChunkCauseKind.DELETED && data.by) return { ...summary, runner: data.by };
   return summary;
 }

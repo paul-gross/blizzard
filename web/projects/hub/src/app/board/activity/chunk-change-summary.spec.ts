@@ -24,6 +24,11 @@ describe('summarizeChunkChange', () => {
     expect(summary.runner).toBe('R-ABF3.r-claude');
   });
 
+  it('renders an unforeseen cause raw', () => {
+    const data: ChunkChangedData = { chunk_id: 'ch_01KXKVVF1J3D6H6VYZ3XYN1RJ1', cause: { kind: 'unknown', raw: 'quarantined' } };
+    expect(summarizeChunkChange(data, NO_HOSTS).transition).toBe('C-1RJ1 quarantined');
+  });
+
   it('names the claiming runner by display name, a runner with no name by its compact id', () => {
     const claimed: ChunkChangedData = { chunk_id: 'ch_01KXKVVF1J3D6H6VYZ3XYN1RJ1', cause: 'claimed', status: 'running' };
     expect(

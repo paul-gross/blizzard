@@ -1,5 +1,5 @@
 import { type AsyncStateQuery } from 'fleet/core';
-import { HubEventKind as HubEventType, type ActivityFact } from 'fleet/shell';
+import { HubEventKind as HubEventType, type ActivityFact, type HubChunkCause } from 'fleet/shell';
 import { describe, expect, it } from 'vitest';
 
 import { activityPanelState, activityRows, backfillEvents, mergeActivityFeeds } from './activity-panel.model';
@@ -67,7 +67,7 @@ describe('mergeActivityFeeds', () => {
   });
 
   it('drops a deleted chunk\'s other rows from both sources before the cap, keeping its deletion row, other chunks\' rows and chunkless rows', () => {
-    const changed = (seq: number, at: number, chunk_id: string, cause: string): LoggedEvent =>
+    const changed = (seq: number, at: number, chunk_id: string, cause: HubChunkCause): LoggedEvent =>
       event(seq, at, { type: HubEventType.CHUNK_CHANGED, data: { chunk_id, cause } });
     const backfill = [
       changed(-1, 10, 'ch_gone', 'claimed'),
@@ -98,11 +98,25 @@ describe('activityRows', () => {
     expect(rows.every((r) => typeof r.time === 'string')).toBe(true);
   });
 
+  it.each([
+    ['added', 'added to the fleet'], ['retired', 'retired'], ['reinstated', 'reinstated'], ['token-revoked', 'had its token revoked'],
+    ['registered', 'registered'], ['heartbeat', 'heartbeat'], ['external-usage', 'external-usage'],
+    ['paused', 'paused'], ['resumed', 'resumed'], ['locally-paused', 'locally paused'], ['locally-resumed', 'locally resumed'],
+  ] as const)('phrases the %s runner kind as "%s"', (runner_kind, verb) => {
+    const [row] = activityRows([event(1, 0, { type: HubEventType.RUNNER_CHANGED, data: { runner_id: 'r1', runner_kind } })], NO_HOSTS);
+    expect(row.message).toBe(`runner r1 ${verb}`);
+  });
+
+  it('reads a runner change with no kind as changed', () => {
+    const [row] = activityRows([event(1, 0, { type: HubEventType.RUNNER_CHANGED, data: { runner_id: 'r1', runner_kind: null } })], NO_HOSTS);
+    expect(row.message).toBe('runner r1 changed');
+  });
+
   it('phrases a runner change, falling back to the raw kind', () => {
     const [paused, unrecognized] = activityRows(
       [
-        event(1, 0, { type: HubEventType.RUNNER_CHANGED, data: { runner_id: 'r1', kind: 'mystery' } }),
-        event(2, 0, { type: HubEventType.RUNNER_CHANGED, data: { runner_id: 'r1', kind: 'paused', by: 'op', reason: 'why' } }),
+        event(1, 0, { type: HubEventType.RUNNER_CHANGED, data: { runner_id: 'r1', runner_kind: { kind: 'unknown', raw: 'mystery' } } }),
+        event(2, 0, { type: HubEventType.RUNNER_CHANGED, data: { runner_id: 'r1', runner_kind: 'paused', by: 'op', reason: 'why' } }),
       ],
       NO_HOSTS,
     );
@@ -114,8 +128,8 @@ describe('activityRows', () => {
     const named = { runner_id: 'rn_01KXKVVF1J3D6H6VYZ3XYNABF3', runner_name: 'r-claude' };
     const [logged, nameless, added] = activityRows(
       [
-        event(1, 0, { type: HubEventType.RUNNER_CHANGED, data: { ...named, kind: 'added', by: 'alice' } }),
-        event(2, 0, { type: HubEventType.RUNNER_CHANGED, data: { runner_id: 'rn_01KXKVVF1J3D6H6VYZ3XYN7Q2M', kind: 'paused', by: 'op' } }),
+        event(1, 0, { type: HubEventType.RUNNER_CHANGED, data: { ...named, runner_kind: 'added', by: 'alice' } }),
+        event(2, 0, { type: HubEventType.RUNNER_CHANGED, data: { runner_id: 'rn_01KXKVVF1J3D6H6VYZ3XYN7Q2M', runner_kind: 'paused', by: 'op' } }),
         event(3, 0, { type: HubEventType.EVENT_LOGGED, data: { ...named, severity: 'warning', kind: 'attempt-failed' } }),
       ],
       NO_HOSTS,
@@ -132,7 +146,7 @@ describe('activityRows with known hosts', () => {
     const hosts = new Map([['rn_01KXKVVF1J3D6H6VYZ3XYNABF3', 'atlas']]);
     const [logged, added] = activityRows(
       [
-        event(1, 0, { type: HubEventType.RUNNER_CHANGED, data: { ...named, kind: 'added', by: 'alice' } }),
+        event(1, 0, { type: HubEventType.RUNNER_CHANGED, data: { ...named, runner_kind: 'added', by: 'alice' } }),
         event(2, 0, { type: HubEventType.EVENT_LOGGED, data: { ...named, severity: 'warning', kind: 'attempt-failed' } }),
       ],
       hosts,

@@ -1,33 +1,41 @@
 import { asyncState, type AsyncStateQuery, compactRef, formatClockTime, runnerDisplayName } from 'fleet/core';
 import { type KitAsyncStateValue } from 'fleet/kit';
-import { HubEventKind, hubEventTypeName, type ActivityFact } from 'fleet/shell';
+import { HubChunkCauseKind, HubEventKind, HubRunnerKind, hubEventTypeName, type ActivityFact, type HubRunnerChange } from 'fleet/shell';
 import { type ActivityRow } from './activity-view';
 import { summarizeChunkChange } from './chunk-change-summary';
 import { type LoggedEvent } from '../../core/live/hub-live-updates';
 
-/** The verb a `runner-changed` kind reads as, where the kind alone does not already read
- * as one; {@link summarizeRunnerChange} renders any kind absent here as itself. */
-const RUNNER_CHANGE_VERB: ReadonlyMap<string, string> = new Map([
-  ['added', 'added to the fleet'],
-  ['paused', 'paused'],
-  ['resumed', 'resumed'],
-  ['locally-paused', 'locally paused'],
-  ['locally-resumed', 'locally resumed'],
-  ['retired', 'retired'],
-  ['reinstated', 'reinstated'],
-  ['token-revoked', 'had its token revoked'],
-]);
+/** The verb each known runner change kind reads as. */
+const RUNNER_CHANGE_VERB: Readonly<Record<HubRunnerKind, string>> = {
+  [HubRunnerKind.PAUSED]: 'paused',
+  [HubRunnerKind.RESUMED]: 'resumed',
+  [HubRunnerKind.LOCALLY_PAUSED]: 'locally paused',
+  [HubRunnerKind.LOCALLY_RESUMED]: 'locally resumed',
+  [HubRunnerKind.ADDED]: 'added to the fleet',
+  [HubRunnerKind.REGISTERED]: 'registered',
+  [HubRunnerKind.HEARTBEAT]: 'heartbeat',
+  [HubRunnerKind.EXTERNAL_USAGE]: 'external-usage',
+  [HubRunnerKind.RETIRED]: 'retired',
+  [HubRunnerKind.REINSTATED]: 'reinstated',
+  [HubRunnerKind.TOKEN_REVOKED]: 'had its token revoked',
+};
+
+/** A runner change's verb: an unknown kind reads raw, an absent one as `changed`. */
+function runnerChangeVerb(kind: HubRunnerChange | null | undefined): string {
+  if (typeof kind === 'string') return RUNNER_CHANGE_VERB[kind];
+  return kind?.raw || 'changed';
+}
 
 /**
  * A `runner-changed` frame as prose, naming the runner by display name — e.g.
  * `runner atlas/r-claude paused by operator`, or `runner atlas/r-claude locally paused by runner-ceiling — spend ceiling
- * reached`. A kind with no phrasing above renders as the raw kind — pinned by
+ * reached`. An unknown kind renders raw — pinned by
  * `activity-panel.spec.ts`'s "renders a runner-changed frame of an unrecognized kind as
  * its raw kind, keeping the row".
  */
 function summarizeRunnerChange(data: LoggedEvent['data'], hostNames: ReadonlyMap<string, string>): string {
   const runner = `runner ${data.runner_id ? runnerDisplayName(data.runner_id, data.runner_name, hostNames.get(data.runner_id)) : '—'}`;
-  const verb = data.kind ? (RUNNER_CHANGE_VERB.get(data.kind) ?? data.kind) : 'changed';
+  const verb = runnerChangeVerb(data.runner_kind);
   const by = data.by ? ` by ${data.by}` : '';
   const reason = data.reason ? ` — ${data.reason}` : '';
   return `${runner} ${verb}${by}${reason}`;
@@ -88,7 +96,7 @@ export function backfillEvents(rows: readonly ActivityFact[] | undefined): reado
 
 /** Whether a frame reports its chunk deleted. */
 function isChunkDeletion(event: LoggedEvent): boolean {
-  return event.type === HubEventKind.CHUNK_CHANGED && event.data.cause === 'deleted';
+  return event.type === HubEventKind.CHUNK_CHANGED && event.data.cause === HubChunkCauseKind.DELETED;
 }
 
 /** The backfill and live feeds merged and deduped by `key` — a backfilled row whose `key`

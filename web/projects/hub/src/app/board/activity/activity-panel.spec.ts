@@ -2,7 +2,7 @@ import { type WritableSignal, provideZonelessChangeDetection, signal } from '@an
 import { TestBed } from '@angular/core/testing';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
 
-import { type SseStatus } from 'fleet/sse';
+import { type HubChunkCauseKind, type SseStatus } from 'fleet/sse';
 import { settle, type RequestClientStub, stubHubClient } from 'fleet/testing';
 import { ActivityPanel } from './activity-panel';
 import { HubLiveUpdates, type LoggedEvent } from '../../core/live/hub-live-updates';
@@ -128,7 +128,7 @@ describe('ActivityPanel', () => {
     expect(el.querySelector('[data-testid="activity-detail"]')?.textContent?.trim()).toBe('runner-one');
   });
 
-  const parityCases = [
+  const parityCases: readonly { cause: HubChunkCauseKind; expected: string; transition_from?: string; transition_to?: string; reason?: string }[] = [
     { cause: 'completed', expected: 'completed' },
     { cause: 'node-completed', expected: 'completed build → verify', transition_from: 'build', transition_to: 'verify' },
     { cause: 'deleted', expected: 'deleted' },
@@ -266,7 +266,7 @@ describe('ActivityPanel', () => {
 
   it('renders a runner-changed frame from the live tee as what actually changed', async () => {
     const fixture = await render([]);
-    log.set([{ seq: 1, type: 'runner-changed', data: { runner_id: 'runner-local', kind: 'paused', by: 'operator' }, at: 0 }]);
+    log.set([{ seq: 1, type: 'runner-changed', data: { runner_id: 'runner-local', runner_kind: 'paused', by: 'operator' }, at: 0 }]);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
 
@@ -275,7 +275,7 @@ describe('ActivityPanel', () => {
 
   it('renders a runner-changed frame of an unrecognized kind as its raw kind, keeping the row', async () => {
     const fixture = await render([]);
-    log.set([{ seq: 1, type: 'runner-changed', data: { runner_id: 'runner-local', kind: 'quarantined', by: 'operator' }, at: 0 }]);
+    log.set([{ seq: 1, type: 'runner-changed', data: { runner_id: 'runner-local', runner_kind: { kind: 'unknown', raw: 'quarantined' }, by: 'operator' }, at: 0 }]);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
 

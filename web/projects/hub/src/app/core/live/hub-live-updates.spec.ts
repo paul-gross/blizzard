@@ -449,7 +449,7 @@ describe('HubLiveUpdates', () => {
     }
     source.emitNamed('runner-changed', JSON.stringify({ runner_id: 'rn_1' }));
 
-    expect(live.log().map((e) => e.data.kind)).toEqual(admitted);
+    expect(live.log().map((e) => e.data.runner_kind)).toEqual(admitted);
   });
 
   it('keeps an added runner out of the event feed but still invalidates the registry', () => {
