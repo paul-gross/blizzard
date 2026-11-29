@@ -39,9 +39,9 @@ A refusal that depends on the list as it stands — reversed bounds, a stale gap
 your view is out of date. Read the list again with `blizzard hub queue get` or `blizzard hub backlog get` and choose the
 place afresh; do not resend the same form.
 
-The options need a hub that serves the placement routes. An older hub's refusal is shown in its own words, followed by
-the placement operation and that the options need a hub that serves it. Against such a hub, use the deprecated numeric
-form below.
+Every refusal of an option form is shown in the hub's own words, followed by the placement operation and that the
+options need a hub that serves it. The suffix appears on a current hub's refusal too, a stale gap included, so it does
+not mean your hub is too old. Against a hub without the placement routes, use the deprecated numeric form below.
 
 ## Routes
 
@@ -72,6 +72,6 @@ front, and answer as before.
 
 ## The deprecated numeric form
 
-`queue move CHUNK_ID POSITION` and `backlog move CHUNK_ID POSITION` still move the chunk to that whole-list index and
-now warn that `POSITION` is deprecated. Replace `POSITION 0` with `--front`, and any other index with `--after` the
-chunk the list shows just ahead of that index.
+`queue move CHUNK_ID POSITION` and `backlog move CHUNK_ID POSITION` still move the chunk to that index and now warn that
+`POSITION` is deprecated. The index counts the list with `CHUNK_ID` left out. Replace `POSITION 0` with `--front`, and
+any other index `N` with `--after` the chunk at index `N - 1` of the list with `CHUNK_ID` left out.
