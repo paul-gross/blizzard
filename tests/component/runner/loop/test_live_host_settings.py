@@ -28,6 +28,7 @@ from blizzard.runner.cli.runtime import (
 from blizzard.runner.composition import HostProcess, build_running_host_runner_service
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.host_config import BuiltRunner, HostConfig
+from blizzard.runner.host_records_live import HostRecordsReconcile
 from blizzard.runner.host_root import OpenedHost
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosting.service import IHostRunnerHub
@@ -338,7 +339,7 @@ def test_one_reader_and_one_wake_registry_serve_the_daemon_graph(
         authoring = resolver.get(HostSettingsAuthoring)
         application = host.host_settings_application
         runner_reader = host.runners[0].settings_reader
-        records = host.records_reconcile
+        records = resolver.get(HostRecordsReconcile)
         assert application is not None and runner_reader is not None and records is not None
         running = build_running_host_runner_service(reader.host, host, cast(IHostRunnerHub, object()))
 
@@ -347,8 +348,7 @@ def test_one_reader_and_one_wake_registry_serve_the_daemon_graph(
         assert hosted.app.state.host_settings_authoring is authoring
         assert hosted.app.state.host_settings_application is application
         assert runner_reader.host_settings is reader
-        retired: Any = records._retired_workspaces  # pyright: ignore[reportPrivateUsage]  # composition identity
-        assert retired.__self__ is reader
+        assert cast(Any, records)._reader is reader
         judge: Any = application._judge  # pyright: ignore[reportPrivateUsage]  # composition identity
         assert judge._host is reader
         judged: Any = cast(Any, running.settings).host

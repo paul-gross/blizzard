@@ -117,6 +117,7 @@ from blizzard.runner.host_layout import (
     WORKER_SCRATCH_DIRNAME,
     HostLayout,
 )
+from blizzard.runner.host_records_live import HostRecordsReconcile
 from blizzard.runner.host_root import build_runner_process
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosting.model import CLI, JOIN, SEED, HostingFact
@@ -1694,7 +1695,7 @@ def host_tick_driver(
                 host.tick_in_force,
                 clock=host.clock,
                 settings=host.infrastructure.resolver.get(HostSettingsInForce | None),
-                records=host.records_reconcile,
+                records=host.infrastructure.resolver.get(HostRecordsReconcile | None),
                 retirements=host.retirements,
             )
         ).timed,

@@ -27,7 +27,6 @@ from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
 from blizzard.runner.cli.runtime import host_answers, read_host_stores, seed_host_records
 from blizzard.runner.cli.store_guard import store_write_guard
 from blizzard.runner.composition import (
-    build_host_record_services,
     held_records,
     host_settings_reader,
 )
@@ -35,6 +34,7 @@ from blizzard.runner.config_table import ConfigError, decode_host_text
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_records.model import HostRecord, RecordExists, RecordKind, RecordUnknown
 from blizzard.runner.host_records.service import HostRecordService
+from blizzard.runner.host_records_live import build_host_record_services
 from blizzard.runner.hosting.model import CLI, OPERATOR
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.wiring import build_host_stores
@@ -161,7 +161,7 @@ class _Host:
                     engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock
                 )
                 reader = host_settings_reader(self.config, stores)
-                service = build_host_record_services(reader, stores, clock=clock)[kind.kind]
+                service = build_host_record_services(reader, stores.workspaces, stores.subscriptions, clock)[kind.kind]
                 try:
                     return act(service)
                 except (RecordUnknown, RecordExists, SettingsRevisionConflict) as exc:

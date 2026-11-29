@@ -11,12 +11,17 @@ from blizzard.foundation.registry.interface import Lifetime, ServiceAbsent, port
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
 from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import ScopeValues, supply
-from blizzard.runner.composition import LiveRunner, RunnerProcess, build_host_of_one, build_host_process
+from blizzard.runner.composition import (
+    HostRunnerRoster,
+    LiveRunner,
+    RunnerProcess,
+    build_host_of_one,
+    build_host_process,
+)
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_root import HostRoot, open_host_infrastructure, register_host_infrastructure
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
-from blizzard.runner.hub.client import HostReport
 from blizzard.runner.hub.host_identity import IReadHostIdentityRepository, IWriteHostIdentityRepository
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.internal.host_infrastructure import HostHubTransport
@@ -38,6 +43,7 @@ from blizzard.runner.tracing.internal.host_infrastructure import (
     SpanCounter,
 )
 from blizzard.runner.tracing.receiving import TelemetryReceiver
+from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
 from blizzard.runner.wiring import HOST_SETTINGS_IN_FORCE_ABSENT, HostRuntimeOptions
 from tests.support.container_guards import graph_builds
 from tests.support.host_files import host_config_of
@@ -58,6 +64,7 @@ def test_infrastructure_graph_builds_and_shares_host_store_ports(
         HostHubOptions,
         HostTracingOptions,
         HostRuntimeOptions,
+        IAttemptLaneRoster,
     ):
         registry.context(port(key), lifetime=Lifetime.PROCESS)
     register_host_tick(registry, HostTickInForce[SubscriptionDeclaration])
@@ -70,9 +77,10 @@ def test_infrastructure_graph_builds_and_shares_host_store_ports(
             supply(port(IMonotonicClock), SystemMonotonicClock()),
             supply(port(HostRuntimeOptions), HostRuntimeOptions({})),
             supply(port(HostTickInForce[SubscriptionDeclaration]), HostTickInForce(HostTick(), ())),
+            supply(port(IAttemptLaneRoster), HostRunnerRoster()),
             supply(
                 port(HostHubOptions),
-                HostHubOptions("http://localhost", "token" if registered else "", HostReport, lambda: ()),
+                HostHubOptions("http://localhost", "token" if registered else "", lambda: ()),
             ),
             supply(
                 port(HostTracingOptions),
@@ -102,9 +110,10 @@ def test_production_opener_acquires_the_complete_graph(
         SystemClock(),
         SystemMonotonicClock(),
         HostRuntimeOptions({}),
-        HostHubOptions("http://localhost", "token" if registered else "", HostReport, lambda: ()),
+        HostHubOptions("http://localhost", "token" if registered else "", lambda: ()),
         HostTracingOptions(config.tracing, {}, ()),
         tick_in_force=HostTickInForce(HostTick(), ()),
+        roster=HostRunnerRoster(),
         host_config=HostConfig(root=tmp_path, db_url=config.db_url),
         settings_in_force=settings_in_force,
     )

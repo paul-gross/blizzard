@@ -34,6 +34,7 @@ from blizzard.runner.usage.repository import (
 __all__ = [
     "ExternalUsageAttemptLane",
     "ExternalUsageSamplePass",
+    "IAttemptLaneRoster",
     "IAttemptLaneRunner",
     "IEarlySampleTriggers",
     "IExternalUsageAttemptSink",
@@ -112,6 +113,12 @@ class IAttemptLaneRunner(Protocol):
 
     @property
     def events(self) -> IRunnerEventPublisher | None: ...
+
+
+class IAttemptLaneRoster(Protocol):
+    """The host's runners as they stand at each read."""
+
+    def current(self) -> Sequence[IAttemptLaneRunner]: ...
 
 
 class ExternalUsageAttemptLane:

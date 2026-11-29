@@ -1,0 +1,418 @@
+"""The host's records as a running host serves them: its workspace registry and subscription passes, the tick's
+reconcile of both against the records, the record services, and the report built over what is in force."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
+from pathlib import Path
+
+from blizzard.foundation.clock import IClock
+from blizzard.foundation.logging import get_logger
+from blizzard.runner.config import HostWorkspace, RunnerConfig, SubscriptionDeclaration
+from blizzard.runner.environments.factory import WorkspaceLaunch, build_workspace_provider
+from blizzard.runner.environments.workspaces import (
+    HostWorkspaces,
+    IWorkspaceEntries,
+    WorkspaceEntry,
+    WorkspaceLocks,
+    WorkspaceRegistry,
+)
+from blizzard.runner.host_config import HostConfig
+from blizzard.runner.host_records.model import HostRecordsSnapshot, RecordKind
+from blizzard.runner.host_records.ports import IWriteHostSubscriptionRecords, IWriteHostWorkspaceRecords
+from blizzard.runner.host_records.service import HostRecordService, HostRecordServices
+from blizzard.runner.host_settings_reader import HostRecordValidation, HostSettingsReader, HostSettingsSnapshot
+from blizzard.runner.hub.client import HostReport, HostReportedWorkspace, IHostReportSource
+from blizzard.runner.hub.client import SubscriptionDeclaration as HubSubscriptionDeclaration
+from blizzard.runner.hub.host_registration import ICurrentHostRegistration
+from blizzard.runner.loop.host_tick import HostTickInForce
+from blizzard.runner.process.child_env import ToolProfileHolder
+from blizzard.runner.process.child_processes import IChildProcesses
+from blizzard.runner.stores import IRunnerAudit
+from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
+from blizzard.runner.throttle.resample import FloorResampleTriggers
+from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
+from blizzard.runner.usage.credential_renewal import CredentialRenewalPass, RenewableSubscription
+from blizzard.runner.usage.external_usage_sample import (
+    ExternalUsageAttemptLane,
+    ExternalUsageSamplePass,
+    IAttemptLaneRoster,
+    IAttemptLaneRunner,
+    SampledSubscription,
+)
+from blizzard.runner.usage.repository import (
+    IWriteExternalUsageRepository,
+    IWriteHostLaneAppendRepository,
+    IWriteHostLaneRepository,
+)
+
+
+def pool_held_ids(audit: IRunnerAudit, workspace_id: str) -> Callable[[], list[str]]:
+    """The environment ids any of the host's runners holds in ``workspace_id``'s pool, or under no workspace."""
+
+    def held() -> list[str]:
+        return list(dict.fromkeys(b.environment_id for b in audit.held_workspace_bindings(workspace_id)))
+
+    return held
+
+
+def build_workspaces(
+    declared: Sequence[HostWorkspace],
+    host_root: Path,
+    *,
+    launch: WorkspaceLaunch,
+    audit: IRunnerAudit | None = None,
+    locks: WorkspaceLocks | None = None,
+    revisions: Mapping[str, int] | None = None,
+    keep: WorkspaceRegistry | None = None,
+    retired: Sequence[HostWorkspace] = (),
+) -> WorkspaceRegistry:
+    """The host's workspace registry over ``locks``: one provider per declared workspace, launching through
+    ``launch``, its spawn root and standing prompt resolved now — an unresolvable prompt raises. With ``audit``, each
+    provider reads its pool's held set host-wide. A workspace ``keep`` holds at its ``revisions`` entry keeps its
+    provider; ``retired`` ones serve only what they hold."""
+    revisions = revisions or {}
+
+    def entry(workspace: HostWorkspace) -> WorkspaceEntry:
+        revision = revisions.get(workspace.id)
+        kept = keep.entry(workspace.id) if keep is not None else None
+        if kept is not None and revision is not None and kept.revision == revision:
+            return kept
+        held_ids = pool_held_ids(audit, workspace.id) if audit is not None else None
+        provider = build_workspace_provider(workspace.settings(host_root), launch=launch, held_ids=held_ids)
+        return WorkspaceEntry(
+            workspace.id,
+            provider,
+            spawn_root=provider.spawn_root(),
+            prompt=workspace.resolved_prompt(host_root),
+            max_environments=workspace.max_environments,
+            revision=revision,
+        )
+
+    return WorkspaceRegistry(
+        [entry(workspace) for workspace in declared],
+        retired=[entry(workspace) for workspace in retired],
+        locks=locks,
+    )
+
+
+def host_workspaces(
+    config: RunnerConfig, children: IChildProcesses, tool_profile: ToolProfileHolder, audit: IRunnerAudit
+) -> HostWorkspaces:
+    """The holder of the host's workspaces, first filled with the ones ``config`` declares."""
+    launch = WorkspaceLaunch(children=children, env=tool_profile)
+    return HostWorkspaces(build_workspaces(config.workspaces, config.root, launch=launch, audit=audit))
+
+
+def renewable_subscription(
+    declaration: SubscriptionDeclaration, bindings: ISubscriptionBindings
+) -> RenewableSubscription | None:
+    """``declaration`` with its provider's renewer binding; ``None`` when its provider binds none."""
+    renewer = bindings.renewer(declaration)
+    if renewer is None:
+        return None
+    return RenewableSubscription(
+        slug=declaration.slug, sample_interval_seconds=declaration.sample_interval_seconds, renewer=renewer
+    )
+
+
+def credential_renewal_pass(
+    declarations: Sequence[SubscriptionDeclaration],
+    renewals: IWriteExternalUsageRepository,
+    clock: IClock,
+    *,
+    bindings: ISubscriptionBindings,
+) -> CredentialRenewalPass | None:
+    """Every subscription the host declares paired with its provider's renewer binding; ``None`` when no provider
+    binds one."""
+    renewable = [
+        renewable
+        for declaration in declarations
+        if (renewable := renewable_subscription(declaration, bindings)) is not None
+    ]
+    return renewal_pass(renewable, renewals, clock)
+
+
+def renewal_pass(
+    renewable: Sequence[RenewableSubscription], renewals: IWriteExternalUsageRepository, clock: IClock
+) -> CredentialRenewalPass | None:
+    if not renewable:
+        return None
+    return CredentialRenewalPass(subscriptions=renewable, renewals=renewals, clock=clock)
+
+
+def sampled_subscription(declaration: SubscriptionDeclaration, bindings: ISubscriptionBindings) -> SampledSubscription:
+    """``declaration`` with its provider's sampler."""
+    return SampledSubscription(
+        slug=declaration.slug,
+        name=declaration.name,
+        sample_interval_seconds=declaration.sample_interval_seconds,
+        sampler=bindings.sampler(declaration),
+    )
+
+
+def external_usage_sample_pass(
+    declarations: Sequence[SubscriptionDeclaration],
+    *,
+    bindings: ISubscriptionBindings,
+    attempts: IWriteExternalUsageRepository,
+    usage_limits: IWriteSubscriptionUsageLimitRepository,
+    host_lane: IWriteHostLaneAppendRepository,
+    clock: IClock,
+    runners: Callable[[], Sequence[IAttemptLaneRunner]],
+    registration: ICurrentHostRegistration,
+) -> ExternalUsageSamplePass | None:
+    """Every subscription the host declares paired with its provider's sampler; ``None`` when the host declares
+    none. ``registration`` says whether the host holds a host token, so its attempts ride its own lane."""
+    return sample_pass(
+        [sampled_subscription(declaration, bindings) for declaration in declarations],
+        attempts=attempts,
+        usage_limits=usage_limits,
+        host_lane=host_lane,
+        clock=clock,
+        runners=runners,
+        registration=registration,
+    )
+
+
+def sample_pass(
+    sampled: Sequence[SampledSubscription],
+    *,
+    attempts: IWriteExternalUsageRepository,
+    usage_limits: IWriteSubscriptionUsageLimitRepository,
+    host_lane: IWriteHostLaneAppendRepository,
+    clock: IClock,
+    runners: Callable[[], Sequence[IAttemptLaneRunner]],
+    registration: ICurrentHostRegistration,
+) -> ExternalUsageSamplePass | None:
+    if not sampled:
+        return None
+    return ExternalUsageSamplePass(
+        subscriptions=sampled,
+        attempts=attempts,
+        early=FloorResampleTriggers(usage_limits, attempts),
+        sink=ExternalUsageAttemptLane(host_lane, runners, registration=registration),
+        clock=clock,
+    )
+
+
+class HostRecordsReconcile:
+    """The host tick's reconcile of its workspaces and subscriptions against the pass's snapshot of their records:
+    a moved workspace record rebuilds the registry in one assignment, unmoved workspaces keeping their providers; a
+    moved subscription rebuilds its sampler and renewer. A rebuild that raises keeps what is in force, and the next
+    pass tries again."""
+
+    def __init__(
+        self,
+        host: HostConfig,
+        reader: HostSettingsReader,
+        workspaces: HostWorkspaces,
+        tick_in_force: HostTickInForce[SubscriptionDeclaration],
+        bindings: ISubscriptionBindings,
+        children: IChildProcesses,
+        tool_profile: ToolProfileHolder,
+        clock: IClock,
+        registration: ICurrentHostRegistration,
+        roster: IAttemptLaneRoster,
+        audit: IRunnerAudit,
+        external_usage: IWriteExternalUsageRepository,
+        host_lane: IWriteHostLaneRepository,
+        usage_limits: IWriteSubscriptionUsageLimitRepository,
+    ) -> None:
+        self._root = host.root
+        self._reader = reader
+        self._workspaces = workspaces
+        self._tick_in_force = tick_in_force
+        self._bindings = bindings
+        self._children = children
+        self._tool_profile = tool_profile
+        self._clock = clock
+        self._registration = registration
+        self._roster = roster
+        self._audit = audit
+        self._external_usage = external_usage
+        self._host_lane = host_lane
+        self._usage_limits = usage_limits
+        self._log = get_logger("blizzard.runner.loop")
+        self._workspaces_at: tuple[tuple[str, int], ...] | None = None
+        self._subscriptions_at: dict[str, int] | None = None
+        self._sampled: dict[str, SampledSubscription] = {}
+        self._renewable: dict[str, RenewableSubscription | None] = {}
+
+    def run(self, effective: HostConfig, snapshot: HostSettingsSnapshot) -> None:
+        records = snapshot.records
+        if records is None:
+            return
+        try:
+            self._reconcile_workspaces(effective, snapshot, records)
+        except Exception:  # a prompt file gone, a provider that will not build: keep the registry in force
+            self._log.warning("workspace rebuild failed — the host keeps its workspaces", exc_info=True)
+        try:
+            self._reconcile_subscriptions(effective, records)
+        except Exception:
+            self._log.warning("subscription rebuild failed — the host keeps its subscriptions", exc_info=True)
+
+    def _reconcile_workspaces(
+        self, effective: HostConfig, snapshot: HostSettingsSnapshot, records: HostRecordsSnapshot
+    ) -> None:
+        at = tuple((record.key, record.revision) for record in (*records.workspaces, *records.retired_workspaces))
+        if at == self._workspaces_at:
+            return
+        current = self._workspaces.current()
+        registry = build_workspaces(
+            effective.workspaces,
+            self._root,
+            launch=WorkspaceLaunch(children=self._children, env=self._tool_profile),
+            audit=self._audit,
+            locks=self._workspaces.locks,
+            revisions=dict(at),
+            # The registry the host was composed with carries no record revisions, so the first pass builds each anew.
+            keep=current if self._workspaces_at is not None else None,
+            retired=self._reader.retired_workspaces(snapshot),
+        )
+        self._workspaces.set(registry)
+        if self._workspaces_at is not None:
+            self._log.info("host workspaces rebuilt", workspaces=list(registry.ids()))
+        self._workspaces_at = at
+
+    def _reconcile_subscriptions(self, effective: HostConfig, records: HostRecordsSnapshot) -> None:
+        at = {record.key: record.revision for record in records.subscriptions}
+        if at == self._subscriptions_at:
+            return
+        declared = {declaration.slug: declaration for declaration in effective.subscriptions}
+        sampled: dict[str, SampledSubscription] = {}
+        renewable: dict[str, RenewableSubscription | None] = {}
+        for slug, declaration in declared.items():
+            if (
+                slug in self._sampled
+                and self._subscriptions_at is not None
+                and self._subscriptions_at.get(slug) == at.get(slug)
+            ):
+                sampled[slug], renewable[slug] = self._sampled[slug], self._renewable.get(slug)
+                continue
+            sampled[slug] = sampled_subscription(declaration, self._bindings)
+            renewable[slug] = renewable_subscription(declaration, self._bindings)
+        first = self._subscriptions_at is None
+        old_tick, old_subscriptions = self._tick_in_force.snapshot()
+        if first and tuple(declared) == tuple(s.slug for s in old_subscriptions):
+            # The pass the host was composed with already serves these declarations.
+            self._sampled, self._renewable, self._subscriptions_at = sampled, renewable, at
+            return
+        tick = replace(
+            old_tick,
+            external_usage_sample=sample_pass(
+                tuple(sampled.values()),
+                attempts=self._external_usage,
+                usage_limits=self._usage_limits,
+                host_lane=self._host_lane,
+                clock=self._clock,
+                runners=self._roster.current,
+                registration=self._registration,
+            ),
+            credential_renewal=renewal_pass(
+                tuple(r for r in renewable.values() if r is not None), self._external_usage, self._clock
+            ),
+        )
+        self._tick_in_force.hold(tick, tuple(declared.values()))
+        self._sampled, self._renewable, self._subscriptions_at = sampled, renewable, at
+        self._log.info("host subscriptions rebuilt", subscriptions=list(declared))
+
+
+def host_records_reconcile(
+    host: HostConfig,
+    reader: HostSettingsReader,
+    workspaces: HostWorkspaces,
+    tick_in_force: HostTickInForce[SubscriptionDeclaration],
+    bindings: ISubscriptionBindings,
+    children: IChildProcesses,
+    tool_profile: ToolProfileHolder,
+    clock: IClock,
+    registration: ICurrentHostRegistration,
+    roster: IAttemptLaneRoster,
+    audit: IRunnerAudit,
+    external_usage: IWriteExternalUsageRepository,
+    host_lane: IWriteHostLaneRepository,
+    usage_limits: IWriteSubscriptionUsageLimitRepository,
+) -> HostRecordsReconcile:
+    return HostRecordsReconcile(
+        host,
+        reader,
+        workspaces,
+        tick_in_force,
+        bindings,
+        children,
+        tool_profile,
+        clock,
+        registration,
+        roster,
+        audit,
+        external_usage,
+        host_lane,
+        usage_limits,
+    )
+
+
+def build_host_record_services(
+    reader: HostSettingsReader,
+    workspaces: IWriteHostWorkspaceRecords,
+    subscriptions: IWriteHostSubscriptionRecords,
+    clock: IClock,
+) -> HostRecordServices:
+    """Each record kind's service over its records, judging a write by ``reader``'s host file parse beside the host's
+    stored entries and records."""
+    validation = HostRecordValidation(reader)
+    return HostRecordServices(
+        {
+            RecordKind.WORKSPACE: HostRecordService(RecordKind.WORKSPACE, workspaces, validation, clock),
+            RecordKind.SUBSCRIPTION: HostRecordService(RecordKind.SUBSCRIPTION, subscriptions, validation, clock),
+        }
+    )
+
+
+def host_report(
+    config: RunnerConfig, workspaces: IWorkspaceEntries, subscriptions: Sequence[SubscriptionDeclaration]
+) -> HostReport:
+    """What the host reports about itself: every public URL in declaration order, the panel's sign-in callback URIs,
+    each workspace it serves with the environments it holds, and the subscriptions it serves — a retired one of
+    either never among them."""
+    reported = [
+        HostReportedWorkspace(workspace_id=entry.workspace_id, env_capacity=entry.provider.capacity())
+        for entry in workspaces.entries()
+    ]
+    return HostReport(
+        url=config.public_url or None,
+        redirect_uris=config.redirect_uris,
+        urls=config.public_origins.urls,
+        workspaces=tuple(reported),
+        subscriptions=tuple(
+            HubSubscriptionDeclaration(slug=declared.slug, name=declared.name, provider=declared.provider)
+            for declared in subscriptions
+        ),
+    )
+
+
+class HostReportSource:
+    """The host report over the workspaces and subscriptions in force at each call."""
+
+    def __init__(
+        self,
+        config: RunnerConfig,
+        workspaces: HostWorkspaces,
+        tick_in_force: HostTickInForce[SubscriptionDeclaration],
+    ) -> None:
+        self._config = config
+        self._workspaces = workspaces
+        self._tick_in_force = tick_in_force
+
+    def report(self) -> HostReport:
+        return host_report(self._config, self._workspaces, self._tick_in_force.subscriptions())
+
+
+_conforms: type[IHostReportSource] = HostReportSource
+
+
+def host_report_source(
+    config: RunnerConfig, workspaces: HostWorkspaces, tick_in_force: HostTickInForce[SubscriptionDeclaration]
+) -> HostReportSource:
+    return HostReportSource(config, workspaces, tick_in_force)

@@ -20,21 +20,26 @@ import blizzard.runner.loop_wiring as loop_wiring
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.foundation.sweep_passes import SweepPassOutcome
+from blizzard.runner import host_records_live
 from blizzard.runner.app import HostedApp
-from blizzard.runner.composition import HostProcess, build_host_record_services, host_report
+from blizzard.runner.composition import HostProcess
 from blizzard.runner.config import ProjectBinding
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.environments.factory import HeldIds, WorkspaceLaunch, WorkspaceSettings
 from blizzard.runner.environments.provider import AcquiredEnvironment, IWorkspaceProvider
+from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.host_records.model import RecordKind
 from blizzard.runner.host_records.service import HostRecordService
-from blizzard.runner.host_settings_reader import HostSettingsReader
+from blizzard.runner.host_records_live import HostRecordsReconcile, build_host_record_services
+from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
+from blizzard.runner.hub.client import HostReport, IHostReportSource
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
 from blizzard.runner.throttle.gate import ThrottleGate
+from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_WORKSPACE_ID
-from tests.support.runner_fakes import FakeProvider
+from tests.support.runner_fakes import FakeProvider, migrated_store_at
 from tests.support.seeded_host import seeded_host
 
 _HOME = TEST_WORKSPACE_ID
@@ -64,7 +69,15 @@ class _Host:
 
     def records(self, kind: RecordKind) -> HostRecordService:
         reader = self.process.infrastructure.resolver.get(HostSettingsReader)
-        return build_host_record_services(reader, self.process.host_stores, clock=SystemClock())[kind]
+        stores = self.process.host_stores
+        return build_host_record_services(reader, stores.workspaces, stores.subscriptions, SystemClock())[kind]
+
+    @property
+    def workspaces(self) -> HostWorkspaces:
+        return self.process.infrastructure.resolver.get(HostWorkspaces)
+
+    def report(self) -> HostReport:
+        return self.process.infrastructure.resolver.get(IHostReportSource).report()
 
     def tick(self) -> None:
         stepper = self.app.host_stepper
@@ -78,7 +91,7 @@ class _Host:
 @pytest.fixture
 def providers(monkeypatch: pytest.MonkeyPatch) -> _Providers:
     built = _Providers()
-    monkeypatch.setattr(composition, "build_workspace_provider", built.build)
+    monkeypatch.setattr(host_records_live, "build_workspace_provider", built.build)
     return built
 
 
@@ -114,7 +127,7 @@ def _try_lock(host: _Host, workspace_id: str) -> bool:
     outcome: list[bool] = []
 
     def attempt() -> None:
-        with host.process.workspaces.try_acquisition_lock(workspace_id) as taken:
+        with host.workspaces.try_acquisition_lock(workspace_id) as taken:
             outcome.append(taken)
 
     thread = threading.Thread(target=attempt)
@@ -124,12 +137,12 @@ def _try_lock(host: _Host, workspace_id: str) -> bool:
 
 
 def test_a_workspace_repointed_between_two_acquisitions_hands_both_the_one_lock(host: _Host, tmp_path: Path) -> None:
-    before = host.process.workspaces.provider(_HOME)
-    with host.process.workspaces.try_acquisition_lock(_HOME) as taken:
+    before = host.workspaces.provider(_HOME)
+    with host.workspaces.try_acquisition_lock(_HOME) as taken:
         assert taken
         _edit(host.records(RecordKind.WORKSPACE), _HOME, root=str(tmp_path / "moved"))
         host.tick()
-        after = host.process.workspaces.provider(_HOME)
+        after = host.workspaces.provider(_HOME)
         assert after is not before and after is not None
         assert after.spawn_root() == str(tmp_path / "moved")
         # An acquisition through the replacement waits on the lock the one through the replaced provider holds.
@@ -139,10 +152,10 @@ def test_a_workspace_repointed_between_two_acquisitions_hands_both_the_one_lock(
 
 def test_an_unmoved_workspace_keeps_its_provider_across_a_rebuild(host: _Host, tmp_path: Path) -> None:
     host.tick()
-    before = host.process.workspaces.provider(_HOME)
+    before = host.workspaces.provider(_HOME)
     host.records(RecordKind.WORKSPACE).create("ws-b", {"root": str(tmp_path / "b")}, actor="test", door="api")
     host.tick()
-    assert host.process.workspaces.provider(_HOME) is before
+    assert host.workspaces.provider(_HOME) is before
 
 
 def test_a_held_environment_is_released_through_the_rebuilt_provider(host: _Host, tmp_path: Path) -> None:
@@ -161,7 +174,7 @@ def test_every_reader_sees_a_created_workspace_at_the_next_tick(host: _Host, tmp
     host.records(RecordKind.WORKSPACE).create("ws-b", {"root": root}, actor="test", door="api")
     client = TestClient(host.app.app)
     served = {w["workspace_id"] for w in client.get("/api/host/environments").json()["workspaces"]}
-    assert "ws-b" not in served and host.process.workspaces.provider("ws-b") is None
+    assert "ws-b" not in served and host.workspaces.provider("ws-b") is None
 
     host.tick()
 
@@ -175,10 +188,8 @@ def test_every_reader_sees_a_created_workspace_at_the_next_tick(host: _Host, tmp
     reader = host.process.runners[0].settings_reader
     assert reader is not None
     rebound = dataclasses.replace(reader.snapshot_pair()[1], bindings=(ProjectBinding("q", "ws-b"),))
-    assert composition.bound_spawn_roots(rebound, host.process.workspaces) == (root,)
-    report = host_report(
-        host.process.runners[0].config, host.process.workspaces, host.process.tick_in_force.subscriptions()
-    )
+    assert composition.bound_spawn_roots(rebound, host.workspaces) == (root,)
+    report = host.report()
     assert [w.workspace_id for w in report.workspaces] == [_HOME, "ws-b"]
 
 
@@ -191,15 +202,85 @@ def test_a_host_with_no_workspace_runs_and_claims_nothing(host: _Host, monkeypat
     assert host.app.steppers[0].request().outcome is SweepPassOutcome.COMPLETED
 
     (ctx,) = seen
-    assert host.process.workspaces.ids() == ()
+    assert host.workspaces.ids() == ()
     assert ctx.workspaces.acquisition_provider(_HOME) is None
     assert not ctx.free_environments.has_free_environment(_HOME)
-    report = host_report(
-        host.process.runners[0].config, host.process.workspaces, host.process.tick_in_force.subscriptions()
-    )
+    report = host.report()
     assert report.workspaces == ()
     served = TestClient(host.app.app).get("/api/host/environments").json()["workspaces"]
     assert served == []
+
+
+def test_a_failed_workspace_rebuild_keeps_the_workspaces_in_force_and_retries(
+    host: _Host, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    host.tick()
+    before = host.workspaces.current()
+    host.records(RecordKind.WORKSPACE).create("ws-b", {"root": str(tmp_path / "b")}, actor="test", door="api")
+
+    def fail(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("cannot rebuild")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(host_records_live, "build_workspaces", fail)
+        host.tick()
+    assert host.workspaces.current() is before
+
+    host.tick()
+    assert host.workspaces.ids() == (_HOME, "ws-b")
+
+
+def test_a_host_with_no_subscriptions_samples_nothing(host: _Host) -> None:
+    host.tick()
+    tick = host.process.tick_in_force.current()
+    assert host.process.tick_in_force.subscriptions() == ()
+    assert tick.external_usage_sample is None and tick.credential_renewal is None
+
+
+def test_a_workspace_retired_on_a_running_host_is_retired_before_its_runners_are_reconciled(
+    host: _Host, tmp_path: Path
+) -> None:
+    service = host.records(RecordKind.WORKSPACE)
+    service.create("ws-b", {"root": str(tmp_path / "b")}, actor="test", door="api")
+    host.tick()
+    _retire(service, "ws-b")
+    seen: list[tuple[bool, bool]] = []
+
+    def observe() -> None:
+        workspaces = host.workspaces
+        seen.append((workspaces.acquisition_provider("ws-b") is None, workspaces.provider("ws-b") is not None))
+
+    resolver = host.process.infrastructure.resolver
+    stepper = loop_wiring.host_pass_stepper(
+        host.process.tick_in_force,
+        clock=host.process.clock,
+        settings=resolver.get(HostSettingsInForce),
+        records=resolver.get(HostRecordsReconcile),
+        retirements=host.process.retirements,
+        reconcile=observe,
+    )
+    assert stepper.request().outcome is SweepPassOutcome.COMPLETED
+
+    assert seen[0] == (True, True)
+
+
+def test_a_workspace_retired_before_boot_is_retired_before_any_runner_opens(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, providers: _Providers
+) -> None:
+    migrated_store_at(f"sqlite:///{tmp_path / 'runner.db'}")  # a boot reconciles only a store at head
+    for host in _host(tmp_path, monkeypatch, providers):
+        service = host.records(RecordKind.WORKSPACE)
+        service.create("ws-b", {"root": str(tmp_path / "b")}, actor="test", door="api")
+        _retire(service, "ws-b")
+
+    booted = composition.build_host_process(load_host_config(tmp_path))
+    try:
+        workspaces = booted.infrastructure.resolver.get(HostWorkspaces)
+        assert booted.runners == ()
+        assert workspaces.acquisition_provider("ws-b") is None
+        assert workspaces.provider("ws-b") is not None
+    finally:
+        booted.close()
 
 
 def test_a_retired_workspace_refuses_its_runners_next_write_while_the_other_binding_claims_and_the_held_chunk_finishes(
@@ -228,7 +309,7 @@ def test_a_retired_workspace_refuses_its_runners_next_write_while_the_other_bind
 
         _retire(host.records(RecordKind.WORKSPACE), "ws-b")
         host.tick()
-        held_b = host.process.workspaces.provider("ws-b")
+        held_b = host.workspaces.provider("ws-b")
 
         with pytest.raises(SettingsInvalid) as refused:
             authoring.edit(
@@ -260,15 +341,15 @@ def test_an_edit_to_a_retired_workspace_rebuilds_the_provider_it_releases_throug
     host.tick()
     _retire(service, "ws-b")
     host.tick()
-    retired = host.process.workspaces.provider("ws-b")
+    retired = host.workspaces.provider("ws-b")
 
     _edit(service, "ws-b", root=str(tmp_path / "b-moved"))
     host.tick()
 
-    moved = host.process.workspaces.provider("ws-b")
+    moved = host.workspaces.provider("ws-b")
     assert moved is not retired and moved is not None
     assert moved.spawn_root() == str(tmp_path / "b-moved")
-    assert host.process.workspaces.acquisition_provider("ws-b") is None
+    assert host.workspaces.acquisition_provider("ws-b") is None
     release.release_binding("chunk-b", "ws-b", [AcquiredEnvironment(environment_id="e1", workdir="/x")])
     assert isinstance(moved, FakeProvider) and moved.released == ["e1"]
 
@@ -298,9 +379,7 @@ def test_a_retired_subscription_leaves_its_runner_unthrottled_by_it_and_declarin
         assert host.process.tick_in_force.subscriptions() == ()
         assert host.process.tick_in_force.current().external_usage_sample is None
         assert TestClient(host.app.app).get("/api/host/subscriptions").json()["items"] == []
-        report = host_report(
-            host.process.runners[0].config, host.process.workspaces, host.process.tick_in_force.subscriptions()
-        )
+        report = host.report()
         assert report.subscriptions == ()
         # Its samples stay.
         assert host.process.host_stores.external_usage.last_external_usage_attempt_at("team") == sampled_at
@@ -325,7 +404,7 @@ def test_failed_subscription_pass_rebuild_keeps_old_state_and_retries(
             raise RuntimeError("cannot rebuild")
 
         with monkeypatch.context() as patch:
-            patch.setattr(composition, "_sample_pass", fail)
+            patch.setattr(host_records_live, "sample_pass", fail)
             host.tick()
         assert host.process.tick_in_force.current() is old_tick
         assert host.process.tick_in_force.subscriptions() == old_subscriptions

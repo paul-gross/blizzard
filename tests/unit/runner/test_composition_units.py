@@ -8,17 +8,23 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.runner.composition import credential_renewal_pass, pool_held_ids
+from blizzard.foundation.clock import IClock, SystemClock
 from blizzard.runner.config import SubscriptionDeclaration
 from blizzard.runner.environments.repository import EnvBinding
+from blizzard.runner.host_records_live import credential_renewal_pass, pool_held_ids
 from blizzard.runner.hosting.names import RecordedName
 from blizzard.runner.subscriptions.internal.anthropic_credential_renewer import AnthropicCredentialRenewer
 from blizzard.runner.subscriptions.internal.openai_credential_renewer import OpenAICredentialRenewer
+from blizzard.runner.subscriptions.internal.subscription_bindings import SubscriptionBindings
+from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, PROVIDER_OPENAI
 from tests.support.child_launch import CHILDREN, tool_env
 
 _NOW = datetime(2026, 8, 1, 12, 0, tzinfo=UTC)
+
+
+def _bindings(clock: IClock) -> SubscriptionBindings:
+    return SubscriptionBindings(CHILDREN, LazyUsageHttpClient(), clock, tool_env())
 
 
 def test_the_renewal_pass_pairs_each_renewable_subscription_with_its_slug_cadence_renewer_and_clock() -> None:
@@ -35,7 +41,7 @@ def test_the_renewal_pass_pairs_each_renewable_subscription_with_its_slug_cadenc
         ),
     )
 
-    built = credential_renewal_pass(declarations, stores, clock, children=CHILDREN, env=tool_env())
+    built = credential_renewal_pass(declarations, stores.external_usage, clock, bindings=_bindings(clock))
 
     assert built is not None
     claude, gpt = built.subscriptions
@@ -51,11 +57,7 @@ def test_a_host_whose_providers_bind_no_renewer_builds_no_renewal_pass() -> None
     declarations = (SubscriptionDeclaration(slug="mystery", name="Mystery", provider="some-unshipped-provider"),)
 
     built = credential_renewal_pass(
-        declarations,
-        stores,
-        SystemClock(),
-        children=CHILDREN,
-        env=tool_env(),
+        declarations, stores.external_usage, SystemClock(), bindings=_bindings(SystemClock())
     )
     assert built is None
 
