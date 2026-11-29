@@ -11,6 +11,9 @@ from typing import Any
 
 import pytest
 
+from blizzard.hub.domain.chunk.model import Chunk
+from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
 from tests.support.gate_decisions import GATE_YAML
 from tests.support.scaffolding import HubHarness, build_hub, emitted_events, ingest, report_lease
 
@@ -208,6 +211,28 @@ def test_a_cross_graph_migration_and_its_replay(tmp_path: Path) -> None:
         "migrated",
         [_frame(**landed, cause="node-completed", prev_status="ready")],
     )
+
+
+def test_a_replay_that_read_its_record_before_the_migration_landed_frames_the_target(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    chunk = _Chunk(build_hub(tmp_path), _FLOW_YAML, _TRIAGE_YAML)
+    stale = chunk.hub.default_adapter(IReadChunkRecordRepository).get(chunk.chunk_id)
+    assert chunk.complete("migrate")[0] == "migrated"
+    # The replay's first record read answers as one taken just ahead of the migration's commit.
+    original = ChunkRecordStore.get
+    answers = [stale]
+
+    def stale_once(store: ChunkRecordStore, chunk_id: str) -> Chunk | None:
+        return answers.pop() if answers else original(store, chunk_id)
+
+    monkeypatch.setattr(ChunkRecordStore, "get", stale_once)
+
+    assert chunk.complete("migrate") == (
+        "migrated",
+        [_frame(cause="node-completed", graph_id="triage#1", node="build", status="ready", prev_status="ready")],
+    )
+    assert answers == []
 
 
 def test_a_cross_graph_migration_landing_on_a_gate(tmp_path: Path) -> None:

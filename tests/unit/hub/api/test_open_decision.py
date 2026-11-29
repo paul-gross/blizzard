@@ -4,12 +4,13 @@ unresolved gate is announced, from the facts and chunk passed in."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from typing import Any, cast
+from typing import cast
 
 import pytest
 
 from blizzard.hub.api.chunks import OpenDecision
 from blizzard.hub.domain.chunk.model import DecisionFact
+from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.events.broker import EventBroker
 from tests.support.completion_facts import AT_BUILD, CHUNK, decision_fact
 
@@ -29,7 +30,7 @@ class _Broker:
 
 def _announced(decisions: list[DecisionFact]) -> list[tuple[str, str, str | None, str | None]]:
     broker = _Broker()
-    chunk = replace(CHUNK, project_id=cast(Any, "prj_1"))
+    chunk = replace(CHUNK, project_id=ProjectId("prj_1"))
     OpenDecision(cast(EventBroker, broker)).publish(chunk.chunk_id, replace(AT_BUILD, decisions=decisions), chunk)
     return broker.opened
 

@@ -1604,12 +1604,9 @@ class ChunkFacts:
         return max(unresolved, key=lambda d: d.submitted_at)
 
     def unclosed_decision(self) -> DecisionFact | None:
-        """The newest gate decision no fact has consumed yet, resolved or not, or ``None``.
+        """The newest gate decision no fact has consumed yet, resolved or not, or ``None``; ties break by id.
 
-        What a move that consumes the gate closes: a person's resolution ends the wait
-        (:meth:`open_decision`) but leaves the decision for the runner to act on until a
-        transition, migration, escalation or restart closes it. Newest by ``(submitted_at,
-        decision_id)``, the order the decisions store picks its live row by."""
+        What a move that consumes the gate closes: a resolution ends only the wait (:meth:`open_decision`)."""
         unclosed = [d for d in self.decisions if not d.closed]
         if not unclosed:
             return None

@@ -1076,7 +1076,6 @@ def submit_completion(
     completion = node_steps.completion_of(submission, runner_id=runner_id)
     held = RequestGraphs.holding(graphs, graph)
     targets = _migration_targets(held, chunk, graph, completion, follow_latest_default=fleet.follow_latest)
-    # The one pre-write facts load: the before-frame's status and the apply's fast path both read it.
     facts = frames.facts.load_facts(chunk_id)
     prev_status = None if facts is None else facts.status().value
     change = chunk_events.ChunkChanged.of(frames, chunk_id, prev_status=prev_status)
@@ -1100,7 +1099,7 @@ def submit_completion(
     else:
         key = None
     # The one post-write state: the frame and the gate announcement both read it.
-    state = chunk_events.ChunkFrameState.after_write(frames, chunk, facts, held)
+    state = chunk_events.ChunkFrameState.after_write(frames, chunk, held)
     change.publish_from(state, cause=cause, key=key)
     if fresh_migration:
         events.publish_queue_changed()  # a fresh migration re-queued the chunk under the target graph

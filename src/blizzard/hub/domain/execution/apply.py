@@ -231,11 +231,9 @@ class ApplyService:
         produces_mode: str = PRODUCES_WARN,
         targets: MigrationTargets | None = None,
     ) -> ApplyResult:
-        """Apply a completion. ``targets`` arrive pre-resolved — each ``None`` meaning "names no
-        enabled graph" — so this holds no graph repo of its own (``bzh:domain-takes-objects``).
-        ``facts`` are the caller's pre-write read, ``None`` for a chunk with none, and nothing here
-        loads facts ahead of a write unit: they steer the way to the lock, and every write decides
-        on its own re-read under it (``bzh:write-reestablishes-read``).
+        """Apply a completion. ``targets`` arrive pre-resolved, each ``None`` naming no enabled graph
+        (``bzh:domain-takes-objects``). ``facts`` are the caller's pre-write read: every write decides
+        on its own re-read under the chunk's lock (``bzh:write-reestablishes-read``).
 
         Order is behavior."""
         targets = targets or MigrationTargets(cross_graph=None, intended=None, follow_latest=None)

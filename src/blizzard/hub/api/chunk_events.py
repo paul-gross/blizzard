@@ -44,19 +44,16 @@ class ChunkFrameState:
         return cls._enriched(frames, chunk_id, facts, frames.record.get(chunk_id), frames.graphs.get)
 
     @classmethod
-    def after_write(
-        cls, frames: ChunkFrameLoader, chunk: Chunk, before: ChunkFacts | None, graphs: RequestGraphs
-    ) -> ChunkFrameState:
-        """:meth:`load` for a caller holding the pre-write ``chunk``, its ``before`` facts and the
-        request's ``graphs``, after a write that re-pins the record only by migrating: the record is
-        re-read only when the post-write facts carry a migration ``before`` lacked, and a held graph
-        is not loaded again. A chunk with no facts left is a bare state."""
+    def after_write(cls, frames: ChunkFrameLoader, chunk: Chunk, graphs: RequestGraphs) -> ChunkFrameState:
+        """:meth:`load` reusing the caller's ``chunk`` and ``graphs``. The record is re-read when the
+        post-write facts' newest migration pins another graph than ``chunk`` does, however early
+        ``chunk`` was read. A chunk with no facts left is a bare state."""
         facts = frames.facts.load_facts(chunk.chunk_id)
         if facts is None:
             return cls(facts=ChunkFacts.or_default(None), chunk=None, graph=None, from_graph=None, route=None)
-        known = {m.migration_id for m in ChunkFacts.or_default(before).migrations}
-        migrated = any(m.migration_id not in known for m in facts.migrations)
-        record = frames.record.get(chunk.chunk_id) if migrated else chunk
+        migration = facts.newest_migration()
+        repinned = migration is not None and migration.to_graph_id != chunk.graph_id
+        record = frames.record.get(chunk.chunk_id) if repinned else chunk
         return cls._enriched(frames, chunk.chunk_id, facts, record, graphs.get)
 
     @classmethod
