@@ -12,7 +12,7 @@ import contextlib
 import os
 import random
 import time
-from collections.abc import AsyncGenerator, Callable, Iterator, Mapping
+from collections.abc import AsyncGenerator, Callable, Iterator
 from dataclasses import dataclass
 from functools import partial
 
@@ -23,7 +23,6 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import Connection, Engine
-from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 from starlette.routing import Route
 
@@ -38,8 +37,6 @@ from blizzard.foundation.platform_tracing.handle import (
 )
 from blizzard.foundation.registry.interface import ServiceAbsent
 from blizzard.foundation.roles import collaborator
-from blizzard.foundation.secrets.factories import secret_cipher
-from blizzard.foundation.secrets.rotation import RotationResult
 from blizzard.foundation.secrets.sealing import IRotatableKeyProvider
 from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.trace_attributes import CHUNK_ID
@@ -137,21 +134,18 @@ from blizzard.hub.composition import (
     build_egress_boot,
     build_flow_driver,
     build_system_clock,
-    open_hub_store,
 )
 from blizzard.hub.config import (
     AUTH_MODE_NONE,
     ConfigError,
     HubConfig,
-    StoreUrl,
     legacy_keys_from_document,
     read_legacy_keys,
 )
 from blizzard.hub.delivery.action_loop import ActionLoop
 from blizzard.hub.delivery.action_registry import build_hub_actions
 from blizzard.hub.delivery.flow_driver import FlowDriver
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.carry_over import ExistingConfig, ImportResult, LegacyStart, LegacyStartRefused
+from blizzard.hub.domain.config.carry_over import LegacyStart, LegacyStartRefused
 from blizzard.hub.domain.config.forge_check import ForgeCheck
 from blizzard.hub.domain.config.oauth_providers import ProvidersOrphaned, require_providers_configured
 from blizzard.hub.domain.config.secrets import KeysUncovered, require_keys_covered
@@ -166,7 +160,6 @@ from blizzard.hub.domain.observability.tracing.attributes import (
     INSTRUMENTATION_SCOPE_VERSION,
     resource_attributes,
 )
-from blizzard.hub.domain.projects.declarations import ImportLinks
 from blizzard.hub.domain.projects.model import ProjectRequired
 from blizzard.hub.domain.runners.host import HostRetired
 from blizzard.hub.domain.runners.registration import RunnerRetired
@@ -175,22 +168,16 @@ from blizzard.hub.domain.sweeps.locks import SweepInProgress
 from blizzard.hub.domain.sweeps.names import SweepMode, SweepName
 from blizzard.hub.domain.sweeps.roster import SweepRoster
 from blizzard.hub.layout import remove_retired_workdirs
-from blizzard.hub.open_tenants import OpenTenants
 from blizzard.hub.process_root import HubProcess, open_store_backed, open_store_free
-from blizzard.hub.secrets import ENV_SECRET_KEY, ENV_SECRET_KEY_PREVIOUS, hub_key_provider, require_hub_key
-from blizzard.hub.secrets.rotation import rotate_keys
+from blizzard.hub.secrets import ENV_SECRET_KEY, ENV_SECRET_KEY_PREVIOUS
 from blizzard.hub.settings.pass_config import bind_pass_config
 from blizzard.hub.settings.service import HubSettingsAuthoring
 from blizzard.hub.settings.source import HubConfigSource
 from blizzard.hub.store.errors import HubStoreConnections, HubStoreError
-from blizzard.hub.store.forge_check_reads import UnreadableStore, read_forge_addresses
+from blizzard.hub.store.forge_check_reads import read_forge_addresses
 from blizzard.hub.store.internal.config_import_store import ConfigImportStore
-from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
-from blizzard.hub.store.internal.project_store import ProjectStore
-from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
 from blizzard.hub.store.internal.secret_store import SecretStore
-from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
-from blizzard.hub.tenancy import StoreScope, TenantClosed, TenantId, UnknownTenant
+from blizzard.hub.tenancy import TenantClosed, UnknownTenant
 from blizzard.wire.components import HUB_SCHEMA_COMPONENTS
 
 #: The transcript-event derivation sweep's own interval.
@@ -440,81 +427,6 @@ def _log_unhandled_request_error(request: Request, exc: Exception) -> PlainTextR
     return PlainTextResponse("Internal Server Error", status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-def _open_offline_root(connections: HubStoreConnections, config: HubConfig, environ: Mapping[str, str]) -> HubProcess:
-    """The hub root an offline verb owns: the system clock, tracing disabled and the environment's actions."""
-    return open_store_backed(
-        connections,
-        clock=build_system_clock(),
-        config=config,
-        platform_tracing=DisabledPlatformTracing(),
-        environ=environ,
-        actions=build_hub_actions(environ),
-    )
-
-
-def rotate_secret_keys(config: HubConfig, environ: Mapping[str, str]) -> RotationResult:
-    """The offline ``rotate-key`` wiring: the store and key source opened directly, no app; every open
-    tenant's secrets re-sealed."""
-    engine, connections = open_hub_store(config.db_url)
-    try:
-        with contextlib.closing(_open_offline_root(connections, config, environ)) as root:
-            sealed = [secrets for _tenant, secrets in root.tenants.every_open(SecretStore)]
-            keys = hub_key_provider(environ, data_dir=config.data_dir)
-            return rotate_keys(sealed, keys, secret_cipher)
-    finally:
-        engine.dispose()
-
-
-def import_legacy_config(
-    config: HubConfig, environ: Mapping[str, str], *, tenant: TenantId | None = None
-) -> ImportResult:
-    """The offline ``import-legacy`` wiring: the hub key's existence checked before a provider is
-    built, then the store and key source opened directly, no app. The import writes into ``tenant``,
-    or into the hub's only open tenant when none is named, linking what it creates to that tenant's only project."""
-    require_hub_key(environ, data_dir=config.data_dir)
-    legacy = read_legacy_keys(config.config_path, environ, strict=config.strict)
-    engine, connections = open_hub_store(config.db_url)
-    try:
-        with contextlib.closing(_open_offline_root(connections, config, environ)) as root:
-            open_tenants = root.resolver.get(OpenTenants).every()
-            scope = StoreScope(_legacy_import_tenant(open_tenants, named=tenant))
-            tenants = root.tenants
-            authoring = tenants.resolve(scope, ConfigAuthoring)
-            imports = tenants.resolve(scope, ConfigImportStore)
-            existing = ExistingConfig(
-                secrets=frozenset(secret.name for secret in tenants.resolve(scope, SecretStore).list_all()),
-                work_sources=tuple(tenants.resolve(scope, WorkSourceRecordStore).list_all(include_retired=True)),
-                repositories=tuple(tenants.resolve(scope, RepositoryRecordStore).list_all(include_retired=True)),
-                forges=tuple(tenants.resolve(scope, ForgeRecordStore).list_all(include_retired=True)),
-            )
-            return authoring.import_legacy(
-                legacy,
-                {name: environ[name] for name in legacy.variables},
-                imports.commit_coordinates(),
-                existing,
-                recorded=imports.recorded(),
-                links=ImportLinks(tenants.resolve(scope, ProjectStore)),
-            )
-    finally:
-        engine.dispose()
-
-
-def check_forges(config: HubConfig) -> ForgeCheck:
-    """The offline ``check-forges`` wiring: the store opened directly and read, never written, then judged. A store
-    that is not there is refused rather than created."""
-    path = StoreUrl(config.db_url).path
-    if path is not None and not path.exists():
-        raise ConfigError(f"{config.root} holds no store at {path}; nothing to check")
-    engine, _connections = open_hub_store(config.db_url)
-    try:
-        with engine.connect() as conn:
-            return _forge_check(conn)
-    except (UnreadableStore, SQLAlchemyError) as exc:
-        raise ConfigError(f"cannot read the store's forge addresses: {exc}") from exc
-    finally:
-        engine.dispose()
-
-
 def _forge_check(conn: Connection) -> ForgeCheck:
     return ForgeCheck.of(read_forge_addresses(conn))
 
@@ -540,20 +452,6 @@ def warn_forge_refusals(engine: Engine) -> None:
                 slugs=list(refusal.slugs),
                 reason=refusal.reason,
             )
-
-
-def _legacy_import_tenant(open_tenants: Mapping[TenantId, str], *, named: TenantId | None) -> TenantId:
-    """The tenant an import writes into: the named one, which must be open, else the only open one."""
-    if named is not None:
-        if named not in open_tenants:
-            raise ConfigError(f"no open tenant has the id {named}")
-        return named
-    if len(open_tenants) == 1:
-        return next(iter(open_tenants))
-    if not open_tenants:
-        raise ConfigError("the hub holds no open tenant to import into")
-    listing = "; ".join(f"{tenant} ({name})" for tenant, name in sorted(open_tenants.items()))
-    raise ConfigError(f"the hub holds several tenants — name the one to import into with --tenant: {listing}")
 
 
 async def _validation_error(request: Request, exc: Exception) -> JSONResponse:

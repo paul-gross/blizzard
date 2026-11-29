@@ -4,21 +4,25 @@ strict, as the suite's spawned daemons are through the environment."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import os
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, Final
 from weakref import WeakKeyDictionary
 
+from click.testing import CliRunner, Result
 from fastapi import FastAPI
 from sqlalchemy.engine import Engine
 
 from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.foundation.clock import SystemClock
+from blizzard.foundation.clock import IClock, SystemClock
 from blizzard.foundation.config_keys import ConfigRegistry
 from blizzard.foundation.flags import FlagRegistry, Flags, resolve_flags
 from blizzard.foundation.store.migrations import MigrationRunner
 from blizzard.hub import app as hub_app
 from blizzard.hub import runtime as hub_runtime
+from blizzard.hub.cli import hub as hub_group
+from blizzard.hub.cli.local_collaborators import HubLocalCollaborators
 from blizzard.hub.config import HubConfig
 from blizzard.hub.domain.runners.version_window import VersionWindow
 from blizzard.hub.event_log_opener import system_event_log_opener
@@ -41,6 +45,21 @@ VERSION_WINDOW: Final[VersionWindow] = VersionWindow(floor="0.2", opening=None)
 #: Whether the suite's in-process config reads are strict.
 STRICT: Final = True
 _HOSTED_ENGINES: WeakKeyDictionary[FastAPI, Engine] = WeakKeyDictionary()
+
+
+def hub_local_inputs(environ: Mapping[str, str] | None = None, *, clock: IClock | None = None) -> HubLocalCollaborators:
+    """The carrier a test hands a hub local verb: the suite's config inputs over ``environ``, else this process's."""
+    return HubLocalCollaborators(
+        environ=dict(os.environ) if environ is None else environ,
+        flag_registry=FLAG_REGISTRY,
+        strict=STRICT,
+        clock=clock or SystemClock(),
+    )
+
+
+def run_hub_verb(argv: list[str], *, environ: Mapping[str, str] | None = None) -> Result:
+    """``blizzard hub <argv>`` with the suite's inputs over ``environ``."""
+    return CliRunner().invoke(hub_group, argv, obj=hub_local_inputs(environ))
 
 
 def hosted_engine(app: FastAPI) -> Engine:
@@ -208,7 +227,6 @@ def build_hosted_hub_app(config: HubConfig, **kwargs: Any) -> FastAPI:
     """:func:`blizzard.hub.app.build_hosted_app`, its version window the packaged one unless ``version_window`` is
     given."""
     kwargs.setdefault("version_window", VERSION_WINDOW)
-    import os
     from contextlib import ExitStack
 
     from blizzard import __version__

@@ -36,13 +36,22 @@ def command_scope(
     It closes when the block ends, handing finalizers any failure, resolution's included. A finalizer failing then is
     warned about and the command's own failure still raised. The caller never gets the container or a resolver."""
     container = build_container(registered(areas), COMMAND_LIFETIMES, owner=owner, values=values)
-    try:
+    with closing_after(container.close):
         yield {name: container.resolver.get(wanted) for name, wanted in collaborators.items()}
+
+
+@contextmanager
+def closing_after(close: Callable[[BaseException | None], None]) -> Generator[None]:
+    """Run ``close`` when the block ends, handing it the block's failure, or ``None``.
+
+    A finalizer failing after the block failed is warned about, and the block's own failure still raised."""
+    try:
+        yield
     except BaseException as exc:
         try:
-            container.close(exc)
+            close(exc)
         except ExceptionGroup as failures:
             for failure in failures.exceptions:
                 click.echo(f"warning: cleanup failed: {type(failure).__name__}: {failure}", err=True)
         raise
-    container.close()
+    close(None)

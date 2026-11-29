@@ -32,6 +32,8 @@ _ROUTE_EDGE_DISHKA = "dishka.integrations.fastapi"
 CLI_ROOTS: tuple[Path, ...] = (
     Path("cli/command_root.py"),
     Path("hub/cli/command.py"),
+    Path("hub/cli/local_command.py"),
+    Path("hub/cli/local_root.py"),
     Path("runner/cli/container_command.py"),
     Path("runner/cli/daemon_command.py"),
     Path("runner/cli/command_base.py"),

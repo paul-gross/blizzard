@@ -1496,6 +1496,7 @@ _COMPOSITION_ROOTS = frozenset(
         _HUB_DIR / "composition.py",
         _HUB_DIR / "process_root.py",
         _HUB_DIR / "cli" / "__init__.py",
+        _HUB_DIR / "cli" / "local_root.py",
         _RUNNER_DIR / "app.py",
         _RUNNER_DIR / "host_root.py",
         _RUNNER_DIR / "loop_wiring.py",
@@ -4027,6 +4028,7 @@ _HUB_STORE_WIRING_ROOTS = (
     "hub/composition.py",
     "hub/process_root.py",
     "hub/cli/runtime.py",
+    "hub/cli/local_root.py",
     "hub/event_log_opener.py",
     "tools/invariants.py",
 )
