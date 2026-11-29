@@ -155,7 +155,7 @@ def open_host_infrastructure(
             subscriptions.LazyUsageHttpClient,
             status.HostInvariantCheck,
             hosting.RetirementNotices,
-            process.LinuxProcessProbe,
+            process.IProcessProbe,
             process.IChildProcesses,
         ):
             owner.resolver.get(key)
