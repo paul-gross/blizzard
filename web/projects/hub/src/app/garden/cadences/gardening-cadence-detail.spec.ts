@@ -123,6 +123,26 @@ describe('GardeningCadenceDetail', () => {
     expect(q('gardening-cadence-panel-error')?.textContent).toContain('the cadence changed since it was read');
   });
 
+  it("shows a refused removal's field message on the panel line", async () => {
+    const { click, q } = await render({
+      patch: () => stubError(422, { detail: [{ loc: ['body', 'chores', 0, 'routine'], msg: 'no such routine', type: 'value_error' }] }),
+    });
+
+    await click('gardening-cadence-chore-remove-nightly');
+    await click('confirm-dialog-confirm');
+
+    expect(q('gardening-cadence-panel-error')?.textContent).toContain('no such routine');
+  });
+
+  it('names the removal when a refusal carries no message', async () => {
+    const { click, q } = await render({ patch: () => stubError(500, {}) });
+
+    await click('gardening-cadence-chore-remove-nightly');
+    await click('confirm-dialog-confirm');
+
+    expect(q('gardening-cadence-panel-error')?.textContent).toContain('Remove chore failed.');
+  });
+
   it('retires against the read revision', async () => {
     const { click } = await render();
 

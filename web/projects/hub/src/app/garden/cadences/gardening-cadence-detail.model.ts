@@ -109,8 +109,3 @@ export function choreFormVm<T>(
 export function baselineChore(baseline: ChoresBaseline, key: string): Chore | null {
   return baseline.draft.find((chore) => chore.key === key) ?? null;
 }
-
-/** What a refused chore removal says on the panel line: the form line, else the first field's message, else `fallback`. */
-export function removalRefusal(outcome: { form: string | null; fields: Partial<Record<keyof ChoreDraft, string>> }, fallback: string): string {
-  return outcome.form ?? Object.values(outcome.fields)[0] ?? fallback;
-}

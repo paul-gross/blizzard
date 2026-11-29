@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { apply, form } from '@angular/forms/signals';
-import { createRefusalState, type EditBaseline, type SaveOutcome, submitForm } from 'fleet/forms';
+import { createRefusalState, type EditBaseline, refusalLine, type SaveOutcome, submitForm } from 'fleet/forms';
 import { KitConfirmDialog } from 'fleet/kit/dialog';
 
 import { blankRecordDraft, type HostRecord, type RecordDraft, recordFields } from './host-records.domain';
@@ -97,6 +97,6 @@ export class HostRecordDetail {
   }
 
   private settle(outcome: SaveOutcome<RecordDraft>, fallback: string): void {
-    if (!outcome.ok) this.verbError.set(outcome.form ?? (Object.values(outcome.fields)[0] as string | undefined) ?? fallback);
+    if (!outcome.ok) this.verbError.set(refusalLine(outcome, fallback));
   }
 }

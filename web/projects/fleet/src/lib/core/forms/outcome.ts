@@ -8,6 +8,15 @@ export type SaveOutcome<D> =
       readonly form: string | null;
     };
 
+/**
+ * The one line a refused save shows: the form-level message, else the first field message present in enumeration
+ * order, else `fallback`. An empty string is a message, and is answered as it stands.
+ */
+export function refusalLine<D>(outcome: Extract<SaveOutcome<D>, { ok: false }>, fallback: string): string {
+  const messages = Object.values(outcome.fields) as (string | undefined)[];
+  return outcome.form ?? messages.find((message) => message !== undefined) ?? fallback;
+}
+
 /** How one concept's refusals reach its draft fields. */
 export interface RefusalMap<D> {
   /** A hub field path, normalized (see `readRefusal`), to the draft field it concerns; null when none does. */

@@ -10,7 +10,7 @@ import {
   injectPendingMutationVariables,
   restingAsyncState,
 } from 'fleet/core';
-import { createRefusalState, submitForm, type EditBaseline } from 'fleet/forms';
+import { createRefusalState, refusalLine, submitForm, type EditBaseline } from 'fleet/forms';
 import { type KitAsyncStateValue, KitAsyncState, KitButton, KitErrorLine } from 'fleet/kit';
 import { KitDialog } from 'fleet/kit/dialog';
 import { type KitTabOption } from 'fleet/kit/tabs';
@@ -296,7 +296,7 @@ export class ProjectDetail {
     this.colorError.set(null);
     const outcome = await this.projectService.color(project.project_id, project.revision, color);
     if (outcome.ok) this.colorOpen.set(false);
-    else this.colorError.set(outcome.form ?? (Object.values(outcome.fields).join('; ') || 'Save failed.'));
+    else this.colorError.set(refusalLine(outcome, 'Save failed.'));
   }
 
   protected async onSave(): Promise<void> {

@@ -369,6 +369,23 @@ describe('ProjectDetail', () => {
     expect(document.querySelector('[data-testid="admin-projects-color-error"]')?.textContent).toContain('#rrggbb');
   });
 
+  it('shows only the first field message of a color refusal that names two fields', async () => {
+    const refusal = stubError(422, {
+      detail: [
+        { loc: ['body', 'name'], msg: 'first refused field', type: 'value_error' },
+        { loc: ['body', 'slug'], msg: 'second refused field', type: 'value_error' },
+      ],
+    });
+    const { harness, el } = await open('/admin/projects/proj_b', [], { 'PATCH /api/projects/{project}': () => refusal });
+    el.querySelector<HTMLElement>('[data-testid="admin-projects-color-open"]')!.click();
+    await settle(harness.fixture);
+    document.querySelector<HTMLElement>('[data-testid="project-color-pink"]')!.click();
+    await settle(harness.fixture);
+    const line = document.querySelector('[data-testid="admin-projects-color-error"]')?.textContent;
+    expect(line).toContain('first refused field');
+    expect(line).not.toContain('second refused field');
+  });
+
   it('links a source the project does not link yet, and unlinks one at its revision', async () => {
     const { harness, el } = await open('/admin/projects/proj_b');
     await click(harness, el, 'admin-projects-tab-sources');
