@@ -35,8 +35,8 @@ function tokenColor(token: string): string {
  * routines page and the desktop board), which `KitDialog`'s own sweep
  * (`kit-dialog.shell-sweep.spec.ts`) does not cover: the scope field's radio rows
  * genuinely stack, the mode field's delta baseline block genuinely stacks its
- * finding-set-id line above its per-repo landed-since lines, and the footer's
- * Cancel/Run buttons genuinely sit side by side with neither overflowing the panel —
+ * finding-set-id line above its per-repo landed-since lines, and the form's
+ * Run/Cancel buttons genuinely sit side by side with neither overflowing the panel —
  * real CSS layout claims jsdom (this repo's default unit-test environment, whose
  * `getBoundingClientRect` never lays anything out) cannot make.
  *
@@ -96,7 +96,7 @@ async function mount(width: number) {
 
 describe('GardeningRunDialogView shell sweep (web:shell-sweep, blizzard#399 D6)', () => {
   for (const width of [390, 1024]) {
-    it(`stacks the scope field's options and the footer's buttons sit side by side at ${width}px`, async () => {
+    it(`stacks the scope field's options and the action row's buttons sit side by side at ${width}px`, async () => {
       const { root } = await mount(width);
       try {
         const options = root.querySelectorAll<HTMLElement>('[data-testid^="run-scope-option-"]');
@@ -108,19 +108,19 @@ describe('GardeningRunDialogView shell sweep (web:shell-sweep, blizzard#399 D6)'
         }
 
         expect(root.querySelector('[data-testid="run-urgency"]')).not.toBeNull();
-      const cancel = root.querySelector<HTMLElement>('[data-testid="run-dialog-cancel"]')!;
-        const submit = root.querySelector<HTMLElement>('[data-testid="run-dialog-submit"]')!;
+        const cancel = root.querySelector<HTMLElement>('[data-testid="run-dialog-cancel"]')!;
+        const submit = root.querySelector<HTMLElement>('[data-testid="run-dialog-save"]')!;
         const cancelRect = cancel.getBoundingClientRect();
         const submitRect = submit.getBoundingClientRect();
         expect(
           Math.abs(cancelRect.top - submitRect.top),
-          'Cancel and Run must sit on the same row, not stacked',
+          'Run and Cancel must sit on the same row, not stacked',
         ).toBeLessThan(2);
-        expect(submitRect.left, 'Run must not overlap Cancel').toBeGreaterThanOrEqual(cancelRect.right);
+        expect(cancelRect.left, 'Cancel must follow Run without overlapping it').toBeGreaterThanOrEqual(submitRect.right);
 
         const panel = root.querySelector<HTMLElement>('[data-testid="gardening-run-dialog"]')!;
         const panelRect = panel.getBoundingClientRect();
-        expect(submitRect.right, 'Run must not overflow the dialog panel').toBeLessThanOrEqual(panelRect.right + 1);
+        expect(cancelRect.right, 'Cancel must not overflow the dialog panel').toBeLessThanOrEqual(panelRect.right + 1);
       } finally {
         root.remove();
       }

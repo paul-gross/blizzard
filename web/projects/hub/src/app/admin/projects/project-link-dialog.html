@@ -1,22 +1,23 @@
 <fleet-kit-dialog [open]="true" [ariaLabel]="heading()" [testid]="testidPrefix() + '-dialog'" (closed)="onClosed()">
   <h2 fleetKitDialogHeader [attr.data-testid]="testidPrefix() + '-dialog-title'">{{ heading() }}</h2>
 
-  @if (choices().length > 0) {
-    <div class="field">
-      <fleet-kit-field [label]="fieldLabel()" [field]="choiceField()">
-        <fleet-kit-select [options]="choices()" [formField]="choiceField()" [ariaLabel]="fieldLabel()" [testid]="testidPrefix() + '-choice'" />
-      </fleet-kit-field>
-    </div>
-    <p class="note">{{ note() }}</p>
-  } @else {
-    <p class="note" [attr.data-testid]="testidPrefix() + '-none'">{{ noneText() }}</p>
-  }
-
-  <div fleetKitDialogFooter class="footer">
-    @for (message of messages(); track $index) {
-      <fleet-kit-error-line class="submit-error" [message]="message" [testid]="testidPrefix() + '-submit-error'" />
+  <fleet-kit-form
+    [form]="form()"
+    saveLabel="Link"
+    [saveDisabled]="saveDisabled()"
+    [testid]="testidPrefix()"
+    (save)="onSubmit()"
+    (cancel)="onClosed()"
+  >
+    @if (choices().length > 0) {
+      <div class="field">
+        <fleet-kit-field [label]="fieldLabel()" [field]="choiceField()">
+          <fleet-kit-select [options]="choices()" [formField]="choiceField()" [ariaLabel]="fieldLabel()" [testid]="testidPrefix() + '-choice'" />
+        </fleet-kit-field>
+      </div>
+      <p class="note">{{ note() }}</p>
+    } @else {
+      <p class="note" [attr.data-testid]="testidPrefix() + '-none'">{{ noneText() }}</p>
     }
-    <fleet-kit-button size="cta" [disabled]="submitting()" [testid]="testidPrefix() + '-cancel'" (click)="onClosed()">Cancel</fleet-kit-button>
-    <fleet-kit-button size="cta" variant="primary" [disabled]="!canSubmit()" [testid]="testidPrefix() + '-submit'" (click)="onSubmit()">Link</fleet-kit-button>
-  </div>
+  </fleet-kit-form>
 </fleet-kit-dialog>

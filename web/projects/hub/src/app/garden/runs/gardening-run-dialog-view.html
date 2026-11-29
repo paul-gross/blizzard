@@ -29,76 +29,71 @@
       >
     </div>
   } @else {
-    <fleet-kit-async-state
-      [state]="state()"
-      placement="inline"
-      emptyText="This routine has no related scope to run against yet."
-      emptyTestid="run-dialog-empty"
-      errorTestid="run-dialog-error"
-      loadingTestid="run-dialog-loading"
-    />
-    @if (state() === 'ready') {
-      @let f = form();
-      <app-gardening-run-scope-field [field]="f.scope" [scopes]="scopes()" [sweptSlugs]="sweptSlugs()" />
+    <fleet-kit-form
+      [form]="form()"
+      saveLabel="Run"
+      [saveDisabled]="!canSubmit()"
+      testid="run-dialog"
+      (save)="onSaveClick()"
+      (cancel)="onClosed()"
+    >
+      <fleet-kit-async-state
+        [state]="state()"
+        placement="inline"
+        emptyText="This routine has no related scope to run against yet."
+        emptyTestid="run-dialog-empty"
+        errorTestid="run-dialog-error"
+        loadingTestid="run-dialog-loading"
+      />
+      @if (state() === 'ready') {
+        @let f = form();
+        <app-gardening-run-scope-field [field]="f.scope" [scopes]="scopes()" [sweptSlugs]="sweptSlugs()" />
 
-      <fleet-kit-field class="mode-field" data-testid="run-mode-field" label="Mode" [field]="f.mode">
-        <fleet-kit-option-group [formField]="f.mode" ariaLabel="Mode">
-          <fleet-kit-option value="full" testid="run-mode-full">Full</fleet-kit-option>
-          <fleet-kit-option value="delta" [disabled]="!deltaAvailable()" testid="run-mode-delta">Delta</fleet-kit-option>
-        </fleet-kit-option-group>
-        @if (!deltaAvailable()) {
-          <p class="mode-note" data-testid="run-mode-never-swept">
-            This routine has never swept this scope, so delta is unavailable until a full run sets a baseline.
-          </p>
-        }
-        @if (f.mode().value() === 'delta' && baseline(); as baseline) {
-          <div class="baseline" data-testid="run-mode-baseline">
-            <p>
-              Baseline <strong>{{ baseline.findingSetId }}</strong>, recorded
-              <fleet-when [iso]="baseline.recordedAt" />
+        <fleet-kit-field class="mode-field" data-testid="run-mode-field" label="Mode" [field]="f.mode">
+          <fleet-kit-option-group [formField]="f.mode" ariaLabel="Mode">
+            <fleet-kit-option value="full" testid="run-mode-full">Full</fleet-kit-option>
+            <fleet-kit-option value="delta" [disabled]="!deltaAvailable()" testid="run-mode-delta">Delta</fleet-kit-option>
+          </fleet-kit-option-group>
+          @if (!deltaAvailable()) {
+            <p class="mode-note" data-testid="run-mode-never-swept">
+              This routine has never swept this scope, so delta is unavailable until a full run sets a baseline.
             </p>
-            <ul>
-              @for (repo of baseline.repos; track repo.repo) {
-                <li>{{ repo.repo }}&#64;{{ repo.revision }} — {{ repo.landedSince }} landed since</li>
-              }
-            </ul>
-          </div>
-        }
-      </fleet-kit-field>
+          }
+          @if (f.mode().value() === 'delta' && baseline(); as baseline) {
+            <div class="baseline" data-testid="run-mode-baseline">
+              <p>
+                Baseline <strong>{{ baseline.findingSetId }}</strong>, recorded
+                <fleet-when [iso]="baseline.recordedAt" />
+              </p>
+              <ul>
+                @for (repo of baseline.repos; track repo.repo) {
+                  <li>{{ repo.repo }}&#64;{{ repo.revision }} — {{ repo.landedSince }} landed since</li>
+                }
+              </ul>
+            </div>
+          }
+        </fleet-kit-field>
 
-      <fleet-kit-field class="urgency-field" label="Urgency" [field]="f.urgency">
-        <fleet-kit-select [formField]="f.urgency" ariaLabel="Urgency" [options]="urgencyOptions()" testid="run-urgency" />
-      </fleet-kit-field>
+        <fleet-kit-field class="urgency-field" label="Urgency" [field]="f.urgency">
+          <fleet-kit-select [formField]="f.urgency" ariaLabel="Urgency" [options]="urgencyOptions()" testid="run-urgency" />
+        </fleet-kit-field>
 
-      <fleet-kit-field class="note-field" data-testid="run-note-field" label="Charge note" [field]="f.note">
-        <fleet-kit-text-input
-          multiline
-          [rows]="3"
-          placeholder="optional — folded into the run's own charge"
-          [formField]="f.note"
-          testid="run-note-input"
-        />
-      </fleet-kit-field>
-    }
+        <fleet-kit-field class="note-field" data-testid="run-note-field" label="Charge note" [field]="f.note">
+          <fleet-kit-text-input
+            multiline
+            [rows]="3"
+            placeholder="optional — folded into the run's own charge"
+            [formField]="f.note"
+            testid="run-note-input"
+          />
+        </fleet-kit-field>
+      }
+    </fleet-kit-form>
   }
 
-  <div fleetKitDialogFooter class="footer">
-    @if (confirmedRun()) {
+  @if (confirmedRun()) {
+    <div fleetKitDialogFooter class="footer">
       <fleet-kit-button size="cta" variant="primary" (click)="closed.emit()" testid="run-dialog-done">Done</fleet-kit-button>
-    } @else {
-      @for (message of formErrors(); track $index) {
-        <fleet-kit-error-line class="submit-error" [message]="message" testid="run-submit-error" />
-      }
-      <fleet-kit-button size="cta" [disabled]="submitting()" (click)="onClosed()" testid="run-dialog-cancel">Cancel</fleet-kit-button>
-      <fleet-kit-button
-        size="cta"
-        variant="primary"
-        [disabled]="!canSubmit()"
-        (click)="onSaveClick()"
-        testid="run-dialog-submit"
-      >
-        Run
-      </fleet-kit-button>
-    }
-  </div>
+    </div>
+  }
 </fleet-kit-dialog>

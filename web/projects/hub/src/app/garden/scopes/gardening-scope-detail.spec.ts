@@ -184,7 +184,7 @@ describe('GardeningScopeDetail', () => {
     const input = el.querySelector<HTMLInputElement>('[data-testid="gardening-scope-panel-description-input"]')!;
     input.value = 'updated description';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-submit"]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-save"]')?.click();
     await settle(fixture);
 
     const calls = stub.forRoute('/api/projects/acme/scopes/blizzard', 'PATCH');
@@ -251,7 +251,7 @@ describe('GardeningScopeDetail', () => {
       const fixture = await renderTwo();
       const el = fixture.nativeElement as HTMLElement;
       const submit = () =>
-        el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-submit"]');
+        el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-save"]');
 
       el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-edit"]')!.click();
       await fixture.whenStable();
@@ -267,6 +267,8 @@ describe('GardeningScopeDetail', () => {
       await select(fixture, 'other');
       await openEditor();
       expect(submit()?.disabled).toBe(false);
+      const cancel = () => el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-cancel"]');
+      expect(cancel()?.disabled).toBe(false);
 
       await select(fixture, 'blizzard');
       await openEditor();
@@ -361,10 +363,10 @@ describe('GardeningScopeDetail', () => {
     const input = el.querySelector<HTMLInputElement>('[data-testid="gardening-scope-panel-description-input"]')!;
     input.value = 'updated description';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-submit"]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-save"]')?.click();
     await settle(fixture);
 
-    expect(el.querySelector('[data-testid="gardening-scope-panel-edit-error"]')?.textContent).toContain('unknown scope blizzard');
+    expect(el.querySelector('[data-testid="gardening-scope-panel-description-line"]')?.textContent).toContain('unknown scope blizzard');
     expect(el.querySelector('[data-testid="gardening-scope-panel-error"]')?.textContent?.trim() ?? '').toBe('');
     expect(el.querySelector('[data-testid="gardening-scope-panel-description-input"]')).toBeTruthy();
   });
@@ -385,7 +387,7 @@ describe('GardeningScopeDetail', () => {
     const input = el.querySelector<HTMLInputElement>('[data-testid="gardening-scope-panel-description-input"]')!;
     input.value = 'updated description';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-submit"]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-save"]')?.click();
     await settle(fixture);
 
     expect(el.querySelector('.edit-field')?.textContent).toContain('too long');
@@ -401,7 +403,7 @@ describe('GardeningScopeDetail', () => {
     const input = el.querySelector<HTMLInputElement>('[data-testid="gardening-scope-panel-description-input"]')!;
     input.value = '   ';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-submit"]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-save"]')?.click();
     await settle(fixture);
 
     expect(stub.forRoute('/api/projects/acme/scopes/blizzard', 'PATCH')).toHaveLength(0);
@@ -415,7 +417,7 @@ describe('GardeningScopeDetail', () => {
 
     el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-edit"]')!.click();
     await fixture.whenStable();
-    el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-submit"]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-save"]')?.click();
     await settle(fixture);
 
     expect(el.querySelector('[data-testid="gardening-scope-panel-description-input"]')).toBeNull();

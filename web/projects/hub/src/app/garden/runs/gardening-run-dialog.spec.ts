@@ -91,7 +91,7 @@ describe('GardeningRunDialog', () => {
     const mounted = await mount({ 'GET /api/routines/{routine_id}/baselines': () => baselines }, true);
     stub = mounted.stub;
     const { el, fixture } = mounted;
-    const button = el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-submit"]')!;
+    const button = el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-save"]')!;
     expect(el.querySelector('[data-testid="run-dialog-loading"]')).not.toBeNull();
     expect(button.disabled).toBe(true);
     button.click();
@@ -109,7 +109,7 @@ describe('GardeningRunDialog', () => {
     const mounted = await mount({ 'GET /api/routines/{routine_id}/baselines': () => stubError(503, { detail: 'Unavailable' }) });
     stub = mounted.stub;
     expect(mounted.el.querySelector('[data-testid="run-dialog-error"]')).not.toBeNull();
-    const button = mounted.el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-submit"]')!;
+    const button = mounted.el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-save"]')!;
     expect(button.disabled).toBe(true);
     button.click();
     expect(stub.forRoute('/api/routines/rtn_1/run', 'POST')).toHaveLength(0);
@@ -149,7 +149,7 @@ describe('GardeningRunDialog', () => {
       'no related scope to run against yet',
     );
     expect(el.querySelector('[data-testid="run-scope-field"]')).toBeNull();
-    expect(el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-submit"]')!.disabled).toBe(true);
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-save"]')!.disabled).toBe(true);
   });
 
   it('renders the empty state when the routine\'s only related scope is retired', async () => {
@@ -208,13 +208,13 @@ describe('GardeningRunDialog', () => {
     expect(el.querySelector<HTMLInputElement>('[data-testid="run-mode-delta"]')!.checked).toBe(true);
     expect(el.querySelector('[data-testid="run-mode-never-swept"]')?.textContent).toContain('until a full run sets a baseline');
 
-    el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-submit"]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-save"]')!.click();
     await settle(fixture);
     expect(stub.forRoute('/api/routines/rtn_1/run', 'POST')).toHaveLength(0);
 
     el.querySelector<HTMLInputElement>('[data-testid="run-mode-full"]')!.click();
     await settle(fixture);
-    el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-submit"]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-save"]')!.click();
     await settle(fixture);
     await settle(fixture);
     expect(stub.forRoute('/api/routines/rtn_1/run', 'POST')[0].body).toMatchObject({ scope_slug: 'blizzard', mode: 'full' });
@@ -233,14 +233,14 @@ describe('GardeningRunDialog', () => {
     await settle(fixture);
 
     expect(el.querySelector('[data-testid="run-scope-option-web"]')).toBeNull();
-    el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-submit"]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-save"]')!.click();
     await settle(fixture);
     expect(stub.forRoute('/api/routines/rtn_1/run', 'POST')).toHaveLength(0);
     expect(el.querySelector('[data-testid="run-scope-field"]')?.textContent).toContain('no longer available');
 
     el.querySelector<HTMLInputElement>('[data-testid="run-scope-option-blizzard"]')!.click();
     await settle(fixture);
-    el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-submit"]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-save"]')!.click();
     await settle(fixture);
     await settle(fixture);
     expect(stub.forRoute('/api/routines/rtn_1/run', 'POST')[0].body).toMatchObject({ scope_slug: 'blizzard' });
@@ -268,7 +268,7 @@ describe('GardeningRunDialog', () => {
     el.querySelector<HTMLInputElement>('[data-testid="run-scope-option-blizzard"]')!.click();
     await settle(fixture);
 
-    const btn = el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-submit"]')!;
+    const btn = el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-save"]')!;
     btn.click();
     await settle(fixture);
     await settle(fixture);
@@ -296,12 +296,12 @@ describe('GardeningRunDialog', () => {
     stub = mounted.stub;
     const { el, fixture } = mounted;
 
-    const btn = el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-submit"]')!;
+    const btn = el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-save"]')!;
     btn.click();
     await settle(fixture);
     await settle(fixture);
 
-    expect(el.querySelector('[data-testid="run-submit-error"]')?.textContent).toContain('retired');
+    expect(el.querySelector('[data-testid="run-dialog-line"]')?.textContent).toContain('retired');
     expect(el.querySelector('[data-testid="run-confirmation"]')).toBeNull();
 
     btn.click();
@@ -310,7 +310,7 @@ describe('GardeningRunDialog', () => {
 
     expect(stub.forRoute('/api/routines/rtn_1/run', 'POST')).toHaveLength(2);
     expect(el.querySelector('[data-testid="run-confirmation-chunk-id"]')?.textContent).toBe('ch_retry');
-    expect(el.querySelector('[data-testid="run-submit-error"]')).toBeNull();
+    expect(el.querySelector('[data-testid="run-dialog-line"]')).toBeNull();
   });
 
   it('marks the scope required from the schema, and not the mode, urgency, or note', async () => {
@@ -331,12 +331,12 @@ describe('GardeningRunDialog', () => {
     stub = mounted.stub;
     const { el, fixture } = mounted;
 
-    el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-submit"]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-save"]')!.click();
     await settle(fixture);
     await settle(fixture);
 
     expect(el.querySelector('[data-testid="run-scope-field"]')?.textContent).toContain('scope is retired');
-    expect(el.querySelector('[data-testid="run-submit-error"]')).toBeNull();
+    expect(el.querySelector('[data-testid="run-dialog-line"]')).toBeNull();
     expect(el.querySelector('[data-testid="run-confirmation"]')).toBeNull();
     expect(el.querySelector('[data-testid="gardening-run-dialog"]')).not.toBeNull();
   });
@@ -350,7 +350,7 @@ describe('GardeningRunDialog', () => {
     note.value = '  look at login  ';
     note.dispatchEvent(new Event('input', { bubbles: true }));
     await settle(fixture);
-    el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-submit"]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-save"]')!.click();
     await settle(fixture);
     await settle(fixture);
 
@@ -371,7 +371,7 @@ describe('GardeningRunDialog', () => {
     stub = mounted.stub;
     const { el, fixture } = mounted;
 
-    el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-submit"]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-save"]')!.click();
     await pump(fixture);
 
     expect(el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-cancel"]')!.disabled).toBe(true);

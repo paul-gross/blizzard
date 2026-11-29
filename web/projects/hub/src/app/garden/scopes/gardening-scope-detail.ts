@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, Injector, signal, untracked } from '@angular/core';
 import { apply, form } from '@angular/forms/signals';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
@@ -178,12 +178,25 @@ export class GardeningScopeDetail {
     return slug !== null && slug === this.selectedScope()?.slug;
   });
 
-  private readonly draft = signal<ScopeDescriptionDraft>(EMPTY_SCOPE_DESCRIPTION_DRAFT);
-  private readonly refusal = createRefusalState<ScopeDescriptionDraft>();
-  protected readonly descriptionForm = form(this.draft, (p) => {
-    apply(p, SCOPE_DESCRIPTION_RULES);
-    apply(p, this.refusal.schema);
-  });
+  private readonly injector = inject(Injector);
+  /** One editor per scope opened, so a save still in flight holds only its own scope's form as submitting. */
+  private readonly editors = new Map<string, ReturnType<GardeningScopeDetail['createDescriptionEditor']>>();
+  /** The editor last opened; its tree is the one the panel renders. */
+  protected readonly editor = signal(this.createDescriptionEditor());
+
+  private createDescriptionEditor() {
+    const draft = signal<ScopeDescriptionDraft>(EMPTY_SCOPE_DESCRIPTION_DRAFT);
+    const refusal = createRefusalState<ScopeDescriptionDraft>();
+    const tree = form(
+      draft,
+      (p) => {
+        apply(p, SCOPE_DESCRIPTION_RULES);
+        apply(p, refusal.schema);
+      },
+      { injector: this.injector },
+    );
+    return { draft, refusal, form: tree };
+  }
 
   /** Picking another scope closes the editor and drops its draft, so coming back finds the saved description. */
   private readonly closeOnPick = effect(() => {
@@ -195,17 +208,20 @@ export class GardeningScopeDetail {
 
   private closeEditor(): void {
     this.editingSlug.set(null);
-    this.refusal.clear();
-    this.draft.set(EMPTY_SCOPE_DESCRIPTION_DRAFT);
+    this.editor().refusal.clear();
+    this.editor().draft.set(EMPTY_SCOPE_DESCRIPTION_DRAFT);
   }
 
   protected onEditStart(): void {
     const scope = this.selectedScope();
     if (scope === null) return;
-    this.refusal.clear();
-    this.draft.set(scopeDescriptionDraft(scope));
+    const editor = this.editors.get(scope.slug) ?? this.createDescriptionEditor();
+    this.editors.set(scope.slug, editor);
+    editor.refusal.clear();
+    editor.draft.set(scopeDescriptionDraft(scope));
+    editor.form().reset();
+    this.editor.set(editor);
     this.editingSlug.set(scope.slug);
-    this.descriptionForm().reset();
   }
 
   protected onEditCancel(): void {
@@ -215,10 +231,11 @@ export class GardeningScopeDetail {
   protected async onSaveDescription(): Promise<void> {
     const slug = this.editingSlug();
     if (slug === null || this.scopeService.pending()) return;
+    const { form: tree, refusal } = this.editor();
     const ok = await submitForm(
-      this.descriptionForm,
+      tree,
       (draft) => this.scopeService.editDescription(slug, draft),
-      { refusalState: this.refusal, isCurrent: () => this.editingSlug() === slug },
+      { refusalState: refusal, isCurrent: () => this.editingSlug() === slug },
     );
     if (ok) this.closeEditor();
   }

@@ -53,34 +53,27 @@
       </header>
 
       <fleet-kit-error-line class="sp-error" [message]="actionError()" testid="gardening-scope-panel-error" />
-      @for (message of formErrors(); track $index) {
-        <fleet-kit-error-line class="sp-error" [message]="message" testid="gardening-scope-panel-edit-error" />
-      }
 
       <ng-template #descriptionFact>
         @if (editing()) {
           @let f = descriptionForm();
-          <span class="sp-edit">
+          <fleet-kit-form
+            class="sp-edit"
+            [form]="f"
+            saveLabel="Set"
+            [saveDisabled]="editPending()"
+            testid="gardening-scope-panel-description"
+            (save)="onSaveDescription()"
+            (cancel)="editCancel.emit()"
+          >
             <fleet-kit-field class="edit-field" label="Description" [field]="f.description">
               <fleet-kit-text-input
-                class="edit-input"
                 [formField]="f.description"
                 testid="gardening-scope-panel-description-input"
                 [ariaLabel]="'Set description for scope ' + panel.slug"
               />
             </fleet-kit-field>
-            <fleet-kit-button
-              variant="primary"
-              testid="gardening-scope-panel-description-submit"
-              [disabled]="editPending()"
-              (click)="saveDescription.emit()"
-            >
-              Set
-            </fleet-kit-button>
-            <fleet-kit-button testid="gardening-scope-panel-description-cancel" (click)="editCancel.emit()">
-              Cancel
-            </fleet-kit-button>
-          </span>
+          </fleet-kit-form>
         } @else {
           <span class="sp-description">{{ panel.description || '—' }}</span>
         }

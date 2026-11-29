@@ -21,7 +21,7 @@ test('test_gardening_scope_edit_browser', async ({ api, page, wideViewport }, te
 
   // A blank description is refused at the field, sends nothing, keeps the editor open and focuses the input.
   await input.fill('   ');
-  await page.getByTestId('gardening-scope-panel-description-submit').click();
+  await page.getByTestId('gardening-scope-panel-description-save').click();
   await expect(page.locator('.edit-field')).toContainText('Enter a description');
   await expect(input).toBeFocused();
   expect((await api.get('/api/scopes')).body.find((s: { slug: string }) => s.slug === slug).description).toBe(
@@ -30,7 +30,7 @@ test('test_gardening_scope_edit_browser', async ({ api, page, wideViewport }, te
 
   // A valid description saves, the editor closes, and the hub holds the trimmed text.
   await input.fill('  the replanted beds  ');
-  await page.getByTestId('gardening-scope-panel-description-submit').click();
+  await page.getByTestId('gardening-scope-panel-description-save').click();
   await expect(input).toHaveCount(0);
   await expect(description).toContainText('the replanted beds');
   expect((await api.get('/api/scopes')).body.find((s: { slug: string }) => s.slug === slug).description).toBe(

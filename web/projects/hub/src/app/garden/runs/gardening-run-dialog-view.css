@@ -10,7 +10,6 @@
 .urgency-field,
 .note-field {
   display: block;
-  margin: 0 0 12px;
 }
 
 .mode-note {
@@ -37,21 +36,6 @@
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-}
-
-.submit-error {
-  flex: 1;
-  min-width: 0;
-}
-
-@media (max-width: 480px) {
-  .footer {
-    flex-wrap: wrap;
-  }
-
-  .submit-error {
-    flex-basis: 100%;
-  }
 }
 
 /* Gold, not the user-agent blue this anchor inherited by carrying no class of its

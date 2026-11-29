@@ -372,13 +372,12 @@ describe('gardening panels shell sweep (web:shell-sweep)', () => {
         await new Promise((resolve) => requestAnimationFrame(resolve));
         await fixture.whenStable();
 
-        // `.edit-input`'s `flex: 1; min-width: 0` has to hold the row's remaining
-        // width beside its actions rather than pushing them out of the panel.
+        // The inline form stacks the field over its action row, neither pushing the other out of the panel.
         const edit = root.querySelector<HTMLElement>('.sp-edit');
-        expect(edit, `${width}px: no .sp-edit row in the DOM`).not.toBeNull();
+        expect(edit, `${width}px: no .sp-edit form in the DOM`).not.toBeNull();
         expect(
           edit!.scrollWidth,
-          `${width}px: the edit row overflows its column`,
+          `${width}px: the edit form overflows its column`,
         ).toBeLessThanOrEqual(edit!.clientWidth);
       }
     } finally {

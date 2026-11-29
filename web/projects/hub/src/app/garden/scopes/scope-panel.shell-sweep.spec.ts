@@ -118,7 +118,7 @@ describe('gardening scope panel layout shell sweep (web:shell-sweep)', () => {
       await fixture.whenStable();
       await frame();
       onScreen(root.querySelector('[data-testid="gardening-scope-panel-description-input"]'), width, 'description editor');
-      onScreen(root.querySelector('[data-testid="gardening-scope-panel-description-submit"]'), width, 'Set');
+      onScreen(root.querySelector('[data-testid="gardening-scope-panel-description-save"]'), width, 'Set');
       expect(panel.scrollWidth, `panel overflows with the editor open at ${width}px`).toBeLessThanOrEqual(panel.clientWidth);
     });
   });
