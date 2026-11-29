@@ -91,9 +91,10 @@ def register_host_store_graph(registry: LegacyRegistry) -> HostStoreRefs:
 
 
 def register_host_infrastructure(
-    registry: LegacyRegistry, *, registered: bool = False, settings_in_force: bool = False
+    registry: LegacyRegistry, *, registered: bool = False, settings_in_force: bool = False, store_hosts: bool = False
 ) -> HostStoreRefs:
-    """Register infrastructure over borrowed config, clocks and platform tracing."""
+    """Register infrastructure over borrowed config, clocks and platform tracing; ``store_hosts`` registers the
+    reconcile starting each runner the store comes to host, else absent."""
     host_resources.register(registry)
     process.register_host_infrastructure(registry)
     subscriptions.register_host_infrastructure(registry)
@@ -112,6 +113,8 @@ def register_host_infrastructure(
         runner_wiring.register_settings_in_force_absent(registry)
         settings.register_authoring_absent(registry)
     status.register_host_infrastructure(registry, stores.invariants)
+    runner_wiring.register_hosted_runners(registry)
+    host_legacy.register_hosted_runners(registry, store_hosts=store_hosts, registered=registered)
     return stores
 
 
@@ -127,17 +130,21 @@ def open_host_infrastructure(
     roster: IAttemptLaneRoster,
     host_config: HostConfig,
     settings_in_force: bool,
+    store_hosts: bool,
     extend: Callable[[LegacyRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
 ) -> OwnedChild:
     """Open and eagerly acquire the host scope before assembling the legacy host.
 
     The caller transfers this owner to the host and closes it after all runner scopes; ``settings_in_force``
-    registers the settings in force and authoring, else absent.
+    registers the settings in force and authoring, else absent; ``store_hosts`` registers the reconcile starting each
+    runner the store comes to host, else absent.
     """
     registry = LegacyRegistry()
     runner_wiring.register_infrastructure_contexts(registry)
-    register_host_infrastructure(registry, registered=bool(hub_options.token), settings_in_force=settings_in_force)
+    register_host_infrastructure(
+        registry, registered=bool(hub_options.token), settings_in_force=settings_in_force, store_hosts=store_hosts
+    )
     if extend is not None:
         extend(registry)
     values = ScopeValues(

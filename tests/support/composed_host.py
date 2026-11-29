@@ -9,6 +9,9 @@ import dataclasses
 from collections.abc import Mapping, Sequence
 from typing import Any, cast
 
+from sqlalchemy import Engine
+
+from blizzard.foundation.clock import IClock
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.runner import composition
 from blizzard.runner.composition import (
@@ -24,6 +27,11 @@ from blizzard.runner.harness.bundle import BundleSnapshot
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import HostRoot, OpenedHost
 from blizzard.runner.host_root import open_host as open_production_host
+from blizzard.runner.host_settings_reader import HostSettingsInForce
+from blizzard.runner.hosting.ports import IHostRunnerHub
+from blizzard.runner.hosting.service import HostedRunnerService
+from blizzard.runner.hub.sealed_tokens import HubTokens
+from blizzard.runner.stores import HostStores
 from tests.support.host_runner_graph import FakeResume, FakeWiring
 
 
@@ -115,3 +123,18 @@ def start_on(root: HostRoot[FakeWiring, FakeResume], built: BuiltRunner) -> Runn
     and never served. Raises :class:`~blizzard.runner.composition.RunnerStartFailed`."""
     start = cast("IRunnerStart[FakeWiring, FakeResume]", _QuietStart())
     return start_runner(built, start, root.runners).live.runner
+
+
+def running_host_service(host_config: HostConfig, host: HostProcess, hub: IHostRunnerHub) -> HostedRunnerService:
+    """The running ``host``'s runner service as its registration builds it, over the host scope's registered
+    collaborators, asking ``hub`` in place of the host's own hub client."""
+    resolver = host.infrastructure.resolver
+    return composition.running_host_runner_service(
+        host_config,
+        resolver.get(Engine),
+        resolver.get(HostStores),
+        resolver.get(HubTokens),
+        resolver.get(IClock),
+        resolver.get(HostSettingsInForce | None),
+        cast(Any, hub),
+    )

@@ -25,7 +25,7 @@ from blizzard.runner.cli.runtime import (
     seed_runners,
     tick_interval,
 )
-from blizzard.runner.composition import HostProcess, build_running_host_runner_service
+from blizzard.runner.composition import HostProcess
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_records_live import HostRecordsReconcile
@@ -38,7 +38,7 @@ from blizzard.runner.loop.wake import WakeSignal, WakeSignals
 from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.settings.authoring import HostSettingsAuthoring
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from tests.support.composed_host import build_host_process, open_host
+from tests.support.composed_host import build_host_process, open_host, running_host_service
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.runner_fakes import make_store
@@ -341,7 +341,7 @@ def test_one_reader_and_one_wake_registry_serve_the_daemon_graph(
         runner_reader = host.runners[0].settings_reader
         records = resolver.get(HostRecordsReconcile)
         assert application is not None and runner_reader is not None and records is not None
-        running = build_running_host_runner_service(reader.host, host, cast(IHostRunnerHub, object()))
+        running = running_host_service(reader.host, host, cast(IHostRunnerHub, object()))
 
         assert in_force.reader is reader
         assert hosted.app.state.host_settings is in_force

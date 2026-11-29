@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.runner.hosting.ports import IReadHostedRunnerRepository, IWriteHostedRunnerRepository
+from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.retirement import RetirementNotices
 
 
@@ -18,3 +19,4 @@ def register_host_store_ports(
 
 def register_host_infrastructure(registry: Registry) -> None:
     registry.service(RetirementNotices, lifetime=Lifetime.PROCESS)
+    registry.service(RunnerStartFailures, lifetime=Lifetime.PROCESS)

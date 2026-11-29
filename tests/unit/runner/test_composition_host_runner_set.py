@@ -31,6 +31,7 @@ from blizzard.runner.composition import (
 )
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import HostRoot, open_host, register_host
+from blizzard.runner.hub.sealed_tokens import IWriteHubTokenRepository
 from tests.support.host_runner_graph import (
     Borrowed,
     FakeResume,
@@ -138,9 +139,9 @@ def test_a_drain_closes_the_child_then_the_wiring_once() -> None:
     rig = host_rig()
     rig.place("rn_1", _Drivers(rig.journal, "rn_1"))
     dropped: list[str] = []
-    host = SimpleNamespace(host_stores=SimpleNamespace(hub_tokens=SimpleNamespace(drop=dropped.append)))
+    tokens = cast("IWriteHubTokenRepository", SimpleNamespace(drop=dropped.append))
 
-    assert drain_runner(cast("HostProcess", host), rig.root.runners, _seams(_Start(rig.journal)), "rn_1")
+    assert drain_runner(tokens, rig.root.runners, _seams(_Start(rig.journal)), "rn_1")
     rig.root.close()
 
     assert rig.journal.of("rn_1") == ["withdraw:rn_1", "drivers:rn_1", "graph:rn_1", "child:rn_1", "wiring:rn_1"]
@@ -162,9 +163,7 @@ def test_concurrent_drains_do_not_remove_a_replacement(monkeypatch: pytest.Monke
         )
     )
     dropped: list[str] = []
-    host = cast(
-        "HostProcess", SimpleNamespace(host_stores=SimpleNamespace(hub_tokens=SimpleNamespace(drop=dropped.append)))
-    )
+    tokens = cast("IWriteHubTokenRepository", SimpleNamespace(drop=dropped.append))
     original_get = rig.root.runners.get
 
     def get(runner_id: str) -> LiveRunner[FakeWiring, FakeResume] | None:
@@ -176,11 +175,11 @@ def test_concurrent_drains_do_not_remove_a_replacement(monkeypatch: pytest.Monke
     monkeypatch.setattr(rig.root.runners, "get", get)
     results: list[bool] = []
     first = threading.Thread(
-        target=lambda: results.append(drain_runner(host, rig.root.runners, _seams(_Start(rig.journal)), "rn_1"))
+        target=lambda: results.append(drain_runner(tokens, rig.root.runners, _seams(_Start(rig.journal)), "rn_1"))
     )
     second = threading.Thread(
         name="second-drain",
-        target=lambda: results.append(drain_runner(host, rig.root.runners, _seams(_Start(rig.journal)), "rn_1")),
+        target=lambda: results.append(drain_runner(tokens, rig.root.runners, _seams(_Start(rig.journal)), "rn_1")),
     )
     first.start()
     assert entered.wait(5)
@@ -265,7 +264,6 @@ def test_hosted_app_rejects_duplicate_boot_batch_before_opening(monkeypatch: pyt
             opened=(),
             opened_host=None,
             host_config=None,
-            source=None,
             boot=(built_runner("rn_1"), built_runner("rn_1")),
         )
     assert composed == []
@@ -854,13 +852,13 @@ def test_shutdown_joins_the_whole_retirement(operation: str, fail: bool) -> None
     def drop(_runner_id: str) -> None:
         pass
 
-    host = cast("HostProcess", SimpleNamespace(host_stores=SimpleNamespace(hub_tokens=SimpleNamespace(drop=drop))))
+    tokens = cast("IWriteHubTokenRepository", SimpleNamespace(drop=drop))
 
     def retire() -> None:
         if operation == "abandon":
             rig.root.runners.abandon("rn_1", _seams(_Start(rig.journal)))
         else:
-            drain_runner(host, rig.root.runners, _seams(_Start(rig.journal)), "rn_1")
+            drain_runner(tokens, rig.root.runners, _seams(_Start(rig.journal)), "rn_1")
 
     def shutdown() -> None:
         shutting_down.set()

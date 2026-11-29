@@ -75,7 +75,6 @@ from blizzard.runner.composition import (
     build_hosted_runner_seeder,
     build_read_stores,
     build_settings_stores,
-    build_store_hosted_runners,
     host_record_reads,
     recorded_host_config,
     run_startup_steps,
@@ -117,7 +116,7 @@ from blizzard.runner.host_layout import (
 )
 from blizzard.runner.host_records_live import HostRecordsReconcile
 from blizzard.runner.host_root import build_runner_process
-from blizzard.runner.host_seeding import IHostedRunnerSource, SeedRefused, source_words
+from blizzard.runner.host_seeding import SeedRefused, source_words
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosting.model import CLI, JOIN, SEED, HostingFact
 from blizzard.runner.hosting.names import stored_name
@@ -1258,12 +1257,16 @@ def start(
     broker = EventBroker()
     with click_exception_on(ConfigError):
         process = collaborators.build_host_process(
-            config, halted=halted, events=broker, trace_platform=True, tcp_socket=tcp_socket
+            config,
+            halted=halted,
+            events=broker,
+            trace_platform=True,
+            tcp_socket=tcp_socket,
+            store_hosts=store_is_hosts,
         )
     try:
         # The app is built over the host's own keys, never a runner's.
         shared = config.host_view()
-        source: IHostedRunnerSource | None = build_store_hosted_runners(config, process) if store_is_hosts else None
         # A runner's bad entry, or a configured-but-missing prompt file, raises while the app composes and wires its
         # runners, before any socket binds. The boot publishes each runner's harness bundle; a later start does not.
         with click_exception_on(ConfigError):
@@ -1271,7 +1274,6 @@ def start(
                 shared,
                 process,
                 host_config=config,
-                source=source,
                 boot=runners,
                 compose=RunnerCompose(publish=frozenset(built.id for built in runners)),
             )

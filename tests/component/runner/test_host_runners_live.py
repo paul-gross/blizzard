@@ -40,12 +40,17 @@ from blizzard.runner.composition import (
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import HostRoot
+from blizzard.runner.host_seeding import HostedRunnerSeeder, IHostedRunnerSource, StoreHostedRunners
+from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.hosting.model import CLI, OPERATOR, HostedRunnerOp, HostingFact, RunnerAdmission
+from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.retirement import HubNoticedRetirement
+from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.identity import HostStanding, RunnerIdentity
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.host_tick import HostTick
+from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from tests.support.config_inputs import load_host_config
@@ -175,12 +180,11 @@ def _boot(root: Path) -> tuple[HostConfig, HostProcess, HostedApp]:
     config = load_host_config(root)
     ready, halted = seed_runners(config, clock=SystemClock())
     assert not halted
-    host = composition.build_host_process(config)
+    host = composition.build_host_process(config, store_hosts=True)
     hosted = build_hosted_app_over_process(
         config.host_view(),
         host,
         host_config=config,
-        source=composition.build_store_hosted_runners(config, host),
         boot=ready,
         compose=RunnerCompose(publish=frozenset(built.id for built in ready)),
     )
@@ -214,7 +218,15 @@ def test_a_foreign_reconciler_leaves_claimed_runner_routes_and_token_alone(world
     original = world.hosted.reconcile
     assert original is not None
     root = HostRoot[Any, Any].attach(world.host.infrastructure, world.host, world.config, eager=())
-    foreign = composition.HostRunnerReconcile(world.host, root.runners, world.hosted.start, original.source)
+    foreign = composition.HostRunnerReconcile(
+        original.roster,
+        original.tokens,
+        original.tick_in_force,
+        root.runners,
+        original.source,
+        RunnerStartFailures(),
+    )
+    foreign.bind(world.hosted.start)
     try:
         foreign.run()
         cast(Any, foreign)._failed(
@@ -229,6 +241,55 @@ def test_a_foreign_reconciler_leaves_claimed_runner_routes_and_token_alone(world
         assert world.sealed(TEST_RUNNER_ID) == sealed
     finally:
         root.close()
+
+
+def test_the_hosted_app_serves_the_registered_hosted_runner_objects(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
+    url = f"sqlite:///{tmp_path / 'data' / 'host.db'}"
+    write_minimal_host(tmp_path, top=f'db_url = "{url}"\nhub_url = "http://127.0.0.1:9"\nhost_token = "tok-host"')
+    migrated_store_at(url)
+    _, host, hosted = _boot(tmp_path)
+    try:
+        resolver = host.infrastructure.resolver
+        reconcile = resolver.get(composition.HostRunnerReconcile[Any, Any] | None)
+        service = resolver.get(HostedRunnerService | None)
+        assert reconcile is not None and service is not None
+        assert hosted.reconcile is reconcile
+        assert hosted.app.state.start_failures is reconcile.failures is resolver.get(RunnerStartFailures)
+        assert hosted.app.state.hosted_runners is service
+        assert hosted.host_stepper is resolver.get(HostPassStepper)
+        assert reconcile.runners is hosted.root.runners
+        assert reconcile.start is hosted.start
+        source = resolver.get(IHostedRunnerSource)
+        assert reconcile.source is source is resolver.get(StoreHostedRunners)
+        assert cast(StoreHostedRunners, source).seeder is resolver.get(HostedRunnerSeeder)
+        assert resolver.get(HostedRunnerSeeder).host_settings is resolver.get(HostSettingsReader)
+    finally:
+        hosted.runners.stop_all(mark=False)
+        hosted.close()
+        host.close()
+
+
+def test_a_runner_started_from_the_tick_seeds_over_the_hosts_own_reader_and_tokens(
+    world: _World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world.add()
+    built: list[type] = []
+    for kind in (HostSettingsReader, HubTokens):
+        init = kind.__init__
+
+        def counting(self: Any, *args: Any, _init: Any = init, _kind: type = kind, **kwargs: Any) -> None:
+            built.append(_kind)
+            _init(self, *args, **kwargs)
+
+        monkeypatch.setattr(kind, "__init__", counting)
+
+    world.host_pass()
+
+    assert world.served() == {TEST_RUNNER_ID, _ADDED}
+    assert built == []
 
 
 def test_an_added_runner_starts_at_the_next_tick_and_its_neighbour_keeps_ticking(world: _World) -> None:

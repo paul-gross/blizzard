@@ -23,11 +23,7 @@ from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
 from blizzard.runner.cli.runtime import seed_runners
-from blizzard.runner.composition import (
-    build_host_stores,
-    build_running_host_runner_service,
-    build_store_hosted_runners,
-)
+from blizzard.runner.composition import build_host_stores
 from blizzard.runner.host_config import HaltedRunner, HostConfig
 from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
 from blizzard.runner.host_layout import HostLayout
@@ -42,7 +38,7 @@ from blizzard.runner.hub.client import (
     RunnerAddRefused,
 )
 from blizzard.runner.hub.sealed_tokens import StoredToken
-from tests.support.composed_host import open_host
+from tests.support.composed_host import open_host, running_host_service
 from tests.support.config_inputs import load_host_config
 from tests.support.hub_tokens import host_hub_tokens
 from tests.support.runner_fakes import migrated_store_at, runner_store_errors
@@ -89,13 +85,11 @@ def _host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HostConfig:
 @contextmanager
 def _served(config: HostConfig, hub: _Hub, *, registered: bool = True) -> Generator[TestClient]:
     ready, halted = seed_runners(config, clock=SystemClock())
-    opened = open_host(config, ready, halted=halted)
+    opened = open_host(config, ready, halted=halted, store_hosts=True)
     graph = opened.host
-    hosted = build_hosted_app(
-        ready[0].config, host=opened, host_config=config, source=build_store_hosted_runners(config, graph)
-    )
+    hosted = build_hosted_app(ready[0].config, host=opened, host_config=config)
     hosted.app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: False)
-    hosted.app.state.hosted_runners = build_running_host_runner_service(config, graph, hub) if registered else None
+    hosted.app.state.hosted_runners = running_host_service(config, graph, hub) if registered else None
     try:
         with TestClient(hosted.app) as client:
             yield client

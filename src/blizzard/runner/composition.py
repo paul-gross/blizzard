@@ -131,7 +131,6 @@ from blizzard.runner.host_seeding import (
     HostedRunnerSeeder,
     IHostedRunnerSource,
     RunnerSettingsStoreFactory,
-    StoreHostedRunners,
 )
 from blizzard.runner.host_settings_reader import (
     HostRecordReads,
@@ -140,7 +139,7 @@ from blizzard.runner.host_settings_reader import (
     HostSettingsSnapshot,
 )
 from blizzard.runner.hosting.names import RecordedName, hosted_name
-from blizzard.runner.hosting.ports import IHostRunnerHub, IRunnerAdmission
+from blizzard.runner.hosting.ports import IHostRunnerHub, IReadHostedRunnerRepository, IRunnerAdmission
 from blizzard.runner.hosting.reconcile import RunnerStartFailure, RunnerStartFailures, reconcile
 from blizzard.runner.hosting.retirement import HubNoticedRetirement, RetirementNotices
 from blizzard.runner.hosting.roster import HostRoster, beside_the_file_of
@@ -651,18 +650,6 @@ def build_hosted_runner_seeder(
     )
 
 
-def build_store_hosted_runners(config: HostConfig, host: HostProcess) -> StoreHostedRunners:
-    """The running ``host``'s source of a runner its store hosts, seeded over its own engine, stores and tokens."""
-    settings_stores = runner_settings_store_factory(host.engine)
-    seeder = HostedRunnerSeeder(
-        config,
-        HostSettingsReader(config, host.host_stores.settings, host_record_reads(host.host_stores)),
-        host.hub_tokens.ready_to_seal,
-        settings_stores,
-    )
-    return StoreHostedRunners(config, seeder, settings_stores)
-
-
 def stored_hub_token(engine: Engine, root: Path, runner_id: str, *, environ: Mapping[str, str]) -> StoredToken:
     """``runner_id``'s stored-token outcome, read without minting the host's key: a row with no key to open it is
     unreadable. A malformed key variable raises :class:`ConfigError`."""
@@ -723,15 +710,18 @@ def build_host_process(
     monotonic_clock: IMonotonicClock | None = None,
     extend: Callable[[LegacyRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
+    store_hosts: bool = False,
 ) -> HostProcess:
     """The host graph from its file, with no runner yet, its records reconciled; ``halted`` it keeps to report.
     ``trace_platform`` builds the tracing handles config and ``environ`` decide, else the given ones are used.
-    ``tcp_socket`` is a listener already bound at the port; ``monotonic_clock`` defaults to the system's. Disposes
-    partial resources on failure."""
+    ``tcp_socket`` is a listener already bound at the port; ``monotonic_clock`` defaults to the system's. With
+    ``store_hosts``, the host's tick starts each runner its store comes to host. Disposes partial resources on
+    failure."""
     graph = _build_host_graph(
         host.host_view(),
         host_config=host,
         settings_in_force=True,
+        store_hosts=store_hosts,
         subscriptions=host.subscriptions,
         events=events,
         environ=environ,
@@ -794,6 +784,7 @@ def build_host_of_one(
         config,
         host_config=host_config,
         settings_in_force=False,
+        store_hosts=False,
         subscriptions=config.subscriptions,
         events=events,
         environ=environ,
@@ -1370,6 +1361,10 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
                 finally:
                     del self._retirement_owners[runner_id]
 
+    def halted(self) -> tuple[HaltedRunner, ...]:
+        """The host's halted runners now."""
+        return self.host.halted
+
     def halt(self, halted: HaltedRunner) -> None:
         """Hold ``halted`` among the host's halted runners, in place of any of its id."""
         with self._roster_lock:
@@ -1606,7 +1601,7 @@ def start_runner[W: IWiredRunner, R: IRunnerResume](
 
 
 def drain_runner[W: IWiredRunner, R: IRunnerResume](
-    host: HostProcess, runners: HostRunnerSet[W, R], start: IRunnerStart[W, R], runner_id: str
+    tokens: IWriteHubTokenRepository, runners: HostRunnerSet[W, R], start: IRunnerStart[W, R], runner_id: str
 ) -> bool:
     """Remove one retired runner, touching no other: withdraw its routes, stop its drivers, wait out its in-flight
     pass, mark and drain its workers, close its graph then its wiring, drop it from the host's runners, then delete its
@@ -1622,7 +1617,7 @@ def drain_runner[W: IWiredRunner, R: IRunnerResume](
         with contextlib.ExitStack() as draining:
             # Unwound last-registered first: the shutdown marking, then the graph, wiring, removal and token.
             draining.callback(runners.remove, runner_id)
-            draining.callback(host.host_stores.hub_tokens.drop, runner_id)
+            draining.callback(tokens.drop, runner_id)
             if live.wired is not None:
                 draining.callback(live.wired.close)
             draining.callback(runners.close_graph, live.runner, live.child)
@@ -1639,32 +1634,51 @@ class HostRunnerReconcile[W: IWiredRunner, R: IRunnerResume]:
     sealed token is deleted. A runner that fails to start is held in ``failures`` and left unstarted, and its
     neighbours keep ticking."""
 
-    host: HostProcess
+    roster: IReadHostedRunnerRepository
+    tokens: IWriteHubTokenRepository
+    tick_in_force: HostTickInForce[SubscriptionDeclaration]
     runners: HostRunnerSet[W, R]
-    start: IRunnerStart[W, R]
     source: IHostedRunnerSource
-    failures: RunnerStartFailures = field(default_factory=RunnerStartFailures)
+    failures: RunnerStartFailures
+    _start: IRunnerStart[W, R] | None = field(default=None, init=False, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
+
+    def bind(self, start: IRunnerStart[W, R]) -> None:
+        """Start and withdraw runners through ``start``, the serving app's, from now on; bound once."""
+        if self._start is start:
+            return
+        if self._start is not None:
+            raise RuntimeError("the runner reconcile is already bound to an app's start")
+        self._start = start
+
+    @property
+    def start(self) -> IRunnerStart[W, R]:
+        return self._bound_start()
+
+    def _bound_start(self) -> IRunnerStart[W, R]:
+        if self._start is None:
+            raise RuntimeError("the runner reconcile is not bound to an app's start")
+        return self._start
 
     def run(self) -> None:
         with self._lock:
-            roster = self.host.host_stores.hosted_runners.roster()
+            roster = self.roster.roster()
             retired = roster.retired
             plan = reconcile(roster.active, retired, self.runners.running(), self.failures.failed())
             for runner_id in plan.forget_failures:
                 self.failures.clear(runner_id)
             for runner_id in plan.drain:
-                drain_runner(self.host, self.runners, self.start, runner_id)
+                drain_runner(self.tokens, self.runners, self.start, runner_id)
             # A retired runner not running — retired while the host was stopped, or halted — is withdrawn and its
             # leftover token dropped; only one still holding a token costs the tick a write.
             stale = retired - self.runners.running()
-            for runner_id in sorted(stale & self.host.host_stores.hub_tokens.held_runner_ids()):
+            for runner_id in sorted(stale & self.tokens.held_runner_ids()):
                 with self.runners.unclaimed(runner_id) as unclaimed:
                     if not unclaimed:
                         continue
                     self.start.withdraw(runner_id)
-                    self.host.host_stores.hub_tokens.drop(runner_id)
-            for runner_id in sorted(stale & {runner.id for runner in self.host.halted if runner.id is not None}):
+                    self.tokens.drop(runner_id)
+            for runner_id in sorted(stale & {runner.id for runner in self.runners.halted() if runner.id is not None}):
                 with self.runners.unclaimed(runner_id) as unclaimed:
                     if not unclaimed:
                         continue
@@ -1674,7 +1688,7 @@ class HostRunnerReconcile[W: IWiredRunner, R: IRunnerResume]:
             if not starting:
                 return
             # One report between preparing the batch and running it: a runner the hub released claims nothing.
-            self.host.tick_in_force.current().report()
+            self.tick_in_force.current().report()
             for prepared in starting:
                 try:
                     prepared.run()
@@ -1715,7 +1729,7 @@ class HostRunnerReconcile[W: IWiredRunner, R: IRunnerResume]:
             get_logger("blizzard.runner.host").error(
                 "a hosted runner failed to start", runner_id=runner_id, step=exc.step, detail=exc.error
             )
-        name = next((runner.name for runner in self.host.halted if runner.id == runner_id), runner_id)
+        name = next((runner.name for runner in self.runners.halted() if runner.id == runner_id), runner_id)
         halted = HaltedRunner(name, runner_id, (f"failed to start at {exc.step}: {exc.error}",))
         self.runners.halt(halted)
         self.start.halt(halted)
@@ -1726,6 +1740,7 @@ def _build_host_graph(
     *,
     host_config: HostConfig,
     settings_in_force: bool,
+    store_hosts: bool,
     subscriptions: Sequence[SubscriptionDeclaration],
     events: EventBroker | None,
     environ: Mapping[str, str] | None,
@@ -1741,7 +1756,8 @@ def _build_host_graph(
 ) -> HostProcess:
     """The host's own graph, with no runner on it yet. ``config`` carries the host's keys; its credential renewal
     covers ``subscriptions``. A host holding ``host_token``, its own credential, is registered and reports to its hub.
-    ``host_config`` and ``settings_in_force`` are :func:`~blizzard.runner.host_root.open_host_infrastructure`'s.
+    ``host_config``, ``settings_in_force`` and ``store_hosts`` are
+    :func:`~blizzard.runner.host_root.open_host_infrastructure`'s.
     Flags are ``config``'s load resolution, else — for a config built in code — its registry's defaults under its
     overrides, each ignored override warned of here, once."""
     install_runner_guard()
@@ -1767,6 +1783,7 @@ def _build_host_graph(
         roster=roster,
         host_config=host_config,
         settings_in_force=settings_in_force,
+        store_hosts=store_hosts,
         extend=extend,
         extra_values=extra_values,
     )
@@ -2446,21 +2463,25 @@ def build_hosted_runner_service(
     return _hosted_runner_service(host, engine, hub, stores, sealer, clock, judged=lambda: host)
 
 
-def build_running_host_runner_service(
-    host_config: HostConfig, host: HostProcess, hub: IHostRunnerHub
+def running_host_runner_service(
+    host_config: HostConfig,
+    engine: Engine,
+    stores: HostStores,
+    tokens: HubTokens,
+    clock: IClock,
+    in_force: HostSettingsInForce | None,
+    hub: HttpHostHubClient,
 ) -> HostedRunnerService:
-    """The service that adds and retires a running ``host``'s runners, under the host's token through ``hub``, over
+    """The service that adds and retires a running host's runners, under the host's token through ``hub``, over
     the host's own stores and sealed tokens. A host holding settings in force judges a new runner by its reader; any
     other by ``host_config``."""
-    resolver = host.infrastructure.resolver
-    in_force = resolver.get(HostSettingsInForce | None)
     return _hosted_runner_service(
         host_config,
-        host.engine,
+        engine,
         hub,
-        host.host_stores,
-        host.hub_tokens.ready_to_seal,
-        host.clock,
+        stores,
+        tokens.ready_to_seal,
+        clock,
         judged=in_force.reader.current if in_force is not None else lambda: host_config,
     )
 
