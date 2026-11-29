@@ -40,9 +40,8 @@ import { injectTenantSwitch } from './tenant-switch';
   styleUrl: './mobile-titlebar.css',
 })
 export class MobileTitlebar {
-  /** Whether the SSE spine is currently connected — the same `HubLiveUpdates`
-   * state (`app.ts`'s `streamLive`) the desktop titlebar's own "Hub" cell derives
-   * its own connection string from. */
+  /** Whether the browser's connection verdict is `ok` — an open live stream and a successful health read (`app.ts`'s
+   * `streamLive`), the same verdict the desktop titlebar's "Hub" cell is labelled from. */
   readonly live = input.required<boolean>();
 
   /** The fleet's spend-today read the desktop header's TODAY cell shows (`app.ts`'s `spendToday`), `null` before it

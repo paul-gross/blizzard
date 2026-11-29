@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
@@ -14,6 +14,7 @@ import {
   stubRunnerClient,
 } from 'fleet/testing';
 import { RunnerLogout } from '../../core/identity/runner-logout';
+import { RunnerLiveUpdates } from '../../core/live/runner-live-updates';
 import { vi } from 'vitest';
 
 import { MobileTitlebar } from './mobile-titlebar';
@@ -123,6 +124,23 @@ describe('MobileTitlebar (runner)', () => {
 
     expect(liveDot(fixture.nativeElement as HTMLElement)).toBe(false);
   });
+
+  it.each([
+    { reachable: true, status: 'reconnecting', authFailed: false },
+    { reachable: true, status: 'closed', authFailed: true },
+    { reachable: false, status: 'open', authFailed: false },
+  ] as const)(
+    'follows hub reachability ($reachable), not a $status browser stream (authFailed $authFailed)',
+    async ({ reachable, status, authFailed }) => {
+      withHubs({ rn_1: reachable, rn_2: reachable });
+      TestBed.overrideProvider(RunnerLiveUpdates, {
+        useValue: { status: signal(status), authFailed: signal(authFailed) },
+      });
+      const fixture = await render();
+
+      expect(liveDot(fixture.nativeElement as HTMLElement)).toBe(reachable);
+    },
+  );
 
   /*
    * The titlebar menu is a real `role="menu"`, so everything

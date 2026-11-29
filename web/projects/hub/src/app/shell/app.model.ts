@@ -1,5 +1,4 @@
-import { type SseStatus } from 'fleet/sse';
-import { errorMessage } from 'fleet/shell';
+import { type BrowserConnection, browserConnectionLabel, errorMessage } from 'fleet/shell';
 
 import type { Membership, Session, TenantResolution } from '../core/auth/session.domain';
 import { viewOf } from '../core/project-lens';
@@ -40,18 +39,11 @@ export function selectedTenantName(tenancy: TenantResolution | null): string {
   return tenancy?.kind === 'selected' ? tenancy.tenant.name : '';
 }
 
-/** The header's connection label: the live stream's reconnect first, then the health read's pending, failed, and
- * reported states — `ok` when the health read names no status. */
-export function connectionLabel(
-  streamState: SseStatus,
-  healthPending: boolean,
-  healthError: boolean,
-  healthStatus: string | undefined,
-): string {
-  if (streamState === 'reconnecting') return 'reconnecting…';
-  if (healthPending) return 'connecting…';
-  if (healthError) return 'offline';
-  return healthStatus ?? 'ok';
+/** The header's connection label: the shared verdict's, except that `ok` renders the health read's reported status,
+ * raw, falling back to `ok` when it names none. */
+export function connectionLabel(connection: BrowserConnection, healthStatus: string | undefined): string {
+  if (connection === 'ok' && healthStatus !== undefined) return healthStatus;
+  return browserConnectionLabel(connection);
 }
 
 /** The logout failure as the shell renders it, `null` while there is none. */

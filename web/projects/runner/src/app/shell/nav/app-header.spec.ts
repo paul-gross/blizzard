@@ -57,9 +57,12 @@ describe('AppHeader', () => {
 
   afterEach(() => stub.restore());
 
-  it('shows ok in the header once the runner local API responds', async () => {
+  const cellText = (fixture: Awaited<ReturnType<typeof render>>) =>
+    (fixture.nativeElement as HTMLElement).querySelector('[data-testid="conn"]')?.textContent;
+
+  it('shows ok in the header once the stream is open and the runner local API responds', async () => {
     stub = stubRunnerClient(headerRoutes());
-    const fixture = await render();
+    const fixture = await render([fakeLiveUpdates('open')]);
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('[data-testid="conn"]')?.textContent).toContain('ok');
@@ -80,11 +83,33 @@ describe('AppHeader', () => {
     expect(el.querySelector('[data-testid="conn"]')?.textContent).toContain('reconnecting…');
   });
 
-  it('shows degraded once the stream has exhausted its bounded re-arm, even though the host read is ok', async () => {
+  it('shows unauthorized once the stream stands refused, even though the host read is ok', async () => {
     const fixture = await render([fakeLiveUpdates('closed', true)]);
-    const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelector('[data-testid="conn"]')?.textContent).toContain('degraded');
+    expect(cellText(fixture)).toContain('unauthorized');
+  });
+
+  it('shows offline over an open stream while the host read has failed', async () => {
+    stub = stubRunnerClient(headerRoutes({ 'GET /api/host/runners': () => stubError(503, { detail: 'down' }) }));
+    const fixture = await render([fakeLiveUpdates('open')]);
+
+    expect(cellText(fixture)).toContain('offline');
+  });
+
+  it('returns to ok once a re-armed stream reopens', async () => {
+    const status = signal<SseStatus>('closed');
+    const authFailed = signal(true);
+    const fixture = await render([{ provide: RunnerLiveUpdates, useValue: { status, authFailed } }]);
+    expect(cellText(fixture)).toContain('unauthorized');
+
+    status.set('idle');
+    authFailed.set(false);
+    await settle(fixture);
+    expect(cellText(fixture)).toContain('connecting…');
+
+    status.set('open');
+    await settle(fixture);
+    expect(cellText(fixture)).toContain('ok');
   });
 
   it('folds the host’s runner and environment reads into the header stat cells', async () => {
