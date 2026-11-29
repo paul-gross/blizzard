@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -11,7 +13,7 @@ from blizzard.runner.harness.opencode_v2.price_catalog import (
     resolve_catalog_store_path,
 )
 from blizzard.runner.harness.opencode_v2.shapes import Tokens
-from tests.support.opencode2_store import seed_store
+from tests.support.opencode2_store import CATALOG_FIXTURES, seed_store
 
 
 @pytest.fixture
@@ -97,6 +99,37 @@ def test_a_model_id_with_dots_is_looked_up_whole(tmp_path: Path) -> None:
     store = seed_store(tmp_path / "opencode.db", body=body)
     assert SqliteOpenCodeTwoPriceCatalog(store).price_for("p", "a.b") is not None
     assert SqliteOpenCodeTwoPriceCatalog(store).price_for("p", "a") is None
+
+
+@pytest.mark.parametrize(
+    ("model", "expected"),
+    [
+        # 1000 in, 100 out, 500 cache read — per million tokens, at each model's base rate
+        ("gpt-6-astra", (1000 * 10 + 100 * 50 + 500 * 1) / 1e6),
+        ("gpt-6.1-sol", (1000 * 2 + 100 * 10 + 500 * 0.1) / 1e6),
+        ("gpt-6.1-terra", (1000 * 1 + 100 * 5 + 500 * 0.05) / 1e6),
+    ],
+)
+def test_the_2_4_catalog_row_is_read_from_its_v3_key(tmp_path: Path, model: str, expected: float) -> None:
+    store = seed_store(tmp_path / "opencode.db", version="2.4.1")
+    price = SqliteOpenCodeTwoPriceCatalog(store).price_for("openai", model)
+    assert price is not None
+    assert price.estimate(Tokens(input=1000, output=100, cache_read=500)) == pytest.approx(expected)
+    # 2.4's OpenAI cache-write rate is keyed by TTL, so a step that wrote cache cannot be priced.
+    assert price.estimate(Tokens(input=1000, cache_write=1)) is None
+
+
+def test_the_v3_row_is_read_before_a_v2_row_beside_it(tmp_path: Path) -> None:
+    store = seed_store(tmp_path / "opencode.db", version="2.4.1")
+    v2_row = json.loads(CATALOG_FIXTURES["2.2.6"][0].read_text())
+    connection = sqlite3.connect(store)
+    connection.execute("insert into kv values ('models-dev:v2:catalog', ?, 0, 0)", (json.dumps(v2_row),))
+    connection.commit()
+    connection.close()
+    catalog = SqliteOpenCodeTwoPriceCatalog(store)
+    # Only the v2 fixture prices xai; only the v3 fixture prices gpt-6-astra.
+    assert catalog.price_for("openai", "gpt-6-astra") is not None
+    assert catalog.price_for("xai", "grok-4.5") is None
 
 
 def test_a_missing_store_row_or_bad_value_reads_as_no_price(tmp_path: Path) -> None:
