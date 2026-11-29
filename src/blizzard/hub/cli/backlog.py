@@ -80,7 +80,7 @@ def backlog_move(
 ) -> None:
     """Move CHUNK_ID to the place one form names in the backlog, whole list counted.
 
-    Name exactly one: --front, --after, --before, --between or --gap, or the deprecated POSITION (``0`` is the front).
+    Name exactly one: --front, --after, --before, --between or --gap, or the deprecated POSITION (0 is the front).
     No other chunk changes place. Refused when CHUNK_ID or a chunk it is placed against is
     not in the backlog, a ready chunk included."""
     placement = placement_of(position, front, after, before, between, gap)
