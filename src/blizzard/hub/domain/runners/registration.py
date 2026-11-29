@@ -569,7 +569,7 @@ class SubscriptionUsageSample:
     name: str
     sampled_at: datetime
     windows: tuple[ExternalSubscriptionUsageWindow, ...]
-    #: The one-way account fingerprint reported with the sample; ``None`` when the host could not derive one.
+    #: The one-way account fingerprint reported with the sample; ``None`` when none was reported or it was malformed.
     fingerprint: str | None = None
 
 

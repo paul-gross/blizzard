@@ -7,7 +7,7 @@ throttles on it."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -40,7 +40,7 @@ class SubscriptionMember:
 @dataclass(frozen=True)
 class ConsolidatedSubscription:
     """One plan: the members reporting ``fingerprint`` in member order, or a lone member with none. ``windows`` and
-    ``sampled_at`` are the representative sample's — see :func:`consolidate`."""
+    ``sampled_at`` are the representative sample's — see :func:`_representative`."""
 
     fingerprint: str | None
     provider: str | None
@@ -92,6 +92,25 @@ def runner_members(registration: RunnerRegistration, *, now: datetime) -> list[S
         )
         for view in PerSubscriptionUsageView.every(registration, now=now)
     ]
+
+
+def tenant_members(
+    hosts: Sequence[Host],
+    usage: Mapping[str, HostUsage],
+    under: Mapping[str, Sequence[RunnerRegistration]],
+    runners: Iterable[RunnerRegistration],
+    *,
+    now: datetime,
+) -> list[SubscriptionMember]:
+    """The tenant's members in order: each of ``hosts``' as given, then each host-less runner's among ``runners``. A
+    hosted runner is never a member of its own."""
+    members: list[SubscriptionMember] = []
+    for host in hosts:
+        members.extend(host_members(host, usage[host.host_id], under.get(host.host_id, ()), now=now))
+    for runner in runners:
+        if runner.host_id is None:
+            members.extend(runner_members(runner, now=now))
+    return members
 
 
 def _representative(members: Sequence[SubscriptionMember]) -> PerSubscriptionUsageView | None:

@@ -19,8 +19,7 @@ from blizzard.hub.domain.runners.consolidated_subscriptions import (
     ConsolidatedSubscription,
     SubscriptionMember,
     consolidate,
-    host_members,
-    runner_members,
+    tenant_members,
 )
 from blizzard.wire.host import (
     ConsolidatedSubscriptionListResponse,
@@ -73,15 +72,13 @@ def list_subscriptions(hosts: Hosts, registry: Runners, clock: Clock) -> Consoli
     """The tenant's subscriptions, consolidated by fingerprint: each live host's, oldest added first, then each live
     host-less runner's, by slug within an owner; retired hosts and runners are excluded. Not paged: a tenant has a
     handful of hosts and runners, and callers read the whole roster."""
-    now = clock.now()
     listed = hosts.list_hosts(include_retired=False)
     host_ids = [h.host_id for h in listed]
-    usage = hosts.usage_of(host_ids)
-    under = registry.runners_under(host_ids)
-    members: list[SubscriptionMember] = []
-    for host in listed:
-        members.extend(host_members(host, usage[host.host_id], under.get(host.host_id, []), now=now))
-    for runner in registry.list_runners(include_retired=False):
-        if runner.host_id is None:
-            members.extend(runner_members(runner, now=now))
+    members = tenant_members(
+        listed,
+        hosts.usage_of(host_ids),
+        registry.runners_under(host_ids),
+        registry.list_runners(include_retired=False),
+        now=clock.now(),
+    )
     return ConsolidatedSubscriptionListResponse(subscriptions=[_entry_view(e) for e in consolidate(members)])

@@ -11,20 +11,22 @@ import hashlib
 
 from blizzard.foundation.untyped import as_table
 from blizzard.runner.subscriptions.internal.jwt_expiry import parse_jwt_claims
+from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, PROVIDER_OPENAI
 
 _VERSION_TAG = "blizzard-subscription-fingerprint-v1"
 _SEPARATOR = "\x00"
 
-ANTHROPIC_PROVIDER = "anthropic"
-OPENAI_PROVIDER = "openai"
-
 _OPENAI_AUTH_CLAIM = "https://api.openai.com/auth"
 
 
-def account_fingerprint(provider: str, parts: tuple[str, ...]) -> str:
-    """The fingerprint of ``provider``'s account named by ``parts``, in order."""
-    material = _SEPARATOR.join((_VERSION_TAG, provider, *parts))
-    return hashlib.sha256(material.encode("utf-8")).hexdigest()
+def account_fingerprint(provider: str, parts: tuple[str, ...]) -> str | None:
+    """The fingerprint of ``provider``'s account named by ``parts``, in order, or ``None`` when a part is not encodable
+    text."""
+    try:
+        material = _SEPARATOR.join((_VERSION_TAG, provider, *parts)).encode("utf-8")
+    except UnicodeEncodeError:
+        return None
+    return hashlib.sha256(material).hexdigest()
 
 
 def anthropic_fingerprint(oauth: dict[str, object]) -> str | None:
@@ -34,19 +36,18 @@ def anthropic_fingerprint(oauth: dict[str, object]) -> str | None:
     account = oauth.get("accountUuid")
     if not isinstance(organization, str) or not organization or not isinstance(account, str) or not account:
         return None
-    return account_fingerprint(ANTHROPIC_PROVIDER, (organization, account))
+    return account_fingerprint(PROVIDER_ANTHROPIC, (organization, account))
 
 
 def openai_fingerprint(account_id: str, id_token: object) -> str | None:
-    """The fingerprint of a Codex login's account, qualified by the ``id_token``'s ``chatgpt_user_id`` when it
-    carries one. ``chatgpt_user_id`` rather than ``sub``: ``sub`` varies with the login provider, so one seat logged in
-    two ways would not merge. An absent or unreadable ``id_token`` yields the account-only fingerprint, which differs
-    from every seat-qualified one."""
+    """The fingerprint of a Codex login's account, qualified by the ``id_token``'s ``chatgpt_user_id`` when it carries
+    one and the account's alone otherwise. The claim choice is pinned by
+    ``test_the_openai_seat_ignores_the_login_provider_subject``."""
     if not account_id:
         return None
     user_id = _chatgpt_user_id(id_token)
     parts = (account_id, user_id) if user_id is not None else (account_id,)
-    return account_fingerprint(OPENAI_PROVIDER, parts)
+    return account_fingerprint(PROVIDER_OPENAI, parts)
 
 
 def _chatgpt_user_id(id_token: object) -> str | None:

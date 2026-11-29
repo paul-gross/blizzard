@@ -127,8 +127,7 @@ class AnthropicSubscriptionSampler:
         return tuple(label for key, label, _ in _USAGE_WINDOW_SPECS if key in body and body[key] is None)
 
     def _read_credential(self) -> tuple[str, str | None] | SampleMiss:
-        """The OAuth bearer token and the account fingerprint from the credential file, or the reason it could not be
-        read. The fingerprint comes from the same bytes as the token, and its absence never fails the read.
+        """The OAuth token and account fingerprint, from one read, or why not; a missing fingerprint never fails it.
 
         Read-only, always: renewal is the renewer seam's job (Anthropic binds none — its own
         workers refresh this file), and a second writer risks corrupting the shared file

@@ -11,6 +11,7 @@ from blizzard.hub.domain.runners.consolidated_subscriptions import (
     consolidate,
     host_members,
     runner_members,
+    tenant_members,
 )
 from blizzard.hub.domain.runners.host import Host, HostUsage
 from blizzard.hub.domain.runners.registration import (
@@ -215,3 +216,15 @@ def test_a_host_less_runners_members_name_it_as_the_spender_of_its_registered_sl
         ("max", "anthropic", ("rn_solo",), "rn_solo", None),
         ("plus", "openai", (), "rn_solo", None),
     ]
+
+
+def test_tenant_members_are_the_hosts_in_order_then_only_host_less_runners() -> None:
+    roster = (DeclaredSubscription("max", "Max", "anthropic"),)
+    hosts = [Host(host_id=h, name=h, added_at=_AT, subscriptions=roster) for h in ("hs_late", "hs_early")]
+    solo = _runner("rn_solo", subscription="max", declared_subscriptions=roster)
+    hosted = _runner("rn_hosted", subscription="max", host_id="hs_late", declared_subscriptions=roster)
+    usage = {h.host_id: HostUsage(samples=(), misses=()) for h in hosts}
+
+    members = tenant_members(hosts, usage, {}, [hosted, solo], now=_AT)
+
+    assert [(m.host_id, m.runner_id) for m in members] == [("hs_late", None), ("hs_early", None), (None, "rn_solo")]

@@ -69,6 +69,13 @@ def test_an_absent_or_unreadable_id_token_falls_back_to_the_account_alone() -> N
 
 def test_the_fingerprint_is_lowercase_hex_sha256() -> None:
     value = account_fingerprint("openai", ("acct-1",))
+    assert value is not None
     assert len(value) == 64
     assert value == value.lower()
     int(value, 16)
+
+
+def test_an_unencodable_account_part_has_no_fingerprint() -> None:
+    assert anthropic_fingerprint({"organizationUuid": "\ud800", "accountUuid": "a"}) is None
+    assert openai_fingerprint("\ud800", None) is None
+    assert openai_fingerprint("acct-1", _seat("\ud800")) is None

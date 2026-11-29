@@ -2642,7 +2642,7 @@ runner_external_usage = Table(
     # JSON array of {window, utilization_pct, resets_at, window_seconds} — rewritten
     # wholesale on every sample, never queried by its members.
     Column("windows", Text, nullable=False),
-    # The one-way account fingerprint the host derives for the sampled subscription; NULL when unknown or malformed.
+    # The sample's reported one-way account fingerprint; NULL when none or malformed.
     Column("fingerprint", String, nullable=True),
     Column("updated_at", UtcDateTime, nullable=False),
     Column(
@@ -2701,7 +2701,7 @@ host_external_usage = Table(
     Column("sampled_at", UtcDateTime, nullable=False),
     # JSON array of {window, utilization_pct, resets_at, window_seconds} — rewritten wholesale on every sample.
     Column("windows", Text, nullable=False),
-    # The one-way account fingerprint the host derives for the sampled subscription; NULL when unknown or malformed.
+    # The sample's reported one-way account fingerprint; NULL when none or malformed.
     Column("fingerprint", String, nullable=True),
     Column("updated_at", UtcDateTime, nullable=False),
     Column(

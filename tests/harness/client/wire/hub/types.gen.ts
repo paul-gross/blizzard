@@ -4093,7 +4093,8 @@ export type ConfigSchemaNotFoundProblem = {
 /**
  * ConsolidatedSubscriptionListResponse
  *
- * The tenant's subscriptions consolidated by fingerprint, ordered by first-seen host then slug.
+ * The tenant's subscriptions consolidated by fingerprint, each entry placed by its first member: the hosts'
+ * members come first, oldest added host first, then host-less runners', by slug within an owner.
  */
 export type ConsolidatedSubscriptionListResponse = {
     /**
