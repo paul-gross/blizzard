@@ -1574,8 +1574,9 @@ def _hosting_area_files(src_root: Path) -> list[Path]:
 
 
 def _hosting_cli_imports(src_root: Path) -> list[str]:
-    """Each import of ``click`` or ``blizzard.runner.cli`` under ``runner/hosting/`` or in ``runner/host_seeding.py``:
-    a plain, aliased, from-, relative or deferred import, or a string import through ``importlib``."""
+    """Each import of ``click`` or ``blizzard.runner.cli`` under ``src/blizzard/runner/hosting/`` or in
+    ``src/blizzard/runner/host_seeding.py``: a plain, aliased, from-, relative or deferred import, or a string import
+    through ``importlib``."""
     violations: list[str] = []
     for path in _hosting_area_files(src_root):
         tree = ast.parse(path.read_text(), filename=str(path))
