@@ -1,4 +1,4 @@
-import { inject, InjectionToken, type Signal } from '@angular/core';
+import { computed, inject, InjectionToken, type Signal } from '@angular/core';
 import {
   keepPreviousData,
   QueryClient,
@@ -175,8 +175,22 @@ function mergeBatchResults(results: unknown): ReadonlyMap<string, WorkItemsAnswe
   );
 }
 
-function injectHoldSources(): HoldSources {
-  return { clock: inject(FLEET_CLOCK), random: inject(BOARD_WORK_ITEMS_RANDOM) };
+/**
+ * Every requested chunk's answer over the batch queries, one a batch has yet to answer keeping its last.
+ *
+ * `combine` only merges the results it is handed. `injectQueries` subscribes anew on each options change and keeps the
+ * earlier subscriptions, so an earlier `combine` runs again later: one that captured the ids or kept state of its own
+ * would then drop answers. What depends on either lives in the `computed`.
+ */
+function injectWorkItemAnswers(chunkIds: () => readonly string[]): Signal<ReadonlyMap<string, WorkItemsAnswer>> {
+  const queryClient = inject(QueryClient);
+  const sources: HoldSources = { clock: inject(FLEET_CLOCK), random: inject(BOARD_WORK_ITEMS_RANDOM) };
+  const merged = injectQueries(() => ({
+    queries: workItemBatchQueries(chunkIds(), queryClient, sources),
+    combine: mergeBatchResults,
+  }));
+  let answers: ReadonlyMap<string, WorkItemsAnswer> = new Map();
+  return computed(() => (answers = carryAnswers(answers, merged(), chunkIds())));
 }
 
 /**
@@ -189,24 +203,15 @@ function injectHoldSources(): HoldSources {
 export function injectBoardWorkItemsQuery(
   chunkIds: () => readonly string[],
 ): Signal<ReadonlyMap<string, BoardWorkItems>> {
-  const queryClient = inject(QueryClient);
-  const sources = injectHoldSources();
-  let answers: ReadonlyMap<string, WorkItemsAnswer> = new Map();
+  const answers = injectWorkItemAnswers(chunkIds);
   let shown: ReadonlyMap<string, BoardWorkItems> = new Map();
-  return injectQueries(() => {
-    const ids = chunkIds();
-    return {
-      queries: workItemBatchQueries(ids, queryClient, sources),
-      combine: (results) => {
-        answers = carryAnswers(answers, mergeBatchResults(results), ids);
-        shown = keepUnchanged(
-          shown,
-          new Map([...answers].map(([chunkId, { view, failure }]) => [chunkId, fromBoardWorkItems(view, failure)])),
-        );
-        return shown;
-      },
-    };
-  });
+  return computed(
+    () =>
+      (shown = keepUnchanged(
+        shown,
+        new Map([...answers()].map(([chunkId, { view, failure }]) => [chunkId, fromBoardWorkItems(view, failure)])),
+      )),
+  );
 }
 
 /** {@link injectBoardWorkItemsQuery} over the same batch queries and cache, each merged answer
@@ -214,19 +219,11 @@ export function injectBoardWorkItemsQuery(
 export function injectBoardWorkItemDomainsQuery(
   chunkIds: () => readonly string[],
 ): Signal<ReadonlyMap<string, { items: WorkItem[]; failure: string | null }>> {
-  const queryClient = inject(QueryClient);
-  const sources = injectHoldSources();
-  let answers: ReadonlyMap<string, WorkItemsAnswer> = new Map();
-  return injectQueries(() => {
-    const ids = chunkIds();
-    return {
-      queries: workItemBatchQueries(ids, queryClient, sources),
-      combine: (results) => {
-        answers = carryAnswers(answers, mergeBatchResults(results), ids);
-        return new Map(
-          [...answers].map(([chunkId, { view, failure }]) => [chunkId, { ...fromWorkItemsView(view), failure }]),
-        );
-      },
-    };
-  });
+  const answers = injectWorkItemAnswers(chunkIds);
+  return computed(
+    () =>
+      new Map(
+        [...answers()].map(([chunkId, { view, failure }]) => [chunkId, { ...fromWorkItemsView(view), failure }]),
+      ),
+  );
 }

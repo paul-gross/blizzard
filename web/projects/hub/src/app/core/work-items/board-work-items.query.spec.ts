@@ -329,6 +329,7 @@ describe('injectBoardWorkItemsQuery', () => {
     const all = ids(17);
     await readAll(all);
     const kept = fixture.componentInstance.workItems().get(all[16]);
+    expect(fixture.componentInstance.workItemDomains().size).toBe(17);
 
     forge.hold();
     // Dropping the first id moves the last from the second batch into the first; the new batch re-reads one chunk
@@ -340,6 +341,30 @@ describe('injectBoardWorkItemsQuery', () => {
     expect(found.get(all[16])).toBe(kept);
     expect(fixture.componentInstance.workItemDomains().size).toBe(16);
     forge.release();
+  });
+
+  // A board's list arrives in steps, and each change of ids leaves an earlier subscription behind in `injectQueries`.
+  it.each([
+    ['two steps', [(all: string[]) => all.slice(30)]],
+    ['three steps', [(all: string[]) => all.slice(0, 5), (all: string[]) => all.slice(0, 20)]],
+  ])('keeps every held chunk and its object through a reshuffle of a board that arrived in %s', async (_name, steps) => {
+    stub = answering();
+    const all = ids(40);
+    mount();
+    for (const step of steps) {
+      await show(step(all));
+      fixture.componentInstance.workItemDomains();
+    }
+    const before = new Map(await show(all));
+    expect(fixture.componentInstance.workItemDomains().size).toBe(40);
+    const sent = stub.requests.length;
+
+    const found = await show(all.slice(1));
+
+    expect(found.size).toBe(39);
+    expect(all.slice(1).every((id) => found.get(id) === before.get(id))).toBe(true);
+    expect(fixture.componentInstance.workItemDomains().size).toBe(39);
+    expect(stub.requests).toHaveLength(sent);
   });
 
   it('writes nothing for an aborted read', async () => {
