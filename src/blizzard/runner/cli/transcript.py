@@ -8,7 +8,6 @@ from http import HTTPStatus
 from typing import Any
 
 import click
-from click.exceptions import NoSuchCommand
 from pydantic import TypeAdapter
 
 from blizzard.cli.get_group import GetGroup
@@ -24,6 +23,8 @@ _SEGMENT = TypeAdapter(TranscriptSegmentContentView)
 
 
 _LOCAL = "blizzard.runner.cli.transcript_local"
+#: click's unknown-verb error, which suggests close names; ``None`` below click 8.4, which has neither.
+_NO_SUCH_COMMAND: Any = getattr(click.exceptions, "NoSuchCommand", None)
 
 
 class _TranscriptGroup(LazyGroup, GetGroup):
@@ -34,9 +35,12 @@ class _TranscriptGroup(LazyGroup, GetGroup):
     ) -> tuple[str | None, click.Command | None, list[str]]:
         try:
             return super().resolve_command(ctx, args)
-        except NoSuchCommand as exc:
+        except click.UsageError as exc:
+            if _NO_SUCH_COMMAND is None or not isinstance(exc, _NO_SUCH_COMMAND):
+                raise
             # click suggests from the registered commands, which leaves out the lazy ones.
-            raise NoSuchCommand(exc.command_name, possibilities=self.list_commands(ctx), ctx=ctx) from None
+            name = vars(exc)["command_name"]
+            raise _NO_SUCH_COMMAND(name, possibilities=self.list_commands(ctx), ctx=ctx) from None
 
 
 @click.group(

@@ -4,7 +4,10 @@ through the host's runner list."""
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 
+import click.exceptions
 import httpx2
 import pytest
 from click.testing import CliRunner, Result
@@ -73,9 +76,28 @@ def test_get_maps_an_absent_segment_and_an_unavailable_harness() -> None:
     assert "harness opencode is not installed" in unavailable.output
 
 
+@pytest.mark.skipif(not hasattr(click.exceptions, "NoSuchCommand"), reason="click suggests verbs from 8.4")
 @pytest.mark.parametrize(("typed", "meant"), [("reshp", "reship"), ("backfil", "backfill"), ("lis", "list")])
 def test_a_mistyped_verb_is_answered_with_the_one_it_meant(typed: str, meant: str) -> None:
     result = CliRunner().invoke(runner_group, ["transcript", typed])
 
     assert result.exit_code == 2, result.output
     assert f"No such command '{typed}'. Did you mean '{meant}'?" in result.output
+
+
+def test_the_group_loads_on_a_click_without_the_unknown_verb_error() -> None:
+    """The declared click floor predates ``NoSuchCommand``, which the lock's version carries."""
+    code = """
+import click.exceptions
+from click.testing import CliRunner
+vars(click.exceptions).pop("NoSuchCommand", None)
+from blizzard.runner.cli import runner
+for argv in (["--help"], ["transcript", "--help"], ["transcript", "reship", "--help"]):
+    result = CliRunner().invoke(runner, argv)
+    assert result.exit_code == 0, (argv, result.output, result.exception)
+result = CliRunner().invoke(runner, ["transcript", "reshp"])
+assert result.exit_code == 2 and "No such command 'reshp'." in result.output, result.output
+"""
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
+
+    assert run.returncode == 0, run.stderr
