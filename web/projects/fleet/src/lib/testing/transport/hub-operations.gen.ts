@@ -182,6 +182,7 @@ export interface HubOperations {
   'POST /api/auth/cli/token': { path: T.CliTokenApiAuthCliTokenPostData['path']; responses: T.CliTokenApiAuthCliTokenPostResponses; errors: T.CliTokenApiAuthCliTokenPostErrors };
   'POST /api/auth/logout': { path: T.LogoutApiAuthLogoutPostData['path']; responses: T.LogoutApiAuthLogoutPostResponses; errors: {} };
   'POST /api/auth/rotate-signing-key': { path: T.RotateSigningKeyApiAuthRotateSigningKeyPostData['path']; responses: T.RotateSigningKeyApiAuthRotateSigningKeyPostResponses; errors: {} };
+  'POST /api/backlog/placement': { path: T.PlaceInBacklogApiBacklogPlacementPostData['path']; responses: T.PlaceInBacklogApiBacklogPlacementPostResponses; errors: T.PlaceInBacklogApiBacklogPlacementPostErrors };
   'POST /api/backlog/position': { path: T.RepositionBacklogApiBacklogPositionPostData['path']; responses: T.RepositionBacklogApiBacklogPositionPostResponses; errors: T.RepositionBacklogApiBacklogPositionPostErrors };
   'POST /api/cadences/{cadence_id}/enable': { path: T.EnableCadenceApiCadencesCadenceIdEnablePostData['path']; responses: T.EnableCadenceApiCadencesCadenceIdEnablePostResponses; errors: T.EnableCadenceApiCadencesCadenceIdEnablePostErrors };
   'POST /api/cadences/{cadence_id}/retire': { path: T.RetireCadenceApiCadencesCadenceIdRetirePostData['path']; responses: T.RetireCadenceApiCadencesCadenceIdRetirePostResponses; errors: T.RetireCadenceApiCadencesCadenceIdRetirePostErrors };
@@ -263,6 +264,7 @@ export interface HubOperations {
   'POST /api/projects/{project}/source-links/{source}/retire': { path: T.UnlinkSourceApiProjectsProjectSourceLinksSourceRetirePostData['path']; responses: T.UnlinkSourceApiProjectsProjectSourceLinksSourceRetirePostResponses; errors: T.UnlinkSourceApiProjectsProjectSourceLinksSourceRetirePostErrors };
   'POST /api/questions': { path: T.AskQuestionApiQuestionsPostData['path']; responses: T.AskQuestionApiQuestionsPostResponses; errors: T.AskQuestionApiQuestionsPostErrors };
   'POST /api/questions/{question_id}/answers': { path: T.AnswerQuestionApiQuestionsQuestionIdAnswersPostData['path']; responses: T.AnswerQuestionApiQuestionsQuestionIdAnswersPostResponses; errors: T.AnswerQuestionApiQuestionsQuestionIdAnswersPostErrors };
+  'POST /api/queue/placement': { path: T.PlaceInQueueApiQueuePlacementPostData['path']; responses: T.PlaceInQueueApiQueuePlacementPostResponses; errors: T.PlaceInQueueApiQueuePlacementPostErrors };
   'POST /api/queue/position': { path: T.RepositionQueueApiQueuePositionPostData['path']; responses: T.RepositionQueueApiQueuePositionPostResponses; errors: T.RepositionQueueApiQueuePositionPostErrors };
   'POST /api/repositories': { path: T.CreateRepositoryApiRepositoriesPostData['path']; responses: T.CreateRepositoryApiRepositoriesPostResponses; errors: T.CreateRepositoryApiRepositoriesPostErrors };
   'POST /api/repositories/{repository}/enable': { path: T.EnableRepositoryApiRepositoriesRepositoryEnablePostData['path']; responses: T.EnableRepositoryApiRepositoriesRepositoryEnablePostResponses; errors: T.EnableRepositoryApiRepositoriesRepositoryEnablePostErrors };

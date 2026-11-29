@@ -180,10 +180,16 @@ _PROBES: dict[tuple[str, str], _Probe] = {
     ("POST", "/api/backlog/position"): _f(
         {"chunk_id": "{chunk_id}", "after_chunk_id": None}, status=409, reason=_UNLISTED, ids=_BACKLOG
     ),
+    ("POST", "/api/backlog/placement"): _f(
+        {"chunk_id": "{chunk_id}", "placement": {"kind": "front"}}, status=409, reason=_UNLISTED, ids=_BACKLOG
+    ),
     ("GET", "/api/queue"): _LIST,
     ("PUT", "/api/queue"): _f({"chunk_ids": ["{chunk_id}"]}, status=409, reason=_UNLISTED, ids=_GARDEN),
     ("POST", "/api/queue/position"): _f(
         {"chunk_id": "{chunk_id}", "after_chunk_id": None}, status=409, reason=_UNLISTED, ids=_GARDEN
+    ),
+    ("POST", "/api/queue/placement"): _f(
+        {"chunk_id": "{chunk_id}", "placement": {"kind": "front"}}, status=409, reason=_UNLISTED, ids=_GARDEN
     ),
     ("GET", "/api/chunk-counts"): _LIST,
     # -- chunks ----------------------------------------------------------------------------------------------

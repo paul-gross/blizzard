@@ -184,6 +184,38 @@ test.describe('on a fresh tenant', () => {
     expect(queue.body.entries.map((entry: { chunk_id: string }) => entry.chunk_id)).toEqual([chunkB, chunkA]); // C merged away
   });
 
+  test('test_a_gap_placement_lands_between_neighbours_and_refuses_a_stale_gap', async ({ api, issue }) => {
+    expect((await api.post('/api/graphs', { data: { definition_yaml: DELIVERY_GRAPH } })).status).toBe(201);
+    const filed: string[] = [];
+    for (const title of ['A — first', 'B — second', 'C — moved']) {
+      const { chunk } = await issue(title);
+      expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
+      filed.push(chunk.chunk_id);
+    }
+    const [chunkA, chunkB, chunkC] = filed as [string, string, string];
+    const order = async () =>
+      (await api.get('/api/queue')).body.entries.map((entry: { chunk_id: string }) => entry.chunk_id);
+
+    const gap = (chunk: string, after: string | null, before: string | null) =>
+      api.post('/api/queue/placement', {
+        data: { chunk_id: chunk, placement: { kind: 'gap', after_chunk_id: after, before_chunk_id: before } },
+      });
+
+    const placed = await gap(chunkC, chunkA, chunkB);
+    expect(placed.status, JSON.stringify(placed.body)).toBe(200);
+    expect(await order()).toEqual([chunkA, chunkC, chunkB]);
+
+    // With B set aside, A and C are neighbours: B lands between them.
+    expect((await gap(chunkB, chunkA, chunkC)).status).toBe(200);
+    expect(await order()).toEqual([chunkA, chunkB, chunkC]);
+
+    // The head and B are not neighbours, A stands between them: the gap is refused and nothing moves.
+    const refused = await gap(chunkC, null, chunkB);
+    expect(refused.status, JSON.stringify(refused.body)).toBe(409);
+    expect(refused.body.type).toBe('urn:blizzard:problem:placement-gap-not-adjacent');
+    expect(await order()).toEqual([chunkA, chunkB, chunkC]);
+  });
+
   test('test_a_fresh_migration_publishes_queue_changed_to_a_live_subscriber', async ({ api, issue, mockRunner, events }) => {
     expect((await api.post('/api/graphs', { data: { definition_yaml: MIGRATION_SOURCE } })).status).toBe(201);
     expect((await api.post('/api/graphs', { data: { definition_yaml: MIGRATION_TARGET } })).status).toBe(201);

@@ -445,6 +445,27 @@
         "title": "AdminGraphSyncResponse",
         "type": "object"
       },
+      "AfterPlacement": {
+        "additionalProperties": false,
+        "description": "Land the chunk right after ``anchor_chunk_id``.",
+        "properties": {
+          "anchor_chunk_id": {
+            "title": "Anchor Chunk Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "after",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "anchor_chunk_id"
+        ],
+        "title": "AfterPlacement",
+        "type": "object"
+      },
       "AnalyticsChunkSpendResponse": {
         "description": "A bounded page \u2014 ``next_cursor`` is ``None`` exactly when this\nis the last page. Not a point-in-time snapshot: each page's sums are recomputed at\nfetch time, so an earlier page's chunk can be invalidated by a usage fact recorded\nwhile a later page still streams.",
         "properties": {
@@ -1545,6 +1566,53 @@
           "chunk_ids"
         ],
         "title": "BacklogReplaceRequest",
+        "type": "object"
+      },
+      "BeforePlacement": {
+        "additionalProperties": false,
+        "description": "Land the chunk right before ``anchor_chunk_id``.",
+        "properties": {
+          "anchor_chunk_id": {
+            "title": "Anchor Chunk Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "before",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "anchor_chunk_id"
+        ],
+        "title": "BeforePlacement",
+        "type": "object"
+      },
+      "BetweenPlacement": {
+        "additionalProperties": false,
+        "description": "Land the chunk strictly between two bounds that rank in that order but need not be neighbours; reversed\nbounds are ``409``, one chunk named as both ``422``.",
+        "properties": {
+          "after_chunk_id": {
+            "title": "After Chunk Id",
+            "type": "string"
+          },
+          "before_chunk_id": {
+            "title": "Before Chunk Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "between",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "after_chunk_id",
+          "before_chunk_id"
+        ],
+        "title": "BetweenPlacement",
         "type": "object"
       },
       "BlankEditValueProblem": {
@@ -10385,6 +10453,45 @@
         "title": "EnvelopeChoice",
         "type": "object"
       },
+      "EqualPlacementBoundsProblem": {
+        "additionalProperties": true,
+        "description": "A bounded or gap placement named one chunk as both of its bounds.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "urn:blizzard:problem:equal-placement-bounds",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "detail",
+          "instance"
+        ],
+        "title": "EqualPlacementBoundsProblem",
+        "type": "object"
+      },
       "ErrandCountsView": {
         "description": "A cadence's errands counted by state. A later state is a later field.",
         "properties": {
@@ -13485,6 +13592,62 @@
           "forges"
         ],
         "title": "ForgesListView",
+        "type": "object"
+      },
+      "FrontPlacement": {
+        "additionalProperties": false,
+        "description": "Land the chunk at the head of its list.",
+        "properties": {
+          "kind": {
+            "const": "front",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "FrontPlacement",
+        "type": "object"
+      },
+      "GapPlacement": {
+        "additionalProperties": false,
+        "description": "Land the chunk in the gap between two neighbours \u2014 ``after_chunk_id=null`` is the head, ``before_chunk_id=null``\nthe tail. A gap whose edges are no longer neighbours, the moving chunk set aside, is ``409`` and nothing moves.",
+        "properties": {
+          "after_chunk_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Chunk Id"
+          },
+          "before_chunk_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Chunk Id"
+          },
+          "kind": {
+            "const": "gap",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "after_chunk_id",
+          "before_chunk_id"
+        ],
+        "title": "GapPlacement",
         "type": "object"
       },
       "GardenProposalAcceptRequest": {
@@ -19721,6 +19884,130 @@
           "instance"
         ],
         "title": "PinnedGraphMissingProblem",
+        "type": "object"
+      },
+      "PlacementBoundsReversedProblem": {
+        "additionalProperties": true,
+        "description": "A bounded placement's bounds do not rank in the order named in the list as it stands.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "urn:blizzard:problem:placement-bounds-reversed",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "detail",
+          "instance"
+        ],
+        "title": "PlacementBoundsReversedProblem",
+        "type": "object"
+      },
+      "PlacementGapNotAdjacentProblem": {
+        "additionalProperties": true,
+        "description": "A gap placement's edges are no longer neighbours in the list as it stands; nothing moved.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "urn:blizzard:problem:placement-gap-not-adjacent",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "detail",
+          "instance"
+        ],
+        "title": "PlacementGapNotAdjacentProblem",
+        "type": "object"
+      },
+      "PlacementRequest": {
+        "additionalProperties": false,
+        "description": "Single-chunk placement \u2014 ``POST /api/queue/placement`` and ``POST /api/backlog/placement``.\n\n``placement`` names one form by ``kind``; each form carries only its own anchors. Every named chunk must stand in\nthe route's list (``409``); the chunk named as its own anchor is ``422``.",
+        "properties": {
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "placement": {
+            "discriminator": {
+              "mapping": {
+                "after": "#/components/schemas/AfterPlacement",
+                "before": "#/components/schemas/BeforePlacement",
+                "between": "#/components/schemas/BetweenPlacement",
+                "front": "#/components/schemas/FrontPlacement",
+                "gap": "#/components/schemas/GapPlacement"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FrontPlacement"
+              },
+              {
+                "$ref": "#/components/schemas/AfterPlacement"
+              },
+              {
+                "$ref": "#/components/schemas/BeforePlacement"
+              },
+              {
+                "$ref": "#/components/schemas/BetweenPlacement"
+              },
+              {
+                "$ref": "#/components/schemas/GapPlacement"
+              }
+            ],
+            "title": "Placement"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "placement"
+        ],
+        "title": "PlacementRequest",
         "type": "object"
       },
       "PolicyHonour": {
@@ -38873,6 +39160,133 @@
           }
         },
         "summary": "Replace Backlog",
+        "tags": [
+          "queue"
+        ]
+      }
+    },
+    "/api/backlog/placement": {
+      "post": {
+        "description": "Single-chunk placement in the backlog, by the same forms and refusals as the ready queue's, every named chunk\n``not_ready``.",
+        "operationId": "place_in_backlog_api_backlog_placement_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlacementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogPeekResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantCredentialMismatchProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantNotFoundProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TenantRequiredProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlacementBoundsReversedProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlacementGapNotAdjacentProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NotInListProblem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SelfAnchoredMoveProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EqualPlacementBoundsProblem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubStoreUnavailableProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          }
+        },
+        "summary": "Place In Backlog",
         "tags": [
           "queue"
         ]
@@ -61874,6 +62288,133 @@
           }
         },
         "summary": "Replace Queue",
+        "tags": [
+          "queue"
+        ]
+      }
+    },
+    "/api/queue/placement": {
+      "post": {
+        "description": "Single-chunk placement in the ready queue: at the front, after or before an anchor, between two bounds, or in\nthe gap between two neighbours.\n\nEvery named chunk must be ready (``409``). A self-anchor or one chunk named as both bounds is ``422``; bounds that\ndo not rank in the order named, or a gap whose edges are no longer neighbours, are ``409`` and nothing moves.",
+        "operationId": "place_in_queue_api_queue_placement_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlacementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueuePeekResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantCredentialMismatchProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantNotFoundProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TenantRequiredProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlacementBoundsReversedProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlacementGapNotAdjacentProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NotInListProblem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SelfAnchoredMoveProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EqualPlacementBoundsProblem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubStoreUnavailableProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          }
+        },
+        "summary": "Place In Queue",
         "tags": [
           "queue"
         ]

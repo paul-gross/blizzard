@@ -551,3 +551,192 @@ def test_runner_bearer_token_is_rejected_on_get_and_put_queue(tmp_path: Path) ->
     assert hub.client.put("/api/queue", json={"chunk_ids": []}, headers=bearer(token)).status_code == 403
     assert hub.client.get("/api/backlog", headers=bearer(token)).status_code == 403
     assert hub.client.put("/api/backlog", json={"chunk_ids": []}, headers=bearer(token)).status_code == 403
+
+
+# --- POST /api/queue/placement, POST /api/backlog/placement — the five placement forms ---------------------------
+
+_LISTS = [
+    pytest.param("/api/queue", _ingest, _ingest_backlog, id="queue"),
+    pytest.param("/api/backlog", _ingest_backlog, _ingest, id="backlog"),
+]
+
+
+def _place(hub: HubHarness, path: str, chunk_id: str, placement: dict[str, Any]) -> Any:
+    return hub.client.post(f"{path}/placement", json={"chunk_id": chunk_id, "placement": placement})
+
+
+def _order(hub: HubHarness, path: str) -> list[str]:
+    resp = hub.client.get(path)
+    assert resp.status_code == 200, resp.text
+    return _ids(resp.json()["entries"])
+
+
+@pytest.mark.parametrize(("path", "member", "_other"), _LISTS)
+@pytest.mark.parametrize(
+    ("placement", "expected"),
+    [
+        ({"kind": "front"}, "dabc"),
+        ({"kind": "after", "anchor_chunk_id": "a"}, "adbc"),
+        ({"kind": "before", "anchor_chunk_id": "c"}, "abdc"),
+        ({"kind": "between", "after_chunk_id": "a", "before_chunk_id": "c"}, None),
+        ({"kind": "gap", "after_chunk_id": "b", "before_chunk_id": "c"}, "abdc"),
+        ({"kind": "gap", "after_chunk_id": None, "before_chunk_id": "a"}, "dabc"),
+        ({"kind": "gap", "after_chunk_id": "c", "before_chunk_id": None}, "abcd"),
+    ],
+)
+def test_each_placement_form_lands_the_chunk_where_it_names(
+    tmp_path: Path, path: str, member: Any, _other: Any, placement: dict[str, Any], expected: str | None
+) -> None:
+    hub = build_hub(tmp_path)
+    ids = dict(zip("abcd", (member(hub, n) for n in range(4)), strict=True))
+    named = {key: ids[value] if isinstance(value, str) and value in ids else value for key, value in placement.items()}
+    resp = _place(hub, path, ids["d"], named)
+    assert resp.status_code == 200, resp.text
+    order = _ids(resp.json()["entries"])
+    assert order == _order(hub, path)
+    if expected is None:
+        # Strictly between a and c; b keeps its place beside them.
+        assert order.index(ids["a"]) < order.index(ids["d"]) < order.index(ids["c"])
+        assert [i for i in order if i != ids["d"]] == [ids["a"], ids["b"], ids["c"]]
+    else:
+        assert order == [ids[letter] for letter in expected]
+
+
+@pytest.mark.parametrize(("path", "member", "_other"), _LISTS)
+def test_a_placement_onto_its_own_anchor_is_422(tmp_path: Path, path: str, member: Any, _other: Any) -> None:
+    hub = build_hub(tmp_path)
+    a, b = member(hub, 1), member(hub, 2)
+    resp = _place(hub, path, a, {"kind": "between", "after_chunk_id": a, "before_chunk_id": b})
+    assert resp.status_code == 422, resp.text
+    assert resp.json()["type"] == "urn:blizzard:problem:self-anchored-move"
+    assert resp.json()["status"] == 422
+
+
+@pytest.mark.parametrize(("path", "member", "_other"), _LISTS)
+@pytest.mark.parametrize("kind", ["between", "gap"])
+def test_a_placement_naming_one_chunk_as_both_bounds_is_422(
+    tmp_path: Path, path: str, member: Any, _other: Any, kind: str
+) -> None:
+    hub = build_hub(tmp_path)
+    a, b = member(hub, 1), member(hub, 2)
+    before = _order(hub, path)
+    resp = _place(hub, path, b, {"kind": kind, "after_chunk_id": a, "before_chunk_id": a})
+    assert resp.status_code == 422, resp.text
+    body = resp.json()
+    assert body["type"] == "urn:blizzard:problem:equal-placement-bounds"
+    assert body["status"] == 422
+    assert a in body["detail"]
+    assert _order(hub, path) == before
+
+
+@pytest.mark.parametrize(("path", "member", "_other"), _LISTS)
+def test_reversed_bounds_are_409_and_nothing_moves(tmp_path: Path, path: str, member: Any, _other: Any) -> None:
+    hub = build_hub(tmp_path)
+    a, b, c = member(hub, 1), member(hub, 2), member(hub, 3)
+    before = _order(hub, path)
+    resp = _place(hub, path, b, {"kind": "between", "after_chunk_id": c, "before_chunk_id": a})
+    assert resp.status_code == 409, resp.text
+    body = resp.json()
+    assert body["type"] == "urn:blizzard:problem:placement-bounds-reversed"
+    assert body["status"] == 409
+    assert a in body["detail"]
+    assert c in body["detail"]
+    assert _order(hub, path) == before
+
+
+@pytest.mark.parametrize(("path", "member", "_other"), _LISTS)
+@pytest.mark.parametrize(
+    ("after", "before"), [("a", "c"), (None, "b"), ("a", None)], ids=["between-members", "head", "tail"]
+)
+def test_a_gap_whose_edges_are_not_neighbours_is_409_and_nothing_moves(
+    tmp_path: Path, path: str, member: Any, _other: Any, after: str | None, before: str | None
+) -> None:
+    hub = build_hub(tmp_path)
+    ids = dict(zip("abcd", (member(hub, n) for n in range(4)), strict=True))
+    order_before = _order(hub, path)
+    resp = _place(
+        hub,
+        path,
+        ids["d"],
+        {
+            "kind": "gap",
+            "after_chunk_id": ids[after] if after else None,
+            "before_chunk_id": ids[before] if before else None,
+        },
+    )
+    assert resp.status_code == 409, resp.text
+    body = resp.json()
+    assert body["type"] == "urn:blizzard:problem:placement-gap-not-adjacent"
+    assert body["status"] == 409
+    assert _order(hub, path) == order_before
+
+
+@pytest.mark.parametrize(("path", "member", "other"), _LISTS)
+@pytest.mark.parametrize("where", ["chunk", "anchor"])
+def test_a_placement_naming_a_chunk_of_the_other_list_is_409(
+    tmp_path: Path, path: str, member: Any, other: Any, where: str
+) -> None:
+    hub = build_hub(tmp_path)
+    inside, outside = member(hub, 1), other(hub, 2)
+    moving, anchor = (outside, inside) if where == "chunk" else (inside, outside)
+    resp = _place(hub, path, moving, {"kind": "after", "anchor_chunk_id": anchor})
+    assert resp.status_code == 409, resp.text
+    body = resp.json()
+    assert body["type"] == "urn:blizzard:problem:not-in-list"
+    assert outside in body["detail"]
+
+
+@pytest.mark.parametrize(("path", "member", "_other"), _LISTS)
+def test_a_placement_naming_an_unknown_chunk_is_409(tmp_path: Path, path: str, member: Any, _other: Any) -> None:
+    hub = build_hub(tmp_path)
+    a = member(hub, 1)
+    resp = _place(hub, path, a, {"kind": "gap", "after_chunk_id": "ch_missing", "before_chunk_id": None})
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["type"] == "urn:blizzard:problem:not-in-list"
+
+
+@pytest.mark.parametrize(("path", "member", "_other"), _LISTS)
+@pytest.mark.parametrize(
+    "placement",
+    [
+        {"kind": "after"},
+        {"kind": "front", "anchor_chunk_id": "x"},
+        {"kind": "between", "after_chunk_id": "x"},
+        {"kind": "gap", "after_chunk_id": None},
+        {"kind": "sideways"},
+    ],
+    ids=["missing-anchor", "extra-field", "missing-bound", "missing-gap-edge", "unknown-kind"],
+)
+def test_a_malformed_placement_form_is_422(
+    tmp_path: Path, path: str, member: Any, _other: Any, placement: dict[str, Any]
+) -> None:
+    hub = build_hub(tmp_path)
+    a = member(hub, 1)
+    resp = _place(hub, path, a, placement)
+    assert resp.status_code == 422, resp.text
+
+
+@pytest.mark.parametrize("path", ["/api/queue", "/api/backlog"])
+def test_a_placement_request_with_an_unknown_field_is_422(tmp_path: Path, path: str) -> None:
+    hub = build_hub(tmp_path)
+    a = (_ingest if path == "/api/queue" else _ingest_backlog)(hub, 1)
+    resp = hub.client.post(
+        f"{path}/placement", json={"chunk_id": a, "placement": {"kind": "front"}, "after_chunk_id": None}
+    )
+    assert resp.status_code == 422, resp.text
+
+
+@pytest.mark.parametrize(("path", "member", "_other"), _LISTS)
+def test_a_legacy_position_body_still_lands_after_its_anchor_and_ignores_unknown_fields(
+    tmp_path: Path, path: str, member: Any, _other: Any
+) -> None:
+    hub = build_hub(tmp_path)
+    a, b, c = member(hub, 1), member(hub, 2), member(hub, 3)
+    resp = hub.client.post(
+        f"{path}/position", json={"chunk_id": c, "after_chunk_id": a, "placement": {"kind": "front"}}
+    )
+    assert resp.status_code == 200, resp.text
+    assert _ids(resp.json()["entries"]) == [a, c, b]
+    self_anchor = hub.client.post(f"{path}/position", json={"chunk_id": a, "after_chunk_id": a})
+    assert self_anchor.status_code == 422
+    assert self_anchor.json()["detail"] == "after_chunk_id must not equal chunk_id"

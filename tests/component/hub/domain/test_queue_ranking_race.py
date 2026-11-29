@@ -1,5 +1,8 @@
 """A ranking decision lands on the list its own write read (component tier).
 
+A strict-gap placement decides adjacency on the list it locked: a competing write that commits before its unit
+leaves the gap stale, and the placement is refused with nothing written.
+
 Every move, whole-order replace, and list-entering promote or demote decides from the list's
 current positions. A competing ranking write that commits between that read and the write would
 leave the later write stamping a slot computed against an order that no longer exists. Each
@@ -22,6 +25,7 @@ import pytest
 from blizzard.hub.domain.chunk.model import Chunk
 from blizzard.hub.domain.chunk.ports.queue import BACKLOG_RANKING_LOCK
 from blizzard.hub.domain.operations.promote import PromoteService
+from blizzard.hub.domain.operations.queue import QueueService, RankedOrder
 from blizzard.hub.store.internal.chunk_queue_store import ChunkQueueStore
 from tests.support.scaffolding import HubHarness, build_hub, chunk_stores, pointer_token, ranking_unit
 
@@ -218,3 +222,108 @@ def test_a_whole_order_replace_and_a_move_commit_as_some_serial_order(
     assert competitor.finish() == 200
     assert _ready_order(hub, {"a": a, "b": b, "c": c}) in (["b", "c", "a"], ["c", "b", "a"])
     assert not competitor.committed_inside_window, "the competing move committed inside the replace's unit"
+
+
+def _gap(hub: HubHarness, chunk_id: str, after: str | None, before: str | None) -> Any:
+    return hub.client.post(
+        "/api/queue/placement",
+        json={"chunk_id": chunk_id, "placement": {"kind": "gap", "after_chunk_id": after, "before_chunk_id": before}},
+    )
+
+
+def _positions(hub: HubHarness) -> list[tuple[str, int]]:
+    resp = hub.client.get("/api/queue")
+    assert resp.status_code == 200, resp.text
+    return [(entry["chunk_id"], entry["position"]) for entry in resp.json()["entries"]]
+
+
+class _AheadOfThePlacement:
+    """Runs ``request`` once, to commit, after the placement's caller resolved its chunks and before its unit opens —
+    so the view the placement was asked from is stale by the time it decides — and snapshots the queue's positions
+    as the competitor left them."""
+
+    def __init__(self, hub: HubHarness, request: Callable[[], int]) -> None:
+        self._hub = hub
+        self._request = request
+        self._fired = False
+        self.status: int | None = None
+        self.positions: list[tuple[str, int]] | None = None
+
+    def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        original = QueueService.place
+
+        def after_the_competitor(service: QueueService, *args: Any, **kwargs: Any) -> RankedOrder:
+            if not self._fired:
+                self._fired = True
+                self.status = self._request()
+                self.positions = _positions(self._hub)
+            return original(service, *args, **kwargs)
+
+        monkeypatch.setattr(QueueService, "place", after_the_competitor)
+
+
+def _ready_abcd(hub: HubHarness) -> dict[str, str]:
+    names = {name: _ingest_ready(hub, n) for n, name in enumerate("abcd")}
+    assert hub.client.put("/api/queue", json={"chunk_ids": list(names.values())}).status_code == 200
+    return names
+
+
+def _stale_gap_competitors(hub: HubHarness, names: dict[str, str]) -> dict[str, Callable[[], int]]:
+    """Each competing write that makes the gap between ``a`` and ``b`` stale: a reorder into it, a promote into it, and
+    a demote of its edge out of the list."""
+    spare = _ingest_backlog(hub, 9)
+    names["n"] = spare
+    return {
+        "reorder": lambda: _move(hub, "/api/queue/position", names["c"], names["a"]),
+        "promote": lambda: (
+            hub.client.post(f"/api/chunks/{spare}/promote", json={"after_chunk_id": names["a"]}).status_code
+        ),
+        "demote": lambda: hub.client.post(f"/api/chunks/{names['b']}/demote", json={}).status_code,
+    }
+
+
+@pytest.mark.parametrize("competing", ["reorder", "promote", "demote"])
+def test_a_gap_made_stale_before_its_unit_is_refused_and_nothing_moves(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, competing: str
+) -> None:
+    """Over ``[a, b, c, d]`` the caller asks for ``d`` in the gap between ``a`` and ``b``; the competing write commits
+    first. The placement decides on the list it locked, finds ``a`` and ``b`` no longer neighbours (or ``b`` gone
+    from the list), refuses with a ``409`` and writes nothing."""
+    hub = build_hub(tmp_path)
+    names = _ready_abcd(hub)
+    competitor = _AheadOfThePlacement(hub, _stale_gap_competitors(hub, names)[competing])
+    competitor.install(monkeypatch)
+
+    placed = _gap(hub, names["d"], names["a"], names["b"])
+
+    assert competitor.status == (200 if competing == "reorder" else 202)
+    assert placed.status_code == 409, placed.text
+    refusal = "not-in-list" if competing == "demote" else "placement-gap-not-adjacent"
+    assert placed.json()["type"] == f"urn:blizzard:problem:{refusal}"
+    assert placed.json()["status"] == 409
+    assert _positions(hub) == competitor.positions, "the refused placement wrote"
+
+
+@pytest.mark.parametrize("competing", ["reorder", "promote", "demote"])
+def test_a_competitor_waits_out_a_gap_placements_unit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, competing: str
+) -> None:
+    """Over ``[a, b, c, d]``, ``d`` placed in the gap between ``a`` and ``b`` is held at its write while each competing
+    write runs. The competitor cannot commit inside the placement's unit, so the placement lands on the order it
+    decided from and the competitor applies after it."""
+    hub = build_hub(tmp_path)
+    names = _ready_abcd(hub)
+    competitor = _Competitor(_stale_gap_competitors(hub, names)[competing])
+    competitor.hold(monkeypatch)
+    placed = _gap(hub, names["d"], names["a"], names["b"])
+
+    assert placed.status_code == 200, placed.text
+    assert _ids_of(placed.json()) == [names[n] for n in "adbc"]
+    assert competitor.finish() == (200 if competing == "reorder" else 202)
+    assert not competitor.committed_inside_window, "the competing write committed inside the placement's unit"
+    expected = {"reorder": "acdb", "promote": "andbc", "demote": "adc"}[competing]
+    assert _ready_order(hub, names) == list(expected)
+
+
+def _ids_of(body: dict[str, Any]) -> list[str]:
+    return [entry["chunk_id"] for entry in body["entries"]]
