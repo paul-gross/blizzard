@@ -1,12 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { BoardHeader, FlagStore, KitErrorLine } from 'fleet/shell';
+import {
+  BoardHeader,
+  browserConnection,
+  browserConnectionLabel,
+  FlagStore,
+  KitErrorLine,
+  primaryReadState,
+} from 'fleet/shell';
 import { type StatCell } from 'fleet/runner-shell';
 import { PanelFilters } from '../../core/panel-filters';
 import { injectHostEnvironmentDomainsQuery, injectHostRunnerDomainsQuery } from '../../core/host.query';
 import { LocalIdentity } from '../../core/identity/app-identity';
 import { RunnerLogout } from '../../core/identity/runner-logout';
 import { RunnerLiveUpdates } from '../../core/live/runner-live-updates';
-import { headerConnectionLabel, headerStatCells } from './app-header.model';
+import { headerStatCells } from './app-header.model';
 import { AppProfileMenu } from './app-profile-menu';
 
 /**
@@ -58,22 +65,19 @@ export class AppHeader {
   /** The shell's one logout owner; the failure of the menu's `Log out` surfaces in this header's own alert. */
   protected readonly logout = inject(RunnerLogout);
 
-  /** The header's connection cell — folds in the live stream's own state,
-   * mirroring the hub app root's own `connection` computed
-   * (`../../hub/src/app/shell/app.ts`): `reconnecting…` while `SseService` is retrying a
-   * drop, `degraded` once the stream's `401` channel has exhausted its bounded
-   * re-arm and settled dead rather than merely
-   * blipping through one — no dashboard read ever surfaces that on its own, since
-   * every other `401` degrades in its own region and the host read itself can
-   * still be `ok`. Falls through to the host's runner read's own state — `ok` once it
-   * resolves, `offline` on a failed read, `connecting…` for the pending gap before
-    * the first read settles — otherwise. */
+  /** The header's connection cell: the browser's connection to this host, judged from the live stream and the host's
+   * runner read. A refused stream shows here alone — no read surfaces it on its own. */
   protected readonly connection = computed<string>(() =>
-    headerConnectionLabel(
-      this.liveUpdates.status(),
-      this.liveUpdates.authFailed(),
-      this.runnersQuery.isPending(),
-      this.runnersQuery.isError(),
+    browserConnectionLabel(
+      browserConnection(
+        this.liveUpdates.status(),
+        this.liveUpdates.authFailed(),
+        primaryReadState(
+          this.runnersQuery.isPending(),
+          this.runnersQuery.isError(),
+          this.runnersQuery.errorUpdateCount(),
+        ),
+      ),
     ),
   );
 

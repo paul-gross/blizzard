@@ -4,28 +4,12 @@ import { hostEnvironment, workspaceEnvironments } from '../../core/host-environm
 import type { WorkspaceEnvironments } from '../../core/host-environment.domain';
 import { hostRunner } from '../../core/host-runner.builders';
 import type { HostRunner } from '../../core/host-runner.domain';
-import { headerConnectionLabel, headerStatCells } from './app-header.model';
+import { headerStatCells } from './app-header.model';
 
 /** One host runner, served whenever it has an id, with no pause. */
 function runner(fields: Pick<HostRunner, 'runner_id' | 'name' | 'state' | 'agents_in_use' | 'max_agents'>): HostRunner {
   return hostRunner({ ...fields, served: fields.runner_id !== null });
 }
-
-describe('headerConnectionLabel', () => {
-  it('reads a reconnecting stream first, whatever else holds', () => {
-    expect(headerConnectionLabel('reconnecting', true, true, true)).toBe('reconnecting…');
-  });
-
-  it('reads a settled stream auth failure as degraded, over the host read', () => {
-    expect(headerConnectionLabel('closed', true, true, true)).toBe('degraded');
-  });
-
-  it("falls through to the host read's own state", () => {
-    expect(headerConnectionLabel('open', false, true, false)).toBe('connecting…');
-    expect(headerConnectionLabel('open', false, false, true)).toBe('offline');
-    expect(headerConnectionLabel('open', false, false, false)).toBe('ok');
-  });
-});
 
 describe('headerStatCells', () => {
   it('withholds every cell while either of the host’s reads is pending', () => {

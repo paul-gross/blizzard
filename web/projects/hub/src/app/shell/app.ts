@@ -15,10 +15,12 @@ import { filter, map } from 'rxjs';
 import {
   AppShell,
   BoardHeader,
+  browserConnection,
   FlagStore,
   KitButton,
   ViewportService,
   injectNowSignal,
+  primaryReadState,
   KitErrorLine,
   KitTab,
   KitTabStrip,
@@ -350,16 +352,24 @@ export class App {
     this.lens.dismissNotice();
   }
 
-  /** Header status: the live stream's connection state, falling back to the health read. */
+  /** The one verdict on the browser's connection — the live stream and the health read — behind both the desktop
+   * "Hub" cell and the mobile live dot. */
+  private readonly connectionVerdict = computed(() =>
+    browserConnection(
+      this.live.status(),
+      this.live.authFailed(),
+      primaryReadState(this.health.isPending(), this.health.isError(), this.health.errorUpdateCount()),
+    ),
+  );
+
+  /** Header status: {@link connectionVerdict} as the "Hub" cell renders it. */
   protected readonly connection = computed(() =>
-    connectionLabel(this.live.status(), this.health.isPending(), this.health.isError(), this.health.data()?.['status']),
+    connectionLabel(this.connectionVerdict(), this.health.data()?.['status']),
   );
 
   /** The live fleet chunk list; empty until the first read resolves. */
   protected readonly counts = computed(() => this.countsQuery.data() ?? null);
 
-  /** Whether the SSE spine is currently connected — {@link MobileTitlebar}'s
-   * live dot, the same `open` check the glance board's own vitals strip uses
-   * (`board/glance/glance-board.ts`). */
-  protected readonly streamLive = computed(() => this.live.status() === 'open');
+  /** {@link MobileTitlebar}'s live dot: lit only while {@link connectionVerdict} is `ok`. */
+  protected readonly streamLive = computed(() => this.connectionVerdict() === 'ok');
 }

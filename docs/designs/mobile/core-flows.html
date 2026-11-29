@@ -479,7 +479,7 @@
         <h3>Flow decisions</h3>
         <p>Ordered by attention, not by entity: <span style="color:var(--red)">needs&nbsp;you</span> first (open asks + <code>needs_human</code> chunks folded into one list), then what's in motion, then the comfort numbers. The vitals strip answers "am I needed?" before a single scroll.</p>
         <p>Zero taps required for the answer to be <em>no</em> — the whole point of the restaurant check. Every row is still a tap-through to the ask flow or the run story.</p>
-        <p>The live dot is the SSE spine's health; on <code>visibilitychange</code> the stream reconnects and catches up before re-rendering, so a backgrounded tab can never show stale rows as fresh.</p>
+        <p>The live dot is lit only while the SSE stream is open and the health read succeeds; on <code>visibilitychange</code> the stream reconnects and catches up before re-rendering, so a backgrounded tab can never show stale rows as fresh.</p>
         <p class="reuse">Reuses <b>chunks.query</b> (<code>ChunkSummary</code>), <b>questions.query</b>, <b>health</b>, <b>fleet-spend</b>, <b>cost-format</b>, status vocabulary from <b>chunk-lanes</b>. New: attention-sort, vitals strip, mobile board shell.</p>
       </div>
     </div>

@@ -2,6 +2,7 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
+import { type SseStatus } from 'fleet/sse';
 import { stubError, stubRunnerClient } from 'fleet/testing';
 import { RunnerLogout } from '../../core/identity/runner-logout';
 import { RunnerLiveUpdates } from '../../core/live/runner-live-updates';
@@ -44,7 +45,7 @@ function headerRoutes(overrides: RunnerRoutes = {}): RunnerRoutes {
   };
 }
 
-async function render(degradedConnection = false) {
+async function render(stream?: { status: SseStatus; authFailed: boolean }) {
   await TestBed.configureTestingModule({
     imports: [AppHeader],
     providers: [
@@ -53,11 +54,14 @@ async function render(degradedConnection = false) {
       provideFlags(runnerFlagsRead),
       // The Runner filter narrowing the stat cells reads the router.
       provideRouter([]),
-      // `degraded` is the connection cell's longest string — a real
-      // stand-in, not `RunnerLiveUpdates.start()`'d, since this sweep proves layout,
-      // never the stream itself.
-      ...(degradedConnection
-        ? [{ provide: RunnerLiveUpdates, useValue: { status: signal('closed'), authFailed: signal(true) } }]
+      // A stand-in rather than a started `RunnerLiveUpdates`: this sweep proves layout, never the stream itself.
+      ...(stream
+        ? [
+            {
+              provide: RunnerLiveUpdates,
+              useValue: { status: signal(stream.status), authFailed: signal(stream.authFailed) },
+            },
+          ]
         : []),
     ],
   }).compileComponents();
@@ -140,7 +144,10 @@ describe('runner AppHeader shell sweep (web:shell-sweep)', () => {
     });
   }
 
-  it('keeps the profile menu on-screen and the header overflow-free with the degraded connection cell', async () => {
+  it.each([
+    { label: 'unauthorized', stream: { status: 'closed', authFailed: true } },
+    { label: 'reconnecting…', stream: { status: 'reconnecting', authFailed: false } },
+  ] as const)('keeps the profile menu on-screen and the header overflow-free with the $label connection cell', async ({ label: cell, stream }) => {
     const pageErrors: string[] = [];
     const onError = (e: ErrorEvent) => pageErrors.push(e.message);
     const onRejection = (e: PromiseRejectionEvent) => pageErrors.push(String(e.reason));
@@ -151,10 +158,8 @@ describe('runner AppHeader shell sweep (web:shell-sweep)', () => {
       headerRoutes({ 'GET /api/auth/session': () => ({ auth_enabled: true, username: usernameOfLength(20), superuser: false }) }),
     );
 
-    // `degraded` is longer than every other string the connection cell ever
-    // renders (`ok`/`offline`/`connecting…`/`reconnecting…`) — the shape this
-    // sweep exists to catch is a wider cell pushing the profile menu off-viewport.
-    const fixture = await render(true);
+    // The shape this sweep exists to catch is a wide cell pushing the profile menu off-viewport.
+    const fixture = await render(stream);
     const root = fixture.nativeElement as HTMLElement;
     document.body.appendChild(root);
     await fixture.whenStable();
@@ -164,10 +169,8 @@ describe('runner AppHeader shell sweep (web:shell-sweep)', () => {
         await page.viewport(width, 800);
         await new Promise((resolve) => requestAnimationFrame(resolve));
 
-        const label = `degraded connection, width=${width}`;
-        expect(root.querySelector('[data-testid="conn"]')?.textContent, `${label}: wrong cell text`).toContain(
-          'degraded',
-        );
+        const label = `${cell} connection, width=${width}`;
+        expect(root.querySelector('[data-testid="conn"]')?.textContent, `${label}: wrong cell text`).toContain(cell);
 
         const menu = root.querySelector<HTMLElement>('[data-testid="local-panel-menu"]');
         expect(menu, `${label}: no profile menu trigger in the DOM`).not.toBeNull();
@@ -203,7 +206,8 @@ describe('runner AppHeader shell sweep (web:shell-sweep)', () => {
         'GET /api/flags': () => ({ flags: { alpha: true, beta: false }, overridden: ['alpha', 'beta'] }),
       }),
     );
-    const fixture = await render();
+    // The settled cell: an open stream, so the marker rides beside `ok`.
+    const fixture = await render({ status: 'open', authFailed: false });
     const root = fixture.nativeElement as HTMLElement;
     document.body.appendChild(root);
     await fixture.whenStable();

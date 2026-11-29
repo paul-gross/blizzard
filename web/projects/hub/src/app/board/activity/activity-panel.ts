@@ -37,10 +37,6 @@ export class ActivityPanel {
 
   /** The panel's async state — {@link activityPanelState}. */
   protected readonly state = computed<KitAsyncStateValue>(() =>
-    activityPanelState(
-      this.live.status() === 'closed' && this.live.authFailed(),
-      this.activityQuery,
-      this.rows().length === 0,
-    ),
+    activityPanelState(this.live.authFailed(), this.activityQuery, this.rows().length === 0),
   );
 }

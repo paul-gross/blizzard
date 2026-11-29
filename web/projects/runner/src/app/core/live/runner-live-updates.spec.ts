@@ -313,7 +313,7 @@ describe('RunnerLiveUpdates', () => {
       expect(live.status()).toBe('open');
     });
 
-    it('gives up after STREAM_REARM_MAX_ATTEMPTS, leaving the degraded state standing rather than retrying forever', async () => {
+    it('gives up after STREAM_REARM_MAX_ATTEMPTS, leaving the refused state standing rather than retrying forever', async () => {
       const live = TestBed.runInInjectionContext(() => TestBed.inject(RunnerLiveUpdates));
       live.start();
 
@@ -335,7 +335,7 @@ describe('RunnerLiveUpdates', () => {
       TestBed.flushEffects();
       await vi.advanceTimersByTimeAsync(0);
       // The cap is spent: advancing well past any backoff opens no further attempt,
-      // and the degraded state is left standing for the header to render.
+      // and the refused state is left standing for the header to render.
       await vi.advanceTimersByTimeAsync(60_000);
 
       expect(FakeEventSource.instances).toHaveLength(STREAM_REARM_MAX_ATTEMPTS + 1);

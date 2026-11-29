@@ -1,23 +1,7 @@
 import { type StatCell } from 'fleet/runner-shell';
-import { type SseStatus } from 'fleet/shell';
 
 import type { WorkspaceEnvironments } from '../../core/host-environment.domain';
 import type { HostRunner } from '../../core/host-runner.domain';
-
-/** The header's connection label: the live stream's reconnect first, then its settled auth failure, then the
- * host read's pending and failed states — `ok` otherwise. */
-export function headerConnectionLabel(
-  streamState: SseStatus,
-  authFailed: boolean,
-  hostPending: boolean,
-  hostError: boolean,
-): string {
-  if (streamState === 'reconnecting') return 'reconnecting…';
-  if (authFailed) return 'degraded';
-  if (hostPending) return 'connecting…';
-  if (hostError) return 'offline';
-  return 'ok';
-}
 
 /** The header's live stat cells, across the whole host — environments in use over every workspace's environments,
  * agents in use over every serving runner's `max_agents` — or, with `runnerName` set, across that runner: the

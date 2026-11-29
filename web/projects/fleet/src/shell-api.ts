@@ -7,6 +7,12 @@
 export { AppShell } from './lib/shell/app-shell/app-shell';
 export { BoardHeader } from './lib/shell/board-header/board-header';
 export { EVENT_SOURCE_FACTORY, FetchEventSource, SseService, type EventSourceFactory, type SseStatus } from './lib/sse/sse.service';
+export {
+  type BrowserConnection,
+  browserConnection,
+  browserConnectionLabel,
+  primaryReadState,
+} from './lib/sse/browser-connection.domain';
 export { INVALIDATION_COALESCE_WINDOW_MS, LiveInvalidationSpine } from './lib/sse/live-invalidation-spine';
 export { HUB_EVENT_TYPES, hubEventStreamUrl } from './lib/sse/hub-events';
 export {

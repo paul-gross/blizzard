@@ -93,23 +93,18 @@ describe('selectedTenantName', () => {
 });
 
 describe('connectionLabel', () => {
-  it('reports a reconnecting stream ahead of the health read', () => {
-    expect(connectionLabel('reconnecting', true, true, 'ok')).toBe(
-      'reconnecting…',
-    );
+  it.each([
+    ['refused', 'unauthorized'],
+    ['offline', 'offline'],
+    ['reconnecting', 'reconnecting…'],
+    ['connecting', 'connecting…'],
+  ] as const)('renders a %s verdict as %s, whatever the health read reports', (verdict, label) => {
+    expect(connectionLabel(verdict, 'ok')).toBe(label);
   });
 
-  it('is connecting while the health read is pending', () => {
-    expect(connectionLabel('idle', true, false, undefined)).toBe('connecting…');
-  });
-
-  it('is offline once the health read fails', () => {
-    expect(connectionLabel('closed', false, true, undefined)).toBe('offline');
-  });
-
-  it("reports the health read's own status, defaulting to ok", () => {
-    expect(connectionLabel('open', false, false, 'degraded')).toBe('degraded');
-    expect(connectionLabel('open', false, false, undefined)).toBe('ok');
+  it("reports the health read's own status on ok, defaulting to ok", () => {
+    expect(connectionLabel('ok', 'degraded')).toBe('degraded');
+    expect(connectionLabel('ok', undefined)).toBe('ok');
   });
 });
 
