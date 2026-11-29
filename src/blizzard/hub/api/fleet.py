@@ -1061,7 +1061,6 @@ def submit_completion(
     records: Records,
     graphs: Graphs,
     frames: Frames,
-    decision_reads: DecisionReads,
     events: runners_api.Events,
     fleet: Annotated[FleetRequest, Depends(FleetRequest.of)],
 ) -> ApplyResponse:
@@ -1100,11 +1099,13 @@ def submit_completion(
         key = f"transitions:{result.transition_id}"
     else:
         key = None
-    change.publish(cause=cause, key=key)
+    # The one post-write state: the frame and the gate announcement both read it.
+    state = chunk_events.ChunkFrameState.after_write(frames, chunk, facts, held)
+    change.publish_from(state, cause=cause, key=key)
     if fresh_migration:
         events.publish_queue_changed()  # a fresh migration re-queued the chunk under the target graph
     # A completion landing on a human-judged node opens a graph gate: surface it.
-    chunks_api.OpenDecision(decision_reads, records, events, chunk_id).publish()
+    chunks_api.OpenDecision(events).publish(chunk_id, state.facts, state.chunk)
     return node_steps.apply_response(result.outcome, detail=result.detail, envelope=result.envelope)
 
 
@@ -1117,7 +1118,6 @@ def submit_decision(
     records: Records,
     graphs: Graphs,
     frames: Frames,
-    decision_reads: DecisionReads,
     events: runners_api.Events,
     fleet: Annotated[FleetRequest, Depends(FleetRequest.of)],
 ) -> ApplyResponse:
@@ -1139,9 +1139,9 @@ def submit_decision(
         produces_mode=fleet.produces_mode,
     )
     key = f"decisions:{result.decision_id}" if result.decision_id is not None else None
-    change.publish(cause="decision-submitted", key=key)
+    written = change.publish(cause="decision-submitted", key=key)
     # The runner-config gate parked the chunk on an open decision: surface it.
-    chunks_api.OpenDecision(decision_reads, records, events, chunk_id).publish()
+    chunks_api.OpenDecision(events).publish(chunk_id, written, chunk)
     return node_steps.apply_response(result.outcome, detail=result.detail)
 
 
