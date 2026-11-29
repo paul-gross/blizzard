@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import os
 import signal
 import types
+from collections.abc import Mapping
 from dataclasses import replace
 from functools import partial
 from importlib.resources import files
@@ -14,7 +14,6 @@ import click
 from sqlalchemy import Engine
 
 from blizzard import __version__
-from blizzard.cli.config_inputs import packaged_flag_registry, strict_config
 from blizzard.cli.host_directory import HostDirectory
 from blizzard.cli.runtime import (
     bound_port,
@@ -25,11 +24,13 @@ from blizzard.cli.runtime import (
     run_init,
     run_migrate,
 )
-from blizzard.foundation.clock import IClock, resolve_clock
+from blizzard.foundation.clock import IClock
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.foundation.store.migrations import RevisionMismatchError, StoreBelowFloorError
 from blizzard.hub.app import PLATFORM_TRACING_SHUTDOWN_SECONDS, build_hosted_app
+from blizzard.hub.cli.local_collaborators import HubLocalCollaborators
+from blizzard.hub.cli.local_command import StoreMoveCommand
 from blizzard.hub.composition import build_hub_settings, open_hub_store
 from blizzard.hub.config import ConfigError, HubConfig, bootstrap_document
 from blizzard.hub.config_keys import HUB_REGISTRY
@@ -39,7 +40,13 @@ from blizzard.hub.domain.observability.tracing.attributes import (
     resource_attributes,
 )
 from blizzard.hub.domain.runners.version_window import VersionWindow, VersionWindowError, check_own_floor
-from blizzard.hub.runtime import ensure_current_revision, init_environment, migrate, migration_runner
+from blizzard.hub.runtime import (
+    HubEventLogOpener,
+    ensure_current_revision,
+    init_environment,
+    migrate,
+    migration_runner,
+)
 from blizzard.hub.settings.footing import HubSettingsFooting, setting_keys
 from blizzard.hub.settings.graph import HubSettingsGraph
 from blizzard.hub.store import MIGRATIONS_DIR
@@ -66,10 +73,12 @@ def packaged_version_window() -> VersionWindow:
     return VersionWindow.parse(text, str(source))
 
 
-@click.command()
+@click.command(cls=StoreMoveCommand)
 @click.argument("directory", default=DEFAULT_DIR, envvar=ENV_HUB_DIR)
 @click.option("--allow-external-db", "allow_external_db", is_flag=True, default=False, help=_ALLOW_EXTERNAL_DB_HELP)
-def init(directory: str, allow_external_db: bool) -> None:
+def init(
+    directory: str, allow_external_db: bool, inputs: HubLocalCollaborators, open_event_log: HubEventLogOpener
+) -> None:
     """Scaffold config + data dir + a migrated store under DIRECTORY. Idempotent.
 
     DIRECTORY defaults to $BZ_HUB_DIR, then the cwd."""
@@ -79,15 +88,18 @@ def init(directory: str, allow_external_db: bool) -> None:
         init_environment=partial(
             init_environment,
             allow_external_db=allow_external_db,
-            flag_registry=packaged_flag_registry(),
-            strict=strict_config(),
+            flag_registry=inputs.flag_registry,
+            strict=inputs.strict,
+            clock=inputs.clock,
+            environ=inputs.environ,
+            open_event_log=open_event_log,
         ),
-        migration_runner=migration_runner,
+        migration_runner=partial(migration_runner, clock=inputs.clock),
         config_error=ConfigError,
     )
 
 
-@click.command("migrate")
+@click.command("migrate", cls=StoreMoveCommand)
 @click.option(
     "--dir", "directory", default=DEFAULT_DIR, envvar=ENV_HUB_DIR, help="Hub runtime directory (overrides $BZ_HUB_DIR)."
 )
@@ -95,7 +107,15 @@ def init(directory: str, allow_external_db: bool) -> None:
 @click.option("--head", is_flag=True, help="Print this build's hub migration head without opening a store.")
 @click.option("--knows", metavar="REV", help="Exit successfully if this build holds REV; print nothing.")
 @click.option("--allow-external-db", "allow_external_db", is_flag=True, default=False, help=_ALLOW_EXTERNAL_DB_HELP)
-def migrate_cmd(directory: str, down: str | None, head: bool, knows: str | None, allow_external_db: bool) -> None:
+def migrate_cmd(
+    directory: str,
+    down: str | None,
+    head: bool,
+    knows: str | None,
+    allow_external_db: bool,
+    inputs: HubLocalCollaborators,
+    open_event_log: HubEventLogOpener,
+) -> None:
     """Apply or reverse migrations, or inspect this build's migration tree."""
     run_migrate(
         Path(directory),
@@ -104,7 +124,13 @@ def migrate_cmd(directory: str, down: str | None, head: bool, knows: str | None,
         knows=knows,
         script_location=MIGRATIONS_DIR,
         migrate=partial(
-            migrate, allow_external_db=allow_external_db, flag_registry=packaged_flag_registry(), strict=strict_config()
+            migrate,
+            allow_external_db=allow_external_db,
+            flag_registry=inputs.flag_registry,
+            strict=inputs.strict,
+            clock=inputs.clock,
+            environ=inputs.environ,
+            open_event_log=open_event_log,
         ),
         config_error=ConfigError,
     )
@@ -123,7 +149,9 @@ def migrate_cmd(directory: str, down: str | None, head: bool, knows: str | None,
 @click.option("--port", type=int, default=None, help="Bind port (overrides config).")
 @listening_file_option
 @click.option("--allow-external-db", "allow_external_db", is_flag=True, default=False, help=_ALLOW_EXTERNAL_DB_HELP)
+@click.pass_context
 def host(
+    ctx: click.Context,
     directory: str | None,
     dir_option: str,
     host_: str | None,
@@ -139,9 +167,8 @@ def host(
     with click_exception_on(VersionWindowError):
         window = packaged_version_window()
         check_own_floor(__version__, window)
-    environ = dict(os.environ)
-    flag_registry = packaged_flag_registry()
-    strict = strict_config()
+    carrier = HubLocalCollaborators.serving(ctx)
+    environ, flag_registry, strict = dict(carrier.environ), carrier.flag_registry, carrier.strict
     with click_exception_on(ConfigError):
         document = HubConfig.read_document(Path(directory))
         config = HubConfig.load(
@@ -168,7 +195,7 @@ def host(
         config.db_url,
         document,
     )
-    clock = resolve_clock(environ)
+    clock = carrier.clock
     platform_tracing = build_platform_tracing(
         config.tracing,
         environ,
@@ -183,7 +210,7 @@ def host(
             with click_exception_on(ConfigError, SettingsInvalid):
                 settings.authoring.seed(setting_keys(HUB_REGISTRY), footing.file_view(document))
                 config = footing.resolve(settings.reader.snapshot().entries)
-            _serve(config, window, listening_file, settings, clock, engine, connections, platform_tracing)
+            _serve(config, window, listening_file, settings, clock, engine, connections, platform_tracing, environ)
         finally:
             engine.dispose()
     finally:
@@ -199,6 +226,7 @@ def _serve(
     engine: Engine,
     connections: HubStoreConnections,
     platform_tracing: IPlatformTracing,
+    environ: Mapping[str, str],
 ) -> None:
     # Bound before anything is built, so every derivation of the port sees the one actually bound.
     with bound_tcp(config.host, config.port) as sock:
@@ -212,6 +240,7 @@ def _serve(
                 engine=engine,
                 connections=connections,
                 platform_tracing=platform_tracing,
+                environ=environ,
             )
         try:
             click.echo(f"serving blizzard-hub on {config.host}:{config.port}")

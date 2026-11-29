@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx2
 from sqlalchemy import Engine
@@ -84,6 +84,9 @@ from blizzard.hub.system_artifacts import PACKAGED as SYSTEM_ARTIFACTS_PACKAGED
 from blizzard.hub.system_artifacts import PackagedSystemArtifacts
 from blizzard.hub.tenancy import StoreScope, TenantId, UnknownTenant
 from blizzard.hub.work_sources import wiring as work_sources
+
+if TYPE_CHECKING:
+    from blizzard.cli.command_root import Area
 
 #: The process scope's owner id.
 HUB_OWNER = "hub"
@@ -465,9 +468,14 @@ def build_store_backed(
     egress_boot: EgressBoot | None = None,
     graphs: PackagedGraphs = GRAPHS_PACKAGED,
     system_artifacts: PackagedSystemArtifacts = SYSTEM_ARTIFACTS_PACKAGED,
+    areas: Iterable[Area] = (),
+    values: Iterable[ScopeValue[Any]] = (),
 ) -> HubProcess:
-    """Open the store-backed graph ``registry`` declares over the borrowed ``connections`` and process inputs."""
-    values = store_backed_values(
+    """Open the store-backed graph ``registry`` declares over the borrowed ``connections`` and process inputs. ``areas``
+    join that one graph, borrowing ``values``."""
+    for area in areas:
+        area(registry)
+    scoped = store_backed_values(
         connections,
         clock=clock,
         config=config,
@@ -483,7 +491,8 @@ def build_store_backed(
         graphs=graphs,
         system_artifacts=system_artifacts,
     )
-    return store_backed_process(build_container(registry, HUB_LIFETIMES, owner=HUB_OWNER, values=values))
+    supplied = _scoped([*scoped.items, *values])
+    return store_backed_process(build_container(registry, HUB_LIFETIMES, owner=HUB_OWNER, values=supplied))
 
 
 def store_backed_process(owner: OwnedChild) -> HubProcess:
@@ -581,10 +590,13 @@ def open_store_backed(
     egress_boot: EgressBoot | None = None,
     graphs: PackagedGraphs = GRAPHS_PACKAGED,
     system_artifacts: PackagedSystemArtifacts = SYSTEM_ARTIFACTS_PACKAGED,
+    areas: Iterable[Area] = (),
+    values: Iterable[ScopeValue[Any]] = (),
 ) -> HubProcess:
     """The hub's store-backed process, registered and opened; the settings ports are present only with ``settings``,
     and the version window only with ``versions``. The trace export runs only over a lent ``trace_exporter``, and the
-    fact export only when ``egress_boot`` booted it on; a root that lends neither serves both off."""
+    fact export only when ``egress_boot`` booted it on; a root that lends neither serves both off. ``areas`` and
+    ``values`` join the one graph as :func:`build_store_backed` takes them."""
     return build_store_backed(
         registered(
             store_backed=True,
@@ -608,6 +620,8 @@ def open_store_backed(
         trace_exporter=trace_exporter,
         tracing=tracing,
         egress_boot=egress_boot,
+        areas=areas,
+        values=values,
     )
 
 

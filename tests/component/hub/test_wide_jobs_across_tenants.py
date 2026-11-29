@@ -13,7 +13,7 @@ from typing import get_type_hints
 
 import pytest
 import sqlalchemy as sa
-from click.testing import CliRunner
+from click.testing import CliRunner, Result
 from sqlalchemy import Engine
 
 from blizzard.cli.main import blizzard
@@ -22,10 +22,8 @@ from blizzard.foundation.registry.scopes import Resolver
 from blizzard.foundation.secrets.factories import secret_cipher
 from blizzard.foundation.secrets.sealing import IResealSecretRepository, Reseal, SealedSecret, SecretRotationConflict
 from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub import app as hub_app
 from blizzard.hub.config import ConfigError, HubConfig
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.carry_over import ImportStatus
 from blizzard.hub.domain.config.forge_resolution import ForgeChoice
 from blizzard.hub.domain.config.forges import GITHUB_API_BASE, ForgeFields
 from blizzard.hub.domain.config.secrets import SecretName
@@ -43,7 +41,7 @@ from blizzard.hub.store.internal.config_import_store import ConfigImportStore
 from blizzard.hub.store.internal.secret_store import SecretStore
 from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
 from blizzard.hub.tenancy import StoreScope, TenantId
-from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub
+from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub, run_hub_verb
 from tests.support.scaffolding import (
     OP,
     add_tenant,
@@ -200,11 +198,13 @@ def test_rotation_reseals_every_open_tenant_under_one_new_generation(hub: _Hub) 
     hub.authoring(hub.second).create_secret(SecretName.parse("gh"), "tok-second", OP)
     old = hub.meta()["current"]
 
-    result = hub_app.rotate_secret_keys(hub.config, {})
+    result = run_hub_verb(["secret", "rotate-key", "--dir", str(hub.config.root)], environ={})
 
-    assert result.resealed == 2
-    assert hub.key_ids(hub.first) == hub.key_ids(hub.second) == {result.key_id}
-    assert hub.meta() == {"current": result.key_id, "previous": old}
+    assert result.exit_code == 0, result.output
+    key_id = str(hub.meta()["current"])
+    assert result.output == f"re-sealed 2 secret(s) under key generation {key_id}\n"
+    assert hub.key_ids(hub.first) == hub.key_ids(hub.second) == {key_id}
+    assert hub.meta() == {"current": key_id, "previous": old}
     assert (hub.reveal(hub.first, "gh"), hub.reveal(hub.second, "gh")) == ("tok-first", "tok-second")
 
 
@@ -246,6 +246,11 @@ def test_a_tenant_that_fails_to_reseal_leaves_the_old_key_current_and_a_rerun_mo
     assert (hub.reveal(hub.first, "gh"), hub.reveal(hub.second, "gh")) == ("tok-first", "tok-second")
 
 
+def _import(hub: _Hub, *, tenant: TenantId | None = None) -> Result:
+    named = [] if tenant is None else ["--tenant", tenant]
+    return run_hub_verb(["config", "import-legacy", "--dir", str(hub.config.root), *named], environ=_ENVIRON)
+
+
 def _write_legacy_block(hub: _Hub) -> None:
     hub.config.config_path.write_text(hub.config.config_path.read_text() + _BLOCK)
 
@@ -253,11 +258,12 @@ def _write_legacy_block(hub: _Hub) -> None:
 def test_the_import_refuses_naming_every_tenant_when_the_hub_holds_several_and_none_is_named(hub: _Hub) -> None:
     _write_legacy_block(hub)
 
-    with pytest.raises(ConfigError, match="--tenant") as refused:
-        hub_app.import_legacy_config(hub.config, _ENVIRON)
+    refused = _import(hub)
 
-    assert hub.first in str(refused.value)
-    assert hub.second in str(refused.value)
+    assert refused.exit_code == 1, refused.output
+    assert "--tenant" in refused.output
+    assert hub.first in refused.output
+    assert hub.second in refused.output
     assert not hub.stores(hub.first).get(ConfigImportStore).recorded()
 
 
@@ -279,21 +285,24 @@ def test_the_verb_imports_into_the_tenant_it_names_and_writes_nothing_in_another
     assert second.get(ConfigImportStore).recorded()
     assert first.get(WorkSourceRecordStore).list_all(include_retired=True) == []
     assert first.get(SecretStore).list_all() == []
-    again = hub_app.import_legacy_config(hub.config, _ENVIRON, tenant=hub.first)
-    assert again.status is ImportStatus.ALREADY_IMPORTED  # the import is the hub's, carried into one tenant
+    again = _import(hub, tenant=hub.first)
+    assert again.exit_code == 0, again.output
+    assert "already imported" in again.output  # the import is the hub's, carried into one tenant
     assert first.get(WorkSourceRecordStore).list_all(include_retired=True) == []
 
 
 def test_the_import_refuses_a_tenant_that_is_not_open(hub: _Hub) -> None:
     _write_legacy_block(hub)
 
-    with pytest.raises(ConfigError, match="ten_unknown"):
-        hub_app.import_legacy_config(hub.config, _ENVIRON, tenant=TenantId("ten_unknown"))
+    refused = _import(hub, tenant=TenantId("ten_unknown"))
+
+    assert refused.exit_code == 1, refused.output
+    assert "no open tenant has the id ten_unknown" in refused.output
 
 
 def test_a_hub_whose_import_one_tenant_recorded_refuses_to_start_naming_the_keys_that_remain(hub: _Hub) -> None:
     _write_legacy_block(hub)
-    hub_app.import_legacy_config(hub.config, _ENVIRON, tenant=hub.second)
+    assert _import(hub, tenant=hub.second).exit_code == 0
 
     with pytest.raises(ConfigError, match="was imported, but these keys remain"):
         _build(hub.config)

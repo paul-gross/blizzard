@@ -9,9 +9,9 @@ import pytest
 
 from blizzard.foundation.store.migrations import MigrationRunner
 from blizzard.hub.config import HubConfig
-from blizzard.hub.runtime import migration_runner as hub_migration_runner
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.runtime import migration_runner as runner_migration_runner
+from tests.support.config_inputs import hub_migration_runner
 from tests.support.repo_files import repo_root
 from tests.support.scaffolding import hub_migration_prototype, migrate_to
 

@@ -3,17 +3,17 @@ one-shot import of a file-configured hub."""
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
-from typing import NotRequired, TypedDict, cast
+from typing import TYPE_CHECKING, Any, NotRequired, TypedDict, cast
 
 import click
 from pydantic import TypeAdapter
 
-from blizzard.cli.config_inputs import packaged_flag_registry, strict_config
 from blizzard.cli.refusal import refusal_of
 from blizzard.hub.cli.command import FleetCommand
 from blizzard.hub.cli.context import CliContext, RawBody
+from blizzard.hub.cli.local_collaborators import HubLocalCollaborators
+from blizzard.hub.cli.local_command import LocalCommand, LocalInputs, load_config
 from blizzard.hub.cli.project_option import project_option, project_query
 from blizzard.hub.cli.views import Listing
 from blizzard.hub.documents import accepted_extensions, codec_for_path
@@ -29,6 +29,11 @@ from blizzard.wire.config import (
     ConfigDocumentV3,
 )
 from blizzard.wire.problem_reading import ProblemReading
+
+if TYPE_CHECKING:
+    from blizzard.cli.command_root import Area
+    from blizzard.hub.cli.local_root import GraphShape
+    from blizzard.hub.cli.local_services import ForgePreflight, LegacyImport
 
 _KINDS = click.Choice(
     [
@@ -199,7 +204,54 @@ def config_export(cli: CliContext, fmt: str, version: str) -> None:
     click.echo(codec.encode(document).decode("utf-8"), nl=False)
 
 
-@config_group.command("import-legacy")
+def _import_legacy_preconditions(inputs: HubLocalCollaborators, params: dict[str, Any]) -> LocalInputs:
+    """The hub key's existence checked before anything is built, then the legacy keys read — both before the store."""
+    from blizzard.foundation.registry.interface import port
+    from blizzard.foundation.registry.scopes import supply
+    from blizzard.hub.config import read_legacy_keys
+    from blizzard.hub.domain.config.legacy_keys import LegacyKeys
+    from blizzard.hub.secrets import require_hub_key
+
+    config = load_config(inputs, params.pop("directory"))
+    require_hub_key(inputs.environ, data_dir=config.data_dir)
+    legacy = read_legacy_keys(config.config_path, inputs.environ, strict=config.strict)
+    return LocalInputs(config, (supply(port(LegacyKeys), legacy),))
+
+
+def _import_legacy_graph() -> GraphShape:
+    from blizzard.hub.cli.local_root import StoreBacked, import_tenants
+
+    return StoreBacked(import_tenants)
+
+
+def _import_legacy_areas() -> list[Area]:
+    from blizzard.hub.cli.local_wiring import register_import_legacy
+
+    return [register_import_legacy]
+
+
+def _import_legacy_collaborators() -> dict[str, type[object]]:
+    from blizzard.hub.cli.local_services import LegacyImport
+
+    return {"importer": LegacyImport}
+
+
+def _import_legacy_refusals() -> tuple[type[Exception], ...]:
+    from blizzard.hub.config import ConfigError
+    from blizzard.hub.domain.config.carry_over import LegacyImportRefused
+
+    return (ConfigError, LegacyImportRefused)
+
+
+@config_group.command(
+    "import-legacy",
+    cls=LocalCommand,
+    graph=_import_legacy_graph,
+    areas=_import_legacy_areas,
+    collaborators=_import_legacy_collaborators,
+    prepare=_import_legacy_preconditions,
+    refusals=_import_legacy_refusals,
+)
 @click.option(
     "--dir",
     "directory",
@@ -214,25 +266,16 @@ def config_export(cli: CliContext, fmt: str, version: str) -> None:
     metavar="TENANT_ID",
     help="The tenant to import into, by id; required when the hub holds several.",
 )
-def config_import_legacy(directory: str, tenant: str | None) -> None:
+def config_import_legacy(importer: LegacyImport, tenant: str | None) -> None:
     """Carry this hub's [[work_source]] blocks and BZ_FORGE_* variables into records — offline, on the hub host.
 
     Runs once, in one transaction, against a migrated store and an existing hub key, writing into the hub's
     only tenant or the one --tenant names. A record the tenant already holds is skipped, never overwritten;
     any refusal writes nothing. A second run writes nothing."""
-    from blizzard.hub.app import import_legacy_config
-    from blizzard.hub.config import ConfigError, HubConfig
-    from blizzard.hub.domain.config.carry_over import ImportStatus, LegacyImportRefused
+    from blizzard.hub.domain.config.carry_over import ImportStatus
     from blizzard.hub.tenancy import TenantId
 
-    try:
-        result = import_legacy_config(
-            HubConfig.load(Path(directory), flag_registry=packaged_flag_registry(), strict=strict_config()),
-            os.environ,
-            tenant=TenantId(tenant) if tenant is not None else None,
-        )
-    except (ConfigError, LegacyImportRefused) as exc:
-        raise click.ClickException(str(exc)) from exc
+    result = importer.run(tenant=TenantId(tenant) if tenant is not None else None)
     if result.status is ImportStatus.ALREADY_IMPORTED:
         click.echo("the legacy configuration was already imported; nothing written")
         return
@@ -244,7 +287,48 @@ def config_import_legacy(directory: str, tenant: str | None) -> None:
     click.echo("imported the legacy configuration; remove its keys, then restart the hub")
 
 
-@config_group.command("check-forges")
+def _check_forges_preconditions(inputs: HubLocalCollaborators, params: dict[str, Any]) -> LocalInputs:
+    """A store that is not there refused before anything would create it."""
+    from blizzard.hub.cli.local_services import require_store
+
+    config = load_config(inputs, params.pop("directory"), allow_external_db=params.pop("allow_external_db"))
+    require_store(config)
+    return LocalInputs(config)
+
+
+def _check_forges_graph() -> GraphShape:
+    from blizzard.hub.cli.local_root import SelectedArea
+
+    return SelectedArea()
+
+
+def _check_forges_areas() -> list[Area]:
+    from blizzard.hub.cli.local_wiring import register_check_forges
+
+    return [register_check_forges]
+
+
+def _check_forges_collaborators() -> dict[str, type[object]]:
+    from blizzard.hub.cli.local_services import ForgePreflight
+
+    return {"preflight": ForgePreflight}
+
+
+def _check_forges_refusals() -> tuple[type[Exception], ...]:
+    from blizzard.hub.config import ConfigError
+
+    return (ConfigError,)
+
+
+@config_group.command(
+    "check-forges",
+    cls=LocalCommand,
+    graph=_check_forges_graph,
+    areas=_check_forges_areas,
+    collaborators=_check_forges_collaborators,
+    prepare=_check_forges_preconditions,
+    refusals=_check_forges_refusals,
+)
 @click.option(
     "--dir",
     "directory",
@@ -259,25 +343,12 @@ def config_import_legacy(directory: str, tenant: str | None) -> None:
     default=False,
     help="Proceed even if the config's db_url names a database outside this directory.",
 )
-def config_check_forges(directory: str, allow_external_db: bool) -> None:
+def config_check_forges(preflight: ForgePreflight) -> None:
     """Name every record the forge migration would refuse — offline, read-only, while the hub serves.
 
     Reads the store's address columns directly, so run it from the build you are about to install against the store
     the current hub still serves. Exits 1 when it names any record, so a deploy script can gate on it."""
-    from blizzard.hub.app import check_forges
-    from blizzard.hub.config import ConfigError, HubConfig
-
-    try:
-        check = check_forges(
-            HubConfig.load(
-                Path(directory),
-                allow_external_db=allow_external_db,
-                flag_registry=packaged_flag_registry(),
-                strict=strict_config(),
-            )
-        )
-    except ConfigError as exc:
-        raise click.ClickException(str(exc)) from exc
+    check = preflight.run()
     if check.carried_over:
         click.echo("the store is already carried over to forges; nothing left to carry")
         return

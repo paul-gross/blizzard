@@ -1,11 +1,11 @@
-"""Every hub client verb's command graph validates and keeps its registration rules (``bzh:dependency-injection``).
+"""Every hub verb's command graph validates and keeps its registration rules (``bzh:dependency-injection``).
 
 The walk covers the whole ``hub`` tree. Each rule gate runs over the real registration ``hub status`` builds from and
 over that registration with a planted violation."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 
 import click
 import pytest
@@ -13,13 +13,18 @@ import pytest
 from blizzard.cli import command_root
 from blizzard.foundation.registry.interface import Lifetime, port
 from blizzard.foundation.registry.internal.recording import OWNING, Kind, RecordingRegistry
-from blizzard.foundation.registry.internal.translation import COMMAND_LIFETIMES
+from blizzard.foundation.registry.internal.translation import COMMAND_LIFETIMES, HUB_LIFETIMES
 from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import Resolver, ScopeValues
+from blizzard.hub import process_root
 from blizzard.hub.cli import hub
 from blizzard.hub.cli.command import HubCommand
 from blizzard.hub.cli.context import CliContext
+from blizzard.hub.cli.local_command import LocalCommand, StoreMoveCommand
+from blizzard.hub.cli.local_root import StoreBacked, event_log_graph
+from blizzard.hub.cli.local_services import ForgePreflight
 from blizzard.hub.cli.status import status
+from blizzard.hub.store.errors import HubStoreConnections
 from tests.support.container_guards import (
     alias_identity_violations,
     default_factory_violations,
@@ -148,10 +153,8 @@ def test_the_status_graph_declares_no_legacy_registration() -> None:
     assert legacy_registrations(planted) == ["_LegacyState is a legacy leaf"]
 
 
-#: The hub verbs that run against local state, and so build no client container.
-_LOCAL_VERBS = frozenset(
-    {"init", "migrate", "host", "config import-legacy", "config check-forges", "secret rotate-key"}
-)
+#: The one hub verb that builds no command container: it starts the hosted hub, whose root the app owns.
+_HOSTED_START = "host"
 
 
 def _walk(group: click.Group, prefix: str = "") -> Iterator[tuple[str, click.Command]]:
@@ -167,21 +170,76 @@ def _walk(group: click.Group, prefix: str = "") -> Iterator[tuple[str, click.Com
 
 
 def _outside_the_root(commands: Iterable[tuple[str, click.Command]]) -> list[str]:
-    return sorted(
-        path for path, command in commands if not isinstance(command, HubCommand) and path not in _LOCAL_VERBS
-    )
+    classes = (HubCommand, LocalCommand, StoreMoveCommand)
+    return sorted(path for path, command in commands if not isinstance(command, classes) and path != _HOSTED_START)
 
 
 def _client_verbs() -> list[tuple[str, HubCommand]]:
     return [(path, command) for path, command in _walk(hub) if isinstance(command, HubCommand)]
 
 
-def test_every_hub_command_is_a_client_verb_or_a_named_local_verb() -> None:
+def test_every_hub_command_is_a_client_verb_a_local_verb_or_the_hosted_start() -> None:
     commands = list(_walk(hub))
 
     assert _outside_the_root(commands) == []
-    assert {path for path, _ in commands} >= _LOCAL_VERBS
+    assert _HOSTED_START in {path for path, _ in commands}
     assert _outside_the_root([*commands, ("chunk planted", click.Command("planted"))]) == ["chunk planted"]
+
+
+def _local_graphs() -> dict[str, tuple[RecordingRegistry, list[type[object]]]]:
+    """Each local verb's selected graph and the types its root resolves; ``init`` and ``migrate`` select the one the
+    event log opener declares."""
+    graphs: dict[str, tuple[RecordingRegistry, list[type[object]]]] = {}
+    for path, command in _walk(hub):
+        if isinstance(command, StoreMoveCommand):
+            graph, collaborators = event_log_graph()
+            areas: Sequence[command_root.Area] = ()
+        elif isinstance(command, LocalCommand):
+            graph, collaborators, areas = command.graph(), command.collaborators(), command.areas()
+        else:
+            continue
+        store_backed = isinstance(graph, StoreBacked)
+        registry = process_root.registered(store_backed=True) if store_backed else RecordingRegistry()
+        for area in areas:
+            area(registry)
+        graphs[path] = (registry, list(collaborators.values()))
+    return graphs
+
+
+_LOCAL_CHECKS: list[Check] = [
+    lambda registry: graph_builds(registry, HUB_LIFETIMES, ScopeValues()),
+    duplicate_owners,
+    lambda registry: lifetime_violations(registry, HUB_LIFETIMES),
+    alias_identity_violations,
+    role_key_violations,
+    default_factory_violations,
+    typed_accessor_violations,
+]
+
+
+def test_every_local_verb_selects_a_graph_that_builds_and_registers_what_it_declares() -> None:
+    graphs = _local_graphs()
+
+    assert set(graphs) == {"init", "migrate", "config import-legacy", "config check-forges", "secret rotate-key"}
+    assert {
+        path: problems
+        for path, (registry, _) in graphs.items()
+        if (problems := [problem for check in _LOCAL_CHECKS for problem in check(registry)])
+    } == {}
+    assert {
+        path: missing for path, (registry, wanted) in graphs.items() if (missing := _unregistered(registry, wanted))
+    } == {}
+
+
+def test_check_forges_opens_no_hub_graph_and_a_local_graph_fails_a_planted_violation() -> None:
+    forges, _ = _local_graphs()["config check-forges"]
+    rotation, _ = _local_graphs()["secret rotate-key"]
+
+    assert {entry.key for entry in forges.entries} == {HubStoreConnections, ForgePreflight}
+    rotation.service(_TakesResolver, lifetime=Lifetime.PROCESS)
+    assert typed_accessor_violations(rotation) != []
+    forges.service(_Needs, lifetime=Lifetime.PROCESS)
+    assert _LOCAL_CHECKS[0](forges) != []
 
 
 def _unregistered(registry: RecordingRegistry, collaborators: Iterable[type[object]]) -> list[type[object]]:

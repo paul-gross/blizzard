@@ -6,18 +6,20 @@ container, over the values its invocation borrows from the carrier."""
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 
 from blizzard.cli import command_root
-from blizzard.cli import wiring as shared
 from blizzard.cli.json_output import json_option
 from blizzard.cli.operator_trace import OperatorTrace
 from blizzard.foundation.registry.scopes import ScopeValues, supply
-from blizzard.hub.cli import wiring as hub_client
 from blizzard.hub.cli.collaborators import HubCliCollaborators
 from blizzard.hub.cli.context import DEFAULT_HUB_URL, ENV_HUB_TENANT, ENV_HUB_URL, CliContext
+
+# The client areas load only as a client verb runs, so a local verb beside one loads no client wiring.
+if TYPE_CHECKING:
+    from blizzard.hub.cli import wiring as hub_client
 
 
 class HubCommand(click.Command):
@@ -75,12 +77,18 @@ class HubCommand(click.Command):
 
     def areas(self) -> list[command_root.Area]:
         """The areas this verb's container is built from, in registration order."""
+        from blizzard.cli import wiring as shared
+        from blizzard.hub.cli import wiring as hub_client
+
         areas: list[command_root.Area] = [shared.register, hub_client.register]
         if self._area is not None:
             areas.append(self._area)
         return areas
 
     def invoke(self, ctx: click.Context) -> Any:
+        from blizzard.cli import wiring as shared
+        from blizzard.hub.cli import wiring as hub_client
+
         carrier = HubCliCollaborators.of(ctx)
         values = ScopeValues(
             (
@@ -106,6 +114,8 @@ class FleetCommand(HubCommand):
         return [*params, self.json_option, self.tenant_option, self.hub_url_option]
 
     def options(self, params: dict[str, Any]) -> hub_client.ConnectionOptions:
+        from blizzard.hub.cli import wiring as hub_client
+
         return hub_client.ConnectionOptions(
             hub_url=params.pop("hub_url"), as_json=params.pop("as_json"), tenant=params.pop("tenant")
         )
@@ -119,6 +129,8 @@ class AdminCommand(HubCommand):
         return [*params, self.json_option, self.hub_url_option]
 
     def options(self, params: dict[str, Any]) -> hub_client.ConnectionOptions:
+        from blizzard.hub.cli import wiring as hub_client
+
         return hub_client.ConnectionOptions(hub_url=params.pop("hub_url"), as_json=params.pop("as_json"), tenant=None)
 
 
@@ -129,4 +141,6 @@ class AuthCommand(HubCommand):
         return [self.hub_url_option, *params]
 
     def options(self, params: dict[str, Any]) -> hub_client.ConnectionOptions:
+        from blizzard.hub.cli import wiring as hub_client
+
         return hub_client.ConnectionOptions(hub_url=params.pop("hub_url"), as_json=False, tenant=None)

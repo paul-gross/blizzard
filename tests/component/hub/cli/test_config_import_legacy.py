@@ -4,18 +4,17 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
-from click.testing import CliRunner
+from click.testing import CliRunner, Result
 
 from blizzard.cli.main import blizzard
 from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.app import import_legacy_config
-from blizzard.hub.config import ConfigError, HubConfig
-from blizzard.hub.domain.config.carry_over import ImportStatus, LegacyImportRefused
+from blizzard.hub.config import HubConfig
 from blizzard.hub.secrets import ENV_SECRET_KEY, secret_keys_dir
 from blizzard.hub.store.schema import (
     artifacts,
@@ -29,7 +28,7 @@ from blizzard.hub.store.schema import (
     secrets,
     work_sources,
 )
-from tests.support.config_inputs import init_hub
+from tests.support.config_inputs import init_hub, run_hub_verb
 from tests.support.scaffolding import (
     default_project,
     hub_scoped,
@@ -115,6 +114,22 @@ def hub(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HubConfig:
     return config
 
 
+def _import(config: HubConfig, environ: dict[str, str]) -> Result:
+    return run_hub_verb(["config", "import-legacy", "--dir", str(config.root)], environ=environ)
+
+
+def _imported(config: HubConfig, environ: dict[str, str]) -> Result:
+    result = _import(config, environ)
+    assert result.exit_code == 0, result.output
+    return result
+
+
+def _refused(config: HubConfig, environ: dict[str, str], named: str) -> None:
+    result = _import(config, environ)
+    assert result.exit_code == 1, result.output
+    assert re.search(named, result.output), result.output
+
+
 def _past_the_default_project(query: sa.Select[tuple[object, ...]]) -> sa.Select[tuple[object, ...]]:
     """``query``, leaving out the ``create`` rows of the store's default project, urgency, and settings, which the
     migration wrote."""
@@ -137,9 +152,9 @@ def _rows(config: HubConfig) -> dict[str, list[dict[str, object]]]:
 
 
 def test_the_import_writes_the_expected_records_change_rows_and_one_fact(hub: HubConfig) -> None:
-    result = import_legacy_config(hub, _ENVIRON)
+    result = _imported(hub, _ENVIRON)
 
-    assert result.status is ImportStatus.IMPORTED
+    assert "imported the legacy configuration" in result.output
     rows = _rows(hub)
     assert sorted(str(r["name"]) for r in rows["secrets"]) == ["bz-forge-token", "bz-shared-token"]
     assert all("tok" not in str(r["ciphertext"]) for r in rows["secrets"])
@@ -211,7 +226,7 @@ def test_a_second_run_writes_nothing_and_says_so(hub: HubConfig, monkeypatch: py
 
 
 def test_a_record_the_store_already_holds_is_skipped_and_still_referenced(hub: HubConfig) -> None:
-    import_legacy_config(hub, _ENVIRON)
+    _imported(hub, _ENVIRON)
     engine = create_engine_from_url(hub.db_url)
     try:
         with engine.begin() as conn:
@@ -220,10 +235,11 @@ def test_a_record_the_store_already_holds_is_skipped_and_still_referenced(hub: H
         engine.dispose()
     before = _rows(hub)
 
-    result = import_legacy_config(hub, _ENVIRON)
+    result = _imported(hub, _ENVIRON)
 
-    assert result.status is ImportStatus.IMPORTED
-    assert result.outcomes and not any(outcome.created for outcome in result.outcomes)
+    assert "imported the legacy configuration" in result.output
+    outcomes = [line for line in result.output.splitlines() if line.startswith(("created", "skipped"))]
+    assert outcomes and all(line.startswith("skipped") for line in outcomes)
     after = _rows(hub)
     assert {t: rows for t, rows in after.items() if t != "config_import_facts"} == {
         t: rows for t, rows in before.items() if t != "config_import_facts"
@@ -245,8 +261,7 @@ def test_a_refusal_names_the_variable_and_leaves_the_store_untouched(
 ) -> None:
     before = _rows(hub)
 
-    with pytest.raises(LegacyImportRefused, match=named):
-        import_legacy_config(hub, environ)
+    _refused(hub, environ, named)
 
     assert _rows(hub) == before
 
@@ -260,8 +275,7 @@ def test_a_tenant_holding_several_projects_is_refused_naming_them(hub: HubConfig
         engine.dispose()
     before = _rows(hub)
 
-    with pytest.raises(LegacyImportRefused, match="default, web"):
-        import_legacy_config(hub, _ENVIRON)
+    _refused(hub, _ENVIRON, "default, web")
 
     assert _rows(hub) == before
 
@@ -296,8 +310,7 @@ def test_a_refused_write_rolls_back_every_earlier_write(hub: HubConfig) -> None:
         engine.dispose()
     before = _rows(hub)
 
-    with pytest.raises(LegacyImportRefused, match="retired"):
-        import_legacy_config(hub, _ENVIRON)
+    _refused(hub, _ENVIRON, "retired")
 
     assert _rows(hub) == before
 
@@ -306,9 +319,9 @@ def test_no_legacy_keys_writes_nothing_not_even_a_fact(tmp_path: Path, monkeypat
     monkeypatch.delenv(ENV_SECRET_KEY, raising=False)
     config = init_hub(tmp_path / "fresh")
 
-    result = import_legacy_config(config, {})
+    result = _imported(config, {})
 
-    assert result.status is ImportStatus.NOTHING_TO_IMPORT
+    assert result.output == "no legacy configuration keys present; nothing written\n"
     assert all(not rows for rows in _rows(config).values())
 
 
@@ -318,8 +331,7 @@ def test_a_missing_hub_key_refuses_without_minting_one(hub: HubConfig) -> None:
         path.unlink()
     before = _rows(hub)
 
-    with pytest.raises(ConfigError, match="blizzard hub init"):
-        import_legacy_config(hub, _ENVIRON)
+    _refused(hub, _ENVIRON, "blizzard hub init")
 
     assert list(keys.iterdir()) == []
     assert _rows(hub) == before

@@ -2,8 +2,10 @@
 
 import sqlite3
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import httpx2
 import pytest
@@ -13,18 +15,21 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from blizzard.cli.main import blizzard
-from blizzard.foundation.clock import IClock
+from blizzard.foundation.clock import FixedClock, IClock
 from blizzard.foundation.platform_tracing import handle as tracing_handle
 from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing, IPlatformTracing
 from blizzard.hub import app as hub_app
 from blizzard.hub import composition as hub_composition
+from blizzard.hub.cli import hub as hub_group
+from blizzard.hub.cli import local_collaborators, local_root
 from blizzard.hub.cli import runtime as hub_cli
 from blizzard.hub.config import HubConfig
 from blizzard.hub.delivery.action_loop import ActionLoop
 from blizzard.hub.domain.runners.version_window import VersionWindow
+from blizzard.hub.process_root import HubProcess
 from blizzard.hub.settings.graph import HubSettingsGraph
 from blizzard.hub.store.errors import HubStoreConnections
-from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub
+from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, hub_local_inputs, init_hub
 from tests.support.open_file_guard import inspect
 
 
@@ -263,6 +268,7 @@ def test_cli_failure_before_lifespan_closes_hosted_resources(tmp_path: Path, mon
         engine: Engine,
         connections: HubStoreConnections,
         platform_tracing: IPlatformTracing,
+        environ: Mapping[str, str],
         oauth_http_client: httpx2.Client | None = None,
     ) -> FastAPI:
         app = original_build(
@@ -273,6 +279,7 @@ def test_cli_failure_before_lifespan_closes_hosted_resources(tmp_path: Path, mon
             engine=engine,
             connections=connections,
             platform_tracing=platform_tracing,
+            environ=environ,
             oauth_http_client=oauth_http_client,
         )
         pooled_connections.append(_pooled_connection(engine))
@@ -418,3 +425,121 @@ def test_host_failure_releases_resources_in_order(tmp_path: Path, monkeypatch: p
             assert events == ["user", "stop", "lifespan finished", "dispose", "tracing"]
         else:
             assert events == ["dispose", "tracing"]
+
+
+@pytest.mark.parametrize("fail_startup", [False, True])
+def test_host_builds_and_disposes_each_process_resource_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fail_startup: bool
+) -> None:
+    root = tmp_path / "hub"
+    init_hub(root)
+    built: list[str] = []
+    released: list[str] = []
+    original_open = hub_cli.open_hub_store
+    original_settings = hub_cli.build_hub_settings
+    original_root = hub_app.open_store_backed
+    original_close = HubProcess.close
+
+    class Tracing(DisabledPlatformTracing):
+        def shutdown(self, timeout: float) -> None:
+            released.append("tracing")
+
+    def tracing(*args: object, **kwargs: object) -> Tracing:
+        built.append("tracing")
+        return Tracing()
+
+    def open_store(url: str, platform_tracing: IPlatformTracing) -> tuple[Engine, HubStoreConnections]:
+        built.append("engine")
+        engine, connections = original_open(url, platform_tracing)
+        dispose = engine.dispose
+
+        def disposed() -> None:
+            released.append("engine")
+            dispose()
+
+        monkeypatch.setattr(engine, "dispose", disposed)
+        return engine, connections
+
+    def settings(*args: Any, **kwargs: Any) -> HubSettingsGraph:
+        built.append("settings")
+        return original_settings(*args, **kwargs)
+
+    def hub_root(*args: Any, **kwargs: Any) -> HubProcess:
+        built.append("root")
+        return original_root(*args, **kwargs)
+
+    def close(process: HubProcess) -> None:
+        released.append("root")
+        original_close(process)
+
+    def command_container(*args: object, **kwargs: object) -> None:
+        raise AssertionError("hub host opened a command container beside the hosted root")
+
+    def fail(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("startup failed")
+
+    class Server:
+        def __init__(self, app: FastAPI) -> None:
+            self._app = app
+
+        def run(self, *, sockets: object) -> None:
+            with TestClient(self._app):
+                pass
+
+    def server(app: FastAPI, **kwargs: object) -> Server:
+        return Server(app)
+
+    def ignore_signal(*args: object) -> None:
+        pass
+
+    monkeypatch.setattr(hub_cli, "build_platform_tracing", tracing)
+    monkeypatch.setattr(hub_cli, "open_hub_store", open_store)
+    monkeypatch.setattr(hub_cli, "build_hub_settings", settings)
+    monkeypatch.setattr(hub_app, "open_store_backed", hub_root)
+    monkeypatch.setattr(HubProcess, "close", close)
+    monkeypatch.setattr(local_root, "local_root", command_container)
+    monkeypatch.setattr(hub_cli, "build_early_shutdown_server", server)
+    monkeypatch.setattr(hub_cli.signal, "signal", ignore_signal)
+    if fail_startup:
+        monkeypatch.setattr(hub_app.Sweep, "all", fail)
+
+    result = CliRunner().invoke(blizzard, ["hub", "host", "--dir", str(root), "--port", "0"])
+
+    if fail_startup:
+        assert str(result.exception) == "startup failed"
+    else:
+        assert result.exit_code == 0, repr(result.exception)
+    assert built == ["tracing", "engine", "settings", "root"]
+    assert released == ["root", "engine", "tracing"]
+
+
+def test_host_serves_on_the_carriers_environment_and_clock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / "hub"
+    init_hub(root)
+    clock = FixedClock(datetime(2026, 10, 6, 9, 0, tzinfo=UTC))
+    environ = {"BZ_CARRIED_MARKER": "carried"}
+    lent: list[tuple[IClock, Mapping[str, str]]] = []
+
+    def build(*args: object, clock: IClock, environ: Mapping[str, str], **kwargs: object) -> FastAPI:
+        lent.append((clock, environ))
+        raise RuntimeError("stop at the hosted build")
+
+    monkeypatch.setattr(hub_cli, "build_hosted_app", build)
+    result = CliRunner().invoke(
+        hub_group, ["host", "--dir", str(root), "--port", "0"], obj=hub_local_inputs(environ, clock=clock)
+    )
+
+    assert str(result.exception) == "stop at the hosted build"
+    assert lent == [(clock, environ)]
+
+
+def test_a_host_refused_by_its_config_chooses_no_clock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BLIZZARD_CLOCK", "controlled")
+    monkeypatch.delenv("BLIZZARD_CLOCK_FENCE", raising=False)
+    chosen: list[object] = []
+    monkeypatch.setattr(local_collaborators, "resolve_clock", chosen.append)
+
+    result = CliRunner().invoke(blizzard, ["hub", "host", "--dir", str(tmp_path / "absent")])
+
+    assert result.exit_code == 1, result.output
+    assert chosen == []

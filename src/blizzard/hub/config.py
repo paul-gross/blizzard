@@ -678,9 +678,9 @@ class HubConfig:
         return HubConfig.decode_text(path.read_text(), what=str(path))
 
     @classmethod
-    def scaffold(cls, root: Path) -> HubConfig:
+    def scaffold(cls, root: Path, *, environ: Mapping[str, str] | None = None) -> HubConfig:
         """The default config for a fresh runtime root (used by ``init``)."""
-        env = Env()
+        env = Env() if environ is None else Env(environ)
         return cls(
             root=root,
             db_url=env.text(ENV_DB_URL, cls.default_db_url(root)),

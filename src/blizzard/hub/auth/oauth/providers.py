@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 import httpx2
 
@@ -12,8 +12,8 @@ from blizzard.hub.config import OAuthProviderConfig
 
 
 def configured_providers(
-    providers: Sequence[OAuthProviderConfig], *, http_client: httpx2.Client
+    providers: Sequence[OAuthProviderConfig], *, environ: Mapping[str, str], http_client: httpx2.Client
 ) -> IOAuthProviderRegistry:
     """One provider per configured entry, all sharing ``http_client``. A misconfigured entry fails here, naming the
     provider, so it surfaces at boot rather than at the first login."""
-    return ProviderEntry.registry(providers, http_client=http_client)
+    return ProviderEntry.registry(providers, environ=environ, http_client=http_client)

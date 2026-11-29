@@ -5,20 +5,24 @@ the process list; no verb prints a value."""
 
 from __future__ import annotations
 
-import os
-from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import click
 from pydantic import TypeAdapter
 
-from blizzard.cli.config_inputs import packaged_flag_registry, strict_config
 from blizzard.cli.get_group import GetGroup
 from blizzard.cli.refusal import refusal_of
 from blizzard.hub.cli.command import FleetCommand
 from blizzard.hub.cli.context import CliContext
+from blizzard.hub.cli.local_collaborators import HubLocalCollaborators
+from blizzard.hub.cli.local_command import LocalCommand, LocalInputs, load_config
 from blizzard.hub.cli.views import Listing
 from blizzard.wire.secret import SECRET_ALREADY_EXISTS, SECRET_NOT_FOUND, SecretView
+
+if TYPE_CHECKING:
+    from blizzard.cli.command_root import Area
+    from blizzard.hub.cli.local_root import GraphShape
+    from blizzard.hub.cli.local_services import KeyRotation
 
 _SECRET = TypeAdapter(SecretView)
 _SECRETS = TypeAdapter(list[SecretView])
@@ -80,7 +84,44 @@ def secret_set(cli: CliContext, name: str) -> None:
     cli.show_lines(raw, f"secret {name} set at revision {secret.revision}")
 
 
-@secret_group.command("rotate-key")
+def _rotate_key_preconditions(inputs: HubLocalCollaborators, params: dict[str, Any]) -> LocalInputs:
+    return LocalInputs(load_config(inputs, params.pop("directory")))
+
+
+def _rotate_key_graph() -> GraphShape:
+    from blizzard.hub.cli.local_root import StoreBacked, rotation_tenants
+
+    return StoreBacked(rotation_tenants)
+
+
+def _rotate_key_areas() -> list[Area]:
+    from blizzard.hub.cli.local_wiring import register_rotate_key
+
+    return [register_rotate_key]
+
+
+def _rotate_key_collaborators() -> dict[str, type[object]]:
+    from blizzard.hub.cli.local_services import KeyRotation
+
+    return {"rotation": KeyRotation}
+
+
+def _rotate_key_refusals() -> tuple[type[Exception], ...]:
+    from blizzard.foundation.secrets.sealing import SecretRotationConflict
+    from blizzard.hub.config import ConfigError
+
+    return (ConfigError, SecretRotationConflict)
+
+
+@secret_group.command(
+    "rotate-key",
+    cls=LocalCommand,
+    graph=_rotate_key_graph,
+    areas=_rotate_key_areas,
+    collaborators=_rotate_key_collaborators,
+    prepare=_rotate_key_preconditions,
+    refusals=_rotate_key_refusals,
+)
 @click.option(
     "--dir",
     "directory",
@@ -88,22 +129,13 @@ def secret_set(cli: CliContext, name: str) -> None:
     envvar="BZ_HUB_DIR",
     help="Hub runtime directory (overrides $BZ_HUB_DIR).",
 )
-def secret_rotate_key(directory: str) -> None:
+def secret_rotate_key(rotation: KeyRotation) -> None:
     """Re-seal every open tenant's secrets under the hub's current key — offline, on the hub host.
 
     Directory mode mints a new generation and promotes it once every tenant is re-sealed; env mode
     re-seals under $BZ_HUB_SECRET_KEY, opening older rows through $BZ_HUB_SECRET_KEY_PREVIOUS. A race
     with a replace leaves the old key current and exits non-zero — re-run it."""
-    from blizzard.foundation.secrets.sealing import SecretRotationConflict
-    from blizzard.hub.app import rotate_secret_keys
-    from blizzard.hub.config import ConfigError, HubConfig
-
-    try:
-        result = rotate_secret_keys(
-            HubConfig.load(Path(directory), flag_registry=packaged_flag_registry(), strict=strict_config()), os.environ
-        )
-    except (ConfigError, SecretRotationConflict) as exc:
-        raise click.ClickException(str(exc)) from exc
+    result = rotation.run()
     click.echo(f"re-sealed {result.resealed} secret(s) under key generation {result.key_id}")
 
 

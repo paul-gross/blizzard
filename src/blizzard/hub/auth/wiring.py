@@ -45,6 +45,7 @@ from blizzard.hub.auth.throttle import LiveIpThrottle
 from blizzard.hub.auth.users import IReadUserRepository
 from blizzard.hub.config import AUTH_MODE_OAUTH, HubConfig
 from blizzard.hub.layout import SIGNING_KEYS_PARTS
+from blizzard.hub.scopes.environ import HubEnviron
 from blizzard.hub.store.errors import HubStoreConnections
 from blizzard.hub.tenancy import STORE_UNAVAILABLE, StoreScope
 
@@ -145,10 +146,10 @@ def open_oauth_client(borrowed: BorrowedOAuthClient, instrument: IInstrumentClie
             client.close()
 
 
-def oauth_registry(config: HubConfig, client: httpx2.Client) -> IOAuthProviderRegistry:
+def oauth_registry(config: HubConfig, environ: HubEnviron, client: httpx2.Client) -> IOAuthProviderRegistry:
     """The configured OAuth providers — none outside ``oauth`` auth, where there is no login mechanism to serve."""
     providers = config.auth.oauth_providers if config.auth.mode == AUTH_MODE_OAUTH else ()
-    return configured_providers(providers, http_client=client)
+    return configured_providers(providers, environ=environ.values, http_client=client)
 
 
 def signing_keys(config: HubConfig) -> SigningKeyService | None:

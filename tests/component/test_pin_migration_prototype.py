@@ -13,9 +13,9 @@ import sqlalchemy as sa
 
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.config import HubConfig
-from blizzard.hub.runtime import migration_runner as hub_migration_runner
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.runtime import migration_runner as runner_migration_runner
+from tests.support.config_inputs import hub_migration_runner
 from tests.support.runner_fakes import runner_migration_prototype
 from tests.support.scaffolding import build_hub, checkpoint_sqlite, hub_migration_prototype
 

@@ -1496,6 +1496,7 @@ _COMPOSITION_ROOTS = frozenset(
         _HUB_DIR / "composition.py",
         _HUB_DIR / "process_root.py",
         _HUB_DIR / "cli" / "__init__.py",
+        _HUB_DIR / "cli" / "local_root.py",
         _RUNNER_DIR / "app.py",
         _RUNNER_DIR / "host_root.py",
         _RUNNER_DIR / "loop_wiring.py",
@@ -4027,7 +4028,7 @@ _HUB_STORE_WIRING_ROOTS = (
     "hub/composition.py",
     "hub/process_root.py",
     "hub/cli/runtime.py",
-    "hub/event_log_opener.py",
+    "hub/cli/local_root.py",
     "tools/invariants.py",
 )
 _HUB_CONNECTIONS_TARGET = "blizzard.hub.store.errors.HubStoreConnections"
@@ -4351,7 +4352,7 @@ def test_hub_store_wiring_passes_a_registered_builder_over_borrowed_connections(
             "hub/app.py",
             "from blizzard.foundation.store.engine import create_engine_from_url as open_engine\nopen_engine(url)\n",
         ),
-        ("hub/event_log_opener.py", "import sqlalchemy as sa\nsa.create_engine(url)\n"),
+        ("hub/cli/local_root.py", "import sqlalchemy as sa\nsa.create_engine(url)\n"),
         (
             "tools/invariants.py",
             "from blizzard.foundation.store import engine\nengine.create_engine_from_url(self.hub_db_url)\n",
@@ -4406,7 +4407,7 @@ def test_hub_store_wiring_admits_independent_roots(tmp_path: Path) -> None:
         "e = create_engine_from_url(url)\nconnections = HubStoreConnections(e, errors)\n"
         "def open_hub_store(url): ...\nopen_hub_store(url)\n",
         "hub/cli/runtime.py": "from blizzard.hub.composition import open_hub_store\nopen_hub_store(url)\n",
-        "hub/event_log_opener.py": "from blizzard.hub.composition import open_hub_store\nopen_hub_store(url)\n",
+        "hub/cli/local_root.py": "from blizzard.hub.composition import open_hub_store\nopen_hub_store(url)\n",
         "tools/invariants.py": "from blizzard.foundation.store.engine import create_engine_from_url\n"
         "create_engine_from_url(self.runner_db_url)\n",
     }.items():

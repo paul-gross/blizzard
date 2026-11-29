@@ -2,19 +2,17 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import pytest
 
-from blizzard.hub import app as hub_app
 from blizzard.hub.config import ConfigError, HubConfig
 from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository
 from blizzard.hub.domain.config.work_sources import IReadWorkSourceRepository
 from blizzard.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
 from blizzard.hub.secrets import ENV_SECRET_KEY
 from blizzard.hub.work_sources.source import IWorkSourceRegistry
-from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub, load_hub_config
+from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub, load_hub_config, run_hub_verb
 from tests.support.scaffolding import tenant_adapter_of
 
 _TOKEN_ENV = "BZ_WORK_SOURCE_TOKEN"
@@ -63,7 +61,7 @@ def test_legacy_keys_left_after_an_import_refuse_naming_each_key_and_where(
 ) -> None:
     _start(hub)  # mints the hub key the import requires
     _add_legacy_keys(hub, monkeypatch)
-    hub_app.import_legacy_config(load_hub_config(hub.root), dict(os.environ))
+    assert run_hub_verb(["config", "import-legacy", "--dir", str(hub.root)]).exit_code == 0
 
     with pytest.raises(ConfigError) as refused:
         _start(hub)
@@ -81,7 +79,7 @@ def test_an_imported_hub_with_its_legacy_keys_removed_starts(hub: HubConfig, mon
     _start(hub)
     original = hub.config_path.read_text()
     _add_legacy_keys(hub, monkeypatch)
-    hub_app.import_legacy_config(load_hub_config(hub.root), dict(os.environ))
+    assert run_hub_verb(["config", "import-legacy", "--dir", str(hub.root)]).exit_code == 0
     hub.config_path.write_text(original)
     monkeypatch.delenv(_TOKEN_ENV)
     monkeypatch.delenv("BZ_FORGE_URL")

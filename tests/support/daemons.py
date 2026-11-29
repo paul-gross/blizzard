@@ -9,6 +9,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+from blizzard.foundation.store.migrations import MigrationRunner
 from blizzard.hub import app as hub_app
 from blizzard.hub import runtime as hub_runtime
 from blizzard.runner import app as runner_app
@@ -18,6 +19,7 @@ from tests.support.config_inputs import (
     build_hosted_hub_app,
     export_hub_app,
     export_runner_app,
+    hub_migration_runner,
     init_host,
     init_hub,
     migrate_host,
@@ -37,6 +39,7 @@ class Daemon:
     #: The runtime's ``init_environment`` and ``migrate``, with the suite's config inputs.
     init: Callable[[Path], Any]
     migrate: Callable[..., None]
+    migration_runner: Callable[[Any], MigrationRunner]
 
     def build_hosted_app(self, config: Any) -> Any:
         """The store-wired ``host`` composition root for this daemon.
@@ -55,6 +58,14 @@ class Daemon:
 
 
 DAEMONS = [
-    Daemon("hub", hub_runtime, hub_app, export_hub_app, init_hub, migrate_hub),
-    Daemon("runner", runner_runtime, runner_app, export_runner_app, init_host, migrate_host),
+    Daemon("hub", hub_runtime, hub_app, export_hub_app, init_hub, migrate_hub, hub_migration_runner),
+    Daemon(
+        "runner",
+        runner_runtime,
+        runner_app,
+        export_runner_app,
+        init_host,
+        migrate_host,
+        runner_runtime.migration_runner,
+    ),
 ]

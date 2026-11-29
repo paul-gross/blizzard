@@ -16,12 +16,20 @@ from blizzard.foundation.event_log import EVENT_LOG_SEVERITY, EventLogSeverity, 
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.hub import app as hub_app
-from blizzard.hub import event_log_opener
-from blizzard.hub import runtime as hub_runtime
+from blizzard.hub import process_root
+from blizzard.hub.cli import local_root
 from blizzard.hub.domain.observability.hub_events import HubEvent, HubEventLogService
 from blizzard.hub.secrets import ENV_SECRET_KEY
 from blizzard.hub.store import schema
-from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub, load_hub_config, migrate_hub
+from tests.support.config_inputs import (
+    build_hosted_hub_app,
+    hosted_engine,
+    hub_local_inputs,
+    hub_migration_runner,
+    init_hub,
+    load_hub_config,
+    migrate_hub,
+)
 from tests.support.hub_event_rows import (
     hub_event_detail,
     hub_event_kinds,
@@ -99,7 +107,7 @@ def test_each_hosted_start_records_one_hub_started_naming_the_version_and_revisi
 ) -> None:
     monkeypatch.delenv(ENV_SECRET_KEY, raising=False)
     config = init_hub(tmp_path / "hub")
-    head = hub_runtime.migration_runner(config).script_head()
+    head = hub_migration_runner(config).script_head()
 
     for _ in range(2):
         app = build_hosted_hub_app(load_hub_config(config.root))
@@ -117,7 +125,7 @@ def test_each_hosted_start_records_one_hub_started_naming_the_version_and_revisi
 
 def test_an_init_of_a_fresh_store_records_one_hub_migrated_from_none(tmp_path: Path) -> None:
     config = init_hub(tmp_path)
-    head = hub_runtime.migration_runner(config).script_head()
+    head = hub_migration_runner(config).script_head()
 
     engine = create_engine_from_url(config.db_url)
     try:
@@ -143,7 +151,7 @@ def test_an_init_over_a_store_at_head_and_a_migrate_with_nothing_to_apply_add_no
 
 def test_an_init_over_an_older_store_records_the_revisions_it_moved_between(tmp_path: Path) -> None:
     config = init_hub(tmp_path)
-    runner = hub_runtime.migration_runner(config)
+    runner = hub_migration_runner(config)
     head = runner.script_head()
     runner.downgrade("20261018_1200_project_color")
 
@@ -160,7 +168,7 @@ def test_an_init_over_an_older_store_records_the_revisions_it_moved_between(tmp_
 
 def test_a_migrate_from_an_older_store_records_the_revisions_it_moved_between(tmp_path: Path) -> None:
     config = init_hub(tmp_path)
-    runner = hub_runtime.migration_runner(config)
+    runner = hub_migration_runner(config)
     head = runner.script_head()
     runner.downgrade("20261018_1200_project_color")
 
@@ -177,7 +185,7 @@ def test_a_migrate_from_an_older_store_records_the_revisions_it_moved_between(tm
 
 def test_a_downgrade_records_the_revisions_it_moved_between(tmp_path: Path) -> None:
     config = init_hub(tmp_path)
-    head = hub_runtime.migration_runner(config).script_head()
+    head = hub_migration_runner(config).script_head()
 
     migrate_hub(tmp_path, down="20261018_1200_project_color")
 
@@ -195,7 +203,7 @@ def test_a_downgrade_below_the_hub_log_records_nothing_and_exits_cleanly(tmp_pat
     migrate_hub(tmp_path, down="base")
     migrate_hub(tmp_path, down="base")
 
-    assert hub_runtime.migration_runner(config).current_revision() is None
+    assert hub_migration_runner(config).current_revision() is None
 
 
 def test_a_credential_check_is_a_tenant_event_kind_recorded_at_info() -> None:
@@ -237,13 +245,13 @@ def test_the_opener_closes_its_process_before_disposing_its_engine_when_construc
 ) -> None:
     config = init_hub(tmp_path)
     order: list[str] = []
-    monkeypatch.setattr(event_log_opener, "open_hub_store", _store_of(order))
+    monkeypatch.setattr(local_root, "open_hub_store", _store_of(order))
 
     def open_root(*_args: object, **_kwargs: object) -> _RecordedProcess:
         return _RecordedProcess(order)
 
-    monkeypatch.setattr(event_log_opener, "open_store_backed", open_root)
-    open_event_log = event_log_opener.system_event_log_opener(FixedClock(_T0), {})
+    monkeypatch.setattr(process_root, "open_store_backed", open_root)
+    open_event_log = local_root.event_log_opener(hub_local_inputs({}, clock=FixedClock(_T0)))
 
     with pytest.raises(RuntimeError, match="could not be resolved"), open_event_log(config):
         pass
@@ -260,9 +268,9 @@ def test_the_opener_disposes_its_engine_when_its_root_fails_to_open(
     def refuse(*_args: object, **_kwargs: object) -> object:
         raise RuntimeError("the root could not be opened")
 
-    monkeypatch.setattr(event_log_opener, "open_hub_store", _store_of(order))
-    monkeypatch.setattr(event_log_opener, "open_store_backed", refuse)
-    open_event_log = event_log_opener.system_event_log_opener(FixedClock(_T0), {})
+    monkeypatch.setattr(local_root, "open_hub_store", _store_of(order))
+    monkeypatch.setattr(process_root, "open_store_backed", refuse)
+    open_event_log = local_root.event_log_opener(hub_local_inputs({}, clock=FixedClock(_T0)))
 
     with pytest.raises(RuntimeError, match="could not be opened"), open_event_log(config):
         pass
