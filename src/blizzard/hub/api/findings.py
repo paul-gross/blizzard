@@ -304,7 +304,6 @@ def get_finding(finding_id: str, findings: Findings, projects: Projects) -> Find
 def _exit_verb(
     request: FindingExitRequest,
     findings_repo: IReadFindingRepository,
-    exits: FindingExitService,
     projects: IReadProjectRepository,
     identity: ResolvedIdentity,
     verb: Callable[..., None],
@@ -351,7 +350,7 @@ def resolve_findings(
     finding landed. 404 for an unknown id, 409 for a finding already exited (reopen it
     first), 422 for a blank note or a duplicate id. A hand resolution names
     no garden proposal — that attribution happens only when a delivery lands."""
-    return _exit_verb(request, findings_repo, exits, projects, identity, exits.resolve)
+    return _exit_verb(request, findings_repo, projects, identity, exits.resolve)
 
 
 @router.post("/findings/confirm-gone", response_model=list[FindingView])
@@ -366,7 +365,7 @@ def confirm_gone_findings(
     """Confirm by hand that every finding in `finding_ids` no longer reproduces,
     recording NOTE. 404 for an unknown id, 409 for a finding already exited, 422 for a
     blank note or a duplicate id."""
-    return _exit_verb(request, findings_repo, exits, projects, identity, exits.confirm_gone)
+    return _exit_verb(request, findings_repo, projects, identity, exits.confirm_gone)
 
 
 @router.post("/findings/wont-fix", response_model=list[FindingView])
@@ -381,7 +380,7 @@ def wont_fix_findings(
     """Withdraw every finding in `finding_ids` as won't-fix, recording NOTE: the ground
     hasn't moved, a person has decided it doesn't merit standing regardless. 404 for an
     unknown id, 409 for a finding already exited, 422 for a blank note or a duplicate id."""
-    return _exit_verb(request, findings_repo, exits, projects, identity, exits.wont_fix)
+    return _exit_verb(request, findings_repo, projects, identity, exits.wont_fix)
 
 
 @router.post("/findings/not-a-finding", response_model=list[FindingView])
@@ -395,7 +394,7 @@ def not_a_finding_findings(
 ) -> list[FindingView]:
     """Withdraw every finding in `finding_ids` as not a finding, recording NOTE. 404 for
     an unknown id, 409 for a finding already exited, 422 for a blank note or a duplicate id."""
-    return _exit_verb(request, findings_repo, exits, projects, identity, exits.not_a_finding)
+    return _exit_verb(request, findings_repo, projects, identity, exits.not_a_finding)
 
 
 @router.post("/findings/supersede", response_model=list[FindingView])
@@ -431,4 +430,4 @@ def reopen_findings(
     """Reopen every finding in `finding_ids`, undoing whichever exit or `gone` fact was
     newest, recording NOTE. 404 for an unknown id, 409 for a finding already live, 422 for
     a blank note or a duplicate id."""
-    return _exit_verb(request, findings_repo, exits, projects, identity, exits.reopen)
+    return _exit_verb(request, findings_repo, projects, identity, exits.reopen)

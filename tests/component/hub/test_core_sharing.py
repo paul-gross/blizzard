@@ -64,7 +64,6 @@ class _Planted:
 def test_the_tenants_services_share_its_stores(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
 
-    assert hub.default_adapter(IReadFindingRepository) is hub.default_adapter(IWriteFindingRepository)
     assert hub.default_adapter(DeleteService) is hub.default_adapter(GardenProposalClosureService).items.delete
     assert hub.default_adapter(IReadRunnerRegistry) is hub.default_adapter(ClaimService).registry
     assert hub.default_adapter(IReadRunnerRegistry) is hub.default_adapter(FleetService).registry

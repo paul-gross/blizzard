@@ -30,7 +30,7 @@ from blizzard.hub.work_sources.authorizations import IWorkSourceAuthorization, I
 from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
 from blizzard.hub.work_sources.internal.hub_work_source import HubWorkSource
 from blizzard.hub.work_sources.rate_gate import IWorkSourceRateBudgets, IWorkSourceRateGate
-from blizzard.hub.work_sources.refusal_reader import IWorkSourceRefusalReader
+from blizzard.hub.work_sources.refusal_reader import IWorkSourceRefusalReader, IWorkSourceRefusalReaders
 from blizzard.hub.work_sources.registry import BuiltWorkSource, StoreWorkSourceRegistry
 from blizzard.hub.work_sources.source import IWorkSource, WorkSourceAuthRefused, WorkSourceError
 
@@ -58,7 +58,7 @@ class WorkSourceEntry:
         authorization: IWorkSourceAuthorization | None,
         instrument: Callable[[httpx2.Client], None] | None = None,
         budgets: IWorkSourceRateBudgets | None = None,
-        refusals: Callable[[str], IWorkSourceRefusalReader] | None = None,
+        refusals: IWorkSourceRefusalReaders | None = None,
     ) -> WorkSourceEntry:
         """The entry ``record``'s provider names; with ``budgets``, gated by the budget of the forge it names as the
         authorization's authority — the forge's anonymous budget when it has none; with ``refusals``, reading its
@@ -95,7 +95,7 @@ class WorkSourceEntry:
         authorizations: IWorkSourceAuthorizations,
         budgets: IWorkSourceRateBudgets,
         instrument: Callable[[httpx2.Client], None] | None = None,
-        refusals: Callable[[str], IWorkSourceRefusalReader] | None = None,
+        refusals: IWorkSourceRefusalReaders | None = None,
     ) -> BuiltWorkSource:
         """Build the record's adapter on its forge's addresses, over a client authenticated by the authorization of
         the credential it acts with — :class:`WorkSourceAuthRefused` when the forge refuses the access that
@@ -130,7 +130,7 @@ class WorkSourceEntry:
         edits: WorkItemEditService,
         resolution: GardenProposalDeliveryResolution,
         budgets: IWorkSourceRateBudgets,
-        refusals: Callable[[str], IWorkSourceRefusalReader] | None = None,
+        refusals: IWorkSourceRefusalReaders | None = None,
         close_forge_writes_enabled: bool | Callable[[], bool] = True,
         instrument_client: Callable[[httpx2.Client], None] | None = None,
     ) -> StoreWorkSourceRegistry:

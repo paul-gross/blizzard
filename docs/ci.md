@@ -8,17 +8,17 @@ file is the in-repo operator reference for running it.
 ## The merge gate
 
 [`.github/workflows/gate.yml`](../.github/workflows/gate.yml) is the reusable (`workflow_call`) merge gate, called by
-every trigger workflow: ruff format+check, pyright, the `blizzard:structural-gate` ast-grep scan
-(`contracts/ast-grep/`), pytest (unit + component), compatibility against the supported releases
-(`gate / compatibility against supported releases`, every trigger but a tag — see below), five quick checks sharing one
-job, `gate / spec drift + change notes + flag lifecycle + dprint` — OpenAPI spec drift, contract document drift, the
-change notes under `changes/` (`check` on every trigger and `owed` on pull requests — see below), flag lifecycle
-(PR-only), and the `dprint check` Markdown format (`blizzard:markdown-format`), each a step of its own that still runs
-when an earlier one fails — the Playwright package's static checks (`gate / playwright static`,
-`mise run playwright-check`: `tsc`, eslint with the bans a service spec keeps, and a regenerate-and-diff of the
-committed wire types; no daemon starts), the `web/` frontend checks (eslint, vitest, structural gate, bundle
-composition, story render, generated-client drift), and the Vale prose lint
-(`gate / process-reference and change-history lint`, `styles/Blizzard/ProcessReference.yml`,
+every trigger workflow: ruff format+check, the `blizzard:import-boundaries` Ruff import ban
+(`contracts/import-boundaries/`), pyright, the `blizzard:structural-gate` ast-grep scan (`contracts/ast-grep/`), pytest
+(unit + component), compatibility against the supported releases (`gate / compatibility against supported releases`,
+every trigger but a tag — see below), five quick checks sharing one job,
+`gate / spec drift + change notes + flag lifecycle + dprint` — OpenAPI spec drift, contract document drift, the change
+notes under `changes/` (`check` on every trigger and `owed` on pull requests — see below), flag lifecycle (PR-only), and
+the `dprint check` Markdown format (`blizzard:markdown-format`), each a step of its own that still runs when an earlier
+one fails — the Playwright package's static checks (`gate / playwright static`, `mise run playwright-check`: `tsc`,
+eslint with the bans a service spec keeps, and a regenerate-and-diff of the committed wire types; no daemon starts), the
+`web/` frontend checks (eslint, vitest, structural gate, bundle composition, story render, generated-client drift), and
+the Vale prose lint (`gate / process-reference and change-history lint`, `styles/Blizzard/ProcessReference.yml`,
 `styles/Blizzard/ChangeHistory.yml`, `styles/Blizzard/VariantHolder.yml`, `styles/Blizzard/ShortFormPointer.yml`,
 `styles/Blizzard/RouteClause.yml` and `styles/Blizzard/UiSurface.yml` against `.vale.ini`). The
 `mise run process-ref-lint` command covers Markdown, configured Python and `src/` YAML, and web TypeScript/CSS, then

@@ -1,10 +1,8 @@
 """The forge area's registrations: the process's per-kind credential checks, and each tenant's forge seams.
 
 Budgets and installation tokens are held per tenant beside the adapter cache, so a rebuilt adapter keeps the budget it
-spends and the token its predecessor minted. The work-source family's own ports are bound here onto the same instances:
-its authorizations scoped to work-source use, its rate budgets, and its refusal readers by forge kind. The registry
-instruments each adapter's client through the process's tracing hook. The store-free graph declares each tenant
-registration absent, from the same roster."""
+spends and the token its predecessor minted. The work-source family's own ports bind onto these same instances. The
+store-free graph declares each tenant registration absent, from the same roster."""
 
 from __future__ import annotations
 
