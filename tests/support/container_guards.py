@@ -189,8 +189,9 @@ _DOMAIN_WIRING_REACH = ("blizzard.hub.domain.", "blizzard.foundation.", "blizzar
 def wiring_boundary_violations(source_root: Path, *, roots: frozenset[Path] = PROCESS_ROOTS) -> list[str]:
     """Wiring modules (those importing the registry interface) that reach another area's wiring or an adapter; domain
     wiring reaching beyond the domain, the foundation and the tenancy vocabulary; and runner area wiring, a module named
-    ``wiring`` or ``*_wiring``, reaching beyond the registry interface and its own package, except the process command wiring's clock role. An adapter package's own wiring may import its ``internal/``;
-    the process ``roots`` are exempt."""
+    ``wiring`` or ``*_wiring``, reaching beyond the registry interface and its own package, except the process command
+    wiring's clock role. An adapter package's own wiring may import its ``internal/``; the process ``roots`` are
+    exempt."""
     problems: list[str] = []
     for path in sorted(source_root.rglob("*.py")):
         relative = path.relative_to(source_root)

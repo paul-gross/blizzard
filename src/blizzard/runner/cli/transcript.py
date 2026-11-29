@@ -8,6 +8,7 @@ from http import HTTPStatus
 from typing import Any
 
 import click
+from click.exceptions import NoSuchCommand
 from pydantic import TypeAdapter
 
 from blizzard.cli.get_group import GetGroup
@@ -27,6 +28,15 @@ _LOCAL = "blizzard.runner.cli.transcript_local"
 
 class _TranscriptGroup(LazyGroup, GetGroup):
     """A read-one group whose local verbs load on demand."""
+
+    def resolve_command(
+        self, ctx: click.Context, args: list[str]
+    ) -> tuple[str | None, click.Command | None, list[str]]:
+        try:
+            return super().resolve_command(ctx, args)
+        except NoSuchCommand as exc:
+            # click suggests from the registered commands, which leaves out the lazy ones.
+            raise NoSuchCommand(exc.command_name, possibilities=self.list_commands(ctx), ctx=ctx) from None
 
 
 @click.group(

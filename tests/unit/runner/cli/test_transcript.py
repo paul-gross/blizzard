@@ -6,7 +6,8 @@ from __future__ import annotations
 import json
 
 import httpx2
-from click.testing import Result
+import pytest
+from click.testing import CliRunner, Result
 
 from blizzard.runner.cli import runner as runner_group
 from tests.support.transcript_bodies import content_body, index_body
@@ -70,3 +71,11 @@ def test_get_maps_an_absent_segment_and_an_unavailable_harness() -> None:
     assert "holds no segment sg_1 for chunk ch_1" in absent.output
     assert unavailable.exit_code != 0
     assert "harness opencode is not installed" in unavailable.output
+
+
+@pytest.mark.parametrize(("typed", "meant"), [("reshp", "reship"), ("backfil", "backfill"), ("lis", "list")])
+def test_a_mistyped_verb_is_answered_with_the_one_it_meant(typed: str, meant: str) -> None:
+    result = CliRunner().invoke(runner_group, ["transcript", typed])
+
+    assert result.exit_code == 2, result.output
+    assert f"No such command '{typed}'. Did you mean '{meant}'?" in result.output

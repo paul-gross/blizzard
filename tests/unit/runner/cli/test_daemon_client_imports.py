@@ -24,7 +24,7 @@ _VERBS = [
     ["settings", "set", "key", "1"],
     ["settings", "unset", "key"],
     ["settings", "changes"],
-    ["settings", "apply", __file__ + ".missing"],
+    ["settings", "apply", __file__],  # FILE is read before anything is reached, so it exists
     ["settings", "export"],
     ["traces", "status"],
     ["traces", "replay", "--since", "2026-01-01T00:00:00Z", "--until", "2026-01-02T00:00:00Z"],
@@ -67,13 +67,6 @@ def _adapters(loaded: set[str]) -> set[str]:
     return adapters - set(within(adapters, (_REGISTRY_INTERNAL,)))
 
 
-def _arguments(verb: list[str]) -> list[str]:
-    # ``apply`` reads its FILE before reaching anything, so it needs one that exists.
-    if verb[:2] == ["settings", "apply"]:
-        verb = [*verb[:2], __file__]
-    return ["runner", *verb, *_NOWHERE]
-
-
 def _run(argv: list[str]) -> tuple[list[str], set[str]]:
     """The command graphs a ``blizzard`` invocation built, and the modules it left loaded, in a fresh interpreter."""
     code = """
@@ -98,7 +91,7 @@ print(json.dumps({"builds": builds, "modules": sorted(sys.modules)}))
 
 @pytest.mark.parametrize("verb", _VERBS, ids=lambda verb: " ".join(verb[:2]))
 def test_a_daemon_client_verb_loads_no_daemon_stack_and_no_other_areas_wiring(verb: list[str]) -> None:
-    builds, loaded = _run(_arguments(verb))
+    builds, loaded = _run(["runner", *verb, *_NOWHERE])
 
     assert len(builds) == 1, builds
     assert within(loaded, _FORBIDDEN) == []
