@@ -19,7 +19,12 @@ import {
   stubHubClient,
   workItemEntry,
 } from 'fleet/testing';
-import { BOARD_WORK_ITEMS_RANDOM, injectBoardWorkItemDomainsQuery, injectBoardWorkItemsQuery } from './board-work-items.query';
+import {
+  BOARD_WORK_ITEMS_RANDOM,
+  injectBoardWorkItemDomainsQuery,
+  injectBoardWorkItemsQuery,
+  type WorkItemsChunk,
+} from './board-work-items.query';
 import { hubBoardChunkWorkItemsKey, hubChunkWorkItemsKey } from '../query-keys';
 
 @Component({
@@ -29,8 +34,9 @@ import { hubBoardChunkWorkItemsKey, hubChunkWorkItemsKey } from '../query-keys';
 })
 class TestHost {
   readonly chunkIds = signal<readonly string[]>([]);
-  readonly workItems = injectBoardWorkItemsQuery(() => this.chunkIds());
-  readonly workItemDomains = injectBoardWorkItemDomainsQuery(() => this.chunkIds());
+  readonly chunks = signal<readonly WorkItemsChunk[]>([]);
+  readonly workItems = injectBoardWorkItemsQuery(() => this.chunkIds(), () => this.chunks());
+  readonly workItemDomains = injectBoardWorkItemDomainsQuery(() => this.chunkIds(), () => this.chunks());
 }
 
 const NOW = 10_000_000;
@@ -69,7 +75,13 @@ const bulkAnswer = (
 });
 
 /** A chunk's held record as the board writes it, expiring at `expiresAt`. */
-const record = (chunkId: string, expiresAt: number) => ({ view: titled(chunkId), failure: null, expiresAt });
+const record = (chunkId: string, expiresAt: number) => ({ view: titled(chunkId), failure: null, readAt: NOW - MINUTE, expiresAt, refs: undefined });
+
+/** A chunk pointing at `refs`. */
+const pointing = (chunkId: string, ...refs: string[]): WorkItemsChunk => ({
+  chunk_id: chunkId,
+  work_refs: refs.map((ref) => ({ source: 'hub', ref })),
+});
 
 const refused = (detail: string) => stubError(502, { detail });
 
@@ -266,7 +278,7 @@ describe('injectBoardWorkItemsQuery', () => {
 
     expect(found.get('ch_a')).toEqual({ items: [], failure: 'hub down' });
     expect(found.get('ch_b')?.failure).toBe('hub down');
-    expect(held('ch_a')).toEqual({ view: { items: [] }, failure: 'hub down', expiresAt: NOW + 2 * MINUTE });
+    expect(held('ch_a')).toEqual({ view: { items: [] }, failure: 'hub down', readAt: NOW, expiresAt: NOW + 2 * MINUTE });
     expect(fixture.componentInstance.workItemDomains().get('ch_a')?.failure).toBe('hub down');
   });
 
@@ -365,6 +377,58 @@ describe('injectBoardWorkItemsQuery', () => {
     expect(all.slice(1).every((id) => found.get(id) === before.get(id))).toBe(true);
     expect(fixture.componentInstance.workItemDomains().size).toBe(39);
     expect(stub.requests).toHaveLength(sent);
+  });
+
+  it('reads a held chunk again once it points at other work items, as after a grouping', async () => {
+    stub = stubHubClient({
+      'GET /api/work-items': () => ({ chunks: { ch_a: [entry('1'), ...(fixture.componentInstance.chunks()[0].work_refs!.length > 1 ? [entry('2')] : [])] } }),
+    });
+    mount();
+    fixture.componentInstance.chunks.set([pointing('ch_a', '1')]);
+    await show(['ch_a']);
+    await elapse(MINUTE);
+    expect(stub.requests).toHaveLength(1);
+
+    fixture.componentInstance.chunks.set([pointing('ch_a', '1', '2')]);
+    await flush();
+    await elapse(MINUTE);
+
+    expect(stub.requests).toHaveLength(2);
+    expect(fixture.componentInstance.workItems().get('ch_a')?.items.map((item) => item.ref)).toEqual(['1', '2']);
+
+    await elapse(MINUTE);
+    expect(stub.requests).toHaveLength(2);
+  });
+
+  it("passes over a dock read that does not name the chunk's work items", async () => {
+    stub = answering();
+    mount((client) => client.setQueryData(hubChunkWorkItemsKey('ch_a'), titled('ch_a'), { updatedAt: NOW - MINUTE }));
+    fixture.componentInstance.chunks.set([pointing('ch_a', 'ch_a', 'absorbed')]);
+    await show(['ch_a']);
+
+    expect(requested()).toEqual([['ch_a']]);
+  });
+
+  it("does not bring an older cached batch's answer back over a later read", async () => {
+    let title = 'v1';
+    stub = stubHubClient({
+      'GET /api/work-items': ({ search }) => ({ chunks: Object.fromEntries(idsOf(search).map((id) => [id, [entry(id, title)]])) }),
+    });
+    await readAll(['ch_a', 'ch_b']);
+    title = 'v2';
+    now += 80 * MINUTE;
+    await show(['ch_a']);
+    expect(fixture.componentInstance.workItems().get('ch_a')?.items[0].title).toBe('v2');
+
+    const titles: (string | null | undefined)[] = [];
+    fixture.componentInstance.chunkIds.set(['ch_a', 'ch_b']);
+    for (let i = 0; i < 10; i += 1) {
+      titles.push(fixture.componentInstance.workItems().get('ch_a')?.items[0].title);
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(1);
+    }
+
+    expect(new Set(titles)).toEqual(new Set(['v2']));
   });
 
   it('writes nothing for an aborted read', async () => {

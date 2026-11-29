@@ -27,7 +27,7 @@ const BETA = membership({ tenant_id: 'ten_b', name: 'Beta', permissions: ['fleet
   template: '',
 })
 class TestBoard {
-  readonly workItems = injectBoardWorkItemsQuery(() => ['ch_a']);
+  readonly workItems = injectBoardWorkItemsQuery(() => ['ch_a'], () => []);
 }
 
 describe('TenantContext', () => {

@@ -53,16 +53,19 @@ export function mergeWorkItemBatches<T>(
   return merged;
 }
 
-/** The `requested` chunks' answers: each from `next`, else the one it held in `previous` — so a chunk whose batch
- * the board reshuffled, and which has not answered yet, keeps what it showed. */
-export function carryAnswers<T>(
+/** The `requested` chunks' answers: each the later read of the one in `next` and the one it held in `previous` — so a
+ * chunk whose batch has not answered yet keeps what it showed, and a batch the cache still holds from before never
+ * brings back an older read. */
+export function carryAnswers<T extends { readonly readAt: number }>(
   previous: ReadonlyMap<string, T>,
   next: ReadonlyMap<string, T>,
   requested: readonly string[],
 ): ReadonlyMap<string, T> {
   const carried = new Map<string, T>();
   for (const chunkId of requested) {
-    const answer = next.get(chunkId) ?? previous.get(chunkId);
+    const fresh = next.get(chunkId);
+    const held = previous.get(chunkId);
+    const answer = fresh === undefined || (held !== undefined && held.readAt > fresh.readAt) ? held : fresh;
     if (answer !== undefined) carried.set(chunkId, answer);
   }
   return carried;

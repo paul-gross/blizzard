@@ -40,7 +40,7 @@ export function injectDeliveryData(): DeliveryData {
   const flows = computed(() => flowsQuery.data() ?? []);
   const chunks = computed(() => chunksQuery.data() ?? []);
   const flowFacts = injectFlowFactsQuery(() => flowIds(flows()));
-  const workItems = injectBoardWorkItemDomainsQuery(() => deliveryChunkIds(chunks(), flowFacts().facts));
+  const workItems = injectBoardWorkItemDomainsQuery(() => deliveryChunkIds(chunks(), flowFacts().facts), chunks);
 
   const list = computed(() =>
       deliveryList({

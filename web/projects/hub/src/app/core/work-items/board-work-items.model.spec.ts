@@ -67,10 +67,19 @@ describe('holds', () => {
 });
 
 describe('carryAnswers', () => {
-  it('prefers the new answer, keeps the previous one for a chunk not yet answered, and drops one no longer asked', () => {
-    const previous = new Map([['a', 1], ['b', 2], ['gone', 3]]);
+  const answer = (readAt: number, title = `at ${readAt}`) => ({ readAt, title });
 
-    expect([...carryAnswers(previous, new Map([['a', 10]]), ['a', 'b', 'new'])]).toEqual([['a', 10], ['b', 2]]);
+  it('takes the new answer, keeps the previous one for a chunk not yet answered, and drops one no longer asked', () => {
+    const previous = new Map([['a', answer(1)], ['b', answer(2)], ['gone', answer(3)]]);
+
+    expect([...carryAnswers(previous, new Map([['a', answer(10)]]), ['a', 'b', 'new'])]).toEqual([['a', answer(10)], ['b', answer(2)]]);
+  });
+
+  it('keeps the previous answer over an earlier read, and takes one read at the same instant', () => {
+    const previous = new Map([['a', answer(5)], ['b', answer(5)]]);
+    const next = new Map([['a', answer(1)], ['b', answer(5, 'again')]]);
+
+    expect([...carryAnswers(previous, next, ['a', 'b'])]).toEqual([['a', answer(5)], ['b', answer(5, 'again')]]);
   });
 });
 

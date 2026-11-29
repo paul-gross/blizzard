@@ -100,11 +100,12 @@ placeholder cards and rows. Each batch is one request to the hub's bulk read of 
 
 The board keeps each chunk's titles for about an hour, anywhere from 45 to 75 minutes so that they do not all age out
 together, and reuses them across live updates and reconnects alike. As a chunk's titles age out, the open board re-reads
-them in the background within about a minute, the card keeping what it showed until the new answer lands. A reload or a
-tenant change clears what the board kept. A read that fails shows `Failed to reach the forge` in place of the title,
-with the reason on hover, and is tried again after two minutes. For a GitHub source a batch costs one GraphQL request,
-so loading the board spends the source's rate limit in proportion to the batches on it, and an open board then spends it
-in proportion to the titles ageing out, not to all the items it shows.
+them in the background within about a minute, the card keeping what it showed until the new answer lands. A chunk whose
+work items change, as by grouping, is read again within about a minute. A reload or a tenant change clears what the
+board kept. A read that fails shows `Failed to reach the forge` in place of the title, with the reason on hover, and is
+tried again after two minutes. For a GitHub source a batch costs one GraphQL request, so loading the board spends the
+source's rate limit in proportion to the batches on it, and an open board then spends it in proportion to the titles
+ageing out, not to all the items it shows.
 
 ## Place lines
 
