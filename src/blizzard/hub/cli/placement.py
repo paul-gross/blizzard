@@ -19,14 +19,14 @@ POSITION_DEPRECATION = "Name the place with --front, --after, --before, --betwee
 _FORMS = "POSITION, --front, --after, --before, --between or --gap"
 
 
-class _Placed(Protocol):
+class _RankedListEntry(Protocol):
     chunk_id: str
     position: int
 
 
 class _Order(Protocol):
     @property
-    def entries(self) -> Sequence[_Placed]: ...
+    def entries(self) -> Sequence[_RankedListEntry]: ...
 
 
 def placement_options[F: Callable[..., Any]](func: F) -> F:
