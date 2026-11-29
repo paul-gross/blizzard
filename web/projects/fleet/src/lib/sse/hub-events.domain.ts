@@ -13,7 +13,7 @@ export function hubEventTypeName(type: HubEventType): string {
   return typeof type === 'string' ? type : type.raw;
 }
 
-/** The causes a chunk change is reported under: the whole live vocabulary, wider than the Activity feed's. */
+/** Every known cause of a chunk change. */
 export const HubChunkCauseKind = {
   MINTED: 'minted',
   PROMOTED: 'promoted',
@@ -44,7 +44,7 @@ export type HubChunkCauseKind = typeof HubChunkCauseKind[keyof typeof HubChunkCa
 /** A known cause, or an unforeseen one carrying its raw value. */
 export type HubChunkCause = HubChunkCauseKind | { readonly kind: 'unknown'; readonly raw: string };
 
-/** The kinds a runner change is reported under: the whole live vocabulary, wider than the Activity feed's. */
+/** Every known kind of runner change. */
 export const HubRunnerKind = {
   PAUSED: 'paused',
   RESUMED: 'resumed',
@@ -61,9 +61,9 @@ export const HubRunnerKind = {
 export type HubRunnerKind = typeof HubRunnerKind[keyof typeof HubRunnerKind];
 
 /** A known runner change kind, or an unforeseen one carrying its raw value. */
-export type HubRunnerChange = HubRunnerKind | { readonly kind: 'unknown'; readonly raw: string };
+export type HubRunnerChangeKind = HubRunnerKind | { readonly kind: 'unknown'; readonly raw: string };
 
-/** Facts used by live invalidation and Activity. */
+/** One event's payload; a field is absent where its source did not send it. */
 export interface HubEventData {
   /** Original payload of an unfamiliar frame, retained for diagnostics. */
   readonly raw?: unknown;
@@ -87,7 +87,7 @@ export interface HubEventData {
   readonly transition_to?: string | null;
   readonly cause?: HubChunkCause | null;
   /** A runner-changed fact's kind. */
-  readonly runner_kind?: HubRunnerChange | null;
+  readonly runner_kind?: HubRunnerChangeKind | null;
   /** The open `kind` of other facts; never set on a runner-changed one. */
   readonly kind?: string | null;
   readonly by?: string | null;

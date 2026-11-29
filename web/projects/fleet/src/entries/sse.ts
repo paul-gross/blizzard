@@ -7,11 +7,11 @@ export {
   type HubEventData,
   HubEventKind,
   HubRunnerKind,
-  type HubRunnerChange,
+  type HubRunnerChangeKind,
   type HubEventType,
   hubEventTypeName,
 } from '../lib/sse/hub-events.domain';
-export { HUB_EVENT_TYPES, translateChunkCause, translateHubEvent, translateRunnerKind } from '../lib/sse/hub-events.translate';
+export { HUB_EVENT_TYPES, translateCauseAndKind, translateChunkCause, translateHubEvent, translateRunnerKind } from '../lib/sse/hub-events.translate';
 export { HUB_EVENT_STREAM_URL, hubEventStreamUrl } from '../lib/sse/hub-events';
 export { INVALIDATION_COALESCE_WINDOW_MS, LiveInvalidationSpine } from '../lib/sse/live-invalidation-spine';
 export { RUNNER_EVENT_STREAM_URL } from '../lib/sse/runner-events';

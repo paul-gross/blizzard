@@ -1,6 +1,6 @@
 import { asyncState, type AsyncStateQuery, compactRef, formatClockTime, runnerDisplayName } from 'fleet/core';
 import { type KitAsyncStateValue } from 'fleet/kit';
-import { HubChunkCauseKind, HubEventKind, HubRunnerKind, hubEventTypeName, type ActivityFact, type HubRunnerChange } from 'fleet/shell';
+import { HubChunkCauseKind, HubEventKind, HubRunnerKind, hubEventTypeName, type ActivityFact, type HubRunnerChangeKind } from 'fleet/shell';
 import { type ActivityRow } from './activity-view';
 import { summarizeChunkChange } from './chunk-change-summary';
 import { type LoggedEvent } from '../../core/live/hub-live-updates';
@@ -21,7 +21,7 @@ const RUNNER_CHANGE_VERB: Readonly<Record<HubRunnerKind, string>> = {
 };
 
 /** A runner change's verb: an unknown kind reads raw, an absent one as `changed`. */
-function runnerChangeVerb(kind: HubRunnerChange | null | undefined): string {
+function runnerChangeVerb(kind: HubRunnerChangeKind | null | undefined): string {
   if (typeof kind === 'string') return RUNNER_CHANGE_VERB[kind];
   return kind?.raw || 'changed';
 }

@@ -11,9 +11,9 @@ export { INVALIDATION_COALESCE_WINDOW_MS, LiveInvalidationSpine } from './lib/ss
 export { HUB_EVENT_TYPES, hubEventStreamUrl } from './lib/sse/hub-events';
 export {
   HubChunkCauseKind, HubEventKind, HubRunnerKind, hubEventTypeName,
-  type ActivityFact, type HubChunkCause, type HubEventData, type HubEventType, type HubRunnerChange,
+  type ActivityFact, type HubChunkCause, type HubEventData, type HubEventType, type HubRunnerChangeKind,
 } from './lib/sse/hub-events.domain';
-export { translateChunkCause, translateHubEvent, translateRunnerKind } from './lib/sse/hub-events.translate';
+export { translateCauseAndKind, translateChunkCause, translateHubEvent, translateRunnerKind } from './lib/sse/hub-events.translate';
 export { ActivityChunkChangeCause, ActivityRunnerChangeKind } from './lib/api/hub/types.gen';
 export { openLookup } from './lib/core/open-lookup';
 export { chunkDetailKey, chunkWorkItemsKey } from './lib/core/query-keys';
