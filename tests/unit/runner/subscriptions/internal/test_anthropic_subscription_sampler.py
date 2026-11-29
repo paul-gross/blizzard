@@ -22,10 +22,22 @@ from blizzard.runner.subscriptions.internal.anthropic_subscription_sampler impor
 from blizzard.runner.subscriptions.subscription_sampler import ExternalSubscriptionUsageSnapshot, SampleMiss
 
 _NOW = datetime(2026, 8, 1, 12, 0, 0, tzinfo=UTC)
+_ORGANIZATION = "org-5d2f0a17"
+_ACCOUNT = "acct-91be4c03"
 
 
-def _credentials_text(*, access_token: str | None = "tok-live", expires_at_ms: float | None) -> str:
+def _credentials_text(
+    *,
+    access_token: str | None = "tok-live",
+    expires_at_ms: float | None,
+    organization: str | None = _ORGANIZATION,
+    account: str | None = _ACCOUNT,
+) -> str:
     oauth: dict[str, object] = {}
+    if organization is not None:
+        oauth["organizationUuid"] = organization
+    if account is not None:
+        oauth["accountUuid"] = account
     if access_token is not None:
         oauth["accessToken"] = access_token
     if expires_at_ms is not None:
@@ -33,8 +45,19 @@ def _credentials_text(*, access_token: str | None = "tok-live", expires_at_ms: f
     return json.dumps({"claudeAiOauth": oauth})
 
 
-def _write_credentials(path: Path, *, access_token: str | None = "tok-live", expires_at_ms: float | None) -> Path:
-    path.write_text(_credentials_text(access_token=access_token, expires_at_ms=expires_at_ms))
+def _write_credentials(
+    path: Path,
+    *,
+    access_token: str | None = "tok-live",
+    expires_at_ms: float | None,
+    organization: str | None = _ORGANIZATION,
+    account: str | None = _ACCOUNT,
+) -> Path:
+    path.write_text(
+        _credentials_text(
+            access_token=access_token, expires_at_ms=expires_at_ms, organization=organization, account=account
+        )
+    )
     return path
 
 
@@ -435,3 +458,63 @@ def test_zero_parseable_windows_returns_response_unparseable_and_warns_once(
     assert isinstance(result, SampleMiss)
     assert result.reason == SampleMissReason.RESPONSE_UNPARSEABLE
     assert len([entry for entry in logs if entry["log_level"] == "warning"]) == 1
+
+
+# Account fingerprint.
+
+
+def _ok_body(request: httpx2.Request) -> httpx2.Response:
+    return httpx2.Response(200, json={"five_hour": {"utilization": 10.0, "resets_at": _NOW.timestamp() + 3600}})
+
+
+def _sampled(path: Path, clock: FixedClock) -> ExternalSubscriptionUsageSnapshot:
+    result = _sampler(path, _ok_body, clock=clock).sample()
+    assert isinstance(result, ExternalSubscriptionUsageSnapshot)
+    return result
+
+
+def test_two_credential_files_for_one_account_share_a_fingerprint(tmp_path: Path) -> None:
+    clock = FixedClock(_NOW)
+    one = _write_credentials(tmp_path / "a.json", access_token="tok-a", expires_at_ms=_future_expiry_ms(clock))
+    other = _write_credentials(tmp_path / "b.json", access_token="tok-b", expires_at_ms=_future_expiry_ms(clock, 3))
+    first = _sampled(one, clock).fingerprint
+    assert first is not None
+    assert first == _sampled(other, clock).fingerprint
+
+
+def test_different_accounts_have_different_fingerprints(tmp_path: Path) -> None:
+    clock = FixedClock(_NOW)
+    one = _write_credentials(tmp_path / "a.json", expires_at_ms=_future_expiry_ms(clock))
+    other = _write_credentials(tmp_path / "b.json", expires_at_ms=_future_expiry_ms(clock), account="acct-other")
+    assert _sampled(one, clock).fingerprint != _sampled(other, clock).fingerprint
+
+
+@pytest.mark.parametrize("missing", ["organization", "account"])
+def test_a_credential_without_its_identity_samples_with_no_fingerprint_and_logs_nothing(
+    tmp_path: Path, missing: str
+) -> None:
+    clock = FixedClock(_NOW)
+    creds = _write_credentials(
+        tmp_path / "c.json",
+        expires_at_ms=_future_expiry_ms(clock),
+        organization=None if missing == "organization" else _ORGANIZATION,
+        account=None if missing == "account" else _ACCOUNT,
+    )
+    with capture_logs() as logs:
+        result = _sampled(creds, clock)
+    assert result.fingerprint is None
+    assert result.windows
+    assert logs == []
+
+
+def test_the_raw_identity_never_reaches_a_log_line(tmp_path: Path) -> None:
+    clock = FixedClock(_NOW)
+    creds = _write_credentials(tmp_path / "c.json", expires_at_ms=_future_expiry_ms(clock))
+
+    def failing(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(500)
+
+    with capture_logs() as logs:
+        _sampler(creds, failing, clock=clock).sample()
+    assert logs
+    assert _ORGANIZATION not in repr(logs) and _ACCOUNT not in repr(logs)

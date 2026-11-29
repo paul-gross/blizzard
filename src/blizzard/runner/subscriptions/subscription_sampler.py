@@ -69,11 +69,13 @@ class ExternalSubscriptionUsageWindow:
 class ExternalSubscriptionUsageSnapshot:
     """One sample of every window a declared subscription's account reported at ``sampled_at``, the injected clock's
     instant. ``windows`` holds one entry per window with usable data — never a fabricated zero; ``unlimited``, each
-    window the provider explicitly reported as imposing no limit, never inferred from an absent one."""
+    window the provider explicitly reported as imposing no limit, never inferred from an absent one; ``fingerprint``,
+    the one-way identity of the provider account behind the sample, ``None`` when the credential does not name it."""
 
     sampled_at: datetime
     windows: tuple[ExternalSubscriptionUsageWindow, ...]
     unlimited: tuple[str, ...] = ()
+    fingerprint: str | None = None
 
 
 # Operator-facing text per closed-set miss reason — what the miss was, not the machine word.

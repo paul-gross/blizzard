@@ -87,9 +87,10 @@ def _pass(
     )
 
 
-def _snapshot(*, sampled_at: datetime = _NOW) -> ExternalSubscriptionUsageSnapshot:
+def _snapshot(*, sampled_at: datetime = _NOW, fingerprint: str | None = None) -> ExternalSubscriptionUsageSnapshot:
     return ExternalSubscriptionUsageSnapshot(
         sampled_at=sampled_at,
+        fingerprint=fingerprint,
         windows=(
             ExternalSubscriptionUsageWindow(
                 window="5h", utilization_pct=42.0, resets_at=sampled_at + timedelta(hours=5), window_seconds=18_000
@@ -131,6 +132,30 @@ def test_a_sampled_window_is_reported_as_the_admitted_window_stores_it(tmp_path:
         assert not isinstance(admitted, str)
         expected.append(admitted.stored)
     assert json.loads(fact.payload)["windows"] == expected
+
+
+_FINGERPRINT = "f05e1230b42f14d780ad0163ce25930fbbe10094291dc02d2131e5fe30b56ee7"
+
+
+def test_a_sampled_report_and_its_stored_attempt_carry_the_fingerprint(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    sampler = FakeSubscriptionSampler(snapshot=_snapshot(fingerprint=_FINGERPRINT))
+    with capture_logs() as logs:
+        _ctx(store, sampler=sampler, clock=FixedClock(_NOW)).run()
+
+    fact = next(f for f in store.pending_outbound() if f.kind == _SAMPLED_KIND)
+    assert json.loads(fact.payload)["fingerprint"] == _FINGERPRINT
+    assert _FINGERPRINT not in repr(logs)
+
+
+def test_an_unknown_fingerprint_is_sent_as_null(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _ctx(store, sampler=FakeSubscriptionSampler(snapshot=_snapshot()), clock=FixedClock(_NOW)).run()
+
+    fact = next(f for f in store.pending_outbound() if f.kind == _SAMPLED_KIND)
+    payload = json.loads(fact.payload)
+    assert "fingerprint" in payload
+    assert payload["fingerprint"] is None
 
 
 # AC 1 — cadence gate.
@@ -289,7 +314,7 @@ def test_a_no_limit_window_reaches_the_levers_sample_and_never_the_hubs_report(t
     assert at_now is not None
     assert at_now.unlimited == ("5h",)
     report = json.loads(next(f.payload for f in store.pending_outbound() if f.kind == _SAMPLED_KIND))
-    assert set(report) == {"slug", "name", "sampled_at", "windows"}
+    assert set(report) == {"slug", "name", "sampled_at", "windows", "fingerprint"}
 
 
 # AC 3 — a miss writes a NULL-payload attempt row and enqueues a `missed` report, never a `sampled` one.

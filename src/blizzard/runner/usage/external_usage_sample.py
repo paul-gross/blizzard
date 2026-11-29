@@ -263,7 +263,8 @@ def _sampled_payload(
 ) -> dict[str, object]:
     """The stable JSON shape for a sampled snapshot — both this attempt's stored ``payload`` and its buffered
     outbound report use this exact shape, the stored one adding the snapshot's ``unlimited`` labels when it has any.
-    ``slug`` and ``name`` name the declared subscription and its operator-facing label. A window the hub's own fact
+    ``slug`` and ``name`` name the declared subscription and its operator-facing label; ``fingerprint``, the one-way
+    identity of the account behind it, ``null`` when unknown — never the account itself. A window the hub's own fact
     model would refuse is dropped here rather than sent, so the persisted attempt and the outbound report carry the
     same complete windows."""
     windows: list[dict[str, object]] = []
@@ -287,4 +288,5 @@ def _sampled_payload(
         "name": subscription.name,
         "sampled_at": iso_utc(snapshot.sampled_at),
         "windows": windows,
+        "fingerprint": snapshot.fingerprint,
     }

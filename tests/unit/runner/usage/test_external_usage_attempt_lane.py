@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+import pytest
 from structlog.testing import capture_logs
 
 from blizzard.runner.events.broker import EventBroker, RunnerEventPublisher
@@ -109,3 +110,16 @@ def test_an_unregistered_hosts_attempt_with_no_registered_runner_is_dropped_with
     assert [(log["event"], log["slug"]) for log in logs if log["log_level"] == "warning"] == [
         ("external usage attempt not recorded: no runner of the host has registered", "anthropic")
     ]
+
+
+@pytest.mark.parametrize("registered", [True, False])
+def test_a_sampled_report_carries_its_fingerprint_on_either_lane(registered: bool) -> None:
+    fingerprint = "f05e1230b42f14d780ad0163ce25930fbbe10094291dc02d2131e5fe30b56ee7"
+    report = json.dumps({"slug": "anthropic", "windows": [], "fingerprint": fingerprint})
+    attempt: dict[str, Any] = {**_ATTEMPT, "payload": report, "report_payload": report}
+    broker = EventBroker()
+    host_lane = _RecordedWrites()
+    runner = _runner("rn_a", broker, registered=True)
+    _lane(host_lane, [runner], registered=registered).record(**attempt)
+    written = host_lane.attempts if registered else runner.external_usage_attempts.attempts
+    assert [json.loads(a["report_payload"])["fingerprint"] for a in written] == [fingerprint]

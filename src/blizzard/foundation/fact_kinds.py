@@ -21,7 +21,8 @@ USAGE_RECORDED = "usage.recorded"
 # chunk_id|null, lease_id|null, node_name|null, message, detail|null}. Never token-gated.
 EVENT_RECORDED = "event.recorded"
 # An advisory sample of subscription rate-limit utilization, never one a
-# status derives from. Payload: {slug, sampled_at, windows: [...], name|null}.
+# status derives from. Payload: {slug, sampled_at, windows: [...], name|null, fingerprint|null}, the
+# fingerprint absent from a runner predating it.
 EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED = "external_subscription_usage.sampled"
 # A sampler miss. Payload: {slug, name, missed_at, reason} only.
 EXTERNAL_SUBSCRIPTION_USAGE_MISSED = "external_subscription_usage.missed"
