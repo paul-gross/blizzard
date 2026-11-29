@@ -409,7 +409,11 @@ describe('injectBoardWorkItemsQuery', () => {
     expect(requested()).toEqual([['ch_a']]);
   });
 
-  it("does not bring an older cached batch's answer back over a later read", async () => {
+  // A project-lens switch hands the board an empty id list on the way to the next one.
+  it.each([
+    ['directly', false],
+    ['through an empty list', true],
+  ])("does not bring an older cached batch's answer back over a later read, switching %s", async (_, emptied) => {
     let title = 'v1';
     stub = stubHubClient({
       'GET /api/work-items': ({ search }) => ({ chunks: Object.fromEntries(idsOf(search).map((id) => [id, [entry(id, title)]])) }),
@@ -419,6 +423,7 @@ describe('injectBoardWorkItemsQuery', () => {
     now += 80 * MINUTE;
     await show(['ch_a']);
     expect(fixture.componentInstance.workItems().get('ch_a')?.items[0].title).toBe('v2');
+    if (emptied) await show([]);
 
     const titles: (string | null | undefined)[] = [];
     fixture.componentInstance.chunkIds.set(['ch_a', 'ch_b']);
@@ -429,6 +434,40 @@ describe('injectBoardWorkItemsQuery', () => {
     }
 
     expect(new Set(titles)).toEqual(new Set(['v2']));
+  });
+
+  it("does not bring an older cached batch's answer back over a later read in a view mounted afresh", async () => {
+    let title = 'v1';
+    stub = stubHubClient({
+      'GET /api/work-items': ({ search }) => ({ chunks: Object.fromEntries(idsOf(search).map((id) => [id, [entry(id, title)]])) }),
+    });
+    await readAll(['ch_a', 'ch_b']);
+    title = 'v2';
+    now += 80 * MINUTE;
+    await show(['ch_a']);
+    fixture.destroy();
+
+    fixture = TestBed.createComponent(TestHost);
+    fixture.componentInstance.chunkIds.set(['ch_a', 'ch_b']);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.workItems().get('ch_a')?.items[0].title).toBe('v2');
+  });
+
+  it("does not bring an older cached batch's answer back over a later dock read", async () => {
+    stub = stubHubClient({
+      'GET /api/work-items': ({ search }) => ({ chunks: Object.fromEntries(idsOf(search).map((id) => [id, [entry(id, 'v1')]])) }),
+    });
+    await readAll(['ch_a', 'ch_b']);
+    now += 80 * MINUTE;
+    queryClient.setQueryData(hubChunkWorkItemsKey('ch_a'), { items: [entry('ch_a', 'v2')] }, { updatedAt: now });
+    await show(['ch_a']);
+    await show([]);
+
+    fixture.componentInstance.chunkIds.set(['ch_a', 'ch_b']);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.workItems().get('ch_a')?.items[0].title).toBe('v2');
   });
 
   it('writes nothing for an aborted read', async () => {

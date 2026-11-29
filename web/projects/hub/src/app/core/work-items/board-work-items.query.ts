@@ -82,6 +82,25 @@ function heldWorkItems(
   return refs === undefined || held.refs === refs ? held : undefined;
 }
 
+/** The reads of `chunkIds` the cache still keeps, lapsed or not: the board's own records, and the dock's reads that
+ * name no failure. */
+function cachedAnswers(
+  queryClient: QueryClient,
+  chunkIds: readonly string[],
+): readonly ReadonlyMap<string, WorkItemsAnswer>[] {
+  const records = new Map<string, WorkItemsAnswer>();
+  const docks = new Map<string, WorkItemsAnswer>();
+  for (const chunkId of chunkIds) {
+    const record = queryClient.getQueryData<HeldWorkItems>(hubBoardChunkWorkItemsKey(chunkId));
+    if (record !== undefined) records.set(chunkId, record);
+    const dock = queryClient.getQueryState<WorkItemsView>(hubChunkWorkItemsKey(chunkId));
+    if (dock?.data !== undefined && !workItemsReadFailed(dock.data.items)) {
+      docks.set(chunkId, { view: dock.data, failure: null, readAt: dock.dataUpdatedAt });
+    }
+  }
+  return [records, docks];
+}
+
 /** The bulk read of `chunkIds`: its answer, or the message of its failure, never empty. */
 async function readBulk(
   chunkIds: readonly string[],
@@ -189,7 +208,9 @@ function mergeBatchResults(results: unknown): ReadonlyMap<string, WorkItemsAnswe
 }
 
 /**
- * Every requested chunk's answer over the batch queries, one a batch has yet to answer keeping its last.
+ * Every requested chunk's answer over the batch queries: the latest of what a batch answers, what this view last
+ * showed, and what the cache keeps for the chunk. A batch yet to answer therefore keeps the chunk's last, and a batch
+ * cached from before never brings back an older read, even after the ids passed through empty or the view remounted.
  *
  * `combine` stays pure and the carry lives in the `computed`: the query spec's reshuffle of a board that arrived in
  * steps pins why.
@@ -208,7 +229,10 @@ function injectWorkItemAnswers(
     };
   });
   let answers: ReadonlyMap<string, WorkItemsAnswer> = new Map();
-  return computed(() => (answers = carryAnswers(answers, merged(), chunkIds())));
+  return computed(() => {
+    const requested = chunkIds();
+    return (answers = carryAnswers(requested, answers, ...cachedAnswers(queryClient, requested), merged()));
+  });
 }
 
 /**

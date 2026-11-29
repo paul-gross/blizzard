@@ -53,20 +53,19 @@ export function mergeWorkItemBatches<T>(
   return merged;
 }
 
-/** The `requested` chunks' answers: each the later read of the one in `next` and the one it held in `previous` — so a
- * chunk whose batch has not answered yet keeps what it showed, and a batch the cache still holds from before never
- * brings back an older read. */
+/** The `requested` chunks' answers, each the latest read among `sources`, a later source winning a tie — so no source
+ * brings back a read older than another still has. */
 export function carryAnswers<T extends { readonly readAt: number }>(
-  previous: ReadonlyMap<string, T>,
-  next: ReadonlyMap<string, T>,
   requested: readonly string[],
+  ...sources: readonly ReadonlyMap<string, T>[]
 ): ReadonlyMap<string, T> {
   const carried = new Map<string, T>();
   for (const chunkId of requested) {
-    const fresh = next.get(chunkId);
-    const held = previous.get(chunkId);
-    const answer = fresh === undefined || (held !== undefined && held.readAt > fresh.readAt) ? held : fresh;
-    if (answer !== undefined) carried.set(chunkId, answer);
+    for (const source of sources) {
+      const answer = source.get(chunkId);
+      const latest = carried.get(chunkId);
+      if (answer !== undefined && (latest === undefined || answer.readAt >= latest.readAt)) carried.set(chunkId, answer);
+    }
   }
   return carried;
 }

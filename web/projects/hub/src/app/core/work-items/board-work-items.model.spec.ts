@@ -72,14 +72,14 @@ describe('carryAnswers', () => {
   it('takes the new answer, keeps the previous one for a chunk not yet answered, and drops one no longer asked', () => {
     const previous = new Map([['a', answer(1)], ['b', answer(2)], ['gone', answer(3)]]);
 
-    expect([...carryAnswers(previous, new Map([['a', answer(10)]]), ['a', 'b', 'new'])]).toEqual([['a', answer(10)], ['b', answer(2)]]);
+    expect([...carryAnswers(['a', 'b', 'new'], previous, new Map([['a', answer(10)]]))]).toEqual([['a', answer(10)], ['b', answer(2)]]);
   });
 
   it('keeps the previous answer over an earlier read, and takes one read at the same instant', () => {
     const previous = new Map([['a', answer(5)], ['b', answer(5)]]);
     const next = new Map([['a', answer(1)], ['b', answer(5, 'again')]]);
 
-    expect([...carryAnswers(previous, next, ['a', 'b'])]).toEqual([['a', answer(5)], ['b', answer(5, 'again')]]);
+    expect([...carryAnswers(['a', 'b'], previous, next)]).toEqual([['a', answer(5)], ['b', answer(5, 'again')]]);
   });
 });
 
