@@ -31,10 +31,10 @@ from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hub.client import TokenIdentity, TokenRefusal
 from blizzard.runner.hub.held_token import HubTokenHolder
-from blizzard.runner.hub.sealed_tokens import StoredToken
+from blizzard.runner.hub.sealed_tokens import HubTokens, StoredToken
 from blizzard.runner.lifecycle.identity_check import IdentityCheck
 from blizzard.runner.loop_wiring import RunnerStepper
-from tests.support.composed_host import open_host
+from tests.support.composed_host import build_host_process, open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.hub_tokens import host_hub_tokens
 from tests.support.runner_fakes import migrated_store_at
@@ -96,7 +96,7 @@ def _check(runner: RunnerProcess, refusal: RunnerTokenRefusalReason = RunnerToke
     stepper = RunnerStepper(runner.config, process_graph=runner)
     try:
         ctx = stepper._context()  # pyright: ignore[reportPrivateUsage]
-        hub = _PresentedTokenHub(runner.hub_token, {_OLD: _RUNNER, _NEW: _RUNNER}, refusal)
+        hub = _PresentedTokenHub(runner.hub_token, {_OLD: runner.runner_id, _NEW: runner.runner_id}, refusal)
         IdentityCheck(dataclasses.replace(ctx, token_identity=hub)).run()
     finally:
         stepper.close()
@@ -196,3 +196,64 @@ def test_a_non_superuser_session_is_refused(tmp_path: Path, monkeypatch: pytest.
             if expected == 403:
                 assert response.json()["code"] == "superuser_required"
                 assert _NEW not in response.text
+
+
+def test_one_resolved_instance_serves_the_host_the_route_and_every_runner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = _host(tmp_path, monkeypatch)
+    monkeypatch.setenv("BZ_HUB_TOKEN_R_HALTED", _OLD)
+    ready, halted = seed_runners(config, clock=SystemClock())
+    assert not halted
+    opened = open_host(config, ready)
+    graph = opened.host
+    hosted = build_hosted_app(ready[0].config, host=opened)
+    try:
+        tokens = opened.root.owner.resolver.get(HubTokens)
+        assert tokens is graph.hub_tokens
+        assert hosted.app.state.hub_tokens is tokens
+        assert len(graph.runners) == 2
+        for runner in graph.runners:
+            _check(runner)
+            assert runner.hub_token.auth_headers() == {"Authorization": f"Bearer {_OLD}"}
+
+        for runner in graph.runners:
+            tokens.replace(runner.runner_id, _NEW, verdict=None)
+        for runner in graph.runners:
+            _check(runner)
+            assert runner.hub_token.auth_headers() == {"Authorization": f"Bearer {_NEW}"}
+    finally:
+        hosted.close()
+        opened.close()
+
+
+def test_a_host_built_with_no_key_mints_only_on_its_first_seal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = _host(tmp_path, monkeypatch)
+    ready, _ = seed_runners(config, clock=SystemClock())
+    # Back to a host that holds no key and no row: a graph built without seeding.
+    keys_dir = HostLayout(tmp_path).secret_keys_dir
+    seeded = build_host_process(config)
+    seeded.host_stores.hub_tokens.drop(_RUNNER)
+    seeded.close()
+    shutil.rmtree(keys_dir)
+    unseeded = [dataclasses.replace(built, token=StoredToken.absent()) for built in ready]
+
+    opened = open_host(config, unseeded)
+    hosted = build_hosted_app(unseeded[0].config, host=opened)
+    hosted.app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: False)
+    try:
+        with TestClient(hosted.app) as client:
+            runner = opened.host.runners[0]
+            _check(runner)
+            assert opened.host.hub_tokens.stored(_RUNNER) == StoredToken.absent()
+            assert not keys_dir.exists()
+
+            assert _put(client, _RUNNER, _NEW) == 204
+            assert keys_dir.exists()
+            _check(runner)
+
+            assert runner.identity_verdict.verdict().state is IdentityState.MATCHED
+            assert runner.hub_token.auth_headers() == {"Authorization": f"Bearer {_NEW}"}
+    finally:
+        hosted.close()
+        opened.close()

@@ -17,9 +17,12 @@ from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.config_keys import host_config_registry
 from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.host_config import HostConfig
+from blizzard.runner.host_keys import host_token_keys
+from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
 from blizzard.runner.host_settings_reader import HostRecordReads, HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hub.host_options import HostHubOptions
+from blizzard.runner.hub.sealed_tokens import IHostTokenKeys, IReadHubTokenRepository
 from blizzard.runner.listeners import Listeners
 from blizzard.runner.loop.host_tick import HostTickInForce, register_host_tick
 from blizzard.runner.loop.wake import WakeSignals
@@ -109,6 +112,12 @@ def register_settings_in_force_absent(registry: Registry) -> None:
     registry.optional(port(HostSettingsInForce), None, lifetime=Lifetime.PROCESS)
 
 
+def host_hub_token_keys(
+    config: RunnerConfig, options: HostRuntimeOptions, sealed: IReadHubTokenRepository
+) -> IHostTokenKeys:
+    return host_token_keys(options.environ, HostLayout(config.root), sealed)
+
+
 def register_host_infrastructure(registry: Registry) -> None:
     registry.factory(host_events, lifetime=Lifetime.PROCESS)
     registry.factory(host_zone, lifetime=Lifetime.PROCESS)
@@ -116,6 +125,7 @@ def register_host_infrastructure(registry: Registry) -> None:
     registry.factory(host_tool_profile, lifetime=Lifetime.PROCESS)
     registry.factory(host_flag_registry, lifetime=Lifetime.PROCESS)
     registry.factory(host_flags, lifetime=Lifetime.PROCESS)
+    registry.factory(host_hub_token_keys, lifetime=Lifetime.PROCESS)
 
 
 def register_infrastructure_contexts(registry: Registry) -> None:

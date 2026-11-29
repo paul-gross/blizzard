@@ -42,6 +42,7 @@ from blizzard.runner.host_root import HostRoot
 from blizzard.runner.hosting.model import CLI, OPERATOR, HostedRunnerOp, HostingFact, RunnerAdmission
 from blizzard.runner.hosting.retirement import HubNoticedRetirement
 from blizzard.runner.hub.identity import HostStanding, RunnerIdentity
+from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.host_tick import HostTick
 from blizzard.runner.loop_wiring import RunnerStepper
@@ -278,8 +279,8 @@ def test_a_runner_started_from_the_tick_imports_its_token_through_the_hosts_own_
 
     world.host_pass()
 
-    assert world.host.hub_tokens is not None
     assert sealers == [world.host.hub_tokens]
+    assert sealers == [world.host.infrastructure.resolver.get(HubTokens)]
 
 
 def test_a_restart_runs_every_hosted_runner(world: _World) -> None:
