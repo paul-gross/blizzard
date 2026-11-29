@@ -13,7 +13,9 @@ import { errorText } from './kit-field';
 
 /**
  * A form's chrome: a native `<form novalidate>` projecting the field stack, the root field's own errors as the form
- * line, and the Save / Cancel action row. Save is the form's submit button and is disabled while the form is
+ * line, and the Save / Cancel action row. An element marked `fleetKitFormActions` is projected into that row, between
+ * Save and Cancel; the form gives it no behavior, so its consumer owns its click, guards, disabled state and test id,
+ * and it must not be a submit button. Save is the form's submit button and is disabled while the form is
  * submitting; the native `submit` is default-prevented and emitted once as `save`. This part never calls `submit()` —
  * the container answers `save` with `submitForm`.
  */

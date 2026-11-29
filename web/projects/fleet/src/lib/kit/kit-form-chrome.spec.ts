@@ -13,6 +13,7 @@ import {
   validate,
 } from '@angular/forms/signals';
 
+import { KitButton } from './kit-button';
 import { KitField } from './kit-field';
 import { KitForm } from './kit-form';
 import { submitDraft } from './kit-form-chrome.story-host';
@@ -49,6 +50,7 @@ const rules = schema<Draft>((p) => {
   imports: [
     FormField,
     KitForm,
+    KitButton,
     KitField,
     KitTextInput,
     KitNumberInput,
@@ -83,12 +85,19 @@ const rules = schema<Draft>((p) => {
           <fleet-kit-option value="b">B</fleet-kit-option>
         </fleet-kit-option-group>
       </fleet-kit-field>
+      <fleet-kit-button
+        fleetKitFormActions
+        testid="extra"
+        (click)="extras = extras + 1"
+        >Extra</fleet-kit-button
+      >
     </fleet-kit-form>
   `,
 })
 class Host {
   saves = 0;
   cancels = 0;
+  extras = 0;
   readonly held = signal(false);
   readonly model = signal<Draft>({
     slug: '',
@@ -192,6 +201,19 @@ describe('form chrome', () => {
         .type,
     ).toBe('submit');
     expect(fixture).toBeTruthy();
+  });
+
+  it('renders a projected secondary action between Save and Cancel, without saving, cancelling or submitting', async () => {
+    const { host, root } = await mount();
+    let submits = 0;
+    root.querySelector('form')!.addEventListener('submit', () => (submits += 1));
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('.actions button')];
+    expect(buttons.map((b) => b.dataset['testid'])).toEqual(['kit-form-save', 'extra', 'kit-form-cancel']);
+
+    buttons[1].click();
+
+    expect(host.extras).toBe(1);
+    expect([host.saves, host.cancels, submits]).toEqual([0, 0, 0]);
   });
 
   it('disables Save during submission', async () => {

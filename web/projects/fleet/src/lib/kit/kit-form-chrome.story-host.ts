@@ -11,6 +11,7 @@ import {
   validate,
 } from '@angular/forms/signals';
 
+import { KitButton } from './kit-button';
 import { KitField } from './kit-field';
 import { KitForm } from './kit-form';
 import { KitNumberInput } from './kit-number-input';
@@ -33,12 +34,14 @@ const rules = schema<Draft>((p) => {
   );
 });
 
-/** The chrome composed over one draft; `touched` pre-touches every field, `formError` puts a line on the form root. */
+/** The chrome composed over one draft; `touched` pre-touches every field, `formError` puts a line on the form root, and
+ * `secondaryAction` labels a button projected into the action row. */
 @Component({
   selector: 'fleet-story-form-chrome',
   imports: [
     FormField,
     KitForm,
+    KitButton,
     KitField,
     KitTextInput,
     KitNumberInput,
@@ -54,6 +57,7 @@ export class FormChromeHost {
   readonly submitting = input(false);
   readonly saveDisabled = input(false);
   readonly formError = input<string | null>(null);
+  readonly secondaryAction = input<string | null>(null);
 
   readonly f = form(
     signal<Draft>({ slug: '', useDefault: false, hours: '' }),
