@@ -378,6 +378,7 @@ def usage_views(views: Iterable[PerSubscriptionUsageView]) -> list[SubscriptionU
             condition=view.condition,
             miss_reason=SampleMissReason.recognized(view.miss_reason),
             missed_at=_iso_or_none(view.missed_at),
+            fingerprint=view.fingerprint,
         )
         for view in views
     ]

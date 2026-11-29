@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import TypeGuard
 
 from blizzard.foundation.logging import get_logger
@@ -10,6 +11,7 @@ from blizzard.hub.domain.execution.payload import Payload
 from blizzard.hub.domain.runners.registration import ExternalSubscriptionUsageWindow
 
 _log = get_logger("blizzard.hub.usage_facts")
+_FINGERPRINT = re.compile(r"[0-9a-f]{64}")
 
 
 def _is_list(value: object) -> TypeGuard[list[object]]:
@@ -41,6 +43,15 @@ def subscription_identity(fact: Payload) -> tuple[str, str] | None:
     if not isinstance(slug, str) or not slug:
         return None
     return slug, fact.text("name") or slug
+
+
+def usage_fingerprint(fact: Payload) -> str | None:
+    """A usage sample's account fingerprint — ``None`` unless a 64-character lowercase hex string, so a missing or
+    malformed value stores nothing while the sample itself still lands."""
+    fingerprint = fact.get("fingerprint")
+    if not isinstance(fingerprint, str) or _FINGERPRINT.fullmatch(fingerprint) is None:
+        return None
+    return fingerprint
 
 
 def usage_miss_reason(fact: Payload) -> str | None:

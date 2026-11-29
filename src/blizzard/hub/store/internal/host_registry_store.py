@@ -132,6 +132,7 @@ class HostRegistryStore:
         name: str,
         sampled_at: datetime,
         windows_json: str,
+        fingerprint: str | None,
         at: datetime,
         transaction: Transaction | None = None,
     ) -> None:
@@ -147,6 +148,7 @@ class HostRegistryStore:
                         name=name,
                         sampled_at=sampled_at,
                         windows=windows_json,
+                        fingerprint=fingerprint,
                         updated_at=at,
                     )
                 )
@@ -154,7 +156,7 @@ class HostRegistryStore:
             conn.execute(
                 self._store.update(usage)
                 .where(*match)
-                .values(name=name, sampled_at=sampled_at, windows=windows_json, updated_at=at)
+                .values(name=name, sampled_at=sampled_at, windows=windows_json, fingerprint=fingerprint, updated_at=at)
             )
 
     def record_external_usage_miss(

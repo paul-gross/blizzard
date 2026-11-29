@@ -46,7 +46,11 @@ def read_host_usage(store: ScopedConnections, conn: Connection, host_ids: Sequen
         ):
             samples[row.host_id].append(
                 SubscriptionUsageSample(
-                    slug=row.slug, name=row.name, sampled_at=row.sampled_at, windows=stored_usage_windows(row.windows)
+                    slug=row.slug,
+                    name=row.name,
+                    sampled_at=row.sampled_at,
+                    windows=stored_usage_windows(row.windows),
+                    fingerprint=row.fingerprint,
                 )
             )
         for row in conn.execute(

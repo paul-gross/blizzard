@@ -339,6 +339,8 @@ class SubscriptionUsageView(WireModel):
     miss_reason: Annotated[SampleMissReason | Unrecognized, OPEN] | None = None
     #: The newest reported miss's own instant; ``None`` alongside ``miss_reason``.
     missed_at: str | None = None
+    #: The one-way fingerprint of the account behind the slug's sample; ``None`` with no sample or none reported.
+    fingerprint: str | None = None
 
 
 class RunnerView(WireModel):

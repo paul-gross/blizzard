@@ -404,6 +404,7 @@ class IWriteHostRegistry(IReadHostRegistry, Protocol):
         name: str,
         sampled_at: datetime,
         windows_json: str,
+        fingerprint: str | None,
         at: datetime,
         transaction: Transaction | None = None,
     ) -> None:

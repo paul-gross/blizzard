@@ -302,6 +302,30 @@ def test_a_dropped_slugs_reports_persist_and_resume_when_redeclared() -> None:
     assert views["openai"].miss_reason == CREDENTIAL_LAPSED_CONDITION
 
 
+_FINGERPRINT = "a" * 64
+
+
+def test_each_view_carries_its_own_slugs_sample_fingerprint_and_none_without_a_sample() -> None:
+    sampled = replace(_record("openai", _NOW - timedelta(minutes=1)), fingerprint=_FINGERPRINT)
+    unidentified = _record("anthropic", _NOW - timedelta(minutes=1))
+    miss_only = _miss("lapsed", _NOW - timedelta(minutes=1))
+
+    for roster in (None, _declared("anthropic", "lapsed", "never", "openai")):
+        registration = _registration(records=(sampled, unidentified), misses=(miss_only,), roster=roster)
+        views = {v.slug: v.fingerprint for v in PerSubscriptionUsageView.every(registration, now=_NOW)}
+        assert views.pop("never", None) is None
+        assert views == {"anthropic": None, "lapsed": None, "openai": _FINGERPRINT}
+
+
+def test_the_rendered_view_sends_the_fingerprint_null_or_not() -> None:
+    sampled = replace(_record("openai", _NOW - timedelta(minutes=1)), fingerprint=_FINGERPRINT)
+    registration = _registration(records=(sampled, _record("anthropic", _NOW - timedelta(minutes=1))))
+    view = runner_view(RunnerLiveness(registration=registration, online=True), now=_NOW, projects={}, hosts={})
+
+    sent = [s.model_dump(mode="json") for s in view.subscriptions]
+    assert [(s["slug"], s["fingerprint"]) for s in sent] == [("anthropic", None), ("openai", _FINGERPRINT)]
+
+
 def test_the_rendered_view_carries_the_lapsed_condition_through_runner_view() -> None:
     registration = _registration(misses=(_miss("openai", _NOW - timedelta(minutes=1)),))
     view = runner_view(RunnerLiveness(registration=registration, online=True), now=_NOW, projects={}, hosts={})

@@ -569,6 +569,8 @@ class SubscriptionUsageSample:
     name: str
     sampled_at: datetime
     windows: tuple[ExternalSubscriptionUsageWindow, ...]
+    #: The one-way account fingerprint reported with the sample; ``None`` when the host could not derive one.
+    fingerprint: str | None = None
 
 
 @domain_model
@@ -603,6 +605,8 @@ class PerSubscriptionUsageView:
     miss_reason: str | None = None
     #: The slug's newest reported miss instant; ``None`` alongside ``miss_reason``.
     missed_at: datetime | None = None
+    #: The slug's sample's account fingerprint; ``None`` with no sample or none reported.
+    fingerprint: str | None = None
 
     @classmethod
     def every(cls, registration: RunnerRegistration, *, now: datetime) -> tuple[PerSubscriptionUsageView, ...]:
@@ -659,6 +663,7 @@ class PerSubscriptionUsageView:
                     condition=CREDENTIAL_LAPSED_CONDITION if cls._roster_lapsed(sample, miss) else None,
                     miss_reason=miss.reason if miss is not None else None,
                     missed_at=as_utc(miss.missed_at) if miss is not None else None,
+                    fingerprint=sample.fingerprint if sample is not None else None,
                 )
             )
         return tuple(views)
@@ -694,6 +699,7 @@ class PerSubscriptionUsageView:
                         condition=CREDENTIAL_LAPSED_CONDITION if lapsed else None,
                         miss_reason=miss.reason if miss is not None else None,
                         missed_at=as_utc(miss.missed_at) if miss is not None else None,
+                        fingerprint=sample.fingerprint,
                     )
                 )
             else:
@@ -910,6 +916,7 @@ class IWriteRunnerRegistry(IReadRunnerRegistry, Protocol):
         name: str,
         sampled_at: datetime,
         windows_json: str,
+        fingerprint: str | None,
         at: datetime,
         transaction: Transaction | None = None,
     ) -> None:
