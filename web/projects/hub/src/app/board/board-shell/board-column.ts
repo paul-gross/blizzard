@@ -22,17 +22,14 @@ import { resolveDrop } from './board-drop.model';
 export type BoardReorderList = 'ready' | 'notready';
 
 /**
- * A single-chunk reorder within one list — `chunk_id` lands immediately after
- * `afterChunkId`, or at the very top when that is `null`. The shape both
- * `POST /api/queue/position` and `POST /api/backlog/position` take, expressed
- * as an anchor rather than an index so a concurrent enqueue between read and
- * write cannot silently retarget it. `list` names which of the two lists this
- * move belongs to, so a container with both lanes armed can route it to the
- * right mutation.
+ * A single-chunk reorder within `list` — `chunkId` dropped between the rendered neighbours
+ * `afterChunkId` (above it, `null` at the top edge) and `beforeChunkId` (below it, `null` at the
+ * bottom edge).
  */
 export interface BoardReposition {
   readonly chunkId: string;
   readonly afterChunkId: string | null;
+  readonly beforeChunkId: string | null;
   readonly list: BoardReorderList;
 }
 

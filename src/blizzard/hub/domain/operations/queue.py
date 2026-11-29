@@ -8,7 +8,7 @@ differ: grouping needs only an unheld chunk, while reordering ranks the
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import Enum
 from typing import Protocol
@@ -408,10 +408,39 @@ class DuplicateReorderIds(ValueError):
 
 
 class SelfAnchoredMove(ValueError):
-    """A single-chunk reorder named the chunk as its own anchor."""
+    """A single-chunk move named the chunk as its own anchor; ``anchor`` names the anchor the refusal reads as."""
 
-    def __init__(self) -> None:
-        super().__init__("after_chunk_id must not equal chunk_id")
+    def __init__(self, anchor: str = "after_chunk_id") -> None:
+        super().__init__(f"{anchor} must not equal chunk_id")
+
+
+class EqualPlacementBounds(ValueError):
+    """A bounded or gap placement named one chunk as both of its bounds."""
+
+    def __init__(self, chunk_id: str) -> None:
+        super().__init__(f"a placement's bounds must name two chunks, both named {chunk_id}")
+        self.chunk_id = chunk_id
+
+
+class PlacementBoundsReversed(Exception):
+    """A bounded placement's ``after`` bound ranks behind its ``before`` bound in the list as it stands."""
+
+    def __init__(self, after_id: str, before_id: str) -> None:
+        super().__init__(f"chunk {after_id} does not rank ahead of chunk {before_id}")
+        self.after_id = after_id
+        self.before_id = before_id
+
+
+class PlacementGapNotAdjacent(Exception):
+    """A gap placement's two edges are not neighbours in the list as it stands, the moving chunk set aside:
+    a member stands between them. ``None`` names the head (``after_id``) or the tail (``before_id``)."""
+
+    def __init__(self, after_id: str | None, before_id: str | None) -> None:
+        after = f"chunk {after_id}" if after_id is not None else "the head"
+        before = f"chunk {before_id}" if before_id is not None else "the tail"
+        super().__init__(f"{after} and {before} are no longer adjacent")
+        self.after_id = after_id
+        self.before_id = before_id
 
 
 class ContradictoryPlacement(ValueError):
@@ -437,6 +466,67 @@ class Placement:
 
 
 TAIL_PLACEMENT = Placement()
+
+
+@domain_model
+@dataclass(frozen=True)
+class PlaceFront:
+    """Land the moving chunk at the head of its list."""
+
+    def anchors(self) -> tuple[Chunk, ...]:
+        return ()
+
+
+@domain_model
+@dataclass(frozen=True)
+class PlaceAfter:
+    """Land the moving chunk right after ``anchor``."""
+
+    anchor: Chunk
+
+    def anchors(self) -> tuple[Chunk, ...]:
+        return (self.anchor,)
+
+
+@domain_model
+@dataclass(frozen=True)
+class PlaceBefore:
+    """Land the moving chunk right before ``anchor``."""
+
+    anchor: Chunk
+
+    def anchors(self) -> tuple[Chunk, ...]:
+        return (self.anchor,)
+
+
+@domain_model
+@dataclass(frozen=True)
+class PlaceBetween:
+    """Land the moving chunk anywhere strictly between ``after`` and ``before``, which must rank in that order but
+    need not be neighbours: members between them keep their order around it."""
+
+    after: Chunk
+    before: Chunk
+
+    def anchors(self) -> tuple[Chunk, ...]:
+        return (self.after, self.before)
+
+
+@domain_model
+@dataclass(frozen=True)
+class PlaceInGap:
+    """Land the moving chunk in the gap between ``after`` (``None``: the head) and ``before`` (``None``: the tail),
+    which must be neighbours once the moving chunk is set aside — a strict placement a stale view is refused by."""
+
+    after: Chunk | None
+    before: Chunk | None
+
+    def anchors(self) -> tuple[Chunk, ...]:
+        return tuple(anchor for anchor in (self.after, self.before) if anchor is not None)
+
+
+#: Where a single-chunk move lands its chunk within the list it stands in.
+type PlacementIntent = PlaceFront | PlaceAfter | PlaceBefore | PlaceBetween | PlaceInGap
 
 
 class NotInList(Exception):
@@ -474,29 +564,6 @@ def replacement_order(
             raise NotInList.of(chunk.chunk_id, list_, statuses)
     named_set = set(named_ids)
     return [by_id[chunk_id] for chunk_id in named_ids] + [c for c in current if c.chunk_id not in named_set]
-
-
-def resolve_move(
-    list_: QueueList,
-    current: Sequence[Chunk],
-    chunk: Chunk,
-    after: Chunk | None,
-    statuses: Mapping[str, ChunkStatus],
-) -> tuple[Chunk, Chunk | None]:
-    """The member of ``current`` a single-chunk reorder moves and the member it lands after (``None``:
-    the top). Refuses a self-anchor (:class:`SelfAnchoredMove`) before either chunk outside the list."""
-    if after is not None and after.chunk_id == chunk.chunk_id:
-        raise SelfAnchoredMove()
-    by_id = {member.chunk_id: member for member in current}
-    moving = by_id.get(chunk.chunk_id)
-    if moving is None:
-        raise NotInList.of(chunk.chunk_id, list_, statuses)
-    if after is None:
-        return moving, None
-    anchor = by_id.get(after.chunk_id)
-    if anchor is None:
-        raise NotInList.of(after.chunk_id, list_, statuses)
-    return moving, anchor
 
 
 def require_anchor_among(
@@ -600,6 +667,71 @@ class QueueRanking:
         slot = float_slots.land_after(self._positions_of(ordered), self._index_of(ordered, after), start=0.0)
         renormalized = tuple((c.chunk_id, position) for c, position in zip(ordered, slot.renumbered, strict=False))
         return Landing(slot.position, renormalized)
+
+    def place(
+        self,
+        list_: QueueList,
+        members: Sequence[Chunk],
+        moving: Chunk,
+        intent: PlacementIntent,
+        statuses: Mapping[str, ChunkStatus],
+    ) -> Landing:
+        """The :class:`Landing` of ``moving`` within ``list_`` by ``intent``, decided over ``members`` (the whole
+        list, ``moving`` among them) with ``moving`` set aside. Refuses, in order: a self anchor, equal bounds,
+        ``moving`` or an anchor outside the list, reversed bounds, then gap edges that are not neighbours. Bounds on
+        equal positions, or a spent stretch, renumber the list first; every other member keeps its order."""
+        if any(anchor.chunk_id == moving.chunk_id for anchor in intent.anchors()):
+            raise SelfAnchoredMove("a placement anchor")
+        if isinstance(intent, PlaceBetween | PlaceInGap):
+            ids = [anchor.chunk_id for anchor in intent.anchors()]
+            if len(ids) == 2 and ids[0] == ids[1]:
+                raise EqualPlacementBounds(ids[0])
+        if all(member.chunk_id != moving.chunk_id for member in members):
+            raise NotInList.of(moving.chunk_id, list_, statuses)
+        others = self.ordered(member for member in members if member.chunk_id != moving.chunk_id)
+        index = {member.chunk_id: i for i, member in enumerate(others)}
+        for anchor in intent.anchors():
+            if anchor.chunk_id not in index:
+                raise NotInList.of(anchor.chunk_id, list_, statuses)
+        lower, upper = self._bounds_of(intent, index, len(others))
+        slot = float_slots.land_between(
+            self._positions_of(others),
+            lower if lower >= 0 else None,
+            upper if upper < len(others) else None,
+            start=0.0,
+        )
+        renormalized = tuple((c.chunk_id, position) for c, position in zip(others, slot.renumbered, strict=False))
+        return Landing(slot.position, renormalized)
+
+    @staticmethod
+    def _bounds_of(intent: PlacementIntent, index: Mapping[str, int], count: int) -> tuple[int, int]:
+        """The indexes in the list without the moving chunk that ``intent`` lands between, ``-1`` for the head and
+        ``count`` for the tail; refuses reversed bounds and non-adjacent gap edges."""
+        match intent:
+            case PlaceFront():
+                return -1, 0
+            case PlaceAfter(anchor=anchor):
+                return index[anchor.chunk_id], index[anchor.chunk_id] + 1
+            case PlaceBefore(anchor=anchor):
+                return index[anchor.chunk_id] - 1, index[anchor.chunk_id]
+            case PlaceBetween(after=after, before=before):
+                lower, upper = index[after.chunk_id], index[before.chunk_id]
+                if lower > upper:
+                    raise PlacementBoundsReversed(after.chunk_id, before.chunk_id)
+                return lower, upper
+            case PlaceInGap(after=after, before=before):
+                lower = index[after.chunk_id] if after is not None else -1
+                upper = index[before.chunk_id] if before is not None else count
+                if upper != lower + 1:
+                    raise PlacementGapNotAdjacent(
+                        after.chunk_id if after is not None else None, before.chunk_id if before is not None else None
+                    )
+                return lower, upper
+
+    def landed(self, chunk_id: str, landing: Landing) -> QueueRanking:
+        """This ranking once ``landing`` is written for ``chunk_id``: its renormalized positions, then the chunk's."""
+        positions = {**self.positions, **dict(landing.renormalized), chunk_id: landing.position}
+        return replace(self, positions=positions)
 
     def _positions_of(self, ordered: Sequence[Chunk]) -> list[float]:
         return [self.effective_position(c) for c in ordered]
@@ -738,34 +870,31 @@ class QueueService:
         _log.info("queue order replaced", list=list_.value, chunk_ids=[c.chunk_id for c in ordered])
         return RankedOrder(ordered, statuses)
 
-    def reposition(self, list_: QueueList, chunk: Chunk, after: Chunk | None) -> RankedOrder:
-        """Single-chunk fractional reorder within ``list_``: stamp ``chunk`` a new explicit position
-        immediately after ``after`` (top when ``after is None``) without restamping every other chunk,
-        and return the order that leaves with the statuses it was decided on. Each is checked against the list itself
-        (:func:`resolve_move`). Bisection exhausting the representable doubles renormalizes the list
-        first (:meth:`QueueRanking.land_after`). One unit locks both chunks and the list's ranking,
-        re-reads the list in it, decides, and writes with the same token
-        (``bzh:write-reestablishes-read``)."""
+    def place(self, list_: QueueList, chunk: Chunk, intent: PlacementIntent) -> RankedOrder:
+        """Single-chunk fractional move within ``list_`` by ``intent``: stamp ``chunk`` one new explicit position
+        without restamping any other chunk unless the stretch is spent, and return the order that leaves with the
+        statuses it was decided on. One unit locks the moving chunk, every anchor and the list's ranking, re-reads
+        the list in it, decides with :meth:`QueueRanking.place` — a refusal raises before any write — and writes
+        the landing with the same token (``bzh:write-reestablishes-read``)."""
         with self._transactions.begin() as transaction:
-            anchor_id = after.chunk_id if after is not None else None
-            locked = ranking_lock_set(transaction, [list_], [chunk.chunk_id, anchor_id])
+            anchor_ids = [anchor.chunk_id for anchor in intent.anchors()]
+            locked = ranking_lock_set(transaction, [list_], [chunk.chunk_id, *anchor_ids])
             statuses, candidates = self._locked_candidates(list_, locked)
             ranking = read_ranking(self._queue, candidates, transaction=locked)
-            moving, anchor = resolve_move(list_, candidates, chunk, after, statuses)
-            others = ranking.ordered(c for c in candidates if c.chunk_id != moving.chunk_id)
-            landing = ranking.land_after(others, anchor)
-            at = self._clock.now()
-            positions = [*landing.renormalized, (moving.chunk_id, landing.position)]
-            write_positions(self._queue, list_, positions, at=at, transaction=locked)
+            landing = ranking.place(list_, candidates, chunk, intent, statuses)
+            positions = [*landing.renormalized, (chunk.chunk_id, landing.position)]
+            write_positions(self._queue, list_, positions, at=self._clock.now(), transaction=locked)
         _log.info(
-            "queue chunk repositioned",
+            "queue chunk placed",
             list=list_.value,
             chunk_id=chunk.chunk_id,
-            after_chunk_id=after.chunk_id if after is not None else None,
+            placement=type(intent).__name__,
+            anchor_chunk_ids=anchor_ids,
             position=landing.position,
         )
-        index = 0 if anchor is None else next(i for i, c in enumerate(others) if c.chunk_id == anchor.chunk_id) + 1
-        return RankedOrder([*others[:index], moving, *others[index:]], statuses)
+        moving = next(c for c in candidates if c.chunk_id == chunk.chunk_id)
+        others = [c for c in candidates if c.chunk_id != moving.chunk_id]
+        return RankedOrder(ranking.landed(moving.chunk_id, landing).ordered([*others, moving]), statuses)
 
     def _locked_candidates(
         self, list_: QueueList, transaction: LockedTransaction
@@ -777,7 +906,7 @@ class QueueService:
     def _candidates(
         self, list_: QueueList, *, statuses: Mapping[str, ChunkStatus], transaction: Transaction | None = None
     ) -> list[Chunk]:
-        """``list_``'s repository read — the one place :meth:`ordered`/:meth:`reposition`
+        """``list_``'s repository read — the one place :meth:`ordered`/:meth:`place`
         pick which of the two independently-ranked lists (``bzh:ranking-is-per-list``)
         they read candidates from."""
         if list_ is QueueList.READY:

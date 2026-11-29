@@ -1,6 +1,6 @@
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
-import { EnvironmentInjector, provideZonelessChangeDetection, runInInjectionContext } from '@angular/core';
+import { EnvironmentInjector, provideZonelessChangeDetection, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter, withRouterConfig } from '@angular/router';
@@ -29,6 +29,7 @@ import { vi } from 'vitest';
 
 import { BoardPage } from './board-page';
 import { hubQueueKey, lensedKey } from '../core/query-keys';
+import { HUB_PROJECT_FILTER } from '../core/project-filter';
 
 /**
  * The desktop board, driven through a **real** router (`RouterTestingHarness`)
@@ -178,8 +179,8 @@ function hubRoutes(me: typeof OPERATOR_ME_RESPONSE = OPERATOR_ME_RESPONSE): HubR
     'POST /api/chunks/{chunk_id}/demote': (_request, { chunk_id }) => CHUNK(chunk_id, 'not_ready'),
     'POST /api/chunks/{chunk_id}/promote': (_request, { chunk_id }) => CHUNK(chunk_id, 'ready'),
     'DELETE /api/chunks/{chunk_id}': (_request, { chunk_id }) => ({ chunk_id }),
-    'POST /api/queue/position': () => ({ entries: [] }),
-    'POST /api/backlog/position': () => ({ entries: [] }),
+    'POST /api/queue/placement': () => ({ entries: [] }),
+    'POST /api/backlog/placement': () => ({ entries: [] }),
   };
 }
 
@@ -301,16 +302,41 @@ describe('BoardPage', () => {
     expect(card(el, READY).closest('[data-col]')?.getAttribute('data-col')).toBe('ready');
   });
 
-  it('routes a ready reposition with a null top anchor to the queue endpoint', async () => {
+  it('asks the queue for the strict gap a ready drop landed in at the top edge, with no lens', async () => {
     const { harness } = await open();
 
     const shell = harness.fixture.debugElement.query(By.css('app-board-shell')).componentInstance as BoardShell;
-    shell.reposition.emit({ chunkId: READY_NEXT, afterChunkId: null, list: 'ready' });
+    shell.reposition.emit({ chunkId: READY_NEXT, afterChunkId: null, beforeChunkId: READY, list: 'ready' });
     await settle(harness.fixture);
 
-    const calls = stub.forRoute('/api/queue/position', 'POST');
+    const calls = stub.forRoute('/api/queue/placement', 'POST');
     expect(calls).toHaveLength(1);
-    expect(calls[0].body).toEqual({ chunk_id: READY_NEXT, after_chunk_id: null });
+    const gap = { kind: 'gap', after_chunk_id: null, before_chunk_id: READY };
+    expect(calls[0].body).toEqual({ chunk_id: READY_NEXT, placement: gap });
+  });
+
+  describe('under a project lens', () => {
+    beforeEach(() => TestBed.overrideProvider(HUB_PROJECT_FILTER, { useValue: signal('alpha').asReadonly() }));
+
+    it('asks each lane to land a drop between its visible neighbours, or beside the one at an edge', async () => {
+      const { harness } = await open();
+      const shell = harness.fixture.debugElement.query(By.css('app-board-shell')).componentInstance as BoardShell;
+
+      shell.reposition.emit({ chunkId: RUNNING, afterChunkId: READY, beforeChunkId: READY_NEXT, list: 'ready' });
+      shell.reposition.emit({ chunkId: READY_NEXT, afterChunkId: null, beforeChunkId: READY, list: 'ready' });
+      shell.reposition.emit({ chunkId: READY, afterChunkId: READY_NEXT, beforeChunkId: null, list: 'ready' });
+      shell.reposition.emit({ chunkId: BACKLOG_NEXT, afterChunkId: null, beforeChunkId: BACKLOG, list: 'notready' });
+      await settle(harness.fixture);
+
+      expect(stub.forRoute('/api/queue/placement', 'POST').map((call) => call.body)).toEqual([
+        { chunk_id: RUNNING, placement: { kind: 'between', after_chunk_id: READY, before_chunk_id: READY_NEXT } },
+        { chunk_id: READY_NEXT, placement: { kind: 'before', anchor_chunk_id: READY } },
+        { chunk_id: READY, placement: { kind: 'after', anchor_chunk_id: READY_NEXT } },
+      ]);
+      expect(stub.forRoute('/api/backlog/placement', 'POST').map((call) => call.body)).toEqual([
+        { chunk_id: BACKLOG_NEXT, placement: { kind: 'before', anchor_chunk_id: BACKLOG } },
+      ]);
+    });
   });
 
   describe('a cross-lane drop', () => {
@@ -368,7 +394,7 @@ describe('BoardPage', () => {
 
   /*
    * The BACKLOG lane's reorder wiring, reading `GET /api/backlog` and writing
-   * `POST /api/backlog/position` instead of the queue's own routes
+   * `POST /api/backlog/placement` instead of the queue's own routes
    * (`bzh:ranking-is-per-list`), and gated on `queue:reorder` even to read.
    */
   describe('the BACKLOG lane', () => {
@@ -387,14 +413,15 @@ describe('BoardPage', () => {
       const { harness } = await open();
 
       const shell = harness.fixture.debugElement.query(By.css('app-board-shell')).componentInstance as BoardShell;
-      shell.reposition.emit({ chunkId: BACKLOG_NEXT, afterChunkId: BACKLOG, list: 'notready' });
+      shell.reposition.emit({ chunkId: BACKLOG_NEXT, afterChunkId: BACKLOG, beforeChunkId: null, list: 'notready' });
       await settle(harness.fixture);
 
-      const backlogCalls = stub.forRoute('/api/backlog/position', 'POST');
+      const backlogCalls = stub.forRoute('/api/backlog/placement', 'POST');
       expect(backlogCalls).toHaveLength(1);
-      expect(backlogCalls[0].body).toEqual({ chunk_id: BACKLOG_NEXT, after_chunk_id: BACKLOG });
+      const gap = { kind: 'gap', after_chunk_id: BACKLOG, before_chunk_id: null };
+      expect(backlogCalls[0].body).toEqual({ chunk_id: BACKLOG_NEXT, placement: gap });
       // Never the ready queue's route.
-      expect(stub.forRoute('/api/queue/position', 'POST')).toHaveLength(0);
+      expect(stub.forRoute('/api/queue/placement', 'POST')).toHaveLength(0);
     });
 
     it('never reads the backlog, and withholds its drag list and grip, without queue:reorder', async () => {
@@ -479,15 +506,15 @@ describe('BoardPage', () => {
     it('renders the requested position before the POST returns', async () => {
       const pendingPost = deferred<{ entries: ReturnType<typeof queuePeekEntry>[] }>();
       stub.restore();
-      stub = stubHubClient({ ...hubRoutes(), 'POST /api/queue/position': () => pendingPost.promise });
+      stub = stubHubClient({ ...hubRoutes(), 'POST /api/queue/placement': () => pendingPost.promise });
       const { el, harness } = await open();
       const shell = harness.fixture.debugElement.query(By.css('app-board-shell')).componentInstance as BoardShell;
 
-      shell.reposition.emit({ chunkId: READY_NEXT, afterChunkId: null, list: 'ready' });
+      shell.reposition.emit({ chunkId: READY_NEXT, afterChunkId: null, beforeChunkId: READY, list: 'ready' });
       await new Promise((resolve) => setTimeout(resolve, 0));
       harness.fixture.detectChanges();
 
-      expect(stub.forRoute('/api/queue/position', 'POST')).toHaveLength(1);
+      expect(stub.forRoute('/api/queue/placement', 'POST')).toHaveLength(1);
       expect(laneIds(el, 'ready')).toEqual([compactRef(READY_NEXT), compactRef(READY)]);
 
       pendingPost.resolve({ entries: [] });
@@ -503,7 +530,7 @@ describe('BoardPage', () => {
       );
 
       const shell = harness.fixture.debugElement.query(By.css('app-board-shell')).componentInstance as BoardShell;
-      shell.reposition.emit({ chunkId: READY_NEXT, afterChunkId: null, list: 'ready' });
+      shell.reposition.emit({ chunkId: READY_NEXT, afterChunkId: null, beforeChunkId: READY, list: 'ready' });
       await new Promise((resolve) => setTimeout(resolve, 0));
       harness.fixture.detectChanges();
 
@@ -527,9 +554,9 @@ describe('BoardPage', () => {
       );
       const shell = harness.fixture.debugElement.query(By.css('app-board-shell')).componentInstance as BoardShell;
 
-      shell.reposition.emit({ chunkId: READY_NEXT, afterChunkId: null, list: 'ready' });
+      shell.reposition.emit({ chunkId: READY_NEXT, afterChunkId: null, beforeChunkId: READY, list: 'ready' });
       await new Promise((resolve) => setTimeout(resolve, 0));
-      shell.reposition.emit({ chunkId: READY, afterChunkId: null, list: 'ready' });
+      shell.reposition.emit({ chunkId: READY, afterChunkId: null, beforeChunkId: READY_NEXT, list: 'ready' });
       await new Promise((resolve) => setTimeout(resolve, 0));
       harness.fixture.detectChanges();
 
@@ -560,13 +587,33 @@ describe('BoardPage', () => {
       expect(laneIds(el, 'ready')).toEqual([compactRef(READY), compactRef(READY_NEXT)]);
     });
 
+    it('explains a placement conflict, refetches the lane and sends no second request', async () => {
+      stub.restore();
+      stub = stubHubClient({
+        ...hubRoutes(),
+        'POST /api/queue/placement': () =>
+          stubError(409, { type: 'urn:blizzard:problem:placement-gap-not-adjacent', detail: 'no longer adjacent' }),
+      });
+      const { el, harness } = await open();
+      const queueReads = stub.forRoute('/api/queue', 'GET').length;
+
+      const shell = harness.fixture.debugElement.query(By.css('app-board-shell')).componentInstance as BoardShell;
+      shell.reposition.emit({ chunkId: READY_NEXT, afterChunkId: null, beforeChunkId: READY, list: 'ready' });
+      await settle(harness.fixture);
+
+      expect(stub.forRoute('/api/queue/placement', 'POST')).toHaveLength(1);
+      expect(stub.forRoute('/api/queue', 'GET').length).toBeGreaterThan(queueReads);
+      expect(el.querySelector('[data-testid="board-action-error"]')?.textContent).toBe('no longer adjacent');
+      expect(laneIds(el, 'ready')).toEqual([compactRef(READY), compactRef(READY_NEXT)]);
+    });
+
     it('reverts the BACKLOG lane to its prior order when the reposition is rejected', async () => {
       stub.restore();
-      stub = stubHubClient({ ...hubRoutes(), 'POST /api/backlog/position': () => stubError(409, { detail: 'stale anchor' }) });
+      stub = stubHubClient({ ...hubRoutes(), 'POST /api/backlog/placement': () => stubError(409, { detail: 'stale anchor' }) });
       const { el, harness } = await open();
 
       const shell = harness.fixture.debugElement.query(By.css('app-board-shell')).componentInstance as BoardShell;
-      shell.reposition.emit({ chunkId: BACKLOG_NEXT, afterChunkId: null, list: 'notready' });
+      shell.reposition.emit({ chunkId: BACKLOG_NEXT, afterChunkId: null, beforeChunkId: BACKLOG, list: 'notready' });
       await settle(harness.fixture);
 
       expect(laneIds(el, 'notready')).toEqual([compactRef(BACKLOG), compactRef(BACKLOG_NEXT)]);

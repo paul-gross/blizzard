@@ -168,11 +168,13 @@ HUMAN: dict[tuple[str, str], Permission] = {
     ("GET", "/api/queue"): Permission.FLEET_VIEW,
     ("PUT", "/api/queue"): Permission.QUEUE_REORDER,
     ("POST", "/api/queue/position"): Permission.QUEUE_REORDER,
+    ("POST", "/api/queue/placement"): Permission.QUEUE_REORDER,
     # Backlog (``not_ready``) reorder — Permission.QUEUE_REORDER even to read, an operator
     # triage surface, narrower than the ready queue's Permission.FLEET_VIEW.
     ("GET", "/api/backlog"): Permission.QUEUE_REORDER,
     ("PUT", "/api/backlog"): Permission.QUEUE_REORDER,
     ("POST", "/api/backlog/position"): Permission.QUEUE_REORDER,
+    ("POST", "/api/backlog/placement"): Permission.QUEUE_REORDER,
     ("POST", "/api/chunks/{chunk_id}/group"): Permission.QUEUE_REORDER,
     ("POST", "/api/questions"): Permission.QUESTION_ANSWER,
     ("POST", "/api/questions/{question_id}/answers"): Permission.QUESTION_ANSWER,

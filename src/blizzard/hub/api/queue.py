@@ -44,12 +44,21 @@ from blizzard.hub.domain.operations.queue import (
     ChunkNotGroupable,
     ChunksInDifferentProjects,
     DuplicateReorderIds,
+    EqualPlacementBounds,
     FoldWouldCloseCycle,
     GroupService,
     MatchedEntry,
     NotInList,
     PassedEntry,
     PassedReason,
+    PlaceAfter,
+    PlaceBefore,
+    PlaceBetween,
+    PlaceFront,
+    PlaceInGap,
+    PlacementBoundsReversed,
+    PlacementGapNotAdjacent,
+    PlacementIntent,
     QueueEntry,
     QueueService,
     RankedOrder,
@@ -73,17 +82,24 @@ from blizzard.hub.domain.urgency.services import UrgencyReading
 from blizzard.hub.events.broker import EventBroker
 from blizzard.wire.chunk import WorkRefModel
 from blizzard.wire.queue import (
+    AfterPlacement,
     BacklogPageView,
     BacklogPeekEntry,
     BacklogPeekResponse,
     BacklogPositionRequest,
     BacklogReplaceRequest,
+    BeforePlacement,
+    BetweenPlacement,
     ChunkGroupRequest,
     ChunkGroupResponse,
+    FrontPlacement,
+    GapPlacement,
     NextClaimEntry,
     NextClaimPassedEntry,
     NextClaimResponse,
     NextClaimScenario,
+    PlacementForm,
+    PlacementRequest,
     QueuePageView,
     QueuePeekEntry,
     QueuePeekRequest,
@@ -111,13 +127,50 @@ def _resolved(list_: QueueList, chunk_ids: Sequence[str], records: IReadChunkRec
     return [found[chunk_id] for chunk_id in chunk_ids]
 
 
-def _resolved_move(
-    list_: QueueList, chunk_id: str, after_chunk_id: str | None, records: IReadChunkRecordRepository
-) -> tuple[Chunk, Chunk | None]:
-    """The chunk a move names and its anchor (``None``: the top), resolved as :func:`_resolved` does."""
-    named = [chunk_id] if after_chunk_id is None else [chunk_id, after_chunk_id]
-    chunk, *anchors = _resolved(list_, named, records)
-    return chunk, anchors[0] if anchors else None
+def _anchor_ids(form: PlacementForm) -> list[str]:
+    """The chunk ids ``form`` names as anchors, in the order it names them."""
+    match form:
+        case FrontPlacement():
+            return []
+        case AfterPlacement(anchor_chunk_id=anchor) | BeforePlacement(anchor_chunk_id=anchor):
+            return [anchor]
+        case BetweenPlacement(after_chunk_id=after, before_chunk_id=before):
+            return [after, before]
+        case GapPlacement(after_chunk_id=after, before_chunk_id=before):
+            return [chunk_id for chunk_id in (after, before) if chunk_id is not None]
+
+
+def _resolved_placement(
+    list_: QueueList, chunk_id: str, form: PlacementForm, records: IReadChunkRecordRepository
+) -> tuple[Chunk, PlacementIntent]:
+    """The chunk a placement moves and the intent its form names, every id resolved in one read as :func:`_resolved`
+    does."""
+    chunk, *anchors = _resolved(list_, [chunk_id, *_anchor_ids(form)], records)
+    by_id = {anchor.chunk_id: anchor for anchor in anchors}
+    match form:
+        case FrontPlacement():
+            return chunk, PlaceFront()
+        case AfterPlacement(anchor_chunk_id=anchor):
+            return chunk, PlaceAfter(by_id[anchor])
+        case BeforePlacement(anchor_chunk_id=anchor):
+            return chunk, PlaceBefore(by_id[anchor])
+        case BetweenPlacement(after_chunk_id=after, before_chunk_id=before):
+            return chunk, PlaceBetween(by_id[after], by_id[before])
+        case GapPlacement(after_chunk_id=after, before_chunk_id=before):
+            return chunk, PlaceInGap(
+                by_id[after] if after is not None else None, by_id[before] if before is not None else None
+            )
+
+
+_POSITION_SELF_ANCHOR = "after_chunk_id must not equal chunk_id"
+"""The self-anchor refusal a ``/position`` body reads, naming the one anchor field it has."""
+
+
+def _legacy_form(after_chunk_id: str | None) -> PlacementForm:
+    """The form a ``/position`` body names: right after ``after_chunk_id``, the top when it is ``None``."""
+    if after_chunk_id is None:
+        return FrontPlacement(kind="front")
+    return AfterPlacement(kind="after", anchor_chunk_id=after_chunk_id)
 
 
 def _replace(
@@ -140,25 +193,32 @@ def _replace(
     return ranked
 
 
-def _reposition(
+def _place(
     list_: QueueList,
     chunk_id: str,
-    after_chunk_id: str | None,
+    form: PlacementForm,
     queue: QueueService,
     records: IReadChunkRecordRepository,
     events: EventBroker,
+    self_anchor_detail: str | None = None,
 ) -> RankedOrder:
-    """Move one chunk within ``list_`` — the body ``POST /api/queue/position`` and
-    ``POST /api/backlog/position`` share, differing only in which list they rank
-    (``bzh:ranking-is-per-list``) — and return the order the move leaves with the statuses it
-    decided on."""
+    """Place one chunk within ``list_`` by ``form`` — the body every ``/position`` and ``/placement`` route shares,
+    differing only in which list it ranks (``bzh:ranking-is-per-list``) — and return the order the move leaves with
+    the statuses it decided on. The domain decides every refusal; this maps each to its problem."""
     try:
-        chunk, after = _resolved_move(list_, chunk_id, after_chunk_id, records)
-        ranked = queue.reposition(list_, chunk, after)
+        chunk, intent = _resolved_placement(list_, chunk_id, form, records)
+        ranked = queue.place(list_, chunk, intent)
     except SelfAnchoredMove as exc:
-        raise ProblemHTTPException(partial(problems_chunks.self_anchored_move_problem, str(exc))) from exc
+        detail = str(exc) if self_anchor_detail is None else self_anchor_detail
+        raise ProblemHTTPException(partial(problems_chunks.self_anchored_move_problem, detail)) from exc
+    except EqualPlacementBounds as exc:
+        raise ProblemHTTPException(partial(problems_chunks.equal_placement_bounds_problem, str(exc))) from exc
     except NotInList as exc:
         raise ProblemHTTPException(partial(problems_chunks.not_in_list_problem, str(exc))) from exc
+    except PlacementBoundsReversed as exc:
+        raise ProblemHTTPException(partial(problems_chunks.placement_bounds_reversed_problem, str(exc))) from exc
+    except PlacementGapNotAdjacent as exc:
+        raise ProblemHTTPException(partial(problems_chunks.placement_gap_not_adjacent_problem, str(exc))) from exc
     events.publish_queue_changed()
     return ranked
 
@@ -610,7 +670,37 @@ def reposition_queue(
     Resolves both ids against the current ready set: ``409`` names either one if it is
     not ready, ``422`` rejects a self-anchor. ``after_chunk_id=null`` moves the chunk to
     the top of the queue."""
-    ranked = _reposition(QueueList.READY, request.chunk_id, request.after_chunk_id, order, records, events)
+    ranked = _place(
+        QueueList.READY,
+        request.chunk_id,
+        _legacy_form(request.after_chunk_id),
+        order,
+        records,
+        events,
+        _POSITION_SELF_ANCHOR,
+    )
+    # A position write changes no chunk's status, so the statuses the unit decided on still
+    # decorate the order it wrote — no second derivation.
+    return queues.ready_ranked(ranked.ordered, ranked.statuses).view
+
+
+@router.post(
+    "/queue/placement", response_model=QueuePeekResponse, dependencies=[Depends(require(Permission.QUEUE_REORDER))]
+)
+@inject_sync
+def place_in_queue(
+    request: PlacementRequest,
+    queues: FromDishka[QueueViewAssembler],
+    order: FromDishka[QueueService],
+    records: FromDishka[IReadChunkRecordRepository],
+    events: FromDishka[EventBroker],
+) -> QueuePeekResponse:
+    """Single-chunk placement in the ready queue: at the front, after or before an anchor, between two bounds, or in
+    the gap between two neighbours.
+
+    Every named chunk must be ready (``409``). A self-anchor or one chunk named as both bounds is ``422``; bounds that
+    do not rank in the order named, or a gap whose edges are no longer neighbours, are ``409`` and nothing moves."""
+    ranked = _place(QueueList.READY, request.chunk_id, request.placement, order, records, events)
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
     return queues.ready_ranked(ranked.ordered, ranked.statuses).view
@@ -695,7 +785,34 @@ def reposition_backlog(
     Resolves both ids against the current ``not_ready`` set: ``409`` names either one if
     it is not ``not_ready``, ``422`` rejects a self-anchor. ``after_chunk_id=null`` moves
     the chunk to the top of the backlog."""
-    ranked = _reposition(QueueList.NOT_READY, request.chunk_id, request.after_chunk_id, order, records, events)
+    ranked = _place(
+        QueueList.NOT_READY,
+        request.chunk_id,
+        _legacy_form(request.after_chunk_id),
+        order,
+        records,
+        events,
+        _POSITION_SELF_ANCHOR,
+    )
+    # A position write changes no chunk's status, so the statuses the unit decided on still
+    # decorate the order it wrote — no second derivation.
+    return queues.backlog_ranked(ranked.ordered, ranked.statuses).view
+
+
+@router.post(
+    "/backlog/placement", response_model=BacklogPeekResponse, dependencies=[Depends(require(Permission.QUEUE_REORDER))]
+)
+@inject_sync
+def place_in_backlog(
+    request: PlacementRequest,
+    queues: FromDishka[QueueViewAssembler],
+    order: FromDishka[QueueService],
+    records: FromDishka[IReadChunkRecordRepository],
+    events: FromDishka[EventBroker],
+) -> BacklogPeekResponse:
+    """Single-chunk placement in the backlog, by the same forms and refusals as the ready queue's, every named chunk
+    ``not_ready``."""
+    ranked = _place(QueueList.NOT_READY, request.chunk_id, request.placement, order, records, events)
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
     return queues.backlog_ranked(ranked.ordered, ranked.statuses).view

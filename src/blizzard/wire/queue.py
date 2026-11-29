@@ -1,11 +1,11 @@
-"""Ready-queue and backlog wire shapes: the entries, whole-order responses, and pages; the peek, replace, and
-position requests; and the chunk group request and response."""
+"""Ready-queue and backlog wire shapes: the entries, whole-order responses, and pages; the peek, replace, position
+and placement requests; and the chunk group request and response."""
 
 from __future__ import annotations
 
 from typing import Annotated, Final, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from blizzard.foundation.claim_pass_reason import ClaimPassReason
 from blizzard.foundation.queue_policy import QueueMatchPolicy
@@ -162,6 +162,71 @@ class QueuePositionRequest(BaseModel):
     after_chunk_id: str | None
 
 
+class FrontPlacement(BaseModel):
+    """Land the chunk at the head of its list."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["front"]
+
+
+class AfterPlacement(BaseModel):
+    """Land the chunk right after ``anchor_chunk_id``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["after"]
+    anchor_chunk_id: str
+
+
+class BeforePlacement(BaseModel):
+    """Land the chunk right before ``anchor_chunk_id``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["before"]
+    anchor_chunk_id: str
+
+
+class BetweenPlacement(BaseModel):
+    """Land the chunk strictly between two bounds that rank in that order but need not be neighbours; reversed
+    bounds are ``409``, one chunk named as both ``422``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["between"]
+    after_chunk_id: str
+    before_chunk_id: str
+
+
+class GapPlacement(BaseModel):
+    """Land the chunk in the gap between two neighbours — ``after_chunk_id=null`` is the head, ``before_chunk_id=null``
+    the tail. A gap whose edges are no longer neighbours, the moving chunk set aside, is ``409`` and nothing moves."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["gap"]
+    after_chunk_id: str | None
+    before_chunk_id: str | None
+
+
+PlacementForm = Annotated[
+    FrontPlacement | AfterPlacement | BeforePlacement | BetweenPlacement | GapPlacement, Field(discriminator="kind")
+]
+
+
+class PlacementRequest(BaseModel):
+    """Single-chunk placement — ``POST /api/queue/placement`` and ``POST /api/backlog/placement``.
+
+    ``placement`` names one form by ``kind``; each form carries only its own anchors. Every named chunk must stand in
+    the route's list (``409``); the chunk named as its own anchor is ``422``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    chunk_id: str
+    placement: PlacementForm
+
+
 class BacklogPeekEntry(WireModel):
     """One ``not_ready`` chunk, in backlog order."""
 
@@ -243,6 +308,15 @@ CONTRADICTORY_PLACEMENT: Final = "urn:blizzard:problem:contradictory-placement"
 DUPLICATE_REORDER_IDS: Final = "urn:blizzard:problem:duplicate-reorder-ids"
 
 
+EQUAL_PLACEMENT_BOUNDS: Final = "urn:blizzard:problem:equal-placement-bounds"
+
+
+PLACEMENT_BOUNDS_REVERSED: Final = "urn:blizzard:problem:placement-bounds-reversed"
+
+
+PLACEMENT_GAP_NOT_ADJACENT: Final = "urn:blizzard:problem:placement-gap-not-adjacent"
+
+
 class NotInListProblem(ProblemDetails[Literal["urn:blizzard:problem:not-in-list"]]):
     """A reorder named a chunk outside the list it ranks."""
 
@@ -259,6 +333,26 @@ class DuplicateReorderIdsProblem(ProblemDetails[Literal["urn:blizzard:problem:du
     """A whole-order replacement named one chunk twice."""
 
 
+class EqualPlacementBoundsProblem(ProblemDetails[Literal["urn:blizzard:problem:equal-placement-bounds"]]):
+    """A bounded or gap placement named one chunk as both of its bounds."""
+
+
+class PlacementBoundsReversedProblem(ProblemDetails[Literal["urn:blizzard:problem:placement-bounds-reversed"]]):
+    """A bounded placement's bounds do not rank in the order named in the list as it stands."""
+
+
+class PlacementGapNotAdjacentProblem(ProblemDetails[Literal["urn:blizzard:problem:placement-gap-not-adjacent"]]):
+    """A gap placement's edges are no longer neighbours in the list as it stands; nothing moved."""
+
+
 QUEUE_PROBLEM_TYPES: frozenset[str] = frozenset(
-    {NOT_IN_LIST, SELF_ANCHORED_MOVE, CONTRADICTORY_PLACEMENT, DUPLICATE_REORDER_IDS}
+    {
+        NOT_IN_LIST,
+        SELF_ANCHORED_MOVE,
+        CONTRADICTORY_PLACEMENT,
+        DUPLICATE_REORDER_IDS,
+        EQUAL_PLACEMENT_BOUNDS,
+        PLACEMENT_BOUNDS_REVERSED,
+        PLACEMENT_GAP_NOT_ADJACENT,
+    }
 )

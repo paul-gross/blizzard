@@ -17,10 +17,19 @@ from blizzard.hub.domain.operations.queue import (
     ChunkNotGroupable,
     ContradictoryPlacement,
     DuplicateReorderIds,
+    EqualPlacementBounds,
     FoldWouldCloseCycle,
     Landing,
     NotInList,
+    PlaceAfter,
+    PlaceBefore,
+    PlaceBetween,
+    PlaceFront,
+    PlaceInGap,
     Placement,
+    PlacementBoundsReversed,
+    PlacementGapNotAdjacent,
+    PlacementIntent,
     QueueRanking,
     SelfAnchoredMove,
     merge_targets,
@@ -29,7 +38,6 @@ from blizzard.hub.domain.operations.queue import (
     require_anchor_among,
     require_groupable,
     resolve_landing,
-    resolve_move,
 )
 from blizzard.hub.domain.projects.model import ProjectId
 
@@ -153,23 +161,6 @@ def test_a_reorder_naming_a_chunk_in_neither_list_names_only_the_expected_one() 
     assert excinfo.value.actual is None
 
 
-def test_a_move_resolves_both_chunks_against_the_list() -> None:
-    assert resolve_move(QueueList.READY, [_A, _B], _B, _A, _STATUSES) == (_B, _A)
-    assert resolve_move(QueueList.READY, [_A, _B], _B, None, _STATUSES) == (_B, None)
-
-
-def test_a_move_refuses_a_self_anchor_before_membership() -> None:
-    with pytest.raises(SelfAnchoredMove, match=r"^after_chunk_id must not equal chunk_id$"):
-        resolve_move(QueueList.READY, [], _N, _N, _STATUSES)
-
-
-def test_a_move_refuses_an_anchor_outside_the_list() -> None:
-    with pytest.raises(NotInList) as excinfo:
-        resolve_move(QueueList.READY, [_A, _B], _A, _N, _STATUSES)
-    assert excinfo.value.chunk_id == "chk_n"
-    assert excinfo.value.actual is QueueList.NOT_READY
-
-
 def test_a_reposition_admits_a_top_anchor_or_one_among_the_other_members() -> None:
     require_anchor_among(QueueList.READY, [_A, _B], None, _STATUSES)
     require_anchor_among(QueueList.READY, [_A, _B], _B.chunk_id, _STATUSES)
@@ -247,6 +238,208 @@ def test_a_landing_refuses_an_anchor_outside_the_list() -> None:
     with pytest.raises(NotInList) as excinfo:
         _land(_ranked(), after="chk_r")
     assert excinfo.value.chunk_id == "chk_r"
+
+
+# --- Placement ----------------------------------------------------------------
+
+_D, _M = _chunk("chk_d"), _chunk("chk_m")
+_LISTS = pytest.mark.parametrize("list_", [QueueList.READY, QueueList.NOT_READY])
+
+
+def _placed(
+    list_: QueueList, ranking: QueueRanking, members: list[Chunk], intent: PlacementIntent, moving: Chunk = _M
+) -> list[str]:
+    """The list's order once ``moving`` lands by ``intent``, asserting the landing preserved every other member's
+    order and wrote no position on a tie with another member."""
+    landing = ranking.place(list_, members, moving, intent, _STATUSES)
+    others = [c.chunk_id for c in ranking.ordered(c for c in members if c.chunk_id != moving.chunk_id)]
+    landed = ranking.landed(moving.chunk_id, landing)
+    order = [c.chunk_id for c in landed.ordered(members)]
+    assert [chunk_id for chunk_id in order if chunk_id != moving.chunk_id] == others
+    assert landing.position not in {landed.effective_position(c) for c in members if c.chunk_id != moving.chunk_id}
+    return order
+
+
+_ABCM = [_A, _B, _C, _M]
+_RANKED = _ranked(a=0.0, b=1.0, c=2.0, m=5.0)
+
+
+@_LISTS
+@pytest.mark.parametrize(
+    ("intent", "expected"),
+    [
+        (PlaceFront(), ["chk_m", "chk_a", "chk_b", "chk_c"]),
+        (PlaceAfter(_A), ["chk_a", "chk_m", "chk_b", "chk_c"]),
+        (PlaceAfter(_C), ["chk_a", "chk_b", "chk_c", "chk_m"]),
+        (PlaceBefore(_A), ["chk_m", "chk_a", "chk_b", "chk_c"]),
+        (PlaceBefore(_C), ["chk_a", "chk_b", "chk_m", "chk_c"]),
+        (PlaceBetween(_A, _B), ["chk_a", "chk_m", "chk_b", "chk_c"]),
+        (PlaceBetween(_A, _C), ["chk_a", "chk_m", "chk_b", "chk_c"]),
+        (PlaceInGap(None, _A), ["chk_m", "chk_a", "chk_b", "chk_c"]),
+        (PlaceInGap(_B, _C), ["chk_a", "chk_b", "chk_m", "chk_c"]),
+        (PlaceInGap(_C, None), ["chk_a", "chk_b", "chk_c", "chk_m"]),
+    ],
+)
+def test_each_intent_lands_where_it_names(list_: QueueList, intent: PlacementIntent, expected: list[str]) -> None:
+    assert _placed(list_, _RANKED, _ABCM, intent) == expected
+
+
+@_LISTS
+def test_a_bounded_placement_lands_strictly_inside_with_a_hidden_member_keeping_its_order(list_: QueueList) -> None:
+    ranking = _ranked(a=0.0, b=1.0, c=4.0, m=5.0)
+    assert ranking.place(list_, _ABCM, _M, PlaceBetween(_A, _C), _STATUSES) == Landing(2.0)
+    assert _placed(list_, ranking, _ABCM, PlaceBetween(_A, _C)) == ["chk_a", "chk_b", "chk_m", "chk_c"]
+
+
+@_LISTS
+def test_a_bounded_placement_whose_midpoint_is_held_lands_in_an_unoccupied_rank(list_: QueueList) -> None:
+    ranking = _ranked(a=0.0, b=1.0, c=2.0, m=5.0)
+    landing = ranking.place(list_, _ABCM, _M, PlaceBetween(_A, _C), _STATUSES)
+    assert landing.renormalized == ()
+    assert 0.0 < landing.position < 2.0
+    assert landing.position != 1.0
+
+
+@_LISTS
+def test_bounds_on_equal_ranks_renumber_then_land_strictly_between(list_: QueueList) -> None:
+    ranking = _ranked(a=1.0, b=1.0, c=1.0, m=5.0)
+    landing = ranking.place(list_, _ABCM, _M, PlaceBetween(_A, _B), _STATUSES)
+    assert landing.renormalized == (("chk_a", 0.0), ("chk_b", 1.0), ("chk_c", 2.0))
+    assert landing.position == 0.5
+    assert _placed(list_, ranking, _ABCM, PlaceBetween(_A, _B)) == ["chk_a", "chk_m", "chk_b", "chk_c"]
+
+
+@_LISTS
+@pytest.mark.parametrize(
+    "intent", [PlaceAfter(_A), PlaceBefore(_C), PlaceBetween(_A, _C), PlaceInGap(_A, _B)], ids=type
+)
+def test_an_exhausted_stretch_renumbers_and_lands_uniquely_inside(list_: QueueList, intent: PlacementIntent) -> None:
+    low = 1.0
+    mid = math.nextafter(low, 2.0)
+    ranking = _ranked(a=low, b=mid, c=math.nextafter(mid, 2.0), m=5.0)
+    landing = ranking.place(list_, _ABCM, _M, intent, _STATUSES)
+    assert landing.renormalized == (("chk_a", 0.0), ("chk_b", 1.0), ("chk_c", 2.0))
+    _placed(list_, ranking, _ABCM, intent)
+
+
+@_LISTS
+@pytest.mark.parametrize("intent", [PlaceFront(), PlaceInGap(None, None)], ids=["front", "gap-head-tail"])
+def test_the_only_member_lands_on_the_start(list_: QueueList, intent: PlacementIntent) -> None:
+    assert _ranked(m=5.0).place(list_, [_M], _M, intent, _STATUSES) == Landing(0.0)
+
+
+@_LISTS
+@pytest.mark.parametrize(
+    ("intent", "expected"),
+    [
+        (PlaceFront(), ["chk_m", "chk_a"]),
+        (PlaceAfter(_A), ["chk_a", "chk_m"]),
+        (PlaceBefore(_A), ["chk_m", "chk_a"]),
+        (PlaceInGap(None, _A), ["chk_m", "chk_a"]),
+        (PlaceInGap(_A, None), ["chk_a", "chk_m"]),
+    ],
+)
+def test_beside_a_singleton_each_edge_lands(list_: QueueList, intent: PlacementIntent, expected: list[str]) -> None:
+    assert _placed(list_, _ranked(a=3.0, m=5.0), [_A, _M], intent) == expected
+
+
+@_LISTS
+@pytest.mark.parametrize(
+    ("intent", "moving"),
+    [
+        (PlaceFront(), _A),
+        (PlaceAfter(_C), _D),
+        (PlaceBefore(_B), _A),
+        (PlaceBetween(_A, _C), _B),
+        (PlaceInGap(_A, _C), _B),
+        (PlaceInGap(None, _B), _A),
+        (PlaceInGap(_C, None), _D),
+    ],
+)
+def test_an_already_correct_move_keeps_the_order(list_: QueueList, intent: PlacementIntent, moving: Chunk) -> None:
+    ranking = _ranked(a=0.0, b=1.0, c=2.0, d=3.0)
+    order = _placed(list_, ranking, [_A, _B, _C, _D], intent, moving=moving)
+    assert order == ["chk_a", "chk_b", "chk_c", "chk_d"]
+
+
+def test_a_gap_whose_edges_are_neighbours_once_the_moving_chunk_is_set_aside_is_admitted() -> None:
+    # m sits between a and b; set aside, a and b are neighbours.
+    ranking = _ranked(a=0.0, m=0.5, b=1.0)
+    assert _placed(QueueList.READY, ranking, [_A, _M, _B], PlaceInGap(_A, _B)) == ["chk_a", "chk_m", "chk_b"]
+
+
+@_LISTS
+@pytest.mark.parametrize(
+    "intent",
+    [PlaceAfter(_M), PlaceBefore(_M), PlaceBetween(_M, _A), PlaceBetween(_A, _M), PlaceInGap(_M, None)],
+    ids=["after", "before", "between-after", "between-before", "gap"],
+)
+def test_a_self_anchor_is_refused_before_membership(list_: QueueList, intent: PlacementIntent) -> None:
+    with pytest.raises(SelfAnchoredMove):
+        _ranked().place(list_, [], _M, intent, _STATUSES)
+
+
+def test_a_self_anchor_reads_as_a_placement_anchor() -> None:
+    with pytest.raises(SelfAnchoredMove, match=r"^a placement anchor must not equal chunk_id$"):
+        _ranked().place(QueueList.READY, [], _M, PlaceAfter(_M), _STATUSES)
+
+
+@_LISTS
+@pytest.mark.parametrize("intent", [PlaceBetween(_A, _A), PlaceInGap(_A, _A)], ids=["between", "gap"])
+def test_equal_bounds_are_refused_before_membership(list_: QueueList, intent: PlacementIntent) -> None:
+    with pytest.raises(EqualPlacementBounds) as excinfo:
+        _ranked().place(list_, [], _M, intent, _STATUSES)
+    assert excinfo.value.chunk_id == "chk_a"
+
+
+@_LISTS
+@pytest.mark.parametrize(
+    "intent",
+    [PlaceAfter(_D), PlaceBefore(_D), PlaceBetween(_A, _D), PlaceBetween(_D, _A), PlaceInGap(_D, None)],
+    ids=["after", "before", "between-after", "between-before", "gap"],
+)
+def test_an_absent_anchor_is_refused(list_: QueueList, intent: PlacementIntent) -> None:
+    with pytest.raises(NotInList) as excinfo:
+        _RANKED.place(list_, _ABCM, _M, intent, _STATUSES)
+    assert (excinfo.value.chunk_id, excinfo.value.expected, excinfo.value.actual) == ("chk_d", list_, None)
+
+
+def test_an_anchor_in_the_other_list_is_refused_naming_where_it_is() -> None:
+    with pytest.raises(NotInList) as excinfo:
+        _RANKED.place(QueueList.READY, _ABCM, _M, PlaceBefore(_N), _STATUSES)
+    assert (excinfo.value.chunk_id, excinfo.value.actual) == ("chk_n", QueueList.NOT_READY)
+
+
+def test_a_moving_chunk_outside_the_list_is_refused() -> None:
+    with pytest.raises(NotInList) as excinfo:
+        _RANKED.place(QueueList.NOT_READY, [_A, _B], _C, PlaceFront(), _STATUSES)
+    assert (excinfo.value.chunk_id, excinfo.value.actual) == ("chk_c", QueueList.READY)
+
+
+@_LISTS
+def test_reversed_bounds_are_refused(list_: QueueList) -> None:
+    with pytest.raises(PlacementBoundsReversed) as excinfo:
+        _RANKED.place(list_, _ABCM, _M, PlaceBetween(_C, _A), _STATUSES)
+    assert (excinfo.value.after_id, excinfo.value.before_id) == ("chk_c", "chk_a")
+
+
+@_LISTS
+@pytest.mark.parametrize(
+    ("intent", "edges"),
+    [
+        (PlaceInGap(_A, _C), ("chk_a", "chk_c")),
+        (PlaceInGap(_B, _A), ("chk_b", "chk_a")),
+        (PlaceInGap(None, _B), (None, "chk_b")),
+        (PlaceInGap(_B, None), ("chk_b", None)),
+        (PlaceInGap(None, None), (None, None)),
+    ],
+)
+def test_a_gap_whose_edges_are_not_neighbours_is_refused(
+    list_: QueueList, intent: PlacementIntent, edges: tuple[str | None, str | None]
+) -> None:
+    with pytest.raises(PlacementGapNotAdjacent) as excinfo:
+        _RANKED.place(list_, _ABCM, _M, intent, _STATUSES)
+    assert (excinfo.value.after_id, excinfo.value.before_id) == edges
 
 
 # --- Grouping -----------------------------------------------------------------

@@ -1054,7 +1054,7 @@
           "short_help": "Show the whole backlog, front first, at its whole-list positions."
         },
         "move": {
-          "help": "Move CHUNK_ID to POSITION in the backlog (``0`` is the front).\n\nNo other chunk changes place. Refused when CHUNK_ID is not in the backlog, a ready chunk included.",
+          "help": "Move CHUNK_ID to the place one form names in the backlog, whole list counted.\n\nName exactly one: --front, --after, --before, --between or --gap, or the deprecated POSITION (0 is the front).\nNo other chunk changes place. Refused when CHUNK_ID or a chunk it is placed against is\nnot in the backlog, a ready chunk included.",
           "params": [
             {
               "hidden": false,
@@ -1068,15 +1068,76 @@
               "type": "text"
             },
             {
+              "deprecated": true,
               "hidden": false,
               "kind": "argument",
               "name": "position",
               "opts": [
                 "position"
               ],
-              "required": true,
+              "required": false,
               "secondary_opts": [],
               "type": "integer"
+            },
+            {
+              "help": "Place CHUNK_ID at the front.",
+              "hidden": false,
+              "kind": "option",
+              "name": "front",
+              "opts": [
+                "--front"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "boolean"
+            },
+            {
+              "help": "Place CHUNK_ID right after CHUNK.",
+              "hidden": false,
+              "kind": "option",
+              "name": "after",
+              "opts": [
+                "--after"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "text"
+            },
+            {
+              "help": "Place CHUNK_ID right before CHUNK.",
+              "hidden": false,
+              "kind": "option",
+              "name": "before",
+              "opts": [
+                "--before"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "text"
+            },
+            {
+              "help": "Place CHUNK_ID somewhere between AFTER and BEFORE, which need not be neighbours. Refused when BEFORE stands ahead of AFTER.",
+              "hidden": false,
+              "kind": "option",
+              "name": "between",
+              "opts": [
+                "--between"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "text"
+            },
+            {
+              "help": "Place CHUNK_ID between the neighbours LEFT and RIGHT, '-' for the front or the end. Refused, with nothing moved, when they are no longer neighbours.",
+              "hidden": false,
+              "kind": "option",
+              "name": "gap",
+              "opts": [
+                "--gap"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "text"
             },
             {
               "help": "Print the raw response body as JSON.",
@@ -1116,7 +1177,7 @@
             }
           ],
           "path": "hub backlog move",
-          "short_help": "Move CHUNK_ID to POSITION in the backlog (``0`` is the front)."
+          "short_help": "Move CHUNK_ID to the place one form names in the backlog, whole list counted."
         },
         "set": {
           "help": "Replace the whole backlog order with CHUNK_IDS, front to back.\n\nBacklog chunks not named keep their relative order after the named ones. Refused when an\nid is not in the backlog (a ready chunk included) or repeats.",
@@ -9176,7 +9237,7 @@
           "short_help": "Show the whole ready queue, front first."
         },
         "move": {
-          "help": "Move CHUNK_ID to POSITION in the ready queue (``0`` is the front).\n\nNo other chunk changes place. Refused when CHUNK_ID is not ready, a backlog chunk included.",
+          "help": "Move CHUNK_ID to the place one form names in the ready queue, whole list counted.\n\nName exactly one: --front, --after, --before, --between or --gap, or the deprecated POSITION (0 is the front).\nNo other chunk changes place. Refused when CHUNK_ID or a chunk it is placed against is\nnot ready, a backlog chunk included.",
           "params": [
             {
               "hidden": false,
@@ -9190,15 +9251,76 @@
               "type": "text"
             },
             {
+              "deprecated": true,
               "hidden": false,
               "kind": "argument",
               "name": "position",
               "opts": [
                 "position"
               ],
-              "required": true,
+              "required": false,
               "secondary_opts": [],
               "type": "integer"
+            },
+            {
+              "help": "Place CHUNK_ID at the front.",
+              "hidden": false,
+              "kind": "option",
+              "name": "front",
+              "opts": [
+                "--front"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "boolean"
+            },
+            {
+              "help": "Place CHUNK_ID right after CHUNK.",
+              "hidden": false,
+              "kind": "option",
+              "name": "after",
+              "opts": [
+                "--after"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "text"
+            },
+            {
+              "help": "Place CHUNK_ID right before CHUNK.",
+              "hidden": false,
+              "kind": "option",
+              "name": "before",
+              "opts": [
+                "--before"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "text"
+            },
+            {
+              "help": "Place CHUNK_ID somewhere between AFTER and BEFORE, which need not be neighbours. Refused when BEFORE stands ahead of AFTER.",
+              "hidden": false,
+              "kind": "option",
+              "name": "between",
+              "opts": [
+                "--between"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "text"
+            },
+            {
+              "help": "Place CHUNK_ID between the neighbours LEFT and RIGHT, '-' for the front or the end. Refused, with nothing moved, when they are no longer neighbours.",
+              "hidden": false,
+              "kind": "option",
+              "name": "gap",
+              "opts": [
+                "--gap"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "text"
             },
             {
               "help": "Print the raw response body as JSON.",
@@ -9238,7 +9360,7 @@
             }
           ],
           "path": "hub queue move",
-          "short_help": "Move CHUNK_ID to POSITION in the ready queue (``0`` is the front)."
+          "short_help": "Move CHUNK_ID to the place one form names in the ready queue, whole list counted."
         },
         "set": {
           "help": "Replace the whole ready-queue order with CHUNK_IDS, front to back.\n\nReady chunks not named keep their relative order after the named ones. Refused when an\nid is not ready (a backlog chunk included) or repeats.",

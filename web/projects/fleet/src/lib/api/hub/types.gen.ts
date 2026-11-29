@@ -250,6 +250,22 @@ export type AdminGraphSyncResponse = {
 };
 
 /**
+ * AfterPlacement
+ *
+ * Land the chunk right after ``anchor_chunk_id``.
+ */
+export type AfterPlacement = {
+    /**
+     * Anchor Chunk Id
+     */
+    anchor_chunk_id: string;
+    /**
+     * Kind
+     */
+    kind: 'after';
+};
+
+/**
  * AnalyticsChunkSpendResponse
  *
  * A bounded page — ``next_cursor`` is ``None`` exactly when this
@@ -992,6 +1008,43 @@ export type BacklogReplaceRequest = {
      * Chunk Ids
      */
     chunk_ids: Array<string>;
+};
+
+/**
+ * BeforePlacement
+ *
+ * Land the chunk right before ``anchor_chunk_id``.
+ */
+export type BeforePlacement = {
+    /**
+     * Anchor Chunk Id
+     */
+    anchor_chunk_id: string;
+    /**
+     * Kind
+     */
+    kind: 'before';
+};
+
+/**
+ * BetweenPlacement
+ *
+ * Land the chunk strictly between two bounds that rank in that order but need not be neighbours; reversed
+ * bounds are ``409``, one chunk named as both ``422``.
+ */
+export type BetweenPlacement = {
+    /**
+     * After Chunk Id
+     */
+    after_chunk_id: string;
+    /**
+     * Before Chunk Id
+     */
+    before_chunk_id: string;
+    /**
+     * Kind
+     */
+    kind: 'between';
 };
 
 /**
@@ -6424,6 +6477,35 @@ export type EnvelopeChoice = {
 };
 
 /**
+ * EqualPlacementBoundsProblem
+ *
+ * A bounded or gap placement named one chunk as both of its bounds.
+ */
+export type EqualPlacementBoundsProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Status
+     */
+    status?: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: 'urn:blizzard:problem:equal-placement-bounds';
+    [key: string]: unknown;
+};
+
+/**
  * ErrandCountsView
  *
  * A cadence's errands counted by state. A later state is a later field.
@@ -8396,6 +8478,39 @@ export type ForgesListView = {
      * Forges
      */
     forges: Array<ForgeSummary>;
+};
+
+/**
+ * FrontPlacement
+ *
+ * Land the chunk at the head of its list.
+ */
+export type FrontPlacement = {
+    /**
+     * Kind
+     */
+    kind: 'front';
+};
+
+/**
+ * GapPlacement
+ *
+ * Land the chunk in the gap between two neighbours — ``after_chunk_id=null`` is the head, ``before_chunk_id=null``
+ * the tail. A gap whose edges are no longer neighbours, the moving chunk set aside, is ``409`` and nothing moves.
+ */
+export type GapPlacement = {
+    /**
+     * After Chunk Id
+     */
+    after_chunk_id: string | null;
+    /**
+     * Before Chunk Id
+     */
+    before_chunk_id: string | null;
+    /**
+     * Kind
+     */
+    kind: 'gap';
 };
 
 /**
@@ -12489,6 +12604,93 @@ export type PinnedGraphMissingProblem = {
      */
     type: 'urn:blizzard:problem:pinned-graph-missing';
     [key: string]: unknown;
+};
+
+/**
+ * PlacementBoundsReversedProblem
+ *
+ * A bounded placement's bounds do not rank in the order named in the list as it stands.
+ */
+export type PlacementBoundsReversedProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Status
+     */
+    status?: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: 'urn:blizzard:problem:placement-bounds-reversed';
+    [key: string]: unknown;
+};
+
+/**
+ * PlacementGapNotAdjacentProblem
+ *
+ * A gap placement's edges are no longer neighbours in the list as it stands; nothing moved.
+ */
+export type PlacementGapNotAdjacentProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Status
+     */
+    status?: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: 'urn:blizzard:problem:placement-gap-not-adjacent';
+    [key: string]: unknown;
+};
+
+/**
+ * PlacementRequest
+ *
+ * Single-chunk placement — ``POST /api/queue/placement`` and ``POST /api/backlog/placement``.
+ *
+ * ``placement`` names one form by ``kind``; each form carries only its own anchors. Every named chunk must stand in
+ * the route's list (``409``); the chunk named as its own anchor is ``422``.
+ */
+export type PlacementRequest = {
+    /**
+     * Chunk Id
+     */
+    chunk_id: string;
+    /**
+     * Placement
+     */
+    placement: ({
+        kind: 'front';
+    } & FrontPlacement) | ({
+        kind: 'after';
+    } & AfterPlacement) | ({
+        kind: 'before';
+    } & BeforePlacement) | ({
+        kind: 'between';
+    } & BetweenPlacement) | ({
+        kind: 'gap';
+    } & GapPlacement);
 };
 
 /**
@@ -23279,6 +23481,55 @@ export type ReplaceBacklogApiBacklogPutResponses = {
 
 export type ReplaceBacklogApiBacklogPutResponse = ReplaceBacklogApiBacklogPutResponses[keyof ReplaceBacklogApiBacklogPutResponses];
 
+export type PlaceInBacklogApiBacklogPlacementPostData = {
+    body: PlacementRequest;
+    path?: never;
+    query?: never;
+    url: '/api/backlog/placement';
+};
+
+export type PlaceInBacklogApiBacklogPlacementPostErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem | PlacementBoundsReversedProblem | PlacementGapNotAdjacentProblem | NotInListProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type PlaceInBacklogApiBacklogPlacementPostError = PlaceInBacklogApiBacklogPlacementPostErrors[keyof PlaceInBacklogApiBacklogPlacementPostErrors];
+
+export type PlaceInBacklogApiBacklogPlacementPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: BacklogPeekResponse;
+};
+
+export type PlaceInBacklogApiBacklogPlacementPostResponse = PlaceInBacklogApiBacklogPlacementPostResponses[keyof PlaceInBacklogApiBacklogPlacementPostResponses];
+
 export type RepositionBacklogApiBacklogPositionPostData = {
     body: BacklogPositionRequest;
     path?: never;
@@ -33300,6 +33551,55 @@ export type ReplaceQueueApiQueuePutResponses = {
 };
 
 export type ReplaceQueueApiQueuePutResponse = ReplaceQueueApiQueuePutResponses[keyof ReplaceQueueApiQueuePutResponses];
+
+export type PlaceInQueueApiQueuePlacementPostData = {
+    body: PlacementRequest;
+    path?: never;
+    query?: never;
+    url: '/api/queue/placement';
+};
+
+export type PlaceInQueueApiQueuePlacementPostErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem | PlacementBoundsReversedProblem | PlacementGapNotAdjacentProblem | NotInListProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type PlaceInQueueApiQueuePlacementPostError = PlaceInQueueApiQueuePlacementPostErrors[keyof PlaceInQueueApiQueuePlacementPostErrors];
+
+export type PlaceInQueueApiQueuePlacementPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: QueuePeekResponse;
+};
+
+export type PlaceInQueueApiQueuePlacementPostResponse = PlaceInQueueApiQueuePlacementPostResponses[keyof PlaceInQueueApiQueuePlacementPostResponses];
 
 export type RepositionQueueApiQueuePositionPostData = {
     body: QueuePositionRequest;

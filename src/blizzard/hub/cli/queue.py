@@ -8,6 +8,7 @@ from pydantic import TypeAdapter
 from blizzard.cli.get_group import GetGroup
 from blizzard.hub.cli.command import FleetCommand
 from blizzard.hub.cli.context import CliContext
+from blizzard.hub.cli.placement import POSITION_DEPRECATION, place, placement_of, placement_options
 from blizzard.hub.cli.project_option import project_option, project_query
 from blizzard.hub.cli.views import Listing, urgency_label
 from blizzard.wire.queue import QueuePageView, QueuePeekEntry, QueuePeekResponse
@@ -58,11 +59,28 @@ def queue_set(cli: CliContext, chunk_ids: tuple[str, ...]) -> None:
 
 @queue_group.command("move", cls=FleetCommand)
 @click.argument("chunk_id")
-@click.argument("position", type=int)
-def queue_move(cli: CliContext, chunk_id: str, position: int) -> None:
-    """Move CHUNK_ID to POSITION in the ready queue (``0`` is the front).
+@click.argument("position", type=int, required=False, deprecated=POSITION_DEPRECATION)
+@placement_options
+def queue_move(
+    cli: CliContext,
+    chunk_id: str,
+    position: int | None,
+    front: bool,
+    after: str | None,
+    before: str | None,
+    between: tuple[str, str] | None,
+    gap: tuple[str, str] | None,
+) -> None:
+    """Move CHUNK_ID to the place one form names in the ready queue, whole list counted.
 
-    No other chunk changes place. Refused when CHUNK_ID is not ready, a backlog chunk included."""
+    Name exactly one: --front, --after, --before, --between or --gap, or the deprecated POSITION (0 is the front).
+    No other chunk changes place. Refused when CHUNK_ID or a chunk it is placed against is
+    not ready, a backlog chunk included."""
+    placement = placement_of(position, front, after, before, between, gap)
+    if placement is not None:
+        place(cli, "/api/queue/placement", chunk_id, placement, _ORDER)
+        return
+    assert position is not None
     pairs = cli.get_all("/api/queue", "GET /queue", page=_PAGE, rows=lambda p: p.entries, key="entries")
     rest = [entry.chunk_id for _, entry in pairs if entry.chunk_id != chunk_id]
     index = min(max(position, 0), len(rest))

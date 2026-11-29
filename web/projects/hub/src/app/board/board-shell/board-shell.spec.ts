@@ -8,7 +8,7 @@ import { By } from '@angular/platform-browser';
 import { compactRef } from 'fleet/core';
 import { type KitAsyncStateValue, KitPanel } from 'fleet/kit';
 import { chunkUsageTotalView } from 'fleet/testing';
-import { BoardShell } from './board-shell';
+import { BoardShell, type BoardReposition } from './board-shell';
 
 const READY = (suffix: string): BoardChunk => (boardChunk({
   chunk_id: `ch_01ready${suffix}`,
@@ -475,9 +475,9 @@ describe('BoardShell', () => {
       expect(laneIds(el, 'ready')).toEqual([A.chunk_id, B.chunk_id]);
     });
 
-    it('resolves a drop to the anchor it landed after — null at the top — tagged \'ready\'', async () => {
+    it('resolves a drop to the neighbours it landed between — null at an edge — tagged \'ready\'', async () => {
       const fixture = await render([A, B, C], [A.chunk_id, B.chunk_id, C.chunk_id]);
-      const moves: { chunkId: string; afterChunkId: string | null; list: string }[] = [];
+      const moves: BoardReposition[] = [];
       fixture.componentInstance.reposition.subscribe((move) => moves.push(move));
 
       // C dragged to the very top: no chunk above it.
@@ -488,9 +488,9 @@ describe('BoardShell', () => {
       dropOnReady(fixture, drop(0, 2));
 
       expect(moves).toEqual([
-        { chunkId: C.chunk_id, afterChunkId: null, list: 'ready' },
-        { chunkId: A.chunk_id, afterChunkId: B.chunk_id, list: 'ready' },
-        { chunkId: A.chunk_id, afterChunkId: C.chunk_id, list: 'ready' },
+        { chunkId: C.chunk_id, afterChunkId: null, beforeChunkId: A.chunk_id, list: 'ready' },
+        { chunkId: A.chunk_id, afterChunkId: B.chunk_id, beforeChunkId: C.chunk_id, list: 'ready' },
+        { chunkId: A.chunk_id, afterChunkId: C.chunk_id, beforeChunkId: null, list: 'ready' },
       ]);
     });
 
@@ -553,27 +553,27 @@ describe('BoardShell', () => {
       expect(laneIds(el, 'notready')).toEqual([P.chunk_id, Q.chunk_id]);
     });
 
-    it("resolves a drop to the anchor it landed after, tagged 'notready'", async () => {
+    it("resolves a drop to the neighbours it landed between, tagged 'notready'", async () => {
       const fixture = await render([P, Q], [], 'ready', {}, [P.chunk_id, Q.chunk_id]);
-      const moves: { chunkId: string; afterChunkId: string | null; list: string }[] = [];
+      const moves: BoardReposition[] = [];
       fixture.componentInstance.reposition.subscribe((move) => moves.push(move));
 
       // Q dragged to the very top: no chunk above it.
       dropOnBacklog(fixture, drop(1, 0));
 
-      expect(moves).toEqual([{ chunkId: Q.chunk_id, afterChunkId: null, list: 'notready' }]);
+      expect(moves).toEqual([{ chunkId: Q.chunk_id, afterChunkId: null, beforeChunkId: P.chunk_id, list: 'notready' }]);
     });
 
     it('does not disturb READY drops or vice versa — the two lists are independent drop targets', async () => {
       const A = READY('aaaaaaaaaaaaaaaaaaaa');
       const B = READY('bbbbbbbbbbbbbbbbbbbb');
       const fixture = await render([A, B, P, Q], [A.chunk_id, B.chunk_id], 'ready', {}, [P.chunk_id, Q.chunk_id]);
-      const moves: { chunkId: string; afterChunkId: string | null; list: string }[] = [];
+      const moves: BoardReposition[] = [];
       fixture.componentInstance.reposition.subscribe((move) => moves.push(move));
 
       dropOnBacklog(fixture, drop(1, 0));
 
-      expect(moves).toEqual([{ chunkId: Q.chunk_id, afterChunkId: null, list: 'notready' }]);
+      expect(moves).toEqual([{ chunkId: Q.chunk_id, afterChunkId: null, beforeChunkId: P.chunk_id, list: 'notready' }]);
       // READY's own order is untouched by a BACKLOG-only drop.
       expect(laneIds(fixture.nativeElement as HTMLElement, 'ready')).toEqual([A.chunk_id, B.chunk_id]);
     });

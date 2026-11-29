@@ -55,7 +55,10 @@ from blizzard.wire.question import QuestionClosedProblem, QuestionWriteFencedPro
 from blizzard.wire.queue import (
     ContradictoryPlacementProblem,
     DuplicateReorderIdsProblem,
+    EqualPlacementBoundsProblem,
     NotInListProblem,
+    PlacementBoundsReversedProblem,
+    PlacementGapNotAdjacentProblem,
     SelfAnchoredMoveProblem,
 )
 
@@ -203,6 +206,34 @@ def not_in_list_problem(detail: str, *, instance: str) -> NotInListProblem:
 
 def self_anchored_move_problem(detail: str, *, instance: str) -> SelfAnchoredMoveProblem:
     return _problem(SelfAnchoredMoveProblem, queue_wire.SELF_ANCHORED_MOVE, "Self-anchored move", 422, detail, instance)
+
+
+def equal_placement_bounds_problem(detail: str, *, instance: str) -> EqualPlacementBoundsProblem:
+    return _problem(
+        EqualPlacementBoundsProblem, queue_wire.EQUAL_PLACEMENT_BOUNDS, "Equal placement bounds", 422, detail, instance
+    )
+
+
+def placement_bounds_reversed_problem(detail: str, *, instance: str) -> PlacementBoundsReversedProblem:
+    return _problem(
+        PlacementBoundsReversedProblem,
+        queue_wire.PLACEMENT_BOUNDS_REVERSED,
+        "Placement bounds reversed",
+        409,
+        detail,
+        instance,
+    )
+
+
+def placement_gap_not_adjacent_problem(detail: str, *, instance: str) -> PlacementGapNotAdjacentProblem:
+    return _problem(
+        PlacementGapNotAdjacentProblem,
+        queue_wire.PLACEMENT_GAP_NOT_ADJACENT,
+        "Placement gap not adjacent",
+        409,
+        detail,
+        instance,
+    )
 
 
 def contradictory_placement_problem(detail: str, *, instance: str) -> ContradictoryPlacementProblem:

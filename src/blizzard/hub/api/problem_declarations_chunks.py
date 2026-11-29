@@ -112,7 +112,16 @@ CHUNKS_DECLARATIONS: tuple[ProblemDeclaration, ...] = (
     ),
     *(
         ProblemDeclaration("POST", path, 422, queue_wire.SelfAnchoredMoveProblem)
-        for path in ("/api/queue/position", "/api/backlog/position")
+        for path in ("/api/queue/position", "/api/backlog/position", "/api/queue/placement", "/api/backlog/placement")
+    ),
+    *(
+        ProblemDeclaration("POST", path, status, model)
+        for path in ("/api/queue/placement", "/api/backlog/placement")
+        for status, model in (
+            (422, queue_wire.EqualPlacementBoundsProblem),
+            (409, queue_wire.PlacementBoundsReversedProblem),
+            (409, queue_wire.PlacementGapNotAdjacentProblem),
+        )
     ),
     *(
         ProblemDeclaration(method, path, 409, queue_wire.NotInListProblem)
@@ -121,6 +130,8 @@ CHUNKS_DECLARATIONS: tuple[ProblemDeclaration, ...] = (
             ("PUT", "/api/backlog"),
             ("POST", "/api/queue/position"),
             ("POST", "/api/backlog/position"),
+            ("POST", "/api/queue/placement"),
+            ("POST", "/api/backlog/placement"),
         )
     ),
     *(

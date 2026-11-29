@@ -180,10 +180,16 @@ _PROBES: dict[tuple[str, str], _Probe] = {
     ("POST", "/api/backlog/position"): _f(
         {"chunk_id": "{chunk_id}", "after_chunk_id": None}, status=409, reason=_UNLISTED, ids=_BACKLOG
     ),
+    ("POST", "/api/backlog/placement"): _f(
+        {"chunk_id": "{chunk_id}", "placement": {"kind": "front"}}, status=409, reason=_UNLISTED, ids=_BACKLOG
+    ),
     ("GET", "/api/queue"): _LIST,
     ("PUT", "/api/queue"): _f({"chunk_ids": ["{chunk_id}"]}, status=409, reason=_UNLISTED, ids=_GARDEN),
     ("POST", "/api/queue/position"): _f(
         {"chunk_id": "{chunk_id}", "after_chunk_id": None}, status=409, reason=_UNLISTED, ids=_GARDEN
+    ),
+    ("POST", "/api/queue/placement"): _f(
+        {"chunk_id": "{chunk_id}", "placement": {"kind": "front"}}, status=409, reason=_UNLISTED, ids=_GARDEN
     ),
     ("GET", "/api/chunk-counts"): _LIST,
     # -- chunks ----------------------------------------------------------------------------------------------
@@ -715,6 +721,38 @@ def test_naming_the_other_tenants_record_answers_as_a_never_minted_one_and_chang
             wrong[f"{method} {path}"] = f"{foreign.text[:160]} -- never minted: {unknown.text[:160]}"
     assert not wrong, "\n".join(f"{route}: {answer}" for route, answer in wrong.items())
     assert _reads(owner) == before
+
+
+@pytest.mark.parametrize(("path", "moving"), [("/api/queue", "garden_chunk_id"), ("/api/backlog", "spare_chunk_id")])
+@pytest.mark.parametrize(
+    "placement",
+    [
+        {"kind": "after", "anchor_chunk_id": "{garden_chunk_id}"},
+        {"kind": "before", "anchor_chunk_id": "{spare_chunk_id}"},
+        {"kind": "between", "after_chunk_id": "{garden_chunk_id}", "before_chunk_id": "{spare_chunk_id}"},
+        {"kind": "gap", "after_chunk_id": "{spare_chunk_id}", "before_chunk_id": None},
+        {"kind": "gap", "after_chunk_id": None, "before_chunk_id": "{garden_chunk_id}"},
+    ],
+    ids=["after", "before", "between", "gap-after", "gap-before"],
+)
+def test_the_other_tenants_chunk_as_a_placement_anchor_answers_as_a_never_minted_one_and_moves_nothing(
+    two: Two, path: str, moving: str, placement: dict[str, object]
+) -> None:
+    owner, sender, ghost = two.first, two.second, _ghost_of(two.first)
+    before_owner, before_sender = _reads(owner), sender.client.get(path).text
+
+    def place(anchors: _Tenant) -> httpx2.Response:
+        body = {"chunk_id": sender.ids[moving], "placement": _fill(placement, anchors, {})}
+        return sender.client.post(f"{path}/placement", json=body)
+
+    foreign, unknown = place(owner), place(ghost)
+
+    assert foreign.status_code == 409, foreign.text
+    assert foreign.json()["type"] == "urn:blizzard:problem:not-in-list"
+    assert foreign.text == _unghosted(unknown.text, ghost, owner)
+    assert sender.ids[moving] not in foreign.json()["detail"], "the moving chunk itself was not in the list"
+    assert sender.client.get(path).text == before_sender
+    assert _reads(owner) == before_owner
 
 
 def _blind(owner: _Tenant, method: str, path: str, probe: _Probe) -> str:

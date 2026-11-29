@@ -108,3 +108,19 @@ def test_a_deprecated_command_and_option_are_recorded_and_others_carry_no_key() 
     params = {p["name"]: p for p in shape["commands"]["gone"]["params"]}
     assert params["old"]["deprecated"] is True
     assert "deprecated" not in params["new"]
+
+
+def test_a_deprecated_argument_is_recorded_and_a_plain_one_carries_no_key() -> None:
+    @click.group()
+    def root() -> None: ...
+
+    @root.command()
+    @click.argument("plain")
+    @click.argument("old", required=False, deprecated="use an option")
+    def moved(plain: str, old: str | None) -> None: ...
+
+    params = {p["name"]: p for p in build("root", root)["commands"]["moved"]["params"]}
+    assert params["old"]["kind"] == "argument"
+    assert params["old"]["deprecated"] is True
+    assert params["plain"]["kind"] == "argument"
+    assert "deprecated" not in params["plain"]
