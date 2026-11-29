@@ -23,9 +23,9 @@ from blizzard.hub import app as hub_app
 from blizzard.hub import runtime as hub_runtime
 from blizzard.hub.cli import hub as hub_group
 from blizzard.hub.cli.local_collaborators import HubLocalCollaborators
+from blizzard.hub.cli.local_root import event_log_opener
 from blizzard.hub.config import HubConfig
 from blizzard.hub.domain.runners.version_window import VersionWindow
-from blizzard.hub.event_log_opener import system_event_log_opener
 from blizzard.runner import app as runner_app
 from blizzard.runner import runtime as runner_runtime
 from blizzard.runner.config import RunnerConfig
@@ -112,12 +112,13 @@ def load_host_config_for_store(root: Path, *, host: str | None = None, port: int
 
 def hub_runtime_of(root: Path, *, allow_external_db: bool = False) -> hub_runtime.Runtime:
     """The hub runtime at ``root`` with the suite's inputs."""
-    clock = SystemClock()
+    inputs = hub_local_inputs()
     return hub_runtime.Runtime(
         root,
-        clock,
+        inputs.clock,
         allow_external_db,
-        open_event_log=system_event_log_opener(clock, {}),
+        environ=inputs.environ,
+        open_event_log=event_log_opener(inputs),
         flag_registry=FLAG_REGISTRY,
         strict=STRICT,
     )
@@ -125,15 +126,30 @@ def hub_runtime_of(root: Path, *, allow_external_db: bool = False) -> hub_runtim
 
 def init_hub(root: Path, *, allow_external_db: bool = False) -> HubConfig:
     """:func:`blizzard.hub.runtime.init_environment` with the suite's inputs."""
+    inputs = hub_local_inputs()
     return hub_runtime.init_environment(
-        root, allow_external_db=allow_external_db, flag_registry=FLAG_REGISTRY, strict=STRICT
+        root,
+        allow_external_db=allow_external_db,
+        flag_registry=FLAG_REGISTRY,
+        strict=STRICT,
+        clock=inputs.clock,
+        environ=inputs.environ,
+        open_event_log=event_log_opener(inputs),
     )
 
 
 def migrate_hub(root: Path, *, down: str | None = None, allow_external_db: bool = False) -> None:
     """:func:`blizzard.hub.runtime.migrate` with the suite's inputs."""
+    inputs = hub_local_inputs()
     hub_runtime.migrate(
-        root, down=down, allow_external_db=allow_external_db, flag_registry=FLAG_REGISTRY, strict=STRICT
+        root,
+        down=down,
+        allow_external_db=allow_external_db,
+        flag_registry=FLAG_REGISTRY,
+        strict=STRICT,
+        clock=inputs.clock,
+        environ=inputs.environ,
+        open_event_log=event_log_opener(inputs),
     )
 
 

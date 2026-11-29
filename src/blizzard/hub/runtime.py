@@ -3,14 +3,13 @@
 The ``init`` / ``migrate`` verbs run while the daemon is **down** — the only carve-out
 to "only a daemon opens its own store". Everything here is deterministic and store-only.
 
-The module-level functions are this short-lived process's composition root
-(``bzh:dependency-injection``): they wire in the system clock the revisions that stamp a time read.
+The command that moves the store supplies the clock the revisions that stamp a time read, the environment, and the
+opener of the event log a move is recorded in.
 """
 
 from __future__ import annotations
 
-import os
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from copy import deepcopy
 from dataclasses import dataclass, field
@@ -28,7 +27,6 @@ from blizzard.foundation.store.migrations import MigrationConnectionError, Migra
 from blizzard.hub.config import CONFIG_FILENAME, ConfigError, HubConfig, bootstrap_document
 from blizzard.hub.config_keys import HUB_REGISTRY
 from blizzard.hub.domain.observability.hub_events import HubEventLogService
-from blizzard.hub.event_log_opener import system_event_log_opener
 from blizzard.hub.secrets import hub_key_provider
 from blizzard.hub.settings.footing import setting_keys
 from blizzard.hub.store import MIGRATIONS_DIR, STORE_NAME
@@ -76,6 +74,8 @@ class Runtime:
 
     root: Path
     clock: IClock
+    #: The environment every config load, scaffold and key source here reads.
+    environ: Mapping[str, str] = field(kw_only=True)
     #: Opens the hub event log ``init`` and ``migrate`` record ``hub-migrated`` in.
     open_event_log: HubEventLogOpener = field(kw_only=True)
     #: Builds the runner ``init`` and ``migrate`` move the store with.
@@ -90,10 +90,13 @@ class Runtime:
         path = root.resolve() / CONFIG_FILENAME
         if not path.exists():
             return HubConfig.load(
-                root, allow_external_db=self.allow_external_db, flag_registry=self.flag_registry, strict=self.strict
+                root,
+                allow_external_db=self.allow_external_db,
+                flag_registry=self.flag_registry,
+                strict=self.strict,
+                environ=self.environ,
             )
         document = HubConfig.read_document(root)
-        environ = dict(os.environ)
 
         def load(document: dict[str, object]) -> HubConfig:
             return HubConfig.load(
@@ -102,7 +105,7 @@ class Runtime:
                 allow_external_db=self.allow_external_db,
                 flag_registry=self.flag_registry,
                 strict=self.strict,
-                environ=environ,
+                environ=self.environ,
             )
 
         bootstrap = load(bootstrap_document(document))
@@ -146,7 +149,7 @@ class Runtime:
         try:
             root.mkdir(parents=True, exist_ok=True)
 
-            config = HubConfig.scaffold(root)
+            config = HubConfig.scaffold(root, environ=self.environ)
             config.data_dir.mkdir(parents=True, exist_ok=True)
             if not config.config_path.exists():
                 config.config_path.write_text(config.to_toml())
@@ -159,7 +162,7 @@ class Runtime:
         runner = self.migration_runner(config, self.clock)
         self._move_store(config, runner, lambda: runner.upgrade("head"), refuse_as_config=True)
         _log.info("hub store migrated to head", root=str(root), db_url=config.db_url)
-        hub_key_provider(os.environ, data_dir=config.data_dir)
+        hub_key_provider(self.environ, data_dir=config.data_dir)
         return config
 
     def migrate(self, *, down: str | None = None) -> None:
@@ -206,32 +209,61 @@ class Runtime:
             )
 
 
-def migration_runner(config: HubConfig) -> MigrationRunner:
-    return Migrations(config, SystemClock()).runner
+def migration_runner(config: HubConfig, clock: IClock | None = None) -> MigrationRunner:
+    """The runner over ``config``'s store, stamping on ``clock``; a caller with no carrier reads the system clock."""
+    return Migrations(config, clock or SystemClock()).runner
 
 
-def _runtime_of(root: Path, allow_external_db: bool, flag_registry: FlagRegistry, strict: bool) -> Runtime:
-    clock = SystemClock()
+def _runtime_of(
+    root: Path,
+    allow_external_db: bool,
+    flag_registry: FlagRegistry,
+    strict: bool,
+    *,
+    clock: IClock,
+    environ: Mapping[str, str],
+    open_event_log: HubEventLogOpener,
+) -> Runtime:
     return Runtime(
         root,
         clock,
         allow_external_db,
-        open_event_log=system_event_log_opener(clock, os.environ),
+        environ=environ,
+        open_event_log=open_event_log,
         flag_registry=flag_registry,
         strict=strict,
     )
 
 
 def init_environment(
-    root: Path, *, allow_external_db: bool = False, flag_registry: FlagRegistry, strict: bool
+    root: Path,
+    *,
+    allow_external_db: bool = False,
+    flag_registry: FlagRegistry,
+    strict: bool,
+    clock: IClock,
+    environ: Mapping[str, str],
+    open_event_log: HubEventLogOpener,
 ) -> HubConfig:
-    return _runtime_of(root, allow_external_db, flag_registry, strict).init()
+    return _runtime_of(
+        root, allow_external_db, flag_registry, strict, clock=clock, environ=environ, open_event_log=open_event_log
+    ).init()
 
 
 def migrate(
-    root: Path, *, down: str | None = None, allow_external_db: bool = False, flag_registry: FlagRegistry, strict: bool
+    root: Path,
+    *,
+    down: str | None = None,
+    allow_external_db: bool = False,
+    flag_registry: FlagRegistry,
+    strict: bool,
+    clock: IClock,
+    environ: Mapping[str, str],
+    open_event_log: HubEventLogOpener,
 ) -> None:
-    _runtime_of(root, allow_external_db, flag_registry, strict).migrate(down=down)
+    _runtime_of(
+        root, allow_external_db, flag_registry, strict, clock=clock, environ=environ, open_event_log=open_event_log
+    ).migrate(down=down)
 
 
 def ensure_current_revision(config: HubConfig) -> None:

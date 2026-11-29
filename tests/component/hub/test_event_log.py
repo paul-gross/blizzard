@@ -16,12 +16,20 @@ from blizzard.foundation.event_log import EVENT_LOG_SEVERITY, EventLogSeverity, 
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.hub import app as hub_app
-from blizzard.hub import event_log_opener
+from blizzard.hub import process_root
 from blizzard.hub import runtime as hub_runtime
+from blizzard.hub.cli import local_root
 from blizzard.hub.domain.observability.hub_events import HubEvent, HubEventLogService
 from blizzard.hub.secrets import ENV_SECRET_KEY
 from blizzard.hub.store import schema
-from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub, load_hub_config, migrate_hub
+from tests.support.config_inputs import (
+    build_hosted_hub_app,
+    hosted_engine,
+    hub_local_inputs,
+    init_hub,
+    load_hub_config,
+    migrate_hub,
+)
 from tests.support.hub_event_rows import (
     hub_event_detail,
     hub_event_kinds,
@@ -237,13 +245,13 @@ def test_the_opener_closes_its_process_before_disposing_its_engine_when_construc
 ) -> None:
     config = init_hub(tmp_path)
     order: list[str] = []
-    monkeypatch.setattr(event_log_opener, "open_hub_store", _store_of(order))
+    monkeypatch.setattr(local_root, "open_hub_store", _store_of(order))
 
     def open_root(*_args: object, **_kwargs: object) -> _RecordedProcess:
         return _RecordedProcess(order)
 
-    monkeypatch.setattr(event_log_opener, "open_store_backed", open_root)
-    open_event_log = event_log_opener.system_event_log_opener(FixedClock(_T0), {})
+    monkeypatch.setattr(process_root, "open_store_backed", open_root)
+    open_event_log = local_root.event_log_opener(hub_local_inputs({}, clock=FixedClock(_T0)))
 
     with pytest.raises(RuntimeError, match="could not be resolved"), open_event_log(config):
         pass
@@ -260,9 +268,9 @@ def test_the_opener_disposes_its_engine_when_its_root_fails_to_open(
     def refuse(*_args: object, **_kwargs: object) -> object:
         raise RuntimeError("the root could not be opened")
 
-    monkeypatch.setattr(event_log_opener, "open_hub_store", _store_of(order))
-    monkeypatch.setattr(event_log_opener, "open_store_backed", refuse)
-    open_event_log = event_log_opener.system_event_log_opener(FixedClock(_T0), {})
+    monkeypatch.setattr(local_root, "open_hub_store", _store_of(order))
+    monkeypatch.setattr(process_root, "open_store_backed", refuse)
+    open_event_log = local_root.event_log_opener(hub_local_inputs({}, clock=FixedClock(_T0)))
 
     with pytest.raises(RuntimeError, match="could not be opened"), open_event_log(config):
         pass

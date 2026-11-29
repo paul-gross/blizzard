@@ -199,7 +199,7 @@ def test_compatibility_exemption_is_a_package_segment(relative: str, exempt: boo
 _CLOCK_COMPOSITION_ROOTS: dict[Path, str] = {
     _HUB_DIR / "app.py": "build_hosted_app — the hosted hub's composition root",
     _HUB_DIR / "composition.py": "build_system_clock — the one wall clock a hub process reads",
-    _HUB_DIR / "runtime.py": "init_environment, migrate and migration_runner — offline store administration's own root",
+    _HUB_DIR / "runtime.py": "migration_runner — offline store administration's fallback for a caller with no carrier",
     _RUNNER_DIR / "app.py": "build_hosted_app — the runner's served-app composition root",
     _RUNNER_DIR / "composition.py": "build_host_process and its stores — the runner host's process graph",
     _RUNNER_DIR / "host_root.py": "open_standalone — the standalone opener's host of one",

@@ -30,6 +30,9 @@ from blizzard.foundation.platform_tracing.handle import IPlatformTracing, build_
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.foundation.store.migrations import RevisionMismatchError, StoreBelowFloorError
 from blizzard.hub.app import PLATFORM_TRACING_SHUTDOWN_SECONDS, build_hosted_app
+from blizzard.hub.cli.local_collaborators import HubLocalCollaborators
+from blizzard.hub.cli.local_command import StoreMoveCommand
+from blizzard.hub.cli.local_root import event_log_opener
 from blizzard.hub.composition import build_hub_settings, open_hub_store
 from blizzard.hub.config import ConfigError, HubConfig, bootstrap_document
 from blizzard.hub.config_keys import HUB_REGISTRY
@@ -66,28 +69,33 @@ def packaged_version_window() -> VersionWindow:
     return VersionWindow.parse(text, str(source))
 
 
-@click.command()
+@click.command(cls=StoreMoveCommand)
 @click.argument("directory", default=DEFAULT_DIR, envvar=ENV_HUB_DIR)
 @click.option("--allow-external-db", "allow_external_db", is_flag=True, default=False, help=_ALLOW_EXTERNAL_DB_HELP)
-def init(directory: str, allow_external_db: bool) -> None:
+@click.pass_context
+def init(ctx: click.Context, directory: str, allow_external_db: bool) -> None:
     """Scaffold config + data dir + a migrated store under DIRECTORY. Idempotent.
 
     DIRECTORY defaults to $BZ_HUB_DIR, then the cwd."""
+    carrier = HubLocalCollaborators.offline(ctx)
     run_init(
         Path(directory),
         "hub",
         init_environment=partial(
             init_environment,
             allow_external_db=allow_external_db,
-            flag_registry=packaged_flag_registry(),
-            strict=strict_config(),
+            flag_registry=carrier.flag_registry,
+            strict=carrier.strict,
+            clock=carrier.clock,
+            environ=carrier.environ,
+            open_event_log=event_log_opener(carrier),
         ),
-        migration_runner=migration_runner,
+        migration_runner=partial(migration_runner, clock=carrier.clock),
         config_error=ConfigError,
     )
 
 
-@click.command("migrate")
+@click.command("migrate", cls=StoreMoveCommand)
 @click.option(
     "--dir", "directory", default=DEFAULT_DIR, envvar=ENV_HUB_DIR, help="Hub runtime directory (overrides $BZ_HUB_DIR)."
 )
@@ -95,8 +103,12 @@ def init(directory: str, allow_external_db: bool) -> None:
 @click.option("--head", is_flag=True, help="Print this build's hub migration head without opening a store.")
 @click.option("--knows", metavar="REV", help="Exit successfully if this build holds REV; print nothing.")
 @click.option("--allow-external-db", "allow_external_db", is_flag=True, default=False, help=_ALLOW_EXTERNAL_DB_HELP)
-def migrate_cmd(directory: str, down: str | None, head: bool, knows: str | None, allow_external_db: bool) -> None:
+@click.pass_context
+def migrate_cmd(
+    ctx: click.Context, directory: str, down: str | None, head: bool, knows: str | None, allow_external_db: bool
+) -> None:
     """Apply or reverse migrations, or inspect this build's migration tree."""
+    carrier = HubLocalCollaborators.offline(ctx)
     run_migrate(
         Path(directory),
         down,
@@ -104,7 +116,13 @@ def migrate_cmd(directory: str, down: str | None, head: bool, knows: str | None,
         knows=knows,
         script_location=MIGRATIONS_DIR,
         migrate=partial(
-            migrate, allow_external_db=allow_external_db, flag_registry=packaged_flag_registry(), strict=strict_config()
+            migrate,
+            allow_external_db=allow_external_db,
+            flag_registry=carrier.flag_registry,
+            strict=carrier.strict,
+            clock=carrier.clock,
+            environ=carrier.environ,
+            open_event_log=event_log_opener(carrier),
         ),
         config_error=ConfigError,
     )
