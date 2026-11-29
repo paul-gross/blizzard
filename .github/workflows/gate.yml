@@ -43,6 +43,8 @@ jobs:
         run: uv run ruff format --check .
       - name: ruff check
         run: uv run ruff check .
+      - name: import boundaries (blizzard:import-boundaries)
+        run: mise run import-boundaries
       - name: pyright
         run: uv run pyright
       - name: structural gate (blizzard:structural-gate)

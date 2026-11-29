@@ -21,13 +21,13 @@ from blizzard.hub.domain.config.work_sources import IReadWorkSourceRepository
 from blizzard.hub.domain.garden.proposals.resolution import GardenProposalDeliveryResolution
 from blizzard.hub.domain.work_items.editing import WorkItemEditService
 from blizzard.hub.domain.work_items.ports import IReadWorkItemRepository
-from blizzard.hub.forge.auth import ForgeScope, IForgeAuthorizations, ScopedAuthorizations
-from blizzard.hub.forge.budget import ForgeBudgets
-from blizzard.hub.forge.refusals import refusal_reader
 from blizzard.hub.live_config import ConfigObjectCache
 from blizzard.hub.settings.source import HubConfigSource
 from blizzard.hub.tenancy import STORE_UNAVAILABLE
+from blizzard.hub.work_sources.authorizations import IWorkSourceAuthorizations
 from blizzard.hub.work_sources.internal.factory import WorkSourceEntry
+from blizzard.hub.work_sources.rate_gate import IWorkSourceRateBudgets
+from blizzard.hub.work_sources.refusal_reader import IWorkSourceRefusalReaders
 from blizzard.hub.work_sources.source import IWorkSourceRegistry
 
 
@@ -36,12 +36,13 @@ def work_source_registry(
     forges: IReadForgeRepository,
     credentials: IReadCredentialRepository,
     objects: ConfigObjectCache,
-    authorizations: IForgeAuthorizations,
+    authorizations: IWorkSourceAuthorizations,
     users: IReadUserRepository,
     work_items: IReadWorkItemRepository,
     edits: WorkItemEditService,
     resolution: GardenProposalDeliveryResolution,
-    budgets: ForgeBudgets,
+    budgets: IWorkSourceRateBudgets,
+    refusals: IWorkSourceRefusalReaders,
     config: HubConfigSource,
     instrument: IInstrumentClient,
 ) -> IWorkSourceRegistry:
@@ -51,13 +52,13 @@ def work_source_registry(
         forges=forges,
         credentials=credentials,
         objects=objects,
-        authorizations=ScopedAuthorizations(authorizations, ForgeScope.WORK_SOURCE),
+        authorizations=authorizations,
         users=users,
         work_item_store=work_items,
         edits=edits,
         resolution=resolution,
         budgets=budgets,
-        refusals=refusal_reader,
+        refusals=refusals,
         close_forge_writes_enabled=lambda: config.current().close_forge_writes_enabled,
         instrument_client=instrument,
     )

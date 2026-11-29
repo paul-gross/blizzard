@@ -242,6 +242,7 @@ also_copy = [
     "contracts/cli",
     "contracts/config",
     "contracts/egress",
+    "contracts/import-boundaries/work-sources.toml",
     "contracts/sse",
     "contracts/store",
     "contracts/traces",

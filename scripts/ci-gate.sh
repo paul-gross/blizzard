@@ -3,7 +3,7 @@
 #
 # Runs exactly the checks the `pr` GitHub Actions workflow runs, in one command,
 # so an agent or human can reproduce the gate before pushing:
-#   ruff format --check · ruff check · pyright · dprint check · Vale prose lint ·
+#   ruff format --check · ruff check · import boundaries · pyright · dprint check · Vale prose lint ·
 #   structural gate (ast-grep scan + test) · repo-path pointers · restatement sweep · pytest (unit + component) · OpenAPI
 #   spec drift · compatibility against supported releases · change notes · flag lifecycle · playwright static · eslint · vitest · web
 #   structural gate · bundle composition · story render · generated-client drift
@@ -25,6 +25,9 @@ uv run ruff format --check .
 
 step "ruff check ."
 uv run ruff check .
+
+step "import boundaries (blizzard:import-boundaries): mise run import-boundaries"
+mise run import-boundaries
 
 step "pyright"
 uv run pyright
