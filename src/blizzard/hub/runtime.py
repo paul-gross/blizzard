@@ -1,10 +1,7 @@
 """Offline store administration for the hub (``bzh:manual-migrations``).
 
-The ``init`` / ``migrate`` verbs run while the daemon is **down** — the only carve-out
-to "only a daemon opens its own store". Everything here is deterministic and store-only.
-
-The command that moves the store supplies the clock the revisions that stamp a time read, the environment, and the
-opener of the event log a move is recorded in.
+``init`` / ``migrate`` run while the daemon is **down**, the only carve-out to "only a daemon opens its own store";
+all of it is deterministic and store-only. The moving command supplies the clock, environment and event log opener.
 """
 
 from __future__ import annotations
@@ -19,7 +16,7 @@ from typing import cast
 from sqlalchemy import inspect, select
 from sqlalchemy.exc import OperationalError
 
-from blizzard.foundation.clock import IClock, SystemClock
+from blizzard.foundation.clock import IClock
 from blizzard.foundation.flags import FlagRegistry
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.engine import create_engine_from_url
@@ -64,7 +61,8 @@ class Migrations:
         self.runner.check_current(store=STORE_NAME, remedy=f"{MIGRATE_COMMAND} --dir {self.config.root}")
 
 
-def _hub_migration_runner(config: HubConfig, clock: IClock) -> MigrationRunner:
+def migration_runner(config: HubConfig, clock: IClock) -> MigrationRunner:
+    """The runner over ``config``'s store, stamping on ``clock``."""
     return Migrations(config, clock).runner
 
 
@@ -79,7 +77,7 @@ class Runtime:
     #: Opens the hub event log ``init`` and ``migrate`` record ``hub-migrated`` in.
     open_event_log: HubEventLogOpener = field(kw_only=True)
     #: Builds the runner ``init`` and ``migrate`` move the store with.
-    migration_runner: MigrationRunnerFactory = field(default=_hub_migration_runner, kw_only=True)
+    migration_runner: MigrationRunnerFactory = field(default=migration_runner, kw_only=True)
     allow_external_db: bool = False
     #: The registry every load of the root's config resolves its flags against.
     flag_registry: FlagRegistry = field(kw_only=True)
@@ -207,11 +205,6 @@ class Runtime:
                 detail={"from": before, "to": after},
                 at=self.clock.now(),
             )
-
-
-def migration_runner(config: HubConfig, clock: IClock | None = None) -> MigrationRunner:
-    """The runner over ``config``'s store, stamping on ``clock``; a caller with no carrier reads the system clock."""
-    return Migrations(config, clock or SystemClock()).runner
 
 
 def _runtime_of(

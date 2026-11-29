@@ -164,6 +164,13 @@ def rotation_tenants(process: Callable[[], HubProcess]) -> ScopeValue[Any]:
     )
 
 
+def event_log_graph() -> tuple[GraphShape, dict[str, type[object]]]:
+    """The graph a recorded store move opens, and what its root resolves."""
+    from blizzard.hub.domain.observability.hub_events import HubEventLogService
+
+    return StoreBacked(), {"events": HubEventLogService}
+
+
 def event_log_opener(
     inputs: HubLocalCollaborators,
 ) -> Callable[[HubConfig], AbstractContextManager[HubEventLogService]]:
@@ -172,14 +179,15 @@ def event_log_opener(
 
     @contextmanager
     def open_event_log(config: HubConfig) -> Generator[HubEventLogService]:
+        graph, collaborators = event_log_graph()
         with local_root(
             config,
             inputs,
-            graph=StoreBacked(),
+            graph=graph,
             areas=(),
             values=(),
             owner="hub event log",
-            collaborators={"events": HubEventLogService},
+            collaborators=collaborators,
         ) as resolved:
             events = resolved["events"]
             assert isinstance(events, HubEventLogService)

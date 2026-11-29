@@ -1,6 +1,7 @@
 """What each hub local verb loads, in a fresh interpreter: no other group's module and no client wiring.
 
-Each verb runs far enough to open its root, against a runtime root whose store holds no schema."""
+Each verb runs far enough to open its root: an offline verb against a runtime root whose store holds no schema,
+``init`` and ``migrate`` over a store they move."""
 
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ import pytest
 
 from blizzard.hub.cli import _COMMANDS  # pyright: ignore[reportPrivateUsage]  # the sibling groups come from it
 from blizzard.hub.secrets import ENV_SECRET_KEY
+from tests.support.config_inputs import init_hub, migrate_hub
 from tests.support.loaded_modules import loaded_after_running, within
 
 _CLIENT_WIRING = {"blizzard.cli.wiring", "blizzard.hub.cli.wiring"}
@@ -46,3 +48,21 @@ def test_a_local_verb_loads_no_sibling_group_and_no_client_wiring(verb: str, tmp
     daemon = within(loaded, ("blizzard.hub.app", "blizzard.hub.process_root"))
     # check-forges selects its own area alone; the others load the whole store-backed hub registry by design.
     assert daemon == ([] if verb == "check-forges" else ["blizzard.hub.process_root"])
+
+
+@pytest.mark.parametrize("verb", ["init", "migrate"])
+def test_a_store_move_loads_no_sibling_group_and_no_client_wiring(verb: str, tmp_path: Path) -> None:
+    root = tmp_path / "hub"
+    if verb == "migrate":
+        init_hub(root)
+        migrate_hub(root, down="20261018_1200_project_color")
+    argv = ["hub", "init", str(root)] if verb == "init" else ["hub", "migrate", "--dir", str(root)]
+
+    loaded = loaded_after_running(argv)
+
+    own = _COMMANDS[verb].partition(":")[0]
+    siblings = {target.partition(":")[0] for target in _COMMANDS.values()} - {own}
+    # The local root loads on every run of the verb; the process root only once a move is recorded through it.
+    assert {own, "blizzard.hub.cli.local_root", "blizzard.hub.process_root"} <= loaded
+    assert siblings & loaded == set()
+    assert _CLIENT_WIRING & loaded == set()

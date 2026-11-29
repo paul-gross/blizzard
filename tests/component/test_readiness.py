@@ -25,7 +25,7 @@ def test_ready_probe_true_against_migrated_store(daemon: Daemon, tmp_path: Path)
 def test_ready_probe_false_on_unmigrated_store(daemon: Daemon, tmp_path: Path) -> None:
     config = daemon.init(tmp_path)
     # Roll the store behind the code's head — a version skew the probe must surface.
-    daemon.runtime.migration_runner(config).downgrade("base")
+    daemon.migration_runner(config).downgrade("base")
     app = daemon.build_hosted_app(config)
     with TestClient(app) as client:
         response = client.get("/api/ready")

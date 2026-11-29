@@ -25,7 +25,7 @@ from blizzard.hub.config_keys import HUB_REGISTRY
 from blizzard.hub.domain.config.legacy_keys import LegacyKeys, WorkSourceConfig
 from blizzard.hub.domain.execution.auth.produces import PRODUCES_ENFORCE
 from blizzard.hub.domain.observability.egress.config import EgressConfig
-from tests.support.config_inputs import STRICT, init_hub, load_hub_config, migrate_hub
+from tests.support.config_inputs import STRICT, hub_migration_runner, init_hub, load_hub_config, migrate_hub
 
 
 def test_hub_default_db_url_is_sqlite_under_data_dir(tmp_path: Path) -> None:
@@ -571,8 +571,6 @@ def test_hub_malformed_port_env_raises_from_load(tmp_path: Path, monkeypatch: py
 def test_hub_db_url_honored_identically_by_host_and_migrate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """`blizzard hub host` and `blizzard hub migrate` both resolve through
     `HubConfig.load`/`scaffold` — the override needs no per-verb wiring."""
-    from blizzard.hub.runtime import migration_runner
-
     root = tmp_path / "hub"
     init_hub(root)  # scaffolds + migrates the default sqlite store
 
@@ -585,7 +583,7 @@ def test_hub_db_url_honored_identically_by_host_and_migrate(tmp_path: Path, monk
     config = load_hub_config(root)
     assert config.db_url == override_url
     assert (root / "override.db").exists()
-    assert migration_runner(config).current_revision() is not None
+    assert hub_migration_runner(config).current_revision() is not None
 
 
 # --------------------------------------------------------------------------- #

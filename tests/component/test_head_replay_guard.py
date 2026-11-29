@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from blizzard.hub.config import HubConfig
-from blizzard.hub.runtime import migration_runner as hub_migration_runner
+from tests.support.config_inputs import hub_migration_runner
 from tests.support.repo_files import repo_root
 from tests.support.scaffolding import migrate_to
 

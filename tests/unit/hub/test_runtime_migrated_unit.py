@@ -24,7 +24,7 @@ from blizzard.hub.domain.observability.hub_events import (
     HubEventLogService,
 )
 from blizzard.hub.store import MIGRATIONS_DIR
-from tests.support.config_inputs import FLAG_REGISTRY, STRICT, init_hub
+from tests.support.config_inputs import FLAG_REGISTRY, STRICT, hub_migration_runner, init_hub
 
 _AT = datetime(2026, 3, 4, 5, 6, tzinfo=UTC)
 
@@ -116,7 +116,7 @@ def test_an_init_whose_upgrade_fails_refuses_naming_the_upgrade_not_the_open(tmp
 
 def test_a_migrate_that_moved_the_revision_records_one_hub_migrated_at_the_clocks_instant(tmp_path: Path) -> None:
     config = init_hub(tmp_path)
-    runner = hub_runtime.migration_runner(config)
+    runner = hub_migration_runner(config)
     head = runner.script_head()
     runner.downgrade("20261018_1200_project_color")
     opener = _FakeOpener()
@@ -144,7 +144,7 @@ def test_a_migrate_with_nothing_to_apply_opens_no_event_log(tmp_path: Path) -> N
 
 def test_a_downgrade_records_one_hub_migrated_into_the_target_revisions_log(tmp_path: Path) -> None:
     config = init_hub(tmp_path)
-    head = hub_runtime.migration_runner(config).script_head()
+    head = hub_migration_runner(config).script_head()
     opener = _FakeOpener()
 
     _runtime(tmp_path, opener).migrate(down="20261018_1200_project_color")

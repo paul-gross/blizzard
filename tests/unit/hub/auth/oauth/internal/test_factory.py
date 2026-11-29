@@ -4,6 +4,8 @@ resolution from the environment (unit tier).
 
 from __future__ import annotations
 
+import os
+
 import httpx2
 import pytest
 
@@ -37,7 +39,7 @@ def test_provider_registry_builds_a_conformer_per_entry(monkeypatch: pytest.Monk
             issuer="https://issuer.example.com",
         ),
     )
-    registry = ProviderEntry.registry(providers, http_client=_client())
+    registry = ProviderEntry.registry(providers, environ=os.environ, http_client=_client())
 
     github = registry.get("github")
     oidc = registry.get("oidc-co")
@@ -54,7 +56,7 @@ def test_provider_registry_rejects_an_unknown_type(monkeypatch: pytest.MonkeyPat
         ),
     )
     with pytest.raises(ConfigError, match="unknown type"):
-        ProviderEntry.registry(providers, http_client=_client())
+        ProviderEntry.registry(providers, environ=os.environ, http_client=_client())
 
 
 def test_provider_registry_rejects_oidc_with_no_issuer(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -65,7 +67,7 @@ def test_provider_registry_rejects_oidc_with_no_issuer(monkeypatch: pytest.Monke
         ),
     )
     with pytest.raises(ConfigError, match="carries no issuer"):
-        ProviderEntry.registry(providers, http_client=_client())
+        ProviderEntry.registry(providers, environ=os.environ, http_client=_client())
 
 
 def test_provider_registry_rejects_an_unset_secret_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -80,11 +82,11 @@ def test_provider_registry_rejects_an_unset_secret_env(monkeypatch: pytest.Monke
         ),
     )
     with pytest.raises(ConfigError, match="BZ_OAUTH_GITHUB_SECRET"):
-        ProviderEntry.registry(providers, http_client=_client())
+        ProviderEntry.registry(providers, environ=os.environ, http_client=_client())
 
 
 def test_provider_registry_is_empty_for_no_providers() -> None:
-    registry = ProviderEntry.registry((), http_client=_client())
+    registry = ProviderEntry.registry((), environ={}, http_client=_client())
     assert registry.list() == []
     assert registry.get("anything") is None
 
@@ -105,7 +107,7 @@ def test_an_oidc_provider_carries_its_configured_email_authority(
             emails_authoritative=authoritative,
         ),
     )
-    oidc = ProviderEntry.registry(providers, http_client=_client()).get("oidc-co")
+    oidc = ProviderEntry.registry(providers, environ=os.environ, http_client=_client()).get("oidc-co")
 
     assert isinstance(oidc, OidcProvider)
     assert oidc.emails_authoritative is authoritative
@@ -123,7 +125,7 @@ def test_an_oidc_provider_is_not_authoritative_for_its_emails_by_default(monkeyp
             issuer="https://issuer.example.com",
         ),
     )
-    oidc = ProviderEntry.registry(providers, http_client=_client()).get("oidc-co")
+    oidc = ProviderEntry.registry(providers, environ=os.environ, http_client=_client()).get("oidc-co")
 
     assert isinstance(oidc, OidcProvider)
     assert oidc.emails_authoritative is False
@@ -143,4 +145,21 @@ def test_a_github_provider_refuses_emails_authoritative(monkeypatch: pytest.Monk
         ),
     )
     with pytest.raises(ConfigError, match=r"'github' is type 'github'.*emails_authoritative is an oidc key"):
-        ProviderEntry.registry(providers, http_client=_client())
+        ProviderEntry.registry(providers, environ=os.environ, http_client=_client())
+
+
+def test_provider_registry_reads_secrets_from_the_environment_it_is_given(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("BZ_CARRIED_SECRET", raising=False)
+    providers = (
+        OAuthProviderConfig(
+            name="github",
+            type="github",
+            display_name="GitHub",
+            client_id="c1",
+            client_secret_env="BZ_CARRIED_SECRET",
+        ),
+    )
+
+    registry = ProviderEntry.registry(providers, environ={"BZ_CARRIED_SECRET": "s"}, http_client=_client())
+
+    assert [provider.name for provider in registry.list()] == ["github"]

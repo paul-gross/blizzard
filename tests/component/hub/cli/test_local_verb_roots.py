@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 from click.testing import CliRunner, Result
+from sqlalchemy.exc import OperationalError
 
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.registry.internal import translation
@@ -28,7 +29,7 @@ from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.observability.hub_events import HubEventLogService
 from blizzard.hub.secrets import ENV_SECRET_KEY, ENV_SECRET_KEY_PREVIOUS, secret_keys_dir
 from blizzard.hub.store import schema
-from tests.support.config_inputs import hub_local_inputs, init_hub, run_hub_verb
+from tests.support.config_inputs import hub_local_inputs, hub_migration_runner, init_hub, run_hub_verb
 from tests.support.hub_event_rows import hub_event_kinds
 from tests.support.scaffolding import hub_scoped
 
@@ -111,7 +112,7 @@ def _importable(tmp_path: Path) -> HubConfig:
 
 def _pre_forge(tmp_path: Path) -> HubConfig:
     config = init_hub(tmp_path / "hub")
-    hub_runtime.migration_runner(config).downgrade(_BEFORE_FORGES)
+    hub_migration_runner(config).downgrade(_BEFORE_FORGES)
     return config
 
 
@@ -235,6 +236,28 @@ def test_rotate_key_takes_its_key_source_from_the_carriers_environment(tmp_path:
     assert json.loads(meta.read_text()) == before  # an env-keyed rotation mints no generation
 
 
+def _store_fault(*_args: object, **_kwargs: object) -> Any:
+    raise OperationalError("PRAGMA", {}, Exception("disk I/O error"))
+
+
+@pytest.mark.parametrize("fault", [None, _store_fault], ids=["no-tables", "store-fault"])
+def test_check_forges_refuses_a_store_it_cannot_read(
+    fault: Callable[..., Any] | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = init_hub(tmp_path / "hub")
+    empty = config.root / "empty.db"
+    empty.touch()
+    if fault is not None:
+        monkeypatch.setattr(local_services, "read_forge_addresses", fault)
+
+    result = run_hub_verb(
+        ["config", "check-forges", "--dir", str(config.root)], environ={"BZ_HUB_DB_URL": f"sqlite:///{empty}"}
+    )
+
+    assert result.exit_code == 1, repr(result.exception)
+    assert "cannot read the store's forge addresses" in result.output
+
+
 def test_check_forges_resolves_its_store_from_the_carriers_environment(tmp_path: Path) -> None:
     config = init_hub(tmp_path / "hub")
     elsewhere = config.root / "elsewhere.db"
@@ -281,7 +304,7 @@ def test_a_failed_record_still_closes_the_root_and_disposes_the_engine(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
     config = init_hub(tmp_path / "hub")
-    hub_runtime.migration_runner(config).downgrade("20261018_1200_project_color")
+    hub_migration_runner(config).downgrade("20261018_1200_project_color")
     monkeypatch.setattr(HubEventLogService, "record", _fail)
     roots: _Roots = request.getfixturevalue("roots")
 

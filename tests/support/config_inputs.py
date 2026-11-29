@@ -49,11 +49,12 @@ _HOSTED_ENGINES: WeakKeyDictionary[FastAPI, Engine] = WeakKeyDictionary()
 
 def hub_local_inputs(environ: Mapping[str, str] | None = None, *, clock: IClock | None = None) -> HubLocalCollaborators:
     """The carrier a test hands a hub local verb: the suite's config inputs over ``environ``, else this process's."""
+    chosen = clock or SystemClock()
     return HubLocalCollaborators(
         environ=dict(os.environ) if environ is None else environ,
         flag_registry=FLAG_REGISTRY,
         strict=STRICT,
-        clock=clock or SystemClock(),
+        clock_of=lambda: chosen,
     )
 
 
@@ -108,6 +109,11 @@ def load_host_config(
 def load_host_config_for_store(root: Path, *, host: str | None = None, port: int | None = None) -> HostConfig:
     """:meth:`HostConfig.load_for_store` with the suite's inputs."""
     return HostConfig.load_for_store(root, host=host, port=port, flag_registry=FLAG_REGISTRY, strict=STRICT)
+
+
+def hub_migration_runner(config: HubConfig) -> MigrationRunner:
+    """The hub's migration runner over ``config``'s store, on the system clock."""
+    return hub_runtime.migration_runner(config, SystemClock())
 
 
 def hub_runtime_of(root: Path, *, allow_external_db: bool = False) -> hub_runtime.Runtime:

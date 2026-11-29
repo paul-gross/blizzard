@@ -7,8 +7,7 @@ here, at first consumption.
 
 from __future__ import annotations
 
-import os
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import httpx2
@@ -27,33 +26,36 @@ class ProviderEntry:
     """One ``[[auth.oauth.provider]]`` entry, resolved to the conformer it names."""
 
     config: OAuthProviderConfig
+    environ: Mapping[str, str]
 
     @classmethod
-    def of(cls, config: OAuthProviderConfig) -> ProviderEntry:
+    def of(cls, config: OAuthProviderConfig, environ: Mapping[str, str]) -> ProviderEntry:
         kinds: dict[str, type[ProviderEntry]] = {"oidc": OidcEntry, "github": GithubEntry}
         kind = kinds.get(config.type)
         if kind is None:
             raise ConfigError(
                 f"[[auth.oauth.provider]] {config.name!r} has unknown type {config.type!r} (known: {sorted(kinds)})"
             )
-        return kind(config)
+        return kind(config, environ)
 
     @classmethod
-    def registry(cls, providers: Sequence[OAuthProviderConfig], *, http_client: httpx2.Client) -> OAuthProviderRegistry:
+    def registry(
+        cls, providers: Sequence[OAuthProviderConfig], *, environ: Mapping[str, str], http_client: httpx2.Client
+    ) -> OAuthProviderRegistry:
         """One provider conformer per configured entry, sharing ``http_client``.
 
         A misconfigured entry fails here, at boot, naming the offending provider — never
         silently at first login."""
-        return OAuthProviderRegistry({e.name: cls.of(e).provider(http_client) for e in providers})
+        return OAuthProviderRegistry({e.name: cls.of(e, environ).provider(http_client) for e in providers})
 
     @property
     def secret(self) -> str:  # ast-grep-ignore: bzh:property-delegates
-        if self.config.client_secret_env not in os.environ:
+        if self.config.client_secret_env not in self.environ:
             raise ConfigError(
                 f"[[auth.oauth.provider]] {self.config.name!r} names client_secret_env "
                 f"{self.config.client_secret_env!r}, which is unset"
             )
-        return os.environ[self.config.client_secret_env]
+        return self.environ[self.config.client_secret_env]
 
     def provider(self, client: httpx2.Client) -> IOAuthProvider:
         raise NotImplementedError

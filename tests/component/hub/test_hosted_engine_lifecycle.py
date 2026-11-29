@@ -3,6 +3,7 @@
 import sqlite3
 import sys
 from collections.abc import Iterator, Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -14,12 +15,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from blizzard.cli.main import blizzard
-from blizzard.foundation.clock import IClock
+from blizzard.foundation.clock import FixedClock, IClock
 from blizzard.foundation.platform_tracing import handle as tracing_handle
 from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing, IPlatformTracing
 from blizzard.hub import app as hub_app
 from blizzard.hub import composition as hub_composition
-from blizzard.hub.cli import local_root
+from blizzard.hub.cli import hub as hub_group
+from blizzard.hub.cli import local_collaborators, local_root
 from blizzard.hub.cli import runtime as hub_cli
 from blizzard.hub.config import HubConfig
 from blizzard.hub.delivery.action_loop import ActionLoop
@@ -27,7 +29,7 @@ from blizzard.hub.domain.runners.version_window import VersionWindow
 from blizzard.hub.process_root import HubProcess
 from blizzard.hub.settings.graph import HubSettingsGraph
 from blizzard.hub.store.errors import HubStoreConnections
-from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub
+from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, hub_local_inputs, init_hub
 from tests.support.open_file_guard import inspect
 
 
@@ -509,3 +511,35 @@ def test_host_builds_and_disposes_each_process_resource_once(
         assert result.exit_code == 0, repr(result.exception)
     assert built == ["tracing", "engine", "settings", "root"]
     assert released == ["root", "engine", "tracing"]
+
+
+def test_host_serves_on_the_carriers_environment_and_clock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / "hub"
+    init_hub(root)
+    clock = FixedClock(datetime(2026, 10, 6, 9, 0, tzinfo=UTC))
+    environ = {"BZ_CARRIED_MARKER": "carried"}
+    lent: list[tuple[IClock, Mapping[str, str]]] = []
+
+    def build(*args: object, clock: IClock, environ: Mapping[str, str], **kwargs: object) -> FastAPI:
+        lent.append((clock, environ))
+        raise RuntimeError("stop at the hosted build")
+
+    monkeypatch.setattr(hub_cli, "build_hosted_app", build)
+    result = CliRunner().invoke(
+        hub_group, ["host", "--dir", str(root), "--port", "0"], obj=hub_local_inputs(environ, clock=clock)
+    )
+
+    assert str(result.exception) == "stop at the hosted build"
+    assert lent == [(clock, environ)]
+
+
+def test_a_host_refused_by_its_config_chooses_no_clock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BLIZZARD_CLOCK", "controlled")
+    monkeypatch.delenv("BLIZZARD_CLOCK_FENCE", raising=False)
+    chosen: list[object] = []
+    monkeypatch.setattr(local_collaborators, "resolve_clock", chosen.append)
+
+    result = CliRunner().invoke(blizzard, ["hub", "host", "--dir", str(tmp_path / "absent")])
+
+    assert result.exit_code == 1, result.output
+    assert chosen == []

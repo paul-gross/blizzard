@@ -17,7 +17,6 @@ from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.hub import app as hub_app
 from blizzard.hub import process_root
-from blizzard.hub import runtime as hub_runtime
 from blizzard.hub.cli import local_root
 from blizzard.hub.domain.observability.hub_events import HubEvent, HubEventLogService
 from blizzard.hub.secrets import ENV_SECRET_KEY
@@ -26,6 +25,7 @@ from tests.support.config_inputs import (
     build_hosted_hub_app,
     hosted_engine,
     hub_local_inputs,
+    hub_migration_runner,
     init_hub,
     load_hub_config,
     migrate_hub,
@@ -107,7 +107,7 @@ def test_each_hosted_start_records_one_hub_started_naming_the_version_and_revisi
 ) -> None:
     monkeypatch.delenv(ENV_SECRET_KEY, raising=False)
     config = init_hub(tmp_path / "hub")
-    head = hub_runtime.migration_runner(config).script_head()
+    head = hub_migration_runner(config).script_head()
 
     for _ in range(2):
         app = build_hosted_hub_app(load_hub_config(config.root))
@@ -125,7 +125,7 @@ def test_each_hosted_start_records_one_hub_started_naming_the_version_and_revisi
 
 def test_an_init_of_a_fresh_store_records_one_hub_migrated_from_none(tmp_path: Path) -> None:
     config = init_hub(tmp_path)
-    head = hub_runtime.migration_runner(config).script_head()
+    head = hub_migration_runner(config).script_head()
 
     engine = create_engine_from_url(config.db_url)
     try:
@@ -151,7 +151,7 @@ def test_an_init_over_a_store_at_head_and_a_migrate_with_nothing_to_apply_add_no
 
 def test_an_init_over_an_older_store_records_the_revisions_it_moved_between(tmp_path: Path) -> None:
     config = init_hub(tmp_path)
-    runner = hub_runtime.migration_runner(config)
+    runner = hub_migration_runner(config)
     head = runner.script_head()
     runner.downgrade("20261018_1200_project_color")
 
@@ -168,7 +168,7 @@ def test_an_init_over_an_older_store_records_the_revisions_it_moved_between(tmp_
 
 def test_a_migrate_from_an_older_store_records_the_revisions_it_moved_between(tmp_path: Path) -> None:
     config = init_hub(tmp_path)
-    runner = hub_runtime.migration_runner(config)
+    runner = hub_migration_runner(config)
     head = runner.script_head()
     runner.downgrade("20261018_1200_project_color")
 
@@ -185,7 +185,7 @@ def test_a_migrate_from_an_older_store_records_the_revisions_it_moved_between(tm
 
 def test_a_downgrade_records_the_revisions_it_moved_between(tmp_path: Path) -> None:
     config = init_hub(tmp_path)
-    head = hub_runtime.migration_runner(config).script_head()
+    head = hub_migration_runner(config).script_head()
 
     migrate_hub(tmp_path, down="20261018_1200_project_color")
 
@@ -203,7 +203,7 @@ def test_a_downgrade_below_the_hub_log_records_nothing_and_exits_cleanly(tmp_pat
     migrate_hub(tmp_path, down="base")
     migrate_hub(tmp_path, down="base")
 
-    assert hub_runtime.migration_runner(config).current_revision() is None
+    assert hub_migration_runner(config).current_revision() is None
 
 
 def test_a_credential_check_is_a_tenant_event_kind_recorded_at_info() -> None:

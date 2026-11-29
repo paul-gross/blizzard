@@ -7,22 +7,30 @@ from __future__ import annotations
 import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import cached_property
 
 import click
 
 from blizzard.cli.config_inputs import packaged_flag_registry, strict_config
 from blizzard.foundation.clock import IClock, SystemClock, resolve_clock
 from blizzard.foundation.flags import FlagRegistry
+from blizzard.foundation.roles import collaborator
 
 
+@collaborator
 @dataclass(frozen=True)
 class HubLocalCollaborators:
-    """The environment, flag registry, strict mode and clock a local verb acts on."""
+    """The environment, flag registry, strict mode and clock a local verb acts on. The clock is chosen when first
+    read, so a serving verb refused before then chooses none."""
 
     environ: Mapping[str, str]
     flag_registry: FlagRegistry
     strict: bool
-    clock: IClock
+    clock_of: Callable[[], IClock]
+
+    @cached_property
+    def clock(self) -> IClock:
+        return self.clock_of()
 
     @classmethod
     def offline(cls, ctx: click.Context) -> HubLocalCollaborators:
@@ -41,5 +49,5 @@ class HubLocalCollaborators:
             environ=environ,
             flag_registry=packaged_flag_registry(),
             strict=strict_config(),
-            clock=clock_of(environ),
+            clock_of=lambda: clock_of(environ),
         )

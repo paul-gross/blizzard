@@ -719,8 +719,7 @@ def build_hosted_app(
 
     The engine and tracing handle are borrowed; outbound clients are instrumented through the handle.
     ``oauth_http_client`` replaces the OAuth providers' client, and is never closed here.
-    ``version_window`` judges each registering runner's version. ``clock`` and ``environ`` are the command's own,
-    so the served hub and the command that hosts it see one of each."""
+    ``version_window`` judges each registering runner's version; ``clock`` and ``environ`` are the command's own."""
     with contextlib.ExitStack() as cleanup:
         tracing = TracingSettings.of(environ)
 

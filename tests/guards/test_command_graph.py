@@ -5,7 +5,7 @@ over that registration with a planted violation."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 
 import click
 import pytest
@@ -21,9 +21,10 @@ from blizzard.hub.cli import hub
 from blizzard.hub.cli.command import HubCommand
 from blizzard.hub.cli.context import CliContext
 from blizzard.hub.cli.local_command import LocalCommand, StoreMoveCommand
-from blizzard.hub.cli.local_root import StoreBacked
+from blizzard.hub.cli.local_root import StoreBacked, event_log_graph
+from blizzard.hub.cli.local_services import ForgePreflight
 from blizzard.hub.cli.status import status
-from blizzard.hub.domain.observability.hub_events import HubEventLogService
+from blizzard.hub.store.errors import HubStoreConnections
 from tests.support.container_guards import (
     alias_identity_violations,
     default_factory_violations,
@@ -186,18 +187,22 @@ def test_every_hub_command_is_a_client_verb_a_local_verb_or_the_hosted_start() -
 
 
 def _local_graphs() -> dict[str, tuple[RecordingRegistry, list[type[object]]]]:
-    """Each local verb's selected graph and the types its root resolves; ``init`` and ``migrate`` open the
-    store-backed graph for the event log they record a move in."""
+    """Each local verb's selected graph and the types its root resolves; ``init`` and ``migrate`` select the one the
+    event log opener declares."""
     graphs: dict[str, tuple[RecordingRegistry, list[type[object]]]] = {}
     for path, command in _walk(hub):
         if isinstance(command, StoreMoveCommand):
-            graphs[path] = (process_root.registered(store_backed=True), [HubEventLogService])
+            graph, collaborators = event_log_graph()
+            areas: Sequence[command_root.Area] = ()
         elif isinstance(command, LocalCommand):
-            store_backed = isinstance(command.graph(), StoreBacked)
-            registry = process_root.registered(store_backed=True) if store_backed else RecordingRegistry()
-            for area in command.areas():
-                area(registry)
-            graphs[path] = (registry, list(command.collaborators().values()))
+            graph, collaborators, areas = command.graph(), command.collaborators(), command.areas()
+        else:
+            continue
+        store_backed = isinstance(graph, StoreBacked)
+        registry = process_root.registered(store_backed=True) if store_backed else RecordingRegistry()
+        for area in areas:
+            area(registry)
+        graphs[path] = (registry, list(collaborators.values()))
     return graphs
 
 
@@ -230,7 +235,7 @@ def test_check_forges_opens_no_hub_graph_and_a_local_graph_fails_a_planted_viola
     forges, _ = _local_graphs()["config check-forges"]
     rotation, _ = _local_graphs()["secret rotate-key"]
 
-    assert len(forges.entries) < len(rotation.entries) // 10
+    assert {entry.key for entry in forges.entries} == {HubStoreConnections, ForgePreflight}
     rotation.service(_TakesResolver, lifetime=Lifetime.PROCESS)
     assert typed_accessor_violations(rotation) != []
     forges.service(_Needs, lifetime=Lifetime.PROCESS)

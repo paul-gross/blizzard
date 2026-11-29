@@ -17,9 +17,14 @@ from blizzard.hub.api.test_flow_control import flow_control_router
 from blizzard.hub.config import AUTH_MODE_OAUTH, HubConfig
 from blizzard.hub.delivery.flow_driver import FlowDriver, TickResult
 from blizzard.hub.domain.delivery.flows import RECONCILE_FLOOR
-from blizzard.hub.runtime import migration_runner
 from blizzard.wire.clock import ClockMoveRequest
-from tests.support.config_inputs import build_hosted_hub_app, create_hub_app, hosted_engine, init_hub
+from tests.support.config_inputs import (
+    build_hosted_hub_app,
+    create_hub_app,
+    hosted_engine,
+    hub_migration_runner,
+    init_hub,
+)
 from tests.support.scaffolding import build_hub, runner_token, seed_hub_admin, seed_runner, seed_session, seed_user
 
 
@@ -52,7 +57,7 @@ def test_clock_routes_on_store_behind_head(tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.setenv("BLIZZARD_CLOCK", "controlled")
     monkeypatch.setenv("BLIZZARD_CLOCK_FENCE", "1")
     config = init_hub(tmp_path / "hub")
-    migration_runner(config).downgrade("base")
+    hub_migration_runner(config).downgrade("base")
     app = build_hosted_hub_app(config)
     try:
         with TestClient(app) as client:

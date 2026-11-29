@@ -95,5 +95,12 @@ class LocalCommand(click.Command):
 
 
 class StoreMoveCommand(click.Command):
-    """``init`` and ``migrate``: the store moves outside any container, and a move that changed its revision is recorded
-    through the one local root opened after it."""
+    """``init`` and ``migrate``: the store moves outside any container. The callback takes the carrier as ``inputs``
+    and, as ``open_event_log``, the opener of the one local root a move is recorded through."""
+
+    def invoke(self, ctx: click.Context) -> Any:
+        from blizzard.hub.cli.local_root import event_log_opener
+
+        carrier = HubLocalCollaborators.offline(ctx)
+        ctx.params.update(inputs=carrier, open_event_log=event_log_opener(carrier))
+        return super().invoke(ctx)
