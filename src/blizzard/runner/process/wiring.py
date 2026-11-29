@@ -29,6 +29,8 @@ def _launcher(override: LauncherOverride, clock: IMonotonicClock) -> IChildProce
 def register(registry: Registry) -> None:
     registry.context(LAUNCHER_OVERRIDE, lifetime=Lifetime.COMMAND)
     registry.factory(_launcher, lifetime=Lifetime.COMMAND)
+
+
 def register_host_infrastructure(registry: Registry) -> None:
     probe = registry.service(LinuxProcessProbe, lifetime=Lifetime.PROCESS)
     registry.alias(port(IProcessProbe), probe)
