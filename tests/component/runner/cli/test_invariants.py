@@ -12,6 +12,7 @@ from click.testing import CliRunner, Result
 from blizzard.cli.main import blizzard
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.cli import invariants as runner_half
+from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.local_root import local_root
 from blizzard.runner.status.invariants import IRunnerInvariantChecker
 from blizzard.runner.store import schema
@@ -83,7 +84,7 @@ def test_a_failure_after_the_engine_opened_still_disposes_it(
 def test_only_an_after_recovery_check_asks_whether_each_lease_process_is_live(tmp_path: Path) -> None:
     healthy(tmp_path / "host")
     _leak_a_generation(tmp_path / "host")
-    config = runner_half.load(str(tmp_path / "host"))
+    config = load_host(str(tmp_path / "host")).host_view()
 
     with runner_half.open_check(config, after_recovery=True) as after:
         assert "runner:active-lease-process-is-live" in {v.invariant for v in after()}
@@ -108,7 +109,7 @@ def test_the_local_root_closes_itself_when_a_collaborator_fails_to_resolve(
 ) -> None:
     healthy(tmp_path / "host")
     engines = watch_engines(monkeypatch)
-    config = runner_half.load(str(tmp_path / "host"))
+    config = load_host(str(tmp_path / "host")).host_view()
 
     class _Unregistered:
         pass

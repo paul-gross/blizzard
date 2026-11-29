@@ -1,7 +1,7 @@
 """The invariant checker over an engine its caller owns (``bzh:invariant-checker``): builds the runner half
 (``src/blizzard/runner/store/internal/invariants.py``) or the hub half
 (``src/blizzard/hub/store/internal/invariants.py``) for a caller already holding the store open. It opens and closes
-nothing; ``blizzard dev check-invariants`` opens stopped stores through each daemon's own CLI root."""
+nothing."""
 
 from __future__ import annotations
 

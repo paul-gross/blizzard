@@ -8,7 +8,7 @@ from typing import cast
 
 import click
 
-from blizzard.runner.cli import invariants
+from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.local_root import local_root
 from exemplar.runner.cli import offline_wiring
 from exemplar.runner.cli.offline_wiring import RunnerRoster
@@ -19,7 +19,7 @@ from exemplar.runner.cli.offline_wiring import RunnerRoster
 def named_runners(directory: str) -> None:
     """List the runners a stopped store names."""
     with local_root(
-        invariants.load(directory),
+        load_host(directory).host_view(),
         owner="named-runners",
         areas=(offline_wiring.register,),
         collaborators={"roster": RunnerRoster},

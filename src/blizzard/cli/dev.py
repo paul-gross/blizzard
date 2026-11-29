@@ -128,9 +128,10 @@ def _check_offline(ctx: click.Context, runner_dir: str | None, hub_dir: str | No
     openers: list[_Opener] = []
     if runner_dir is not None:
         from blizzard.runner.cli import invariants as runner_half
+        from blizzard.runner.cli.directory import load_host
 
         # An operator runs this long after any crash recovery has finished.
-        openers.append(partial(runner_half.open_check, runner_half.load(runner_dir), after_recovery=True))
+        openers.append(partial(runner_half.open_check, load_host(runner_dir).host_view(), after_recovery=True))
     if hub_dir is not None:
         from blizzard.hub.cli import invariants as hub_half
         from blizzard.hub.cli.local_collaborators import HubLocalCollaborators
