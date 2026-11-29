@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import tzinfo
@@ -20,7 +21,6 @@ from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
 from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, supply
-from blizzard.foundation.roles import collaborator
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.runner import host_legacy
 from blizzard.runner import wiring as runner_wiring
@@ -174,7 +174,128 @@ def register_host(registry: LegacyRegistry) -> None:
     throttle.register(registry, usage_limits)
 
 
-@collaborator
+class _AttachedRoots:
+    """Serialize attachment and teardown of independent sets sharing a process scope."""
+
+    def __init__(self, owner: OwnedChild, reference: host_legacy.LegacyHostRef, host: HostProcess) -> None:
+        self.owner = owner
+        self.reference = reference
+        self.original_runners = host.runners
+        self.sets: list[HostRunnerSet[Any, Any]] = []
+        self.closed = False
+        self.owner_claimed = False
+        self.roster_lock = threading.RLock()
+        self.condition = threading.Condition(reference.roots_lock)
+        self.closing: dict[int, int] = {}
+        self.closing_sets: dict[int, HostRunnerSet[Any, Any]] = {}
+        self.owner_closing: int | None = None
+        self.deferred_owner: int | None = None
+
+    def close(self, only: HostRunnerSet[Any, Any] | None = None) -> None:
+        thread = threading.get_ident()
+        with self.condition:
+            if only is None:
+                if self.closed:
+                    if thread in self.closing.values():
+                        return
+                    if any(runners.active_on_this_thread() for runners in (*self.sets, *self.closing_sets.values())):
+                        raise RuntimeError("cannot close the host scope from an active runner operation")
+                    while self.owner_closing is not None and self.owner_closing != thread:
+                        self.condition.wait()
+                    return
+                if thread in self.closing.values():
+                    self.deferred_owner = thread
+                    return
+                if any(runners.active_on_this_thread() for runners in self.sets):
+                    raise RuntimeError("cannot close the host scope from an active runner operation")
+                self.closed = True
+                self.owner_closing = thread
+                while any(owner != thread for owner in self.closing.values()):
+                    self.condition.wait()
+                sets = tuple(reversed(self.sets))
+                self.sets.clear()
+                for runners in sets:
+                    self.closing[id(runners)] = thread
+                    self.closing_sets[id(runners)] = runners
+            else:
+                if only not in self.sets:
+                    # A finalizer already closing one set must not join another set whose finalizer could join it.
+                    # The owning close still joins both sets; callers outside a set teardown join this set here.
+                    if thread in self.closing.values():
+                        return
+                    while id(only) in self.closing and self.closing[id(only)] != thread:
+                        self.condition.wait()
+                    return
+                if only.active_on_this_thread():
+                    raise RuntimeError("cannot close a runner set from its active operation")
+                self.sets.remove(only)
+                sets = (only,)
+                self.closing[id(only)] = thread
+                self.closing_sets[id(only)] = only
+        failure: BaseException | None = None
+        try:
+            for runners in sets:
+                with self.condition:
+                    originals = self.original_runners
+                handled = {id(r) for r in originals if runners.owns_graph(r)}
+                with self.condition:
+                    self.original_runners = tuple(r for r in self.original_runners if id(r) not in handled)
+                try:
+                    runners.close_all()
+                except BaseException as cleanup:
+                    if failure is None:
+                        failure = cleanup
+                    else:
+                        failure.add_note(f"closing another runner set also failed: {cleanup!r}")
+                finally:
+                    if only is None:
+                        with self.condition:
+                            del self.closing[id(runners)]
+                            del self.closing_sets[id(runners)]
+                            self.condition.notify_all()
+            if only is None:
+                for runner in reversed(self.original_runners):
+                    try:
+                        runner.close_runner()
+                    except BaseException as cleanup:
+                        if failure is None:
+                            failure = cleanup
+                        else:
+                            failure.add_note(f"closing another original runner also failed: {cleanup!r}")
+                try:
+                    self.owner.close()
+                except BaseException as cleanup:
+                    if failure is None:
+                        failure = cleanup
+                    else:
+                        failure.add_note(f"closing the process scope after it also failed: {cleanup!r}")
+        finally:
+            deferred = False
+            with self.condition:
+                if only is None:
+                    for runners in sets:
+                        self.closing.pop(id(runners), None)
+                        self.closing_sets.pop(id(runners), None)
+                    self.owner_closing = None
+                else:
+                    del self.closing[id(only)]
+                    del self.closing_sets[id(only)]
+                    if self.deferred_owner == thread and thread not in self.closing.values():
+                        self.deferred_owner = None
+                        deferred = True
+                self.condition.notify_all()
+        if deferred:
+            try:
+                self.close()
+            except BaseException as cleanup:
+                if failure is None:
+                    failure = cleanup
+                else:
+                    failure.add_note(f"closing the process scope after it also failed: {cleanup!r}")
+        if failure is not None:
+            raise failure
+
+
 @dataclass(frozen=True)
 class HostRoot[W: IWiredRunner, R: IRunnerResume]:
     """The host's open process scope and the runner set that owns the runner scopes beneath it."""
@@ -182,6 +303,7 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
     owner: OwnedChild
     runners: HostRunnerSet[W, R]
     owns_owner: bool = True
+    _attached: _AttachedRoots | None = field(default=None, repr=False, compare=False)
 
     @classmethod
     def attach(
@@ -195,45 +317,75 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
         owns_owner: bool = False,
     ) -> HostRoot[W, R]:
         """Attach the assembled host to the already-open process scope and bind its runner children."""
-        try:
-            reference = owner.resolver.get(host_legacy.LegacyHostRef)
-            already_attached = reference.host is not None
-            reference.attach(host)
-            runners = cast(
-                "HostRunnerSet[W, R]",
-                host_legacy.legacy_runner_set(host)
-                if already_attached
-                else owner.resolver.get(HostRunnerSet[Any, Any]),
-            )
-            runner_compose = compose if compose is not None else RunnerCompose()
-            runners.bind(
-                owner,
-                eager=eager,
-                child_values=ScopeValues(
-                    (
-                        supply(port(HostConfig), host_config),
-                        supply(port(RunnerCompose), runner_compose),
-                        supply(
-                            port(RunnerTraceOptions),
-                            RunnerTraceOptions(
-                                os.environ if runner_compose.environ is None else runner_compose.environ,
-                                runner_compose.trace_exporter,
-                            ),
+        reference = owner.resolver.get(host_legacy.LegacyHostRef)
+        with reference.roots_lock:
+            attached = cast("_AttachedRoots | None", reference.roots)
+            if attached is not None and attached.closed:
+                raise RuntimeError("the host roots are closed")
+            if attached is not None and owns_owner and attached.owner_claimed:
+                raise RuntimeError("the host scope already has an owning root")
+            if attached is None:
+                attached = _AttachedRoots(owner, reference, host)
+                reference.roots = attached
+            try:
+                return cls._attach_locked(
+                    owner, host, host_config, reference, attached, compose=compose, eager=eager, owns_owner=owns_owner
+                )
+            except BaseException as failure:
+                if owns_owner and not attached.sets:
+                    attached.closed = True
+                    try:
+                        owner.close()
+                    except BaseException as cleanup:
+                        failure.add_note(f"closing the process scope after it also failed: {cleanup!r}")
+                raise
+
+    @classmethod
+    def _attach_locked(
+        cls,
+        owner: OwnedChild,
+        host: HostProcess,
+        host_config: HostConfig,
+        reference: host_legacy.LegacyHostRef,
+        attached: _AttachedRoots,
+        *,
+        compose: RunnerCompose | None,
+        eager: Sequence[type[Any]],
+        owns_owner: bool,
+    ) -> HostRoot[W, R]:
+        # The reference lock covers both registration and shutdown.
+        already_attached = reference.host is not None
+        reference.attach(host)
+        runners = cast(
+            "HostRunnerSet[W, R]",
+            host_legacy.legacy_runner_set(host) if already_attached else owner.resolver.get(HostRunnerSet[Any, Any]),
+        )
+        runner_compose = compose if compose is not None else RunnerCompose()
+        runners.bind(
+            owner,
+            eager=eager,
+            roster_lock=attached.roster_lock,
+            child_values=ScopeValues(
+                (
+                    supply(port(HostConfig), host_config),
+                    supply(port(RunnerCompose), runner_compose),
+                    supply(
+                        port(RunnerTraceOptions),
+                        RunnerTraceOptions(
+                            os.environ if runner_compose.environ is None else runner_compose.environ,
+                            runner_compose.trace_exporter,
                         ),
-                    )
-                ),
-            )
-            if owns_owner:
-                host.root_managed = True
-                host.infrastructure_transferred = True
-        except BaseException as failure:
-            if owns_owner:
-                try:
-                    owner.close()
-                except BaseException as cleanup:
-                    failure.add_note(f"closing the process scope after it also failed: {cleanup!r}")
-            raise
-        return cls(owner, runners, owns_owner)
+                    ),
+                )
+            ),
+        )
+        if owns_owner:
+            attached.owner_claimed = True
+            host.root_managed = True
+            host.infrastructure_transferred = True
+        attached.sets.append(runners)
+        host.root_close = attached.close
+        return cls(owner, runners, owns_owner, attached)
 
     @classmethod
     def open(
@@ -288,6 +440,11 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
 
     def close(self) -> None:
         """Close every runner the set holds, then the process scope, attempting the second when the first fails."""
+        if self._attached is not None:
+            self._attached.close(None if self.owns_owner else self.runners)
+            return
+        if self.owns_owner and self.runners.active_on_this_thread():
+            raise RuntimeError("cannot close the host scope from an active runner operation")
         if not self.owns_owner:
             self.runners.close_all()
             return

@@ -10,6 +10,7 @@ import functools
 import os
 import socket
 import threading
+import weakref
 from collections.abc import Callable, Generator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
@@ -374,6 +375,7 @@ class HostProcess:
     retirements: RetirementNotices = field(default_factory=RetirementNotices)
     root_managed: bool = field(default=False, repr=False)
     infrastructure_transferred: bool = field(default=False, repr=False)
+    root_close: Callable[[], None] | None = field(default=None, repr=False)
 
     def registered(self) -> bool:
         """Whether the host holds a host token: it reports itself, and its roster with it, so its runners declare
@@ -394,6 +396,9 @@ class HostProcess:
 
     def close(self) -> None:
         if self.infrastructure_transferred:
+            return
+        if self.root_close is not None:
+            self.root_close()
             return
         with contextlib.ExitStack() as closing:
             closing.callback(self.infrastructure.close)
@@ -1221,6 +1226,8 @@ class LiveRunner[W: IWiredRunner, R: IRunnerResume]:
     child: OwnedChild | None = None
     #: Whether its startup steps ran, so its shutdown marks its in-flight leases.
     started_up: bool = False
+    drivers_stopped: bool = False
+    quiesced: bool = False
 
     @property
     def runner_id(self) -> str:
@@ -1236,81 +1243,170 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
     def __init__(self, host: HostProcess) -> None:
         self.host = host
         self._lock = threading.RLock()
+        self._roster_lock = threading.RLock()
         self._live: dict[str, LiveRunner[W, R]] = {}
         self._parent: OwnedChild | None = None
         self._eager: tuple[type[Any], ...] = ()
         self._child_values = ScopeValues()
         self._closed = False
-        self._closed_graphs: dict[int, RunnerProcess] = {}
+        self._closed_graphs: dict[int, weakref.ReferenceType[RunnerProcess]] = {}
+        self._children: dict[int, tuple[OwnedChild, RunnerProcess | None]] = {}
+        self._condition = threading.Condition(self._lock)
+        self._opening: dict[int, int] = {}
+        self._closing_graphs: dict[int, int] = {}
+        self._retiring: dict[int, int] = {}
+        self._closing_all: int | None = None
+        self._stopping: int | None = None
 
     def bind(
-        self, parent: OwnedChild, *, eager: Sequence[type[Any]] = (), child_values: ScopeValues | None = None
+        self,
+        parent: OwnedChild,
+        *,
+        eager: Sequence[type[Any]] = (),
+        child_values: ScopeValues | None = None,
+        roster_lock: Any = None,
     ) -> None:
         """Open runner children beneath the borrowed ``parent`` from now on, building ``eager`` as each opens."""
         self._parent = parent
         self._eager = tuple(eager)
         self._child_values = child_values or ScopeValues()
+        if roster_lock is not None:
+            self._roster_lock = roster_lock
+
+    def active_on_this_thread(self) -> bool:
+        """Whether closing the parent here would run ahead of this thread's own set operation."""
+        thread = threading.get_ident()
+        return (
+            thread in self._opening
+            or thread in self._retiring
+            or thread in tuple(self._closing_graphs.values())
+            or self._closing_all == thread
+            or self._stopping == thread
+        )
 
     def open_runner(self, built: BuiltRunner) -> OwnedChild | None:
         """A new child scope for ``built``, owned by its runner id, with the eager types built; ``None`` when unbound.
 
         A child whose eager types fail is closed before the failure is raised. Refused after :meth:`close_all`."""
-        with self._lock:
+        thread = threading.get_ident()
+        with self._condition:
             if self._closed:
                 raise RuntimeError(f"runner {built.id}: the host's runners are closed")
-        if self._parent is None:
-            return None
-        child = open_child(
-            self._parent,
-            lifetime=Lifetime.RUNNER,
-            owner=built.id,
-            values=ScopeValues((supply(port(BuiltRunner), built), *self._child_values.items)),
-        )
+            if self._parent is None:
+                return None
+            self._opening[thread] = self._opening.get(thread, 0) + 1
         try:
-            for dependency_type in self._eager:
-                child.resolver.get(dependency_type)
-        except BaseException as failure:
-            close_after(functools.partial(child.close, failure), failure)
-            raise
-        return child
+            child = open_child(
+                self._parent,
+                lifetime=Lifetime.RUNNER,
+                owner=built.id,
+                values=ScopeValues((supply(port(BuiltRunner), built), *self._child_values.items)),
+            )
+            with self._lock:
+                self._children[id(child)] = (child, None)
+            try:
+                for dependency_type in self._eager:
+                    dependency = child.resolver.get(dependency_type)
+                    if dependency_type is RunnerProcess:
+                        with self._lock:
+                            self._children[id(child)] = (child, dependency)
+            except BaseException as failure:
+                with self._lock:
+                    _, runner = self._children.get(id(child), (child, None))
+                close_after(functools.partial(self.close_graph, runner, child, exception=failure), failure)
+                raise
+            return child
+        finally:
+            with self._condition:
+                self._opening[thread] -= 1
+                if not self._opening[thread]:
+                    del self._opening[thread]
+                self._condition.notify_all()
 
     def open_composed(self, built: BuiltRunner) -> tuple[RunnerProcess, OwnedChild]:
         """Open ``built``'s child and read the runner it composes; a failure closes the child. Refused unbound."""
-        child = self.open_runner(built)
-        if child is None:
-            raise RuntimeError(f"runner {built.id}: the host's runners open no child")
+        thread = threading.get_ident()
+        with self._condition:
+            if self._closed:
+                raise RuntimeError(f"runner {built.id}: the host's runners are closed")
+            self._opening[thread] = self._opening.get(thread, 0) + 1
         try:
-            return child.resolver.get(RunnerProcess), child
-        except BaseException as failure:
-            close_after(functools.partial(self.close_graph, None, child), failure)
-            raise
+            child = self.open_runner(built)
+            if child is None:
+                raise RuntimeError(f"runner {built.id}: the host's runners open no child")
+            try:
+                runner = child.resolver.get(RunnerProcess)
+                with self._lock:
+                    self._children[id(child)] = (child, runner)
+                return runner, child
+            except BaseException as failure:
+                close_after(functools.partial(self.close_graph, None, child, exception=failure), failure)
+                raise
+        finally:
+            with self._condition:
+                self._opening[thread] -= 1
+                if not self._opening[thread]:
+                    del self._opening[thread]
+                self._condition.notify_all()
 
-    def close_graph(self, runner: RunnerProcess | None, child: OwnedChild | None) -> None:
+    def close_graph(
+        self, runner: RunnerProcess | None, child: OwnedChild | None, *, exception: BaseException | None = None
+    ) -> None:
         """Close one runner's graph, in reverse construction order: its process graph, then its child. ``runner`` is
         ``None`` for a child opened for a runner that was never composed."""
-        if runner is not None:
-            with self._lock:
+        thread = threading.get_ident()
+        keys = tuple(id(value) for value in (runner, child) if value is not None)
+        with self._condition:
+            while any(key in self._closing_graphs and self._closing_graphs[key] != thread for key in keys):
+                self._condition.wait()
+            if any(self._closing_graphs.get(key) == thread for key in keys):
+                return
+            if runner is not None:
                 if id(runner) in self._closed_graphs:
                     return
-                self._closed_graphs[id(runner)] = runner
+                runner_key = id(runner)
+
+                def forget(ref: weakref.ReferenceType[RunnerProcess]) -> None:
+                    with self._lock:
+                        if self._closed_graphs.get(runner_key) is ref:
+                            del self._closed_graphs[runner_key]
+
+                self._closed_graphs[runner_key] = weakref.ref(runner, forget)
+            for key in keys:
+                self._closing_graphs[key] = thread
+            if child is not None:
+                self._children.pop(id(child), None)
         try:
-            if runner is not None:
-                runner.close_runner()
-        except BaseException as failure:
-            if child is not None:
-                try:
-                    child.close()
-                except BaseException as cleanup:
-                    failure.add_note(f"closing the runner scope after it also failed: {cleanup!r}")
-            raise
-        else:
-            if child is not None:
-                child.close()
+            try:
+                if runner is not None:
+                    runner.close_runner()
+            except BaseException as failure:
+                if child is not None:
+                    try:
+                        if exception is None:
+                            child.close()
+                        else:
+                            child.close(exception)
+                    except BaseException as cleanup:
+                        failure.add_note(f"closing the runner scope after it also failed: {cleanup!r}")
+                raise
+            else:
+                if child is not None:
+                    if exception is None:
+                        child.close()
+                    else:
+                        child.close(exception)
+        finally:
+            with self._condition:
+                for key in keys:
+                    del self._closing_graphs[key]
+                self._condition.notify_all()
 
     def live(self) -> tuple[LiveRunner[W, R], ...]:
         """Every live runner, in the host's runner order."""
         with self._lock:
-            return tuple(self._live[runner.runner_id] for runner in self.host.runners if runner.runner_id in self._live)
+            ids = [runner.runner_id for runner in self.host.runners if runner.runner_id in self._live]
+            return tuple(self._live[key] for key in (*ids, *(key for key in self._live if key not in ids)))
 
     def get(self, runner_id: str) -> LiveRunner[W, R] | None:
         with self._lock:
@@ -1320,6 +1416,15 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
         with self._lock:
             return frozenset(self._live)
 
+    def owns_graph(self, runner: RunnerProcess) -> bool:
+        """Whether this set has taken responsibility for this particular runner graph."""
+        with self._lock:
+            return (
+                id(runner) in self._closed_graphs
+                or any(live.runner is runner for live in self._live.values())
+                or any(held is runner for _, held in self._children.values())
+            )
+
     def place(self, live: LiveRunner[W, R]) -> None:
         """Hold ``live`` live, its runner among the host's runners. Refused after :meth:`close_all`, which would
         never close it: its caller still owns it."""
@@ -1328,80 +1433,174 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
             if self._closed:
                 raise RuntimeError(f"runner {runner.runner_id}: the host's runners are closed")
             self._live[runner.runner_id] = live
-            if all(held.runner_id != runner.runner_id for held in self.host.runners):
-                self.host.runners = (*self.host.runners, runner)
-            self.host.halted = tuple(halted for halted in self.host.halted if halted.id != runner.runner_id)
+            with self._roster_lock:
+                if all(held.runner_id != runner.runner_id for held in self.host.runners):
+                    self.host.runners = (*self.host.runners, runner)
+                self.host.halted = tuple(halted for halted in self.host.halted if halted.id != runner.runner_id)
 
     def remove(self, runner_id: str) -> LiveRunner[W, R] | None:
         """Drop ``runner_id`` from the host's runners; the live runner it was, if any."""
         with self._lock:
             live = self._live.pop(runner_id, None)
-            self.host.runners = tuple(runner for runner in self.host.runners if runner.runner_id != runner_id)
+            with self._roster_lock:
+                self.host.runners = tuple(runner for runner in self.host.runners if runner.runner_id != runner_id)
             return live
 
     def serve(self, live: LiveRunner[W, R], start: IRunnerStart[W, R]) -> None:
         """Wire ``live``'s routes and stepper, then serve it and start its drivers as one change."""
-        wired = start.wire(live.runner)
-        with self._lock:
-            live.wired = wired
-            start.serve(live.runner, wired)
-            live.drivers = start.drive(live.runner, wired)
+        with self.starting() as admitted:
+            if not admitted:
+                raise RuntimeError(f"runner {live.runner_id}: the host's runners are closed")
+            wired = start.wire(live.runner)
+            with self._lock:
+                live.wired = wired
+                start.serve(live.runner, wired)
+                live.drivers = start.drive(live.runner, wired)
+
+    @contextlib.contextmanager
+    def starting(self) -> Generator[bool]:
+        """Keep shutdown behind startup or wiring until the runner is fully placed or served."""
+        thread = threading.get_ident()
+        with self._condition:
+            admitted = not self._closed
+            if admitted:
+                self._opening[thread] = self._opening.get(thread, 0) + 1
+        try:
+            yield admitted
+        finally:
+            if admitted:
+                with self._condition:
+                    self._opening[thread] -= 1
+                    if not self._opening[thread]:
+                        del self._opening[thread]
+                    self._condition.notify_all()
 
     def abandon(self, runner_id: str, start: IRunnerStart[W, R]) -> None:
         """Undo a start that failed after its runner was placed: withdraw it, stop and close what it got, and drop it
         from the host's runners. Its graph closes before its wiring. Its sealed token stays — it is not retired."""
-        start.withdraw(runner_id)
-        live = self.remove(runner_id)
-        if live is None:
-            return
-        # Unwound last-registered first: the drivers, then the graph, then the wiring.
-        with contextlib.ExitStack() as closing:
-            if live.wired is not None:
-                closing.callback(live.wired.close)
-            closing.callback(self.close_graph, live.runner, live.child)
-            if live.drivers is not None:
-                closing.callback(live.drivers.stop)
+        with self.retiring() as admitted:
+            if not admitted:
+                return
+            start.withdraw(runner_id)
+            live = self.remove(runner_id)
+            if live is None:
+                return
+            # Unwound last-registered first: the drivers, then the graph, then the wiring.
+            with contextlib.ExitStack() as closing:
+                if live.wired is not None:
+                    closing.callback(live.wired.close)
+                closing.callback(self.close_graph, live.runner, live.child)
+                if live.drivers is not None:
+                    closing.callback(live.drivers.stop)
+
+    @contextlib.contextmanager
+    def retiring(self) -> Generator[bool]:
+        """Keep shutdown behind a whole removal, including work before its graph closes."""
+        thread = threading.get_ident()
+        with self._condition:
+            admitted = not self._closed
+            if admitted:
+                self._retiring[thread] = self._retiring.get(thread, 0) + 1
+        try:
+            yield admitted
+        finally:
+            if admitted:
+                with self._condition:
+                    self._retiring[thread] -= 1
+                    if not self._retiring[thread]:
+                        del self._retiring[thread]
+                    self._condition.notify_all()
 
     def halt(self, halted: HaltedRunner) -> None:
         """Hold ``halted`` among the host's halted runners, in place of any of its id."""
-        with self._lock:
+        with self._roster_lock:
             self.host.halted = (*(held for held in self.host.halted if held.id != halted.id), halted)
 
     def unhalt(self, runner_id: str) -> None:
         """Stop holding ``runner_id`` among the host's halted runners."""
-        with self._lock:
+        with self._roster_lock:
             self.host.halted = tuple(held for held in self.host.halted if held.id != runner_id)
 
     def stop_all(self, *, mark: bool) -> list[str]:
         """Stop every live runner's drivers, wait out its in-flight pass, then — with ``mark`` — mark its in-flight
         leases for restart-resume and drain their workers; the shutdown's messages. Its graph and wiring stay for
         :meth:`close_all`."""
+        thread = threading.get_ident()
+        with self._condition:
+            while self._stopping is not None and self._stopping != thread:
+                self._condition.wait()
+            if self._stopping == thread:
+                return []
+            self._stopping = thread
+        try:
+            return self._stop_all(mark=mark)
+        finally:
+            with self._condition:
+                self._stopping = None
+                self._condition.notify_all()
+
+    def _stop_all(self, *, mark: bool) -> list[str]:
         said: list[str] = []
         live = self.live()
+        failure: BaseException | None = None
         for runner in reversed(live):
-            if runner.drivers is not None:
-                runner.drivers.stop()
+            if runner.drivers is not None and not runner.drivers_stopped:
+                runner.drivers_stopped = True
+                try:
+                    runner.drivers.stop()
+                except BaseException as cleanup:
+                    if failure is None:
+                        failure = cleanup
+                    else:
+                        failure.add_note(f"stopping another runner also failed: {cleanup!r}")
         for runner in live:
-            if runner.wired is not None:
-                runner.wired.quiesce()
+            if runner.wired is not None and not runner.quiesced:
+                runner.quiesced = True
+                try:
+                    runner.wired.quiesce()
+                except BaseException as cleanup:
+                    if failure is None:
+                        failure = cleanup
+                    else:
+                        failure.add_note(f"quiescing another runner also failed: {cleanup!r}")
         if mark:
             for runner in live:
                 if runner.started_up and (marked := runner.resume.on_shutdown()):
                     said.append(f"marked {marked} in-flight lease(s) for restart-resume")
+        if failure is not None:
+            raise failure
         return said
 
     def close_all(self) -> None:
         """Close every live runner's graph, then its wiring, attempting each, and refuse further opens. Later calls do
         nothing."""
-        with self._lock:
-            if self._closed:
+        thread = threading.get_ident()
+        with self._condition:
+            while self._closing_all is not None and self._closing_all != thread:
+                self._condition.wait()
+            if self._closed or self._closing_all == thread:
                 return
             self._closed = True
+            self._closing_all = thread
+            while any(owner != thread for owner in (*self._opening, *self._retiring)):
+                self._condition.wait()
         failure: BaseException | None = None
-        for live in reversed(self.live()):
-            closers: list[Callable[[], None]] = [functools.partial(self.close_graph, live.runner, live.child)]
-            if live.wired is not None:
-                closers.append(live.wired.close)
+        try:
+            try:
+                self.stop_all(mark=False)
+            except BaseException as cleanup:
+                failure = cleanup
+            with self._lock:
+                lives = self.live()
+                children = tuple(self._children.values())
+            closers: list[Callable[[], None]] = []
+            for live in reversed(lives):
+                closers.append(functools.partial(self.close_graph, live.runner, live.child))
+                if live.wired is not None:
+                    closers.append(live.wired.close)
+            for child, runner in reversed(children):
+                if not any(live.child is child for live in lives) and thread not in self._opening:
+                    closers.append(functools.partial(self.close_graph, runner, child))
             for close in closers:
                 try:
                     close()
@@ -1410,6 +1609,13 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
                         failure = cleanup
                     else:
                         failure.add_note(f"closing another runner resource also failed: {cleanup!r}")
+            with self._condition:
+                while any(owner != thread for owner in self._closing_graphs.values()):
+                    self._condition.wait()
+        finally:
+            with self._condition:
+                self._closing_all = None
+                self._condition.notify_all()
         if failure is not None:
             raise failure
 
@@ -1522,17 +1728,20 @@ def start_runner[W: IWiredRunner, R: IRunnerResume](
 ) -> StartingRunner[W, R]:
     """Open ``built``'s child, which composes its runner, run its startup steps, and place it among the host's
     runners. Raises :class:`RunnerStartFailed` naming the step, with nothing of the runner left behind."""
-    with _start_step(built.id, "compose"):
-        runner, child = runners.open_composed(built)
-    try:
-        live = LiveRunner[W, R](runner, start.resume(runner), child=child)
-        run_startup_steps(live, start)
-        with _start_step(built.id, "serve"):
-            runners.place(live)
-    except BaseException as failure:
-        close_after(functools.partial(runners.close_graph, runner, child), failure)
-        raise
-    return StartingRunner(live, runners, start)
+    with runners.starting() as admitted:
+        with _start_step(built.id, "compose"):
+            if not admitted:
+                raise RuntimeError(f"runner {built.id}: the host's runners are closed")
+            runner, child = runners.open_composed(built)
+        try:
+            live = LiveRunner[W, R](runner, start.resume(runner), child=child)
+            run_startup_steps(live, start)
+            with _start_step(built.id, "serve"):
+                runners.place(live)
+        except BaseException as failure:
+            close_after(functools.partial(runners.close_graph, runner, child), failure)
+            raise
+        return StartingRunner(live, runners, start)
 
 
 def drain_runner[W: IWiredRunner, R: IRunnerResume](
@@ -1541,25 +1750,28 @@ def drain_runner[W: IWiredRunner, R: IRunnerResume](
     """Remove one retired runner, touching no other: withdraw its routes, stop its drivers, wait out its in-flight
     pass, mark and drain its workers, close its graph then its wiring, drop it from the host's runners, then delete its
     sealed token. Its identity and settings rows stay. Whether it was running."""
-    live = runners.get(runner_id)
-    if live is None:
-        return False
-    start.withdraw(runner_id)
-    if live.drivers is not None:
-        live.drivers.stop()
-    if live.wired is not None:
-        live.wired.quiesce()
-    with contextlib.ExitStack() as draining:
-        # Unwound last-registered first: the shutdown marking, then the graph, the wiring, the removal and the token.
-        draining.callback(host.host_stores.hub_tokens.drop, runner_id)
-        draining.callback(runners.remove, runner_id)
+    with runners.retiring() as admitted:
+        if not admitted:
+            return False
+        live = runners.get(runner_id)
+        if live is None:
+            return False
+        start.withdraw(runner_id)
+        if live.drivers is not None:
+            live.drivers.stop()
         if live.wired is not None:
-            draining.callback(live.wired.close)
-        draining.callback(runners.close_graph, live.runner, live.child)
-        if live.started_up:
-            live.resume.on_shutdown()
-    get_logger("blizzard.runner.host").info("drained a retired runner", runner_id=runner_id)
-    return True
+            live.wired.quiesce()
+        with contextlib.ExitStack() as draining:
+            # Unwound last-registered first: the shutdown marking, then the graph, wiring, removal and token.
+            draining.callback(host.host_stores.hub_tokens.drop, runner_id)
+            draining.callback(runners.remove, runner_id)
+            if live.wired is not None:
+                draining.callback(live.wired.close)
+            draining.callback(runners.close_graph, live.runner, live.child)
+            if live.started_up:
+                live.resume.on_shutdown()
+        get_logger("blizzard.runner.host").info("drained a retired runner", runner_id=runner_id)
+        return True
 
 
 class IHostedRunnerSource(Protocol):
@@ -2109,7 +2321,7 @@ def build_host_settings_application(host: HostProcess, reader: HostSettingsReade
     """The host settings document's apply and export over ``host``'s store: its host-scoped records, and the record
     of each runner it holds when the apply runs, each over that runner's own connections. Judged through ``reader``
     and each runner's file entry."""
-    connections = RunnerStoreConnections(host.engine, RunnerStoreErrorFactory(get_logger("blizzard.runner.store")))
+    connections = host.infrastructure.resolver.get(RunnerStoreConnections)
 
     def readers() -> dict[str, tuple[RunnerProcess, RunnerSettingsReader]]:
         return {
@@ -2123,12 +2335,11 @@ def build_host_settings_application(host: HostProcess, reader: HostSettingsReade
 
     unit = HostSettingsApplyStore(
         connections,
-        settings=HostSettingsStore(connections, host.clock),
-        workspaces=HostWorkspaceStore(connections, host.clock),
-        subscriptions=HostSubscriptionStore(connections, host.clock),
+        settings=cast(HostSettingsStore, host.host_stores.settings),
+        workspaces=cast(HostWorkspaceStore, host.host_stores.workspaces),
+        subscriptions=cast(HostSubscriptionStore, host.host_stores.subscriptions),
         runners=lambda: {
-            runner_id: RunnerSettingsStore(runner.connections, host.clock)
-            for runner_id, (runner, _) in readers().items()
+            runner_id: cast(RunnerSettingsStore, runner.stores.settings) for runner_id, (runner, _) in readers().items()
         },
     )
     return HostSettingsApplication(unit, HostApplyJudge(reader, entries), HOST_REGISTRY, host.clock, drivers=host.wakes)

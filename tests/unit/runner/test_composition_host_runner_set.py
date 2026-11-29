@@ -2,16 +2,22 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import gc
+import threading
+import weakref
+from collections.abc import Callable, Generator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import NoReturn, cast
+from typing import Any, NoReturn, cast
 
 import pytest
 
+import blizzard.runner.app as runner_app
 import blizzard.runner.composition as composition
 from blizzard.foundation.registry.interface import Lifetime, ScopeClosed
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
+from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues
 from blizzard.runner.composition import (
     HostProcess,
     HostRunnerSet,
@@ -28,6 +34,7 @@ from tests.support.host_runner_graph import (
     FakeResume,
     FakeRunner,
     FakeWiring,
+    HostResource,
     Journal,
     Rig,
     RunnerResource,
@@ -46,6 +53,10 @@ class _Fuse:
 
 class _Bomb:
     """What fails to initialize while its fuse is armed."""
+
+
+class _RollbackResource:
+    pass
 
 
 def _with_bomb(fuse: _Fuse) -> Callable[[RecordingRegistry], None]:
@@ -176,6 +187,51 @@ def test_a_child_whose_eager_types_fail_is_closed_and_the_next_attempt_opens_a_n
     rig.root.close()
 
 
+def test_failed_eager_open_passes_the_failure_to_resource_finalizers() -> None:
+    seen: list[BaseException | None] = []
+
+    def resource() -> Generator[_RollbackResource, BaseException | None, None]:
+        seen.append((yield _RollbackResource()))
+
+    def register(registry: RecordingRegistry) -> None:
+        registry.resource(resource, lifetime=Lifetime.RUNNER)
+        _with_bomb(_Fuse())(registry)
+
+    rig = host_rig(eager=(_RollbackResource, _Bomb), extra=register)
+    with pytest.raises(RuntimeError, match="initialization failed") as failed:
+        rig.open("rn_1")
+    assert seen == [failed.value]
+    rig.root.close()
+
+
+def test_failed_lazy_composition_passes_the_failure_to_resource_finalizers(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[BaseException | None] = []
+
+    def resource() -> Generator[_RollbackResource, BaseException | None, None]:
+        seen.append((yield _RollbackResource()))
+
+    def register(registry: RecordingRegistry) -> None:
+        registry.resource(resource, lifetime=Lifetime.RUNNER)
+
+    rig = host_rig(eager=(), extra=register)
+    open_child = composition.open_child
+
+    def open_with_resource(parent: OwnedChild, *, lifetime: Lifetime, owner: str, values: ScopeValues) -> OwnedChild:
+        child = open_child(parent, lifetime=lifetime, owner=owner, values=values)
+        child.resolver.get(_RollbackResource)
+        return child
+
+    def refuse() -> None:
+        raise RuntimeError("lazy composition failed")
+
+    monkeypatch.setattr(composition, "open_child", open_with_resource)
+    _compose_with(monkeypatch, lambda runner_id: None, then=refuse)
+    with pytest.raises(RuntimeError, match="lazy composition failed") as failed:
+        rig.root.runners.open_composed(built_runner("rn_1"))
+    assert seen == [failed.value]
+    rig.root.close()
+
+
 def test_a_start_whose_eager_types_fail_fails_compose_and_places_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     rig = host_rig(eager=(RunnerResource, _Bomb), extra=_with_bomb(_Fuse()))
     _compose_fake(rig.journal, monkeypatch)
@@ -236,7 +292,14 @@ def test_a_cleanup_failure_does_not_mask_the_start_failure(monkeypatch: pytest.M
     def close_runner() -> None:
         raise OSError("close refused")
 
-    _compose_with(monkeypatch, lambda runner_id: SimpleNamespace(runner_id=runner_id, close_runner=close_runner))
+    class RefusingRunner:
+        def __init__(self, runner_id: str) -> None:
+            self.runner_id = runner_id
+
+        def close_runner(self) -> None:
+            close_runner()
+
+    _compose_with(monkeypatch, RefusingRunner)
 
     with pytest.raises(ValueError, match="no resume") as failed:
         _start(rig, _RefusingResume(rig.journal))
@@ -244,6 +307,296 @@ def test_a_cleanup_failure_does_not_mask_the_start_failure(monkeypatch: pytest.M
     assert "close refused" in "".join(failed.value.__notes__)
     assert rig.journal.of("rn_1") == ["child:rn_1"]
     rig.root.close()
+
+
+def test_failed_starts_do_not_retain_closed_runners(monkeypatch: pytest.MonkeyPatch) -> None:
+    rig = host_rig()
+    references: list[weakref.ReferenceType[FakeRunner]] = []
+
+    def make_runner(runner_id: str) -> FakeRunner:
+        runner = FakeRunner(runner_id, rig.journal)
+        references.append(weakref.ref(runner))
+        return runner
+
+    _compose_with(monkeypatch, make_runner)
+    for _ in range(100):
+        with pytest.raises(ValueError, match="no resume"):
+            _start(rig, _RefusingResume(rig.journal))
+
+    gc.collect()
+    assert all(reference() is None for reference in references)
+    rig.root.close()
+
+
+def test_concurrent_graph_closes_close_once() -> None:
+    rig = host_rig()
+    runner = FakeRunner("rn_1", rig.journal)
+    barrier = threading.Barrier(16)
+
+    def close() -> None:
+        barrier.wait(timeout=5)
+        rig.root.runners.close_graph(cast("RunnerProcess", runner), None)
+
+    with ThreadPoolExecutor(16) as pool:
+        for future in [pool.submit(close) for _ in range(16)]:
+            future.result()
+    rig.root.runners.close_graph(cast("RunnerProcess", runner), None)
+    assert rig.journal.of("rn_1") == ["graph:rn_1"]
+    rig.root.close()
+
+
+@pytest.mark.parametrize("block_child", [False, True])
+def test_shutdown_joins_inflight_graph_and_child_closure(block_child: bool) -> None:
+    rig = host_rig()
+    entered, release = threading.Event(), threading.Event()
+
+    class BlockingRunner(FakeRunner):
+        def close_runner(self) -> None:
+            if not block_child:
+                entered.set()
+                assert release.wait(5)
+            super().close_runner()
+
+    class BlockingChild:
+        def close(self) -> None:
+            if block_child:
+                entered.set()
+                assert release.wait(5)
+            rig.journal.note("child:rn_1")
+
+    runner = BlockingRunner("rn_1", rig.journal)
+    child = BlockingChild()
+    rig.root.runners.place(
+        LiveRunner(
+            cast("RunnerProcess", runner),
+            FakeResume(),
+            wired=FakeWiring("rn_1", rig.journal),
+            child=cast("OwnedChild", child),
+        )
+    )
+    with ThreadPoolExecutor(2) as pool:
+        first = pool.submit(rig.root.runners.close_graph, cast("RunnerProcess", runner), cast("OwnedChild", child))
+        assert entered.wait(5)
+        shutdown = pool.submit(rig.root.close)
+        assert not shutdown.done()
+        assert "close:host-resource" not in rig.journal.entries
+        release.set()
+        first.result(timeout=5)
+        shutdown.result(timeout=5)
+    assert rig.journal.of("rn_1") == ["graph:rn_1", "child:rn_1", "wiring:rn_1"]
+
+
+class _SlowOpening:
+    pass
+
+
+def test_shutdown_waits_for_an_opening_child_then_closes_it() -> None:
+    entered, release = threading.Event(), threading.Event()
+
+    def open_slow() -> _SlowOpening:
+        entered.set()
+        assert release.wait(5)
+        return _SlowOpening()
+
+    def register(registry: RecordingRegistry) -> None:
+        registry.factory(open_slow, lifetime=Lifetime.RUNNER)
+
+    rig = host_rig(eager=(RunnerResource, _SlowOpening), extra=register)
+    with ThreadPoolExecutor(2) as pool:
+        opening = pool.submit(rig.open, "rn_1")
+        assert entered.wait(5)
+        shutdown = pool.submit(rig.root.close)
+        assert not shutdown.done()
+        release.set()
+        child = opening.result(timeout=5)
+        shutdown.result(timeout=5)
+    with pytest.raises(ScopeClosed):
+        child.resolver.get(_SlowOpening)
+    assert rig.journal.of("rn_1") == ["child:rn_1"]
+
+
+def test_shutdown_waits_for_startup_before_closing_graph(monkeypatch: pytest.MonkeyPatch) -> None:
+    rig = host_rig()
+    _compose_fake(rig.journal, monkeypatch)
+    _no_startup_steps(monkeypatch)
+    entered, release, shutting_down = threading.Event(), threading.Event(), threading.Event()
+
+    class SlowStart(_Start):
+        def resume(self, runner: RunnerProcess) -> FakeResume:
+            entered.set()
+            assert release.wait(5)
+            return FakeResume()
+
+    def shutdown() -> None:
+        shutting_down.set()
+        rig.root.close()
+
+    with ThreadPoolExecutor(2) as pool:
+        starting = pool.submit(_start, rig, SlowStart(rig.journal))
+        assert entered.wait(5)
+        closing = pool.submit(shutdown)
+        assert shutting_down.wait(5)
+        with pytest.raises(TimeoutError):
+            closing.result(timeout=0.1)
+        assert "graph:rn_1" not in rig.journal.entries
+        release.set()
+        with pytest.raises(RunnerStartFailed):
+            starting.result(timeout=5)
+        closing.result(timeout=5)
+    assert rig.journal.of("rn_1") == ["graph:rn_1", "child:rn_1"]
+
+
+def test_prepared_runner_cannot_serve_after_shutdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    rig = host_rig()
+    _compose_fake(rig.journal, monkeypatch)
+    _no_startup_steps(monkeypatch)
+    prepared = start_runner(built_runner("rn_1"), _seams(_Start(rig.journal)), rig.root.runners)
+    rig.root.close()
+    with pytest.raises(RunnerStartFailed, match="closed"):
+        prepared.run()
+    assert rig.journal.of("rn_1") == ["graph:rn_1", "child:rn_1"]
+
+
+def test_shutdown_waits_for_wiring_and_stops_new_drivers() -> None:
+    rig = host_rig()
+    rig.place("rn_1")
+    live = rig.root.runners.get("rn_1")
+    assert live is not None
+    entered, release, shutting_down = threading.Event(), threading.Event(), threading.Event()
+
+    class SlowWire(_Start):
+        def wire(self, runner: RunnerProcess) -> FakeWiring:
+            entered.set()
+            assert release.wait(5)
+            return FakeWiring("rn_1", self.journal)
+
+        def serve(self, runner: RunnerProcess, wired: FakeWiring) -> None:
+            self.journal.note("serve:rn_1")
+
+        def drive(self, runner: RunnerProcess, wired: FakeWiring) -> _Drivers:
+            self.journal.note("drive:rn_1")
+            return _Drivers(self.journal, "rn_1")
+
+    def shutdown() -> None:
+        shutting_down.set()
+        rig.root.close()
+
+    with ThreadPoolExecutor(2) as pool:
+        serving = pool.submit(rig.root.runners.serve, live, _seams(SlowWire(rig.journal)))
+        assert entered.wait(5)
+        closing = pool.submit(shutdown)
+        assert shutting_down.wait(5)
+        with pytest.raises(TimeoutError):
+            closing.result(timeout=0.1)
+        assert "graph:rn_1" not in rig.journal.entries
+        release.set()
+        serving.result(timeout=5)
+        closing.result(timeout=5)
+    assert rig.journal.of("rn_1") == [
+        "serve:rn_1",
+        "drive:rn_1",
+        "drivers:rn_1",
+        "graph:rn_1",
+        "child:rn_1",
+        "wiring:rn_1",
+    ]
+
+
+def test_shutdown_waits_for_boot_wiring() -> None:
+    rig = host_rig()
+    child = rig.open("rn_1")
+    graph = cast("RunnerProcess", FakeRunner("rn_1", rig.journal))
+    entered, release, shutting_down = threading.Event(), threading.Event(), threading.Event()
+
+    class BootStart(_Start):
+        def wire(self, runner: RunnerProcess) -> FakeWiring:
+            entered.set()
+            assert release.wait(5)
+            return FakeWiring("rn_1", self.journal)
+
+    def shutdown() -> None:
+        shutting_down.set()
+        rig.root.close()
+
+    with ThreadPoolExecutor(2) as pool:
+        boot = pool.submit(
+            runner_app._serve_at_boot,  # pyright: ignore[reportPrivateUsage]
+            cast("HostRunnerSet[Any, Any]", rig.root.runners),
+            cast("runner_app.AppRunnerStart", BootStart(rig.journal)),
+            graph,
+            child,
+        )
+        assert entered.wait(5)
+        closing = pool.submit(shutdown)
+        assert shutting_down.wait(5)
+        with pytest.raises(TimeoutError):
+            closing.result(timeout=0.1)
+        assert "child:rn_1" not in rig.journal.entries
+        release.set()
+        with pytest.raises(RuntimeError, match="closed"):
+            boot.result(timeout=5)
+        closing.result(timeout=5)
+    assert rig.journal.of("rn_1") == ["graph:rn_1", "child:rn_1", "wiring:rn_1"]
+
+
+@pytest.mark.parametrize("operation", ["abandon", "drain"])
+@pytest.mark.parametrize("fail", [False, True])
+def test_shutdown_joins_the_whole_retirement(operation: str, fail: bool) -> None:
+    rig = host_rig()
+    entered, release, shutting_down = threading.Event(), threading.Event(), threading.Event()
+
+    class Drivers:
+        def start(self) -> None:
+            pass
+
+        def stop(self) -> None:
+            entered.set()
+            assert release.wait(5)
+            rig.journal.note("drivers:rn_1")
+            if fail:
+                raise OSError("stop failed")
+
+    rig.place("rn_1", Drivers())
+    rig.root.owner.resolver.get(HostResource)
+
+    def drop(_runner_id: str) -> None:
+        pass
+
+    host = cast("HostProcess", SimpleNamespace(host_stores=SimpleNamespace(hub_tokens=SimpleNamespace(drop=drop))))
+
+    def retire() -> None:
+        if operation == "abandon":
+            rig.root.runners.abandon("rn_1", _seams(_Start(rig.journal)))
+        else:
+            drain_runner(host, rig.root.runners, _seams(_Start(rig.journal)), "rn_1")
+
+    def shutdown() -> None:
+        shutting_down.set()
+        rig.root.close()
+
+    with ThreadPoolExecutor(2) as pool:
+        retiring = pool.submit(retire)
+        assert entered.wait(5)
+        closing = pool.submit(shutdown)
+        assert shutting_down.wait(5)
+        with pytest.raises(TimeoutError):
+            closing.result(timeout=0.1)
+        assert "graph:rn_1" not in rig.journal.entries
+        assert "close:host-resource" not in rig.journal.entries
+        release.set()
+        if fail:
+            with pytest.raises(OSError, match="stop failed"):
+                retiring.result(timeout=5)
+        else:
+            retiring.result(timeout=5)
+        if fail and operation == "drain":
+            with pytest.raises(OSError, match="stop failed"):
+                closing.result(timeout=5)
+        else:
+            closing.result(timeout=5)
+    assert rig.journal.entries.index("drivers:rn_1") < rig.journal.entries.index("graph:rn_1")
+    assert rig.journal.entries.index("graph:rn_1") < rig.journal.entries.index("wiring:rn_1")
+    assert rig.journal.entries.index("wiring:rn_1") < rig.journal.entries.index("close:host-resource")
 
 
 def test_a_started_runner_holds_its_child_and_a_closed_one_refuses_lookups(monkeypatch: pytest.MonkeyPatch) -> None:

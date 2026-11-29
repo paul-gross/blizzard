@@ -1034,13 +1034,19 @@ def _serve_at_boot(
     child: OwnedChild | None,
 ) -> None:
     """Wire, place and serve one runner the host starts with; a failure closes its graph, then its child."""
-    try:
-        wired = start.wire(graph)
-        runners.place(LiveRunner(graph, start.resume(graph), wired=wired, child=child))
-    except BaseException as failure:
-        close_after(functools.partial(runners.close_graph, graph, child), failure)
-        raise
-    start.serve(graph, wired)
+    with runners.starting() as admitted:
+        if not admitted:
+            raise RuntimeError(f"runner {graph.runner_id}: the host's runners are closed")
+        wired = None
+        try:
+            wired = start.wire(graph)
+            runners.place(LiveRunner(graph, start.resume(graph), wired=wired, child=child))
+        except BaseException as failure:
+            close_after(functools.partial(runners.close_graph, graph, child), failure)
+            if wired is not None:
+                close_after(wired.close, failure)
+            raise
+        start.serve(graph, wired)
 
 
 def _harnesses_for_lease(graph: RunnerProcess, lease_id: str) -> HarnessRegistry:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from typing import Any
 
 from blizzard.foundation.clock import IClock
@@ -18,6 +19,8 @@ class LegacyHostRef:
 
     def __init__(self) -> None:
         self.host: HostProcess | None = None
+        self.roots_lock = threading.RLock()
+        self.roots: Any = None
 
     def attach(self, host: HostProcess) -> None:
         if self.host is host:
