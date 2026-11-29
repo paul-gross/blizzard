@@ -5,6 +5,7 @@ table without importing the config module that holds the parsed sections."""
 
 from __future__ import annotations
 
+import tomllib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, cast
@@ -15,6 +16,16 @@ from blizzard.foundation.roles import domain_model
 
 class ConfigError(RuntimeError):
     """A runtime directory is missing its config — it was never initialized."""
+
+
+def decode_host_text(text: str, *, what: str) -> dict[str, Any]:
+    """``text`` — a host file, a table to append to one, or a TOML literal — decoded to the mapping it holds: the one
+    decode step every read of host-file text goes through. :class:`ConfigError`, naming ``what``, when it is not
+    TOML."""
+    try:
+        return tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise ConfigError(f"{what} is not valid TOML: {error}") from error
 
 
 @domain_model

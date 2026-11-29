@@ -10,6 +10,7 @@ from typing import Any, Literal, cast
 
 from blizzard.foundation.config_keys import ConfigView, Lifetime
 from blizzard.foundation.roles import domain_model
+from blizzard.foundation.runner_setting_source import RunnerSettingSource
 from blizzard.foundation.settings_record.decision import plan_seed
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.runner.config import RunnerConfig
@@ -39,7 +40,7 @@ class EffectiveRunnerSetting:
     lifetime: Lifetime
     entry: Entry | None
     provenance_key: str
-    source: Literal["entry", "default"]
+    source: RunnerSettingSource
     value_from: Literal["entry", "resolved", "identity"]
     identity_value: object = None
 
@@ -100,7 +101,7 @@ class RunnerEntriesJudge:
                         selected = alias
                         entry = snapshot.entries[alias]
                         break
-            source: Literal["entry", "default"] = "entry" if entry is not None and not entry.at_default else "default"
+            source: RunnerSettingSource = "entry" if entry is not None and not entry.at_default else "default"
             value_from: Literal["entry", "resolved", "identity"] = (
                 "entry" if source == "entry" and selected == key else "resolved"
             )

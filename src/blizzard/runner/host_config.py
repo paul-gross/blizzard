@@ -11,7 +11,6 @@ import json
 import os
 import re
 import stat
-import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
@@ -72,7 +71,7 @@ from blizzard.runner.config import (
     workspace_repos,
 )
 from blizzard.runner.config_keys import HOST_REGISTRY, RUNNER_HOME_KEYS
-from blizzard.runner.config_table import ConfigError, Table
+from blizzard.runner.config_table import ConfigError, Table, decode_host_text
 from blizzard.runner.environments.factory import WORKSPACE_PROVIDERS
 from blizzard.runner.harness.declaration import RunnerPathKey
 from blizzard.runner.harness.wiring import HARNESS_SECTION_KINDS, HarnessSections
@@ -1101,16 +1100,6 @@ def parse(
 _LEGACY_MAX_AGENTS = 1
 #: The workspace a flat runner file graduates into when it set no ``workspace_id`` — the one it always named.
 _GRADUATED_WORKSPACE_ID = "workspace-local"
-
-
-def decode_host_text(text: str, *, what: str) -> dict[str, Any]:
-    """``text`` — a host file, a table to append to one, or a TOML literal — decoded to the mapping it holds: the one
-    decode step every read of host-file text goes through. :class:`ConfigError`, naming ``what``, when it is not
-    TOML."""
-    try:
-        return tomllib.loads(text)
-    except tomllib.TOMLDecodeError as error:
-        raise ConfigError(f"{what} is not valid TOML: {error}") from error
 
 
 def read_legacy_document(layout: HostLayout) -> dict[str, Any]:

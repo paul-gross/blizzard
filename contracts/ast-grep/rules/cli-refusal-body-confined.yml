@@ -29,7 +29,7 @@ rule:
               stopBy: end
             stopBy: end
     # The status code of a response the function also hands to the adapter. A runner-local send goes through
-    # RunnerDaemon.reach and answers no hub refusal, so it is not a match.
+    # RunnerDaemon.reach, or the daemon-client door that calls it, and answers no hub refusal, so it is not a match.
     - all:
         - pattern: $R.status_code
         - inside:
@@ -42,7 +42,9 @@ rule:
             inside:
               kind: with_statement
               has:
-                pattern: RunnerDaemon.reach($$$)
+                any:
+                  - pattern: RunnerDaemon.reach($$$)
+                  - pattern: door($$$)
                 stopBy: end
               stopBy: end
     # A raw re-read of a body inside an `if` whose condition dispatches on the adapter's reading.

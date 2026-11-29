@@ -10,7 +10,7 @@ files:
   - src/blizzard/runner/**
   - src/blizzard/hub/**
 ignores:
-  - src/blizzard/runner/host_config.py
+  - src/blizzard/runner/config_table.py
   - src/blizzard/hub/config.py
   - src/blizzard/hub/domain/runners/version_window.py
   - src/blizzard/hub/documents/internal/toml_codec.py

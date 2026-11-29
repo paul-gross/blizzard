@@ -26,6 +26,12 @@ valid:
             resp = daemon.send("post", "/floor")
             if resp.status_code == 409:
                 refusal_of(resp)
+  - |
+    def clear(self, door):
+        with door("clear-floor") as daemon:
+            resp = daemon.send("post", "/floor")
+            if resp.status_code == 409:
+                refusal_of(resp)
 invalid:
   - |
     def check(resp):

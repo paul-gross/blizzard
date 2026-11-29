@@ -16,7 +16,7 @@ from blizzard.runner.api.settings import SettingsProblem
 from blizzard.runner.app import HostedApp, build_hosted_app
 from blizzard.runner.cli.runtime import seed_host, seed_runners
 from blizzard.runner.composition import HostProcess
-from blizzard.runner.host_config import decode_host_text
+from blizzard.runner.config_table import decode_host_text
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from tests.support.composed_host import open_host

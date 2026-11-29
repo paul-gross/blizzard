@@ -3,17 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from blizzard.foundation.config_keys import Lifetime
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
 from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.runner.api.federation import require_superuser
 from blizzard.runner.api.problems import RunnerProblem, problem, reject_worker_credential
 from blizzard.runner.api.wiring import RunnerWiring
@@ -21,65 +19,18 @@ from blizzard.runner.auth.session import RunnerSession
 from blizzard.runner.settings.policy import SettingRefusal
 from blizzard.runner.settings.ports import SettingsChange, SettingsSnapshot
 from blizzard.wire.base import WireModel
-from blizzard.wire.vocabulary import OPEN
+from blizzard.wire.runner_settings import (
+    ChangesPage,
+    ChangeView,
+    EntryView,
+    FailureView,
+    FieldChangeView,
+    InForce,
+    SettingRow,
+    SettingsView,
+)
 
 router = APIRouter(prefix="/api/settings", tags=["runner settings"], dependencies=[Depends(reject_worker_credential)])
-
-
-class SettingRow(WireModel):
-    key: str
-    value: object
-    source: Annotated[Literal["entry", "default"] | Unrecognized, OPEN]
-    lifetime: Annotated[Lifetime | Unrecognized, OPEN]
-    revision: int | None = None
-    written_at: str | None = None
-    written_by: str | None = None
-
-
-class FailureView(WireModel):
-    revision: int
-    error: str
-    since: str
-
-
-class InForce(WireModel):
-    revision: int | None = None
-    since: str | None = None
-    failed: FailureView | None = None
-
-
-class SettingsView(WireModel):
-    revision: int
-    in_force: InForce
-    settings: list[SettingRow]
-    settings_error: str | None = None
-
-
-class EntryView(WireModel):
-    value: object
-    at_default: bool
-
-
-class FieldChangeView(WireModel):
-    key: str
-    old: EntryView | None
-    new: EntryView
-
-
-class ChangeView(WireModel):
-    id: int
-    recorded_at: str
-    revision: int
-    op: str
-    door: str
-    actor: str
-    apply_id: str | None
-    diff: list[FieldChangeView]
-
-
-class ChangesPage(WireModel):
-    changes: list[ChangeView]
-    next_before: int | None
 
 
 class SettingsWrite(BaseModel):
@@ -97,7 +48,7 @@ class SettingsProblem(RunnerProblem):
     current: int | None = None
     errors: list[SettingError] | None = None
     #: Which record a host settings document's refused entry names — ``host``, ``runner``, ``workspace`` or
-    #: ``subscription`` — as :class:`~blizzard.runner.api.host_settings.HostChangeView` names it.
+    #: ``subscription`` — as :class:`~blizzard.wire.runner_settings.HostChangeView` names it.
     record_kind: str | None = None
     #: Which record of that kind; ``None`` for the host's own entries.
     record_key: str | None = None

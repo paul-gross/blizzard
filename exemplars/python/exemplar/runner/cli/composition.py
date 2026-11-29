@@ -16,6 +16,10 @@ class RunnerGroup(OperatorGroup):
         return WorkerSession.begin(ctx, CliCollaborators.of(ctx)).run(lambda: super(RunnerGroup, self).invoke(ctx))
 
 
-@click.group(cls=RunnerGroup, lazy={"history": "exemplar.runner.cli.history:history"}, trace_root="runner")
+@click.group(
+    cls=RunnerGroup,
+    lazy={"history": "exemplar.runner.cli.history:history", "leases": "exemplar.runner.cli.leases:leases"},
+    trace_root="runner",
+)
 def runner() -> None:
     """Talk to the runner."""

@@ -47,8 +47,13 @@ _WORKERS = [
     ["opencode", "drive", "--request", "/nonexistent-blizzard-test-request"],
 ]
 
+#: Operator verbs outside the container cutover, which build no command graph.
 _EXCLUDED = [
     ["harness", "status", "--dir", "/nonexistent-blizzard-test-runner"],
+]
+
+#: Daemon-client verbs, which build their own graph without a worker registration.
+_DAEMON_CLIENTS = [
     ["settings", "get", "--dir", "/nonexistent-blizzard-test-runner"],
     ["transcript", "list", "chunk", "--dir", "/nonexistent-blizzard-test-runner"],
 ]
@@ -129,6 +134,13 @@ def test_excluded_operator_leaf_does_not_construct_worker_graph(arguments: list[
     loaded = loaded_after_running(["runner", *arguments])
     assert "blizzard.cli.command_root" not in loaded
     assert "blizzard.runner.cli.wiring" not in loaded
+
+
+@pytest.mark.parametrize("arguments", _DAEMON_CLIENTS, ids=lambda args: " ".join(args[:2]))
+def test_daemon_client_leaf_builds_its_graph_without_worker_registrations(arguments: list[str]) -> None:
+    result = _invoke(arguments)
+    assert result["builds"], result
+    assert "blizzard.runner.cli.wiring" not in result["modules"], result
 
 
 @pytest.mark.parametrize("leaf", ["attend", "compatibility"])
