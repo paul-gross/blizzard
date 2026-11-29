@@ -1,4 +1,5 @@
-"""Named leaves for runner assembly still owned by the legacy composer."""
+"""Host registrations over what the legacy composer still owns: its named leaves, and the factories and
+absent declarations for objects it still builds."""
 
 from __future__ import annotations
 
@@ -8,8 +9,28 @@ from typing import Any
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.registry.interface import Lifetime, Ref, port
 from blizzard.foundation.registry.legacy import LegacyRegistry
-from blizzard.runner.composition import HostProcess, HostRunnerSet, RunnerCompose, RunnerProcess
+from blizzard.runner.composition import (
+    HostProcess,
+    HostRunnerReconcile,
+    HostRunnerSet,
+    RunnerCompose,
+    RunnerProcess,
+    runner_settings_store_factory,
+    running_host_runner_service,
+)
+from blizzard.runner.config import SubscriptionDeclaration
 from blizzard.runner.host_config import BuiltRunner, HostConfig
+from blizzard.runner.host_pass import host_pass_stepper
+from blizzard.runner.host_records_live import HostRecordsReconcile
+from blizzard.runner.host_seeding import IHostedRunnerSource
+from blizzard.runner.host_settings_reader import HostSettingsInForce
+from blizzard.runner.hosting.ports import IReadHostedRunnerRepository
+from blizzard.runner.hosting.reconcile import RunnerStartFailures
+from blizzard.runner.hosting.retirement import RetirementNotices
+from blizzard.runner.hosting.service import HostedRunnerService
+from blizzard.runner.hub.sealed_tokens import IWriteHubTokenRepository
+from blizzard.runner.loop.host_tick import HostTickInForce
+from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
 from blizzard.runner.tracing.runner_export import RunnerTraceExport
 
@@ -37,6 +58,63 @@ def legacy_host(reference: LegacyHostRef) -> HostProcess:
 
 def legacy_runner_set(host: HostProcess) -> HostRunnerSet[Any, Any]:
     return HostRunnerSet(host)
+
+
+#: What answers a resolution of the runner reconcile on a host that starts no runner from its store.
+HOST_RUNNER_RECONCILE_ABSENT = "host runner reconcile"
+#: What answers a resolution of the running host's runner service on a host with no hub client of its own.
+HOSTED_RUNNER_SERVICE_ABSENT = "hosted runner service"
+
+
+def runner_reconcile(
+    roster: IReadHostedRunnerRepository,
+    tokens: IWriteHubTokenRepository,
+    tick_in_force: HostTickInForce[SubscriptionDeclaration],
+    runners: HostRunnerSet[Any, Any],
+    source: IHostedRunnerSource,
+    failures: RunnerStartFailures,
+) -> HostRunnerReconcile[Any, Any]:
+    return HostRunnerReconcile(roster, tokens, tick_in_force, runners, source, failures)
+
+
+def registered_host_pass_stepper(
+    tick_in_force: HostTickInForce[SubscriptionDeclaration],
+    clock: IClock,
+    settings: HostSettingsInForce | None,
+    records: HostRecordsReconcile | None,
+    retirements: RetirementNotices,
+    reconcile: HostRunnerReconcile[Any, Any] | None,
+) -> HostPassStepper:
+    return host_pass_stepper(
+        tick_in_force,
+        clock=clock,
+        settings=settings,
+        records=records,
+        retirements=retirements,
+        reconcile=reconcile.run if reconcile is not None else None,
+    )
+
+
+def register_hosted_runners(registry: LegacyRegistry, *, store_hosts: bool, registered: bool) -> None:
+    """Declare the runner settings stores a seed builds, the reconcile of the host's live runners against its
+    hosted ones — absent unless ``store_hosts`` — the running host's runner service — absent unless ``registered``,
+    which gives the host a hub client — and the host pass stepping both reconciles."""
+    registry.leaf(runner_settings_store_factory, lifetime=Lifetime.PROCESS)
+    if store_hosts:
+        reconcile = registry.factory(runner_reconcile, lifetime=Lifetime.PROCESS)
+        registry.optional(port(HostRunnerReconcile[Any, Any]), reconcile, lifetime=Lifetime.PROCESS)
+    else:
+        registry.absent(
+            port(HostRunnerReconcile[Any, Any]), lifetime=Lifetime.PROCESS, label=HOST_RUNNER_RECONCILE_ABSENT
+        )
+        registry.optional(port(HostRunnerReconcile[Any, Any]), None, lifetime=Lifetime.PROCESS)
+    if registered:
+        service = registry.factory(running_host_runner_service, lifetime=Lifetime.PROCESS)
+        registry.optional(port(HostedRunnerService), service, lifetime=Lifetime.PROCESS)
+    else:
+        registry.absent(port(HostedRunnerService), lifetime=Lifetime.PROCESS, label=HOSTED_RUNNER_SERVICE_ABSENT)
+        registry.optional(port(HostedRunnerService), None, lifetime=Lifetime.PROCESS)
+    registry.factory(registered_host_pass_stepper, lifetime=Lifetime.PROCESS)
 
 
 def register_runner_children(registry: LegacyRegistry) -> None:

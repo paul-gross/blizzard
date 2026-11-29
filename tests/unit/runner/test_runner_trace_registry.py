@@ -48,6 +48,7 @@ def owner(tmp_path: Path) -> Iterator[OwnedChild]:
         roster=HostRunnerRoster(),
         host_config=HostConfig(root=tmp_path, db_url=config.db_url),
         settings_in_force=False,
+        store_hosts=False,
     )
     try:
         yield opened

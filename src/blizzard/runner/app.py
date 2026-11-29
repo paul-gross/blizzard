@@ -14,7 +14,7 @@ import secrets
 from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 from urllib.parse import quote
 
 import httpx2
@@ -121,7 +121,6 @@ from blizzard.runner.composition import (
     HostProcess,
     HostRunnerReconcile,
     HostRunnerSet,
-    IHostedRunnerSource,
     IRunnerDrivers,
     IRunnerStart,
     IWiredRunner,
@@ -130,7 +129,6 @@ from blizzard.runner.composition import (
     RunnerCompose,
     RunnerProcess,
     StartupNote,
-    build_running_host_runner_service,
     close_after,
 )
 from blizzard.runner.config import HostWorkspace, RunnerConfig, SubscriptionDeclaration
@@ -142,9 +140,9 @@ from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnes
 from blizzard.runner.harness.registry import HarnessRegistry, IHarnessRegistry
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner, HostConfig
 from blizzard.runner.host_records.service import HostRecordServices
-from blizzard.runner.host_records_live import HostRecordsReconcile
 from blizzard.runner.host_root import HostRoot, OpenedHost, open_host_free
 from blizzard.runner.host_settings_reader import HostSettingsInForce
+from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import BindingDeclaration, ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken
 from blizzard.runner.hub.host_identity import HostIdentityHolder, ICurrentHostIdentity
@@ -167,7 +165,7 @@ from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommit
 from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
 from blizzard.runner.lifecycle.takeover import TakeoverService
 from blizzard.runner.loop.step_passes import HostPassStepper
-from blizzard.runner.loop_wiring import ResumeMarking, RunnerStepper, host_pass_stepper
+from blizzard.runner.loop_wiring import ResumeMarking, RunnerStepper
 from blizzard.runner.operator.attachments import AttachmentService
 from blizzard.runner.operator.requeue import RequeueService
 from blizzard.runner.process.child_env import IToolProfile
@@ -746,7 +744,7 @@ class HostedApp:
     #: The opened host the app serves from, which closing the app closes; ``None`` over a caller's host process.
     opened: OpenedHost | None = None
     host_stepper: HostPassStepper | None = None
-    #: The host tick's reconcile of its live runners against its hosted ones; ``None`` when no seed source is wired.
+    #: Reconciles live runners against hosted ones; ``None`` where the store hosts no runner to start.
     reconcile: HostRunnerReconcile[_WiredRunner, ResumeMarking] | None = None
 
     @property
@@ -877,10 +875,9 @@ def build_hosted_app(
     host: OpenedHost,
     *,
     host_config: HostConfig | None = None,
-    source: IHostedRunnerSource | None = None,
 ) -> HostedApp:
     """The served app over an opened ``host``, the host's own keys in ``config``: it serves from the host's root and
-    each runner child opened beneath it, and closing the app closes ``host``. With ``host_config`` and ``source``,
+    each runner child opened beneath it, and closing the app closes ``host``. On a host whose store hosts its runners,
     the host tick reconciles its live runners against the store's hosted ones."""
     with contextlib.ExitStack() as startup:
         startup.callback(host.close)
@@ -892,7 +889,6 @@ def build_hosted_app(
             opened=tuple(zip(host.runners, host.children, strict=True)),
             opened_host=host,
             host_config=host_config,
-            source=source,
             boot=(),
         )
         startup.pop_all()  # HostedApp.close releases the registered wrapper resources and the opened host.
@@ -904,13 +900,13 @@ def build_hosted_app_over_process(
     host: HostProcess,
     host_config: HostConfig,
     *,
-    source: IHostedRunnerSource | None = None,
     boot: Sequence[BuiltRunner] = (),
     compose: RunnerCompose | None = None,
 ) -> HostedApp:
     """The served app over a caller's ``host`` and its ``host_config``, the root opened here: each of ``boot`` is
     composed under ``compose`` as its child opens, a bad entry raising its ``ConfigError`` before anything serves.
-    With ``source``, the host tick reconciles its live runners against the store's hosted ones."""
+    On a host whose store hosts its runners, the host tick reconciles its live runners against the store's hosted
+    ones."""
     with contextlib.ExitStack() as startup:
         root = HostRoot[_WiredRunner, ResumeMarking].serving(host, host_config, compose=compose)
         startup.callback(root.close)
@@ -922,7 +918,6 @@ def build_hosted_app_over_process(
             opened=(),
             opened_host=None,
             host_config=host_config,
-            source=source,
             boot=boot,
         )
         startup.pop_all()  # HostedApp.close releases the registered wrapper resources and the root.
@@ -938,7 +933,6 @@ def _wire_hosted_app(
     opened: Sequence[tuple[RunnerProcess, OwnedChild]],
     opened_host: OpenedHost | None,
     host_config: HostConfig | None,
-    source: IHostedRunnerSource | None,
     boot: Sequence[BuiltRunner],
 ) -> HostedApp:
     """One app over ``host``, whether it serves runners or none: each runner's routes mount under its own id, over its
@@ -953,19 +947,15 @@ def _wire_hosted_app(
         for built in boot:
             # Composed as the child opens: a bad entry raises, its child closed.
             _serve_at_boot(runners, start, *runners.open_composed(built, reservation=claims[built.id]))
-    reconcile = (
-        HostRunnerReconcile(host, runners, start, source) if host_config is not None and source is not None else None
-    )
     resolver = host.infrastructure.resolver
-    settings_in_force = resolver.get(HostSettingsInForce | None)
-    host_stepper = host_pass_stepper(
-        host.tick_in_force,
-        clock=host.clock,
-        settings=settings_in_force,
-        records=resolver.get(HostRecordsReconcile | None),
-        retirements=host.retirements,
-        reconcile=reconcile.run if reconcile is not None else None,
+    reconcile = cast(
+        "HostRunnerReconcile[_WiredRunner, ResumeMarking] | None",
+        resolver.get(HostRunnerReconcile[Any, Any] | None),
     )
+    if reconcile is not None:
+        reconcile.bind(start, runners)
+    settings_in_force = resolver.get(HostSettingsInForce | None)
+    host_stepper = resolver.get(HostPassStepper)
     # The real, network-reaching hub client — only `host` wires one.
     hub_http_client = startup.enter_context(httpx2.Client(base_url=config.hub_url, timeout=5.0))
     host.platform_tracing.instrument_client(hub_http_client)
@@ -1001,11 +991,7 @@ def _wire_hosted_app(
     app.state.host_records = (
         resolver.get(HostRecordServices) if settings_in_force is not None or host_config is not None else None
     )
-    app.state.hosted_runners = (
-        build_running_host_runner_service(host_config, host, host.host_hub)
-        if host_config is not None and host.host_hub is not None
-        else None
-    )
+    app.state.hosted_runners = resolver.get(HostedRunnerService | None) if host_config is not None else None
     live = runners.live()
     first = live[0].wired if live else None
     return HostedApp(

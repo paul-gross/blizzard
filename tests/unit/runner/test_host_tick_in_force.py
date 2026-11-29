@@ -8,9 +8,9 @@ from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
 from blizzard.foundation.registry.scopes import ScopeValues, supply
 from blizzard.runner.config import SubscriptionDeclaration
+from blizzard.runner.host_pass import host_pass_stepper
 from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce, register_host_tick
-from blizzard.runner.loop_wiring import host_pass_stepper
 from blizzard.runner.usage.credential_renewal import CredentialRenewalPass
 
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, get_origin
 
 import pytest
 from dishka.integrations.fastapi import FromDishka, inject_sync
@@ -24,15 +24,19 @@ from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, supply
 from blizzard.runner import composition
 from blizzard.runner import wiring as runner_wiring
 from blizzard.runner.app import create_app_for_export
-from blizzard.runner.composition import HostProcess, RunnerCompose
+from blizzard.runner.composition import HostProcess, HostRunnerReconcile, RunnerCompose
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.workspaces import HostWorkspaces, WorkspaceRegistry
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_records_live import HostRecordsReconcile, HostReportSource
 from blizzard.runner.host_root import HostRoot, open_host_free, register_host, register_host_infrastructure
+from blizzard.runner.host_seeding import HostedRunnerSeeder, StoreHostedRunners
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
+from blizzard.runner.hosting.reconcile import RunnerStartFailures
+from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
+from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.settings.authoring import HostSettingsAuthoring
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
@@ -125,12 +129,17 @@ def test_the_host_graph_inventories_the_legacy_leaves_over_its_borrowed_host() -
     assert legacy_registrations(_host()) == ["RunnerProcess is a legacy leaf"]
 
 
+@pytest.mark.parametrize("store_hosts", [False, True])
 @pytest.mark.parametrize("settings_in_force", [False, True])
 @pytest.mark.parametrize("registered", [False, True])
-def test_production_host_graph_inventory_and_validation(registered: bool, settings_in_force: bool) -> None:
+def test_production_host_graph_inventory_and_validation(
+    registered: bool, settings_in_force: bool, store_hosts: bool
+) -> None:
     registry = LegacyRegistry()
     runner_wiring.register_infrastructure_contexts(registry)
-    register_host_infrastructure(registry, registered=registered, settings_in_force=settings_in_force)
+    register_host_infrastructure(
+        registry, registered=registered, settings_in_force=settings_in_force, store_hosts=store_hosts
+    )
     values = ScopeValues(
         (
             supply(port(RunnerConfig), object()),
@@ -161,6 +170,14 @@ def test_production_host_graph_inventory_and_validation(registered: bool, settin
             (Kind.FACTORY, Lifetime.PROCESS)
         ]
     assert len([entry for entry in registry.entries if entry.key is ISubscriptionBindings]) == 1
+    assert [entry.kind for entry in registry.entries if get_origin(entry.key) is HostRunnerReconcile] == [
+        Kind.FACTORY if store_hosts else Kind.ABSENT
+    ]
+    assert [entry.kind for entry in registry.entries if entry.key is HostedRunnerService] == [
+        Kind.FACTORY if registered else Kind.ABSENT
+    ]
+    for key in (HostedRunnerSeeder, StoreHostedRunners, RunnerStartFailures, HostPassStepper):
+        assert [entry.lifetime for entry in registry.entries if entry.key is key] == [Lifetime.PROCESS]
     rebuilt = (
         WorkspaceRegistry,
         HostTick,
@@ -174,6 +191,7 @@ def test_production_host_graph_inventory_and_validation(registered: bool, settin
         "HostProcess is a legacy leaf",
         "HostRunnerSet is a legacy leaf",
         "RunnerProcess is a legacy leaf",
+        "RunnerSettingsStoreFactory is a legacy leaf",
     ]
     assert [(entry.kind, entry.lifetime) for entry in registry.entries if entry.key is RunnerTraceOptions] == [
         (Kind.CONTEXT, Lifetime.RUNNER)

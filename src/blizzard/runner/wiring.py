@@ -27,10 +27,16 @@ from blizzard.runner.host_records_live import (
     host_report_source,
     host_workspaces,
 )
+from blizzard.runner.host_seeding import (
+    HostedRunnerSeeder,
+    IHostedRunnerSource,
+    RunnerSettingsStoreFactory,
+    StoreHostedRunners,
+)
 from blizzard.runner.host_settings_reader import HostRecordReads, HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hub.client import IHostReportSource
 from blizzard.runner.hub.host_options import HostHubOptions
-from blizzard.runner.hub.sealed_tokens import IHostTokenKeys, IReadHubTokenRepository
+from blizzard.runner.hub.sealed_tokens import HubTokens, IHostTokenKeys, IReadHubTokenRepository
 from blizzard.runner.listeners import Listeners
 from blizzard.runner.loop.host_tick import HostTickInForce, register_host_tick
 from blizzard.runner.loop.wake import WakeSignals
@@ -126,6 +132,23 @@ def register_settings_in_force_absent(registry: Registry) -> None:
     registry.optional(port(HostSettingsInForce), None, lifetime=Lifetime.PROCESS)
     registry.absent(port(HostRecordsReconcile), lifetime=Lifetime.PROCESS, label=HOST_RECORDS_RECONCILE_ABSENT)
     registry.optional(port(HostRecordsReconcile), None, lifetime=Lifetime.PROCESS)
+
+
+def hosted_runner_seeder(
+    config: HostConfig,
+    host_settings: HostSettingsReader,
+    tokens: HubTokens,
+    settings_stores: RunnerSettingsStoreFactory,
+) -> HostedRunnerSeeder:
+    return HostedRunnerSeeder(config, host_settings, tokens.ready_to_seal, settings_stores)
+
+
+def register_hosted_runners(registry: Registry) -> None:
+    """Declare the seeder of a runner the store comes to host, over the host's settings reader and sealed tokens, and
+    the running host's source of such a runner."""
+    registry.factory(hosted_runner_seeder, lifetime=Lifetime.PROCESS)
+    source = registry.service(StoreHostedRunners, lifetime=Lifetime.PROCESS)
+    registry.alias(port(IHostedRunnerSource), source)
 
 
 def host_hub_token_keys(

@@ -30,6 +30,7 @@ def open_infrastructure(
     roster: IAttemptLaneRoster,
     host_config: HostConfig,
     settings_in_force: bool,
+    store_hosts: bool,
 ) -> OwnedChild:
     """Open the host infrastructure with the disk area over the caller's borrowed inputs."""
     return open_host_infrastructure(
@@ -43,6 +44,7 @@ def open_infrastructure(
         roster=roster,
         host_config=host_config,
         settings_in_force=settings_in_force,
+        store_hosts=store_hosts,
         extend=disk.register,
     )
 

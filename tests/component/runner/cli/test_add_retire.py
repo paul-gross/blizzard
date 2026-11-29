@@ -27,13 +27,12 @@ from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.app import build_hosted_app
-from blizzard.runner.cli.runtime import StoreHostedRunners, seed_runners
+from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.cli.store_guard import host_roster, resolve_runner
 from blizzard.runner.composition import (
     RunnerProcess,
     RunnerStoreFiles,
     build_host_stores,
-    build_running_host_runner_service,
     build_settings_stores,
 )
 from blizzard.runner.config_table import ConfigError
@@ -51,7 +50,7 @@ from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop_wiring import LoopWiring, RunnerStepper
 from blizzard.runner.store.schema import hosted_runner_facts, hosted_runners, lease_spawns
 from tests.support.child_launch import wait_for_exit
-from tests.support.composed_host import build_host_process, open_host
+from tests.support.composed_host import build_host_process, open_host, running_host_service
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import UnresolvableSettings
 from tests.support.hub_tokens import host_hub_tokens
@@ -765,14 +764,12 @@ def _serving(root: Path, hub: FakeInitHub) -> Generator[HostConfig]:
     config = load_host_config(root)
     ready, halted = seed_runners(config, clock=SystemClock())
     assert not halted
-    opened = open_host(config, ready)
+    opened = open_host(config, ready, store_hosts=True)
     graph = opened.host
     served = replace(ready[0].config, port=0)
-    hosted = build_hosted_app(served, opened, host_config=config, source=StoreHostedRunners.over(config, graph))
+    hosted = build_hosted_app(served, opened, host_config=config)
     with hub.host_clients(config.hub_url) as host_clients:
-        hosted.app.state.hosted_runners = build_running_host_runner_service(
-            config, graph, host_clients(config.host_token.value)
-        )
+        hosted.app.state.hosted_runners = running_host_service(config, graph, host_clients(config.host_token.value))
         sockets = Listeners.of(served).bound()
         server = uvicorn.Server(uvicorn.Config(hosted.app, log_level="warning"))
         thread = threading.Thread(target=lambda: server.run(sockets=sockets), daemon=True)

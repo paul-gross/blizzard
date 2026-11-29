@@ -34,8 +34,9 @@ def register_host_store_ports(
     registry.alias(port(IWriteHubTokenRepository), hub_tokens)
 
 
-def register_host_infrastructure(registry: Registry, *, registered: bool) -> None:
-    """The host identity holder, shared by readers and the registration step, and the host's one sealed hub tokens."""
+def register_host_infrastructure(registry: Registry, *, registered: bool) -> Ref[HttpHostHubClient] | None:
+    """The host identity holder, shared by readers and the registration step, and the host's one sealed hub tokens.
+    Answers the host hub client's ``Ref``, ``None`` unless ``registered``."""
     registry.service(HubTokens, lifetime=Lifetime.PROCESS)
     identity = registry.factory(seeded_host_identity, lifetime=Lifetime.PROCESS)
     registry.alias(port(ICurrentHostIdentity), identity)
@@ -52,3 +53,4 @@ def register_host_infrastructure(registry: Registry, *, registered: bool) -> Non
     registry.optional(port(HostHubTransport), transport, lifetime=Lifetime.PROCESS)
     registry.optional(port(HttpHostHubClient), client, lifetime=Lifetime.PROCESS)
     registry.optional(port(HostRegistration), registration, lifetime=Lifetime.PROCESS)
+    return client

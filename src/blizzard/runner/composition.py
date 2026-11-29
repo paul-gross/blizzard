@@ -128,6 +128,11 @@ from blizzard.runner.host_records_live import (
     credential_renewal_pass,
     external_usage_sample_pass,
 )
+from blizzard.runner.host_seeding import (
+    HostedRunnerSeeder,
+    IHostedRunnerSource,
+    RunnerSettingsStoreFactory,
+)
 from blizzard.runner.host_settings_reader import (
     HostRecordReads,
     HostSettingsInForce,
@@ -135,7 +140,7 @@ from blizzard.runner.host_settings_reader import (
     HostSettingsSnapshot,
 )
 from blizzard.runner.hosting.names import RecordedName, hosted_name
-from blizzard.runner.hosting.ports import IHostRunnerHub, IRunnerAdmission
+from blizzard.runner.hosting.ports import IHostRunnerHub, IReadHostedRunnerRepository, IRunnerAdmission
 from blizzard.runner.hosting.reconcile import RunnerStartFailure, RunnerStartFailures, reconcile
 from blizzard.runner.hosting.retirement import HubNoticedRetirement, RetirementNotices
 from blizzard.runner.hosting.roster import HostRoster, beside_the_file_of
@@ -276,16 +281,6 @@ def _receiver_tracing(host: HostConfig | RunnerConfig) -> ReceiverTracing:
         harness_telemetry=host.tracing.harness_telemetry,
         mapped_services=host.tracing.worker_program_services,
     )
-
-
-@dataclass(frozen=True)
-class SeedingStore:
-    """The open engine and host stores a hosted runner is seeded over, its opener's to dispose, and the sealed tokens
-    its token is imported into."""
-
-    engine: Engine
-    host_stores: HostStores
-    tokens: Callable[[], HubTokens]
 
 
 class HostRunnerRoster:
@@ -633,19 +628,27 @@ def _sealing_hub_tokens(
     return HubTokens(repository, host_token_keys(environ, HostLayout(root), repository), clock).ready_to_seal()
 
 
-def build_seeding_store(
-    engine: Engine, root: Path, *, errors: RunnerStoreErrorFactory, environ: Mapping[str, str], clock: IClock
-) -> SeedingStore:
-    """The seeding store of a stopped-host start over ``engine``, its tokens sealed as
-    :func:`build_sealing_hub_tokens` seals."""
-    stores = build_host_stores(engine, errors=errors, clock=clock)
-    tokens = functools.partial(_sealing_hub_tokens, stores.hub_tokens, root, environ=environ, clock=clock)
-    return SeedingStore(engine, stores, tokens)
+def runner_settings_store_factory(engine: Engine) -> RunnerSettingsStoreFactory:
+    """The runner-bound identity and settings stores over ``engine``, built per runner as
+    :func:`build_settings_stores` builds them."""
+    errors = RunnerStoreErrorFactory(get_logger("blizzard.runner.store"))
+    return RunnerSettingsStoreFactory(
+        lambda runner_id: build_settings_stores(engine, errors=errors, runner_id=runner_id)
+    )
 
 
-def build_running_host_seeding_store(host: HostProcess) -> SeedingStore:
-    """The running ``host``'s seeding store: its own engine, host stores and sealed tokens."""
-    return SeedingStore(host.engine, host.host_stores, host.hub_tokens.ready_to_seal)
+def build_hosted_runner_seeder(
+    config: HostConfig, engine: Engine, *, environ: Mapping[str, str], clock: IClock
+) -> HostedRunnerSeeder:
+    """The seeder of a stopped-host start over ``engine``, which the caller owns: its host settings read over the
+    host's stores, its tokens sealed as :func:`build_sealing_hub_tokens` seals, the sealer built only as it seeds."""
+    stores = build_host_stores(engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock)
+    return HostedRunnerSeeder(
+        config,
+        HostSettingsReader(config, stores.settings, host_record_reads(stores)),
+        functools.partial(_sealing_hub_tokens, stores.hub_tokens, config.root, environ=environ, clock=clock),
+        runner_settings_store_factory(engine),
+    )
 
 
 def stored_hub_token(engine: Engine, root: Path, runner_id: str, *, environ: Mapping[str, str]) -> StoredToken:
@@ -708,15 +711,18 @@ def build_host_process(
     monotonic_clock: IMonotonicClock | None = None,
     extend: Callable[[LegacyRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
+    store_hosts: bool = False,
 ) -> HostProcess:
     """The host graph from its file, with no runner yet, its records reconciled; ``halted`` it keeps to report.
     ``trace_platform`` builds the tracing handles config and ``environ`` decide, else the given ones are used.
-    ``tcp_socket`` is a listener already bound at the port; ``monotonic_clock`` defaults to the system's. Disposes
-    partial resources on failure."""
+    ``tcp_socket`` is a listener already bound at the port; ``monotonic_clock`` defaults to the system's. With
+    ``store_hosts``, the host's tick starts each runner its store comes to host. Disposes partial resources on
+    failure."""
     graph = _build_host_graph(
         host.host_view(),
         host_config=host,
         settings_in_force=True,
+        store_hosts=store_hosts,
         subscriptions=host.subscriptions,
         events=events,
         environ=environ,
@@ -779,6 +785,7 @@ def build_host_of_one(
         config,
         host_config=host_config,
         settings_in_force=False,
+        store_hosts=False,
         subscriptions=config.subscriptions,
         events=events,
         environ=environ,
@@ -1355,6 +1362,10 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
                 finally:
                     del self._retirement_owners[runner_id]
 
+    def halted(self) -> tuple[HaltedRunner, ...]:
+        """The host's halted runners now."""
+        return self.host.halted
+
     def halt(self, halted: HaltedRunner) -> None:
         """Hold ``halted`` among the host's halted runners, in place of any of its id."""
         with self._roster_lock:
@@ -1591,7 +1602,7 @@ def start_runner[W: IWiredRunner, R: IRunnerResume](
 
 
 def drain_runner[W: IWiredRunner, R: IRunnerResume](
-    host: HostProcess, runners: HostRunnerSet[W, R], start: IRunnerStart[W, R], runner_id: str
+    tokens: IWriteHubTokenRepository, runners: HostRunnerSet[W, R], start: IRunnerStart[W, R], runner_id: str
 ) -> bool:
     """Remove one retired runner, touching no other: withdraw its routes, stop its drivers, wait out its in-flight
     pass, mark and drain its workers, close its graph then its wiring, drop it from the host's runners, then delete its
@@ -1607,7 +1618,7 @@ def drain_runner[W: IWiredRunner, R: IRunnerResume](
         with contextlib.ExitStack() as draining:
             # Unwound last-registered first: the shutdown marking, then the graph, wiring, removal and token.
             draining.callback(runners.remove, runner_id)
-            draining.callback(host.host_stores.hub_tokens.drop, runner_id)
+            draining.callback(tokens.drop, runner_id)
             if live.wired is not None:
                 draining.callback(live.wired.close)
             draining.callback(runners.close_graph, live.runner, live.child)
@@ -1617,12 +1628,6 @@ def drain_runner[W: IWiredRunner, R: IRunnerResume](
         return True
 
 
-class IHostedRunnerSource(Protocol):
-    """What starts a runner the store hosts: its seeded projection, read at the tick that starts it."""
-
-    def built(self, runner_id: str) -> BuiltRunner | HaltedRunner: ...
-
-
 @dataclass
 class HostRunnerReconcile[W: IWiredRunner, R: IRunnerResume]:
     """The host tick's reconcile of its live runners against the store's hosted ones: it starts each active runner not
@@ -1630,32 +1635,54 @@ class HostRunnerReconcile[W: IWiredRunner, R: IRunnerResume]:
     sealed token is deleted. A runner that fails to start is held in ``failures`` and left unstarted, and its
     neighbours keep ticking."""
 
-    host: HostProcess
+    roster: IReadHostedRunnerRepository
+    tokens: IWriteHubTokenRepository
+    tick_in_force: HostTickInForce[SubscriptionDeclaration]
     runners: HostRunnerSet[W, R]
-    start: IRunnerStart[W, R]
     source: IHostedRunnerSource
-    failures: RunnerStartFailures = field(default_factory=RunnerStartFailures)
+    failures: RunnerStartFailures
+    _start: IRunnerStart[W, R] | None = field(default=None, init=False, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
+
+    def bind(self, start: IRunnerStart[W, R], runners: HostRunnerSet[W, R]) -> None:
+        """Start and withdraw runners through ``start``, the serving app's, from now on; bound once. ``runners`` is
+        that app's set, refused unless it is the one this reconcile drains."""
+        if runners is not self.runners:
+            raise RuntimeError("the runner reconcile drains another root's runner set than the app serves")
+        if self._start is start:
+            return
+        if self._start is not None:
+            raise RuntimeError("the runner reconcile is already bound to an app's start")
+        self._start = start
+
+    @property
+    def start(self) -> IRunnerStart[W, R]:
+        return self._bound_start()
+
+    def _bound_start(self) -> IRunnerStart[W, R]:
+        if self._start is None:
+            raise RuntimeError("the runner reconcile is not bound to an app's start")
+        return self._start
 
     def run(self) -> None:
         with self._lock:
-            roster = self.host.host_stores.hosted_runners.roster()
+            roster = self.roster.roster()
             retired = roster.retired
             plan = reconcile(roster.active, retired, self.runners.running(), self.failures.failed())
             for runner_id in plan.forget_failures:
                 self.failures.clear(runner_id)
             for runner_id in plan.drain:
-                drain_runner(self.host, self.runners, self.start, runner_id)
+                drain_runner(self.tokens, self.runners, self.start, runner_id)
             # A retired runner not running — retired while the host was stopped, or halted — is withdrawn and its
             # leftover token dropped; only one still holding a token costs the tick a write.
             stale = retired - self.runners.running()
-            for runner_id in sorted(stale & self.host.host_stores.hub_tokens.held_runner_ids()):
+            for runner_id in sorted(stale & self.tokens.held_runner_ids()):
                 with self.runners.unclaimed(runner_id) as unclaimed:
                     if not unclaimed:
                         continue
                     self.start.withdraw(runner_id)
-                    self.host.host_stores.hub_tokens.drop(runner_id)
-            for runner_id in sorted(stale & {runner.id for runner in self.host.halted if runner.id is not None}):
+                    self.tokens.drop(runner_id)
+            for runner_id in sorted(stale & {runner.id for runner in self.runners.halted() if runner.id is not None}):
                 with self.runners.unclaimed(runner_id) as unclaimed:
                     if not unclaimed:
                         continue
@@ -1665,7 +1692,7 @@ class HostRunnerReconcile[W: IWiredRunner, R: IRunnerResume]:
             if not starting:
                 return
             # One report between preparing the batch and running it: a runner the hub released claims nothing.
-            self.host.tick_in_force.current().report()
+            self.tick_in_force.current().report()
             for prepared in starting:
                 try:
                     prepared.run()
@@ -1706,7 +1733,7 @@ class HostRunnerReconcile[W: IWiredRunner, R: IRunnerResume]:
             get_logger("blizzard.runner.host").error(
                 "a hosted runner failed to start", runner_id=runner_id, step=exc.step, detail=exc.error
             )
-        name = next((runner.name for runner in self.host.halted if runner.id == runner_id), runner_id)
+        name = next((runner.name for runner in self.runners.halted() if runner.id == runner_id), runner_id)
         halted = HaltedRunner(name, runner_id, (f"failed to start at {exc.step}: {exc.error}",))
         self.runners.halt(halted)
         self.start.halt(halted)
@@ -1717,6 +1744,7 @@ def _build_host_graph(
     *,
     host_config: HostConfig,
     settings_in_force: bool,
+    store_hosts: bool,
     subscriptions: Sequence[SubscriptionDeclaration],
     events: EventBroker | None,
     environ: Mapping[str, str] | None,
@@ -1758,6 +1786,7 @@ def _build_host_graph(
         roster=roster,
         host_config=host_config,
         settings_in_force=settings_in_force,
+        store_hosts=store_hosts,
         extend=extend,
         extra_values=extra_values,
     )
@@ -2437,21 +2466,25 @@ def build_hosted_runner_service(
     return _hosted_runner_service(host, engine, hub, stores, sealer, clock, judged=lambda: host)
 
 
-def build_running_host_runner_service(
-    host_config: HostConfig, host: HostProcess, hub: IHostRunnerHub
+def running_host_runner_service(
+    host_config: HostConfig,
+    engine: Engine,
+    stores: HostStores,
+    tokens: HubTokens,
+    clock: IClock,
+    in_force: HostSettingsInForce | None,
+    hub: IHostRunnerHub,
 ) -> HostedRunnerService:
-    """The service that adds and retires a running ``host``'s runners, under the host's token through ``hub``, over
+    """The service that adds and retires a running host's runners, under the host's token through ``hub``, over
     the host's own stores and sealed tokens. A host holding settings in force judges a new runner by its reader; any
     other by ``host_config``."""
-    resolver = host.infrastructure.resolver
-    in_force = resolver.get(HostSettingsInForce | None)
     return _hosted_runner_service(
         host_config,
-        host.engine,
+        engine,
         hub,
-        host.host_stores,
-        host.hub_tokens.ready_to_seal,
-        host.clock,
+        stores,
+        tokens.ready_to_seal,
+        clock,
         judged=in_force.reader.current if in_force is not None else lambda: host_config,
     )
 

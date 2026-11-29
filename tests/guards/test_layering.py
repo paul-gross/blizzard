@@ -1563,6 +1563,81 @@ def test_only_the_composition_roots_import_the_runner_composition_module() -> No
     )
 
 
+#: What the hosting area, and the edge module seeding its runners, never import: the CLI framework and the CLI.
+_HOSTING_REFUSED_IMPORTS = ("click", "blizzard.runner.cli")
+_IMPORT_CALLS = frozenset({"import_module", "__import__"})
+
+
+def _hosting_area_files(src_root: Path) -> list[Path]:
+    seeding = src_root / "runner" / "host_seeding.py"
+    return [*_production_files(src_root / "runner" / "hosting"), *([seeding] if seeding.exists() else [])]
+
+
+def _hosting_cli_imports(src_root: Path) -> list[str]:
+    """Each import of ``click`` or ``blizzard.runner.cli`` under ``src/blizzard/runner/hosting/`` or in
+    ``src/blizzard/runner/host_seeding.py``: a plain, aliased, from-, relative or deferred import, or a string import
+    through ``importlib``."""
+    violations: list[str] = []
+    for path in _hosting_area_files(src_root):
+        tree = ast.parse(path.read_text(), filename=str(path))
+        targets = _resolved_imports(path, tree, src_root)
+        targets += [
+            (node.lineno, node.args[0].value)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and (node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", None))
+            in _IMPORT_CALLS
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+            and isinstance(node.args[0].value, str)
+        ]
+        shown = path.relative_to(src_root.parent).as_posix()
+        violations += [
+            f"{shown}:{lineno} imports {module}"
+            for lineno, module in sorted(set(targets))
+            if any(module == refused or module.startswith(f"{refused}.") for refused in _HOSTING_REFUSED_IMPORTS)
+        ]
+    return violations
+
+
+def test_the_hosting_area_imports_no_click_or_runner_cli() -> None:
+    """The hosting area and the edge module seeding its runners are click-free: a refusal is typed, and the CLI
+    turns it into its own output (``bzh:dependency-injection``)."""
+    assert not (violations := _hosting_cli_imports(_SRC_DIR)), violations
+
+
+@pytest.mark.parametrize(
+    "relative, statement",
+    [
+        ("runner/hosting/new.py", "import click"),
+        ("runner/hosting/new.py", "import click.exceptions as failures"),
+        ("runner/hosting/new.py", "from click import ClickException"),
+        ("runner/hosting/new.py", "def f():\n    import click"),
+        ("runner/hosting/inner/new.py", "from blizzard.runner.cli.runtime import seed_runners"),
+        ("runner/hosting/new.py", "from blizzard.runner import cli"),
+        ("runner/hosting/new.py", "from .. import cli"),
+        ("runner/hosting/new.py", "from ..cli import runtime"),
+        ("runner/hosting/new.py", "import importlib\nimportlib.import_module('blizzard.runner.cli.runtime')"),
+        ("runner/host_seeding.py", "import click"),
+        ("runner/host_seeding.py", "from .cli.runtime import seed_runners"),
+    ],
+)
+def test_the_hosting_cli_guard_catches_a_planted_import(tmp_path: Path, relative: str, statement: str) -> None:
+    src = tmp_path / "blizzard"
+    path = src / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{statement}\n")
+    assert _hosting_cli_imports(src)
+
+
+def test_the_hosting_cli_guard_passes_a_clean_tree(tmp_path: Path) -> None:
+    src = tmp_path / "blizzard"
+    (src / "runner" / "hosting").mkdir(parents=True)
+    (src / "runner" / "hosting" / "new.py").write_text("from blizzard.runner.hosting.model import SEED\n")
+    (src / "runner" / "host_seeding.py").write_text("from blizzard.runner.client import x\nimport clickhouse\n")
+    assert _hosting_cli_imports(src) == []
+
+
 def test_the_composition_import_guard_fails_a_planted_import_outside_the_roots(tmp_path: Path) -> None:
     root = tmp_path / "src" / "blizzard"
     importer = "from blizzard.runner.composition import HostProcess\n"
@@ -3491,8 +3566,10 @@ _RUNNER_EDGE_MODULES = frozenset(
         "host_keys",
         "host_layout",
         "host_legacy",
+        "host_pass",
         "host_records_live",
         "host_root",
+        "host_seeding",
         "host_settings_reader",
         "listeners",
         "loop_wiring",

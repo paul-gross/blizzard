@@ -116,6 +116,7 @@ def test_production_opener_acquires_the_complete_graph(
         roster=HostRunnerRoster(),
         host_config=HostConfig(root=tmp_path, db_url=config.db_url),
         settings_in_force=settings_in_force,
+        store_hosts=False,
     )
     owner.close()
 

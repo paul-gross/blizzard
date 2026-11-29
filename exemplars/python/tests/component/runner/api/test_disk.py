@@ -129,6 +129,7 @@ def test_infrastructure_composes_disk_over_borrowed_clock_and_leaves_borrowed_tr
         roster=HostRunnerRoster(),
         host_config=host_config_of(config),
         settings_in_force=False,
+        store_hosts=False,
     )
     disposed: list[Engine] = []
     event.listen(owner.resolver.get(Engine), "engine_disposed", disposed.append)
