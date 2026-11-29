@@ -29,7 +29,13 @@ from blizzard.hub.domain.chunk.ports.queue import (
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository, QueueKey
 from blizzard.hub.domain.kernel.locks import HubLock, LockKey
 from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
-from blizzard.hub.domain.operations.queue import QueueRanking, QueueService
+from blizzard.hub.domain.operations.queue import (
+    PlaceBetween,
+    PlaceInGap,
+    PlacementGapNotAdjacent,
+    QueueRanking,
+    QueueService,
+)
 from blizzard.hub.domain.urgency.ports import IReadUrgencyOrder
 
 _NO_STATUSES: dict[str, ChunkStatus] = {}
@@ -303,3 +309,43 @@ def test_reposition_between_adjacent_backlog_doubles_renormalizes_then_succeeds(
     service.reposition(QueueList.NOT_READY, m, after=a)
 
     assert repo.positions["chk_a"] < repo.positions["chk_m"] < repo.positions["chk_b"]
+
+
+# --- Placement --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("list_", "ranking_lock"), [(QueueList.READY, READY_RANKING_LOCK), (QueueList.NOT_READY, BACKLOG_RANKING_LOCK)]
+)
+def test_place_locks_the_moving_chunk_every_anchor_and_the_ranking_and_returns_the_order_it_leaves(
+    list_: QueueList, ranking_lock: LockKey
+) -> None:
+    a, b, c, m = _chunk("chk_a"), _chunk("chk_b"), _chunk("chk_c"), _chunk("chk_m")
+    repo = _FakeChunkRepo(positions={"chk_a": 0.0, "chk_b": 1.0, "chk_c": 4.0, "chk_m": 5.0})
+    (repo.ready if list_ is QueueList.READY else repo.not_ready).extend([a, b, c, m])
+
+    ranked = _service(repo).place(list_, m, PlaceBetween(a, c))
+
+    assert repo.locks == [(["chk_a", "chk_c", "chk_m"], [ranking_lock])]
+    assert repo.stamped == [("chk_m", 2.0, _T0)]
+    assert [chunk.chunk_id for chunk in ranked.ordered] == ["chk_a", "chk_b", "chk_m", "chk_c"]
+
+
+def test_place_refusing_a_stale_gap_writes_nothing() -> None:
+    a, b, c, m = _chunk("chk_a"), _chunk("chk_b"), _chunk("chk_c"), _chunk("chk_m")
+    repo = _FakeChunkRepo(ready=[a, b, c, m], positions={"chk_a": 0.0, "chk_b": 1.0, "chk_c": 2.0, "chk_m": 5.0})
+
+    with pytest.raises(PlacementGapNotAdjacent):
+        _service(repo).place(QueueList.READY, m, PlaceInGap(a, c))
+
+    assert repo.stamped == []
+
+
+def test_place_writes_a_renumbering_before_the_landing_in_one_unit() -> None:
+    a, b, m = _chunk("chk_a"), _chunk("chk_b"), _chunk("chk_m")
+    repo = _FakeChunkRepo(not_ready=[a, b, m], positions={"chk_a": 1.0, "chk_b": 1.0, "chk_m": 5.0})
+
+    ranked = _service(repo).place(QueueList.NOT_READY, m, PlaceInGap(a, b))
+
+    assert repo.stamped == [("chk_a", 0.0, _T0), ("chk_b", 1.0, _T0), ("chk_m", 0.5, _T0)]
+    assert [chunk.chunk_id for chunk in ranked.ordered] == ["chk_a", "chk_m", "chk_b"]

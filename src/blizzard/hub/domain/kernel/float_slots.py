@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 
 from blizzard.foundation.roles import domain_model
 
@@ -51,4 +52,42 @@ def land_after(positions: Sequence[float], after: int | None, *, start: float) -
     whole = renumbered(len(positions), start=start)
     position = slot_after(whole, after, start=start)
     assert position is not None  # whole-number positions always leave a gap
+    return Slot(position, whole)
+
+
+def slot_between(positions: Sequence[float], lower: int | None, upper: int | None, *, start: float) -> float | None:
+    """A position strictly between ``positions[lower]`` and ``positions[upper]`` — ``lower`` ``None`` for the head
+    edge, ``upper`` ``None`` for the tail edge, ``start`` in an empty list. The bounds need not be adjacent: the
+    midpoint of their positions when no member holds it, else the midpoint of the widest unoccupied stretch between
+    them, the lowest on a tie. ``None`` when no double lies strictly between the bounds unoccupied."""
+    if lower is None and upper is None:
+        return start
+    if lower is None:
+        assert upper is not None
+        return positions[upper] - 1.0
+    if upper is None:
+        return positions[lower] + 1.0
+    low, high = positions[lower], positions[upper]
+    middle = (low + high) / 2
+    occupied = set(positions[lower + 1 : upper])
+    if low < middle < high and middle not in occupied:
+        return middle
+    edges = sorted({low, high, *occupied})
+    stretches = sorted(pairwise(edges), key=lambda stretch: (-(stretch[1] - stretch[0]), stretch))
+    for left, right in stretches:
+        if math.nextafter(left, right) < right:
+            return (left + right) / 2
+    return None
+
+
+def land_between(positions: Sequence[float], lower: int | None, upper: int | None, *, start: float) -> Slot:
+    """The :class:`Slot` strictly between ``positions[lower]`` and ``positions[upper]`` (:func:`slot_between`),
+    ``lower`` before ``upper``. Bounds on equal positions, or a stretch spent in doubles, renumber the list from
+    ``start`` and land between the bounds' whole-number positions."""
+    position = slot_between(positions, lower, upper, start=start)
+    if position is not None:
+        return Slot(position)
+    whole = renumbered(len(positions), start=start)
+    position = slot_between(whole, lower, upper, start=start)
+    assert position is not None  # distinct whole-number bounds always leave an unoccupied midpoint
     return Slot(position, whole)
