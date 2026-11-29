@@ -39,6 +39,7 @@ from blizzard.hub.store.internal.secret_store import SecretStore
 from blizzard.hub.store.internal.work_item_store import WorkItemStore
 from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
 from blizzard.hub.tenancy import StoreScope
+from blizzard.hub.work_sources.held_reads import HeldReads
 from blizzard.hub.work_sources.internal.factory import WorkSourceEntry
 from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
 from blizzard.hub.work_sources.source import IWorkSourceRegistry, WorkSourceError
@@ -58,6 +59,7 @@ from tests.support.scaffolding import (
     seed_forge,
     tenant_live,
 )
+from tests.support.work_source_registry_ops import github_adapter
 
 
 @dataclass(frozen=True)
@@ -124,6 +126,7 @@ def _registry_world(
         edits=stores.get(WorkItemEditService),
         resolution=stores.get(GardenProposalDeliveryResolution),
         budgets=ForgeBudgets(clock=clock, dialects=rate_dialect),
+        hold=HeldReads(clock),
         close_forge_writes_enabled=close_forge_writes_enabled,
     )
     return registry, authoring, stores, ids
@@ -320,10 +323,8 @@ def test_factory_gives_each_source_its_own_credentialed_client(tmp_path: Path) -
         tokens={"tok-one": "token-one", "tok-two": "token-two"},
     )
     assert sorted(registry.names()) == ["hub", "one", "two"]
-    source_one = registry.get(ids["one"])
-    source_two = registry.get(ids["two"])
-    assert isinstance(source_one, GitHubWorkSource)
-    assert isinstance(source_two, GitHubWorkSource)
+    source_one = github_adapter(registry.get(ids["one"]))
+    source_two = github_adapter(registry.get(ids["two"]))
     assert sent_header(source_one.client.auth) == "token token-one"
     assert sent_header(source_two.client.auth) == "token token-two"
     assert source_one.client is not source_two.client
@@ -372,6 +373,7 @@ def test_a_source_whose_credential_builds_no_authorization_raises_work_source_er
             credentials=stores.get(CredentialRecordStore),
             authorizations=ScopedAuthorizations(live.authorizations, ForgeScope.WORK_SOURCE),
             budgets=ForgeBudgets(clock=clock, dialects=rate_dialect),
+            hold=HeldReads(clock),
         )
 
 

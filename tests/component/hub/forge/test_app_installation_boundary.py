@@ -50,8 +50,8 @@ from blizzard.hub.store.internal.work_item_store import WorkItemStore
 from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
 from blizzard.hub.store.schema import repositories, work_sources
 from blizzard.hub.tenancy import StoreScope
+from blizzard.hub.work_sources.held_reads import HeldReads
 from blizzard.hub.work_sources.internal.factory import WorkSourceEntry
-from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
 from blizzard.hub.work_sources.source import WorkSourceAuthRefused
 from tests.support.forge_auth import sent_header
 from tests.support.github_app import API_BASE, APP_ID, FULL_GRANT, INSTALLATION_ID, AppGitHub, app_key_pem
@@ -64,6 +64,7 @@ from tests.support.scaffolding import (
     seed_forge,
     tenant_live,
 )
+from tests.support.work_source_registry_ops import github_adapter
 
 _NOW = datetime(2026, 11, 14, 12, 0, 0, tzinfo=UTC)
 _AUTHORITY = f"app/{APP_ID}/installation/{INSTALLATION_ID}"
@@ -137,6 +138,7 @@ class _World:
             edits=self.tenant_scope.get(WorkItemEditService),
             resolution=self.tenant_scope.get(GardenProposalDeliveryResolution),
             budgets=self.budgets,
+            hold=HeldReads(self.clock),
         )
 
     def _repository(self, repo: str) -> RepositoryId:
@@ -182,8 +184,7 @@ class _World:
 
     def ingest(self) -> str:
         """The ``Authorization`` header the work source's client puts on a request."""
-        source = self.sources.get(WorkSourceId(self.source))
-        assert isinstance(source, GitHubWorkSource)
+        source = github_adapter(self.sources.get(WorkSourceId(self.source)))
         header = sent_header(source.client.auth)
         assert header is not None
         return header

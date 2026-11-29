@@ -181,35 +181,16 @@ class GitHubWorkSource:
         )
 
     def fetch(self, pointer: WorkRef) -> WorkItem:
-        if (resume_at := self._turned_away()) is not None:
-            raise WorkSourceError(
-                f"{self._name}#{pointer.ref}: rate budget low until {resume_at}", retry_after=resume_at
-            )
-        base = f"/repos/{self._repo}/issues/{pointer.ref}"
-        endpoint = "GET /repos/{owner}/{repo}/issues/{number}"
-        try:
-            issue = self._client.get(base)
-            issue.raise_for_status()
-            endpoint = "GET /repos/{owner}/{repo}/issues/{number}/comments"
-            comments = self._client.get(f"{base}/comments")
-            comments.raise_for_status()
-        except (httpx2.HTTPError, ForgeMintRefused) as exc:
-            _log.error("work-item fetch failed", source=pointer.source, ref=pointer.ref, error=str(exc))
-            resume = self._rate_refusal(exc)
-            refused = None if resume is not None else self._auth_refusal(exc, operation="fetch", endpoint=endpoint)
-            if refused is not None:
-                raise WorkSourceAuthRefused(f"{self._name}#{pointer.ref}", refused) from exc
-            raise WorkSourceError(f"failed to read {self._name}#{pointer.ref}: {exc}", retry_after=resume) from exc
-        return WorkItem(
-            body=str(issue.json().get("body") or ""),
-            title=str(issue.json().get("title") or ""),
-            comments=[str(c.get("body") or "") for c in comments.json()],
-        )
+        """:meth:`fetch_many` over the one pointer, comments included, raising its failure."""
+        outcome = self.fetch_many([pointer], include_comments=True)[pointer]
+        if isinstance(outcome, WorkSourceError):
+            raise outcome
+        return outcome
 
     def fetch_many(
         self, pointers: Sequence[WorkRef], *, include_comments: bool
     ) -> Mapping[WorkRef, WorkItem | WorkSourceError]:
-        """:meth:`fetch` over every pointer in one GraphQL request, admitted through the gate once. A turn-away or a
+        """Every pointer in one GraphQL request, admitted through the gate once. A turn-away or a
         rate refusal of any form (a ``403``/``429``, or a ``200`` whose ``errors`` carry ``RATE_LIMITED``) errors
         every pointer with the instant the budget lifts; any other transport or HTTP failure errors every pointer
         alike; a pointer the answer holds no item for, or whose ref is no issue number, errors alone."""

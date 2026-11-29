@@ -31713,6 +31713,7 @@
             "title": "Error"
           },
           "fetched_at": {
+            "description": "When this entry was read from its source, which may be earlier than this response.",
             "title": "Fetched At",
             "type": "string"
           },
@@ -32182,7 +32183,7 @@
         "type": "object"
       },
       "WorkItemsView": {
-        "description": "A chunk's pass-through work items \u2014 one entry per pointer, order preserved.\n\nEmpty when the chunk holds no pointers; a grouped chunk carrying many pointers\nyields one entry per pointer, each fetched fresh and never stored.",
+        "description": "A chunk's pass-through work items \u2014 one entry per pointer, order preserved.\n\nEmpty when the chunk holds no pointers; a grouped chunk carrying many pointers\nyields one entry per pointer. Contents are never persisted.",
         "properties": {
           "items": {
             "default": [],
@@ -43427,7 +43428,7 @@
     },
     "/api/chunks/{chunk_id}/work-items": {
       "get": {
-        "description": "Pass-through work items read, one entry per pointer, contents never stored. A\nper-pointer resolution or forge failure becomes that entry's own ``error`` instead of\nfailing the whole read; a chunk with no pointers reads as an empty list, not a 404.",
+        "description": "Pass-through work items read, one entry per pointer. Contents are never persisted; a configured source's item\nmay be held in memory for 5 minutes. A per-pointer resolution or forge failure becomes that entry's own ``error``\ninstead of failing the whole read; a chunk with no pointers reads as an empty list, not a 404.",
         "operationId": "get_work_items_api_chunks__chunk_id__work_items_get",
         "parameters": [
           {

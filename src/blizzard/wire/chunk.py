@@ -784,7 +784,9 @@ class WorkItemEntry(WireModel):
     web_url: str | None = None
     #: Whether ``source`` names the hub's own reserved work source rather than a configured one.
     hub_source: bool = False
-    fetched_at: str
+    fetched_at: str = Field(
+        description="When this entry was read from its source, which may be earlier than this response."
+    )
     title: str | None = None
     body: str | None = None
     comments: list[str] = []
@@ -797,7 +799,7 @@ class WorkItemsView(WireModel):
     """A chunk's pass-through work items — one entry per pointer, order preserved.
 
     Empty when the chunk holds no pointers; a grouped chunk carrying many pointers
-    yields one entry per pointer, each fetched fresh and never stored."""
+    yields one entry per pointer. Contents are never persisted."""
 
     items: list[WorkItemEntry] = []
 

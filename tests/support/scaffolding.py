@@ -19,7 +19,7 @@ import tempfile
 import threading
 import time
 import weakref
-from collections.abc import Callable, Collection, Generator, Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -30,7 +30,7 @@ from urllib.parse import urlparse
 import httpx2
 import pytest
 import sqlalchemy as sa
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, event, make_url
 from sqlalchemy import insert as sa_insert
@@ -1164,6 +1164,8 @@ class ForgeState(TypedDict):
     issues: dict[str, ForgeIssue]
     forbidden: bool
     label_add_forbidden: bool
+    #: Every request the double has answered, as ``METHOD /path``.
+    requests: list[str]
 
 
 class _IssueStateBody(TypedDict):
@@ -1173,6 +1175,11 @@ class _IssueStateBody(TypedDict):
 
 class _CommentBody(TypedDict):
     body: str
+
+
+class _GraphqlBody(TypedDict):
+    query: str
+    variables: dict[str, str]
 
 
 class _PullBody(TypedDict):
@@ -1224,7 +1231,36 @@ def github_double(
         "issues": issue_store,
         "forbidden": False,
         "label_add_forbidden": False,
+        "requests": [],
     }
+
+    @app.middleware("http")
+    async def log_request(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        state["requests"].append(f"{request.method} {request.url.path}")
+        return await call_next(request)
+
+    @app.post("/graphql")
+    def graphql(body: _GraphqlBody) -> JSONResponse:
+        """The adapter's batch query: one aliased ``i{number}`` field per issue, one this double holds no issue for
+        answered null with an error at its path."""
+        owner, repo = body["variables"]["owner"], body["variables"]["name"]
+        repository: dict[str, object] = {}
+        errors: list[dict[str, object]] = []
+        for number in re.findall(r"\bi(\d+): issueOrPullRequest", body["query"]):
+            alias = f"i{number}"
+            data = issue_store.get(f"{owner}/{repo}#{number}")
+            if data is None:
+                repository[alias] = None
+                errors.append({"message": "Could not resolve", "path": ["repository", alias]})
+                continue
+            title = data.get("title", f"issue {number}")
+            node: dict[str, object] = {"body": data["body"]}
+            if not isinstance(title, _OmitTitle):
+                node["title"] = title
+            if "comments(first: 100)" in body["query"]:
+                node["comments"] = {"nodes": [{"body": c} for c in data.get("comments", [])[:100]]}
+            repository[alias] = node
+        return JSONResponse(content={"data": {"repository": repository}, "errors": errors})
 
     @app.get("/repos/{owner}/{repo}/issues/{number}")
     def get_issue(owner: str, repo: str, number: int) -> JSONResponse:

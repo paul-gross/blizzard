@@ -281,12 +281,27 @@ the upgrade by reading a pre-existing chunk's work items and confirming every en
 Comments are empty unless `include_comments=true`. A chunk id that is unknown is left out of the answer, and more than
 100 ids answer `422`. This is the read the board's titles use.
 
-The cost to a source is bounded by the sources, not the items. A GitHub source is asked once per request, through one
-GraphQL request for every item of it the chunks hold, where the single-chunk read spends two REST requests per item; the
-hub's own items are one store read. A source the hub cannot read leaves an `error` on its own entries alone, and a
-missing issue errors only itself. When the source's rate budget is low, or the forge refuses for rate, every one of its
-entries carries the `error` and the time the budget lifts, as the single-chunk read's does
+The cost to a source is bounded by the sources, not the items. A request asks a GitHub source at most once, through one
+GraphQL request for every item of it the hub does not already hold, and the single-chunk read does the same; the hub's
+own items are one store read. A source the hub cannot read leaves an `error` on its own entries alone, and a missing
+issue errors only itself. When the source's rate budget is low, or the forge refuses for rate, every one of its entries
+carries the `error` and the time the budget lifts, as the single-chunk read's does
 ([forges.md](./forges.md#the-rate-budget)).
+
+### How long an item is held
+
+The hub holds each GitHub item it read successfully for 5 minutes, in memory, and answers a repeat read from it without
+asking the source. A read with comments is held apart from one without, and also answers a later read without them, so
+the first read with comments after one without asks again. So do reads that arrive together before the first is
+answered, and the first read after one of the hub's own writes.
+
+- An edit made on the forge shows within 5 minutes. An entry's `fetched_at` says when the item was read.
+- The hub's own label and close writes show on the next read.
+- A failed read is not held: the next read asks the source again. An item already held keeps answering when the forge
+  starts refusing.
+- An edit to the source, its forge or its credential drops the source's held items, as does a hub restart.
+
+The hub's own items are never held.
 
 ## Upgrading past the `close` flag
 

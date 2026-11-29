@@ -42,6 +42,7 @@ from blizzard.hub.store.internal.work_item_store import WorkItemStore
 from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
 from blizzard.hub.store.schema import repositories, work_sources
 from blizzard.hub.tenancy import StoreScope
+from blizzard.hub.work_sources.held_reads import HeldReads
 from blizzard.hub.work_sources.internal.factory import WorkSourceEntry
 from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
 from tests.support.forge_auth import sent_header
@@ -54,6 +55,7 @@ from tests.support.scaffolding import (
     seed_forge,
     tenant_live,
 )
+from tests.support.work_source_registry_ops import github_adapter
 
 _NOW = datetime(2026, 11, 13, 12, 0, 0, tzinfo=UTC)
 _PULL = {
@@ -136,6 +138,7 @@ class _World:
             edits=self.tenant_scope.get(WorkItemEditService),
             resolution=self.tenant_scope.get(GardenProposalDeliveryResolution),
             budgets=self.budgets,
+            hold=HeldReads(clock),
         )
 
     def _repository(self, repo: str) -> RepositoryId:
@@ -156,9 +159,7 @@ class _World:
         return self.requests[-1]
 
     def ingesting(self) -> GitHubWorkSource:
-        source = self.sources.get(WorkSourceId(self.source))
-        assert isinstance(source, GitHubWorkSource)
-        return source
+        return github_adapter(self.sources.get(WorkSourceId(self.source)))
 
     def replace(self, name: str, value: str) -> None:
         secret = self.tenant_scope.get(SecretStore).get(name)

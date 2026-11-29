@@ -832,9 +832,9 @@ export const getTranscriptSegmentApiChunksChunkIdTranscriptsSegmentIdGet = <Thro
 /**
  * Get Work Items
  *
- * Pass-through work items read, one entry per pointer, contents never stored. A
- * per-pointer resolution or forge failure becomes that entry's own ``error`` instead of
- * failing the whole read; a chunk with no pointers reads as an empty list, not a 404.
+ * Pass-through work items read, one entry per pointer. Contents are never persisted; a configured source's item
+ * may be held in memory for 5 minutes. A per-pointer resolution or forge failure becomes that entry's own ``error``
+ * instead of failing the whole read; a chunk with no pointers reads as an empty list, not a 404.
  */
 export const getWorkItemsApiChunksChunkIdWorkItemsGet = <ThrowOnError extends boolean = false>(options: Options<GetWorkItemsApiChunksChunkIdWorkItemsGetData, ThrowOnError>): RequestResult<GetWorkItemsApiChunksChunkIdWorkItemsGetResponses, GetWorkItemsApiChunksChunkIdWorkItemsGetErrors, ThrowOnError> => (options.client ?? client).get<GetWorkItemsApiChunksChunkIdWorkItemsGetResponses, GetWorkItemsApiChunksChunkIdWorkItemsGetErrors, ThrowOnError>({ url: '/api/chunks/{chunk_id}/work-items', ...options });
 

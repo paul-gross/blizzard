@@ -55,17 +55,17 @@ def read_chunk_work_items(
     refs = {chunk_id: chunk.work_refs for chunk_id, chunk in chunks.items()}
     holders = work_refs.live_holders([ref for chunk_refs in refs.values() for ref in chunk_refs])
     read = read_work_items(refs, sources=sources, live_holders=holders, include_comments=include_comments)
-    fetched_at = iso_utc(clock.now())
+    answered_at = iso_utc(clock.now())
     runner_names = runners.names_for(
         item.author.runner_id
         for items in read.values()
         for item in items
         if item.author is not None and item.author.runner_id is not None
     )
-    return {chunk_id: [_entry(item, fetched_at, runner_names) for item in items] for chunk_id, items in read.items()}
+    return {chunk_id: [_entry(item, answered_at, runner_names) for item in items] for chunk_id, items in read.items()}
 
 
-def _entry(item: ReadWorkItem, fetched_at: str, runner_names: Mapping[str, str]) -> WorkItemEntry:
+def _entry(item: ReadWorkItem, answered_at: str, runner_names: Mapping[str, str]) -> WorkItemEntry:
     return WorkItemEntry(
         source=item.pointer.source,
         ref=item.pointer.ref,
@@ -73,7 +73,7 @@ def _entry(item: ReadWorkItem, fetched_at: str, runner_names: Mapping[str, str])
         label=item.label,
         web_url=item.web_url,
         hub_source=item.hub_source,
-        fetched_at=fetched_at,
+        fetched_at=iso_utc(item.fetched_at) if item.fetched_at is not None else answered_at,
         title=item.title,
         body=item.body,
         comments=list(item.comments),

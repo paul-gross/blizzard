@@ -19433,6 +19433,8 @@ export type WorkItemEntry = {
     error: string | null;
     /**
      * Fetched At
+     *
+     * When this entry was read from its source, which may be earlier than this response.
      */
     fetched_at: string;
     /**
@@ -19708,7 +19710,7 @@ export type WorkItemsListView = {
  * A chunk's pass-through work items — one entry per pointer, order preserved.
  *
  * Empty when the chunk holds no pointers; a grouped chunk carrying many pointers
- * yields one entry per pointer, each fetched fresh and never stored.
+ * yields one entry per pointer. Contents are never persisted.
  */
 export type WorkItemsView = {
     /**

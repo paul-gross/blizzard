@@ -27,12 +27,13 @@ from blizzard.hub.domain.work_items.editing import WorkItemEditService
 from blizzard.hub.domain.work_items.ports import IReadWorkItemRepository
 from blizzard.hub.live_config import ConfigObjectCache
 from blizzard.hub.work_sources.authorizations import IWorkSourceAuthorization, IWorkSourceAuthorizations
+from blizzard.hub.work_sources.held_reads import HeldReads, IHoldableWorkSource
 from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
 from blizzard.hub.work_sources.internal.hub_work_source import HubWorkSource
 from blizzard.hub.work_sources.rate_gate import IWorkSourceRateBudgets, IWorkSourceRateGate
 from blizzard.hub.work_sources.refusal_reader import IWorkSourceRefusalReader, IWorkSourceRefusalReaders
 from blizzard.hub.work_sources.registry import BuiltWorkSource, StoreWorkSourceRegistry
-from blizzard.hub.work_sources.source import IWorkSource, WorkSourceAuthRefused, WorkSourceError
+from blizzard.hub.work_sources.source import WorkSourceAuthRefused, WorkSourceError
 
 
 @dataclass(frozen=True)
@@ -94,12 +95,13 @@ class WorkSourceEntry:
         credentials: IReadCredentialRepository,
         authorizations: IWorkSourceAuthorizations,
         budgets: IWorkSourceRateBudgets,
+        hold: HeldReads,
         instrument: Callable[[httpx2.Client], None] | None = None,
         refusals: IWorkSourceRefusalReaders | None = None,
     ) -> BuiltWorkSource:
         """Build the record's adapter on its forge's addresses, over a client authenticated by the authorization of
         the credential it acts with — :class:`WorkSourceAuthRefused` when the forge refuses the access that
-        authorization is built on."""
+        authorization is built on. The adapter is handed out behind ``hold``."""
         forge = forges.get(record.fields.forge_id)
         if forge is None:
             raise WorkSourceError(f"work source {record.slug} names no forge")
@@ -114,7 +116,8 @@ class WorkSourceEntry:
             raise WorkSourceError(f"work source {record.slug}: its forge could not be read: {exc}") from exc
         entry = cls.of(record, forge, authorization, instrument, budgets, refusals)
         client = entry.client()
-        return BuiltWorkSource(record=record, source=entry.source(client), release=client.close)
+        source = hold.binding(entry.source(client), record.work_source_id)
+        return BuiltWorkSource(record=record, source=source, release=client.close)
 
     @classmethod
     def registry(
@@ -130,6 +133,7 @@ class WorkSourceEntry:
         edits: WorkItemEditService,
         resolution: GardenProposalDeliveryResolution,
         budgets: IWorkSourceRateBudgets,
+        hold: HeldReads,
         refusals: IWorkSourceRefusalReaders | None = None,
         close_forge_writes_enabled: bool | Callable[[], bool] = True,
         instrument_client: Callable[[httpx2.Client], None] | None = None,
@@ -146,6 +150,7 @@ class WorkSourceEntry:
                 credentials=credentials,
                 authorizations=authorizations,
                 budgets=budgets,
+                hold=hold,
                 instrument=instrument_client,
                 refusals=refusals,
             ),
@@ -165,7 +170,7 @@ class WorkSourceEntry:
     def api_base(self) -> str:
         raise NotImplementedError
 
-    def source(self, client: httpx2.Client) -> IWorkSource:
+    def source(self, client: httpx2.Client) -> IHoldableWorkSource:
         raise NotImplementedError
 
 
@@ -179,7 +184,7 @@ class GithubEntry(WorkSourceEntry):
         """The forge's effective web origin."""
         return self.forge.web_origin
 
-    def source(self, client: httpx2.Client) -> IWorkSource:
+    def source(self, client: httpx2.Client) -> IHoldableWorkSource:
         return GitHubWorkSource(
             client,
             source_id=self.record.work_source_id,

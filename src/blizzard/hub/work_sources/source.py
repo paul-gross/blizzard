@@ -1,7 +1,7 @@
 """The work-source seam — one binding per named source, one shape for every kind.
 
-A work item's contents are **never stored** by the seam: the pointer is the durable
-referent, the item is fetched fresh from its source. A binding also
+A work item's contents are **never persisted** by the seam: the pointer is the durable
+referent, and an answer may predate the call that asks for it. A binding also
 owns parsing its own ingest-token form, its label, and its browser addresses
 (``bzh:domain-core``). ``parse`` returns ``None`` for "not my token" rather than raising,
 so a registry can loop over every binding."""
@@ -75,6 +75,8 @@ class WorkItem:
     comments: list[str] = field(default_factory=lambda: [])
     author: AuthorView | None = None
     stated_priority: str | None = None
+    #: When the source answered, where the binding says; ``None`` where it does not.
+    fetched_at: datetime | None = None
 
 
 class WorkSourceError(Exception):
@@ -115,7 +117,7 @@ class IWorkSource(Protocol):
         ...
 
     def fetch(self, pointer: WorkRef) -> WorkItem:
-        """A pointer's body + comments, read fresh from the source on every call."""
+        """A pointer's body + comments; the answer may predate the call."""
         ...
 
     def label(self, pointer: WorkRef) -> str | None:

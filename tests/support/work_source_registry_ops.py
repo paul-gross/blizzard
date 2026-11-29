@@ -13,6 +13,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from blizzard.hub.domain.config.work_sources import IReadWorkSourceRepository
+from blizzard.hub.work_sources.held_reads import HeldWorkSource
+from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
+from blizzard.hub.work_sources.source import IWorkSource
 from tests.support.scaffolding import (
     ForgeDouble,
     ForgeIssue,
@@ -46,6 +49,14 @@ def forge() -> Iterator[tuple[ForgeDouble, str]]:
         server.should_exit = True
         thread.join(timeout=10.0)
         sock.close()
+
+
+def github_adapter(source: IWorkSource | None) -> GitHubWorkSource:
+    """The GitHub adapter behind a configured source's held binding."""
+    assert isinstance(source, HeldWorkSource)
+    adapter = source.adapter
+    assert isinstance(adapter, GitHubWorkSource)
+    return adapter
 
 
 def create(
