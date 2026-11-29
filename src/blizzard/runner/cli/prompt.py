@@ -7,7 +7,6 @@ import click
 from pydantic import TypeAdapter
 
 from blizzard.cli.get_group import GetGroup
-from blizzard.runner.api.workspace_prompt import WorkspacePromptResponse
 from blizzard.runner.cli.daemon import Door, RunnerDaemon, runner_option
 from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_LOCAL_API_URL, ENV_RUNNER_DIR
@@ -26,6 +25,7 @@ from blizzard.runner.host_config import record_prompt
 from blizzard.runner.host_records.model import HostRecord
 from blizzard.runner.host_records.prompt import EffectiveWorkspacePrompt, PromptChange
 from blizzard.runner.store.errors import RunnerStoreError
+from blizzard.wire.runner_host import WorkspacePromptResponse
 
 _PROMPT = TypeAdapter(WorkspacePromptResponse)
 

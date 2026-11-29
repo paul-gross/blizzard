@@ -118,7 +118,7 @@ def patch_host_settings(
     return _view(wiring)
 
 
-#: Parses a stored ``record_kind``. :func:`open_value` reads a ``Literal`` alias or an enum, not their union.
+#: Parses a stored ``record_kind``.
 _CHANGE_KIND: TypeAdapter[HostChangeKind | Unrecognized] = TypeAdapter(Annotated[HostChangeKind | Unrecognized, OPEN])
 
 

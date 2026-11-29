@@ -7,14 +7,13 @@ host's reads share rather than behind a superuser session. A workspace the host 
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from blizzard.foundation.host_record_kind import RecordKind
-from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.runner.api.federation import require_human_api
 from blizzard.runner.api.host_records import record_write
 from blizzard.runner.api.problems import problem
@@ -26,20 +25,9 @@ from blizzard.runner.host_records.model import HostRecord, RecordUnknown
 from blizzard.runner.host_records.prompt import PromptChange
 from blizzard.runner.host_records.service import HostRecordService
 from blizzard.runner.hosting.model import API
-from blizzard.wire.base import WireModel
-from blizzard.wire.vocabulary import OPEN
+from blizzard.wire.runner_host import WorkspacePromptResponse
 
 router = APIRouter(prefix="/api/host/workspaces/{workspace_id}", tags=["host"])
-
-#: The effective prompt's source: its record's settings, none stated, or (from an older host) its override row.
-WorkspacePromptSource = Literal["override", "config", "default"]
-
-
-class WorkspacePromptResponse(WireModel):
-    """The effective workspace prompt prepended to a worker spawn."""
-
-    prompt: str
-    source: Annotated[WorkspacePromptSource | Unrecognized, OPEN] = "config"
 
 
 class WorkspacePromptReplacement(BaseModel):

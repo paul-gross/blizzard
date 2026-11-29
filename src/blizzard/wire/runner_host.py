@@ -1,10 +1,10 @@
 """The runner host's own reads — wire bodies for ``/api/host/*`` and the per-runner half of ``/api/ready``: its
-runners, its workspaces and their environments, and the subscriptions it declares. Datetimes are ISO-8601 strings with
-an explicit UTC offset (``bzh:utc-instants``)."""
+runners, its workspaces with their prompts and environments, and the subscriptions it declares. Datetimes are
+ISO-8601 strings with an explicit UTC offset (``bzh:utc-instants``)."""
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -173,6 +173,17 @@ class HostWorkspaceCreateRequest(HostWorkspacePatchRequest):
 
 class HostWorkspaceListResponse(WireModel):
     items: list[HostWorkspaceView] = []
+
+
+#: The effective prompt's source: its record's settings, none stated, or (from an older host) its override row.
+WorkspacePromptSource = Literal["override", "config", "default"]
+
+
+class WorkspacePromptResponse(WireModel):
+    """The effective workspace prompt prepended to a worker spawn."""
+
+    prompt: str
+    source: Annotated[WorkspacePromptSource | Unrecognized, OPEN] = "config"
 
 
 class HostEnvironmentView(EnvironmentView):
