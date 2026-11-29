@@ -1,6 +1,8 @@
+import { type Open, openWord } from 'fleet/core';
+
 /** Roles this build understands; only these can be assigned. */
 export type MemberRole = 'pending' | 'guest' | 'contributor' | 'admin' | 'superuser';
-export type HeldMemberRole = MemberRole | { readonly unlisted: string };
+export type HeldMemberRole = Open<MemberRole>;
 
 export interface Member {
   readonly userId: string;
@@ -16,7 +18,7 @@ export interface Member {
 }
 
 export function memberRoleLabel(role: HeldMemberRole): string {
-  return typeof role === 'string' ? role : role.unlisted;
+  return openWord(role);
 }
 
 /** Whether this is the signed-in actor's own membership. */

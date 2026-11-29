@@ -1,9 +1,8 @@
-import { type AsyncStateQuery, restingAsyncState } from 'fleet/core';
+import { type AsyncStateQuery, restingAsyncState, openWord } from 'fleet/core';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import type { Routine } from '../core/routine.domain';
 import type { RoutineProposalCounts, RoutineSweeps, RoutineTrend } from '../core/routine-read.domain';
 import type { RunRow } from '../core/run.domain';
-import { vocabularyText } from '../core/vocabulary.domain';
 import type { Graph, GraphSummary } from '../../graphs/graph.domain';
 import { effectiveGraphByName } from './gardening-effective-graph';
 import type { RoutineLifecycleVars } from './routine-lifecycle.mutations';
@@ -89,7 +88,7 @@ export function relatedScopeRows(
 /** The proposal-counts table's rows, one per origin and class. */
 export function proposalCountsRows(counts: RoutineProposalCounts | undefined): readonly ProposalCountsRowVm[] {
   return (counts?.rows ?? []).map((row) => ({
-    origin: vocabularyText(row.origin),
+    origin: openWord(row.origin),
     proposalClass: row.proposalClass,
     created: row.created,
     open: row.open,
@@ -128,7 +127,7 @@ export function routineRecentRuns(runs: readonly RunRow[] | undefined, slug: str
     .map((run) => ({
       chunkId: run.chunkId,
       scopeSlug: run.scopeSlug,
-      mode: vocabularyText(run.mode),
+      mode: openWord(run.mode),
       findings: run.delivered.reduce((sum, set) => sum + set.addedCount, 0),
       mintedAt: run.mintedAt,
     }));

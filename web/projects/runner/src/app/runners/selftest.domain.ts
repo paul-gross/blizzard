@@ -1,8 +1,8 @@
-import type { UnknownHostValue } from 'fleet/core';
+import type { Open } from 'fleet/core';
 
 export type KnownSelftestStatus = 'running' | 'passed' | 'failed';
-/** A selftest run's status; `UnknownHostValue` carries one this build cannot name. */
-export type SelftestStatus = KnownSelftestStatus | UnknownHostValue;
+/** A selftest run's status; an unknown one is one this build cannot name. */
+export type SelftestStatus = Open<KnownSelftestStatus>;
 
 /** One check's pass/fail result. */
 export interface SelftestCheck {
@@ -20,9 +20,4 @@ export interface SelftestRun {
   readonly settled: boolean | null;
   readonly checks: readonly SelftestCheck[];
   readonly error: string | null;
-}
-
-/** A run's status as text — an unknown one as the runner sent it. */
-export function selftestStatusLabel(status: SelftestStatus): string {
-  return typeof status === 'string' ? status : status.raw;
 }

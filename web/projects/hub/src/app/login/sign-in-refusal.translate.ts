@@ -1,4 +1,4 @@
-import { openLookup } from 'fleet/core';
+import { openLookup, openUnknown } from 'fleet/core';
 import { type hubApi } from 'fleet/hub-api';
 
 import type { SignInRefusal } from './sign-in-refusal.domain';
@@ -9,7 +9,7 @@ const refusalOf = openLookup<hubApi.SignInRefusal, SignInRefusal>(
     invitation_unusable: 'invitation_unusable',
     invitation_email_mismatch: 'invitation_email_mismatch',
   },
-  (unknown) => ({ unknown }),
+  openUnknown,
 );
 
 /** The refusal a `/login?refusal=<code>` names; a code this build does not know keeps its raw value. */

@@ -97,7 +97,7 @@ describe('fromCadenceView', () => {
     });
   });
 
-  it('carries a vocabulary value this build does not know as unlisted, raw', () => {
+  it('carries a vocabulary value this build does not know as unknown, raw', () => {
     const cadence = fromCadenceView(
       gardenCadenceView({
         slug: 'odd',
@@ -106,9 +106,9 @@ describe('fromCadenceView', () => {
         attention: [gardenCadenceAttentionView({ reason: 'mystery' as never })],
       }),
     );
-    expect(cadence.anchor).toEqual({ unlisted: 'sometime' });
-    expect(cadence.chores[0].mode).toEqual({ unlisted: 'sampled' });
-    expect(cadence.attention[0].reason).toEqual({ unlisted: 'mystery' });
+    expect(cadence.anchor).toEqual({ kind: 'unknown', raw: 'sometime' });
+    expect(cadence.chores[0].mode).toEqual({ kind: 'unknown', raw: 'sampled' });
+    expect(cadence.attention[0].reason).toEqual({ kind: 'unknown', raw: 'mystery' });
   });
 
   it('reads no schedule and no anchor as null', () => {
@@ -141,9 +141,9 @@ describe('fromCadenceErrandView', () => {
     });
   });
 
-  it('holds a state this build does not know as unlisted, and a never-run errand as no last run', () => {
+  it('holds a state this build does not know as unknown, and a never-run errand as no last run', () => {
     const errand = fromCadenceErrandView(gardenCadenceErrandView({ state: 'parked' as never }));
-    expect(errand.state).toEqual({ unlisted: 'parked' });
+    expect(errand.state).toEqual({ kind: 'unknown', raw: 'parked' });
     expect(errand.lastRun).toBeNull();
   });
 });
@@ -162,7 +162,7 @@ describe('toDraft', () => {
 
   it('opens an unstated or unlisted anchor as unstated, and no schedule blank', () => {
     expect(toDraft(held).anchor).toBe('unstated');
-    expect(toDraft({ ...held, anchor: { unlisted: 'sometime' } }).anchor).toBe('unstated');
+    expect(toDraft({ ...held, anchor: { kind: 'unknown', raw: 'sometime' } }).anchor).toBe('unstated');
     expect(toDraft({ ...held, schedule: null, spacingMinutes: null })).toMatchObject({ cron: '', zone: '', spacing: '' });
   });
 });
@@ -234,7 +234,7 @@ describe('toEditRequest', () => {
   });
 
   it('never sends an unlisted stored anchor the edit left untouched', () => {
-    const unlisted = toDraft({ ...held, anchor: { unlisted: 'sometime' } });
+    const unlisted = toDraft({ ...held, anchor: { kind: 'unknown', raw: 'sometime' } });
     expect(toEditRequest(unlisted, { ...unlisted, name: 'renamed' })).toEqual({ name: 'renamed' });
   });
 });

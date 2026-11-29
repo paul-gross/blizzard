@@ -1,4 +1,5 @@
 // The hub settings domain: what an edit of one setting holds. No wire and no Angular.
+import type { Open } from 'fleet/core';
 import type { EditBaseline } from 'fleet/forms';
 
 /** What the edit dialog holds: the value as typed, and whether the key takes its default instead. */
@@ -15,15 +16,10 @@ export interface HubSettingBaseline extends EditBaseline<HubSettingDraft> {
 
 import type { ConfigFieldChange } from '../config-history.domain';
 
-export interface UnknownHubSettingValue { readonly kind: 'unknown'; readonly raw: string }
-export type HubSettingLifetime = 'pass' | 'session' | 'boot' | 'immutable' | UnknownHubSettingValue;
-export type HubSettingSource = 'entry' | 'default' | UnknownHubSettingValue;
-export type HubSettingsOperation = 'seed' | 'edit' | 'create' | 'retire' | 'enable' | UnknownHubSettingValue;
-export type HubSettingsDoor = 'seed' | 'cli' | 'page' | 'api' | 'apply' | UnknownHubSettingValue;
-
-export function hubSettingValueText(value: string | UnknownHubSettingValue): string {
-  return typeof value === 'string' ? value : value.raw;
-}
+export type HubSettingLifetime = Open<'pass' | 'session' | 'boot' | 'immutable'>;
+export type HubSettingSource = Open<'entry' | 'default'>;
+export type HubSettingsOperation = Open<'seed' | 'edit' | 'create' | 'retire' | 'enable'>;
+export type HubSettingsDoor = Open<'seed' | 'cli' | 'page' | 'api' | 'apply'>;
 
 export interface HubSettingRow {
   readonly key: string;

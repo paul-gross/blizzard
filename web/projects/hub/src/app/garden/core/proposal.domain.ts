@@ -1,5 +1,5 @@
 // bzh:frontend-domain-boundary — a garden proposal and its closure as the hub reads them; no wire, no Angular.
-import type { Vocabulary } from './vocabulary.domain';
+import type { Open } from 'fleet/core';
 
 /** Who raised a proposal: a routine run, or an operator. */
 export type ProposalOrigin = 'routine-run' | 'operator';
@@ -12,11 +12,11 @@ export type ProposalItemOutcome = 'minted' | 'declined';
 
 /** A proposal's closure record. `source`/`ref` point at the minted work item. */
 export interface ProposalClosure {
-  readonly kind: Vocabulary<ProposalClosureKind>;
+  readonly kind: Open<ProposalClosureKind>;
   readonly closedBy: string;
   readonly closedAt: string;
   readonly reason: string | null;
-  readonly itemOutcome: Vocabulary<ProposalItemOutcome> | null;
+  readonly itemOutcome: Open<ProposalItemOutcome> | null;
   readonly source: string | null;
   readonly ref: string | null;
 }
@@ -28,7 +28,7 @@ export interface Proposal {
   readonly body: string;
   /** The proposal's class — opaque, deployment-chosen vocabulary. */
   readonly proposalClass: string;
-  readonly origin: Vocabulary<ProposalOrigin>;
+  readonly origin: Open<ProposalOrigin>;
   readonly createdBy: string | null;
   readonly createdAt: string;
   /** The slug of the routine the proposal names; `null` when it names none. */

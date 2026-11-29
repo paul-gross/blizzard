@@ -23,10 +23,10 @@ describe('member boundary', () => {
   });
 
   it('preserves an unlisted held role and excludes unlisted assignable roles', () => {
-    const wire = memberWire(member({ role: { unlisted: 'future' }, assignableRoles: ['guest', 'admin'] }));
+    const wire = memberWire(member({ role: { kind: 'unknown', raw: 'future' }, assignableRoles: ['guest', 'admin'] }));
     wire.assignable_roles = [wire.role, ...wire.assignable_roles];
     const result = fromMemberView(wire);
-    expect(result.role).toEqual({ unlisted: 'future' });
+    expect(result.role).toEqual({ kind: 'unknown', raw: 'future' });
     expect(result.assignableRoles).toEqual(['guest', 'admin']);
     expect(roleChoices(result)).toEqual(['guest', 'admin']);
     expect(canChangeRole(result, 'another')).toBe(true);

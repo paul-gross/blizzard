@@ -1,21 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { credentialChoice, forgeChoice, policyHonour, repository } from './repository.builders';
-import { honourFor, landingPolicyKey, liveCredentials, liveForges, nameRepeatsSlug, parks } from './repository.domain';
-
-describe('landingPolicyKey', () => {
-  it('reads a known policy as its name and an unlisted one raw', () => {
-    expect(landingPolicyKey('park')).toBe('park');
-    expect(landingPolicyKey({ unlisted: 'rebase' })).toBe('rebase');
-  });
-});
+import { honourFor, liveCredentials, liveForges, nameRepeatsSlug, parks } from './repository.domain';
 
 describe('parks', () => {
   it('holds only for park', () => {
     expect(parks('park')).toBe(true);
     expect(parks('merge-on-checks')).toBe(false);
     expect(parks('fast-forward')).toBe(false);
-    expect(parks({ unlisted: 'park-later' })).toBe(false);
+    expect(parks({ kind: 'unknown', raw: 'park-later' })).toBe(false);
   });
 });
 
@@ -27,11 +20,11 @@ describe('nameRepeatsSlug', () => {
 });
 
 describe('honourFor', () => {
-  const honour = [policyHonour('park', ['merge-poll']), policyHonour({ unlisted: 'rebase' })];
+  const honour = [policyHonour('park', ['merge-poll']), policyHonour({ kind: 'unknown', raw: 'rebase' })];
 
   it('finds a known and an unlisted policy, and nothing for one the list omits', () => {
     expect(honourFor(honour, 'park')?.honoured).toBe(false);
-    expect(honourFor(honour, { unlisted: 'rebase' })?.honoured).toBe(true);
+    expect(honourFor(honour, { kind: 'unknown', raw: 'rebase' })?.honoured).toBe(true);
     expect(honourFor(honour, 'fast-forward')).toBeUndefined();
   });
 });

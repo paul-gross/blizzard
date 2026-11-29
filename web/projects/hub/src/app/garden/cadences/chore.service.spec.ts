@@ -10,7 +10,7 @@ import { EMPTY_CHORE_DRAFT } from '../core/cadence.domain';
 import { toChoreDraft, toChoresBaseline } from '../core/cadence.translate';
 import { injectChoreService } from './chore.service';
 
-const ODD = gardenChore({ id: 'chr_2', key: 'odd', routine: 'docs', scopes: ['web'], mode: { unlisted: 'sampled' }, urgency: 'someday' });
+const ODD = gardenChore({ id: 'chr_2', key: 'odd', routine: 'docs', scopes: ['web'], mode: { kind: 'unknown', raw: 'sampled' }, urgency: 'someday' });
 const CADENCE = gardenCadence({ slug: 'evening', revision: 3, chores: [gardenChore(), ODD] });
 const NIGHTLY_DOC = { key: 'nightly', routine: 'nightly', scopes: 'all', mode: 'full', promote: true, note: null, urgency: null };
 const ODD_DOC = { key: 'odd', routine: 'docs', scopes: ['web'], mode: 'sampled', promote: true, note: null, urgency: 'someday' };

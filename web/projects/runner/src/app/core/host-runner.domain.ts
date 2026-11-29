@@ -1,4 +1,4 @@
-import type { UnknownHostValue } from 'fleet/core';
+import type { Open } from 'fleet/core';
 
 import type { PauseState } from './pause-state.domain';
 import type { Throttle } from './throttle.domain';
@@ -16,8 +16,8 @@ export type KnownStartStep =
   | 'takeovers'
   | 'sessions'
   | 'serve';
-/** The start step a runner failed at; `UnknownHostValue` carries one this build cannot name. */
-export type StartStep = KnownStartStep | UnknownHostValue;
+/** The start step a runner failed at; an unknown one is one this build cannot name. */
+export type StartStep = Open<KnownStartStep>;
 
 /** Why a runner failed to start: the step and its error. */
 export interface StartFailure {

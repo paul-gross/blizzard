@@ -4,12 +4,12 @@ import { AppLink } from 'fleet/shell';
 
 import { fleetIdOf, type HostMembership } from '../core/runners.domain';
 
-import { compactRef, runnerDisplayName, runnerTitle, FleetWhen, openLookup } from 'fleet/core';
+import { compactRef, runnerDisplayName, runnerTitle, FleetWhen, openLookup, openWord } from 'fleet/core';
 import { KitAsyncState, type KitAsyncStateValue, KitSkeleton } from 'fleet/kit';
 import { type KitChipOption } from 'fleet/kit/chips';
 import { KitSelect } from 'fleet/kit/select';
 import { eventFingerprints } from './event-detail.model';
-import { EVENT_SEVERITIES, eventSeverityText, type EventLogEntry, type EventSeverity } from './event-log.domain';
+import { EVENT_SEVERITIES, type EventLogEntry, type EventSeverity } from './event-log.domain';
 
 /** Each severity's chip label; a severity this build does not know reads raw. */
 const SEVERITY_LABEL = openLookup<(typeof EVENT_SEVERITIES)[number], string>(
@@ -133,9 +133,9 @@ export class EventsView {
     ];
   }
 
-  protected iconFor(severity: EventSeverity): string { return SEVERITY_ICON(eventSeverityText(severity)); }
+  protected iconFor(severity: EventSeverity): string { return SEVERITY_ICON(openWord(severity)); }
 
-  protected severityText(severity: EventSeverity): string { return eventSeverityText(severity); }
+  protected severityText(severity: EventSeverity): string { return openWord(severity); }
 
   protected fleetId(runnerId: string): string { return fleetIdOf(runnerId, this.hosts()); }
 

@@ -8,7 +8,7 @@ const NO_ACCESS = "You don't have access to anything here yet. Reach out to your
 /** The sign-in page's copy for a refusal. */
 export function refusalCopy(refusal: SignInRefusal): string {
   // A code this board does not know reads raw, never as a known refusal's copy.
-  if (typeof refusal !== 'string') return refusedRaw(refusal.unknown);
+  if (typeof refusal !== 'string') return refusedRaw(refusal.raw);
   switch (refusal) {
     // A first sign-in by someone the hub does not know, with no invitation: the hub is invite-only.
     case 'invite_only':

@@ -1,6 +1,5 @@
-import type { UnknownHostValue } from 'fleet/core';
 import type { runnerApi } from 'fleet/runner-shell';
-import { openLookup } from 'fleet/shell';
+import { openLookup, openUnknown } from 'fleet/shell';
 
 import type { HostRegistration, HostRegistrationState } from './host-registration.domain';
 
@@ -14,7 +13,7 @@ const states = openLookup<runnerApi.HostRegistrationState, HostRegistrationState
     unreachable: 'unreachable',
     version_refused: 'version_refused',
   },
-  (raw): UnknownHostValue => ({ kind: 'unknown', raw }),
+  openUnknown,
 );
 
 export function fromHostRegistrationView(wire: runnerApi.HostRegistrationView): HostRegistration {

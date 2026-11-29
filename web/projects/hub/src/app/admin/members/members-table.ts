@@ -68,7 +68,7 @@ export class MembersTable {
 
   protected roleOptions(member: Member): readonly KitChipOption[] {
     const options = roleChoices(member).map((role) => ({ value: role, label: role }));
-    return typeof member.role === 'string' ? options : [{ value: member.role.unlisted, label: member.role.unlisted }, ...options];
+    return typeof member.role === 'string' ? options : [{ value: member.role.raw, label: member.role.raw }, ...options];
   }
 
   protected roleLabel = memberRoleLabel;

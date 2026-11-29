@@ -1,6 +1,6 @@
 // bzh:frontend-domain-boundary — the one place a routine run's wire is written, its refusals read, and its run reads
-// translated; an unforeseen run mode becomes an `Unlisted` here (bzh:frontend-open-vocabulary).
-import { openLookup } from 'fleet/core';
+// translated; an unforeseen run mode becomes an `Unknown` here (bzh:frontend-open-vocabulary).
+import { openLookup, openUnknown, type Open } from 'fleet/core';
 import { type RefusalMap } from 'fleet/forms';
 import {
   hubApi,
@@ -24,7 +24,6 @@ import type {
   RunResponse,
   RunRow,
 } from './run.domain';
-import { unlisted, type Vocabulary } from './vocabulary.domain';
 
 /** What a run is sent as: the scope, the mode, the trimmed note, and an urgency only when one is chosen. */
 export interface RunRequest {
@@ -58,9 +57,9 @@ export const RUN_REFUSALS: RefusalMap<RunDraft> = {
   kinds: {},
 };
 
-const runModeOf = openLookup<WireRunMode, Vocabulary<RunMode>>(
+const runModeOf = openLookup<WireRunMode, Open<RunMode>>(
   { [WireRunMode.FULL]: 'full', [WireRunMode.DELTA]: 'delta' },
-  unlisted,
+  openUnknown,
 );
 
 function escalationOf(wire: hubApi.RunEscalationView | null): RunEscalation | null {

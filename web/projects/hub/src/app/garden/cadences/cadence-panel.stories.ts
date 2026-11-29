@@ -23,7 +23,7 @@ const CADENCE = gardenCadence({
       key: 'samples',
       routine: 'a-routine-with-a-rather-long-slug-for-wrapping',
       scopes: ['web', 'hub', 'gone'],
-      mode: { unlisted: 'sampled' },
+      mode: { kind: 'unknown', raw: 'sampled' },
       promote: false,
     }),
   ],

@@ -1,4 +1,4 @@
-import type { UnknownHostValue } from 'fleet/core';
+import type { Open } from 'fleet/core';
 import type { UnenforceableGate } from 'fleet/host';
 
 import type { PauseState } from './pause-state.domain';
@@ -12,8 +12,8 @@ export type KnownIdentityState =
   | 'not_held'
   | 'tenant_differs'
   | 'version_refused';
-/** The hub's verdict on a runner's token; `UnknownHostValue` carries one this build cannot name. */
-export type IdentityState = KnownIdentityState | UnknownHostValue;
+/** The hub's verdict on a runner's token; an unknown one is one this build cannot name. */
+export type IdentityState = Open<KnownIdentityState>;
 
 /** The hub's verdict on whose token a runner holds, with the remedy for a refusal. */
 export interface IdentityVerdict {

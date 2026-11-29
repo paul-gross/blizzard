@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { openWord } from 'fleet/core';
 
 import { SubscriptionBlocks } from 'fleet/host';
 import {
@@ -18,7 +19,6 @@ import { groupHostRows, type HostCard } from './host-rows.model';
 import { railVm } from './runner-rail.model';
 import { localPauseHint, runnerSeenLabel, runnerSeenTag, runnerToggleHint, type RunnerRow } from './runner-rows.model';
 import { StatusLight } from './status-light';
-import { vocabularyWord } from '../core/runners.domain';
 
 /**
  * The board rail's runner panel — the presentational half, most important first: a pace line per
@@ -74,5 +74,5 @@ export class RunnerPanelView {
   protected readonly seenTag = runnerSeenTag;
 
   /** A connection as its row's data attribute names it. */
-  protected readonly connectionWord = vocabularyWord;
+  protected readonly connectionWord = openWord;
 }

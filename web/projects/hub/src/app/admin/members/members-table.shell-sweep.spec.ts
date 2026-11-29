@@ -40,7 +40,7 @@ const MEMBERS: readonly Member[] = [
     username: LONG,
     displayName: LONG,
     email: `${LONG}@example.com`,
-    role: { unlisted: LONG },
+    role: { kind: 'unknown', raw: LONG },
     hubAdmin: true,
     createdAt: '2026-07-21T00:00:00Z',
     identities: [{ providerName: 'github', handle: LONG }],

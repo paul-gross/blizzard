@@ -1,25 +1,24 @@
 // bzh:frontend-domain-boundary — the one place the garden proposal wire is read; an unforeseen vocabulary value
-// becomes an `Unlisted` here and renders as itself (bzh:frontend-open-vocabulary).
-import { openLookup } from 'fleet/core';
+// becomes an `Unknown` here and renders as itself (bzh:frontend-open-vocabulary).
+import { openLookup, openUnknown, type Open } from 'fleet/core';
 import { type GardenProposalClosureView, type GardenProposalView, hubApi } from 'fleet/hub-api';
 
 import type { Proposal, ProposalClosure, ProposalClosureKind, ProposalItemOutcome, ProposalOrigin } from './proposal.domain';
-import { unlisted, type Vocabulary } from './vocabulary.domain';
 
 /** Who raised a proposal, as the domain holds it. */
-export const proposalOriginOf = openLookup<hubApi.GardenProposalOrigin, Vocabulary<ProposalOrigin>>(
+export const proposalOriginOf = openLookup<hubApi.GardenProposalOrigin, Open<ProposalOrigin>>(
   { [hubApi.GardenProposalOrigin.ROUTINE_RUN]: 'routine-run', [hubApi.GardenProposalOrigin.OPERATOR]: 'operator' },
-  unlisted,
+  openUnknown,
 );
 
-const closureKindOf = openLookup<hubApi.GardenProposalClosureKind, Vocabulary<ProposalClosureKind>>(
+const closureKindOf = openLookup<hubApi.GardenProposalClosureKind, Open<ProposalClosureKind>>(
   { [hubApi.GardenProposalClosureKind.PASSED]: 'passed', [hubApi.GardenProposalClosureKind.ACCEPTED]: 'accepted' },
-  unlisted,
+  openUnknown,
 );
 
-const itemOutcomeOf = openLookup<hubApi.GardenProposalItemOutcome, Vocabulary<ProposalItemOutcome>>(
+const itemOutcomeOf = openLookup<hubApi.GardenProposalItemOutcome, Open<ProposalItemOutcome>>(
   { [hubApi.GardenProposalItemOutcome.MINTED]: 'minted', [hubApi.GardenProposalItemOutcome.DECLINED]: 'declined' },
-  unlisted,
+  openUnknown,
 );
 
 /** A proposal's closure record, read into the domain. */

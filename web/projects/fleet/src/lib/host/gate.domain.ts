@@ -1,8 +1,8 @@
-import type { UnknownHostValue } from '../core/host.domain';
+import { type Open, openWord } from '../core/open-vocabulary.domain';
 
-/** Why a gate can never hold a chunk; `UnknownHostValue` carries a reason this build cannot name. */
+/** Why a gate can never hold a chunk; an unknown one is a reason this build cannot name. */
 export type KnownUnenforceableGateReason = 'hub-executed' | 'unknown-node';
-export type UnenforceableGateReason = KnownUnenforceableGateReason | UnknownHostValue;
+export type UnenforceableGateReason = Open<KnownUnenforceableGateReason>;
 
 /** A gate a runner declares that no graph lets it enforce, with the reason. */
 export interface UnenforceableGate {
@@ -12,5 +12,5 @@ export interface UnenforceableGate {
 
 /** The reason as rendered — a known reason as itself, an unknown one as the raw word. */
 export function unenforceableReasonLabel(reason: UnenforceableGateReason): string {
-  return typeof reason === 'string' ? reason : reason.raw;
+  return openWord(reason);
 }

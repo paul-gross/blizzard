@@ -141,7 +141,7 @@ describe('MembersTable', () => {
   });
 
   it('shows an unlisted held role without allowing it to be assigned', async () => {
-    const unknown = member({ userId: 'usr_unknown', role: { unlisted: 'future' }, assignableRoles: ['guest'] });
+    const unknown = member({ userId: 'usr_unknown', role: { kind: 'unknown', raw: 'future' }, assignableRoles: ['guest'] });
     const { fixture, el } = await mount({ members: [unknown] });
     const emitted: { userId: string; role: string }[] = [];
     fixture.componentInstance.changeRole.subscribe((event) => emitted.push(event));

@@ -1,3 +1,5 @@
+import { openUnknown } from 'fleet/core';
+
 import { hostRegistration } from '../core/host-registration.builders';
 import type { KnownHostRegistrationState } from '../core/host-registration.domain';
 import { hostRegistrationSummary } from './host-registration.model';
@@ -67,5 +69,28 @@ describe('the registration tone the host light and badge both read', () => {
 
   it('reads a state it does not know in idle', () => {
     expect(hostRegistrationSummary(hostRegistration({ state: { kind: 'unknown', raw: 'suspended' } }))?.tone).toBe('idle');
+  });
+});
+
+describe('the registration label the host badge reads', () => {
+  const labels: Record<KnownHostRegistrationState, string> = {
+    unregistered: 'unregistered',
+    pending: 'pending',
+    registered: 'registered',
+    refused: 'refused',
+    no_hosts: 'hub without hosts',
+    unreachable: 'unreachable',
+    version_refused: 'version refused',
+  };
+
+  it.each(Object.entries(labels))('labels %s as %s', (state, label) => {
+    const summary = hostRegistrationSummary(hostRegistration({ state: state as KnownHostRegistrationState }));
+    expect(summary?.label).toBe(label);
+    expect(summary?.state).toBe(state);
+  });
+
+  it('reads an unknown state raw and idle even when its raw word spells a known one', () => {
+    const summary = hostRegistrationSummary(hostRegistration({ state: openUnknown('no_hosts') }));
+    expect(summary).toMatchObject({ state: 'no_hosts', label: 'no_hosts', tone: 'idle' });
   });
 });

@@ -74,7 +74,7 @@ describe('toRunRow', () => {
 
   it('holds a mode and an outcome this build does not know as unknown, and no escalation or set as empty', () => {
     const row = toRunRow(runRowView({ chunk_id: 'ch_1', mode: 'sampled' as never, outcome: 'orbiting' as never }));
-    expect(row.mode).toEqual({ unlisted: 'sampled' });
+    expect(row.mode).toEqual({ kind: 'unknown', raw: 'sampled' });
     expect(row.laneStatus).toEqual({ kind: 'unknown', raw: 'orbiting' });
     expect(row.escalation).toBeNull();
     expect(row.delivered).toEqual([]);

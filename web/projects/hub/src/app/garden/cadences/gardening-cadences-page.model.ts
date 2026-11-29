@@ -1,5 +1,5 @@
 import { type Cadence } from '../core/cadence.domain';
-import { vocabularyText } from '../core/vocabulary.domain';
+import { openWord } from 'fleet/core';
 import type { CadenceCountVm, CadenceRowVm } from './cadence-list';
 import { ERRAND_STATES, errandStateLook } from './cadence-vocabulary';
 
@@ -35,7 +35,7 @@ export function rhythmText(cadence: Pick<Cadence, 'schedule' | 'spacingMinutes' 
   if (cadence.schedule !== null) parts.push(`${cadence.schedule.cron} ${cadence.schedule.zone}`);
   if (cadence.spacingMinutes !== null) {
     const anchored =
-      cadence.anchor === null || cadence.anchor === 'started' ? '' : ` from ${vocabularyText(cadence.anchor)}`;
+      cadence.anchor === null || cadence.anchor === 'started' ? '' : ` from ${openWord(cadence.anchor)}`;
     parts.push(`at least ${spacingText(cadence.spacingMinutes)} apart${anchored}`);
   }
   return parts.length === 0 ? 'no rhythm' : parts.join(', ');

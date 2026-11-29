@@ -1,5 +1,5 @@
+import { openWord } from 'fleet/core';
 import { sessionLabel } from './graph-node';
-import { graphVocabularyText } from './graph.domain';
 import type { GraphNode } from './graph.domain';
 
 /**
@@ -95,7 +95,7 @@ export interface NodeBox {
  * floor, and the meta line wraps at {@link MAX_NODE_WIDTH} with the box growing
  * downward by {@link META_LINE_HEIGHT} per extra line. */
 export function nodeBox(node: GraphNode, measure: TextMeasurer): NodeBox {
-  const badgeWidth = measure(graphVocabularyText(node.executor).toUpperCase(), 'badge') + BADGE_PAD_X * 2;
+  const badgeWidth = measure(openWord(node.executor).toUpperCase(), 'badge') + BADGE_PAD_X * 2;
   const nameRow = NAME_PAD_L + measure(node.name, 'name') + NAME_GAP + badgeWidth + BADGE_GAP_R;
   const metaLines = wrapMetaSegments(nodeMetaSegments(node), measure, MAX_NODE_WIDTH - META_PAD_X * 2);
   const metaRow = metaLines.reduce((max, line) => Math.max(max, META_PAD_X * 2 + measure(line, 'meta')), 0);

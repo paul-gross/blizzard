@@ -1,4 +1,4 @@
-import type { UnknownHostValue } from 'fleet/core';
+import type { Open } from 'fleet/core';
 
 export type KnownHostRegistrationState =
   | 'unregistered'
@@ -10,7 +10,7 @@ export type KnownHostRegistrationState =
   | 'version_refused';
 
 /** The host's registration state at its hub; a state this build does not know keeps its spelling. */
-export type HostRegistrationState = KnownHostRegistrationState | UnknownHostValue;
+export type HostRegistrationState = Open<KnownHostRegistrationState>;
 
 /** The host's registration at its hub, as its latest report found it. */
 export interface HostRegistration {

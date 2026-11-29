@@ -2,7 +2,7 @@ import type { CredentialBinding, CredentialChange, CredentialDraft, CredentialFo
 import { type CredentialEditBaseline, toEditRequest } from './credential.translate';
 import type { ConfigFieldView } from '../config-field-tree.model';
 import type { ForgeChoice } from '../repositories/repository.domain';
-import { errorMessage } from 'fleet/core';
+import { errorMessage, openWord } from 'fleet/core';
 import { type Tone } from 'fleet/kit';
 import type { Credential, CredentialCheck, CredentialCheckOperation, CredentialCheckTarget, CredentialCheckUse, CredentialDocument, CredentialListItem } from './credential.domain';
 export type { CredentialCheckTarget } from './credential.domain';
@@ -140,7 +140,7 @@ function checkUseNoun(kind: CredentialCheckUse['kind']): string {
     case 'work_source':
       return 'work source';
     default:
-      return kind.unlisted;
+      return kind.raw;
   }
 }
 
@@ -148,7 +148,7 @@ function checkOperationVm(result: CredentialCheckOperation): CheckOperationVm {
   const diagnostic = result.diagnostic;
   return {
     operation: result.operation,
-    outcome: typeof result.outcome === 'string' ? result.outcome : result.outcome.unlisted,
+    outcome: openWord(result.outcome),
     tone: checkOutcomeTone(result.outcome),
     detail: result.detail,
     diagnostic: diagnostic && `${diagnostic.status} ${diagnostic.endpoint}: ${diagnostic.message}`,
@@ -162,7 +162,7 @@ export function credentialCheckVm(check: CredentialCheck): CredentialCheckVm {
     identity: check.variant ? `${check.binding} · ${check.variant}` : check.binding,
     variantWarning: check.variantContradicted ? 'The declared variant disagrees with the token itself.' : null,
     uses: check.uses.map((use) => ({
-      key: `${typeof use.kind === 'string' ? use.kind : use.kind.unlisted}:${use.id}`,
+      key: `${openWord(use.kind)}:${use.id}`,
       heading: `${checkUseNoun(use.kind)} ${use.slug}`,
       reached: use.reached,
       operations: use.operations.map(checkOperationVm),

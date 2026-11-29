@@ -1,4 +1,4 @@
-import { readWholeNumber } from 'fleet/core';
+import { type Open, readWholeNumber } from 'fleet/core';
 
 export type CredentialSettingKind = { readonly kind: 'choice'; readonly choices: readonly string[] } | { readonly kind: 'positive-integer' } | { readonly kind: 'unknown'; readonly raw: string };
 export interface CredentialSettingDefinition { readonly key: string; readonly type: CredentialSettingKind }
@@ -18,8 +18,8 @@ export interface CredentialReference { readonly kind: string; readonly key: stri
 export interface CredentialDocument extends Credential { readonly referrers: readonly CredentialReference[] }
 export interface CredentialCheckScope { readonly repositories?: string[] | null; readonly work_sources?: string[] | null }
 export interface CredentialCheckTarget { readonly credentialId: string; readonly scope: CredentialCheckScope }
-export type CredentialCheckOutcome = 'proven' | 'granted' | 'unproven' | 'refused' | 'unsupported' | { readonly unlisted: string };
-export type CredentialUseKind = 'repository' | 'work_source' | { readonly unlisted: string };
+export type CredentialCheckOutcome = Open<'proven' | 'granted' | 'unproven' | 'refused' | 'unsupported'>;
+export type CredentialUseKind = Open<'repository' | 'work_source'>;
 export interface CredentialCheckOperation { readonly operation: string; readonly outcome: CredentialCheckOutcome; readonly detail: string | null; readonly diagnostic: { readonly status: number; readonly endpoint: string; readonly message: string } | null }
 export interface CredentialCheckUse { readonly id: string; readonly kind: CredentialUseKind; readonly slug: string; readonly reached: boolean; readonly operations: readonly CredentialCheckOperation[] }
 export interface CredentialCheck { readonly binding: string; readonly credential: string; readonly grantedPermissions: Readonly<Record<string, string>> | null; readonly mint: CredentialCheckOperation | null; readonly notEvaluated: string; readonly unreachedReason: string | null; readonly uses: readonly CredentialCheckUse[]; readonly variant: string | null; readonly variantContradicted: boolean }

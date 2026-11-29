@@ -1,5 +1,5 @@
 // bzh:frontend-domain-boundary — the one place the graph wire is read.
-import { openLookup } from 'fleet/core';
+import { openLookup, openUnknown } from 'fleet/core';
 import {
   hubApi,
   type GraphChoiceView,
@@ -21,24 +21,21 @@ import type {
   GraphSession,
   GraphSummary,
   JudgedBy,
-  UnknownGraphValue,
 } from './graph.domain';
-
-const unknown = (raw: string): UnknownGraphValue => ({ kind: 'unknown', raw });
 
 /** An edge's target kind, `escalate` kept distinct: it parks the chunk at its node rather than finishing it. */
 export const choiceTargetKind = openLookup<hubApi.ChoiceTargetKind, ChoiceTargetKind>(
   { node: 'node', done: 'done', graph: 'graph', escalate: 'escalate' },
-  unknown,
+  openUnknown,
 );
 
-export const executor = openLookup<hubApi.Executor, Executor>({ runner: 'runner', hub: 'hub' }, unknown);
+export const executor = openLookup<hubApi.Executor, Executor>({ runner: 'runner', hub: 'hub' }, openUnknown);
 
-export const judgedBy = openLookup<hubApi.JudgedBy, JudgedBy>({ worker: 'worker', human: 'human' }, unknown);
+export const judgedBy = openLookup<hubApi.JudgedBy, JudgedBy>({ worker: 'worker', human: 'human' }, openUnknown);
 
 export const graphLifecycle = openLookup<WireGraphLifecycle, GraphLifecycle>(
   { effective: 'effective', superseded: 'superseded', retired: 'retired' },
-  unknown,
+  openUnknown,
 );
 
 /** A graph-list row as the domain holds it; the hub's `effective`, `retired`, and `lifecycle` judgments carried as served. */

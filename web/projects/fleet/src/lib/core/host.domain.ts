@@ -1,3 +1,5 @@
+import type { Open } from './open-vocabulary.domain';
+
 /** Facts reported by the hub about a subscription's sampled rate-limit window. */
 export interface UsageWindow {
   readonly window: string;
@@ -6,15 +8,13 @@ export interface UsageWindow {
   readonly window_seconds: number;
 }
 
-/** Unrecognized labels retain their original spelling. */
-export interface UnknownHostValue { readonly kind: 'unknown'; readonly raw: string }
 export type KnownSampleMiss = 'credential_lapsed' | 'credential_unreadable' | 'endpoint_unreachable' | 'response_unparseable';
-export type SampleMiss = KnownSampleMiss | UnknownHostValue;
+export type SampleMiss = Open<KnownSampleMiss>;
 
-export type RenewalResult = 'renewed' | 'failed' | 'unrecorded' | UnknownHostValue;
+export type RenewalResult = Open<'renewed' | 'failed' | 'unrecorded'>;
 export type KnownRenewalFailure = 'renewer_unavailable' | 'timed_out' | 'vendor_refused' | 'protocol_error';
-export type RenewalFailure = KnownRenewalFailure | UnknownHostValue;
-export type HostConnection = 'never_connected' | 'online' | 'offline' | UnknownHostValue;
+export type RenewalFailure = Open<KnownRenewalFailure>;
+export type HostConnection = Open<'never_connected' | 'online' | 'offline'>;
 
 /** Runner-host subscription facts, independent of its transport. */
 export interface RunnerSubscription {

@@ -64,7 +64,7 @@ describe('runListRows', () => {
   });
 
   it('renders a mode this build does not know raw', () => {
-    expect(runListRows([gardenRunRow({ chunkId: 'ch_3', mode: { unlisted: 'sampled' } })], [])[0].mode).toBe('sampled');
+    expect(runListRows([gardenRunRow({ chunkId: 'ch_3', mode: { kind: 'unknown', raw: 'sampled' } })], [])[0].mode).toBe('sampled');
   });
 
   it("names each run's routine by its display name, looked up by the slug the run carries", () => {

@@ -1,28 +1,19 @@
 // bzh:frontend-domain-boundary — a minted graph as the hub reads it; no wire, no Angular.
 
-/** A vocabulary value this build does not list, kept in its original spelling. */
-export interface UnknownGraphValue {
-  readonly kind: 'unknown';
-  readonly raw: string;
-}
+import type { Open } from 'fleet/core';
 
 /** What one choice's `to:` names: a node in this graph, the reserved `done` terminal, another graph, or the
  * reserved `escalate` terminal — which parks the chunk at its node and reaches no node. */
-export type ChoiceTargetKind = 'node' | 'done' | 'graph' | 'escalate' | UnknownGraphValue;
+export type ChoiceTargetKind = Open<'node' | 'done' | 'graph' | 'escalate'>;
 
 /** Where a node's step runs. */
-export type Executor = 'runner' | 'hub' | UnknownGraphValue;
+export type Executor = Open<'runner' | 'hub'>;
 
 /** Who issues a node's exit judgement. */
-export type JudgedBy = 'worker' | 'human' | UnknownGraphValue;
+export type JudgedBy = Open<'worker' | 'human'>;
 
 /** A graph version's standing within its name's lineage. */
-export type GraphLifecycle = 'effective' | 'superseded' | 'retired' | UnknownGraphValue;
-
-/** A graph vocabulary value as text — a known value as itself, an unknown one raw. */
-export function graphVocabularyText(value: string | UnknownGraphValue): string {
-  return typeof value === 'string' ? value : value.raw;
-}
+export type GraphLifecycle = Open<'effective' | 'superseded' | 'retired'>;
 
 /** One minted graph version, as the graph list summarizes it. */
 export interface GraphSummary {

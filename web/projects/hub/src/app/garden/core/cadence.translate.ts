@@ -1,6 +1,6 @@
 // bzh:frontend-domain-boundary — the one place the cadence wire is read and written; an unforeseen vocabulary value
-// becomes an `Unlisted` here and is resent as itself (bzh:frontend-open-vocabulary).
-import { openLookup } from 'fleet/core';
+// becomes an `Unknown` here and is resent as itself (bzh:frontend-open-vocabulary).
+import { openLookup, openUnknown, type Open, openWord } from 'fleet/core';
 import { type EditBaseline, type RefusalMap } from 'fleet/forms';
 import {
   AttentionReason,
@@ -28,23 +28,22 @@ import {
   type ChoreMode,
   type ErrandState,
 } from './cadence.domain';
-import { unlisted, type Vocabulary, vocabularyText } from './vocabulary.domain';
 
-const anchorOf = openLookup<WireCadenceAnchor, Vocabulary<CadenceAnchor>>(
+const anchorOf = openLookup<WireCadenceAnchor, Open<CadenceAnchor>>(
   {
     [WireCadenceAnchor.SCHEDULED]: 'scheduled',
     [WireCadenceAnchor.STARTED]: 'started',
     [WireCadenceAnchor.FINISHED]: 'finished',
   },
-  unlisted,
+  openUnknown,
 );
 
-const modeOf = openLookup<RunMode, Vocabulary<ChoreMode>>(
+const modeOf = openLookup<RunMode, Open<ChoreMode>>(
   { [RunMode.FULL]: 'full', [RunMode.DELTA]: 'delta' },
-  unlisted,
+  openUnknown,
 );
 
-const reasonOf = openLookup<AttentionReason, Vocabulary<CadenceAttentionReason>>(
+const reasonOf = openLookup<AttentionReason, Open<CadenceAttentionReason>>(
   {
     [AttentionReason.ROUTINE_UNKNOWN]: 'routine_unknown',
     [AttentionReason.ROUTINE_RETIRED]: 'routine_retired',
@@ -55,17 +54,17 @@ const reasonOf = openLookup<AttentionReason, Vocabulary<CadenceAttentionReason>>
     [AttentionReason.NO_SCOPES]: 'no_scopes',
     [AttentionReason.NO_CHORES]: 'no_chores',
   },
-  unlisted,
+  openUnknown,
 );
 
-const errandStateOf = openLookup<WireErrandState, Vocabulary<ErrandState>>(
+const errandStateOf = openLookup<WireErrandState, Open<ErrandState>>(
   {
     [WireErrandState.DUE]: 'due',
     [WireErrandState.RUNNING]: 'running',
     [WireErrandState.WAITING]: 'waiting',
     [WireErrandState.STOPPED]: 'stopped',
   },
-  unlisted,
+  openUnknown,
 );
 
 function choreOf(wire: ChoreView): Chore {
@@ -204,7 +203,7 @@ export function choreDocument(chore: Chore): ChoreDocument {
     key: chore.key,
     routine: chore.routine,
     scopes: chore.scopes === null || chore.scopes === 'all' ? chore.scopes : [...chore.scopes],
-    mode: vocabularyText(chore.mode) as RunMode,
+    mode: openWord(chore.mode) as RunMode,
     promote: chore.promote,
     note: chore.note,
     urgency: chore.urgency,
@@ -217,7 +216,7 @@ export function toChoreDraft(chore: Chore): ChoreDraft {
     key: chore.key,
     routine: chore.routine,
     scopes: chore.scopes === 'all' ? 'all' : (chore.scopes ?? []).join(', '),
-    mode: vocabularyText(chore.mode),
+    mode: openWord(chore.mode),
     promote: chore.promote,
     note: chore.note ?? '',
     urgency: chore.urgency ?? '',

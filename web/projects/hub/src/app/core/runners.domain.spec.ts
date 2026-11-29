@@ -5,7 +5,6 @@ import {
   runnerServes,
   servingProjectRunners,
   unresolvedEntries,
-  vocabularyWord,
 } from './runners.domain';
 import type { HubRunner } from './runners.domain';
 
@@ -83,12 +82,5 @@ describe('which runners serve a project', () => {
       'live',
     ]);
     expect(servingProjectRunners('proj_x', runners)).toEqual([]);
-  });
-});
-
-describe('vocabularyWord', () => {
-  it('reads a known value as itself and an unknown one as its raw word', () => {
-    expect(vocabularyWord('online')).toBe('online');
-    expect(vocabularyWord({ kind: 'unknown', raw: 'dormant' })).toBe('dormant');
   });
 });

@@ -1,7 +1,6 @@
-import { asyncState, type AsyncStateQuery, formatAbsolute } from 'fleet/core';
+import { asyncState, type AsyncStateQuery, formatAbsolute, openWord } from 'fleet/core';
 
 import { type Cadence, type CadenceAttention, type CadenceErrand, type Chore } from '../core/cadence.domain';
-import { vocabularyText } from '../core/vocabulary.domain';
 import type { ChoresBaseline } from './chore.service';
 import type { CadenceLifecycleVars } from './cadence-lifecycle.mutations';
 import type { AttentionVm, CadencePanelVm, ChorePanelVm, ErrandRowVm } from './cadence-panel';
@@ -25,7 +24,7 @@ export function cadenceOverrideRetired(
 
 /** One attention entry as the panel lists it: what it stops, and why. */
 export function attentionVm(attention: CadenceAttention): AttentionVm {
-  return { chore: attention.chore, scope: attention.scope, reason: attentionReasonLabel(vocabularyText(attention.reason)) };
+  return { chore: attention.chore, scope: attention.scope, reason: attentionReasonLabel(openWord(attention.reason)) };
 }
 
 /** Which scopes a chore runs over, as text: every linked scope, the listed ones, or the routine's default. */
@@ -39,11 +38,11 @@ export function choreScopesText(scopes: Chore['scopes']): string {
 export function errandRow(errand: CadenceErrand): ErrandRowVm {
   return {
     scope: errand.scope,
-    ...errandStateLook(vocabularyText(errand.state)),
+    ...errandStateLook(openWord(errand.state)),
     lastRunChunkId: errand.lastRun?.chunkId ?? null,
     lastRunAt: errand.lastRun?.scheduledAt ?? null,
     dueAt: errand.dueAt,
-    attention: errand.attention.map((a) => attentionReasonLabel(vocabularyText(a.reason))).join('; '),
+    attention: errand.attention.map((a) => attentionReasonLabel(openWord(a.reason))).join('; '),
   };
 }
 
@@ -53,10 +52,10 @@ export function choreRows(cadence: Cadence, errands: readonly CadenceErrand[] | 
     key: chore.key,
     routine: chore.routine,
     scopes: choreScopesText(chore.scopes),
-    mode: choreModeLabel(vocabularyText(chore.mode)),
+    mode: choreModeLabel(openWord(chore.mode)),
     promote: chore.promote,
     note: chore.note,
-    heldMode: vocabularyText(chore.mode),
+    heldMode: openWord(chore.mode),
     errands: (errands ?? []).filter((e) => e.chore === chore.key).map(errandRow),
     errandsState: asyncState(query, !(errands ?? []).some((e) => e.chore === chore.key)),
   }));

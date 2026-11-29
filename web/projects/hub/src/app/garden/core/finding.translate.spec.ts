@@ -63,7 +63,7 @@ describe('fromFindingView', () => {
     });
   });
 
-  it('carries a state, exit, source, and severity this build does not know as unlisted', () => {
+  it('carries a state, exit, source, and severity this build does not know as unknown', () => {
     const finding = fromFindingView(
       gardenFindingView({
         state: 'quarantined' as FindingView['state'],
@@ -72,10 +72,10 @@ describe('fromFindingView', () => {
         severity: 'nit' as FindingView['severity'],
       }),
     );
-    expect(finding.state).toEqual({ unlisted: 'quarantined' });
-    expect(finding.exit).toEqual({ unlisted: 'expired' });
-    expect(finding.source).toEqual({ unlisted: 'audit' });
-    expect(finding.severity).toEqual({ unlisted: 'nit' });
+    expect(finding.state).toEqual({ kind: 'unknown', raw: 'quarantined' });
+    expect(finding.exit).toEqual({ kind: 'unknown', raw: 'expired' });
+    expect(finding.source).toEqual({ kind: 'unknown', raw: 'audit' });
+    expect(finding.severity).toEqual({ kind: 'unknown', raw: 'nit' });
   });
 });
 
@@ -93,8 +93,8 @@ describe('fromFindingFactView', () => {
     });
   });
 
-  it('carries a fact kind this build does not know as unlisted', () => {
-    expect(fromFindingFactView(gardenFindingFactView({ kind: 'merged' as FindingFactView['kind'] })).kind).toEqual({ unlisted: 'merged' });
+  it('carries a fact kind this build does not know as unknown', () => {
+    expect(fromFindingFactView(gardenFindingFactView({ kind: 'merged' as FindingFactView['kind'] })).kind).toEqual({ kind: 'unknown', raw: 'merged' });
   });
 });
 

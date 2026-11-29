@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
-import { compactRef, FleetWhen } from 'fleet/core';
+import { compactRef, FleetWhen, openWord } from 'fleet/core';
 import { KitBadge, type Tone } from 'fleet/kit';
 import { KitChip } from 'fleet/kit/chips';
 import { KitSelectList, KitSelectRow } from 'fleet/kit/select-list';
 
 import { graphLifecycleTone } from './graph-lifecycle-tone';
-import { type GraphSummary, graphVocabularyText } from './graph.domain';
+import { type GraphSummary } from './graph.domain';
 
 /** One graph name's lineage, grouped client-side from the flat `GraphSummary[]`
  * the hub serves in `createdAt DESC` order. */
@@ -185,7 +185,7 @@ export class GraphExplorerList {
 
   /** The version's `lifecycle` as text — one this build does not know reads raw. */
   protected lifecycle(version: GraphSummary): string {
-    return graphVocabularyText(version.lifecycle);
+    return openWord(version.lifecycle);
   }
 
   /** {@link graphLifecycleTone}'s lookup, bound to a version rather than a bare lifecycle so

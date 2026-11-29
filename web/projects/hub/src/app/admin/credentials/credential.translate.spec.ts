@@ -24,8 +24,8 @@ describe('credential translation', () => {
     const check = fromCredentialCheck(wire);
     expect(check.mint?.outcome).toBe('refused');
     expect(check.uses[0].operations.map((op) => op.outcome)).toEqual(['proven', 'granted', 'unproven', 'refused', 'unsupported']);
-    expect(check.uses[1].kind).toEqual({ unlisted: 'future-kind' });
-    expect(check.uses[1].operations[0].outcome).toEqual({ unlisted: 'future-outcome' });
+    expect(check.uses[1].kind).toEqual({ kind: 'unknown', raw: 'future-kind' });
+    expect(check.uses[1].operations[0].outcome).toEqual({ kind: 'unknown', raw: 'future-outcome' });
     const vm = credentialCheckVm(check);
     expect(vm.uses[1].heading).toBe('future-kind other');
     expect(vm.uses[1].operations[0]).toMatchObject({ outcome: 'future-outcome', tone: 'idle' });

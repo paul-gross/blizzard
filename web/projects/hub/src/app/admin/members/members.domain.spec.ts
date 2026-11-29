@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { member } from './members.builders';
-import { canChangeRole, canRevoke, isOwnMember } from './members.domain';
+import { openUnknown } from 'fleet/core';
+import { canChangeRole, canRevoke, isOwnMember, memberRoleLabel } from './members.domain';
 
 describe('membership judgments', () => {
   const row = member({ userId: 'usr_ada', role: 'guest', assignableRoles: ['guest', 'admin'], revocable: true });
@@ -20,8 +21,16 @@ describe('membership judgments', () => {
   });
 
   it('allows only known offered roles when the held role is unlisted', () => {
-    const unknown = { ...row, role: { unlisted: 'future' } };
+    const unknown = { ...row, role: openUnknown('future') };
     expect(canChangeRole(unknown, 'usr_other')).toBe(true);
     expect(canChangeRole({ ...unknown, assignableRoles: [] }, 'usr_other')).toBe(false);
+  });
+});
+
+describe('memberRoleLabel', () => {
+  it('reads a known role as itself, an unknown one raw, and an empty one as empty', () => {
+    expect(memberRoleLabel('admin')).toBe('admin');
+    expect(memberRoleLabel(openUnknown('future'))).toBe('future');
+    expect(memberRoleLabel(openUnknown(''))).toBe('');
   });
 });

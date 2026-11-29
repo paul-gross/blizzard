@@ -1,7 +1,6 @@
 // bzh:frontend-domain-boundary — a routine run as its form states it and as the hub reads it back; no wire, no Angular.
-import type { LaneStatus } from 'fleet/core';
+import { type LaneStatus, type Open } from 'fleet/core';
 
-import type { Vocabulary } from './vocabulary.domain';
 
 /** The modes a run offers, in the order the form lists them. */
 export const RUN_MODES = ['full', 'delta'] as const;
@@ -51,7 +50,7 @@ export interface RunRow {
   /** The routine's slug. */
   readonly routineSlug: string;
   readonly scopeSlug: string;
-  readonly mode: Vocabulary<RunMode>;
+  readonly mode: Open<RunMode>;
   readonly mintedAt: string;
   /** The run chunk's outcome, as a lane status. */
   readonly laneStatus: LaneStatus;

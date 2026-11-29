@@ -20,7 +20,7 @@ import { cadencePanelVm } from './gardening-cadence-detail.model';
 const CADENCE = gardenCadence({
   slug: 'evening',
   name: 'Evening sweep',
-  chores: [gardenChore(), gardenChore({ id: 'chr_2', key: 'odd', mode: { unlisted: 'sampled' }, scopes: ['web'] })],
+  chores: [gardenChore(), gardenChore({ id: 'chr_2', key: 'odd', mode: { kind: 'unknown', raw: 'sampled' }, scopes: ['web'] })],
   attention: [gardenCadenceAttention()],
 });
 const ERRANDS = [

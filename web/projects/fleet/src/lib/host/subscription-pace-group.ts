@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
+import { openWord } from '../core/open-vocabulary.domain';
 import { KitPaceBar } from '../kit/kit-pace-bar';
 import { toneColor } from '../kit/kit-badge';
 import { freshnessTone, LAPSED_TONE, sampleTone, type SubscriptionPace } from './subscription-pace.model';
@@ -31,7 +32,7 @@ import { freshnessTone, LAPSED_TONE, sampleTone, type SubscriptionPace } from '.
 })
 export class SubscriptionPaceGroup {
   protected missLabel(reason: SubscriptionPace['missReason']): string {
-    return reason === null ? '' : typeof reason === 'string' ? reason : reason.raw;
+    return reason === null ? '' : openWord(reason);
   }
 
   /** The lapsed notice's colour — the one tone the blocks line reads too. */

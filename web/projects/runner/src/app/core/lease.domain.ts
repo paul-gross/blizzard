@@ -1,18 +1,18 @@
-import type { UnknownHostValue } from 'fleet/core';
+import type { Open } from 'fleet/core';
 
 export type KnownLeaseState = 'running' | 'stale' | 'parked' | 'backing-off' | 'spawning' | 'exited' | 'closed';
-/** A lease's read-time-derived state; `UnknownHostValue` carries one this build cannot name. */
-export type LeaseState = KnownLeaseState | UnknownHostValue;
+/** A lease's read-time-derived state; an unknown one is one this build cannot name. */
+export type LeaseState = Open<KnownLeaseState>;
 
 export type KnownLeaseDisplayStatus = 'human-in-session' | 'needs-human' | 'waiting-ask' | KnownLeaseState;
 /** What a lease displays as — an open takeover, escalation, or ask outranks its own state. */
-export type LeaseDisplayStatus = KnownLeaseDisplayStatus | UnknownHostValue;
+export type LeaseDisplayStatus = Open<KnownLeaseDisplayStatus>;
 
 /** Whether a lease's worker is still part of the fleet's work; `unknown` is a reading this build cannot name. */
 export type LeaseLiveness = 'live' | 'ended' | 'unknown';
 
 export type KnownLeaseClosureReason = 'transitioned' | 'reaped' | 'failed' | 'escalated' | 'parked' | 'released' | 'preempted';
-export type LeaseClosureReason = KnownLeaseClosureReason | UnknownHostValue;
+export type LeaseClosureReason = Open<KnownLeaseClosureReason>;
 
 /** One commit a lease's worker declared. */
 export interface LeaseGitCommit {

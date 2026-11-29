@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, type TemplateRef, computed, input, output, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { type LaneStatus, compactRef, harnessName, domainStatusTone } from 'fleet/core';
+import { type LaneStatus, compactRef, harnessName, domainStatusTone, openWord } from 'fleet/core';
 import { GateBadgeGroup } from 'fleet/host';
 import { KitAsyncState, KitBadge, KitButton, type KitFact, KitFactList, type Tone } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
@@ -13,7 +13,6 @@ import { RunnerNextClaim } from './runner-next-claim';
 import { RunnerSubscription } from './runner-subscription';
 import { ServedProjectGroup } from './served-project-group';
 import { StatusLight } from './status-light';
-import { vocabularyWord } from '../core/runners.domain';
 
 /**
  * One runner as a wide row on the Fleet tab's detail pane: a header line (its light, name,
@@ -79,12 +78,12 @@ export class FleetRunnerRow {
   /** Every throttle holding the runner back, in the gate's order; empty when none is, or a brake holds it. */
   protected readonly decliningReasons = computed(() => decliningLabels(this.row()));
 
-  protected readonly connectionWord = computed(() => vocabularyWord(this.row().connection));
+  protected readonly connectionWord = computed(() => openWord(this.row().connection));
 
   /** The hub's version standing as the row's data attribute names it; `null` before it has judged one. */
   protected readonly standingWord = computed(() => {
     const standing = this.row().version_standing;
-    return standing === null ? null : vocabularyWord(standing);
+    return standing === null ? null : openWord(standing);
   });
 
   protected readonly ref = computed(() => compactRef(this.row().runner_id));

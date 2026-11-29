@@ -1,4 +1,4 @@
-import { openLookup } from 'fleet/core';
+import { openLookup, openUnknown } from 'fleet/core';
 import type { EditBaseline, RefusalMap } from 'fleet/forms';
 import type {
   CredentialBindingView,
@@ -25,10 +25,10 @@ export function fromCredentialBinding(wire: CredentialBindingView): CredentialBi
 }
 export function fromForgeBindings(wire: ForgeBindingsView): CredentialForgeBindings { return { forgeId: wire.forge_id, bindings: [...wire.bindings] }; }
 const checkOutcome = openLookup<NonNullable<CredentialCheckView['mint']>['outcome'], import('./credential.domain').CredentialCheckOutcome>(
-  { proven: 'proven', granted: 'granted', unproven: 'unproven', refused: 'refused', unsupported: 'unsupported' }, (unlisted) => ({ unlisted }),
+  { proven: 'proven', granted: 'granted', unproven: 'unproven', refused: 'refused', unsupported: 'unsupported' }, openUnknown,
 );
 const checkUseKind = openLookup<CredentialCheckView['uses'][number]['kind'], import('./credential.domain').CredentialUseKind>(
-  { repository: 'repository', work_source: 'work_source' }, (unlisted) => ({ unlisted }),
+  { repository: 'repository', work_source: 'work_source' }, openUnknown,
 );
 function fromCheckOperation(wire: NonNullable<CredentialCheckView['mint']>): import('./credential.domain').CredentialCheckOperation {
   return { ...wire, outcome: checkOutcome(wire.outcome) };

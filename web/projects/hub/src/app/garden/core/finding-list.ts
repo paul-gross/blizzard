@@ -1,12 +1,11 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { compactRef, FleetWhen } from 'fleet/core';
+import { compactRef, FleetWhen, type Open, openWord } from 'fleet/core';
 import { KitAsyncState, type KitAsyncStateValue, KitBadge, type Tone, toneColor } from 'fleet/kit';
 import { KitSelectList, KitSelectRow } from 'fleet/kit/select-list';
 import type { FindingExit, FindingSeverity, FindingSource, FindingState } from './finding.domain';
 import { findingSeverityTone, findingStateTone, isFindingExited, isFindingGoneFlagged } from './finding-state';
-import { type Vocabulary, vocabularyText } from './vocabulary.domain';
 import { AppLink } from 'fleet/shell';
 
 /** One row of the findings triage bucket list, pared to what a 320px
@@ -17,9 +16,9 @@ export interface FindingListRowVm {
   readonly findingClass: string;
   readonly locus: string;
   readonly summary: string;
-  readonly state: Vocabulary<FindingState>;
+  readonly state: Open<FindingState>;
   /** `outflow` or `withdrawn` once the finding has exited, `null` while it is still open. */
-  readonly exit: Vocabulary<FindingExit> | null;
+  readonly exit: Open<FindingExit> | null;
   readonly lastSeenAt: string | null;
   /** The finding's own routine/scope, rendered only when non-null. */
   readonly routineName: string | null;
@@ -28,9 +27,9 @@ export interface FindingListRowVm {
    * review-sourced finding carries no {@link routineName} (always `null` for one),
    * so the row shows {@link severity} and {@link raisedByChunkId} in its place
    * rather than leaving that slot silently empty. */
-  readonly source: Vocabulary<FindingSource>;
+  readonly source: Open<FindingSource>;
   /** Set only when {@link source} is `"review"`. */
-  readonly severity: Vocabulary<FindingSeverity> | null;
+  readonly severity: Open<FindingSeverity> | null;
   /** The chunk id whose review raised the
    * finding, set only when {@link source} is `"review"`. */
   readonly raisedByChunkId: string | null;
@@ -72,7 +71,7 @@ export class FleetFindingList {
   readonly findingPick = output<string>();
 
   protected readonly compactRef = compactRef;
-  protected readonly text = vocabularyText;
+  protected readonly text = openWord;
 
   protected isGone(row: FindingListRowVm): boolean {
     return isFindingGoneFlagged(row.state);

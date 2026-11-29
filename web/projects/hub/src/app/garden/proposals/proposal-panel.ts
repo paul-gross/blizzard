@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { compactRef, FleetWhen } from 'fleet/core';
+import { compactRef, FleetWhen, type Open, openWord } from 'fleet/core';
 import {
   KitAsyncState,
   type KitAsyncStateValue,
@@ -16,7 +16,6 @@ import {
 import type { FindingTriageVerb } from '../core/finding-triage-verb.domain';
 import type { FindingExit, FindingState } from '../core/finding.domain';
 import { findingStateTone, isFindingExited } from '../core/finding-state';
-import { type Vocabulary, vocabularyText } from '../core/vocabulary.domain';
 import { AppLink } from 'fleet/shell';
 
 /** A linked hub work item, legible for display — `label`/`webUrl` come straight off
@@ -39,9 +38,9 @@ export interface ProposalEvidenceRowVm {
   readonly findingId: string;
   readonly locus: string;
   readonly summary: string;
-  readonly state: Vocabulary<FindingState>;
+  readonly state: Open<FindingState>;
   /** Non-null once the finding has exited. */
-  readonly exit: Vocabulary<FindingExit> | null;
+  readonly exit: Open<FindingExit> | null;
   readonly workItem: ProposalWorkItemVm | null;
   /** Whether an exit verb is in flight for this finding — disables the row's triage
    * buttons so it cannot be triaged again before the first request settles. */
@@ -154,7 +153,7 @@ export class FleetProposalPanel {
   readonly evidenceTriage = output<ProposalEvidenceTriage>();
 
   protected readonly compactRef = compactRef;
-  protected readonly text = vocabularyText;
+  protected readonly text = openWord;
   protected readonly actions = PROPOSAL_EVIDENCE_ACTIONS;
 
   /** The case header's origin fragment — the routine name for a `routine-run`

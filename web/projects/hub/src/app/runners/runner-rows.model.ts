@@ -5,6 +5,7 @@ import {
   formatSeenAgo,
   formatSeenTag,
   formatWhen,
+  openWord,
   unlisted,
 } from 'fleet/core';
 import { type SubscriptionPace, hubSubscriptionPaces } from 'fleet/host';
@@ -15,7 +16,6 @@ import {
   isUnassigned,
   servedProjects,
   unresolvedEntries,
-  vocabularyWord,
 } from '../core/runners.domain';
 import type { RunnerClaimChunk } from './runner-claims.domain';
 import { type BindingLine, bindingLines, subscriptionName } from './host-rows.model';
@@ -69,7 +69,7 @@ export function versionStandingBadge(row: HubRunner): VersionStandingBadge | nul
     case 'unversioned':
       return { label: 'unversioned', tone: 'idle' };
     case 'refused':
-      return { label: row.version_refusal ? `refused (${vocabularyWord(row.version_refusal)})` : 'refused', tone: 'needs' };
+      return { label: row.version_refusal ? `refused (${openWord(row.version_refusal)})` : 'refused', tone: 'needs' };
     default:
       return { label: unlisted(standing), tone: 'idle' };
   }
@@ -117,7 +117,7 @@ export function decliningLabel(reason: RunnerDeclining, nowMs: number): string {
     const waiting = reason.subscription == null ? 'waiting' : `waiting on ${reason.subscription}`;
     return `${waiting} — ${reason.detail}${when ? `, resets ${when}` : ''}`;
   }
-  return `declining — ${vocabularyWord(reason.lever_kind)}: ${reason.detail}${when ? `, until ${when}` : ''}`;
+  return `declining — ${openWord(reason.lever_kind)}: ${reason.detail}${when ? `, until ${when}` : ''}`;
 }
 
 /** The labels of every throttle holding `row` back, in the gate's order — empty unless the runner is online with no brake,

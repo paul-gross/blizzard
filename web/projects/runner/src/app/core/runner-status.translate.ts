@@ -1,13 +1,10 @@
-import type { UnknownHostValue } from 'fleet/core';
 import type { UnenforceableGate } from 'fleet/host';
 import type { runnerApi } from 'fleet/runner-shell';
-import { openLookup } from 'fleet/shell';
+import { openLookup, openUnknown } from 'fleet/shell';
 
 import { fromPauseStateView } from './pause-state.translate';
 import type { DashboardStatus, HarnessHealth, IdentityState, IdentityVerdict, RunnerStatus } from './runner-status.domain';
 import { fromThrottleStatusView } from './throttle.translate';
-
-const unknown = (raw: string): UnknownHostValue => ({ kind: 'unknown', raw });
 
 const identityStates = openLookup<runnerApi.IdentityState, IdentityState>(
   {
@@ -19,12 +16,12 @@ const identityStates = openLookup<runnerApi.IdentityState, IdentityState>(
     tenant_differs: 'tenant_differs',
     version_refused: 'version_refused',
   },
-  unknown,
+  openUnknown,
 );
 
 const gateReasons = openLookup<runnerApi.UnenforceableGateReason, UnenforceableGate['reason']>(
   { 'hub-executed': 'hub-executed', 'unknown-node': 'unknown-node' },
-  unknown,
+  openUnknown,
 );
 
 export function fromUnenforceableGateView(wire: runnerApi.UnenforceableGateView): UnenforceableGate {
