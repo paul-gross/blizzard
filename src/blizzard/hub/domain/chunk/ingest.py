@@ -16,9 +16,10 @@ from datetime import datetime
 from typing import Protocol
 
 from blizzard.foundation.clock import IClock
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import Chunk, HubWorkItem, WorkRef, mint_chunk
 from blizzard.hub.domain.chunk.ports.record import IWriteChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, work_ref_lock
+from blizzard.hub.domain.chunk.ports.work_refs import work_ref_lock
 from blizzard.hub.domain.graph.model import Graph
 from blizzard.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
 from blizzard.hub.domain.kernel.transactions import IHubTransactions
@@ -202,7 +203,7 @@ def require_unheld(pointers: Iterable[WorkRef], live_holders: Mapping[WorkRef, s
     """Raise :class:`IngestConflict` for the first of ``pointers`` a live chunk holds — the
     at-most-one-live-holder rule every pointer-minting path shares. ``live_holders`` maps each held
     pointer to its live holder's id, as
-    :meth:`~blizzard.hub.domain.chunk.ports.work_refs.IReadChunkWorkRefsRepository.live_holders` reads it."""
+    :meth:`~blizzard.hub.domain.chunk.live_reads.LiveHolderReads.live_holders` reads it."""
     for pointer in pointers:
         holder = live_holders.get(pointer)
         if holder is not None:
@@ -226,7 +227,7 @@ def decide_ingest(
     return mint_chunk(work_refs, graph_id=graph.graph_id, at=at, project_id=project_id, urgency_id=urgency_id)
 
 
-def require_no_live_holder(work_refs: IReadChunkWorkRefsRepository, pointer: WorkRef) -> None:
+def require_no_live_holder(work_refs: LiveHolderReads, pointer: WorkRef) -> None:
     """Read ``pointer``'s live holder and apply :func:`require_unheld` — the single-pointer read the
     item-minting paths share."""
     holder = work_refs.find_live_holder(pointer)
@@ -240,7 +241,7 @@ class IngestService:
         self,
         *,
         record: IWriteChunkRecordRepository,
-        work_refs: IReadChunkWorkRefsRepository,
+        work_refs: LiveHolderReads,
         transactions: IHubTransactions,
         links: IReadProjectLinks,
         items: IWorkItemProjectRead,

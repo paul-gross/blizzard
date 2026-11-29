@@ -19,6 +19,7 @@ from blizzard.foundation.work_items import WorkItemClosure, WorkItemPriority
 from blizzard.hub.auth.errors import RepoErrorFactory
 from blizzard.hub.auth.internal.user_repository import UserRepository
 from blizzard.hub.auth.models import User
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import Chunk, WorkItemAuthor, WorkRef
 from blizzard.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK
 from blizzard.hub.domain.chunk.ports.stores import ChunkStores
@@ -81,7 +82,7 @@ def _source(tmp_path: Path) -> tuple[HubWorkSource, WorkItemStore, ChunkStores, 
     )
     edits = WorkItemEditService(
         items=items,
-        work_refs=chunks.work_refs,
+        work_refs=LiveHolderReads(work_refs=chunks.work_refs, facts=chunks.facts),
         record=chunks.record,
         chunks=chunks.record,
         facts=chunks.facts,
@@ -869,7 +870,7 @@ def _edits(items: WorkItemStore, chunks: ChunkStores, clock: FixedClock, engine:
     store = hub_store_connections(engine)
     return WorkItemEditService(
         items=items,
-        work_refs=chunks.work_refs,
+        work_refs=LiveHolderReads(work_refs=chunks.work_refs, facts=chunks.facts),
         record=chunks.record,
         chunks=chunks.record,
         facts=chunks.facts,

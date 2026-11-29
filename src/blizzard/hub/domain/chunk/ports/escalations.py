@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -11,7 +11,7 @@ from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.model import CloseEnqueueDecision, EscalationOpen
+from blizzard.hub.domain.chunk.model import ChunkFacts, CloseEnqueueDecision, EscalationOpen
 from blizzard.hub.domain.chunk.ports.fence import Claimant, EpochAdmission, FenceRefusal
 from blizzard.hub.domain.kernel.transactions import LockedTransaction
 from blizzard.hub.domain.projects.model import ProjectId
@@ -38,13 +38,29 @@ class EscalationWrite:
     close_skipped: tuple[int, ...] = ()
 
 
-class IReadChunkEscalationsRepository(Protocol):
-    """Read-only chunk-escalations access."""
+def open_escalations(candidates: Iterable[str], facts: Mapping[str, ChunkFacts]) -> list[EscalationOpen]:
+    """The open escalation of each of ``candidates`` that holds one, in ``candidates``' order, each decided by
+    :meth:`ChunkFacts.open_escalation` — the rule's one implementation, never a second derivation from raw rows. A
+    candidate absent from ``facts`` (ephemeral or unknown) holds none."""
+    return [
+        EscalationOpen(
+            chunk_id=chunk_id,
+            recorded_at=open_.recorded_at,
+            takeover_command=open_.takeover_command,
+            cause=open_.cause,
+            detail=open_.detail,
+        )
+        for chunk_id in candidates
+        if (chunk_facts := facts.get(chunk_id)) is not None and (open_ := chunk_facts.open_escalation()) is not None
+    ]
 
-    def list_open_escalations(
-        self, *, project: ProjectId | None = None, chunk_id: str | None = None
-    ) -> list[EscalationOpen]:
-        """Open escalations for the project and/or chunk, decided by :meth:`ChunkFacts.open_escalation`."""
+
+class IReadChunkEscalationsRepository(Protocol):
+    """Read-only chunk-escalations access. Holds no openness decision: :func:`open_escalations` makes it."""
+
+    def escalation_candidates(self, *, project: ProjectId | None = None, chunk_id: str | None = None) -> list[str]:
+        """The chunks, of ``project`` and/or ``chunk_id`` when given, whose newest escalation might still be open — a
+        sound, drop-only prefilter of what :func:`open_escalations` decides."""
         ...
 
 

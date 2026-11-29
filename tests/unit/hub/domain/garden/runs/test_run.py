@@ -17,6 +17,7 @@ from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.run_mode import RunMode
 from blizzard.hub.domain.chunk.ingest import IngestConflict
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import (
     Chunk,
     HubWorkItem,
@@ -24,7 +25,7 @@ from blizzard.hub.domain.chunk.model import (
     WorkRef,
 )
 from blizzard.hub.domain.chunk.ports.record import IWriteChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, work_ref_lock
+from blizzard.hub.domain.chunk.ports.work_refs import work_ref_lock
 from blizzard.hub.domain.garden.findings.model import FindingSet, IReadFindingSetRepository
 from blizzard.hub.domain.garden.routines import (
     IReadRoutineRepository,
@@ -278,7 +279,7 @@ def _service(
         items=cast(IWriteWorkItemRepository, items),
         chunks=cast(IWriteChunkRecordRepository, writes),
         run_contexts=cast(IWriteRunContextRepository, writes),
-        work_refs=cast(IReadChunkWorkRefsRepository, chunks),
+        work_refs=cast(LiveHolderReads, chunks),
         clock=clock,
         default=cast(TenantDefault, _FakeDefault()),
         transactions=cast(IHubTransactions, transactions),

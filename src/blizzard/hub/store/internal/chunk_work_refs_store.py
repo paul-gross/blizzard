@@ -7,66 +7,45 @@ Timestamps arrive already stamped (``bzh:injected-clock``)."""
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from datetime import datetime
 from typing import Any
 
 from sqlalchemy import Connection, Label, func, select
 
-from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.store.batching import id_batches
-from blizzard.hub.domain.chunk.model import ChunkFacts, WorkRef, holds_work_refs
-from blizzard.hub.domain.chunk.ports.work_refs import (
-    IWriteChunkWorkRefsRepository,
-    WorkRefsSignature,
-    resolve_live_holders,
-)
+from blizzard.hub.domain.chunk.model import WorkRef
+from blizzard.hub.domain.chunk.ports.work_refs import IWriteChunkWorkRefsRepository, WorkRefsSignature
 from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
 from blizzard.hub.store import schema as s
-
-# Shares the chunk facts status-family tables and loader.
-# ast-grep-ignore: bzh:hub-store-adapter-imports
-from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore, status_family_tables
 from blizzard.hub.store.internal.chunk_rows import ephemeral_ids, ephemeral_ids_in
 from blizzard.hub.store.internal.chunk_terminal_predicates import maybe_live
-from blizzard.hub.store.internal.fact_families import ephemeral_tables
+from blizzard.hub.store.internal.fact_families import ephemeral_tables, status_family_tables
 from blizzard.hub.store.scoped import ScopedConnections, statements_of
-from blizzard.hub.store.transactions import connection_for
+from blizzard.hub.store.transactions import connection_for, connection_in
 
 
 class ChunkWorkRefsStore:
     """The chunk's held work refs — the pointers back to the work item(s) it serves."""
 
-    def __init__(self, store: ScopedConnections, clock: IClock, *, facts: ChunkFactsStore) -> None:
+    def __init__(self, store: ScopedConnections, clock: IClock) -> None:
         self._store = store
         self._clock = clock
-        self._facts = facts
 
-    def find_live_holder(self, pointer: WorkRef) -> str | None:
-        return self.live_holders([pointer]).get(pointer)
-
-    def live_work_refs(self) -> dict[WorkRef, ChunkStatus]:
-        """Reads the tenant's statuses, then its pointer rows; a row whose chunk carries
-        no status — minted in the gap between the two reads, or ephemeral — is excluded."""
-        statuses = self._facts.load_live_statuses()
+    def held_work_refs(self) -> list[tuple[WorkRef, str]]:
         refs = s.chunk_work_refs
-        with self._store.read("live_work_refs") as conn:
+        with self._store.read("held_work_refs") as conn:
             ephemeral = ephemeral_ids(conn)
             rows = conn.execute(self._store.select(refs, refs.c.chunk_id, refs.c.source, refs.c.ref)).all()
-        result: dict[WorkRef, ChunkStatus] = {}
-        for row in rows:
-            if row.chunk_id in ephemeral:
-                continue  # grouped away or deleted; the pointer moved on or is withdrawn
-            status = statuses.get(row.chunk_id)
-            if status is None or not holds_work_refs(status):
-                continue
-            result[WorkRef(source=row.source, ref=row.ref)] = status
-        return result
+        # A grouped-away or deleted chunk's pointer moved on or is withdrawn.
+        return [
+            (WorkRef(source=row.source, ref=row.ref), row.chunk_id) for row in rows if row.chunk_id not in ephemeral
+        ]
 
     def live_work_refs_signature(self) -> WorkRefsSignature:
         """One statement of append-only aggregates over the tenant's rows of every table
-        :meth:`live_work_refs` reads: the status families' tables, ``chunk_work_refs``, and the
+        :meth:`held_work_refs` and the live statuses read: the status families' tables, ``chunk_work_refs``, and the
         registry's ephemeral tables (``fact_families.ephemeral_tables``) — a count each, plus the highest ``id``
         where the table has one."""
         tables = sorted((*status_family_tables(), s.chunk_work_refs, *ephemeral_tables()), key=lambda t: t.name)
@@ -83,37 +62,19 @@ class ChunkWorkRefsStore:
             marks=tuple((table.name, row[f"{table.name}__count"], row.get(f"{table.name}__max_id")) for table in tables)
         )
 
-    def live_holders(
+    def holder_candidates(
         self, pointers: Iterable[WorkRef], *, transaction: Transaction | None = None
-    ) -> dict[WorkRef, str]:
-        """See ``src/blizzard/hub/domain/chunk/ports/work_refs.py``'s ``IReadChunkWorkRefsRepository.live_holders``.
-
-        Statuses are read after the pointer rows' connection has closed, not nested inside it."""
+    ) -> list[tuple[WorkRef, str]]:
         pointers = list(pointers)
         if not pointers:
-            return {}
-        if transaction is not None:
-            return self.live_holders_conn(connection_for(self._store, transaction), pointers)
-        with self._store.read("live_holders") as conn:
-            pairs, maybe_live_ids = self._maybe_live_holders(conn, pointers)
-        facts_by_id = self._facts.status_facts_for(sorted(maybe_live_ids))
-        return self._resolve(pairs, maybe_live_ids, facts_by_id)
-
-    def live_holders_conn(self, conn: Connection, pointers: Iterable[WorkRef]) -> dict[WorkRef, str]:
-        """`live_holders`, resolved wholly on the caller's connection — a read joining the
-        caller's locked transaction (``bzh:store-exclusive-write``)."""
-        pointers = list(pointers)
-        if not pointers:
-            return {}
-        pairs, maybe_live_ids = self._maybe_live_holders(conn, pointers)
-        facts_by_id = self._facts.status_facts_for_conn(conn, sorted(maybe_live_ids))
-        return self._resolve(pairs, maybe_live_ids, facts_by_id)
+            return []
+        with connection_in(self._store, transaction, "holder_candidates") as conn:
+            return self._holder_candidates(conn, pointers)
 
     @staticmethod
-    def _maybe_live_holders(conn: Connection, pointers: list[WorkRef]) -> tuple[list[tuple[WorkRef, str]], set[str]]:
-        """Every ``(pointer, chunk_id)`` pair naming one of ``pointers``, and the subset of
-        those chunk ids that are neither ephemeral nor settled terminal. ``chunk_work_refs``
-        carries no cross-source uniqueness on ``ref`` alone, so pointers are grouped by
+    def _holder_candidates(conn: Connection, pointers: list[WorkRef]) -> list[tuple[WorkRef, str]]:
+        """Every ``(pointer, chunk_id)`` pair naming one of ``pointers`` whose chunk is neither ephemeral nor settled
+        terminal. ``chunk_work_refs`` carries no cross-source uniqueness on ``ref`` alone, so pointers are grouped by
         ``source`` first and each source's refs batched through a plain single-column ``IN``
         (``bzh:sql-portable``). The pointer set bounds every read: only chunks that held one of
         these pointers are asked about."""
@@ -140,16 +101,7 @@ class ChunkWorkRefsStore:
                 stmts.select(s.chunks, s.chunks.c.chunk_id).where(s.chunks.c.chunk_id.in_(batch), maybe_live(stmts))
             ).scalars()
         }
-        return pairs, maybe_live_ids
-
-    @staticmethod
-    def _resolve(
-        pairs: list[tuple[WorkRef, str]], maybe_live_ids: set[str], facts_by_id: Mapping[str, ChunkFacts]
-    ) -> dict[WorkRef, str]:
-        # A chunk outside `maybe_live_ids` is ephemeral or settled terminal, so its pairs drop.
-        live_pairs = [(pointer, chunk_id) for pointer, chunk_id in pairs if chunk_id in maybe_live_ids]
-        statuses = {chunk_id: facts.status() for chunk_id, facts in facts_by_id.items()}
-        return resolve_live_holders(live_pairs, statuses)
+        return [(pointer, chunk_id) for pointer, chunk_id in pairs if chunk_id in maybe_live_ids]
 
     def add_work_refs(
         self, chunk_id: str, pointers: list[WorkRef], *, at: datetime, transaction: LockedTransaction

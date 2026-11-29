@@ -28,22 +28,19 @@ def build_chunk_stores(
     store: ScopedConnections,
     clock: IClock,
 ) -> ChunkStores:
-    """All chunk-seam adapters over one connection seam and clock. ``facts`` is built
-    first since ``work_refs`` and ``escalations`` each hold it as their own read collaborator."""
-    facts = ChunkFactsStore(store, clock)
-    work_refs = ChunkWorkRefsStore(store, clock, facts=facts)
+    """All chunk-seam adapters over one connection seam and clock."""
     return ChunkStores(
-        facts=facts,
+        facts=ChunkFactsStore(store, clock),
         record=ChunkRecordStore(store, clock),
         lifecycle=ChunkLifecycleStore(store),
-        work_refs=work_refs,
+        work_refs=ChunkWorkRefsStore(store, clock),
         queue=ChunkQueueStore(store, clock),
         route=ChunkRouteStore(store, clock),
         movement=ChunkMovementStore(store, clock),
         artifacts=ChunkArtifactsStore(store, clock),
         questions=ChunkQuestionsStore(store, clock),
         decisions=ChunkDecisionsStore(store, clock),
-        escalations=ChunkEscalationsStore(store, clock, facts=facts),
+        escalations=ChunkEscalationsStore(store, clock),
         events=ChunkEventsStore(store, clock),
         usage=ChunkUsageStore(store, clock),
         delivery=ChunkDeliveryStore(store),

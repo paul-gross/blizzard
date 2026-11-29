@@ -13,6 +13,7 @@ from sqlalchemy import Engine, text
 from blizzard.foundation.artifacts import ArtifactKind
 from blizzard.foundation.clock import FixedClock
 from blizzard.hub.domain.artifact.model import StoredArtifact
+from blizzard.hub.domain.chunk.live_reads import OpenEscalationReads
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
 from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from tests.support.migrations.event_log import T0
@@ -26,6 +27,10 @@ from tests.support.scaffolding import (
     seed_chunk,
     seed_graph,
 )
+
+
+def _open_escalations(store: ChunkStores) -> OpenEscalationReads:
+    return OpenEscalationReads(escalations=store.escalations, facts=store.facts)
 
 
 def _at(seconds: int) -> datetime:
@@ -62,11 +67,11 @@ def test_list_open_escalations_query_count_is_independent_of_fleet_size(tmp_path
     small, small_engine = _fleet(tmp_path / "small", 3)
     large, large_engine = _fleet(tmp_path / "large", 9)
 
-    small_count = count_queries(small_engine, lambda: small.escalations.list_open_escalations())
-    large_count = count_queries(large_engine, lambda: large.escalations.list_open_escalations())
+    small_count = count_queries(small_engine, lambda: _open_escalations(small).list_open_escalations())
+    large_count = count_queries(large_engine, lambda: _open_escalations(large).list_open_escalations())
 
-    assert len(small.escalations.list_open_escalations()) == 3
-    assert len(large.escalations.list_open_escalations()) == 9
+    assert len(_open_escalations(small).list_open_escalations()) == 3
+    assert len(_open_escalations(large).list_open_escalations()) == 9
     assert small_count == large_count
 
 
@@ -132,5 +137,5 @@ def test_list_open_escalations_loads_the_status_families_only(tmp_path: Path) ->
             detail=None,
             transaction=unit,
         )
-    assert len(store.escalations.list_open_escalations()) == 1
-    assert count_queries(engine, lambda: store.escalations.list_open_escalations()) <= 22
+    assert len(_open_escalations(store).list_open_escalations()) == 1
+    assert count_queries(engine, lambda: _open_escalations(store).list_open_escalations()) <= 22

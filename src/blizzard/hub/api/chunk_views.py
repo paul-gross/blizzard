@@ -25,6 +25,7 @@ from blizzard.hub.domain.artifact.model import GitCommitArtifact, StoredArtifact
 from blizzard.hub.domain.chunk.delivery_read import DeliveryRead, DeliverySources
 from blizzard.hub.domain.chunk.dependencies import BlockedMarking, derive_blocked_prerequisites
 from blizzard.hub.domain.chunk.ingest import IngestConflict
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import (
     Chunk,
     ChunkFacts,
@@ -45,7 +46,6 @@ from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesR
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
 from blizzard.hub.domain.config.forges import IReadForgeRepository
 from blizzard.hub.domain.config.repositories import CommitOrigin, IReadRepositoryRecordRepository, resolve_origin_record
 from blizzard.hub.domain.delivery.declarations import delivery_declarations_for
@@ -188,7 +188,7 @@ class ChunkViewAssembler:
         self,
         facts: IReadChunkFactsRepository,
         route: IReadChunkRouteRepository,
-        work_refs: IReadChunkWorkRefsRepository,
+        holders: LiveHolderReads,
         artifacts: IReadChunkArtifactsRepository,
         decisions: IReadChunkDecisionsRepository,
         questions: IReadChunkQuestionsRepository,
@@ -209,7 +209,7 @@ class ChunkViewAssembler:
     ) -> None:
         self._facts = facts
         self._route = route
-        self._work_refs = work_refs
+        self._holders = holders
         self._artifacts = artifacts
         self._decisions = decisions
         self._questions = questions
@@ -295,7 +295,7 @@ class ChunkViewAssembler:
         )
         commit_links = self._commit_links.for_chunks(chunks)
         # A pointer the page renders can be held live by a chunk outside it; the store narrows to live candidates.
-        live_holders = self._work_refs.live_holders(p for chunk in chunks for p in chunk.work_refs)
+        live_holders = self._holders.live_holders(p for chunk in chunks for p in chunk.work_refs)
         # The page's routed runners' registered names — one batched read, narrowed to the page.
         runner_names = self._registry.names_for(
             route.runner_id for chunk in chunks if (route := routes.get(chunk.chunk_id)) is not None
@@ -373,7 +373,7 @@ class ChunkViewAssembler:
         return self._registry.names_for(runner_ids)
 
     def live_holders(self, work_refs: Sequence[WorkRef]) -> dict[WorkRef, str]:
-        return self._work_refs.live_holders(work_refs)
+        return self._holders.live_holders(work_refs)
 
     def source_bindings(self, source_keys: Iterable[str]) -> IWorkSourceBindings:
         return self._work_sources.bindings(source_keys)

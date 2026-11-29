@@ -1,5 +1,5 @@
-"""``ChunkWorkRefsStore.live_holders`` — ``find_live_holder``'s batched sibling
-(component tier).
+"""``LiveHolderReads.live_holders`` over ``ChunkWorkRefsStore.holder_candidates`` — ``find_live_holder``'s batched
+sibling (component tier).
 
 Proves a grouped holder, a terminal-status holder, and an unheld pointer each
 contribute no entry, not ``None``, and that batching stays correct across a lowered
@@ -15,6 +15,7 @@ from sqlalchemy import Engine
 
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.store import batching as batching_module
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import Chunk, WorkRef, decide_close_enqueue
 from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.store.internal.chunk_rows import record_grouped_row_conn
@@ -37,6 +38,10 @@ def _store(tmp_path: Path) -> tuple[ChunkStores, Engine]:
     with engine.begin() as conn:
         seed_graph(conn, "gr_1", at=_T0)
     return chunk_stores(engine, FixedClock(_T0)), engine
+
+
+def _holders(store: ChunkStores) -> LiveHolderReads:
+    return LiveHolderReads(work_refs=store.work_refs, facts=store.facts)
 
 
 def _mint(store: ChunkStores, chunk_id: str, *, work_refs: list[WorkRef]) -> None:
@@ -72,7 +77,7 @@ def test_live_holders_matches_find_live_holder_across_live_ephemeral_terminal_an
         )
 
     pointers = [live_ref, grouped_ref, terminal_ref, absent_ref]
-    result = store.work_refs.live_holders(pointers)
+    result = _holders(store).live_holders(pointers)
 
     assert result == {live_ref: "ch_live"}
 
@@ -98,14 +103,14 @@ def test_live_holders_prefers_a_live_holder_over_an_earlier_terminal_one(tmp_pat
     _mint(store, "ch_b_live", work_refs=[shared_ref])
     seed_promote(store, engine, "ch_b_live", at=_T0)
 
-    assert store.work_refs.find_live_holder(shared_ref) == "ch_b_live"
-    assert store.work_refs.live_holders([shared_ref]) == {shared_ref: "ch_b_live"}
+    assert _holders(store).find_live_holder(shared_ref) == "ch_b_live"
+    assert _holders(store).live_holders([shared_ref]) == {shared_ref: "ch_b_live"}
 
 
 def test_live_holders_of_no_pointers_is_empty(tmp_path: Path) -> None:
     store, _ = _store(tmp_path)
 
-    assert store.work_refs.live_holders([]) == {}
+    assert _holders(store).live_holders([]) == {}
 
 
 def test_live_holders_matches_find_live_holder_across_a_batch_boundary(
@@ -118,7 +123,7 @@ def test_live_holders_matches_find_live_holder_across_a_batch_boundary(
         _mint(store, f"ch_{i}", work_refs=[pointer])
         seed_promote(store, engine, f"ch_{i}", at=_T0)
 
-    result = store.work_refs.live_holders(pointers)
+    result = _holders(store).live_holders(pointers)
 
     assert result == {pointer: f"ch_{i}" for i, pointer in enumerate(pointers)}
 
@@ -138,7 +143,7 @@ def test_live_holders_batches_the_ephemeral_check_over_its_holders(
         record_grouped_row_conn(conn, "ch_4", grouped_into="ch_0", at=_T0)
     result: dict[WorkRef, str] = {}
 
-    bound = most_bound_per_statement(engine, lambda: result.update(store.work_refs.live_holders(pointers)), chunk_ids)
+    bound = most_bound_per_statement(engine, lambda: result.update(_holders(store).live_holders(pointers)), chunk_ids)
 
     assert bound == 2
     assert result == dict(zip(pointers[:4], chunk_ids[:4], strict=True))
@@ -155,6 +160,6 @@ def test_live_holders_groups_pointers_by_source_before_batching_refs(tmp_path: P
     _mint(store, "ch_b", work_refs=[ref_b])
     seed_promote(store, engine, "ch_b", at=_T0)
 
-    result = store.work_refs.live_holders([ref_a, ref_b])
+    result = _holders(store).live_holders([ref_a, ref_b])
 
     assert result == {ref_a: "ch_a", ref_b: "ch_b"}

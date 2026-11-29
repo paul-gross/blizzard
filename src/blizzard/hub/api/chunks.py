@@ -54,12 +54,12 @@ from blizzard.hub.domain.chunk.ingest import (
     IngestSourceNotLinked,
     ingest_work_refs,
 )
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, FleetSummary, WorkRef
 from blizzard.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository
 from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
 from blizzard.hub.domain.execution.decisions import NotEscalated, RequeueService
 from blizzard.hub.domain.execution.detach import DetachService, NotRouted
 from blizzard.hub.domain.graph.authoring import DefaultGraphRetired, DefaultGraphService
@@ -1042,7 +1042,7 @@ def delete_chunk(
 def get_work_items(
     chunk_id: str,
     records: Records,
-    work_refs: FromDishka[IReadChunkWorkRefsRepository],
+    work_refs: FromDishka[LiveHolderReads],
     sources: FromDishka[IWorkSourceRegistry],
     clock: FromDishka[IClock],
     runners: FromDishka[IReadRunnerRegistry],
@@ -1056,7 +1056,7 @@ def get_work_items(
 def chunk_work_items(
     chunk_id: str,
     records: IReadChunkRecordRepository,
-    work_refs: IReadChunkWorkRefsRepository,
+    work_refs: LiveHolderReads,
     sources: IWorkSourceRegistry,
     clock: IClock,
     runners: IReadRunnerRegistry,

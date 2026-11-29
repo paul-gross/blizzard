@@ -14,6 +14,7 @@ from sqlalchemy import Connection, Engine, insert
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.event_log import EventLogSeverity
+from blizzard.hub.domain.chunk.live_reads import OpenEscalationReads
 from blizzard.hub.domain.chunk.model import EscalationOpen, EventFeed, OperationalEvent, decide_close_enqueue
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
 from blizzard.hub.domain.chunk.ports.stores import ChunkStores
@@ -31,6 +32,10 @@ from tests.support.scaffolding import (
     seed_lease,
     stamp,
 )
+
+
+def _open_escalations(store: ChunkStores) -> OpenEscalationReads:
+    return OpenEscalationReads(escalations=store.escalations, facts=store.facts)
 
 
 def _at(seconds: int) -> datetime:
@@ -296,7 +301,7 @@ def test_list_open_escalations_applies_supersession_fleet_wide(tmp_path: Path) -
     ch_f_facts = store.facts.load_facts("ch_f")
     assert ch_f_facts is not None and ch_f_facts.status() is ChunkStatus.DONE
 
-    opens = store.escalations.list_open_escalations()
+    opens = _open_escalations(store).list_open_escalations()
     assert sorted(e.chunk_id for e in opens) == ["ch_a"]
     assert next(e.takeover_command for e in opens if e.chunk_id == "ch_a") == "cd a && resume"
 

@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import WorkItemAuthor, WorkRef
 from blizzard.hub.domain.config.work_sources import IReadWorkSourceRepository
 from blizzard.hub.domain.graph.authoring import DefaultGraphService
@@ -99,7 +100,7 @@ def test_an_unconfigured_source_and_a_failing_source_each_error_only_their_own_r
     good, bad, gone = _chunk(hub, "widget", "1"), _chunk(hub, "flaky", "9"), _chunk(hub, "widget", "2")
     # A pointer to a source nothing configures: seed it onto a chunk directly.
     hub_store = hub_store_connections(hub.engine)
-    refs = ChunkWorkRefsStore(hub_store, hub.clock, facts=ChunkFactsStore(hub_store, hub.clock))
+    refs = ChunkWorkRefsStore(hub_store, hub.clock)
     with chunk_unit(hub_store_connections(hub.engine), [gone]) as tx:
         refs.add_work_refs(gone, [WorkRef(source="retired", ref="5")], at=hub.clock.now(), transaction=tx)
 
@@ -130,7 +131,7 @@ def test_hub_authored_refs_cost_a_bounded_number_of_statements(tmp_path: Path) -
             PACKAGED_GRAPHS.default.doc, definition_yaml=packaged_default_yaml()
         )
         store = hub_store_connections(hub.engine)
-        refs = ChunkWorkRefsStore(store, hub.clock, facts=ChunkFactsStore(store, hub.clock))
+        refs = LiveHolderReads(work_refs=ChunkWorkRefsStore(store, hub.clock), facts=ChunkFactsStore(store, hub.clock))
         seed_runner(hub, "runner-x", name="r-x", register=False)
         ids: list[str] = []
         for i in range(count):

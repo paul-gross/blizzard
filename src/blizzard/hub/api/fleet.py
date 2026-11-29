@@ -56,6 +56,7 @@ from blizzard.hub.api.request_graphs import RequestGraphs
 from blizzard.hub.api.scopes import scope_view
 from blizzard.hub.config import HubConfig
 from blizzard.hub.delivery.flow_driver import StepWake
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import (
     Chunk,
     ChunkFacts,
@@ -68,7 +69,6 @@ from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
 from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository, RepositoryId
 from blizzard.hub.domain.delivery.flows import Flow, describe_standing
 from blizzard.hub.domain.delivery.ports.flows import IReadFlows
@@ -415,7 +415,7 @@ def get_chunk_statuses(
 def get_work_items(
     chunk_id: str,
     records: FromDishka[IReadChunkRecordRepository],
-    work_refs: FromDishka[IReadChunkWorkRefsRepository],
+    work_refs: FromDishka[LiveHolderReads],
     sources: FromDishka[IWorkSourceRegistry],
     clock: FromDishka[IClock],
     runners: FromDishka[IReadRunnerRegistry],

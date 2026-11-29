@@ -16,14 +16,13 @@ import pytest
 from blizzard.auth_core import Role
 from blizzard.foundation.hub_event_types import HubEventType
 from blizzard.foundation.work_items import WorkItemClosure
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import WorkRef
 from blizzard.hub.domain.chunk.ports.queue import IReadChunkQueueRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
 from blizzard.hub.domain.graph.authoring import DefaultGraphService
 from blizzard.hub.domain.graph.lifecycle import GraphLifecycleService
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 from blizzard.hub.graphs import packaged_default_yaml
-from blizzard.hub.store.internal.chunk_work_refs_store import ChunkWorkRefsStore
 from blizzard.hub.store.internal.work_item_store import WorkItemStore
 from blizzard.hub.tenancy import StoreScope
 from blizzard.hub.work_sources.source import IWorkSourceRegistry
@@ -149,7 +148,7 @@ def test_list_work_items_resolves_liveness_with_one_bulk_call_regardless_of_item
         hub.client.post("/api/work-sources/hub/items", json={"title": f"t{i}", "body": "b"}).json() for i in range(3)
     ]
 
-    work_refs = hub.process.tenants.resolve(StoreScope(default_tenant(hub.engine)), IReadChunkWorkRefsRepository)
+    work_refs = hub.process.tenants.resolve(StoreScope(default_tenant(hub.engine)), LiveHolderReads)
 
     with (
         patch.object(work_refs, "live_holders", wraps=work_refs.live_holders) as live_holders,
@@ -455,13 +454,13 @@ def test_a_withdrawal_lost_to_a_delivery_is_409_and_still_publishes_the_holder_d
     created = hub.client.post("/api/work-sources/hub/items", json={"title": "t", "body": "b"}).json()
     ref, chunk_id = created["ref"], created["chunk_id"]
     items = WorkItemStore(hub_store_connections(hub.engine))
-    real = ChunkWorkRefsStore.find_live_holder
+    real = LiveHolderReads.find_live_holder
 
-    def delivered_meanwhile(self: ChunkWorkRefsStore, pointer: WorkRef) -> str | None:
+    def delivered_meanwhile(self: LiveHolderReads, pointer: WorkRef) -> str | None:
         close_item(items, "hub", ref, closure=WorkItemClosure.DELIVERED, at=hub.clock.now())
         return real(self, pointer)
 
-    monkeypatch.setattr(ChunkWorkRefsStore, "find_live_holder", delivered_meanwhile)
+    monkeypatch.setattr(LiveHolderReads, "find_live_holder", delivered_meanwhile)
     since = hub.events.latest_id()
 
     refused = hub.client.delete(f"/api/work-sources/hub/items/{ref}")

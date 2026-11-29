@@ -49,11 +49,10 @@ from blizzard.hub.config_keys import HUB_REGISTRY
 from blizzard.hub.delivery.action_registry import SHIPPED_ACTIONS, HubActions
 from blizzard.hub.domain.cadence.sweep import TenantCadences
 from blizzard.hub.domain.chunk.event_log import EventLogService
-from blizzard.hub.domain.chunk.ports.escalations import IReadChunkEscalationsRepository
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads, OpenEscalationReads
 from blizzard.hub.domain.chunk.ports.events import IReadChunkEventsRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 from blizzard.hub.domain.chunk.ports.usage import IReadChunkUsageRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.changes import IReadConfigChanges
 from blizzard.hub.domain.config.credentials import IReadCredentialRepository
@@ -327,7 +326,7 @@ def test_every_routes_container_dependencies_resolve_at_the_lifetime_it_runs_in(
         ("GET /api/work-sources", IWorkSourceRegistry),
         ("POST /api/work-sources/{source}/items", DefaultGraphService),
         ("DELETE /api/work-sources/{source}/items/{ref}", ChunkFrameLoader),
-        ("GET /api/work-sources/{source}/items", IReadChunkWorkRefsRepository),
+        ("GET /api/work-sources/{source}/items", LiveHolderReads),
         ("POST /api/projects", ProjectAuthoring),
         ("GET /api/projects", IReadProjectRepository),
         ("GET /api/runners", FleetService),
@@ -376,7 +375,7 @@ def test_every_routes_container_dependencies_resolve_at_the_lifetime_it_runs_in(
         ("GET /api/events/stream", EventBroker),
         ("GET /api/events/stream", IReadRunnerRegistry),
         ("GET /api/events", IReadChunkEventsRepository),
-        ("GET /api/events", IReadChunkEscalationsRepository),
+        ("GET /api/events", OpenEscalationReads),
         ("GET /api/activity", IClock),
         ("GET /api/chunks/{chunk_id}/transcripts", IReadTranscriptSegments),
         ("GET /api/env-timeline", EnvTimelineReading),

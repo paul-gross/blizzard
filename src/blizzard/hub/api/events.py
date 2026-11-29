@@ -31,8 +31,8 @@ from blizzard.hub.api.auth_session import PresentedSession, RequestTenant, requi
 from blizzard.hub.api.project_params import QueryProject
 from blizzard.hub.api.resolution import shutdown_event
 from blizzard.hub.auth.models import ResolvedIdentity
+from blizzard.hub.domain.chunk.live_reads import OpenEscalationReads
 from blizzard.hub.domain.chunk.model import ActivityEntry, ActivityFeed, EventFeed, OperationalEvent
-from blizzard.hub.domain.chunk.ports.escalations import IReadChunkEscalationsRepository
 from blizzard.hub.domain.chunk.ports.events import FeedLens, IReadChunkEventsRepository
 from blizzard.hub.domain.kernel.pagination import DEFAULT_LIMIT
 from blizzard.hub.domain.projects.model import ProjectId
@@ -149,7 +149,7 @@ class Events:
 @inject_sync
 def list_events(
     events_reads: FromDishka[IReadChunkEventsRepository],
-    open_escalations: FromDishka[IReadChunkEscalationsRepository],
+    open_escalations: FromDishka[OpenEscalationReads],
     registry: FromDishka[IReadRunnerRegistry],
     severity: Annotated[EventLogSeverity | None, Query()] = None,
     runner_id: Annotated[str | None, Query()] = None,

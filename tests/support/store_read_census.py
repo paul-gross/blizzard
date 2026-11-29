@@ -2935,9 +2935,9 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadChunkDependenciesRepository, "standing_edges_for_dependents"): lambda w: (
         w.read.dependencies.standing_edges_for_dependents([w.chunk_dependency_dependent])
     ),
-    (IReadChunkEscalationsRepository, "list_open_escalations"): lambda w: (
-        w.read.escalations.list_open_escalations(),
-        w.read.escalations.list_open_escalations(project=w.project_id),
+    (IReadChunkEscalationsRepository, "escalation_candidates"): lambda w: (
+        w.read.escalations.escalation_candidates(),
+        w.read.escalations.escalation_candidates(project=w.project_id),
     ),
     (IReadChunkEventsRepository, "list_events"): lambda w: (
         w.read.events.list_events(),
@@ -3073,13 +3073,10 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
         w.read.usage.usage_total_since(_HUB_BASE),
         w.read.usage.usage_total_since(_HUB_BASE, project=w.project_id),
     ),
-    (IReadChunkWorkRefsRepository, "find_live_holder"): lambda w: w.read.work_refs.find_live_holder(
-        WorkRef(source="default", ref="1001")
-    ),
-    (IReadChunkWorkRefsRepository, "live_holders"): lambda w: w.read.work_refs.live_holders(
+    (IReadChunkWorkRefsRepository, "holder_candidates"): lambda w: w.read.work_refs.holder_candidates(
         [WorkRef(source="default", ref="1001"), WorkRef(source="default", ref="1002")]
     ),
-    (IReadChunkWorkRefsRepository, "live_work_refs"): lambda w: w.read.work_refs.live_work_refs(),
+    (IReadChunkWorkRefsRepository, "held_work_refs"): lambda w: w.read.work_refs.held_work_refs(),
     (IReadChunkWorkRefsRepository, "live_work_refs_signature"): lambda w: w.read.work_refs.live_work_refs_signature(),
     (IReadAnnotatedSources, "annotated_sources"): lambda w: w.annotated_sources.annotated_sources(),
     (IReadFindingRepository, "get"): lambda w: w.hub.default_adapter(IReadFindingRepository).get(w.finding_1),
