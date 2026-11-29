@@ -723,6 +723,38 @@ def test_naming_the_other_tenants_record_answers_as_a_never_minted_one_and_chang
     assert _reads(owner) == before
 
 
+@pytest.mark.parametrize(("path", "moving"), [("/api/queue", "garden_chunk_id"), ("/api/backlog", "spare_chunk_id")])
+@pytest.mark.parametrize(
+    "placement",
+    [
+        {"kind": "after", "anchor_chunk_id": "{garden_chunk_id}"},
+        {"kind": "before", "anchor_chunk_id": "{spare_chunk_id}"},
+        {"kind": "between", "after_chunk_id": "{garden_chunk_id}", "before_chunk_id": "{spare_chunk_id}"},
+        {"kind": "gap", "after_chunk_id": "{spare_chunk_id}", "before_chunk_id": None},
+        {"kind": "gap", "after_chunk_id": None, "before_chunk_id": "{garden_chunk_id}"},
+    ],
+    ids=["after", "before", "between", "gap-after", "gap-before"],
+)
+def test_the_other_tenants_chunk_as_a_placement_anchor_answers_as_a_never_minted_one_and_moves_nothing(
+    two: Two, path: str, moving: str, placement: dict[str, object]
+) -> None:
+    owner, sender, ghost = two.first, two.second, _ghost_of(two.first)
+    before_owner, before_sender = _reads(owner), sender.client.get(path).text
+
+    def place(anchors: _Tenant) -> httpx2.Response:
+        body = {"chunk_id": sender.ids[moving], "placement": _fill(placement, anchors, {})}
+        return sender.client.post(f"{path}/placement", json=body)
+
+    foreign, unknown = place(owner), place(ghost)
+
+    assert foreign.status_code == 409, foreign.text
+    assert foreign.json()["type"] == "urn:blizzard:problem:not-in-list"
+    assert foreign.text == _unghosted(unknown.text, ghost, owner)
+    assert sender.ids[moving] not in foreign.json()["detail"], "the moving chunk itself was not in the list"
+    assert sender.client.get(path).text == before_sender
+    assert _reads(owner) == before_owner
+
+
 def _blind(owner: _Tenant, method: str, path: str, probe: _Probe) -> str:
     """What ``owner`` answers naming its own records, when that is what it answers naming records never minted;
     ``""`` when the two differ."""

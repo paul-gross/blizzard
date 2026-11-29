@@ -610,6 +610,9 @@ def test_a_placement_onto_its_own_anchor_is_422(tmp_path: Path, path: str, membe
     assert resp.status_code == 422, resp.text
     assert resp.json()["type"] == "urn:blizzard:problem:self-anchored-move"
     assert resp.json()["status"] == 422
+    after = _place(hub, path, a, {"kind": "after", "anchor_chunk_id": a})
+    assert after.status_code == 422, after.text
+    assert after.json()["detail"] == "a placement anchor must not equal chunk_id"
 
 
 @pytest.mark.parametrize(("path", "member", "_other"), _LISTS)

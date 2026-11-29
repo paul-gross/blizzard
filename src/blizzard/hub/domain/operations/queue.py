@@ -677,13 +677,11 @@ class QueueRanking:
         statuses: Mapping[str, ChunkStatus],
     ) -> Landing:
         """The :class:`Landing` of ``moving`` within ``list_`` by ``intent``, decided over ``members`` (the whole
-        list, ``moving`` among them) with ``moving`` set aside. Refuses, in order: ``moving`` as its own anchor
-        (:class:`SelfAnchoredMove`); one chunk as both bounds (:class:`EqualPlacementBounds`); ``moving`` or an
-        anchor outside the list (:class:`NotInList`); bounds ranked the wrong way round
-        (:class:`PlacementBoundsReversed`); gap edges that are not neighbours (:class:`PlacementGapNotAdjacent`).
-        Bounds on equal positions, or a spent stretch, renumber the list first; every other member keeps its order."""
+        list, ``moving`` among them) with ``moving`` set aside. Refuses, in order: a self anchor, equal bounds,
+        ``moving`` or an anchor outside the list, reversed bounds, then gap edges that are not neighbours. Bounds on
+        equal positions, or a spent stretch, renumber the list first; every other member keeps its order."""
         if any(anchor.chunk_id == moving.chunk_id for anchor in intent.anchors()):
-            raise SelfAnchoredMove() if isinstance(intent, PlaceAfter) else SelfAnchoredMove("a placement anchor")
+            raise SelfAnchoredMove("a placement anchor")
         if isinstance(intent, PlaceBetween | PlaceInGap):
             ids = [anchor.chunk_id for anchor in intent.anchors()]
             if len(ids) == 2 and ids[0] == ids[1]:
@@ -872,11 +870,6 @@ class QueueService:
         _log.info("queue order replaced", list=list_.value, chunk_ids=[c.chunk_id for c in ordered])
         return RankedOrder(ordered, statuses)
 
-    def reposition(self, list_: QueueList, chunk: Chunk, after: Chunk | None) -> RankedOrder:
-        """Single-chunk move within ``list_`` right after ``after`` (the top when ``after is None``) —
-        :meth:`place` with :class:`PlaceAfter` or :class:`PlaceFront`."""
-        return self.place(list_, chunk, PlaceAfter(after) if after is not None else PlaceFront())
-
     def place(self, list_: QueueList, chunk: Chunk, intent: PlacementIntent) -> RankedOrder:
         """Single-chunk fractional move within ``list_`` by ``intent``: stamp ``chunk`` one new explicit position
         without restamping any other chunk unless the stretch is spent, and return the order that leaves with the
@@ -913,7 +906,7 @@ class QueueService:
     def _candidates(
         self, list_: QueueList, *, statuses: Mapping[str, ChunkStatus], transaction: Transaction | None = None
     ) -> list[Chunk]:
-        """``list_``'s repository read — the one place :meth:`ordered`/:meth:`reposition`
+        """``list_``'s repository read — the one place :meth:`ordered`/:meth:`place`
         pick which of the two independently-ranked lists (``bzh:ranking-is-per-list``)
         they read candidates from."""
         if list_ is QueueList.READY:

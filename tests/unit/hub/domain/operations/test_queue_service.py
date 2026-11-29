@@ -1,7 +1,7 @@
 """QueueService (unit tier) — the ready-queue/backlog sort key, facts only
 (``bzh:ranking-is-per-list``).
 
-:meth:`QueueService.ordered` and :meth:`reposition` share one sort key across both lists
+:meth:`QueueService.ordered` and :meth:`place` share one sort key across both lists
 — proven by driving each through :data:`QueueList.READY` and :data:`.NOT_READY` alike,
 against a fake chunk repository (``bzh:repository-split``), zero store."""
 
@@ -30,7 +30,9 @@ from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository, Q
 from blizzard.hub.domain.kernel.locks import HubLock, LockKey
 from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
 from blizzard.hub.domain.operations.queue import (
+    PlaceAfter,
     PlaceBetween,
+    PlaceFront,
     PlaceInGap,
     PlacementGapNotAdjacent,
     QueueRanking,
@@ -85,8 +87,8 @@ def test_ordering_by_effective_position_places_a_late_promoted_old_mint_chunk_la
     assert [c.chunk_id for c in ordered] == ["chk_b", "chk_a"]
 
 
-# --- QueueService.ordered/reposition — the shared implementation path over either list
-# ------------------------------------------------------------------------------------
+# --- QueueService.ordered/place — the shared implementation path over either list
+# -------------------------------------------------------------------------------
 
 
 @dataclass
@@ -205,47 +207,47 @@ def test_page_reconstitutes_only_the_paged_members_of_its_own_list(list_: QueueL
     assert repo.reconstituted == [["chk_b", "chk_c"]]
 
 
-def test_reposition_between_two_neighbours_lands_on_their_midpoint() -> None:
+def test_place_between_two_neighbours_lands_on_their_midpoint() -> None:
     a, b, c, m = _chunk("chk_a"), _chunk("chk_b"), _chunk("chk_c"), _chunk("chk_m")
     repo = _FakeChunkRepo(ready=[a, b, c, m], positions={"chk_a": 0.0, "chk_b": 1.0, "chk_c": 2.0, "chk_m": 5.0})
     service = _service(repo)
 
-    service.reposition(QueueList.READY, m, after=a)
+    service.place(QueueList.READY, m, PlaceAfter(a))
 
     assert repo.stamped[-1] == ("chk_m", 0.5, _T0)
 
 
-def test_reposition_to_the_top_lands_below_the_current_lowest() -> None:
+def test_place_to_the_top_lands_below_the_current_lowest() -> None:
     a, b, m = _chunk("chk_a"), _chunk("chk_b"), _chunk("chk_m")
     repo = _FakeChunkRepo(ready=[a, b, m], positions={"chk_a": 1.0, "chk_b": 2.0, "chk_m": 5.0})
     service = _service(repo)
 
-    service.reposition(QueueList.READY, m, after=None)
+    service.place(QueueList.READY, m, PlaceFront())
 
     assert repo.stamped[-1] == ("chk_m", 0.0, _T0)
 
 
-def test_reposition_to_the_top_of_an_otherwise_empty_ready_set_is_zero() -> None:
+def test_place_to_the_top_of_an_otherwise_empty_ready_set_is_zero() -> None:
     m = _chunk("chk_m")
     repo = _FakeChunkRepo(ready=[m], positions={"chk_m": 5.0})
     service = _service(repo)
 
-    service.reposition(QueueList.READY, m, after=None)
+    service.place(QueueList.READY, m, PlaceFront())
 
     assert repo.stamped[-1] == ("chk_m", 0.0, _T0)
 
 
-def test_reposition_after_the_last_chunk_lands_one_past_it() -> None:
+def test_place_after_the_last_chunk_lands_one_past_it() -> None:
     a, b, m = _chunk("chk_a"), _chunk("chk_b"), _chunk("chk_m")
     repo = _FakeChunkRepo(ready=[a, b, m], positions={"chk_a": 0.0, "chk_b": 1.0, "chk_m": 5.0})
     service = _service(repo)
 
-    service.reposition(QueueList.READY, m, after=b)
+    service.place(QueueList.READY, m, PlaceAfter(b))
 
     assert repo.stamped[-1] == ("chk_m", 2.0, _T0)
 
 
-def test_reposition_between_adjacent_doubles_renormalizes_then_succeeds() -> None:
+def test_place_between_adjacent_doubles_renormalizes_then_succeeds() -> None:
     # a and b sit on adjacent representable doubles — no float is strictly between them,
     # so a plain midpoint would collide with one neighbour rather than landing between.
     a_pos = 1.0
@@ -256,18 +258,18 @@ def test_reposition_between_adjacent_doubles_renormalizes_then_succeeds() -> Non
     repo = _FakeChunkRepo(ready=[a, b, m], positions={"chk_a": a_pos, "chk_b": b_pos, "chk_m": 5.0})
     service = _service(repo)
 
-    service.reposition(QueueList.READY, m, after=a)
+    service.place(QueueList.READY, m, PlaceAfter(a))
 
     # Renormalize restamped a/b (and m, inserted between them) with dense ascending
     # floats; the final write lands strictly between the freshly-spread neighbours.
     assert repo.positions["chk_a"] < repo.positions["chk_m"] < repo.positions["chk_b"]
 
 
-def test_reposition_locks_both_chunks_and_the_list_ranking_and_returns_the_order_it_leaves() -> None:
+def test_place_locks_both_chunks_and_the_list_ranking_and_returns_the_order_it_leaves() -> None:
     a, b, c, m = _chunk("chk_a"), _chunk("chk_b"), _chunk("chk_c"), _chunk("chk_m")
     repo = _FakeChunkRepo(ready=[a, b, c, m], positions={"chk_a": 0.0, "chk_b": 1.0, "chk_c": 2.0, "chk_m": 3.0})
 
-    ranked = _service(repo).reposition(QueueList.READY, m, after=a)
+    ranked = _service(repo).place(QueueList.READY, m, PlaceAfter(a))
 
     assert repo.locks == [(["chk_a", "chk_m"], [READY_RANKING_LOCK])]
     assert [chunk.chunk_id for chunk in ranked.ordered] == ["chk_a", "chk_m", "chk_b", "chk_c"]
@@ -287,17 +289,17 @@ def test_reorder_names_its_chunks_first_then_the_rest_in_current_order_in_one_lo
 # --- Same shared path, driven over the backlog (``bzh:ranking-is-per-list``) -------
 
 
-def test_reposition_between_two_backlog_neighbours_lands_on_their_midpoint() -> None:
+def test_place_between_two_backlog_neighbours_lands_on_their_midpoint() -> None:
     a, b, c, m = _chunk("chk_a"), _chunk("chk_b"), _chunk("chk_c"), _chunk("chk_m")
     repo = _FakeChunkRepo(not_ready=[a, b, c, m], positions={"chk_a": 0.0, "chk_b": 1.0, "chk_c": 2.0, "chk_m": 5.0})
     service = _service(repo)
 
-    service.reposition(QueueList.NOT_READY, m, after=a)
+    service.place(QueueList.NOT_READY, m, PlaceAfter(a))
 
     assert repo.stamped[-1] == ("chk_m", 0.5, _T0)
 
 
-def test_reposition_between_adjacent_backlog_doubles_renormalizes_then_succeeds() -> None:
+def test_place_between_adjacent_backlog_doubles_renormalizes_then_succeeds() -> None:
     a_pos = 1.0
     b_pos = math.nextafter(a_pos, math.inf)
     assert math.nextafter(a_pos, b_pos) >= b_pos  # the exhaustion condition this guards
@@ -306,7 +308,7 @@ def test_reposition_between_adjacent_backlog_doubles_renormalizes_then_succeeds(
     repo = _FakeChunkRepo(not_ready=[a, b, m], positions={"chk_a": a_pos, "chk_b": b_pos, "chk_m": 5.0})
     service = _service(repo)
 
-    service.reposition(QueueList.NOT_READY, m, after=a)
+    service.place(QueueList.NOT_READY, m, PlaceAfter(a))
 
     assert repo.positions["chk_a"] < repo.positions["chk_m"] < repo.positions["chk_b"]
 

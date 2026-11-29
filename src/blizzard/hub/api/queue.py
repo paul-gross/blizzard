@@ -162,6 +162,10 @@ def _resolved_placement(
             )
 
 
+_POSITION_SELF_ANCHOR = "after_chunk_id must not equal chunk_id"
+"""The self-anchor refusal a ``/position`` body reads, naming the one anchor field it has."""
+
+
 def _legacy_form(after_chunk_id: str | None) -> PlacementForm:
     """The form a ``/position`` body names: right after ``after_chunk_id``, the top when it is ``None``."""
     if after_chunk_id is None:
@@ -196,6 +200,7 @@ def _place(
     queue: QueueService,
     records: IReadChunkRecordRepository,
     events: EventBroker,
+    self_anchor_detail: str | None = None,
 ) -> RankedOrder:
     """Place one chunk within ``list_`` by ``form`` — the body every ``/position`` and ``/placement`` route shares,
     differing only in which list it ranks (``bzh:ranking-is-per-list``) — and return the order the move leaves with
@@ -204,7 +209,8 @@ def _place(
         chunk, intent = _resolved_placement(list_, chunk_id, form, records)
         ranked = queue.place(list_, chunk, intent)
     except SelfAnchoredMove as exc:
-        raise ProblemHTTPException(partial(problems_chunks.self_anchored_move_problem, str(exc))) from exc
+        detail = str(exc) if self_anchor_detail is None else self_anchor_detail
+        raise ProblemHTTPException(partial(problems_chunks.self_anchored_move_problem, detail)) from exc
     except EqualPlacementBounds as exc:
         raise ProblemHTTPException(partial(problems_chunks.equal_placement_bounds_problem, str(exc))) from exc
     except NotInList as exc:
@@ -664,7 +670,15 @@ def reposition_queue(
     Resolves both ids against the current ready set: ``409`` names either one if it is
     not ready, ``422`` rejects a self-anchor. ``after_chunk_id=null`` moves the chunk to
     the top of the queue."""
-    ranked = _place(QueueList.READY, request.chunk_id, _legacy_form(request.after_chunk_id), order, records, events)
+    ranked = _place(
+        QueueList.READY,
+        request.chunk_id,
+        _legacy_form(request.after_chunk_id),
+        order,
+        records,
+        events,
+        _POSITION_SELF_ANCHOR,
+    )
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
     return queues.ready_ranked(ranked.ordered, ranked.statuses).view
@@ -771,7 +785,15 @@ def reposition_backlog(
     Resolves both ids against the current ``not_ready`` set: ``409`` names either one if
     it is not ``not_ready``, ``422`` rejects a self-anchor. ``after_chunk_id=null`` moves
     the chunk to the top of the backlog."""
-    ranked = _place(QueueList.NOT_READY, request.chunk_id, _legacy_form(request.after_chunk_id), order, records, events)
+    ranked = _place(
+        QueueList.NOT_READY,
+        request.chunk_id,
+        _legacy_form(request.after_chunk_id),
+        order,
+        records,
+        events,
+        _POSITION_SELF_ANCHOR,
+    )
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
     return queues.backlog_ranked(ranked.ordered, ranked.statuses).view

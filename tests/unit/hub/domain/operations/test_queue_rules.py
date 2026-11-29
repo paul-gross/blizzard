@@ -379,8 +379,8 @@ def test_a_self_anchor_is_refused_before_membership(list_: QueueList, intent: Pl
         _ranked().place(list_, [], _M, intent, _STATUSES)
 
 
-def test_a_self_anchor_after_reads_as_the_after_anchor() -> None:
-    with pytest.raises(SelfAnchoredMove, match=r"^after_chunk_id must not equal chunk_id$"):
+def test_a_self_anchor_reads_as_a_placement_anchor() -> None:
+    with pytest.raises(SelfAnchoredMove, match=r"^a placement anchor must not equal chunk_id$"):
         _ranked().place(QueueList.READY, [], _M, PlaceAfter(_M), _STATUSES)
 
 
