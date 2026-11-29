@@ -150,22 +150,18 @@ class ChunkTargets:
         """Each chunk's effective targets, read without writing, in a bounded number of reads."""
         if not chunks:
             return {}
-        return self.effective_over(chunks, self.live_for(chunk.project_id for chunk in chunks))
-
-    def effective_over(
-        self, chunks: Sequence[TargetChunk], live: Mapping[ProjectId, Targets]
-    ) -> dict[str, dict[RepositoryId, BranchTarget]]:
-        """:meth:`effective_for` over ``live`` targets the caller already read for the chunks' projects — a caller
-        that read their links and records for itself reads only the captured targets here."""
-        if not chunks:
-            return {}
-        captured = self._targets.captured_for([chunk.chunk_id for chunk in chunks])
+        live = self.live_for(chunk.project_id for chunk in chunks)
+        captured = self.captured_for([chunk.chunk_id for chunk in chunks])
         return {
             chunk.chunk_id: effective_targets(
                 captured.get(chunk.chunk_id, {}), live.get(chunk.project_id, {}) if chunk.project_id else {}
             )
             for chunk in chunks
         }
+
+    def captured_for(self, chunk_ids: Sequence[str]) -> dict[str, dict[RepositoryId, BranchTarget]]:
+        """Each chunk's captured targets by repository id; a chunk that captured none is dropped."""
+        return self._targets.captured_for(chunk_ids)
 
     def effective(
         self, chunk: TargetChunk, *, transaction: Transaction | None = None

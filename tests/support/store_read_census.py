@@ -199,6 +199,7 @@ from blizzard.hub.domain.projects.authoring import ProjectAuthoring
 from blizzard.hub.domain.projects.links import IReadProjectLinks
 from blizzard.hub.domain.projects.model import IReadProjectRepository, ProjectEdit, ProjectId, ProjectSlug
 from blizzard.hub.domain.projects.order import IReadProjectPositions
+from blizzard.hub.domain.projects.repo_config import ProjectRepoConfigs
 from blizzard.hub.domain.projects.targets import IReadChunkTargets
 from blizzard.hub.domain.runners.enrollment import RunnerEnrollmentService
 from blizzard.hub.domain.runners.host import IReadHostRegistry
@@ -3409,7 +3410,12 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     ).get_by_former_slug(ProjectSlug.parse("default")),
     (IReadProjectRepository, "resolve"): lambda w: w.hub.default_adapter(IReadProjectRepository).resolve("default"),
     (IReadLandedCommitLinks, "for_chunks"): lambda w: w.hub.default_adapter(IReadLandedCommitLinks).for_chunks(
-        [chunk for chunk in [w.hub.default_adapter(IReadChunkRecordRepository).get(w.flow_chunk)] if chunk is not None]
+        chunks := [
+            chunk
+            for chunk in [w.hub.default_adapter(IReadChunkRecordRepository).get(w.flow_chunk)]
+            if chunk is not None
+        ],
+        w.hub.default_adapter(ProjectRepoConfigs).resolve((chunk.project_id for chunk in chunks), with_forges=True),
     ),
     (IReadProjectLinks, "source_link"): lambda w: w.hub.default_adapter(IReadProjectLinks).source_link(
         w.project_id, w.work_source_id

@@ -31,6 +31,7 @@ from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
 from blizzard.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
+from blizzard.hub.domain.projects.repo_config import ProjectRepoConfigs
 from blizzard.hub.domain.work_items.closure import (
     CloseDrainSweep,
     CloseDrainTally,
@@ -278,6 +279,7 @@ def test_sweep_against_a_real_store_defers_a_turned_away_close_to_its_resume_at(
             work_sources=WorkSourceRegistry({}, closers={"default": closer}),
             clock=hub.clock,
             commit_links=hub.default_adapter(IReadLandedCommitLinks),
+            repo_configs=hub.default_adapter(ProjectRepoConfigs),
         ),
         hub.clock,
     )
@@ -321,6 +323,7 @@ def test_sweep_against_a_real_store_is_idempotent_on_a_second_pass(tmp_path: Pat
             work_sources=registry,
             clock=hub.clock,
             commit_links=hub.default_adapter(IReadLandedCommitLinks),
+            repo_configs=hub.default_adapter(ProjectRepoConfigs),
         ),
         hub.clock,
     )
@@ -356,6 +359,7 @@ def test_sweep_retries_a_failed_intent_on_the_next_pass_until_it_converges(tmp_p
             work_sources=registry,
             clock=hub.clock,
             commit_links=hub.default_adapter(IReadLandedCommitLinks),
+            repo_configs=hub.default_adapter(ProjectRepoConfigs),
         ),
         hub.clock,
     )
@@ -393,6 +397,7 @@ def test_sweep_over_a_repeated_failure_publishes_one_event_logged_frame(tmp_path
             work_sources=registry,
             clock=hub.clock,
             commit_links=hub.default_adapter(IReadLandedCommitLinks),
+            repo_configs=hub.default_adapter(ProjectRepoConfigs),
         ),
         hub.clock,
     )
@@ -430,6 +435,7 @@ def test_sweep_over_an_intent_whose_source_has_no_closer_retires_it(tmp_path: Pa
             work_sources=registry,
             clock=hub.clock,
             commit_links=hub.default_adapter(IReadLandedCommitLinks),
+            repo_configs=hub.default_adapter(ProjectRepoConfigs),
         ),
         hub.clock,
     )
@@ -461,6 +467,7 @@ def test_mixed_legacy_intents_close_and_skip_once(tmp_path: Path) -> None:
             work_sources=WorkSourceRegistry({}, closers={"default": closer}),
             clock=hub.clock,
             commit_links=hub.default_adapter(IReadLandedCommitLinks),
+            repo_configs=hub.default_adapter(ProjectRepoConfigs),
         ),
         hub.clock,
     )
@@ -584,6 +591,7 @@ def test_a_drain_pass_s_registry_statements_are_flat_across_due_intents(tmp_path
             work_sources=registry,
             clock=hub.clock,
             commit_links=hub.default_adapter(IReadLandedCommitLinks),
+            repo_configs=hub.default_adapter(ProjectRepoConfigs),
         )
         due = delivery.pending_close_intents()
         assert len(due) == 2 * n

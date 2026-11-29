@@ -16,6 +16,7 @@ from blizzard.hub.domain.projects.color import ColorPick
 from blizzard.hub.domain.projects.links import IReadProjectLinks, IWriteProjectLinks
 from blizzard.hub.domain.projects.model import IReadProjectRepository, IWriteProjectRepository
 from blizzard.hub.domain.projects.order import IReadProjectPositions, IWriteProjectPositions
+from blizzard.hub.domain.projects.repo_config import ProjectRepoConfigs
 from blizzard.hub.domain.projects.targets import (
     ChunkTargetCapture,
     ChunkTargets,
@@ -53,6 +54,7 @@ def register(
     registry.service(ProjectAuthoring, lifetime=Lifetime.TENANT)
     registry.service(BulkProjectResolver, lifetime=Lifetime.TENANT)
     registry.service(ChunkTargets, lifetime=Lifetime.TENANT)
+    registry.service(ProjectRepoConfigs, lifetime=Lifetime.TENANT)
     registry.service(ChunkTargetCapture, lifetime=Lifetime.TENANT)
 
 
@@ -70,6 +72,7 @@ _TENANT_KEYS: tuple[type[Any], ...] = (
     ProjectAuthoring,
     BulkProjectResolver,
     ChunkTargets,
+    ProjectRepoConfigs,
     ChunkTargetCapture,
 )
 

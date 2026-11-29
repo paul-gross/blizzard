@@ -31,6 +31,11 @@ from blizzard.hub.domain.chunk.ports.commit_links import CommitLink, IReadLanded
 from blizzard.hub.domain.chunk.ports.delivery import IWriteChunkDeliveryRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.pr_markers import PrMarker
+from blizzard.hub.domain.config.forges import IReadForgeRepository
+from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository
+from blizzard.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
+from blizzard.hub.domain.projects.model import ProjectId
+from blizzard.hub.domain.projects.repo_config import ProjectRepoConfig, ProjectRepoConfigs
 from blizzard.hub.domain.work_items.closure import (
     CLOSE_DRAIN_BACKOFF_BASE_SECONDS,
     CLOSE_DRAIN_PASS_LIMIT,
@@ -173,7 +178,7 @@ class _FakeCloseChunks:
 
 
 class _NoCommitLinks:
-    def for_chunks(self, chunks: Sequence[Chunk]) -> dict[str, CommitLink]:
+    def for_chunks(self, chunks: Sequence[Chunk], config: ProjectRepoConfig) -> dict[str, CommitLink]:
         return {chunk.chunk_id: no_commit_link for chunk in chunks}
 
 
@@ -184,9 +189,24 @@ class _ForgeCommitLinks:
     origin: str
     reads: list[list[str]]
 
-    def for_chunks(self, chunks: Sequence[Chunk]) -> dict[str, CommitLink]:
+    def for_chunks(self, chunks: Sequence[Chunk], config: ProjectRepoConfig) -> dict[str, CommitLink]:
         self.reads.append([chunk.chunk_id for chunk in chunks])
         return {chunk.chunk_id: lambda repo, sha: f"{self.origin}/{repo}/commit/{sha}" for chunk in chunks}
+
+
+class _NoProjectLinks:
+    """A tenant whose projects link no repository: the config resolves empty, reading no record or forge."""
+
+    def repositories_of_projects(self, project_ids: Sequence[ProjectId]) -> dict[ProjectId, list[RepositoryLink]]:
+        return {}
+
+
+def _repo_configs() -> ProjectRepoConfigs:
+    return ProjectRepoConfigs(
+        links=cast(IReadProjectLinks, _NoProjectLinks()),
+        records=cast(IReadRepositoryRecordRepository, None),
+        forges=cast(IReadForgeRepository, None),
+    )
 
 
 def _as_delivery(chunks: _FakeCloseChunks) -> IWriteChunkDeliveryRepository:
@@ -217,6 +237,7 @@ def _drainer(
             work_sources=registry,
             clock=clock,
             commit_links=commit_links or _NoCommitLinks(),
+            repo_configs=_repo_configs(),
             public_url=public_url,
         ),
         clock,

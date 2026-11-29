@@ -46,9 +46,8 @@ from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesR
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.config.forges import IReadForgeRepository
-from blizzard.hub.domain.config.repositories import CommitOrigin, IReadRepositoryRecordRepository, resolve_origin_record
-from blizzard.hub.domain.delivery.declarations import delivery_declarations_for
+from blizzard.hub.domain.config.repositories import CommitOrigin, RepositoryId, resolve_origin_record
+from blizzard.hub.domain.delivery.declarations import declaring_chunks, delivery_declarations_for
 from blizzard.hub.domain.delivery.flows import (
     FlowFact,
     PollPolicy,
@@ -62,9 +61,9 @@ from blizzard.hub.domain.graph.progress import NodeVisit, node_progress
 from blizzard.hub.domain.operations.complete import is_completion_replay
 from blizzard.hub.domain.operations.edit import is_graph_editable
 from blizzard.hub.domain.operations.promote import is_promotable
-from blizzard.hub.domain.projects.links import IReadProjectLinks
 from blizzard.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId
-from blizzard.hub.domain.projects.targets import ChunkTargets, TargetChunk, with_records
+from blizzard.hub.domain.projects.repo_config import ProjectRepoConfig, ProjectRepoConfigs, chunk_repository_targets
+from blizzard.hub.domain.projects.targets import BranchTarget, ChunkTargets, TargetChunk, Targets
 from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
 from blizzard.hub.domain.runners.route import Route
 from blizzard.hub.domain.urgency.model import Urgency, UrgencyId
@@ -196,9 +195,7 @@ class ChunkViewAssembler:
         graphs: IReadGraphRepository,
         urgency_reading: UrgencyReading,
         projects: IReadProjectRepository,
-        project_links: IReadProjectLinks,
-        repository_records: IReadRepositoryRecordRepository,
-        forge_records: IReadForgeRepository,
+        repo_configs: ProjectRepoConfigs,
         chunk_targets: ChunkTargets,
         commit_links: IReadLandedCommitLinks,
         registry: IReadRunnerRegistry,
@@ -217,9 +214,7 @@ class ChunkViewAssembler:
         self._graphs = graphs
         self._urgency_reading = urgency_reading
         self._projects = projects
-        self._project_links = project_links
-        self._repository_records = repository_records
-        self._forge_records = forge_records
+        self._repo_configs = repo_configs
         self._chunk_targets = chunk_targets
         self._commit_links = commit_links
         self._registry = registry
@@ -285,15 +280,15 @@ class ChunkViewAssembler:
         )
         # Delivery belongs only to rendered rows: one narrowed, batched read over this page's ids.
         delivery_sources = self._artifacts.delivery_sources_for([chunk.chunk_id for chunk in chunks])
+        # One read each of the page's links, records and forges serves its declarations and commit links.
+        repo_config = self._repo_configs.resolve((chunk.project_id for chunk in chunks), with_forges=True)
         declarations = delivery_declarations_for(
             chunks,
             delivery_sources,
-            project_links=self._project_links,
-            repository_records=self._repository_records,
-            forge_records=self._forge_records,
-            targets=self._chunk_targets,
+            config=repo_config,
+            captured=self._declaring_captured(chunks, delivery_sources),
         )
-        commit_links = self._commit_links.for_chunks(chunks)
+        commit_links = self._commit_links.for_chunks(chunks, repo_config)
         # A pointer the page renders can be held live by a chunk outside it; the store narrows to live candidates.
         live_holders = self._holders.live_holders(p for chunk in chunks for p in chunk.work_refs)
         # The page's routed runners' registered names — one batched read, narrowed to the page.
@@ -347,18 +342,21 @@ class ChunkViewAssembler:
     def project(self, project_id: ProjectId) -> Project | None:
         return self._projects.get(project_id)
 
+    def _declaring_captured(
+        self, chunks: Sequence[Chunk], sources: Mapping[str, DeliverySources]
+    ) -> dict[str, dict[RepositoryId, BranchTarget]]:
+        """The captured targets of the chunks that declare delivery; no read when none does."""
+        declaring = declaring_chunks(chunks, sources)
+        return self._chunk_targets.captured_for([chunk.chunk_id for chunk in declaring]) if declaring else {}
+
     def delivery(self, chunk: Chunk, facts: ChunkFacts) -> DeliveryRead:
         """One chunk's delivery read, from its own declarations and commit links."""
         sources = self._artifacts.delivery_sources_for([chunk.chunk_id])
+        repo_config = self._repo_configs.resolve([chunk.project_id], with_forges=True)
         declarations = delivery_declarations_for(
-            [chunk],
-            sources,
-            project_links=self._project_links,
-            repository_records=self._repository_records,
-            forge_records=self._forge_records,
-            targets=self._chunk_targets,
+            [chunk], sources, config=repo_config, captured=self._declaring_captured([chunk], sources)
         )
-        commit_links = self._commit_links.for_chunks([chunk])
+        commit_links = self._commit_links.for_chunks([chunk], repo_config)
         return DeliveryRead.of(
             facts,
             sources.get(chunk.chunk_id, DeliverySources()),
@@ -400,50 +398,59 @@ class ChunkViewAssembler:
         return self._graphs.get(graph_id)
 
     def repository_targets(self, chunk: Chunk) -> list[ChunkRepositoryTargetView]:
-        """The chunk's effective targets (:func:`with_records`): each captured one, else its live preview."""
-        targets = self._chunk_targets.effective(TargetChunk(chunk.chunk_id, chunk.project_id))
-        records = self._repository_records.get_many(sorted(targets)) if targets else {}
-        return [
-            ChunkRepositoryTargetView(
-                repository_id=target.repository_id,
-                repository_slug=record.slug,
-                base_branch=target.base_branch,
-                inherited=target.inherited,
-                captured_at=iso_utc(target.captured_at) if target.captured_at is not None else None,
-            )
-            for target, record in with_records(targets, records)
-        ]
+        """The chunk's effective targets (:func:`repository_target_views`)."""
+        captured = self._chunk_targets.captured_for([chunk.chunk_id]).get(chunk.chunk_id, {})
+        config = self._repo_configs.resolve([chunk.project_id], repositories=captured)
+        return repository_target_views(chunk, captured, config)
 
     def branch_links(
         self, chunk: Chunk, rows: list[StoredArtifact]
     ) -> Callable[[StoredArtifact, GitCommitArtifact], str | None]:
-        """Each git-commit artifact's branch link: the forge ``tree`` address on the record its repository resolves to
-        by delivery's rules, among those the chunk's project links, standing at its mint time. ``None`` when it resolves
-        to no one record (unknown, ambiguous, or not linked). One read each of the links, records and linked forges
-        serves every commit of the view, and none is made when it carries no commit."""
+        """Each git-commit artifact's branch link (:func:`branch_links`); no read when the view carries no commit."""
         if not any(isinstance(row.artifact, GitCommitArtifact) for row in rows):
-            return lambda _row, _commit: None
-        project_id = chunk.project_id
-        linked = (
-            frozenset(link.repository_id for link in self._project_links.repositories_of(project_id))
-            if project_id is not None
-            else frozenset[str]()
-        )
-        records = self._repository_records.list_all(include_retired=True) if linked else []
-        forges = self._forge_records.get_many(
-            list({record.fields.forge_id for record in records if record.repository_id in linked})
-        )
-        minted_at = chunk.minted_at
+            return _no_branch_link
+        return branch_links(chunk, self._repo_configs.resolve([chunk.project_id], with_forges=True))
 
-        def link(row: StoredArtifact, commit: GitCommitArtifact) -> str | None:
-            origin = CommitOrigin.of(commit.forge or None, commit.repo or row.name)
-            record = resolve_origin_record(origin, records, forges.values(), minted_at=minted_at, linked=linked)
-            if record is None:
-                return None
-            links = web_links(forges[record.fields.forge_id])
-            return links.branch_url(record.fields, commit.branch_name) if links is not None else None
 
-        return link
+def _no_branch_link(_row: StoredArtifact, _commit: GitCommitArtifact) -> str | None:
+    return None
+
+
+def repository_target_views(
+    chunk: Chunk, captured: Targets, config: ProjectRepoConfig
+) -> list[ChunkRepositoryTargetView]:
+    """The chunk's effective targets (:func:`chunk_repository_targets`): each ``captured`` one, else its live preview.
+    ``config`` holds the chunk's project and its captured repositories."""
+    return [
+        ChunkRepositoryTargetView(
+            repository_id=target.repository_id,
+            repository_slug=record.slug,
+            base_branch=target.base_branch,
+            inherited=target.inherited,
+            captured_at=iso_utc(target.captured_at) if target.captured_at is not None else None,
+        )
+        for target, record in chunk_repository_targets(TargetChunk(chunk.chunk_id, chunk.project_id), captured, config)
+    ]
+
+
+def branch_links(chunk: Chunk, config: ProjectRepoConfig) -> Callable[[StoredArtifact, GitCommitArtifact], str | None]:
+    """Each git-commit artifact's branch link: the forge ``tree`` address on the record its repository resolves to by
+    delivery's rules, among those the chunk's project links, standing at its mint time. ``None`` when it resolves to
+    no one record (unknown, ambiguous, or not linked). ``config`` holds the chunk's project, read with forges."""
+    linked = config.linked(chunk.project_id)
+    records = config.linked_records() if linked else []
+    forges = config.forges
+    minted_at = chunk.minted_at
+
+    def link(row: StoredArtifact, commit: GitCommitArtifact) -> str | None:
+        origin = CommitOrigin.of(commit.forge or None, commit.repo or row.name)
+        record = resolve_origin_record(origin, records, forges.values(), minted_at=minted_at, linked=linked)
+        if record is None:
+            return None
+        links = web_links(forges[record.fields.forge_id])
+        return links.branch_url(record.fields, commit.branch_name) if links is not None else None
+
+    return link
 
 
 @dataclass(frozen=True)
