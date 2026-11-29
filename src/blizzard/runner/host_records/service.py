@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.logging import get_logger
+from blizzard.foundation.roles import collaborator
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.foundation.settings_record.vocabulary import SEED, Door
 from blizzard.runner.host_records.model import (
@@ -101,3 +102,14 @@ class HostRecordService:
             actor=actor,
         )
         return write.record
+
+
+@collaborator
+@dataclass(frozen=True)
+class HostRecordServices:
+    """Each record kind's service on one host."""
+
+    by_kind: Mapping[RecordKind, HostRecordService]
+
+    def __getitem__(self, kind: RecordKind) -> HostRecordService:
+        return self.by_kind[kind]

@@ -14,6 +14,7 @@ from blizzard.runner.host_root import OpenedHost, open_host, open_host_infrastru
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.tracing.host_options import HostTracingOptions
+from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
 from exemplar.runner.disk import wiring as disk
 
 
@@ -26,6 +27,7 @@ def open_infrastructure(
     tracing_options: HostTracingOptions,
     *,
     tick_in_force: HostTickInForce[SubscriptionDeclaration],
+    roster: IAttemptLaneRoster,
     host_config: HostConfig,
     settings_in_force: bool,
 ) -> OwnedChild:
@@ -38,6 +40,7 @@ def open_infrastructure(
         hub_options,
         tracing_options,
         tick_in_force=tick_in_force,
+        roster=roster,
         host_config=host_config,
         settings_in_force=settings_in_force,
         extend=disk.register,

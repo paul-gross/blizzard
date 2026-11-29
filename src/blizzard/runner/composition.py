@@ -60,14 +60,9 @@ from blizzard.runner.config import (
 )
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.config_table import ConfigError
-from blizzard.runner.environments.factory import WorkspaceLaunch, build_workspace_provider
 from blizzard.runner.environments.workspaces import (
     HostWorkspaces,
-    IWorkspaceEntries,
     IWorkspaceSpawnRoots,
-    WorkspaceEntry,
-    WorkspaceLocks,
-    WorkspaceRegistry,
 )
 from blizzard.runner.events.broker import EventBroker, RunnerEventPublisher
 from blizzard.runner.events.publisher import IRunnerEventPublisher
@@ -126,10 +121,14 @@ from blizzard.runner.host_layout import (
 )
 from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordKind
 from blizzard.runner.host_records.prompt import PromptChange
-from blizzard.runner.host_records.service import HostRecordService
+from blizzard.runner.host_records_live import (
+    HostRecordsReconcile,
+    build_host_record_services,
+    credential_renewal_pass,
+    external_usage_sample_pass,
+)
 from blizzard.runner.host_settings_reader import (
     HostRecordReads,
-    HostRecordValidation,
     HostSettingsInForce,
     HostSettingsReader,
     HostSettingsSnapshot,
@@ -140,12 +139,11 @@ from blizzard.runner.hosting.reconcile import RunnerStartFailure, RunnerStartFai
 from blizzard.runner.hosting.retirement import HubNoticedRetirement, RetirementNotices
 from blizzard.runner.hosting.roster import HostRoster, beside_the_file_of
 from blizzard.runner.hosting.service import HostedRunnerService
-from blizzard.runner.hub.client import HostReport, HostReportedWorkspace, IHostHubClient
-from blizzard.runner.hub.client import SubscriptionDeclaration as HubSubscriptionDeclaration
+from blizzard.runner.hub.client import IHostHubClient
 from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.hub.held_token import HubTokenHolder, IHubTokenSource
 from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder
-from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder, ICurrentHostRegistration
+from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder
 from blizzard.runner.hub.hub_version import HubVersionHolder
 from blizzard.runner.hub.identity import (
     ICurrentRunnerIdentity,
@@ -168,7 +166,7 @@ from blizzard.runner.hub.served_projects import ServedProjectsAnswer
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.listeners import Listeners
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
-from blizzard.runner.process.child_env import ChildEnv, IToolProfile, ToolProfileHolder
+from blizzard.runner.process.child_env import ChildEnv, ToolProfileHolder
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.runtime import (
@@ -225,11 +223,9 @@ from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.store.wiring import build_host_stores
 from blizzard.runner.store.wiring import host_stores as _build_host_stores
 from blizzard.runner.stores import HostReadStores, HostStores, IRunnerAudit, RunnerReadStores, RunnerStores
-from blizzard.runner.subscriptions.internal.credential_renewer_factory import select_renewer
-from blizzard.runner.subscriptions.internal.subprocess_one_shot_process import SubprocessOneShotProcess
-from blizzard.runner.subscriptions.internal.subscription_sampler_factory import select_sampler
+from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
-from blizzard.runner.throttle.resample import FloorResampleTriggers
+from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
 from blizzard.runner.tracing.attributes import resource_attributes
 from blizzard.runner.tracing.internal.runner_export import RunnerTraceExportFactory
 from blizzard.runner.tracing.platform import (
@@ -266,14 +262,11 @@ from blizzard.runner.transfer.refusals import SourceUnsupported
 from blizzard.runner.transfer.rows import HostIngest, IRunnerRowRemoval, IRunnerTransfer
 from blizzard.runner.transfer.runner_stores import HeldBinding, IRunnerBoundStores, RunnerStoreView
 from blizzard.runner.transfer.source import SQLITE_HEADER, DirectoryState, SourceKind, classify_source
-from blizzard.runner.usage.credential_renewal import CredentialRenewalPass, RenewableSubscription
-from blizzard.runner.usage.external_usage_sample import (
-    ExternalUsageAttemptLane,
-    ExternalUsageSamplePass,
-    IAttemptLaneRunner,
-    SampledSubscription,
+from blizzard.runner.usage.repository import (
+    IWriteExternalUsageAttemptRepository,
+    IWriteExternalUsageRepository,
+    IWriteHostLaneRepository,
 )
-from blizzard.runner.usage.repository import IWriteExternalUsageAttemptRepository
 
 
 def _receiver_tracing(host: HostConfig | RunnerConfig) -> ReceiverTracing:
@@ -321,8 +314,6 @@ class HostProcess:
     readiness: ReadinessService
     host_stores: HostStores
     listeners: Listeners
-    #: The one holder of the host's workspace registry in force, and of the pool locks that outlive each rebuild.
-    workspaces: HostWorkspaces
     events: EventBroker | None
     clock: IClock
     #: What every runner on the host measures its harnesses' deadlines and delays on — a time source, holding no state.
@@ -354,8 +345,6 @@ class HostProcess:
     runner_roster: HostRunnerRoster = field(default_factory=HostRunnerRoster)
     #: The runners the host file declares that were left unbuilt by their own errors; the host serves without them.
     halted: tuple[HaltedRunner, ...] = ()
-    #: The host tick's per-pass reconcile of its workspaces and subscriptions; ``None`` for a host keeping no records.
-    records_reconcile: HostRecordsReconcile | None = None
     #: Who this host is at its hub; seeded from the store at boot, and handed the identity once it is first recorded.
     host_identity: HostIdentityHolder = field(default_factory=HostIdentityHolder)
     #: The host registration step's latest outcome — unregistered on a host with no host token.
@@ -479,7 +468,7 @@ class RunnerProcess:
 
     @property
     def workspaces(self) -> HostWorkspaces:
-        return self.host.workspaces
+        return self.host.infrastructure.resolver.get(HostWorkspaces)
 
     @property
     def clock(self) -> IClock:
@@ -574,264 +563,10 @@ class HostReadiness(ReadinessService):
         return replace(readiness, detail=detail)
 
 
-def pool_held_ids(audit: IRunnerAudit, workspace_id: str) -> Callable[[], list[str]]:
-    """The environment ids any of the host's runners holds in ``workspace_id``'s pool, or under no workspace."""
-
-    def held() -> list[str]:
-        return list(dict.fromkeys(b.environment_id for b in audit.held_workspace_bindings(workspace_id)))
-
-    return held
-
-
-def build_workspaces(
-    declared: Sequence[HostWorkspace],
-    host_root: Path,
-    *,
-    launch: WorkspaceLaunch,
-    audit: IRunnerAudit | None = None,
-    locks: WorkspaceLocks | None = None,
-    revisions: Mapping[str, int] | None = None,
-    keep: WorkspaceRegistry | None = None,
-    retired: Sequence[HostWorkspace] = (),
-) -> WorkspaceRegistry:
-    """The host's workspace registry over ``locks``: one provider per declared workspace, launching through
-    ``launch``, its spawn root and standing prompt resolved now — an unresolvable prompt raises. With ``audit``, each
-    provider reads its pool's held set host-wide. A workspace ``keep`` holds at its ``revisions`` entry keeps its
-    provider; ``retired`` ones serve only what they hold."""
-    revisions = revisions or {}
-
-    def entry(workspace: HostWorkspace) -> WorkspaceEntry:
-        revision = revisions.get(workspace.id)
-        kept = keep.entry(workspace.id) if keep is not None else None
-        if kept is not None and revision is not None and kept.revision == revision:
-            return kept
-        held_ids = pool_held_ids(audit, workspace.id) if audit is not None else None
-        provider = build_workspace_provider(workspace.settings(host_root), launch=launch, held_ids=held_ids)
-        return WorkspaceEntry(
-            workspace.id,
-            provider,
-            spawn_root=provider.spawn_root(),
-            prompt=workspace.resolved_prompt(host_root),
-            max_environments=workspace.max_environments,
-            revision=revision,
-        )
-
-    return WorkspaceRegistry(
-        [entry(workspace) for workspace in declared],
-        retired=[entry(workspace) for workspace in retired],
-        locks=locks,
-    )
-
-
 def bound_spawn_roots(config: RunnerConfig, workspaces: IWorkspaceSpawnRoots) -> tuple[str, ...]:
     """The distinct spawn roots of the workspaces ``config``'s runner binds — what its health probes and
     ambient-conflict checks run over."""
     return tuple(dict.fromkeys(workspaces.spawn_root(workspace.id) for workspace in config.bound_workspaces))
-
-
-def renewable_subscription(
-    declaration: SubscriptionDeclaration, clock: IClock, *, subprocess: SubprocessOneShotProcess, env: IToolProfile
-) -> RenewableSubscription | None:
-    """``declaration`` with its provider's renewer binding; ``None`` when its provider binds none."""
-    renewer = select_renewer(declaration, clock=clock, subprocess=subprocess, env=env)
-    if renewer is None:
-        return None
-    return RenewableSubscription(
-        slug=declaration.slug, sample_interval_seconds=declaration.sample_interval_seconds, renewer=renewer
-    )
-
-
-def credential_renewal_pass(
-    declarations: Sequence[SubscriptionDeclaration],
-    host_stores: HostStores,
-    clock: IClock,
-    *,
-    children: IChildProcesses,
-    env: IToolProfile,
-) -> CredentialRenewalPass | None:
-    """Every subscription the host declares paired with its provider's renewer binding, sharing one
-    one-shot subprocess seam over ``children`` under the tool profile ``env``; ``None`` when no provider binds
-    one."""
-    subprocess = SubprocessOneShotProcess(children)
-    renewable = [
-        renewable
-        for declaration in declarations
-        if (renewable := renewable_subscription(declaration, clock, subprocess=subprocess, env=env)) is not None
-    ]
-    return _renewal_pass(renewable, host_stores, clock)
-
-
-def _renewal_pass(
-    renewable: Sequence[RenewableSubscription], host_stores: HostStores, clock: IClock
-) -> CredentialRenewalPass | None:
-    if not renewable:
-        return None
-    return CredentialRenewalPass(subscriptions=renewable, renewals=host_stores.external_usage, clock=clock)
-
-
-def sampled_subscription(
-    declaration: SubscriptionDeclaration, clock: IClock, http_client: LazyUsageHttpClient
-) -> SampledSubscription:
-    """``declaration`` with its provider's sampler, sharing the host's one usage HTTP client."""
-    return SampledSubscription(
-        slug=declaration.slug,
-        name=declaration.name,
-        sample_interval_seconds=declaration.sample_interval_seconds,
-        sampler=select_sampler(declaration, clock=clock, http_client=http_client),
-    )
-
-
-def _external_usage_sample_pass(
-    declarations: Sequence[SubscriptionDeclaration],
-    host_stores: HostStores,
-    clock: IClock,
-    http_client: LazyUsageHttpClient,
-    runners: Callable[[], Sequence[IAttemptLaneRunner]],
-    *,
-    registration: ICurrentHostRegistration,
-) -> ExternalUsageSamplePass | None:
-    """Every subscription the host declares paired with its provider's sampler, sharing one HTTP client; ``None``
-    when the host declares none. ``registration`` says whether the host holds a host token, so its attempts ride its
-    own lane."""
-    sampled = [sampled_subscription(declaration, clock, http_client) for declaration in declarations]
-    return _sample_pass(sampled, host_stores, clock, runners, registration=registration)
-
-
-def _sample_pass(
-    sampled: Sequence[SampledSubscription],
-    host_stores: HostStores,
-    clock: IClock,
-    runners: Callable[[], Sequence[IAttemptLaneRunner]],
-    *,
-    registration: ICurrentHostRegistration,
-) -> ExternalUsageSamplePass | None:
-    if not sampled:
-        return None
-    return ExternalUsageSamplePass(
-        subscriptions=sampled,
-        attempts=host_stores.external_usage,
-        early=FloorResampleTriggers(host_stores.usage_limits, host_stores.external_usage),
-        sink=ExternalUsageAttemptLane(host_stores.host_lane, runners, registration=registration),
-        clock=clock,
-    )
-
-
-class HostRecordsReconcile:
-    """The host tick's reconcile of its workspaces and subscriptions against the pass's snapshot of their records:
-    a moved workspace record rebuilds the registry in one assignment, unmoved workspaces keeping their providers; a
-    moved subscription rebuilds its sampler and renewer. A rebuild that raises keeps what is in force, and the next
-    pass tries again."""
-
-    def __init__(
-        self,
-        root: Path,
-        *,
-        workspaces: HostWorkspaces,
-        children: IChildProcesses,
-        tool_profile: ToolProfileHolder,
-        stores: HostStores,
-        clock: IClock,
-        usage_http_client: LazyUsageHttpClient,
-        tick_in_force: HostTickInForce[SubscriptionDeclaration],
-        runners: Callable[[], Sequence[IAttemptLaneRunner]],
-        registration: ICurrentHostRegistration,
-        retired_workspaces: Callable[[HostSettingsSnapshot], tuple[HostWorkspace, ...]],
-    ) -> None:
-        self._root = root
-        self._workspaces = workspaces
-        self._children = children
-        self._tool_profile = tool_profile
-        self._stores = stores
-        self._clock = clock
-        self._usage_http_client = usage_http_client
-        self._tick_in_force = tick_in_force
-        self._runners = runners
-        self._registration = registration
-        self._retired_workspaces = retired_workspaces
-        self._log = get_logger("blizzard.runner.loop")
-        self._workspaces_at: tuple[tuple[str, int], ...] | None = None
-        self._subscriptions_at: dict[str, int] | None = None
-        self._sampled: dict[str, SampledSubscription] = {}
-        self._renewable: dict[str, RenewableSubscription | None] = {}
-
-    def run(self, effective: HostConfig, snapshot: HostSettingsSnapshot) -> None:
-        records = snapshot.records
-        if records is None:
-            return
-        try:
-            self._reconcile_workspaces(effective, snapshot, records)
-        except Exception:  # a prompt file gone, a provider that will not build: keep the registry in force
-            self._log.warning("workspace rebuild failed — the host keeps its workspaces", exc_info=True)
-        try:
-            self._reconcile_subscriptions(effective, records)
-        except Exception:
-            self._log.warning("subscription rebuild failed — the host keeps its subscriptions", exc_info=True)
-
-    def _reconcile_workspaces(
-        self, effective: HostConfig, snapshot: HostSettingsSnapshot, records: HostRecordsSnapshot
-    ) -> None:
-        at = tuple((record.key, record.revision) for record in (*records.workspaces, *records.retired_workspaces))
-        if at == self._workspaces_at:
-            return
-        current = self._workspaces.current()
-        registry = build_workspaces(
-            effective.workspaces,
-            self._root,
-            launch=WorkspaceLaunch(children=self._children, env=self._tool_profile),
-            audit=self._stores.runner_audit,
-            locks=self._workspaces.locks,
-            revisions=dict(at),
-            # The registry the host was composed with carries no record revisions, so the first pass builds each anew.
-            keep=current if self._workspaces_at is not None else None,
-            retired=self._retired_workspaces(snapshot),
-        )
-        self._workspaces.set(registry)
-        if self._workspaces_at is not None:
-            self._log.info("host workspaces rebuilt", workspaces=list(registry.ids()))
-        self._workspaces_at = at
-
-    def _reconcile_subscriptions(self, effective: HostConfig, records: HostRecordsSnapshot) -> None:
-        at = {record.key: record.revision for record in records.subscriptions}
-        if at == self._subscriptions_at:
-            return
-        declared = {declaration.slug: declaration for declaration in effective.subscriptions}
-        subprocess = SubprocessOneShotProcess(self._children)
-        sampled: dict[str, SampledSubscription] = {}
-        renewable: dict[str, RenewableSubscription | None] = {}
-        for slug, declaration in declared.items():
-            if (
-                slug in self._sampled
-                and self._subscriptions_at is not None
-                and self._subscriptions_at.get(slug) == at.get(slug)
-            ):
-                sampled[slug], renewable[slug] = self._sampled[slug], self._renewable.get(slug)
-                continue
-            sampled[slug] = sampled_subscription(declaration, self._clock, self._usage_http_client)
-            renewable[slug] = renewable_subscription(
-                declaration, self._clock, subprocess=subprocess, env=self._tool_profile
-            )
-        first = self._subscriptions_at is None
-        old_tick, old_subscriptions = self._tick_in_force.snapshot()
-        if first and tuple(declared) == tuple(s.slug for s in old_subscriptions):
-            # The pass the host was composed with already serves these declarations.
-            self._sampled, self._renewable, self._subscriptions_at = sampled, renewable, at
-            return
-        tick = replace(
-            old_tick,
-            external_usage_sample=_sample_pass(
-                tuple(sampled.values()),
-                self._stores,
-                self._clock,
-                self._runners,
-                registration=self._registration,
-            ),
-            credential_renewal=_renewal_pass(
-                tuple(r for r in renewable.values() if r is not None), self._stores, self._clock
-            ),
-        )
-        self._tick_in_force.hold(tick, tuple(declared.values()))
-        self._sampled, self._renewable, self._subscriptions_at = sampled, renewable, at
-        self._log.info("host subscriptions rebuilt", subscriptions=list(declared))
 
 
 #: How long the runner's shutdown waits for buffered platform spans to leave.
@@ -999,24 +734,12 @@ def build_host_process(
         reader = resolver.get(HostSettingsReader)
         in_force = resolver.get(HostSettingsInForce)
         graph.host_settings_application = build_host_settings_application(graph, reader, resolver.get(IWakeDrivers))
-        graph.records_reconcile = HostRecordsReconcile(
-            host.root,
-            workspaces=graph.workspaces,
-            children=graph.children,
-            tool_profile=graph.tool_profile,
-            stores=graph.host_stores,
-            clock=graph.clock,
-            usage_http_client=graph.usage_http_client,
-            tick_in_force=graph.tick_in_force,
-            runners=graph.runner_roster.current,
-            registration=graph.host_registration,
-            retired_workspaces=reader.retired_workspaces,
-        )
+        records = resolver.get(HostRecordsReconcile | None)
         if graph.readiness.evaluate().ready:
             effective = in_force.take()
             # Before any runner resumes: a retired workspace's provider releases what it holds.
-            if in_force.taken is not None:
-                graph.records_reconcile.run(effective, in_force.taken)
+            if records is not None and in_force.taken is not None:
+                records.run(effective, in_force.taken)
         # Host entries read on use: each worker export is admitted under the host record's current revision.
         resolver.get(ReceiverTracingInForce).hold(reader.live(_receiver_tracing))
         graph.halted = tuple(halted)
@@ -2021,22 +1744,17 @@ def _build_host_graph(
     env = os.environ if environ is None else environ
     roster = HostRunnerRoster()
     tick_in_force = HostTickInForce(HostTick(), tuple(subscriptions))
-    held_workspaces: list[HostWorkspaces] = []
     owner = open_host_infrastructure(
         config,
         clock,
         monotonic_clock,
         HostRuntimeOptions(env, events, tcp_socket),
-        HostHubOptions(
-            config.hub_url,
-            host_token,
-            lambda: host_report(config, held_workspaces[0], tick_in_force.subscriptions()),
-            roster.current,
-        ),
+        HostHubOptions(config.hub_url, host_token, roster.current),
         HostTracingOptions(
             config.tracing, env, declared_telemetry_names(), platform_tracing, received_telemetry, trace_platform
         ),
         tick_in_force=tick_in_force,
+        roster=roster,
         host_config=host_config,
         settings_in_force=settings_in_force,
         extend=extend,
@@ -2050,17 +1768,9 @@ def _build_host_graph(
         readiness = resolver.get(ReadinessService)
         host_stores = resolver.get(HostStores)
         usage_http_client = resolver.get(LazyUsageHttpClient)
+        bindings = resolver.get(ISubscriptionBindings)
         children = resolver.get(IChildProcesses)
         tool_profile = resolver.get(ToolProfileHolder)
-        workspaces = HostWorkspaces(
-            build_workspaces(
-                config.workspaces,
-                config.root,
-                launch=WorkspaceLaunch(children=children, env=tool_profile),
-                audit=host_stores.runner_audit,
-            )
-        )
-        held_workspaces.append(workspaces)
         host_identity = resolver.get(HostIdentityHolder)
         host_registration = resolver.get(HostRegistrationHolder)
         host_hub = resolver.get(HttpHostHubClient | None)
@@ -2070,7 +1780,6 @@ def _build_host_graph(
             readiness=readiness,
             host_stores=host_stores,
             listeners=resolver.get(Listeners),
-            workspaces=workspaces,
             events=resolver.get(EventBroker | None),
             clock=clock,
             monotonic_clock=monotonic_clock,
@@ -2097,12 +1806,19 @@ def _build_host_graph(
         tick_in_force.hold(
             HostTick(
                 registration=resolver.get(HostRegistration | None),
-                external_usage_sample=_external_usage_sample_pass(
-                    subscriptions, host_stores, clock, usage_http_client, roster.current, registration=host_registration
+                external_usage_sample=external_usage_sample_pass(
+                    subscriptions,
+                    bindings=bindings,
+                    attempts=resolver.get(IWriteExternalUsageRepository),
+                    usage_limits=resolver.get(IWriteSubscriptionUsageLimitRepository),
+                    host_lane=resolver.get(IWriteHostLaneRepository),
+                    clock=clock,
+                    runners=roster.current,
+                    registration=host_registration,
                 ),
                 lane_drain=resolver.get(HostLaneDrain | None),
                 credential_renewal=credential_renewal_pass(
-                    subscriptions, host_stores, clock, children=children, env=tool_profile
+                    subscriptions, resolver.get(IWriteExternalUsageRepository), clock, bindings=bindings
                 ),
             ),
             tuple(subscriptions),
@@ -2118,28 +1834,6 @@ def _build_host_graph(
 
 #: How long one of the host's own hub calls waits — its report bounds the start-up wait before the runners tick.
 _HOST_HUB_TIMEOUT_SECONDS = 10.0
-
-
-def host_report(
-    config: RunnerConfig, workspaces: IWorkspaceEntries, subscriptions: Sequence[SubscriptionDeclaration]
-) -> HostReport:
-    """What the host reports about itself: every public URL in declaration order, the panel's sign-in callback URIs,
-    each workspace it serves with the environments it holds, and the subscriptions it serves — a retired one of
-    either never among them."""
-    reported = [
-        HostReportedWorkspace(workspace_id=entry.workspace_id, env_capacity=entry.provider.capacity())
-        for entry in workspaces.entries()
-    ]
-    return HostReport(
-        url=config.public_url or None,
-        redirect_uris=config.redirect_uris,
-        urls=config.public_origins.urls,
-        workspaces=tuple(reported),
-        subscriptions=tuple(
-            HubSubscriptionDeclaration(slug=declared.slug, name=declared.name, provider=declared.provider)
-            for declared in subscriptions
-        ),
-    )
 
 
 def _identity_remedy(config: RunnerConfig, runner_id: str) -> str:
@@ -2203,6 +1897,7 @@ def _build_runner(
             identity.hold(registered)
         runner_environ = os.environ if environ is None else environ
         tracing = TracingSettings.of(runner_environ)
+        workspaces = host.infrastructure.resolver.get(HostWorkspaces)
         harness_settings = replace(config.harness_settings(tracing), runner_id=runner_id)
         assembly_inputs = HarnessAssemblyInputs(
             root=harness_settings.root,
@@ -2214,7 +1909,7 @@ def _build_runner(
             runner_id=runner_id,
             telemetry_enabled=config.tracing.harness_telemetry and platform_tracing.enabled,
             runner_environ=tuple(sorted(runner_environ.items())),
-            spawn_roots=bound_spawn_roots(config, host.workspaces),
+            spawn_roots=bound_spawn_roots(config, workspaces),
             publish=publish_bundle,
             bundle=bundle,
         )
@@ -2372,7 +2067,7 @@ def _build_runner(
                     transcripts_root=settings.transcripts_root,
                     sections=settings.sections.sections,
                     telemetry_enabled=current.tracing.harness_telemetry and platform_tracing.enabled,
-                    spawn_roots=bound_spawn_roots(current, host.workspaces),
+                    spawn_roots=bound_spawn_roots(current, workspaces),
                 )
             )
 
@@ -2634,18 +2329,6 @@ def host_settings_reader(host: HostConfig, stores: HostStores | HostReadStores) 
     return HostSettingsReader(host, stores.settings, host_record_reads(stores))
 
 
-def build_host_record_services(
-    reader: HostSettingsReader, stores: HostStores, *, clock: IClock
-) -> Mapping[RecordKind, HostRecordService]:
-    """Each record kind's service over ``stores``, judging a write by ``reader``'s host file parse beside the host's
-    stored entries and records — a running host's own reader, so one resolution serves its passes and its writes."""
-    validation = HostRecordValidation(reader)
-    return {
-        RecordKind.WORKSPACE: HostRecordService(RecordKind.WORKSPACE, stores.workspaces, validation, clock),
-        RecordKind.SUBSCRIPTION: HostRecordService(RecordKind.SUBSCRIPTION, stores.subscriptions, validation, clock),
-    }
-
-
 def _file_records(config: HostConfig, stores: HostStores | HostReadStores) -> tuple[HostRecord, ...]:
     """Each ``[[workspace]]`` and ``[[subscription]]`` table as the record a seed makes of it, whole from its table,
     the first of a key only. A deprecated ``workspace_prompt`` override for a workspace is its ``prompt``, with
@@ -2676,7 +2359,9 @@ def seed_record_tables(config: HostConfig, stores: HostStores, *, clock: IClock)
     """Seed steps 2-3: each ``[[workspace]]`` and ``[[subscription]]`` table with no record becomes one
     (:func:`_file_records`), each its own write under the seed's door and actor; a record the store holds, retired
     or not, is never touched."""
-    services = build_host_record_services(host_settings_reader(config, stores), stores, clock=clock)
+    services = build_host_record_services(
+        host_settings_reader(config, stores), stores.workspaces, stores.subscriptions, clock
+    )
     for record in _file_records(config, stores):
         services[record.kind].seed(record.key, record.settings)
 

@@ -26,18 +26,27 @@ from blizzard.runner import wiring as runner_wiring
 from blizzard.runner.app import create_app_for_export
 from blizzard.runner.composition import HostProcess, RunnerCompose
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
+from blizzard.runner.environments.workspaces import HostWorkspaces, WorkspaceRegistry
 from blizzard.runner.host_config import HostConfig
+from blizzard.runner.host_records_live import HostRecordsReconcile, HostReportSource
 from blizzard.runner.host_root import HostRoot, open_host_free, register_host, register_host_infrastructure
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.settings.authoring import HostSettingsAuthoring
+from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.throttle import wiring as throttle
 from blizzard.runner.throttle.floor_clear import IRecordSubscriptionFloorClear, SubscriptionFloorClearService
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
 from blizzard.runner.tracing.host_options import HostTracingOptions
 from blizzard.runner.tracing.runner_export import RunnerTraceExport, RunnerTraceOptions
+from blizzard.runner.usage.credential_renewal import CredentialRenewalPass, RenewableSubscription
+from blizzard.runner.usage.external_usage_sample import (
+    ExternalUsageSamplePass,
+    IAttemptLaneRoster,
+    SampledSubscription,
+)
 from tests.support.container_guards import (
     alias_identity_violations,
     default_factory_violations,
@@ -132,6 +141,7 @@ def test_production_host_graph_inventory_and_validation(registered: bool, settin
             supply(port(HostHubOptions), object()),
             supply(port(HostTracingOptions), object()),
             supply(port(HostTickInForce[SubscriptionDeclaration]), object()),
+            supply(port(IAttemptLaneRoster), object()),
         )
     )
     assert graph_builds(registry, HOST_LIFETIMES, values) == []
@@ -144,14 +154,27 @@ def test_production_host_graph_inventory_and_validation(registered: bool, settin
     assert [entry.kind for entry in registry.entries if entry.key is HostSettingsReader] == [Kind.FACTORY]
     assert [entry.kind for entry in registry.entries if entry.key is WakeSignals] == [Kind.SERVICE]
     expected = Kind.FACTORY if settings_in_force else Kind.ABSENT
-    for key in (HostSettingsInForce, HostSettingsAuthoring):
+    for key in (HostSettingsInForce, HostSettingsAuthoring, HostRecordsReconcile):
         assert [entry.kind for entry in registry.entries if entry.key is key] == [expected]
+    for key in (HostWorkspaces, HostReportSource):
+        assert [(entry.kind, entry.lifetime) for entry in registry.entries if entry.key is key] == [
+            (Kind.FACTORY, Lifetime.PROCESS)
+        ]
+    assert len([entry for entry in registry.entries if entry.key is ISubscriptionBindings]) == 1
+    rebuilt = (
+        WorkspaceRegistry,
+        HostTick,
+        SampledSubscription,
+        RenewableSubscription,
+        ExternalUsageSamplePass,
+        CredentialRenewalPass,
+    )
+    assert not any(entry.key in rebuilt for entry in registry.entries)
     assert legacy_registrations(registry) == [
         "HostProcess is a legacy leaf",
         "HostRunnerSet is a legacy leaf",
         "RunnerProcess is a legacy leaf",
     ]
-    assert not any(entry.key is HostTick for entry in registry.entries)
     assert [(entry.kind, entry.lifetime) for entry in registry.entries if entry.key is RunnerTraceOptions] == [
         (Kind.CONTEXT, Lifetime.RUNNER)
     ]

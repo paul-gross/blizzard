@@ -3491,6 +3491,7 @@ _RUNNER_EDGE_MODULES = frozenset(
         "host_keys",
         "host_layout",
         "host_legacy",
+        "host_records_live",
         "host_root",
         "host_settings_reader",
         "listeners",

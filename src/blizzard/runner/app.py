@@ -130,20 +130,21 @@ from blizzard.runner.composition import (
     RunnerCompose,
     RunnerProcess,
     StartupNote,
-    build_host_record_services,
     build_running_host_runner_service,
     close_after,
 )
 from blizzard.runner.config import HostWorkspace, RunnerConfig, SubscriptionDeclaration
-from blizzard.runner.environments.workspaces import IWorkspaceEntries, IWorkspaces
+from blizzard.runner.environments.workspaces import HostWorkspaces, IWorkspaceEntries, IWorkspaces
 from blizzard.runner.events.broker import EventBroker, RunnerEventPublisher
 from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness.health import HarnessHealthResult
 from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
 from blizzard.runner.harness.registry import HarnessRegistry, IHarnessRegistry
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner, HostConfig
+from blizzard.runner.host_records.service import HostRecordServices
+from blizzard.runner.host_records_live import HostRecordsReconcile
 from blizzard.runner.host_root import HostRoot, OpenedHost, open_host_free
-from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
+from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.hub.client import BindingDeclaration, ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken
 from blizzard.runner.hub.host_identity import HostIdentityHolder, ICurrentHostIdentity
@@ -961,7 +962,7 @@ def _wire_hosted_app(
         host.tick_in_force,
         clock=host.clock,
         settings=settings_in_force,
-        records=host.records_reconcile,
+        records=resolver.get(HostRecordsReconcile | None),
         retirements=host.retirements,
         reconcile=reconcile.run if reconcile is not None else None,
     )
@@ -976,7 +977,7 @@ def _wire_hosted_app(
         platform_tracing=host.platform_tracing,
         identity=_FirstServedIdentity(registry),
         readiness=host.readiness,
-        workspace_registry=host.workspaces,
+        workspace_registry=resolver.get(HostWorkspaces),
         host_stores=host.host_stores,
         hub_tokens=host.hub_tokens,
         host_registration=host.host_registration,
@@ -997,13 +998,8 @@ def _wire_hosted_app(
     app.state.runners = registry
     app.state.start_failures = reconcile.failures if reconcile is not None else None
     # The host's workspace and subscription writes, judged by the reader its passes resolve through.
-    record_reader = (
-        resolver.get(HostSettingsReader) if settings_in_force is not None or host_config is not None else None
-    )
     app.state.host_records = (
-        build_host_record_services(record_reader, host.host_stores, clock=host.clock)
-        if record_reader is not None
-        else None
+        resolver.get(HostRecordServices) if settings_in_force is not None or host_config is not None else None
     )
     app.state.hosted_runners = (
         build_running_host_runner_service(host_config, host, host.host_hub)
@@ -1087,7 +1083,7 @@ def _wire_runner_clients(
     runner_stores = graph.stores
     connections = graph.connections
     harness_health = graph.health
-    workspaces = host.workspaces
+    workspaces = host.infrastructure.resolver.get(HostWorkspaces)
     harnesses = graph.harnesses
 
     def harnesses_for_lease(lease_id: str) -> HarnessRegistry:

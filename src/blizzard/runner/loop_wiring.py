@@ -20,7 +20,7 @@ from blizzard.foundation.clock import IClock, IMonotonicClock
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.platform_tracing.tracer import IPlatformTracer, NoopPlatformTracer
 from blizzard.foundation.roles import collaborator, domain_model
-from blizzard.runner.composition import HostRecordsReconcile, RunnerProcess
+from blizzard.runner.composition import RunnerProcess
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.internal.git import SubprocessEnvGit
 from blizzard.runner.environments.internal.subprocess_worktree_git import WORKTREE_GIT_TIMEOUT, SubprocessWorktreeGit
@@ -42,6 +42,7 @@ from blizzard.runner.host_layout import (
     WORKER_SCRATCH_DIRNAME,
     WORKER_STDOUT_DIRNAME,
 )
+from blizzard.runner.host_records_live import HostRecordsReconcile
 from blizzard.runner.host_root import build_runner_process
 from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.hosting.retirement import RetirementNotices

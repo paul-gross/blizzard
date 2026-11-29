@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Annotated, Any, NoReturn
 
@@ -35,7 +35,7 @@ from blizzard.runner.harness.health_cache import IReadHarnessHealth
 from blizzard.runner.harness.registry import IHarnessRegistry
 from blizzard.runner.host_config import HaltedRunner
 from blizzard.runner.host_records.model import RecordKind
-from blizzard.runner.host_records.service import HostRecordService
+from blizzard.runner.host_records.service import HostRecordService, HostRecordServices
 from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import ITokenIdentityReader
@@ -433,7 +433,7 @@ class RunnerWiring:
 
     def host_records(self, kind: RecordKind) -> HostRecordService:
         """What writes the host's ``kind`` records; refused ``503`` on an app built without the host's store."""
-        services: Mapping[RecordKind, HostRecordService] | None = getattr(self.state, "host_records", None)
+        services: HostRecordServices | None = getattr(self.state, "host_records", None)
         return services[kind] if services is not None else self._refuse("host records")
 
     def events(self) -> IRunnerEventPublisher | None:

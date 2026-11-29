@@ -178,6 +178,12 @@ class HostReport:
     subscriptions: tuple[SubscriptionDeclaration, ...] = ()
 
 
+class IHostReportSource(Protocol):
+    """The host's report as it stands at each call."""
+
+    def report(self) -> HostReport: ...
+
+
 @domain_model
 @dataclass(frozen=True)
 class HostHeldRunner:

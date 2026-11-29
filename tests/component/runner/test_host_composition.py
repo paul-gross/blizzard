@@ -21,6 +21,7 @@ import blizzard.runner.loop_wiring as loop_wiring
 from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
 from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
 from blizzard.foundation.registry.interface import ScopeClosed
+from blizzard.runner import host_records_live
 from blizzard.runner.app import build_hosted_app_over_process
 from blizzard.runner.cli.runtime import host_tick_driver
 from blizzard.runner.composition import HostProcess, RunnerProcess
@@ -51,6 +52,7 @@ from blizzard.runner.loop_wiring import PeriodicDriver
 from blizzard.runner.node_steps.envelope import EnvelopeNode
 from blizzard.runner.store.schema import host_outbound_buffer
 from blizzard.runner.stores import RunnerStores
+from blizzard.runner.subscriptions.internal import subscription_bindings
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, ExternalSubscriptionUsageSnapshot
 from blizzard.runner.usage.credential_renewal import CredentialRenewalPass
 from tests.support.composed_host import build_host_process
@@ -521,7 +523,7 @@ def _fake_samplers(monkeypatch: pytest.MonkeyPatch) -> dict[str, FakeSubscriptio
             declaration.slug, FakeSubscriptionSampler(snapshot=ExternalSubscriptionUsageSnapshot(_SAMPLED_AT, ()))
         )
 
-    monkeypatch.setattr(composition, "select_sampler", select)
+    monkeypatch.setattr(subscription_bindings, "select_sampler", select)
     return fakes
 
 
@@ -742,16 +744,14 @@ def test_a_hosts_close_shuts_every_runners_executor_down_waiting_before_it_dispo
 def test_the_host_graphs_tool_env_follows_the_host_tool_profile_not_the_first_runners_worker(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import blizzard.runner.composition as composition
-
     launched: list[Any] = []
-    real = composition.WorkspaceLaunch
+    real = host_records_live.WorkspaceLaunch
 
     def recording(**kwargs: Any) -> Any:
         launched.append(kwargs["env"])
         return real(**kwargs)
 
-    monkeypatch.setattr(composition, "WorkspaceLaunch", recording)
+    monkeypatch.setattr(host_records_live, "WorkspaceLaunch", recording)
     config = _config(tmp_path)
     first = dataclasses.replace(config, runner_id="rn_a", worker_path_prepend=("/opt/first",))
     host_config = dataclasses.replace(host_config_of(config), tool_path_prepend=("/opt/host",))

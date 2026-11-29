@@ -15,6 +15,7 @@ import pytest
 
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.tokens import TokenHash
+from blizzard.runner import host_records_live
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.environments.internal.winter_provider import WinterWorkspaceProvider
@@ -339,8 +340,6 @@ def test_the_same_repo_in_two_environments_is_two_declarations(tmp_path: Path) -
 def test_hosted_winter_reacquire_updates_worker_declarations_on_the_shared_provider(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import blizzard.runner.composition as composition
-
     db_url = f"sqlite:///{tmp_path / 'runner.db'}"
     # The process graph binds to the stored identity at build, and only over a head-migrated store.
     migrated_store_at(db_url)
@@ -354,7 +353,7 @@ def test_hosted_winter_reacquire_updates_worker_declarations_on_the_shared_provi
     def _provider(*_args: object, **_kwargs: object) -> WinterWorkspaceProvider:
         return provider
 
-    monkeypatch.setattr(composition, "build_workspace_provider", _provider)
+    monkeypatch.setattr(host_records_live, "build_workspace_provider", _provider)
 
     def membership(repo: str) -> None:
         winter.worktrees = [{"kind": "worktree", "env": "e1", "repo": repo, "path": str(tmp_path / "e1" / repo)}]

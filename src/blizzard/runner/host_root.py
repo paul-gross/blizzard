@@ -35,6 +35,7 @@ from blizzard.runner.composition import (
     build_host_of_one,
 )
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
+from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.harness import wiring as harness
 from blizzard.runner.harness.binding_selection import BindingSelection
@@ -66,6 +67,7 @@ from blizzard.runner.tracing.receiving import TelemetryReceiver
 from blizzard.runner.tracing.runner_export import RunnerTraceOptions
 from blizzard.runner.transfer import wiring as transfer
 from blizzard.runner.usage import wiring as usage
+from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
 
 #: The process scope's owner id.
 HOST_OWNER = "host"
@@ -122,6 +124,7 @@ def open_host_infrastructure(
     tracing_options: HostTracingOptions,
     *,
     tick_in_force: HostTickInForce[SubscriptionDeclaration],
+    roster: IAttemptLaneRoster,
     host_config: HostConfig,
     settings_in_force: bool,
     extend: Callable[[LegacyRegistry], None] | None = None,
@@ -130,7 +133,8 @@ def open_host_infrastructure(
     """Open and eagerly acquire the host scope before assembling the legacy host.
 
     The caller transfers this owner to the host and closes it after all runner scopes. The scope and its runner
-    children borrow ``host_config``; ``settings_in_force`` registers the settings in force and authoring, else absent.
+    children borrow ``host_config``, and the host borrows ``roster``; ``settings_in_force`` registers the settings in
+    force and authoring, else absent.
     """
     registry = LegacyRegistry()
     runner_wiring.register_infrastructure_contexts(registry)
@@ -147,6 +151,7 @@ def open_host_infrastructure(
             supply(port(HostHubOptions), hub_options),
             supply(port(HostTracingOptions), tracing_options),
             supply(port(HostTickInForce[SubscriptionDeclaration]), tick_in_force),
+            supply(port(IAttemptLaneRoster), roster),
             *(extra_values.items if extra_values is not None else ()),
         )
     )
@@ -172,6 +177,7 @@ def open_host_infrastructure(
             hosting.RetirementNotices,
             process.IProcessProbe,
             process.IChildProcesses,
+            HostWorkspaces,
         ):
             owner.resolver.get(key)
     except BaseException as failure:

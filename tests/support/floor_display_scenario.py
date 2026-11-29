@@ -23,7 +23,6 @@ from urllib.parse import urlsplit
 import httpx2
 import uvicorn
 
-import blizzard.runner.composition as composition
 from blizzard.foundation.clock import SystemMonotonicClock
 from blizzard.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED
 from blizzard.runner.app import build_hosted_app
@@ -34,6 +33,7 @@ from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_root import OpenedHost
 from blizzard.runner.hub.sealed_tokens import StoredToken
 from blizzard.runner.loop_wiring import PeriodicDriver
+from blizzard.runner.subscriptions.internal import subscription_bindings
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 from blizzard.runner.throttle.floor import FLOOR_UNCONFIRMED_GRACE
 from tests.support.composed_host import open_host
@@ -116,12 +116,12 @@ def main() -> None:
         for kind, identity, subscriptions in zip(("bare", "sampled"), identities, ((), (subscription,)), strict=True)
     )
     sampler = FakeSubscriptionSampler()
-    original = composition.select_sampler
+    original = subscription_bindings.select_sampler
 
     def select_fake(declaration: SubscriptionDeclaration, **kwargs: object) -> FakeSubscriptionSampler:
         return sampler
 
-    composition.select_sampler = select_fake
+    subscription_bindings.select_sampler = select_fake
     try:
         opened = open_host(
             dataclasses.replace(host_config_of(configs[0]), subscriptions=(subscription,)),
@@ -132,7 +132,7 @@ def main() -> None:
             events=EventBroker(),
         )
     finally:
-        composition.select_sampler = original
+        subscription_bindings.select_sampler = original
     host = opened.host
     try:
         now = datetime.now(UTC).replace(microsecond=0)

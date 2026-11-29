@@ -8,7 +8,6 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Never
 
 import pytest
 from fastapi import Depends
@@ -20,6 +19,7 @@ from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing
 from blizzard.runner import composition, wiring
 from blizzard.runner.api.resolution import host_request
 from blizzard.runner.app import HostedApp, Lane, build_hosted_app
+from blizzard.runner.composition import HostRunnerRoster
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
@@ -118,17 +118,15 @@ def test_infrastructure_composes_disk_over_borrowed_clock_and_leaves_borrowed_tr
 
     monkeypatch.setattr(tracing, "shutdown", shutdown)
 
-    def unused_report() -> Never:
-        raise AssertionError("the unregistered host does not report")
-
     owner = open_infrastructure(
         config,
         FixedClock(_NOW),
         SystemMonotonicClock(),
         wiring.HostRuntimeOptions({}),
-        HostHubOptions(config.hub_url, "", unused_report, lambda: ()),
+        HostHubOptions(config.hub_url, "", lambda: ()),
         HostTracingOptions(config.tracing, {}, (), platform_tracing=tracing),
         tick_in_force=HostTickInForce(HostTick(), ()),
+        roster=HostRunnerRoster(),
         host_config=host_config_of(config),
         settings_in_force=False,
     )

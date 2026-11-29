@@ -20,7 +20,15 @@ from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_keys import host_token_keys
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
+from blizzard.runner.host_records_live import (
+    HostRecordsReconcile,
+    build_host_record_services,
+    host_records_reconcile,
+    host_report_source,
+    host_workspaces,
+)
 from blizzard.runner.host_settings_reader import HostRecordReads, HostSettingsInForce, HostSettingsReader
+from blizzard.runner.hub.client import IHostReportSource
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.sealed_tokens import IHostTokenKeys, IReadHubTokenRepository
 from blizzard.runner.listeners import Listeners
@@ -30,9 +38,12 @@ from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.settings.authoring import HostSettingsValidator
 from blizzard.runner.settings.ports import IReadHostSettings, IWakeDrivers
 from blizzard.runner.tracing.host_options import HostTracingOptions
+from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
 
 #: What answers a resolution of the host record in force on a host that runs no host tick and serves no settings.
 HOST_SETTINGS_IN_FORCE_ABSENT = "host settings in force"
+#: What answers a resolution of the records reconcile on a host keeping no records.
+HOST_RECORDS_RECONCILE_ABSENT = "host records reconcile"
 
 
 @adapter_model
@@ -98,18 +109,23 @@ def register_host_settings(registry: Registry) -> None:
     wakes = registry.service(WakeSignals, lifetime=Lifetime.PROCESS)
     registry.alias(port(IWakeDrivers), wakes)
     registry.factory(host_config_registry, lifetime=Lifetime.PROCESS)
+    registry.factory(build_host_record_services, lifetime=Lifetime.PROCESS)
 
 
 def register_settings_in_force(registry: Registry) -> None:
-    """Declare the host record in force, which the host tick snapshots."""
+    """Declare the host record in force, which the host tick snapshots, and the reconcile of its records."""
     in_force = registry.factory(host_settings_in_force, lifetime=Lifetime.PROCESS)
     registry.optional(port(HostSettingsInForce), in_force, lifetime=Lifetime.PROCESS)
+    reconcile = registry.factory(host_records_reconcile, lifetime=Lifetime.PROCESS)
+    registry.optional(port(HostRecordsReconcile), reconcile, lifetime=Lifetime.PROCESS)
 
 
 def register_settings_in_force_absent(registry: Registry) -> None:
     """Declare the host record in force absent, for a host that runs no host tick."""
     registry.absent(port(HostSettingsInForce), lifetime=Lifetime.PROCESS, label=HOST_SETTINGS_IN_FORCE_ABSENT)
     registry.optional(port(HostSettingsInForce), None, lifetime=Lifetime.PROCESS)
+    registry.absent(port(HostRecordsReconcile), lifetime=Lifetime.PROCESS, label=HOST_RECORDS_RECONCILE_ABSENT)
+    registry.optional(port(HostRecordsReconcile), None, lifetime=Lifetime.PROCESS)
 
 
 def host_hub_token_keys(
@@ -126,6 +142,9 @@ def register_host_infrastructure(registry: Registry) -> None:
     registry.factory(host_flag_registry, lifetime=Lifetime.PROCESS)
     registry.factory(host_flags, lifetime=Lifetime.PROCESS)
     registry.factory(host_hub_token_keys, lifetime=Lifetime.PROCESS)
+    registry.factory(host_workspaces, lifetime=Lifetime.PROCESS)
+    reports = registry.factory(host_report_source, lifetime=Lifetime.PROCESS)
+    registry.alias(port(IHostReportSource), reports)
 
 
 def register_config_context(registry: Registry) -> None:
@@ -143,6 +162,7 @@ def register_infrastructure_contexts(registry: Registry) -> None:
         HostRuntimeOptions,
         HostHubOptions,
         HostTracingOptions,
+        IAttemptLaneRoster,
     ):
         registry.context(port(key), lifetime=Lifetime.PROCESS)
     register_host_tick(registry, HostTickInForce[SubscriptionDeclaration])
