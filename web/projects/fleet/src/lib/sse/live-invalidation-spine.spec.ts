@@ -34,4 +34,30 @@ describe('LiveInvalidationSpine boundary', () => {
     expect(registry).toHaveBeenCalledWith('domain');
     expect(keys).toHaveBeenCalledWith(data);
   });
+
+  it.each([
+    ['every query by default', undefined, [true, true]],
+    ['only the queries the predicate admits', (query: { queryKey: readonly unknown[] }) => query.queryKey[0] !== 'kept', [true, false]],
+  ])('invalidates %s on a reconnect', (_name, invalidatesOnReopen, expected) => {
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+    const reopens = signal(0);
+    const connect = vi.fn(() => ({ events: new Subject(), reopens, status: signal('open'), authFailed: signal(false), close: vi.fn() }));
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(['other'], 1);
+    queryClient.setQueryData(['kept'], 1);
+    TestBed.runInInjectionContext(() => {
+      new LiveInvalidationSpine({
+        sse: { connect } as unknown as SseService,
+        queryClient,
+        injector: TestBed.inject(EnvironmentInjector),
+        destroyRef: TestBed.inject(DestroyRef),
+        streamUrl: '/stream', eventTypes: [], registry: () => () => [], coalesceWindowMs: 1000, invalidatesOnReopen,
+      }).start();
+    });
+    TestBed.tick();
+    reopens.set(1);
+    TestBed.tick();
+
+    expect([['other'], ['kept']].map((key) => queryClient.getQueryState(key)?.isInvalidated)).toEqual(expected);
+  });
 });
