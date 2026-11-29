@@ -10,7 +10,6 @@ import yaml
 
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.environments.factory import build_workspace_provider
-from blizzard.tools.invariants import Invariants
 from tests.crash.support import (
     abandon_graph_yaml,
     await_marker,
@@ -25,6 +24,7 @@ from tests.support.child_launch import workspace_launch
 from tests.support.config_inputs import load_hub_config
 from tests.support.fleet_launchers import REPO, git_bare, mock_bin_dir, run_forge, run_hub
 from tests.support.fleet_world import REPO_NAME, bare_origin, basic_config, basic_graph_yaml, trap_winter
+from tests.support.offline_invariants import offline_violations
 from tests.support.runner_fakes import daemon_store
 from tests.support.scaffolding import url_of
 
@@ -59,9 +59,7 @@ def test_basic_runner_recovers_from_fill_kill9(tmp_path: Path, monkeypatch: pyte
         runner_proc = start_runner(runner_dir, crash_point=point)
         try:
             assert wait_death(runner_proc) == -9, f"runner did not reach {point}"
-            violations = Invariants(
-                runner_db_url=config.db_url, hub_db_url=load_hub_config(tmp_path / "hub").db_url
-            ).run(after_recovery=False)
+            violations = offline_violations(runner=config, hub=load_hub_config(tmp_path / "hub"), after_recovery=False)
             assert not violations, violations
             # The unbound directory remains on disk at the earlier FILL point; the
             # resumed daemon must reset/reuse it instead of colliding or evicting a hold.
@@ -69,9 +67,7 @@ def test_basic_runner_recovers_from_fill_kill9(tmp_path: Path, monkeypatch: pyte
             runner_proc = start_runner(runner_dir, crash_point=None)
             status = wait_status(hub, chunk_id, {"done", "stopped", "needs_human"}, timeout=120)
             assert status == "done", f"basic runner did not recover from {point}: {status}"
-            violations = Invariants(
-                runner_db_url=config.db_url, hub_db_url=load_hub_config(tmp_path / "hub").db_url
-            ).run(after_recovery=True)
+            violations = offline_violations(runner=config, hub=load_hub_config(tmp_path / "hub"), after_recovery=True)
             assert not violations, violations
         finally:
             terminate(runner_proc)
@@ -141,9 +137,7 @@ def test_basic_runner_releases_and_reclaims_after_abandon_kill9(
             status = wait_status(hub, chunk_id, {"done", "stopped", "needs_human"}, timeout=120)
             assert status == "done", f"basic runner did not recover from release: {status}"
             assert len(leases_for_chunk(runner_dir, chunk_id)) == 2
-            violations = Invariants(
-                runner_db_url=config.db_url, hub_db_url=load_hub_config(tmp_path / "hub").db_url
-            ).run(after_recovery=True)
+            violations = offline_violations(runner=config, hub=load_hub_config(tmp_path / "hub"), after_recovery=True)
             assert not violations, violations
         finally:
             terminate(runner_proc)

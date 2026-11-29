@@ -243,7 +243,7 @@ def _named(items: list[HostRunnerView]) -> str:
 class DaemonTarget:
     """Which daemon a selected command's options name: ``--dir``, ``--runner-url`` and ``--runner``."""
 
-    directory: str
+    directory: str | None
     runner_url: str | None
     runner: str | None
 

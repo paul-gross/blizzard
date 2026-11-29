@@ -128,10 +128,15 @@ def register_host_infrastructure(registry: Registry) -> None:
     registry.factory(host_hub_token_keys, lifetime=Lifetime.PROCESS)
 
 
+def register_config_context(registry: Registry) -> None:
+    """The borrowed config alone, for a root that opens a host's store and nothing else of the host."""
+    registry.context(port(RunnerConfig), lifetime=Lifetime.PROCESS)
+
+
 def register_infrastructure_contexts(registry: Registry) -> None:
     """The host scope's borrowed opening values."""
+    register_config_context(registry)
     for key in (
-        RunnerConfig,
         HostConfig,
         IClock,
         IMonotonicClock,

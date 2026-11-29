@@ -30,10 +30,15 @@ def register(registry: Registry) -> None:
     registry.factory(_launcher, lifetime=Lifetime.COMMAND)
 
 
-def register_host_infrastructure(registry: Registry) -> None:
+def register_process_probe(registry: Registry) -> None:
+    """Declare the ``/proc`` probe once per process, aliased onto its port."""
     from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 
     probe = registry.service(LinuxProcessProbe, lifetime=Lifetime.PROCESS)
     registry.alias(port(IProcessProbe), probe)
+
+
+def register_host_infrastructure(registry: Registry) -> None:
+    register_process_probe(registry)
     launch = registry.service(SubprocessChildProcesses, lifetime=Lifetime.PROCESS)
     registry.alias(port(IChildProcesses), launch)

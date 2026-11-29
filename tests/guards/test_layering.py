@@ -274,9 +274,6 @@ _SINGLE_SIDE_KERNEL_ALLOWLIST: dict[str, str] = {
     "blizzard.foundation.registry.legacy": (
         "the leaf-and-bag vocabulary for legacy-built state; only the runner host's root declares through it"
     ),
-    "blizzard.foundation.platform_tracing.wiring": (
-        "the platform tracing registration; only the hub reaches it until the runner registers its own handle"
-    ),
 }
 
 
@@ -1502,6 +1499,7 @@ _COMPOSITION_ROOTS = frozenset(
         _RUNNER_DIR / "app.py",
         _RUNNER_DIR / "host_root.py",
         _RUNNER_DIR / "loop_wiring.py",
+        _RUNNER_DIR / "cli" / "local_root.py",
         _RUNNER_DIR / "cli" / "runtime.py",
         _RUNNER_DIR / "cli" / "external_usage.py",
         _RUNNER_DIR / "cli" / "runners.py",
@@ -4027,14 +4025,13 @@ def _constructed_more_than_once(
 
 
 # The hosted graph and the independent offline roots may each acquire a store, but only the hub composition
-# seam may build its connections or open an engine directly. The invariant tool's runner half is unrelated.
+# seam may build its connections or open an engine directly.
 _HUB_STORE_WIRING_ROOTS = (
     "hub/app.py",
     "hub/composition.py",
     "hub/process_root.py",
     "hub/cli/runtime.py",
     "hub/cli/local_root.py",
-    "tools/invariants.py",
 )
 _HUB_CONNECTIONS_TARGET = "blizzard.hub.store.errors.HubStoreConnections"
 _ENGINE_OPEN_TARGETS = frozenset(
@@ -4108,14 +4105,7 @@ def _hub_store_wiring_breaches(src_root: Path) -> list[str]:
                 if relative != "hub/composition.py":
                     breaches.append(f"{where} constructs {target} outside composition")
             if target in _ENGINE_OPEN_TARGETS and relative != "hub/composition.py":
-                # The invariant checker owns a separate runner engine; this exception is not a hub-store opener.
-                runner_url = relative == "tools/invariants.py" and any(
-                    isinstance(n, ast.Attribute) and n.attr == "runner_db_url"
-                    for arg in node.args
-                    for n in ast.walk(arg)
-                )
-                if not runner_url:
-                    breaches.append(f"{where} opens an engine outside hub composition")
+                breaches.append(f"{where} opens an engine outside hub composition")
             if target in {
                 "blizzard.hub.composition.open_hub_engine",
                 "blizzard.hub.composition.connections_for_engine",
@@ -4360,16 +4350,12 @@ def test_hub_store_wiring_passes_a_registered_builder_over_borrowed_connections(
     ("relative", "source"),
     [
         ("hub/cli/runtime.py", "from blizzard.hub.store.errors import HubStoreConnections as C\nC(e, errors)\n"),
-        ("tools/invariants.py", "import blizzard.hub.store.errors as errors\nerrors.HubStoreConnections(e, err)\n"),
+        ("hub/cli/local_root.py", "import blizzard.hub.store.errors as errors\nerrors.HubStoreConnections(e, err)\n"),
         (
             "hub/app.py",
             "from blizzard.foundation.store.engine import create_engine_from_url as open_engine\nopen_engine(url)\n",
         ),
         ("hub/cli/local_root.py", "import sqlalchemy as sa\nsa.create_engine(url)\n"),
-        (
-            "tools/invariants.py",
-            "from blizzard.foundation.store import engine\nengine.create_engine_from_url(self.hub_db_url)\n",
-        ),
         ("hub/cli/runtime.py", "from blizzard.hub.composition import open_hub_engine as open_it\nopen_it(url)\n"),
         ("hub/cli/runtime.py", "import blizzard.hub.composition as c\nc.connections_for_engine(engine)\n"),
         (
@@ -4421,8 +4407,6 @@ def test_hub_store_wiring_admits_independent_roots(tmp_path: Path) -> None:
         "def open_hub_store(url): ...\nopen_hub_store(url)\n",
         "hub/cli/runtime.py": "from blizzard.hub.composition import open_hub_store\nopen_hub_store(url)\n",
         "hub/cli/local_root.py": "from blizzard.hub.composition import open_hub_store\nopen_hub_store(url)\n",
-        "tools/invariants.py": "from blizzard.foundation.store.engine import create_engine_from_url\n"
-        "create_engine_from_url(self.runner_db_url)\n",
     }.items():
         path = src / relative
         path.parent.mkdir(parents=True, exist_ok=True)
