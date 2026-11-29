@@ -372,7 +372,7 @@ describe('gardening panels shell sweep (web:shell-sweep)', () => {
         await new Promise((resolve) => requestAnimationFrame(resolve));
         await fixture.whenStable();
 
-        // The inline form stacks the field over its action row, neither pushing the other out of the panel.
+        // The inline form stays inside its column at every swept width.
         const edit = root.querySelector<HTMLElement>('.sp-edit');
         expect(edit, `${width}px: no .sp-edit form in the DOM`).not.toBeNull();
         expect(

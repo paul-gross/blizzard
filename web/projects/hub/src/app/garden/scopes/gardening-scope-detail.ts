@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, Injector, signal, untracked } from '@angular/core';
-import { apply, form } from '@angular/forms/signals';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import {
@@ -10,14 +9,14 @@ import {
   isPendingFor,
   restingAsyncState,
 } from 'fleet/core';
-import { createRefusalState, submitForm } from 'fleet/forms';
+import { submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { FleetScopePanel, type RelatedRoutineVm, type ScopePanelVm } from './scope-panel';
-import { relatedRoutineRows, sameSlugProjects, scopeBySlug, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
+import { relatedRoutineRows, sameSlugProjects, scopeBySlug, scopeIdentity, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { type ScopeEditVars } from './scope-edit.mutations';
-import { EMPTY_SCOPE_DESCRIPTION_DRAFT, type Scope, type ScopeDescriptionDraft, scopeDescriptionDraft } from '../core/scope.domain';
-import { SCOPE_DESCRIPTION_RULES } from './scope.form';
+import { EMPTY_SCOPE_DESCRIPTION_DRAFT, type Scope, scopeDescriptionDraft } from '../core/scope.domain';
+import { createScopeDescriptionEditor, type ScopeDescriptionEditor } from './scope-description-editor';
 import { injectScopeService } from './scope.service';
 import { injectHubRoutinesAsScopeRoutinesQuery } from '../core/routines.query';
 import { injectHubScopesQuery, injectHubScopeRoutinesQuery } from '../core/scopes.query';
@@ -170,58 +169,48 @@ export class GardeningScopeDetail {
     isPendingFor(this.pendingScopeLifecycle(), (v) => v.slug === this.selectedScope()?.slug),
   );
 
-  /** The slug of the scope whose description is open for editing — `null` while none is. */
-  protected readonly editingSlug = signal<string | null>(null);
+  /** The identity of the scope whose description is open for editing — `null` while none is. */
+  private readonly editingScope = signal<string | null>(null);
+
+  private readonly selectedIdentity = computed(() => scopeIdentity(this.selectedScope()));
 
   protected readonly isEditing = computed(() => {
-    const slug = this.editingSlug();
-    return slug !== null && slug === this.selectedScope()?.slug;
+    const editing = this.editingScope();
+    return editing !== null && editing === this.selectedIdentity();
   });
 
   private readonly injector = inject(Injector);
-  /** One editor per scope opened, so a save still in flight holds only its own scope's form as submitting. */
-  private readonly editors = new Map<string, ReturnType<GardeningScopeDetail['createDescriptionEditor']>>();
-  /** The editor last opened; its tree is the one the panel renders. */
-  protected readonly editor = signal(this.createDescriptionEditor());
-
-  private createDescriptionEditor() {
-    const draft = signal<ScopeDescriptionDraft>(EMPTY_SCOPE_DESCRIPTION_DRAFT);
-    const refusal = createRefusalState<ScopeDescriptionDraft>();
-    const tree = form(
-      draft,
-      (p) => {
-        apply(p, SCOPE_DESCRIPTION_RULES);
-        apply(p, refusal.schema);
-      },
-      { injector: this.injector },
-    );
-    return { draft, refusal, form: tree };
-  }
+  /** The editor the panel renders, replaced only when an edit opens while its own save is still in flight. */
+  protected readonly editor = signal(createScopeDescriptionEditor(this.injector));
+  /** The editors with a save in flight, by scope identity: reopening that scope finds its editor still submitting. */
+  private readonly saving = new Map<string, ScopeDescriptionEditor>();
 
   /** Picking another scope closes the editor and drops its draft, so coming back finds the saved description. */
   private readonly closeOnPick = effect(() => {
-    const slug = this.selectedScope()?.slug ?? null;
+    const selected = this.selectedIdentity();
     untracked(() => {
-      if (this.editingSlug() !== null && this.editingSlug() !== slug) this.closeEditor();
+      if (this.editingScope() !== null && this.editingScope() !== selected) this.closeEditor();
     });
   });
 
   private closeEditor(): void {
-    this.editingSlug.set(null);
+    this.editingScope.set(null);
     this.editor().refusal.clear();
     this.editor().draft.set(EMPTY_SCOPE_DESCRIPTION_DRAFT);
   }
 
   protected onEditStart(): void {
     const scope = this.selectedScope();
-    if (scope === null) return;
-    const editor = this.editors.get(scope.slug) ?? this.createDescriptionEditor();
-    this.editors.set(scope.slug, editor);
+    const identity = this.selectedIdentity();
+    if (scope === null || identity === null) return;
+    const shown = this.editor();
+    const editor =
+      this.saving.get(identity) ?? (shown.form().submitting() ? createScopeDescriptionEditor(this.injector) : shown);
     editor.refusal.clear();
     editor.draft.set(scopeDescriptionDraft(scope));
     editor.form().reset();
     this.editor.set(editor);
-    this.editingSlug.set(scope.slug);
+    this.editingScope.set(identity);
   }
 
   protected onEditCancel(): void {
@@ -229,14 +218,17 @@ export class GardeningScopeDetail {
   }
 
   protected async onSaveDescription(): Promise<void> {
-    const slug = this.editingSlug();
-    if (slug === null || this.scopeService.pending()) return;
-    const { form: tree, refusal } = this.editor();
+    const scope = this.selectedScope();
+    const identity = this.selectedIdentity();
+    if (scope === null || identity === null || !this.isEditing() || this.scopeService.pending()) return;
+    const editor = this.editor();
+    this.saving.set(identity, editor);
     const ok = await submitForm(
-      tree,
-      (draft) => this.scopeService.editDescription(slug, draft),
-      { refusalState: refusal, isCurrent: () => this.editingSlug() === slug },
+      editor.form,
+      (draft) => this.scopeService.editDescription(scope.slug, draft),
+      { refusalState: editor.refusal, isCurrent: () => this.editingScope() === identity },
     );
+    this.saving.delete(identity);
     if (ok) this.closeEditor();
   }
 

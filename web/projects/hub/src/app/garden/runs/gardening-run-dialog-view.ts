@@ -29,7 +29,7 @@ import { GardeningRunScopeField } from './gardening-run-scope-field';
  * `form()`/`state()`/`submitting()`/`confirmedRun()` (`bzh:frontend-container-presentational`).
  *
  * Renders the field tree it is handed; a hub refusal arrives as errors on that tree — on a field, or on the root, which
- * the form line shows once the form is touched.
+ * KitForm's form line shows.
  */
 @Component({
   selector: 'app-gardening-run-dialog-view',

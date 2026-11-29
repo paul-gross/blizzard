@@ -134,24 +134,24 @@ describe('HostRecordsPanel', () => {
       record_key: 'web',
     });
 
+  const ROOT_HELD = [{ key: 'root', message: 'the root is held' }];
+  const WORKER_HELD = [{ key: 'other', message: 'held by a worker' }];
+
   it.each([
-    ['retire', 'web', 'Retire failed.'],
-    ['enable', 'old', 'Enable failed.'],
-  ] as const)('answers a refused %s on the detail line, by field message or else the verb', async (verb, key, fallback) => {
-    for (const [errors, line] of [
-      [[{ key: 'root', message: 'the root is held' }], 'the root is held'],
-      [[{ key: 'other', message: 'held by a worker' }], 'other: held by a worker'],
-      [[], fallback],
-    ] as const) {
-      const { q, click } = await render({ [verb]: refusal([...errors]) });
-      await click(`records-workspace-${key}-open`);
-      await click(`records-workspace-${key}-${verb}`);
-      if (verb === 'retire') await click(`records-workspace-${key}-retiring-confirm`);
-      expect(q(`records-workspace-${key}-error`)?.textContent).toContain(line);
-      stub.restore();
-      TestBed.resetTestingModule();
-      document.body.innerHTML = '';
-    }
+    { verb: 'retire', key: 'web', errors: ROOT_HELD, line: 'the root is held' },
+    { verb: 'retire', key: 'web', errors: WORKER_HELD, line: 'other: held by a worker' },
+    { verb: 'retire', key: 'web', errors: [], line: 'Retire failed.' },
+    { verb: 'enable', key: 'old', errors: ROOT_HELD, line: 'the root is held' },
+    { verb: 'enable', key: 'old', errors: WORKER_HELD, line: 'other: held by a worker' },
+    { verb: 'enable', key: 'old', errors: [], line: 'Enable failed.' },
+  ])('answers a refused $verb on the detail line with "$line"', async ({ verb, key, errors, line }) => {
+    const { q, click } = await render({ [verb]: refusal(errors) });
+
+    await click(`records-workspace-${key}-open`);
+    await click(`records-workspace-${key}-${verb}`);
+    if (verb === 'retire') await click(`records-workspace-${key}-retiring-confirm`);
+
+    expect(q(`records-workspace-${key}-error`)?.textContent).toContain(line);
   });
 
   it('creates a workspace from its form', async () => {

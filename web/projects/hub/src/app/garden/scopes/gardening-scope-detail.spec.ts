@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { provideZonelessChangeDetection, type Signal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, type ParamMap } from '@angular/router';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
@@ -62,6 +62,7 @@ describe('GardeningScopeDetail', () => {
       me?: typeof OPERATOR_ME_RESPONSE;
       routeOverride?: HubRoutes;
       params?: Record<string, string>;
+      project?: Signal<string | null>;
     } = {},
   ) {
     const scopes = opts.scopes ?? [SCOPE];
@@ -86,7 +87,7 @@ describe('GardeningScopeDetail', () => {
         provideZonelessChangeDetection(),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
         { provide: ActivatedRoute, useValue: { paramMap: paramMap$ } },
-        { provide: HUB_PROJECT_FILTER, useValue: signal('acme').asReadonly() },
+        { provide: HUB_PROJECT_FILTER, useValue: opts.project ?? signal('acme').asReadonly() },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(GardeningScopeDetail);
@@ -245,6 +246,35 @@ describe('GardeningScopeDetail', () => {
 
       await select(fixture, 'blizzard');
       expect(retire()?.disabled).toBe(true);
+    });
+
+    it('leaves a same-slug scope of another project its own editor while one project’s edit is pending', async () => {
+      const project = signal('acme');
+      const fixture = await render({
+        me: OPERATOR_ME_RESPONSE,
+        params: { scopeSlug: 'blizzard' },
+        project,
+        routeOverride: {
+          'GET /api/projects/{project}/scopes': (_request, { project: slug }) => [{ ...SCOPE, project_id: `proj_${slug}` }],
+        },
+      });
+      vi.spyOn(TestBed.inject(QueryClient), 'invalidateQueries').mockReturnValue(new Promise<void>(() => undefined));
+      const el = fixture.nativeElement as HTMLElement;
+      const button = (testid: string) => el.querySelector<HTMLButtonElement>(`[data-testid="gardening-scope-panel-${testid}"]`);
+
+      button('edit')!.click();
+      await fixture.whenStable();
+      button('description-save')!.click();
+      await tick(fixture);
+      expect(button('description-cancel')?.disabled).toBe(true);
+
+      project.set('other');
+      await tick(fixture);
+      await tick(fixture);
+      button('edit')!.click();
+      await tick(fixture);
+
+      expect(button('description-cancel')?.disabled).toBe(false);
     });
 
     it('leaves another scope’s description Set enabled while one scope’s edit is pending, and re-disables on re-select', async () => {

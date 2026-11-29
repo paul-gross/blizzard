@@ -1,7 +1,7 @@
 import type { Scope, ScopeRoutine } from '../core/scope.domain';
 import { describe, expect, it } from 'vitest';
 
-import { relatedRoutineRows, sameSlugProjects, scopeBySlug, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
+import { relatedRoutineRows, sameSlugProjects, scopeBySlug, scopeIdentity, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
 
 const BLIZZARD: Scope = { slug: 'blizzard', description: 'The whole repo', retired: false, projectId: null, projectName: null };
 const DOCS: Scope = { slug: 'docs', description: 'Docs only', retired: false, projectId: null, projectName: null };
@@ -20,6 +20,16 @@ describe('scopeBySlug', () => {
 
   it('answers null for a slug no loaded scope carries', () => {
     expect(scopeBySlug('gone', [BLIZZARD])).toBeNull();
+  });
+});
+
+describe('scopeIdentity', () => {
+  it('tells same-slug scopes of two projects apart', () => {
+    expect(scopeIdentity({ ...DOCS, projectId: 'proj_a' })).not.toBe(scopeIdentity({ ...DOCS, projectId: 'proj_b' }));
+  });
+
+  it('answers null with no scope', () => {
+    expect(scopeIdentity(null)).toBeNull();
   });
 });
 
