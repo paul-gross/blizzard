@@ -15,7 +15,7 @@ from fastapi import FastAPI
 from sqlalchemy.engine import Engine
 
 from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.foundation.clock import IClock, SystemClock
+from blizzard.foundation.clock import IClock, SystemClock, resolve_clock
 from blizzard.foundation.config_keys import ConfigRegistry
 from blizzard.foundation.flags import FlagRegistry, Flags, resolve_flags
 from blizzard.foundation.store.migrations import MigrationRunner
@@ -243,6 +243,8 @@ def build_hosted_hub_app(config: HubConfig, **kwargs: Any) -> FastAPI:
     """:func:`blizzard.hub.app.build_hosted_app`, its version window the packaged one unless ``version_window`` is
     given."""
     kwargs.setdefault("version_window", VERSION_WINDOW)
+    kwargs.setdefault("environ", os.environ)
+    kwargs.setdefault("clock", resolve_clock(os.environ))
     from contextlib import ExitStack
 
     from blizzard import __version__

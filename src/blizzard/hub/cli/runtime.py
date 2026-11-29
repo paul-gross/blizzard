@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import os
 import signal
 import types
+from collections.abc import Mapping
 from dataclasses import replace
 from functools import partial
 from importlib.resources import files
@@ -14,7 +14,6 @@ import click
 from sqlalchemy import Engine
 
 from blizzard import __version__
-from blizzard.cli.config_inputs import packaged_flag_registry, strict_config
 from blizzard.cli.host_directory import HostDirectory
 from blizzard.cli.runtime import (
     bound_port,
@@ -25,7 +24,7 @@ from blizzard.cli.runtime import (
     run_init,
     run_migrate,
 )
-from blizzard.foundation.clock import IClock, resolve_clock
+from blizzard.foundation.clock import IClock
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.foundation.store.migrations import RevisionMismatchError, StoreBelowFloorError
@@ -141,7 +140,9 @@ def migrate_cmd(
 @click.option("--port", type=int, default=None, help="Bind port (overrides config).")
 @listening_file_option
 @click.option("--allow-external-db", "allow_external_db", is_flag=True, default=False, help=_ALLOW_EXTERNAL_DB_HELP)
+@click.pass_context
 def host(
+    ctx: click.Context,
     directory: str | None,
     dir_option: str,
     host_: str | None,
@@ -157,9 +158,8 @@ def host(
     with click_exception_on(VersionWindowError):
         window = packaged_version_window()
         check_own_floor(__version__, window)
-    environ = dict(os.environ)
-    flag_registry = packaged_flag_registry()
-    strict = strict_config()
+    carrier = HubLocalCollaborators.serving(ctx)
+    environ, flag_registry, strict, clock = dict(carrier.environ), carrier.flag_registry, carrier.strict, carrier.clock
     with click_exception_on(ConfigError):
         document = HubConfig.read_document(Path(directory))
         config = HubConfig.load(
@@ -186,7 +186,6 @@ def host(
         config.db_url,
         document,
     )
-    clock = resolve_clock(environ)
     platform_tracing = build_platform_tracing(
         config.tracing,
         environ,
@@ -201,7 +200,7 @@ def host(
             with click_exception_on(ConfigError, SettingsInvalid):
                 settings.authoring.seed(setting_keys(HUB_REGISTRY), footing.file_view(document))
                 config = footing.resolve(settings.reader.snapshot().entries)
-            _serve(config, window, listening_file, settings, clock, engine, connections, platform_tracing)
+            _serve(config, window, listening_file, settings, clock, engine, connections, platform_tracing, environ)
         finally:
             engine.dispose()
     finally:
@@ -217,6 +216,7 @@ def _serve(
     engine: Engine,
     connections: HubStoreConnections,
     platform_tracing: IPlatformTracing,
+    environ: Mapping[str, str],
 ) -> None:
     # Bound before anything is built, so every derivation of the port sees the one actually bound.
     with bound_tcp(config.host, config.port) as sock:
@@ -230,6 +230,7 @@ def _serve(
                 engine=engine,
                 connections=connections,
                 platform_tracing=platform_tracing,
+                environ=environ,
             )
         try:
             click.echo(f"serving blizzard-hub on {config.host}:{config.port}")

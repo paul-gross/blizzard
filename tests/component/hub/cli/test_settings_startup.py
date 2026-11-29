@@ -321,6 +321,7 @@ def test_host_instruments_shared_settings_before_seed(tmp_path: Path, monkeypatc
         engine: object,
         connections: HubStoreConnections,
         handle: IPlatformTracing,
+        environ: Mapping[str, str],
     ) -> None:
         assert acquisitions == [(engine, connections)]
         with handle.tracer.root("startup seed complete"):

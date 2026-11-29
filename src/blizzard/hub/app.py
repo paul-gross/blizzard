@@ -12,7 +12,7 @@ import contextlib
 import os
 import random
 import time
-from collections.abc import AsyncGenerator, Callable, Iterator
+from collections.abc import AsyncGenerator, Callable, Iterator, Mapping
 from dataclasses import dataclass
 from functools import partial
 
@@ -27,7 +27,7 @@ from starlette.exceptions import HTTPException
 from starlette.routing import Route
 
 from blizzard import __version__
-from blizzard.foundation.clock import IClock, resolve_clock
+from blizzard.foundation.clock import IClock
 from blizzard.foundation.flags import FlagOffError, FlagRegistry
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.platform_tracing.attributes import annotate
@@ -712,31 +712,32 @@ def build_hosted_app(
     oauth_http_client: httpx2.Client | None = None,
     version_window: VersionWindow,
     settings: HubSettingsGraph | None = None,
-    clock: IClock | None = None,
+    clock: IClock,
+    environ: Mapping[str, str],
 ) -> FastAPI:
     """The ``host`` composition root: wire every fleet seam over caller-owned resources.
 
     The engine and tracing handle are borrowed; outbound clients are instrumented through the handle.
     ``oauth_http_client`` replaces the OAuth providers' client, and is never closed here.
-    ``version_window`` judges each registering runner's version."""
-    resolved_clock = clock if clock is not None else resolve_clock(os.environ)
+    ``version_window`` judges each registering runner's version. ``clock`` and ``environ`` are the command's own,
+    so the served hub and the command that hosts it see one of each."""
     with contextlib.ExitStack() as cleanup:
-        tracing = TracingSettings.of(os.environ)
+        tracing = TracingSettings.of(environ)
 
         process = open_store_backed(
             connections,
-            clock=resolved_clock,
-            actions=build_hub_actions(os.environ),
+            clock=clock,
+            actions=build_hub_actions(environ),
             settings=settings,
             versions=HubVersionWindow(__version__, version_window),
             config=config,
             platform_tracing=platform_tracing,
-            environ=os.environ,
+            environ=environ,
             oauth_http_client=oauth_http_client,
             # No exporter is built unless OpenTelemetry's own variables enable tracing.
             trace_exporter=(
                 OtlpTraceExporter(
-                    resource=resource_attributes(os.environ, __version__),
+                    resource=resource_attributes(environ, __version__),
                     scope=INSTRUMENTATION_SCOPE,
                     scope_version=INSTRUMENTATION_SCOPE_VERSION,
                 )
@@ -744,7 +745,7 @@ def build_hosted_app(
                 else None
             ),
             tracing=tracing,
-            egress_boot=build_egress_boot(config.egress, _egress_path_key(config.egress)),
+            egress_boot=build_egress_boot(config.egress, _egress_path_key(config.egress, environ)),
         )
         # The hosted resources' one cleanup: the tenant scopes close their configured clients on the running action
         # loop, then the process scope stops the loop; the engine, tracing and settings stay borrowed from `hub host`.
@@ -781,7 +782,7 @@ def build_hosted_app(
                             strict=config.strict,
                         )
                         if settings is not None and settings.footing.document is not None
-                        else read_legacy_keys(config.config_path, os.environ, strict=config.strict)
+                        else read_legacy_keys(config.config_path, environ, strict=config.strict)
                     ),
                 ).check()
             except LegacyStartRefused as refusal:
@@ -824,9 +825,9 @@ def build_hosted_app(
                     )
             Superuser(email=config.auth.superuser, auth=resolver.get(AuthService)).ensure()
             hub_events = resolver.get(HubEventLogService)
-            _announce_started(expected, hub_events, resolved_clock)
-            announce_rejected_tracing(tracing, hub_events, resolved_clock)
-            announce_rejected_egress(config.egress, resolver.get(EgressBoot), hub_events, resolved_clock)
+            _announce_started(expected, hub_events, clock)
+            announce_rejected_tracing(tracing, hub_events, clock)
+            announce_rejected_egress(config.egress, resolver.get(EgressBoot), hub_events, clock)
         # Present only under a controlled process clock; the test flow steps under the clock moves' one lock.
         control_lock = resolver.get(ClockControlLock | None)
         clock_controls = resolver.get(ClockControls | None)
@@ -835,7 +836,7 @@ def build_hosted_app(
             process=process,
             platform_tracing=platform_tracing,
             test_flow_router=(
-                flow_control_router(flow_driver, resolved_clock, control_lock)
+                flow_control_router(flow_driver, clock, control_lock)
                 if control_lock is not None and flow_driver is not None
                 else None
             ),
@@ -896,9 +897,9 @@ def announce_rejected_egress(
     )
 
 
-def _egress_path_key(egress: EgressConfig) -> EgressPathKey:
+def _egress_path_key(egress: EgressConfig, environ: Mapping[str, str]) -> EgressPathKey:
     """The file path hash key, read once here from the variable ``egress.path_key_env`` names; empty is unset."""
-    value = os.environ.get(egress.path_key_env, "")
+    value = environ.get(egress.path_key_env, "")
     return EgressPathKey(value.encode() if value else None)
 
 
