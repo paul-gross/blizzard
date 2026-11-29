@@ -1,7 +1,9 @@
 """The pass-through read of work items — one path for one chunk's pointers or a whole batch's.
 
-Contents are never stored: every call reads each distinct pointer fresh from its source. The calls a read makes are
-bounded by the sources, not the pointers — one batch read per source whose binding has one
+Contents are never persisted. A configured source's binding holds each item it read successfully in memory for 5
+minutes (:mod:`~blizzard.hub.work_sources.held_reads`) and asks its source only for the rest; a failure is never held,
+and the built-in ``hub`` source is read every time. The calls a read makes are bounded by the sources, not the pointers
+— at most one batch read per source whose binding has one
 (:class:`~blizzard.hub.work_sources.source.IWorkSourceBatchReader`), else one ``fetch`` per pointer. A failure,
 unconfigured source or unresolvable pointer is that pointer's own :class:`ReadWorkItem` error, never the read's."""
 
@@ -9,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.work_items import WorkItemPriority
@@ -34,6 +37,8 @@ class ReadWorkItem:
     author: AuthorView | None = None
     stated_priority: WorkItemPriority | None = None
     error: str | None = None
+    #: As :attr:`~blizzard.hub.work_sources.source.WorkItem.fetched_at`.
+    fetched_at: datetime | None = None
 
 
 def read_work_items(
@@ -44,7 +49,8 @@ def read_work_items(
     include_comments: bool,
 ) -> dict[str, list[ReadWorkItem]]:
     """Every chunk's pointers read, in each chunk's own order. ``live_holders`` is the caller's one read of which live
-    chunk holds each pointer, for the address of a source whose address depends on it."""
+    chunk holds each pointer, for the address of a source whose address depends on it. An item a binding holds is
+    answered as held, up to 5 minutes old."""
     distinct = list(dict.fromkeys(ref for refs in chunk_refs.values() for ref in refs))
     by_source: dict[str, list[WorkRef]] = {}
     for ref in distinct:
@@ -116,5 +122,6 @@ def _entry(
             comments=tuple(outcome.comments) if include_comments else (),
             author=outcome.author,
             stated_priority=priority,
+            fetched_at=outcome.fetched_at,
         )
     return ReadWorkItem(ref, slug, label, hub_source, web_url, error=str(outcome))

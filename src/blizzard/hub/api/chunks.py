@@ -2,7 +2,8 @@
 
 Controllers stay read-only over the store (``bzh:controller-read-only``); list/detail
 reads derive status and current node from facts (``bzh:facts-not-status``), never a
-stored column. The work-item read is a pass-through whose contents are never stored.
+stored column. The work-item read is a pass-through whose contents are never persisted; they may be held in memory
+for 5 minutes.
 """
 
 from __future__ import annotations
@@ -1050,9 +1051,9 @@ def get_work_items(
     clock: FromDishka[IClock],
     runners: FromDishka[IReadRunnerRegistry],
 ) -> WorkItemsView:
-    """Pass-through work items read, one entry per pointer, contents never stored. A
-    per-pointer resolution or forge failure becomes that entry's own ``error`` instead of
-    failing the whole read; a chunk with no pointers reads as an empty list, not a 404."""
+    """Pass-through work items read, one entry per pointer. Contents are never persisted; a configured source's item
+    may be held in memory for 5 minutes. A per-pointer resolution or forge failure becomes that entry's own ``error``
+    instead of failing the whole read; a chunk with no pointers reads as an empty list, not a 404."""
     return chunk_work_items(chunk_id, records, work_refs, sources, clock, runners)
 
 

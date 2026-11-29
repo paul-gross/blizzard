@@ -43427,7 +43427,7 @@
     },
     "/api/chunks/{chunk_id}/work-items": {
       "get": {
-        "description": "Pass-through work items read, one entry per pointer, contents never stored. A\nper-pointer resolution or forge failure becomes that entry's own ``error`` instead of\nfailing the whole read; a chunk with no pointers reads as an empty list, not a 404.",
+        "description": "Pass-through work items read, one entry per pointer. Contents are never persisted; a configured source's item\nmay be held in memory for 5 minutes. A per-pointer resolution or forge failure becomes that entry's own ``error``\ninstead of failing the whole read; a chunk with no pointers reads as an empty list, not a 404.",
         "operationId": "get_work_items_api_chunks__chunk_id__work_items_get",
         "parameters": [
           {

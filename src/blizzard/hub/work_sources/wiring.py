@@ -2,8 +2,10 @@
 ref label it renders, whose single owner this area is.
 
 The registry builds each configured source's client through the tenant's built-object cache, gates its forge calls on
-the tenant's forge budgets, and instruments each client through the process's tracing hook. Whether a close writes to
-the forge is read from the live config source on each use. The store-free graph declares both registrations absent."""
+the tenant's forge budgets, holds what they read in the tenant's held reads — kept outside the built-object cache, so
+a rebuild or a write through any generation of a client reaches them — and instruments each client through the process's
+tracing hook. Whether a close writes to
+the forge is read from the live config source on each use. The store-free graph declares them absent."""
 
 from __future__ import annotations
 
@@ -25,6 +27,7 @@ from blizzard.hub.live_config import ConfigObjectCache
 from blizzard.hub.settings.source import HubConfigSource
 from blizzard.hub.tenancy import STORE_UNAVAILABLE
 from blizzard.hub.work_sources.authorizations import IWorkSourceAuthorizations
+from blizzard.hub.work_sources.held_reads import HeldReads
 from blizzard.hub.work_sources.internal.factory import WorkSourceEntry
 from blizzard.hub.work_sources.rate_gate import IWorkSourceRateBudgets
 from blizzard.hub.work_sources.refusal_reader import IWorkSourceRefusalReaders
@@ -42,6 +45,7 @@ def work_source_registry(
     edits: WorkItemEditService,
     resolution: GardenProposalDeliveryResolution,
     budgets: IWorkSourceRateBudgets,
+    hold: HeldReads,
     refusals: IWorkSourceRefusalReaders,
     config: HubConfigSource,
     instrument: IInstrumentClient,
@@ -58,6 +62,7 @@ def work_source_registry(
         edits=edits,
         resolution=resolution,
         budgets=budgets,
+        hold=hold,
         refusals=refusals,
         close_forge_writes_enabled=lambda: config.current().close_forge_writes_enabled,
         instrument_client=instrument,
@@ -86,8 +91,9 @@ def work_ref_labels(registry: IWorkSourceRegistry) -> IWorkRefLabels:
 
 
 def register(registry: Registry) -> None:
-    """Declare the tenant's work-source registry, the close and annotate halves and labels the domain reads it through,
-    and its work ref label."""
+    """Declare the tenant's held work-item reads, its work-source registry, the close and annotate halves and labels the
+    domain reads it through, and its work ref label."""
+    registry.service(HeldReads, lifetime=Lifetime.TENANT)
     registry.factory(work_source_registry, lifetime=Lifetime.TENANT)
     registry.factory(work_closers, lifetime=Lifetime.TENANT)
     registry.factory(work_annotators, lifetime=Lifetime.TENANT)
@@ -96,7 +102,9 @@ def register(registry: Registry) -> None:
 
 
 def register_absent(registry: Registry) -> None:
-    """Declare the registry, its closers, annotators, labels and the label absent, for the store-free graph."""
+    """Declare the held reads, the registry, its closers, annotators, labels and label absent, for the store-free
+    graph."""
+    registry.absent(port(HeldReads), lifetime=Lifetime.TENANT, label=STORE_UNAVAILABLE)
     registry.absent(port(IWorkSourceRegistry), lifetime=Lifetime.TENANT, label=STORE_UNAVAILABLE)
     registry.absent(port(IWorkClosers), lifetime=Lifetime.TENANT, label=STORE_UNAVAILABLE)
     registry.absent(port(IWorkAnnotators), lifetime=Lifetime.TENANT, label=STORE_UNAVAILABLE)

@@ -54,6 +54,7 @@ from tests.support.work_source_registry_ops import (
     _ingest,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.work_source_registry_ops
     create,
     forge,
+    github_adapter,
     promote,
 )
 
@@ -87,9 +88,7 @@ def _rename(app: FastAPI, source_id: str, slug: str) -> None:
 
 
 def _adapter(app: FastAPI) -> GitHubWorkSource:
-    source = _sources(app).get(_id(app, "widget"))
-    assert isinstance(source, GitHubWorkSource)
-    return source
+    return github_adapter(_sources(app).get(_id(app, "widget")))
 
 
 def test_a_source_created_mid_run_claims_ingest_with_no_rebuild(
