@@ -41,6 +41,7 @@ GET /api/fleet/chunks/{chunk_id}/analytics/counts/nodes
 GET /api/fleet/chunks/{chunk_id}/analytics/counts/skills
 GET /api/fleet/chunks/{chunk_id}/analytics/spend/graphs
 GET /api/fleet/chunks/{chunk_id}/analytics/spend/nodes
+GET /api/fleet/chunks/{chunk_id}/artifacts
 GET /api/fleet/chunks/{chunk_id}/envelope
 GET /api/fleet/chunks/{chunk_id}/findings
 GET /api/fleet/chunks/{chunk_id}/findings/{finding_id}
@@ -94,6 +95,7 @@ DIRECT_ENDPOINTS = {
     ),
     ("GET", "/api/fleet/chunks/{chunk_id}/garden/proposals/page"): ("get_garden_proposals_page", PROBLEM_EXCEPTION),
     ("GET", "/api/fleet/questions/{question_id}"): ("get_question", PROBLEM_EXCEPTION),
+    ("GET", "/api/fleet/chunks/{chunk_id}/artifacts"): ("get_chunk_artifacts", PROBLEM_EXCEPTION),
     ("GET", "/api/fleet/chunks/{chunk_id}/envelope"): ("get_envelope", PROBLEM_EXCEPTION),
     ("POST", "/api/fleet/chunks/{chunk_id}/completions"): ("submit_completion", PROBLEM_EXCEPTION),
 }

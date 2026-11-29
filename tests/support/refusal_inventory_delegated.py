@@ -42,6 +42,9 @@ ANSWERED_FINDINGS = {
 }
 
 DIRECT_PRODUCERS = {
+    ("GET", "/api/fleet/chunks/{chunk_id}/artifacts"): {
+        "fleet.get_chunk_artifacts": {UNKNOWN_CHUNK},
+    },
     ("GET", "/api/fleet/chunks/{chunk_id}/transcript-segments"): {
         "fleet.get_lease_transcript_segments": {
             "HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail='lease segments in an inconsistent state')",

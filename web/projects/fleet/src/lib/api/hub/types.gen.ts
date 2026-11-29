@@ -27572,6 +27572,42 @@ export type CheckArtifactApiFleetChunksChunkIdArtifactCheckPostResponses = {
 
 export type CheckArtifactApiFleetChunksChunkIdArtifactCheckPostResponse = CheckArtifactApiFleetChunksChunkIdArtifactCheckPostResponses[keyof CheckArtifactApiFleetChunksChunkIdArtifactCheckPostResponses];
 
+export type GetChunkArtifactsApiFleetChunksChunkIdArtifactsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Chunk Id
+         */
+        chunk_id: string;
+    };
+    query?: never;
+    url: '/api/fleet/chunks/{chunk_id}/artifacts';
+};
+
+export type GetChunkArtifactsApiFleetChunksChunkIdArtifactsGetErrors = {
+    /**
+     * Problem
+     */
+    404: ChunkNotFoundProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetChunkArtifactsApiFleetChunksChunkIdArtifactsGetError = GetChunkArtifactsApiFleetChunksChunkIdArtifactsGetErrors[keyof GetChunkArtifactsApiFleetChunksChunkIdArtifactsGetErrors];
+
+export type GetChunkArtifactsApiFleetChunksChunkIdArtifactsGetResponses = {
+    /**
+     * Response Get Chunk Artifacts Api Fleet Chunks  Chunk Id  Artifacts Get
+     *
+     * Successful Response
+     */
+    200: Array<EnvelopeArtifact>;
+};
+
+export type GetChunkArtifactsApiFleetChunksChunkIdArtifactsGetResponse = GetChunkArtifactsApiFleetChunksChunkIdArtifactsGetResponses[keyof GetChunkArtifactsApiFleetChunksChunkIdArtifactsGetResponses];
+
 export type SubmitCompletionApiFleetChunksChunkIdCompletionsPostData = {
     body: CompletionSubmission;
     path: {

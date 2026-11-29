@@ -16,6 +16,7 @@ from blizzard.wire.auth import (
     AuthenticationRevokedProblem,
     AuthenticationUnresolvedProblem,
 )
+from blizzard.wire.chunk import ChunkNotFoundProblem
 from blizzard.wire.problem import HubStoreUnavailableProblem
 from blizzard.wire.runner import RunnerRetiredProblem
 from blizzard.wire.system_artifact import SystemArtifactNotFoundProblem
@@ -75,3 +76,14 @@ def test_fleet_artifacts_and_events_refusals(tmp_path: Path, method: str, path: 
     hub.app.dependency_overrides[resolve_tenant] = close_before_resolution
     observe(request(bearer(live)), 404, TenantNotFoundProblem)
     assert coverage_mismatches(hub.app.openapi(), {(method, path)}, observations) == []
+
+
+def test_chunk_artifacts_not_found_refusal(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    assert hub.app is not None
+    live, _, _ = seed_credential_runners(hub)
+    path = "/api/fleet/chunks/{chunk_id}/artifacts"
+    response = TestClient(hub.app).get(path.format(chunk_id="ch_missing"), headers=bearer(live))
+    observations: list[RefusalObservation] = []
+    observe_refusal(observations, response, "get", path, 404, ChunkNotFoundProblem)
+    assert coverage_mismatches(hub.app.openapi(), {("get", path)}, observations) == []
