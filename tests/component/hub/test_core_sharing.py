@@ -17,7 +17,7 @@ from blizzard.hub.auth.users import IReadUserRepository
 from blizzard.hub.domain.execution.claim import ClaimService
 from blizzard.hub.domain.execution.fleet import FleetService
 from blizzard.hub.domain.garden.findings.bucket import FindingBucketReader
-from blizzard.hub.domain.garden.findings.model import FindingExitService, IReadFindingRepository
+from blizzard.hub.domain.garden.findings.model import IReadFindingRepository, IWriteFindingRepository
 from blizzard.hub.domain.garden.proposals.closure import GardenProposalClosureService
 from blizzard.hub.domain.observability.hub_events import IReadHubEventLog
 from blizzard.hub.domain.operations.delete import DeleteService
@@ -58,8 +58,7 @@ class _Planted:
 def test_the_tenants_services_share_its_stores(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
 
-    exits = hub.resolve(default_tenant(hub.engine), FindingExitService)
-    assert hub.default_adapter(IReadFindingRepository) is exits.repo
+    assert hub.default_adapter(IReadFindingRepository) is hub.default_adapter(IWriteFindingRepository)
     assert hub.default_adapter(DeleteService) is hub.default_adapter(GardenProposalClosureService).items.delete
     assert hub.default_adapter(IReadRunnerRegistry) is hub.default_adapter(ClaimService).registry
     assert hub.default_adapter(IReadRunnerRegistry) is hub.default_adapter(FleetService).registry
@@ -143,17 +142,17 @@ def test_the_port_identity_gate_fails_a_planted_second_copy(tmp_path: Path) -> N
     assert port_identity_violations(planted) == ["IReadFindingRepository is not FindingStore's instance"]
 
 
-def test_a_background_resolution_and_a_request_share_one_finding_service(tmp_path: Path) -> None:
+def test_a_background_resolution_and_a_request_share_one_finding_store(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     tenant = default_tenant(hub.engine)
     findings = hub.default_adapter(IReadFindingRepository)
 
-    exits = hub.process.tenants.resolve(StoreScope(tenant), FindingExitService)
+    writes = hub.process.tenants.resolve(StoreScope(tenant), IWriteFindingRepository)
     every = dict(hub.process.tenants.every_open(IReadFindingRepository))
 
     assert hub.default_adapter(FindingBucketReader).findings is findings
     assert every[tenant] is findings
-    assert exits.repo is findings
+    assert writes is findings
     assert hub.resolve(add_tenant(hub.engine, "other"), IReadFindingRepository) is not findings
 
 
