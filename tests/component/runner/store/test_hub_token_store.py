@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 
 from blizzard.foundation.secrets.sealing import SealedValue
@@ -29,6 +30,14 @@ def test_insert_where_absent_keeps_the_first_row(tmp_path: Path) -> None:
     row = tokens.sealed("rn_a")
     assert row is not None
     assert (row.revision, row.sealed, row.updated_at) == (1, _sealed(b"a"), _AT)
+
+
+def test_a_store_behind_the_table_holds_no_row(tmp_path: Path) -> None:
+    """A runner is composed over such a store to report it not ready, and reads its token row as it composes."""
+    store = make_store(f"sqlite:///{tmp_path / 'host.db'}")
+    with store.engine.begin() as conn:
+        conn.execute(sa.text("DROP TABLE runner_hub_tokens"))
+    assert HostHubTokenStore(store.connections).sealed("rn_a") is None
 
 
 def test_replace_takes_the_next_revision_and_inserts_a_missing_row(tmp_path: Path) -> None:

@@ -225,18 +225,15 @@ _RUNNER_PROCESS = textwrap.dedent(
     import sys
     import sqlalchemy as sa
     from blizzard.runner.config import RunnerConfig
-    from tests.support.runner_fakes import migrated_store_at
     from tests.support.standalone import standalone_runner
     from blizzard.runner.store import schema
     from blizzard.runner.store.runner_guard import UnscopedRunnerStatement
 
     from pathlib import Path
     root = Path(sys.argv[1])
-    url = f"sqlite:///{root / 'host.db'}"
-    # A runner is composed only over a migrated store.
-    migrated_store_at(url)
-    graph = standalone_runner(RunnerConfig(root=root, db_url=url), runner_id="rn_a")
+    graph = standalone_runner(RunnerConfig(root=root, db_url=f"sqlite:///{root / 'host.db'}"), runner_id="rn_a")
     try:
+        schema.metadata.create_all(graph.engine, tables=[schema.leases])
         with graph.engine.connect() as conn:
             conn.execute(sa.select(schema.leases))
     except UnscopedRunnerStatement:

@@ -135,7 +135,9 @@ class StoredToken:
 
 
 class IReadHubTokenRepository(Protocol):
-    def sealed(self, runner_id: str) -> SealedHubToken | None: ...
+    def sealed(self, runner_id: str) -> SealedHubToken | None:
+        """The runner's row; ``None`` when it holds none, as in a store behind the revision that adds the table."""
+        ...
 
     def key_ids(self) -> frozenset[str]:
         """The key generations every runner's row is sealed under; empty for a store behind the revision that adds
