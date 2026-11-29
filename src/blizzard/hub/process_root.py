@@ -9,12 +9,11 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx2
 from sqlalchemy import Engine
 
-from blizzard.cli.command_root import Area
 from blizzard.foundation.clock import ControlledClock, IClock
 from blizzard.foundation.platform_tracing import wiring as platform_tracing_wiring
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing
@@ -85,6 +84,9 @@ from blizzard.hub.system_artifacts import PACKAGED as SYSTEM_ARTIFACTS_PACKAGED
 from blizzard.hub.system_artifacts import PackagedSystemArtifacts
 from blizzard.hub.tenancy import StoreScope, TenantId, UnknownTenant
 from blizzard.hub.work_sources import wiring as work_sources
+
+if TYPE_CHECKING:
+    from blizzard.cli.command_root import Area
 
 #: The process scope's owner id.
 HUB_OWNER = "hub"
