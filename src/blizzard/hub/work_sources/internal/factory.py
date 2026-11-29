@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Protocol
 
 import httpx2
 
@@ -18,7 +17,6 @@ from blizzard.hub.auth.users import IReadUserRepository
 from blizzard.hub.domain.config.credentials import (
     CredentialUnavailable,
     IReadCredentialRepository,
-    ResolvedCredential,
     resolve_credential,
 )
 from blizzard.hub.domain.config.forges import ConfiguredForge, IReadForgeRepository
@@ -28,32 +26,13 @@ from blizzard.hub.domain.kernel.forge_refusals import ForgeAccessUnavailable, Fo
 from blizzard.hub.domain.work_items.editing import WorkItemEditService
 from blizzard.hub.domain.work_items.ports import IReadWorkItemRepository
 from blizzard.hub.live_config import ConfigObjectCache
+from blizzard.hub.work_sources.authorizations import IWorkSourceAuthorization, IWorkSourceAuthorizations
 from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
 from blizzard.hub.work_sources.internal.hub_work_source import HubWorkSource
 from blizzard.hub.work_sources.rate_gate import IWorkSourceRateBudgets, IWorkSourceRateGate
 from blizzard.hub.work_sources.refusal_reader import IWorkSourceRefusalReader
 from blizzard.hub.work_sources.registry import BuiltWorkSource, StoreWorkSourceRegistry
 from blizzard.hub.work_sources.source import IWorkSource, WorkSourceAuthRefused, WorkSourceError
-
-
-class IWorkSourceAuthorization(Protocol):
-    """What a source's client is authenticated with: the ``auth`` on each request, and the ``authority`` it acts as,
-    which keys the forge budget it shares with every caller acting as that authority."""
-
-    @property
-    def auth(self) -> httpx2.Auth: ...
-
-    @property
-    def authority(self) -> str: ...
-
-
-class IWorkSourceAuthorizations(Protocol):
-    """The family's narrow view of the forge authorization boundary, fixed to work-source use."""
-
-    def authorization(self, credential: ResolvedCredential) -> IWorkSourceAuthorization:
-        """``credential``'s authorization; :class:`CredentialUnavailable` when it or its secret is unknown or
-        retired."""
-        ...
 
 
 @dataclass(frozen=True)

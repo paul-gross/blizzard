@@ -25,6 +25,9 @@ from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
 from blizzard.hub.domain.urgency.ports import IReadUrgencyRepository, IWriteUrgencyRepository
 from blizzard.hub.domain.urgency.services import TenantDefault, UrgencyLifecycle, UrgencyReading
 from blizzard.hub.events.broker import EventBroker
+from blizzard.hub.forge.auth import ForgeScope, IForgeAuthorizations, ScopedAuthorizations
+from blizzard.hub.forge.budget import ForgeBudgets
+from blizzard.hub.forge.refusals import refusal_reader
 from blizzard.hub.store.errors import HubStoreConnections, HubStoreError
 from blizzard.hub.store.internal.finding_store import FindingStore
 from blizzard.hub.store.internal.hub_event_log_store import HubEventLogStore
@@ -32,7 +35,10 @@ from blizzard.hub.store.internal.urgency_store import UrgencyStore
 from blizzard.hub.store.scoped import ScopedConnections
 from blizzard.hub.store.transactions import HubTransactions
 from blizzard.hub.tenancy import StoreScope, TenantId
+from blizzard.hub.work_sources.authorizations import IWorkSourceAuthorizations
 from blizzard.hub.work_sources.internal.hub_work_source import HubWorkSource
+from blizzard.hub.work_sources.rate_gate import IWorkSourceRateBudgets
+from blizzard.hub.work_sources.refusal_reader import IWorkSourceRefusalReaders
 from tests.support.scaffolding import add_tenant, build_hub, configured_core, default_tenant, tenant_adapter_of
 from tests.support.transition_identity import (
     port_identity_violations,
@@ -62,6 +68,18 @@ def test_the_tenants_services_share_its_stores(tmp_path: Path) -> None:
     assert hub.default_adapter(DeleteService) is hub.default_adapter(GardenProposalClosureService).items.delete
     assert hub.default_adapter(IReadRunnerRegistry) is hub.default_adapter(ClaimService).registry
     assert hub.default_adapter(IReadRunnerRegistry) is hub.default_adapter(FleetService).registry
+
+
+def test_the_work_source_ports_are_bound_over_the_tenants_forge_seams(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+
+    authorizations = hub.default_adapter(IWorkSourceAuthorizations)
+
+    assert hub.default_adapter(IWorkSourceRateBudgets) is hub.default_adapter(ForgeBudgets)
+    assert isinstance(authorizations, ScopedAuthorizations)
+    assert authorizations.scope is ForgeScope.WORK_SOURCE
+    assert authorizations.authorizations is hub.default_adapter(IForgeAuthorizations)
+    assert hub.default_adapter(IWorkSourceRefusalReaders) is refusal_reader
 
 
 def test_the_garden_proposal_closure_and_the_hub_source_share_one_edit_service(tmp_path: Path) -> None:

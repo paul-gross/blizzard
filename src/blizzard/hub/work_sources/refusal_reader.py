@@ -25,3 +25,11 @@ class IWorkSourceRefusalReader(Protocol):
     ) -> ClassifiedRefusal:
         """Why the forge refused the credential, with its sanitized diagnostic."""
         ...
+
+
+class IWorkSourceRefusalReaders(Protocol):
+    """Selects the refusal reader of a forge kind."""
+
+    def __call__(self, kind: str) -> IWorkSourceRefusalReader:
+        """The reader of ``kind``'s refusals."""
+        ...

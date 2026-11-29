@@ -1,8 +1,10 @@
 """The forge area's registrations: the process's per-kind credential checks, and each tenant's forge seams.
 
 Budgets and installation tokens are held per tenant beside the adapter cache, so a rebuilt adapter keeps the budget it
-spends and the token its predecessor minted. The registry instruments each adapter's client through the process's
-tracing hook. The store-free graph declares each tenant registration absent, from the same roster."""
+spends and the token its predecessor minted. The work-source family's own ports are bound here onto the same instances:
+its authorizations scoped to work-source use, its rate budgets, and its refusal readers by forge kind. The registry
+instruments each adapter's client through the process's tracing hook. The store-free graph declares each tenant
+registration absent, from the same roster."""
 
 from __future__ import annotations
 
@@ -22,7 +24,7 @@ from blizzard.hub.domain.config.secrets import ISecretReader
 from blizzard.hub.domain.config.work_sources import IReadWorkSourceRepository
 from blizzard.hub.domain.garden.delivery.validation import IProjectCommitResolvers
 from blizzard.hub.domain.projects.links import IReadProjectLinks
-from blizzard.hub.forge.auth import IForgeAuthorizations
+from blizzard.hub.forge.auth import ForgeScope, IForgeAuthorizations, ScopedAuthorizations
 from blizzard.hub.forge.budget import ForgeBudgets
 from blizzard.hub.forge.budget_notices import BudgetNoticeDrain
 from blizzard.hub.forge.commit_check import COMMIT_CHECK_SECONDS, SeamCommitResolver
@@ -36,9 +38,13 @@ from blizzard.hub.forge.internal.factory import (
 from blizzard.hub.forge.internal.github_auth import InstallationTokens
 from blizzard.hub.forge.rates import rate_dialect
 from blizzard.hub.forge.readiness import CheckBudget, CredentialReadiness, ICredentialProbe
+from blizzard.hub.forge.refusals import refusal_reader
 from blizzard.hub.forge.registry import ForgeRegistry, WriteLocks
 from blizzard.hub.live_config import ConfigObjectCache
 from blizzard.hub.tenancy import STORE_UNAVAILABLE
+from blizzard.hub.work_sources.authorizations import IWorkSourceAuthorizations
+from blizzard.hub.work_sources.rate_gate import IWorkSourceRateBudgets
+from blizzard.hub.work_sources.refusal_reader import IWorkSourceRefusalReaders
 
 
 def register_process(registry: Registry) -> None:
@@ -56,6 +62,16 @@ def forge_authorizations(
 def forge_budgets(clock: IClock) -> ForgeBudgets:
     """The tenant's rate budgets, one per forge key, read in each forge kind's rate dialect."""
     return ForgeBudgets(clock=clock, dialects=rate_dialect)
+
+
+def work_source_authorizations(authorizations: IForgeAuthorizations) -> IWorkSourceAuthorizations:
+    """The tenant's authorization boundary, fixed to work-source use."""
+    return ScopedAuthorizations(authorizations, ForgeScope.WORK_SOURCE)
+
+
+def work_source_refusal_readers() -> IWorkSourceRefusalReaders:
+    """The forge kinds' refusal readers, as the work-source family selects them."""
+    return refusal_reader
 
 
 def forge_registry(
@@ -128,11 +144,14 @@ def credential_readiness(
 
 
 def register_tenant(registry: Registry) -> None:
-    """Declare the tenant's forge seams, the landed-commit read port over the one links instance, and the drain of the
-    budgets' notices into the event log."""
+    """Declare the tenant's forge seams, the work-source family's ports over them, the landed-commit read port over the
+    one links instance, and the drain of the budgets' notices into the event log."""
     registry.factory(build_installation_tokens, lifetime=Lifetime.TENANT)
     registry.factory(forge_authorizations, lifetime=Lifetime.TENANT)
-    registry.factory(forge_budgets, lifetime=Lifetime.TENANT)
+    budgets = registry.factory(forge_budgets, lifetime=Lifetime.TENANT)
+    registry.alias(port(IWorkSourceRateBudgets), budgets)
+    registry.factory(work_source_authorizations, lifetime=Lifetime.TENANT)
+    registry.factory(work_source_refusal_readers, lifetime=Lifetime.TENANT)
     registry.service(WriteLocks, lifetime=Lifetime.TENANT)
     registry.factory(forge_registry, lifetime=Lifetime.TENANT)
     resolver = registry.factory(commit_resolver, lifetime=Lifetime.TENANT)
@@ -148,6 +167,9 @@ _TENANT_KEYS: tuple[type[Any], ...] = (
     InstallationTokens,
     IForgeAuthorizations,
     ForgeBudgets,
+    IWorkSourceRateBudgets,
+    IWorkSourceAuthorizations,
+    IWorkSourceRefusalReaders,
     WriteLocks,
     ForgeRegistry,
     SeamCommitResolver,
