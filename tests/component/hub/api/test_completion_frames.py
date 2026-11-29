@@ -5,6 +5,7 @@ mint order, a fact key by its table — so a frame enriched from the wrong state
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -110,6 +111,7 @@ class _Chunk:
         report_lease(hub, self.chunk_id, epoch=1, seq=1)
 
     def mint(self, definition_yaml: str) -> None:
+        self.hub.clock.advance(timedelta(seconds=1))  # two mints of one name order by their mint instant
         minted = self.hub.client.post("/api/graphs", json={"definition_yaml": definition_yaml})
         assert minted.status_code == 201, minted.text
 
