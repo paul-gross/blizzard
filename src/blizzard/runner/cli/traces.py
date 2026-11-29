@@ -10,11 +10,13 @@ from typing import Annotated, Any
 import click
 from pydantic import Field, TypeAdapter
 
-from blizzard.cli.collaborators import CliCollaborators, HTTPError
+from blizzard.cli.collaborators import HTTPError
 from blizzard.cli.window import refuse_bad_window, replay_windows, resume_since, since_option, until_option
+from blizzard.foundation.clock import IClock
 from blizzard.foundation.instants import iso_utc
-from blizzard.runner.cli.daemon import Door, RunnerDaemon, runner_option
-from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
+from blizzard.runner.cli.daemon import DaemonDoor, runner_option
+from blizzard.runner.cli.daemon_command import ContainerDaemonCommand
+from blizzard.runner.cli.env import DEFAULT_DIR, ENV_LOCAL_API_URL, ENV_RUNNER_DIR
 from blizzard.wire.runner_traces import (
     HarnessTelemetryStatus,
     RunnerTraceReplayFailure,
@@ -22,8 +24,6 @@ from blizzard.wire.runner_traces import (
     RunnerTraceStatusResponse,
 )
 
-# The local API's own door override; `control` declares the same variable.
-_ENV_LOCAL_API_URL = "BZ_RUNNER_URL"
 #: A replay runs inside the request, and a week-long window outlasts the default local-client timeout.
 _REPLAY_TIMEOUT = 600.0
 
@@ -40,7 +40,7 @@ def _daemon_options(command: Any) -> Any:
         "--runner-url",
         "runner_url",
         default=None,
-        envvar=_ENV_LOCAL_API_URL,
+        envvar=ENV_LOCAL_API_URL,
         help="Runner local API over TCP (overrides $BZ_RUNNER_URL).",
     )(command)
     return click.option(
@@ -113,16 +113,13 @@ def traces_group() -> None:
     """Operator verbs over the runner's lease-trace export."""
 
 
-@traces_group.command("status")
+@traces_group.command("status", cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
 @click.option("--json", "as_json", is_flag=True, default=False, help="Print the response body as JSON.")
 @_daemon_options
-@click.pass_context
-def traces_status(
-    ctx: click.Context, as_json: bool, directory: str, runner_url: str | None, runner: str | None
-) -> None:
+def traces_status(as_json: bool, directory: str, runner_url: str | None, runner: str | None, door: DaemonDoor) -> None:
     """Whether tracing is on, the endpoint's origin, the cursor and its lag, the last export, and the
     last error. A credential in the endpoint is never shown."""
-    with RunnerDaemon.reach("traces status", directory, runner_url, Door.of(ctx), runner) as daemon:
+    with door("traces status") as daemon:
         raw, status = daemon.decode_answer(
             daemon.get("/api/traces/status"),
             TypeAdapter(RunnerTraceStatusResponse),
@@ -134,15 +131,13 @@ def traces_status(
         click.echo(line)
 
 
-@traces_group.command("replay")
+@traces_group.command("replay", cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor, "wall_clock": IClock})
 @since_option(required=True)
 @until_option(required=True)
 @click.option("--dry-run", is_flag=True, default=False, help="Count what would be told; export nothing.")
 @click.option("--json", "as_json", is_flag=True, default=False, help="Print the response body as JSON.")
 @_daemon_options
-@click.pass_context
 def traces_replay(
-    ctx: click.Context,
     since: datetime,
     until: datetime,
     dry_run: bool,
@@ -150,14 +145,16 @@ def traces_replay(
     directory: str,
     runner_url: str | None,
     runner: str | None,
+    door: DaemonDoor,
+    wall_clock: IClock,
 ) -> None:
     """Export again the spans of every node-step run that ended in [since, until), under their original span
     ids, so a span the trace backend already holds is not duplicated; ongoing export is unaffected. A range
     over replay_max_window is sent in windows; a failure names the --since to resume from."""
-    refuse_bad_window(since, until, CliCollaborators.of(ctx).wall_clock)
+    refuse_bad_window(since, until, wall_clock)
     total = {"leases": 0, "spans": 0, "batches": 0, "windows": 0}
     progress: list[str] = []
-    with RunnerDaemon.reach("traces replay", directory, runner_url, Door.of(ctx), runner) as daemon:
+    with door("traces replay") as daemon:
         _, status = daemon.decode_answer(
             daemon.get("/api/traces/status"),
             TypeAdapter(_ReplayStatus),

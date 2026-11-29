@@ -61,6 +61,30 @@ snapshots:
       start: 0
       end: 107
   ? |
+    def clear(door: HubDoor):
+        with door("clear-floor") as client:
+            resp = client.post("/floor")
+            if resp.status_code == 409:
+                refusal_of(resp)
+  : labels:
+    - source: resp.status_code
+      style: primary
+      start: 114
+      end: 130
+    - source: refusal_of(resp)
+      style: secondary
+      start: 151
+      end: 167
+    - source: |-
+        def clear(door: HubDoor):
+            with door("clear-floor") as client:
+                resp = client.post("/floor")
+                if resp.status_code == 409:
+                    refusal_of(resp)
+      style: secondary
+      start: 0
+      end: 167
+  ? |
     def mint(resp):
         if refusal_of(resp).type == INVALID:
             report = resp.json()

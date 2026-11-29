@@ -32,8 +32,8 @@ from blizzard.runner.composition import (
     held_records,
     host_settings_reader,
 )
-from blizzard.runner.config_table import ConfigError
-from blizzard.runner.host_config import HostConfig, decode_host_text
+from blizzard.runner.config_table import ConfigError, decode_host_text
+from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_records.model import HostRecord, RecordExists, RecordKind, RecordUnknown
 from blizzard.runner.host_records.service import HostRecordService
 from blizzard.runner.hosting.model import CLI, OPERATOR

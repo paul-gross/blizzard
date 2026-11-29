@@ -26,9 +26,8 @@ from blizzard.hub.cli.collaborators import HubCliCollaborators
 from blizzard.hub.cli.context import ENV_HUB_URL, CliContext
 from blizzard.hub.cli.session_service import SessionService
 from blizzard.hub.config import ConfigError, HubConfig
-from blizzard.runner.cli.control import ENV_LOCAL_API_URL
 from blizzard.runner.cli.daemon import Door, RunnerDaemon
-from blizzard.runner.cli.env import ENV_RUNNER_DIR
+from blizzard.runner.cli.env import ENV_LOCAL_API_URL, ENV_RUNNER_DIR
 from blizzard.runner.config_table import ConfigError as RunnerConfigError
 from blizzard.runner.host_config import HostConfig
 from blizzard.tools.invariants import Invariants

@@ -9,14 +9,14 @@ from datetime import UTC, datetime
 
 import httpx2
 import pytest
-from click.testing import CliRunner
+from click.testing import Result
 
 from blizzard.foundation.clock import FixedClock
 from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.cli.daemon import RunnerDaemon
 from blizzard.runner.throttle.floor import RunnerFloorClearRefused
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService, SubscriptionFloorClearService
 from blizzard.runner.throttle.usage_limits import FloorClear
+from tests.support.worker_http import Bound, bind_transport
 
 _NOW = datetime(2026, 10, 22, 12, 0, 0, tzinfo=UTC)
 _RUNNERS: list[dict[str, object]] = [
@@ -27,8 +27,9 @@ _CLEARED = {"slug": None, "cleared_at": "2026-10-22T12:00:00+00:00", "by": "oper
 Calls = list[tuple[str, dict[str, object]]]
 
 
-def _host(monkeypatch: pytest.MonkeyPatch, answer: Callable[[httpx2.Request], httpx2.Response]) -> Calls:
-    """Every verb reaches a mock host of runner ``alpha``, which answers its floor clears with ``answer``."""
+def _host(answer: Callable[[httpx2.Request], httpx2.Response]) -> tuple[Bound, Calls]:
+    """A carrier whose every request reaches a mock host of runner ``alpha``, which answers its floor clears with
+    ``answer``."""
     calls: Calls = []
 
     def route(request: httpx2.Request) -> httpx2.Response:
@@ -37,65 +38,58 @@ def _host(monkeypatch: pytest.MonkeyPatch, answer: Callable[[httpx2.Request], ht
         calls.append((request.url.path, json.loads(request.content or b"{}")))
         return answer(request)
 
-    def reach(
-        cls: type[RunnerDaemon], verb: str, _dir: str, _url: str | None, _door: object, runner: str | None = None
-    ) -> RunnerDaemon:
-        return RunnerDaemon(
-            verb, httpx2.Client(transport=httpx2.MockTransport(route), base_url="http://host"), "host", runner
-        )
+    return bind_transport(route), calls
 
-    monkeypatch.setattr(RunnerDaemon, "reach", classmethod(reach))
-    return calls
+
+def _clear_floor(bound: Bound, *arguments: str) -> Result:
+    return bound.runner.invoke(runner_group, ["clear-floor", "--runner-url", "http://host", *arguments])
 
 
 @pytest.mark.parametrize("targets", [[], ["--subscription", "team-plan", "--runner", "alpha"]])
-def test_clear_floor_takes_exactly_one_target(targets: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
-    calls = _host(monkeypatch, lambda _request: httpx2.Response(200, json=_CLEARED))
+def test_clear_floor_takes_exactly_one_target(targets: list[str]) -> None:
+    bound, calls = _host(lambda _request: httpx2.Response(200, json=_CLEARED))
 
-    result = CliRunner().invoke(runner_group, ["clear-floor", *targets])
+    result = _clear_floor(bound, *targets)
 
     assert result.exit_code == 2, result.output
     assert "exactly one of --subscription and --runner" in result.output
     assert calls == []
 
 
-def test_a_subscription_clear_reaches_the_host_as_the_operator(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls = _host(monkeypatch, lambda _request: httpx2.Response(200, json=_CLEARED))
+def test_a_subscription_clear_reaches_the_host_as_the_operator() -> None:
+    bound, calls = _host(lambda _request: httpx2.Response(200, json=_CLEARED))
 
-    result = CliRunner().invoke(runner_group, ["clear-floor", "--subscription", "team-plan"])
+    result = _clear_floor(bound, "--subscription", "team-plan")
 
     assert result.exit_code == 0, result.output
     assert calls == [("/api/host/subscriptions/team-plan/floor/clear", {"by": "operator"})]
     assert "subscription team-plan" in result.output
 
 
-def test_a_runner_clear_reaches_that_runner_with_who_cleared_it(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls = _host(monkeypatch, lambda _request: httpx2.Response(200, json=_CLEARED))
+def test_a_runner_clear_reaches_that_runner_with_who_cleared_it() -> None:
+    bound, calls = _host(lambda _request: httpx2.Response(200, json=_CLEARED))
 
-    result = CliRunner().invoke(runner_group, ["clear-floor", "--runner", "alpha", "--by", "alice"])
+    result = _clear_floor(bound, "--runner", "alpha", "--by", "alice")
 
     assert result.exit_code == 0, result.output
     assert calls == [("/runners/rn_a/api/runner/floor/clear", {"by": "alice"})]
 
 
-def test_an_undeclared_subscription_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
-    _host(monkeypatch, lambda _request: httpx2.Response(404, json={"detail": "no subscription nobody on this host"}))
+def test_an_undeclared_subscription_is_named() -> None:
+    bound, _ = _host(lambda _request: httpx2.Response(404, json={"detail": "no subscription nobody on this host"}))
 
-    result = CliRunner().invoke(runner_group, ["clear-floor", "--subscription", "nobody"])
+    result = _clear_floor(bound, "--subscription", "nobody")
 
     assert result.exit_code == 1, result.output
     assert "declares no subscription 'nobody'" in result.output
 
 
-def test_a_runner_spending_a_subscription_is_refused_naming_the_subscription_to_clear(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _host(
-        monkeypatch,
+def test_a_runner_spending_a_subscription_is_refused_naming_the_subscription_to_clear() -> None:
+    bound, _ = _host(
         lambda _request: httpx2.Response(409, json={"detail": {"slug": "team-plan", "message": "spends team-plan"}}),
     )
 
-    result = CliRunner().invoke(runner_group, ["clear-floor", "--runner", "alpha"])
+    result = _clear_floor(bound, "--runner", "alpha")
 
     assert result.exit_code == 1, result.output
     assert "clear-floor --subscription team-plan" in result.output

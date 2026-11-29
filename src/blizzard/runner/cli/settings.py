@@ -15,13 +15,17 @@ from blizzard.cli.collaborators import Response
 from blizzard.cli.get_group import GetGroup
 from blizzard.cli.refusal import refusal_of
 from blizzard.foundation.toml_emit import toml_document
-from blizzard.runner.api.host_settings import HostChangesPage, HostSettingsApplyResponse, HostSettingsDocument
-from blizzard.runner.api.settings import ChangesPage, SettingsView
-from blizzard.runner.cli.control import ENV_LOCAL_API_URL
-from blizzard.runner.cli.daemon import Door, RunnerDaemon, runner_option
-from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
-from blizzard.runner.config_table import ConfigError
-from blizzard.runner.host_config import decode_host_text
+from blizzard.runner.cli.daemon import DaemonDoor, RunnerDaemon, runner_option
+from blizzard.runner.cli.daemon_command import ContainerDaemonCommand
+from blizzard.runner.cli.env import DEFAULT_DIR, ENV_LOCAL_API_URL, ENV_RUNNER_DIR
+from blizzard.runner.config_table import ConfigError, decode_host_text
+from blizzard.wire.runner_settings import (
+    ChangesPage,
+    HostChangesPage,
+    HostSettingsApplyResponse,
+    HostSettingsDocument,
+    SettingsView,
+)
 
 
 def _options(command: Any) -> Any:
@@ -73,12 +77,10 @@ class _Record:
 
 
 @contextmanager
-def _reach(
-    ctx: click.Context, verb: str, directory: str, runner_url: str | None, runner: str | None, host: bool
-) -> Generator[tuple[RunnerDaemon, _Record]]:
+def _reach(door: DaemonDoor, verb: str, runner: str | None, host: bool) -> Generator[tuple[RunnerDaemon, _Record]]:
     if host and runner is not None:
         raise click.UsageError("--host and --runner are mutually exclusive: --host names the host's own record")
-    with RunnerDaemon.reach(verb, directory, runner_url, Door.of(ctx), runner) as daemon:
+    with door(verb) as daemon:
         yield daemon, _Record(daemon, host=host)
 
 
@@ -91,15 +93,14 @@ def settings_group() -> None:
     """Read and edit a runner's live settings, or the host's own with --host."""
 
 
-@settings_group.command("get")
+@settings_group.command("get", cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
 @click.argument("key", required=False)
 @_options
-@click.pass_context
 def get_settings(
-    ctx: click.Context, key: str | None, directory: str, runner_url: str | None, runner: str | None, host: bool
+    key: str | None, directory: str, runner_url: str | None, runner: str | None, host: bool, door: DaemonDoor
 ) -> None:
     """Read the settings view, or one KEY."""
-    with _reach(ctx, "settings get", directory, runner_url, runner, host) as (daemon, record):
+    with _reach(door, "settings get", runner, host) as (daemon, record):
         raw, view = _answer(daemon, record.send("get", "/settings"), _SETTINGS)
     if key is None:
         _echo(raw)
@@ -113,22 +114,19 @@ def get_settings(
     raise click.ClickException(f"settings get: unknown setting {key!r}")
 
 
-def _write(
-    ctx: click.Context, directory: str, runner_url: str | None, runner: str | None, host: bool, body: object
-) -> None:
-    with _reach(ctx, "settings write", directory, runner_url, runner, host) as (daemon, record):
+def _write(door: DaemonDoor, runner: str | None, host: bool, body: object) -> None:
+    with _reach(door, "settings write", runner, host) as (daemon, record):
         _, view = _answer(daemon, record.send("get", "/settings"), _SETTINGS)
         response = record.send("patch", "/settings", json_body=body, headers={"If-Match": str(view.revision)})
         _echo(_answer(daemon, response, _SETTINGS)[0])
 
 
-@settings_group.command("set")
+@settings_group.command("set", cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
 @click.argument("key")
 @click.argument("value")
 @_options
-@click.pass_context
 def set_settings(
-    ctx: click.Context, key: str, value: str, directory: str, runner_url: str | None, runner: str | None, host: bool
+    key: str, value: str, directory: str, runner_url: str | None, runner: str | None, host: bool, door: DaemonDoor
 ) -> None:
     """Set KEY to VALUE, a TOML literal (including inline tables and lists)."""
     try:
@@ -136,28 +134,24 @@ def set_settings(
         json.dumps(parsed, allow_nan=False)
     except (ConfigError, ValueError, TypeError) as error:
         raise click.BadParameter(str(error), param_hint="VALUE") from error
-    _write(ctx, directory, runner_url, runner, host, {"set": {key: parsed}, "unset": []})
+    _write(door, runner, host, {"set": {key: parsed}, "unset": []})
 
 
-@settings_group.command("unset")
+@settings_group.command("unset", cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
 @click.argument("key")
 @_options
-@click.pass_context
 def unset_settings(
-    ctx: click.Context, key: str, directory: str, runner_url: str | None, runner: str | None, host: bool
+    key: str, directory: str, runner_url: str | None, runner: str | None, host: bool, door: DaemonDoor
 ) -> None:
     """Restore KEY to its default."""
-    _write(ctx, directory, runner_url, runner, host, {"set": {}, "unset": [key]})
+    _write(door, runner, host, {"set": {}, "unset": [key]})
 
 
-@settings_group.command("changes")
+@settings_group.command("changes", cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
 @_options
-@click.pass_context
-def changes_settings(
-    ctx: click.Context, directory: str, runner_url: str | None, runner: str | None, host: bool
-) -> None:
+def changes_settings(directory: str, runner_url: str | None, runner: str | None, host: bool, door: DaemonDoor) -> None:
     """Read the settings change history."""
-    with _reach(ctx, "settings changes", directory, runner_url, runner, host) as (daemon, record):
+    with _reach(door, "settings changes", runner, host) as (daemon, record):
         response = record.send("get", "/settings/changes")
         raw = _answer(daemon, response, _HOST_CHANGES)[0] if host else _answer(daemon, response, _CHANGES)[0]
         _echo(raw)
@@ -172,12 +166,11 @@ def _document_options(command: Any) -> Any:
     )(command)
 
 
-@settings_group.command("apply")
+@settings_group.command("apply", cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
 @click.argument("file", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--dry-run", is_flag=True, help="Show what would change and write nothing.")
 @_document_options
-@click.pass_context
-def apply_settings(ctx: click.Context, file: Path, dry_run: bool, directory: str, runner_url: str | None) -> None:
+def apply_settings(file: Path, dry_run: bool, directory: str, runner_url: str | None, door: DaemonDoor) -> None:
     """Apply a host settings document FILE, shaped like blizzard-host.toml, to the host whole."""
     try:
         document = decode_host_text(file.read_text(), what=str(file))
@@ -185,15 +178,14 @@ def apply_settings(ctx: click.Context, file: Path, dry_run: bool, directory: str
     except (ConfigError, ValueError, TypeError) as error:
         raise click.BadParameter(str(error), param_hint="FILE") from error
     path = "/api/host/settings/apply" + ("?dry_run=true" if dry_run else "")
-    with RunnerDaemon.reach("settings apply", directory, runner_url, Door.of(ctx)) as daemon:
+    with door("settings apply") as daemon:
         _echo(_answer(daemon, daemon.send_to_host("post", path, json_body=document), _APPLIED)[0])
 
 
-@settings_group.command("export")
+@settings_group.command("export", cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
 @_document_options
-@click.pass_context
-def export_settings(ctx: click.Context, directory: str, runner_url: str | None) -> None:
+def export_settings(directory: str, runner_url: str | None, door: DaemonDoor) -> None:
     """Print the host settings document, every entry not at its default, as TOML that applies back unchanged."""
-    with RunnerDaemon.reach("settings export", directory, runner_url, Door.of(ctx)) as daemon:
+    with door("settings export") as daemon:
         document, _ = _answer(daemon, daemon.send_to_host("get", "/api/host/settings/export"), _DOCUMENT)
     click.echo(toml_document(document), nl=False)

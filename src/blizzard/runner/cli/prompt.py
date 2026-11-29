@@ -6,10 +6,9 @@ from urllib.parse import quote
 import click
 
 from blizzard.cli.get_group import GetGroup
-from blizzard.runner.cli.control import ENV_LOCAL_API_URL
 from blizzard.runner.cli.daemon import Door, RunnerDaemon, runner_option
 from blizzard.runner.cli.directory import load_host
-from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
+from blizzard.runner.cli.env import DEFAULT_DIR, ENV_LOCAL_API_URL, ENV_RUNNER_DIR
 from blizzard.runner.cli.host_records import WORKSPACE, edit_record
 from blizzard.runner.cli.runtime import read_host_stores
 from blizzard.runner.composition import seeded_records

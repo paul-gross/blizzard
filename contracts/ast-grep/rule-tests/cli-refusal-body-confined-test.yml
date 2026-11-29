@@ -26,7 +26,20 @@ valid:
             resp = daemon.send("post", "/floor")
             if resp.status_code == 409:
                 refusal_of(resp)
+  - |
+    def clear(self, door: DaemonDoor):
+        with door("clear-floor") as daemon:
+            resp = daemon.send("post", "/floor")
+            if resp.status_code == 409:
+                refusal_of(resp)
 invalid:
+  # Any other callable named door is not the daemon client's.
+  - |
+    def clear(door: HubDoor):
+        with door("clear-floor") as client:
+            resp = client.post("/floor")
+            if resp.status_code == 409:
+                refusal_of(resp)
   - |
     def check(resp):
         reading = refusal_of(resp)

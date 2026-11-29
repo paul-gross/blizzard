@@ -7,25 +7,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import Field
 
-from blizzard.foundation.config_apply_op import ConfigApplyOp
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
 from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.runner.api.federation import require_superuser
 from blizzard.runner.api.problems import reject_worker_credential
 from blizzard.runner.api.settings import (
     SETTINGS_PROBLEM,
     WRITE_RESPONSES,
-    ChangeView,
-    EntryView,
-    FailureView,
-    FieldChangeView,
-    InForce,
-    SettingRow,
-    SettingsView,
     SettingsWrite,
     entry_view,
     settings_problem,
@@ -35,26 +25,24 @@ from blizzard.runner.auth.session import RunnerSession
 from blizzard.runner.settings.apply import ApplyInvalid, ApplyRefusal, DocumentOutcome
 from blizzard.runner.settings.policy import SettingRefusal
 from blizzard.runner.settings.ports import HostSettingsChange, SettingsSnapshot
-from blizzard.wire.base import WireModel
-from blizzard.wire.vocabulary import OPEN
+from blizzard.wire.runner_settings import (
+    AppliedFieldChange,
+    EntryView,
+    FailureView,
+    FieldChangeView,
+    HostChangesPage,
+    HostChangeView,
+    HostSettingsApplyResponse,
+    HostSettingsDocument,
+    HostSettingsOutcome,
+    InForce,
+    SettingRow,
+    SettingsView,
+)
 
 router = APIRouter(
     prefix="/api/host/settings", tags=["host settings"], dependencies=[Depends(reject_worker_credential)]
 )
-
-
-class HostChangeView(ChangeView):
-    """A host change row: the runner's, naming which of the host's records it moved."""
-
-    #: Which kind of host record the row moved — ``host`` for the host's own entries; open, as later records add kinds.
-    record_kind: str
-    #: Which record of that kind; ``None`` for the host's own entries.
-    record_key: str | None
-
-
-class HostChangesPage(WireModel):
-    changes: list[HostChangeView]
-    next_before: int | None
 
 
 def _view(wiring: RunnerWiring) -> SettingsView:
@@ -162,10 +150,6 @@ def host_settings_changes(
     )
 
 
-#: A host settings document is the host file's shape: its host keys, and its ``[[runner]]``, ``[[workspace]]`` and
-#: ``[[subscription]]`` tables.
-HostSettingsDocument = dict[str, object]
-
 #: A document apply's refusals: a superuser is required, and any refused entry fails the whole document.
 APPLY_RESPONSES: dict[int | str, dict[str, object]] = {
     403: {"description": "Superuser required"},
@@ -174,35 +158,6 @@ APPLY_RESPONSES: dict[int | str, dict[str, object]] = {
         "content": {"application/problem+json": SETTINGS_PROBLEM},
     },
 }
-
-
-class AppliedFieldChange(WireModel):
-    """One key an apply moves, each side its stated value — ``null`` for absent or at its default. Shaped as the
-    hub's apply diff."""
-
-    field: str
-    old: object = None
-    new: object = None
-
-
-class HostSettingsOutcome(WireModel):
-    """One entry's outcome: ``kind`` ``host``, ``runner``, ``workspace`` or ``subscription``; ``key`` the host key,
-    runner id, workspace id or subscription slug; ``op`` ``create``, ``edit`` or ``enable`` for a change written and
-    ``unchanged`` for one that needed none."""
-
-    kind: str
-    key: str
-    op: Annotated[ConfigApplyOp | Unrecognized, OPEN]
-    diff: list[AppliedFieldChange] = Field(default_factory=list[AppliedFieldChange])
-
-
-class HostSettingsApplyResponse(WireModel):
-    """What an apply did, or — under ``dry_run`` — would do, with the identical ``outcomes``. ``apply_id`` groups the
-    change rows a real apply wrote; ``null`` for a dry run, or for a document that writes nothing."""
-
-    dry_run: bool
-    apply_id: str | None = None
-    outcomes: list[HostSettingsOutcome]
 
 
 def _applied_value(entry: Entry | None) -> object:

@@ -1,5 +1,5 @@
-"""Operator-facing verbs that reach the local ``RunnerDaemon``: status, the pause brake, the floor clear, takeover,
-requeue, selftest."""
+"""Operator-facing verbs that reach the local ``RunnerDaemon``: status, the pause brake, the floor clear, requeue,
+selftest."""
 
 from __future__ import annotations
 
@@ -10,18 +10,18 @@ from typing import cast
 import click
 from pydantic import TypeAdapter
 
-from blizzard.cli.collaborators import CliCollaborators
 from blizzard.cli.json_output import emit_json, json_errors
 from blizzard.cli.refusal import refusal_of
+from blizzard.foundation.clock import IMonotonicClock
 from blizzard.foundation.credential_renewal import RenewalFailureReason, RenewalResult
 from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.foundation.roles import dto
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.subscription_miss import SampleMissReason
 from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.runner.cli.children import command_children
-from blizzard.runner.cli.daemon import Door, RunnerDaemon, runner_option
-from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
+from blizzard.runner.cli.daemon import DaemonDoor, runner_option
+from blizzard.runner.cli.daemon_command import ContainerDaemonCommand
+from blizzard.runner.cli.env import DEFAULT_DIR, ENV_LOCAL_API_URL, ENV_RUNNER_DIR
 from blizzard.runner.cli.status_view import (
     Ok,
     RunnerStatus,
@@ -31,8 +31,6 @@ from blizzard.runner.cli.status_view import (
 )
 from blizzard.runner.cli.traces import harness_telemetry_lines
 from blizzard.runner.hub.identity import IdentityVerdict
-from blizzard.runner.process.child_env import ChildEnv
-from blizzard.runner.process.child_processes import ShellCommand
 from blizzard.runner.subscriptions.credential_renewer import RENEWAL_FAILURE_TEXT
 from blizzard.runner.subscriptions.subscription_sampler import MISS_REASON_TEXT
 from blizzard.wire.decision import DecisionView, OpenDecisionsResponse
@@ -53,14 +51,11 @@ from blizzard.wire.runner_status import (
     ThrottleStatusView,
 )
 from blizzard.wire.runner_traces import RunnerTraceStatusResponse
-from blizzard.wire.takeover import TakeoverOpenResponse
 
 #: What ``status --json`` does, as the option's help.
 STATUS_JSON_HELP = (
     "Print the view as one JSON object, or on failure one error object, instead of text; the exit code is the same."
 )
-# The operator's TCP address for the local API, overriding the socket.
-ENV_LOCAL_API_URL = "BZ_RUNNER_URL"
 # Each `selftest` poll is a machine-local read of already-computed state, so a short interval is free.
 _SELFTEST_POLL_INTERVAL = 0.2
 # A CLI-side backstop above the server's own authoritative run budget, so the CLI never spins forever
@@ -68,11 +63,9 @@ _SELFTEST_POLL_INTERVAL = 0.2
 _SELFTEST_POLL_TIMEOUT = 600.0
 
 
-def _set_local_paused(
-    *, paused: bool, by: str, directory: str, runner_url: str | None, runner: str | None, door: Door
-) -> None:
+def _set_local_paused(*, paused: bool, by: str, door: DaemonDoor) -> None:
     """PATCH the runner singleton's own pause brake — the declarative pattern applied locally."""
-    with RunnerDaemon.reach("pause" if paused else "start", directory, runner_url, door, runner) as daemon:
+    with door("pause" if paused else "start") as daemon:
         _, answer = daemon.decode_answer(
             daemon.patch("/api/runner", json_body={"paused": paused, "by": by}), TypeAdapter(RunnerControlView)
         )
@@ -190,7 +183,7 @@ class SessionLabel:
         return f"  session={pool}" + (f" ({config})" if config else "")
 
 
-@click.command()
+@click.command(cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
 @click.option(
     "--dir",
     "directory",
@@ -207,22 +200,21 @@ class SessionLabel:
 )
 @runner_option
 @click.option("--json", "as_json", is_flag=True, default=False, help=STATUS_JSON_HELP)
-@click.pass_context
-def status(ctx: click.Context, directory: str, runner_url: str | None, runner: str | None, as_json: bool) -> None:
+def status(directory: str, runner_url: str | None, runner: str | None, as_json: bool, door: DaemonDoor) -> None:
     """The machine-local view: capacities, held environments, open asks, escalations, open takeovers.
     Every section is this runner's own local read, so the view renders fully with the
     hub unreachable; hub reachability is itself reported, not assumed."""
     with json_errors(as_json):
-        view = _read_status(ctx, directory, runner_url, runner)
+        view = _read_status(door)
     if as_json:
         emit_json(view)
     else:
         _render_status(view)
 
 
-def _read_status(ctx: click.Context, directory: str, runner_url: str | None, runner: str | None) -> RunnerStatus:
+def _read_status(door: DaemonDoor) -> RunnerStatus:
     """Every read ``status`` makes, decoded and assembled; nothing is printed before they have all answered."""
-    with RunnerDaemon.reach("status", directory, runner_url, Door.of(ctx), runner) as daemon:
+    with door("status") as daemon:
         runner_id = daemon.runner_id()
         view_resp = daemon.get("/api/runner")
         leases_resp = daemon.get("/api/leases")
@@ -372,7 +364,7 @@ def _render_status(status: RunnerStatus) -> None:
             click.echo(line)
 
 
-@click.command()
+@click.command(cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
 @click.option(
     "--dir",
     "directory",
@@ -389,16 +381,15 @@ def _render_status(status: RunnerStatus) -> None:
 )
 @runner_option
 @click.option("--by", "by", default="operator", help="Who is pausing, recorded as the actor.")
-@click.pass_context
-def pause(ctx: click.Context, directory: str, runner_url: str | None, runner: str | None, by: str) -> None:
+def pause(directory: str, runner_url: str | None, runner: str | None, by: str, door: DaemonDoor) -> None:
     """Pause this runner: it starts no new workers until ``blizzard runner start``, and works with the hub
     unreachable. Running workers are left alone — this is not a drain — but while paused a stalled worker is not
     killed and an exhausted retry budget does not escalate. Separate from a pause set at the hub; each is cleared
     where it was set."""
-    _set_local_paused(paused=True, by=by, directory=directory, runner_url=runner_url, runner=runner, door=Door.of(ctx))
+    _set_local_paused(paused=True, by=by, door=door)
 
 
-@click.command()
+@click.command(cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
 @click.option(
     "--dir",
     "directory",
@@ -415,16 +406,15 @@ def pause(ctx: click.Context, directory: str, runner_url: str | None, runner: st
 )
 @runner_option
 @click.option("--by", "by", default="operator", help="Who is starting, recorded as the actor.")
-@click.pass_context
-def start(ctx: click.Context, directory: str, runner_url: str | None, runner: str | None, by: str) -> None:
+def start(directory: str, runner_url: str | None, runner: str | None, by: str, door: DaemonDoor) -> None:
     """Clear the pause ``blizzard runner pause`` set: this runner starts new workers again.
 
     Works with the hub unreachable. A runner also paused at the hub stays paused until
     ``blizzard hub runner resume <runner_id>`` clears that one too."""
-    _set_local_paused(paused=False, by=by, directory=directory, runner_url=runner_url, runner=runner, door=Door.of(ctx))
+    _set_local_paused(paused=False, by=by, door=door)
 
 
-@click.command("clear-floor")
+@click.command("clear-floor", cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
 @click.option(
     "--subscription",
     "subscription",
@@ -447,9 +437,13 @@ def start(ctx: click.Context, directory: str, runner_url: str | None, runner: st
 )
 @runner_option
 @click.option("--by", "by", default="operator", help="Who is clearing, recorded as the actor.")
-@click.pass_context
 def clear_floor(
-    ctx: click.Context, subscription: str | None, directory: str, runner_url: str | None, runner: str | None, by: str
+    subscription: str | None,
+    directory: str,
+    runner_url: str | None,
+    runner: str | None,
+    by: str,
+    door: DaemonDoor,
 ) -> None:
     """Open a usage-limit floor now, before its reset: a subscription's with ``--subscription``, for every runner
     spending it, or with ``--runner`` the floor of a runner spending none. Exactly one of the two.
@@ -457,7 +451,7 @@ def clear_floor(
     A runner that spends a subscription refuses ``--runner``, naming the subscription to clear instead."""
     if (subscription is None) == (runner is None):
         raise click.UsageError("exactly one of --subscription and --runner is required")
-    with RunnerDaemon.reach("clear-floor", directory, runner_url, Door.of(ctx), runner) as daemon:
+    with door("clear-floor") as daemon:
         if subscription is not None:
             resp = daemon.send_to_host(
                 "post", f"/api/host/subscriptions/{subscription}/floor/clear", json_body={"by": by}
@@ -478,91 +472,7 @@ def clear_floor(
     click.echo(f"cleared the usage-limit floor of {target} — held starts go ahead on their next ask")
 
 
-@click.command()
-@click.argument("chunk_id")
-@click.option("--force", is_flag=True, default=False, help="End a running worker instead of refusing.")
-@click.option(
-    "--end",
-    "end",
-    is_flag=True,
-    default=False,
-    help="End the chunk's open takeover instead of starting a session — the recovery for a stranded one. "
-    "The runner resumes driving the chunk's session, and `runner requeue` is no longer refused for a takeover. "
-    "Reports nothing open, exiting 0, when none is.",
-)
-@click.option(
-    "--dir",
-    "directory",
-    default=DEFAULT_DIR,
-    envvar=ENV_RUNNER_DIR,
-    help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-)
-@click.option(
-    "--runner-url",
-    "runner_url",
-    default=None,
-    envvar=ENV_LOCAL_API_URL,
-    help="Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-)
-@runner_option
-@click.pass_context
-def takeover(
-    ctx: click.Context,
-    chunk_id: str,
-    force: bool,
-    end: bool,
-    directory: str,
-    runner_url: str | None,
-    runner: str | None,
-) -> None:
-    """Take over a chunk this runner holds: resume its session interactively in this terminal. The runner
-    leaves the chunk alone until the session exits, and an interrupted session still ends the takeover.
-    Refused when this runner holds no environment for the chunk, a takeover is already open, there is no
-    session to resume, a worker is running (unless ``--force``), or its result is still waiting to reach
-    the hub."""
-    if end and force:
-        raise click.UsageError("--end and --force are mutually exclusive: --end starts no session")
-    if end:
-        _end_open_takeover(chunk_id, directory, runner_url, runner, Door.of(ctx))
-        return
-    with RunnerDaemon.reach("takeover", directory, runner_url, Door.of(ctx), runner) as daemon:
-        resp = daemon.send("post", f"/api/chunks/{chunk_id}/takeovers", json_body={"force": force})
-        if resp.status_code == 409:
-            raise click.ClickException(f"takeover: {resp.json().get('detail', 'chunk is not takeable')}")
-        resp.raise_for_status()
-        _, answer = daemon.decode_answer(resp, TypeAdapter(TakeoverOpenResponse))
-        view = answer
-        click.echo(f"taking over chunk {chunk_id} in {view.workdir}: {view.command}")
-        try:
-            exit_code = command_children(ctx).run_foreground(
-                ShellCommand(view.command),
-                cwd=view.workdir,
-                env=ChildEnv.operator_shell(view.env),
-            )
-        finally:
-            daemon.patch(f"/api/chunks/{chunk_id}/takeovers/{view.takeover_id}")
-    if exit_code != 0:
-        raise SystemExit(exit_code)
-
-
-def _end_open_takeover(chunk_id: str, directory: str, runner_url: str | None, runner: str | None, door: Door) -> None:
-    """Close the chunk's open takeover through the runner's own API; idempotent when none is open."""
-    with RunnerDaemon.reach("takeover", directory, runner_url, door, runner) as daemon:
-        _, answer = daemon.decode_answer(daemon.get("/api/takeovers"), TypeAdapter(OpenTakeoverListResponse))
-        open_for_chunk = [t for t in answer.items if t.chunk_id == chunk_id]
-        if not open_for_chunk:
-            click.echo(f"no open takeover for chunk {chunk_id}")
-            return
-        takeover_id = open_for_chunk[0].takeover_id
-        resp = daemon.send("patch", f"/api/chunks/{chunk_id}/takeovers/{takeover_id}")
-        if resp.status_code == 404:
-            click.echo(f"takeover {takeover_id} on chunk {chunk_id} was already ended elsewhere")
-            return
-        resp.raise_for_status()
-    click.echo(f"ended takeover {takeover_id} on chunk {chunk_id}")
-
-
-@click.command()
+@click.command(cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
 @click.argument("chunk_id")
 @click.option(
     "--dir",
@@ -579,13 +489,12 @@ def _end_open_takeover(chunk_id: str, directory: str, runner_url: str | None, ru
     help="Runner local API over TCP (overrides $BZ_RUNNER_URL).",
 )
 @runner_option
-@click.pass_context
-def requeue(ctx: click.Context, chunk_id: str, directory: str, runner_url: str | None, runner: str | None) -> None:
+def requeue(chunk_id: str, directory: str, runner_url: str | None, runner: str | None, door: DaemonDoor) -> None:
     """Hand a needs_human chunk back to this runner after a human has worked it: one more try at its current
     node, with its retry budget carried over. The runner keeps its claim, so the chunk never returns to the
     hub's queue. Refused while a takeover of the chunk is open, when the chunk is not needs_human, or when
     this runner holds no environment for it; repeating a pending requeue changes nothing."""
-    with RunnerDaemon.reach("requeue", directory, runner_url, Door.of(ctx), runner) as daemon:
+    with door("requeue") as daemon:
         resp = daemon.send("post", f"/api/chunks/{chunk_id}/requeues")
         if resp.status_code == 409:
             raise click.ClickException(f"requeue: {resp.json().get('detail', 'chunk is not requeueable')}")
@@ -593,7 +502,7 @@ def requeue(ctx: click.Context, chunk_id: str, directory: str, runner_url: str |
     click.echo(f"requeued chunk {chunk_id} — a fresh attempt will spawn at its current node")
 
 
-@click.command()
+@click.command(cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor, "monotonic_clock": IMonotonicClock})
 @click.argument("coding_harness")
 @click.option(
     "--dir",
@@ -610,22 +519,25 @@ def requeue(ctx: click.Context, chunk_id: str, directory: str, runner_url: str |
     help="Runner local API over TCP (overrides $BZ_RUNNER_URL).",
 )
 @runner_option
-@click.pass_context
 def selftest(
-    ctx: click.Context, coding_harness: str, directory: str, runner_url: str | None, runner: str | None
+    coding_harness: str,
+    directory: str,
+    runner_url: str | None,
+    runner: str | None,
+    door: DaemonDoor,
+    monotonic_clock: IMonotonicClock,
 ) -> None:
     """Check CODING_HARNESS still works before an unattended period: runs it against a throwaway scratch repo
     — a spawn, a trivial edit and commit, a verdict, an automated resume, and the resume command — touching
     no chunk, environment, or hub. Prints each check and exits non-zero when any fails; refused for an
     unknown coding harness."""
-    with RunnerDaemon.reach("selftest", directory, runner_url, Door.of(ctx), runner) as daemon:
+    with door("selftest") as daemon:
         resp = daemon.send("post", "/api/selftests", json_body={"harness": coding_harness})
         if resp.status_code == 422:
             raise click.ClickException(resp.json().get("detail", "unknown coding harness"))
         resp.raise_for_status()
         _, answer = daemon.decode_answer(resp, TypeAdapter(SelfTestView))
         run = answer
-        monotonic_clock = CliCollaborators.of(ctx).monotonic_clock
         deadline = monotonic_clock.monotonic() + _SELFTEST_POLL_TIMEOUT
         while run.status == "running":
             if monotonic_clock.monotonic() > deadline:

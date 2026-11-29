@@ -8,7 +8,7 @@ import pytest
 from click.testing import CliRunner
 
 from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.host_config import decode_host_text
+from blizzard.runner.config_table import decode_host_text
 from tests.support.worker_http import bind_transport
 
 

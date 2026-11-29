@@ -12,10 +12,10 @@ from pathlib import Path
 import click
 
 from blizzard.cli import command_root
+from blizzard.cli import wiring as shared
 from blizzard.cli.collaborators import CliCollaborators
 from blizzard.foundation.clock import IMonotonicClock
 from blizzard.foundation.registry.scopes import ScopeValues, supply
-from blizzard.runner.cli import opencode_drive_wiring
 from blizzard.runner.cli.children import RunnerCliCollaborators
 from blizzard.runner.cli.container_command import ContainerWorkerCommand
 from blizzard.runner.cli.worker import send_heartbeat
@@ -39,12 +39,12 @@ class DriveCommand(ContainerWorkerCommand):
             (
                 *super().values(ctx).items,
                 supply(service_wiring.SERVICE_OVERRIDE, override),
-                supply(opencode_drive_wiring.CLOCK, clock),
+                supply(shared.MONOTONIC_CLOCK, clock),
             )
         )
 
     def areas(self) -> list[command_root.Area]:
-        return [*super().areas(), opencode_drive_wiring.register, service_wiring.register]
+        return [*super().areas(), service_wiring.register]
 
 
 @click.command(

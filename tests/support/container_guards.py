@@ -33,6 +33,8 @@ CLI_ROOTS: tuple[Path, ...] = (
     Path("cli/command_root.py"),
     Path("hub/cli/command.py"),
     Path("runner/cli/container_command.py"),
+    Path("runner/cli/daemon_command.py"),
+    Path("runner/cli/command_base.py"),
 )
 
 #: The hub's, the CLI's and the runner host's roots, relative to the source root, which the wiring boundary exempts.
@@ -186,9 +188,10 @@ _DOMAIN_WIRING_REACH = ("blizzard.hub.domain.", "blizzard.foundation.", "blizzar
 
 def wiring_boundary_violations(source_root: Path, *, roots: frozenset[Path] = PROCESS_ROOTS) -> list[str]:
     """Wiring modules (those importing the registry interface) that reach another area's wiring or an adapter; domain
-    wiring reaching beyond the domain, the foundation and the tenancy vocabulary; and runner area wiring reaching
-    beyond the registry interface and its own package, except the process command wiring's clock role. An adapter package's own wiring may import its ``internal/``;
-    the process ``roots`` are exempt."""
+    wiring reaching beyond the domain, the foundation and the tenancy vocabulary; and runner area wiring, a module named
+    ``wiring`` or ``*_wiring``, reaching beyond the registry interface and its own package, except the process command
+    wiring's clock role. An adapter package's own wiring may import its ``internal/``; the process ``roots`` are
+    exempt."""
     problems: list[str] = []
     for path in sorted(source_root.rglob("*.py")):
         relative = path.relative_to(source_root)
@@ -220,7 +223,7 @@ def wiring_boundary_violations(source_root: Path, *, roots: frozenset[Path] = PR
                 problems.append(f"{relative}: imports {name} from outside the domain")
             elif (
                 relative.parts[0] == "runner"
-                and _is_wiring(_module(relative))
+                and _is_area_wiring(_module(relative))
                 and name != _INTERFACE
                 and not (relative == Path("runner/process/wiring.py") and name == "blizzard.foundation.clock")
                 and name != own_area
@@ -301,6 +304,10 @@ def _types_in(annotation: object) -> Iterable[type]:
 
 def _is_wiring(module: str) -> bool:
     return module.rpartition(".")[2] == "wiring"
+
+
+def _is_area_wiring(module: str) -> bool:
+    return _is_wiring(module) or module.rpartition(".")[2].endswith("_wiring")
 
 
 def _module(relative: Path) -> str:

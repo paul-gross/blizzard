@@ -45,7 +45,7 @@ _COMMANDS = {
     "pause": f"{_CLI}.control:pause",
     "start": f"{_CLI}.control:start",
     "clear-floor": f"{_CLI}.control:clear_floor",
-    "takeover": f"{_CLI}.control:takeover",
+    "takeover": f"{_CLI}.takeover:takeover",
     "requeue": f"{_CLI}.control:requeue",
     "selftest": f"{_CLI}.control:selftest",
     "opencode": f"{_CLI}.opencode_group:opencode_group",

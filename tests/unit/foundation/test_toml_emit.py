@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from blizzard.foundation.toml_emit import toml_document
-from blizzard.runner.host_config import decode_host_text
+from blizzard.runner.config_table import decode_host_text
 
 
 @pytest.mark.parametrize(

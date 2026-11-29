@@ -15,7 +15,7 @@ from blizzard.cli.collaborators import CliCollaborators, Client, ClientFactory, 
 from blizzard.cli.operator_trace import ITraceHeaders, OperatorTrace
 from blizzard.cli.param_rank import ParamSource
 from blizzard.cli.refusal import refusal_of
-from blizzard.foundation.roles import collaborator
+from blizzard.foundation.roles import collaborator, dto
 from blizzard.runner.cli.answer import decode_answer
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.route_paths import runner_prefix
@@ -236,6 +236,33 @@ def _flag_off(resp: Response) -> str | None:
 
 def _named(items: list[HostRunnerView]) -> str:
     return ", ".join(f"{item.name} ({item.runner_id or 'no id'}, {item.state})" for item in items) or "none"
+
+
+@dto
+@dataclass(frozen=True)
+class DaemonTarget:
+    """Which daemon a selected command's options name: ``--dir``, ``--runner-url`` and ``--runner``."""
+
+    directory: str
+    runner_url: str | None
+    runner: str | None
+
+
+@dataclass(frozen=True)
+class DaemonDoor:
+    """A selected command's way to its daemon: its target and what a :class:`Door` is built from.
+
+    Called with a verb's label inside the command's body, it opens a fresh :class:`RunnerDaemon`, which
+    ``RunnerDaemon.reach`` ranks by where each option came from."""
+
+    target: DaemonTarget
+    client_factory: ClientFactory
+    trace: ITraceHeaders
+
+    def __call__(self, verb: str) -> RunnerDaemon:
+        target = self.target
+        door = Door(self.trace, self.client_factory)
+        return RunnerDaemon.reach(verb, target.directory, target.runner_url, door, target.runner)
 
 
 def daemon_holding(sock: Path, door: Door, *, timeout: float = LOCAL_CLIENT_TIMEOUT) -> str | None:

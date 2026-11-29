@@ -1,4 +1,5 @@
-"""Every selected worker graph validates, and each registration guard rejects a planted fault."""
+"""Every selected runner command graph, worker and daemon client, validates, and each registration guard rejects a
+planted fault."""
 
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from blizzard.foundation.registry.internal.translation import COMMAND_LIFETIMES
 from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import Resolver, ScopeValues
 from blizzard.runner.cli import runner
-from blizzard.runner.cli.container_command import ContainerWorkerCommand
+from blizzard.runner.cli.command_base import SelectedCommand
 from tests.support.container_guards import (
     alias_identity_violations,
     default_factory_violations,
@@ -41,10 +42,32 @@ _PATHS = [
     *(("analytics", "counts", name) for name in ("files", "skills", "agent-types", "nodes")),
     *(("analytics", "spend", name) for name in ("nodes", "graphs")),
     ("opencode", "drive"),
+    *((name,) for name in ("status", "pause", "start", "clear-floor", "takeover", "requeue", "selftest")),
+    *(("settings", name) for name in ("get", "set", "unset", "changes", "apply", "export")),
+    *(("traces", name) for name in ("status", "replay")),
+    *(("transcript", name) for name in ("list", "get")),
 ]
 
 
-def _command(path: tuple[str, ...]) -> ContainerWorkerCommand:
+def _container_paths(command: click.Command, path: tuple[str, ...] = ()) -> set[tuple[str, ...]]:
+    if isinstance(command, SelectedCommand):
+        return {path}
+    if not isinstance(command, click.Group):
+        return set()
+    ctx = click.Context(command)
+    found: set[tuple[str, ...]] = set()
+    for name in command.list_commands(ctx):
+        child = command.get_command(ctx, name)
+        assert child is not None, (*path, name)
+        found |= _container_paths(child, (*path, child.name or name))
+    return found
+
+
+def test_the_guarded_paths_are_every_container_wired_runner_command() -> None:
+    assert _container_paths(runner) == set(_PATHS)
+
+
+def _command(path: tuple[str, ...]) -> SelectedCommand:
     command: click.Command = runner
     ctx = click.Context(command)
     for name in path:
@@ -53,7 +76,7 @@ def _command(path: tuple[str, ...]) -> ContainerWorkerCommand:
         assert found is not None, path
         command = found
         ctx = click.Context(command, parent=ctx, info_name=name)
-    assert isinstance(command, ContainerWorkerCommand), path
+    assert isinstance(command, SelectedCommand), path
     return command
 
 
@@ -136,7 +159,7 @@ _CHECKS: list[tuple[Check, Callable[[RecordingRegistry], None]]] = [
 
 @pytest.mark.parametrize("path", _PATHS, ids=lambda path: " ".join(path))
 @pytest.mark.parametrize(("check", "plant"), _CHECKS)
-def test_every_worker_graph_passes_each_guard_and_rejects_its_planted_fault(
+def test_every_runner_graph_passes_each_guard_and_rejects_its_planted_fault(
     path: tuple[str, ...], check: Check, plant: Callable[[RecordingRegistry], None]
 ) -> None:
     command = _command(path)
@@ -147,7 +170,7 @@ def test_every_worker_graph_passes_each_guard_and_rejects_its_planted_fault(
 
 
 @pytest.mark.parametrize("path", _PATHS, ids=lambda path: " ".join(path))
-def test_every_worker_collaborator_is_registered_without_legacy(path: tuple[str, ...]) -> None:
+def test_every_runner_collaborator_is_registered_without_legacy(path: tuple[str, ...]) -> None:
     command = _command(path)
     graph = command_root.registered(command.areas())
     keys = {entry.key for entry in graph.entries if entry.kind in OWNING or entry.kind is Kind.ALIAS}

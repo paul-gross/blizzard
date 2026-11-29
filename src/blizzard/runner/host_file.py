@@ -21,8 +21,8 @@ from blizzard.foundation.roles import collaborator
 from blizzard.foundation.untyped import as_list
 from blizzard.runner.config import HostWorkspace, ProjectBinding, SubscriptionDeclaration
 from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.config_table import ConfigError
-from blizzard.runner.host_config import decode_host_text, subscription_toml, workspace_toml
+from blizzard.runner.config_table import ConfigError, decode_host_text
+from blizzard.runner.host_config import subscription_toml, workspace_toml
 from blizzard.runner.host_layout import HOST_CONFIG_FILENAME, HostLayout
 from blizzard.runner.transfer.hosts import DeclaredSubscription, DeclaredWorkspace
 
