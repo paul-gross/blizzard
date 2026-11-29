@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import json
+import subprocess
+import sys
+
 import pytest
 
-from tests.support.loaded_modules import loaded_after_running, within
+from tests.support.loaded_modules import within
 
 _NOWHERE = ["--dir", "/nonexistent-blizzard-test-runner"]
 
@@ -70,12 +74,34 @@ def _arguments(verb: list[str]) -> list[str]:
     return ["runner", *verb, *_NOWHERE]
 
 
+def _run(argv: list[str]) -> tuple[list[str], set[str]]:
+    """The command graphs a ``blizzard`` invocation built, and the modules it left loaded, in a fresh interpreter."""
+    code = """
+import json, sys
+from click.testing import CliRunner
+from blizzard.cli import command_root
+from blizzard.cli.main import blizzard
+
+builds = []
+original = command_root.build_container
+def build(*args, **kwargs):
+    builds.append(kwargs.get("owner"))
+    return original(*args, **kwargs)
+command_root.build_container = build
+CliRunner().invoke(blizzard, json.loads(sys.argv[1]))
+print(json.dumps({"builds": builds, "modules": sorted(sys.modules)}))
+"""
+    result = subprocess.run([sys.executable, "-c", code, json.dumps(argv)], capture_output=True, text=True, check=True)
+    answer = json.loads(result.stdout)
+    return answer["builds"], set(answer["modules"])
+
+
 @pytest.mark.parametrize("verb", _VERBS, ids=lambda verb: " ".join(verb[:2]))
 def test_a_daemon_client_verb_loads_no_daemon_stack_and_no_other_areas_wiring(verb: list[str]) -> None:
-    loaded = loaded_after_running(_arguments(verb))
+    builds, loaded = _run(_arguments(verb))
 
+    assert len(builds) == 1, builds
     assert within(loaded, _FORBIDDEN) == []
-    assert "blizzard.runner.cli.daemon_command" in loaded
     takeover = verb[0] == "takeover"
     assert _wiring_modules(loaded) - _AREAS - (_TAKEOVER_WIRING if takeover else set()) == set()
     assert _adapters(loaded) == (_TAKEOVER_ADAPTERS if takeover else set())
