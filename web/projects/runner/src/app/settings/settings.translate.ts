@@ -26,19 +26,18 @@ const sourceOf = openLookup<runnerApi.SettingRow['source'], SettingSource>(
   (raw) => ({ kind: 'unknown', raw }),
 );
 
-/** `op`, `door`, and `record_kind` are plain strings on the wire; these tables name the values the runner writes. */
-const opOf = openLookup<'seed' | 'create' | 'edit' | 'retire' | 'enable' | 'replace', ChangeOp>(
-  { seed: 'seed', create: 'create', edit: 'edit', retire: 'retire', enable: 'enable', replace: 'replace' },
+const opOf = openLookup<runnerApi.ChangeView['op'], ChangeOp>(
+  { seed: 'seed', create: 'create', edit: 'edit', retire: 'retire', enable: 'enable' },
   (raw) => ({ kind: 'unknown', raw }),
 );
 
-const doorOf = openLookup<'seed' | 'cli' | 'page' | 'api' | 'apply', ChangeDoor>(
+const doorOf = openLookup<runnerApi.ChangeView['door'], ChangeDoor>(
   { seed: 'seed', cli: 'cli', page: 'page', api: 'api', apply: 'apply' },
   (raw) => ({ kind: 'unknown', raw }),
 );
 
-const recordKindOf = openLookup<'host' | 'runner' | 'workspace' | 'subscription', RecordKind>(
-  { host: 'host', runner: 'runner', workspace: 'workspace', subscription: 'subscription' },
+const recordKindOf = openLookup<runnerApi.HostChangeView['record_kind'], RecordKind>(
+  { host: 'host', workspace: 'workspace', subscription: 'subscription' },
   (raw) => ({ kind: 'unknown', raw }),
 );
 

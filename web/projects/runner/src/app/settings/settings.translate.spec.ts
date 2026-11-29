@@ -65,13 +65,49 @@ describe('settings translate', () => {
 
     const host = fromHostChangesPage(
       hostSettingsChangesPage({
-        changes: [hostSettingsChangeView({ record_kind: 'workspace', record_key: 'ws-a', op: 'mint', door: 'page' })],
+        changes: [hostSettingsChangeView({ record_kind: 'workspace', record_key: 'ws-a', op: 'mint' as never, door: 'page' })],
       }),
     );
     expect(host.changes[0]).toMatchObject({
       op: { kind: 'unknown', raw: 'mint' },
       door: 'page',
       record: { kind: 'workspace', key: 'ws-a' },
+    });
+  });
+
+  it('maps every known op, door and record kind to itself', () => {
+    const ops = ['seed', 'create', 'edit', 'retire', 'enable'] as const;
+    const doors = ['seed', 'cli', 'page', 'api', 'apply'] as const;
+    const kinds = ['host', 'workspace', 'subscription'] as const;
+    const page = fromHostChangesPage(
+      hostSettingsChangesPage({
+        changes: [
+          ...ops.map((op) => hostSettingsChangeView({ op })),
+          ...doors.map((door) => hostSettingsChangeView({ door })),
+          ...kinds.map((record_kind) => hostSettingsChangeView({ record_kind })),
+        ],
+      }),
+    );
+
+    expect(page.changes.slice(0, ops.length).map((c) => c.op)).toEqual(ops);
+    expect(page.changes.slice(ops.length, ops.length + doors.length).map((c) => c.door)).toEqual(doors);
+    expect(page.changes.slice(-kinds.length).map((c) => c.record?.kind)).toEqual(kinds);
+  });
+
+  it.each([
+    ['replace', 'console', 'runner'],
+    ['mint', 'chat', 'forge'],
+  ])('reads an unknown op %s, door %s and record kind %s as their raw values', (op, door, recordKind) => {
+    const page = fromHostChangesPage(
+      hostSettingsChangesPage({
+        changes: [hostSettingsChangeView({ op: op as never, door: door as never, record_kind: recordKind as never })],
+      }),
+    );
+
+    expect(page.changes[0]).toMatchObject({
+      op: { kind: 'unknown', raw: op },
+      door: { kind: 'unknown', raw: door },
+      record: { kind: { kind: 'unknown', raw: recordKind } },
     });
   });
 
