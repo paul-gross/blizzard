@@ -1,5 +1,5 @@
 import { urgencyPill } from '../../core/urgencies.model';
-import { type WorkLine, LaneIcon } from 'fleet/chunk-card';
+import { type WorkLine, LaneIcon, WORK_LINE_FAILURE, workLinesFailure } from 'fleet/chunk-card';
 import { ChunkUrgency } from 'fleet/chunk-detail';
 import { domainStatusTone, DONE_LANE, FleetWhen, formatCost, formatSeenTag, hasCostFigure, injectNowSignal, type LaneStatus, laneTone, openWord, type Urgency } from 'fleet/core';
 import {
@@ -74,6 +74,9 @@ export class GlanceView {
   }
 
   protected readonly formatCost = formatCost;
+  protected readonly failureText = WORK_LINE_FAILURE;
+  /** A card's failed lines' messages, for the whole-card link that covers them. */
+  protected readonly failureTitle = workLinesFailure;
   protected readonly projectTint = projectTint;
   protected readonly hasCostFigure = hasCostFigure;
   protected readonly showsNodeStrip = showsNodeStrip;

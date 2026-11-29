@@ -39,6 +39,12 @@ describe('DeliveryChunk', () => {
     expect(el.querySelector('.title')).toBeNull();
   });
 
+  it('says a failed work line did not reach the forge, with the message as hover text', async () => {
+    const el = (await render({ lines: [{ label: 'hub#1', title: null, failure: 'rate limited' }] })).nativeElement as HTMLElement;
+    expect(texts(el, '.title')).toEqual(['Failed to reach the forge']);
+    expect(el.querySelector('.title')?.getAttribute('title')).toBe('rate limited');
+  });
+
   it('folds a long group behind a disclosure that opens and closes it', async () => {
     const fixture = await render({ lines: lines(5) });
     const el = fixture.nativeElement as HTMLElement;

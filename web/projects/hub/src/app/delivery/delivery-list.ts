@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { LaneIcon } from 'fleet/chunk-card';
+import { LaneIcon, workLinesFailure } from 'fleet/chunk-card';
 import { formatSeenTag } from 'fleet/core';
 import { KitAsyncState, type KitAsyncStateValue, KitCardOpen, KitSkeleton } from 'fleet/kit';
 import { DeliveryChunk } from './delivery-chunk';
@@ -29,6 +29,8 @@ export class DeliveryList {
   readonly picked = output<string>();
 
   protected readonly stages = STAGES;
+  /** A row's failed lines' messages, as its hover text: the open control covers the row's cells. */
+  protected readonly failureTitle = workLinesFailure;
   protected readonly stageColor = cardStageColor;
   /** The loading placeholders, drawn once. */
   protected readonly skeletons = skeletonRows();

@@ -19,6 +19,19 @@ export interface WorkLine {
   readonly title: string | null;
   /** The item's page at its work source, where the source links one. */
   readonly url?: string | null;
+  /** Why the item could not be read — the line then says {@link WORK_LINE_FAILURE} in its title's place,
+   * with this as its hover text. */
+  readonly failure?: string;
+}
+
+/** What a work line says in place of a title it could not read. */
+export const WORK_LINE_FAILURE = 'Failed to reach the forge';
+
+/** The messages of the failed lines, each once, as one hover text — for a surface whose open control covers its
+ * lines — or `null` where none failed. */
+export function workLinesFailure(lines: readonly WorkLine[]): string | null {
+  const messages = new Set(lines.flatMap((line) => (line.failure ? [line.failure] : [])));
+  return messages.size > 0 ? [...messages].join('\n') : null;
 }
 
 /** The work pointer `workLines` reads — satisfied by the wire and the domain alike. */
@@ -37,7 +50,10 @@ interface WorkItemsShape {
     readonly title: string | null;
     readonly label: string | null;
     readonly web_url: string | null;
+    readonly error?: string | null;
   }[];
+  /** Why the whole read failed, where it did. */
+  readonly failure?: string | null;
 }
 
 /** Every work item as a label-and-title pair, in pointer order, each pointer matched to its read
@@ -46,13 +62,16 @@ interface WorkItemsShape {
  * left `null` for an item with no title rather than repeating the label it sits under; an
  * unlabeled one holds an empty line until read, then names its item by its title or else the
  * item's own label, and drops out if it has neither. An item read under no pointer at all still
- * names itself, so nothing the chunk carries goes unsaid. */
+ * names itself, so nothing the chunk carries goes unsaid. A pointer whose read failed, whether the
+ * whole read or its own item, keeps its line, labeled or not, carrying the failure and no title. */
 export function workLines(refs: readonly WorkRefShape[], view: WorkItemsShape | undefined): readonly WorkLine[] {
   const items = view?.items ?? [];
   const matched = (ref: WorkRefShape) => items.find((each) => each.source === ref.source && each.ref === ref.ref);
   const lines: WorkLine[] = refs.flatMap((ref): WorkLine[] => {
     const item = matched(ref);
     const url = ref.web_url ?? item?.web_url ?? null;
+    const failure = view?.failure || item?.error;
+    if (failure) return [{ label: ref.label || null, title: null, url, failure }];
     if (ref.label) return [{ label: ref.label, title: item?.title || null, url }];
     if (view === undefined) return [{ label: null, title: null, url }];
     const title = item?.title || item?.label;
@@ -61,7 +80,9 @@ export function workLines(refs: readonly WorkRefShape[], view: WorkItemsShape | 
   for (const item of items) {
     const pointed = refs.some((ref) => ref.source === item.source && ref.ref === item.ref);
     const title = item.title || item.label;
-    if (!pointed && title) lines.push({ label: null, title, url: item.web_url });
+    if (pointed) continue;
+    if (item.error) lines.push({ label: null, title: null, url: item.web_url, failure: item.error });
+    else if (title) lines.push({ label: null, title, url: item.web_url });
   }
   return lines;
 }

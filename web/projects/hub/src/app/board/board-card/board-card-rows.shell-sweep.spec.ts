@@ -119,6 +119,23 @@ describe('board card row order shell sweep (web:shell-sweep)', () => {
     });
   }
 
+  for (const width of [390, 320]) {
+    it(`keeps a failed work line inside the card at width ${width}`, async () => {
+      const failure = 'GitHub answered 403: API rate limit exceeded for installation';
+      const root = await renderCard(width, { ...CARD, workLines: [{ label: 'hub#7', title: null, failure }] });
+      try {
+        const card = rectOf(root, 'chunk-card', width);
+        const title = rectOf(root, 'chunk-title', width);
+        expect(root.querySelector('[data-testid="chunk-title"]')?.textContent?.trim()).toBe('Failed to reach the forge');
+        expect(title.height, `width ${width}: the failed line did not render`).toBeGreaterThan(0);
+        expect(title.left, `width ${width}: the failed line starts outside the card`).toBeGreaterThanOrEqual(card.left - 0.5);
+        expect(title.right, `width ${width}: the failed line overflows the card`).toBeLessThanOrEqual(card.right + 0.5);
+      } finally {
+        root.remove();
+      }
+    });
+  }
+
   it('keeps a multi-prerequisite count in view, unclipped, at 320px', async () => {
     const root = await renderCard(320, { ...CARD, blockedCount: 4 });
     try {

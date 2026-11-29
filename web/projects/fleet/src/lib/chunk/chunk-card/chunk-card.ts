@@ -5,7 +5,7 @@ import { KitBadge, toneColor } from '../../kit/kit-badge';
 import { KitCardOpen } from '../../kit/kit-card-open';
 import { KitSkeleton } from '../../kit/kit-skeleton';
 import { projectTint } from '../../kit/kit-swatch-color';
-import { type ChunkCardView, foldTitles } from './chunk-card.model';
+import { type ChunkCardView, foldTitles, WORK_LINE_FAILURE } from './chunk-card.model';
 
 /**
  * Marks the element projected into {@link ChunkCard}'s progress slot, so the card observes slot occupancy through a
@@ -34,6 +34,7 @@ export class ChunkCardProgress {}
 })
 export class ChunkCard {
   protected readonly toneColor = toneColor;
+  protected readonly failureText = WORK_LINE_FAILURE;
 
   readonly card = input.required<ChunkCardView>();
 

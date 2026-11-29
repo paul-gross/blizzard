@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { LaneIcon } from 'fleet/chunk-card';
+import { LaneIcon, WORK_LINE_FAILURE, workLinesFailure } from 'fleet/chunk-card';
 import { formatSeenTag } from 'fleet/core';
 import {
   KitAsyncState,
@@ -66,6 +66,9 @@ export class DeliveryGlanceView {
     this.filter.update((current) => (current === filter ? null : filter));
   }
 
+  protected readonly failureText = WORK_LINE_FAILURE;
+  /** A card's failed lines' messages, for the whole-card link that covers them. */
+  protected readonly failureTitle = workLinesFailure;
   protected readonly stageLabel = cardStageLabel;
   protected readonly stageColor = cardStageColor;
 

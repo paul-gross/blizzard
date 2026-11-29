@@ -69,6 +69,17 @@ type Story = StoryObj<ChunkListRow>;
 
 export const HubFilled: Story = {};
 export const Selected: Story = { args: { selected: true } };
+export const FailedLine: Story = {
+  args: {
+    card: {
+      ...HUB_CARD,
+      workLines: [
+        { label: 'hub#712', title: null, failure: 'GitHub answered 403: API rate limit exceeded for installation' },
+        { label: null, title: null, failure: 'no work source is configured for this pointer' },
+      ],
+    },
+  },
+};
 export const Finished: Story = {
   args: { card: { ...HUB_CARD, tone: 'done', status: 'done', showsDelivery: false, places: [], openPrs: [], completedAt: '2026-10-30T09:30:00Z', finishedWord: 'Completed' } },
 };

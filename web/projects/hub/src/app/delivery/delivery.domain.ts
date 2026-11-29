@@ -68,4 +68,6 @@ export interface DeliveryChunk {
 /** A chunk's work items, as the list's titles read them. */
 export interface DeliveryWorkItems {
   readonly items: readonly WorkItem[];
+  /** Why the whole read failed, where it did. */
+  readonly failure?: string | null;
 }

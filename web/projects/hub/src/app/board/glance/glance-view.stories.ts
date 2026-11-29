@@ -55,3 +55,6 @@ const urgencyProviders = applicationConfig({ providers: [provideTanStackQuery(ne
 const urgent = { id: 'u', slug: 'urgent', name: 'Urgent', color: 'red', emoji: '🔥', icon: null, default: false, retired: false, place: 1, revision: 1, openChunks: 0, createdAt: '2026-01-01T00:00:00Z', createdBy: 'u' } satisfies UrgencyRecord;
 const urgentList = glanceListGroups([boardChunk({ chunk_id: 'ch_urgent', graph_id: 'gr_1', status: 'ready', laneStatus: 'ready', urgency: { id: 'u', slug: 'urgent' } })], [], [], [], [], new Map(), new Map(), new Map());
 export const Urgency: Story = { decorators: [urgencyProviders], args: { list: urgentList, vitals: glanceVitals([], urgentList), urgencies: [urgent] } };
+
+const failedList = { ...empty, ready: [{ ...blockedList.ready[2], lines: [{ label: 'hub#712', title: null, failure: 'GitHub answered 403: API rate limit exceeded for installation' }], itemsRead: true }] };
+export const FailedLine: Story = { args: { list: failedList, vitals: glanceVitals([], failedList) } };

@@ -66,6 +66,17 @@ type Story = StoryObj<ChunkCard>;
 
 export const HubFilled: Story = {};
 export const Selected: Story = { args: { selected: true } };
+export const FailedLine: Story = {
+  args: {
+    card: {
+      ...HUB_CARD,
+      workLines: [
+        { label: 'hub#712', title: null, failure: 'GitHub answered 403: API rate limit exceeded for installation' },
+        { label: null, title: null, failure: 'no work source is configured for this pointer' },
+      ],
+    },
+  },
+};
 export const GatedAndPromotable: Story = { args: { gated: true, canControl: true, card: { ...HUB_CARD, promotable: true } } };
 export const RunnerFilledWithWorker: Story = {
   args: { card: RUNNER_CARD, showHolder: true },

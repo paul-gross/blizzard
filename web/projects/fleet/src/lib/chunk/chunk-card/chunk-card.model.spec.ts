@@ -2,7 +2,7 @@ import { compactRef } from '../../core/compact-ref';
 import { workItemEntry, workRefView } from 'fleet/testing';
 import { describe, expect, it } from 'vitest';
 
-import { blockedLabel, cardShowsStatus, finishedWord, foldTitles, stepLabel, workLines } from './chunk-card.model';
+import { blockedLabel, cardShowsStatus, finishedWord, foldTitles, stepLabel, workLines, workLinesFailure } from './chunk-card.model';
 
 const item = (fields: { title?: string; label?: string; body?: string; web_url?: string }) =>
   workItemEntry({ source: 'hub', ref: '1', fetched_at: 't', label: null, title: null, body: null, web_url: null, ...fields });
@@ -40,6 +40,38 @@ describe('workLines', () => {
   it('drops an unlabeled pointer whose item has nothing to name it by, and names an item read under no pointer', () => {
     const view = { items: [at('9', {}), at('5', { title: 'Unpointed' })] };
     expect(workLines([workRefView({ source: 'hub', ref: '9', label: null, web_url: null })], view)).toEqual([{ label: null, title: 'Unpointed', url: null }]);
+  });
+});
+
+describe('workLines failures', () => {
+  const ref = (n: string, label: string | null = `hub#${n}`) => workRefView({ source: 'hub', ref: n, label, web_url: null });
+
+  it('fails every pointer a failed read covers, labeled or not', () => {
+    expect(workLines([ref('1'), ref('2', null)], { items: [], failure: 'hub down' })).toEqual([
+      { label: 'hub#1', title: null, url: null, failure: 'hub down' },
+      { label: null, title: null, url: null, failure: 'hub down' },
+    ]);
+  });
+
+  it("fails only the line whose own item carries an error, keeping an unlabeled one", () => {
+    const view = {
+      items: [
+        { ...item({ title: 'Read' }), ref: '1' },
+        { ...item({}), ref: '2', error: 'forge said no' },
+      ],
+    };
+
+    expect(workLines([ref('1'), ref('2', null)], view)).toEqual([
+      { label: 'hub#1', title: 'Read', url: null },
+      { label: null, title: null, url: null, failure: 'forge said no' },
+    ]);
+  });
+
+  it('joins the distinct failure messages, or answers null where nothing failed', () => {
+    const line = (failure?: string) => ({ label: null, title: null, failure });
+
+    expect(workLinesFailure([line('a'), line('a'), line('b'), line()])).toBe('a\nb');
+    expect(workLinesFailure([line()])).toBeNull();
   });
 });
 

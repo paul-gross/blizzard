@@ -156,6 +156,42 @@ describe('glance board layout shell sweep (web:shell-sweep)', () => {
     expect(pageErrors, `page errors fired during the sweep: ${pageErrors.join('; ')}`).toEqual([]);
   });
 
+  it('keeps a failed work line inside its card at phone widths', async () => {
+    await TestBed.configureTestingModule({
+      imports: [GlanceView],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(GlanceView);
+    fixture.componentRef.setInput('vitals', VITALS);
+    fixture.componentRef.setInput('list', {
+      live: [row('ch_failed', { lines: [{ label: 'toy-api#4', title: null, failure: LONG_TITLE }] })],
+      ready: [],
+      backlog: [],
+      done: [],
+    });
+    fixture.componentRef.setInput('listState', 'ready');
+    fixture.componentRef.setInput('spendState', 'empty');
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.cssText = 'height: auto; overflow: visible;';
+    document.body.appendChild(root);
+    try {
+      await fixture.whenStable();
+      for (const width of [390, 320]) {
+        await page.viewport(width, 800);
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const card = root.querySelector<HTMLElement>('[data-testid="glance-card"]')!.getBoundingClientRect();
+        const title = root.querySelector<HTMLElement>('[data-testid="glance-title"]')!;
+        expect(title.textContent?.trim()).toBe('Failed to reach the forge');
+        const rect = title.getBoundingClientRect();
+        expect(rect.height, `${width}px: the failed line did not render`).toBeGreaterThan(0);
+        expect(rect.left, `${width}px: the failed line starts outside its card`).toBeGreaterThanOrEqual(card.left);
+        expect(rect.right, `${width}px: the failed line overflows its card`).toBeLessThanOrEqual(card.right);
+      }
+    } finally {
+      root.remove();
+    }
+  });
+
   it('keeps every vital caption inside the strip in a padded 320px workshop', async () => {
     await page.viewport(320, 800);
     await TestBed.configureTestingModule({

@@ -58,7 +58,7 @@
     <fleet-kit-card-open
       class="row-open"
       testid="delivery-row-open"
-      [attr.title]="row.bounce?.title"
+      [attr.title]="row.bounce?.title ?? failureTitle(row.chunk.lines)"
       [ariaLabel]="'Select chunk ' + row.chunk.shortId"
       [current]="row.chunk.chunkId === selectedId()"
       (opened)="picked.emit(row.chunk.chunkId)"

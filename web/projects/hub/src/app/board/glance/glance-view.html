@@ -10,7 +10,7 @@
     [class.tinted]="projectTint(row.projectColor) !== null"
     [style.--project-tint]="projectTint(row.projectColor)"
   >
-    <a class="hit" [routerLink]="['/board', 'chunk', row.chunkId] | appLink" [attr.aria-label]="'Open chunk ' + row.shortId"></a>
+    <a class="hit" [routerLink]="['/board', 'chunk', row.chunkId] | appLink" [attr.aria-label]="'Open chunk ' + row.shortId" [attr.title]="failureTitle(row.lines)"></a>
     @if (urgencyPill({ urgency: row.urgency ?? null, terminal: row.terminal }, urgencies()); as urgency) {
       <fleet-chunk-urgency class="urgency-banner" [detail]="{ chunk_id: row.chunkId, terminal: row.terminal, urgency: row.urgency ? { urgency_id: row.urgency.id, slug: row.urgency.slug } : null }" [resolvedUrgency]="urgency" [iconUrl]="urgencyIconUrls()[urgency.id] ?? null" [banner]="true" bannerLayout="mobile" />
     }
@@ -28,6 +28,8 @@
         }
         @if (!row.itemsRead) {
           <fleet-kit-skeleton class="title-skeleton" data-testid="glance-title-skeleton" [rows]="titleSkeletonRows(row.chunkId, $index)" />
+        } @else if (line.failure; as failure) {
+          <span class="title" data-testid="glance-title" [title]="failure">{{ failureText }}</span>
         } @else if (line.title) {
           <span class="title" data-testid="glance-title">{{ line.title }}</span>
         }

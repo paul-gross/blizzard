@@ -6,7 +6,7 @@ import { KitBadge, toneColor } from '../../kit/kit-badge';
 import { KitCardOpen } from '../../kit/kit-card-open';
 import { KitSkeleton } from '../../kit/kit-skeleton';
 import { projectTint } from '../../kit/kit-swatch-color';
-import { type ChunkCardView, foldTitles } from './chunk-card.model';
+import { type ChunkCardView, foldTitles, WORK_LINE_FAILURE, workLinesFailure } from './chunk-card.model';
 
 /**
  * One chunk as a row of a board's list view, read across the full width: its id over its work items and, once
@@ -31,6 +31,7 @@ import { type ChunkCardView, foldTitles } from './chunk-card.model';
 export class ChunkListRow {
   protected readonly shortCommitHash = shortCommitHash;
   protected readonly toneColor = toneColor;
+  protected readonly failureText = WORK_LINE_FAILURE;
 
   readonly card = input.required<ChunkCardView>();
   readonly selected = input(false);
@@ -45,6 +46,10 @@ export class ChunkListRow {
 
   /** The items the row shows — each a work-ref label over its title — and how many its fold hides. */
   protected readonly fold = computed(() => foldTitles(this.card().workLines, this.expanded()));
+
+  /** The failed lines' messages, as the row's hover text: the open control covers the cells, so a pointer over a
+   * failed line reads the row's. */
+  protected readonly failureTitle = computed(() => workLinesFailure(this.fold().shown));
 
   /** The status tone as a colour — the row's left edge, id and closing line. */
   protected readonly edge = computed(() => toneColor(this.card().tone));
