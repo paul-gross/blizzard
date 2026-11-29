@@ -40,7 +40,8 @@ import { injectHubChunkCountsQuery } from './chunks/chunk-counts.query';
 import { injectDemoteChunkMutation, type DemoteVars } from './chunks/demote.mutations';
 import { injectPromoteChunkMutation, type PromoteVars } from './chunks/promote.mutations';
 import { injectRepositionBacklogMutation, injectRepositionQueueMutation, type RepositionVars } from './queue/queue.mutations';
-import { foldRepositions, gatedChunkIds, orderedChunkIds, placedMoves, repositionPlacement, resolveSelectedChunk, withPendingBoardChanges } from './board-page.model';
+import { repositionPlacement } from './queue/queue.domain';
+import { foldRepositions, gatedChunkIds, orderedChunkIds, placedMoves, resolveSelectedChunk, withPendingBoardChanges } from './board-page.model';
 import { injectProjectFilter } from '../core/project-filter';
 import { laneSkeletonCounts, listSkeletonCount } from './board-shell/board-skeletons.model';
 import { injectProjectDomainsQuery } from '../core/projects.query';
@@ -194,7 +195,7 @@ export class BoardPage {
     foldRepositions(this.backlogOrder(), [...this.pendingRepositionBacklog(), ...placedMoves(this.pendingDemotes())]),
   );
 
-  /** The project lens the lanes are narrowed to, `null` for the whole tenant — it decides a reorder's placement. */
+  /** The project lens the lanes are narrowed to, `null` for the whole tenant. */
   private readonly projectFilter = injectProjectFilter();
 
   /** A READY or BACKLOG card dropped between two rendered neighbours, asked of the hub as the

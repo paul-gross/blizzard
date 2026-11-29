@@ -22,12 +22,9 @@ import { resolveDrop } from './board-drop.model';
 export type BoardReorderList = 'ready' | 'notready';
 
 /**
- * A single-chunk reorder within one list — `chunkId` dropped between the rendered neighbours
+ * A single-chunk reorder within `list` — `chunkId` dropped between the rendered neighbours
  * `afterChunkId` (above it, `null` at the top edge) and `beforeChunkId` (below it, `null` at the
- * bottom edge). The column knows no lens, so these are only the neighbours as drawn; the
- * container turns them into the placement the hub is asked for. `list` names which of the two
- * lists this move belongs to, so a container with both lanes armed can route it to the right
- * mutation.
+ * bottom edge).
  */
 export interface BoardReposition {
   readonly chunkId: string;

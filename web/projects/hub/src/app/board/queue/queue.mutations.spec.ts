@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
 import { vi } from 'vitest';
 
-import { type QueuePeekResponse } from 'fleet/hub-api';
+import { type PlacementRequest, type QueuePeekResponse } from 'fleet/hub-api';
 import {
   type RequestClientStub,
   type StubDetailBody,
@@ -16,6 +16,7 @@ import {
   injectRepositionBacklogMutation,
   injectRepositionQueueMutation,
 } from './queue.mutations';
+import { type BoardPlacement } from './queue.domain';
 import { hubQueueKey } from '../../core/query-keys';
 
 function deferred<T>(): { readonly promise: Promise<T>; readonly resolve: (value: T) => void } {
@@ -25,7 +26,7 @@ function deferred<T>(): { readonly promise: Promise<T>; readonly resolve: (value
 
 /** A strict-gap reorder of `chunkId` into the gap just below `afterChunkId`. */
 function gapVars(chunkId: string, afterChunkId: string | null): RepositionVars {
-  return { chunkId, afterChunkId, placement: { kind: 'gap', after_chunk_id: afterChunkId, before_chunk_id: null } };
+  return { chunkId, afterChunkId, placement: { kind: 'gap', afterChunkId, beforeChunkId: null } };
 }
 
 describe('injectRepositionQueueMutation', () => {
@@ -54,7 +55,7 @@ describe('injectRepositionQueueMutation', () => {
     await mutation.mutateAsync({
       chunkId: 'ch_c',
       afterChunkId: 'ch_a',
-      placement: { kind: 'gap', after_chunk_id: 'ch_a', before_chunk_id: 'ch_b' },
+      placement: { kind: 'gap', afterChunkId: 'ch_a', beforeChunkId: 'ch_b' },
     });
 
     const posts = stub.forRoute('/api/queue/placement', 'POST');
@@ -71,7 +72,7 @@ describe('injectRepositionQueueMutation', () => {
     await mutation.mutateAsync({
       chunkId: 'ch_c',
       afterChunkId: 'ch_a',
-      placement: { kind: 'between', after_chunk_id: 'ch_a', before_chunk_id: 'ch_b' },
+      placement: { kind: 'between', afterChunkId: 'ch_a', beforeChunkId: 'ch_b' },
     });
 
     const posts = stub.forRoute('/api/backlog/placement', 'POST');
@@ -81,6 +82,20 @@ describe('injectRepositionQueueMutation', () => {
       placement: { kind: 'between', after_chunk_id: 'ch_a', before_chunk_id: 'ch_b' },
     });
     expect(stub.forRoute('/api/queue/placement', 'POST')).toHaveLength(0);
+  });
+
+  it.each([
+    [{ kind: 'front' }, { kind: 'front' }],
+    [{ kind: 'after', anchorChunkId: 'ch_a' }, { kind: 'after', anchor_chunk_id: 'ch_a' }],
+    [{ kind: 'before', anchorChunkId: 'ch_b' }, { kind: 'before', anchor_chunk_id: 'ch_b' }],
+    [{ kind: 'between', afterChunkId: 'ch_a', beforeChunkId: 'ch_b' }, { kind: 'between', after_chunk_id: 'ch_a', before_chunk_id: 'ch_b' }],
+    [{ kind: 'gap', afterChunkId: null, beforeChunkId: 'ch_b' }, { kind: 'gap', after_chunk_id: null, before_chunk_id: 'ch_b' }],
+  ] satisfies [BoardPlacement, PlacementRequest['placement']][])('sends a %o placement as the wire body %o', async (placement, wire) => {
+    const mutation = TestBed.runInInjectionContext(() => injectRepositionQueueMutation());
+
+    await mutation.mutateAsync({ chunkId: 'ch_c', afterChunkId: null, placement });
+
+    expect(stub.forRoute('/api/queue/placement', 'POST')[0].body).toEqual({ chunk_id: 'ch_c', placement: wire });
   });
 
   it('refetches a refused placement and sends no second request', async () => {

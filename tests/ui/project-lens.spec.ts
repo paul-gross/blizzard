@@ -99,6 +99,7 @@ test('test_a_lensed_drag_lands_between_its_visible_neighbours_past_a_hidden_chun
   await expect(backlog.getByTestId('chunk-title-skeleton')).toHaveCount(0);
 
   // C is dragged over B's upper edge, between its visible neighbours A and B, with H hidden between them.
+  const placed = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/api/backlog/placement'));
   const source = (await backlogCard(chunkC).boundingBox())!;
   const target = (await backlogCard(chunkB).boundingBox())!;
   const x = source.x + source.width / 2;
@@ -110,7 +111,12 @@ test('test_a_lensed_drag_lands_between_its_visible_neighbours_past_a_hidden_chun
   await page.mouse.up();
   await expect.poll(() => backlog.getByTestId('chunk-card').evaluateAll((cards) => cards.map((card) => card.getAttribute('data-chunk')))).toEqual([chunkA, chunkC, chunkB]);
 
-  // The hub lands C strictly between A and B, and H keeps its order against both.
+  // The board asks for C anywhere between A and B, not beside either one, and the hub lands it strictly between them.
+  expect((await placed).postDataJSON()).toEqual({
+    chunk_id: chunkC,
+    placement: { kind: 'between', after_chunk_id: chunkA, before_chunk_id: chunkB },
+  });
+  // H keeps its order against both.
   await expect.poll(async () => {
     const order = await backlogOrder();
     const at = (chunkId: string) => order.indexOf(chunkId);

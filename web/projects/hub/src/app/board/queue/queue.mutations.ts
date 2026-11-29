@@ -8,29 +8,33 @@ import {
   placeInBacklogApiBacklogPlacementPost,
   placeInQueueApiQueuePlacementPost,
 } from 'fleet/hub-api';
+import { type BoardPlacement } from './queue.domain';
 import { laneMoveScopeId, repositionBacklogMutationKey, repositionQueueMutationKey } from '../../core/mutation-keys';
 import { hubBacklogKey, hubChunksKey, hubQueueKey } from '../../core/query-keys';
 
-/** The placement a reorder asks the hub for, one of the generated request's intents. */
-export type Placement = PlacementRequest['placement'];
-
-/** Place a chunk by `placement`. `afterChunkId` is the rendered neighbour it was dropped below —
- * `null` at the top edge — which the pending fold anchors on until the hub answers. Shared by both
- * {@link injectRepositionQueueMutation} (the ready queue) and {@link injectRepositionBacklogMutation}
- * (the backlog): the two routes take the same shape (`bzh:ranking-is-per-list`). */
+/** Place `chunkId` by `placement`; `afterChunkId` is the chunk it is shown just below, `null` at the top. */
 export interface RepositionVars {
   readonly chunkId: string;
   readonly afterChunkId: string | null;
-  readonly placement: Placement;
+  readonly placement: BoardPlacement;
+}
+
+function toPlacementRequest(placement: BoardPlacement): PlacementRequest['placement'] {
+  if (placement.kind === 'front') return { kind: 'front' };
+  if (placement.kind === 'after') return { kind: 'after', anchor_chunk_id: placement.anchorChunkId };
+  if (placement.kind === 'before') return { kind: 'before', anchor_chunk_id: placement.anchorChunkId };
+  if (placement.kind === 'between') {
+    return { kind: 'between', after_chunk_id: placement.afterChunkId, before_chunk_id: placement.beforeChunkId };
+  }
+  return { kind: 'gap', after_chunk_id: placement.afterChunkId, before_chunk_id: placement.beforeChunkId };
 }
 
 /**
  * `POST /api/queue/placement` — a single-chunk placement by intent, through the generated client
- * (bzh:generated-client).
- *
- * Sends exactly the one placement and lets the hub decide it — never an order composed from the
- * cached queue, and never a retry with another intent on refusal. On settle it invalidates the
- * queue and the fleet list, so a refused placement refetches the lane.
+ * (bzh:generated-client). On settle it invalidates the queue and the fleet list, so a refused
+ * placement refetches the lane. Pinned by `queue.mutations.spec.ts`: "posts only the single
+ * placement, never an order composed from the cached queue" and "refetches a refused placement
+ * and sends no second request".
  */
 export function injectRepositionQueueMutation(onError?: (error: Error) => void) {
   const queryClient = inject(QueryClient);
@@ -41,7 +45,7 @@ export function injectRepositionQueueMutation(onError?: (error: Error) => void) 
     scope: { id: laneMoveScopeId },
     mutationFn: async (vars: RepositionVars): Promise<QueuePeekResponse> => {
       const { data, error } = await placeInQueueApiQueuePlacementPost({
-        body: { chunk_id: vars.chunkId, placement: vars.placement },
+        body: { chunk_id: vars.chunkId, placement: toPlacementRequest(vars.placement) },
         throwOnError: false,
       });
       if (error) throw error;
@@ -69,7 +73,7 @@ export function injectRepositionBacklogMutation(onError?: (error: Error) => void
     scope: { id: laneMoveScopeId },
     mutationFn: async (vars: RepositionVars): Promise<BacklogPeekResponse> => {
       const { data, error } = await placeInBacklogApiBacklogPlacementPost({
-        body: { chunk_id: vars.chunkId, placement: vars.placement },
+        body: { chunk_id: vars.chunkId, placement: toPlacementRequest(vars.placement) },
         throwOnError: false,
       });
       if (error) throw error;

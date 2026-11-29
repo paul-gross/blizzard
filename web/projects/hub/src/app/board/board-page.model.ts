@@ -1,25 +1,7 @@
-import type { Placement } from './queue/queue.mutations';
-
 /** A requested lane placement — `chunkId` lands immediately after `afterChunkId`, or at the very top when that is `null`. */
 export interface LaneMove {
   readonly chunkId: string;
   readonly afterChunkId: string | null;
-}
-
-/**
- * The placement a lane reorder asks the hub for, from the rendered neighbours it was dropped between
- * (`above`, `null` at the top edge; `below`, `null` at the bottom edge). The lanes show rank order,
- * so with no lens those neighbours are rank neighbours and the drop asks for the strict gap between
- * them — the head or tail standing in for a missing edge. Under a lens, chunks the lens hides may rank
- * between them, so the drop asks to land anywhere between the two; at the lens's top edge before the
- * one below, at its bottom edge after the one above.
- */
-export function repositionPlacement(above: string | null, below: string | null, lensed: boolean): Placement {
-  if (!lensed) return { kind: 'gap', after_chunk_id: above, before_chunk_id: below };
-  if (above !== null && below !== null) return { kind: 'between', after_chunk_id: above, before_chunk_id: below };
-  if (below !== null) return { kind: 'before', anchor_chunk_id: below };
-  if (above !== null) return { kind: 'after', anchor_chunk_id: above };
-  return { kind: 'front' };
 }
 
 /** Every chunk id with an open decision, as a set each board card can test its own `gate` flag against. */
