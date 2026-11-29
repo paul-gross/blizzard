@@ -48,6 +48,7 @@ from blizzard.hub.domain.runners.gate_enforceability import flag_unenforceable_g
 from blizzard.hub.domain.runners.host import Host, HostRetired, IReadHostRegistry
 from blizzard.hub.domain.runners.host_enrollment import HostEnrollmentService
 from blizzard.hub.domain.runners.registration import (
+    ExternalSubscriptionUsageWindow,
     IReadRunnerRegistry,
     PerSubscriptionUsageView,
     RunnerBinding,
@@ -359,6 +360,19 @@ def _subscription_views(r: RunnerRegistration, *, now: datetime) -> list[Subscri
     return usage_views(PerSubscriptionUsageView.every(r, now=now))
 
 
+def window_views(windows: Iterable[ExternalSubscriptionUsageWindow]) -> list[ExternalSubscriptionUsageWindowView]:
+    """The wire shape of each usage window, in order."""
+    return [
+        ExternalSubscriptionUsageWindowView(
+            window=w.window,
+            utilization_pct=w.utilization_pct,
+            resets_at=iso_utc(w.resets_at),
+            window_seconds=w.window_seconds,
+        )
+        for w in windows
+    ]
+
+
 def usage_views(views: Iterable[PerSubscriptionUsageView]) -> list[SubscriptionUsageViewWire]:
     """The wire shape of each per-subscription usage view, in order — a runner's and a host's alike."""
     return [
@@ -366,15 +380,7 @@ def usage_views(views: Iterable[PerSubscriptionUsageView]) -> list[SubscriptionU
             slug=view.slug,
             name=view.name,
             sampled_at=_iso_or_none(view.sampled_at),
-            windows=[
-                ExternalSubscriptionUsageWindowView(
-                    window=w.window,
-                    utilization_pct=w.utilization_pct,
-                    resets_at=iso_utc(w.resets_at),
-                    window_seconds=w.window_seconds,
-                )
-                for w in view.windows
-            ],
+            windows=window_views(view.windows),
             condition=view.condition,
             miss_reason=SampleMissReason.recognized(view.miss_reason),
             missed_at=_iso_or_none(view.missed_at),

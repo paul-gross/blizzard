@@ -4091,6 +4091,47 @@ export type ConfigSchemaNotFoundProblem = {
 };
 
 /**
+ * ConsolidatedSubscriptionListResponse
+ *
+ * The tenant's subscriptions consolidated by fingerprint, ordered by first-seen host then slug.
+ */
+export type ConsolidatedSubscriptionListResponse = {
+    /**
+     * Subscriptions
+     */
+    subscriptions: Array<ConsolidatedSubscriptionView>;
+};
+
+/**
+ * ConsolidatedSubscriptionView
+ *
+ * One plan the tenant spends — the members reporting one account fingerprint, or a lone member with none.
+ * ``windows`` and ``sampled_at`` are the newest sample among the members not lapsed, else the newest of any.
+ */
+export type ConsolidatedSubscriptionView = {
+    /**
+     * Fingerprint
+     */
+    fingerprint: string | null;
+    /**
+     * Members
+     */
+    members: Array<SubscriptionMemberView>;
+    /**
+     * Provider
+     */
+    provider: string | null;
+    /**
+     * Sampled At
+     */
+    sampled_at: string | null;
+    /**
+     * Windows
+     */
+    windows: Array<ExternalSubscriptionUsageWindowView>;
+};
+
+/**
  * ContradictoryPlacementProblem
  *
  * A placement named both an anchor and the top.
@@ -9824,6 +9865,10 @@ export type HostRunnersRequest = {
  */
 export type HostSubscriptionUsageView = {
     condition: SampleMissReason | null;
+    /**
+     * Fingerprint
+     */
+    fingerprint: string | null;
     miss_reason: SampleMissReason | null;
     /**
      * Missed At
@@ -17296,6 +17341,49 @@ export type SubmittedArtifact = {
 };
 
 /**
+ * SubscriptionMemberView
+ *
+ * One owner's view of a consolidated subscription — a host's, naming it with ``host_id`` and ``host_name``, or a
+ * host-less runner's, naming it with ``runner_id``; the fields that do not apply are null.
+ */
+export type SubscriptionMemberView = {
+    condition: SampleMissReason | null;
+    /**
+     * Host Id
+     */
+    host_id: string | null;
+    /**
+     * Host Name
+     */
+    host_name: string | null;
+    miss_reason: SampleMissReason | null;
+    /**
+     * Missed At
+     */
+    missed_at: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Runner Id
+     */
+    runner_id: string | null;
+    /**
+     * Runners
+     */
+    runners: Array<string>;
+    /**
+     * Sampled At
+     */
+    sampled_at: string | null;
+    /**
+     * Slug
+     */
+    slug: string;
+};
+
+/**
  * SubscriptionUsageView
  *
  * One reported subscription's newest sampled usage, carrying its identity.
@@ -17305,6 +17393,10 @@ export type SubmittedArtifact = {
  */
 export type SubscriptionUsageView = {
     condition: SampleMissReason | null;
+    /**
+     * Fingerprint
+     */
+    fingerprint: string | null;
     miss_reason: SampleMissReason | null;
     /**
      * Missed At
@@ -35618,6 +35710,47 @@ export type FleetSpendApiSpendGetResponses = {
 };
 
 export type FleetSpendApiSpendGetResponse = FleetSpendApiSpendGetResponses[keyof FleetSpendApiSpendGetResponses];
+
+export type ListSubscriptionsApiSubscriptionsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/subscriptions';
+};
+
+export type ListSubscriptionsApiSubscriptionsGetErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type ListSubscriptionsApiSubscriptionsGetError = ListSubscriptionsApiSubscriptionsGetErrors[keyof ListSubscriptionsApiSubscriptionsGetErrors];
+
+export type ListSubscriptionsApiSubscriptionsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConsolidatedSubscriptionListResponse;
+};
+
+export type ListSubscriptionsApiSubscriptionsGetResponse = ListSubscriptionsApiSubscriptionsGetResponses[keyof ListSubscriptionsApiSubscriptionsGetResponses];
 
 export type RunTenantPassApiSweepsNamePassesPostData = {
     body?: never;

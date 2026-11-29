@@ -8,11 +8,16 @@ from typing import Annotated, Final, Literal
 from pydantic import BaseModel, Field, StringConstraints
 
 from blizzard.foundation.runner_connection import RunnerConnection
+from blizzard.foundation.subscription_miss import SampleMissReason
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.base import WireModel
 from blizzard.wire.forge import DEPRECATED_FIELD
 from blizzard.wire.problem import ProblemDetails
-from blizzard.wire.runner import RunnerSubscriptionDeclaration, SubscriptionUsageView
+from blizzard.wire.runner import (
+    ExternalSubscriptionUsageWindowView,
+    RunnerSubscriptionDeclaration,
+    SubscriptionUsageView,
+)
 from blizzard.wire.vocabulary import OPEN
 
 
@@ -100,6 +105,43 @@ class HostSubscriptionUsageView(SubscriptionUsageView):
 
     #: The ids of the live runners under the host whose registered subscription is this slug.
     runners: list[str] = Field(default_factory=list)
+
+
+class SubscriptionMemberView(WireModel):
+    """One owner's view of a consolidated subscription — a host's, naming it with ``host_id`` and ``host_name``, or a
+    host-less runner's, naming it with ``runner_id``; the fields that do not apply are null."""
+
+    host_id: str | None = None
+    host_name: str | None = None
+    runner_id: str | None = None
+    slug: str
+    name: str
+    sampled_at: str | None = None
+    #: ``"credential_lapsed"`` when this member's newest reported miss outranks its newest sample; ``None`` otherwise.
+    condition: Annotated[SampleMissReason | Unrecognized, OPEN] | None = None
+    #: This member's newest reported miss's own reason; ``None`` when there is none.
+    miss_reason: Annotated[SampleMissReason | Unrecognized, OPEN] | None = None
+    #: This member's newest reported miss's own instant; ``None`` alongside ``miss_reason``.
+    missed_at: str | None = None
+    #: The ids of the live runners spending this member's slug.
+    runners: list[str] = Field(default_factory=list)
+
+
+class ConsolidatedSubscriptionView(WireModel):
+    """One plan the tenant spends — the members reporting one account fingerprint, or a lone member with none.
+    ``windows`` and ``sampled_at`` are the newest sample among the members not lapsed, else the newest of any."""
+
+    fingerprint: str | None = None
+    provider: str | None = None
+    sampled_at: str | None = None
+    windows: list[ExternalSubscriptionUsageWindowView] = []
+    members: list[SubscriptionMemberView] = []
+
+
+class ConsolidatedSubscriptionListResponse(WireModel):
+    """The tenant's subscriptions consolidated by fingerprint, ordered by first-seen host then slug."""
+
+    subscriptions: list[ConsolidatedSubscriptionView] = []
 
 
 class HostRegistryView(WireModel):

@@ -147,6 +147,7 @@ export interface HubOperations {
   'GET /api/secrets/{name}': { path: T.GetSecretApiSecretsNameGetData['path']; responses: T.GetSecretApiSecretsNameGetResponses; errors: T.GetSecretApiSecretsNameGetErrors };
   'GET /api/settings': { path: T.GetSettingsApiSettingsGetData['path']; responses: T.GetSettingsApiSettingsGetResponses; errors: T.GetSettingsApiSettingsGetErrors };
   'GET /api/spend': { path: T.FleetSpendApiSpendGetData['path']; responses: T.FleetSpendApiSpendGetResponses; errors: T.FleetSpendApiSpendGetErrors };
+  'GET /api/subscriptions': { path: T.ListSubscriptionsApiSubscriptionsGetData['path']; responses: T.ListSubscriptionsApiSubscriptionsGetResponses; errors: T.ListSubscriptionsApiSubscriptionsGetErrors };
   'GET /api/traces/status': { path: T.TraceStatusApiTracesStatusGetData['path']; responses: T.TraceStatusApiTracesStatusGetResponses; errors: T.TraceStatusApiTracesStatusGetErrors };
   'GET /api/urgencies': { path: T.ListUrgenciesApiUrgenciesGetData['path']; responses: T.ListUrgenciesApiUrgenciesGetResponses; errors: T.ListUrgenciesApiUrgenciesGetErrors };
   'GET /api/urgencies/{key}': { path: T.GetUrgencyApiUrgenciesKeyGetData['path']; responses: T.GetUrgencyApiUrgenciesKeyGetResponses; errors: T.GetUrgencyApiUrgenciesKeyGetErrors };

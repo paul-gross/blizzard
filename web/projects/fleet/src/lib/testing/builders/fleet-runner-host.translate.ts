@@ -78,6 +78,7 @@ export function subscriptionUsageView(
 ): SubscriptionUsageView {
   return {
     condition: null,
+    fingerprint: null,
     miss_reason: null,
     missed_at: null,
     name: overrides.slug,

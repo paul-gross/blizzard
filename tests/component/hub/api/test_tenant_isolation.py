@@ -418,6 +418,7 @@ _PROBES: dict[tuple[str, str], _Probe] = {
     # -- hosts (people) --------------------------------------------------------------------------------------
     ("POST", "/api/hosts"): _own({"name": "beta-extra"}, status=201),
     ("GET", "/api/hosts"): _LIST,
+    ("GET", "/api/subscriptions"): _LIST,
     ("GET", "/api/hosts/{host_id}"): _f(),
     ("POST", "/api/hosts/{host_id}/adoptions"): _f({"runner_ids": ["{runner_id}"]}),
     ("POST", "/api/hosts/{host_id}/enrollments"): _f(),

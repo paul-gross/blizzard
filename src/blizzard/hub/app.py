@@ -109,6 +109,7 @@ from blizzard.hub.api.secrets import router as secrets_router
 from blizzard.hub.api.secrets import sanitized_validation_response
 from blizzard.hub.api.settings import router as settings_router
 from blizzard.hub.api.spend import router as spend_router
+from blizzard.hub.api.subscriptions import router as subscriptions_router
 from blizzard.hub.api.sweeps import admin_router as admin_sweeps_router
 from blizzard.hub.api.sweeps import router as sweeps_router
 from blizzard.hub.api.test_flow_control import flow_control_router
@@ -643,6 +644,7 @@ def create_app(
     app.include_router(questions_router)
     app.include_router(runners_router)
     app.include_router(hosts_router)
+    app.include_router(subscriptions_router)
     app.include_router(spend_router)
     app.include_router(env_timeline_router)
     app.include_router(users_router)
