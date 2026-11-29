@@ -12,6 +12,7 @@ import sqlalchemy as sa
 
 from blizzard.hub.api import transcripts as transcripts_api
 from blizzard.hub.domain.chunk.model import Chunk
+from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 from blizzard.hub.domain.execution.apply import ApplyService
@@ -193,6 +194,7 @@ _GUARDED: dict[str, Callable[[_Routed], object]] = {
     "completion": lambda r: r.hub.default_adapter(ApplyService).apply(
         r.chunk,
         r.graph,
+        r.hub.default_adapter(IReadChunkFactsRepository).load_facts(r.chunk_id),
         Completion(choice="pass", epoch=1, runner_id=_RUNNER, from_node_id=r.node_id),
     ),
     "decision": lambda r: r.hub.default_adapter(DecisionService).submit(
