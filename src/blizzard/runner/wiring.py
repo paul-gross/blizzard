@@ -14,12 +14,22 @@ from blizzard.foundation.registry.interface import Lifetime, Registry, port
 from blizzard.foundation.roles import adapter_model
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
+from blizzard.runner.config_keys import host_config_registry
 from blizzard.runner.events.broker import EventBroker
+from blizzard.runner.host_config import HostConfig
+from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
+from blizzard.runner.host_settings_reader import HostRecordReads, HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.listeners import Listeners
 from blizzard.runner.loop.host_tick import HostTickInForce, register_host_tick
+from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.process.child_env import ToolProfileHolder
+from blizzard.runner.settings.authoring import HostSettingsValidator
+from blizzard.runner.settings.ports import IReadHostSettings, IWakeDrivers
 from blizzard.runner.tracing.host_options import HostTracingOptions
+
+#: What answers a resolution of the host record in force on a host that runs no host tick and serves no settings.
+HOST_SETTINGS_IN_FORCE_ABSENT = "host settings in force"
 
 
 @adapter_model
@@ -60,6 +70,45 @@ def host_flags(config: RunnerConfig) -> Flags:
     return resolution.flags
 
 
+def host_settings_reader(
+    host: HostConfig,
+    store: IReadHostSettings,
+    workspaces: IReadHostWorkspaceRecords,
+    subscriptions: IReadHostSubscriptionRecords,
+) -> HostSettingsReader:
+    return HostSettingsReader(host, store, HostRecordReads(workspaces=workspaces, subscriptions=subscriptions))
+
+
+def host_settings_in_force(
+    reader: HostSettingsReader, tool_profile: ToolProfileHolder, options: HostRuntimeOptions, clock: IClock
+) -> HostSettingsInForce:
+    return HostSettingsInForce(
+        reader, tool_profile=tool_profile, tracing=TracingSettings.of(options.environ), clock=clock
+    )
+
+
+def register_host_settings(registry: Registry) -> None:
+    """Declare the host's settings reader and wake signals, which every host graph holds, once per host, and what the
+    settings area's authoring takes from outside its package."""
+    reader = registry.factory(host_settings_reader, lifetime=Lifetime.PROCESS)
+    registry.alias(port(HostSettingsValidator), reader)
+    wakes = registry.service(WakeSignals, lifetime=Lifetime.PROCESS)
+    registry.alias(port(IWakeDrivers), wakes)
+    registry.factory(host_config_registry, lifetime=Lifetime.PROCESS)
+
+
+def register_settings_in_force(registry: Registry) -> None:
+    """Declare the host record in force, which the host tick snapshots."""
+    in_force = registry.factory(host_settings_in_force, lifetime=Lifetime.PROCESS)
+    registry.optional(port(HostSettingsInForce), in_force, lifetime=Lifetime.PROCESS)
+
+
+def register_settings_in_force_absent(registry: Registry) -> None:
+    """Declare the host record in force absent, for a host that runs no host tick."""
+    registry.absent(port(HostSettingsInForce), lifetime=Lifetime.PROCESS, label=HOST_SETTINGS_IN_FORCE_ABSENT)
+    registry.optional(port(HostSettingsInForce), None, lifetime=Lifetime.PROCESS)
+
+
 def register_host_infrastructure(registry: Registry) -> None:
     registry.factory(host_events, lifetime=Lifetime.PROCESS)
     registry.factory(host_zone, lifetime=Lifetime.PROCESS)
@@ -71,6 +120,14 @@ def register_host_infrastructure(registry: Registry) -> None:
 
 def register_infrastructure_contexts(registry: Registry) -> None:
     """The host scope's borrowed opening values."""
-    for key in (RunnerConfig, IClock, IMonotonicClock, HostRuntimeOptions, HostHubOptions, HostTracingOptions):
+    for key in (
+        RunnerConfig,
+        HostConfig,
+        IClock,
+        IMonotonicClock,
+        HostRuntimeOptions,
+        HostHubOptions,
+        HostTracingOptions,
+    ):
         registry.context(port(key), lifetime=Lifetime.PROCESS)
     register_host_tick(registry, HostTickInForce[SubscriptionDeclaration])

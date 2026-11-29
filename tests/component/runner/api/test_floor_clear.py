@@ -24,6 +24,7 @@ from blizzard.runner.throttle.usage_limits import FloorClear
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import host_config_of
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_host_stores, make_store, make_stores
+from tests.support.standalone import held_host_config
 
 _NOW = datetime(2026, 10, 22, 12, 0, 0, tzinfo=UTC)
 _PLAN = SubscriptionDeclaration(slug="team-plan", name="Team plan", provider=PROVIDER_ANTHROPIC)
@@ -53,7 +54,7 @@ def _served_host(tmp_path: Path) -> Generator[tuple[TestClient, HostedApp, HostP
     clock = FixedClock(_NOW)
     with patch.object(composition, "resolve_clock", return_value=clock):
         host = composition.build_host_process(host_config_of(config))
-    hosted = build_hosted_app_over_process(config, host, host_config=host_config_of(config))
+    hosted = build_hosted_app_over_process(config, host, host_config=held_host_config(host))
     try:
         with TestClient(hosted.app) as client:
             yield client, hosted, host

@@ -10,14 +10,21 @@ from typing import Any, Unpack
 import pytest
 
 from blizzard.cli.main import blizzard
+from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.registry.interface import ScopeClosed
+from blizzard.foundation.settings_record.vocabulary import Change
+from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.cli import runtime
 from blizzard.runner.cli.runtime import InitCollaborators
 from blizzard.runner.composition import HostRunnerSet, RunnerProcess
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import OpenedHost, StandaloneOptions, open_standalone
+from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.loop_wiring import LoopWiring
 from blizzard.runner.settings_reader import RunnerSettingsReader
+from blizzard.runner.store.wiring import build_host_stores
+from tests.support.config_inputs import load_host_config
+from tests.support.runner_fakes import runner_store_errors
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
 from tests.support.session_store_fakes import InMemorySessionStore
 
@@ -80,3 +87,39 @@ def test_tick_closes_the_host_root_it_opened(
     with pytest.raises(ScopeClosed):
         child.resolver.get(RunnerProcess)
     assert opened.runners[0].identity_client.is_closed
+
+
+def test_tick_layers_the_stored_host_record_over_its_runners_settings_through_the_registered_reader(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hub = FakeInitHub()
+    root = tmp_path / "runner"
+    assert init_runner(hub).invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0
+    config = load_host_config(root)
+    engine = create_engine_from_url(config.db_url)
+    try:
+        store = build_host_stores(engine, errors=runner_store_errors(), clock=SystemClock()).settings
+        store.write(
+            Change("edit", sets={"worker_stdout.retention_days": 9}),
+            if_match=store.revision(),
+            validate=lambda entries: {},
+            door="api",
+            actor="test",
+        )
+    finally:
+        engine.dispose()
+    seen: list[tuple[int | None, bool]] = []
+
+    def tick_once(_wiring: LoopWiring, process: RunnerProcess) -> None:
+        reader = process.settings_reader
+        assert reader is not None
+        held = process.host.infrastructure.resolver.get(HostSettingsReader)
+        seen.append((reader.snapshot()[1].worker_stdout_retention_days, reader.host_settings is held))
+
+    monkeypatch.setattr(LoopWiring, "tick_once", tick_once)
+    collaborators = InitCollaborators(hub.clients, hub.host_clients, InMemorySessionStore())
+
+    result = init_runner(hub).invoke(blizzard, ["runner", "tick", "--dir", str(root)], obj=collaborators)
+
+    assert result.exit_code == 0, result.output
+    assert seen == [(9, True)]

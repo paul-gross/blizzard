@@ -163,7 +163,6 @@ from blizzard.runner.hub.served_projects import ServedProjectsAnswer
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.listeners import Listeners
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
-from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.process.child_env import ChildEnv, IToolProfile, ToolProfileHolder
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
@@ -174,8 +173,8 @@ from blizzard.runner.runtime import (
     sqlite_store_file,
     sqlite_url,
 )
-from blizzard.runner.settings.authoring import HostSettingsApplication, HostSettingsAuthoring
-from blizzard.runner.settings.ports import IWriteHostSettings, IWriteRunnerSettings
+from blizzard.runner.settings.authoring import HostSettingsApplication
+from blizzard.runner.settings.ports import IWakeDrivers, IWriteHostSettings, IWriteRunnerSettings
 from blizzard.runner.settings_reader import HostApplyJudge, RunnerEntriesJudge, RunnerSettingsReader
 from blizzard.runner.status.invariants import HostInvariantCheck
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
@@ -361,16 +360,9 @@ class HostProcess:
     #: The tool profile every host tool child launches under — the workspaces' ``git`` and ``winter``, credential
     #: renewal, the selftest's scratch ``git`` — set by the host tick from its snapshot.
     tool_profile: ToolProfileHolder = field(default_factory=lambda: ToolProfileHolder(ChildEnv(())))
-    #: The host record in force, which the host tick snapshots first; ``None`` for a host built from no host file.
-    host_settings: HostSettingsInForce | None = None
-    #: The host record's one write path, which wakes :attr:`wakes` after a write moving an interval; ``None`` beside
-    #: an absent :attr:`host_settings`.
-    host_settings_authoring: HostSettingsAuthoring | None = None
-    #: The host settings document's apply and export, which wakes :attr:`wakes` after an apply moving an interval;
-    #: ``None`` beside an absent :attr:`host_settings`.
+    #: The host settings document's apply and export, which wakes the host's drivers after an apply moving an interval;
+    #: ``None`` on a host that serves no settings.
     host_settings_application: HostSettingsApplication | None = None
-    #: Every timed driver's wake signal; a host write moving an interval wakes them all.
-    wakes: WakeSignals = field(default_factory=WakeSignals)
     #: Each runner's sealed hub token under the host's key — ``None`` on a host that holds no key yet.
     hub_tokens: HubTokens | None = None
     #: Whether the host tick's registration step recorded a runner retired, so the same pass drains it.
@@ -994,6 +986,8 @@ def build_host_process(
     partial resources on failure."""
     graph = _build_host_graph(
         host.host_view(),
+        host_config=host,
+        settings_in_force=True,
         subscriptions=host.subscriptions,
         events=events,
         environ=environ,
@@ -1008,39 +1002,30 @@ def build_host_process(
         extra_values=extra_values,
     )
     try:
-        graph.host_settings = HostSettingsInForce(
-            HostSettingsReader(host, graph.host_stores.settings, host_record_reads(graph.host_stores)),
+        resolver = graph.infrastructure.resolver
+        reader = resolver.get(HostSettingsReader)
+        in_force = resolver.get(HostSettingsInForce)
+        graph.host_settings_application = build_host_settings_application(graph, reader, resolver.get(IWakeDrivers))
+        graph.records_reconcile = HostRecordsReconcile(
+            host.root,
+            workspaces=graph.workspaces,
+            children=graph.children,
             tool_profile=graph.tool_profile,
-            tracing=TracingSettings.of(os.environ if environ is None else environ),
+            stores=graph.host_stores,
             clock=graph.clock,
+            usage_http_client=graph.usage_http_client,
+            tick_in_force=graph.tick_in_force,
+            runners=graph.runner_roster.current,
+            registration=graph.host_registration,
+            retired_workspaces=reader.retired_workspaces,
         )
-        graph.host_settings_authoring = HostSettingsAuthoring(
-            graph.host_settings.reader, graph.host_stores.settings, HOST_REGISTRY, drivers=graph.wakes
-        )
-        graph.host_settings_application = build_host_settings_application(graph, graph.host_settings.reader)
-        if graph.host_settings.reader.records is not None:
-            graph.records_reconcile = HostRecordsReconcile(
-                host.root,
-                workspaces=graph.workspaces,
-                children=graph.children,
-                tool_profile=graph.tool_profile,
-                stores=graph.host_stores,
-                clock=graph.clock,
-                usage_http_client=graph.usage_http_client,
-                tick_in_force=graph.tick_in_force,
-                runners=graph.runner_roster.current,
-                registration=graph.host_registration,
-                retired_workspaces=graph.host_settings.reader.retired_workspaces,
-            )
         if graph.readiness.evaluate().ready:
-            effective = graph.host_settings.take()
+            effective = in_force.take()
             # Before any runner resumes: a retired workspace's provider releases what it holds.
-            if graph.records_reconcile is not None and graph.host_settings.taken is not None:
-                graph.records_reconcile.run(effective, graph.host_settings.taken)
+            if in_force.taken is not None:
+                graph.records_reconcile.run(effective, in_force.taken)
         # Host entries read on use: each worker export is admitted under the host record's current revision.
-        graph.infrastructure.resolver.get(ReceiverTracingInForce).hold(
-            graph.host_settings.reader.live(_receiver_tracing)
-        )
+        resolver.get(ReceiverTracingInForce).hold(reader.live(_receiver_tracing))
         graph.halted = tuple(halted)
         graph.readiness = HostReadiness(
             reader=graph.readiness.reader,
@@ -1058,6 +1043,7 @@ def build_host_process(
 
 def build_host_of_one(
     config: RunnerConfig,
+    host_config: HostConfig,
     *,
     clock: IClock,
     events: EventBroker | None = None,
@@ -1070,9 +1056,12 @@ def build_host_of_one(
     extra_values: ScopeValues | None = None,
 ) -> HostProcess:
     """The host a standalone command builds for one runner, from that runner's ``config``, with no runner on it yet;
-    ``host_token`` is the host's own credential. The other arguments are :func:`build_host_process`'s."""
+    its settings reader reads over ``host_config``, and it holds no settings in force. ``host_token`` is the host's own
+    credential. The other arguments are :func:`build_host_process`'s."""
     return _build_host_graph(
         config,
+        host_config=host_config,
+        settings_in_force=False,
         subscriptions=config.subscriptions,
         events=events,
         environ=environ,
@@ -1123,7 +1112,7 @@ def compose_runner(
         host_config,
         entry,
         runner.stores.settings,
-        host_settings=host.host_settings.reader if host.host_settings is not None else None,
+        host_settings=host.infrastructure.resolver.get(HostSettingsReader),
     )
     seed = reader.seeder(runner.stores.settings) if entry.authored is not None else None
     return replace(runner, settings_reader=reader, settings_seed=seed)
@@ -2009,6 +1998,8 @@ class HostRunnerReconcile[W: IWiredRunner, R: IRunnerResume]:
 def _build_host_graph(
     config: RunnerConfig,
     *,
+    host_config: HostConfig,
+    settings_in_force: bool,
     subscriptions: Sequence[SubscriptionDeclaration],
     events: EventBroker | None,
     environ: Mapping[str, str] | None,
@@ -2025,6 +2016,7 @@ def _build_host_graph(
     """The host's own graph, with no runner on it yet. ``config`` carries the host's keys — listeners, tracing, the
     workspaces, its hub — and ``subscriptions`` are the host's declarations, which its credential renewal covers.
     ``host_token`` is the host's own credential; a host holding one is registered, and reports itself to its hub.
+    ``host_config`` and ``settings_in_force`` are :func:`~blizzard.runner.host_root.open_host_infrastructure`'s.
     Its flags are the resolution ``config``'s load made, or — for a config built in code — the registry it carries
     at its defaults under its overrides; each override it ignores is warned of here, once."""
     install_runner_guard()
@@ -2053,6 +2045,8 @@ def _build_host_graph(
             config.tracing, env, declared_telemetry_names(), platform_tracing, received_telemetry, trace_platform
         ),
         tick_in_force=tick_in_force,
+        host_config=host_config,
+        settings_in_force=settings_in_force,
         extend=extend,
         extra_values=extra_values,
     )
@@ -2409,10 +2403,11 @@ def _build_runner(
             else None
         )
 
+        in_force = host.infrastructure.resolver.get(HostSettingsInForce | None)
+
         def replay_tracing() -> TracingConfig:
             # Tracing is the host's: a replay reads the host record in force when it starts.
-            held = host.host_settings
-            return held.reader.current().tracing if held is not None else config.tracing
+            return in_force.reader.current().tracing if in_force is not None else config.tracing
 
         trace_replay = LeaseTraceReplay(
             leases=stores.lease_traces, exporter=exporter, identity=identity, clock=clock, config=replay_tracing
@@ -2468,7 +2463,9 @@ def _build_runner(
         raise
 
 
-def build_host_settings_application(host: HostProcess, reader: HostSettingsReader) -> HostSettingsApplication:
+def build_host_settings_application(
+    host: HostProcess, reader: HostSettingsReader, drivers: IWakeDrivers
+) -> HostSettingsApplication:
     """The host settings document's apply and export over ``host``'s store: its host-scoped records, and the record
     of each runner it holds when the apply runs, each over that runner's own connections. Judged through ``reader``
     and each runner's file entry."""
@@ -2493,7 +2490,7 @@ def build_host_settings_application(host: HostProcess, reader: HostSettingsReade
             runner_id: cast(RunnerSettingsStore, runner.stores.settings) for runner_id, (runner, _) in readers().items()
         },
     )
-    return HostSettingsApplication(unit, HostApplyJudge(reader, entries), HOST_REGISTRY, host.clock, drivers=host.wakes)
+    return HostSettingsApplication(unit, HostApplyJudge(reader, entries), HOST_REGISTRY, host.clock, drivers=drivers)
 
 
 def build_settings_stores(
@@ -2770,7 +2767,10 @@ def build_running_host_runner_service(
     host_config: HostConfig, host: HostProcess, hub: IHostRunnerHub, *, environ: Mapping[str, str] | None = None
 ) -> HostedRunnerService:
     """The service that adds and retires a running ``host``'s runners, under the host's token through ``hub``, over
-    the host's own stores and token sealer."""
+    the host's own stores and token sealer. A host holding settings in force judges a new runner by its reader; any
+    other by ``host_config``."""
+    resolver = host.infrastructure.resolver
+    in_force = resolver.get(HostSettingsInForce | None)
     return _hosted_runner_service(
         host_config,
         host.engine,
@@ -2780,7 +2780,7 @@ def build_running_host_runner_service(
             _running_host_tokens, host, host_config.root, environ=os.environ if environ is None else environ
         ),
         host.clock,
-        judged=host.host_settings.reader.current if host.host_settings is not None else lambda: host_config,
+        judged=in_force.reader.current if in_force is not None else lambda: host_config,
     )
 
 

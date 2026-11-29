@@ -44,7 +44,6 @@ def register_runner_children(registry: LegacyRegistry) -> None:
     registry.leaf(legacy_host, lifetime=Lifetime.PROCESS)
     registry.leaf(legacy_runner_set, lifetime=Lifetime.PROCESS)
     registry.context(port(BuiltRunner), lifetime=Lifetime.RUNNER)
-    registry.context(port(HostConfig), lifetime=Lifetime.RUNNER)
     registry.context(port(RunnerCompose), lifetime=Lifetime.RUNNER)
     registry.leaf(registered_runner, lifetime=Lifetime.RUNNER)
 

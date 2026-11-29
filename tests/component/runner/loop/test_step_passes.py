@@ -550,10 +550,8 @@ def test_trace_sweep_uses_its_own_snapshot_until_it_finishes(tmp_path: Path) -> 
             release.set()
             thread.join(10)
             assert observed == [11, 11]
-            assert stepper.trace_interval() == 7
             stepper.timed_trace_sweep()
             assert observed == [11, 11, 22, 22]
-            assert stepper.trace_interval() == 9
         finally:
             release.set()
             thread.join(10)

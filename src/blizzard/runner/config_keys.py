@@ -355,3 +355,8 @@ HOST_REGISTRY = ConfigRegistry(
         ),
     ),
 )
+
+
+def host_config_registry() -> ConfigRegistry:
+    """:data:`HOST_REGISTRY`, for a host graph to resolve."""
+    return HOST_REGISTRY

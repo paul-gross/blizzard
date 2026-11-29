@@ -21,6 +21,7 @@ from tests.support.composed_host import build_host_process, serving_root, start_
 from tests.support.host_files import host_config_of
 from tests.support.hub_tokens import host_hub_tokens
 from tests.support.runner_fakes import migrated_store_at
+from tests.support.standalone import held_host_config
 
 _RUNNER_ID = "rn_a"
 
@@ -93,7 +94,7 @@ def test_one_instrumented_client_serves_every_identity_call_and_presents_the_rep
 
     monkeypatch.setattr(composition.httpx2, "Client", recording_client)
     host = _host(config)
-    root = serving_root(host_config_of(config), host)
+    root = serving_root(held_host_config(host), host)
     try:
         monkeypatch.setattr(host.platform_tracing, "instrument_client", instrumented.append)
         built.clear()
@@ -117,7 +118,7 @@ def test_one_instrumented_client_serves_every_identity_call_and_presents_the_rep
 def test_a_hosts_close_and_a_runners_close_each_close_its_identity_client(tmp_path: Path) -> None:
     config = _config(tmp_path)
     host = _host(config)
-    root = serving_root(host_config_of(config), host)
+    root = serving_root(held_host_config(host), host)
     start_on(root, _second(config))
     clients = [runner.identity_client for runner in host.runners]
     assert len(clients) == 2 and all(not client.is_closed for client in clients)
@@ -131,7 +132,7 @@ def test_closing_a_host_with_a_borrowed_root_still_closes_its_original_runner(tm
     config = _config(tmp_path)
     host = _host(config)
     [runner] = host.runners
-    root = serving_root(host_config_of(config), host)
+    root = serving_root(held_host_config(host), host)
     try:
         host.close()
         assert runner.identity_client.is_closed
@@ -166,7 +167,7 @@ def test_a_build_that_fails_after_the_client_opens_closes_it_and_leaves_the_host
 
     monkeypatch.setattr(composition.httpx2, "Client", recording_client)
     monkeypatch.setattr(composition, "RetiredRunnerWatch", failing)
-    root = serving_root(host_config_of(config), host)
+    root = serving_root(held_host_config(host), host)
     try:
         with pytest.raises(RunnerStartFailed, match="build failed"):
             start_on(root, _second(config))

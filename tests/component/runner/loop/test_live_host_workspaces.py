@@ -28,6 +28,7 @@ from blizzard.runner.environments.factory import HeldIds, WorkspaceLaunch, Works
 from blizzard.runner.environments.provider import AcquiredEnvironment, IWorkspaceProvider
 from blizzard.runner.host_records.model import RecordKind
 from blizzard.runner.host_records.service import HostRecordService
+from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
@@ -62,9 +63,8 @@ class _Host:
     providers: _Providers
 
     def records(self, kind: RecordKind) -> HostRecordService:
-        config = self.process.host_settings
-        assert config is not None
-        return build_host_record_services(config.reader, self.process.host_stores, clock=SystemClock())[kind]
+        reader = self.process.infrastructure.resolver.get(HostSettingsReader)
+        return build_host_record_services(reader, self.process.host_stores, clock=SystemClock())[kind]
 
     def tick(self) -> None:
         stepper = self.app.host_stepper

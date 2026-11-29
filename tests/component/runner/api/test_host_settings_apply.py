@@ -20,6 +20,7 @@ from blizzard.runner.composition import HostProcess
 from blizzard.runner.config_table import decode_host_text
 from blizzard.runner.host_records.model import RecordKind
 from blizzard.runner.hub.identity import RunnerIdentity
+from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
 from blizzard.runner.store.internal.host_settings_apply_store import HostSettingsApplyStore
 from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
@@ -206,7 +207,7 @@ def test_an_apply_writes_every_row_under_door_apply_and_one_apply_id(
     hosted: tuple[HostProcess, HostedApp, Path],
 ) -> None:
     host, app, tmp_path = hosted
-    signal = host.wakes.signal()
+    signal = host.infrastructure.resolver.get(WakeSignals).signal()
     with TestClient(app.app) as client:
         before = _state(client)
         applied = client.post(

@@ -87,7 +87,9 @@ def register_host_store_graph(registry: LegacyRegistry) -> HostStoreRefs:
     return stores
 
 
-def register_host_infrastructure(registry: LegacyRegistry, *, registered: bool = False) -> HostStoreRefs:
+def register_host_infrastructure(
+    registry: LegacyRegistry, *, registered: bool = False, settings_in_force: bool = False
+) -> HostStoreRefs:
     """Register infrastructure over borrowed config, clocks and platform tracing."""
     host_resources.register(registry)
     process.register_host_infrastructure(registry)
@@ -99,6 +101,13 @@ def register_host_infrastructure(registry: LegacyRegistry, *, registered: bool =
     runner_wiring.register_host_infrastructure(registry)
     host_legacy.register_runner_children(registry)
     stores = register_host_store_graph(registry)
+    runner_wiring.register_host_settings(registry)
+    if settings_in_force:
+        runner_wiring.register_settings_in_force(registry)
+        settings.register_authoring(registry)
+    else:
+        runner_wiring.register_settings_in_force_absent(registry)
+        settings.register_authoring_absent(registry)
     status.register_host_infrastructure(registry, stores.invariants)
     return stores
 
@@ -112,21 +121,26 @@ def open_host_infrastructure(
     tracing_options: HostTracingOptions,
     *,
     tick_in_force: HostTickInForce[SubscriptionDeclaration],
+    host_config: HostConfig,
+    settings_in_force: bool,
     extend: Callable[[LegacyRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
 ) -> OwnedChild:
     """Open and eagerly acquire the host scope before assembling the legacy host.
 
-    The caller transfers this owner to the host and closes it after all runner scopes.
+    The caller transfers this owner to the host and closes it after all runner scopes. ``host_config`` is borrowed by
+    the host scope and every runner child beneath it; ``settings_in_force`` registers the host record in force and its
+    authoring, which a host that runs a host tick and serves settings holds, else declares them absent.
     """
     registry = LegacyRegistry()
     runner_wiring.register_infrastructure_contexts(registry)
-    register_host_infrastructure(registry, registered=bool(hub_options.token))
+    register_host_infrastructure(registry, registered=bool(hub_options.token), settings_in_force=settings_in_force)
     if extend is not None:
         extend(registry)
     values = ScopeValues(
         (
             supply(port(RunnerConfig), config),
+            supply(port(HostConfig), host_config),
             supply(port(IClock), clock),
             supply(port(IMonotonicClock), monotonic_clock),
             supply(port(runner_wiring.HostRuntimeOptions), runtime),
@@ -315,7 +329,8 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
         eager: Sequence[type[Any]] = (RunnerProcess,),
         owns_owner: bool = False,
     ) -> HostRoot[W, R]:
-        """Attach the assembled host to the already-open process scope and bind its runner children."""
+        """Attach the assembled host to the already-open process scope and bind its runner children. ``host_config``
+        is the one the scope was opened with; any other is refused."""
         reference = owner.resolver.get(host_legacy.LegacyHostRef)
         with reference.roots_lock:
             attached = cast("_AttachedRoots | None", reference.roots)
@@ -352,6 +367,8 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
         eager: Sequence[type[Any]],
         owns_owner: bool,
     ) -> HostRoot[W, R]:
+        if owner.resolver.get(HostConfig) is not host_config:
+            raise ValueError("the root's host config is not the one its host was built from")
         # The reference lock covers both registration and shutdown.
         already_attached = reference.host is not None
         reference.attach(host)
@@ -365,7 +382,6 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
             eager=eager,
             child_values=ScopeValues(
                 (
-                    supply(port(HostConfig), host_config),
                     supply(port(RunnerCompose), runner_compose),
                     supply(
                         port(RunnerTraceOptions),
@@ -533,10 +549,11 @@ class StandaloneOptions(TypedDict, total=False):
 def open_standalone(host_config: HostConfig, built: BuiltRunner, **options: Unpack[StandaloneOptions]) -> OpenedHost:
     """A host of one for ``built``, from its config, and the host root opened over it with ``built``'s child beneath
     it, for the standalone commands that drive one runner. The runner is composed with no settings reader: the one
-    verb that reads its settings attaches its own."""
+    verb that reads its settings attaches its own over the host's reader, which reads over ``host_config``."""
     environ = options.get("environ")
     host = build_host_of_one(
         built.config,
+        host_config,
         clock=SystemClock(),
         events=options.get("events"),
         environ=environ,

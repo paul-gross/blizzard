@@ -133,7 +133,6 @@ from blizzard.runner.composition import (
     build_host_record_services,
     build_running_host_runner_service,
     close_after,
-    host_settings_reader,
 )
 from blizzard.runner.config import HostWorkspace, RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.workspaces import IWorkspaceEntries, IWorkspaces
@@ -144,7 +143,7 @@ from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnes
 from blizzard.runner.harness.registry import HarnessRegistry, IHarnessRegistry
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner, HostConfig
 from blizzard.runner.host_root import HostRoot, OpenedHost, open_host_free
-from blizzard.runner.host_settings_reader import HostSettingsInForce
+from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hub.client import BindingDeclaration, ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken
 from blizzard.runner.hub.host_identity import HostIdentityHolder, ICurrentHostIdentity
@@ -956,10 +955,12 @@ def _wire_hosted_app(
     reconcile = (
         HostRunnerReconcile(host, runners, start, source) if host_config is not None and source is not None else None
     )
+    resolver = host.infrastructure.resolver
+    settings_in_force = resolver.get(HostSettingsInForce | None)
     host_stepper = host_pass_stepper(
         host.tick_in_force,
         clock=host.clock,
-        settings=host.host_settings,
+        settings=settings_in_force,
         records=host.records_reconcile,
         retirements=host.retirements,
         reconcile=reconcile.run if reconcile is not None else None,
@@ -987,8 +988,8 @@ def _wire_hosted_app(
         process=host.process,
         host_stepper=host_stepper,
         host_invariants=host.invariants,
-        host_settings=host.host_settings,
-        host_settings_authoring=host.host_settings_authoring,
+        host_settings=settings_in_force,
+        host_settings_authoring=resolver.get(HostSettingsAuthoring | None),
         host_settings_application=host.host_settings_application,
         host_resolver=root.owner.resolver,
         flags=host.flags,
@@ -997,11 +998,7 @@ def _wire_hosted_app(
     app.state.start_failures = reconcile.failures if reconcile is not None else None
     # The host's workspace and subscription writes, judged by the reader its passes resolve through.
     record_reader = (
-        host.host_settings.reader
-        if host.host_settings is not None
-        else host_settings_reader(host_config, host.host_stores)
-        if host_config is not None
-        else None
+        resolver.get(HostSettingsReader) if settings_in_force is not None or host_config is not None else None
     )
     app.state.host_records = (
         build_host_record_services(record_reader, host.host_stores, clock=host.clock)

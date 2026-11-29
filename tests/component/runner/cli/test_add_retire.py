@@ -41,6 +41,7 @@ from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceReg
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_layout import HostLayout, HostLock
+from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.hosting.roster import HostRoster
 from blizzard.runner.hub.client import ClaimRequest, HostRunnerRetireRefused, QueueEntry, RouteClaimOutcome
 from blizzard.runner.hub.sealed_tokens import StoredToken
@@ -297,11 +298,10 @@ def test_spawn_after_failed_settings_rebuild_records_last_applied_revision(
         )
         applied = settings.snapshot().revision
         host_settings = graph.host_stores.settings
-        assert graph.host_settings is not None
         host_settings.write(
             Change("edit", sets={"worker_stdout.retention_days": 9}),
             if_match=host_settings.revision(),
-            validate=graph.host_settings.reader.validate,
+            validate=graph.infrastructure.resolver.get(HostSettingsReader).validate,
             door="api",
             actor="test",
         )

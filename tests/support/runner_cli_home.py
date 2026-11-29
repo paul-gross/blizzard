@@ -74,7 +74,8 @@ def serve_local_api(
     version_refused: str | None = None,
 ) -> Generator[tuple[Path, str]]:
     config = load_runner_config(root, port=0)
-    app = build_hosted_app(config, open_standalone_of(config), host_config=load_host_config(root)).app
+    host_config = load_host_config(root)
+    app = build_hosted_app(config, open_standalone_of(config, host_config=host_config), host_config=host_config).app
     if refusing is not None:  # (store runner, token runner): the verdict the loop's check would hold
         runner_seams(app).identity_verdict.record(
             IdentityState.MISMATCHED,

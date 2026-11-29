@@ -46,6 +46,8 @@ def owner(tmp_path: Path) -> Iterator[OwnedChild]:
         HostHubOptions("http://localhost", "", HostReport, lambda: ()),
         HostTracingOptions(config.tracing, {}, ()),
         tick_in_force=HostTickInForce(HostTick(), ()),
+        host_config=HostConfig(root=tmp_path, db_url=config.db_url),
+        settings_in_force=False,
     )
     try:
         yield opened
@@ -61,7 +63,6 @@ def child(owner: OwnedChild, options: RunnerTraceOptions, name: str) -> OwnedChi
         values=ScopeValues(
             (
                 supply(port(BuiltRunner), cast(BuiltRunner, object())),
-                supply(port(HostConfig), cast(HostConfig, object())),
                 supply(port(RunnerCompose), RunnerCompose()),
                 supply(port(RunnerTraceOptions), options),
             )

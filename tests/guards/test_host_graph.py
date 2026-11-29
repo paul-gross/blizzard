@@ -28,8 +28,11 @@ from blizzard.runner.composition import HostProcess, RunnerCompose
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_root import HostRoot, open_host_free, register_host, register_host_infrastructure
+from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
+from blizzard.runner.loop.wake import WakeSignals
+from blizzard.runner.settings.authoring import HostSettingsAuthoring
 from blizzard.runner.throttle import wiring as throttle
 from blizzard.runner.throttle.floor_clear import IRecordSubscriptionFloorClear, SubscriptionFloorClearService
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
@@ -113,14 +116,16 @@ def test_the_host_graph_inventories_the_legacy_leaves_over_its_borrowed_host() -
     assert legacy_registrations(_host()) == ["RunnerProcess is a legacy leaf"]
 
 
+@pytest.mark.parametrize("settings_in_force", [False, True])
 @pytest.mark.parametrize("registered", [False, True])
-def test_production_host_graph_inventory_and_validation(registered: bool) -> None:
+def test_production_host_graph_inventory_and_validation(registered: bool, settings_in_force: bool) -> None:
     registry = LegacyRegistry()
     runner_wiring.register_infrastructure_contexts(registry)
-    register_host_infrastructure(registry, registered=registered)
+    register_host_infrastructure(registry, registered=registered, settings_in_force=settings_in_force)
     values = ScopeValues(
         (
             supply(port(RunnerConfig), object()),
+            supply(port(HostConfig), object()),
             supply(port(IClock), object()),
             supply(port(IMonotonicClock), object()),
             supply(port(runner_wiring.HostRuntimeOptions), object()),
@@ -134,6 +139,13 @@ def test_production_host_graph_inventory_and_validation(registered: bool) -> Non
     assert lifetime_violations(registry, HOST_LIFETIMES) == []
     assert role_key_violations(registry) == []
     assert default_factory_violations(registry) == []
+    assert alias_identity_violations(registry) == []
+    assert [entry.lifetime for entry in registry.entries if entry.key is HostConfig] == [Lifetime.PROCESS]
+    assert [entry.kind for entry in registry.entries if entry.key is HostSettingsReader] == [Kind.FACTORY]
+    assert [entry.kind for entry in registry.entries if entry.key is WakeSignals] == [Kind.SERVICE]
+    expected = Kind.FACTORY if settings_in_force else Kind.ABSENT
+    for key in (HostSettingsInForce, HostSettingsAuthoring):
+        assert [entry.kind for entry in registry.entries if entry.key is key] == [expected]
     assert legacy_registrations(registry) == [
         "HostProcess is a legacy leaf",
         "HostRunnerSet is a legacy leaf",

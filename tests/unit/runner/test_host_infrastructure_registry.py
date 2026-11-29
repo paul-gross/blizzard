@@ -7,7 +7,7 @@ import pytest
 
 from blizzard.foundation.clock import IClock, IMonotonicClock, SystemClock, SystemMonotonicClock
 from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing, IPlatformTracing
-from blizzard.foundation.registry.interface import Lifetime, port
+from blizzard.foundation.registry.interface import Lifetime, ServiceAbsent, port
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
 from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import ScopeValues, supply
@@ -15,11 +15,16 @@ from blizzard.runner.composition import LiveRunner, RunnerProcess, build_host_of
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_root import HostRoot, open_host_infrastructure, register_host_infrastructure
+from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hub.client import HostReport
 from blizzard.runner.hub.host_identity import IReadHostIdentityRepository, IWriteHostIdentityRepository
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.internal.host_infrastructure import HostHubTransport
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce, register_host_tick
+from blizzard.runner.loop.wake import WakeSignals
+from blizzard.runner.settings.authoring import HostSettingsAuthoring, HostSettingsValidator
+from blizzard.runner.settings.ports import IWakeDrivers
+from blizzard.runner.settings.wiring import HOST_SETTINGS_AUTHORING_ABSENT
 from blizzard.runner.store.host_resources import open_engine
 from blizzard.runner.stores import HostStores
 from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
@@ -33,22 +38,34 @@ from blizzard.runner.tracing.internal.host_infrastructure import (
     SpanCounter,
 )
 from blizzard.runner.tracing.receiving import TelemetryReceiver
-from blizzard.runner.wiring import HostRuntimeOptions
+from blizzard.runner.wiring import HOST_SETTINGS_IN_FORCE_ABSENT, HostRuntimeOptions
 from tests.support.container_guards import graph_builds
 from tests.support.host_files import host_config_of
 from tests.support.host_runner_graph import FakeResume, FakeWiring, built_runner
 
 
+@pytest.mark.parametrize("settings_in_force", [False, True])
 @pytest.mark.parametrize("registered", [False, True])
-def test_infrastructure_graph_builds_and_shares_host_store_ports(tmp_path: Path, registered: bool) -> None:
+def test_infrastructure_graph_builds_and_shares_host_store_ports(
+    tmp_path: Path, registered: bool, settings_in_force: bool
+) -> None:
     registry = LegacyRegistry()
-    for key in (RunnerConfig, IClock, IMonotonicClock, HostHubOptions, HostTracingOptions, HostRuntimeOptions):
+    for key in (
+        RunnerConfig,
+        HostConfig,
+        IClock,
+        IMonotonicClock,
+        HostHubOptions,
+        HostTracingOptions,
+        HostRuntimeOptions,
+    ):
         registry.context(port(key), lifetime=Lifetime.PROCESS)
     register_host_tick(registry, HostTickInForce[SubscriptionDeclaration])
-    register_host_infrastructure(registry, registered=registered)
+    register_host_infrastructure(registry, registered=registered, settings_in_force=settings_in_force)
     values = ScopeValues(
         (
             supply(port(RunnerConfig), RunnerConfig(root=tmp_path, db_url="sqlite://")),
+            supply(port(HostConfig), HostConfig(root=tmp_path, db_url="sqlite://")),
             supply(port(IClock), SystemClock()),
             supply(port(IMonotonicClock), SystemMonotonicClock()),
             supply(port(HostRuntimeOptions), HostRuntimeOptions({})),
@@ -74,8 +91,11 @@ def test_infrastructure_graph_builds_and_shares_host_store_ports(tmp_path: Path,
         owner.close()
 
 
+@pytest.mark.parametrize("settings_in_force", [False, True])
 @pytest.mark.parametrize("registered", [False, True])
-def test_production_opener_acquires_the_complete_graph(tmp_path: Path, registered: bool) -> None:
+def test_production_opener_acquires_the_complete_graph(
+    tmp_path: Path, registered: bool, settings_in_force: bool
+) -> None:
     config = RunnerConfig(root=tmp_path, db_url="sqlite://")
     owner = open_host_infrastructure(
         config,
@@ -85,6 +105,8 @@ def test_production_opener_acquires_the_complete_graph(tmp_path: Path, registere
         HostHubOptions("http://localhost", "token" if registered else "", HostReport, lambda: ()),
         HostTracingOptions(config.tracing, {}, ()),
         tick_in_force=HostTickInForce(HostTick(), ()),
+        host_config=HostConfig(root=tmp_path, db_url=config.db_url),
+        settings_in_force=settings_in_force,
     )
     owner.close()
 
@@ -115,8 +137,9 @@ def test_engine_is_disposed_if_instrumentation_fails(tmp_path: Path, monkeypatch
 def test_production_host_and_root_share_canonical_infrastructure(tmp_path: Path) -> None:
     config = RunnerConfig(root=tmp_path, db_url="sqlite://")
     clock, monotonic = SystemClock(), SystemMonotonicClock()
-    host = build_host_of_one(config, clock=clock, monotonic_clock=monotonic)
-    root = HostRoot[Any, Any].serving(host, HostConfig(root=tmp_path, db_url=config.db_url))
+    host_config = HostConfig(root=tmp_path, db_url=config.db_url)
+    host = build_host_of_one(config, host_config, clock=clock, monotonic_clock=monotonic)
+    root = HostRoot[Any, Any].serving(host, host_config)
     try:
         resolver = root.owner.resolver
         assert resolver.get(HostStores) is host.host_stores
@@ -140,8 +163,8 @@ def test_production_host_and_root_share_canonical_infrastructure(tmp_path: Path)
 
 def test_borrowed_root_has_own_runner_set_and_does_not_close_existing_set(tmp_path: Path) -> None:
     config = RunnerConfig(root=tmp_path, db_url="sqlite://")
-    host = build_host_of_one(config, clock=SystemClock())
     host_config = HostConfig(root=tmp_path, db_url=config.db_url)
+    host = build_host_of_one(config, host_config, clock=SystemClock())
     first = HostRoot[FakeWiring, FakeResume].attach(host.infrastructure, host, host_config, eager=())
     second = HostRoot[FakeWiring, FakeResume].attach(host.infrastructure, host, host_config, eager=())
     try:
@@ -165,7 +188,10 @@ def test_borrowed_tracing_is_not_shutdown_by_host(tmp_path: Path) -> None:
 
     tracing = Tracing()
     host = build_host_of_one(
-        RunnerConfig(root=tmp_path, db_url="sqlite://"), clock=SystemClock(), platform_tracing=tracing
+        RunnerConfig(root=tmp_path, db_url="sqlite://"),
+        HostConfig(root=tmp_path, db_url="sqlite://"),
+        clock=SystemClock(),
+        platform_tracing=tracing,
     )
     host.close()
     assert not tracing.stopped
@@ -193,7 +219,7 @@ def test_settings_initialization_failure_closes_engine_and_preserves_primary(
 
     monkeypatch.setattr(engine, "dispose", dispose)
     monkeypatch.setattr("blizzard.runner.store.host_resources.create_engine_from_url", open_test_engine)
-    monkeypatch.setattr("blizzard.runner.composition.HostSettingsInForce", fail_settings)
+    monkeypatch.setattr("blizzard.runner.host_settings_reader.HostSettingsInForce.__init__", fail_settings)
     config = RunnerConfig(root=tmp_path, db_url="sqlite://")
     with pytest.raises(ValueError, match="settings refused") as failure:
         build_host_process(host_config_of(config))
@@ -211,7 +237,8 @@ def test_runner_closes_before_owned_infrastructure(tmp_path: Path, monkeypatch: 
             journal.append("runner")
 
     config = RunnerConfig(root=tmp_path, db_url="sqlite://", hub_url="http://localhost")
-    host = build_host_of_one(config, clock=SystemClock(), host_token="token")
+    host_config = HostConfig(root=tmp_path, db_url=config.db_url)
+    host = build_host_of_one(config, host_config, clock=SystemClock(), host_token="token")
     transport = host.infrastructure.resolver.get(HostHubTransport | None)
     assert transport is not None
     engine_close, usage_close, hub_close = (
@@ -235,7 +262,7 @@ def test_runner_closes_before_owned_infrastructure(tmp_path: Path, monkeypatch: 
     monkeypatch.setattr(host.engine, "dispose", engine)
     monkeypatch.setattr(host.usage_http_client, "close", usage)
     monkeypatch.setattr(transport.client, "close", hub)
-    root = HostRoot[FakeWiring, FakeResume].serving(host, HostConfig(root=tmp_path, db_url=config.db_url))
+    root = HostRoot[FakeWiring, FakeResume].serving(host, host_config)
     root.runners.place(LiveRunner(cast("RunnerProcess", Runner()), FakeResume()))
     root.close()
     assert journal == ["runner"]
@@ -258,7 +285,8 @@ def test_failed_runner_close_still_attempts_every_owned_finalizer(
             raise ValueError("runner close refused")
 
     config = RunnerConfig(root=tmp_path, db_url="sqlite://", hub_url="http://localhost")
-    host = build_host_of_one(config, clock=SystemClock(), host_token="token")
+    host_config = HostConfig(root=tmp_path, db_url=config.db_url)
+    host = build_host_of_one(config, host_config, clock=SystemClock(), host_token="token")
     transport = host.infrastructure.resolver.get(HostHubTransport | None)
     assert transport is not None
     engine_close, usage_close, hub_close = host.engine.dispose, host.usage_http_client.close, transport.client.close
@@ -284,9 +312,7 @@ def test_failed_runner_close_still_attempts_every_owned_finalizer(
     monkeypatch.setattr(host.engine, "dispose", engine)
     monkeypatch.setattr(host.usage_http_client, "close", usage)
     monkeypatch.setattr(transport.client, "close", hub)
-    root = HostRoot[FakeWiring, FakeResume].attach(
-        host.infrastructure, host, HostConfig(root=tmp_path, db_url=config.db_url), owns_owner=True
-    )
+    root = HostRoot[FakeWiring, FakeResume].attach(host.infrastructure, host, host_config, owns_owner=True)
     root.runners.place(LiveRunner(cast("RunnerProcess", Runner()), FakeResume()))
     with pytest.raises(ValueError, match="runner close refused") as failure:
         root.close()
@@ -294,3 +320,39 @@ def test_failed_runner_close_still_attempts_every_owned_finalizer(
     assert set(journal) == {"runner", "engine", "usage", "hub"}
     if fail_resources:
         assert "closing the process scope after it also failed" in "".join(failure.value.__notes__)
+
+
+def test_a_root_refuses_a_host_config_other_than_the_one_its_host_was_built_from(tmp_path: Path) -> None:
+    config = RunnerConfig(root=tmp_path, db_url="sqlite://")
+    host_config = HostConfig(root=tmp_path, db_url=config.db_url)
+    host = build_host_of_one(config, host_config, clock=SystemClock())
+    try:
+        with pytest.raises(ValueError, match="not the one its host was built from"):
+            HostRoot[Any, Any].serving(host, HostConfig(root=tmp_path, db_url=config.db_url))
+        assert host.infrastructure.resolver.get(HostConfig) is host_config
+    finally:
+        host.close()
+
+
+def test_the_standalone_graph_reads_settings_but_holds_none_in_force(tmp_path: Path) -> None:
+    config = RunnerConfig(root=tmp_path, db_url="sqlite://")
+    host_config = HostConfig(root=tmp_path, db_url=config.db_url)
+    host = build_host_of_one(config, host_config, clock=SystemClock())
+    try:
+        resolver = host.infrastructure.resolver
+        reader = resolver.get(HostSettingsReader)
+        assert reader.host is host_config and reader.store is host.host_stores.settings
+        assert resolver.get(HostSettingsValidator) is reader
+        assert resolver.get(IWakeDrivers) is resolver.get(WakeSignals)
+        for key, label in (
+            (HostSettingsInForce, HOST_SETTINGS_IN_FORCE_ABSENT),
+            (HostSettingsAuthoring, HOST_SETTINGS_AUTHORING_ABSENT),
+        ):
+            with pytest.raises(ServiceAbsent) as refused:
+                resolver.get(key)
+            assert refused.value.label == label
+        assert resolver.get(HostSettingsInForce | None) is None
+        assert resolver.get(HostSettingsAuthoring | None) is None
+        assert host.host_settings_application is None
+    finally:
+        host.close()

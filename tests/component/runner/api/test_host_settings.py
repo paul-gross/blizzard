@@ -18,7 +18,9 @@ from blizzard.runner.app import HostedApp, build_hosted_app
 from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
 from blizzard.runner.cli.runtime import seed_host, seed_runners
 from blizzard.runner.composition import HostProcess
+from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.hub.identity import RunnerIdentity
+from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from tests.support.composed_host import open_host
 from tests.support.config_inputs import load_host_config
@@ -71,8 +73,7 @@ def test_the_host_view_lists_every_host_key_with_its_source_and_in_force(
     with TestClient(app.app) as client:
         view = client.get(_ROUTE).json()
         rows = {row["key"]: row for row in view["settings"]}
-        held = host.host_settings
-        assert held is not None
+        held = host.infrastructure.resolver.get(HostSettingsInForce)
         assert set(rows) == set(held.reader.keys)
         assert "port" not in rows and "db_url" not in rows
         assert rows["tick_seconds"] | {"written_at": None} == {
@@ -113,7 +114,7 @@ def test_host_writes_are_revision_conditioned_refused_whole_and_wake_the_drivers
     hosted: tuple[HostProcess, HostedApp],
 ) -> None:
     host, app = hosted
-    signal = host.wakes.signal()
+    signal = host.infrastructure.resolver.get(WakeSignals).signal()
     with TestClient(app.app) as client:
         revision = client.get(_ROUTE).json()["revision"]
         malformed = client.patch(_ROUTE, content="{", headers={"content-type": "application/json"})
