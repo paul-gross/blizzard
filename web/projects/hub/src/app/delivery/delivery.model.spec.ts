@@ -13,6 +13,7 @@ import {
   deliveredRecently,
   deliveryChunkIds,
   type DeliveryInputs,
+  deliveryHoverTitle,
   deliveryList,
   deliveryState,
   deliveryWhen,
@@ -406,5 +407,20 @@ describe('deliveryWhen', () => {
   it('draws nothing for no instant, or an unreadable one', () => {
     expect(deliveryWhen(null, now)).toBeNull();
     expect(deliveryWhen('not a date', now)).toBeNull();
+  });
+});
+
+describe('deliveryHoverTitle', () => {
+  const failed = { label: 'hub#1', title: null, failure: 'rate limited' };
+  const row = (bounce: string | null, lines: readonly (typeof failed)[]) => ({
+    bounce: bounce === null ? null : ({ title: bounce } as NonNullable<Parameters<typeof deliveryHoverTitle>[0]['bounce']>),
+    chunk: { chunkId: 'ch_1', shortId: 'C-1', lines, titlesPending: false, tint: null, projectName: null },
+  });
+
+  it("joins the bounce's account and the failed lines' messages, or answers null for neither", () => {
+    expect(deliveryHoverTitle(row('conflict', [failed]))).toBe('conflict\nrate limited');
+    expect(deliveryHoverTitle(row('conflict', []))).toBe('conflict');
+    expect(deliveryHoverTitle(row(null, [failed]))).toBe('rate limited');
+    expect(deliveryHoverTitle(row(null, []))).toBeNull();
   });
 });

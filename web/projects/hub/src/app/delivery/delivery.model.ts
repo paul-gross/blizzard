@@ -1,4 +1,4 @@
-import { type WorkLine, workLines } from 'fleet/chunk-card';
+import { type WorkLine, workLines, workLinesFailure } from 'fleet/chunk-card';
 import { compactBounce } from 'fleet/chunk-detail';
 import { ageMs, asyncStateOf, type AsyncStateQuery, compactRef, domainChunkLane, domainStatusTone, formatAbsolute, formatWhenParts, type LaneStatus, openWord, runnerBoardLabel, runnerBoardParts, shortCommitHash } from 'fleet/core';
 import { type KitAsyncStateValue, projectTint, toneColor, type Tone } from 'fleet/kit';
@@ -40,6 +40,11 @@ export interface DeliveryInputs {
   readonly runnerHosts: ReadonlyMap<string, string>;
   /** The clock the list is judged against — a coarse one, since only the bounce window reads it. */
   readonly now: number;
+}
+
+/** A row's hover text: its bounce's account, then why its work lines failed, or `null` for neither. */
+export function deliveryHoverTitle({ bounce, chunk }: Pick<DeliveryRow, 'bounce' | 'chunk'>): string | null {
+  return [bounce?.title, workLinesFailure(chunk.lines)].filter(Boolean).join('\n') || null;
 }
 
 /** A row's date: the time, with the day above it for an instant before today. */

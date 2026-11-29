@@ -158,6 +158,23 @@ describe('DeliveryPage', () => {
     expect(row(el, LANDED).querySelector('[data-testid="delivery-link"]')?.textContent).toContain('9f2c4e1');
   });
 
+  it("puts a failed line's message on the row's open control, after a bounce's account", async () => {
+    configure(hubRoutes(undefined, {
+      'GET /api/chunks': () => ({
+        chunks: CHUNKS.map((chunk) => ({ ...chunk, work_refs: [{ source: 'hub', ref: '1', label: 'hub#1', web_url: null }] })),
+        next_cursor: null,
+        board_done_policy: null,
+      }),
+      'GET /api/work-items': () => stubError(502, { detail: 'rate limited' }),
+    }));
+    const { el, harness } = await open();
+    await settle(harness.fixture);
+    const hover = (chunkId: string) => row(el, chunkId).querySelector('.row-open')?.getAttribute('title');
+
+    expect(hover(IN_LINE)).toBe('rate limited');
+    expect(hover(BOUNCED)).toBe(`failure\nchecks failed in lint\n${formatAbsolute(fixtureInstant(-600))}\nrate limited`);
+  });
+
   it.each(['{}', ''])('shows the recorded cause in the list and its dated hover without an envelope account: %s', async (envelope) => {
     configure(hubRoutes(undefined, {
       'GET /api/chunks': () => ({
