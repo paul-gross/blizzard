@@ -113,7 +113,12 @@ from blizzard.runner.host_file import (
     string_literal,
     with_runner_values,
 )
-from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY, host_key_provider, sealing_key_provider
+from blizzard.runner.host_keys import (
+    ENV_HOST_SECRET_KEY,
+    host_key_provider,
+    host_token_keys,
+    sealing_key_provider,
+)
 from blizzard.runner.host_layout import (
     HOST_CONFIG_FILENAME,
     HostLayout,
@@ -885,8 +890,8 @@ def build_hub_tokens(
 ) -> HubTokens | None:
     """The host's sealed runner tokens under its key, never minted: ``None`` when the host holds no key yet. A
     malformed key variable raises :class:`ConfigError`."""
-    keys = host_key_provider(environ, HostLayout(root), mint=False)
-    return None if keys is None else HubTokens(repository, secret_cipher(keys), clock)
+    keys = host_token_keys(environ, HostLayout(root), repository)
+    return None if keys.opening() is None else HubTokens(repository, keys, clock)
 
 
 def build_sealing_hub_tokens(engine: Engine, root: Path, *, environ: Mapping[str, str], clock: IClock) -> HubTokens:
@@ -898,8 +903,7 @@ def build_sealing_hub_tokens(engine: Engine, root: Path, *, environ: Mapping[str
 def _sealing_hub_tokens(
     repository: IWriteHubTokenRepository, root: Path, *, environ: Mapping[str, str], clock: IClock
 ) -> HubTokens:
-    keys = sealing_key_provider(environ, HostLayout(root), sealed_under=repository.key_ids())
-    return HubTokens(repository, secret_cipher(keys), clock)
+    return HubTokens(repository, host_token_keys(environ, HostLayout(root), repository), clock).ready_to_seal()
 
 
 def build_seeding_store(
@@ -922,8 +926,9 @@ def build_running_host_seeding_store(host: HostProcess, root: Path, *, environ: 
 def stored_hub_token(engine: Engine, root: Path, runner_id: str, *, environ: Mapping[str, str]) -> StoredToken:
     """``runner_id``'s stored-token outcome, read without minting the host's key: a row with no key to open it is
     unreadable. A malformed key variable raises :class:`ConfigError`."""
-    keys = host_key_provider(environ, HostLayout(root), mint=False)
-    return StoredToken.of(_hub_token_store(engine).sealed(runner_id), None if keys is None else secret_cipher(keys))
+    store = _hub_token_store(engine)
+    cipher = host_token_keys(environ, HostLayout(root), store).opening()
+    return StoredToken.of(store.sealed(runner_id), cipher)
 
 
 @dataclass(frozen=True)

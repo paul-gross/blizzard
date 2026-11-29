@@ -164,17 +164,36 @@ class IWriteHubTokenRepository(IReadHubTokenRepository, Protocol):
         ...
 
 
+class IHostTokenKeys(Protocol):
+    """The host's key as its sealed tokens use it, resolved once per direction: reading never mints one."""
+
+    def opening(self) -> ISecretCipher | None:
+        """The cipher a row opens under; ``None`` on a host that holds no key yet. Never mints."""
+        ...
+
+    def sealing(self) -> ISecretCipher:
+        """The cipher a seal is made under, minting the host's first generation when it holds none. Raises when the
+        key resolved is not the one the host's rows are sealed under."""
+        ...
+
+
 class HubTokens:
     """Seals, opens and replaces a runner's stored token."""
 
-    def __init__(self, repository: IWriteHubTokenRepository, cipher: ISecretCipher, clock: IClock) -> None:
+    def __init__(self, repository: IWriteHubTokenRepository, keys: IHostTokenKeys, clock: IClock) -> None:
         self._repository = repository
-        self._cipher = cipher
+        self._keys = keys
         self._clock = clock
+
+    def ready_to_seal(self) -> HubTokens:
+        """Itself, with the sealing key resolved now, so a refused key refuses here rather than at the first seal."""
+        self._keys.sealing()
+        return self
 
     def stored(self, runner_id: str) -> StoredToken:
         """The runner's stored-token outcome; never raises for a row that does not open."""
-        return StoredToken.of(self._repository.sealed(runner_id), self._cipher)
+        row = self._repository.sealed(runner_id)
+        return StoredToken.absent() if row is None else row.stored(self._keys.opening())
 
     def revision(self, runner_id: str) -> int | None:
         """The revision the runner's row is at, or ``None`` when it holds none — one primary-key read."""
@@ -183,11 +202,12 @@ class HubTokens:
 
     def seal_first(self, runner_id: str, token: str) -> SealedValue:
         """``token`` sealed as the runner's first row, for a writer that inserts it on its own transaction."""
-        return seal_token(self._cipher, runner_id, SecretValue.entered(token))
+        value = SecretValue.entered(token)
+        return seal_token(self._keys.sealing(), runner_id, value)
 
     def seal_if_absent(self, runner_id: str, token: SecretValue) -> bool:
         """Seal ``token`` as the runner's first row, unless it holds one; whether it was sealed."""
-        sealed = seal_token(self._cipher, runner_id, token)
+        sealed = seal_token(self._keys.sealing(), runner_id, token)
         return self._repository.seal_if_absent(runner_id, sealed, at=self._clock.now())
 
     def replace(self, runner_id: str, raw: str, *, verdict: ITokenVerdict | None) -> int:
@@ -195,9 +215,11 @@ class HubTokens:
         value, :class:`HubTokenRetired` when the runner's held ``verdict`` refuses it (:func:`refuse_retired`)."""
         token = SecretValue.entered(raw)
         refuse_retired(runner_id, verdict)
+        # Resolved outside the repository's transaction: a first key is minted on the filesystem.
+        cipher = self._keys.sealing()
 
         def seal(revision: int) -> SealedValue:
-            return seal_token(self._cipher, runner_id, token, revision=revision)
+            return seal_token(cipher, runner_id, token, revision=revision)
 
         return self._repository.replace(runner_id, seal, at=self._clock.now())
 
