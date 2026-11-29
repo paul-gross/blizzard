@@ -12,7 +12,6 @@ export {
   browserConnection,
   browserConnectionLabel,
   primaryReadState,
-  streamRefused,
 } from './lib/sse/browser-connection.domain';
 export { INVALIDATION_COALESCE_WINDOW_MS, LiveInvalidationSpine } from './lib/sse/live-invalidation-spine';
 export { HUB_EVENT_TYPES, hubEventStreamUrl } from './lib/sse/hub-events';

@@ -31,8 +31,7 @@ import { KitMenu } from '../../kit/kit-menu';
   styleUrl: './mobile-titlebar.css',
 })
 export class MobileTitlebar {
-  /** Whether the consumer's own live signal is currently connected — the hub's
-   * `HubLiveUpdates` stream state, the runner's hub-reachability read. */
+  /** Whether the live dot is lit, by whatever connection the consumer reports on. */
   readonly live = input.required<boolean>();
 
   /** The overflow menu's panel — the `<ng-template>` holding a

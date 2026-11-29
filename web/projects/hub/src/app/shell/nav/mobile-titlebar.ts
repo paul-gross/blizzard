@@ -19,7 +19,7 @@ import { injectTenantSwitch } from './tenant-switch';
  * counterpart to the desktop {@link BoardHeader}/{@link AppNav} pair.
  *
  * A thin wrapper around the shared {@link FleetMobileTitlebar}. This
- * layer only supplies the hub's own live signal (`HubLiveUpdates`) and the
+ * layer only passes the hub's {@link live} input through and declares the
  * shell menu's panel — the appearance switcher (a CDK-menu
  * submenu), declared here rather than projected
  * because a `CdkMenu` cannot see items across an `<ng-content>` boundary.
@@ -40,8 +40,7 @@ import { injectTenantSwitch } from './tenant-switch';
   styleUrl: './mobile-titlebar.css',
 })
 export class MobileTitlebar {
-  /** Whether the browser's connection verdict is `ok` — an open live stream and a successful health read (`app.ts`'s
-   * `streamLive`), the same verdict the desktop titlebar's "Hub" cell is labelled from. */
+  /** Whether the browser's connection to the hub is good: the live stream open and the health read succeeding. */
   readonly live = input.required<boolean>();
 
   /** The fleet's spend-today read the desktop header's TODAY cell shows (`app.ts`'s `spendToday`), `null` before it

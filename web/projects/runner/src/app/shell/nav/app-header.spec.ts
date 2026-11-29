@@ -96,6 +96,31 @@ describe('AppHeader', () => {
     expect(cellText(fixture)).toContain('offline');
   });
 
+  it('shows offline over a reconnecting stream while the host read has failed', async () => {
+    stub = stubRunnerClient(headerRoutes({ 'GET /api/host/runners': () => stubError(503, { detail: 'down' }) }));
+    const fixture = await render([fakeLiveUpdates('reconnecting')]);
+
+    expect(cellText(fixture)).toContain('offline');
+    expect(cellText(fixture)).not.toContain('reconnecting');
+  });
+
+  it('stays offline while a host read that never succeeded refetches', async () => {
+    let held = false;
+    stub = stubRunnerClient(
+      headerRoutes({
+        'GET /api/host/runners': () => (held ? new Promise<never>(() => undefined) : stubError(503, { detail: 'down' })),
+      }),
+    );
+    const fixture = await render([fakeLiveUpdates('open')]);
+    held = true;
+
+    void TestBed.inject(QueryClient).refetchQueries();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+
+    expect(cellText(fixture)).toContain('offline');
+  });
+
   it('returns to ok once a re-armed stream reopens', async () => {
     const status = signal<SseStatus>('closed');
     const authFailed = signal(true);

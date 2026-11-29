@@ -3,5 +3,6 @@ kind: fixed
 surfaces: [board]
 ---
 
-The board's and the runner panel's connection cell, and the board's phone live dot, no longer show a healthy connection
-while the server's own status read is failing. A refused live stream now reads `unauthorized`.
+The board's phone live dot no longer lights while the server's status read is failing. The connection cell on the board
+and the runner panel shows `offline`, not `reconnecting…`, once that read has failed, and shows `unauthorized` when the
+live stream is refused.

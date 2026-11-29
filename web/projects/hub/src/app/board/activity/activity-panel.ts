@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 
 import { injectRunnerHostNames } from 'fleet/core';
 import { type KitAsyncStateValue } from 'fleet/kit';
-import { streamRefused } from 'fleet/sse';
 import { ACTIVITY_LIMIT, injectHubActivityQuery } from './activity.query';
 import { ActivityFeedView, type ActivityRow } from './activity-view';
 import { activityPanelState, activityRows, backfillEvents, mergeActivityFeeds } from './activity-panel.model';
@@ -38,6 +37,6 @@ export class ActivityPanel {
 
   /** The panel's async state — {@link activityPanelState}. */
   protected readonly state = computed<KitAsyncStateValue>(() =>
-    activityPanelState(streamRefused(this.live.authFailed()), this.activityQuery, this.rows().length === 0),
+    activityPanelState(this.live.authFailed(), this.activityQuery, this.rows().length === 0),
   );
 }

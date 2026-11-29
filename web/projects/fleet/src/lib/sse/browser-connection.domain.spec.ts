@@ -6,7 +6,6 @@ import {
   browserConnectionLabel,
   type PrimaryReadState,
   primaryReadState,
-  streamRefused,
 } from './browser-connection.domain';
 import type { SseStatus } from './sse.service';
 
@@ -44,18 +43,19 @@ describe('browserConnection', () => {
   });
 });
 
-describe('streamRefused', () => {
-  it('follows the stream’s auth failure', () => {
-    expect(streamRefused(true)).toBe(true);
-    expect(streamRefused(false)).toBe(false);
-  });
-});
-
 describe('primaryReadState', () => {
   it('reads a failure first, then pending, then ok', () => {
-    expect(primaryReadState(false, true)).toBe('error');
-    expect(primaryReadState(true, false)).toBe('pending');
-    expect(primaryReadState(false, false)).toBe('ok');
+    expect(primaryReadState(false, true, 1)).toBe('error');
+    expect(primaryReadState(true, false, 0)).toBe('pending');
+    expect(primaryReadState(false, false, 0)).toBe('ok');
+  });
+
+  it('keeps a read that has only ever failed as error while it refetches', () => {
+    expect(primaryReadState(true, false, 1)).toBe('error');
+  });
+
+  it('reads a success after earlier failures as ok', () => {
+    expect(primaryReadState(false, false, 2)).toBe('ok');
   });
 });
 

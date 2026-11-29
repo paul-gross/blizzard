@@ -10,10 +10,11 @@ import { ViewportService } from 'fleet/viewport';
 import { provideAuthInterceptor } from '../core/auth/auth.interceptor';
 import { LAST_TENANT_KEY, TAB_TENANT_KEY, TenantContext } from '../core/auth/tenant-context';
 import { provideTenantInterceptor } from '../core/auth/tenant.interceptor';
-import { OPERATOR_ME_RESPONSE, chunkCountsView, flagsResponse, meResponse, meTenant, providerSummary, fleetSpendView, projectView, type RequestClientStub, settle, stubError, stubHubClient } from 'fleet/testing';
+import { OPERATOR_ME_RESPONSE, flagsResponse, meResponse, meTenant, providerSummary, type RequestClientStub, settle, stubError, stubHubClient } from 'fleet/testing';
 import { vi } from 'vitest';
 
 import { App } from './app';
+import { IDLE_BOARD } from './app.fixture';
 import { routes } from './app.routes';
 import { BoardPage } from '../board/board-page';
 import { startOfLocalDayIso, startOfPreviousLocalDayIso } from '../core/local-day';
@@ -36,27 +37,6 @@ class FakeEventSource {
   }
 }
 
-/** The reads the shell and its board make at rest, each answering its empty shape — the board, rail and explorer iterate
- * theirs, and `BoardHeader` calls `.toFixed` on the spend's `cost_usd`. */
-const IDLE_BOARD: Parameters<typeof stubHubClient>[0] = {
-  'GET /api/health': () => ({ status: 'ok', service: 'blizzard-hub', version: '0.0.0', overridden: [] }),
-  'GET /api/flags': () => ({ flags: {}, overridden: [] }),
-  'GET /api/projects': () => ({ projects: LENS_PROJECTS }),
-  'GET /api/chunk-counts': () =>
-    chunkCountsView({ not_ready: 0, ready: 0, running: 0, delivering: 0, needs_human: 0, done: 0, terminal: 0, total: 0 }),
-  'GET /api/chunks': () => ({ chunks: [], next_cursor: null, board_done_policy: null }),
-  'GET /api/queue': () => ({ entries: [], next_cursor: null }),
-  'GET /api/backlog': () => ({ entries: [], next_cursor: null }),
-  'GET /api/questions': () => [],
-  'GET /api/decisions': () => ({ decisions: [] }),
-  'GET /api/activity': () => ({ activity: [] }),
-  'GET /api/graphs': () => [],
-  'GET /api/runners': () => ({ runners: [] }),
-  'GET /api/hosts': () => ({ hosts: [] }),
-  'GET /api/spend': () =>
-    fleetSpendView({ cost_usd: 0, input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_create_tokens: 0 }),
-};
-
 /** Stubs `/api/me` and `/api/auth/providers` — the two reads the app root's session
  * gate (`authState`) depends on — plus the flags and every read the board makes at
  * rest ({@link IDLE_BOARD}).
@@ -74,15 +54,6 @@ function stubAuth(
     'GET /api/flags': () => flags,
   });
 }
-
-const LENS_PROJECTS = ['zeta', 'blizzard'].map((slug) =>
-  projectView({
-    project_id: `proj_${slug}`,
-    slug,
-    name: slug[0].toUpperCase() + slug.slice(1),
-    created_at: '2026-10-01T00:00:00Z',
-  }),
-);
 
 /** Same shape as {@link stubAuth}, but also captures each `/api/spend` request's
  * full URL (query string included) — this spec needs the raw `since`/`until` params to prove the

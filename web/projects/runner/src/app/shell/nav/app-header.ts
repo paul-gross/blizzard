@@ -65,17 +65,18 @@ export class AppHeader {
   /** The shell's one logout owner; the failure of the menu's `Log out` surfaces in this header's own alert. */
   protected readonly logout = inject(RunnerLogout);
 
-  /** The header's connection cell: the verdict on the browser's connection to this host — the live stream and the
-   * host's runner read — under the label the hub's header shares. First match wins: `unauthorized` while the stream
-   * stands refused (its bounded re-arm spent, which no read surfaces on its own); `offline` on a failed read or a
-   * closed stream; `reconnecting…` while the transport retries a drop; `connecting…` until the read settles and the
-   * stream opens; `ok` otherwise. */
+  /** The header's connection cell: the browser's connection to this host, judged from the live stream and the host's
+   * runner read. A refused stream shows here alone — no read surfaces it on its own. */
   protected readonly connection = computed<string>(() =>
     browserConnectionLabel(
       browserConnection(
         this.liveUpdates.status(),
         this.liveUpdates.authFailed(),
-        primaryReadState(this.runnersQuery.isPending(), this.runnersQuery.isError()),
+        primaryReadState(
+          this.runnersQuery.isPending(),
+          this.runnersQuery.isError(),
+          this.runnersQuery.errorUpdateCount(),
+        ),
       ),
     ),
   );

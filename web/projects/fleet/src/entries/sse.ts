@@ -1,13 +1,6 @@
 /* The `fleet/sse` entry point: the live-update transport and its event vocabulary. */
 
 export {
-  type BrowserConnection,
-  browserConnection,
-  browserConnectionLabel,
-  primaryReadState,
-  streamRefused,
-} from '../lib/sse/browser-connection.domain';
-export {
   type ActivityFact,
   HubChunkCauseKind,
   type HubChunkCause,

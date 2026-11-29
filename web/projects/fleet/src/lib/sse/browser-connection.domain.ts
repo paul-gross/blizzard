@@ -6,21 +6,17 @@ export type BrowserConnection = 'refused' | 'offline' | 'reconnecting' | 'connec
 /** The settled state of the app's primary read of its daemon. */
 export type PrimaryReadState = 'pending' | 'error' | 'ok';
 
-/** A read's {@link PrimaryReadState} from its pending and failed flags. */
-export function primaryReadState(isPending: boolean, isError: boolean): PrimaryReadState {
-  if (isError) return 'error';
+/** A read's {@link PrimaryReadState} from its pending and failed flags and the count of failures it has settled. A
+ * read that has only ever failed turns pending again on each refetch, and stays `error` through it. */
+export function primaryReadState(isPending: boolean, isError: boolean, errorCount: number): PrimaryReadState {
+  if (isError || (isPending && errorCount > 0)) return 'error';
   return isPending ? 'pending' : 'ok';
 }
 
-/** Whether the daemon refused the live stream (a `401`). */
-export function streamRefused(authFailed: boolean): boolean {
-  return authFailed;
-}
-
-/** The verdict, first match winning: a refusal; a failed primary read or a closed stream; a retrying stream; a
- * pending read or a stream not yet open; otherwise `ok`. A failed read outranks a retry, so a reconnect never hides it. */
+/** The one verdict every browser-connection indicator answers to. A failed read outranks a retrying stream, so a
+ * reconnect never hides it. */
 export function browserConnection(stream: SseStatus, authFailed: boolean, read: PrimaryReadState): BrowserConnection {
-  if (streamRefused(authFailed)) return 'refused';
+  if (authFailed) return 'refused';
   if (read === 'error' || stream === 'closed') return 'offline';
   if (stream === 'reconnecting') return 'reconnecting';
   if (read === 'pending' || stream === 'idle') return 'connecting';
@@ -35,7 +31,7 @@ const LABELS: Readonly<Record<BrowserConnection, string>> = {
   ok: 'ok',
 };
 
-/** The label both apps show for a verdict. */
+/** A verdict's label. */
 export function browserConnectionLabel(connection: BrowserConnection): string {
   return LABELS[connection];
 }

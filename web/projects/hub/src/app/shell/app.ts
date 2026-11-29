@@ -354,22 +354,22 @@ export class App {
 
   /** The one verdict on the browser's connection — the live stream and the health read — behind both the desktop
    * "Hub" cell and the mobile live dot. */
-  private readonly browserConnection = computed(() =>
+  private readonly connectionVerdict = computed(() =>
     browserConnection(
       this.live.status(),
       this.live.authFailed(),
-      primaryReadState(this.health.isPending(), this.health.isError()),
+      primaryReadState(this.health.isPending(), this.health.isError(), this.health.errorUpdateCount()),
     ),
   );
 
-  /** Header status: {@link browserConnection} as the "Hub" cell renders it. */
+  /** Header status: {@link connectionVerdict} as the "Hub" cell renders it. */
   protected readonly connection = computed(() =>
-    connectionLabel(this.browserConnection(), this.health.data()?.['status']),
+    connectionLabel(this.connectionVerdict(), this.health.data()?.['status']),
   );
 
   /** The live fleet chunk list; empty until the first read resolves. */
   protected readonly counts = computed(() => this.countsQuery.data() ?? null);
 
-  /** {@link MobileTitlebar}'s live dot: lit only while {@link browserConnection} is `ok`. */
-  protected readonly streamLive = computed(() => this.browserConnection() === 'ok');
+  /** {@link MobileTitlebar}'s live dot: lit only while {@link connectionVerdict} is `ok`. */
+  protected readonly streamLive = computed(() => this.connectionVerdict() === 'ok');
 }
