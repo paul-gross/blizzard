@@ -76,7 +76,7 @@ class WorkItem:
     comments: list[str] = field(default_factory=lambda: [])
     author: AuthorView | None = None
     stated_priority: str | None = None
-    #: When a binding that holds its reads got this item from its source; ``None`` for an item read by this call.
+    #: When the source answered, stamped by a binding that holds its reads; ``None`` from a binding that holds none.
     fetched_at: datetime | None = None
 
 
