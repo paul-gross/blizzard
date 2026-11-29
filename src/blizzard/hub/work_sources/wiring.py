@@ -1,11 +1,8 @@
-"""The work-source area's registrations: each tenant's work-source registry over its configured records, and the work
-ref label it renders, whose single owner this area is.
+"""The work-source area's registrations: each tenant's held work-item reads, its work-source registry over its
+configured records, and the work ref label it renders, whose single owner this area is.
 
-The registry builds each configured source's client through the tenant's built-object cache, gates its forge calls on
-the tenant's forge budgets, holds what they read in the tenant's held reads — kept outside the built-object cache, so
-a rebuild or a write through any generation of a client reaches them — and instruments each client through the process's
-tracing hook. Whether a close writes to
-the forge is read from the live config source on each use. The store-free graph declares them absent."""
+The held reads stand outside the built-object cache (:mod:`~blizzard.hub.work_sources.held_reads`). The store-free
+graph declares the registrations absent."""
 
 from __future__ import annotations
 

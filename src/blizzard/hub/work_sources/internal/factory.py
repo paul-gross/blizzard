@@ -101,8 +101,7 @@ class WorkSourceEntry:
     ) -> BuiltWorkSource:
         """Build the record's adapter on its forge's addresses, over a client authenticated by the authorization of
         the credential it acts with — :class:`WorkSourceAuthRefused` when the forge refuses the access that
-        authorization is built on. The adapter is handed out behind ``hold``, which drops what an earlier one of this
-        source's answered."""
+        authorization is built on. The adapter is handed out behind ``hold``."""
         forge = forges.get(record.fields.forge_id)
         if forge is None:
             raise WorkSourceError(f"work source {record.slug} names no forge")
@@ -141,7 +140,7 @@ class WorkSourceEntry:
     ) -> StoreWorkSourceRegistry:
         """Construct a store-backed registry; ``instrument_client`` applies to each
         configured source's client, ``budgets`` gates each one's forge calls, and ``refusals`` reads its forge kind's
-        credential refusals. Each configured source's reads go through ``hold``."""
+        credential refusals."""
         return StoreWorkSourceRegistry(
             records=records,
             objects=objects,

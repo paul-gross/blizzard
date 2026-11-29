@@ -47,8 +47,7 @@ def person_note(text: str | None) -> str | None:
 class WorkRef:
     """One wrapped work item.
     ``source`` names a configured work source; ``ref`` is that
-    source's own item token (a GitHub issue number). Contents are never persisted, and may be
-    held in memory for 5 minutes."""
+    source's own item token (a GitHub issue number). Contents are never persisted."""
 
     source: str
     ref: str

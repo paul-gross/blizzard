@@ -259,6 +259,7 @@ def test_one_tenants_held_entry_never_answers_another(hub: _Hub) -> None:
     my_hold = process.tenants.resolve(StoreScope(mine), HeldReads)
     their_hold = process.tenants.resolve(StoreScope(other), HeldReads)
 
+    assert my_hold is not their_hold
     assert my_hold.binding(ours, "src").fetch(_POINTER).title == "ours"
     assert their_hold.binding(theirs, "src").fetch(_POINTER).title == "theirs"
     assert theirs.reads == 1

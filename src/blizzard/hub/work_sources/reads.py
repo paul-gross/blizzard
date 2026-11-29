@@ -1,11 +1,8 @@
 """The pass-through read of work items — one path for one chunk's pointers or a whole batch's.
 
-Contents are never persisted. A configured source's binding holds each item it read successfully in memory for 5
-minutes (:mod:`~blizzard.hub.work_sources.held_reads`) and asks its source only for the rest; a failure is never held,
-and the built-in ``hub`` source is read every time. The calls a read makes are bounded by the sources, not the pointers
-— at most one batch read per source whose binding has one
-(:class:`~blizzard.hub.work_sources.source.IWorkSourceBatchReader`), else one ``fetch`` per pointer. A failure,
-unconfigured source or unresolvable pointer is that pointer's own :class:`ReadWorkItem` error, never the read's."""
+Contents are never persisted; a binding may answer from a successful read it holds in memory for up to 5 minutes
+(:mod:`~blizzard.hub.work_sources.held_reads`). Calls are bounded by the sources, not the pointers: one batch read per
+source that has one, else one ``fetch`` per pointer. A pointer's failure is its own :class:`ReadWorkItem` error."""
 
 from __future__ import annotations
 
@@ -49,8 +46,8 @@ def read_work_items(
     include_comments: bool,
 ) -> dict[str, list[ReadWorkItem]]:
     """Every chunk's pointers read, in each chunk's own order. ``live_holders`` is the caller's one read of which live
-    chunk holds each pointer, for the address of a source whose address depends on it. An item a binding holds is
-    answered as held, up to 5 minutes old."""
+    chunk holds each pointer, for the address of a source whose address depends on it. A binding's held item, up to
+    5 minutes old, is answered as held."""
     distinct = list(dict.fromkeys(ref for refs in chunk_refs.values() for ref in refs))
     by_source: dict[str, list[WorkRef]] = {}
     for ref in distinct:

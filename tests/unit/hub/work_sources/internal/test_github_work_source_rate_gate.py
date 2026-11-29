@@ -29,9 +29,9 @@ _POINTER = WorkRef(source="widget", ref="12")
 
 
 def _issue(request: httpx2.Request, headers: dict[str, str] | None = None) -> httpx2.Response:
-    if request.url.path.endswith("/comments"):
-        return httpx2.Response(200, json=[], headers=headers)
-    return httpx2.Response(200, json={"title": "t", "body": "b"}, headers=headers)
+    if request.url.path.endswith("/graphql"):
+        return httpx2.Response(200, json={"data": {"repository": {"i12": {"title": "t"}}}}, headers=headers)
+    return httpx2.Response(200, json=[], headers=headers)
 
 
 def _rate(remaining: int, *, limit: int = 100) -> dict[str, str]:
@@ -103,7 +103,7 @@ def test_a_call_goes_out_above_sweeping_s_threshold_and_teaches_the_budget() -> 
     world = _World(lambda request: _issue(request, _rate(41)))
     world.budgets.learn(_KEY, _reading(_rate(41)))
     world.source().fetch(_POINTER)
-    assert len(world.requests) == 2
+    assert len(world.requests) == 1
     assert [reading.remaining for reading in world.budgets.readings(_KEY)] == [41]
 
 
@@ -160,7 +160,7 @@ def test_a_source_with_no_secret_spends_the_forge_s_anonymous_budget() -> None:
     with pytest.raises(WorkSourceError):
         world.source(authority=None).fetch(_POINTER)
     world.source(authority="secret/gh").fetch(_POINTER)
-    assert len(world.requests) == 2
+    assert len(world.requests) == 1
 
 
 def _record(secret: str | None) -> ConfiguredWorkSource:

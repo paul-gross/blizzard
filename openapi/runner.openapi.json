@@ -9773,6 +9773,7 @@
             "title": "Error"
           },
           "fetched_at": {
+            "description": "When this entry was read from its source, which may be earlier than this response.",
             "title": "Fetched At",
             "type": "string"
           },
@@ -9874,7 +9875,7 @@
         "type": "string"
       },
       "WorkItemsView": {
-        "description": "A chunk's pass-through work items \u2014 one entry per pointer, order preserved.\n\nEmpty when the chunk holds no pointers; a grouped chunk carrying many pointers\nyields one entry per pointer, each fetched fresh and never stored.",
+        "description": "A chunk's pass-through work items \u2014 one entry per pointer, order preserved.\n\nEmpty when the chunk holds no pointers; a grouped chunk carrying many pointers\nyields one entry per pointer. Contents are never persisted.",
         "properties": {
           "items": {
             "default": [],

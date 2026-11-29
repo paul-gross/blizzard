@@ -2,8 +2,7 @@
 
 Controllers stay read-only over the store (``bzh:controller-read-only``); list/detail
 reads derive status and current node from facts (``bzh:facts-not-status``), never a
-stored column. The work-item read is a pass-through whose contents are never persisted; they may be held in memory
-for 5 minutes.
+stored column. The work-item read is a pass-through whose contents are never persisted.
 """
 
 from __future__ import annotations

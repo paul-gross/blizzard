@@ -41,9 +41,7 @@ def _refusing(status: int, refused: Callable[[httpx2.Request], bool]) -> Callabl
                 headers={"X-GitHub-Request-Id": "AB12:34", "X-Accepted-GitHub-Permissions": "issues=write"},
             )
         if request.method == "POST" and request.url.path.endswith("/graphql"):
-            return httpx2.Response(200, json={"data": {"repository": {}}})
-        if request.method == "GET" and request.url.path.endswith("/comments"):
-            return httpx2.Response(200, json=[])
+            return httpx2.Response(200, json={"data": {"repository": {"i12": {"title": "t", "body": "b"}}}})
         if request.method == "GET" and request.url.path.endswith("/issues"):
             return httpx2.Response(200, json=[])
         return httpx2.Response(201 if request.method == "POST" else 200, json={"title": "t", "body": "b"})
@@ -66,14 +64,6 @@ def _source(answer: Callable[[httpx2.Request], httpx2.Response]) -> GitHubWorkSo
     )
 
 
-def _issue_get(request: httpx2.Request) -> bool:
-    return request.method == "GET" and request.url.path == "/repos/acme/widget/issues/12"
-
-
-def _comments_get(request: httpx2.Request) -> bool:
-    return request.method == "GET" and request.url.path.endswith("/comments")
-
-
 def _graphql(request: httpx2.Request) -> bool:
     return request.url.path.endswith("/graphql")
 
@@ -88,13 +78,6 @@ def _assert_sanitized(diagnostic: ForgeDiagnostic, status: int, operation: str, 
     assert diagnostic.message.startswith("Bad credentials")
 
 
-_READS = [
-    ("fetch", _issue_get, "GET /repos/{owner}/{repo}/issues/{number}"),
-    ("fetch", _comments_get, "GET /repos/{owner}/{repo}/issues/{number}/comments"),
-    ("fetch_many", _graphql, "POST /graphql"),
-]
-
-
 def _read(source: GitHubWorkSource, operation: str) -> None:
     if operation == "fetch":
         source.fetch(_POINTER)
@@ -105,17 +88,15 @@ def _read(source: GitHubWorkSource, operation: str) -> None:
 
 
 @pytest.mark.parametrize("status", [401, 403])
-@pytest.mark.parametrize(("operation", "refused", "endpoint"), _READS)
-def test_a_refused_read_raises_its_refusal_with_its_sentence_and_remedy(
-    status: int, operation: str, refused: Callable[[httpx2.Request], bool], endpoint: str
-) -> None:
+@pytest.mark.parametrize("operation", ["fetch", "fetch_many"])
+def test_a_refused_read_raises_its_refusal_with_its_sentence_and_remedy(status: int, operation: str) -> None:
     with pytest.raises(WorkSourceAuthRefused) as raised:
-        _read(_source(_refusing(status, refused)), operation)
+        _read(_source(_refusing(status, _graphql)), operation)
 
     refusal, remedy = _REFUSALS[status]
     assert raised.value.refusal is refusal
     assert raised.value.retry_after is None
-    _assert_sanitized(raised.value.diagnostic, status, operation, endpoint)
+    _assert_sanitized(raised.value.diagnostic, status, "fetch_many", "POST /graphql")
     assert remedy in str(raised.value)
     assert _TOKEN not in str(raised.value)
 

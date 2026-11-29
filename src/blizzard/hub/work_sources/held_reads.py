@@ -27,7 +27,8 @@ HELD_FOR = timedelta(minutes=5)
 
 
 class IHoldableWorkSource(IWorkSource, IWorkSourceBatchReader, IWorkAnnotator, IWorkCloser, Protocol):
-    """A configured source's adapter: every capability the registry hands its binding out as."""
+    """A configured source's adapter: every capability the registry hands its binding out as. The batch read is
+    required here, since every miss is filled through it so one entry carries one shape."""
 
 
 #: Holds one in-flight read's answers.

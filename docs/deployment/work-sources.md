@@ -290,8 +290,10 @@ carries the `error` and the time the budget lifts, as the single-chunk read's do
 
 ### How long an item is held
 
-The hub holds each GitHub item it read successfully for 5 minutes, in memory, and asks the source at most once per item
-in that time. A read with comments is held apart from one without, and also answers a later read without them.
+The hub holds each GitHub item it read successfully for 5 minutes, in memory, and answers a repeat read from it without
+asking the source. A read with comments is held apart from one without, and also answers a later read without them, so
+the first read with comments after one without asks again. So do reads that arrive together before the first is
+answered, and the first read after one of the hub's own writes.
 
 - An edit made on the forge shows within 5 minutes. An entry's `fetched_at` says when the item was read.
 - The hub's own label and close writes show on the next read.
