@@ -47,15 +47,6 @@
 .sp-unswept {
   color: var(--label);
 }
-.sp-edit {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.edit-field {
-  flex: 1;
-  min-width: 0;
-}
 .sp-routines {
   padding: 0 12px 10px;
 }

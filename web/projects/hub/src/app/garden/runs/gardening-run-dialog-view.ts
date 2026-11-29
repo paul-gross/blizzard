@@ -6,8 +6,8 @@ import { FleetWhen, type Urgency } from 'fleet/core';
 import {
   KitAsyncState,
   KitButton,
-  KitErrorLine,
   KitField,
+  KitForm,
   KitOption,
   KitOptionGroup,
   KitTextInput,
@@ -29,7 +29,7 @@ import { GardeningRunScopeField } from './gardening-run-scope-field';
  * `form()`/`state()`/`submitting()`/`confirmedRun()` (`bzh:frontend-container-presentational`).
  *
  * Renders the field tree it is handed; a hub refusal arrives as errors on that tree — on a field, or on the root, which
- * the footer shows.
+ * KitForm's form line shows.
  */
 @Component({
   selector: 'app-gardening-run-dialog-view',
@@ -41,8 +41,8 @@ import { GardeningRunScopeField } from './gardening-run-scope-field';
     KitAsyncState,
     KitButton,
     KitDialog,
-    KitErrorLine,
     KitField,
+    KitForm,
     KitOption,
     KitOptionGroup,
     KitSelect,
@@ -93,13 +93,6 @@ export class GardeningRunDialogView {
   });
 
   protected readonly canSubmit = computed(() => !this.submitting() && this.state() === 'ready');
-
-  /** What the hub refused the run with that no field owns. */
-  protected readonly formErrors = computed(() =>
-    this.form()()
-      .errors()
-      .map((error) => error.message || 'Run failed.'),
-  );
 
   protected onSaveClick(): void {
     if (this.canSubmit()) this.save.emit();

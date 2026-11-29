@@ -36,3 +36,14 @@ export const WithFormLineErrorPhoneSm: Story = {
   ...WithFormLineError,
   globals: { viewport: { value: 'phone-sm', isRotated: false } },
 };
+export const WithSecondaryAction: Story = host(
+  'slug="ok-slug" hours="4" secondaryAction="Inherit the repository default"',
+);
+export const WithSecondaryActionPhone: Story = {
+  ...WithSecondaryAction,
+  globals: { viewport: { value: 'phone', isRotated: false } },
+};
+export const WithSecondaryActionPhoneSm: Story = {
+  ...WithSecondaryAction,
+  globals: { viewport: { value: 'phone-sm', isRotated: false } },
+};

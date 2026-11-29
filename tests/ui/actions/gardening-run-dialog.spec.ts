@@ -80,7 +80,7 @@ test('test_gardening_run_dialog_browser', async ({ api, page, wideViewport }, te
 
   // Switching to the related, linked scope and submitting.
   await page.getByTestId(`run-scope-option-${relatedSlug}`).click();
-  const submit = page.getByTestId('run-dialog-submit');
+  const submit = page.getByTestId('run-dialog-save');
   await expect(submit).toBeEnabled();
   await submit.click();
 

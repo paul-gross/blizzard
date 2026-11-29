@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, type TemplateRef, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, type TemplateRef, input, output, signal } from '@angular/core';
 import { type FieldTree, FormField } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 
@@ -12,6 +12,7 @@ import {
   KitFactList,
   KitErrorLine,
   KitField,
+  KitForm,
   KitSectionHead,
   KitTextInput,
 } from 'fleet/kit';
@@ -69,7 +70,7 @@ export interface ScopePanelVm {
 @Component({
   selector: 'app-scope-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FleetWhen, FormField, KitAsyncState, KitBadge, KitButton, KitConfirmDialog, KitErrorLine, KitField, KitFactList, KitSectionHead, KitTextInput, AppLink, RouterLink],
+  imports: [FleetWhen, FormField, KitAsyncState, KitBadge, KitButton, KitConfirmDialog, KitErrorLine, KitField, KitForm, KitFactList, KitSectionHead, KitTextInput, AppLink, RouterLink],
   templateUrl: './scope-panel.html',
   styleUrl: './scope-panel.css',
 })
@@ -125,13 +126,6 @@ export class FleetScopePanel {
     ];
   }
 
-  /** What the hub refused the edit with that no field owns. */
-  protected readonly formErrors = computed(() =>
-    this.descriptionForm()()
-      .errors()
-      .map((error) => error.message || 'Set description failed.'),
-  );
-
   protected readonly pendingConfirm = signal<{
     readonly heading: string;
     readonly message: string;
@@ -139,6 +133,11 @@ export class FleetScopePanel {
     readonly variant: 'primary' | 'danger';
     readonly run: () => void;
   } | null>(null);
+
+  /** Emits the save unless one is already in flight. */
+  protected onSaveDescription(): void {
+    if (!this.editPending()) this.saveDescription.emit();
+  }
 
   /** Open a confirmation, and emit `retire` once the operator confirms. */
   protected onRetire(): void {

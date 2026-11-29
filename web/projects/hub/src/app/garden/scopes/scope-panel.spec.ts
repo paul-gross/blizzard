@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { form, submit } from '@angular/forms/signals';
+import { form, submit, validate } from '@angular/forms/signals';
 import { provideRouter } from '@angular/router';
 
 import { FleetScopePanel, type ScopePanelVm } from './scope-panel';
@@ -137,7 +137,7 @@ describe('FleetScopePanel', () => {
     expect(input.value).toBe(VM.description);
     input.value = 'updated description';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-submit"]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-save"]')?.click();
 
     expect(draft().description).toBe('updated description');
     expect(saves).toBe(1);
@@ -171,7 +171,48 @@ describe('FleetScopePanel', () => {
     await submit(descriptionForm, async () => [{ kind: 'hub', fieldTree: descriptionForm, message: 'Set description failed.' }]);
     await fixture.whenStable();
 
-    expect(el.querySelector('[data-testid="gardening-scope-panel-edit-error"]')?.textContent).toContain('Set description failed.');
+    expect(el.querySelector('[data-testid="gardening-scope-panel-description-line"]')?.textContent).toContain('Set description failed.');
+  });
+
+  it('edits inside the description fact row, with no dialog, on a form whose Save reads "Set"', async () => {
+    const fixture = await mount({ canEdit: true, editing: true });
+    const el = fixture.nativeElement as HTMLElement;
+    const row = el.querySelector('[data-testid="gardening-scope-panel-description"]')!;
+
+    expect(row.querySelector('fleet-kit-form [data-testid="gardening-scope-panel-description-input"]')).not.toBeNull();
+    expect(row.querySelector('[data-testid="gardening-scope-panel-description-save"]')?.textContent?.trim()).toBe('Set');
+    expect(row.querySelector('[data-testid="gardening-scope-panel-description-cancel"]')).not.toBeNull();
+    expect(el.querySelector('fleet-kit-dialog')).toBeNull();
+  });
+
+  it('holds Set and Cancel off while the description is submitting', async () => {
+    const fixture = await mount({ canEdit: true, editing: true });
+    const el = fixture.nativeElement as HTMLElement;
+
+    void submit(descriptionForm, () => new Promise<undefined>(() => undefined));
+    fixture.detectChanges();
+
+    for (const verb of ['save', 'cancel']) {
+      expect(el.querySelector<HTMLButtonElement>(`[data-testid="gardening-scope-panel-description-${verb}"]`)?.disabled).toBe(true);
+    }
+  });
+
+  it('keeps a root error off the form line until the form is touched', async () => {
+    const fixture = await mount({ canEdit: true, editing: true });
+    const el = fixture.nativeElement as HTMLElement;
+    const tree = TestBed.runInInjectionContext(() =>
+      form(signal({ description: 'd' }), (p) => {
+        validate(p, () => ({ kind: 'root', message: 'Root rule failed' }));
+      }),
+    );
+    fixture.componentRef.setInput('descriptionForm', tree);
+    await fixture.whenStable();
+    const line = () => el.querySelector('[data-testid="gardening-scope-panel-description-line"]');
+
+    expect(line()).toBeNull();
+    tree().markAsTouched();
+    await fixture.whenStable();
+    expect(line()?.textContent).toContain('Root rule failed');
   });
 
   it('disables Set while the edit mutation is pending, re-enabling once it settles', async () => {
@@ -179,14 +220,14 @@ describe('FleetScopePanel', () => {
     const el = fixture.nativeElement as HTMLElement;
     await openEditor(fixture);
 
-    expect(el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-submit"]')?.disabled).toBe(
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-save"]')?.disabled).toBe(
       true,
     );
 
     fixture.componentRef.setInput('editPending', false);
     await fixture.whenStable();
 
-    expect(el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-submit"]')?.disabled).toBe(
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-save"]')?.disabled).toBe(
       false,
     );
   });

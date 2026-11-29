@@ -17,4 +17,7 @@
       <fleet-kit-number-input [formField]="f.hours" unit="hours" />
     </fleet-kit-or-default>
   </fleet-kit-field>
+  @if (secondaryAction(); as label) {
+    <fleet-kit-button fleetKitFormActions>{{ label }}</fleet-kit-button>
+  }
 </fleet-kit-form>

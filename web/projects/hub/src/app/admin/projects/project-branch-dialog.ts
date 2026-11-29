@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { type FieldTree, FormField } from '@angular/forms/signals';
-import { KitButton, KitErrorLine, KitField, KitTextInput } from 'fleet/kit';
+import { KitButton, KitField, KitForm, KitTextInput } from 'fleet/kit';
 import { KitDialog } from 'fleet/kit/dialog';
 
 import type { LinkBranchVm } from './projects.model';
@@ -9,7 +9,7 @@ import type { LinkBranchVm } from './projects.model';
 @Component({
   selector: 'app-project-branch-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormField, KitButton, KitDialog, KitErrorLine, KitField, KitTextInput],
+  imports: [FormField, KitButton, KitDialog, KitField, KitForm, KitTextInput],
   templateUrl: './project-branch-dialog.html',
   styleUrl: './project-branch-dialog.css',
 })
@@ -26,18 +26,14 @@ export class ProjectBranchDialog {
   readonly inherit = output<void>();
 
   protected readonly submitting = computed(() => this.form()().submitting());
-  protected readonly messages = computed(() => {
-    const state = this.form()();
-    return state.touched() ? state.errors().map((error) => error.message || (error.kind === 'required' ? 'Required' : 'Invalid')) : [];
-  });
-  protected readonly canSave = computed(() => {
+  protected readonly saveDisabled = computed(() => {
     const value = this.branchField()().value();
-    return !this.submitting() && value !== '' && value !== this.branch().override;
+    return value === '' || value === this.branch().override;
   });
   protected readonly canInherit = computed(() => !this.submitting() && this.branch().override !== null);
 
   protected onSave(): void {
-    if (this.canSave()) this.submitted.emit();
+    if (!this.submitting() && !this.saveDisabled()) this.submitted.emit();
   }
 
   protected onInherit(): void {

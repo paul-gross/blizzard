@@ -369,6 +369,23 @@ describe('ProjectDetail', () => {
     expect(document.querySelector('[data-testid="admin-projects-color-error"]')?.textContent).toContain('#rrggbb');
   });
 
+  it('shows only the first field message of a color refusal that names two fields', async () => {
+    const refusal = stubError(422, {
+      detail: [
+        { loc: ['body', 'name'], msg: 'first refused field', type: 'value_error' },
+        { loc: ['body', 'slug'], msg: 'second refused field', type: 'value_error' },
+      ],
+    });
+    const { harness, el } = await open('/admin/projects/proj_b', [], { 'PATCH /api/projects/{project}': () => refusal });
+    el.querySelector<HTMLElement>('[data-testid="admin-projects-color-open"]')!.click();
+    await settle(harness.fixture);
+    document.querySelector<HTMLElement>('[data-testid="project-color-pink"]')!.click();
+    await settle(harness.fixture);
+    const line = document.querySelector('[data-testid="admin-projects-color-error"]')?.textContent;
+    expect(line).toContain('first refused field');
+    expect(line).not.toContain('second refused field');
+  });
+
   it('links a source the project does not link yet, and unlinks one at its revision', async () => {
     const { harness, el } = await open('/admin/projects/proj_b');
     await click(harness, el, 'admin-projects-tab-sources');
@@ -377,7 +394,7 @@ describe('ProjectDetail', () => {
     const dialog = document.querySelector('[data-testid="admin-projects-link-source-dialog"]')!;
     expect(dialog.textContent).toContain('gh — github · acme/blizzard');
     expect(dialog.textContent).not.toContain('Narrow');
-    document.querySelector<HTMLElement>('[data-testid="admin-projects-link-source-submit"]')!.click();
+    document.querySelector<HTMLElement>('[data-testid="admin-projects-link-source-save"]')!.click();
     await settle(harness.fixture);
     expect(stub.forRoute('/api/projects/proj_b/source-links/wsrc_g', 'PUT')).toHaveLength(1);
     expect(document.querySelector('[data-testid="admin-projects-link-source-dialog"]')).toBeNull();
@@ -398,7 +415,7 @@ describe('ProjectDetail', () => {
     await click(harness, el, 'admin-projects-tab-sources');
     await click(harness, el, 'admin-projects-sources-link');
     expect(document.querySelector('[data-testid="admin-projects-link-source-none"]')).not.toBeNull();
-    const button = document.querySelector<HTMLButtonElement>('[data-testid="admin-projects-link-source-submit"]')!;
+    const button = document.querySelector<HTMLButtonElement>('[data-testid="admin-projects-link-source-save"]')!;
     expect(button.disabled).toBe(true);
     button.click();
     await settle(harness.fixture);
@@ -416,7 +433,7 @@ describe('ProjectDetail', () => {
     await pump(harness.fixture);
     release(SOURCES);
     await settle(harness.fixture);
-    document.querySelector<HTMLElement>('[data-testid="admin-projects-link-source-submit"]')!.click();
+    document.querySelector<HTMLElement>('[data-testid="admin-projects-link-source-save"]')!.click();
     await settle(harness.fixture);
     expect(stub.forRoute('/api/projects/proj_b/source-links/wsrc_g', 'PUT')).toHaveLength(1);
   });
@@ -442,9 +459,9 @@ describe('ProjectDetail', () => {
     });
     await click(harness, el, 'admin-projects-tab-sources');
     await click(harness, el, 'admin-projects-sources-link');
-    document.querySelector<HTMLElement>('[data-testid="admin-projects-link-source-submit"]')!.click();
+    document.querySelector<HTMLElement>('[data-testid="admin-projects-link-source-save"]')!.click();
     await pump(harness.fixture);
-    expect(document.querySelector<HTMLButtonElement>('[data-testid="admin-projects-link-source-submit"]')!.disabled).toBe(true);
+    expect(document.querySelector<HTMLButtonElement>('[data-testid="admin-projects-link-source-save"]')!.disabled).toBe(true);
     await router.navigateByUrl('/admin/projects/proj_other');
     await pump(harness.fixture);
     if (returnToOriginal) {
@@ -455,7 +472,7 @@ describe('ProjectDetail', () => {
     await pump(harness.fixture);
     el.querySelector<HTMLElement>('[data-testid="admin-projects-sources-link"]')!.click();
     await pump(harness.fixture);
-    expect(document.querySelector<HTMLButtonElement>('[data-testid="admin-projects-link-source-submit"]')!.disabled).toBe(false);
+    expect(document.querySelector<HTMLButtonElement>('[data-testid="admin-projects-link-source-save"]')!.disabled).toBe(false);
     const cancel = document.querySelector<HTMLButtonElement>('[data-testid="admin-projects-link-source-cancel"]')!;
     expect(cancel.disabled).toBe(false);
     cancel.click();
@@ -481,7 +498,7 @@ describe('ProjectDetail', () => {
     });
     await click(harness, el, 'admin-projects-tab-sources');
     await click(harness, el, 'admin-projects-sources-link');
-    document.querySelector<HTMLElement>('[data-testid="admin-projects-link-source-submit"]')!.click();
+    document.querySelector<HTMLElement>('[data-testid="admin-projects-link-source-save"]')!.click();
     await pump(harness.fixture);
     await router.navigateByUrl('/admin/projects/proj_other');
     await pump(harness.fixture);
@@ -493,7 +510,7 @@ describe('ProjectDetail', () => {
     await pump(harness.fixture);
     el.querySelector<HTMLElement>('[data-testid="admin-projects-sources-link"]')!.click();
     await pump(harness.fixture);
-    expect(document.querySelector<HTMLButtonElement>('[data-testid="admin-projects-link-source-submit"]')!.disabled).toBe(false);
+    expect(document.querySelector<HTMLButtonElement>('[data-testid="admin-projects-link-source-save"]')!.disabled).toBe(false);
     expect(document.querySelector<HTMLButtonElement>('[data-testid="admin-projects-link-source-cancel"]')!.disabled).toBe(false);
     const active = document.activeElement;
     release(stubError(409, { detail: 'old link failed' }));
@@ -612,7 +629,7 @@ describe('ProjectDetail', () => {
       expect(document.querySelector('[data-testid="admin-projects-branch-inherit"]')).toBeNull();
       type('rust-rewrite');
       await settle(harness.fixture);
-      document.querySelector<HTMLElement>('[data-testid="admin-projects-branch-submit"]')!.click();
+      document.querySelector<HTMLElement>('[data-testid="admin-projects-branch-save"]')!.click();
       await settle(harness.fixture);
 
       const patch = stub.forRoute('/api/projects/proj_b/repository-links/repo_c', 'PATCH');
@@ -629,7 +646,7 @@ describe('ProjectDetail', () => {
       await openBranchDialog(harness, el);
       type('rust-rewrite');
       await settle(harness.fixture);
-      document.querySelector<HTMLElement>('[data-testid="admin-projects-branch-submit"]')!.click();
+      document.querySelector<HTMLElement>('[data-testid="admin-projects-branch-save"]')!.click();
       await settle(harness.fixture);
 
       await click(harness, el, 'admin-projects-repositories-edit-branch-core');
@@ -657,7 +674,7 @@ describe('ProjectDetail', () => {
       await openBranchDialog(harness, el);
       type('valid-branch');
       await settle(harness.fixture);
-      document.querySelector<HTMLElement>('[data-testid="admin-projects-branch-submit"]')!.click();
+      document.querySelector<HTMLElement>('[data-testid="admin-projects-branch-save"]')!.click();
       await settle(harness.fixture);
       expect(document.querySelector('[data-testid="admin-projects-branch-dialog"]')?.textContent).toContain('not a valid git branch name');
       expect(document.activeElement).toBe(document.querySelector('[data-testid="admin-projects-branch-input"]'));
@@ -676,7 +693,7 @@ describe('ProjectDetail', () => {
       await openBranchDialog(harness, el);
       type('valid-branch');
       await settle(harness.fixture);
-      document.querySelector<HTMLElement>('[data-testid="admin-projects-branch-submit"]')!.click();
+      document.querySelector<HTMLElement>('[data-testid="admin-projects-branch-save"]')!.click();
       await settle(harness.fixture);
       expect(document.querySelector('[data-testid="admin-projects-branch-dialog"]')?.textContent).toContain('refused');
       document.querySelector<HTMLElement>('[data-testid="admin-projects-branch-inherit"]')!.click();
@@ -691,7 +708,7 @@ describe('ProjectDetail', () => {
       await openBranchDialog(harness, el);
       type('bad..name');
       await settle(harness.fixture);
-      document.querySelector<HTMLElement>('[data-testid="admin-projects-branch-submit"]')!.click();
+      document.querySelector<HTMLElement>('[data-testid="admin-projects-branch-save"]')!.click();
       await settle(harness.fixture);
       expect(stub.forRoute('/api/projects/proj_b/repository-links/repo_c', 'PATCH')).toHaveLength(0);
       expect(document.activeElement).toBe(document.querySelector('[data-testid="admin-projects-branch-input"]'));
@@ -707,7 +724,7 @@ describe('ProjectDetail', () => {
       const { hubProjectLinksKey } = await import('../../core/query-keys');
       TestBed.inject(QueryClient).setQueryData(hubProjectLinksKey('proj_b', 'repository'), [{ ...CORE_LINK, revision: 9 }]);
       await settle(harness.fixture);
-      document.querySelector<HTMLElement>('[data-testid="admin-projects-branch-submit"]')!.click();
+      document.querySelector<HTMLElement>('[data-testid="admin-projects-branch-save"]')!.click();
       await settle(harness.fixture);
       const patch = stub.forRoute('/api/projects/proj_b/repository-links/repo_c', 'PATCH');
       expect(patch[0].headers['if-match']).toBe('2');
@@ -728,7 +745,7 @@ describe('ProjectDetail', () => {
       await settle(harness.fixture);
       expect(document.querySelector('[data-testid="admin-projects-branch-dialog"]')?.textContent).toContain('core in Blizzard');
       expect(document.querySelector<HTMLInputElement>('[data-testid="admin-projects-branch-input"]')!.value).toBe('my-branch');
-      document.querySelector<HTMLElement>('[data-testid="admin-projects-branch-submit"]')!.click();
+      document.querySelector<HTMLElement>('[data-testid="admin-projects-branch-save"]')!.click();
       await settle(harness.fixture);
       const patch = stub.forRoute('/api/projects/proj_b/repository-links/repo_c', 'PATCH');
       expect(patch).toHaveLength(1);

@@ -20,15 +20,15 @@ describe('HostRecordsPanel', () => {
   let stub: RequestClientStub;
   afterEach(() => stub?.restore());
 
-  async function render(options: { superuser?: boolean; patch?: () => unknown } = {}) {
+  async function render(options: { superuser?: boolean; patch?: () => unknown; retire?: () => unknown; enable?: () => unknown } = {}) {
     stub = stubRunnerClient({
       'GET /api/host/workspaces': () => ({ items: [WEB, OLD] }),
       'GET /api/host/settings/changes': () =>
         hostSettingsChangesPage({ changes: [hostSettingsChangeView({ record_kind: 'workspace', record_key: 'web', op: 'create' })] }),
       'POST /api/host/workspaces': () => WEB,
       'PATCH /api/host/workspaces/{workspace_id}': (options.patch ?? (() => WEB)) as never,
-      'POST /api/host/workspaces/{workspace_id}/retire': () => ({ ...WEB, state: 'retired' as const }),
-      'POST /api/host/workspaces/{workspace_id}/enable': () => OLD,
+      'POST /api/host/workspaces/{workspace_id}/retire': (options.retire ?? (() => ({ ...WEB, state: 'retired' as const }))) as never,
+      'POST /api/host/workspaces/{workspace_id}/enable': (options.enable ?? (() => OLD)) as never,
     });
     TestBed.configureTestingModule({
       providers: [
@@ -118,6 +118,40 @@ describe('HostRecordsPanel', () => {
     await click('records-workspace-old-enable');
 
     expect(stub.forRoute('/api/host/workspaces/old/enable', 'POST')).toHaveLength(1);
+  });
+
+  const refusal = (errors: { key: string; message: string }[]) => () =>
+    stubError(409, {
+      type: 'urn:blizzard:problem:record-refused',
+      title: 'refused',
+      status: 409,
+      detail: 'refused',
+      code: 'record_in_use',
+      key: null,
+      current: null,
+      errors,
+      record_kind: 'workspace',
+      record_key: 'web',
+    });
+
+  const ROOT_HELD = [{ key: 'root', message: 'the root is held' }];
+  const WORKER_HELD = [{ key: 'other', message: 'held by a worker' }];
+
+  it.each([
+    { verb: 'retire', key: 'web', errors: ROOT_HELD, line: 'the root is held' },
+    { verb: 'retire', key: 'web', errors: WORKER_HELD, line: 'other: held by a worker' },
+    { verb: 'retire', key: 'web', errors: [], line: 'Retire failed.' },
+    { verb: 'enable', key: 'old', errors: ROOT_HELD, line: 'the root is held' },
+    { verb: 'enable', key: 'old', errors: WORKER_HELD, line: 'other: held by a worker' },
+    { verb: 'enable', key: 'old', errors: [], line: 'Enable failed.' },
+  ])('answers a refused $verb on the detail line with "$line"', async ({ verb, key, errors, line }) => {
+    const { q, click } = await render({ [verb]: refusal(errors) });
+
+    await click(`records-workspace-${key}-open`);
+    await click(`records-workspace-${key}-${verb}`);
+    if (verb === 'retire') await click(`records-workspace-${key}-retiring-confirm`);
+
+    expect(q(`records-workspace-${key}-error`)?.textContent).toContain(line);
   });
 
   it('creates a workspace from its form', async () => {

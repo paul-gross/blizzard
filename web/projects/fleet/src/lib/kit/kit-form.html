@@ -13,6 +13,7 @@
       [testid]="testid() + '-save'"
       >{{ saveLabel() }}</fleet-kit-button
     >
+    <ng-content select="[fleetKitFormActions]" />
     <fleet-kit-button
       type="button"
       [disabled]="submitting()"

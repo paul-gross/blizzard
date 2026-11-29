@@ -3,7 +3,7 @@ import { form } from '@angular/forms/signals';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { errorMessage, injectPendingMutationVariables, isPendingFor, restingAsyncState } from 'fleet/core';
-import { type EditBaseline, submitForm } from 'fleet/forms';
+import { type EditBaseline, refusalLine, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { map } from 'rxjs';
 
@@ -27,7 +27,6 @@ import {
   cadencePanelVm,
   type ChoreSession,
   choreFormVm,
-  removalRefusal,
   whileEditing,
 } from './gardening-cadence-detail.model';
 
@@ -176,7 +175,7 @@ export class GardeningCadenceDetail {
     if (removal === null) return;
     this.removal.set(null);
     const outcome = await this.choreService.remove(removal.baseline, removal.key);
-    if (!outcome.ok) this.actionError.set(removalRefusal(outcome, 'Remove chore failed.'));
+    if (!outcome.ok) this.actionError.set(refusalLine(outcome, 'Remove chore failed.'));
   }
 
   protected onCancelRemoveChore(): void {

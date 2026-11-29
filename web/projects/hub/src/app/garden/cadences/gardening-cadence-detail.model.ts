@@ -1,6 +1,6 @@
 import { asyncState, type AsyncStateQuery, formatAbsolute } from 'fleet/core';
 
-import { type Cadence, type CadenceAttention, type CadenceErrand, type Chore, type ChoreDraft } from '../core/cadence.domain';
+import { type Cadence, type CadenceAttention, type CadenceErrand, type Chore } from '../core/cadence.domain';
 import { vocabularyText } from '../core/vocabulary.domain';
 import type { ChoresBaseline } from './chore.service';
 import type { CadenceLifecycleVars } from './cadence-lifecycle.mutations';
@@ -108,9 +108,4 @@ export function choreFormVm<T>(
 /** The chore keyed `key` in `baseline`, `null` when it holds none. */
 export function baselineChore(baseline: ChoresBaseline, key: string): Chore | null {
   return baseline.draft.find((chore) => chore.key === key) ?? null;
-}
-
-/** What a refused chore removal says on the panel line: the form line, else the first field's message, else `fallback`. */
-export function removalRefusal(outcome: { form: string | null; fields: Partial<Record<keyof ChoreDraft, string>> }, fallback: string): string {
-  return outcome.form ?? Object.values(outcome.fields)[0] ?? fallback;
 }

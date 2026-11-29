@@ -69,3 +69,8 @@ export function sameSlugProjects(
     .map((other) => other.projectName ?? other.projectId ?? '');
   return [...new Set(names)].sort((a, b) => a.localeCompare(b));
 }
+
+/** What tells one scope record from another: its slug names it only inside its project. */
+export function scopeIdentity(scope: Scope | null): string | null {
+  return scope === null ? null : `${scope.projectId ?? ''}/${scope.slug}`;
+}

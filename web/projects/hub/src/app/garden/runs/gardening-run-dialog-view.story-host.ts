@@ -11,7 +11,7 @@ import { runRules } from './run.form';
 
 /**
  * The run dialog view over a `form()` this host owns, as its container owns one. `draft` seeds the fields; `formError`
- * and `scopeError` land a hub refusal on the form line and on the scope.
+ * and `scopeError` land a hub refusal on the form line and on the scope, and `submitting` holds a run in flight.
  */
 @Component({
   selector: 'app-story-run-dialog',
@@ -43,7 +43,9 @@ export class RunDialogStoryHost {
       this.model.set({ ...EMPTY_RUN_DRAFT, ...this.draft() });
       const scopeError = this.scopeError();
       const formError = this.formError();
-      if (scopeError !== null || formError !== null) {
+      if (this.submitting()) {
+        void submit(this.runForm, () => new Promise<undefined>(() => undefined));
+      } else if (scopeError !== null || formError !== null) {
         void submit(this.runForm, async () => [
           ...(scopeError === null ? [] : [{ kind: 'hub', fieldTree: this.runForm.scope, message: scopeError }]),
           ...(formError === null ? [] : [{ kind: 'hub', fieldTree: this.runForm, message: formError }]),
