@@ -378,14 +378,10 @@ def test_a_stepped_host_starts_no_timer_yet_reconciles_reports_once_and_marks_at
     monkeypatch.setattr(signal, "signal", install_no_handler)
     config = _config(tmp_path)
     built = [BuiltRunner(FIXTURE_RUNNER_ID, config)]
-    opened = open_host(host_config_of(config), built)
+    opened = open_host(host_config_of(config), built, settings=False)
     host = opened.host
-    # This synthetic BuiltRunner bypasses the normal file seed; keep its supplied
-    # config rather than resolving an unseeded settings record.
-    host.runners = (dataclasses.replace(host.runners[0], settings_reader=None),)
-    opened = dataclasses.replace(opened, runners=host.runners)
     registration = _Registration()
-    host.host_tick = HostTick(registration=cast(Any, registration))
+    host.tick_in_force.hold(HostTick(registration=cast(Any, registration)), host.tick_in_force.subscriptions())
 
     def no_listeners() -> list[object]:
         return []

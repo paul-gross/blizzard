@@ -11,10 +11,11 @@ import json
 import shlex
 import threading
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest.mock import Mock
 
 import httpx2
@@ -31,7 +32,7 @@ from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.foundation.trace_spans import FinishedSpan
 from blizzard.runner.app import build_hosted_app, build_hosted_app_over_process
-from blizzard.runner.composition import HostProcess, HostRunnerSet, RunnerCompose, RunnerProcess
+from blizzard.runner.composition import HostProcess, HostRunnerSet, LiveRunner, RunnerCompose, RunnerProcess
 from blizzard.runner.config import (
     ConfigError,
     RunnerConfig,
@@ -80,6 +81,7 @@ from tests.support.host_files import (
     one_workspace,
     write_minimal_host,
 )
+from tests.support.host_runner_graph import FakeResume, FakeRunner, FakeWiring, Journal
 from tests.support.runner_client import runner_client, runner_seams
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -214,7 +216,7 @@ def test_loop_wiring_threads_a_declarations_credentials_path_and_cadence_into_it
         assert isinstance(ctx.harnesses.lifecycle(CLAUDE_CODE_HARNESS_ID), ClaudeCodeAdapter)
         assert [s.slug for s in ctx.subscriptions] == ["anthropic"]
         assert ctx.subscriptions[0].sample_interval_seconds == 123
-        sampling = graph.host.host_tick.external_usage_sample
+        sampling = graph.host.tick_in_force.current().external_usage_sample
         assert sampling is not None
         (sampled,) = sampling.subscriptions
         assert sampled.sample_interval_seconds == 123
@@ -251,7 +253,7 @@ def test_the_hosts_declared_subscriptions_share_one_host_owned_http_client(tmp_p
     )
 
     with loop_graph(config) as graph:
-        sampling = graph.host.host_tick.external_usage_sample
+        sampling = graph.host.tick_in_force.current().external_usage_sample
         assert sampling is not None
         assert [s.slug for s in sampling.subscriptions] == ["anthropic", "codex"]
         first_sampler, second_sampler = (s.sampler for s in sampling.subscriptions)
@@ -298,7 +300,7 @@ def test_a_tick_with_an_openai_subscription_never_invokes_a_renewer(
         assert (
             graph.host.host_stores.external_usage.last_external_usage_attempt_at("codex") is None
         )  # sampling is the host's
-        assert graph.host.host_tick.credential_renewal is not None  # composed for `runner host` alone
+        assert graph.host.tick_in_force.current().credential_renewal is not None  # composed for `runner host` alone
 
     assert calls == []
 
@@ -312,7 +314,7 @@ def test_no_renewal_pass_is_composed_when_no_provider_binds_a_renewer(tmp_path: 
     )
 
     with loop_graph(config) as graph:
-        assert graph.host.host_tick.credential_renewal is None
+        assert graph.host.tick_in_force.current().credential_renewal is None
 
 
 def test_the_hosts_usage_http_client_is_not_built_merely_by_composing_the_host(tmp_path: Path) -> None:
@@ -755,6 +757,351 @@ def test_a_standalone_runner_closes_its_child_then_its_host_root_then_its_host_o
     assert runner.identity_client.is_closed
 
 
+def test_standalone_close_closes_borrowed_roots_before_infrastructure(tmp_path: Path) -> None:
+    config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
+    runner = standalone_runner(config)
+    host = runner.host
+    journal = Journal()
+    root = HostRoot[Any, Any].attach(host.infrastructure, host, standalone_of(config).host_config, eager=())
+    fake = FakeRunner("rn_borrowed", journal)
+    root.runners.place(LiveRunner(cast("RunnerProcess", fake), FakeResume(), wired=FakeWiring(fake.runner_id, journal)))
+    runner.close()
+    root.close()
+    assert journal.of(fake.runner_id) == ["graph:rn_borrowed", "wiring:rn_borrowed"]
+    assert runner.identity_client.is_closed
+
+
+def test_borrowed_close_joins_owner_driven_set_teardown(tmp_path: Path) -> None:
+    config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
+    opened = open_standalone_of(config)
+    host = opened.host
+    journal = Journal()
+    entered, release, requested = threading.Event(), threading.Event(), threading.Event()
+
+    class BlockingRunner(FakeRunner):
+        def close_runner(self) -> None:
+            entered.set()
+            assert release.wait(5)
+            super().close_runner()
+
+    root = HostRoot[Any, Any].attach(host.infrastructure, host, standalone_of(config).host_config, eager=())
+    fake = BlockingRunner("rn_borrowed", journal)
+    root.runners.place(LiveRunner(cast("RunnerProcess", fake), FakeResume(), wired=FakeWiring(fake.runner_id, journal)))
+
+    def close_borrowed() -> None:
+        requested.set()
+        root.close()
+
+    with ThreadPoolExecutor(2) as pool:
+        owner_close = pool.submit(opened.close)
+        assert entered.wait(5)
+        borrowed_close = pool.submit(close_borrowed)
+        assert requested.wait(5)
+        with pytest.raises(TimeoutError):
+            borrowed_close.result(timeout=0.1)
+        release.set()
+        owner_close.result(timeout=5)
+        borrowed_close.result(timeout=5)
+    assert journal.of(fake.runner_id) == ["graph:rn_borrowed", "wiring:rn_borrowed"]
+
+
+def test_borrower_finalizer_can_reenter_owner_while_owner_waits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
+    opened = open_standalone_of(config)
+    host = opened.host
+    journal = Journal()
+    entered, owner_waiting = threading.Event(), threading.Event()
+    attached: Any = opened.root._attached  # pyright: ignore[reportPrivateUsage]
+    condition = cast("threading.Condition", attached.condition)
+    wait = condition.wait
+
+    def bounded_wait(timeout: float | None = None) -> bool:
+        if threading.current_thread().name.startswith("owner-close"):
+            owner_waiting.set()
+        if not wait(timeout or 2):
+            raise TimeoutError("close coordination deadlocked")
+        return True
+
+    monkeypatch.setattr(condition, "wait", bounded_wait)
+
+    class ReenteringRunner(FakeRunner):
+        def close_runner(self) -> None:
+            entered.set()
+            assert owner_waiting.wait(5)
+            opened.root.close()
+            super().close_runner()
+
+    root = HostRoot[Any, Any].attach(host.infrastructure, host, standalone_of(config).host_config, eager=())
+    fake = ReenteringRunner("rn_borrowed", journal)
+    root.runners.place(LiveRunner(cast("RunnerProcess", fake), FakeResume(), wired=FakeWiring(fake.runner_id, journal)))
+    with ThreadPoolExecutor(1) as borrowed_pool, ThreadPoolExecutor(1, thread_name_prefix="owner-close") as owner_pool:
+        borrowed = borrowed_pool.submit(root.close)
+        assert entered.wait(5)
+        owner = owner_pool.submit(opened.root.close)
+        borrowed.result(timeout=5)
+        owner.result(timeout=5)
+    assert journal.of(fake.runner_id) == ["graph:rn_borrowed", "wiring:rn_borrowed"]
+    opened.close()
+
+
+def test_borrower_finalizer_defers_owner_close_until_its_wiring_closes(tmp_path: Path) -> None:
+    config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
+    opened = open_standalone_of(config)
+    host = opened.host
+    journal = Journal()
+    (original,) = opened.runners
+
+    class ReenteringRunner(FakeRunner):
+        def close_runner(self) -> None:
+            opened.root.close()
+            assert not original.identity_client.is_closed
+            super().close_runner()
+
+    class Wiring(FakeWiring):
+        def close(self) -> None:
+            assert not original.identity_client.is_closed
+            super().close()
+
+    root = HostRoot[Any, Any].attach(host.infrastructure, host, standalone_of(config).host_config, eager=())
+    fake = ReenteringRunner("rn_borrowed", journal)
+    root.runners.place(LiveRunner(cast("RunnerProcess", fake), FakeResume(), wired=Wiring(fake.runner_id, journal)))
+    root.close()
+    assert journal.of(fake.runner_id) == ["graph:rn_borrowed", "wiring:rn_borrowed"]
+    assert original.identity_client.is_closed
+    opened.close()
+
+
+def test_concurrent_borrower_finalizers_can_close_each_other(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
+    opened = open_standalone_of(config)
+    host = opened.host
+    host_config = standalone_of(config).host_config
+    first = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
+    second = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
+    attached: Any = opened.root._attached  # pyright: ignore[reportPrivateUsage]
+    condition = cast("threading.Condition", attached.condition)
+    wait = condition.wait
+
+    def bounded_wait(timeout: float | None = None) -> bool:
+        if not wait(timeout or 2):
+            raise TimeoutError("borrower closures deadlocked")
+        return True
+
+    monkeypatch.setattr(condition, "wait", bounded_wait)
+    barrier = threading.Barrier(2)
+    journal = Journal()
+
+    class CrossClosingRunner(FakeRunner):
+        def __init__(self, runner_id: str, close_other: Callable[[], None]) -> None:
+            super().__init__(runner_id, journal)
+            self.close_other = close_other
+
+        def close_runner(self) -> None:
+            barrier.wait(timeout=5)
+            self.close_other()
+            assert not opened.runners[0].identity_client.is_closed
+            super().close_runner()
+
+    for root, runner in (
+        (first, CrossClosingRunner("rn_first", second.close)),
+        (second, CrossClosingRunner("rn_second", first.close)),
+    ):
+        root.runners.place(
+            LiveRunner(cast("RunnerProcess", runner), FakeResume(), wired=FakeWiring(runner.runner_id, journal))
+        )
+    with ThreadPoolExecutor(2) as pool:
+        futures = (pool.submit(first.close), pool.submit(second.close))
+        for future in futures:
+            future.result(timeout=5)
+    assert journal.of("rn_first") == ["graph:rn_first", "wiring:rn_first"]
+    assert journal.of("rn_second") == ["graph:rn_second", "wiring:rn_second"]
+    assert not opened.runners[0].identity_client.is_closed
+    opened.close()
+    assert opened.runners[0].identity_client.is_closed
+
+
+@pytest.mark.parametrize("operation", ["starting", "retiring"])
+def test_owner_close_from_active_runner_operation_is_refused(tmp_path: Path, operation: str) -> None:
+    config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
+    opened = open_standalone_of(config)
+    root = HostRoot[Any, Any].attach(
+        opened.host.infrastructure, opened.host, standalone_of(config).host_config, eager=()
+    )
+    scope = root.runners.starting() if operation == "starting" else root.runners.retiring()
+    with scope as admitted:
+        assert admitted
+        with pytest.raises(RuntimeError, match="active runner operation"):
+            opened.root.close()
+        assert not opened.runners[0].identity_client.is_closed
+    opened.close()
+    assert opened.runners[0].identity_client.is_closed
+
+
+def test_active_runner_cannot_reenter_owner_already_waiting_for_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
+    opened = open_standalone_of(config)
+    root = HostRoot[Any, Any].attach(
+        opened.host.infrastructure, opened.host, standalone_of(config).host_config, eager=()
+    )
+    entered, owner_waiting = threading.Event(), threading.Event()
+    condition = root.runners._condition  # pyright: ignore[reportPrivateUsage]
+    wait = condition.wait
+
+    def bounded_wait(timeout: float | None = None) -> bool:
+        if threading.current_thread().name.startswith("owner-close"):
+            owner_waiting.set()
+        if not wait(timeout or 2):
+            raise TimeoutError("close coordination deadlocked")
+        return True
+
+    monkeypatch.setattr(condition, "wait", bounded_wait)
+
+    def operate() -> None:
+        with root.runners.starting() as admitted:
+            assert admitted
+            entered.set()
+            assert owner_waiting.wait(5)
+            with pytest.raises(RuntimeError, match="active runner operation"):
+                opened.root.close()
+
+    with ThreadPoolExecutor(1) as worker, ThreadPoolExecutor(1, thread_name_prefix="owner-close") as owner_pool:
+        operation = worker.submit(operate)
+        assert entered.wait(5)
+        owner = owner_pool.submit(opened.root.close)
+        operation.result(timeout=5)
+        owner.result(timeout=5)
+    assert opened.runners[0].identity_client.is_closed
+    opened.close()
+
+
+def test_independent_roots_update_shared_roster_without_lost_runners(tmp_path: Path) -> None:
+    config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
+    opened = open_standalone_of(config)
+    host = opened.host
+    host_config = standalone_of(config).host_config
+    first = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
+    second = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
+    journal = Journal()
+    barrier = threading.Barrier(2)
+
+    def place(root: HostRoot[Any, Any], prefix: str) -> None:
+        barrier.wait(timeout=5)
+        for index in range(100):
+            runner = FakeRunner(f"rn_{prefix}{index}", journal)
+            root.runners.place(LiveRunner(cast("RunnerProcess", runner), FakeResume()))
+
+    with ThreadPoolExecutor(2) as pool:
+        futures = (pool.submit(place, first, "a"), pool.submit(place, second, "b"))
+        for future in futures:
+            future.result(timeout=5)
+    assert len(host.runners) == 201
+    opened.close()
+
+
+def test_host_close_closes_borrowed_root_and_unplaced_runner(tmp_path: Path) -> None:
+    config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
+    standalone = standalone_of(config)
+    host = composition.build_host_of_one(config, clock=composition.SystemClock())
+    root = HostRoot[Any, Any].attach(host.infrastructure, host, standalone.host_config)
+    runner, _ = root.runners.open_composed(standalone.built)
+    host.close()
+    root.close()
+    assert runner.identity_client.is_closed
+
+
+def test_owner_closes_all_borrowed_sets_even_when_cleanup_fails(tmp_path: Path) -> None:
+    config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
+    opened = open_standalone_of(config)
+    host = opened.host
+    host_config = standalone_of(config).host_config
+    journal = Journal()
+    first = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
+    second = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
+
+    class Drivers:
+        def start(self) -> None:
+            pass
+
+        def stop(self) -> None:
+            journal.note("stop:rn_2")
+            raise OSError("stop failed")
+
+    class Wiring(FakeWiring):
+        def quiesce(self) -> None:
+            journal.note("quiesce:rn_2")
+
+    one = FakeRunner("rn_1", journal)
+    two = FakeRunner("rn_2", journal)
+    first.runners.place(LiveRunner(cast("RunnerProcess", one), FakeResume(), wired=FakeWiring("rn_1", journal)))
+    second.runners.place(
+        LiveRunner(cast("RunnerProcess", two), FakeResume(), wired=Wiring("rn_2", journal), drivers=Drivers())
+    )
+    with pytest.raises(OSError, match="stop failed"):
+        opened.close()
+    assert journal.entries == [
+        "stop:rn_2",
+        "quiesce:rn_2",
+        "graph:rn_2",
+        "wiring:rn_2",
+        "graph:rn_1",
+        "wiring:rn_1",
+    ]
+    assert opened.runners[0].identity_client.is_closed
+    first.close()
+    second.close()
+
+
+def test_borrowed_roots_close_independently_with_their_own_compose(tmp_path: Path) -> None:
+    config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
+    opened = open_standalone_of(config)
+    host = opened.host
+    host_config = standalone_of(config).host_config
+    compose_a, compose_b = RunnerCompose(environ={"WHICH": "a"}), RunnerCompose(environ={"WHICH": "b"})
+    first = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, compose=compose_a, eager=())
+    second = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, compose=compose_b, eager=())
+    child_a = first.runners.open_runner(BuiltRunner("rn_a", config))
+    child_b = second.runners.open_runner(BuiltRunner("rn_b", config))
+    assert child_a is not None and child_b is not None
+    assert child_a.resolver.get(RunnerCompose) is compose_a
+    assert child_b.resolver.get(RunnerCompose) is compose_b
+    first.close()
+    assert child_b.resolver.get(RunnerCompose) is compose_b
+    opened.close()
+    from blizzard.foundation.registry.interface import ScopeClosed
+
+    with pytest.raises(ScopeClosed):
+        child_b.resolver.get(RunnerCompose)
+    with pytest.raises(ScopeClosed):
+        HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
+    second.close()
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_attached_roots_cannot_claim_the_same_runner_id(tmp_path: Path, reverse: bool) -> None:
+    config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
+    opened = open_standalone_of(config)
+    host = opened.host
+    host_config = standalone_of(config).host_config
+    first = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
+    second = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
+    winner, loser = (second, first) if reverse else (first, second)
+    graph, child = winner.runners.open_composed(BuiltRunner("rn_shared", config))
+    with pytest.raises(RuntimeError, match="already held"):
+        loser.runners.open_composed(BuiltRunner("rn_shared", config))
+    winner.runners.place(LiveRunner(graph, cast(Any, object()), child=child))
+    with pytest.raises(RuntimeError, match="already held"):
+        loser.runners.place(LiveRunner(graph, cast(Any, object())))
+    loser.close()
+    assert graph in host.runners
+    winner.close()
+    assert graph not in host.runners
+    opened.close()
+
+
 def test_hosted_close_delegates_owned_host_cleanup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     closed: list[str] = []
@@ -1104,7 +1451,6 @@ def test_process_graph_builds_the_trace_sweep_over_its_exporter_without_boot_tra
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     built: list[dict[str, object]] = []
-    wrapped: list[tuple[object, BoundedTraceExporter]] = []
 
     def record(**kwargs: object) -> object:
         built.append(kwargs)
@@ -1112,13 +1458,6 @@ def test_process_graph_builds_the_trace_sweep_over_its_exporter_without_boot_tra
 
     monkeypatch.setattr(composition, "LeaseTraceSweep", record)
 
-    def bound(exporter: object) -> BoundedTraceExporter:
-        assert isinstance(exporter, InMemoryTraceExporter)
-        result = BoundedTraceExporter(exporter)
-        wrapped.append((exporter, result))
-        return result
-
-    monkeypatch.setattr(composition, "BoundedTraceExporter", bound)
     config = RunnerConfig(
         runner_id=FIXTURE_RUNNER_ID,
         root=tmp_path,
@@ -1137,9 +1476,8 @@ def test_process_graph_builds_the_trace_sweep_over_its_exporter_without_boot_tra
         # The sweep takes its tracing settings from each pass's snapshot, never from its construction.
         assert "config" not in kwargs
         assert graph.config.tracing is config.tracing
-        assert len(wrapped) == 1
-        assert wrapped[0][0] is exporter
-        assert kwargs["exporter"] is wrapped[0][1]
+        assert graph.trace_export.exporter is not None
+        assert kwargs["exporter"] is graph.trace_export.exporter
     finally:
         graph.close()
 

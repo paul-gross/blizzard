@@ -127,6 +127,18 @@ def test_a_hosts_close_and_a_runners_close_each_close_its_identity_client(tmp_pa
     assert all(client.is_closed for client in clients)
 
 
+def test_closing_a_host_with_a_borrowed_root_still_closes_its_original_runner(tmp_path: Path) -> None:
+    config = _config(tmp_path)
+    host = _host(config)
+    [runner] = host.runners
+    root = serving_root(host_config_of(config), host)
+    try:
+        host.close()
+        assert runner.identity_client.is_closed
+    finally:
+        root.close()
+
+
 def test_closing_a_runner_twice_closes_its_client_once_in_effect(tmp_path: Path) -> None:
     host = _host(_config(tmp_path))
     [runner] = host.runners

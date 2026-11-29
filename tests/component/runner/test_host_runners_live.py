@@ -38,6 +38,7 @@ from blizzard.runner.composition import (
     build_runner_admission,
 )
 from blizzard.runner.host_config import BuiltRunner, HostConfig
+from blizzard.runner.host_root import HostRoot
 from blizzard.runner.hosting.model import CLI, OPERATOR, HostedRunnerOp, HostingFact, RunnerAdmission
 from blizzard.runner.hosting.retirement import HubNoticedRetirement
 from blizzard.runner.hub.identity import HostStanding, RunnerIdentity
@@ -196,7 +197,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[_World]:
     monkeypatch.setattr(loop_wiring, "tick", ticks)
     config, host, hosted = _boot(tmp_path)
     registration = _Registration()
-    host.host_tick = HostTick(registration=cast(Any, registration))
+    host.tick_in_force.hold(HostTick(registration=cast(Any, registration)), host.tick_in_force.subscriptions())
     world = _World(tmp_path, url, config, host, hosted, ticks, registration)
     try:
         yield world
@@ -204,6 +205,27 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[_World]:
         world.hosted.runners.stop_all(mark=False)
         world.hosted.close()
         world.host.close()
+
+
+def test_a_foreign_reconciler_leaves_claimed_runner_routes_and_token_alone(world: _World) -> None:
+    original = world.hosted.reconcile
+    assert original is not None
+    root = HostRoot[Any, Any].attach(world.host.infrastructure, world.host, world.config, eager=())
+    foreign = composition.HostRunnerReconcile(world.host, root.runners, world.hosted.start, original.source)
+    try:
+        foreign.run()
+        cast(Any, foreign)._failed(
+            TEST_RUNNER_ID, composition.RunnerStartFailed(TEST_RUNNER_ID, "compose", "collision")
+        )
+        assert not any(halted.id == TEST_RUNNER_ID for halted in world.host.halted)
+        assert world.resolves(TEST_RUNNER_ID) == 200
+        sealed = world.sealed(TEST_RUNNER_ID)
+        world.retire(TEST_RUNNER_ID)
+        foreign.run()
+        assert world.resolves(TEST_RUNNER_ID) == 200
+        assert world.sealed(TEST_RUNNER_ID) == sealed
+    finally:
+        root.close()
 
 
 def test_an_added_runner_starts_at_the_next_tick_and_its_neighbour_keeps_ticking(world: _World) -> None:

@@ -777,11 +777,16 @@ class HostedApp:
         return tuple(client for wired in _served(self.runners) for client in wired.clients)
 
     def close(self) -> None:
-        with contextlib.ExitStack() as closing:
-            if self.opened is not None:
-                closing.callback(self.opened.close)
-            closing.callback(self.root.close)
-            closing.callback(self.hub_http_client.close)
+        try:
+            self.hub_http_client.close()
+        except BaseException as failure:
+            try:
+                (self.opened.close if self.opened is not None else self.root.close)()
+            except BaseException as cleanup:
+                failure.add_note(f"closing the host after the app client also failed: {cleanup!r}")
+            raise
+        else:
+            (self.opened.close if self.opened is not None else self.root.close)()
 
 
 def _served(runners: HostRunnerSet[_WiredRunner, ResumeMarking]) -> tuple[_WiredRunner, ...]:
@@ -939,18 +944,26 @@ def _wire_hosted_app(
     """One app over ``host``, whether it serves runners or none: each runner's routes mount under its own id, over its
     own seams and its own authenticated hub clients; an app over no runner is the runnerless host. Each of ``opened``
     is a runner whose child already opened beneath ``root``; each of ``boot`` opens its child there."""
-    registry = HostRunnerRegistry(RunnerRegistry((), tuple(host.halted)))
     runners = root.runners
+    registry = HostRunnerRegistry(RunnerRegistry((), tuple(host.halted)))
     start = AppRunnerStart(config, host, registry)
-    for graph, child in opened:
-        _serve_at_boot(runners, start, graph, child)
-    for built in boot:
-        # Composed as the child opens: a bad entry raises, its child closed.
-        _serve_at_boot(runners, start, *runners.open_composed(built))
+    with runners.reserve_batch([built.id for built in boot]) as claims:
+        for graph, child in opened:
+            _serve_at_boot(runners, start, graph, child)
+        for built in boot:
+            # Composed as the child opens: a bad entry raises, its child closed.
+            _serve_at_boot(runners, start, *runners.open_composed(built, reservation=claims[built.id]))
     reconcile = (
         HostRunnerReconcile(host, runners, start, source) if host_config is not None and source is not None else None
     )
-    host_stepper = host_pass_stepper(host, reconcile.run if reconcile is not None else None)
+    host_stepper = host_pass_stepper(
+        host.tick_in_force,
+        clock=host.clock,
+        settings=host.host_settings,
+        records=host.records_reconcile,
+        retirements=host.retirements,
+        reconcile=reconcile.run if reconcile is not None else None,
+    )
     # The real, network-reaching hub client — only `host` wires one.
     hub_http_client = startup.enter_context(httpx2.Client(base_url=config.hub_url, timeout=5.0))
     host.platform_tracing.instrument_client(hub_http_client)
@@ -958,7 +971,7 @@ def _wire_hosted_app(
         config,
         runners=(),
         halted=host.halted,
-        subscriptions=host.current_subscriptions,
+        subscriptions=host.tick_in_force.subscriptions,
         platform_tracing=host.platform_tracing,
         identity=_FirstServedIdentity(registry),
         readiness=host.readiness,
@@ -1022,13 +1035,22 @@ def _serve_at_boot(
     child: OwnedChild | None,
 ) -> None:
     """Wire, place and serve one runner the host starts with; a failure closes its graph, then its child."""
-    try:
-        wired = start.wire(graph)
-        runners.place(LiveRunner(graph, start.resume(graph), wired=wired, child=child))
-    except BaseException as failure:
-        close_after(functools.partial(runners.close_graph, graph, child), failure)
-        raise
-    start.serve(graph, wired)
+    with runners.starting() as admitted:
+        if not admitted:
+            raise RuntimeError(f"runner {graph.runner_id}: the host's runners are closed")
+        runners.reserve_graph(graph, child)
+        wired = None
+        try:
+            wired = start.wire(graph)
+            runners.place(LiveRunner(graph, start.resume(graph), wired=wired, child=child))
+        except BaseException as failure:
+            close_after(functools.partial(runners.close_graph, graph, child), failure)
+            if wired is not None:
+                close_after(wired.close, failure)
+            raise
+        finally:
+            runners.finish_boot(graph)
+        start.serve(graph, wired)
 
 
 def _harnesses_for_lease(graph: RunnerProcess, lease_id: str) -> HarnessRegistry:
@@ -1165,7 +1187,7 @@ def _wire_runner_clients(
                 host_stores=graph.host.host_stores,
                 config=initial_gate_config,
                 clock=clock,
-                subscriptions=host.subscriptions,
+                subscriptions=host.tick_in_force.subscriptions(),
             )
         ),
         throttle=config.throttle,
@@ -1226,12 +1248,12 @@ def _wire_runner_clients(
             settings=graph.trace_settings,
             leases=read_stores.lease_traces,
             clock=clock,
-            receiver=host.receiver_counter,
+            receiver=host.telemetry_receiver.span_counter,
             replay_max_window=config.tracing.replay_max_window,
             harness_telemetry=graph.harness_telemetry,
-            harness_span_receiver=host.harness_span_counter,
-            metric_receiver=host.metric_bounds.counter,
-            log_receiver=host.log_bounds.counter,
+            harness_span_receiver=host.telemetry_receiver.harness_span_counter,
+            metric_receiver=host.telemetry_receiver.metric_bounds.counter,
+            log_receiver=host.telemetry_receiver.log_bounds.counter,
         ),
         trace_replay=graph.trace_replay,
         takeover=takeover,
