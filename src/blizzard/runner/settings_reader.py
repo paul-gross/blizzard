@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any, Literal, cast
 
 from blizzard.foundation.config_keys import ConfigView, Lifetime
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.runner_setting_source import RunnerSettingSource
 from blizzard.foundation.settings_record.decision import plan_seed
@@ -17,7 +18,7 @@ from blizzard.runner.config import RunnerConfig
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.host_config import HostConfig, RunnerEntry, parse_runner_entry
-from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordKind
+from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.settings.keys import runner_keys

@@ -10,9 +10,10 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
-from blizzard.runner.host_records.model import RecordActor, RecordKind
+from blizzard.runner.host_records.model import RecordActor
 from blizzard.runner.settings.apply import (
     HOST_KIND,
     RUNNER_KIND,

@@ -9,7 +9,9 @@ from pydantic import Field
 
 from blizzard.foundation.config_apply_op import ConfigApplyOp
 from blizzard.foundation.config_keys import Lifetime
+from blizzard.foundation.host_record_kind import HostChangeKind
 from blizzard.foundation.runner_setting_source import RunnerSettingSource
+from blizzard.foundation.settings_record.vocabulary import Door, Op
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.base import WireModel
 from blizzard.wire.vocabulary import OPEN
@@ -59,8 +61,8 @@ class ChangeView(WireModel):
     id: int
     recorded_at: str
     revision: int
-    op: str
-    door: str
+    op: Annotated[Op | Unrecognized, OPEN]
+    door: Annotated[Door | Unrecognized, OPEN]
     actor: str
     apply_id: str | None
     diff: list[FieldChangeView]
@@ -75,7 +77,7 @@ class HostChangeView(ChangeView):
     """A host change row: the runner's, naming which of the host's records it moved."""
 
     #: Which kind of host record the row moved — ``host`` for the host's own entries; open, as later records add kinds.
-    record_kind: str
+    record_kind: Annotated[HostChangeKind | Unrecognized, OPEN]
     #: Which record of that kind; ``None`` for the host's own entries.
     record_key: str | None
 

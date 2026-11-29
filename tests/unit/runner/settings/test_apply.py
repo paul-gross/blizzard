@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import pytest
 
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.host_records.model import HostRecord, RecordKind
+from blizzard.runner.host_records.model import HostRecord
 from blizzard.runner.settings.apply import (
     ApplyInvalid,
     ApplyRefusal,

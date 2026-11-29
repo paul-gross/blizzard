@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from blizzard.foundation.clock import IClock
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import collaborator
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
@@ -17,7 +18,6 @@ from blizzard.runner.host_records.model import (
     RecordActor,
     RecordExists,
     RecordFactOp,
-    RecordKind,
     RecordUnknown,
     RecordWrite,
 )

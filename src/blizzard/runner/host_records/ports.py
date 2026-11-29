@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Protocol
 
-from blizzard.runner.host_records.model import HostRecord, RecordActor, RecordKind, RecordWrite
+from blizzard.foundation.host_record_kind import RecordKind
+from blizzard.runner.host_records.model import HostRecord, RecordActor, RecordWrite
 
 
 class IReadHostRecordRepository(Protocol):

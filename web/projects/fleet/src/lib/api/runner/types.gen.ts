@@ -522,18 +522,12 @@ export type ChangeView = {
      * Diff
      */
     diff: Array<FieldChangeView>;
-    /**
-     * Door
-     */
-    door: string;
+    door: Door;
     /**
      * Id
      */
     id: number;
-    /**
-     * Op
-     */
-    op: string;
+    op: Op;
     /**
      * Recorded At
      */
@@ -1367,6 +1361,16 @@ export type DecisionView = {
      */
     transitioned: boolean;
 };
+
+export const Door = {
+    SEED: 'seed',
+    CLI: 'cli',
+    PAGE: 'page',
+    API: 'api',
+    APPLY: 'apply'
+} as const;
+
+export type Door = typeof Door[keyof typeof Door];
 
 /**
  * EntryView
@@ -2492,6 +2496,8 @@ export type HistoryRowView = {
     to_node: string | null;
 };
 
+export type HostChangeKind = 'host' | RecordKind;
+
 /**
  * HostChangeView
  *
@@ -2510,26 +2516,17 @@ export type HostChangeView = {
      * Diff
      */
     diff: Array<FieldChangeView>;
-    /**
-     * Door
-     */
-    door: string;
+    door: Door;
     /**
      * Id
      */
     id: number;
-    /**
-     * Op
-     */
-    op: string;
+    op: Op;
     /**
      * Record Key
      */
     record_key: string | null;
-    /**
-     * Record Kind
-     */
-    record_kind: string;
+    record_kind: HostChangeKind;
     /**
      * Recorded At
      */
@@ -3850,6 +3847,16 @@ export type MigrationView = {
     to_graph_name: string | null;
 };
 
+export const Op = {
+    SEED: 'seed',
+    EDIT: 'edit',
+    CREATE: 'create',
+    RETIRE: 'retire',
+    ENABLE: 'enable'
+} as const;
+
+export type Op = typeof Op[keyof typeof Op];
+
 /**
  * OpenDecisionsResponse
  *
@@ -4162,6 +4169,20 @@ export type ReceiverStatus = {
      */
     dropped_spans: number;
 };
+
+/**
+ * RecordKind
+ *
+ * Which of the host's records a write names; the ``record_kind`` its change rows carry.
+ */
+export const RecordKind = { WORKSPACE: 'workspace', SUBSCRIPTION: 'subscription' } as const;
+
+/**
+ * RecordKind
+ *
+ * Which of the host's records a write names; the ``record_kind`` its change rows carry.
+ */
+export type RecordKind = typeof RecordKind[keyof typeof RecordKind];
 
 /**
  * RenewalFailureReason
@@ -5936,6 +5957,8 @@ export type WorkspacePromptResponse = {
      */
     source: 'override' | 'config' | 'default';
 };
+
+export type HostChangeKindWritable = 'host' | RecordKind;
 
 export type CallbackApiAuthCallbackPostData = {
     body?: never;

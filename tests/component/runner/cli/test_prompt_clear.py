@@ -95,3 +95,26 @@ def test_a_reinstall_over_the_copy_the_record_names_moves_the_record(tmp_path: P
     second = json.loads(_run("workspace", "get", workspace_id, "--dir", str(root)).output)
     assert second["revision"] == first["revision"] + 2
     assert second["settings"] == first["settings"]
+
+
+def test_a_refused_clear_over_the_runner_url_prints_the_hosts_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    served = init_runner_home(tmp_path)
+    other = tmp_path / "other"
+    assert init_runner().invoke(runner_group, ["init", str(other)]).exit_code == 0
+    created = _run("workspace", "create", "ws-elsewhere", f'root="{tmp_path / "ws"}"', "--dir", str(other))
+    assert created.exit_code == 0, created.output
+    monkeypatch.setenv("BZ_RUNNER_DIR", str(other))
+
+    with serve_local_api(served) as (_, url):
+        local = bind_local_only(allow_base_urls=(url,))
+        refused = local.runner.invoke(blizzard, ["runner", "prompt", "clear", "--runner-url", url])
+
+    assert refused.exit_code == 1, refused.output
+    assert isinstance(refused.exception, SystemExit)
+    # The served app shares this process, so its own JSON log lines land in the captured output too.
+    said = [line for line in refused.output.splitlines() if not line.startswith("{")]
+    assert len(said) == 1, refused.output
+    assert "did not clear the prompt of workspace ws-elsewhere" in said[0]
+    assert "urn:blizzard:problem:workspace-unknown" in said[0]

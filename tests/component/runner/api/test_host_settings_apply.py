@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from blizzard.foundation.clock import SystemClock
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.foundation.toml_emit import toml_document
 from blizzard.runner.api.settings import SettingsProblem
@@ -18,7 +19,6 @@ from blizzard.runner.app import HostedApp, build_hosted_app
 from blizzard.runner.cli.runtime import seed_host, seed_runners
 from blizzard.runner.composition import HostProcess
 from blizzard.runner.config_table import decode_host_text
-from blizzard.runner.host_records.model import RecordKind
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore

@@ -22,6 +22,7 @@ from blizzard.foundation.clock import ControlledClock, IClock, IMonotonicClock
 from blizzard.foundation.events.broker import EventBroker
 from blizzard.foundation.flags import Flags
 from blizzard.foundation.forwarded import TrustedProxies
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.registry.scopes import Resolver
 from blizzard.foundation.roles import collaborator, dto
 from blizzard.foundation.store.readiness import ReadinessService
@@ -34,7 +35,6 @@ from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness.health_cache import IReadHarnessHealth
 from blizzard.runner.harness.registry import IHarnessRegistry
 from blizzard.runner.host_config import HaltedRunner
-from blizzard.runner.host_records.model import RecordKind
 from blizzard.runner.host_records.service import HostRecordService, HostRecordServices
 from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.service import HostedRunnerService

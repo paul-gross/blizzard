@@ -10,9 +10,11 @@ from types import SimpleNamespace
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import insert
 
 from blizzard.auth_core import Role
 from blizzard.foundation.clock import SystemClock
+from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.api.settings import SettingsProblem
 from blizzard.runner.app import HostedApp, build_hosted_app
 from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
@@ -22,6 +24,7 @@ from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
+from blizzard.runner.store.schema import host_setting_changes, runner_setting_changes
 from tests.support.composed_host import open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
@@ -215,6 +218,35 @@ def test_host_changes_page_newest_first_and_filter_by_record(hosted: tuple[HostP
         assert "record_kind" not in spec["components"]["schemas"]["ChangeView"]["properties"]
         params = {p["name"] for p in spec["paths"][f"{_ROUTE}/changes"]["get"]["parameters"]}
         assert params == {"limit", "before", "record_kind", "record_key"}
+
+
+def test_history_reads_serve_stored_vocabulary_values_back_raw(
+    hosted: tuple[HostProcess, HostedApp], tmp_path: Path
+) -> None:
+    _, app = hosted
+    pairs = [("seed", "seed"), ("edit", "cli"), ("create", "page"), ("retire", "api"), ("enable", "apply")]
+    pairs.append(("replace", "future-door"))
+    kinds = ["host", "workspace", "subscription", "host", "workspace", "runner"]
+    row: dict[str, object] = {"recorded_at": datetime.now(UTC), "revision": 99, "actor": "a", "diff": "[]"}
+    engine = create_engine_from_url(f"sqlite:///{tmp_path / 'runner.db'}")
+    try:
+        with engine.begin() as conn:
+            for (op, door), kind in zip(pairs, kinds, strict=True):
+                conn.execute(insert(host_setting_changes).values(**row, op=op, door=door, record_kind=kind))
+                conn.execute(insert(runner_setting_changes).values(**row, op=op, door=door, runner_id=TEST_RUNNER_ID))
+    finally:
+        engine.dispose()
+
+    with TestClient(app.app) as client:
+        host = client.get(f"{_ROUTE}/changes?limit=6")
+        runner = client.get(f"/runners/{TEST_RUNNER_ID}/api/settings/changes?limit=6")
+
+    assert host.status_code == 200, host.text
+    assert runner.status_code == 200, runner.text
+    newest_first = list(reversed(pairs))
+    assert [(c["op"], c["door"]) for c in host.json()["changes"]] == newest_first
+    assert [c["record_kind"] for c in host.json()["changes"]] == list(reversed(kinds))
+    assert [(c["op"], c["door"]) for c in runner.json()["changes"]] == newest_first
 
 
 @pytest.mark.parametrize("gated", [False, True])

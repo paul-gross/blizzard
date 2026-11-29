@@ -13,6 +13,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import JSONResponse
 
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
 from blizzard.foundation.subscription_miss import SampleMissReason
@@ -22,7 +23,7 @@ from blizzard.runner.api.settings import settings_problem
 from blizzard.runner.api.wiring import RunnerWiring
 from blizzard.runner.auth.session import RunnerSession
 from blizzard.runner.config import DEFAULT_MAX_ENVIRONMENTS, SubscriptionDeclaration
-from blizzard.runner.host_records.model import HostRecord, RecordExists, RecordKind, RecordUnknown
+from blizzard.runner.host_records.model import HostRecord, RecordExists, RecordUnknown
 from blizzard.runner.host_records.service import HostRecordService
 from blizzard.runner.hosting.model import API
 from blizzard.runner.subscriptions.subscription_sampler import ExternalSubscriptionUsageWindow

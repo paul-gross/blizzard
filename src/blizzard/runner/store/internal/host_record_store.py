@@ -14,16 +14,10 @@ from typing import Any
 from sqlalchemy import Column, Connection, Row, Select, Table, select
 
 from blizzard.foundation.clock import IClock
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.settings_record.refusals import SettingsRevisionConflict
-from blizzard.runner.host_records.model import (
-    HostRecord,
-    RecordActor,
-    RecordExists,
-    RecordFactOp,
-    RecordKind,
-    RecordWrite,
-)
+from blizzard.runner.host_records.model import HostRecord, RecordActor, RecordExists, RecordFactOp, RecordWrite
 from blizzard.runner.host_records.ports import IWriteHostRecordRepository
 from blizzard.runner.settings.ports import IApplyHandle, IApplyHostRecords
 from blizzard.runner.store.internal.apply_handle import apply_of

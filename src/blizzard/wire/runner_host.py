@@ -1,6 +1,6 @@
 """The runner host's own reads — wire bodies for ``/api/host/*`` and the per-runner half of ``/api/ready``: its
-runners, its workspaces and their environments, and the subscriptions it declares. Datetimes are ISO-8601 strings with
-an explicit UTC offset (``bzh:utc-instants``)."""
+runners, its workspaces with their prompts and environments, and the subscriptions it declares. Datetimes are
+ISO-8601 strings with an explicit UTC offset (``bzh:utc-instants``)."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from blizzard.foundation.host_runner_state import HostRunnerState
 from blizzard.foundation.runner_start_step import RunnerStartStep
 from blizzard.foundation.subscription_miss import SampleMissReason
 from blizzard.foundation.unrecognized import Unrecognized
+from blizzard.foundation.workspace_prompt_source import WorkspacePromptSource
 from blizzard.wire.base import WireModel
 from blizzard.wire.runner import ExternalSubscriptionUsageWindowView
 from blizzard.wire.runner_status import EnvironmentView, PauseStateView, SubscriptionView, ThrottleStatusView
@@ -173,6 +174,13 @@ class HostWorkspaceCreateRequest(HostWorkspacePatchRequest):
 
 class HostWorkspaceListResponse(WireModel):
     items: list[HostWorkspaceView] = []
+
+
+class WorkspacePromptResponse(WireModel):
+    """The effective workspace prompt prepended to a worker spawn."""
+
+    prompt: str
+    source: Annotated[WorkspacePromptSource | Unrecognized, OPEN] = "config"
 
 
 class HostEnvironmentView(EnvironmentView):

@@ -45,13 +45,13 @@ export interface SettingsRecord {
 }
 
 /** What a change did to its record. */
-export type ChangeOp = 'seed' | 'create' | 'edit' | 'retire' | 'enable' | 'replace' | UnknownHostValue;
+export type ChangeOp = 'seed' | 'create' | 'edit' | 'retire' | 'enable' | UnknownHostValue;
 
 /** Which way a change came in. */
 export type ChangeDoor = 'seed' | 'cli' | 'page' | 'api' | 'apply' | UnknownHostValue;
 
 /** Which kind of host record a host change moved. */
-export type RecordKind = 'host' | 'runner' | 'workspace' | 'subscription' | UnknownHostValue;
+export type RecordKind = 'host' | 'workspace' | 'subscription' | UnknownHostValue;
 
 /** One key's value on one side of a change, and whether it was the default. */
 export interface ChangeEntry {

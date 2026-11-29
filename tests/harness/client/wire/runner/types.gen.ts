@@ -500,18 +500,12 @@ export type ChangeView = {
      * Diff
      */
     diff: Array<FieldChangeView>;
-    /**
-     * Door
-     */
-    door: string;
+    door: Door;
     /**
      * Id
      */
     id: number;
-    /**
-     * Op
-     */
-    op: string;
+    op: Op;
     /**
      * Recorded At
      */
@@ -1321,6 +1315,8 @@ export type DecisionView = {
      */
     transitioned: boolean;
 };
+
+export type Door = 'seed' | 'cli' | 'page' | 'api' | 'apply';
 
 /**
  * EntryView
@@ -2321,6 +2317,8 @@ export type HistoryRowView = {
     to_node: string | null;
 };
 
+export type HostChangeKind = 'host' | RecordKind;
+
 /**
  * HostChangeView
  *
@@ -2339,26 +2337,17 @@ export type HostChangeView = {
      * Diff
      */
     diff: Array<FieldChangeView>;
-    /**
-     * Door
-     */
-    door: string;
+    door: Door;
     /**
      * Id
      */
     id: number;
-    /**
-     * Op
-     */
-    op: string;
+    op: Op;
     /**
      * Record Key
      */
     record_key: string | null;
-    /**
-     * Record Kind
-     */
-    record_kind: string;
+    record_kind: HostChangeKind;
     /**
      * Recorded At
      */
@@ -3556,6 +3545,8 @@ export type MigrationView = {
     to_graph_name: string | null;
 };
 
+export type Op = 'seed' | 'edit' | 'create' | 'retire' | 'enable';
+
 /**
  * OpenDecisionsResponse
  *
@@ -3868,6 +3859,13 @@ export type ReceiverStatus = {
      */
     dropped_spans: number;
 };
+
+/**
+ * RecordKind
+ *
+ * Which of the host's records a write names; the ``record_kind`` its change rows carry.
+ */
+export type RecordKind = 'workspace' | 'subscription';
 
 /**
  * RenewalFailureReason
@@ -5547,6 +5545,8 @@ export type WorkspacePromptResponse = {
      */
     source: 'override' | 'config' | 'default';
 };
+
+export type HostChangeKindWritable = 'host' | RecordKind;
 
 export type CallbackApiAuthCallbackPostData = {
     body?: never;

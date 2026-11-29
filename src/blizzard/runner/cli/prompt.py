@@ -4,12 +4,13 @@ import difflib
 from urllib.parse import quote
 
 import click
+from pydantic import TypeAdapter
 
 from blizzard.cli.get_group import GetGroup
 from blizzard.runner.cli.daemon import Door, RunnerDaemon, runner_option
 from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_LOCAL_API_URL, ENV_RUNNER_DIR
-from blizzard.runner.cli.host_records import WORKSPACE, edit_record
+from blizzard.runner.cli.host_records import WORKSPACE, edit_record, read_answer
 from blizzard.runner.cli.runtime import read_host_stores
 from blizzard.runner.composition import seeded_records
 from blizzard.runner.config import RunnerConfig
@@ -24,6 +25,9 @@ from blizzard.runner.host_config import record_prompt
 from blizzard.runner.host_records.model import HostRecord
 from blizzard.runner.host_records.prompt import EffectiveWorkspacePrompt, PromptChange
 from blizzard.runner.store.errors import RunnerStoreError
+from blizzard.wire.runner_host import WorkspacePromptResponse
+
+_PROMPT = TypeAdapter(WorkspacePromptResponse)
 
 
 @click.group("prompt", cls=GetGroup)
@@ -154,7 +158,8 @@ def prompt_clear(ctx: click.Context, directory: str, runner_url: str | None, run
     if runner_url is not None:
         with RunnerDaemon.reach("prompt clear", directory, runner_url, Door.of(ctx)) as daemon:
             route = f"/api/host/workspaces/{quote(workspace_id, safe='')}/prompt"
-            daemon.send_to_host("delete", route).raise_for_status()
+            response = daemon.send_to_host("delete", route)
+            read_answer(daemon, response, _PROMPT, f"clear the prompt of workspace {workspace_id}")
         click.echo("workspace prompt cleared — from the host's next tick the workspace carries no standing prompt")
         return
     edit_record(ctx, WORKSPACE, directory, workspace_id, PromptChange.cleared().body(), verb="prompt clear")

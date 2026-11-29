@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 from typing import Any, cast
 
 from blizzard.foundation.clock import IClock
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import domain_model
@@ -19,7 +20,7 @@ from blizzard.runner.config import HostWorkspace
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.host_config import HostConfig, HostConfigError
-from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordKind
+from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, key_name
 from blizzard.runner.host_records.ports import IReadHostRecordRepository
 from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.settings.keys import host_keys
@@ -215,11 +216,11 @@ class HostSettingsReader:
                         workspace.resolved_prompt(self.host.root)
                     except ConfigError as exc:
                         errors.append(str(exc))
-        names = (kind.key_name, *candidate.settings)
+        names = (key_name(kind), *candidate.settings)
         result: dict[str, str] = {}
         for error in errors:
             found = [name for name in names if re.search(rf"(?<![\w.]){re.escape(name)}(?![\w])", error)]
-            for name in found or [kind.key_name]:
+            for name in found or [key_name(kind)]:
                 result[name] = f"{result[name]}; {error}" if name in result else error
         return result
 

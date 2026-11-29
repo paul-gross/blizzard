@@ -11,11 +11,18 @@ from typing import Any, Final, cast
 
 from blizzard.foundation.config_apply_op import ConfigApplyOp
 from blizzard.foundation.config_keys import ConfigRegistry
+from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.settings_record.decision import decide
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.foundation.settings_record.vocabulary import Change, Entry, FieldChange
-from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordKind, RecordWrite
+from blizzard.runner.host_records.model import (
+    HostRecord,
+    HostRecordsSnapshot,
+    RecordWrite,
+    immutable_settings,
+    key_name,
+)
 from blizzard.runner.settings.keys import host_keys, runner_keys
 from blizzard.runner.settings.policy import SettingRefusal, check_host_keys, check_keys
 from blizzard.runner.settings.ports import SettingsSnapshot
@@ -262,8 +269,8 @@ def _flatten(table: Mapping[str, object], prefix: tuple[str, ...], whole: set[st
 def _plan_record(
     kind: RecordKind, table: Mapping[str, object], held: Mapping[str, HostRecord], path: str
 ) -> tuple[tuple[RecordWrite, ...], DocumentOutcome]:
-    key = _selector(table, kind.key_name, path)
-    settings = {name: value for name, value in table.items() if name != kind.key_name}
+    key = _selector(table, key_name(kind), path)
+    settings = {name: value for name, value in table.items() if name != key_name(kind)}
     record = held.get(key)
     if record is None:
         try:
@@ -271,7 +278,7 @@ def _plan_record(
         except SettingsInvalid as exc:
             raise ApplyInvalid(exc.errors, record_kind=str(kind), record_key=key) from exc
         return (write,), DocumentOutcome(str(kind), key, "create", write.diff)
-    for name in sorted(kind.immutable & settings.keys()):
+    for name in sorted(immutable_settings(kind) & settings.keys()):
         if settings[name] != record.setting(name):
             raise ApplyRefusal("setting_immutable", name, f"{name} is immutable", record_kind=str(kind), record_key=key)
         del settings[name]
