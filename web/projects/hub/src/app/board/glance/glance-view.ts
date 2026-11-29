@@ -75,7 +75,6 @@ export class GlanceView {
 
   protected readonly formatCost = formatCost;
   protected readonly failureText = WORK_LINE_FAILURE;
-  /** A card's failed lines' messages, for the whole-card link that covers them. */
   protected readonly failureTitle = workLinesFailure;
   protected readonly projectTint = projectTint;
   protected readonly hasCostFigure = hasCostFigure;

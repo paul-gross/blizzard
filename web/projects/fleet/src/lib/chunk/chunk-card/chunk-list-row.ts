@@ -47,8 +47,7 @@ export class ChunkListRow {
   /** The items the row shows — each a work-ref label over its title — and how many its fold hides. */
   protected readonly fold = computed(() => foldTitles(this.card().workLines, this.expanded()));
 
-  /** The failed lines' messages, as the row's hover text: the open control covers the cells, so a pointer over a
-   * failed line reads the row's. */
+  /** The row's hover text while a shown line has failed ({@link workLinesFailure}). */
   protected readonly failureTitle = computed(() => workLinesFailure(this.fold().shown));
 
   /** The status tone as a colour — the row's left edge, id and closing line. */

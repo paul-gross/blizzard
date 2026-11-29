@@ -39,8 +39,8 @@ import {
 } from '../query-keys';
 import { HUB_PROJECT_FILTER } from '../project-filter';
 
-/** Whether a reconnect invalidates `queryKey`: everything but the board's work-items cache, which holds its own
- * lifetimes — titles rarely move, and each read can reach an external forge. */
+/** Whether a reconnect invalidates `queryKey`: everything but the board's work-items cache
+ * ({@link hubBoardWorkItemsKey}). */
 function invalidatesOnReopen({ queryKey }: { readonly queryKey: readonly unknown[] }): boolean {
   return !hubBoardWorkItemsKey.every((part, index) => queryKey[index] === part);
 }

@@ -3,8 +3,7 @@ import { chunkDetailKey, chunkWorkItemsKey } from 'fleet/shell';
 /**
  * The TanStack Query keys the fleet reads under, in one place so the live-update
  * service ({@link ./live/hub-live-updates}) and the queries agree on what an SSE event
- * invalidates. Every key is namespaced under `hub` so a blanket
- * gap-recovery invalidation after a reconnect can target the whole tree.
+ * invalidates. Every key is namespaced under `hub`.
  */
 export const hubHealthKey = ['hub', 'health'] as const;
 /** The hub's flags read — `GET /api/flags`, read once at start and never refetched. */
@@ -260,10 +259,10 @@ export function hubChunkWorkItemsKey(chunkId: string | null): readonly unknown[]
 }
 
 /** The root of the board's own work-items cache — its batches and its per-chunk holds. Outside the `[hub, chunk, id]`
- * prefixes, so a chunk's own change does not re-run the batch holding it, and left alone by a stream reopen. */
+ * prefixes, so a chunk's own change does not re-run the batch holding it. */
 export const hubBoardWorkItemsKey: readonly unknown[] = ['hub', 'board-work-items'];
 
-/** The root of the board's per-chunk holds, which a tenant change removes. */
+/** The root of the board's per-chunk holds. */
 export const hubBoardChunkWorkItemsRootKey: readonly unknown[] = [...hubBoardWorkItemsKey, 'chunk'];
 
 /** One batch of the board's work-items read, keyed by its sorted chunk ids. */

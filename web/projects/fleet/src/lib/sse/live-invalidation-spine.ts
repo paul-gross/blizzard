@@ -111,8 +111,8 @@ export class LiveInvalidationSpine<TPayload extends object, TType> {
       this.dispatch(frame.type, frame.data);
     });
 
-    // Reconnect-then-re-GET: a fresh reconnect re-reads the whole tree to close any
-    // gap. `untracked` around the `effect()` call itself (not its body): `open()` may
+    // Reconnect-then-re-GET: a fresh reconnect re-reads every query the caller admits to
+    // close any gap. `untracked` around the `effect()` call itself (not its body): `open()` may
     // be invoked from within another reactive context, and `effect()` asserts it is
     // not called from one (NG0602) — `untracked` clears the active consumer for the
     // duration of this call, so `start()`/`restart()` stay safe regardless of their
@@ -172,7 +172,7 @@ export class LiveInvalidationSpine<TPayload extends object, TType> {
   /** Queue this frame's keys for the next flush rather than invalidating them
    * immediately — a burst of frames whose key sets overlap collapses to one
    * invalidation pass per distinct key within {@link LiveInvalidationSpineOptions.coalesceWindowMs}.
-   * Reconnect-driven whole-tree invalidation (the `reopens()` watcher in {@link start})
+   * Reconnect-driven invalidation (the `reopens()` watcher in {@link start})
    * bypasses this entirely and stays synchronous. */
   private dispatch(type: TType, data: TPayload): void {
     const keys = this.opts.registry(type)(data);

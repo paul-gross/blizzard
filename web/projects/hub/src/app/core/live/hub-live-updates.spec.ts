@@ -595,7 +595,7 @@ describe('HubLiveUpdates', () => {
     expect(live.log()[0].seq).toBe(1);
   });
 
-  it('re-GETs the whole tree on the confirmed reopen, not on drop detection (D1)', () => {
+  it('re-GETs on the confirmed reopen, not on drop detection (D1)', () => {
     vi.useFakeTimers();
     try {
       queryClient.setQueryData(hubChunksKey, {});
@@ -617,7 +617,7 @@ describe('HubLiveUpdates', () => {
       FakeEventSource.instances[1].open();
       TestBed.flushEffects();
 
-      // The whole-tree invalidation fires once the reconnect is confirmed.
+      // The invalidation fires once the reconnect is confirmed.
       expect(invalidated()).toBe(true);
     } finally {
       vi.useRealTimers();

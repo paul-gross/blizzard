@@ -63,8 +63,8 @@ export class TenantContext {
 
   /** Enters `tenant`: this tab's calls name it from now on and the browser remembers it. Entering a tenant other than
    * the one the calls named re-reads every query but `/api/me` — whatever they answered was another tenant's. The
-   * board's per-chunk work-item holds are removed first, since the board judges them by their own expiry, which an
-   * invalidation leaves standing; its batch queries stay, so the invalidation refetches them. */
+   * board's per-chunk work-item holds are removed first, as an invalidation leaves them standing; the batch queries
+   * stay, so it refetches them. */
   enter(tenant: string): void {
     this.remember(tenant);
     if (this.held() === tenant) return;
