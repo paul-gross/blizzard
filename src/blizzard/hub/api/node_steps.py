@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from blizzard.foundation.artifacts import ArtifactKind
 from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.hub.domain.execution.envelope import Envelope
+from blizzard.hub.domain.execution.envelope import CarriedArtifact, Envelope
 from blizzard.hub.domain.execution.submissions import CheckOutcome, Completion, CompletionArtifact, GateSubmission
 from blizzard.wire.completion import CompletionSubmission, SubmittedArtifact
 from blizzard.wire.decision import DecisionSubmission
@@ -85,23 +85,27 @@ def node_envelope(envelope: Envelope) -> NodeEnvelope:
         prompt=envelope.prompt,
         judgement_prompt=envelope.judgement_prompt,
         work_refs=envelope.work_refs,
-        artifacts=[
-            EnvelopeArtifact(
-                name=a.name,
-                kind=a.kind,
-                node_name=a.node_name,
-                epoch=a.epoch,
-                repo=a.repo,
-                branch_name=a.branch_name,
-                commit_hash=a.commit_hash,
-                content=a.content,
-            )
-            for a in envelope.carried_artifacts
-        ],
+        artifacts=carried_artifacts(envelope.carried_artifacts),
         graph_artifacts=[
             GraphArtifact(name=a.name, kind=ArtifactKind.ASSET, content=a.content) for a in envelope.graph.artifacts
         ],
     )
+
+
+def carried_artifacts(artifacts: list[CarriedArtifact]) -> list[EnvelopeArtifact]:
+    return [
+        EnvelopeArtifact(
+            name=a.name,
+            kind=a.kind,
+            node_name=a.node_name,
+            epoch=a.epoch,
+            repo=a.repo,
+            branch_name=a.branch_name,
+            commit_hash=a.commit_hash,
+            content=a.content,
+        )
+        for a in artifacts
+    ]
 
 
 def _node_config(envelope: Envelope) -> NodeConfig:

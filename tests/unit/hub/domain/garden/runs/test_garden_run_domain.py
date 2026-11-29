@@ -59,6 +59,9 @@ class _FakeRepo:
 class _FakeChunkRecords:
     chunks: dict[str, Chunk] = field(default_factory=dict[str, Chunk])
 
+    def exists(self, chunk_id: str) -> bool:
+        return chunk_id in self.chunks
+
     def get(self, chunk_id: str, *, transaction: object = None) -> Chunk | None:
         return self.chunks.get(chunk_id)
 

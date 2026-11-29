@@ -39,7 +39,7 @@ _TOKEN = "the-lease-token"
 _HUB_URL = "http://hub.local:8421"
 _CHUNK = "ch_1"
 
-# The hub's envelope payload the proxy forwards to — one artifact of each kind, so the
+# The envelope's artifact projection — one artifact of each kind, so the
 # route's kind-discriminated pass-through is proven for both.
 _ENVELOPE: dict[str, object] = {
     "chunk_id": _CHUNK,
@@ -229,7 +229,7 @@ def test_an_open_takeover_authorizes_a_closed_reference_lease(tmp_path: Path) ->
         opened_at=_NOW,
     )
     store.record_lease_token("lease_1", TokenHash(takeover_token).hex, _NOW)
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE))
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]))
 
     with runner_client(app) as client:
         resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Blizzard-Lease-Token": takeover_token})
@@ -251,17 +251,17 @@ def test_503_when_hub_unwired_even_for_an_authorized_lease(tmp_path: Path) -> No
 # The forward + kind-discriminated read (hub stubbed)
 
 
-def test_list_forwards_to_the_hub_envelope_and_returns_both_kinds(tmp_path: Path) -> None:
+def test_list_forwards_to_hub_artifacts_and_returns_both_kinds(tmp_path: Path) -> None:
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
     seen: list[str] = []
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE), seen)
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]), seen)
     with runner_client(app) as client:
         resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Blizzard-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
-    # It forwarded to the hub's runner-authenticated envelope route for the resolved chunk,
+    # It forwarded to the hub's runner-authenticated artifacts route for the resolved chunk,
     # then to the system-artifact set (empty here, since none is stubbed).
-    assert seen == [f"{_HUB_URL}/api/fleet/chunks/{_CHUNK}/envelope", _SYSTEM_ARTIFACTS_PATH]
+    assert seen == [f"{_HUB_URL}/api/fleet/chunks/{_CHUNK}/artifacts", _SYSTEM_ARTIFACTS_PATH]
     body = resp.json()
     assert [a["name"] for a in body] == ["plan", "build-branch"]
     asset = next(a for a in body if a["kind"] == "asset")
@@ -284,7 +284,7 @@ def test_list_forwards_the_runner_bearer_when_a_token_is_configured(tmp_path: Pa
         seen_headers.append(request.headers["authorization"])
         if str(request.url) == _SYSTEM_ARTIFACTS_PATH:
             return httpx2.Response(200, json=[])
-        return httpx2.Response(200, json=_ENVELOPE)
+        return httpx2.Response(200, json=_ENVELOPE["artifacts"])
 
     hub_proxy_client = httpx2.Client(transport=httpx2.MockTransport(handler))
     with runner_client(
@@ -297,14 +297,14 @@ def test_list_forwards_the_runner_bearer_when_a_token_is_configured(tmp_path: Pa
     ) as client:
         resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Blizzard-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
-    # Two forwards — envelope, then the system-artifact set — both riding the same bearer.
+    # Two forwards — node artifacts, then the system-artifact set — both riding the same bearer.
     assert seen_headers == ["Bearer hub-tok", "Bearer hub-tok"]
 
 
 def test_get_returns_one_artifact_by_name(tmp_path: Path) -> None:
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE))
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]))
     with runner_client(app) as client:
         resp = client.get("/api/leases/lease_1/artifacts/plan", headers={"X-Blizzard-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
@@ -332,7 +332,7 @@ def test_get_resolves_a_slash_containing_name(tmp_path: Path) -> None:
     }
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
-    _stub_hub(app, _FakeHubResponse(200, envelope))
+    _stub_hub(app, _FakeHubResponse(200, envelope["artifacts"]))
     with runner_client(app) as client:
         resp = client.get(
             f"/api/leases/lease_1/artifacts/{quote('merged/blizzard', safe='/')}",
@@ -345,7 +345,7 @@ def test_get_resolves_a_slash_containing_name(tmp_path: Path) -> None:
 def test_get_404_for_an_unknown_artifact_name(tmp_path: Path) -> None:
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE))
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]))
     with runner_client(app) as client:
         resp = client.get("/api/leases/lease_1/artifacts/ghost", headers={"X-Blizzard-Lease-Token": _TOKEN})
     assert resp.status_code == 404
@@ -366,7 +366,7 @@ _ENVELOPE_WITH_DUPLICATE_NAME: dict[str, object] = {
 def test_get_bare_name_resolves_to_the_newest_entry_across_nodes(tmp_path: Path) -> None:
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE_WITH_DUPLICATE_NAME))
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE_WITH_DUPLICATE_NAME["artifacts"]))
     with runner_client(app) as client:
         resp = client.get("/api/leases/lease_1/artifacts/retrospective", headers={"X-Blizzard-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
@@ -377,7 +377,7 @@ def test_get_bare_name_resolves_to_the_newest_entry_across_nodes(tmp_path: Path)
 def test_get_node_query_param_narrows_to_one_nodes_series(tmp_path: Path) -> None:
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE_WITH_DUPLICATE_NAME))
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE_WITH_DUPLICATE_NAME["artifacts"]))
     with runner_client(app) as client:
         resp = client.get(
             "/api/leases/lease_1/artifacts/retrospective",
@@ -392,7 +392,7 @@ def test_get_node_query_param_narrows_to_one_nodes_series(tmp_path: Path) -> Non
 def test_get_node_query_param_404_when_that_node_never_produced_the_name(tmp_path: Path) -> None:
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE_WITH_DUPLICATE_NAME))
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE_WITH_DUPLICATE_NAME["artifacts"]))
     with runner_client(app) as client:
         resp = client.get(
             "/api/leases/lease_1/artifacts/retrospective",
@@ -443,7 +443,7 @@ def test_list_with_no_scope_combines_node_and_graph_rows_each_carrying_its_scope
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
     _seed_graph_artifacts(store)
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE))
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]))
     with runner_client(app) as client:
         resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Blizzard-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
@@ -462,7 +462,7 @@ def test_list_scope_node_excludes_graph_rows(tmp_path: Path) -> None:
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
     _seed_graph_artifacts(store)
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE))
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]))
     with runner_client(app) as client:
         resp = client.get(
             "/api/leases/lease_1/artifacts", params={"scope": "node"}, headers={"X-Blizzard-Lease-Token": _TOKEN}
@@ -479,7 +479,7 @@ def test_list_scope_graph_returns_only_graph_rows_and_never_calls_the_hub(tmp_pa
     _seed_lease(store)
     _seed_graph_artifacts(store)
     seen: list[str] = []
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE), seen)
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]), seen)
     with runner_client(app) as client:
         resp = client.get(
             "/api/leases/lease_1/artifacts", params={"scope": "graph"}, headers={"X-Blizzard-Lease-Token": _TOKEN}
@@ -494,7 +494,7 @@ def test_get_scope_graph_resolves_from_the_store_and_never_calls_the_hub(tmp_pat
     _seed_lease(store)
     _seed_graph_artifacts(store)
     seen: list[str] = []
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE), seen)
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]), seen)
     with runner_client(app) as client:
         resp = client.get(
             "/api/leases/lease_1/artifacts/docket",
@@ -521,7 +521,7 @@ def test_get_scope_graph_404s_naming_the_pinned_mint_without_falling_back_to_nod
     _seed_lease(store)
     _seed_graph_artifacts(store)
     seen: list[str] = []
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE), seen)
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]), seen)
     with runner_client(app) as client:
         resp = client.get(
             "/api/leases/lease_1/artifacts/plan",
@@ -540,7 +540,7 @@ def test_get_node_under_scope_graph_is_refused_not_silently_dropped(tmp_path: Pa
     _seed_lease(store)
     _seed_graph_artifacts(store)
     seen: list[str] = []
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE), seen)
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]), seen)
     with runner_client(app) as client:
         resp = client.get(
             "/api/leases/lease_1/artifacts/docket",
@@ -567,7 +567,7 @@ def test_get_bare_name_ambiguous_across_both_scopes_names_them(tmp_path: Path) -
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
     _seed_graph_artifacts(store)
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE_WITH_A_GRAPH_COLLIDING_NAME))
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE_WITH_A_GRAPH_COLLIDING_NAME["artifacts"]))
     with runner_client(app) as client:
         resp = client.get("/api/leases/lease_1/artifacts/docket", headers={"X-Blizzard-Lease-Token": _TOKEN})
     assert resp.status_code == 409, resp.text
@@ -583,7 +583,7 @@ def test_get_node_alone_settles_a_cross_scope_collision(tmp_path: Path) -> None:
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
     _seed_graph_artifacts(store)
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE_WITH_A_GRAPH_COLLIDING_NAME))
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE_WITH_A_GRAPH_COLLIDING_NAME["artifacts"]))
     with runner_client(app) as client:
         resp = client.get(
             "/api/leases/lease_1/artifacts/docket",
@@ -604,7 +604,7 @@ def test_get_409_across_graph_and_system_never_advises_node(tmp_path: Path) -> N
     _seed_graph_artifacts(store)
     _stub_hub(
         app,
-        _FakeHubResponse(200, _ENVELOPE),
+        _FakeHubResponse(200, _ENVELOPE["artifacts"]),
         system_get=_FakeHubResponse(200, {"name": "docket", "content": "blizzard's own docket"}),
     )
     with runner_client(app) as client:
@@ -620,7 +620,7 @@ def test_get_scope_node_across_nodes_reads_the_newest_entry(tmp_path: Path) -> N
     """``scope=node`` over several producing nodes is no refusal: the series collapses to the newest."""
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE_WITH_DUPLICATE_NAME))
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE_WITH_DUPLICATE_NAME["artifacts"]))
     with runner_client(app) as client:
         resp = client.get(
             "/api/leases/lease_1/artifacts/retrospective",
@@ -637,7 +637,7 @@ def test_get_404_after_searching_both_scopes_says_so(tmp_path: Path) -> None:
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
     _seed_graph_artifacts(store)
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE))
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]))
     with runner_client(app) as client:
         bare = client.get("/api/leases/lease_1/artifacts/ghost", headers={"X-Blizzard-Lease-Token": _TOKEN})
         narrowed = client.get(
@@ -661,7 +661,9 @@ def test_list_scope_system_forwards_to_the_hub_and_returns_the_set(tmp_path: Pat
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
     seen: list[str] = []
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE), seen, system_list=_FakeHubResponse(200, [_SYSTEM_ARTIFACT]))
+    _stub_hub(
+        app, _FakeHubResponse(200, _ENVELOPE["artifacts"]), seen, system_list=_FakeHubResponse(200, [_SYSTEM_ARTIFACT])
+    )
     with runner_client(app) as client:
         resp = client.get(
             "/api/leases/lease_1/artifacts", params={"scope": "system"}, headers={"X-Blizzard-Lease-Token": _TOKEN}
@@ -690,7 +692,7 @@ def test_get_scope_system_returns_the_named_artifact(tmp_path: Path) -> None:
     seen: list[str] = []
     _stub_hub(
         app,
-        _FakeHubResponse(200, _ENVELOPE),
+        _FakeHubResponse(200, _ENVELOPE["artifacts"]),
         seen,
         system_get=_FakeHubResponse(200, _SYSTEM_ARTIFACT),
     )
@@ -709,7 +711,7 @@ def test_get_scope_system_returns_the_named_artifact(tmp_path: Path) -> None:
 def test_get_scope_system_404_for_an_unpublished_name(tmp_path: Path) -> None:
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE))
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]))
     with runner_client(app) as client:
         resp = client.get(
             "/api/leases/lease_1/artifacts/ghost",
@@ -724,7 +726,7 @@ def test_get_node_under_scope_system_is_refused_not_silently_dropped(tmp_path: P
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
     seen: list[str] = []
-    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE), seen)
+    _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]), seen)
     with runner_client(app) as client:
         resp = client.get(
             "/api/leases/lease_1/artifacts/docket",
@@ -753,7 +755,7 @@ def test_get_bare_name_ambiguous_across_node_and_system_names_both(tmp_path: Pat
     _seed_lease(store)
     _stub_hub(
         app,
-        _FakeHubResponse(200, _ENVELOPE_WITH_A_SYSTEM_COLLIDING_NAME),
+        _FakeHubResponse(200, _ENVELOPE_WITH_A_SYSTEM_COLLIDING_NAME["artifacts"]),
         system_get=_FakeHubResponse(200, {"name": "docket", "content": "blizzard's own docket"}),
     )
     with runner_client(app) as client:
@@ -771,7 +773,7 @@ def test_get_node_alone_settles_a_system_collision(tmp_path: Path) -> None:
     _seed_lease(store)
     _stub_hub(
         app,
-        _FakeHubResponse(200, _ENVELOPE_WITH_A_SYSTEM_COLLIDING_NAME),
+        _FakeHubResponse(200, _ENVELOPE_WITH_A_SYSTEM_COLLIDING_NAME["artifacts"]),
         system_get=_FakeHubResponse(200, {"name": "docket", "content": "blizzard's own docket"}),
     )
     with runner_client(app) as client:
@@ -892,11 +894,11 @@ def test_list_all_epochs_under_a_scope_without_epochs_is_refused(tmp_path: Path,
 
 
 @pytest.mark.parametrize("path", ["artifacts?scope=node", "artifacts/plan?scope=node"])
-def test_a_read_naming_no_epoch_forwards_only_to_the_envelope(tmp_path: Path, path: str) -> None:
-    resp, seen = _read(tmp_path, path, _FakeHubResponse(200, _ENVELOPE))
+def test_a_read_naming_no_epoch_forwards_only_to_artifacts(tmp_path: Path, path: str) -> None:
+    resp, seen = _read(tmp_path, path, _FakeHubResponse(200, _ENVELOPE["artifacts"]))
 
     assert resp.status_code == 200, resp.text
-    assert seen == [f"{_DETAIL_URL}/envelope"]
+    assert seen == [f"{_DETAIL_URL}/artifacts"]
 
 
 def test_a_detail_without_artifacts_is_unreadable_not_an_empty_series(tmp_path: Path) -> None:

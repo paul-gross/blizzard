@@ -48723,6 +48723,63 @@
         ]
       }
     },
+    "/api/fleet/chunks/{chunk_id}/artifacts": {
+      "get": {
+        "description": "Latest node artifacts, including those of ended chunks.",
+        "operationId": "get_chunk_artifacts_api_fleet_chunks__chunk_id__artifacts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chunk_id",
+            "required": true,
+            "schema": {
+              "title": "Chunk Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EnvelopeArtifact"
+                  },
+                  "title": "Response Get Chunk Artifacts Api Fleet Chunks  Chunk Id  Artifacts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChunkNotFoundProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Chunk Artifacts",
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
     "/api/fleet/chunks/{chunk_id}/completions": {
       "post": {
         "description": "Apply a node-step's completion atomically; reply carries the next envelope; 403 when the\nsubmitting runner is retired.",

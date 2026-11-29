@@ -40,6 +40,10 @@ class QueueKey:
 class IReadChunkRecordRepository(Protocol):
     """Read-only chunk-record access."""
 
+    def exists(self, chunk_id: str) -> bool:
+        """Whether a non-ephemeral chunk exists, without loading its record."""
+        ...
+
     def get(self, chunk_id: str, *, transaction: Transaction | None = None) -> Chunk | None: ...
     def get_many(self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None) -> dict[str, Chunk]:
         """`get`'s batched sibling — every requested id's chunk, keyed by chunk id. An id
