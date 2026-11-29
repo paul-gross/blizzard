@@ -45,6 +45,7 @@ from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
 from blizzard.runner.harness.offline_compatibility import ICompatibilityCorpus
 from blizzard.runner.harness.opencode.section import OPENCODE_SECTION
 from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
+from blizzard.runner.harness.selftest_result import IReadSelfTestResultRepository, IWriteSelfTestResultRepository
 from blizzard.runner.harness.workspace_prompts import IReadWorkspacePromptRepository, IWriteWorkspacePromptRepository
 from blizzard.runner.process.child_env import AllowlistedEnv
 from blizzard.runner.process.child_processes import IChildProcesses
@@ -395,3 +396,12 @@ def register_host_store_ports(
     """Alias this area's host ports onto the adapters handed by the process root."""
     registry.alias(port(IReadWorkspacePromptRepository), workspace_prompt)
     registry.alias(port(IWriteWorkspacePromptRepository), workspace_prompt)
+
+
+def register_runner_store_ports(
+    registry: Registry,
+    selftest_results: Ref[IWriteSelfTestResultRepository],
+) -> None:
+    """Alias this area's runner ports onto the runner's adapters handed by the process root."""
+    registry.alias(port(IReadSelfTestResultRepository), selftest_results)
+    registry.alias(port(IWriteSelfTestResultRepository), selftest_results)

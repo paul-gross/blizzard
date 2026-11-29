@@ -1371,37 +1371,70 @@ def _is_runner_area_wiring(path: Path, runner_dir: Path) -> bool:
     )
 
 
+#: The adapters the runner composition may still name: the ones the host settings document's apply and export are built
+#: over. May only shrink — a listed name the composition no longer imports fails.
+_COMPOSITION_ADAPTERS_ALLOWED = frozenset(
+    {
+        "HostSettingsApplyStore",
+        "HostSettingsStore",
+        "HostSubscriptionStore",
+        "HostWorkspaceStore",
+        "RunnerSettingsStore",
+    }
+)
+
+
+def _composition_adapter_imports(src_root: Path) -> set[str]:
+    tree = ast.parse((src_root / "runner" / "composition.py").read_text())
+    return {
+        alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("blizzard.runner.store.internal.")
+        for alias in node.names
+    }
+
+
 def _concrete_runner_store_namers(src_root: Path) -> list[str]:
     runner_dir = src_root / "runner"
     store_dir = runner_dir / "store"
     internal = store_dir / "internal"
-    admitted = {src_root / each.relative_to(_SRC_DIR) for each in _RUNNER_HOST_COMPOSITION}
+    composition = src_root / _RUNNER_COMPOSITION_FILE.relative_to(_SRC_DIR)
+    host_root = runner_dir / "host_root.py"
     adapters: set[str] = set()
     for path in sorted(internal.glob("*.py")):
         tree = ast.parse(path.read_text(), filename=str(path))
         adapters |= {node.name for node in tree.body if isinstance(node, ast.ClassDef) and node.name.endswith("Store")}
     violations: list[str] = []
     for path in _production_files(src_root):
-        if path.is_relative_to(internal) or path in admitted or path == store_dir / "wiring.py":
+        if path.is_relative_to(internal) or path == host_root or path == store_dir / "wiring.py":
             continue
         tree = ast.parse(path.read_text(), filename=str(path))
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom):
                 hit = adapters & {alias.name for alias in node.names}
+                if path == composition:
+                    hit -= _COMPOSITION_ADAPTERS_ALLOWED
                 if hit:
                     violations.append(f"{path.relative_to(src_root)} imports {sorted(hit)}")
     return violations
 
 
 def test_the_host_composition_is_the_only_code_naming_a_concrete_runner_store_adapter() -> None:
-    """A concrete ``store/internal/`` adapter is named only by the host's composition modules or the adapter package's
-    own wiring module — every other collaborator takes a Protocol seam or the ``RunnerStores`` bundle."""
+    """A concrete ``store/internal/`` adapter is named only by the host root or the adapter package's own wiring module,
+    and by the runner composition only where listed — every other collaborator takes a Protocol seam or the
+    ``RunnerStores`` bundle."""
     violations = _concrete_runner_store_namers(_SRC_DIR)
     assert not violations, f"I — only the host's composition may name a concrete runner-store adapter: {violations}"
 
 
+def test_every_adapter_listed_for_the_runner_composition_is_still_named_there() -> None:
+    assert _COMPOSITION_ADAPTERS_ALLOWED - _composition_adapter_imports(_SRC_DIR) == set()
+
+
 #: The runner's process-graph collaborators, built once for each runner its composition composes.
-_RUNNER_GRAPH_CONSTRUCTORS = frozenset({"build_stores", "build_production_harnesses", "HarnessHealthCache"})
+_RUNNER_GRAPH_CONSTRUCTORS = frozenset(
+    {"build_stores", "bound_runner_stores", "build_production_harnesses", "HarnessHealthCache"}
+)
 
 
 def _called_names(tree: ast.AST) -> list[tuple[str, int]]:
@@ -1440,7 +1473,11 @@ def _plant_runner_tree(tmp_path: Path, files: Mapping[str, str]) -> Path:
     """A planted ``blizzard`` source tree holding a runner-store adapter and each of ``files``, keyed by path under
     ``blizzard/``."""
     root = tmp_path / "blizzard"
-    planted = {"runner/store/internal/pause_store.py": "class PauseStore:\n    pass\n", **files}
+    planted = {
+        "runner/store/internal/pause_store.py": "class PauseStore:\n    pass\n",
+        "runner/store/internal/settings_store.py": "class RunnerSettingsStore:\n    pass\n",
+        **files,
+    }
     for relative, text in planted.items():
         (root / relative).parent.mkdir(parents=True, exist_ok=True)
         (root / relative).write_text(text)
@@ -1448,6 +1485,7 @@ def _plant_runner_tree(tmp_path: Path, files: Mapping[str, str]) -> Path:
 
 
 _NAMES_AN_ADAPTER = "from blizzard.runner.store.internal.pause_store import PauseStore\n"
+_NAMES_A_LISTED_ADAPTER = "from blizzard.runner.store.internal.settings_store import RunnerSettingsStore\n"
 _BUILDS_STORES = "from blizzard.runner.stores import build_stores\nstores = build_stores()\n"
 _DECLARES = "from blizzard.foundation.registry.interface import Registry\n"
 
@@ -1457,7 +1495,8 @@ _DECLARES = "from blizzard.foundation.registry.interface import Registry\n"
     [
         ("runner/loop/steps.py", _NAMES_AN_ADAPTER, True),
         ("runner/throttle/wiring.py", _DECLARES + _NAMES_AN_ADAPTER, True),
-        ("runner/composition.py", _NAMES_AN_ADAPTER, False),
+        ("runner/composition.py", _NAMES_AN_ADAPTER, True),
+        ("runner/composition.py", _NAMES_A_LISTED_ADAPTER, False),
         ("runner/host_root.py", _NAMES_AN_ADAPTER, False),
         ("runner/store/wiring.py", _DECLARES + _NAMES_AN_ADAPTER, False),
     ],
@@ -2203,7 +2242,8 @@ def test_only_the_loop_driver_and_composition_roots_name_loop_context() -> None:
 
 
 def test_only_the_roots_driver_and_edges_name_a_runner_store_bundle() -> None:
-    exempt = _LOOP_DRIVER | _COMPOSITION_ROOTS | {_RUNNER_DIR / "stores.py"}
+    # The store wiring assembles the bundle out of each runner's registered adapters.
+    exempt = _LOOP_DRIVER | _COMPOSITION_ROOTS | {_RUNNER_DIR / "stores.py", _RUNNER_DIR / "store" / "wiring.py"}
     violations = _naming_sites(_RUNNER_DIR, _STORE_BUNDLES, exempt=exempt, exempt_dirs=_RUNNER_EDGES)
     assert not violations, f"bzh:narrow-seams — a runner core module takes individual store seams: {violations}"
 
@@ -4265,7 +4305,6 @@ _RUNNER_STORE_WIRING_ALLOWED = (
     "runner/cli/runtime.py::_stored_token",
     "runner/cli/runtime.py::hosted_entries",
     "runner/cli/runtime.py::read_host_stores",
-    "runner/cli/runtime.py::read_stores",
     "runner/cli/runtime.py::seed_host",
     "runner/cli/runtime.py::seed_host_records",
     "runner/cli/runtime.py::seed_hosted_runners",

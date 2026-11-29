@@ -12,11 +12,13 @@ from typing import Any, cast
 from sqlalchemy import Engine
 
 from blizzard.foundation.clock import IClock
+from blizzard.foundation.logging import get_logger
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.runner import composition
 from blizzard.runner.composition import (
     HostProcess,
     IRunnerStart,
+    RunnerChildStores,
     RunnerCompose,
     RunnerProcess,
     StartupNote,
@@ -31,6 +33,10 @@ from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.hosting.ports import IHostRunnerHub
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.sealed_tokens import HubTokens
+from blizzard.runner.store.errors import RunnerStoreErrorFactory
+from blizzard.runner.store.internal.host_external_usage_store import ExternalUsageStore
+from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.store.wiring import bound_runner_stores
 from blizzard.runner.stores import HostStores
 from tests.support.host_runner_graph import FakeResume, FakeWiring
 
@@ -52,11 +58,21 @@ def build_host_process(
     compose = _compose(runners, bundles, selections, publish_bundles, environ, trace_exporter)
     try:
         for built in runners:
-            process.runners = (*process.runners, compose.runner(host, process, built))
+            process.runners = (*process.runners, _composed(compose, host, process, built))
     except BaseException:
         process.close()
         raise
     return process
+
+
+def _composed(compose: RunnerCompose, host: HostConfig, process: HostProcess, built: BuiltRunner) -> RunnerProcess:
+    """``built`` composed outside a runner child, over stores bound to it as its child would bind them."""
+    errors = RunnerStoreErrorFactory(get_logger("blizzard.runner.store"))
+    connections = RunnerStoreConnections(process.engine, errors, built.id)
+    stores = RunnerChildStores(
+        bound_runner_stores(connections, process.clock), connections, ExternalUsageStore(connections)
+    )
+    return compose.runner(host, process, built, stores=stores)
 
 
 def open_host(

@@ -43,6 +43,7 @@ from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.settings.authoring import HostSettingsValidator
 from blizzard.runner.settings.ports import IReadHostSettings, IWakeDrivers
+from blizzard.runner.store.runner_bound import RunnerSettingsAdapters
 from blizzard.runner.tracing.host_options import HostTracingOptions
 from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
 
@@ -134,6 +135,10 @@ def register_settings_in_force_absent(registry: Registry) -> None:
     registry.optional(port(HostRecordsReconcile), None, lifetime=Lifetime.PROCESS)
 
 
+def runner_settings_store_factory(adapters: RunnerSettingsAdapters) -> RunnerSettingsStoreFactory:
+    return RunnerSettingsStoreFactory(adapters.stores)
+
+
 def hosted_runner_seeder(
     config: HostConfig,
     host_settings: HostSettingsReader,
@@ -146,6 +151,7 @@ def hosted_runner_seeder(
 def register_hosted_runners(registry: Registry) -> None:
     """Declare the seeder of a runner the store comes to host, over the host's settings reader and sealed tokens, and
     the running host's source of such a runner."""
+    registry.factory(runner_settings_store_factory, lifetime=Lifetime.PROCESS)
     registry.factory(hosted_runner_seeder, lifetime=Lifetime.PROCESS)
     source = registry.service(StoreHostedRunners, lifetime=Lifetime.PROCESS)
     registry.alias(port(IHostedRunnerSource), source)

@@ -78,6 +78,10 @@ class Borrowed:
         return object()
 
     @property
+    def engine(self) -> object:
+        return object()
+
+    @property
     def host_stores(self) -> object:
         from types import SimpleNamespace
 

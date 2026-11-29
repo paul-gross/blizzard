@@ -35,6 +35,7 @@ from blizzard.runner.composition import (
     build_host_of_one,
 )
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
+from blizzard.runner.environments import wiring as environments
 from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.harness import wiring as harness
@@ -47,6 +48,7 @@ from blizzard.runner.hub import wiring as hub
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder
 from blizzard.runner.hub.sealed_tokens import HubTokens
+from blizzard.runner.leases import wiring as leases
 from blizzard.runner.lifecycle import wiring as lifecycle
 from blizzard.runner.listeners import Listeners
 from blizzard.runner.loop.host_tick import HostTickInForce
@@ -55,7 +57,7 @@ from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.settings import wiring as settings
 from blizzard.runner.status import wiring as status
 from blizzard.runner.store import host_resources
-from blizzard.runner.store.wiring import HostStoreRefs, register_host_stores
+from blizzard.runner.store.wiring import HostStoreRefs, RunnerStoreRefs, register_host_stores, register_runner_stores
 from blizzard.runner.stores import HostStores
 from blizzard.runner.subscriptions import wiring as subscriptions
 from blizzard.runner.throttle import wiring as throttle
@@ -65,6 +67,7 @@ from blizzard.runner.tracing.host_options import HostTracingOptions
 from blizzard.runner.tracing.received_export import IReceivedTelemetryExport
 from blizzard.runner.tracing.receiving import TelemetryReceiver
 from blizzard.runner.tracing.runner_export import RunnerTraceOptions
+from blizzard.runner.transcripts import wiring as transcripts
 from blizzard.runner.transfer import wiring as transfer
 from blizzard.runner.usage import wiring as usage
 from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
@@ -90,6 +93,39 @@ def register_host_store_graph(registry: LegacyRegistry) -> HostStoreRefs:
     return stores
 
 
+def register_runner_store_graph(registry: LegacyRegistry) -> RunnerStoreRefs:
+    """Register each runner child's bound stores and their concept-owned ports over registered engine, errors, clock
+    and runner binding."""
+    stores = register_runner_stores(registry)
+    auth.register_runner_store_ports(registry, stores.tokens)
+    environments.register_runner_store_ports(registry, stores.environments)
+    harness.register_runner_store_ports(registry, stores.selftest_results)
+    hub.register_runner_store_ports(registry, stores.identity, stores.outbound, stores.served_projects)
+    leases.register_runner_store_ports(
+        registry,
+        stores.lease_record,
+        stores.session,
+        stores.liveness,
+        stores.resume_intent,
+        stores.lease_lock,
+        stores.asks,
+        stores.elicitations,
+        stores.escalations,
+        stores.execution_observations,
+        stores.git_commit_declarations,
+        stores.attachments,
+        stores.requeue,
+        stores.overload,
+    )
+    lifecycle.register_runner_store_ports(registry, stores.checks, stores.git_commit_declarations, stores.takeover)
+    settings.register_runner_store_ports(registry, stores.settings)
+    throttle.register_runner_store_ports(registry, stores.pause, stores.usage_limits)
+    tracing.register_runner_store_ports(registry, stores.lease_traces)
+    transcripts.register_runner_store_ports(registry, stores.invocation_boundaries, stores.transcript_ledger)
+    usage.register_runner_store_ports(registry, stores.usage, stores.external_usage)
+    return stores
+
+
 def register_host_infrastructure(
     registry: LegacyRegistry, *, registered: bool = False, settings_in_force: bool = False, store_hosts: bool = False
 ) -> HostStoreRefs:
@@ -106,6 +142,7 @@ def register_host_infrastructure(
     lifecycle.register_host_infrastructure(registry, registered=registered)
     runner_wiring.register_host_infrastructure(registry)
     host_legacy.register_runner_children(registry)
+    register_runner_store_graph(registry)
     stores = register_host_store_graph(registry)
     runner_wiring.register_host_settings(registry)
     if settings_in_force:
@@ -199,6 +236,7 @@ def open_host_infrastructure(
 def register_host(registry: LegacyRegistry) -> None:
     """Declare the existing borrowed-host runner graph."""
     usage_limits = host_legacy.register_legacy_host(registry)
+    register_runner_store_graph(registry)
     throttle.register(registry, usage_limits)
 
 
@@ -435,6 +473,7 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
                 supply(port(HostConfig), host_config),
                 supply(port(RunnerCompose), compose if compose is not None else RunnerCompose()),
                 supply(port(IClock), host.clock),
+                host_resources.borrowed_engine(host.engine),
                 supply(port(IWriteSubscriptionUsageLimitRepository), host.host_stores.usage_limits),
             )
         )

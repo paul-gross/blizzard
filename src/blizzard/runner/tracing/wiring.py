@@ -1,6 +1,6 @@
 """The host telemetry area's registrations."""
 
-from blizzard.foundation.registry.interface import Lifetime, Registry, port
+from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.runner.tracing.bounded_export import BoundedTraceExporters
 from blizzard.runner.tracing.internal.host_infrastructure import (
     HarnessSpanCounter as HarnessSpanCounter,
@@ -26,6 +26,7 @@ from blizzard.runner.tracing.internal.host_infrastructure import (
     telemetry_receiver,
 )
 from blizzard.runner.tracing.internal.runner_export import RunnerTraceExportFactory, runner_trace_export
+from blizzard.runner.tracing.repository import IReadLeaseTraces, IWriteLeaseTraces
 from blizzard.runner.tracing.runner_export import RunnerTraceOptions
 
 
@@ -43,3 +44,12 @@ def register_host_infrastructure(registry: Registry) -> None:
     registry.factory(log_bounds, lifetime=Lifetime.PROCESS)
     registry.factory(receiver_tracing, lifetime=Lifetime.PROCESS)
     registry.factory(telemetry_receiver, lifetime=Lifetime.PROCESS)
+
+
+def register_runner_store_ports(
+    registry: Registry,
+    lease_traces: Ref[IWriteLeaseTraces],
+) -> None:
+    """Alias this area's runner ports onto the runner's adapters handed by the process root."""
+    registry.alias(port(IReadLeaseTraces), lease_traces)
+    registry.alias(port(IWriteLeaseTraces), lease_traces)

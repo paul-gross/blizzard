@@ -6,6 +6,9 @@ from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.runner.lifecycle.artifacts import IReadGraphArtifactRepository, IWriteGraphArtifactRepository
 from blizzard.runner.lifecycle.daemon_liveness import IReadDaemonLivenessRepository, IWriteDaemonLivenessRepository
 from blizzard.runner.lifecycle.host_lane_drain import HostLaneDrain, host_lane_drain
+from blizzard.runner.lifecycle.judgement.checks import IReadCheckRepository, IWriteCheckRepository
+from blizzard.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, IWriteTakeoverRepository
 
 
 def register_host_infrastructure(registry: Registry, *, registered: bool) -> None:
@@ -23,3 +26,17 @@ def register_host_store_ports(
     registry.alias(port(IWriteGraphArtifactRepository), graph_artifacts)
     registry.alias(port(IReadDaemonLivenessRepository), daemon_liveness)
     registry.alias(port(IWriteDaemonLivenessRepository), daemon_liveness)
+
+
+def register_runner_store_ports(
+    registry: Registry,
+    checks: Ref[IWriteCheckRepository],
+    git_commit_declarations: Ref[IWriteGitCommitDeclarationRepository],
+    takeover: Ref[IWriteTakeoverRepository],
+) -> None:
+    """Alias this area's runner ports onto the runner's adapters handed by the process root."""
+    registry.alias(port(IReadCheckRepository), checks)
+    registry.alias(port(IWriteCheckRepository), checks)
+    registry.alias(port(IWriteGitCommitDeclarationRepository), git_commit_declarations)
+    registry.alias(port(IReadTakeoverRepository), takeover)
+    registry.alias(port(IWriteTakeoverRepository), takeover)

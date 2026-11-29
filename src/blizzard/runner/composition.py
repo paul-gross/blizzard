@@ -1,7 +1,8 @@
 """The runner host, runner process and store composition root.
 
-One of the host's composition modules that may name a concrete ``runner/store/internal/`` adapter; every other
-collaborator takes a Protocol seam or the :class:`~blizzard.runner.stores.RunnerStores` bundle this builds."""
+It names only the ``runner/store/internal/`` adapters the host settings document is built over; runner stores come from
+the store wiring, and every other collaborator takes a Protocol seam or the
+:class:`~blizzard.runner.stores.RunnerStores` bundle."""
 
 from __future__ import annotations
 
@@ -187,46 +188,22 @@ from blizzard.runner.settings.ports import IWakeDrivers, IWriteHostSettings, IWr
 from blizzard.runner.settings_reader import HostApplyJudge, RunnerEntriesJudge, RunnerSettingsReader
 from blizzard.runner.status.invariants import HostInvariantCheck
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
-from blizzard.runner.store.internal.ask_store import AskStore
-from blizzard.runner.store.internal.attachment_store import AttachmentStore
-from blizzard.runner.store.internal.check_store import CheckStore
-from blizzard.runner.store.internal.elicitation_store import ElicitationStore
-from blizzard.runner.store.internal.environment_store import EnvironmentStore
-from blizzard.runner.store.internal.escalation_store import EscalationStore
-from blizzard.runner.store.internal.execution_observation_store import ExecutionObservationStore
-from blizzard.runner.store.internal.git_commit_declaration_store import GitCommitDeclarationStore
-from blizzard.runner.store.internal.host_external_usage_store import ExternalUsageStore
-from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
-from blizzard.runner.store.internal.host_hub_token_store import HostHubTokenStore
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
-from blizzard.runner.store.internal.host_runner_audit import RunnerAudit
 from blizzard.runner.store.internal.host_settings_apply_store import HostSettingsApplyStore
 from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.store.internal.invocation_boundary_store import InvocationBoundaryStore
-from blizzard.runner.store.internal.lease_liveness_store import LeaseLivenessStore
-from blizzard.runner.store.internal.lease_lock_store import LeaseLockStore
-from blizzard.runner.store.internal.lease_record_store import LeaseRecordStore
-from blizzard.runner.store.internal.lease_resume_intent_store import LeaseResumeIntentStore
-from blizzard.runner.store.internal.lease_session_store import LeaseSessionStore
-from blizzard.runner.store.internal.lease_trace_facts_store import LeaseTraceFactsStore
-from blizzard.runner.store.internal.outbound_store import OutboundStore
-from blizzard.runner.store.internal.overload_store import OverloadStore
-from blizzard.runner.store.internal.pause_store import PauseStore
-from blizzard.runner.store.internal.projects_answer_store import ServedProjectsStore
-from blizzard.runner.store.internal.requeue_store import RequeueStore
-from blizzard.runner.store.internal.runner_admission_store import RunnerAdmissionStore
-from blizzard.runner.store.internal.runner_transfer_store import RunnerRowRemovalStore, RunnerTransferStore
-from blizzard.runner.store.internal.selftest_result_store import SelfTestResultStore
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
-from blizzard.runner.store.internal.takeover_store import TakeoverStore
-from blizzard.runner.store.internal.token_store import TokenStore
-from blizzard.runner.store.internal.transcript_ledger_store import TranscriptLedgerStore
-from blizzard.runner.store.internal.usage_limit_store import RunnerUsageLimitStore
-from blizzard.runner.store.internal.usage_store import UsageStore
+from blizzard.runner.store.runner_bound import RunnerBoundConnections, SettingsSeedClock
 from blizzard.runner.store.runner_guard import install_runner_guard
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.wiring import build_host_stores
+from blizzard.runner.store.wiring import (
+    bound_runner_stores,
+    build_host_stores,
+    hub_token_store,
+    runner_admission_store,
+    runner_row_removal_store,
+    runner_transfer_store,
+    settings_adapters,
+)
 from blizzard.runner.store.wiring import host_stores as _build_host_stores
 from blizzard.runner.stores import HostReadStores, HostStores, IRunnerAudit, RunnerReadStores, RunnerStores
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
@@ -610,10 +587,8 @@ def held_hub_token(
     return held
 
 
-def _hub_token_store(engine: Engine) -> HostHubTokenStore:
-    return HostHubTokenStore(
-        RunnerStoreConnections(engine, RunnerStoreErrorFactory(get_logger("blizzard.runner.store")))
-    )
+def _hub_token_store(engine: Engine) -> IWriteHubTokenRepository:
+    return hub_token_store(RunnerStoreConnections(engine, RunnerStoreErrorFactory(get_logger("blizzard.runner.store"))))
 
 
 def build_sealing_hub_tokens(engine: Engine, root: Path, *, environ: Mapping[str, str], clock: IClock) -> HubTokens:
@@ -660,6 +635,30 @@ def stored_hub_token(engine: Engine, root: Path, runner_id: str, *, environ: Map
 
 
 @dataclass(frozen=True)
+class RunnerChildStores:
+    """What a runner is composed over, each bound to it."""
+
+    stores: RunnerStores
+    connections: RunnerStoreConnections
+    #: The one host-kind write a runner holds, over ``connections``.
+    external_usage_attempts: IWriteExternalUsageAttemptRepository
+
+
+def runner_child_stores(
+    stores: RunnerStores,
+    connections: RunnerBoundConnections,
+    external_usage_attempts: IWriteExternalUsageAttemptRepository,
+) -> RunnerChildStores:
+    """A runner child's registered stores, together."""
+    return RunnerChildStores(stores, connections, external_usage_attempts)
+
+
+def settings_seed_clock() -> SettingsSeedClock:
+    """The system clock, under the role the settings seeded for a named runner are stamped by."""
+    return SettingsSeedClock(SystemClock())
+
+
+@dataclass(frozen=True)
 class RunnerCompose:
     """What a host composes each runner child with beyond its :class:`BuiltRunner`, for the host's lifetime; the
     per-runner options are keyed by runner id."""
@@ -681,13 +680,15 @@ class RunnerCompose:
         host: HostProcess,
         built: BuiltRunner,
         *,
+        stores: RunnerChildStores,
         runner_trace_export: RunnerTraceExport | None = None,
     ) -> RunnerProcess:
-        """``built`` composed over ``host`` under these options."""
+        """``built`` composed over ``host`` and its bound stores under these options."""
         return compose_runner(
             host_config,
             host,
             built,
+            stores=stores,
             bundle=self.bundles.get(built.id),
             selection=self.selections.get(built.id),
             publish_bundle=built.id in self.publish,
@@ -805,6 +806,7 @@ def compose_runner(
     host: HostProcess,
     built: BuiltRunner,
     *,
+    stores: RunnerChildStores,
     bundle: BundleSnapshot | None = None,
     selection: BindingSelection | None = None,
     publish_bundle: bool = False,
@@ -813,11 +815,12 @@ def compose_runner(
     runner_trace_export: RunnerTraceExport | None = None,
     settings: bool = True,
 ) -> RunnerProcess:
-    """One runner composed over ``host`` and bound to ``built``'s id — its graph, its harness set, and, with
+    """One runner composed over ``host`` and the stores bound to ``built``'s id — its graph, its harness set, and, with
     ``settings``, its settings reader over the entry it projected from — not yet placed among the host's runners."""
     runner = _build_runner(
         built.config,
         host,
+        child=stores,
         bundle=bundle,
         selection=selection,
         publish_bundle=publish_bundle,
@@ -1897,6 +1900,7 @@ def _build_runner(
     config: RunnerConfig,
     host: HostProcess,
     *,
+    child: RunnerChildStores,
     bundle: BundleSnapshot | None,
     selection: BindingSelection | None,
     publish_bundle: bool,
@@ -1906,9 +1910,9 @@ def _build_runner(
     runner_id: str,
     token: StoredToken | None,
 ) -> RunnerProcess:
-    """Compose one runner and its harness-set builder over ``host``'s engine.
+    """Compose one runner and its harness-set builder over ``host`` and ``child``'s stores, bound to ``runner_id``.
 
-    Stores bind to ``runner_id`` before use. A supplied ``selection`` overrides selection in the builder;
+    A supplied ``selection`` overrides selection in the builder;
     ``bzh:pluggable-seams`` owns binding lifetime."""
     identity = RunnerIdentityHolder()
     platform_tracing = host.platform_tracing
@@ -1918,9 +1922,7 @@ def _build_runner(
     try:
         # Seeded only from a store at the code's schema head: a store mid-migration fails readiness, not boot.
         ready = host.readiness.evaluate().ready
-        connections = RunnerStoreConnections(host.engine, RunnerStoreErrorFactory(get_logger("blizzard.runner.store")))
-        connections.bind(runner_id)
-        stores = _build_stores(connections, host.clock)
+        stores, connections = child.stores, child.connections
         clock = host.clock
         registered = stores.identity.runner_identity() if ready else None
         if registered is not None:
@@ -2139,7 +2141,7 @@ def _build_runner(
             config=config,
             connections=connections,
             stores=stores,
-            external_usage_attempts=ExternalUsageStore(connections),
+            external_usage_attempts=child.external_usage_attempts,
             harness_sets=harness_sets,
             executor=executor,
             trace_settings=tracing,
@@ -2210,8 +2212,7 @@ def build_settings_stores(
     engine: Engine, *, errors: RunnerStoreErrorFactory, runner_id: str
 ) -> tuple[IRunnerIdentityStore, IWriteRunnerSettings]:
     """Construct the runner-bound identity and settings adapters for the CLI edge."""
-    connections = RunnerStoreConnections(engine, errors, runner_id)
-    return RunnerIdentityStore(connections), RunnerSettingsStore(connections, SystemClock())
+    return settings_adapters(RunnerStoreConnections(engine, errors, runner_id), SystemClock())
 
 
 def build_host_settings_store(engine: Engine, *, errors: RunnerStoreErrorFactory) -> IWriteHostSettings:
@@ -2222,40 +2223,7 @@ def build_host_settings_store(engine: Engine, *, errors: RunnerStoreErrorFactory
 def build_stores(engine: Engine, *, errors: RunnerStoreErrorFactory, runner_id: str | None) -> RunnerStores:
     """Construct and wire every extracted concept-store adapter over a migrated engine, bound to ``runner_id`` (or
     unbound, ``None``)."""
-    return _build_stores(RunnerStoreConnections(engine, errors, runner_id))
-
-
-def _build_stores(connections: RunnerStoreConnections, clock: IClock | None = None) -> RunnerStores:
-    return RunnerStores(
-        lease_record=LeaseRecordStore(connections),
-        session=LeaseSessionStore(connections),
-        liveness=LeaseLivenessStore(connections),
-        resume_intent=LeaseResumeIntentStore(connections),
-        environments=EnvironmentStore(connections),
-        transcript_ledger=TranscriptLedgerStore(connections),
-        tokens=TokenStore(connections),
-        outbound=OutboundStore(connections),
-        overload=OverloadStore(connections),
-        asks=AskStore(connections),
-        pause=PauseStore(connections),
-        identity=RunnerIdentityStore(connections),
-        settings=RunnerSettingsStore(connections, clock or SystemClock()),
-        served_projects=ServedProjectsStore(connections),
-        takeover=TakeoverStore(connections),
-        requeue=RequeueStore(connections),
-        escalations=EscalationStore(connections),
-        usage=UsageStore(connections),
-        attachments=AttachmentStore(connections),
-        git_commit_declarations=GitCommitDeclarationStore(connections),
-        lease_lock=LeaseLockStore(connections),
-        checks=CheckStore(connections),
-        elicitations=ElicitationStore(connections),
-        invocation_boundaries=InvocationBoundaryStore(connections),
-        selftest_results=SelfTestResultStore(connections),
-        lease_traces=LeaseTraceFactsStore(connections),
-        usage_limits=RunnerUsageLimitStore(connections),
-        execution_observations=ExecutionObservationStore(connections),
-    )
+    return bound_runner_stores(RunnerStoreConnections(engine, errors, runner_id), SystemClock())
 
 
 def build_runner_admission(
@@ -2263,15 +2231,7 @@ def build_runner_admission(
 ) -> IRunnerAdmission:
     """The admission of ``runner_id`` into the store ``engine`` opens: its runner half bound to it, its host half naming
     it, the store's identity rows read through the runner audit for a store that hosts no runner yet."""
-    connections = RunnerStoreConnections(engine, errors, runner_id)
-    return RunnerAdmissionStore(
-        connections,
-        identity=RunnerIdentityStore(connections),
-        settings=RunnerSettingsStore(connections, clock),
-        hosted=HostHostedRunnerStore(connections),
-        hub_tokens=HostHubTokenStore(connections),
-        named_runners=RunnerAudit(connections).named_runners,
-    )
+    return runner_admission_store(RunnerStoreConnections(engine, errors, runner_id), clock)
 
 
 @contextlib.contextmanager
@@ -2534,21 +2494,16 @@ def build_runner_transfer(
 ) -> IRunnerTransfer:
     """The copy of ``runner_id`` from the migrated ``source`` store into ``destination``: both stores' connections bound
     to it, and the destination's host member running the host half on the copy's transaction."""
-    into = RunnerStoreConnections(destination, errors, runner_id)
-    return RunnerTransferStore(
+    return runner_transfer_store(
         RunnerStoreConnections(source, errors, runner_id),
-        into,
-        _build_host_stores(into, clock).host_ingests,
-        HostHostedRunnerStore(into),
-        HostHubTokenStore(into),
-        RunnerAudit(into).named_runners,
+        RunnerStoreConnections(destination, errors, runner_id),
+        clock,
     )
 
 
 def build_runner_removal(engine: Engine, *, errors: RunnerStoreErrorFactory, runner_id: str) -> IRunnerRowRemoval:
     """The removal of ``runner_id``'s rows from the store ``engine`` opens, its connections bound to it."""
-    store = RunnerStoreConnections(engine, errors, runner_id)
-    return RunnerRowRemovalStore(store, HostHostedRunnerStore(store), HostHubTokenStore(store))
+    return runner_row_removal_store(RunnerStoreConnections(engine, errors, runner_id))
 
 
 @dataclass(frozen=True)

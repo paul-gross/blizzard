@@ -13,6 +13,7 @@ from typing import Any, get_origin
 import pytest
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import FastAPI
+from sqlalchemy import Engine
 
 from blizzard.cli.config_inputs import packaged_flag_registry
 from blizzard.foundation.clock import IClock, IMonotonicClock
@@ -77,6 +78,7 @@ _VALUES = ScopeValues(
         supply(port(HostConfig), object()),
         supply(port(RunnerCompose), RunnerCompose()),
         supply(port(IClock), object()),
+        supply(port(Engine), object()),
         supply(port(IWriteSubscriptionUsageLimitRepository), object()),
     )
 )
@@ -191,7 +193,6 @@ def test_production_host_graph_inventory_and_validation(
         "HostProcess is a legacy leaf",
         "HostRunnerSet is a legacy leaf",
         "RunnerProcess is a legacy leaf",
-        "RunnerSettingsStoreFactory is a legacy leaf",
     ]
     assert [(entry.kind, entry.lifetime) for entry in registry.entries if entry.key is RunnerTraceOptions] == [
         (Kind.CONTEXT, Lifetime.RUNNER)

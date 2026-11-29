@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from sqlalchemy import Engine
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, port
@@ -32,6 +33,7 @@ def test_the_host_root_declares_a_graph_that_builds_under_strict_validation() ->
             supply(port(HostConfig), object()),
             supply(port(RunnerCompose), RunnerCompose()),
             supply(port(IClock), object()),
+            supply(port(Engine), object()),
             supply(port(IWriteSubscriptionUsageLimitRepository), object()),
         )
     )
