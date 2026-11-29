@@ -102,8 +102,8 @@ def host_settings_in_force(
 
 
 def register_host_settings(registry: Registry) -> None:
-    """Declare the host's settings reader and wake signals, which every host graph holds, once per host, and what the
-    settings area's authoring takes from outside its package."""
+    """Declare the host's settings reader, wake signals and record services, which every host graph holds, once per
+    host, and what the settings area's authoring takes from outside its package."""
     reader = registry.factory(host_settings_reader, lifetime=Lifetime.PROCESS)
     registry.alias(port(HostSettingsValidator), reader)
     wakes = registry.service(WakeSignals, lifetime=Lifetime.PROCESS)
@@ -121,7 +121,7 @@ def register_settings_in_force(registry: Registry) -> None:
 
 
 def register_settings_in_force_absent(registry: Registry) -> None:
-    """Declare the host record in force absent, for a host that runs no host tick."""
+    """Declare the host record in force and the records reconcile absent, for a host that runs no host tick."""
     registry.absent(port(HostSettingsInForce), lifetime=Lifetime.PROCESS, label=HOST_SETTINGS_IN_FORCE_ABSENT)
     registry.optional(port(HostSettingsInForce), None, lifetime=Lifetime.PROCESS)
     registry.absent(port(HostRecordsReconcile), lifetime=Lifetime.PROCESS, label=HOST_RECORDS_RECONCILE_ABSENT)

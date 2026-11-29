@@ -360,7 +360,7 @@ def build_host_record_services(
     clock: IClock,
 ) -> HostRecordServices:
     """Each record kind's service over its records, judging a write by ``reader``'s host file parse beside the host's
-    stored entries and records — a running host's own reader, so one resolution serves its passes and its writes."""
+    stored entries and records."""
     validation = HostRecordValidation(reader)
     return HostRecordServices(
         {

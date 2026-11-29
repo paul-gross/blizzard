@@ -30,8 +30,9 @@ from blizzard.runner.environments.provider import AcquiredEnvironment, IWorkspac
 from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.host_records.model import RecordKind
 from blizzard.runner.host_records.service import HostRecordService
-from blizzard.runner.host_records_live import HostRecordsReconcile, build_host_record_services, host_report
+from blizzard.runner.host_records_live import HostRecordsReconcile, build_host_record_services
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
+from blizzard.runner.hub.client import HostReport, IHostReportSource
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
@@ -74,6 +75,9 @@ class _Host:
     @property
     def workspaces(self) -> HostWorkspaces:
         return self.process.infrastructure.resolver.get(HostWorkspaces)
+
+    def report(self) -> HostReport:
+        return self.process.infrastructure.resolver.get(IHostReportSource).report()
 
     def tick(self) -> None:
         stepper = self.app.host_stepper
@@ -185,7 +189,7 @@ def test_every_reader_sees_a_created_workspace_at_the_next_tick(host: _Host, tmp
     assert reader is not None
     rebound = dataclasses.replace(reader.snapshot_pair()[1], bindings=(ProjectBinding("q", "ws-b"),))
     assert composition.bound_spawn_roots(rebound, host.workspaces) == (root,)
-    report = host_report(host.process.runners[0].config, host.workspaces, host.process.tick_in_force.subscriptions())
+    report = host.report()
     assert [w.workspace_id for w in report.workspaces] == [_HOME, "ws-b"]
 
 
@@ -201,7 +205,7 @@ def test_a_host_with_no_workspace_runs_and_claims_nothing(host: _Host, monkeypat
     assert host.workspaces.ids() == ()
     assert ctx.workspaces.acquisition_provider(_HOME) is None
     assert not ctx.free_environments.has_free_environment(_HOME)
-    report = host_report(host.process.runners[0].config, host.workspaces, host.process.tick_in_force.subscriptions())
+    report = host.report()
     assert report.workspaces == ()
     served = TestClient(host.app.app).get("/api/host/environments").json()["workspaces"]
     assert served == []
@@ -375,9 +379,7 @@ def test_a_retired_subscription_leaves_its_runner_unthrottled_by_it_and_declarin
         assert host.process.tick_in_force.subscriptions() == ()
         assert host.process.tick_in_force.current().external_usage_sample is None
         assert TestClient(host.app.app).get("/api/host/subscriptions").json()["items"] == []
-        report = host_report(
-            host.process.runners[0].config, host.workspaces, host.process.tick_in_force.subscriptions()
-        )
+        report = host.report()
         assert report.subscriptions == ()
         # Its samples stay.
         assert host.process.host_stores.external_usage.last_external_usage_attempt_at("team") == sampled_at
