@@ -24,7 +24,7 @@ describe('fromLandingPolicyName', () => {
     expect(fromLandingPolicyName('merge-on-checks')).toBe('merge-on-checks');
     expect(fromLandingPolicyName('fast-forward')).toBe('fast-forward');
     expect(fromLandingPolicyName('park')).toBe('park');
-    expect(fromLandingPolicyName('rebase')).toEqual({ unlisted: 'rebase' });
+    expect(fromLandingPolicyName('rebase')).toEqual({ kind: 'unknown', raw: 'rebase' });
   });
 });
 
@@ -61,7 +61,7 @@ describe('fromRepositorySummary', () => {
     const repository = fromRepositorySummary(repositorySummary({ landing_policy: 'rebase' }));
     expect(repository.credential).toBeNull();
     expect(repository.parkTimeoutHours).toBeNull();
-    expect(repository.landingPolicy).toEqual({ unlisted: 'rebase' });
+    expect(repository.landingPolicy).toEqual({ kind: 'unknown', raw: 'rebase' });
   });
 });
 
@@ -85,7 +85,7 @@ describe('choice translators', () => {
       { policy: 'park', requires: ['merge-poll'], uses: [] },
       { policy: 'rebase', requires: [], uses: [] },
     ] as unknown as hubApi.LandingPolicyNeedsView[];
-    expect(fromLandingPolicyNeeds(needs)).toEqual(['park', { unlisted: 'rebase' }]);
+    expect(fromLandingPolicyNeeds(needs)).toEqual(['park', { kind: 'unknown', raw: 'rebase' }]);
   });
 
   it('reads a forge honour entry', () => {
@@ -133,7 +133,7 @@ describe('toDraft', () => {
   });
 
   it('keeps an unlisted policy key and reads no credential as none chosen', () => {
-    expect(toDraft(repository({ landingPolicy: { unlisted: 'rebase' }, credential: null }))).toMatchObject({
+    expect(toDraft(repository({ landingPolicy: { kind: 'unknown', raw: 'rebase' }, credential: null }))).toMatchObject({
       landingPolicy: 'rebase',
       credential: '',
     });
@@ -229,7 +229,7 @@ describe('toEditRequest', () => {
   });
 
   it('keeps an unlisted stored policy unless it changes', () => {
-    const rebase = toDraft(repository({ landingPolicy: { unlisted: 'rebase' } }));
+    const rebase = toDraft(repository({ landingPolicy: { kind: 'unknown', raw: 'rebase' } }));
     expect(toEditRequest(rebase, { ...rebase, name: 'x' })).toEqual({ ok: true, request: { name: 'x' } });
   });
 

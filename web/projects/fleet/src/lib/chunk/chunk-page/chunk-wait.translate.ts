@@ -1,43 +1,44 @@
+import { openUnknown } from '../../core/open-vocabulary.domain';
 import type { BounceView, ChunkFlowPlaceView, FlowFactView, ChunkDeleteRefusal as WireChunkDeleteRefusal, WaitKind, MigrationSource as WireMigrationSource, MigrationMode as WireMigrationMode, UsageKind as WireUsageKind, FlowPlaceState, FlowFactKind as WireFlowFactKind, FlowVerdict as WireFlowVerdict } from '../../api/hub';
 import { openLookup } from '../../core/open-lookup';
 import type { ChunkDetail, ChunkDeleteRefusal, ChunkWaitKind, MigrationSource, MigrationMode, UsageKind, FlowState, FlowFactKind, FlowVerdict } from './chunk-detail.model';
 
 export const fromChunkWaitKind = openLookup<WaitKind, ChunkWaitKind>({
-  pending: { kind: 'pending' },
-  'awaiting-merge': { kind: 'awaiting-merge' },
-}, (raw) => ({ kind: 'unknown', raw }));
+  pending: 'pending',
+  'awaiting-merge': 'awaiting-merge',
+}, openUnknown);
 
 export const fromChunkDeleteRefusal = openLookup<WireChunkDeleteRefusal, ChunkDeleteRefusal>({
-  status: { kind: 'status' },
-  dependents: { kind: 'dependents' },
-}, (raw) => ({ kind: 'unknown', raw }));
+  status: 'status',
+  dependents: 'dependents',
+}, openUnknown);
 
 export const fromMigrationSource = openLookup<WireMigrationSource, MigrationSource>({
-  'authored-edge': { kind: 'authored-edge' }, intent: { kind: 'intent' },
-  'follow-latest': { kind: 'follow-latest' }, restart: { kind: 'restart' },
-}, (raw) => ({ kind: 'unknown', raw }));
+  'authored-edge': 'authored-edge', intent: 'intent',
+  'follow-latest': 'follow-latest', restart: 'restart',
+}, openUnknown);
 
 export const fromMigrationMode = openLookup<WireMigrationMode, MigrationMode>({
-  auto: { kind: 'auto' }, forced: { kind: 'forced' },
-}, (raw) => ({ kind: 'unknown', raw }));
+  auto: 'auto', forced: 'forced',
+}, openUnknown);
 
 export const fromUsageKind = openLookup<WireUsageKind, UsageKind>({
-  spawn: { kind: 'spawn' }, resume: { kind: 'resume' }, judge: { kind: 'judge' },
-}, (raw) => ({ kind: 'unknown', raw }));
+  spawn: 'spawn', resume: 'resume', judge: 'judge',
+}, openUnknown);
 
 export const fromFlowState = openLookup<FlowPlaceState, FlowState>({
-  landing: { kind: 'landing' }, next: { kind: 'next' }, waiting: { kind: 'waiting' }, polling: { kind: 'polling' },
-  'awaiting-merge': { kind: 'awaiting-merge' }, 'passed-over': { kind: 'passed-over' },
-}, (raw) => ({ kind: 'unknown', raw }));
+  landing: 'landing', next: 'next', waiting: 'waiting', polling: 'polling',
+  'awaiting-merge': 'awaiting-merge', 'passed-over': 'passed-over',
+}, openUnknown);
 
 export const fromFlowFactKind = openLookup<WireFlowFactKind, FlowFactKind>({
-  submitted: { kind: 'submitted' }, 'turn-started': { kind: 'turn-started' }, 'turn-ended': { kind: 'turn-ended' },
-  landed: { kind: 'landed' }, withdrawn: { kind: 'withdrawn' },
-}, (raw) => ({ kind: 'unknown', raw }));
+  submitted: 'submitted', 'turn-started': 'turn-started', 'turn-ended': 'turn-ended',
+  landed: 'landed', withdrawn: 'withdrawn',
+}, openUnknown);
 
 export const fromFlowVerdict = openLookup<WireFlowVerdict, FlowVerdict>({
-  landed: { kind: 'landed' }, bounced: { kind: 'bounced' },
-}, (raw) => ({ kind: 'unknown', raw }));
+  landed: 'landed', bounced: 'bounced',
+}, openUnknown);
 
 /** One flow place of a chunk, its state kept open. */
 export function fromChunkFlowPlaceView(f: ChunkFlowPlaceView): ChunkDetail['flow_places'][number] {

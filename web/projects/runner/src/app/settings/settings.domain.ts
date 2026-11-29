@@ -1,13 +1,13 @@
-import type { UnknownHostValue } from 'fleet/core';
+import type { Open } from 'fleet/core';
 
 /** Which settings record a read or a write names: the host's own, or one hosted runner's. */
 export type SettingsTarget = { readonly kind: 'host' } | { readonly kind: 'runner'; readonly runnerId: string };
 
 /** When a change to a key reaches the daemon reading it; an unknown lifetime is one this build cannot name. */
-export type SettingLifetime = 'pass' | 'session' | 'boot' | 'immutable' | UnknownHostValue;
+export type SettingLifetime = Open<'pass' | 'session' | 'boot' | 'immutable'>;
 
 /** Where a key's value comes from: a written entry, or the default. */
-export type SettingSource = 'entry' | 'default' | UnknownHostValue;
+export type SettingSource = Open<'entry' | 'default'>;
 
 /** One key of a settings record, with the change that last wrote it. */
 export interface SettingRow {
@@ -45,13 +45,13 @@ export interface SettingsRecord {
 }
 
 /** What a change did to its record. */
-export type ChangeOp = 'seed' | 'create' | 'edit' | 'retire' | 'enable' | UnknownHostValue;
+export type ChangeOp = Open<'seed' | 'create' | 'edit' | 'retire' | 'enable'>;
 
 /** Which way a change came in. */
-export type ChangeDoor = 'seed' | 'cli' | 'page' | 'api' | 'apply' | UnknownHostValue;
+export type ChangeDoor = Open<'seed' | 'cli' | 'page' | 'api' | 'apply'>;
 
 /** Which kind of host record a host change moved. */
-export type RecordKind = 'host' | 'workspace' | 'subscription' | UnknownHostValue;
+export type RecordKind = Open<'host' | 'workspace' | 'subscription'>;
 
 /** One key's value on one side of a change, and whether it was the default. */
 export interface ChangeEntry {

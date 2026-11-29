@@ -1,5 +1,7 @@
 // exemplar: bzh:frontend-containers-compose, bzh:frontend-open-vocabulary — each derivation proved as a pure function, no TestBed.
 
+import { openUnknown } from 'fleet/core';
+
 import type { Permit } from './permits.domain';
 import { permitProjectLabel, permitsLabel, withPendingPermitChanges } from './permits-page.model';
 
@@ -52,7 +54,7 @@ describe('withPendingPermitChanges', () => {
   });
 
   it('passes a state this build does not know through raw', () => {
-    const lapsed = { ...REQUESTED, state: { unlisted: 'lapsed' } };
+    const lapsed = { ...REQUESTED, state: openUnknown('lapsed') };
 
     expect(withPendingPermitChanges([lapsed], [], [])).toEqual([{ permit: lapsed, state: 'lapsed', pending: false }]);
   });

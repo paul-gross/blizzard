@@ -15,7 +15,7 @@ describe('fromWorkItemsView', () => {
     const author = { chunk_id: 'ch_1', kind: 'fleet', login: null, node_name: 'build', runner_id: 'rn_1', runner_name: 'runner', user_id: null };
     const wire = workItemEntry({ author, hub_source: true, stated_priority: 'high' });
     const result = fromWorkItemsView({ items: [wire] });
-    expect(result.items[0]).toEqual({ ...wire, stated_priority: { kind: 'high' } });
+    expect(result.items[0]).toEqual({ ...wire, stated_priority: 'high' });
     expect(result.items[0].author).not.toBe(author);
   });
 

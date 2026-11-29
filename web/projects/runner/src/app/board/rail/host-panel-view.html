@@ -28,8 +28,8 @@
               <fleet-kit-glyph class="brake" data-testid="host-panel-runner-hub-paused" glyph="stop" label="Paused by the hub — no new claims" />
             }
           </span>
-          @if (runner.halted) {
-            <fleet-kit-badge variant="soft" tone="needs" data-testid="host-panel-runner-halted">HALTED</fleet-kit-badge>
+          @if (runner.badge; as badge) {
+            <fleet-kit-badge variant="soft" [tone]="badge.tone" data-testid="host-panel-runner-halted">{{ badge.label }}</fleet-kit-badge>
           }
         </div>
         @if (runner.halted) {

@@ -1,5 +1,4 @@
 import type { HubSettingRow } from './hub-settings.domain';
-import { hubSettingValueText } from './hub-settings.domain';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { KitAsyncState, KitButton, KitSectionHead, type KitAsyncStateValue } from 'fleet/kit';
 import { ConfigRecordPanel } from '../config-record-panel';
@@ -25,5 +24,4 @@ export class HubSettingsView {
   readonly edit = output<HubSettingRow>();
   readonly loadMore = output<void>();
   protected readonly record = recordOf;
-  protected readonly valueText = hubSettingValueText;
 }

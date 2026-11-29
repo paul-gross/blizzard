@@ -1,3 +1,4 @@
+import { openUnknown, openWord } from 'fleet/core';
 import type { EditBaseline, RefusalMap } from 'fleet/forms';
 import type {
   CredentialSummary,
@@ -16,7 +17,6 @@ import {
   type KnownLandingPolicy,
   type LandingPolicy,
   type LandingPolicyHonour,
-  landingPolicyKey,
   PARK_TIMEOUT_MESSAGE,
   readParkTimeoutHours,
   type Repository,
@@ -25,7 +25,7 @@ import {
 
 /** A wire landing policy as the domain's open vocabulary: a value this build does not list is kept raw. */
 export function fromLandingPolicyName(raw: string): LandingPolicy {
-  return (KNOWN_LANDING_POLICIES as readonly string[]).includes(raw) ? (raw as KnownLandingPolicy) : { unlisted: raw };
+  return (KNOWN_LANDING_POLICIES as readonly string[]).includes(raw) ? (raw as KnownLandingPolicy) : openUnknown(raw);
 }
 
 /** A repository read as the board's domain. */
@@ -85,7 +85,7 @@ export function toDraft(repository: Repository): RepositoryDraft {
     repo: repository.repo,
     baseBranch: repository.baseBranch,
     credential: repository.credential?.id ?? '',
-    landingPolicy: landingPolicyKey(repository.landingPolicy),
+    landingPolicy: openWord(repository.landingPolicy),
     allowNoCi: repository.allowNoCi,
     parkTimeoutDefault: repository.parkTimeoutHours === null,
     parkTimeoutHours: repository.parkTimeoutHours === null ? '' : String(repository.parkTimeoutHours),
@@ -111,7 +111,7 @@ function parkTimeout(draft: RepositoryDraft): number | null | undefined {
   return readParkTimeoutHours(draft.parkTimeoutHours) ?? undefined;
 }
 
-/** A policy key as the wire's name; an unlisted key goes as the hub sent it. */
+/** A policy key as the wire's name; an unknown key goes as the hub sent it. */
 function policyName(key: string): hubApi.LandingPolicyName {
   return key as hubApi.LandingPolicyName;
 }

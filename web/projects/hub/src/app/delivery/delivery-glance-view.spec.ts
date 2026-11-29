@@ -18,7 +18,7 @@ const row = (chunkId: string, fields: Partial<DeliveryRow> = {}): DeliveryRow =>
   line: null,
   step: null,
   links: [],
-  icon: { lane: 'running', status: { kind: 'running' } },
+  icon: { lane: 'running', status: 'running' },
   statusColor: '',
   ...fields,
 });
@@ -45,7 +45,7 @@ describe('DeliveryGlanceView', () => {
   it.each(['{}', ''])('keeps the recorded cause and full dated hover through the real list model without an envelope account: %s', async (envelope) => {
     const list = deliveryList({
       chunks: [deliveryChunk({
-        chunk_id: 'ch_timeout', laneStatus: { kind: 'needs_human' }, bounce_count: 1,
+        chunk_id: 'ch_timeout', laneStatus: 'needs_human', bounce_count: 1,
         latest_bounce: domainBounce({ cause: 'poll-timeout', envelope, recorded_at: fixtureInstant(-60) }),
       })],
       flows: [], repositories: [], facts: new Map(), workItems: new Map(), projectColors: null, runnerHosts: new Map(), now: FIXTURE_NOW,

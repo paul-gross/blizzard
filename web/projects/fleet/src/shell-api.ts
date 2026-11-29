@@ -22,6 +22,7 @@ export {
 export { translateCauseAndKind, translateChunkCause, translateHubEvent, translateRunnerKind } from './lib/sse/hub-events.translate';
 export { ActivityChunkChangeCause, ActivityRunnerChangeKind } from './lib/api/hub/types.gen';
 export { openLookup } from './lib/core/open-lookup';
+export { openUnknown, openWord } from './lib/core/open-vocabulary.domain';
 export { chunkDetailKey, chunkWorkItemsKey } from './lib/core/query-keys';
 export { FLEET_CLOCK, injectNowSignal } from './lib/core/now-signal/now-signal';
 export { RUNNER_HOST_NAMES, RUNNER_NAMES } from './lib/core/runner-display-name';

@@ -33,12 +33,12 @@ export type {
   HostUsage,
   RunnerSubscription,
   SubscriptionUsage,
-  UnknownHostValue,
 } from '../lib/core/host.domain';
 export { hostConnection, renewalFailure, renewalResult, sampleMiss } from '../lib/core/host.translate';
 export { injectPendingMutationVariables, isPendingFor } from '../lib/core/mutation-pending/pending-state';
 export { FLEET_CLOCK, injectNowSignal } from '../lib/core/now-signal/now-signal';
 export { openLookup, unlisted } from '../lib/core/open-lookup';
+export { type Open, openUnknown, openWord, type Unknown } from '../lib/core/open-vocabulary.domain';
 export { LIVE_COVERED_POLL_BACKSTOP_MS, RUNNER_LIVE_COVERED_POLL_BACKSTOP_MS } from '../lib/core/polling/polling';
 export { chunkDetailKey, chunkTranscriptSegmentKey, chunkTranscriptsKey, chunkWorkItemsKey } from '../lib/core/query-keys';
 export { asyncState, asyncStateOf, type AsyncStateQuery, restingAsyncState } from '../lib/core/query-state/query-state';

@@ -1,5 +1,5 @@
 // bzh:frontend-domain-boundary — a finding and its fact chain as the hub reads them; no wire, no Angular.
-import type { Vocabulary } from './vocabulary.domain';
+import type { Open } from 'fleet/core';
 
 /** Where a finding stands: open (`live`, or `gone`-flagged for review), or one of the states it exits into. */
 export type FindingState =
@@ -54,9 +54,9 @@ export interface Finding {
   readonly locus: string;
   readonly summary: string;
   readonly note: string | null;
-  readonly state: Vocabulary<FindingState>;
+  readonly state: Open<FindingState>;
   /** Non-null once the finding has exited. */
-  readonly exit: Vocabulary<FindingExit> | null;
+  readonly exit: Open<FindingExit> | null;
   readonly observedCount: number;
   /** The git revision that introduced the finding — a revision, not a timestamp. */
   readonly introducedRev: string | null;
@@ -67,16 +67,16 @@ export interface Finding {
   /** The slug of the routine that raised the finding; `null` for a review-sourced one. */
   readonly routineSlug: string | null;
   readonly scopeSlug: string;
-  readonly source: Vocabulary<FindingSource>;
+  readonly source: Open<FindingSource>;
   /** Set only when {@link source} is `review`. */
-  readonly severity: Vocabulary<FindingSeverity> | null;
+  readonly severity: Open<FindingSeverity> | null;
   /** The chunk whose review raised the finding, set only when {@link source} is `review`. */
   readonly raisedByChunkId: string | null;
 }
 
 /** One entry in a finding's append-only fact chain. */
 export interface FindingFact {
-  readonly kind: Vocabulary<FindingFactKind>;
+  readonly kind: Open<FindingFactKind>;
   readonly note: string | null;
   readonly actor: string | null;
   readonly recordedAt: string;

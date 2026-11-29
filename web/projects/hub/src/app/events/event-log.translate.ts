@@ -1,5 +1,5 @@
 // bzh:frontend-domain-boundary — the one place the event-log wire is read.
-import { openLookup } from 'fleet/core';
+import { openLookup, openUnknown } from 'fleet/core';
 import { hubApi, type EventView } from 'fleet/hub-api';
 
 import type { EventLogEntry, EventSeverity, KnownEventSeverity } from './event-log.domain';
@@ -7,7 +7,7 @@ import type { EventLogEntry, EventSeverity, KnownEventSeverity } from './event-l
 /** An event's severity; a value this build does not list reads as unknown, raw. */
 export const eventSeverity = openLookup<hubApi.EventLogSeverity, EventSeverity>(
   { info: 'info', warning: 'warning', critical: 'critical' },
-  (raw) => ({ kind: 'unknown', raw }),
+  openUnknown,
 );
 
 const WIRE_SEVERITY: Readonly<Record<KnownEventSeverity, hubApi.EventLogSeverity>> = {

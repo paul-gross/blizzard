@@ -24,8 +24,8 @@ describe('fromHostRunnerView', () => {
     });
   });
 
-  it('reads a state this build cannot name as unknown', () => {
-    expect(fromHostRunnerView(hostRunnerView({ state: 'draining' as never })).state).toBe('unknown');
+  it('reads a state this build cannot name as unknown, raw', () => {
+    expect(fromHostRunnerView(hostRunnerView({ state: 'draining' as never })).state).toEqual({ kind: 'unknown', raw: 'draining' });
   });
 
   it('reads an absent pause as null', () => {

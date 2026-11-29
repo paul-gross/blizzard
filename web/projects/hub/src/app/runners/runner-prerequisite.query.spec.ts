@@ -31,7 +31,7 @@ describe('shared chunk detail and prerequisite cache', () => {
       fixture.componentInstance.showPrerequisite.set(true);
       await settle(fixture);
 
-      expect(fixture.componentInstance.detail.data()?.status).toEqual({ kind: 'running' });
+      expect(fixture.componentInstance.detail.data()?.status).toEqual('running');
       expect(fixture.componentInstance.statuses()).toEqual({ ch_1: 'running' });
       expect(client.getQueryData(hubChunkKey('ch_1'))).toEqual(wire);
       expect(stub.forRoute('/api/chunks/{chunk_id}', 'GET').every((request) => !request.search.includes('project='))).toBe(true);

@@ -1,6 +1,5 @@
-import type { UnknownHostValue } from 'fleet/core';
 import type { ChunkDetail, hubApi } from 'fleet/hub-api';
-import { laneStatus, openLookup } from 'fleet/shell';
+import { laneStatus, openLookup, openUnknown } from 'fleet/shell';
 import { fromUrgencyRef } from '../core/urgency.translate';
 import type {
   ClaimPassReason,
@@ -14,7 +13,7 @@ import type {
 
 const reasons = openLookup<hubApi.ClaimPassReason, ClaimPassReason>(
   { blocked: 'blocked', ineligible: 'ineligible' },
-  (raw): UnknownHostValue => ({ kind: 'unknown', raw }),
+  openUnknown,
 );
 
 function toCandidate(wire: hubApi.NextClaimEntry): NextClaimCandidate {

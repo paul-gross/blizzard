@@ -1,9 +1,8 @@
-import { asyncState, isPendingFor, type AsyncStateQuery } from 'fleet/core';
+import { asyncState, isPendingFor, type AsyncStateQuery, openWord } from 'fleet/core';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import type { Finding } from '../core/finding.domain';
 import type { Proposal, ProposalClosure } from '../core/proposal.domain';
 import type { Routine } from '../core/routine.domain';
-import { vocabularyText } from '../core/vocabulary.domain';
 import type { WorkItem } from '../core/work-item.domain';
 import { type FindingExitVars } from '../core/finding.mutations';
 import { routineDisplayName } from '../core/routine-display-name';
@@ -78,7 +77,7 @@ export function proposalOriginVm(proposal: Proposal, routines: readonly Routine[
     case 'routine-run':
       return { kind: 'routine-run', routineName: routineDisplayName(slug!, routines) };
     default:
-      return { kind: 'unlisted', raw: vocabularyText(proposal.origin) };
+      return { kind: 'unlisted', raw: openWord(proposal.origin) };
   }
 }
 
@@ -99,7 +98,7 @@ export function proposalClosureVm(
         workItem: closure.itemOutcome === 'minted' ? workItem : null,
       };
     default:
-      return { kind: 'unlisted', raw: vocabularyText(closure.kind), closedBy: closure.closedBy, closedAt: closure.closedAt, reason: closure.reason };
+      return { kind: 'unlisted', raw: openWord(closure.kind), closedBy: closure.closedBy, closedAt: closure.closedAt, reason: closure.reason };
   }
 }
 

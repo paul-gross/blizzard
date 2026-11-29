@@ -268,7 +268,7 @@ describe('proposalCountsRows', () => {
   });
 
   it('renders an origin this build does not know raw', () => {
-    const rows = proposalCountsRows({ rows: [gardenProposalCountsRow({ origin: { unlisted: 'imported' } })] });
+    const rows = proposalCountsRows({ rows: [gardenProposalCountsRow({ origin: { kind: 'unknown', raw: 'imported' } })] });
     expect(rows[0].origin).toBe('imported');
   });
 });

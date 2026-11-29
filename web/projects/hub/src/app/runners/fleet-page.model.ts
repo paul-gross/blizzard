@@ -1,6 +1,5 @@
-import { compactRef, formatAbsolute } from 'fleet/core';
+import { compactRef, formatAbsolute, openWord } from 'fleet/core';
 import { type KitFact } from 'fleet/kit';
-import { vocabularyWord } from '../core/runners.domain';
 
 import { busyAgents, declaredAgents, type HeldChunk, type HostCard, type HostGroups } from './host-rows.model';
 import { type ConnectionLight, hostLight, runnerLight } from './connection-status.model';
@@ -34,7 +33,7 @@ export function fleetList(groups: HostGroups<RunnerRow>): FleetList {
       id: card.hostId,
       name: card.hostName,
       online: card.online,
-      connection: vocabularyWord(card.connection),
+      connection: openWord(card.connection),
       light: hostLight(card.online, card.connection),
       agents: declaredAgents(rows),
       ref: compactRef(card.hostId),
@@ -43,7 +42,7 @@ export function fleetList(groups: HostGroups<RunnerRow>): FleetList {
       id: row.runner_id,
       name: row.runner_name,
       online: row.online,
-      connection: vocabularyWord(row.connection),
+      connection: openWord(row.connection),
       light: runnerLight(row),
       agents: declaredAgents([row]),
       ref: compactRef(row.runner_id),

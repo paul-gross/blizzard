@@ -1,10 +1,10 @@
-import { openLookup } from 'fleet/core';
+import { openLookup, openUnknown } from 'fleet/core';
 import { type MemberView, type hubApi } from 'fleet/hub-api';
 import type { HeldMemberRole, Member, MemberRole } from './members.domain';
 
 const roleOf = openLookup<hubApi.Role, HeldMemberRole>(
   { pending: 'pending', guest: 'guest', contributor: 'contributor', admin: 'admin', superuser: 'superuser' },
-  (unlisted) => ({ unlisted }),
+  openUnknown,
 );
 
 export function fromMemberView(wire: MemberView): Member {

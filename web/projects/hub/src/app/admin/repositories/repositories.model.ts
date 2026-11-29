@@ -1,3 +1,4 @@
+import { openWord } from 'fleet/core';
 import { lifecycleTone } from '../../core/lifecycle-tone';
 import type { ConfigFieldOption } from '../config-edit.model';
 import type { ConfigFieldView } from '../config-field-tree.model';
@@ -13,7 +14,6 @@ import {
   type KnownLandingPolicy,
   type LandingPolicy,
   type LandingPolicyHonour,
-  landingPolicyKey,
   liveCredentials,
   liveForges,
   nameRepeatsSlug,
@@ -28,9 +28,9 @@ const LANDING_POLICY_LABEL: Readonly<Record<KnownLandingPolicy, string>> = {
   park: 'park',
 };
 
-/** A landing policy's name as the board shows it; an unlisted one reads raw. */
+/** A landing policy's name as the board shows it; an unknown one reads raw. */
 export function landingPolicyLabel(policy: LandingPolicy): string {
-  return typeof policy === 'string' ? LANDING_POLICY_LABEL[policy] : policy.unlisted;
+  return typeof policy === 'string' ? LANDING_POLICY_LABEL[policy] : openWord(policy);
 }
 
 /**
@@ -44,7 +44,7 @@ export function landingPolicyOptions(
   honour: readonly LandingPolicyHonour[] | null,
 ): readonly ConfigFieldOption[] {
   return (policies ?? KNOWN_LANDING_POLICIES).map((policy) => {
-    const value = landingPolicyKey(policy);
+    const value = openWord(policy);
     const label = landingPolicyLabel(policy);
     const entry = honour === null ? undefined : honourFor(honour, policy);
     return entry === undefined || entry.honoured

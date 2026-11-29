@@ -203,7 +203,7 @@ describe('ChunkIssueList', () => {
   // --- The hub idiom ------------------------------------------
 
   it('a hub entry renders its markdown body, a user authorship line, stated priority, and no forge anchor', async () => {
-    const { el } = await render([hubItem({ ref: '1', author: USER_AUTHOR, stated_priority: { kind: 'high' } })]);
+    const { el } = await render([hubItem({ ref: '1', author: USER_AUTHOR, stated_priority: 'high' })]);
 
     expect(el.querySelector('[data-testid="issue-body"] h1')?.textContent?.trim()).toBe('heading');
     expect(el.querySelector('[data-testid="issue-author"]')?.textContent).toContain('alice');

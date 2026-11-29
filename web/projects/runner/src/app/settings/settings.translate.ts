@@ -1,4 +1,4 @@
-import { openLookup, settingValueText, readRefusal } from 'fleet/core';
+import { openLookup, openUnknown, settingValueText, readRefusal } from 'fleet/core';
 import { type EditBaseline, type SaveOutcome } from 'fleet/forms';
 import { type runnerApi } from 'fleet/runner-api';
 
@@ -18,27 +18,27 @@ import type {
 
 const lifetimeOf = openLookup<runnerApi.Lifetime, SettingLifetime>(
   { pass: 'pass', session: 'session', boot: 'boot', immutable: 'immutable' },
-  (raw) => ({ kind: 'unknown', raw }),
+  openUnknown,
 );
 
 const sourceOf = openLookup<runnerApi.SettingRow['source'], SettingSource>(
   { entry: 'entry', default: 'default' },
-  (raw) => ({ kind: 'unknown', raw }),
+  openUnknown,
 );
 
 const opOf = openLookup<runnerApi.ChangeView['op'], ChangeOp>(
   { seed: 'seed', create: 'create', edit: 'edit', retire: 'retire', enable: 'enable' },
-  (raw) => ({ kind: 'unknown', raw }),
+  openUnknown,
 );
 
 const doorOf = openLookup<runnerApi.ChangeView['door'], ChangeDoor>(
   { seed: 'seed', cli: 'cli', page: 'page', api: 'api', apply: 'apply' },
-  (raw) => ({ kind: 'unknown', raw }),
+  openUnknown,
 );
 
 const recordKindOf = openLookup<runnerApi.HostChangeView['record_kind'], RecordKind>(
   { host: 'host', workspace: 'workspace', subscription: 'subscription' },
-  (raw) => ({ kind: 'unknown', raw }),
+  openUnknown,
 );
 
 function fromSettingRow(wire: runnerApi.SettingRow): SettingRow {

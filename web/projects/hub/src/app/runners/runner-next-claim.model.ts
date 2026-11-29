@@ -1,5 +1,5 @@
-import type { Urgency } from 'fleet/core';
-import { laneStatusWord, type NextClaim, type NextClaimWalk, type PrerequisiteStatus } from './runner-next-claim.domain';
+import { openWord, type Urgency } from 'fleet/core';
+import { type NextClaim, type NextClaimWalk, type PrerequisiteStatus } from './runner-next-claim.domain';
 
 /** Presentation of the hub's bounded walk, without making a claimability judgment. */
 export function nextClaimSummary(next: NextClaimWalk) {
@@ -24,7 +24,7 @@ export function prerequisiteIds(next: NextClaim | undefined): string[] {
 }
 
 export function prerequisiteStatuses(results: readonly { data?: PrerequisiteStatus; isError?: boolean }[]): Readonly<Record<string, string>> {
-  return Object.fromEntries(results.filter((result) => result.data && !result.isError).map((result) => [result.data!.chunk_id, laneStatusWord(result.data!.laneStatus)]));
+  return Object.fromEntries(results.filter((result) => result.data && !result.isError).map((result) => [result.data!.chunk_id, openWord(result.data!.laneStatus)]));
 }
 
 export function claimUrgencyIcons(next: NextClaim | undefined, urgencies: readonly Urgency[] | undefined): { key: string; digest: string }[] {

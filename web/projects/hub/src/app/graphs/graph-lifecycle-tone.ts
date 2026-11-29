@@ -1,10 +1,10 @@
-import { openLookup } from 'fleet/core';
+import { type Unknown, openLookup } from 'fleet/core';
 import { type Tone } from 'fleet/kit';
 
 import { lifecycleTone } from '../core/lifecycle-tone';
-import type { GraphLifecycle, UnknownGraphValue } from './graph.domain';
+import type { GraphLifecycle } from './graph.domain';
 
-const toneByLifecycle = openLookup<Exclude<GraphLifecycle, UnknownGraphValue>, Tone>(
+const toneByLifecycle = openLookup<Exclude<GraphLifecycle, Unknown>, Tone>(
   {
     effective: lifecycleTone(false),
     superseded: 'idle',

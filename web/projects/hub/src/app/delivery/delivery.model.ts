@@ -1,19 +1,6 @@
 import { type WorkLine, workLines } from 'fleet/chunk-card';
 import { compactBounce } from 'fleet/chunk-detail';
-import {
-  ageMs,
-  type AsyncStateQuery,
-  asyncStateOf,
-  domainChunkLane,
-  compactRef,
-  formatAbsolute,
-  formatWhenParts,
-  runnerBoardParts,
-  shortCommitHash,
-  domainStatusTone,
-  type LaneStatus,
-  runnerBoardLabel,
-} from 'fleet/core';
+import { ageMs, asyncStateOf, type AsyncStateQuery, compactRef, domainChunkLane, domainStatusTone, formatAbsolute, formatWhenParts, type LaneStatus, openWord, runnerBoardLabel, runnerBoardParts, shortCommitHash } from 'fleet/core';
 import { type KitAsyncStateValue, projectTint, toneColor, type Tone } from 'fleet/kit';
 
 import { withinDoneWindow } from '../core/done-window';
@@ -96,7 +83,7 @@ const HUMAN_LANES: ReadonlySet<string> = new Set(['needs', 'waiting']);
 /** An in-flight chunk's icon: its own lane where that waits on a human, else the running lane's spinner. */
 function inFlightIcon(chunk: DeliveryChunk): DeliveryIcon {
   const lane = domainChunkLane({ status: chunk.laneStatus, terminal: chunk.terminal });
-  return HUMAN_LANES.has(lane) ? { lane, status: chunk.laneStatus } : { lane: 'running', status: { kind: 'running' } };
+  return HUMAN_LANES.has(lane) ? { lane, status: chunk.laneStatus } : { lane: 'running', status: 'running' };
 }
 
 /** The chunk's latest recorded bounce, as a row names it. */
@@ -165,7 +152,7 @@ export function deliveryChunkIds(chunks: readonly DeliveryChunk[], facts: Delive
         chunk.awaiting_external_merge ||
         onFlow.has(chunk.chunk_id) ||
         chunk.latest_bounce !== null ||
-        chunk.laneStatus.kind === 'running',
+        chunk.laneStatus === 'running',
     )
     .map((chunk) => chunk.chunk_id);
 }
@@ -218,8 +205,8 @@ function latestVerdict(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryFl
 function chunkStage(chunk: DeliveryChunk, inputs: DeliveryInputs): number {
   const places = chunk.flow_places;
   if (chunk.landed_repos.length > 0) return 3;
-  if (latestVerdict(chunk, inputs)?.verdict?.kind === 'landed') return 3;
-  if (places.some((place) => place.state.kind === 'landing')) return 2;
+  if (latestVerdict(chunk, inputs)?.verdict === 'landed') return 3;
+  if (places.some((place) => place.state === 'landing')) return 2;
   if (places.length > 0) return 1;
   if (chunk.open_prs.length > 0 || chunk.awaiting_external_merge) return 0;
   return -1;
@@ -283,13 +270,13 @@ function inFlightRow(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryRow 
     step: stepLine(chunk, inputs),
     links: chunk.open_prs.map(prLink),
     icon: inFlightIcon(chunk),
-    statusColor: toneColor(bounce ? 'stale' : domainStatusTone(chunk.laneStatus.kind)),
+    statusColor: toneColor(bounce ? 'stale' : domainStatusTone(openWord(chunk.laneStatus))),
   };
 }
 
 function landedRow(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryRow {
   const facts = chunkFacts(chunk.chunk_id, inputs.facts);
-  const landedAt = (facts.find((fact) => fact.kind.kind === 'landed') ?? facts.find((fact) => fact.verdict?.kind === 'landed'))?.at;
+  const landedAt = (facts.find((fact) => fact.kind === 'landed') ?? facts.find((fact) => fact.verdict === 'landed'))?.at;
   const commits = chunk.landed_repos.map((landed) => ({
     repo: repoName(landed.repo),
     text: shortCommitHash(landed.commit_hash),
@@ -304,7 +291,7 @@ function landedRow(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryRow {
     line: null,
     step: stepLine(chunk, inputs),
     links: [...commits, ...chunk.closed_prs.map(prLink)],
-    icon: { lane: 'done', status: { kind: 'done' } },
+    icon: { lane: 'done', status: 'done' },
     statusColor: toneColor(domainStatusTone('done')),
   };
 }

@@ -7,15 +7,15 @@ describe('graph progress translation', () => {
     expect(fromGraphProgressNode({ node_id: 'nd_1', name: 'build', state: 'current' })).toEqual({
       nodeId: 'nd_1',
       name: 'build',
-      state: { kind: 'current' },
+      state: 'current',
     });
     expect(['current', 'passed', 'failed', 'unvisited'].map(
       (state) => fromGraphProgressState(state as hubApi.GraphProgressState),
     )).toEqual([
-      { kind: 'current' },
-      { kind: 'passed' },
-      { kind: 'failed' },
-      { kind: 'unvisited' },
+      'current',
+      'passed',
+      'failed',
+      'unvisited',
     ]);
   });
 

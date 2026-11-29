@@ -20,7 +20,7 @@ import {
   toggledSelection,
 } from './delivery.model';
 
-type KnownLaneStatus = Exclude<LaneStatus['kind'], 'unknown'>;
+type KnownLaneStatus = Extract<LaneStatus, string>;
 
 const MIN = 60;
 const HOUR = 60 * MIN;
@@ -28,7 +28,7 @@ const HOUR = 60 * MIN;
 /** A chunk with the hub's status named as the lane's known word. */
 const chunk = (id: string, fields: Partial<DeliveryChunk> & { status?: KnownLaneStatus } = {}): DeliveryChunk => {
   const { status = 'running', ...rest } = fields;
-  return deliveryChunk({ chunk_id: id, laneStatus: { kind: status }, ...rest });
+  return deliveryChunk({ chunk_id: id, laneStatus: status, ...rest });
 };
 
 const flow = (id: string, repositoryId: string) => deliveryFlow({ flow_id: id, repository_id: repositoryId });
@@ -39,17 +39,17 @@ const repository = (id: string, name: string) => deliveryRepository({ repository
  * judge it: `landed` lands, the reserved waits wait, an interruption, a cut-off, an escalation, or a supersession
  * judges nothing, any other answer bounces, and a conflict bounces as rework. */
 const JUDGED: Readonly<Record<string, Pick<DeliveryFlowFact, 'verdict' | 'wait' | 'rework'>>> = {
-  landed: { verdict: { kind: 'landed' }, wait: false, rework: false },
+  landed: { verdict: 'landed', wait: false, rework: false },
   pending: { verdict: null, wait: true, rework: false },
   'awaiting-merge': { verdict: null, wait: true, rework: false },
   interrupted: { verdict: null, wait: false, rework: false },
   'cut-off': { verdict: null, wait: false, rework: false },
   escalated: { verdict: null, wait: false, rework: false },
   superseded: { verdict: null, wait: false, rework: false },
-  failure: { verdict: { kind: 'bounced' }, wait: false, rework: false },
-  conflict: { verdict: { kind: 'bounced' }, wait: false, rework: true },
+  failure: { verdict: 'bounced', wait: false, rework: false },
+  conflict: { verdict: 'bounced', wait: false, rework: true },
 };
-type KnownFactKind = Exclude<DeliveryFlowFact['kind']['kind'], 'unknown'>;
+type KnownFactKind = Extract<DeliveryFlowFact['kind'], string>;
 const judged = (kind: KnownFactKind, outcome: string | null | undefined): Pick<DeliveryFlowFact, 'verdict' | 'wait' | 'rework'> => {
   if (kind !== 'turn-ended') return { verdict: null, wait: false, rework: false };
   const judgement = outcome ? JUDGED[outcome] : undefined;
@@ -64,7 +64,7 @@ const fact = (flowId: string, chunkId: string, kind: KnownFactKind, secondsAgo: 
     id: ++factId,
     flow_id: flowId,
     chunk_id: chunkId,
-    kind: { kind },
+    kind,
     at: fixtureInstant(-secondsAgo),
     outcome,
     revision: null,
@@ -77,7 +77,7 @@ const place = (flowId: string, position: number, state = 'waiting', fields: Part
   return {
     flow_id: flowId,
     position,
-    state: (known ? { kind: state } : { kind: 'unknown', raw: state }) as DeliveryFlowPlace['state'],
+    state: (known ? state : { kind: 'unknown', raw: state }) as DeliveryFlowPlace['state'],
     in_line: ['next', 'waiting', 'polling'].includes(state),
     branch: 'master',
     next_poll_at: null,
@@ -350,19 +350,19 @@ describe('a row\'s line, links, step and icon', () => {
   });
 
   it('keeps a human-waiting chunk\'s own icon, draws any other in flight as running, and a landed one as done', () => {
-    expect(only(inputs([chunk('ch_1', { status: 'needs_human', open_prs: [domainPr()] })])).icon).toEqual({ lane: 'needs', status: { kind: 'needs_human' } });
-    expect(only(inputs([chunk('ch_1', { status: 'delivering', open_prs: [domainPr()] })])).icon).toEqual({ lane: 'running', status: { kind: 'running' } });
-    expect(only(inputs([chunk('ch_1', { landed: true, status: 'done' })])).icon).toEqual({ lane: 'done', status: { kind: 'done' } });
+    expect(only(inputs([chunk('ch_1', { status: 'needs_human', open_prs: [domainPr()] })])).icon).toEqual({ lane: 'needs', status: 'needs_human' });
+    expect(only(inputs([chunk('ch_1', { status: 'delivering', open_prs: [domainPr()] })])).icon).toEqual({ lane: 'running', status: 'running' });
+    expect(only(inputs([chunk('ch_1', { landed: true, status: 'done' })])).icon).toEqual({ lane: 'done', status: 'done' });
   });
 
   it('uses the projected status for title reads, lane and tone, including unknown statuses', () => {
     const projected = chunk('ch_1', { status: 'needs_human', open_prs: [domainPr()] });
     const row = only(inputs([projected]));
-    expect(row.icon).toEqual({ lane: 'needs', status: { kind: 'needs_human' } });
+    expect(row.icon).toEqual({ lane: 'needs', status: 'needs_human' });
     expect(row.statusColor).toBe(toneColor('needs'));
-    expect(deliveryChunkIds([{ ...projected, open_prs: [], laneStatus: { kind: 'running' } }], new Map())).toEqual(['ch_1']);
+    expect(deliveryChunkIds([{ ...projected, open_prs: [], laneStatus: 'running' }], new Map())).toEqual(['ch_1']);
     const unknown = only(inputs([{ ...projected, laneStatus: { kind: 'unknown', raw: 'future' } }]));
-    expect(unknown.icon).toEqual({ lane: 'running', status: { kind: 'running' } });
+    expect(unknown.icon).toEqual({ lane: 'running', status: 'running' });
     expect(unknown.statusColor).toBe(toneColor('idle'));
   });
 

@@ -1,4 +1,4 @@
-import type { BeaconTone } from 'fleet/kit';
+import type { BeaconTone, Tone } from 'fleet/kit';
 
 import type { HostRunner, HostRunnerBinding } from '../../core/host-runner.domain';
 import type { PauseState } from '../../core/pause-state.domain';
@@ -23,6 +23,9 @@ export interface HostPanelRunner {
   /** The runner's light, as {@link runnerLight} reads it. */
   readonly tone: BeaconTone;
   readonly halted: boolean;
+  /** The badge naming a non-serving runner's state — HALTED for every known one, an unknown one's raw word — `null`
+   * while it serves. */
+  readonly badge: { readonly label: string; readonly tone: Tone } | null;
   readonly haltedReasons: readonly string[];
   readonly agentsInUse: number;
   readonly maxAgents: number;
@@ -31,6 +34,13 @@ export interface HostPanelRunner {
   /** The runner's own brake, worded for its glyph's tooltip; `null` while it is off. */
   readonly localPause: string | null;
   readonly hubPaused: boolean;
+}
+
+/** The badge naming `runner`'s state while it does not serve: an unknown state's raw word, HALTED for the rest. */
+function stateBadge(runner: HostRunner): { readonly label: string; readonly tone: Tone } | null {
+  if (runner.state === 'serving') return null;
+  if (typeof runner.state !== 'string') return { label: runner.state.raw, tone: 'idle' };
+  return { label: 'HALTED', tone: 'needs' };
 }
 
 /** A runner's brake in operator words for its glyph, or `null` while its own brake is off. */
@@ -86,6 +96,7 @@ export function hostPanelRunners(
       name: runner.name,
       tone: runnerLight(runner, status),
       halted,
+      badge: stateBadge(runner),
       haltedReasons: halted ? runner.halted_reasons : [],
       agentsInUse: runner.agents_in_use,
       maxAgents: runner.max_agents,

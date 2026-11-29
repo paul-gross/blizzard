@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 
 import { type ChunkArtifact, type ChunkArtifactStore, ChunkArtifactBody, sortArtifacts } from 'fleet/chunk-detail';
+import { openWord } from 'fleet/core';
 import { KitAsyncState, KitSectionHead } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
 
@@ -56,6 +57,7 @@ export class ChunkArtifacts {
   /** The key of the artifact the host has open, drawn with the selected row's accent; `null` (the default) marks none. */
   readonly selectedKey = input<string | null>(null);
 
+  protected readonly openWord = openWord;
   protected readonly chunkId = computed(() => this.detail().chunk_id);
 
   protected readonly linkParams = (key: string): Record<string, string | null> => ({

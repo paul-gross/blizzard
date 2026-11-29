@@ -1,16 +1,12 @@
 // bzh:frontend-domain-boundary — an entry in the hub's operational event log; no wire, no Angular.
 
-/** A vocabulary value this build does not list, kept in its original spelling. */
-export interface UnknownEventValue {
-  readonly kind: 'unknown';
-  readonly raw: string;
-}
+import type { Open } from 'fleet/core';
 
 /** The severities this build knows, in ascending order. */
 export const EVENT_SEVERITIES = ['info', 'warning', 'critical'] as const;
 
 /** How loudly an event asks for attention. */
-export type EventSeverity = KnownEventSeverity | UnknownEventValue;
+export type EventSeverity = Open<KnownEventSeverity>;
 
 /** A severity this build lists — the only values a severity filter can hold. */
 export type KnownEventSeverity = (typeof EVENT_SEVERITIES)[number];
@@ -19,11 +15,6 @@ export type KnownEventSeverity = (typeof EVENT_SEVERITIES)[number];
  * generic UI string narrows against the vocabulary this build knows. */
 export function narrowEventSeverity(value: string): KnownEventSeverity | null {
   return EVENT_SEVERITIES.find((severity) => severity === value) ?? null;
-}
-
-/** A severity as text — a known value as itself, an unknown one raw. */
-export function eventSeverityText(severity: EventSeverity): string {
-  return typeof severity === 'string' ? severity : severity.raw;
 }
 
 /**

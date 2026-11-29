@@ -1,7 +1,7 @@
 // bzh:frontend-domain-boundary — what the routine detail reads about one routine over a window: its finding trend, its
 // sweeps, and its proposal counts; no wire, no Angular.
 import type { ProposalOrigin } from './proposal.domain';
-import type { Vocabulary } from './vocabulary.domain';
+import type { Open } from 'fleet/core';
 
 /** One period of a routine's finding trend: findings created, the outflow, and the withdrawn and reopened. */
 export interface RoutineTrendPeriod {
@@ -39,7 +39,7 @@ export interface RoutineSweeps {
 
 /** One origin and class's proposal counts over a window, and how each closed. */
 export interface ProposalCountsRow {
-  readonly origin: Vocabulary<ProposalOrigin>;
+  readonly origin: Open<ProposalOrigin>;
   readonly proposalClass: string;
   readonly created: number;
   readonly open: number;

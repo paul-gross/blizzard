@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, type TemplateRef, computed, input, output, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { type LaneStatus, compactRef, harnessName, domainStatusTone } from 'fleet/core';
+import { compactRef, domainStatusTone, harnessName, type LaneStatus, openWord } from 'fleet/core';
 import { GateBadgeGroup } from 'fleet/host';
 import { KitAsyncState, KitBadge, KitButton, type KitFact, KitFactList, type Tone } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
@@ -13,7 +13,6 @@ import { RunnerNextClaim } from './runner-next-claim';
 import { RunnerSubscription } from './runner-subscription';
 import { ServedProjectGroup } from './served-project-group';
 import { StatusLight } from './status-light';
-import { vocabularyWord } from '../core/runners.domain';
 
 /**
  * One runner as a wide row on the Fleet tab's detail pane: a header line (its light, name,
@@ -60,6 +59,7 @@ export class FleetRunnerRow {
   /** The row to flip the hub brake on; the container reads `hub_paused` off it. */
   readonly togglePause = output<RunnerRow>();
 
+  protected readonly openWord = openWord;
   protected readonly seenLabel = runnerSeenLabel;
   protected readonly ageTag = runnerSeenTag;
   protected readonly toggleHint = runnerToggleHint;
@@ -79,12 +79,12 @@ export class FleetRunnerRow {
   /** Every throttle holding the runner back, in the gate's order; empty when none is, or a brake holds it. */
   protected readonly decliningReasons = computed(() => decliningLabels(this.row()));
 
-  protected readonly connectionWord = computed(() => vocabularyWord(this.row().connection));
+  protected readonly connectionWord = computed(() => openWord(this.row().connection));
 
   /** The hub's version standing as the row's data attribute names it; `null` before it has judged one. */
   protected readonly standingWord = computed(() => {
     const standing = this.row().version_standing;
-    return standing === null ? null : vocabularyWord(standing);
+    return standing === null ? null : openWord(standing);
   });
 
   protected readonly ref = computed(() => compactRef(this.row().runner_id));
@@ -124,6 +124,6 @@ export class FleetRunnerRow {
   ]);
 
   protected toneFor(status: LaneStatus): Tone {
-    return domainStatusTone(status.kind);
+    return domainStatusTone(openWord(status));
   }
 }

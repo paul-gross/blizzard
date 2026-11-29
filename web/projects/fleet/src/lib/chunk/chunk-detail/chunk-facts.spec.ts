@@ -85,9 +85,9 @@ describe('ChunkFacts', () => {
     const el = await render(
       factsDetail({
         neighborhood: {
-          prerequisites: [factsNeighbor({ chunk_id: 'ch_01prereq00000000000000000', laneStatus: { kind: 'done' } })],
+          prerequisites: [factsNeighbor({ chunk_id: 'ch_01prereq00000000000000000', laneStatus: 'done' })],
           dependents: [
-            factsNeighbor({ chunk_id: 'ch_01dependent000000000000aa', laneStatus: { kind: 'not_ready' } }),
+            factsNeighbor({ chunk_id: 'ch_01dependent000000000000aa', laneStatus: 'not_ready' }),
             factsNeighbor({ chunk_id: 'ch_01dependent000000000000bb', laneStatus: null }),
           ],
         },

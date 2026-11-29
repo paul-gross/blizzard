@@ -1,8 +1,8 @@
+import { openWord } from 'fleet/core';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { META_FIRST_LINE_Y, META_LINE_HEIGHT } from './graph-box-sizing';
 import type { LaidOutNode } from './graph-layout';
-import { graphVocabularyText } from './graph.domain';
 
 /** The node box's corner radius — square on the left (the color stripe's edge),
  * rounded on the right, so the selection/hover outline traced over the same path
@@ -40,7 +40,7 @@ export class GraphDiagramNodeShape {
 
   /** The executor badge's text — an executor this build does not know reads raw. */
   protected executorLabel(): string {
-    return graphVocabularyText(this.node().executor).toUpperCase();
+    return openWord(this.node().executor).toUpperCase();
   }
 
   /** Baseline y of the node's `index`-th wrapped meta line — the same step

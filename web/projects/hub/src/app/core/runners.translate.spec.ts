@@ -63,7 +63,7 @@ describe('hub runner translation', () => {
 describe('glance runner projection', () => {
   it('keeps hub liveness judgments and preserves unknown connection values', () => {
     expect(toGlanceRunner(runnerRegistryView({ runner_id: 'r', online: true, retired: false, connection: 'online' })))
-      .toEqual({ runner_id: 'r', online: true, retired: false, connection: { kind: 'online' } });
+      .toEqual({ runner_id: 'r', online: true, retired: false, connection: 'online' });
     expect(fromGlanceConnection('new-connection')).toEqual({ kind: 'unknown', raw: 'new-connection' });
 
   });

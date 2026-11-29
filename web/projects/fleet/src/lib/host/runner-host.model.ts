@@ -1,5 +1,6 @@
 import type { RunnerSubscription, SampleMiss, KnownSampleMiss, RenewalResult, RenewalFailure, KnownRenewalFailure } from '../core/host.domain';
 import { openLookup } from '../core/open-lookup';
+import { openWord } from '../core/open-vocabulary.domain';
 import { ageMs, formatAge, formatRefreshedAgo, formatSeenTag } from '../core/when';
 import { type SubscriptionLine, subscriptionLine } from './subscription-blocks.model';
 import { classifySubscriptionFreshness, type SubscriptionPace, toPaceBars } from './subscription-pace.model';
@@ -38,7 +39,7 @@ export function sampledAgoLabel(sampledAt: string | null, now: number): string {
 export function conditionLabel(ok: boolean | null, missReason: SampleMiss | null): string {
   if (ok === null) return 'never sampled';
   if (ok) return 'ok';
-  return `miss: ${missReason === null ? 'unknown' : typeof missReason === 'string' ? MISS_REASON_TEXT(missReason) : missReason.raw}`;
+  return `miss: ${missReason === null ? 'unknown' : typeof missReason === 'string' ? MISS_REASON_TEXT(missReason) : openWord(missReason)}`;
 }
 
 /** The newest credential renewal in operator words, aged against `now` — `null` when the
@@ -55,7 +56,7 @@ export function renewalLabel(
     case 'renewed':
       return `renewed ${ago}`;
     case 'failed':
-      return `failed (${failureReason === null ? 'unknown cause' : typeof failureReason === 'string' ? RENEWAL_FAILURE_TEXT(failureReason) : failureReason.raw}) ${ago}`;
+      return `failed (${failureReason === null ? 'unknown cause' : typeof failureReason === 'string' ? RENEWAL_FAILURE_TEXT(failureReason) : openWord(failureReason)}) ${ago}`;
     case 'unrecorded':
       return `attempted ${ago}, outcome not recorded`;
     default:

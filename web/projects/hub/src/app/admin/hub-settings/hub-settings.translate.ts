@@ -1,5 +1,5 @@
 // bzh:frontend-domain-boundary — the hub settings wire read into the edit's domain.
-import { settingValueText, openLookup, readRefusal } from 'fleet/core';
+import { settingValueText, openLookup, openUnknown, readRefusal } from 'fleet/core';
 import { type RefusalMap, type SaveOutcome } from 'fleet/forms';
 import { type hubApi, type HubSettingRow as WireHubSettingRow, type HubSettingsChange } from 'fleet/hub-api';
 
@@ -23,18 +23,17 @@ export function hubSettingRefusal(error: unknown): SaveOutcome<HubSettingDraft> 
   return readRefusal(error, HUB_SETTING_REFUSALS, 'Save failed.');
 }
 
-import type { HubSettingLifetime, HubSettingSource, HubSettings, HubSettingsDoor, HubSettingsHistoryPage, HubSettingsOperation, UnknownHubSettingValue } from './hub-settings.domain';
+import type { HubSettingLifetime, HubSettingSource, HubSettings, HubSettingsDoor, HubSettingsHistoryPage, HubSettingsOperation } from './hub-settings.domain';
 
-const unknown = (raw: string): UnknownHubSettingValue => ({ kind: 'unknown', raw });
 const lifetime = openLookup<hubApi.Lifetime, HubSettingLifetime>(
-  { pass: 'pass', session: 'session', boot: 'boot', immutable: 'immutable' }, unknown,
+  { pass: 'pass', session: 'session', boot: 'boot', immutable: 'immutable' }, openUnknown,
 );
-const source = openLookup<WireHubSettingRow['source'], HubSettingSource>({ entry: 'entry', default: 'default' }, unknown);
+const source = openLookup<WireHubSettingRow['source'], HubSettingSource>({ entry: 'entry', default: 'default' }, openUnknown);
 const operation = openLookup<hubApi.Op, HubSettingsOperation>(
-  { seed: 'seed', edit: 'edit', create: 'create', retire: 'retire', enable: 'enable' }, unknown,
+  { seed: 'seed', edit: 'edit', create: 'create', retire: 'retire', enable: 'enable' }, openUnknown,
 );
 const door = openLookup<hubApi.Door, HubSettingsDoor>(
-  { seed: 'seed', cli: 'cli', page: 'page', api: 'api', apply: 'apply' }, unknown,
+  { seed: 'seed', cli: 'cli', page: 'page', api: 'api', apply: 'apply' }, openUnknown,
 );
 
 export function toHubSettings(view: { revision: number; settings: WireHubSettingRow[] }): HubSettings {

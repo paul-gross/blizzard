@@ -1,10 +1,7 @@
-import type { UnknownHostValue } from 'fleet/core';
 import type { runnerApi } from 'fleet/runner-shell';
-import { openLookup } from 'fleet/shell';
+import { openLookup, openUnknown } from 'fleet/shell';
 
 import type { Lease, LeaseClosureReason, LeaseDisplayStatus, LeaseLiveness, LeaseState } from './lease.domain';
-
-const unknown = (raw: string): UnknownHostValue => ({ kind: 'unknown', raw });
 
 const stateOf = openLookup<runnerApi.LeaseView['state'], LeaseState>(
   {
@@ -16,7 +13,7 @@ const stateOf = openLookup<runnerApi.LeaseView['state'], LeaseState>(
     exited: 'exited',
     closed: 'closed',
   },
-  unknown,
+  openUnknown,
 );
 
 const displayStatusOf = openLookup<runnerApi.LeaseDisplayStatus, LeaseDisplayStatus>(
@@ -32,7 +29,7 @@ const displayStatusOf = openLookup<runnerApi.LeaseDisplayStatus, LeaseDisplaySta
     exited: 'exited',
     closed: 'closed',
   },
-  unknown,
+  openUnknown,
 );
 
 const livenessOf = openLookup<runnerApi.LeaseLiveness, LeaseLiveness>({ live: 'live', ended: 'ended' }, () => 'unknown');
@@ -47,7 +44,7 @@ const closureReasonOf = openLookup<runnerApi.LeaseClosureReason, LeaseClosureRea
     released: 'released',
     preempted: 'preempted',
   },
-  unknown,
+  openUnknown,
 );
 
 export function fromLeaseView(wire: runnerApi.LeaseView): Lease {

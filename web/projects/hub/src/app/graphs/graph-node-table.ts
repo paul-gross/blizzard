@@ -1,8 +1,9 @@
+import { openWord } from 'fleet/core';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { KitBadge } from 'fleet/kit';
 import { listOrDash, retriesLabel, sessionLabel } from './graph-node';
-import { type GraphNode, graphVocabularyText } from './graph.domain';
+import { type GraphNode } from './graph.domain';
 
 /**
  * The graph detail's node table (executor, session, judged-by, retries,
@@ -26,6 +27,6 @@ export class GraphNodeTable {
 
   protected readonly retriesLabel = retriesLabel;
   protected readonly listOrDash = listOrDash;
-  protected readonly vocabularyText = graphVocabularyText;
+  protected readonly openWord = openWord;
   protected readonly sessionLabel = sessionLabel;
 }

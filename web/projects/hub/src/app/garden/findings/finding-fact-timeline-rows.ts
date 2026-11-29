@@ -1,7 +1,6 @@
-import { formatAbsolute, formatWhen, openLookup } from 'fleet/core';
+import { formatAbsolute, formatWhen, openLookup, type Open, openWord } from 'fleet/core';
 
 import type { FindingFact, FindingFactKind } from '../core/finding.domain';
-import { type Vocabulary, vocabularyText } from '../core/vocabulary.domain';
 
 /** One entry in a finding's fact chain, re-read for display — the
  * chain itself carries no id per entry, so {@link deriveFactTimelineRows} keys each
@@ -11,7 +10,7 @@ import { type Vocabulary, vocabularyText } from '../core/vocabulary.domain';
  * `HistoryRow` shape. */
 export interface FindingFactRow {
   readonly key: string;
-  readonly kind: Vocabulary<FindingFactKind>;
+  readonly kind: Open<FindingFactKind>;
   readonly label: string;
   readonly note: string | null;
   readonly actor: string | null;
@@ -50,7 +49,7 @@ export function deriveFactTimelineRows(facts: readonly FindingFact[], now: Date)
   return facts.map((fact, index) => ({
     key: `${index}`,
     kind: fact.kind,
-    label: FACT_KIND_LABELS(vocabularyText(fact.kind)),
+    label: FACT_KIND_LABELS(openWord(fact.kind)),
     note: fact.note,
     actor: fact.actor,
     when: formatWhen(fact.recordedAt, now),

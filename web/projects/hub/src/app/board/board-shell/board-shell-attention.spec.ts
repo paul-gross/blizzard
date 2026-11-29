@@ -6,11 +6,11 @@ import { TestBed } from '@angular/core/testing';
 import { BoardShell } from './board-shell';
 
 const CHUNKS = [
-  boardChunk({ chunk_id: 'ch_wait1', graph_id: 'gr_1', status: 'waiting_on_human', laneStatus: { kind: 'waiting_on_human' } }),
-  boardChunk({ chunk_id: 'ch_need1', graph_id: 'gr_1', status: 'needs_human', laneStatus: { kind: 'needs_human' } }),
-  boardChunk({ chunk_id: 'ch_pause', graph_id: 'gr_1', status: 'paused', laneStatus: { kind: 'paused' } }),
-  boardChunk({ chunk_id: 'ch_need2', graph_id: 'gr_1', status: 'needs_human', laneStatus: { kind: 'needs_human' } }),
-  boardChunk({ chunk_id: 'ch_wait2', graph_id: 'gr_1', status: 'waiting_on_human', laneStatus: { kind: 'waiting_on_human' } }),
+  boardChunk({ chunk_id: 'ch_wait1', graph_id: 'gr_1', status: 'waiting_on_human', laneStatus: 'waiting_on_human' }),
+  boardChunk({ chunk_id: 'ch_need1', graph_id: 'gr_1', status: 'needs_human', laneStatus: 'needs_human' }),
+  boardChunk({ chunk_id: 'ch_pause', graph_id: 'gr_1', status: 'paused', laneStatus: 'paused' }),
+  boardChunk({ chunk_id: 'ch_need2', graph_id: 'gr_1', status: 'needs_human', laneStatus: 'needs_human' }),
+  boardChunk({ chunk_id: 'ch_wait2', graph_id: 'gr_1', status: 'waiting_on_human', laneStatus: 'waiting_on_human' }),
 ];
 
 describe('BoardShell human attention', () => {

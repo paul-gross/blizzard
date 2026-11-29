@@ -1,3 +1,4 @@
+import type { Open } from '../../core/open-vocabulary.domain';
 /** Authorship of a work item, as resolved by its source. */
 export interface WorkItemAuthor {
   chunk_id: string | null;
@@ -9,7 +10,7 @@ export interface WorkItemAuthor {
   user_id: string | null;
 }
 
-export type WorkItemPriority = { kind: 'low' | 'normal' | 'high' } | { kind: 'unknown'; raw: string };
+export type WorkItemPriority = Open<'low' | 'normal' | 'high'>;
 
 /** One source item, including an individual fetch failure when present. */
 export interface WorkItem {

@@ -68,11 +68,11 @@ describe('fromGardenProposalCountsView', () => {
     ]);
   });
 
-  it('holds an origin this build does not know as unlisted, and no rows as none', () => {
+  it('holds an origin this build does not know as unknown, and no rows as none', () => {
     const counts = fromGardenProposalCountsView(
       gardenProposalCountsView({ rows: [gardenProposalCountsRowView({ origin: 'imported' as never })] }),
     );
-    expect(counts.rows[0].origin).toEqual({ unlisted: 'imported' });
+    expect(counts.rows[0].origin).toEqual({ kind: 'unknown', raw: 'imported' });
     expect(fromGardenProposalCountsView(gardenProposalCountsView()).rows).toEqual([]);
   });
 });

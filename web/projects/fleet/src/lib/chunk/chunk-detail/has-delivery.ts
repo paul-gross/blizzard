@@ -9,6 +9,6 @@ export function hasDelivery(detail: Pick<ChunkDetail, 'open_prs' | 'closed_prs' 
     detail.closed_prs.length > 0 ||
     detail.landed_repos.length > 0 ||
     detail.awaiting_external_merge === true ||
-    detail.pending?.kind.kind === 'awaiting-merge'
+    detail.pending?.kind === 'awaiting-merge'
   );
 }

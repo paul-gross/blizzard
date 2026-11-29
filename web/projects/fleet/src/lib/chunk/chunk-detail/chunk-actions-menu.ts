@@ -7,6 +7,7 @@ import { KitMenu, KitMenuPanel } from '../../kit/kit-menu';
 import { KitMenuItem, KitMenuItemSubtitle } from '../../kit/kit-menu-item';
 import { completeCopy, deleteCopy, detachCopy, pauseCopy, resumeCopy } from './chunk-action-copy';
 import type { ChunkControl } from './chunk-control';
+import { openWord } from '../../core/open-vocabulary.domain';
 
 export type ChunkActionsDetail = Pick<ChunkDetail,
   'chunk_id' | 'pause' | 'pausable' | 'completable' | 'current_node_name' | 'current_node_id' | 'delete_refusal' | 'route'> & {
@@ -81,7 +82,7 @@ export class ChunkActionsMenu {
    * unsatisfied dependents it names hold it), else `deleteCopy()`'s own. */
   protected readonly deleteSubtitle = computed<string>(() => {
     const refusal = this.deleteRefusal();
-    switch (refusal?.kind) {
+    switch (refusal ?? undefined) {
       case 'status':
         return 'Only before a runner claims it';
       case 'dependents': {
@@ -91,7 +92,7 @@ export class ChunkActionsMenu {
       case undefined:
         return deleteCopy().subtitle ?? '';
       default:
-        return `Refused (${refusal!.raw})`;
+        return `Refused (${openWord(refusal!)})`;
     }
   });
 

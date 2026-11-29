@@ -1,6 +1,6 @@
 // bzh:frontend-domain-boundary — the one place the finding wire is read; an unforeseen vocabulary value becomes an
-// `Unlisted` here and renders as itself (bzh:frontend-open-vocabulary).
-import { openLookup } from 'fleet/core';
+// `Unknown` here and renders as itself (bzh:frontend-open-vocabulary).
+import { openLookup, openUnknown, type Open } from 'fleet/core';
 import {
   type FindingDetailView,
   type FindingFactView,
@@ -20,9 +20,8 @@ import type {
   FindingSource,
   FindingState,
 } from './finding.domain';
-import { unlisted, type Vocabulary } from './vocabulary.domain';
 
-const stateOf = openLookup<hubApi.FindingState, Vocabulary<FindingState>>(
+const stateOf = openLookup<hubApi.FindingState, Open<FindingState>>(
   {
     [hubApi.FindingState.LIVE]: 'live',
     [hubApi.FindingState.GONE]: 'gone',
@@ -33,25 +32,25 @@ const stateOf = openLookup<hubApi.FindingState, Vocabulary<FindingState>>(
     [hubApi.FindingState.NOT_A_FINDING]: 'not-a-finding',
     [hubApi.FindingState.SUPERSEDED]: 'superseded',
   },
-  unlisted,
+  openUnknown,
 );
 
-const severityOf = openLookup<hubApi.FindingSeverity, Vocabulary<FindingSeverity>>(
+const severityOf = openLookup<hubApi.FindingSeverity, Open<FindingSeverity>>(
   { [hubApi.FindingSeverity.BLOCKING]: 'blocking', [hubApi.FindingSeverity.SHOULD_FIX]: 'should-fix' },
-  unlisted,
+  openUnknown,
 );
 
-const sourceOf = openLookup<hubApi.FindingSource, Vocabulary<FindingSource>>(
+const sourceOf = openLookup<hubApi.FindingSource, Open<FindingSource>>(
   { [hubApi.FindingSource.ROUTINE]: 'routine', [hubApi.FindingSource.REVIEW]: 'review' },
-  unlisted,
+  openUnknown,
 );
 
-const exitOf = openLookup<hubApi.FindingExit, Vocabulary<FindingExit>>(
+const exitOf = openLookup<hubApi.FindingExit, Open<FindingExit>>(
   { [hubApi.FindingExit.OUTFLOW]: 'outflow', [hubApi.FindingExit.WITHDRAWN]: 'withdrawn' },
-  unlisted,
+  openUnknown,
 );
 
-const factKindOf = openLookup<hubApi.FindingFactKind, Vocabulary<FindingFactKind>>(
+const factKindOf = openLookup<hubApi.FindingFactKind, Open<FindingFactKind>>(
   {
     [hubApi.FindingFactKind.ADD]: 'add',
     [hubApi.FindingFactKind.OBSERVED]: 'observed',
@@ -64,7 +63,7 @@ const factKindOf = openLookup<hubApi.FindingFactKind, Vocabulary<FindingFactKind
     [hubApi.FindingFactKind.SUPERSEDED]: 'superseded',
     [hubApi.FindingFactKind.REOPENED]: 'reopened',
   },
-  unlisted,
+  openUnknown,
 );
 
 /** A finding as the hub serves it, read into the domain. A finding the hub names no source for reads as routine-raised. */

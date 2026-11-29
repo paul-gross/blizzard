@@ -7,17 +7,7 @@ import {
   type WorkLine,
 } from 'fleet/chunk-card';
 import { type ChunkDetailAggregate } from 'fleet/chunk-page';
-import {
-  type UrgencyReference,
-  type LaneStatus,
-  formatCost,
-  hasCostFigure,
-  runnerBoardParts,
-  runnerTitle,
-  domainStatusLane,
-  domainStatusTone,
-  runnerBoardLabel,
-} from 'fleet/core';
+import { domainStatusLane, domainStatusTone, formatCost, hasCostFigure, type LaneStatus, openWord, runnerBoardLabel, runnerBoardParts, runnerTitle, type UrgencyReference } from 'fleet/core';
 import type { FlowPlaceLine } from '../../core/flow-place.model';
 import type { GraphProgressNode } from '../../core/chunks.domain';
 import { graphStepLabel, STEP_RUNNER_SEP } from '../../core/step-label';
@@ -91,7 +81,7 @@ export interface BoardCard {
  * WAIT/HUMAN, NEEDS HUMAN), and only when there is an open PR to link, a merge to await, or a place on a flow. Landed
  * commits never show here — the chunk detail owns the full history. */
 function showsDelivery(card: BoardCard): boolean {
-  const lane = domainStatusLane(card.laneStatus.kind);
+  const lane = domainStatusLane(openWord(card.laneStatus));
   return (
     !card.terminal &&
     (lane === 'running' || lane === 'waiting' || lane === 'needs') &&
@@ -128,7 +118,7 @@ export function boardCardView(card: BoardCard, surface: BoardCardSurface = 'card
     chunkId: card.chunkId,
     shortId: card.shortId,
     status: card.status,
-    tone: domainStatusTone(card.laneStatus.kind),
+    tone: domainStatusTone(openWord(card.laneStatus)),
     statusWord: !card.terminal && cardShowsStatus(card.status) ? card.status : null,
     step,
     stepTitle: stepTitle(step, card.nodeId),

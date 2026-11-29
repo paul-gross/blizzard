@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, TemplateRef, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { compactRef, FleetWhen } from 'fleet/core';
+import { compactRef, FleetWhen, type Open, openWord } from 'fleet/core';
 import {
   KitAsyncState,
   type KitAsyncStateValue,
@@ -15,7 +15,6 @@ import {
 import { FleetFindingFactTimeline } from './finding-fact-timeline';
 import type { FindingExit, FindingFact, FindingSeverity, FindingSource, FindingState } from '../core/finding.domain';
 import { findingSeverityTone, findingStateTone, isFindingExited } from '../core/finding-state';
-import { type Vocabulary, vocabularyText } from '../core/vocabulary.domain';
 import type { FindingTriageVerb } from '../core/finding-triage-verb.domain';
 import type { ProposalWorkItemVm } from '../proposals/proposal-panel';
 import { AppLink } from 'fleet/shell';
@@ -41,9 +40,9 @@ export interface FindingPanelVm {
   readonly findingId: string;
   readonly findingClass: string;
   readonly locus: string;
-  readonly state: Vocabulary<FindingState>;
+  readonly state: Open<FindingState>;
   /** Non-null once the finding has exited. */
-  readonly exit: Vocabulary<FindingExit> | null;
+  readonly exit: Open<FindingExit> | null;
   readonly observedCount: number;
   readonly introducedRev: string | null;
   readonly introducedAt: string | null;
@@ -56,9 +55,9 @@ export interface FindingPanelVm {
   readonly facts: readonly FindingFact[];
   readonly workItem: ProposalWorkItemVm | null;
   /** `"routine"` or `"review"`. */
-  readonly source: Vocabulary<FindingSource>;
+  readonly source: Open<FindingSource>;
   /** Set only when {@link source} is `"review"`. */
-  readonly severity: Vocabulary<FindingSeverity> | null;
+  readonly severity: Open<FindingSeverity> | null;
   /** The chunk id whose review raised the
    * finding, set only when {@link source} is `"review"`. */
   readonly raisedByChunkId: string | null;
@@ -99,7 +98,7 @@ export class FleetFindingPanel {
   readonly triage = output<FindingPanelTriageVerb>();
 
   protected readonly compactRef = compactRef;
-  protected readonly text = vocabularyText;
+  protected readonly text = openWord;
 
   /** The record as an aligned fact grid (`fleet-kit-fact-list`, the one owner of
    * this chrome) — a method, not a stored computed, since it depends on both the
@@ -116,7 +115,7 @@ export class FleetFindingPanel {
     raisedBy: TemplateRef<unknown>,
   ): readonly KitFact[] {
     const rows: KitFact[] = [
-      { label: 'state', value: vocabularyText(panel.state), testid: 'fp-state' },
+      { label: 'state', value: openWord(panel.state), testid: 'fp-state' },
       { label: 'observed', value: `x${panel.observedCount}`, testid: 'fp-observed' },
       { label: 'introduced', template: introduced, testid: 'fp-introduced' },
       { label: 'first observed', template: firstObserved, testid: 'fp-first-observed' },

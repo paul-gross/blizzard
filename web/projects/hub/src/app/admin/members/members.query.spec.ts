@@ -38,7 +38,7 @@ const MEMBERS = [
   }),
   member({
     userId: 'usr_2',
-    role: { unlisted: 'future' },
+    role: { kind: 'unknown', raw: 'future' },
     assignableRoles: ['admin', 'guest'],
     revocable: true,
   }),

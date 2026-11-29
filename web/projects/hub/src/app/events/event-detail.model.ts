@@ -1,6 +1,6 @@
-import { asyncState, type AsyncStateQuery } from 'fleet/core';
+import { asyncState, type AsyncStateQuery, openWord } from 'fleet/core';
 import { type KitAsyncStateValue } from 'fleet/kit';
-import { eventSeverityText, type EventLogEntry } from './event-log.domain';
+import type { EventLogEntry } from './event-log.domain';
 
 /** Stable JSON for wire payloads, independent of object key order. */
 function canonical(value: unknown): string {
@@ -14,7 +14,7 @@ function canonical(value: unknown): string {
 export async function eventFingerprint(event: EventLogEntry): Promise<string | null> {
   if (!globalThis.crypto?.subtle) return null;
   const payload = canonical([
-    event.recordedAt, event.kind, event.chunkId, eventSeverityText(event.severity), event.runnerId,
+    event.recordedAt, event.kind, event.chunkId, openWord(event.severity), event.runnerId,
     event.leaseId, event.nodeName, event.message, event.detail,
   ]);
   try {

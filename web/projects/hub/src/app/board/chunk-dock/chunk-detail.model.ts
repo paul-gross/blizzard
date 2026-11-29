@@ -17,7 +17,7 @@ export function pendingStatusOverride(
   if (detail === undefined) return null;
   if (isPendingFor(pendingCompletes, (vars) => vars.chunkId === detail.chunk_id)) return 'done';
   const pausing = isPendingFor(pendingPauses, (vars) => vars.chunkId === detail.chunk_id && vars.paused);
-  if (pausing && detail.status_if_paused?.kind === 'paused') return 'paused';
+  if (pausing && detail.status_if_paused === 'paused') return 'paused';
   return null;
 }
 

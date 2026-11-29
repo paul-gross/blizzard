@@ -1,5 +1,5 @@
 import type { runnerApi } from 'fleet/runner-shell';
-import { openLookup } from 'fleet/shell';
+import { openLookup, openUnknown } from 'fleet/shell';
 
 import type { HostRunner, HostRunnerState, StartStep } from './host-runner.domain';
 import { fromPauseStateView } from './pause-state.translate';
@@ -7,7 +7,7 @@ import { fromThrottleStatusView } from './throttle.translate';
 
 const stateOf = openLookup<runnerApi.HostRunnerView['state'], HostRunnerState>(
   { serving: 'serving', halted: 'halted', starting: 'starting', start_failed: 'start_failed', retired: 'retired' },
-  () => 'unknown',
+  openUnknown,
 );
 
 const stepOf = openLookup<NonNullable<runnerApi.HostRunnerView['start_failure']>['step'], StartStep>(
@@ -22,7 +22,7 @@ const stepOf = openLookup<NonNullable<runnerApi.HostRunnerView['start_failure']>
     sessions: 'sessions',
     serve: 'serve',
   },
-  (raw) => ({ kind: 'unknown', raw }),
+  openUnknown,
 );
 
 export function fromHostRunnerView(wire: runnerApi.HostRunnerView): HostRunner {

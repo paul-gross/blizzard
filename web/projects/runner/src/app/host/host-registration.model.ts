@@ -1,4 +1,4 @@
-import { openLookup } from 'fleet/core';
+import { openWord } from 'fleet/core';
 import { type Tone } from 'fleet/kit';
 
 import type { HostRegistration, KnownHostRegistrationState } from '../core/host-registration.domain';
@@ -17,26 +17,23 @@ export interface HostRegistrationSummary {
   readonly answeredAt: string | null;
 }
 
-/** Each registration state's label and tone — the one tone the host's badge and light both read; a state this
- * build does not know reads raw, in `idle`. */
-const LABEL = openLookup<KnownHostRegistrationState, readonly [string, Tone]>(
-  {
-    unregistered: ['unregistered', 'idle'],
-    pending: ['pending', 'waiting'],
-    registered: ['registered', 'done'],
-    refused: ['refused', 'needs'],
-    no_hosts: ['hub without hosts', 'waiting'],
-    unreachable: ['unreachable', 'stale'],
-    version_refused: ['version refused', 'needs'],
-  },
-  (raw) => [raw, 'idle'],
-);
+/** Each known registration state's label and tone — the one tone the host's badge and light both read. */
+const LABEL: Readonly<Record<KnownHostRegistrationState, readonly [string, Tone]>> = {
+  unregistered: ['unregistered', 'idle'],
+  pending: ['pending', 'waiting'],
+  registered: ['registered', 'done'],
+  refused: ['refused', 'needs'],
+  no_hosts: ['hub without hosts', 'waiting'],
+  unreachable: ['unreachable', 'stale'],
+  version_refused: ['version refused', 'needs'],
+};
 
 /** Folds the host's registration read into its display summary — `null` before the read lands. */
 export function hostRegistrationSummary(view: HostRegistration | undefined): HostRegistrationSummary | null {
   if (!view) return null;
-  const state = typeof view.state === 'string' ? view.state : view.state.raw;
-  const [label, tone] = LABEL(state);
+  const state = openWord(view.state);
+  // A state this build does not know reads raw, in `idle`.
+  const [label, tone] = typeof view.state === 'string' ? LABEL[view.state] : [state, 'idle' as const];
   const lines: string[] = [];
   if (view.state === 'unregistered') {
     lines.push('this host holds no host token — each runner signs in and reports on its own');

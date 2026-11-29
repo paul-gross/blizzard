@@ -1,22 +1,23 @@
 import type { RunnerConnection, SampleMissReason as HubSampleMissReason } from '../api/hub';
 import type { SampleMissReason as RunnerSampleMissReason, RenewalResult as WireRenewalResult, RenewalFailureReason } from '../api/runner';
 import { openLookup } from './open-lookup';
+import { openUnknown } from './open-vocabulary.domain';
 import type { HostConnection, RenewalFailure, RenewalResult, SampleMiss } from './host.domain';
 
 const misses = openLookup<HubSampleMissReason | RunnerSampleMissReason, SampleMiss>({
   credential_lapsed: 'credential_lapsed', credential_unreadable: 'credential_unreadable',
   endpoint_unreachable: 'endpoint_unreachable', response_unparseable: 'response_unparseable',
-}, (raw) => ({ kind: 'unknown', raw }));
+}, openUnknown);
 const results = openLookup<WireRenewalResult, RenewalResult>({
   renewed: 'renewed', failed: 'failed', unrecorded: 'unrecorded',
-}, (raw) => ({ kind: 'unknown', raw }));
+}, openUnknown);
 const failures = openLookup<RenewalFailureReason, RenewalFailure>({
   renewer_unavailable: 'renewer_unavailable', timed_out: 'timed_out',
   vendor_refused: 'vendor_refused', protocol_error: 'protocol_error',
-}, (raw) => ({ kind: 'unknown', raw }));
+}, openUnknown);
 const connections = openLookup<RunnerConnection, HostConnection>({
   never_connected: 'never_connected', online: 'online', offline: 'offline',
-}, (raw) => ({ kind: 'unknown', raw }));
+}, openUnknown);
 
 export function sampleMiss(raw: string | null | undefined): SampleMiss | null {
   return raw == null ? null : misses(raw);

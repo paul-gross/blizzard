@@ -20,7 +20,7 @@ const detail: ChunkDetail = chunkDetail({
 });
 const summary = boardChunk({
   chunk_id: detail.chunk_id, graph_id: detail.graph_id, status: 'delivering',
-  laneStatus: { kind: 'delivering' }, open_prs: [pr], landed_repos: [landed], awaiting_external_merge: true,
+  laneStatus: 'delivering', open_prs: [pr], landed_repos: [landed], awaiting_external_merge: true,
 });
 
 describe('delivery links real Chromium shell sweep', () => {
@@ -38,7 +38,7 @@ describe('delivery links real Chromium shell sweep', () => {
       board.componentRef.setInput('chunks', [summary]);
       board.componentRef.setInput('state', 'ready');
       dock.componentRef.setInput('detail', detail);
-      dock.componentRef.setInput('renderedStatus', detail.status.kind);
+      dock.componentRef.setInput('renderedStatus', detail.status as string);
       general.componentRef.setInput('detail', detail);
       const host = document.createElement('div');
       host.style.cssText = 'width:100%; max-width:100vw; min-width:0;';

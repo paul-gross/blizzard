@@ -21,7 +21,7 @@ import type { RowWork, Vitals } from './glance-view';
 /** The runners that count toward runners-up: a retired runner has left the fleet, and a never-connected
  * one (added but never started) has not joined it yet — neither reads as down. */
 export function liveRunners(runners: readonly GlanceRunner[]): readonly GlanceRunner[] {
-  return runners.filter((runner) => !runner.retired && runner.connection.kind !== 'never_connected');
+  return runners.filter((runner) => !runner.retired && runner.connection !== 'never_connected');
 }
 
 /** A chunk's work items as its row names them — the board card's own `workLines`, so a glance row and a

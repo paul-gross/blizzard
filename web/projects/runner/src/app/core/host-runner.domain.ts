@@ -1,10 +1,11 @@
-import type { UnknownHostValue } from 'fleet/core';
+import type { Open } from 'fleet/core';
 
 import type { PauseState } from './pause-state.domain';
 import type { Throttle } from './throttle.domain';
 
-/** A runner's lifecycle on its host; `unknown` is one this build cannot name, read as not serving. */
-export type HostRunnerState = 'serving' | 'halted' | 'starting' | 'start_failed' | 'retired' | 'unknown';
+export type KnownHostRunnerState = 'serving' | 'halted' | 'starting' | 'start_failed' | 'retired';
+/** A runner's lifecycle on its host; an unknown one is one this build cannot name, read as not serving and shown raw. */
+export type HostRunnerState = Open<KnownHostRunnerState>;
 
 export type KnownStartStep =
   | 'seed'
@@ -16,8 +17,8 @@ export type KnownStartStep =
   | 'takeovers'
   | 'sessions'
   | 'serve';
-/** The start step a runner failed at; `UnknownHostValue` carries one this build cannot name. */
-export type StartStep = KnownStartStep | UnknownHostValue;
+/** The start step a runner failed at; an unknown one is one this build cannot name. */
+export type StartStep = Open<KnownStartStep>;
 
 /** Why a runner failed to start: the step and its error. */
 export interface StartFailure {

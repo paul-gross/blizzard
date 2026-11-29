@@ -146,7 +146,7 @@ describe('proposalOriginVm', () => {
   });
 
   it('gives an origin the client does not declare the unlisted arm, raw', () => {
-    expect(proposalOriginVm(proposal({ origin: { unlisted: 'importer' } }), [])).toEqual({ kind: 'unlisted', raw: 'importer' });
+    expect(proposalOriginVm(proposal({ origin: { kind: 'unknown', raw: 'importer' } }), [])).toEqual({ kind: 'unlisted', raw: 'importer' });
   });
 
   it('names an operator and the routine it may cite', () => {
@@ -169,7 +169,7 @@ describe('proposalClosureVm', () => {
   });
 
   it('gives a closure the client does not declare the unlisted arm, raw', () => {
-    expect(proposalClosureVm(closure({ kind: { unlisted: 'deferred' } }), WORK_ITEM)).toEqual({
+    expect(proposalClosureVm(closure({ kind: { kind: 'unknown', raw: 'deferred' } }), WORK_ITEM)).toEqual({
       kind: 'unlisted',
       raw: 'deferred',
       closedBy: 'op',

@@ -38,13 +38,13 @@ describe('BoardShell unknown status lane', () => {
   const columnKeys = (el: HTMLElement) => [...el.querySelectorAll('app-board-column')].map((col) => col.getAttribute('data-col'));
 
   it('opens no unknown lane while every chunk carries a status the board knows', async () => {
-    const el = await render('board', [chunk('run', 'running', { kind: 'running' })]);
+    const el = await render('board', [chunk('run', 'running', 'running')]);
 
     expect(columnKeys(el)).toEqual(['notready', 'ready', 'needs', 'running', 'done']);
   });
 
   it('seats a chunk with an unknown status in its own lane, headed and counted by its raw status', async () => {
-    const el = await render('board', [chunk('run', 'running', { kind: 'running' }), chunk('rev', 'newer-status', { kind: 'unknown', raw: 'newer-status' })]);
+    const el = await render('board', [chunk('run', 'running', 'running'), chunk('rev', 'newer-status', { kind: 'unknown', raw: 'newer-status' })]);
 
     expect(columnKeys(el)).toEqual(['notready', 'ready', 'needs', 'running', 'done', 'unknown']);
     const lane = el.querySelector<HTMLElement>('app-board-column[data-col="unknown"]')!;
@@ -55,7 +55,7 @@ describe('BoardShell unknown status lane', () => {
   });
 
   it('lists a chunk with an unknown status too, its lane icon named by the raw status', async () => {
-    const el = await render('list', [chunk('run', 'running', { kind: 'running' }), chunk('rev', 'newer-status', { kind: 'unknown', raw: 'newer-status' })]);
+    const el = await render('list', [chunk('run', 'running', 'running'), chunk('rev', 'newer-status', { kind: 'unknown', raw: 'newer-status' })]);
 
     const row = el.querySelector<HTMLElement>('[data-testid="list-row"][data-chunk="ch_01rev"]');
     expect(row).not.toBeNull();

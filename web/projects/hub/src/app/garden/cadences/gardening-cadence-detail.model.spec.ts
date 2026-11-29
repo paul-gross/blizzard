@@ -24,7 +24,7 @@ const ODD = gardenChore({
   key: 'odd',
   routine: 'docs',
   scopes: ['web', 'hub'],
-  mode: { unlisted: 'sampled' },
+  mode: { kind: 'unknown', raw: 'sampled' },
   promote: false,
   note: 'keep',
 });
@@ -80,7 +80,7 @@ describe('errandRow', () => {
   });
 
   it('renders a state this build does not know raw, in the idle tone', () => {
-    const row = errandRow(gardenCadenceErrand({ state: { unlisted: 'parked' } }));
+    const row = errandRow(gardenCadenceErrand({ state: { kind: 'unknown', raw: 'parked' } }));
     expect(row.label).toBe('parked');
     expect(row.tone).toBe('idle');
   });
@@ -102,7 +102,7 @@ describe('cadencePanelVm', () => {
 
   it('lists what needs attention, an unknown reason raw', () => {
     const vm = cadencePanelVm(
-      { ...cadence, attention: [...cadence.attention, gardenCadenceAttention({ reason: { unlisted: 'mystery' } })] },
+      { ...cadence, attention: [...cadence.attention, gardenCadenceAttention({ reason: { kind: 'unknown', raw: 'mystery' } })] },
       null,
       undefined,
     )!;

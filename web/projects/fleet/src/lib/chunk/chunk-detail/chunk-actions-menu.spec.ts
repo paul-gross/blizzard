@@ -67,10 +67,10 @@ const ESCALATED_ROUTED_DETAIL: ChunkDetail = chunkDetail({
 });
 
 /** A chunk carrying an open pause fact, whatever its derived status reads. */
-function pausedDetail(status: Exclude<ChunkDetail['status']['kind'], 'unknown'>, extra: Partial<ChunkDetail> = {}): ChunkDetail {
+function pausedDetail(status: Extract<ChunkDetail['status'], string>, extra: Partial<ChunkDetail> = {}): ChunkDetail {
   return {
     ...ROUTED_DETAIL,
-    status: { kind: status },
+    status: status,
     pause: { by: 'operator', set_at: '2026-07-16T00:00:00Z' },
     ...extra,
   };
@@ -336,7 +336,7 @@ describe('ChunkActionsMenu', () => {
       'done',
     ] as const) {
       const fixture = TestBed.createComponent(ChunkActionsMenu);
-      fixture.componentRef.setInput('detail', { ...ISSUE_DETAIL, status, delete_refusal: { kind: 'status' } });
+      fixture.componentRef.setInput('detail', { ...ISSUE_DETAIL, status, delete_refusal: 'status' });
       mount(fixture);
       await fixture.whenStable();
       await openMenu(fixture);
@@ -415,7 +415,7 @@ describe('ChunkActionsMenu', () => {
       ...ISSUE_DETAIL,
       status: 'ready',
       deletable: true,
-      delete_refusal: { kind: 'dependents' },
+      delete_refusal: 'dependents',
       neighborhood: {
         prerequisites: [],
         dependents: [{ chunk_id: 'ch_01dependent0000000000ccc', status: 'not_ready', satisfied: false }],
@@ -477,7 +477,7 @@ describe('ChunkActionsMenu', () => {
     fixture.componentRef.setInput('detail', {
       ...ISSUE_DETAIL,
       status: 'ready',
-      delete_refusal: { kind: 'status' },
+      delete_refusal: 'status',
       neighborhood: {
         prerequisites: [],
         dependents: [{ chunk_id: 'ch_01dependent0000000000ccc', status: 'not_ready', satisfied: false }],

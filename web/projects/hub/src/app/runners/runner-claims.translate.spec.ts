@@ -9,7 +9,7 @@ describe('runner claim chunk translation', () => {
       environment_count: 2, workspace_id: 'ws', project_id: 'p', project_slug: 'proj',
     }));
     expect(chunk).toEqual({
-      chunk_id: 'c1', runner_id: 'r1', current_node_id: 'n', current_node_name: 'Build', laneStatus: { kind: 'running' },
+      chunk_id: 'c1', runner_id: 'r1', current_node_id: 'n', current_node_name: 'Build', laneStatus: 'running',
       environment_count: 2, workspace_id: 'ws', project_id: 'p', project_slug: 'proj',
     });
   });

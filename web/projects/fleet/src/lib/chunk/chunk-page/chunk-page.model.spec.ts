@@ -1,8 +1,22 @@
+import { openUnknown } from '../../core/open-vocabulary.domain';
 import { boardBackParams, chunkProjectColor, chunkStatusText, chunkTabOptions, nextFocus, preDetailState } from './chunk-page.model';
 
-it('renders unknown status spellings without losing them', () => {
-  expect(chunkStatusText({ kind: 'unknown', raw: 'future-status' })).toBe('future-status');
-  expect(chunkStatusText({ kind: 'running' })).toBe('running');
+describe('chunkStatusText', () => {
+  it('reads a known status as itself', () => {
+    expect(chunkStatusText('running')).toBe('running');
+  });
+
+  it('reads a future status as its raw word', () => {
+    expect(chunkStatusText(openUnknown('future-status'))).toBe('future-status');
+  });
+
+  it('reads an absent status as empty text', () => {
+    expect(chunkStatusText(undefined)).toBe('');
+  });
+
+  it('reads an empty raw status as empty text', () => {
+    expect(chunkStatusText(openUnknown(''))).toBe('');
+  });
 });
 
 describe('chunkTabOptions', () => {

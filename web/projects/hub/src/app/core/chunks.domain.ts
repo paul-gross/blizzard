@@ -1,10 +1,8 @@
 import type { ChunkDetailAggregate } from 'fleet/chunk-page';
-import type { LaneStatus, UrgencyReference } from 'fleet/core';
+import type { LaneStatus, Open, UrgencyReference } from 'fleet/core';
 
 /** A node's latest visit in a chunk's graph. Unknown states retain the server's value. */
-export type GraphProgressState =
-  | { readonly kind: 'current' | 'passed' | 'failed' | 'unvisited' }
-  | { readonly kind: 'unknown'; readonly raw: string };
+export type GraphProgressState = Open<'current' | 'passed' | 'failed' | 'unvisited'>;
 
 export interface GraphProgressNode {
   readonly nodeId: string;

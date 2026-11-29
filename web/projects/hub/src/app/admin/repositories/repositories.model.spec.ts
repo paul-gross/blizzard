@@ -100,16 +100,17 @@ describe('repository detail policy facts', () => {
   });
 
   it('reads an unlisted stored policy raw', () => {
-    expect(facts(repository({ landingPolicy: { unlisted: 'rebase' } }))['Landing policy']).toBe('rebase');
+    expect(facts(repository({ landingPolicy: { kind: 'unknown', raw: 'rebase' } }))['Landing policy']).toBe('rebase');
   });
 });
 
 describe('landingPolicyLabel', () => {
-  it('names each known policy and reads an unlisted one raw', () => {
+  it('names each known policy and reads an unknown one raw, an empty one as empty', () => {
     expect(landingPolicyLabel('merge-on-checks')).toBe('merge on checks');
     expect(landingPolicyLabel('fast-forward')).toBe('fast-forward');
     expect(landingPolicyLabel('park')).toBe('park');
-    expect(landingPolicyLabel({ unlisted: 'rebase' })).toBe('rebase');
+    expect(landingPolicyLabel({ kind: 'unknown', raw: 'rebase' })).toBe('rebase');
+    expect(landingPolicyLabel({ kind: 'unknown', raw: '' })).toBe('');
   });
 });
 
@@ -144,7 +145,7 @@ describe('landing policy choices', () => {
   });
 
   it('reads an unlisted policy raw', () => {
-    const rebase: LandingPolicy = { unlisted: 'rebase' };
+    const rebase: LandingPolicy = { kind: 'unknown', raw: 'rebase' };
     expect(landingPolicyOptions([rebase], [policyHonour(rebase, ['rebase-api'])])).toEqual([
       { value: 'rebase', label: 'rebase — forge lacks rebase-api', disabled: true },
     ]);

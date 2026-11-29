@@ -1,3 +1,5 @@
+import { openWord } from 'fleet/shell';
+
 import type { KnownLeaseClosureReason, Lease } from './lease.domain';
 
 /** Whether `lease` has ended, as the runner reads it — only a positive `ended` reading ends it; an unrecognized one
@@ -34,6 +36,6 @@ export function sessionEnding(lease: Lease): string | null {
   if (lease.state === 'exited') return 'exited';
   const reason = lease.closure_reason;
   if (reason === null) return 'unknown';
-  return typeof reason === 'string' ? ENDINGS[reason] : reason.raw;
+  return typeof reason === 'string' ? ENDINGS[reason] : openWord(reason);
 }
 

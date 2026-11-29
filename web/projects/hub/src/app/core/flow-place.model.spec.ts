@@ -23,9 +23,9 @@ const place = (over: PlaceOverrides = {}): FlowPlace => ({
   position: 3,
   next_poll_at: null,
   ...over,
-  state: over.state === undefined ? { kind: 'waiting' } :
+  state: over.state === undefined ? 'waiting' :
     over.state === 'landing' || over.state === 'next' || over.state === 'waiting' || over.state === 'polling' || over.state === 'awaiting-merge' || over.state === 'passed-over'
-      ? { kind: over.state } : { kind: 'unknown', raw: over.state },
+      ? over.state : { kind: 'unknown', raw: over.state },
   in_line: over.in_line ?? IN_LINE_STATES.includes(over.state ?? 'waiting'),
 });
 

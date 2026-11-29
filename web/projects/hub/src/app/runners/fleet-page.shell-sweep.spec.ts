@@ -87,7 +87,7 @@ const ROW: RunnerRow = {
   locally_paused: false,
   env_capacity: 4,
   used: 1,
-  claims: [{ chunkId: 'ch_01claim000000000000000000000', shortId: 'C-01CLAIM0000000000000000', node: 'build', status: { kind: 'running' as const } }],
+  claims: [{ chunkId: 'ch_01claim000000000000000000000', shortId: 'C-01CLAIM0000000000000000', node: 'build', status: 'running' }],
   subscriptionPaces: [],
 };
 

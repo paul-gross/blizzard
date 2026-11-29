@@ -46,9 +46,9 @@ describe('fromGardenProposalView', () => {
     expect(proposal.closure).toMatchObject({ kind: 'accepted', itemOutcome: 'minted', source: 'hub', ref: '42', reason: null });
   });
 
-  it('carries an origin this build does not know as unlisted', () => {
+  it('carries an origin this build does not know as unknown', () => {
     const proposal = fromGardenProposalView(gardenProposalView({ proposal_id: 'gp_1', origin: 'import' as GardenProposalView['origin'] }));
-    expect(proposal.origin).toEqual({ unlisted: 'import' });
+    expect(proposal.origin).toEqual({ kind: 'unknown', raw: 'import' });
   });
 });
 
@@ -65,14 +65,14 @@ describe('fromGardenProposalClosureView', () => {
     });
   });
 
-  it('carries a closure kind and item outcome this build does not know as unlisted', () => {
+  it('carries a closure kind and item outcome this build does not know as unknown', () => {
     const closure = fromGardenProposalClosureView(
       gardenProposalClosureView({
         closure: 'deferred' as GardenProposalClosureView['closure'],
         item_outcome: 'queued' as GardenProposalClosureView['item_outcome'],
       }),
     );
-    expect(closure.kind).toEqual({ unlisted: 'deferred' });
-    expect(closure.itemOutcome).toEqual({ unlisted: 'queued' });
+    expect(closure.kind).toEqual({ kind: 'unknown', raw: 'deferred' });
+    expect(closure.itemOutcome).toEqual({ kind: 'unknown', raw: 'queued' });
   });
 });

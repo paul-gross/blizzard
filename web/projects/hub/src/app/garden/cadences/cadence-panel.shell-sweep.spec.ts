@@ -38,7 +38,7 @@ const CADENCE = gardenCadence({
       key: 'samples',
       routine: 'a-routine-with-a-rather-long-slug-that-must-wrap-inside-its-row',
       scopes: ['web', 'hub', 'a-scope-the-project-does-not-hold'],
-      mode: { unlisted: 'sampled' },
+      mode: { kind: 'unknown', raw: 'sampled' },
       promote: false,
     }),
   ],

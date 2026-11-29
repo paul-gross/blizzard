@@ -24,10 +24,10 @@
               <span class="rl-routine">{{ row.routineName }}/{{ row.scopeSlug }}</span>
               <fleet-kit-badge
                 class="rl-outcome"
-                [tone]="STATUS_TONE(row.laneStatus.kind)"
+                [tone]="STATUS_TONE(openWord(row.laneStatus))"
                 variant="soft"
                 [attr.data-testid]="'rl-outcome-' + row.chunkId"
-                >{{ row.laneStatus.kind === 'unknown' ? row.laneStatus.raw : row.laneStatus.kind }}</fleet-kit-badge
+                >{{ openWord(row.laneStatus) }}</fleet-kit-badge
               >
             </div>
             <div class="rl-line rl-meta">

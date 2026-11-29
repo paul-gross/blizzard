@@ -100,7 +100,7 @@ describe('ChunkArtifactBody', () => {
     const head = (fixture.nativeElement as HTMLElement).querySelector('.a-head')!;
 
     expect(head.querySelector('.a-key')?.nextElementSibling?.classList.contains('a-kind')).toBe(true);
-    expect(head.querySelector('.a-kind')?.textContent?.trim()).toBe(`· ${ASSET.kind.kind}`);
+    expect(head.querySelector('.a-kind')?.textContent?.trim()).toBe(`· ${ASSET.kind as string}`);
   });
 
   it('renders an unknown kind by its raw name without treating it as a commit', async () => {

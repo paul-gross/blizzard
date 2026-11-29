@@ -105,7 +105,7 @@ export function neighbours(view: EnvTimelineStepView | undefined, current: Place
 
 /** The harness and model the step's session ran on — its spawn's, else its first invocation's. */
 export function stepModel(view: EnvTimelineStepView | undefined): string | null {
-  const session = view?.invocations.find((u) => u.kind.kind === 'spawn') ?? view?.invocations[0];
+  const session = view?.invocations.find((u) => u.kind === 'spawn') ?? view?.invocations[0];
   if (session === undefined) return null;
   return [session.harness_id, session.model].filter(Boolean).join(' · ') || null;
 }
@@ -164,7 +164,7 @@ export function stepArtifactsOf(chunk: { chunk_id: string; artifacts: readonly C
 
 /** The transcript to read for a step — its session's, fenced by its epoch — or `null` for a step the hub ran itself. */
 export function transcriptRefOf(segment: EnvTimelineSegment | undefined): LeaseTranscriptRef | null {
-  return segment !== undefined && segment.executor?.kind !== 'hub' && segment.epoch !== null
+  return segment !== undefined && segment.executor !== 'hub' && segment.epoch !== null
     ? { chunkId: segment.chunk_id, nodeId: segment.node_id, epoch: segment.epoch, live: segment.ended_at === null }
     : null;
 }
@@ -172,7 +172,7 @@ export function transcriptRefOf(segment: EnvTimelineSegment | undefined): LeaseT
 /** The raw executor a step names that the client's `Executor` vocabulary does not list — a newer hub's — or `null` for a
  * listed one or none (`bzh:frontend-open-vocabulary`). */
 export function unlistedExecutor(executor: StepExecutor | null): string | null {
-  return executor?.kind === 'unknown' ? executor.raw : null;
+  return typeof executor === 'object' && executor !== null ? executor.raw : null;
 }
 
 /** How the drawer's header names a step: its session in full, else its node — with why it names no session. */
@@ -186,7 +186,7 @@ export interface StepIdentity {
 /** A runner step with no session id is either one whose session start the hub never heard — no fence either — or a
  * session that took the chunk over on a forced entry, fenced and with a transcript, but minted with no id. */
 export function stepIdentity(segment: EnvTimelineSegment): StepIdentity {
-  const hub = segment.executor?.kind === 'hub';
+  const hub = segment.executor === 'hub';
   if (segment.lease_id !== null) return { label: segment.lease_id, title: segment.lease_id, hub };
   return { label: segment.node_name, title: unnamedSessionTitle(segment, hub), hub };
 }

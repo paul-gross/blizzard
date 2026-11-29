@@ -1,9 +1,10 @@
 import type { Tone } from '../kit/tone';
 import { openLookup } from './open-lookup';
+import { type Open, openWord } from './open-vocabulary.domain';
 
 /** Status vocabulary owned by the board, with the raw spelling retained for unknown values. */
 export type KnownLaneStatus = 'not_ready' | 'ready' | 'running' | 'delivering' | 'waiting_on_human' | 'needs_human' | 'paused' | 'stopped' | 'done';
-export type LaneStatus = { readonly kind: KnownLaneStatus } | { readonly kind: 'unknown'; readonly raw: string };
+export type LaneStatus = Open<KnownLaneStatus>;
 export interface LaneChunk { readonly status: LaneStatus; readonly terminal?: boolean; }
 export interface LaneCounts { readonly statuses: Readonly<Record<KnownLaneStatus, number>>; readonly terminal: number; readonly total: number; }
 
@@ -38,7 +39,7 @@ export const UNKNOWN_LANE = 'unknown';
  * carries no count for a status this build cannot name.
  */
 export function unknownLane(chunks: readonly LaneChunk[]): Lane | null {
-  const raw = [...new Set(chunks.filter((chunk) => chunkLane(chunk) === UNKNOWN_LANE).map((chunk) => chunk.status.kind === 'unknown' ? chunk.status.raw : chunk.status.kind))];
+  const raw = [...new Set(chunks.filter((chunk) => chunkLane(chunk) === UNKNOWN_LANE).map((chunk) => openWord(chunk.status)))];
   if (raw.length === 0) return null;
   const label = raw.join(' · ');
   return { key: UNKNOWN_LANE, label, headerLabel: label };
@@ -75,7 +76,7 @@ export const STATUS_LANE = openLookup<KnownLaneStatus, string>(
  * status's {@link STATUS_LANE} placement — which is how a summary that omits `terminal`
  * still lands a `stopped` or `done` chunk in DONE. */
 export function chunkLane(chunk: LaneChunk): string {
-  return chunk.terminal === true ? DONE_LANE : STATUS_LANE(chunk.status.kind);
+  return chunk.terminal === true ? DONE_LANE : STATUS_LANE(openWord(chunk.status));
 }
 
 /**

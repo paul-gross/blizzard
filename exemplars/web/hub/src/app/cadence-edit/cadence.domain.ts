@@ -1,9 +1,6 @@
 // exemplar: bzh:frontend-domain-boundary, bzh:frontend-edit-baseline, bzh:frontend-mutation-settles-on-refresh.
 
-/** An anchor this build does not know, carried as the hub sent it so it renders as itself. */
-export interface UnlistedAnchor {
-  readonly unlisted: string;
-}
+import type { Open } from 'fleet/core';
 
 /** What a cadence's spacing counts from. */
 export type CadenceAnchor = 'scheduled' | 'started' | 'finished';
@@ -26,7 +23,7 @@ export interface Cadence {
   readonly schedule: CadenceSchedule | null;
   readonly spacingMinutes: number | null;
   /** What the spacing counts from; `null` when unstated. */
-  readonly anchor: CadenceAnchor | UnlistedAnchor | null;
+  readonly anchor: Open<CadenceAnchor> | null;
 }
 
 /** A cadence as its edit form states it, every field as typed. A blank field is left unstated. */

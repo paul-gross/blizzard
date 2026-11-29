@@ -6,7 +6,7 @@ export function runnerClaimChunk(overrides: Pick<RunnerClaimChunk, 'chunk_id'> &
     runner_id: null,
     current_node_id: null,
     current_node_name: null,
-    laneStatus: { kind: 'running' },
+    laneStatus: 'running',
     environment_count: 0,
     workspace_id: null,
     project_id: null,

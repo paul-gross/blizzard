@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { type LaneStatus, domainStatusTone, compactRef, FleetWhen } from 'fleet/core';
+import { type LaneStatus, domainStatusTone, compactRef, FleetWhen, openWord } from 'fleet/core';
 import { KitAsyncState, type KitAsyncStateValue, KitBadge } from 'fleet/kit';
 import { KitSelectList, KitSelectRow } from 'fleet/kit/select-list';
 
@@ -75,6 +75,7 @@ export class FleetRunList {
   readonly runPick = output<string>();
 
   protected readonly compactRef = compactRef;
+  protected readonly openWord = openWord;
 
   protected pick(chunkId: string): void {
     this.runPick.emit(chunkId);

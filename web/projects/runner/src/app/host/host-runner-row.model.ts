@@ -1,4 +1,4 @@
-import { compactRef, harnessName, type RunnerSubscription } from 'fleet/core';
+import { compactRef, harnessName, openWord, type RunnerSubscription } from 'fleet/core';
 import { type UnenforceableGate } from 'fleet/host';
 import { type BeaconTone, type Tone } from 'fleet/kit';
 
@@ -156,11 +156,14 @@ function stateBadges(
   if (runner.state === 'start_failed') {
     const failure = runner.start_failure;
     const title = failure
-      ? `${typeof failure.step === 'string' ? failure.step : failure.step.raw}: ${failure.error}`
+      ? `${openWord(failure.step)}: ${failure.error}`
       : runner.halted_reasons.join('; ') || null;
     return [{ label: 'START FAILED', tone: 'needs', title }];
   }
   if (runner.state === 'retired') return [{ label: 'RETIRED', tone: 'idle', title: null }];
+  if (typeof runner.state !== 'string') {
+    return [{ label: runner.state.raw, tone: 'idle', title: runner.halted_reasons.join('; ') || null }];
+  }
   if (runner.state !== 'serving') {
     return [{ label: 'HALTED', tone: 'needs', title: runner.halted_reasons.join('; ') || null }];
   }

@@ -1,7 +1,7 @@
 import { boardChunk } from '../board.fixture';
 import type { BoardChunk } from '../../core/chunks.model';
 import type { LaneStatus } from 'fleet/core';
-type KnownLaneStatus = Exclude<LaneStatus['kind'], 'unknown'>;
+type KnownLaneStatus = Extract<LaneStatus, string>;
 import type { GlanceRunner } from '../../core/runners.domain';
 import type { BoardWorkItems } from '../../core/work-items/board-work-items.domain';
 import type { BoardDecision } from '../gates/gates.domain';
@@ -21,7 +21,7 @@ const chunk = (id: string, status: KnownLaneStatus, fields: Partial<BoardChunk> 
   chunk_id: id,
   graph_id: 'gr_1',
   status,
-  laneStatus: { kind: status },
+  laneStatus: status,
   current_node_id: 'nd_build',
   ...fields,
 }));
@@ -31,7 +31,7 @@ const question = (chunkId: string, text: string): BoardQuestion => ({ chunk_id: 
 const decision = (chunkId: string): BoardDecision => ({ chunk_id: chunkId });
 
 const runner = (id: string, fields: Partial<GlanceRunner>): GlanceRunner => ({
-  runner_id: id, online: false, retired: false, connection: { kind: 'offline' }, ...fields,
+  runner_id: id, online: false, retired: false, connection: 'offline', ...fields,
 });
 
 describe('liveRunners', () => {
@@ -42,9 +42,9 @@ describe('liveRunners', () => {
 
   it('drops a never-connected runner: added but never started, it is not down', () => {
     const rows = liveRunners([
-      runner('r1', { connection: { kind: 'online' } }),
-      runner('r2', { connection: { kind: 'never_connected' } }),
-      runner('r3', { connection: { kind: 'offline' } }),
+      runner('r1', { connection: 'online' }),
+      runner('r2', { connection: 'never_connected' }),
+      runner('r3', { connection: 'offline' }),
     ]);
     expect(rows.map((r) => r.runner_id)).toEqual(['r1', 'r3']);
   });
@@ -166,7 +166,7 @@ describe('glanceListGroups', () => {
   });
 
   it("names a card's graph and carries its progress, node id and terminal flag", () => {
-    const graphProgress = [{ nodeId: 'nd_build', name: 'build', state: { kind: 'current' as const } }];
+    const graphProgress = [{ nodeId: 'nd_build', name: 'build', state: 'current' }] as const;
     const [named] = groups([chunk('ch_1', 'running', { graph_name: 'adv-dwf', graphProgress })]).live;
     expect(named).toMatchObject({ graphName: 'adv-dwf', graphProgress, nodeId: 'nd_build', terminal: false });
 
@@ -276,9 +276,9 @@ describe('glanceVitals', () => {
 
   it('counts neither up nor total a runner that has never connected', () => {
     const fleet = [
-      runner('r1', { online: true, connection: { kind: 'online' } }),
-      runner('r2', { online: false, connection: { kind: 'offline' } }),
-      runner('r3', { online: false, connection: { kind: 'never_connected' } }),
+      runner('r1', { online: true, connection: 'online' }),
+      runner('r2', { online: false, connection: 'offline' }),
+      runner('r3', { online: false, connection: 'never_connected' }),
     ];
     expect(glanceVitals(liveRunners(fleet), groups([])).runnersUpLabel).toBe('1/2');
   });

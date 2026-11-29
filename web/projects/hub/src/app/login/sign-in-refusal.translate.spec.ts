@@ -10,7 +10,7 @@ describe('fromRefusalCode', () => {
   });
 
   it('keeps a code it does not know raw, one shaped like an object key included', () => {
-    expect(fromRefusalCode('something_new')).toEqual({ unknown: 'something_new' });
-    expect(fromRefusalCode('toString')).toEqual({ unknown: 'toString' });
+    expect(fromRefusalCode('something_new')).toEqual({ kind: 'unknown', raw: 'something_new' });
+    expect(fromRefusalCode('toString')).toEqual({ kind: 'unknown', raw: 'toString' });
   });
 });

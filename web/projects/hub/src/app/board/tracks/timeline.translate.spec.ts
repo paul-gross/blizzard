@@ -42,7 +42,7 @@ describe('expandTimeline', () => {
   it('lays the chunk, node and runner names back onto each block', () => {
     const out = expandTimeline(wire([block()]));
     expect(out.hosts[0].workspaces[0].environments[0].segments).toEqual([
-      { ...block(), executor: { kind: 'runner' }, title: 'Fix it', project_id: 'proj_1', runner_name: 'alpha', graph_id: null, graph_name: 'delivery', node_name: 'build' },
+      { ...block(), executor: 'runner', title: 'Fix it', project_id: 'proj_1', runner_name: 'alpha', graph_id: null, graph_name: 'delivery', node_name: 'build' },
     ]);
   });
 
@@ -71,11 +71,11 @@ describe('expandTimeline', () => {
 describe('open timeline vocabularies', () => {
   it('translates every known executor and invocation value', () => {
     expect(fromStepExecutor(null)).toBeNull();
-    expect(fromStepExecutor('runner')).toEqual({ kind: 'runner' });
-    expect(fromStepExecutor('hub')).toEqual({ kind: 'hub' });
-    expect(fromInvocationKind('spawn')).toEqual({ kind: 'spawn' });
-    expect(fromInvocationKind('resume')).toEqual({ kind: 'resume' });
-    expect(fromInvocationKind('judge')).toEqual({ kind: 'judge' });
+    expect(fromStepExecutor('runner')).toEqual('runner');
+    expect(fromStepExecutor('hub')).toEqual('hub');
+    expect(fromInvocationKind('spawn')).toEqual('spawn');
+    expect(fromInvocationKind('resume')).toEqual('resume');
+    expect(fromInvocationKind('judge')).toEqual('judge');
   });
 
   it('preserves unknown executor and invocation values', () => {

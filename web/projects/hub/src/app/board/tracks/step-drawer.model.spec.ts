@@ -36,7 +36,7 @@ const seg = (start: string, end: string | null, overrides: Partial<EnvTimelineSe
   epoch: 1,
   escalation: null,
   escalation_open: false,
-  executor: { kind: 'runner' },
+  executor: 'runner',
   exit_choice: null,
   failed: false,
   graph_id: null,
@@ -69,7 +69,7 @@ const inv = (overrides: Partial<Invocation> = {}): Invocation => ({
   estimated_cost_usd: null,
   harness_id: null,
   input_tokens: 0,
-  kind: { kind: 'resume' },
+  kind: 'resume',
   model: null,
   output_tokens: 0,
   recorded_at: at('10:00'),
@@ -204,7 +204,7 @@ describe('neighbours', () => {
 
 describe('stepModel', () => {
   it('prefers the spawn invocation', () => {
-    const view = stepView([first], [inv({ harness_id: 'codex', model: 'gpt' }), inv({ kind: { kind: 'spawn' }, harness_id: 'claude', model: 'opus' })]);
+    const view = stepView([first], [inv({ harness_id: 'codex', model: 'gpt' }), inv({ kind: 'spawn', harness_id: 'claude', model: 'opus' })]);
     expect(stepModel(view)).toBe('claude · opus');
   });
 
@@ -320,15 +320,15 @@ describe('transcriptRefOf', () => {
 
   it('is null without a step, for a hub-side step, or without an epoch', () => {
     expect(transcriptRefOf(undefined)).toBeNull();
-    expect(transcriptRefOf(seg('10:00', null, { executor: { kind: 'hub' }, lease_id: null, epoch: 4 }))).toBeNull();
+    expect(transcriptRefOf(seg('10:00', null, { executor: 'hub', lease_id: null, epoch: 4 }))).toBeNull();
     expect(transcriptRefOf(seg('10:00', null, { epoch: null }))).toBeNull();
   });
 
   it.each([
-    ['runner', { kind: 'runner' }, true],
+    ['runner', 'runner', true],
     ['null', null, true],
     ['unlisted', UNLISTED, true],
-    ['hub', { kind: 'hub' }, false],
+    ['hub', 'hub', false],
   ] as const)('reads a %s step only with an epoch', (_, executor, reads) => {
     expect(transcriptRefOf(seg('10:00', null, { executor, epoch: 5 }))?.epoch ?? null).toBe(reads ? 5 : null);
     expect(transcriptRefOf(seg('10:00', null, { executor, epoch: null }))).toBeNull();
@@ -341,8 +341,8 @@ describe('unlistedExecutor', () => {
   });
 
   it('is null for a listed executor or none', () => {
-    expect(unlistedExecutor({ kind: 'runner' })).toBeNull();
-    expect(unlistedExecutor({ kind: 'hub' })).toBeNull();
+    expect(unlistedExecutor('runner')).toBeNull();
+    expect(unlistedExecutor('hub')).toBeNull();
     expect(unlistedExecutor(null)).toBeNull();
   });
 });
@@ -353,7 +353,7 @@ describe('stepIdentity', () => {
   });
 
   it('names a hub-side step by its node, and badges it', () => {
-    expect(stepIdentity(seg('10:00', null, { executor: { kind: 'hub' }, lease_id: null }))).toEqual({
+    expect(stepIdentity(seg('10:00', null, { executor: 'hub', lease_id: null }))).toEqual({
       label: 'build',
       title: 'no session of its own — a hub-side step',
       hub: true,

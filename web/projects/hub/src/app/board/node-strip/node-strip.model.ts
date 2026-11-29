@@ -1,4 +1,4 @@
-import { type LaneStatus, domainStatusLane } from 'fleet/core';
+import { type LaneStatus, domainStatusLane, openWord, type Unknown } from 'fleet/core';
 import { type Tone, toneColor, toneDimColor } from 'fleet/kit';
 import type { GraphProgressNode, GraphProgressState } from '../../core/chunks.domain';
 
@@ -6,12 +6,12 @@ import type { GraphProgressNode, GraphProgressState } from '../../core/chunks.do
  * `ChunkSummary.graph_progress` entry. */
 export type NodeBlock = GraphProgressNode;
 
-/** What a block draws as. */
-export type BlockState = GraphProgressState['kind'];
+/** What a block draws as: its known state, or `unknown` for one this build cannot name. */
+export type BlockState = Exclude<GraphProgressState, Unknown> | 'unknown';
 
-/** The state displayed in the tooltip, including an unknown server value. */
-export function blockStateLabel(state: GraphProgressState): string {
-  return state.kind === 'unknown' ? state.raw : state.kind;
+/** The {@link BlockState} a block's graph-progress state draws as. */
+export function blockState(state: GraphProgressState): BlockState {
+  return typeof state === 'string' ? state : 'unknown';
 }
 
 /** The tone each block state draws in; `unvisited` has none and keeps the strip's dark resting block. The
@@ -48,7 +48,7 @@ export function groupBlocks(blocks: readonly NodeBlock[]): readonly (readonly No
 
 /** Whether a chunk carries the strip: only in the lanes where it is mid-graph — RUNNING, WAIT/HUMAN, NEEDS HUMAN. */
 export function showsNodeStrip(chunk: { readonly laneStatus: LaneStatus; readonly terminal: boolean }): boolean {
-  const lane = domainStatusLane(chunk.laneStatus.kind);
+  const lane = domainStatusLane(openWord(chunk.laneStatus));
   return !chunk.terminal && (lane === 'running' || lane === 'waiting' || lane === 'needs');
 }
 

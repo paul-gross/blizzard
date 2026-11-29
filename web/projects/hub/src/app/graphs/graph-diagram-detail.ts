@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { unlisted } from 'fleet/core';
+import { unlisted, openWord } from 'fleet/core';
 import { KitFactList, type KitFact, KitPanel, KitProseBlock } from 'fleet/kit';
 import {
   type DiagramSelection,
@@ -11,7 +11,7 @@ import {
 import { type IncomingAddendum, incomingAddenda } from './graph-incoming-addenda';
 import type { EdgeTarget } from './graph-edge-target';
 import { actionArgsLabel, listOrDash, retriesLabel, sessionLabel } from './graph-node';
-import { type Graph, type GraphNode, graphVocabularyText } from './graph.domain';
+import { type Graph, type GraphNode } from './graph.domain';
 
 /**
  * The diagram's detail pane — the selected node's full `GraphNode` (including
@@ -80,10 +80,10 @@ export class GraphDiagramDetail {
       : [];
     return [
       { label: 'Node', value: node.name },
-      { label: 'Executor', value: graphVocabularyText(node.executor) },
+      { label: 'Executor', value: openWord(node.executor) },
       ...action,
       { label: 'Session', value: sessionLabel(node) },
-      { label: 'Judged by', value: graphVocabularyText(node.judgedBy) },
+      { label: 'Judged by', value: openWord(node.judgedBy) },
       { label: 'Retries', value: retriesLabel(node) },
       { label: 'Checks', value: listOrDash(node.checks) },
       { label: 'Produces', value: listOrDash(node.produces) },

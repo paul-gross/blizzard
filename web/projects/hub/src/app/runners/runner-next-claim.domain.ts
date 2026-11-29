@@ -1,8 +1,8 @@
-import type { LaneStatus, UnknownHostValue, UrgencyReference } from 'fleet/core';
+import type { LaneStatus, Open, UrgencyReference } from 'fleet/core';
 
-/** Why a runner's walk passed a chunk; `UnknownHostValue` carries a reason this build cannot name. */
+/** Why a runner's walk passed a chunk; an unknown one is a reason this build cannot name. */
 export type KnownClaimPassReason = 'blocked' | 'ineligible';
-export type ClaimPassReason = KnownClaimPassReason | UnknownHostValue;
+export type ClaimPassReason = Open<KnownClaimPassReason>;
 
 /** A chunk the hub's claim walk reached, at its queue position. */
 export interface NextClaimCandidate {
@@ -46,14 +46,4 @@ export interface NextClaim extends NextClaimWalk {
 export interface PrerequisiteStatus {
   readonly chunk_id: string;
   readonly laneStatus: LaneStatus;
-}
-
-/** A pass reason as rendered — a known reason as itself, an unknown one as the raw word. */
-export function passReasonWord(reason: ClaimPassReason): string {
-  return typeof reason === 'string' ? reason : reason.raw;
-}
-
-/** A lane status as the walk's display words it — the status itself, or the raw word for one this build cannot name. */
-export function laneStatusWord(status: LaneStatus): string {
-  return status.kind === 'unknown' ? status.raw : status.kind;
 }

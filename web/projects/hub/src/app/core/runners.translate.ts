@@ -1,4 +1,3 @@
-import type { UnknownHostValue } from 'fleet/core';
 import type { UnenforceableGate } from 'fleet/host';
 import type {
   DeclaredLever,
@@ -11,7 +10,7 @@ import type {
   hubApi,
   VersionRefusalReason,
 } from 'fleet/hub-api';
-import { hostConnection, openLookup } from 'fleet/shell';
+import { hostConnection, openLookup, openUnknown } from 'fleet/shell';
 import type {
   DeclaredLeverKind,
   HubRunner,
@@ -26,23 +25,21 @@ import type {
 } from './runners.domain';
 import { subscriptionUsage } from './host.translate';
 
-const unknown = (raw: string): UnknownHostValue => ({ kind: 'unknown', raw });
-
 const standings = openLookup<RunnerVersionStanding, VersionStanding>(
   { in_window: 'in_window', unversioned: 'unversioned', refused: 'refused' },
-  unknown,
+  openUnknown,
 );
 const refusals = openLookup<VersionRefusalReason, VersionRefusal>(
   { 'too-old': 'too-old', 'too-new': 'too-new', unversioned: 'unversioned' },
-  unknown,
+  openUnknown,
 );
 const levers = openLookup<DeclaredLever, DeclaredLeverKind>(
   { floor: 'floor', pace: 'pace', utilization: 'utilization', budget: 'budget', schedule: 'schedule' },
-  unknown,
+  openUnknown,
 );
 const gateReasons = openLookup<hubApi.UnenforceableGateReason, UnenforceableGate['reason']>(
   { 'hub-executed': 'hub-executed', 'unknown-node': 'unknown-node' },
-  unknown,
+  openUnknown,
 );
 
 
@@ -140,9 +137,9 @@ export function fromGlanceConnection(value: string): GlanceConnection {
     case 'never_connected':
     case 'online':
     case 'offline':
-      return { kind: value };
+      return value;
     default:
-      return { kind: 'unknown', raw: value };
+      return openUnknown(value);
   }
 }
 

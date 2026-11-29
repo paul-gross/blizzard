@@ -1,4 +1,4 @@
-import { readWholeNumber } from 'fleet/core';
+import { type Open, openWord, readWholeNumber } from 'fleet/core';
 
 /** The landing policies this build knows, in the hub's declared order. */
 export const KNOWN_LANDING_POLICIES = ['merge-on-checks', 'fast-forward', 'park'] as const;
@@ -6,13 +6,9 @@ export const KNOWN_LANDING_POLICIES = ['merge-on-checks', 'fast-forward', 'park'
 /** A landing policy this build can name. */
 export type KnownLandingPolicy = (typeof KNOWN_LANDING_POLICIES)[number];
 
-/** A landing policy the hub reports that this build does not list, kept raw so it reads and round-trips unchanged. */
-export interface UnlistedLandingPolicy {
-  readonly unlisted: string;
-}
-
-/** A repository's landing policy: an open vocabulary (`bzh:frontend-open-vocabulary`). */
-export type LandingPolicy = KnownLandingPolicy | UnlistedLandingPolicy;
+/** A repository's landing policy: an open vocabulary (`bzh:frontend-open-vocabulary`); one this build does not list is
+ * kept raw so it reads and round-trips unchanged. */
+export type LandingPolicy = Open<KnownLandingPolicy>;
 
 /** The forge a repository lands through. */
 export interface RepositoryForgeRef {
@@ -73,11 +69,6 @@ export interface LandingPolicyHonour {
   readonly missing: readonly string[];
 }
 
-/** A landing policy's wire key — the known name, or the unlisted value as the hub sent it. */
-export function landingPolicyKey(policy: LandingPolicy): string {
-  return typeof policy === 'string' ? policy : policy.unlisted;
-}
-
 /** Whether `policy` parks — the only policy a park timeout applies to. */
 export function parks(policy: LandingPolicy): boolean {
   return policy === 'park';
@@ -93,8 +84,8 @@ export function honourFor(
   honour: readonly LandingPolicyHonour[],
   policy: LandingPolicy,
 ): LandingPolicyHonour | undefined {
-  const key = landingPolicyKey(policy);
-  return honour.find((entry) => landingPolicyKey(entry.policy) === key);
+  const key = openWord(policy);
+  return honour.find((entry) => openWord(entry.policy) === key);
 }
 
 /** The forges a form may still pick: the live ones. */
@@ -118,7 +109,7 @@ export interface RepositoryDraft {
   readonly baseBranch: string;
   /** A credential id of the chosen forge. */
   readonly credential: string;
-  /** A landing-policy key; blank omits it on create, and a stored unlisted key is kept as it is. */
+  /** A landing-policy key; blank omits it on create, and a stored unknown key is kept as it is. */
   readonly landingPolicy: string;
   readonly allowNoCi: boolean;
   /** Whether the hub's default park timeout is chosen — an explicit choice, never a blank hours field. */

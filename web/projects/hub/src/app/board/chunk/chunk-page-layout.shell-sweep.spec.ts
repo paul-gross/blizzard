@@ -114,13 +114,13 @@ const ESTIMATE_DETAIL: ChunkDetailAggregate = {
   ],
   cost: domainUsageTotal({ input_tokens: 900, output_tokens: 400, cache_read_tokens: 0, cache_create_tokens: 0, cost_usd: 0, cost_partial: false, estimated_cost_usd: 0.07 }),
   usage: [
-    domainUsage({ node_id: 'nd_build', epoch: 1, kind: { kind: 'spawn' }, model: 'claude-opus-4-8', input_tokens: 900, output_tokens: 400, cache_read_tokens: 0, cache_create_tokens: 0, cost_usd: null, estimated_cost_usd: 0.07 }),
+    domainUsage({ node_id: 'nd_build', epoch: 1, kind: 'spawn', model: 'claude-opus-4-8', input_tokens: 900, output_tokens: 400, cache_read_tokens: 0, cache_create_tokens: 0, cost_usd: null, estimated_cost_usd: 0.07 }),
   ],
 };
 /** Long primary and fallback commands exercise both takeover scroll containers. */
 const NEEDS_HUMAN_DETAIL: ChunkDetailAggregate = {
   ...DETAIL,
-  status: { kind: 'needs_human' },
+  status: 'needs_human',
   escalation: chunkEscalation({
     epoch: 2,
     cause: null,

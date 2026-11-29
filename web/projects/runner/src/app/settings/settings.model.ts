@@ -1,4 +1,4 @@
-import { settingValueText, unlisted, type UnknownHostValue } from 'fleet/core';
+import { openWord, settingValueText, unlisted } from 'fleet/core';
 import { type Tone } from 'fleet/kit';
 
 import type { HostRunner } from '../core/host-runner.domain';
@@ -11,7 +11,6 @@ import {
   type SettingsChange,
   type SettingsChangesPage,
   type SettingsRecord,
-  type SettingSource,
   type SettingsTarget,
 } from './settings.domain';
 
@@ -30,20 +29,22 @@ export interface SettingsRecordRef {
 /** Why `runner`'s settings cannot be read, `null` while its host serves it. */
 export function unservedReason(runner: HostRunner): string | null {
   if (runner.served) return null;
+  const reasons = runner.halted_reasons.join('; ');
+  if (typeof runner.state !== 'string') {
+    return reasons === '' ? `${runner.state.raw} — its host does not serve it.` : `${runner.state.raw}: ${reasons}`;
+  }
   switch (runner.state) {
     case 'starting':
       return 'Starting — its settings read once its host serves it.';
     case 'start_failed': {
       const failure = runner.start_failure;
-      const step = failure === null ? null : typeof failure.step === 'string' ? failure.step : failure.step.raw;
+      const step = failure === null ? null : openWord(failure.step);
       return failure === null ? 'Failed to start.' : `Failed to start at ${step}: ${failure.error}`;
     }
     case 'retired':
       return 'Retired — its host no longer serves it.';
-    default: {
-      const reasons = runner.halted_reasons.join('; ');
+    default:
       return reasons === '' ? 'Halted — its host does not serve it.' : `Halted: ${reasons}`;
-    }
   }
 }
 
@@ -65,10 +66,6 @@ export function settingsRecords(runners: readonly HostRunner[], runnerFilter: st
         ],
   );
   return [host, ...hosted];
-}
-
-function rawOr<T extends string>(value: T | UnknownHostValue): string {
-  return typeof value === 'string' ? value : value.raw;
 }
 
 /** A label and its tone. */
@@ -123,7 +120,7 @@ function rowVm(row: SettingRow, editable: boolean): SettingRowVm {
     key: row.key,
     name: table === '' ? row.key : row.key.slice(table.length + 1),
     value: settingValueText(row.value),
-    source: rawOr<SettingSource & string>(row.source),
+    source: openWord(row.source),
     lifetime: lifetimeBadge(row.lifetime),
     writtenAt: row.writtenAt,
     writtenBy: row.writtenBy,
@@ -193,8 +190,8 @@ function changeVm(change: SettingsChange): SettingsChangeVm {
   return {
     id: change.id,
     revision: change.revision,
-    op: rawOr(change.op),
-    door: rawOr(change.door),
+    op: openWord(change.op),
+    door: openWord(change.door),
     actor: change.actor,
     at: change.recordedAt,
     diff: change.diff.map((d) => ({ key: d.key, old: entryText(d.old), new: entryText(d.new) })),

@@ -31,7 +31,7 @@ describe('rhythmText', () => {
     expect(rhythmText({ schedule: null, spacingMinutes: 60, anchor: 'started' })).toBe('at least 1 hour apart');
     expect(rhythmText({ schedule: null, spacingMinutes: 60, anchor: null })).toBe('at least 1 hour apart');
     expect(rhythmText({ schedule: null, spacingMinutes: 60, anchor: 'scheduled' })).toBe('at least 1 hour apart from scheduled');
-    expect(rhythmText({ schedule: null, spacingMinutes: 60, anchor: { unlisted: 'sideways' } })).toBe(
+    expect(rhythmText({ schedule: null, spacingMinutes: 60, anchor: { kind: 'unknown', raw: 'sideways' } })).toBe(
       'at least 1 hour apart from sideways',
     );
   });

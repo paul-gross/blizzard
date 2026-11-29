@@ -1,5 +1,5 @@
 import type { DeliveredSetCounts, RunRow } from '../core/run.domain';
-import { vocabularyText } from '../core/vocabulary.domain';
+import { openWord } from 'fleet/core';
 import type { Routine } from '../core/routine.domain';
 import { routineDisplayName } from '../core/routine-display-name';
 import type { RunListCountsVm, RunListRowVm } from './run-list';
@@ -29,7 +29,7 @@ export function runListRows(
     chunkId: row.chunkId,
     routineName: routineDisplayName(row.routineSlug, routines),
     scopeSlug: row.scopeSlug,
-    mode: vocabularyText(row.mode),
+    mode: openWord(row.mode),
     mintedAt: row.mintedAt,
     laneStatus: row.laneStatus,
     escalated: row.escalation !== null,

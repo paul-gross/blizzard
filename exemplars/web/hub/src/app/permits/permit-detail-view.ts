@@ -3,10 +3,10 @@
 import { ChangeDetectionStrategy, Component, type TemplateRef, computed, input, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { FleetWhen } from 'fleet/core';
+import { FleetWhen, openWord } from 'fleet/core';
 import { type KitAsyncStateValue, type KitFact, KitAsyncState, KitFactList, KitPanel } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
-import { permitStateLabel, type Permit } from './permits.domain';
+import type { Permit } from './permits.domain';
 import { permitProjectLabel } from './permits-page.model';
 
 /** A panel of one permit's facts, linking back to the listing. */
@@ -31,7 +31,7 @@ export class PermitDetailView {
       { label: 'Project', value: permitProjectLabel(permit) },
       { label: 'Holder', value: permit.holder },
       { label: 'Capability', value: permit.capability },
-      { label: 'State', value: permitStateLabel(permit.state), testid: 'permit-detail-state' },
+      { label: 'State', value: openWord(permit.state), testid: 'permit-detail-state' },
       { label: 'Requested', template: this.requestedAt() },
       { label: 'Requested by', value: permit.requested_by },
       ...(permit.changed_by ? [{ label: 'Changed by', value: permit.changed_by }] : []),

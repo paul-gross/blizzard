@@ -25,7 +25,7 @@ const row = (fields: Partial<GlanceRow> = {}): GlanceRow => ({
   shortId: 'C-0001',
   lane: 'running',
   status: 'running',
-  laneStatus: { kind: 'running' },
+  laneStatus: 'running',
   statusWord: null,
   node: 'build',
   nodeId: '',
@@ -382,8 +382,8 @@ describe('GlanceView', () => {
 
   it('carries the node strip on a card mid-graph, at its current node, and none on a finished card', async () => {
     const [running, done] = await cards({
-      live: [row({ chunkId: 'ch_run', nodeId: 'nd_build', graphProgress: [{ nodeId: 'nd_build', name: 'build', state: { kind: 'current' } }] })],
-      done: [row({ chunkId: 'ch_done', lane: 'done', status: 'done', terminal: true, graphProgress: [{ nodeId: 'nd_build', name: 'build', state: { kind: 'passed' } }] })],
+      live: [row({ chunkId: 'ch_run', nodeId: 'nd_build', graphProgress: [{ nodeId: 'nd_build', name: 'build', state: 'current' }] })],
+      done: [row({ chunkId: 'ch_done', lane: 'done', status: 'done', terminal: true, graphProgress: [{ nodeId: 'nd_build', name: 'build', state: 'passed' }] })],
     });
 
     expect(running.querySelector('[data-testid="node-strip"] .block')?.getAttribute('data-state')).toBe('current');

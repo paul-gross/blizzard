@@ -1,5 +1,5 @@
 // bzh:frontend-domain-boundary — the cadence as the hub reads it and as its forms edit it; no wire, no Angular.
-import type { Vocabulary } from './vocabulary.domain';
+import type { Open } from 'fleet/core';
 
 /** What a cadence's spacing counts from. */
 export type CadenceAnchor = 'scheduled' | 'started' | 'finished';
@@ -35,7 +35,7 @@ export interface Chore {
   readonly routine: string;
   /** Every linked scope, the listed scopes, or `null` for the routine's default scope. */
   readonly scopes: 'all' | readonly string[] | null;
-  readonly mode: Vocabulary<ChoreMode>;
+  readonly mode: Open<ChoreMode>;
   readonly promote: boolean;
   readonly note: string | null;
   /** An urgency slug, or `null` for the default. */
@@ -47,7 +47,7 @@ export interface Chore {
 export interface CadenceAttention {
   readonly chore: string | null;
   readonly scope: string | null;
-  readonly reason: Vocabulary<CadenceAttentionReason>;
+  readonly reason: Open<CadenceAttentionReason>;
 }
 
 /** A cadence's errands counted by state. */
@@ -70,7 +70,7 @@ export interface Cadence {
   readonly schedule: CadenceSchedule | null;
   readonly spacingMinutes: number | null;
   /** What the spacing counts from; `null` when unstated, read as `started`. */
-  readonly anchor: Vocabulary<CadenceAnchor> | null;
+  readonly anchor: Open<CadenceAnchor> | null;
   readonly chores: readonly Chore[];
   readonly attention: readonly CadenceAttention[];
   readonly errandCounts: CadenceErrandCounts;
@@ -140,7 +140,7 @@ export interface ErrandRun {
 export interface CadenceErrand {
   readonly chore: string;
   readonly scope: string;
-  readonly state: Vocabulary<ErrandState>;
+  readonly state: Open<ErrandState>;
   readonly attention: readonly CadenceAttention[];
   readonly lastRun: ErrandRun | null;
   readonly dueAt: string | null;

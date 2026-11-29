@@ -32,9 +32,9 @@ export function withPendingBoardChanges<T extends { readonly chunk_id: string; r
   const promotingIds = new Set(pendingPromotes.map((vars) => vars.chunkId));
   const demotingIds = new Set(pendingDemotes.map((vars) => vars.chunkId));
   return visible.map((chunk) => {
-    if (promotingIds.has(chunk.chunk_id)) return { ...chunk, status: 'ready', promotable: false, ...('laneStatus' in chunk ? { laneStatus: { kind: 'ready' } } : {}) };
+    if (promotingIds.has(chunk.chunk_id)) return { ...chunk, status: 'ready', promotable: false, ...('laneStatus' in chunk ? { laneStatus: 'ready' } : {}) };
     if (demotingIds.has(chunk.chunk_id) && chunk.status === 'ready') {
-      return { ...chunk, status: 'not_ready', promotable: true, ...('laneStatus' in chunk ? { laneStatus: { kind: 'not_ready' } } : {}) };
+      return { ...chunk, status: 'not_ready', promotable: true, ...('laneStatus' in chunk ? { laneStatus: 'not_ready' } : {}) };
     }
     return chunk;
   });

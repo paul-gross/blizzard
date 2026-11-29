@@ -6,7 +6,7 @@ import { ChunkArtifactsPanel } from '../chunk-artifacts-panel/chunk-artifacts-pa
 
 const OLDER: ChunkArtifact = commitChunkArtifact({
   key: 'build.branch.1',
-  kind: { kind: 'git_commit' },
+  kind: 'git_commit',
   name: 'branch',
   node_id: 'nd_build',
   node_name: 'build',
@@ -20,7 +20,7 @@ const OLDER: ChunkArtifact = commitChunkArtifact({
 
 const NEWER: ChunkArtifact = assetChunkArtifact({
   key: 'review.findings.2',
-  kind: { kind: 'asset' },
+  kind: 'asset',
   name: 'findings',
   node_id: 'nd_review',
   node_name: 'review',

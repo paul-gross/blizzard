@@ -19,7 +19,7 @@ const ROWS = cadenceRows([
     schedule: { cron: '30 4 * * 1', zone: 'America/Argentina/ComodRivadavia' },
     spacingMinutes: 90,
     anchor: 'finished',
-    chores: [gardenChore({ mode: { unlisted: 'sampled' } })],
+    chores: [gardenChore({ mode: { kind: 'unknown', raw: 'sampled' } })],
     attention: [gardenCadenceAttention(), gardenCadenceAttention({ scope: 'other' })],
     errandCounts: { due: 0, running: 0, waiting: 1, stopped: 2 },
   }),

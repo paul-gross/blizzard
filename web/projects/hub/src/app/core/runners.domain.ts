@@ -1,4 +1,4 @@
-import type { HostConnection, SubscriptionUsage, UnknownHostValue } from 'fleet/core';
+import type { HostConnection, Open, SubscriptionUsage } from 'fleet/core';
 import type { UnenforceableGate } from 'fleet/host';
 
 /** Runner facts used by project presentation, including the hub's claimability judgment. */
@@ -15,9 +15,7 @@ export interface ProjectRunnerAssignment {
   readonly claimable: boolean;
 }
 
-export type GlanceConnection =
-  | { readonly kind: 'never_connected' | 'online' | 'offline' }
-  | { readonly kind: 'unknown'; readonly raw: string };
+export type GlanceConnection = Open<'never_connected' | 'online' | 'offline'>;
 
 export interface GlanceRunner {
   readonly runner_id: string;
@@ -52,14 +50,14 @@ export function fleetIdOf(runnerId: string, hosts: readonly HostMembership[]): s
 }
 
 export type KnownVersionStanding = 'in_window' | 'unversioned' | 'refused';
-/** The hub's judgement of a runner's version against its window; `UnknownHostValue` carries one this build cannot name. */
-export type VersionStanding = KnownVersionStanding | UnknownHostValue;
+/** The hub's judgement of a runner's version against its window; an unknown one is one this build cannot name. */
+export type VersionStanding = Open<KnownVersionStanding>;
 
 export type KnownVersionRefusal = 'too-old' | 'too-new' | 'unversioned';
-export type VersionRefusal = KnownVersionRefusal | UnknownHostValue;
+export type VersionRefusal = Open<KnownVersionRefusal>;
 
 export type KnownDeclaredLever = 'floor' | 'pace' | 'utilization' | 'budget' | 'schedule';
-export type DeclaredLeverKind = KnownDeclaredLever | UnknownHostValue;
+export type DeclaredLeverKind = Open<KnownDeclaredLever>;
 
 /** One project entry of a runner's declaration, as the hub resolved it; `claimable` is the hub's judgement. */
 export interface ServedProject {
@@ -131,11 +129,6 @@ export interface HubRunner {
   readonly version: string | null;
   readonly version_standing: VersionStanding | null;
   readonly version_refusal: VersionRefusal | null;
-}
-
-/** A vocabulary value as rendered — a known value as itself, an unknown one as the raw word. */
-export function vocabularyWord(value: string | UnknownHostValue): string {
-  return typeof value === 'string' ? value : value.raw;
 }
 
 /** The projects a runner declares it serves, as the hub resolved each entry; empty when it declares none. */

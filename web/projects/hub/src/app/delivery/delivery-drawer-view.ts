@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { type ChunkDetailAggregate } from 'fleet/chunk-page';
+import { openWord } from 'fleet/core';
 import {
   KitAsyncState,
   type KitAsyncStateValue,
@@ -40,6 +41,7 @@ export class DeliveryDrawerView {
   readonly dismiss = output<void>();
 
   protected readonly toneColor = toneColor;
+  protected readonly openWord = openWord;
   /** The loading skeleton's bar widths, in percent: two repository cards. */
   protected readonly skRepos = [70, 55];
 }
