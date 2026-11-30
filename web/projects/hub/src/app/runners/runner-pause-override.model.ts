@@ -25,7 +25,7 @@ export function withPendingRunnerPauses<Row extends { readonly runner_id: string
   });
 }
 
-/** The failure line a pause/resume falls back to, named for the verb the toggle asked: a resume of a paused runner. */
-export function pauseFailureFallback(hubPaused: boolean): string {
-  return hubPaused ? 'Resume failed.' : 'Pause failed.';
+/** The fallback a failed flip reports: pausing when `paused` was the flip's target, else resuming. */
+export function pauseFailureFallback(paused: boolean): string {
+  return paused ? 'Pause failed.' : 'Resume failed.';
 }

@@ -14,7 +14,7 @@ import { firstRowToOpen } from '../../core/first-row';
 import { defaultRoutineWindow } from '../core/routine-window';
 import type { Scope } from '../core/scope.domain';
 import { injectHubScopeSweepsQuery } from '../runs/garden-runs.query';
-import { rowIds } from '../core/row-ids.model';
+import { rowIds } from '../../core/row-ids.model';
 
 /**
  * The `/gardening/scopes` sub-tab (`blizzard-product:/delivered/garden/user-interface.md` §Declaring

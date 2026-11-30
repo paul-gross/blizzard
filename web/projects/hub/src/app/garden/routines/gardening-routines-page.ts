@@ -21,7 +21,7 @@ import { injectDomainUrgenciesQuery } from '../../core/urgencies.query';
 import { RoutineCreateForm } from './routine-create-form';
 import { routineCreateRules } from './routine.form';
 import { injectRoutineService } from './routine.service';
-import { rowIds } from '../core/row-ids.model';
+import { rowIds } from '../../core/row-ids.model';
 
 /**
  * The `/gardening/routines` sub-tab (`blizzard-product:/delivered/garden/user-interface.md` §Declaring

@@ -28,7 +28,6 @@ import {
   type ChoreSession,
   choreFormVm,
   choreTree,
-  saveChore,
   whileEditing,
 } from './gardening-cadence-detail.model';
 
@@ -153,9 +152,10 @@ export class GardeningCadenceDetail {
     const session = this.choreSession();
     if (session === null) return;
     const { baseline, key } = session;
-    const saved = await submitForm(choreTree(key, this.addTree, this.choreEditTree), (draft) =>
-      saveChore(this.choreService, baseline, key, draft),
-    );
+    const saved = await submitForm(choreTree(key, this.addTree, this.choreEditTree), (draft) => {
+      if (key === null) return this.choreService.add(baseline, draft);
+      return this.choreService.edit(baseline, key, draft);
+    });
     if (saved && this.choreSession() === session) this.choreSession.set(null);
   }
 

@@ -12,7 +12,7 @@ import {
 import { submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { FleetScopePanel, type RelatedRoutineVm, type ScopePanelVm } from './scope-panel';
-import { relatedRoutineRows, sameSlugProjects, scopeBySlug, scopeIdentity, scopeEditorToOpen, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
+import { relatedRoutineRows, sameSlugProjects, scopeBySlug, scopeIdentity, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { type ScopeEditVars } from './scope-edit.mutations';
 import { EMPTY_SCOPE_DESCRIPTION_DRAFT, type Scope, scopeDescriptionDraft } from '../core/scope.domain';
@@ -204,7 +204,12 @@ export class GardeningScopeDetail {
     const identity = this.selectedIdentity();
     if (scope === null || identity === null) return;
     const shown = this.editor();
-    const editor = scopeEditorToOpen(this.saving.get(identity), shown, () => createScopeDescriptionEditor(this.injector));
+    // The editor still saving for this scope, else the shown one — unless that is mid-save for another scope.
+    let editor = this.saving.get(identity);
+    if (editor === undefined) {
+      editor = shown;
+      if (shown.form().submitting()) editor = createScopeDescriptionEditor(this.injector);
+    }
     editor.refusal.clear();
     editor.draft.set(scopeDescriptionDraft(scope));
     editor.form().reset();

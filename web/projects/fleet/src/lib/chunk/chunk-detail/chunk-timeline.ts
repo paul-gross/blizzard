@@ -103,7 +103,6 @@ export class ChunkTimeline {
 
   protected readonly chunkId = computed(() => this.detail().chunk_id);
 
-  /** A history row's test id — `history-step` for a transition, `history-<kind>-step` otherwise. */
   protected rowTestid(row: HistoryRow): string {
     return rowTestid(row);
   }
@@ -129,8 +128,7 @@ export class ChunkTimeline {
    * (`done`/`stopped`): those states have no node mid-flight to report. */
   protected readonly activeRow = computed(() => deriveActiveRow(this.detail()));
 
-  /** How many grid rows an entry takes — its main row, plus its usage line, plus a bounce's reason — which the stamp
-   * cell spans. */
+  /** The grid rows the stamp cell spans. */
   protected rowSpan(row: HistoryRow): number {
     return rowSpan(!!this.usageForStep(row), row.bounce?.identity);
   }
@@ -138,8 +136,7 @@ export class ChunkTimeline {
   private readonly runnerHosts = injectRunnerHostNames();
   private readonly runnerNames = injectRunnerNames();
 
-  /** Who ran a step — `xps/r-claude · claude code`: its runner as {@link runnerBoardLabel} writes it, then its
-   * harness; either alone when the other is unrecorded, `null` when neither is. */
+  /** The step's "ran by" line, its runner written as {@link runnerBoardLabel} writes it. */
   protected ranBy(u: StepUsageTotal): string | null {
     return ranBy(u, (runnerId) =>
       runnerBoardLabel(runnerBoardParts(runnerId, this.runnerNames().get(runnerId), this.runnerHosts().get(runnerId))));

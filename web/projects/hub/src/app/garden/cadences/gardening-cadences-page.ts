@@ -18,7 +18,7 @@ import { injectCadenceService } from './cadence.service';
 import { FleetCadenceForm } from './cadence-form';
 import { FleetCadenceList, type CadenceRowVm } from './cadence-list';
 import { cadenceRows, flagOffLine, presentCadenceSlug } from './gardening-cadences-page.model';
-import { rowIds } from '../core/row-ids.model';
+import { rowIds } from '../../core/row-ids.model';
 
 /**
  * The `/gardening/cadences` sub-tab — the project's cadences, beside a `<router-outlet>` holding whichever cadence the

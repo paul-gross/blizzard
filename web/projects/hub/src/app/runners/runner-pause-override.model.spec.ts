@@ -48,7 +48,7 @@ describe('withPendingRunnerPauses', () => {
 
 describe('pauseFailureFallback', () => {
   it('names a resume for a paused runner and a pause otherwise', () => {
-    expect(pauseFailureFallback(true)).toBe('Resume failed.');
-    expect(pauseFailureFallback(false)).toBe('Pause failed.');
+    expect(pauseFailureFallback(true)).toBe('Pause failed.');
+    expect(pauseFailureFallback(false)).toBe('Resume failed.');
   });
 });

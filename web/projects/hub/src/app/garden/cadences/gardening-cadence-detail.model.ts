@@ -1,6 +1,6 @@
 import { asyncState, type AsyncStateQuery, formatAbsolute, openWord } from 'fleet/core';
 
-import { type Cadence, type CadenceAttention, type CadenceErrand, type Chore, type ChoreDraft } from '../core/cadence.domain';
+import { type Cadence, type CadenceAttention, type CadenceErrand, type Chore } from '../core/cadence.domain';
 import { toChoresBaseline } from '../core/cadence.translate';
 import type { ChoresBaseline } from './chore.service';
 import type { CadenceLifecycleVars } from './cadence-lifecycle.mutations';
@@ -108,16 +108,6 @@ export function choreFormVm<T>(
 /** The chore form tree for the chore keyed `key` — the add tree for an add (`null`), else the edit tree. */
 export function choreTree<T>(key: string | null, addTree: T, editTree: T): T {
   return key === null ? addTree : editTree;
-}
-
-/** Saves `draft` as an add of a new chore (`key` `null`) or an edit of the chore keyed `key`. */
-export function saveChore<R>(
-  service: { add(before: ChoresBaseline, draft: ChoreDraft): R; edit(before: ChoresBaseline, key: string, draft: ChoreDraft): R },
-  baseline: ChoresBaseline,
-  key: string | null,
-  draft: ChoreDraft,
-): R {
-  return key === null ? service.add(baseline, draft) : service.edit(baseline, key, draft);
 }
 
 /** The chore keyed `key` in the shown cadence's chores, `null` with no cadence shown or no such chore. */

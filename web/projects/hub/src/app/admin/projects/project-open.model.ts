@@ -25,8 +25,3 @@ export function projectToOpen(input: ProjectToOpenInput): string | null {
 export function createdProjectLens(lensed: boolean, slug: string): string | null {
   return lensed ? slug : null;
 }
-
-/** The listed rows' keys, in list order. */
-export function rowKeys(rows: readonly { readonly key: string }[]): readonly string[] {
-  return rows.map((row) => row.key);
-}

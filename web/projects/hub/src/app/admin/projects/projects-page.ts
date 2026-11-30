@@ -23,7 +23,8 @@ import {
   SLUG_HINT,
   servedProjectIds,
 } from './projects.model';
-import { createdProjectLens, projectToOpen, rowKeys } from './project-open.model';
+import { createdProjectLens, projectToOpen } from './project-open.model';
+import { rowIds } from '../../core/row-ids.model';
 import { injectProjectFigures } from './projects.query';
 import { ProjectsTable } from './projects-table';
 
@@ -83,7 +84,7 @@ export class ProjectsPage {
       const open = projectToOpen({
         selected: this.selectedKey(),
         lensId: this.lensId(),
-        rows: rowKeys(this.rows()),
+        rows: rowIds(this.rows(), 'key'),
         settled: !this.projectsQuery.isPending() && !this.projectsQuery.isError(),
         mobile: this.mobile(),
       });
@@ -111,7 +112,6 @@ export class ProjectsPage {
     await submitForm(this.createForm, (draft) =>
       this.projectService.create(draft, (project) => {
         this.createOpen.set(false);
-        // Under a lens the new project opens in its own lens, where the list shows it.
         const commands = lensLink(['/admin', 'projects', project.project_id], createdProjectLens(this.lens.lensed(), project.slug));
         void this.router.navigate(commands);
       }),

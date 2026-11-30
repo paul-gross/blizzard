@@ -4,6 +4,7 @@ import type { ViewportMode } from 'fleet/viewport';
 import { configActions, type ConfigActionsVm } from '../config-actions.model';
 import type { UrgencyDraft } from './urgency.domain';
 import type { ConfigRecordVm } from '../config-record-panel';
+import type { UrgencyLifecycleVars } from './urgencies.mutations';
 
 export function urgencyRecordVm(urgency: Urgency | undefined): ConfigRecordVm | null {
   if (!urgency) return null;
@@ -50,9 +51,6 @@ export function urgencyImageError(urgency: Urgency | undefined, actions: ConfigA
 
 /** The record a retire confirmation opened on, as the dialog captured it. */
 export interface UrgencyRetireSnapshot { readonly key: string; readonly revision: number; readonly openChunks: number }
-
-/** The lifecycle request for a retire or enable. */
-export interface UrgencyLifecycleVars { readonly key: string; readonly revision: number; readonly retired: boolean; readonly moveTo?: string }
 
 /** The destination a retire confirmation preselects: the default urgency, else none. */
 export function defaultDestination(destinations: readonly Urgency[]): string {

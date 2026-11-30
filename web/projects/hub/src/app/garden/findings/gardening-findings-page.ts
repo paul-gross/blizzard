@@ -11,7 +11,7 @@ import { injectFindingsBucketFilters } from './gardening-findings-bucket-filters
 import { findingListRows } from './gardening-findings-page.model';
 import { ProjectLens } from '../../core/project-lens';
 import { firstRowToOpen } from '../../core/first-row';
-import { rowIds } from '../core/row-ids.model';
+import { rowIds } from '../../core/row-ids.model';
 
 /**
  * The `/gardening/findings` sub-tab — the findings triage list and its filter row,

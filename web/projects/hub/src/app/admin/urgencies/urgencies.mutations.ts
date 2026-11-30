@@ -37,10 +37,13 @@ export function injectEditUrgencyMutation() {
     onSettled: () => client.invalidateQueries({ queryKey: hubConfigKey }),
   }));
 }
+/** The lifecycle request for a retire or enable. */
+export interface UrgencyLifecycleVars { readonly key: string; readonly revision: number; readonly retired: boolean; readonly moveTo?: string }
+
 export function injectUrgencyLifecycleMutation() {
   const client = inject(QueryClient);
   return injectMutation(() => ({
-    mutationFn: async (v: { key: string; revision: number; retired: boolean; moveTo?: string }) => {
+    mutationFn: async (v: UrgencyLifecycleVars) => {
       const common = { path: { key: v.key }, headers: { 'if-match': v.revision }, throwOnError: false as const };
       const { error } = v.retired
         ? await retireUrgencyApiUrgenciesKeyRetirePost({ ...common, body: v.moveTo ? { move_to: v.moveTo } : {} })

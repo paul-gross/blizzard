@@ -50,17 +50,19 @@ export function sidechainFocus(path: string | null): FocusRequest {
   return { kind: 'detail', testid: path === null ? 'transcript-segment-back' : 'transcript-sidechain-back' };
 }
 
-/** The element a settled {@link FocusRequest} lands on under `root`: the detail's control, the list
- * row whose `attribute` holds the origin value, or — when that row is gone, or for a `tab`
- * request — the active tab, `tab` read only on those paths. `null` when none is rendered. */
-export function focusTarget(root: ParentNode, request: FocusRequest, tab: () => string): HTMLElement | null {
-  return request.kind === 'detail'
-    ? root.querySelector<HTMLElement>(`[data-testid="${request.testid}"]`)
-    : request.kind === 'list'
-      ? Array.from(root.querySelectorAll<HTMLElement>(`[${request.attribute}]`)).find(
-          (row) => row.getAttribute(request.attribute) === request.value,
-        ) ?? root.querySelector<HTMLElement>(`[data-testid="tab-${tab()}"]`)
-      : root.querySelector<HTMLElement>(`[data-testid="tab-${tab()}"]`);
+/** Where a settled {@link FocusRequest} lands: the CSS selector of the element it asks for, `null`
+ * for a `tab` request, and whether the active tab stands in when that element is not rendered — as
+ * it does for an origin row that is gone. */
+export function focusPlan(request: FocusRequest): { readonly selector: string | null; readonly tabFallback: boolean } {
+  if (request.kind === 'detail') return { selector: attributeSelector('data-testid', request.testid), tabFallback: false };
+  if (request.kind === 'list') return { selector: attributeSelector(request.attribute, request.value), tabFallback: true };
+  return { selector: null, tabFallback: true };
+}
+
+/** The selector matching an element whose `attribute` holds exactly `value`, quoted for CSS. */
+export function attributeSelector(attribute: string, value: string): string {
+  const quoted = value.replace(/["\\]/g, '\\$&').replace(/\n/g, '\\a ');
+  return `[${attribute}="${quoted}"]`;
 }
 
 /** Which pre-detail state renders — a failed read is not the same as a slow one. */

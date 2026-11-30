@@ -1,7 +1,7 @@
 import type { Scope, ScopeRoutine } from '../core/scope.domain';
 import { describe, expect, it } from 'vitest';
 
-import { relatedRoutineRows, sameSlugProjects, scopeBySlug, scopeEditorToOpen, scopeIdentity, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
+import { relatedRoutineRows, sameSlugProjects, scopeBySlug, scopeIdentity, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
 
 const BLIZZARD: Scope = { slug: 'blizzard', description: 'The whole repo', retired: false, projectId: null, projectName: null };
 const DOCS: Scope = { slug: 'docs', description: 'Docs only', retired: false, projectId: null, projectName: null };
@@ -117,25 +117,5 @@ describe('sameSlugProjects', () => {
     expect(sameSlugProjects(HUB_API, 'p_b', [HUB_API, scope('cli', 'p_w', 'winter')])).toEqual([]);
     expect(sameSlugProjects(null, 'p_b', [HUB_API])).toEqual([]);
     expect(sameSlugProjects(HUB_API, null, [HUB_API, scope('hub-api', 'p_w', 'winter')])).toEqual([]);
-  });
-});
-
-describe('scopeEditorToOpen', () => {
-  function editor(name: string, submitting: boolean) {
-    return { name, form: () => ({ submitting: () => submitting }) };
-  }
-
-  it('reopens the editor still saving for the scope, without creating one', () => {
-    const saving = editor('saving', true);
-    let created = 0;
-    expect(scopeEditorToOpen(saving, editor('shown', true), () => (created++, editor('fresh', false)))).toBe(saving);
-    expect(created).toBe(0);
-  });
-
-  it('reuses an idle shown editor, and replaces a mid-save one with a fresh one', () => {
-    const idle = editor('shown', false);
-    const fresh = editor('fresh', false);
-    expect(scopeEditorToOpen(undefined, idle, () => fresh)).toBe(idle);
-    expect(scopeEditorToOpen(undefined, editor('shown', true), () => fresh)).toBe(fresh);
   });
 });

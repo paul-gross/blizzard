@@ -81,11 +81,12 @@ export class FleetPage {
 
   protected toggle(row: RunnerRow): void {
     this.actionError.set(null);
+    const paused = !row.hub_paused;
     this.pauseMutation.mutate(
-      { runnerId: row.runner_id, paused: !row.hub_paused },
+      { runnerId: row.runner_id, paused },
       {
         onError: (error) =>
-          this.actionError.set(errorMessage(error, pauseFailureFallback(row.hub_paused))),
+          this.actionError.set(errorMessage(error, pauseFailureFallback(paused))),
       },
     );
   }

@@ -31,7 +31,7 @@ import {
 
 import { injectChildRouteParam, injectQueryFilters } from '../../core/route-state';
 import { ProjectLens } from '../../core/project-lens';
-import { rowIds } from '../core/row-ids.model';
+import { rowIds } from '../../core/row-ids.model';
 
 /**
  * The `/gardening/proposals` sub-tab
