@@ -172,6 +172,8 @@ class Borrowed:
     children: object = field(default_factory=object)
     process: object = field(default_factory=object)
     monotonic_clock: object = field(default_factory=object)
+    zone: object = field(default_factory=object)
+    host_registration: object = field(default_factory=object)
     #: The host scope a stand-in graph reads its lent workspaces, settings in force and trace export factory from.
     infrastructure: object = field(default_factory=lambda: SimpleNamespace(resolver=SimpleNamespace(get=_lent)))
 

@@ -22,7 +22,7 @@ from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.foundation.platform_tracing.tracer import IPlatformTracer, NoopPlatformTracer
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner.composition import HostProcess, RunnerChildStores, RunnerHarnessKey
+from blizzard.runner.composition import RunnerChildStores, RunnerHarnessKey
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.environments.internal.git import SubprocessEnvGit
 from blizzard.runner.environments.internal.subprocess_worktree_git import WORKTREE_GIT_TIMEOUT, SubprocessWorktreeGit
@@ -73,6 +73,7 @@ from blizzard.runner.loop.step_passes import PassResult, StepLock, TickInProgres
 from blizzard.runner.loop.tick import tick
 from blizzard.runner.loop.wake import IntervalWait, Wait, WakeSignal
 from blizzard.runner.process.child_processes import IChildProcesses
+from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from blizzard.runner.process.probe import IProcessProbe
 from blizzard.runner.settings_reader import RunnerSettingsReader
@@ -288,8 +289,14 @@ class LoopContextFactory:
 
 
 def loop_context_factory(
-    host: HostProcess,
     child: RunnerChildStores,
+    host_stores: HostStores,
+    clock: IClock,
+    process: LinuxProcessProbe,
+    children: IChildProcesses,
+    platform_tracing: IPlatformTracing,
+    host_zone: tzinfo,
+    host_registration: HostRegistrationHolder,
     workspaces: HostWorkspaces,
     identity: RunnerIdentityHolder,
     identity_verdict: IdentityVerdictHolder,
@@ -302,15 +309,15 @@ def loop_context_factory(
     trace_settings: TracingSettings,
     env_release: EnvironmentRelease,
 ) -> LoopContextFactory:
-    """A runner child's loop-context factory over what its host and its own registrations hold."""
+    """A runner child's loop-context factory over its host's registrations and its own."""
     return LoopContextFactory(
         stores=child.stores,
-        host_stores=host.host_stores,
+        host_stores=host_stores,
         runner_id=child.connections.bound_runner_id(),
         workspaces=workspaces,
-        clock=host.clock,
-        process=host.process,
-        children=host.children,
+        clock=clock,
+        process=process,
+        children=children,
         identity=identity,
         identity_verdict=identity_verdict,
         hub_token=hub_token,
@@ -320,16 +327,18 @@ def loop_context_factory(
         harness_sets=harness_sets,
         events=events,
         trace_settings=trace_settings,
-        platform_tracing=host.platform_tracing,
-        host_zone=host.zone,
-        host_registration=host.host_registration,
+        platform_tracing=platform_tracing,
+        host_zone=host_zone,
+        host_registration=host_registration,
         env_release=env_release,
     )
 
 
 def open_runner_stepper(
     built: BuiltRunner,
-    host: HostProcess,
+    clock: IClock,
+    monotonic_clock: IMonotonicClock,
+    platform_tracing: IPlatformTracing,
     child: RunnerChildStores,
     settings_reader: RunnerSettingsReader | None,
     harness_key: RunnerHarnessKey,
@@ -348,11 +357,11 @@ def open_runner_stepper(
         lease_records=child.stores.lease_record,
         liveness=child.stores.liveness,
         hub_token=hub_token,
-        platform_tracing=host.platform_tracing,
-        tracer=_runner_tracer(host.platform_tracing, identity),
+        platform_tracing=platform_tracing,
+        tracer=_runner_tracer(platform_tracing, identity),
         trace_sweep=trace_sweep,
-        clock=host.clock,
-        monotonic_clock=host.monotonic_clock,
+        clock=clock,
+        monotonic_clock=monotonic_clock,
         contexts=contexts,
     )
     try:
@@ -534,7 +543,7 @@ class RunnerStepper:
         contexts: ILoopContextFactory,
         timeout: Callable[[], float] = lambda: _HTTP_TIMEOUT,
     ) -> None:
-        # Read now, on the constructing thread, so a missing prompt file fails startup, not a pass.
+        # Eager so a missing prompt file fails startup (``tests/unit/runner/test_loop_build.py``).
         config.resolved_runner_prompt()
         #: The config of the last context built — the start config until then.
         self._config = config

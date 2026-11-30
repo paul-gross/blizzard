@@ -9,7 +9,7 @@ import pytest
 from blizzard.foundation.platform_tracing.tracer import IPlatformTracer
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.runner.cli import runtime as cli_runtime
-from blizzard.runner.composition import HostProcess, RunnerChildStores, RunnerProcess
+from blizzard.runner.composition import HostProcess, IRunnerDrivers, RunnerChildStores, RunnerProcess
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.harness.harness_set import HarnessSet
@@ -39,8 +39,14 @@ def tracer_of(graph: RunnerProcess) -> IPlatformTracer:
 def loop_context_factory_of(graph: RunnerProcess) -> LoopContextFactory:
     """The production factory provider over ``graph``'s own fields, so a replaced field reaches the context."""
     return loop_context_factory(
-        graph.host,
         RunnerChildStores(graph.stores, graph.connections, graph.external_usage_attempts),
+        graph.host.host_stores,
+        graph.clock,
+        graph.process,
+        graph.children,
+        graph.host.platform_tracing,
+        graph.host.zone,
+        graph.host.host_registration,
         workspaces_of(graph),
         graph.identity,
         graph.identity_verdict,
@@ -96,7 +102,7 @@ def stepper_of(
     )
 
 
-def runner_threads(host: HostProcess, stepper: RunnerStepper) -> object:
+def runner_threads(host: HostProcess, stepper: RunnerStepper) -> IRunnerDrivers:
     """The ``host`` verb's timed drivers over ``stepper``, from ``host``'s registrations."""
     resolver = host.infrastructure.resolver
     return cli_runtime.build_runner_threads(

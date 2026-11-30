@@ -551,7 +551,7 @@ def test_a_host_of_one_create_app_hands_the_injected_monotonic_clock_to_the_runn
 def test_tick_once_over_a_supplied_graph_traces_through_it_and_leaves_it_open(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A driver of repeated ticks hands one graph in: its platform tracer reaches the tick's context, its
+    """A driver of repeated ticks hands one runner child in: its platform tracer reaches the tick's context, its
     hub client is instrumented, and the tick does not close it."""
     config = RunnerConfig(
         runner_id=FIXTURE_RUNNER_ID,
@@ -562,7 +562,6 @@ def test_tick_once_over_a_supplied_graph_traces_through_it_and_leaves_it_open(
     opened = open_standalone_of(config, runner_id=FIXTURE_RUNNER_ID)
     (runner,) = opened.runners
     (child,) = opened.children
-    graph = replace(runner, closes=opened.close)
     ticked: list[object] = []
     instrumented: list[httpx2.Client | httpx2.AsyncClient] = []
 
@@ -570,11 +569,11 @@ def test_tick_once_over_a_supplied_graph_traces_through_it_and_leaves_it_open(
         ticked.append(ctx.tracer)
 
     monkeypatch.setattr(loop_wiring, "tick", recording_tick)
-    monkeypatch.setattr(graph.host.platform_tracing, "instrument_client", instrumented.append)
+    monkeypatch.setattr(runner.host.platform_tracing, "instrument_client", instrumented.append)
     try:
         loop_wiring.tick_once(child)
         loop_wiring.tick_once(child)
-        assert ticked == [graph.host.platform_tracing.tracer] * 2
+        assert ticked == [runner.host.platform_tracing.tracer] * 2
         # The child's one stepper serves both ticks, so its context and hub client are reused.
         assert len(instrumented) == 1
         for client in instrumented:
@@ -668,7 +667,8 @@ def test_hosted_graph_shares_process_scoped_dependencies_with_loop_and_recovery(
     (graph,) = opened.runners
     hosted = build_hosted_app(config, opened)
     try:
-        ctx = loop_context_of(graph, config, FakeHub())
+        (child,) = opened.children
+        ctx = child.resolver.get(LoopContextFactory).build(config, FakeHub(), harness_set=graph.harness_sets.current)
         assert hosted.app.state.workspace_registry is ctx.workspaces is workspaces_of(graph)
         assert runner_seams(hosted.app).harnesses is ctx.harnesses is graph.harnesses
         assert ctx.harness_health is graph.health is hosted.harness_health
@@ -1374,7 +1374,7 @@ def test_both_roots_boot_with_a_single_enabled_harness(
         assert loop.harnesses.known_harnesses == expected
 
 
-def test_loop_wiring_of_delivers_its_bundle_to_the_graph_it_builds(tmp_path: Path) -> None:
+def test_a_standalone_openings_bundle_reaches_the_context_its_child_builds(tmp_path: Path) -> None:
     bundle = tmp_path / "bundle"
     (bundle / "claude-code").mkdir(parents=True)
     (bundle / "claude-code" / "mcp.json").write_text("{}")

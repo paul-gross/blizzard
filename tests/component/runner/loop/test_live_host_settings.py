@@ -294,7 +294,7 @@ def test_a_tick_seconds_write_from_an_hour_to_a_second_takes_hold_without_waitin
             host_pass.timed()
             host_passes.release()
 
-    threads = cast(Any, runner_threads(host, hosted.steppers[0]))
+    threads = runner_threads(host, hosted.steppers[0])
     host_driver = host_tick_driver(host, interval=tick_interval(held.reader), stepper=cast(Any, _CountedHostPass()))
     threads.start()
     host_driver.start()

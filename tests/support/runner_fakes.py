@@ -33,7 +33,6 @@ from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.subscription_miss import SampleMissReason
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.foundation.usage_kind import UsageKind
-from blizzard.runner.composition import RunnerProcess
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.environments.provider import (
     AcquiredEnvironment,
@@ -66,7 +65,6 @@ from blizzard.runner.harness.session_settings import SessionEnvironment, Session
 from blizzard.runner.harness.transcript import IHarnessTranscriptSource, TranscriptBatch, TranscriptPosition
 from blizzard.runner.harness.usage import UsageLimit, UsageSample
 from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.host_root import build_runner_process
 from blizzard.runner.hub.chunk_status_cache import IChunkViews, ReadThroughChunkViews
 from blizzard.runner.hub.client import (
     BindingDeclaration,
@@ -181,6 +179,7 @@ from blizzard.tools.invariants import runner_invariants
 from blizzard.wire.transcript_segment import TranscriptSegmentRecord
 from tests.support import engine_lifecycle
 from tests.support.loop_roots import loop_context_of
+from tests.support.runner_process import StandaloneRunner, build_runner_process
 
 #: The runner every test store is bound to unless a test names another — the id :class:`FakeHub` mints by default, so
 #: a fixture's registration adopts the binding it already holds.
@@ -2066,7 +2065,7 @@ def no_retry_clock() -> ManualMonotonicClock:
 @contextmanager
 def loop_graph(
     config: RunnerConfig, *, events: EventBroker | None = None, runner_id: str | None = None
-) -> Generator[RunnerProcess, None, None]:
+) -> Generator[StandaloneRunner, None, None]:
     """The composition root's process graph over ``config``, closed on exit — the one owner
     of a graph for every test that builds a :class:`LoopContext` or a ``PeriodicDriver``. Its runner is bound to
     ``runner_id``, else to the id ``config`` carries, else to the fixture runner."""

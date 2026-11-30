@@ -4,6 +4,7 @@ absent declarations for objects it still builds."""
 from __future__ import annotations
 
 import threading
+from datetime import tzinfo
 from typing import Any, cast
 
 from blizzard.foundation.clock import IClock, IMonotonicClock
@@ -48,6 +49,7 @@ from blizzard.runner.hosting.ports import IReadHostedRunnerRepository, IWriteHos
 from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.service import HostedRunnerService
+from blizzard.runner.hub.host_registration import HostRegistrationHolder
 from blizzard.runner.hub.sealed_tokens import HubTokens, IWriteHubTokenRepository
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
@@ -55,6 +57,7 @@ from blizzard.runner.loop_wiring import loop_context_factory, open_runner_steppe
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.store import host_resources
 from blizzard.runner.store.runner_bound import RunnerStoreBinding
+from blizzard.runner.stores import HostStores
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
 
 
@@ -194,6 +197,9 @@ def register_legacy_host(registry: LegacyRegistry) -> Ref[IWriteSubscriptionUsag
     register_runner_edges(registry)
     usage_limits = registry.context(port(IWriteSubscriptionUsageLimitRepository), lifetime=Lifetime.PROCESS)
     registry.context(port(IClock), lifetime=Lifetime.PROCESS)
+    registry.context(port(HostStores), lifetime=Lifetime.PROCESS)
+    registry.context(port(tzinfo), lifetime=Lifetime.PROCESS)
+    registry.context(port(HostRegistrationHolder), lifetime=Lifetime.PROCESS)
     registry.context(port(ReadinessService), lifetime=Lifetime.PROCESS)
     registry.context(port(HubTokens), lifetime=Lifetime.PROCESS)
     registry.context(port(FlagRegistry), lifetime=Lifetime.PROCESS)

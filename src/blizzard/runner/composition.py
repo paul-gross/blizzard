@@ -394,8 +394,6 @@ class RunnerProcess:
     flags: FlagsHolder
     #: The hub's version and window, as this runner's latest registration reply answered them.
     hub_version: HubVersionHolder
-    #: What a standalone opening closes with the runner's child; ``None`` when a host's runner set closes the child.
-    closes: Callable[[], None] | None = None
     settings_reader: RunnerSettingsReader | None = None
     #: The seed of this runner's settings record, built beside ``settings_reader`` over the same entry.
     settings_seed: ISeedRunnerSettings | None = None
@@ -465,11 +463,6 @@ class RunnerProcess:
     @property
     def harness_telemetry_names(self) -> tuple[HarnessTelemetryNames, ...]:
         return self.host.telemetry_receiver.telemetry_names
-
-    def close(self) -> None:
-        """Close what a standalone opening holds; a host's runner set closes the runner's child instead."""
-        if self.closes is not None:
-            self.closes()
 
 
 @dataclass(frozen=True)

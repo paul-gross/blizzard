@@ -9,12 +9,13 @@ from typing import NamedTuple, Unpack
 
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.runner.app import HostedApp, build_hosted_app
-from blizzard.runner.composition import HostProcess, RunnerProcess
+from blizzard.runner.composition import HostProcess
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.host_root import OpenedHost, StandaloneOptions, build_runner_process, open_standalone
+from blizzard.runner.host_root import OpenedHost, StandaloneOptions, open_standalone
 from blizzard.runner.loop_wiring import tick_once
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID
+from tests.support.runner_process import StandaloneRunner, build_runner_process
 
 
 class Standalone(NamedTuple):
@@ -33,7 +34,7 @@ def standalone_of(config: RunnerConfig, runner_id: str | None = None) -> Standal
 
 def standalone_runner(
     config: RunnerConfig, *, runner_id: str | None = None, **options: Unpack[StandaloneOptions]
-) -> RunnerProcess:
+) -> StandaloneRunner:
     """``config``'s runner on a host of one, through the production opener; closing it closes the host too."""
     standalone = standalone_of(config, runner_id)
     return build_runner_process(standalone.host_config, standalone.built, **options)
