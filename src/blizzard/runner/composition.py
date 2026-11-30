@@ -3271,8 +3271,9 @@ def app_controlled_clock(clock: IClock) -> ControlledClock:
     return clock
 
 
-def host_maybe_readiness(readiness: ReadinessService) -> ReadinessService | None:
-    return readiness
+def host_maybe_readiness(host: HostProcess) -> ReadinessService | None:
+    """The host's own readiness, which names its halted runners — not the graph's :class:`ReadinessService`."""
+    return host.readiness
 
 
 def borrowed_host_invariants(check: HostInvariantCheck | None) -> HostInvariantCheck:

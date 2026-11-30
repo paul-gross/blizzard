@@ -15,6 +15,7 @@ from typing import Any, cast
 
 import httpx2
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 import blizzard.runner.composition as composition
@@ -490,6 +491,20 @@ def test_the_readiness_names_each_halted_runner_and_keeps_meaning_the_stores(tmp
         assert "r-broken" in readiness.detail and "rn_c" in readiness.detail and "has no hub token" in readiness.detail
     finally:
         host.close()
+
+
+def test_the_hosted_apps_ready_probe_names_each_halted_runner(tmp_path: Path) -> None:
+    halted = HaltedRunner("r-broken", "rn_c", ("has no hub token",))
+    config = _config(tmp_path)
+    host_config = host_config_of(config)
+    built = BuiltRunner("rn_a", dataclasses.replace(config, runner_id="rn_a"))
+    host = build_host_process(host_config, [built], halted=(halted,))
+    hosted = build_hosted_app_over_process(config, host, host_config=host_config)
+    try:
+        body = TestClient(hosted.app).get("/api/ready").json()
+    finally:
+        hosted.close()
+    assert (body["ready"], body["detail"]) == (True, halted.describe())
 
 
 _SAMPLED_KIND = "external_subscription_usage.sampled"
