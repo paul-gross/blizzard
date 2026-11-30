@@ -1,7 +1,6 @@
 ---
 kind: added
 surfaces: [http-api, wire, board]
-flag: cadences
 ---
 
 Shows cadences on the board. A cadence's view gains `next_moments`, its schedule's next five moments after the read,

@@ -1,7 +1,6 @@
 ---
 kind: added
 surfaces: [http-api, wire, cli]
-flag: cadences
 ---
 
 Shows a cadence's errands. `GET /api/cadences/{cadence_id}/errands` and `blizzard hub cadence errands` list each chore

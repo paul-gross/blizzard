@@ -2,7 +2,7 @@
 
 A pass judges every errand of every live cadence and mints each due one in its own tenant — up to the pass bound,
 the rest on the next pass. A hand-started run of the same routine and scope neither counts as the errand's run nor
-holds it, and while the ``cadences`` flag is off a pass mints nothing."""
+holds it."""
 
 from __future__ import annotations
 
@@ -14,7 +14,6 @@ import sqlalchemy as sa
 from structlog.testing import capture_logs
 
 from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.flags import resolve_flags
 from blizzard.foundation.run_mode import RunMode
 from blizzard.hub.domain.cadence.errands import Errand, ErrandRun
 from blizzard.hub.domain.cadence.mint import CadenceMint, ErrandInputs, MintedErrand
@@ -36,15 +35,13 @@ from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 from blizzard.hub.graphs import packaged_default_yaml
 from blizzard.hub.store import schema as s
 from blizzard.hub.tenancy import TenantId
-from tests.support.config_inputs import FLAG_REGISTRY
 from tests.support.scaffolding import HubHarness, TenantHarness, build_hub, default_project, default_tenant, hub_scoped
 
 _CTX = ChangeContext(actor="operator", door=Door.API)
-_CADENCES_ON = resolve_flags(FLAG_REGISTRY, "hub", {"cadences": True}).flags
 
 
-def _hub(tmp_path: Path, *, on: bool = True) -> HubHarness:
-    return build_hub(tmp_path, flags=_CADENCES_ON if on else None)
+def _hub(tmp_path: Path) -> HubHarness:
+    return build_hub(tmp_path)
 
 
 def _project(hub: HubHarness, reads: HubHarness | TenantHarness, tenant: TenantId) -> Project:
@@ -112,18 +109,6 @@ def test_a_pass_mints_each_due_errand_promoted_or_held_and_then_waits_on_its_liv
     tenant = default_tenant(hub.engine)
     assert sorted(_runs(hub, tenant)) == [("cadence", "runner"), ("cadence", "runner"), ("cadence", "sweep")]
     assert _statuses(hub) == sorted([ChunkStatus.READY, ChunkStatus.READY, ChunkStatus.NOT_READY])
-
-
-def test_a_pass_with_the_flag_off_mints_nothing(tmp_path: Path) -> None:
-    hub = _hub(tmp_path, on=False)
-    project = _project(hub, hub, default_tenant(hub.engine))
-    _routine(hub, default_tenant(hub.engine), hub, project, "sweep")
-    _cadence(hub, default_tenant(hub.engine), project, ChoreShape("plain", "sweep"))
-
-    _sweep(hub)
-    assert hub.resolve_hub(SweepRoster).pass_one_tenant("cadence", default_tenant(hub.engine)).error is None
-
-    assert _runs(hub, default_tenant(hub.engine)) == []
 
 
 def test_one_pass_mints_each_tenants_errands_in_that_tenant(tmp_path: Path) -> None:

@@ -19,8 +19,8 @@ async function errands(api: HubApi, cadenceId: string): Promise<Errand[]> {
   return read.body as Errand[];
 }
 
-test.describe('a cadence on a fresh hub with cadences on', () => {
-  test.use({ isolation: 'fresh-hub', clockMode: 'controlled', hubConfig: { flags: { cadences: true } } });
+test.describe("a cadence's errands on a fresh hub", () => {
+  test.use({ isolation: 'fresh-hub', clockMode: 'controlled' });
 
   test('an errand waits, runs once the clock reaches its due instant, and waits again once its run settles', async ({
     api,

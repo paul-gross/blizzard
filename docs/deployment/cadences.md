@@ -1,9 +1,5 @@
 # Cadences
 
-**While the `cadences` flag is off, cadences mint nothing.** A cadence is stored, edited, and read with the flag off,
-but no chunk is minted from one until it is on ([flags.md](../flags.md)). A hub turns it on with `cadences = true` under
-`[flags]`. While it is off, `blizzard hub cadence list`, `get`, and `errands` print a line on stderr saying so.
-
 A **cadence** is a project's rhythm: when, and how often, the routines it keeps should run. A **chore** is one routine a
 cadence keeps, with the scopes it runs over, its run mode, and whether the chunks it mints are promoted. An **errand**
 is one chore over one scope; it is derived from the chore, never configured. blizzard-context's
@@ -173,7 +169,7 @@ reference that is also at or after the end of the spacing. An errand whose last 
 
 A moment missed while the hub was down, or while a run was live, is not lost: the errand fires late, once, however many
 moments passed. `due_at` is empty while an errand is running or stopped. For a `due` errand it may lie in the past, the
-instant it was owed. A `due` errand mints only while the `cadences` flag is on.
+instant it was owed.
 
 A run's list and detail views carry `cadence`: the id, slug, and name of the cadence that minted it, and the id and key
 of its chore. A run started by hand has none, and a run whose chore has since been removed names the chore's id with no

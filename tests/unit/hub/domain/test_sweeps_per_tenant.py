@@ -523,7 +523,6 @@ def _cadence_pass(scene: Scene, recorder: Recorder, clock: FixedClock) -> Cadenc
     return CadenceSweep(
         corpus=_LiveCadences(scene.tenants),
         tenant=lambda tenant: cast(TenantCadence, Unit(tenant)),
-        minting=lambda: True,
     )
 
 
@@ -919,9 +918,7 @@ def test_a_failing_or_bursting_tenants_one_tenant_passes_change_nothing_the_cade
 
 def test_a_cadence_pass_mints_each_tenants_due_errands_in_its_own_tenant_up_to_the_pass_limit() -> None:
     units = {_A: _TenantCadence(_due_errands(_A, CADENCE_PASS_LIMIT)), _B: _TenantCadence(_due_errands(_B, 2))}
-    sweep = CadenceSweep(
-        corpus=_LiveCadences([_A, _B]), tenant=lambda tenant: cast(TenantCadence, units[tenant]), minting=lambda: True
-    )
+    sweep = CadenceSweep(corpus=_LiveCadences([_A, _B]), tenant=lambda tenant: cast(TenantCadence, units[tenant]))
 
     with capture_logs(processors=[merge_contextvars]) as logs:
         sweep.sweep()
@@ -929,29 +926,9 @@ def test_a_cadence_pass_mints_each_tenants_due_errands_in_its_own_tenant_up_to_t
     assert units[_B].minted == _due_errands(_B, 2)
     assert units[_A].minted == _due_errands(_A, CADENCE_PASS_LIMIT - 2)
     [summary] = [entry for entry in logs if entry["event"] == "cadence sweep completed"]
-    assert (summary["due"], summary["minted"], summary["minting"]) == (CADENCE_PASS_LIMIT + 2, CADENCE_PASS_LIMIT, True)
+    assert (summary["due"], summary["minted"]) == (CADENCE_PASS_LIMIT + 2, CADENCE_PASS_LIMIT)
+    assert "minting" not in summary
     assert "tenant_id" not in summary
-
-
-def test_a_cadence_pass_with_its_flag_off_judges_every_tenant_and_mints_nothing() -> None:
-    units = {_A: _TenantCadence(_due_errands(_A, 1)), _B: _TenantCadence(_due_errands(_B, 1))}
-    minting = False
-    sweep = CadenceSweep(
-        corpus=_LiveCadences([_A, _B]),
-        tenant=lambda tenant: cast(TenantCadence, units[tenant]),
-        minting=lambda: minting,
-    )
-
-    sweep.sweep()
-    assert sweep.sweep_tenant(_A) is None
-
-    assert [unit.judged for unit in units.values()] == [2, 1]
-    assert [unit.minted for unit in units.values()] == [[], []]
-
-    minting = True
-    sweep.sweep()
-
-    assert units[_A].minted == _due_errands(_A, 1)
 
 
 def test_a_cadence_pass_skips_a_tenant_closed_since_its_corpus_read_and_a_one_tenant_pass_propagates_it() -> None:
@@ -959,7 +936,6 @@ def test_a_cadence_pass_skips_a_tenant_closed_since_its_corpus_read_and_a_one_te
     sweep = CadenceSweep(
         corpus=_LiveCadences([_A, _B]),
         tenant=lambda tenant: cast(TenantCadence, unit if tenant == _A else _refused(tenant)),
-        minting=lambda: True,
     )
 
     sweep.sweep()
@@ -986,9 +962,7 @@ def test_a_tenant_whose_judging_fails_is_its_own_fault_and_the_rest_still_mint()
             raise RuntimeError("the cadences cannot be read")
 
     units = {_A: Unjudgeable([]), _B: _TenantCadence(_due_errands(_B, 1))}
-    sweep = CadenceSweep(
-        corpus=_LiveCadences([_A, _B]), tenant=lambda tenant: cast(TenantCadence, units[tenant]), minting=lambda: True
-    )
+    sweep = CadenceSweep(corpus=_LiveCadences([_A, _B]), tenant=lambda tenant: cast(TenantCadence, units[tenant]))
 
     with capture_logs() as logs:
         sweep.sweep()
