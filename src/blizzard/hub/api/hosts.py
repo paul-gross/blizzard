@@ -50,6 +50,7 @@ from blizzard.hub.domain.execution.host_retirement import (
     HostRetirementService,
     HostRetireOutcome,
 )
+from blizzard.hub.domain.runners.consolidated_subscriptions import host_members
 from blizzard.hub.domain.runners.host import (
     Host,
     HostHoldsRoutes,
@@ -66,7 +67,6 @@ from blizzard.hub.domain.runners.host import (
 )
 from blizzard.hub.domain.runners.registration import (
     IReadRunnerRegistry,
-    PerSubscriptionUsageView,
     RunnerLifecycleConflict,
     RunnerRegistration,
     RunnerRetired,
@@ -124,14 +124,10 @@ def _subscription_usage(
 ) -> list[HostSubscriptionUsageView]:
     """Each subscription the host reports, once, through the rules a runner's card follows with the host's reported
     roster as the declaration — so the two agree — naming the live runners under the host spending its slug."""
-    spending: dict[str, list[str]] = {}
-    for runner in under:
-        if not runner.retired and runner.subscription is not None:
-            spending.setdefault(runner.subscription, []).append(runner.runner_id)
-    views = PerSubscriptionUsageView.over(usage.samples, usage.misses, host.subscriptions, now=now)
+    members = host_members(host, usage, under, now=now)
     return [
-        HostSubscriptionUsageView(**wire.model_dump(), runners=spending.get(wire.slug, []))
-        for wire in usage_views(views)
+        HostSubscriptionUsageView(**wire.model_dump(), runners=list(member.runners))
+        for member, wire in zip(members, usage_views(m.view for m in members), strict=True)
     ]
 
 

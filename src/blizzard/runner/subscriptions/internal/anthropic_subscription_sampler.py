@@ -16,6 +16,7 @@ from blizzard.foundation.instants import epoch_millis_instant, iso_utc
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.subscription_miss import SampleMissReason
 from blizzard.foundation.untyped import as_table
+from blizzard.runner.subscriptions.internal.account_fingerprint import anthropic_fingerprint
 from blizzard.runner.subscriptions.internal.reset_instants import reset_instant
 from blizzard.runner.subscriptions.subscription_sampler import (
     ANTHROPIC_DEFAULT_CREDENTIALS_PATH,
@@ -70,9 +71,10 @@ class AnthropicSubscriptionSampler:
         return self._http_client
 
     def sample(self) -> ExternalSubscriptionUsageSnapshot | SampleMiss:
-        access_token = self._read_access_token()
-        if isinstance(access_token, SampleMiss):
-            return access_token
+        credential = self._read_credential()
+        if isinstance(credential, SampleMiss):
+            return credential
+        access_token, fingerprint = credential
         try:
             resp = self._http_client().get(
                 f"{self._usage_api_base}{_USAGE_PATH}",
@@ -112,7 +114,10 @@ class AnthropicSubscriptionSampler:
             _log.warning("external subscription usage sample failed: no parseable windows in response")
             return SampleMiss(SampleMissReason.RESPONSE_UNPARSEABLE)
         return ExternalSubscriptionUsageSnapshot(
-            sampled_at=self._clock.now(), windows=tuple(windows), unlimited=self._unlimited_windows(body)
+            sampled_at=self._clock.now(),
+            windows=tuple(windows),
+            unlimited=self._unlimited_windows(body),
+            fingerprint=fingerprint,
         )
 
     @staticmethod
@@ -121,8 +126,8 @@ class AnthropicSubscriptionSampler:
         top plan reports ``five_hour: null``. An absent key is not one: it says nothing about the plan."""
         return tuple(label for key, label, _ in _USAGE_WINDOW_SPECS if key in body and body[key] is None)
 
-    def _read_access_token(self) -> str | SampleMiss:
-        """The OAuth bearer token from the credential file, or the reason it could not be read.
+    def _read_credential(self) -> tuple[str, str | None] | SampleMiss:
+        """The OAuth token and account fingerprint, from one read, or why not; a missing fingerprint never fails it.
 
         Read-only, always: renewal is the renewer seam's job (Anthropic binds none — its own
         workers refresh this file), and a second writer risks corrupting the shared file
@@ -173,7 +178,7 @@ class AnthropicSubscriptionSampler:
                 expires_at=iso_utc(expires_at),
             )
             return SampleMiss(SampleMissReason.CREDENTIAL_LAPSED)
-        return access_token
+        return access_token, anthropic_fingerprint(oauth)
 
     def _parse_usage_windows(self, body: dict[str, object]) -> list[ExternalSubscriptionUsageWindow]:
         """Every window ``body`` reports usable data for. A window whose key is absent, or

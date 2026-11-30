@@ -199,6 +199,7 @@ HUMAN: dict[tuple[str, str], Permission] = {
     ("POST", "/api/hosts/{host_id}/token-revocations"): Permission.RUNNER_RETIRE,
     ("POST", "/api/hosts/{host_id}/retire"): Permission.RUNNER_RETIRE,
     ("GET", "/api/spend"): Permission.FLEET_VIEW,
+    ("GET", "/api/subscriptions"): Permission.FLEET_VIEW,
     ("GET", "/api/env-timeline"): Permission.FLEET_VIEW,
     ("GET", "/api/env-timeline/step"): Permission.FLEET_VIEW,
     ("GET", "/api/env-timeline/step/transcript"): Permission.TRANSCRIPT_READ,

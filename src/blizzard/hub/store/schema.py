@@ -2642,6 +2642,8 @@ runner_external_usage = Table(
     # JSON array of {window, utilization_pct, resets_at, window_seconds} — rewritten
     # wholesale on every sample, never queried by its members.
     Column("windows", Text, nullable=False),
+    # The sample's reported one-way account fingerprint; NULL when none or malformed.
+    Column("fingerprint", String, nullable=True),
     Column("updated_at", UtcDateTime, nullable=False),
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_runner_external_usage_tenant_id"), nullable=False
@@ -2699,6 +2701,8 @@ host_external_usage = Table(
     Column("sampled_at", UtcDateTime, nullable=False),
     # JSON array of {window, utilization_pct, resets_at, window_seconds} — rewritten wholesale on every sample.
     Column("windows", Text, nullable=False),
+    # The sample's reported one-way account fingerprint; NULL when none or malformed.
+    Column("fingerprint", String, nullable=True),
     Column("updated_at", UtcDateTime, nullable=False),
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_host_external_usage_tenant_id"), nullable=False

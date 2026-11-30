@@ -23,6 +23,7 @@ from blizzard.runner.subscriptions.subscription_sampler import ExternalSubscript
 
 _NOW = datetime(2026, 9, 7, 12, 0, 0, tzinfo=UTC)
 _ACCOUNT_ID = "acct-0e1c5883"
+_USER_ID = "user-7a40d2e9"
 
 _FIVE_HOURS = 18_000
 _SEVEN_DAYS = 604_800
@@ -37,11 +38,21 @@ def _jwt(*, expires_at: datetime | None) -> str:
     return f"header.{payload}.signature"
 
 
+def _id_token(*, user_id: str | None = _USER_ID) -> str:
+    """The identity token the Codex login writes beside the access token, carrying the seat's user id."""
+    claims: dict[str, object] = {"sub": "google-oauth2|1"}
+    if user_id is not None:
+        claims["https://api.openai.com/auth"] = {"chatgpt_user_id": user_id, "chatgpt_account_id": _ACCOUNT_ID}
+    payload = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip("=")
+    return f"header.{payload}.signature"
+
+
 def _credentials_text(
     *,
     access_token: str | None,
     account_id: str | None = _ACCOUNT_ID,
     tokens_block: bool = True,
+    id_token: str | None = None,
 ) -> str:
     if not tokens_block:
         return json.dumps({"auth_mode": "chatgpt"})
@@ -50,6 +61,7 @@ def _credentials_text(
         tokens["access_token"] = access_token
     if account_id is not None:
         tokens["account_id"] = account_id
+    tokens["id_token"] = id_token if id_token is not None else _id_token()
     return json.dumps({"auth_mode": "chatgpt", "tokens": tokens})
 
 
@@ -538,3 +550,65 @@ def test_reset_at_epoch_seconds_and_iso_string_parse_to_the_same_instant(tmp_pat
     assert isinstance(snapshot, ExternalSubscriptionUsageSnapshot)
     by_window = {w.window: w for w in snapshot.windows}
     assert by_window["5h"].resets_at == by_window["7d"].resets_at == expected
+
+
+# Account fingerprint.
+
+
+def _sampled_fingerprint(path: Path, clock: FixedClock) -> str | None:
+    result = _sampler(path, _ok_handler, clock=clock).sample()
+    assert isinstance(result, ExternalSubscriptionUsageSnapshot)
+    return result.fingerprint
+
+
+def _identity_credentials(path: Path, clock: FixedClock, *, account_id: str, id_token: str) -> Path:
+    token = _jwt(expires_at=clock.instant + timedelta(days=5))
+    path.write_text(_credentials_text(access_token=token, account_id=account_id, id_token=id_token))
+    return path
+
+
+def test_two_credential_files_for_one_seat_share_a_fingerprint(tmp_path: Path) -> None:
+    clock = FixedClock(_NOW)
+    one = _identity_credentials(tmp_path / "a.json", clock, account_id=_ACCOUNT_ID, id_token=_id_token())
+    other = _identity_credentials(tmp_path / "b.json", clock, account_id=_ACCOUNT_ID, id_token=_id_token())
+    first = _sampled_fingerprint(one, clock)
+    assert first is not None
+    assert first == _sampled_fingerprint(other, clock)
+
+
+def test_two_seats_under_one_account_id_have_different_fingerprints(tmp_path: Path) -> None:
+    clock = FixedClock(_NOW)
+    one = _identity_credentials(tmp_path / "a.json", clock, account_id=_ACCOUNT_ID, id_token=_id_token())
+    other = _identity_credentials(
+        tmp_path / "b.json", clock, account_id=_ACCOUNT_ID, id_token=_id_token(user_id="user-other")
+    )
+    assert _sampled_fingerprint(one, clock) != _sampled_fingerprint(other, clock)
+
+
+def test_different_accounts_have_different_fingerprints(tmp_path: Path) -> None:
+    clock = FixedClock(_NOW)
+    one = _identity_credentials(tmp_path / "a.json", clock, account_id=_ACCOUNT_ID, id_token=_id_token())
+    other = _identity_credentials(tmp_path / "b.json", clock, account_id="acct-other", id_token=_id_token())
+    assert _sampled_fingerprint(one, clock) != _sampled_fingerprint(other, clock)
+
+
+def test_an_undecodable_id_token_still_samples_and_logs_nothing(tmp_path: Path) -> None:
+    clock = FixedClock(_NOW)
+    creds = _identity_credentials(tmp_path / "a.json", clock, account_id=_ACCOUNT_ID, id_token="garbage")
+    with capture_logs() as logs:
+        fingerprint = _sampled_fingerprint(creds, clock)
+    assert fingerprint is not None
+    assert logs == []
+
+
+def test_the_raw_identity_never_reaches_a_log_line(tmp_path: Path) -> None:
+    clock = FixedClock(_NOW)
+    creds = _live_credentials(tmp_path / "auth.json", clock)
+
+    def failing(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(500)
+
+    with capture_logs() as logs:
+        _sampler(creds, failing, clock=clock).sample()
+    assert logs
+    assert _USER_ID not in repr(logs)

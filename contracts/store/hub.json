@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261117_0900_transition_reason",
+  "head_revision": "20261129_0900_subscription_fingerprint",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -5093,6 +5093,12 @@
     "host_external_usage": {
       "checks": [],
       "columns": {
+        "fingerprint": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "String"
+        },
         "host_id": {
           "deprecated": null,
           "nullable": false,
@@ -7966,6 +7972,12 @@
     "runner_external_usage": {
       "checks": [],
       "columns": {
+        "fingerprint": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "String"
+        },
         "name": {
           "deprecated": null,
           "nullable": false,

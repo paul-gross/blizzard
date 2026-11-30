@@ -18,6 +18,7 @@ from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.subscription_miss import SampleMissReason
 from blizzard.foundation.untyped import as_table
+from blizzard.runner.subscriptions.internal.account_fingerprint import openai_fingerprint
 from blizzard.runner.subscriptions.internal.jwt_expiry import parse_jwt_expiry
 from blizzard.runner.subscriptions.internal.reset_instants import reset_instant
 from blizzard.runner.subscriptions.subscription_sampler import (
@@ -71,7 +72,7 @@ class OpenAISubscriptionSampler:
         credential = self._read_credential()
         if isinstance(credential, SampleMiss):
             return credential
-        access_token, account_id = credential
+        access_token, account_id, fingerprint = credential
         try:
             resp = self._http_client().get(
                 f"{self._usage_api_base}{_USAGE_PATH}",
@@ -128,13 +129,16 @@ class OpenAISubscriptionSampler:
                 path=self._credentials_path,
             )
             return SampleMiss(SampleMissReason.RESPONSE_UNPARSEABLE)
-        return ExternalSubscriptionUsageSnapshot(sampled_at=self._clock.now(), windows=tuple(windows))
+        return ExternalSubscriptionUsageSnapshot(
+            sampled_at=self._clock.now(), windows=tuple(windows), fingerprint=fingerprint
+        )
 
-    def _read_credential(self) -> tuple[str, str] | SampleMiss:
-        """The access token and account id from the credential file, or the reason it
-        could not be read. Read-only, always: renewal is the renewer seam's job, through
-        the Codex CLI's own lock and refresh-token rotation — a second writer risks both
-        corrupting the file mid-refresh and invalidating the login it just renewed."""
+    def _read_credential(self) -> tuple[str, str, str | None] | SampleMiss:
+        """The access token, account id and account fingerprint from the credential file, or
+        the reason it could not be read; the fingerprint comes from the same bytes as the token.
+        Read-only, always: renewal is the renewer seam's job, through the Codex CLI's own lock and
+        refresh-token rotation — a second writer risks both corrupting the file mid-refresh and
+        invalidating the login it just renewed."""
         try:
             raw = Path(self._credentials_path).read_text()
         except OSError as exc:
@@ -182,7 +186,7 @@ class OpenAISubscriptionSampler:
                 expires_at=iso_utc(expires_at),
             )
             return SampleMiss(SampleMissReason.CREDENTIAL_LAPSED)
-        return access_token, account_id
+        return access_token, account_id, openai_fingerprint(account_id, tokens.get("id_token"))
 
     def _parse_usage_windows(self, body: dict[str, object]) -> list[ExternalSubscriptionUsageWindow]:
         """Every window ``body`` reports usable data for. A window that is absent, or whose

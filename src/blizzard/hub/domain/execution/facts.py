@@ -44,6 +44,7 @@ from blizzard.hub.domain.execution.payload import Payload
 from blizzard.hub.domain.execution.usage_facts import (
     external_usage_windows_json,
     subscription_identity,
+    usage_fingerprint,
     usage_miss_reason,
 )
 from blizzard.hub.domain.kernel.high_water import HighWaterConflict
@@ -539,6 +540,7 @@ class FactIngestService:
         if kind == EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED:
             windows_json = external_usage_windows_json(fact.get("windows", []), owner_id=runner_id, slug=slug)
             sampled_at = fact.instant("sampled_at", now)
+            fingerprint = usage_fingerprint(fact)
             return _Landing(
                 write=lambda transaction: self._fleet.record_external_usage(
                     runner_id,
@@ -546,6 +548,7 @@ class FactIngestService:
                     name=name,
                     sampled_at=sampled_at,
                     windows_json=windows_json,
+                    fingerprint=fingerprint,
                     at=now,
                     transaction=transaction,
                 ),

@@ -436,6 +436,7 @@ class RunnerRegistryStore:
         name: str,
         sampled_at: datetime,
         windows_json: str,
+        fingerprint: str | None,
         at: datetime,
         transaction: Transaction | None = None,
     ) -> None:
@@ -457,6 +458,7 @@ class RunnerRegistryStore:
                         name=name,
                         sampled_at=sampled_at,
                         windows=windows_json,
+                        fingerprint=fingerprint,
                         updated_at=at,
                     )
                 )
@@ -464,7 +466,7 @@ class RunnerRegistryStore:
             conn.execute(
                 self._store.update(s.runner_external_usage)
                 .where(s.runner_external_usage.c.runner_id == runner_id, s.runner_external_usage.c.slug == slug)
-                .values(name=name, sampled_at=sampled_at, windows=windows_json, updated_at=at)
+                .values(name=name, sampled_at=sampled_at, windows=windows_json, fingerprint=fingerprint, updated_at=at)
             )
 
     def record_external_usage_miss(
@@ -690,7 +692,7 @@ class RunnerRegistryStore:
         return result
 
     @staticmethod
-    def _external_usage(conn: Connection, runner_id: str) -> list[tuple[str, str, datetime, str]]:
+    def _external_usage(conn: Connection, runner_id: str) -> list[tuple[str, str, datetime, str, str | None]]:
         """Every reported subscription's newest sample for this runner, raw,
         one row per slug. Empty for a runner that has never reported one."""
         return RunnerRegistryStore._external_usage_many(conn, [runner_id])[runner_id]
@@ -698,12 +700,14 @@ class RunnerRegistryStore:
     @staticmethod
     def _external_usage_many(
         conn: Connection, runner_ids: Sequence[str]
-    ) -> dict[str, list[tuple[str, str, datetime, str]]]:
+    ) -> dict[str, list[tuple[str, str, datetime, str, str | None]]]:
         """``_external_usage``'s grouped sibling and its one home — every listed runner's
         reported subscriptions, raw, one row per slug — ``(slug, name, sampled_at,
-        windows_json)`` tuples — one query for every id in ``runner_ids`` rather than one
+        windows_json, fingerprint)`` tuples — one query for every id in ``runner_ids`` rather than one
         query per runner (`list_runners`)."""
-        grouped: dict[str, list[tuple[str, str, datetime, str]]] = {runner_id: [] for runner_id in runner_ids}
+        grouped: dict[str, list[tuple[str, str, datetime, str, str | None]]] = {
+            runner_id: [] for runner_id in runner_ids
+        }
         if not runner_ids:
             return grouped
         for batch in id_batches(runner_ids):
@@ -716,12 +720,13 @@ class RunnerRegistryStore:
                     s.runner_external_usage.c.name,
                     s.runner_external_usage.c.sampled_at,
                     s.runner_external_usage.c.windows,
+                    s.runner_external_usage.c.fingerprint,
                 )
                 .where(s.runner_external_usage.c.runner_id.in_(batch))
                 .order_by(s.runner_external_usage.c.runner_id, s.runner_external_usage.c.slug)
             ).all()
             for row in rows:
-                grouped[row.runner_id].append((row.slug, row.name, row.sampled_at, row.windows))
+                grouped[row.runner_id].append((row.slug, row.name, row.sampled_at, row.windows, row.fingerprint))
         return grouped
 
     @staticmethod
@@ -764,7 +769,7 @@ class RunnerRegistryStore:
         row: Row[Any],
         hub_paused: bool,
         local_pause_detail: tuple[bool, str | None, str | None],
-        external_usage: list[tuple[str, str, datetime, str]],
+        external_usage: list[tuple[str, str, datetime, str, str | None]],
         external_usage_misses: list[tuple[str, str, datetime, str]],
         lifecycle: _Lifecycle,
     ) -> RunnerRegistration:
@@ -776,8 +781,9 @@ class RunnerRegistryStore:
                 name=name,
                 sampled_at=sampled_at,
                 windows=stored_usage_windows(windows_json),
+                fingerprint=fingerprint,
             )
-            for slug, name, sampled_at, windows_json in external_usage
+            for slug, name, sampled_at, windows_json, fingerprint in external_usage
         )
         subscription_usage_misses = tuple(
             SubscriptionUsageMiss(slug=slug, name=name, missed_at=missed_at, reason=reason)

@@ -295,6 +295,11 @@ Every sample crosses the wire carrying the `slug` of the subscription it belongs
 not. A runner predating per-subscription reporting therefore needs upgrading before the hub that drops the singular
 usage response — [`docs/upgrade.md`](../upgrade.md) owns that ordering.
 
+Where the provider account can be identified, a sample also carries a one-way fingerprint of it, never the account ids
+themselves. The hub shows it on every subscription's usage, and `GET /api/subscriptions` lists the tenant's
+subscriptions with the hosts that report one fingerprint grouped as one plan. The grouping is for reading only: the
+usage-limit floor and the throttles still act per host.
+
 Two providers ship a sampler binding, selected by a declaration's `provider` key: `anthropic`, reading Claude Code's
 OAuth plan, and `openai`, reading a ChatGPT plan's Codex usage. A provider naming neither stays declared and unsampled
 rather than failing configuration, and no sample renders as an absent usage block on the board — never a fabricated

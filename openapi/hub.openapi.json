@@ -7003,6 +7003,87 @@
         "title": "ConfigSchemaNotFoundProblem",
         "type": "object"
       },
+      "ConsolidatedSubscriptionListResponse": {
+        "description": "The tenant's subscriptions consolidated by fingerprint, each entry placed by its first member: the hosts'\nmembers come first, oldest added host first, then host-less runners', by slug within an owner.",
+        "properties": {
+          "subscriptions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ConsolidatedSubscriptionView"
+            },
+            "title": "Subscriptions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "subscriptions"
+        ],
+        "title": "ConsolidatedSubscriptionListResponse",
+        "type": "object"
+      },
+      "ConsolidatedSubscriptionView": {
+        "description": "One plan the tenant spends \u2014 the members reporting one account fingerprint, or a lone member with none.\n``windows`` and ``sampled_at`` are the newest sample among the members not lapsed, else the newest of any.",
+        "properties": {
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          },
+          "members": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SubscriptionMemberView"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "sampled_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sampled At"
+          },
+          "windows": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ExternalSubscriptionUsageWindowView"
+            },
+            "title": "Windows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "provider",
+          "sampled_at",
+          "windows",
+          "members"
+        ],
+        "title": "ConsolidatedSubscriptionView",
+        "type": "object"
+      },
       "ContradictoryPlacementProblem": {
         "additionalProperties": true,
         "description": "A placement named both an anchor and the top.",
@@ -16345,6 +16426,17 @@
               }
             ]
           },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          },
           "miss_reason": {
             "anyOf": [
               {
@@ -16409,6 +16501,7 @@
           "condition",
           "miss_reason",
           "missed_at",
+          "fingerprint",
           "runners"
         ],
         "title": "HostSubscriptionUsageView",
@@ -28329,6 +28422,117 @@
         "title": "SubmittedArtifact",
         "type": "object"
       },
+      "SubscriptionMemberView": {
+        "description": "One owner's view of a consolidated subscription \u2014 a host's, naming it with ``host_id`` and ``host_name``, or a\nhost-less runner's, naming it with ``runner_id``; the fields that do not apply are null.",
+        "properties": {
+          "condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SampleMissReason",
+                "x-blizzard-open": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "host_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Host Id"
+          },
+          "host_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Host Name"
+          },
+          "miss_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SampleMissReason",
+                "x-blizzard-open": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missed At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "runner_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runner Id"
+          },
+          "runners": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Runners",
+            "type": "array"
+          },
+          "sampled_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sampled At"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "host_id",
+          "host_name",
+          "runner_id",
+          "slug",
+          "name",
+          "sampled_at",
+          "condition",
+          "miss_reason",
+          "missed_at",
+          "runners"
+        ],
+        "title": "SubscriptionMemberView",
+        "type": "object"
+      },
       "SubscriptionUsageView": {
         "description": "One reported subscription's newest sampled usage, carrying its identity.\n``slug`` is the runner-unique join key, ``name`` the operator-facing\nlabel. ``sampled_at`` is ``None`` for a miss-only row \u2014 ``condition``\ncarries the reason in that case, and ``windows`` is empty.",
         "properties": {
@@ -28342,6 +28546,17 @@
                 "type": "null"
               }
             ]
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
           },
           "miss_reason": {
             "anyOf": [
@@ -28399,7 +28614,8 @@
           "windows",
           "condition",
           "miss_reason",
-          "missed_at"
+          "missed_at",
+          "fingerprint"
         ],
         "title": "SubscriptionUsageView",
         "type": "object"
@@ -68891,6 +69107,78 @@
         "summary": "Fleet Spend",
         "tags": [
           "spend"
+        ]
+      }
+    },
+    "/api/subscriptions": {
+      "get": {
+        "description": "The tenant's subscriptions, consolidated by fingerprint: each live host's, oldest added first, then each live\nhost-less runner's, by slug within an owner; retired hosts and runners are excluded. Not paged: a tenant has a\nhandful of hosts and runners, and callers read the whole roster.",
+        "operationId": "list_subscriptions_api_subscriptions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsolidatedSubscriptionListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantCredentialMismatchProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantNotFoundProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubStoreUnavailableProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          }
+        },
+        "summary": "List Subscriptions",
+        "tags": [
+          "subscriptions"
         ]
       }
     },

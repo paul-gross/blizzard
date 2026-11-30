@@ -9,7 +9,7 @@ describe('hostFact', () => {
       retired: true, url: null,
       workspaces: [{ workspace_id: 'b' }, { workspace_id: 'a', env_capacity: 0 }],
       subscription_usage: [{ slug: 's', name: 'S', sampled_at: '2026-01-01T01:00:00Z',
-        missed_at: null, condition: null, miss_reason: null, windows: [], runners: ['r2', 'r1'] }],
+        missed_at: null, condition: null, miss_reason: null, fingerprint: null, windows: [], runners: ['r2', 'r1'] }],
     } as unknown as HostRegistryView;
     expect(hostFact(wire)).toMatchObject({
       retired: true, runner_ids: [], urls: [], subscriptions: [],
@@ -19,7 +19,7 @@ describe('hostFact', () => {
   });
   it('retains the sample time even with no windows', () => {
     expect(subscriptionUsage({ slug: 's', name: 'S', sampled_at: 't', missed_at: null,
-      condition: null, miss_reason: null, windows: [] })).toMatchObject({ sampled_at: 't', windows: [] });
+      condition: null, miss_reason: null, fingerprint: null, windows: [] })).toMatchObject({ sampled_at: 't', windows: [] });
   });
   it('preserves unknown connection and sample labels', () => {
     const wire = { host_id: 'h', host_name: 'H', online: false, connection: 'reconnecting', enrolled: true,

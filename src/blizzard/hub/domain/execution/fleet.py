@@ -480,6 +480,7 @@ class FleetService:
         name: str,
         sampled_at: datetime,
         windows_json: str,
+        fingerprint: str | None,
         at: datetime,
         transaction: Transaction | None = None,
     ) -> None:
@@ -492,6 +493,7 @@ class FleetService:
             name=name,
             sampled_at=sampled_at,
             windows_json=windows_json,
+            fingerprint=fingerprint,
             at=at,
             transaction=transaction,
         )

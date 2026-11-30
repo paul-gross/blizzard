@@ -139,6 +139,62 @@ def test_applying_the_fact_upserts_one_row_and_a_later_call_wins(tmp_path: Path)
     assert json.loads(rows[0].windows)[0]["utilization_pct"] == 55.0
 
 
+_FINGERPRINT = "0123456789abcdef" * 4
+
+
+@pytest.mark.parametrize(
+    ("fingerprint", "stored"),
+    [
+        (_FINGERPRINT, _FINGERPRINT),
+        (_FINGERPRINT.upper(), None),
+        (_FINGERPRINT[:-1], None),
+        (_FINGERPRINT + "0", None),
+        (42, None),
+    ],
+    ids=["well-formed", "uppercase", "short", "long", "not-a-string"],
+)
+def test_a_sample_stores_only_a_well_formed_fingerprint_and_lands_either_way(
+    tmp_path: Path, fingerprint: object, stored: str | None
+) -> None:
+    _, engine = migrate_to(tmp_path, "head")
+    service = _service(engine, FixedClock(_T0))
+    payload = {**_payload(slug="anthropic", sampled_at=_T0, utilization_pct=10.0), "fingerprint": fingerprint}
+
+    result = service.ingest("r1", [PushedFact(seq=1, kind=EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED, payload=payload)])
+
+    assert (result.applied, result.rejected) == ([1], [])
+    row = _row(engine, "r1")
+    assert row is not None
+    assert row.fingerprint == stored
+
+
+def test_the_next_sample_rewrites_the_fingerprint_and_a_miss_leaves_it_unchanged(tmp_path: Path) -> None:
+    _, engine = migrate_to(tmp_path, "head")
+    service = _service(engine, FixedClock(_T0))
+    other = "f" * 64
+
+    def sampled(seq: int, fingerprint: str | None) -> PushedFact:
+        payload = _payload(slug="anthropic", sampled_at=_T0 + timedelta(minutes=seq), utilization_pct=10.0)
+        if fingerprint is not None:
+            payload["fingerprint"] = fingerprint
+        return PushedFact(seq=seq, kind=EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED, payload=payload)
+
+    def stored() -> str | None:
+        row = _row(engine, "r1")
+        assert row is not None
+        return row.fingerprint
+
+    service.ingest("r1", [sampled(1, _FINGERPRINT)])
+    assert stored() == _FINGERPRINT
+    service.ingest("r1", [sampled(2, other)])
+    assert stored() == other
+    missed = _miss_payload(slug="anthropic", missed_at=_T0 + timedelta(minutes=3), reason="credential_lapsed")
+    assert service.ingest("r1", [PushedFact(seq=3, kind=EXTERNAL_SUBSCRIPTION_USAGE_MISSED, payload=missed)]).applied
+    assert stored() == other
+    service.ingest("r1", [sampled(4, None)])
+    assert stored() is None
+
+
 def test_replayed_seq_at_or_below_high_water_is_already_applied_and_writes_nothing(tmp_path: Path) -> None:
     _, engine = migrate_to(tmp_path, "head")
     clock = FixedClock(_T0)
@@ -290,6 +346,7 @@ def test_get_runners_renders_the_landed_sample_on_its_subscription(tmp_path: Pat
             "condition": None,
             "miss_reason": None,
             "missed_at": None,
+            "fingerprint": None,
         }
     }
 
@@ -449,6 +506,7 @@ def test_malformed_usage_windows_are_omitted_and_a_later_valid_empty_sample_rend
             "condition": None,
             "miss_reason": None,
             "missed_at": None,
+            "fingerprint": None,
         }
     ]
 
@@ -892,6 +950,7 @@ def test_get_runners_renders_a_lapsed_credential_as_a_miss_only_condition_row(tm
             "condition": "credential_lapsed",
             "miss_reason": "credential_lapsed",
             "missed_at": missed_at.isoformat(),
+            "fingerprint": None,
         }
     ]
 

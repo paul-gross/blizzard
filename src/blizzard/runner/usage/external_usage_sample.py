@@ -261,11 +261,10 @@ def _miss_payload(
 def _sampled_payload(
     subscription: SampledSubscription, snapshot: ExternalSubscriptionUsageSnapshot
 ) -> dict[str, object]:
-    """The stable JSON shape for a sampled snapshot — both this attempt's stored ``payload`` and its buffered
-    outbound report use this exact shape, the stored one adding the snapshot's ``unlimited`` labels when it has any.
-    ``slug`` and ``name`` name the declared subscription and its operator-facing label. A window the hub's own fact
-    model would refuse is dropped here rather than sent, so the persisted attempt and the outbound report carry the
-    same complete windows."""
+    """The stable JSON shape for a sampled snapshot, shared by the stored ``payload`` (which adds any ``unlimited``
+    labels) and the outbound report. ``slug`` and ``name`` are the declared subscription's; ``fingerprint`` is its
+    account's one-way identity or ``null``. A window the hub's fact model would refuse is dropped here, so both carry
+    the same complete windows."""
     windows: list[dict[str, object]] = []
     for window in snapshot.windows:
         admitted = admit_usage_window(
@@ -287,4 +286,5 @@ def _sampled_payload(
         "name": subscription.name,
         "sampled_at": iso_utc(snapshot.sampled_at),
         "windows": windows,
+        "fingerprint": snapshot.fingerprint,
     }

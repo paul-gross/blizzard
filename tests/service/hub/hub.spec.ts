@@ -118,7 +118,7 @@ const GREEN_CHECK = [{ command: 'mise run test', passed: true }];
 const wholeSecondNow = (clock: { now(): Date }): string => new Date(Math.floor(clock.now().getTime() / 1000) * 1000).toISOString().replace('.000Z', '+00:00');
 
 const ROSTER = [{ slug: 'probe', name: 'Probe', provider: 'none-such' }];
-const PROBE_ROW = { slug: 'probe', name: 'Probe', sampled_at: null, windows: [], condition: null, miss_reason: null, missed_at: null };
+const PROBE_ROW = { slug: 'probe', name: 'Probe', sampled_at: null, windows: [], condition: null, miss_reason: null, missed_at: null, fingerprint: null };
 
 test.describe('on a fresh tenant', () => {
   test('test_claim_and_completion_advance_the_chunk_over_the_wire', async ({ api, issue, mockRunner }) => {
@@ -273,7 +273,7 @@ test.describe('on a fresh tenant', () => {
     expect(invalid.body.response.rejected).toEqual([2]);
 
     expect((await api.get(`/api/runners/${runner.runnerId}`)).body.subscriptions).toEqual([
-      { slug: 'openai', name: 'OpenAI', sampled_at: sampledAt, windows: [], condition: null, miss_reason: null, missed_at: null },
+      { slug: 'openai', name: 'OpenAI', sampled_at: sampledAt, windows: [], condition: null, miss_reason: null, missed_at: null, fingerprint: null },
     ]);
   });
 
@@ -289,7 +289,7 @@ test.describe('on a fresh tenant', () => {
     expect(invalid.body.response.rejected).toEqual([2]);
 
     expect((await api.get(`/api/runners/${runner.runnerId}`)).body.subscriptions).toEqual([
-      { slug: 'openai', name: 'OpenAI', sampled_at: null, windows: [], condition: 'credential_lapsed', miss_reason: 'credential_lapsed', missed_at: missedAt },
+      { slug: 'openai', name: 'OpenAI', sampled_at: null, windows: [], condition: 'credential_lapsed', miss_reason: 'credential_lapsed', missed_at: missedAt, fingerprint: null },
     ]);
   });
 

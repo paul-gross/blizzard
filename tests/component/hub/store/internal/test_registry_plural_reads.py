@@ -136,7 +136,13 @@ def test_get_runners_matches_get_runner_for_reinstated_never_connected_and_stand
     assert hub.client.post("/api/runners/rn_back/retire", json={"by": "op"}).status_code == 200
     assert hub.client.post("/api/runners/rn_back/reinstate", json={"by": "op"}).status_code == 200
     registry.record_external_usage(
-        "rn_alone", slug="claude-max", name="Claude Max", sampled_at=now, windows_json="[]", at=now
+        "rn_alone",
+        slug="claude-max",
+        name="Claude Max",
+        sampled_at=now,
+        windows_json="[]",
+        fingerprint="a" * 64,
+        at=now,
     )
     registry.record_external_usage_miss(
         "rn_alone", slug="codex", name="Codex", missed_at=now - timedelta(minutes=1), reason="down", at=now

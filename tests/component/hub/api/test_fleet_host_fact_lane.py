@@ -60,6 +60,12 @@ def _sample(seq: int, slug: str = "anthropic", pct: float = 40.0) -> dict[str, A
     }
 
 
+def _fingerprinted(seq: int, fingerprint: object, slug: str = "anthropic") -> dict[str, Any]:
+    fact = _sample(seq, slug)
+    fact["payload"]["fingerprint"] = fingerprint
+    return fact
+
+
 def _miss(seq: int, slug: str = "anthropic") -> dict[str, Any]:
     return {
         "seq": seq,
@@ -97,6 +103,50 @@ def test_a_batch_is_applied_once_and_a_replay_is_reacknowledged(tmp_path: Path) 
     }
     assert (replay["high_water"], replay["applied"], replay["already_applied"]) == (2, [], [1, 2])
     assert "route_ended" not in first
+
+
+_FINGERPRINT = "0123456789abcdef" * 4
+
+
+def _stored_fingerprint(hub: HubHarness, host: dict[str, Any]) -> str | None:
+    (sample,) = hub.default_adapter(IReadHostRegistry).usage_of([host["host_id"]])[host["host_id"]].samples
+    return sample.fingerprint
+
+
+def _shown_fingerprints(hub: HubHarness, host: dict[str, Any]) -> list[str | None]:
+    reads = (hub.client.get(f"/api/hosts/{host['host_id']}").json(), hub.client.get("/api/hosts").json()["hosts"][0])
+    return [usage["fingerprint"] for read in reads for usage in read["subscription_usage"]]
+
+
+def test_a_host_sample_stores_its_fingerprint_rewrites_it_and_a_miss_leaves_it(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    host = _host(hub)
+    other = "f" * 64
+
+    _push(hub, host, _fingerprinted(1, _FINGERPRINT))
+    assert _stored_fingerprint(hub, host) == _FINGERPRINT
+    assert _shown_fingerprints(hub, host) == [_FINGERPRINT, _FINGERPRINT]
+
+    _push(hub, host, _fingerprinted(2, other), _miss(3))
+    assert _stored_fingerprint(hub, host) == other
+    assert _shown_fingerprints(hub, host) == [other, other]
+
+
+@pytest.mark.parametrize(
+    "fingerprint", [None, "not-hex", _FINGERPRINT.upper(), 7], ids=["absent", "word", "upper", "int"]
+)
+def test_a_host_sample_without_a_well_formed_fingerprint_lands_storing_null(
+    tmp_path: Path, fingerprint: object
+) -> None:
+    hub = build_hub(tmp_path)
+    host = _host(hub)
+    fact = _sample(1) if fingerprint is None else _fingerprinted(1, fingerprint)
+
+    ack = _push(hub, host, fact)
+
+    assert (ack["applied"], ack["rejected"], ack["high_water"]) == ([1], [], 1)
+    assert _stored_fingerprint(hub, host) is None
+    assert _shown_fingerprints(hub, host) == [None, None]
 
 
 # --- overlapping pushes of one host's facts -------------------------------------
