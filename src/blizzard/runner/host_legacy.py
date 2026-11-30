@@ -26,8 +26,11 @@ from blizzard.runner.composition import (
     app_trusted_proxies,
     borrowed_runner_binding,
     borrowed_runner_registry,
+    borrowed_runner_settings_authoring,
+    borrowed_runner_settings_reader,
     borrowed_runner_usage,
     borrowed_sign_in,
+    build_host_settings_application,
     federation_settings,
     host_sign_in,
     open_app_hub_client,
@@ -36,6 +39,7 @@ from blizzard.runner.composition import (
     open_runner_harness_sets,
     open_runner_identity_transport,
     open_spawner_executor,
+    runner_apply_target,
     runner_attachments,
     runner_child_stores,
     runner_events,
@@ -83,9 +87,16 @@ from blizzard.runner.hub.identity import ICurrentRunnerIdentity
 from blizzard.runner.hub.sealed_tokens import HubTokens, IWriteHubTokenRepository
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
-from blizzard.runner.loop_wiring import loop_context_factory, open_runner_stepper, runner_status_service
+from blizzard.runner.loop_wiring import (
+    RunnerStepper,
+    borrowed_runner_stepper,
+    loop_context_factory,
+    open_runner_stepper,
+    runner_status_service,
+)
 from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.process.child_processes import IChildProcesses
+from blizzard.runner.settings.authoring import HostSettingsApplication
 from blizzard.runner.store import host_resources
 from blizzard.runner.store.runner_bound import RunnerStoreBinding
 from blizzard.runner.stores import HostStores
@@ -196,10 +207,21 @@ def register_host_app(registry: Registry) -> None:
     register_app_edges(registry)
 
 
+def register_host_settings_application(registry: Registry, *, settings_in_force: bool) -> None:
+    """Declare the host settings document's apply and export over the host's records and served runners — ``None``
+    on a host that serves no settings."""
+    key = port(HostSettingsApplication)
+    if settings_in_force:
+        application = registry.factory(build_host_settings_application, lifetime=Lifetime.PROCESS)
+        registry.optional(key, application, lifetime=Lifetime.PROCESS)
+    else:
+        registry.optional(key, None, lifetime=Lifetime.PROCESS)
+
+
 def register_borrowed_app(registry: Registry) -> None:
     """The app edges over what an app built without a host root is handed: its config, runner registry, hub client,
     retry clock and sign-in inputs; and the runner lifetime it opens a child at for each runner it serves, lent that
-    runner's stores and binding, with the usage reads and binding a runner route takes over them."""
+    runner's collaborators, with what a runner route takes over them; the host settings apply is ``None``."""
     registry.context(port(RunnerConfig), lifetime=Lifetime.PROCESS)
     registry.context(port(BorrowedRunners), lifetime=Lifetime.PROCESS)
     registry.factory(borrowed_runner_registry, lifetime=Lifetime.PROCESS)
@@ -220,6 +242,10 @@ def register_borrowed_app(registry: Registry) -> None:
     registry.context(port(BorrowedRunner), lifetime=Lifetime.RUNNER)
     registry.factory(borrowed_runner_usage, lifetime=Lifetime.RUNNER)
     registry.factory(borrowed_runner_binding, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_settings_reader, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_settings_authoring, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_stepper, lifetime=Lifetime.RUNNER)
+    register_host_settings_application(registry, settings_in_force=False)
 
 
 def runner_store_binding(built: BuiltRunner) -> RunnerStoreBinding:
@@ -247,7 +273,8 @@ def register_runner_edges(registry: LegacyRegistry) -> None:
     registry.factory(runner_settings_reader, lifetime=Lifetime.RUNNER)
     registry.factory(runner_settings_seed, lifetime=Lifetime.RUNNER)
     registry.factory(loop_context_factory, lifetime=Lifetime.RUNNER)
-    registry.resource(open_runner_stepper, lifetime=Lifetime.RUNNER)
+    stepper = registry.resource(open_runner_stepper, lifetime=Lifetime.RUNNER)
+    registry.optional(port(RunnerStepper), stepper, lifetime=Lifetime.RUNNER)
     registry.leaf(runner_process, lifetime=Lifetime.RUNNER)
     register_runner_route_edges(registry)
 
@@ -267,6 +294,7 @@ def register_runner_route_edges(registry: Registry) -> None:
     registry.factory(runner_git_commit_declarations, lifetime=Lifetime.RUNNER)
     registry.factory(runner_trace_status, lifetime=Lifetime.RUNNER)
     registry.factory(runner_settings_authoring, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_apply_target, lifetime=Lifetime.RUNNER)
     registry.factory(runner_floor_clears, lifetime=Lifetime.RUNNER)
     registry.factory(runner_selftests, lifetime=Lifetime.RUNNER)
 

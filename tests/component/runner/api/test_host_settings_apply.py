@@ -27,7 +27,7 @@ from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from tests.support.composed_host import open_host
+from tests.support.composed_host import open_host, settings_application
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, TEST_WORKSPACE_ID, write_minimal_host
 from tests.support.runner_fakes import make_store
@@ -88,8 +88,9 @@ def test_apply_uses_the_live_host_store_instances(
     hosted: tuple[HostProcess, HostedApp, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     host, app, _ = hosted
-    assert host.host_settings_application is not None
-    unit = cast(HostSettingsApplyStore, host.host_settings_application._unit)  # pyright: ignore[reportPrivateUsage]  # composition identity
+    application = settings_application(host)
+    assert application is not None
+    unit = cast(HostSettingsApplyStore, application._unit)  # pyright: ignore[reportPrivateUsage]  # composition identity
     assert unit._store is host.infrastructure.resolver.get(RunnerStoreConnections)  # pyright: ignore[reportPrivateUsage]  # composition identity
     assert unit._settings is host.host_stores.settings  # pyright: ignore[reportPrivateUsage]  # composition identity
     assert unit._records[RecordKind.WORKSPACE] is host.host_stores.workspaces  # pyright: ignore[reportPrivateUsage]  # composition identity
@@ -120,8 +121,9 @@ def test_apply_uses_the_held_runner_settings_store(
     hosted: tuple[HostProcess, HostedApp, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     host, app, _ = hosted
-    assert host.host_settings_application is not None
-    unit = cast(HostSettingsApplyStore, host.host_settings_application._unit)  # pyright: ignore[reportPrivateUsage]  # composition identity
+    application = settings_application(host)
+    assert application is not None
+    unit = cast(HostSettingsApplyStore, application._unit)  # pyright: ignore[reportPrivateUsage]  # composition identity
     store = cast(RunnerSettingsStore, host.runners[0].stores.settings)
     assert unit._runners()[TEST_RUNNER_ID] is store  # pyright: ignore[reportPrivateUsage]  # composition identity
     assert unit._runners()[TEST_RUNNER_ID] is store  # pyright: ignore[reportPrivateUsage]  # identity on repeated reads

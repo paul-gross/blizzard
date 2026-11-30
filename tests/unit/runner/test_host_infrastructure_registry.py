@@ -45,6 +45,7 @@ from blizzard.runner.tracing.internal.host_infrastructure import (
 from blizzard.runner.tracing.receiving import TelemetryReceiver
 from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
 from blizzard.runner.wiring import HOST_SETTINGS_IN_FORCE_ABSENT, HostRuntimeOptions
+from tests.support.composed_host import settings_application
 from tests.support.container_guards import graph_builds
 from tests.support.host_files import host_config_of
 from tests.support.host_runner_graph import FakeResume, FakeWiring, built_runner
@@ -365,6 +366,6 @@ def test_the_standalone_graph_reads_settings_but_holds_none_in_force(tmp_path: P
             assert refused.value.label == label
         assert resolver.get(HostSettingsInForce | None) is None
         assert resolver.get(HostSettingsAuthoring | None) is None
-        assert host.host_settings_application is None
+        assert settings_application(host) is None
     finally:
         host.close()

@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, Request
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, Depends, Header, Query
 from fastapi.responses import JSONResponse
 from pydantic import TypeAdapter
 
@@ -23,9 +24,11 @@ from blizzard.runner.api.settings import (
     entry_view,
     settings_problem,
 )
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.api.wiring import not_wired
 from blizzard.runner.auth.session import RunnerSession
+from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.settings.apply import ApplyInvalid, ApplyRefusal, DocumentOutcome
+from blizzard.runner.settings.authoring import HostSettingsApplication, HostSettingsAuthoring
 from blizzard.runner.settings.policy import SettingRefusal
 from blizzard.runner.settings.ports import HostSettingsChange, SettingsSnapshot
 from blizzard.wire.runner_settings import (
@@ -49,8 +52,19 @@ router = APIRouter(
 )
 
 
-def _view(wiring: RunnerWiring) -> SettingsView:
-    held = wiring.host_settings()
+def _held(held: HostSettingsInForce | None) -> HostSettingsInForce:
+    if held is None:
+        raise not_wired("host settings")
+    return held
+
+
+def _application(application: HostSettingsApplication | None) -> HostSettingsApplication:
+    if application is None:
+        raise not_wired("host settings apply")
+    return application
+
+
+def _view(held: HostSettingsInForce) -> SettingsView:
     reader = held.reader
     snapshot: SettingsSnapshot
     provenance: Mapping[str, HostSettingsChange]
@@ -84,26 +98,28 @@ def _view(wiring: RunnerWiring) -> SettingsView:
 
 
 @router.get("", response_model=SettingsView)
-def get_host_settings(request: Request) -> SettingsView:
-    return _view(RunnerWiring.of(request))
+@inject_sync
+def get_host_settings(held: FromDishka[HostSettingsInForce | None]) -> SettingsView:
+    return _view(_held(held))
 
 
 @router.patch("", response_model=SettingsView, responses=WRITE_RESPONSES)
+@inject_sync
 def patch_host_settings(
-    request: Request,
     body: SettingsWrite,
     session: Annotated[RunnerSession, Depends(require_superuser)],
+    authoring: FromDishka[HostSettingsAuthoring | None],
+    held: FromDishka[HostSettingsInForce | None],
     if_match: Annotated[str | None, Header()] = None,
 ) -> SettingsView | JSONResponse:
-    wiring = RunnerWiring.of(request)
     try:
         revision = int(if_match) if if_match is not None else None
     except ValueError:
         revision = None
+    if authoring is None:
+        raise not_wired("host settings authoring")
     try:
-        wiring.host_settings_authoring().edit(
-            body.set, frozenset(body.unset), if_match=revision, door="api", actor=session.username
-        )
+        authoring.edit(body.set, frozenset(body.unset), if_match=revision, door="api", actor=session.username)
     except SettingRefusal as exc:
         return settings_problem(422, exc.code, str(exc), key=exc.key)
     except SettingsRevisionConflict as exc:
@@ -115,7 +131,7 @@ def patch_host_settings(
             str(exc),
             errors=[{"key": key, "message": message} for key, message in exc.errors.items()],
         )
-    return _view(wiring)
+    return _view(_held(held))
 
 
 #: Parses a stored ``record_kind``.
@@ -123,14 +139,15 @@ _CHANGE_KIND: TypeAdapter[HostChangeKind | Unrecognized] = TypeAdapter(Annotated
 
 
 @router.get("/changes", response_model=HostChangesPage)
+@inject_sync
 def host_settings_changes(
-    request: Request,
+    held: FromDishka[HostSettingsInForce | None],
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     before: Annotated[int | None, Query(ge=1)] = None,
     record_kind: str | None = None,
     record_key: str | None = None,
 ) -> HostChangesPage:
-    reader = RunnerWiring.of(request).host_settings().reader
+    reader = _held(held).reader
     changes = reader.changes(limit=limit + 1, before=before, record_kind=record_kind, record_key=record_key)
     page = changes[:limit]
     return HostChangesPage(
@@ -185,15 +202,16 @@ def _outcome(outcome: DocumentOutcome) -> HostSettingsOutcome:
 
 
 @router.post("/apply", response_model=HostSettingsApplyResponse, responses=APPLY_RESPONSES)
+@inject_sync
 def apply_host_settings(
-    request: Request,
     document: HostSettingsDocument,
     session: Annotated[RunnerSession, Depends(require_superuser)],
+    application: FromDishka[HostSettingsApplication | None],
     dry_run: bool = False,
 ) -> HostSettingsApplyResponse | JSONResponse:
     """Apply a host settings document whole: every entry it states is reconciled in one transaction, and a record it
     omits is left as it stands. ``dry_run`` makes and rolls back the same writes."""
-    application = RunnerWiring.of(request).host_settings_application()
+    application = _application(application)
     try:
         apply_id, plan = application.apply(document, actor=session.username, dry_run=dry_run)
     except ApplyRefusal as exc:
@@ -213,6 +231,7 @@ def apply_host_settings(
 
 
 @router.get("/export", response_model=HostSettingsDocument)
-def export_host_settings(request: Request) -> HostSettingsDocument:
+@inject_sync
+def export_host_settings(application: FromDishka[HostSettingsApplication | None]) -> HostSettingsDocument:
     """The host settings document stating every entry not at its default; applied back, it moves nothing."""
-    return RunnerWiring.of(request).host_settings_application().export()
+    return _application(application).export()

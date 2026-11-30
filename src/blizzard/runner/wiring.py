@@ -19,6 +19,7 @@ from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_keys import host_token_keys
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.host_records.service import HostRecordServices
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
     build_host_record_services,
@@ -48,6 +49,8 @@ from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
 
 #: What answers a resolution of the host record in force on a host that runs no host tick and serves no settings.
 HOST_SETTINGS_IN_FORCE_ABSENT = "host settings in force"
+#: What answers a resolution of the record services on an app built without the host's store.
+HOST_RECORDS_ABSENT = "host records"
 #: What answers a resolution of the records reconcile on a host keeping no records.
 HOST_RECORDS_RECONCILE_ABSENT = "host records reconcile"
 
@@ -129,6 +132,12 @@ def register_settings_in_force_absent(registry: Registry) -> None:
     registry.optional(port(HostSettingsInForce), None, lifetime=Lifetime.PROCESS)
     registry.absent(port(HostRecordsReconcile), lifetime=Lifetime.PROCESS, label=HOST_RECORDS_RECONCILE_ABSENT)
     registry.optional(port(HostRecordsReconcile), None, lifetime=Lifetime.PROCESS)
+
+
+def register_host_settings_absent(registry: Registry) -> None:
+    """Declare the host-free graph's host settings: the record services absent, the record in force ``None``."""
+    registry.absent(port(HostRecordServices), lifetime=Lifetime.PROCESS, label=HOST_RECORDS_ABSENT)
+    registry.optional(port(HostSettingsInForce), None, lifetime=Lifetime.PROCESS)
 
 
 def hosted_runner_settings_stores(adapters: RunnerSettingsAdapters) -> RunnerSettingsStoreFactory:

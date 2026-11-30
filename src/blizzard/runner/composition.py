@@ -380,8 +380,6 @@ class HostProcess:
     #: The tool profile every host tool child launches under — the workspaces' ``git`` and ``winter``, credential
     #: renewal, the selftest's scratch ``git`` — set by the host tick from its snapshot.
     tool_profile: ToolProfileHolder = field(default_factory=lambda: ToolProfileHolder(ChildEnv(())))
-    #: The host settings document's apply and export; ``None`` on a host that serves no settings.
-    host_settings_application: HostSettingsApplication | None = None
     #: Whether the host tick's registration step recorded a runner retired, so the same pass drains it.
     retirements: RetirementNotices = field(default_factory=RetirementNotices)
     infrastructure_transferred: bool = field(default=False, repr=False)
@@ -777,7 +775,6 @@ def build_host_process(
         resolver = graph.infrastructure.resolver
         reader = resolver.get(HostSettingsReader)
         in_force = resolver.get(HostSettingsInForce)
-        graph.host_settings_application = build_host_settings_application(graph, reader, resolver.get(IWakeDrivers))
         records = resolver.get(HostRecordsReconcile | None)
         if graph.readiness.evaluate().ready:
             effective = in_force.take()
@@ -2219,34 +2216,49 @@ def runner_process(
     )
 
 
-def build_host_settings_application(
-    host: HostProcess, reader: HostSettingsReader, drivers: IWakeDrivers
-) -> HostSettingsApplication:
-    """The host settings document's apply and export over ``host``'s store: its host-scoped records, and the record
-    of each runner it holds when the apply runs, each over that runner's own connections. Judged through ``reader``
-    and each runner's file entry."""
-    connections = host.infrastructure.resolver.get(RunnerStoreConnections)
+@dataclass(frozen=True)
+class RunnerApplyTarget:
+    """One runner's settings record as a host settings document reaches it: its reader and its store."""
 
-    def readers() -> dict[str, tuple[RunnerProcess, RunnerSettingsReader]]:
-        return {
-            runner.runner_id: (runner, runner.settings_reader)
-            for runner in host.runners
-            if runner.settings_reader is not None
-        }
+    reader: RunnerSettingsReader
+    store: RunnerSettingsStore
+
+
+def runner_apply_target(reader: RunnerSettingsReader | None, store: RunnerSettingsStore) -> RunnerApplyTarget | None:
+    """``None`` for a runner with no settings reader, which no document reaches."""
+    return RunnerApplyTarget(reader, store) if reader is not None else None
+
+
+def build_host_settings_application(
+    connections: RunnerStoreConnections,
+    settings: HostSettingsStore,
+    workspaces: HostWorkspaceStore,
+    subscriptions: HostSubscriptionStore,
+    served: ServedRunners,
+    reader: HostSettingsReader,
+    clock: IClock,
+    drivers: IWakeDrivers,
+) -> HostSettingsApplication:
+    """The host settings document's apply and export: the host's record and host-scoped records, and the record of
+    each runner served when the apply runs, each over that runner's own connections. Judged through ``reader`` and
+    each runner's file entry."""
+
+    def targets() -> dict[str, RunnerApplyTarget]:
+        # The optional role is a type form, which ``each``'s ``type[T]`` does not admit.
+        role = cast("type[RunnerApplyTarget | None]", RunnerApplyTarget | None)
+        return {runner_id: target for runner_id, target in served.each(role) if target is not None}
 
     def entries() -> dict[str, RunnerEntry]:
-        return {runner_id: reader.entry for runner_id, (_, reader) in readers().items()}
+        return {runner_id: target.reader.entry for runner_id, target in targets().items()}
 
     unit = HostSettingsApplyStore(
         connections,
-        settings=cast(HostSettingsStore, host.host_stores.settings),
-        workspaces=cast(HostWorkspaceStore, host.host_stores.workspaces),
-        subscriptions=cast(HostSubscriptionStore, host.host_stores.subscriptions),
-        runners=lambda: {
-            runner_id: cast(RunnerSettingsStore, runner.stores.settings) for runner_id, (runner, _) in readers().items()
-        },
+        settings=settings,
+        workspaces=workspaces,
+        subscriptions=subscriptions,
+        runners=lambda: {runner_id: target.store for runner_id, target in targets().items()},
     )
-    return HostSettingsApplication(unit, HostApplyJudge(reader, entries), HOST_REGISTRY, host.clock, drivers=drivers)
+    return HostSettingsApplication(unit, HostApplyJudge(reader, entries), HOST_REGISTRY, clock, drivers=drivers)
 
 
 def build_settings_stores(
@@ -3071,6 +3083,14 @@ def borrowed_runner_usage(borrowed: BorrowedRunner) -> IReadUsageRepository:
 
 def borrowed_runner_binding(borrowed: BorrowedRunner) -> IRunnerBinding | None:
     return borrowed.binding
+
+
+def borrowed_runner_settings_reader(borrowed: BorrowedRunner) -> RunnerSettingsReader | None:
+    return borrowed.settings_reader
+
+
+def borrowed_runner_settings_authoring(borrowed: BorrowedRunner) -> RunnerSettingsAuthoring | None:
+    return borrowed.settings_authoring
 
 
 def federation_settings(config: RunnerConfig, sign_in: ISignInClient | None) -> FederationSettings | None:

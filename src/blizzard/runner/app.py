@@ -179,7 +179,8 @@ from blizzard.runner.process.internal.subprocess_child_processes import Subproce
 from blizzard.runner.public_origins import HubOrigin
 from blizzard.runner.route_paths import RUNNER_ROUTE_PREFIX, RUNNERS_SEGMENT, is_api_path
 from blizzard.runner.selftest.service import SelfTestService
-from blizzard.runner.settings.authoring import HostSettingsApplication, HostSettingsAuthoring, RunnerSettingsAuthoring
+from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
+from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.status.invariants import HostInvariantCheck
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.stores import HostReadStores, HostStores, IRunnerBinding, RunnerReadStores, RunnerStores
@@ -329,6 +330,8 @@ def runner_seams(
     binding: IRunnerBinding | None = None,
     identity: ICurrentRunnerIdentity | None = None,
     stepper: RunnerStepper | None = None,
+    settings_reader: RunnerSettingsReader | None = None,
+    settings_authoring: RunnerSettingsAuthoring | None = None,
     tracing: TracingSettings | None = None,
     tool_profile: IToolProfile | None = None,
 ) -> ServedRunner:
@@ -345,6 +348,9 @@ def runner_seams(
     seams.config = config
     seams.identity = identity
     seams.stepper = stepper
+    # Lent to the runner's child on an app built without a host root; the settings routes resolve them there.
+    seams.settings_reader = settings_reader
+    seams.settings_authoring = settings_authoring
     seams.identity_verdict = identity_verdict
     seams.identity_check = identity_check
     seams.token_identity = token_identity
@@ -442,11 +448,10 @@ def create_app(
     hub_token: ICurrentHubToken | None = None,
     binding: IRunnerBinding | None = None,
     stepper: RunnerStepper | None = None,
+    settings_reader: RunnerSettingsReader | None = None,
+    settings_authoring: RunnerSettingsAuthoring | None = None,
     host_stepper: HostPassStepper | None = None,
     host_invariants: HostInvariantCheck | None = None,
-    host_settings: HostSettingsInForce | None = None,
-    host_settings_authoring: HostSettingsAuthoring | None = None,
-    host_settings_application: HostSettingsApplication | None = None,
     host_resolver: Resolver | None = None,
     flags: Flags,
 ) -> FastAPI:
@@ -501,6 +506,8 @@ def create_app(
                 binding=binding,
                 identity=identity,
                 stepper=stepper,
+                settings_reader=settings_reader,
+                settings_authoring=settings_authoring,
             ),
         )
     served_workspaces: Callable[[], tuple[ServedWorkspace, ...]]
@@ -529,10 +536,6 @@ def create_app(
     app.state.host_stepper = host_stepper
     # The runner half of the invariant checker; absent, `GET /api/host/invariants` answers 503.
     app.state.host_invariants = host_invariants
-    # The host's own settings record and its one write path; absent, `/api/host/settings` answers 503.
-    app.state.host_settings = host_settings
-    app.state.host_settings_authoring = host_settings_authoring
-    app.state.host_settings_application = host_settings_application
     app.state.flags = flags
     app.state.workspaces = served_workspaces
     app.state.subscriptions = (
@@ -684,7 +687,11 @@ def _open_host_free_runner(host_free: OwnedChild, registry: HostRunnerRegistry, 
                 supply(
                     port(BorrowedRunner),
                     BorrowedRunner(
-                        getattr(served.seams, "runner_read_stores", None), getattr(served.seams, "binding", None)
+                        stores=getattr(served.seams, "runner_read_stores", None),
+                        binding=getattr(served.seams, "binding", None),
+                        settings_reader=getattr(served.seams, "settings_reader", None),
+                        settings_authoring=getattr(served.seams, "settings_authoring", None),
+                        stepper=getattr(served.seams, "stepper", None),
                     ),
                 ),
             )
@@ -971,9 +978,6 @@ def _wire_hosted_app(
         process=host.process,
         host_stepper=host_stepper,
         host_invariants=host.invariants,
-        host_settings=settings_in_force,
-        host_settings_authoring=resolver.get(HostSettingsAuthoring | None),
-        host_settings_application=host.host_settings_application,
         host_resolver=root.owner.resolver,
         flags=host.flags,
     )
@@ -1085,10 +1089,6 @@ def _wire_runner(config: RunnerConfig, host: HostProcess, graph: RunnerProcess, 
         identity=graph.identity,
         stepper=stepper,
     )
-    served.seams.settings_reader = graph.settings_reader
-    settings_authoring = resolver.get(RunnerSettingsAuthoring | None)
-    if settings_authoring is not None:
-        served.seams.settings_authoring = settings_authoring
     served = replace(served, child=child, built=resolver.get(BuiltRunner))
     return _WiredRunner(served, stepper, graph.health, (archived_transcript_client, hub_proxy_client))
 

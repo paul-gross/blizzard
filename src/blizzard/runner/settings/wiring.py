@@ -29,6 +29,11 @@ def register_authoring_absent(registry: Registry) -> None:
     registry.optional(port(HostSettingsAuthoring), None, lifetime=Lifetime.PROCESS)
 
 
+def register_authoring_none(registry: Registry) -> None:
+    """Declare the host record's write path ``None``, for the host-free graph, whose route refuses it by name."""
+    registry.optional(port(HostSettingsAuthoring), None, lifetime=Lifetime.PROCESS)
+
+
 def register_host_store_ports(
     registry: Registry,
     settings: Ref[IWriteHostSettings],

@@ -33,8 +33,16 @@ from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.hosting.ports import IHostRunnerHub
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.sealed_tokens import HubTokens
+from blizzard.runner.settings.authoring import HostSettingsApplication
 from blizzard.runner.stores import HostStores
 from tests.support.host_runner_graph import FakeResume, FakeWiring
+
+
+def settings_application(host: composition.HostProcess) -> HostSettingsApplication | None:
+    """``host``'s settings apply and export, ``None`` on a host that serves no settings. It covers the runners an app
+    over ``host`` serves."""
+    role = cast("type[HostSettingsApplication | None]", HostSettingsApplication | None)
+    return host.infrastructure.resolver.get(role)
 
 
 def build_host_process(

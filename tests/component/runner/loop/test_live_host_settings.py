@@ -36,7 +36,12 @@ from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.wake import WakeSignal, WakeSignals
 from blizzard.runner.settings.authoring import HostSettingsAuthoring
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from tests.support.composed_host import build_host_process, open_host, running_host_service
+from tests.support.composed_host import (
+    build_host_process,
+    open_host,
+    running_host_service,
+    settings_application,
+)
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.loop_roots import runner_threads, stepper_of
@@ -87,7 +92,7 @@ def test_an_apply_committed_while_a_pass_takes_its_snapshot_is_not_seen_in_part(
     host = opened.host
     hosted = build_hosted_app(host.runners[0].config, opened)
     reader = host.infrastructure.resolver.get(HostSettingsReader)
-    application = host.host_settings_application
+    application = settings_application(host)
     assert application is not None
     (tmp_path / "ws-new").mkdir()
     document = {
@@ -371,16 +376,15 @@ def test_one_reader_and_one_wake_registry_serve_the_daemon_graph(
         wakes = resolver.get(WakeSignals)
         in_force = resolver.get(HostSettingsInForce)
         authoring = resolver.get(HostSettingsAuthoring)
-        application = host.host_settings_application
+        application = settings_application(host)
         runner_reader = host.runners[0].settings_reader
         records = resolver.get(HostRecordsReconcile)
         assert application is not None and runner_reader is not None and records is not None
         running = running_host_service(reader.host, host, cast(IHostRunnerHub, object()))
 
         assert in_force.reader is reader
-        assert hosted.app.state.host_settings is in_force
-        assert hosted.app.state.host_settings_authoring is authoring
-        assert hosted.app.state.host_settings_application is application
+        assert resolver.get(cast("type[HostSettingsInForce | None]", HostSettingsInForce | None)) is in_force
+        assert resolver.get(cast("type[HostSettingsAuthoring | None]", HostSettingsAuthoring | None)) is authoring
         assert runner_reader.host_settings is reader
         assert cast(Any, records)._reader is reader
         judge: Any = application._judge  # pyright: ignore[reportPrivateUsage]  # composition identity
@@ -434,8 +438,9 @@ def test_a_committed_interval_write_wakes_every_driver(
                 actor="test",
             )
         else:
-            assert host.host_settings_application is not None
-            host.host_settings_application.apply({"tick_seconds": 2}, actor="test", dry_run=False)
+            application = settings_application(host)
+            assert application is not None
+            application.apply({"tick_seconds": 2}, actor="test", dry_run=False)
         assert all(signal.event.is_set() for signal in signals)
     finally:
         hosted.close()

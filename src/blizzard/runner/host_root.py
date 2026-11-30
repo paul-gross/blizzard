@@ -179,6 +179,7 @@ def register_host_infrastructure(
     runner_wiring.register_hosted_runners(registry)
     host_legacy.register_hosted_runners(registry, store_hosts=store_hosts, registered=registered)
     host_legacy.register_host_app(registry)
+    host_legacy.register_host_settings_application(registry, settings_in_force=settings_in_force)
     return stores
 
 
@@ -690,6 +691,8 @@ def open_host_free(
     host_legacy.register_borrowed_app(registry)
     auth.register_borrowed_jti_cache(registry)
     throttle.register_absent(registry)
+    settings.register_authoring_none(registry)
+    runner_wiring.register_host_settings_absent(registry)
     values = ScopeValues(
         (
             supply(port(RunnerConfig), config),

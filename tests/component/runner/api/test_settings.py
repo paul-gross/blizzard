@@ -26,7 +26,7 @@ from tests.support.composed_host import build_host_process
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, UnresolvableSettings, write_minimal_host
 from tests.support.loop_roots import stepper_of
-from tests.support.runner_client import runner_client, runner_seams
+from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import make_store, make_stores
 from tests.support.runner_mint import new_mint
 
@@ -58,10 +58,7 @@ def test_first_registration_seeds_settings_for_http_without_another_tick(
     graph = build_host_process(host, ready)
     runner = graph.runners[0]
     stepper = stepper_of(runner)
-    app = create_runner_app(runner.config)
-    seams = runner_seams(app)
-    seams.settings_reader = runner.settings_reader
-    seams.stepper = stepper
+    app = create_runner_app(runner.config, settings_reader=runner.settings_reader, stepper=stepper)
     hub = FakeHub(default_runner_id=TEST_RUNNER_ID)
 
     def register(ctx: loop_wiring.LoopContext) -> None:
@@ -116,17 +113,16 @@ def test_reading_an_identified_unseeded_record_writes_nothing_and_an_edit_needs_
     store = RunnerSettingsStore(base.connections, SystemClock())
     reader = RunnerSettingsReader(host, host.runners[0], store)
     assert host.runners[0].own is not None
-    app = create_runner_app(
-        host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value)
-    )
-    seams = runner_seams(app)
-    seams.settings_reader = reader
-    seams.settings_authoring = RunnerSettingsAuthoring(reader, store, HOST_REGISTRY)
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
     stepper = stepper_of(graph.runners[0])
-    seams.stepper = stepper
+    app = create_runner_app(
+        host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
+        settings_reader=reader,
+        settings_authoring=RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
+        stepper=stepper,
+    )
     # Identified since the start, so the start seeded nothing and the record is unwritten.
     RunnerIdentityStore(base.connections).record_runner_identity(
         RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, datetime.now(UTC))
@@ -173,17 +169,16 @@ def test_settings_writes_are_revision_conditioned_and_history_is_paged(
     assert host.runners[0].authored is not None
     assert host.runners[0].own is not None
     store.seed(host.runners[0].authored, (*reader.keys, *reader.aliases), validate=reader.validate)
-    app = create_runner_app(
-        host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value)
-    )
-    seams = runner_seams(app)
-    seams.settings_reader = reader
-    seams.settings_authoring = RunnerSettingsAuthoring(reader, store, HOST_REGISTRY)
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
     stepper = stepper_of(graph.runners[0])
-    seams.stepper = stepper
+    app = create_runner_app(
+        host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
+        settings_reader=reader,
+        settings_authoring=RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
+        stepper=stepper,
+    )
 
     def no_tick(ctx: loop_wiring.LoopContext) -> None:
         pass
@@ -367,18 +362,17 @@ def test_settings_human_roles_and_worker_credential(
             token_hash=TokenHash("worker-token").hex,
         )
     )
-    app = create_runner_app(
-        host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
-        runner_stores=make_stores(base),
-    )
-    seams = runner_seams(app)
-    seams.settings_reader = reader
-    seams.settings_authoring = RunnerSettingsAuthoring(reader, store, HOST_REGISTRY)
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
     stepper = stepper_of(graph.runners[0])
-    seams.stepper = stepper
+    app = create_runner_app(
+        host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
+        runner_stores=make_stores(base),
+        settings_reader=reader,
+        settings_authoring=RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
+        stepper=stepper,
+    )
     app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: gated)
     names = CookieNames(TEST_RUNNER_ID)
     app.state.federation = SimpleNamespace(cookie_names=lambda: names)
@@ -412,11 +406,11 @@ def test_settings_human_roles_and_worker_credential(
             if role is Role.CONTRIBUTOR:
                 assert response.json()["code"] == "superuser_required"
 
-    # A socket peer retains implicit operator authority even with federation enabled.
-    with runner_client(app, client=None) as client:
-        revision = client.get("/api/settings").json()["revision"]
-        response = client.patch("/api/settings", headers={"If-Match": str(revision)}, json={"set": {"agents": 3}})
-        assert response.status_code == 200, response.text
+        # A socket peer retains implicit operator authority even with federation enabled.
+        with runner_client(app, client=None) as client:
+            revision = client.get("/api/settings").json()["revision"]
+            response = client.patch("/api/settings", headers={"If-Match": str(revision)}, json={"set": {"agents": 3}})
+            assert response.status_code == 200, response.text
 
     stepper.close()
     graph.close()
@@ -446,16 +440,16 @@ def test_legacy_entry_projects_provenance_and_can_be_unset(
     assert host.runners[0].authored is not None
     assert host.runners[0].own is not None
     store.seed(host.runners[0].authored, (*reader.keys, *reader.aliases), validate=reader.validate)
-    app = create_runner_app(
-        host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value)
-    )
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
     stepper = stepper_of(graph.runners[0])
-    runner_seams(app).settings_reader = reader
-    runner_seams(app).settings_authoring = RunnerSettingsAuthoring(reader, store, HOST_REGISTRY)
-    runner_seams(app).stepper = stepper
+    app = create_runner_app(
+        host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
+        settings_reader=reader,
+        settings_authoring=RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
+        stepper=stepper,
+    )
     with runner_client(app) as client:
         view = client.get("/api/settings").json()
         row = next(row for row in view["settings"] if row["key"] == key)
