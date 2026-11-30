@@ -22,7 +22,7 @@ from blizzard.foundation.clock import IClock, IMonotonicClock
 from blizzard.foundation.flags import FlagRegistry
 from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing
-from blizzard.foundation.registry.interface import Lifetime, Registry, port
+from blizzard.foundation.registry.interface import Lifetime, Registry, ServiceAbsent, port
 from blizzard.foundation.registry.internal.recording import Kind
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES
 from blizzard.foundation.registry.legacy import LegacyRegistry
@@ -35,9 +35,11 @@ from blizzard.runner.api.app_roles import (
     ArchivedTranscriptClient,
     HubProxyClient,
     HubRetryClock,
+    ServedRunnerConfig,
     SessionSecret,
 )
 from blizzard.runner.api.federation import FederationSettings
+from blizzard.runner.api.hub_proxy import HubProxies
 from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.app import create_app_for_export
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
@@ -64,8 +66,11 @@ from blizzard.runner.hosting.ports import IWriteHostedRunnerRepository
 from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.service import HostedRunnerService
+from blizzard.runner.hub.client import ITokenIdentityReader
+from blizzard.runner.hub.held_token import ICurrentHubToken
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.host_registration import HostRegistrationHolder
+from blizzard.runner.hub.identity import IIdentityOnContact
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.asks import AskService
@@ -205,6 +210,22 @@ _RUNNER_LIFETIME: dict[object, Kind] = {
     LeaseLivenessService: Kind.SERVICE,
     LeaseSessionService: Kind.SERVICE,
     SelfTestService: Kind.FACTORY,
+}
+
+
+#: The runner-lifetime services the served app's host root registers beside its app edges, by the kind of their
+#: registration — over the host root alone, since the borrowed host's graph holds no app edge.
+_RUNNER_APP_EDGES: dict[object, Kind] = {
+    ServedRunnerConfig: Kind.FACTORY,
+    ServedRunnerConfig | None: Kind.OPTIONAL,
+    HubProxyClient | None: Kind.FACTORY,
+    IIdentityOnContact: Kind.FACTORY,
+    IIdentityOnContact | None: Kind.OPTIONAL,
+    ITokenIdentityReader: Kind.FACTORY,
+    ITokenIdentityReader | None: Kind.OPTIONAL,
+    ICurrentHubToken: Kind.FACTORY,
+    ICurrentHubToken | None: Kind.OPTIONAL,
+    HubProxies: Kind.FACTORY,
 }
 
 
@@ -367,6 +388,15 @@ def test_production_host_graph_inventory_and_validation(
     assert _runner_lifetime_inventory(registry) == {
         key: [(kind, Lifetime.RUNNER)] for key, kind in _RUNNER_LIFETIME.items()
     }
+    assert {
+        key: [(entry.kind, entry.lifetime) for entry in registry.entries if entry.key == key]
+        for key in _RUNNER_APP_EDGES
+    } == {key: [(kind, Lifetime.RUNNER)] for key, kind in _RUNNER_APP_EDGES.items()}
+
+
+def test_the_borrowed_hosts_graph_holds_no_runner_app_edge() -> None:
+    registry = _host()
+    assert [entry.key for entry in registry.entries if entry.key in _RUNNER_APP_EDGES] == []
 
 
 def test_the_host_graph_gate_fails_a_planted_unresolvable_dependency() -> None:
@@ -519,6 +549,14 @@ def test_the_host_free_graph_resolves_or_refuses_as_absent_every_routes_dependen
 def test_the_host_free_graph_holds_every_app_service(_host_free: _Served) -> None:
     for key in _APP_SERVICES:
         _host_free.process.resolver.get(key)
+
+
+def test_a_store_less_host_free_runner_holds_its_hub_channels_and_refuses_its_own_config(_host_free: _Served) -> None:
+    assert isinstance(_host_free.runner.resolver.get(HubProxies), HubProxies)
+    assert _host_free.runner.resolver.get(cast("type[Any]", ServedRunnerConfig | None)) is None
+    with pytest.raises(ServiceAbsent) as refused:
+        _host_free.runner.resolver.get(ServedRunnerConfig)
+    assert refused.value.label == "runner store"
 
 
 def test_the_host_free_gate_fails_an_area_that_declares_nothing_absent(

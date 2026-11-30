@@ -60,6 +60,7 @@ from blizzard.runner.api.app_roles import (
     BorrowedRunners,
     HubProxyClient,
     HubRetryClock,
+    ServedRunnerConfig,
     SessionSecret,
 )
 from blizzard.runner.api.federation import (
@@ -68,6 +69,7 @@ from blizzard.runner.api.federation import (
     ISignInClient,
     RunnerSignInClient,
 )
+from blizzard.runner.api.hub_proxy import HubProxies
 from blizzard.runner.api.wiring import RUNNER_STORE, HostRunnerRegistry, RunnerRegistry, ServedRunners
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.internal.http_hub_auth_mode import HttpHubAuthMode
@@ -165,9 +167,9 @@ from blizzard.runner.hosting.reconcile import RunnerStartFailure, RunnerStartFai
 from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.roster import HostRoster, beside_the_file_of
 from blizzard.runner.hosting.service import HostedRunnerService
-from blizzard.runner.hub.client import IHostHubClient
+from blizzard.runner.hub.client import IHostHubClient, ITokenIdentityReader
 from blizzard.runner.hub.flags import FlagsHolder
-from blizzard.runner.hub.held_token import HubTokenHolder, IHubTokenSource
+from blizzard.runner.hub.held_token import HubTokenHolder, ICurrentHubToken, IHubTokenSource
 from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder, ICurrentHostIdentity
 from blizzard.runner.hub.host_registration import (
     HostRegistration,
@@ -179,6 +181,7 @@ from blizzard.runner.hub.identity import (
     HubRunnerBinding,
     ICurrentRunnerIdentity,
     IdentityVerdictHolder,
+    IIdentityOnContact,
     IRunnerIdentityStore,
     RunnerIdentity,
     RunnerIdentityHolder,
@@ -202,6 +205,7 @@ from blizzard.runner.hub.sealed_tokens import (
 from blizzard.runner.hub.served_projects import ServedProjectsAnswer
 from blizzard.runner.hub.verified import VerifiedHubClient
 from blizzard.runner.leases.activity import LocalLeaseService
+from blizzard.runner.lifecycle.identity_check import ProxyIdentityCheck
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
 from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
@@ -3136,6 +3140,74 @@ def app_session_secret(config: RunnerConfig) -> SessionSecret:
 def served_runner_config(built: BuiltRunner) -> RunnerConfig:
     """``built``'s configuration under the id its stores are bound to."""
     return replace(built.config, runner_id=built.id)
+
+
+def runner_own_config(built: BuiltRunner) -> ServedRunnerConfig:
+    return ServedRunnerConfig(served_runner_config(built))
+
+
+def proxy_identity_check(built: BuiltRunner, verdict: IdentityVerdictHolder, clock: IClock) -> IIdentityOnContact:
+    """The identity check a runner's hub forward runs: a first contact with the hub, it asks which runner its token
+    names."""
+    return ProxyIdentityCheck(built.id, verdict, clock)
+
+
+def proxy_token_identity(client: HubProxyClient) -> ITokenIdentityReader:
+    return HttpHubClient(client.client)
+
+
+def runner_current_hub_token(token: HubTokenHolder) -> ICurrentHubToken:
+    return token
+
+
+def served_hub_proxy_client(client: HubProxyClient) -> HubProxyClient | None:
+    return client
+
+
+def borrowed_runner_config(borrowed: BorrowedRunner) -> ServedRunnerConfig:
+    """The config a host-free runner child is lent; absent as the runner store without one."""
+    if borrowed.config is None:
+        raise ServiceAbsent(RUNNER_STORE)
+    return ServedRunnerConfig(borrowed.config)
+
+
+def borrowed_maybe_runner_config(borrowed: BorrowedRunner) -> ServedRunnerConfig | None:
+    return ServedRunnerConfig(borrowed.config) if borrowed.config is not None else None
+
+
+def borrowed_hub_proxy_client(borrowed: BorrowedRunner) -> HubProxyClient | None:
+    return HubProxyClient(borrowed.hub_proxy_client) if borrowed.hub_proxy_client is not None else None
+
+
+def borrowed_identity_check(borrowed: BorrowedRunner) -> IIdentityOnContact | None:
+    return borrowed.identity_check
+
+
+def borrowed_token_identity(borrowed: BorrowedRunner) -> ITokenIdentityReader | None:
+    return borrowed.token_identity
+
+
+def borrowed_hub_token(borrowed: BorrowedRunner) -> ICurrentHubToken | None:
+    return borrowed.hub_token
+
+
+def hub_proxies(
+    config: ServedRunnerConfig | None,
+    client: HubProxyClient | None,
+    clock: HubRetryClock,
+    token: ICurrentHubToken | None,
+    identity: IIdentityOnContact | None,
+    token_identity: ITokenIdentityReader | None,
+) -> HubProxies:
+    """A runner's forward channels to the hub; what it lacks refuses when a route names its channel, not here."""
+    return HubProxies(
+        config.config if config is not None else None,
+        client.client if client is not None else None,
+        clock.clock,
+        token,
+        identity,
+        token_identity,
+    )
 
 
 def _runner_hub_client(built: BuiltRunner, token: HubTokenHolder, tracing: IPlatformTracing) -> httpx2.Client:

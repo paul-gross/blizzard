@@ -14,8 +14,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from blizzard.runner.config import RunnerConfig
+from blizzard.runner.host_config import HaltedRunner
+from blizzard.runner.route_paths import runner_prefix
 from tests.support.config_inputs import create_runner_app
-from tests.support.runner_client import runner_client
+from tests.support.runner_client import runner_client, sole_runner_id
 from tests.support.runner_fakes import no_retry_clock
 
 _HUB_URL = "http://hub.local:8421"
@@ -180,3 +182,52 @@ def test_503_when_the_runner_is_not_wired_to_a_hub(tmp_path: Path) -> None:
     resp = runner_client(create_runner_app(config)).get(f"/api/chunks/{_CHUNK}")
 
     assert resp.status_code == 503
+
+
+_ROUTES = [
+    ("GET", f"/api/chunks/{_CHUNK}"),
+    ("POST", f"/api/chunks/{_CHUNK}/pause"),
+    ("POST", f"/api/chunks/{_CHUNK}/resume"),
+]
+
+
+@pytest.mark.parametrize(("method", "path"), _ROUTES)
+def test_each_route_503s_naming_the_unwired_hub_before_any_forward(tmp_path: Path, method: str, path: str) -> None:
+    attempted: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        attempted.append(str(request.url))
+        return httpx2.Response(200, json=_DETAIL)
+
+    config = RunnerConfig(root=tmp_path, db_url="sqlite://", hub_url="")
+    client = httpx2.Client(transport=httpx2.MockTransport(handler))
+    response = runner_client(create_runner_app(config, hub_proxy_client=client)).request(method, path)
+
+    assert (response.status_code, response.json()) == (
+        503,
+        {"detail": "runner not wired to a hub — start via `blizzard runner host`"},
+    )
+    assert attempted == []
+
+
+@pytest.mark.parametrize(("method", "path"), _ROUTES)
+def test_an_unknown_halted_or_drained_runner_answers_as_on_any_runner_route(
+    tmp_path: Path, method: str, path: str
+) -> None:
+    halted = HaltedRunner("broken", "rn_broken", ("failed to start at worker_shell: no shell",))
+    app = create_runner_app(
+        RunnerConfig(root=tmp_path, db_url="sqlite://", hub_url=_HUB_URL),
+        halted=(halted,),
+        hub_retry_clock=no_retry_clock(),
+    )
+    runner_id = sole_runner_id(app)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        unknown = client.request(method, "/runners/nope" + path)
+        stopped = client.request(method, "/runners/rn_broken" + path)
+        (child,) = app.state.host_free_runners
+        child.close()
+        drained = client.request(method, runner_prefix(runner_id) + path)
+
+    assert (unknown.status_code, unknown.json()) == (404, {"detail": "no runner nope on this host"})
+    assert (stopped.status_code, stopped.json()) == (503, {"detail": halted.describe()})
+    assert (drained.status_code, drained.json()) == (404, {"detail": f"no runner {runner_id} on this host"})

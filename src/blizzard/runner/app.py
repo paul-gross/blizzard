@@ -159,13 +159,11 @@ from blizzard.runner.hub.identity import (
     ICurrentRunnerIdentity,
     IIdentityOnContact,
 )
-from blizzard.runner.hub.internal.http_hub import HttpHubClient
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.asks import AskService, ask_service
 from blizzard.runner.leases.liveness import LeaseLivenessService
 from blizzard.runner.leases.session import LeaseSessionService
-from blizzard.runner.lifecycle.identity_check import ProxyIdentityCheck
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
 from blizzard.runner.lifecycle.takeover import TakeoverService
 from blizzard.runner.loop.step_passes import HostPassStepper
@@ -677,7 +675,7 @@ def create_app(
 
 
 def _open_host_free_runner(host_free: OwnedChild, registry: HostRunnerRegistry, served: ServedRunner) -> OwnedChild:
-    """``served``'s child beneath the host-free graph, lent its seams' stores and binding, and served in its place."""
+    """``served``'s child beneath the host-free graph, lent what its seams hold, and served in its place."""
     child = open_child(
         host_free,
         lifetime=Lifetime.RUNNER,
@@ -692,6 +690,11 @@ def _open_host_free_runner(host_free: OwnedChild, registry: HostRunnerRegistry, 
                         settings_reader=getattr(served.seams, "settings_reader", None),
                         settings_authoring=getattr(served.seams, "settings_authoring", None),
                         stepper=getattr(served.seams, "stepper", None),
+                        config=getattr(served.seams, "config", None),
+                        hub_proxy_client=getattr(served.seams, "hub_proxy_client", None),
+                        identity_check=getattr(served.seams, "identity_check", None),
+                        token_identity=getattr(served.seams, "token_identity", None),
+                        hub_token=getattr(served.seams, "hub_token", None),
                     ),
                 ),
             )
@@ -1063,10 +1066,9 @@ def _wire_runner(config: RunnerConfig, host: HostProcess, graph: RunnerProcess, 
         events=graph.events,
         binding=graph.connections,
         identity_verdict=graph.identity_verdict,
-        # The proxy's forward is a first contact with the hub: it asks which runner its token names.
-        identity_check=ProxyIdentityCheck(graph.runner_id, graph.identity_verdict, clock),
-        token_identity=HttpHubClient(hub_proxy_client),
-        hub_token=graph.hub_token,
+        identity_check=resolver.get(IIdentityOnContact),
+        token_identity=resolver.get(ITokenIdentityReader),
+        hub_token=resolver.get(ICurrentHubToken),
         harnesses=graph.harnesses,
         runner_stores=graph.stores,
         leases=resolver.get(LocalLeaseService),

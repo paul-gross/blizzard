@@ -12,6 +12,10 @@ import httpx2
 from blizzard.foundation.clock import IMonotonicClock
 from blizzard.foundation.roles import dto
 from blizzard.runner.api.wiring import HostRunnerRegistry
+from blizzard.runner.config import RunnerConfig
+from blizzard.runner.hub.client import ITokenIdentityReader
+from blizzard.runner.hub.held_token import ICurrentHubToken
+from blizzard.runner.hub.identity import IIdentityOnContact
 from blizzard.runner.stores import IRunnerBinding, RunnerReadStores
 
 if TYPE_CHECKING:
@@ -51,14 +55,29 @@ class BorrowedRunners:
 
 @dataclass(frozen=True)
 class BorrowedRunner:
-    """One served runner's stores, binding, settings services and stepper an app built without a host root lends
-    that runner's child; each ``None`` when its seams hold none."""
+    """What an app built without a host root lends one served runner's child from that runner's seams: its stores,
+    binding, settings services, stepper, own config, hub proxy client, and the identity check, token-identity reader
+    and hub token its hub forwards run under; each ``None`` when its seams hold none."""
 
     stores: RunnerReadStores | None
     binding: IRunnerBinding | None
     settings_reader: RunnerSettingsReader | None
     settings_authoring: RunnerSettingsAuthoring | None
     stepper: RunnerStepper | None
+    config: RunnerConfig | None
+    hub_proxy_client: httpx2.Client | None
+    identity_check: IIdentityOnContact | None
+    token_identity: ITokenIdentityReader | None
+    hub_token: ICurrentHubToken | None
+
+
+@dto
+@dataclass(frozen=True)
+class ServedRunnerConfig:
+    """A runner's own configuration, under the id its stores are bound to — keyed apart from the host's
+    ``RunnerConfig``, which a runner child never resolves for its per-runner data."""
+
+    config: RunnerConfig
 
 
 @dataclass(frozen=True)

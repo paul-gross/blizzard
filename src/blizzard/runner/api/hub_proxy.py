@@ -18,7 +18,7 @@ from blizzard.foundation.clock import IMonotonicClock
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.untyped import as_table
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.api.wiring import RunnerWiring, not_wired
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.hub.client import HubClientError, ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken
@@ -117,6 +117,36 @@ def _refusal(upstream: httpx2.Response) -> HTTPException:
     return HTTPException(status_code=upstream.status_code, detail=detail)
 
 
+def wiring_to_hub(config: RunnerConfig | None) -> RunnerConfig:
+    """``config`` when it names a hub, else the ``503`` a runner wired to none answers."""
+    if config is None or not config.hub_url:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="runner not wired to a hub — start via `blizzard runner host`",
+        )
+    return config
+
+
+@dataclass(frozen=True)
+class HubProxies:
+    """One runner's forward channels to the hub, each built by :meth:`named` where the forward happens; a
+    collaborator the runner lacks refuses there, the unwired hub first."""
+
+    config: RunnerConfig | None
+    proxy_client: httpx2.Client | None
+    clock: IMonotonicClock
+    token: ICurrentHubToken | None
+    identity: IIdentityOnContact | None
+    token_identity: ITokenIdentityReader | None
+
+    def named(self, what: str) -> HubProxy:
+        """The channel a route forwards through, named by ``what`` for its failure log."""
+        config = wiring_to_hub(self.config)
+        if self.proxy_client is None:
+            raise not_wired("hub proxy client")
+        return HubProxy(config, what, self.proxy_client, self.clock, self.token, self.identity, self.token_identity)
+
+
 @dataclass(frozen=True)
 class HubProxy:
     """One route's forward channel to the hub, named by ``what`` for its failure log."""
@@ -137,22 +167,16 @@ class HubProxy:
     def of(cls, request: Request, what: str) -> HubProxy:
         """This runner's channel to the hub, or ``503`` when it is wired to none — built where
         the forward happens, so a lease-scoped route authorizes before reaching here."""
-        config = RunnerWiring.of(request).maybe_config()
-        if config is None or not config.hub_url:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="runner not wired to a hub — start via `blizzard runner host`",
-            )
         wiring = RunnerWiring.of(request)
-        return cls(
+        config = wiring_to_hub(wiring.maybe_config())
+        return HubProxies(
             config,
-            what,
             wiring.hub_proxy_client(),
             wiring.hub_retry_clock(),
             wiring.maybe_hub_token(),
             wiring.maybe_identity_check(),
             wiring.maybe_token_identity(),
-        )
+        ).named(what)
 
     def get(
         self,
