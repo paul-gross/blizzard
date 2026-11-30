@@ -4,13 +4,14 @@ so every emit site enriches the frame the same way."""
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 
 from blizzard.foundation.hub_event_types import ChunkChangeCause
 from blizzard.foundation.roles import dto
 from blizzard.hub.api.chunk_frames import ChunkFrameLoader
+from blizzard.hub.api.request_graphs import RequestGraphs
 from blizzard.hub.delivery.flow_driver import ITurnRunner
 from blizzard.hub.domain.cadence.mint import MintedErrand
 from blizzard.hub.domain.chunk.model import Chunk, ChunkChange, ChunkFacts
@@ -40,13 +41,36 @@ class ChunkFrameState:
     def load(cls, frames: ChunkFrameLoader, chunk_id: str) -> ChunkFrameState:
         """The singular reads a single-chunk write verb's ``publish`` issues."""
         facts = ChunkFacts.or_default(frames.facts.load_facts(chunk_id))
-        chunk = frames.record.get(chunk_id)
-        graph = frames.graphs.get(chunk.graph_id) if chunk is not None else None
+        return cls._enriched(frames, chunk_id, facts, frames.record.get(chunk_id), frames.graphs.get)
+
+    @classmethod
+    def after_write(cls, frames: ChunkFrameLoader, chunk: Chunk, graphs: RequestGraphs) -> ChunkFrameState:
+        """:meth:`load` reusing the caller's ``chunk`` and ``graphs``. The record is re-read when the
+        post-write facts' newest migration pins another graph than ``chunk`` does, however early
+        ``chunk`` was read. A chunk with no facts left is a bare state."""
+        facts = frames.facts.load_facts(chunk.chunk_id)
+        if facts is None:
+            return cls(facts=ChunkFacts.or_default(None), chunk=None, graph=None, from_graph=None, route=None)
+        migration = facts.newest_migration()
+        repinned = migration is not None and migration.to_graph_id != chunk.graph_id
+        record = frames.record.get(chunk.chunk_id) if repinned else chunk
+        return cls._enriched(frames, chunk.chunk_id, facts, record, graphs.get)
+
+    @classmethod
+    def _enriched(
+        cls,
+        frames: ChunkFrameLoader,
+        chunk_id: str,
+        facts: ChunkFacts,
+        chunk: Chunk | None,
+        graph_of: Callable[[str], Graph | None],
+    ) -> ChunkFrameState:
+        graph = graph_of(chunk.graph_id) if chunk is not None else None
         if chunk is None or graph is None:
             return cls(facts=facts, chunk=chunk, graph=graph, from_graph=None, route=None)
 
         off_pin = facts.transition_graph_off_pin(graph.graph_id)
-        from_graph = frames.graphs.get(off_pin) if off_pin is not None else None
+        from_graph = graph_of(off_pin) if off_pin is not None else None
 
         route = frames.route.route_of(chunk_id)
         runner_name = frames.registry.names_for([route.runner_id]).get(route.runner_id) if route is not None else None
@@ -163,8 +187,8 @@ class ChunkChanged:
         key: str | None = None,
         reason: str | None = None,
     ) -> ChunkFacts:
-        """`publish`'s sibling for a caller already holding the post-write state — a batch
-        that loaded every touched chunk's state once through `load_frame_states`."""
+        """`publish`'s sibling for a caller already holding the post-write state — loaded through
+        `ChunkFrameState` or, for a batch, once for every touched chunk through `load_frame_states`."""
         facts = state.facts
         resolved_status = status if status is not None else facts.status().value
         project_id = state.chunk.project_id if state.chunk is not None else None

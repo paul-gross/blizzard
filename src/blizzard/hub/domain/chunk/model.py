@@ -1604,15 +1604,19 @@ class ChunkFacts:
         return max(unresolved, key=lambda d: d.submitted_at)
 
     def unclosed_decision(self) -> DecisionFact | None:
-        """The newest gate decision no fact has consumed yet, resolved or not, or ``None``.
+        """The newest gate decision no fact has consumed yet, resolved or not, or ``None``; ties break by id.
 
-        What a move that consumes the gate closes: a person's resolution ends the wait
-        (:meth:`open_decision`) but leaves the decision for the runner to act on until a
-        transition, migration, escalation or restart closes it."""
+        What a move that consumes the gate closes: a resolution ends only the wait (:meth:`open_decision`)."""
         unclosed = [d for d in self.decisions if not d.closed]
         if not unclosed:
             return None
-        return max(unclosed, key=lambda d: d.submitted_at)
+        return max(unclosed, key=lambda d: (d.submitted_at, d.decision_id))
+
+    def live_gate(self) -> DecisionFact | None:
+        """The gate awaiting a person — :meth:`unclosed_decision` while it carries no resolution —
+        or ``None``. A resolved newest decision answers ``None``, never an older unresolved one."""
+        decision = self.unclosed_decision()
+        return decision if decision is not None and not decision.resolved else None
 
     def visit_decisions(self, node_id: str) -> list[DecisionFact]:
         """The unclosed decisions of ``node_id``'s current visit — empty unless ``node_id`` is the

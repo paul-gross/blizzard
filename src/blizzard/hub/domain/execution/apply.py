@@ -224,19 +224,20 @@ class ApplyService:
         self,
         chunk: Chunk,
         graph: Graph,
+        facts: ChunkFacts | None,
         submission: Completion,
         *,
         route_token_mode: str = ROUTE_TOKEN_WARN,
         produces_mode: str = PRODUCES_WARN,
         targets: MigrationTargets | None = None,
     ) -> ApplyResult:
-        """Apply a completion. ``targets`` arrive pre-resolved — each ``None`` meaning "names no
-        enabled graph" — so this holds no graph repo of its own (``bzh:domain-takes-objects``).
+        """Apply a completion. ``targets`` arrive pre-resolved, each ``None`` naming no enabled graph
+        (``bzh:domain-takes-objects``). ``facts`` are the caller's pre-write read: every write decides
+        on its own re-read under the chunk's lock (``bzh:write-reestablishes-read``).
 
         Order is behavior."""
         targets = targets or MigrationTargets(cross_graph=None, intended=None, follow_latest=None)
         self._retired.refuse_if_retired(submission.runner_id, action="completion")
-        facts = self._facts.load_facts(chunk.chunk_id)
         if facts is None:
             return ApplyResult.failure(f"unknown chunk {chunk.chunk_id}")
 

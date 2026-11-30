@@ -21,6 +21,7 @@ from blizzard.auth_core import Permission
 from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkDeleteRefusal, ChunkStatus
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.instants import as_utc, iso_utc
+from blizzard.foundation.roles import collaborator
 from blizzard.hub.api import chunk_events, problems, problems_chunks
 from blizzard.hub.api.auth import reject_runner_principal
 from blizzard.hub.api.auth_session import require, tenant_bound
@@ -54,7 +55,6 @@ from blizzard.hub.domain.chunk.ingest import (
     ingest_work_refs,
 )
 from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, FleetSummary, WorkRef
-from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
 from blizzard.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository
 from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
@@ -139,22 +139,19 @@ Events = FromDishka[EventBroker]
 Views = FromDishka[ChunkViewAssembler]
 
 
+@collaborator
 @dataclass(frozen=True)
 class OpenDecision:
-    """A chunk's graph gate."""
+    """The announcement of a chunk's graph gate, from post-write state the caller already holds."""
 
-    decisions: IReadChunkDecisionsRepository
-    records: IReadChunkRecordRepository
     events: EventBroker
-    chunk_id: str
 
-    def publish(self) -> None:
-        """Emit ``decision-opened`` if the chunk now carries a live, unresolved gate."""
-        decision = self.decisions.decision_for_chunk(self.chunk_id)
-        if decision is not None and decision.is_open:
-            chunk = self.records.get(self.chunk_id)
+    def publish(self, chunk_id: str, facts: ChunkFacts, chunk: Chunk | None) -> None:
+        """Emit ``decision-opened`` if ``facts`` carry a live, unresolved gate."""
+        decision = facts.live_gate()
+        if decision is not None:
             self.events.publish_decision_opened(
-                self.chunk_id,
+                chunk_id,
                 decision.decision_id,
                 key=f"decisions:{decision.decision_id}",
                 project_id=chunk.project_id if chunk is not None else None,

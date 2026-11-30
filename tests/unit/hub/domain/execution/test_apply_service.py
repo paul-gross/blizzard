@@ -84,6 +84,7 @@ class _Ports:
     migration_transactions: list[object] = field(default_factory=list[object])
     transition_transactions: list[object] = field(default_factory=list[object])
     fact_transactions: list[object] = field(default_factory=list[object])
+    unlocked_fact_loads: int = 0
     route_transactions: list[object | None] = field(default_factory=list[object | None])
     refusal: FenceRefusal | None = None
     gate: GateDecision | None = None
@@ -91,7 +92,9 @@ class _Ports:
 
     # facts
     def load_facts(self, chunk_id: str, *, transaction: object = None) -> ChunkFacts | None:
-        if transaction is not None:
+        if transaction is None:
+            self.unlocked_fact_loads += 1
+        else:
             self.fact_transactions.append(transaction)
         return self.pre_lock if transaction is None else self.under_lock
 
@@ -222,7 +225,9 @@ def _decision_service(under_lock: ChunkFacts) -> tuple[DecisionService, _Ports, 
 def _hand_off(under_lock: ChunkFacts | None) -> tuple[ApplyResult, _Ports, FixedClock]:
     service, ports, clock = _apply_service(under_lock)
     return (
-        service.apply(CHUNK, GRAPH, completion_submission("hand-off", lease_id="lease_1"), targets=_HAND_OFF),
+        service.apply(
+            CHUNK, GRAPH, ports.pre_lock, completion_submission("hand-off", lease_id="lease_1"), targets=_HAND_OFF
+        ),
         ports,
         clock,
     )
@@ -230,7 +235,11 @@ def _hand_off(under_lock: ChunkFacts | None) -> tuple[ApplyResult, _Ports, Fixed
 
 def _ship(under_lock: ChunkFacts, *, chunk: Chunk = CHUNK, targets: MigrationTargets | None = None) -> Any:
     service, ports, clock = _apply_service(under_lock)
-    return service.apply(chunk, GRAPH, completion_submission("ship", lease_id="lease_1"), targets=targets), ports, clock
+    return (
+        service.apply(chunk, GRAPH, ports.pre_lock, completion_submission("ship", lease_id="lease_1"), targets=targets),
+        ports,
+        clock,
+    )
 
 
 # --- the racer's state the lock reveals ---------------------------------------------------------
@@ -335,7 +344,7 @@ def test_a_fenced_migration_write_answers_the_refusal() -> None:
     service, ports, _clock = _apply_service(replace(AT_BUILD, promoted=False))
     ports.refusal = FenceRefusal.stale(1, latest=2)
 
-    result = service.apply(CHUNK, GRAPH, completion_submission("hand-off"), targets=_HAND_OFF)
+    result = service.apply(CHUNK, GRAPH, ports.pre_lock, completion_submission("hand-off"), targets=_HAND_OFF)
 
     assert (result.outcome, result.detail) == (ApplyOutcome.FAILURE, "stale epoch 1; chunk is at 2")
     assert len(ports.migrations) == 1
@@ -344,7 +353,7 @@ def test_a_fenced_migration_write_answers_the_refusal() -> None:
 def test_a_migration_locks_reads_and_writes_the_submitted_chunk_through_the_lock_handle() -> None:
     service, ports, _clock, exclusive = _apply_service_with_lock(replace(AT_BUILD, promoted=False))
 
-    service.apply(CHUNK, GRAPH, completion_submission("hand-off"), targets=_HAND_OFF)
+    service.apply(CHUNK, GRAPH, ports.pre_lock, completion_submission("hand-off"), targets=_HAND_OFF)
 
     assert exclusive.locked_ids == [["chk_1"]]
     assert ports.migration_transactions == [exclusive]
@@ -355,7 +364,7 @@ def test_a_migration_lands_its_artifacts_at_the_node_and_epoch_it_left() -> None
     service, ports, _clock = _apply_service(replace(AT_BUILD, promoted=False))
     note = CompletionArtifact(name="notes", kind=ArtifactKind.ASSET, content="done")
 
-    service.apply(CHUNK, GRAPH, completion_submission("hand-off", artifacts=(note,)), targets=_HAND_OFF)
+    service.apply(CHUNK, GRAPH, ports.pre_lock, completion_submission("hand-off", artifacts=(note,)), targets=_HAND_OFF)
 
     [migration] = ports.migrations
     assert [(a.name, a.data, a.chunk_id, a.node_id, a.node_name, a.epoch) for a in migration["artifacts"]] == [
@@ -369,7 +378,9 @@ def test_a_gate_resolving_migration_records_the_decision_it_resolves() -> None:
     ports.pre_lock = replace(AT_BUILD, decisions=held)
     ports.gate = gate_decision(node_id="nd_build", resolved="hand-off")
 
-    service.apply(CHUNK, GRAPH, completion_submission("hand-off", decision_id="dec_1"), targets=_HAND_OFF)
+    service.apply(
+        CHUNK, GRAPH, ports.pre_lock, completion_submission("hand-off", decision_id="dec_1"), targets=_HAND_OFF
+    )
 
     assert [m["decision_id"] for m in ports.migrations] == ["dec_1"]
 
@@ -383,7 +394,9 @@ def test_a_restarted_gate_reads_the_holding_route_in_the_migration_write_transac
     ports.gate = gate_decision(node_id="nd_build", resolved="hand-off")
     ports.route = Route("chk_1", "runner-a", "ws_1", [], T1)
 
-    result = service.apply(CHUNK, GRAPH, completion_submission("hand-off", decision_id="dec_1"), targets=_HAND_OFF)
+    result = service.apply(
+        CHUNK, GRAPH, ports.pre_lock, completion_submission("hand-off", decision_id="dec_1"), targets=_HAND_OFF
+    )
 
     assert result.outcome is ApplyOutcome.MIGRATED
     assert ports.migrations[0]["claimant"] is None
@@ -501,9 +514,26 @@ def test_a_coherent_gate_decision_records_once_under_the_lock() -> None:
 def test_transition_reads_and_writes_in_the_locked_unit() -> None:
     service, ports, _clock, transactions = _apply_service_with_lock(replace(AT_BUILD, promoted=False))
 
-    result = service.apply(CHUNK, GRAPH, completion_submission("ship", lease_id="lease_1"))
+    result = service.apply(CHUNK, GRAPH, ports.pre_lock, completion_submission("ship", lease_id="lease_1"))
 
     assert result.outcome is ApplyOutcome.DONE
     assert transactions.locked_ids == [[CHUNK.chunk_id]]
     assert ports.fact_transactions == [transactions]
     assert ports.transition_transactions == [transactions]
+
+
+def test_apply_loads_no_facts_ahead_of_its_write_unit() -> None:
+    service, ports, _clock, transactions = _apply_service_with_lock(replace(AT_BUILD, promoted=False))
+
+    service.apply(CHUNK, GRAPH, AT_BUILD, completion_submission("ship", lease_id="lease_1"))
+
+    assert (ports.unlocked_fact_loads, ports.fact_transactions) == (0, [transactions])
+
+
+def test_apply_answers_the_unknown_chunk_for_a_caller_holding_no_facts() -> None:
+    service, ports, _clock = _apply_service(replace(AT_BUILD, promoted=False))
+
+    result = service.apply(CHUNK, GRAPH, None, completion_submission("ship", lease_id="lease_1"))
+
+    assert (result.outcome, result.detail) == (ApplyOutcome.FAILURE, "unknown chunk chk_1")
+    assert (ports.writes, ports.unlocked_fact_loads) == ([], 0)

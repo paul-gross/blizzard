@@ -52,6 +52,7 @@ from blizzard.hub.api.problem_rendering import problem_response
 from blizzard.hub.api.project_labels import ProjectLabels
 from blizzard.hub.api.project_params import QueryProject
 from blizzard.hub.api.request_config import request_config
+from blizzard.hub.api.request_graphs import RequestGraphs
 from blizzard.hub.api.scopes import scope_view
 from blizzard.hub.config import HubConfig
 from blizzard.hub.delivery.flow_driver import StepWake
@@ -290,9 +291,10 @@ def _demand_lease_owner(principal: RunnerPrincipal, owning_runner_id: str | None
 
 
 def _migration_targets(
-    graphs: IReadGraphRepository, chunk: Chunk, graph: Graph, completion: Completion, *, follow_latest_default: bool
+    graphs: RequestGraphs, chunk: Chunk, graph: Graph, completion: Completion, *, follow_latest_default: bool
 ) -> MigrationTargets:
-    """Load the graphs one completion may move the chunk onto; :class:`MigrationTargets` decides."""
+    """Resolve the graphs one completion may move the chunk onto, loading none ``graphs`` already holds;
+    :class:`MigrationTargets` decides."""
     cross_graph_name = MigrationTargets.cross_graph_name(graph, completion)
     intent = chunk.intended_migration
     intent_graph = graphs.get(intent.graph_id) if intent is not None else None
@@ -301,8 +303,10 @@ def _migration_targets(
         graph,
         cross_graph=graphs.get_enabled_by_name(cross_graph_name) if cross_graph_name is not None else None,
         intent_graph=intent_graph,
-        intent_retired=intent_graph is not None and graphs.is_retired(intent_graph.graph_id),
-        follow_latest=FollowLatest.of(graphs.follow_latest(graph.graph_id), hub_default=follow_latest_default),
+        intent_retired=intent_graph is not None and graphs.repository.is_retired(intent_graph.graph_id),
+        follow_latest=FollowLatest.of(
+            graphs.repository.follow_latest(graph.graph_id), hub_default=follow_latest_default
+        ),
         newest_same_name=graphs.get_enabled_by_name(graph.name) if intent is None else None,
     )
 
@@ -1057,7 +1061,6 @@ def submit_completion(
     records: Records,
     graphs: Graphs,
     frames: Frames,
-    decision_reads: DecisionReads,
     events: runners_api.Events,
     fleet: Annotated[FleetRequest, Depends(FleetRequest.of)],
 ) -> ApplyResponse:
@@ -1071,11 +1074,15 @@ def submit_completion(
     if graph is None:
         raise ProblemHTTPException(problems.pinned_graph_missing_problem)
     completion = node_steps.completion_of(submission, runner_id=runner_id)
-    targets = _migration_targets(graphs, chunk, graph, completion, follow_latest_default=fleet.follow_latest)
-    change = chunk_events.ChunkChanged.before(frames, chunk_id)
+    held = RequestGraphs.holding(graphs, graph)
+    targets = _migration_targets(held, chunk, graph, completion, follow_latest_default=fleet.follow_latest)
+    facts = frames.facts.load_facts(chunk_id)
+    prev_status = None if facts is None else facts.status().value
+    change = chunk_events.ChunkChanged.of(frames, chunk_id, prev_status=prev_status)
     result = applies.apply(
         chunk,
         graph,
+        facts,
         completion,
         route_token_mode=fleet.route_token_mode,
         produces_mode=fleet.produces_mode,
@@ -1091,11 +1098,13 @@ def submit_completion(
         key = f"transitions:{result.transition_id}"
     else:
         key = None
-    change.publish(cause=cause, key=key)
+    # The one post-write state: the frame and the gate announcement both read it.
+    state = chunk_events.ChunkFrameState.after_write(frames, chunk, held)
+    change.publish_from(state, cause=cause, key=key)
     if fresh_migration:
         events.publish_queue_changed()  # a fresh migration re-queued the chunk under the target graph
     # A completion landing on a human-judged node opens a graph gate: surface it.
-    chunks_api.OpenDecision(decision_reads, records, events, chunk_id).publish()
+    chunks_api.OpenDecision(events).publish(chunk_id, state.facts, state.chunk)
     return node_steps.apply_response(result.outcome, detail=result.detail, envelope=result.envelope)
 
 
@@ -1108,7 +1117,6 @@ def submit_decision(
     records: Records,
     graphs: Graphs,
     frames: Frames,
-    decision_reads: DecisionReads,
     events: runners_api.Events,
     fleet: Annotated[FleetRequest, Depends(FleetRequest.of)],
 ) -> ApplyResponse:
@@ -1130,9 +1138,9 @@ def submit_decision(
         produces_mode=fleet.produces_mode,
     )
     key = f"decisions:{result.decision_id}" if result.decision_id is not None else None
-    change.publish(cause="decision-submitted", key=key)
+    written = change.publish(cause="decision-submitted", key=key)
     # The runner-config gate parked the chunk on an open decision: surface it.
-    chunks_api.OpenDecision(decision_reads, records, events, chunk_id).publish()
+    chunks_api.OpenDecision(events).publish(chunk_id, written, chunk)
     return node_steps.apply_response(result.outcome, detail=result.detail)
 
 

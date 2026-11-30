@@ -1,12 +1,14 @@
 """The derive-once read sweep (component tier): a single-chunk write verb's
 domain gate reuses `ChunkChanged.before`'s own facts load instead of reloading them, and
 `answer_question` reads the question and its chunk's facts once on the route and once under
-the chunk lock, never again to find the winner's chunk.
+the chunk lock, never again to find the winner's chunk; a completion loads its facts, record
+and graphs once on each side of its write.
 Identity resolves through one `Depends(require(...))` now, not a second manual resolve."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -19,8 +21,11 @@ from blizzard.hub.api.chunk_views import ChunkViewAssembler
 from blizzard.hub.auth.internal.session_repository import SessionRepository
 from blizzard.hub.domain.chunk.model import ChunkFacts
 from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.store.internal.chunk_decisions_store import ChunkDecisionsStore
 from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
 from blizzard.hub.store.internal.chunk_questions_store import ChunkQuestionsStore
+from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
+from blizzard.hub.store.internal.graph_store import GraphStore
 from blizzard.hub.store.scoped import ScopedConnections
 from tests.support.chunk_questions import ask_question
 from tests.support.gate_decisions import GATE_YAML
@@ -30,6 +35,7 @@ from tests.support.scaffolding import (
     hub_store_connections,
     ingest,
     rebuilt_default_service,
+    report_lease,
     resolve_default_tenant_with,
     seed_session,
     seed_user,
@@ -152,6 +158,119 @@ def test_answer_question_reads_the_question_once_on_the_route_and_once_under_the
 
     assert resp.status_code == 201, resp.text
     assert [(key, transaction is not None) for key, transaction in calls] == [("qn_1", False), ("qn_1", True)]
+
+
+# --- the completion route: one load of each value on each side of the write ---------
+
+_COMPLETION_FLOW_YAML = """
+name: default-delivery
+entry: build
+nodes:
+  build:
+    executor: runner
+    prompt: Build.
+    judgement:
+      prompt: Assess.
+      choices:
+        pass:
+          description: On to review.
+          to: review
+  review:
+    executor: runner
+    prompt: Review.
+    judgement:
+      prompt: Assess.
+      choices:
+        pass:
+          description: Done.
+          to: done
+"""
+
+
+@dataclass
+class _CompletionReads:
+    """The repository calls one completion request made, from its first to its last."""
+
+    facts: list[tuple[str, Any]]
+    records: list[tuple[str, Any]]
+    gates: list[tuple[str, Any]]
+    graphs: list[tuple[str, Any]]
+    named_graphs: list[tuple[str, Any]]
+    graph_batches: list[tuple[Any, Any]]
+
+    def unlocked_facts_around_the_write(self) -> tuple[int, int]:
+        """The untransacted facts loads before the first transacted one, and after the last."""
+        transacted = [transaction is not None for _key, transaction in self.facts]
+        first = transacted.index(True)
+        last = len(transacted) - 1 - transacted[::-1].index(True)
+        return transacted[:first].count(False), transacted[last + 1 :].count(False)
+
+
+def _completing(hub: HubHarness, monkeypatch: pytest.MonkeyPatch, *, mint_newer: bool) -> tuple[str, _CompletionReads]:
+    """Claim a chunk, complete its first node with ``pass``, and report the outcome and the reads."""
+    definition = {"definition_yaml": _COMPLETION_FLOW_YAML}
+    assert hub.client.post("/api/graphs", json=definition).status_code == 201
+    chunk_id = ingest(hub, [{"source": "default", "ref": "1"}])
+    claim = hub.client.post(
+        "/api/fleet/routes",
+        json={"chunk_id": chunk_id, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["e"]},
+    )
+    assert claim.status_code == 201, claim.text
+    report_lease(hub, chunk_id, epoch=1, seq=1)
+    if mint_newer:
+        hub.clock.advance(timedelta(seconds=1))
+        assert hub.client.post("/api/graphs", json=definition).status_code == 201
+    reads = _CompletionReads(
+        facts=_record_calls(monkeypatch, ChunkFactsStore, "load_facts"),
+        records=_record_calls(monkeypatch, ChunkRecordStore, "get"),
+        gates=_record_calls(monkeypatch, ChunkDecisionsStore, "decision_for_chunk"),
+        graphs=_record_calls(monkeypatch, GraphStore, "get"),
+        named_graphs=_record_calls(monkeypatch, GraphStore, "get_enabled_by_name"),
+        graph_batches=_record_calls(monkeypatch, GraphStore, "get_many"),
+    )
+
+    resp = hub.client.post(
+        f"/api/fleet/chunks/{chunk_id}/completions",
+        json={
+            "choice": "pass",
+            "epoch": 1,
+            "runner_id": "r1",
+            "from_node_id": claim.json()["envelope"]["node"]["node_id"],
+            "artifacts": [],
+        },
+    )
+
+    assert resp.status_code == 200, resp.text
+    return resp.json()["outcome"], reads
+
+
+def test_a_transition_completion_loads_each_value_once_on_each_side_of_the_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    outcome, reads = _completing(build_hub(tmp_path), monkeypatch, mint_newer=False)
+
+    assert outcome == "next"
+    assert reads.unlocked_facts_around_the_write() == (1, 1)
+    assert [transaction for _key, transaction in reads.facts].count(None) == 2
+    assert len(reads.records) == 1
+    assert reads.gates == []
+    loaded = [graph_id for graph_id, _transaction in reads.graphs]
+    assert len(loaded) == len(set(loaded)) == 1
+    assert (reads.named_graphs, reads.graph_batches) == ([], [])
+
+
+def test_a_migrating_completion_loads_no_graph_twice_and_re_reads_the_record_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    outcome, reads = _completing(build_hub(tmp_path, follow_latest=True), monkeypatch, mint_newer=True)
+
+    assert outcome == "migrated"
+    assert reads.unlocked_facts_around_the_write() == (1, 1)
+    assert [transaction for _key, transaction in reads.records] == [None, None]
+    # The pin, then the newer mint it follows to — which is also the post-write pin.
+    loaded = [graph_id for graph_id, _transaction in reads.graphs]
+    assert len(loaded) == len(set(loaded)) == 2
+    assert (reads.named_graphs, reads.graph_batches) == ([], [])
 
 
 # --- identity resolves once per request, under auth.mode = "oauth" -----------------
