@@ -13,13 +13,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.cli.config_inputs import packaged_flag_registry
 from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.registry.interface import Lifetime, ServiceAbsent, port
-from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
+from blizzard.foundation.registry.interface import ServiceAbsent
 from blizzard.foundation.usage_kind import UsageKind
-from blizzard.runner.api.app_roles import BorrowedRunner
-from blizzard.runner.app import build_hosted_app, create_app_for_export
+from blizzard.runner.app import build_hosted_app
 from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.usage import UsageSample
@@ -30,6 +27,7 @@ from blizzard.runner.stores import IRunnerBinding
 from blizzard.runner.usage.repository import InvocationCost, IReadUsageRepository
 from tests.support.composed_host import open_host
 from tests.support.config_inputs import create_runner_app, load_host_config
+from tests.support.host_free_runner import store_less_host_free
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
     SqlAlchemyRunnerStore,
@@ -216,20 +214,21 @@ def test_a_store_bound_to_no_runner_answers_503_naming_the_cause(tmp_path: Path)
     )
 
 
-def test_the_export_app_builds_and_a_store_less_runner_refuses_its_usage_as_the_runner_store() -> None:
-    host_free: OwnedChild = create_app_for_export(packaged_flag_registry()).state.host_free
-    child = open_child(
-        host_free,
-        lifetime=Lifetime.RUNNER,
-        owner="rn_export",
-        values=ScopeValues((supply(port(BorrowedRunner), BorrowedRunner(None, None)),)),
+def test_an_unbound_binding_without_a_store_answers_503_naming_the_binding(tmp_path: Path) -> None:
+    app = create_runner_app(RunnerConfig(root=tmp_path, db_url="sqlite://"), binding=_Binding(None))
+    with runner_client(app) as client:
+        response = client.get(_USAGE)
+
+    assert (response.status_code, response.json()) == (
+        503,
+        {"detail": "runner store is bound to no runner id — the host binds it from its configured id at startup"},
     )
-    try:
+
+
+def test_the_export_app_builds_and_a_store_less_runner_refuses_its_usage_as_the_runner_store() -> None:
+    with store_less_host_free() as (_, child):
         assert child.resolver.get(cast("type[IRunnerBinding | None]", IRunnerBinding | None)) is None
         with pytest.raises(ServiceAbsent) as refused:
             child.resolver.get(IReadUsageRepository)
-    finally:
-        child.close()
-        host_free.close()
 
     assert refused.value.label == "runner store"

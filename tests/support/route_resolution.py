@@ -2,10 +2,8 @@
 
 A route reaches the container through each ``inject_sync`` callable in its dependency tree, whose ``FromDishka``
 parameters name the types it resolves. A hub route whose tree admits a tenant
-(:func:`~blizzard.hub.api.auth_session.tenant_request`) resolves them beneath that tenant's scope, every other hub route
-through the process scope. A runner-app route under ``/runners/{id}`` resolves them from its runner's child, every
-other runner-app route from the host's process scope; an asynchronous callable takes only what the host root builds
-eagerly. Each helper returns the problems it finds."""
+(:func:`~blizzard.hub.api.auth_session.tenant_request`) resolves them beneath that tenant's scope, every other hub
+route through the process scope. Each helper returns the problems it finds."""
 
 from __future__ import annotations
 

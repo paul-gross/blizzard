@@ -1,7 +1,7 @@
 """A runner's brakes route over a served host root with one runner (component tier)."""
 
-# exemplar: bzh:dependency-injection. Production mounts a runner router on a per-runner lane in ``create_app``; here it
-# mounts on one behind the same binding, so each request resolves from the bound runner's child.
+# exemplar: bzh:dependency-injection. The router mounts on a per-runner lane, so each request resolves from the bound
+# runner's child.
 
 from __future__ import annotations
 

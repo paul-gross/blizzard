@@ -1182,8 +1182,7 @@ def test_failed_hosted_app_wiring_closes_partial_clients_and_only_its_own_graph(
                 build_hosted_app(config, opened)
             else:
                 build_hosted_app_over_process(config, graph, host_config=held_host_config(graph))
-        # The served runner's own two when the app serves the opened host's runner; the hub client is the host
-        # scope's, never built before the app.
+        # The served runner's own two when the app serves the opened host's runner.
         assert len(clients) == (2 if ownership == "owned" else 0)
         assert all(instance.is_closed for instance in clients)
         assert disposed == (["engine"] if ownership == "owned" else [])

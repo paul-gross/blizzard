@@ -1,8 +1,8 @@
-"""The leases area's aliases onto the runner store adapters it is handed."""
+"""The leases area's aliases onto the runner store adapters it is handed, and each runner child's lease services."""
 
 from __future__ import annotations
 
-from blizzard.foundation.registry.interface import Ref, Registry, port
+from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.runner.leases.asks import IReadAskRepository, IWriteAskRepository
 from blizzard.runner.leases.elicitation import IReadElicitationRepository, IWriteElicitationRepository
 from blizzard.runner.leases.escalations import IReadEscalationRepository, IWriteEscalationRepository
@@ -11,8 +11,13 @@ from blizzard.runner.leases.execution_observation import (
     IWriteExecutionObservationRepository,
 )
 from blizzard.runner.leases.git_commit_declaration import IReadGitCommitDeclarationRepository
+from blizzard.runner.leases.internal.runner_services import ask_service
 from blizzard.runner.leases.lease_lock import IWriteLeaseLock
-from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository, IWriteLeaseLivenessRepository
+from blizzard.runner.leases.liveness import (
+    IReadLeaseLivenessRepository,
+    IWriteLeaseLivenessRepository,
+    LeaseLivenessService,
+)
 from blizzard.runner.leases.operator_requests import (
     IReadAttachmentRepository,
     IReadRequeueRepository,
@@ -22,7 +27,18 @@ from blizzard.runner.leases.operator_requests import (
 from blizzard.runner.leases.overload import IReadOverloadRepository, IWriteOverloadRepository
 from blizzard.runner.leases.record import IReadChunkLeaseRepository, IWriteLeaseRecordRepository
 from blizzard.runner.leases.resume_intent import IReadLeaseResumeIntentRepository, IWriteLeaseResumeIntentRepository
-from blizzard.runner.leases.session import IReadLeaseSessionRepository, IWriteLeaseSessionRepository
+from blizzard.runner.leases.session import (
+    IReadLeaseSessionRepository,
+    IWriteLeaseSessionRepository,
+    LeaseSessionService,
+)
+
+
+def register_runner_services(registry: Registry) -> None:
+    """Each runner child's ask, liveness and session services, over its registered lease ports."""
+    registry.factory(ask_service, lifetime=Lifetime.RUNNER)
+    registry.service(LeaseLivenessService, lifetime=Lifetime.RUNNER)
+    registry.service(LeaseSessionService, lifetime=Lifetime.RUNNER)
 
 
 def register_runner_store_ports(

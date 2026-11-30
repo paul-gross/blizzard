@@ -1,7 +1,5 @@
 """The runner host's registered graph keeps every registration rule; every runner-app route's container dependency
-resolves where its route resolves it — a host route's from the process scope, a ``/runners/{id}`` route's from a served
-runner's child — and the host-free graph resolves each or refuses it as absent; an asynchronous route takes only what
-the host root builds eagerly.
+resolves where its route resolves it, and the host-free graph resolves each or refuses it as absent.
 
 Each gate runs over the production graph and over a planted violation it must fail. The legacy leaves over the
 borrowed host are inventoried, not refused: the runner children still hold them."""
@@ -28,14 +26,13 @@ from blizzard.foundation.registry.interface import Lifetime, Registry, port
 from blizzard.foundation.registry.internal.recording import Kind
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES
 from blizzard.foundation.registry.legacy import LegacyRegistry
-from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
+from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, supply
 from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner import wiring as runner_wiring
 from blizzard.runner.api.app_roles import (
     AppHubClient,
     ArchivedTranscriptClient,
-    BorrowedRunner,
     HubProxyClient,
     HubRetryClock,
     SessionSecret,
@@ -131,6 +128,7 @@ from tests.support.container_guards import (
     unbound_connection_takers,
 )
 from tests.support.host_files import host_config_of
+from tests.support.host_free_runner import store_less_host_free
 from tests.support.route_resolution import (
     RouteDependency,
     non_eager_async_dependencies,
@@ -203,8 +201,8 @@ _RUNNER_LIFETIME: dict[object, Kind] = {
     AskService: Kind.FACTORY,
     PauseService: Kind.FACTORY,
     RunnerFloorClearService: Kind.FACTORY,
-    LeaseLivenessService: Kind.FACTORY,
-    LeaseSessionService: Kind.FACTORY,
+    LeaseLivenessService: Kind.SERVICE,
+    LeaseSessionService: Kind.SERVICE,
     SelfTestService: Kind.FACTORY,
 }
 
@@ -488,19 +486,8 @@ def test_the_async_gate_fails_a_planted_async_route_taking_a_non_eager_service()
 
 @pytest.fixture
 def _host_free() -> Iterator[_Served]:
-    """The export app's host-free graph and a store-less runner child beneath it."""
-    host_free: OwnedChild = create_app_for_export(packaged_flag_registry()).state.host_free
-    child = open_child(
-        host_free,
-        lifetime=Lifetime.RUNNER,
-        owner="rn_store_less",
-        values=ScopeValues((supply(port(BorrowedRunner), BorrowedRunner(None, None)),)),
-    )
-    try:
+    with store_less_host_free() as (host_free, child):
         yield _Served(host_free, child)
-    finally:
-        child.close()
-        host_free.close()
 
 
 def test_the_host_free_graph_resolves_or_refuses_as_absent_every_routes_dependency(
@@ -518,21 +505,11 @@ def test_the_host_free_gate_fails_an_area_that_declares_nothing_absent(
     _host_routes: list[RouteDependency], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(throttle, "register_absent", _declares_nothing)
-    host_free: OwnedChild = create_app_for_export(packaged_flag_registry()).state.host_free
-    child = open_child(
-        host_free,
-        lifetime=Lifetime.RUNNER,
-        owner="rn_store_less",
-        values=ScopeValues((supply(port(BorrowedRunner), BorrowedRunner(None, None)),)),
-    )
-    try:
+    with store_less_host_free() as (host_free, child):
         assert unanswered_host_free_dependencies(_host_routes, host_free, child) == [
             "POST /api/host/subscriptions/{slug}/floor/clear: SubscriptionFloorClearService is not absent: "
             "NoFactoryError"
         ]
-    finally:
-        child.close()
-        host_free.close()
 
 
 def test_the_host_free_gate_fails_a_planted_runner_route_the_child_lacks(_host_free: _Served) -> None:

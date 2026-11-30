@@ -202,9 +202,6 @@ from blizzard.runner.hub.sealed_tokens import (
 from blizzard.runner.hub.served_projects import ServedProjectsAnswer
 from blizzard.runner.hub.verified import VerifiedHubClient
 from blizzard.runner.leases.activity import LocalLeaseService
-from blizzard.runner.leases.asks import AskService
-from blizzard.runner.leases.liveness import LeaseLivenessService
-from blizzard.runner.leases.session import LeaseSessionService
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
 from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
@@ -259,7 +256,6 @@ from blizzard.runner.stores import (
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
-from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
 from blizzard.runner.tracing.attributes import resource_attributes
 from blizzard.runner.tracing.platform import (
@@ -677,19 +673,24 @@ def runner_hub_token(built: BuiltRunner, source: RunnerHubTokenSource) -> HubTok
     return held_hub_token(built.config, built.token, source)
 
 
-def runner_identity_client(built: BuiltRunner, token: HubTokenHolder, tracing: IPlatformTracing) -> httpx2.Client:
-    """This runner's own identity client: the host tick's watch reads on its thread, so no loop or app client is
-    shared. The held token is read per request."""
-    client = httpx2.Client(base_url=built.config.hub_url, timeout=_HOST_HUB_TIMEOUT_SECONDS, auth=HeldTokenAuth(token))
+def _instrumented(client: httpx2.Client, tracing: IPlatformTracing, what: str) -> httpx2.Client:
+    """``client`` instrumented, closed if instrumenting it fails."""
     try:
         tracing.instrument_client(client)
     except BaseException as failure:
         try:
             client.close()
         except BaseException as cleanup:
-            failure.add_note(f"closing the identity client after instrumentation also failed: {cleanup!r}")
+            failure.add_note(f"closing the {what} after instrumentation also failed: {cleanup!r}")
         raise
     return client
+
+
+def runner_identity_client(built: BuiltRunner, token: HubTokenHolder, tracing: IPlatformTracing) -> httpx2.Client:
+    """This runner's own identity client: the host tick's watch reads on its thread, so no loop or app client is
+    shared. The held token is read per request."""
+    client = httpx2.Client(base_url=built.config.hub_url, timeout=_HOST_HUB_TIMEOUT_SECONDS, auth=HeldTokenAuth(token))
+    return _instrumented(client, tracing, "identity client")
 
 
 def open_runner_identity_transport(
@@ -2978,7 +2979,7 @@ def build_runner_ingest(
 
 
 class FirstServedIdentity:
-    """The identity of the first runner the app serves now — what an unregistered host signs in as."""
+    """The identity of the first runner the app serves now."""
 
     def __init__(self, registry: HostRunnerRegistry) -> None:
         self._registry = registry
@@ -3019,15 +3020,7 @@ def served_runners(registry: HostRunnerRegistry) -> ServedRunners:
 
 def open_app_hub_client(config: RunnerConfig, tracing: IPlatformTracing) -> Iterator[AppHubClient]:
     """The host's real, network-reaching hub client, instrumented, closed with the host scope."""
-    client = httpx2.Client(base_url=config.hub_url, timeout=5.0)
-    try:
-        tracing.instrument_client(client)
-    except BaseException as failure:
-        try:
-            client.close()
-        except BaseException as cleanup:
-            failure.add_note(f"closing the hub client after instrumentation also failed: {cleanup!r}")
-        raise
+    client = _instrumented(httpx2.Client(base_url=config.hub_url, timeout=5.0), tracing, "hub client")
     try:
         yield AppHubClient(client)
     finally:
@@ -3127,15 +3120,7 @@ def served_runner_config(built: BuiltRunner) -> RunnerConfig:
 
 def _runner_hub_client(built: BuiltRunner, token: HubTokenHolder, tracing: IPlatformTracing) -> httpx2.Client:
     client = httpx2.Client(base_url=built.config.hub_url, timeout=15.0, auth=HeldTokenAuth(token))
-    try:
-        tracing.instrument_client(client)
-    except BaseException as failure:
-        try:
-            client.close()
-        except BaseException as cleanup:
-            failure.add_note(f"closing the runner's hub client after instrumentation also failed: {cleanup!r}")
-        raise
-    return client
+    return _instrumented(client, tracing, "runner's hub client")
 
 
 def open_archived_transcript_client(
@@ -3169,14 +3154,6 @@ def hermetic_hub_proxy_client() -> httpx2.Client:
     )
 
 
-def ask_service(stores: RunnerStores, clock: IClock, events: IRunnerEventPublisher | None) -> AskService:
-    return AskService(stores.asks, clock, events=events)
-
-
-def pause_service(stores: RunnerStores, clock: IClock, events: IRunnerEventPublisher | None) -> PauseService:
-    return PauseService(stores.pause, clock, events=events)
-
-
 def floor_clear_service(stores: RunnerStores, config: RunnerConfig, clock: IClock) -> RunnerFloorClearService:
     """The runner's floor clears, over the first subscription it names."""
     subscriptions = config.resolved_subscriptions()
@@ -3185,14 +3162,6 @@ def floor_clear_service(stores: RunnerStores, config: RunnerConfig, clock: ICloc
 
 def runner_floor_clears(stores: RunnerStores, built: BuiltRunner, clock: IClock) -> RunnerFloorClearService:
     return floor_clear_service(stores, built.config, clock)
-
-
-def lease_liveness_service(stores: RunnerStores, clock: IClock) -> LeaseLivenessService:
-    return LeaseLivenessService(stores.liveness, clock)
-
-
-def lease_session_service(stores: RunnerStores, clock: IClock) -> LeaseSessionService:
-    return LeaseSessionService(stores.session, clock)
 
 
 def selftest_service(
@@ -3232,7 +3201,7 @@ def harnesses_for_lease(harness_sets: HarnessSets, lease_id: str) -> HarnessRegi
 
 
 def runner_lease_service(clock: IClock, process: LinuxProcessProbe, stores: RunnerStores) -> LocalLeaseService:
-    """The runner's lease reads; ``stale_after`` stays at its default so its two readers never desync."""
+    """The runner's lease reads."""
     read_stores = RunnerReadStores.of(stores)
     return LocalLeaseService(
         clock,
@@ -3294,7 +3263,6 @@ def runner_takeover(
         process,
         takeover=stores.takeover,
         elicitations=stores.elicitations,
-        # The same derivation the spawn preamble uses, so the two agree.
         local_api_url=built.config.local_api_url,
         harnesses_for_lease=functools.partial(harnesses_for_lease, harness_sets),
         workspaces=workspaces,
@@ -3321,8 +3289,7 @@ def runner_attachments(
 def runner_git_commit_declarations(
     stores: RunnerStores, clock: IClock, workspaces: HostWorkspaces
 ) -> GitCommitDeclarationService:
-    """Takes the workspaces too: a declaration is checked against the environment's repo manifest, which the
-    provider of the environment's workspace declares."""
+    """Takes the workspaces too: a declaration is checked against the environment's repo manifest."""
     return GitCommitDeclarationService(
         stores.git_commit_declarations,
         clock,

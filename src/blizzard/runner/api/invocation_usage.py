@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dishka.integrations.fastapi import FromDishka, inject_sync
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
 from blizzard.foundation.instants import iso_utc
 from blizzard.runner.api.wiring import require_bound
@@ -14,17 +14,21 @@ from blizzard.wire.invocation_usage import InvocationUsagePage, InvocationUsageV
 router = APIRouter(prefix="/api", tags=["runner"])
 
 
-@router.get("/chunks/{chunk_id}/usage", response_model=InvocationUsagePage)
+@inject_sync
+def _require_bound(binding: FromDishka[IRunnerBinding | None]) -> None:
+    """Refuse an unbound store before the route resolves anything over it."""
+    require_bound(binding)
+
+
+@router.get("/chunks/{chunk_id}/usage", response_model=InvocationUsagePage, dependencies=[Depends(_require_bound)])
 @inject_sync
 def chunk_invocation_usage(
     chunk_id: str,
-    binding: FromDishka[IRunnerBinding | None],
     usage: FromDishka[IReadUsageRepository],
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ) -> InvocationUsagePage:
     """The runner's own invocation records, not a hub-wide accounting view."""
-    require_bound(binding)
     rows = usage.invocations_for_chunk(chunk_id, limit=limit, offset=offset)
     return InvocationUsagePage(
         chunk_id=chunk_id,

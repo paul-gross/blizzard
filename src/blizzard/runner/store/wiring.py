@@ -400,9 +400,9 @@ class RunnerStoreRefs:
 
 
 def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
-    """Declare each runner's bound connections, also its optional binding, adapters and bundle over the host's engine,
-    errors and clock and the runner's binding, and the per-runner settings adapters of a caller that names its
-    runner."""
+    """Declare each runner's bound connections, adapters and bundle over the host's engine, errors and clock and the
+    runner's binding; the connections again as the ``IRunnerBinding`` its routes check; and the per-runner settings
+    adapters of a caller that names its runner."""
     registry.factory(runner_settings_adapters, lifetime=Lifetime.PROCESS)
     connections = registry.factory(bound_connections, lifetime=Lifetime.RUNNER)
     registry.optional(port(IRunnerBinding), connections, lifetime=Lifetime.RUNNER)

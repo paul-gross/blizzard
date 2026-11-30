@@ -16,7 +16,7 @@ from blizzard.runner.stores import IRunnerBinding, RunnerReadStores
 
 @dataclass(frozen=True)
 class AppHubClient:
-    """The unauthenticated hub client the app's auth-mode and JWKS reads use."""
+    """The app's unauthenticated hub client."""
 
     client: httpx2.Client
 
@@ -31,7 +31,7 @@ class SessionSecret:
 
 @dataclass(frozen=True)
 class HubRetryClock:
-    """The monotonic clock the hub proxy's retry schedule reads, beside the host's own."""
+    """The monotonic clock the app's hub retries are scheduled on, keyed apart from the host's own."""
 
     clock: IMonotonicClock
 
@@ -54,13 +54,13 @@ class BorrowedRunner:
 
 @dataclass(frozen=True)
 class ArchivedTranscriptClient:
-    """A runner's authenticated hub client its archived-transcript reads use."""
+    """A runner's authenticated hub client for archived-transcript reads."""
 
     client: httpx2.Client
 
 
 @dataclass(frozen=True)
 class HubProxyClient:
-    """A runner's authenticated hub client its route forwards and attachment stage checks use."""
+    """A runner's authenticated hub client for forwarded routes."""
 
     client: httpx2.Client

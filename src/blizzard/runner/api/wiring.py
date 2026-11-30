@@ -89,8 +89,8 @@ RESOLVER_STATE = "dishka_container"
 @dataclass(frozen=True)
 class ServedRunner:
     """One runner the host serves: its hub-minted id, its name, the seams its routes resolve, and — once served — the
-    child its routes resolve their services from, with the runner and identity holder captured as that child opened,
-    which readers outside a request's resolution read in place of the child."""
+    child its routes resolve their services from, with the runner and identity holder captured as that child
+    opened."""
 
     runner_id: str
     name: str
@@ -127,7 +127,7 @@ class RunnerRegistry:
 
 
 class ServedRunners(Protocol):
-    """Each runner the host serves now, for a host route that reports per runner."""
+    """Each runner the host serves now, with one of its services."""
 
     def each[T](self, service: type[T]) -> Iterator[tuple[str, T]]:
         """Each served runner's id and its ``service``, from one read of the served set; a runner whose child is

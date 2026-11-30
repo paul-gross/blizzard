@@ -24,22 +24,18 @@ from blizzard.runner.composition import (
     app_jwks_cache,
     app_session_secret,
     app_trusted_proxies,
-    ask_service,
     borrowed_runner_binding,
     borrowed_runner_registry,
     borrowed_runner_usage,
     borrowed_sign_in,
     federation_settings,
     host_sign_in,
-    lease_liveness_service,
-    lease_session_service,
     open_app_hub_client,
     open_archived_transcript_client,
     open_hub_proxy_client,
     open_runner_harness_sets,
     open_runner_identity_transport,
     open_spawner_executor,
-    pause_service,
     runner_attachments,
     runner_child_stores,
     runner_events,
@@ -257,10 +253,9 @@ def register_runner_edges(registry: LegacyRegistry) -> None:
 
 
 def register_runner_route_edges(registry: Registry) -> None:
-    """The services each runner's routes are served over: its two authenticated hub clients, which the app resolves
-    before its stepper so the child's reverse-order close quiesces the stepper first; its lease, transcript, status,
-    takeover, requeue, attachment, commit-declaration, trace-status and settings-authoring services; and the
-    store-derived asks, pause, floor-clear, liveness, session and selftest services."""
+    """The services each runner's routes are served over: its two authenticated hub clients; its lease, transcript,
+    status, takeover, requeue, attachment, commit-declaration, trace-status, settings-authoring, floor-clear and
+    selftest services."""
     registry.resource(open_archived_transcript_client, lifetime=Lifetime.RUNNER)
     registry.resource(open_hub_proxy_client, lifetime=Lifetime.RUNNER)
     registry.factory(runner_lease_service, lifetime=Lifetime.RUNNER)
@@ -272,11 +267,7 @@ def register_runner_route_edges(registry: Registry) -> None:
     registry.factory(runner_git_commit_declarations, lifetime=Lifetime.RUNNER)
     registry.factory(runner_trace_status, lifetime=Lifetime.RUNNER)
     registry.factory(runner_settings_authoring, lifetime=Lifetime.RUNNER)
-    registry.factory(ask_service, lifetime=Lifetime.RUNNER)
-    registry.factory(pause_service, lifetime=Lifetime.RUNNER)
     registry.factory(runner_floor_clears, lifetime=Lifetime.RUNNER)
-    registry.factory(lease_liveness_service, lifetime=Lifetime.RUNNER)
-    registry.factory(lease_session_service, lifetime=Lifetime.RUNNER)
     registry.factory(runner_selftests, lifetime=Lifetime.RUNNER)
 
 

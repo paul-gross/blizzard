@@ -139,12 +139,14 @@ def register_runner_store_graph(registry: LegacyRegistry) -> RunnerStoreRefs:
 
 
 def register_runner_child_graph(registry: LegacyRegistry) -> None:
-    """Register each runner child's hub-area holders, retirement watch, lease tracing and environment release over
-    its registered stores and the collaborators its edge registers."""
+    """Register each runner child's hub-area holders, retirement watch, lease tracing, environment release, and lease
+    and pause services over its registered stores and the collaborators its edge registers."""
     retirement = hosting.register_runner_infrastructure(registry)
     hub.register_runner_infrastructure(registry, retirement)
     tracing.register_runner_tracing(registry)
     lifecycle.register_runner_release(registry)
+    leases.register_runner_services(registry)
+    throttle.register_runner_services(registry)
 
 
 def register_host_infrastructure(

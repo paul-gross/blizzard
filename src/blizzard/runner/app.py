@@ -133,13 +133,9 @@ from blizzard.runner.composition import (
     RunnerCompose,
     RunnerProcess,
     StartupNote,
-    ask_service,
     close_after,
     floor_clear_service,
     hermetic_hub_proxy_client,
-    lease_liveness_service,
-    lease_session_service,
-    pause_service,
     selftest_service,
 )
 from blizzard.runner.config import HostWorkspace, RunnerConfig, SubscriptionDeclaration
@@ -369,13 +365,17 @@ def runner_seams(
     seams.attachments = attachments
     seams.git_commit_declarations = git_commit_declarations
     # Each single-concept over its own write seam and the clock, derived from `runner_stores` when not handed in.
-    seams.asks = asks or (ask_service(runner_stores, clock, events) if runner_stores else None)
-    seams.pause = pause or (pause_service(runner_stores, clock, events) if runner_stores else None)
+    seams.asks = asks or (AskService(runner_stores.asks, clock, events=events) if runner_stores else None)
+    seams.pause = pause or (PauseService(runner_stores.pause, clock, events=events) if runner_stores else None)
     seams.runner_floor_clears = runner_floor_clears or (
         floor_clear_service(runner_stores, config, clock) if runner_stores else None
     )
-    seams.lease_liveness = lease_liveness or (lease_liveness_service(runner_stores, clock) if runner_stores else None)
-    seams.lease_sessions = lease_sessions or (lease_session_service(runner_stores, clock) if runner_stores else None)
+    seams.lease_liveness = lease_liveness or (
+        LeaseLivenessService(runner_stores.liveness, clock) if runner_stores else None
+    )
+    seams.lease_sessions = lease_sessions or (
+        LeaseSessionService(runner_stores.session, clock) if runner_stores else None
+    )
     # The adapter-drift canary: wired unconditionally regardless of `runner_stores` —
     # only `results` needs one, and stays `None` (no durable outcome) without it.
     seams.selftests = selftests or selftest_service(
@@ -453,11 +453,18 @@ def create_app(
     """The host's app: its own routes at the root, and each of ``runners`` under its id, or a host of one from the
     seams :func:`runner_seams` passes; ``halted`` are the runners it holds unbuilt. A collaborator left absent
     answers its routes 503 — a store-free build reports ``ready=false``. Host routes resolve through
-    ``host_resolver``, the host root's process scope, else through a host-free graph closed with the app."""
+    ``host_resolver``, the host root's process scope, which then supplies the runners and hub collaborators instead,
+    else through a host-free graph closed with the app."""
+    if host_resolver is not None and (
+        runners or halted or any(each is not None for each in (hub_http_client, hub_retry_clock, jti_cache, identity))
+    ):
+        raise TypeError(
+            "an app over a host root takes its runners, hub client, retry clock, jti cache and identity from it"
+        )
     log = get_logger("blizzard.runner")
     clock = clock or SystemClock()
     process = process or LinuxProcessProbe()
-    if runners is None:
+    if runners is None and host_resolver is None:
         # Real OS processes are waited on here, so real time — never `hub_retry_clock`, which tests make a manual clock.
         monotonic_clock = monotonic_clock or SystemMonotonicClock()
         children = children or SubprocessChildProcesses(monotonic_clock)
@@ -553,6 +560,7 @@ def create_app(
     # The worker telemetry receiver, built once by the composition root and shared by every runner.
     app.state.telemetry_receiver = telemetry_receiver
     # The host-free graph this app owns, else `None` beside the host root's borrowed resolver.
+    runners = runners or ()
     served_runners = HostRunnerRegistry(RunnerRegistry(tuple(runners), tuple(halted)))
     host_free = (
         open_host_free(
@@ -569,7 +577,6 @@ def create_app(
                     base_url="http://runner-hub-client-hermetic-default.invalid",
                 )
             ),
-            # The system clock unless one is injected.
             retry_clock=hub_retry_clock or SystemMonotonicClock(),
             jti_cache=jti_cache or (host_stores.jti_cache if host_stores is not None else None),
             identity=identity,
@@ -590,9 +597,7 @@ def create_app(
     assert resolver is not None
     app.state.host_resolver = resolver
     app.state.runners = resolver.get(HostRunnerRegistry)
-    # Decided once: the one cross-origin caller `GET /api/health` admits.
     app.state.hub_origin = resolver.get(HubOrigin)
-    # A registered host signs in as itself; an unregistered one as its first runner; absent either, no sign-in.
     federation = resolver.get(FederationSettings | None)
     if federation is not None:
         app.state.federation = federation
@@ -952,8 +957,6 @@ def _wire_hosted_app(
     host_stepper = resolver.get(HostPassStepper)
     app = create_app(
         config,
-        runners=(),
-        halted=host.halted,
         subscriptions=host.tick_in_force.subscriptions,
         platform_tracing=host.platform_tracing,
         readiness=host.readiness,
