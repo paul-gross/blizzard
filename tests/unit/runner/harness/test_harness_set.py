@@ -95,7 +95,7 @@ def test_replaced_set_lives_until_last_invocation_releases_it() -> None:
     first, second = Mock(), Mock()
     first_ref = weakref.ref(first)
     remaining = [second, first]
-    sets = HarnessSets(lambda _: remaining.pop())
+    sets = HarnessSets(lambda _key, _current: remaining.pop())
     sets.select(HarnessAssemblyKey((1,)))
     sets.retain("worker")
     sets.retain("judge")
@@ -139,7 +139,7 @@ def test_relaunched_judges_keep_prior_owners_until_cohort_terminal_work() -> Non
     old, new = Mock(), Mock()
     old_ref = weakref.ref(old)
     remaining = [new, old]
-    sets = HarnessSets(lambda _: remaining.pop())
+    sets = HarnessSets(lambda _key, _current: remaining.pop())
     sets.select(HarnessAssemblyKey((1,)))
     active = JudgeInvocation("lease", 1)
     sets.retain(active)

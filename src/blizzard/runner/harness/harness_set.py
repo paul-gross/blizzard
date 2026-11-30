@@ -156,9 +156,10 @@ class JudgeInvocation:
 
 
 class HarnessSets:
-    """Keep only the last assembly and any sets held by active invocations."""
+    """Keep only the last assembly and any sets held by active invocations. ``build`` is handed the current set, if
+    any, beside the key it assembles."""
 
-    def __init__(self, build: Callable[[HarnessAssemblyKey], HarnessSet]) -> None:
+    def __init__(self, build: Callable[[HarnessAssemblyKey, HarnessSet | None], HarnessSet]) -> None:
         self._build = build
         self._key: HarnessAssemblyKey | None = None
         self._current: HarnessSet | None = None
@@ -172,7 +173,7 @@ class HarnessSets:
     def prepare(self, key: HarnessAssemblyKey) -> HarnessSet:
         """Build without changing the owner used by running or new invocations."""
         if self._current is None or key != self._key:
-            built = self._build(key)
+            built = self._build(key, self._current)
             if self._current is not None and key.preserve_selection:
                 return replace(self._current, recovery=built.recovery, pending_recovery=built.pending_recovery)
             return built
@@ -181,7 +182,7 @@ class HarnessSets:
     def retry_recovery(self, key: HarnessAssemblyKey) -> HarnessSet:
         """Retry unresolved recovery without replacing the enabled runtime."""
         current = self.current
-        built = self._build(replace(key, preserve_selection=True, retry_unresolved=True))
+        built = self._build(replace(key, preserve_selection=True, retry_unresolved=True), current)
         if built.pending_recovery == current.pending_recovery:
             return current
         return replace(current, recovery=built.recovery, pending_recovery=built.pending_recovery)

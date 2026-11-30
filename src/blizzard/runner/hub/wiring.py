@@ -11,7 +11,14 @@ from blizzard.runner.hub.host_identity import (
     seeded_host_identity,
 )
 from blizzard.runner.hub.host_registration import HostRegistration, ICurrentHostRegistration
-from blizzard.runner.hub.identity import IReadRunnerIdentityRepository, IRunnerIdentityStore
+from blizzard.runner.hub.hub_version import HubVersionHolder
+from blizzard.runner.hub.identity import (
+    ICurrentRunnerIdentity,
+    IReadRunnerIdentityRepository,
+    IRecordRunnerRetired,
+    IRunnerIdentityStore,
+    seeded_runner_identity,
+)
 from blizzard.runner.hub.internal.host_infrastructure import (
     HostHubTransport,
     host_hub_client,
@@ -20,6 +27,7 @@ from blizzard.runner.hub.internal.host_infrastructure import (
     open_host_hub_transport,
 )
 from blizzard.runner.hub.internal.http_hub import HttpHostHubClient
+from blizzard.runner.hub.internal.runner_infrastructure import retired_runner_watch, runner_hub_token_source
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository, IWriteOutboundRepository
 from blizzard.runner.hub.sealed_tokens import HubTokens, IReadHubTokenRepository, IWriteHubTokenRepository
 from blizzard.runner.hub.served_projects import IReadServedProjectsRepository, IWriteServedProjectsRepository
@@ -72,3 +80,14 @@ def register_runner_store_ports(
     registry.alias(port(IWriteOutboundRepository), outbound)
     registry.alias(port(IReadServedProjectsRepository), served_projects)
     registry.alias(port(IWriteServedProjectsRepository), served_projects)
+
+
+def register_runner_infrastructure(registry: Registry, retirement: Ref[IRecordRunnerRetired]) -> None:
+    """Each runner's hub version and identity holders, the identity seeded from its store at schema head, the source
+    of its hub token, and the watch recording its retirement through ``retirement``."""
+    registry.service(HubVersionHolder, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_hub_token_source, lifetime=Lifetime.RUNNER)
+    identity = registry.factory(seeded_runner_identity, lifetime=Lifetime.RUNNER)
+    registry.alias(port(ICurrentRunnerIdentity), identity)
+    registry.alias(port(IRecordRunnerRetired), retirement)
+    registry.factory(retired_runner_watch, lifetime=Lifetime.RUNNER)

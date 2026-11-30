@@ -293,6 +293,13 @@ class HeldTokenAuth(httpx2.Auth):
         yield request
 
 
+@dataclass(frozen=True)
+class RunnerIdentityTransport:
+    """The one client a runner's identity reads go through, under the runner's held token."""
+
+    client: httpx2.Client
+
+
 class HttpHubClient:
     def __init__(self, client: httpx2.Client, *, version: str = __version__) -> None:
         self._client = client

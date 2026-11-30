@@ -1013,7 +1013,7 @@ def _serve_at_boot(
     graph: RunnerProcess,
     child: OwnedChild | None,
 ) -> None:
-    """Wire, place and serve one runner the host starts with; a failure closes its graph, then its child."""
+    """Wire, place and serve one runner the host starts with; a failure closes its child, then its wiring."""
     with runners.starting() as admitted:
         if not admitted:
             raise RuntimeError(f"runner {graph.runner_id}: the host's runners are closed")

@@ -19,6 +19,7 @@ from blizzard.foundation.host_runner_state import HostRunnerState
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
+from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.runner.hub.client import ITokenIdentityReader, TokenIdentity, TokenRefusal
 
 
@@ -113,6 +114,20 @@ class RunnerIdentityHolder:
 
 
 _current_runner_identity_conforms: type[ICurrentRunnerIdentity] = RunnerIdentityHolder
+
+
+@domain_model
+@dataclass(frozen=True)
+class HubRunnerBinding:
+    """The hub id of the runner a runner scope's hub collaborators answer for."""
+
+    runner_id: str
+
+
+def seeded_runner_identity(readiness: ReadinessService, rows: IReadRunnerIdentityRepository) -> RunnerIdentityHolder:
+    """Seed only from a store at schema head; a store mid-migration fails readiness, not boot."""
+    registered = rows.runner_identity() if readiness.evaluate().ready else None
+    return RunnerIdentityHolder(registered)
 
 
 #: The states in which the runner drives no lease and delivers nothing.

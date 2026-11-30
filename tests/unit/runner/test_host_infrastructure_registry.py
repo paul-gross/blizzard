@@ -10,7 +10,7 @@ from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing,
 from blizzard.foundation.registry.interface import Lifetime, ServiceAbsent, port
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
 from blizzard.foundation.registry.legacy import LegacyRegistry
-from blizzard.foundation.registry.scopes import ScopeValues, supply
+from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, supply
 from blizzard.runner.composition import (
     HostRunnerRoster,
     LiveRunner,
@@ -243,7 +243,8 @@ def test_runner_closes_before_owned_infrastructure(tmp_path: Path, monkeypatch: 
     class Runner:
         runner_id = "rn_one"
 
-        def close_runner(self) -> None:
+    class Child:
+        def close(self, *_failure: BaseException) -> None:
             journal.append("runner")
 
     config = RunnerConfig(root=tmp_path, db_url="sqlite://", hub_url="http://localhost")
@@ -273,7 +274,7 @@ def test_runner_closes_before_owned_infrastructure(tmp_path: Path, monkeypatch: 
     monkeypatch.setattr(host.usage_http_client, "close", usage)
     monkeypatch.setattr(transport.client, "close", hub)
     root = HostRoot[FakeWiring, FakeResume].serving(host, host_config)
-    root.runners.place(LiveRunner(cast("RunnerProcess", Runner()), FakeResume()))
+    root.runners.place(LiveRunner(cast("RunnerProcess", Runner()), FakeResume(), child=cast("OwnedChild", Child())))
     root.close()
     assert journal == ["runner"]
     host.close()
@@ -290,7 +291,8 @@ def test_failed_runner_close_still_attempts_every_owned_finalizer(
     class Runner:
         runner_id = "rn_one"
 
-        def close_runner(self) -> None:
+    class Child:
+        def close(self, *_failure: BaseException) -> None:
             journal.append("runner")
             raise ValueError("runner close refused")
 
@@ -323,7 +325,7 @@ def test_failed_runner_close_still_attempts_every_owned_finalizer(
     monkeypatch.setattr(host.usage_http_client, "close", usage)
     monkeypatch.setattr(transport.client, "close", hub)
     root = HostRoot[FakeWiring, FakeResume].attach(host.infrastructure, host, host_config, owns_owner=True)
-    root.runners.place(LiveRunner(cast("RunnerProcess", Runner()), FakeResume()))
+    root.runners.place(LiveRunner(cast("RunnerProcess", Runner()), FakeResume(), child=cast("OwnedChild", Child())))
     with pytest.raises(ValueError, match="runner close refused") as failure:
         root.close()
     assert journal[0] == "runner"

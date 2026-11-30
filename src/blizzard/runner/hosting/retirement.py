@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from blizzard.foundation.clock import IClock
 from blizzard.runner.hosting.model import HUB, HostingFact
 from blizzard.runner.hosting.ports import IWriteHostedRunnerRepository
-from blizzard.runner.hub.identity import IRecordRunnerRetired
+from blizzard.runner.hub.identity import HubRunnerBinding, IRecordRunnerRetired
 
 
 class RetirementNotices:
@@ -47,3 +47,9 @@ class HubNoticedRetirement:
 
 
 _record_runner_retired_conforms: type[IRecordRunnerRetired] = HubNoticedRetirement
+
+
+def hub_noticed_retirement(
+    binding: HubRunnerBinding, hosted: IWriteHostedRunnerRepository, clock: IClock, notices: RetirementNotices
+) -> HubNoticedRetirement:
+    return HubNoticedRetirement(binding.runner_id, hosted, clock, notices)

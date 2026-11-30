@@ -12,7 +12,7 @@ import os
 import socket
 import threading
 import weakref
-from collections.abc import Callable, Generator, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import tzinfo
@@ -50,7 +50,6 @@ from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.migrations import MigrationRunner
 from blizzard.foundation.store.readiness import Readiness, ReadinessService
-from blizzard.foundation.trace_export.config import TracingConfig
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.config import (
@@ -142,7 +141,7 @@ from blizzard.runner.host_settings_reader import (
 from blizzard.runner.hosting.names import RecordedName, hosted_name
 from blizzard.runner.hosting.ports import IHostRunnerHub, IReadHostedRunnerRepository, IRunnerAdmission
 from blizzard.runner.hosting.reconcile import RunnerStartFailure, RunnerStartFailures, reconcile
-from blizzard.runner.hosting.retirement import HubNoticedRetirement, RetirementNotices
+from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.roster import HostRoster, beside_the_file_of
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import IHostHubClient
@@ -152,13 +151,14 @@ from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder
 from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder
 from blizzard.runner.hub.hub_version import HubVersionHolder
 from blizzard.runner.hub.identity import (
+    HubRunnerBinding,
     ICurrentRunnerIdentity,
     IdentityVerdictHolder,
     IRunnerIdentityStore,
     RunnerIdentityHolder,
 )
 from blizzard.runner.hub.identity_service import RetiredRunnerWatch
-from blizzard.runner.hub.internal.http_hub import HeldTokenAuth, HttpHostHubClient, HttpHubClient
+from blizzard.runner.hub.internal.http_hub import HeldTokenAuth, HttpHostHubClient, RunnerIdentityTransport
 from blizzard.runner.hub.internal.token_file import HubTokenFile
 from blizzard.runner.hub.sealed_tokens import (
     HubTokens,
@@ -209,7 +209,6 @@ from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
 from blizzard.runner.tracing.attributes import resource_attributes
-from blizzard.runner.tracing.internal.runner_export import RunnerTraceExportFactory
 from blizzard.runner.tracing.platform import (
     PLATFORM_INSTRUMENTATION_SCOPE,
     PLATFORM_INSTRUMENTATION_SCOPE_VERSION,
@@ -223,8 +222,7 @@ from blizzard.runner.tracing.received_export import (
 )
 from blizzard.runner.tracing.receiver_limits import ReceiverBounds, ReceiverCounter, SpanRateLimiter
 from blizzard.runner.tracing.receiving import ReceiverTracing, ReceiverTracingInForce, TelemetryReceiver
-from blizzard.runner.tracing.replay import LeaseTraceReplay
-from blizzard.runner.tracing.runner_export import RunnerTraceExport, RunnerTraceOptions
+from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
 from blizzard.runner.tracing.sweep import LeaseTraceSweep, announce_rejected_tracing
 from blizzard.runner.transfer.host_files import IHostFiles
 from blizzard.runner.transfer.hosts import (
@@ -332,7 +330,6 @@ class HostProcess:
     host_settings_application: HostSettingsApplication | None = None
     #: Whether the host tick's registration step recorded a runner retired, so the same pass drains it.
     retirements: RetirementNotices = field(default_factory=RetirementNotices)
-    root_managed: bool = field(default=False, repr=False)
     infrastructure_transferred: bool = field(default=False, repr=False)
     root_close: Callable[[], None] | None = field(default=None, repr=False)
 
@@ -359,20 +356,13 @@ class HostProcess:
         if self.root_close is not None:
             self.root_close()
             return
-        with contextlib.ExitStack() as closing:
-            closing.callback(self.infrastructure.close)
-            if not self.root_managed:
-                for runner in self.runners:
-                    closing.callback(runner.close_runner)
+        self.infrastructure.close()
 
 
 @dataclass(frozen=True)
 class RunnerProcess:
-    """One runner's own graph over a :class:`HostProcess`: its bound stores, identity, harnesses and spawner.
-
-    Close after the loop has stopped and resume marking has drained workers: the spawner thread is the kernel parent
-    of children awaiting durable confirmation. The host's engine outlives it.
-    """
+    """One runner's own graph over a :class:`HostProcess`: its bound stores, identity and harnesses, composed in the
+    runner's child, which owns their resources and closes them."""
 
     host: HostProcess
     #: The configuration this runner was built from.
@@ -384,11 +374,8 @@ class RunnerProcess:
     #: outbound report is this runner's row.
     external_usage_attempts: IWriteExternalUsageAttemptRepository
     harness_sets: HarnessSets
-    executor: ThreadPoolExecutor
     #: Whether OpenTelemetry's own variables enable lease tracing, read once for this runner.
     trace_settings: TracingSettings
-    #: The runner-owned trace-export binding, or the borrowed export's non-owning handle.
-    trace_export: RunnerTraceExport
     #: The lease-trace sweep — ``None`` unless tracing is enabled.
     trace_sweep: LeaseTraceSweep | None
     #: The operator's replay over the same assembly and exporter.
@@ -401,16 +388,14 @@ class RunnerProcess:
     retirement: RetiredRunnerWatch
     #: The token every runner->hub client presents — taken up again from the store whenever its row's revision moves.
     hub_token: HubTokenHolder
-    #: The one client this runner's identity reads go through, under ``hub_token``; closed with the runner.
-    identity_client: httpx2.Client
     #: The host's broker, stamping this runner's id on every runner-scoped event; ``None`` on a host with none.
     events: IRunnerEventPublisher | None
     #: This runner's own resolved flags: its ``runner`` flags at the host's overrides, and its ``fleet`` flags as its
     #: hub last answered them.
-    flags: FlagsHolder = field(default_factory=lambda: FlagsHolder(resolve_flags(FlagRegistry(), "runner", {}).flags))
+    flags: FlagsHolder
     #: The hub's version and window, as this runner's latest registration reply answered them.
-    hub_version: HubVersionHolder = field(default_factory=HubVersionHolder)
-    #: What a standalone opening closes after this runner's graph; ``None`` when a host's runner set closes it.
+    hub_version: HubVersionHolder
+    #: What a standalone opening closes with the runner's child; ``None`` when a host's runner set closes the child.
     closes: Callable[[], None] | None = None
     settings_reader: RunnerSettingsReader | None = None
     #: The seed of this runner's settings record, built beside ``settings_reader`` over the same entry.
@@ -496,25 +481,10 @@ class RunnerProcess:
     def harness_telemetry_names(self) -> tuple[HarnessTelemetryNames, ...]:
         return self.host.telemetry_receiver.telemetry_names
 
-    def close_runner(self) -> None:
-        """Shut the spawner executor down, waiting for its running work, then close the identity client. Idempotent."""
-        try:
-            self.executor.shutdown(wait=True)
-        finally:
-            try:
-                self.identity_client.close()
-            finally:
-                try:
-                    self.harness_sets.clear()
-                finally:
-                    self.trace_export.close()
-
     def close(self) -> None:
-        try:
-            self.close_runner()
-        finally:
-            if self.closes is not None:
-                self.closes()
+        """Close what a standalone opening holds; a host's runner set closes the runner's child instead."""
+        if self.closes is not None:
+            self.closes()
 
 
 @dataclass(frozen=True)
@@ -657,6 +627,55 @@ def settings_seed_clock() -> SettingsSeedClock:
     return SettingsSeedClock(SystemClock())
 
 
+def runner_hub_binding(built: BuiltRunner) -> HubRunnerBinding:
+    """The runner a child's hub collaborators answer for: its hosted row's id, never the host file's."""
+    return HubRunnerBinding(built.id)
+
+
+def runner_identity_verdict(built: BuiltRunner) -> IdentityVerdictHolder:
+    return IdentityVerdictHolder(_identity_remedy(built.config, built.id))
+
+
+def runner_hub_token(built: BuiltRunner, source: RunnerHubTokenSource) -> HubTokenHolder:
+    return held_hub_token(built.config, built.token, source)
+
+
+def runner_identity_client(built: BuiltRunner, token: HubTokenHolder, tracing: IPlatformTracing) -> httpx2.Client:
+    """This runner's own identity client: the host tick's watch reads on its thread, so no loop or app client is
+    shared. The held token is read per request."""
+    client = httpx2.Client(base_url=built.config.hub_url, timeout=_HOST_HUB_TIMEOUT_SECONDS, auth=HeldTokenAuth(token))
+    try:
+        tracing.instrument_client(client)
+    except BaseException as failure:
+        try:
+            client.close()
+        except BaseException as cleanup:
+            failure.add_note(f"closing the identity client after instrumentation also failed: {cleanup!r}")
+        raise
+    return client
+
+
+def open_runner_identity_transport(
+    built: BuiltRunner, token: HubTokenHolder, tracing: IPlatformTracing
+) -> Iterator[RunnerIdentityTransport]:
+    """:func:`runner_identity_client`, closed with the runner's child."""
+    client = runner_identity_client(built, token, tracing)
+    try:
+        yield RunnerIdentityTransport(client)
+    finally:
+        client.close()
+
+
+def runner_flags(built: BuiltRunner, flags: FlagRegistry) -> FlagsHolder:
+    """This runner's ``runner`` flags resolved at the host's overrides."""
+    return FlagsHolder(resolve_flags(flags, "runner", built.config.flags).flags)
+
+
+def runner_events(broker: EventBroker | None, binding: HubRunnerBinding) -> IRunnerEventPublisher | None:
+    return RunnerEventPublisher.over(broker, binding.runner_id)
+
+
+@collaborator
 @dataclass(frozen=True)
 class RunnerCompose:
     """What a host composes each runner child with beyond its :class:`BuiltRunner`, for the host's lifetime; the
@@ -670,32 +689,12 @@ class RunnerCompose:
     environ: Mapping[str, str] | None = None
     #: Replaces the OTLP binding an enabled sweep would build.
     trace_exporter: ITraceExporter | None = None
-    #: Whether each runner gets its settings reader; a standalone one's settings-reading verb attaches its own.
+    #: Whether each runner gets its settings reader and seed.
     settings: bool = True
 
-    def runner(
-        self,
-        host_config: HostConfig,
-        host: HostProcess,
-        built: BuiltRunner,
-        *,
-        stores: RunnerChildStores,
-        runner_trace_export: RunnerTraceExport | None = None,
-    ) -> RunnerProcess:
-        """``built`` composed over ``host`` and its bound stores under these options."""
-        return compose_runner(
-            host_config,
-            host,
-            built,
-            stores=stores,
-            bundle=self.bundles.get(built.id),
-            selection=self.selections.get(built.id),
-            publish_bundle=built.id in self.publish,
-            environ=self.environ,
-            trace_exporter=self.trace_exporter,
-            runner_trace_export=runner_trace_export,
-            settings=self.settings,
-        )
+    def environment(self) -> Mapping[str, str]:
+        """The environment that decides whether tracing is enabled: ``environ``, else the process's."""
+        return os.environ if self.environ is None else self.environ
 
 
 def build_host_process(
@@ -798,50 +797,6 @@ def build_host_of_one(
         extend=extend,
         extra_values=extra_values,
     )
-
-
-def compose_runner(
-    host_config: HostConfig,
-    host: HostProcess,
-    built: BuiltRunner,
-    *,
-    stores: RunnerChildStores,
-    bundle: BundleSnapshot | None = None,
-    selection: BindingSelection | None = None,
-    publish_bundle: bool = False,
-    environ: Mapping[str, str] | None = None,
-    trace_exporter: ITraceExporter | None = None,
-    runner_trace_export: RunnerTraceExport | None = None,
-    settings: bool = True,
-) -> RunnerProcess:
-    """One runner composed over ``host`` and the stores bound to ``built``'s id — its graph, its harness set, and, with
-    ``settings``, its settings reader over the entry it projected from — not yet placed among the host's runners."""
-    runner = _build_runner(
-        built.config,
-        host,
-        child=stores,
-        bundle=bundle,
-        selection=selection,
-        publish_bundle=publish_bundle,
-        environ=environ,
-        trace_exporter=trace_exporter,
-        runner_trace_export=runner_trace_export,
-        runner_id=built.id,
-        token=built.token,
-    )
-    if not settings:
-        return runner
-    entry = built.entry or next((entry for entry in host_config.runners if entry.id == built.id), None)
-    if entry is None:
-        return runner
-    reader = RunnerSettingsReader(
-        host_config,
-        entry,
-        runner.stores.settings,
-        host_settings=host.infrastructure.resolver.get(HostSettingsReader),
-    )
-    seed = reader.seeder(runner.stores.settings) if entry.authored is not None else None
-    return replace(runner, settings_reader=reader, settings_seed=seed)
 
 
 class IRunnerResume(Protocol):
@@ -1101,8 +1056,8 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
     def close_graph(
         self, runner: RunnerProcess | None, child: OwnedChild | None, *, exception: BaseException | None = None
     ) -> None:
-        """Close one runner's graph, in reverse construction order: its process graph, then its child. ``runner`` is
-        ``None`` for a child opened for a runner that was never composed."""
+        """Close one runner's child, whose resources close in reverse construction order. ``runner`` is ``None`` for
+        a child opened for a runner that was never composed."""
         thread = threading.get_ident()
         with self._roster_lock:
             if runner is not None:
@@ -1131,25 +1086,11 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
             if child is not None:
                 self._children.pop(id(child), None)
         try:
-            try:
-                if runner is not None:
-                    runner.close_runner()
-            except BaseException as failure:
-                if child is not None:
-                    try:
-                        if exception is None:
-                            child.close()
-                        else:
-                            child.close(exception)
-                    except BaseException as cleanup:
-                        failure.add_note(f"closing the runner scope after it also failed: {cleanup!r}")
-                raise
-            else:
-                if child is not None:
-                    if exception is None:
-                        child.close()
-                    else:
-                        child.close(exception)
+            if child is not None:
+                if exception is None:
+                    child.close()
+                else:
+                    child.close(exception)
         finally:
             with self._roster_lock:
                 for runner_id, claim in tuple(self._roster.claims.items()):
@@ -1178,15 +1119,6 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
     def running(self) -> frozenset[str]:
         with self._lock:
             return frozenset(self._live)
-
-    def owns_graph(self, runner: RunnerProcess) -> bool:
-        """Whether this set has taken responsibility for this particular runner graph."""
-        with self._lock:
-            return (
-                id(runner) in self._closed_graphs
-                or any(live.runner is runner for live in self._live.values())
-                or any(held is runner for _, held in self._children.values())
-            )
 
     def place(self, live: LiveRunner[W, R]) -> None:
         """Hold ``live`` live, its runner among the host's runners. Refused after :meth:`close_all`, which would
@@ -1895,288 +1827,358 @@ def harness_assembly_key(inputs: HarnessAssemblyInputs) -> HarnessAssemblyKey:
     )
 
 
-def _build_runner(
-    config: RunnerConfig,
-    host: HostProcess,
-    *,
-    child: RunnerChildStores,
-    bundle: BundleSnapshot | None,
-    selection: BindingSelection | None,
-    publish_bundle: bool,
-    environ: Mapping[str, str] | None,
-    trace_exporter: ITraceExporter | None,
-    runner_trace_export: RunnerTraceExport | None,
-    runner_id: str,
-    token: StoredToken | None,
-) -> RunnerProcess:
-    """Compose one runner and its harness-set builder over ``host`` and ``child``'s stores, bound to ``runner_id``;
-    connections bound to another runner raise :class:`~blizzard.runner.store.scoped.RunnerAlreadyBound`.
+class SpawnerExecutor(ThreadPoolExecutor):
+    """The one thread a runner's harnesses spawn their workers from: the kernel parent of each worker."""
 
-    A supplied ``selection`` overrides selection in the builder;
-    ``bzh:pluggable-seams`` owns binding lifetime."""
-    identity = RunnerIdentityHolder()
-    platform_tracing = host.platform_tracing
-    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="blizzard-spawner")
-    identity_client: httpx2.Client | None = None
-    trace = runner_trace_export
+
+def open_spawner_executor() -> Iterator[SpawnerExecutor]:
+    """A runner child's spawner, drained of its running work as the child closes."""
+    executor = SpawnerExecutor(max_workers=1, thread_name_prefix="blizzard-spawner")
     try:
-        # Seeded only from a store at the code's schema head: a store mid-migration fails readiness, not boot.
-        ready = host.readiness.evaluate().ready
-        stores, connections = child.stores, child.connections
-        connections.bind(runner_id)
-        clock = host.clock
-        registered = stores.identity.runner_identity() if ready else None
-        if registered is not None:
-            identity.hold(registered)
-        runner_environ = os.environ if environ is None else environ
-        tracing = TracingSettings.of(runner_environ)
-        workspaces = host.infrastructure.resolver.get(HostWorkspaces)
-        harness_settings = replace(config.harness_settings(tracing), runner_id=runner_id)
-        assembly_inputs = HarnessAssemblyInputs(
-            root=harness_settings.root,
-            autonomy=harness_settings.autonomy,
-            config_dir=harness_settings.config_dir,
-            worker_env=harness_settings.worker_env,
-            transcripts_root=harness_settings.transcripts_root,
-            sections=harness_settings.sections.sections,
-            runner_id=runner_id,
-            telemetry_enabled=config.tracing.harness_telemetry and platform_tracing.enabled,
-            runner_environ=tuple(sorted(runner_environ.items())),
-            spawn_roots=bound_spawn_roots(config, workspaces),
-            publish=publish_bundle,
+        yield executor
+    finally:
+        executor.shutdown(wait=True)
+
+
+def runner_trace_settings(compose: RunnerCompose) -> TracingSettings:
+    """Whether OpenTelemetry's own variables enable lease tracing, read once for a runner."""
+    return TracingSettings.of(compose.environment())
+
+
+def runner_replay_tracing(built: BuiltRunner, in_force: HostSettingsInForce | None) -> ReplayTracingConfig:
+    """Tracing is the host's: a replay reads the host record in force when it starts, else the runner's own."""
+    config = built.config
+    if in_force is None:
+        return ReplayTracingConfig(lambda: config.tracing)
+    return ReplayTracingConfig(lambda: in_force.reader.current().tracing)
+
+
+class RunnerHarnessAssembly:
+    """How one runner's harness sets are assembled from its configuration, over the host's launch seams.
+
+    The store's readiness, read once as the runner's child opens, gates recovery of retained bindings on every
+    assembly. A supplied ``selection`` overrides selection on the first assembly; ``bzh:pluggable-seams`` owns binding
+    lifetime."""
+
+    def __init__(
+        self,
+        built: BuiltRunner,
+        compose: RunnerCompose,
+        *,
+        tracing: TracingSettings,
+        ready: bool,
+        workspaces: HostWorkspaces,
+        children: IChildProcesses,
+        process: LinuxProcessProbe,
+        clock: IClock,
+        monotonic_clock: IMonotonicClock,
+        platform_tracing: IPlatformTracing,
+        executor: SpawnerExecutor,
+        stores: RunnerChildStores,
+    ) -> None:
+        self._runner_id = built.id
+        self._tracing = tracing
+        self._ready = ready
+        self._workspaces = workspaces
+        self._children = children
+        self._process = process
+        self._clock = clock
+        self._monotonic_clock = monotonic_clock
+        self._telemetry = platform_tracing.enabled
+        self._executor = executor
+        self._stores = stores.stores
+        self._selection = compose.selections.get(built.id)
+        self._environ = tuple(sorted(compose.environment().items()))
+        self._first = self._inputs(
+            built.config, publish=built.id in compose.publish, bundle=compose.bundles.get(built.id)
+        )
+        self._version_env = self._first.worker_env.tool()
+        self._binary_versions = BinaryVersionCache(ToolBinaryIdentity(self._version_env))
+
+    def _inputs(self, config: RunnerConfig, *, publish: bool, bundle: BundleSnapshot | None) -> HarnessAssemblyInputs:
+        settings = replace(config.harness_settings(self._tracing), runner_id=self._runner_id)
+        return HarnessAssemblyInputs(
+            root=settings.root,
+            autonomy=settings.autonomy,
+            config_dir=settings.config_dir,
+            worker_env=settings.worker_env,
+            transcripts_root=settings.transcripts_root,
+            sections=settings.sections.sections,
+            runner_id=self._runner_id,
+            telemetry_enabled=config.tracing.harness_telemetry and self._telemetry,
+            runner_environ=self._environ,
+            spawn_roots=bound_spawn_roots(config, self._workspaces),
+            publish=publish,
             bundle=bundle,
         )
-        version_env = assembly_inputs.worker_env.tool()
-        binary_versions = BinaryVersionCache(ToolBinaryIdentity(version_env))
 
-        def assemble(key: HarnessAssemblyKey, *, recovering: bool = False) -> HarnessSet:
-            nonlocal version_env, binary_versions
-            inputs = cast(HarnessAssemblyInputs, key.values[0])
-            sections = HarnessSections(inputs.sections)
-            settings = HarnessSettings(
-                inputs.root,
-                inputs.autonomy,
-                inputs.config_dir,
-                inputs.worker_env,
-                inputs.transcripts_root,
-                sections,
-                inputs.runner_id,
-            )
-            tool_env = inputs.worker_env.tool()
-            if tool_env != version_env:
-                version_env = tool_env
-                binary_versions = binary_versions.with_identities(ToolBinaryIdentity(tool_env))
-            versions = CachedVersionProbe(VersionProbe(host.children, tool_env), binary_versions)
-            held_selection = harness_sets.current.selection if key.preserve_selection and not recovering else None
-            chosen = (
-                held_selection
-                or (None if recovering else selection)
-                or select_harness_bindings(sections, versions=versions)
-            )
-            recovery_sections: tuple[Any, ...] = ()
-            pending_recovery: set[str] = set()
-            if not recovering and ready:
-                active_ids = {
-                    lease.harness_id
-                    for lease in stores.lease_record.list_active_leases()
-                    if lease.session_id is not None and lease.harness_id is not None
-                }
-                recovery_ids: set[str] = set()
-                families = harness_families()
-                for section in sections:
-                    if section.enabled or section.harness_id not in active_ids:
+    def first_key(self) -> HarnessAssemblyKey:
+        """The key of the set the runner opens with."""
+        return harness_assembly_key(self._first)
+
+    def key_for(self, current: RunnerConfig) -> HarnessAssemblyKey:
+        """The key a rebuild from ``current`` selects; it publishes as the opening set did."""
+        return harness_assembly_key(self._inputs(current, publish=self._first.publish, bundle=self._first.bundle))
+
+    def assemble(self, key: HarnessAssemblyKey, current: HarnessSet | None, *, recovering: bool = False) -> HarnessSet:
+        """The set ``key`` names over the runner's ``current`` set, whose selection a rebuild may keep; ``recovering``
+        assembles only the retained bindings' recovery set."""
+        inputs = cast(HarnessAssemblyInputs, key.values[0])
+        sections = HarnessSections(inputs.sections)
+        settings = HarnessSettings(
+            inputs.root,
+            inputs.autonomy,
+            inputs.config_dir,
+            inputs.worker_env,
+            inputs.transcripts_root,
+            sections,
+            inputs.runner_id,
+        )
+        tool_env = inputs.worker_env.tool()
+        if tool_env != self._version_env:
+            self._version_env = tool_env
+            self._binary_versions = self._binary_versions.with_identities(ToolBinaryIdentity(tool_env))
+        versions = CachedVersionProbe(VersionProbe(self._children, tool_env), self._binary_versions)
+        held_selection = (
+            current.selection if current is not None and key.preserve_selection and not recovering else None
+        )
+        chosen = (
+            held_selection
+            or (None if recovering else self._selection)
+            or select_harness_bindings(sections, versions=versions)
+        )
+        recovery_sections: tuple[Any, ...] = ()
+        pending_recovery: set[str] = set()
+        if not recovering and self._ready:
+            active_ids = {
+                lease.harness_id
+                for lease in self._stores.lease_record.list_active_leases()
+                if lease.session_id is not None and lease.harness_id is not None
+            }
+            recovery_ids: set[str] = set()
+            families = harness_families()
+            for section in sections:
+                if section.enabled or section.harness_id not in active_ids:
+                    continue
+                family = families[section.harness_id]
+                binary = probed_binary(family, section)
+                if not versions.binary_present(binary):
+                    continue
+                if len(family) > 1:
+                    raw = versions.observe_version(binary)
+                    if not any(cast(IVersionSelectedDeclaration[Any], item).admits_version(raw) for item in family):
+                        pending_recovery.add(section.harness_id)
+                        self._binary_versions.forget(binary)
                         continue
-                    family = families[section.harness_id]
-                    binary = probed_binary(family, section)
-                    if not versions.binary_present(binary):
-                        continue
-                    if len(family) > 1:
-                        raw = versions.observe_version(binary)
-                        if not any(cast(IVersionSelectedDeclaration[Any], item).admits_version(raw) for item in family):
-                            pending_recovery.add(section.harness_id)
-                            binary_versions.forget(binary)
-                            continue
-                    recovery_ids.add(section.harness_id)
-                if recovery_ids:
-                    recovery_sections = tuple(
-                        replace(cast(Any, section), enabled=True) if section.harness_id in recovery_ids else section
-                        for section in sections
-                    )
-                    recovery_selection = select_harness_bindings(
-                        HarnessSections(recovery_sections),
-                        versions=versions,
-                    )
-                    chosen = BindingSelection(
-                        {
-                            harness_id: recovery_selection.of(harness_id) if harness_id in recovery_ids else declaration
-                            for harness_id, declaration in chosen.chosen.items()
-                        }
-                    )
-            if key.retry_unresolved and frozenset(pending_recovery) == harness_sets.current.pending_recovery:
-                return harness_sets.current
-            snapshot = inputs.bundle
-            if inputs.publish and inputs.config_dir is not None and snapshot is None:
-                snapshot = publish_harness_bundle(
-                    inputs.config_dir,
-                    inputs.root,
-                    autonomy=inputs.autonomy,
-                    sections=sections,
-                    selection=chosen,
-                )
-            environment = dict(inputs.runner_environ)
-            plan = combined_telemetry_plan(
-                settings,
-                selection=chosen,
-                bundle=snapshot,
-                harness_telemetry_enabled=inputs.telemetry_enabled,
-                runner_environ=environment,
-            )
-            corpus = CommittedCorpus()
-            harnesses, probes = build_production_harnesses(
-                settings,
-                selection=chosen,
-                executor=executor,
-                process=host.process,
-                children=host.children,
-                clock=clock,
-                monotonic_clock=host.monotonic_clock,
-                spawn_roots=inputs.spawn_roots,
-                corpus=corpus,
-                bundle=snapshot,
-                harness_telemetry_enabled=inputs.telemetry_enabled,
-                runner_environ=environment,
-                versions=versions,
-            )
-            default_id = default_harness_id(harnesses)
-            if default_id is not None:
-                harnesses.transcript_source(default_id)
-            health = HarnessHealthCache(
-                clock=clock,
-                probes=probes,
-                corpus=corpus,
-                selftest_results=stores.selftest_results,
-                configured_tiers=configured_tiers(sections),
-            )
-            capability_versions = HarnessVersionCache(
-                clock=clock,
-                binary_versions=binary_versions,
-                binaries={section.harness_id: section.binary for section in sections if section.enabled},
-                service_harnesses=frozenset(
-                    section.harness_id
+                recovery_ids.add(section.harness_id)
+            if recovery_ids:
+                recovery_sections = tuple(
+                    replace(cast(Any, section), enabled=True) if section.harness_id in recovery_ids else section
                     for section in sections
-                    if section.enabled and chosen.of(section.harness_id).service_version
-                ),
-            )
-            selected_set = HarnessSet(
-                chosen,
-                snapshot,
-                harnesses,
-                probes,
-                health,
-                plan,
-                capability_versions,
-                recovery_only=recovering,
-                pending_recovery=frozenset(pending_recovery),
-            )
-            if recovery_sections:
-                recovery_key = replace(
-                    key, values=(replace(inputs, sections=recovery_sections, publish=False, bundle=snapshot),)
                 )
-                selected_set = replace(selected_set, recovery=assemble(recovery_key, recovering=True))
-            return selected_set
-
-        harness_sets = HarnessSets(assemble)
-        harness_sets.select(harness_assembly_key(assembly_inputs))
-
-        def key_for(current: RunnerConfig) -> HarnessAssemblyKey:
-            settings = replace(current.harness_settings(tracing), runner_id=runner_id)
-            return harness_assembly_key(
-                replace(
-                    assembly_inputs,
-                    root=settings.root,
-                    autonomy=settings.autonomy,
-                    config_dir=settings.config_dir,
-                    worker_env=settings.worker_env,
-                    transcripts_root=settings.transcripts_root,
-                    sections=settings.sections.sections,
-                    telemetry_enabled=current.tracing.harness_telemetry and platform_tracing.enabled,
-                    spawn_roots=bound_spawn_roots(current, workspaces),
+                recovery_selection = select_harness_bindings(
+                    HarnessSections(recovery_sections),
+                    versions=versions,
                 )
+                chosen = BindingSelection(
+                    {
+                        harness_id: recovery_selection.of(harness_id) if harness_id in recovery_ids else declaration
+                        for harness_id, declaration in chosen.chosen.items()
+                    }
+                )
+        if current is not None and key.retry_unresolved and frozenset(pending_recovery) == current.pending_recovery:
+            return current
+        snapshot = inputs.bundle
+        if inputs.publish and inputs.config_dir is not None and snapshot is None:
+            snapshot = publish_harness_bundle(
+                inputs.config_dir,
+                inputs.root,
+                autonomy=inputs.autonomy,
+                sections=sections,
+                selection=chosen,
             )
-
-        if trace is None:
-            trace = host.infrastructure.resolver.get(RunnerTraceExportFactory).build(
-                RunnerTraceOptions(runner_environ, trace_exporter)
-            )
-        exporter = trace.exporter
-        trace_sweep = (
-            LeaseTraceSweep(
-                leases=stores.lease_traces,
-                outbound=stores.outbound,
-                exporter=exporter,
-                identity=identity,
-                clock=clock,
-            )
-            if exporter is not None
-            else None
+        environment = dict(inputs.runner_environ)
+        plan = combined_telemetry_plan(
+            settings,
+            selection=chosen,
+            bundle=snapshot,
+            harness_telemetry_enabled=inputs.telemetry_enabled,
+            runner_environ=environment,
         )
-
-        in_force = host.infrastructure.resolver.get(HostSettingsInForce | None)
-
-        def replay_tracing() -> TracingConfig:
-            # Tracing is the host's: a replay reads the host record in force when it starts.
-            return in_force.reader.current().tracing if in_force is not None else config.tracing
-
-        trace_replay = LeaseTraceReplay(
-            leases=stores.lease_traces, exporter=exporter, identity=identity, clock=clock, config=replay_tracing
+        corpus = CommittedCorpus()
+        harnesses, probes = build_production_harnesses(
+            settings,
+            selection=chosen,
+            executor=self._executor,
+            process=self._process,
+            children=self._children,
+            clock=self._clock,
+            monotonic_clock=self._monotonic_clock,
+            spawn_roots=inputs.spawn_roots,
+            corpus=corpus,
+            bundle=snapshot,
+            harness_telemetry_enabled=inputs.telemetry_enabled,
+            runner_environ=environment,
+            versions=versions,
         )
-        hub_token = held_hub_token(config, token, RunnerHubTokenSource(host.hub_tokens, runner_id))
-        # This runner's own identity client: the host tick's watch reads on its thread, so no loop or app client is
-        # shared. The held token is read per request; the runner closes the client with itself.
-        identity_client = httpx2.Client(
-            base_url=config.hub_url, timeout=_HOST_HUB_TIMEOUT_SECONDS, auth=HeldTokenAuth(hub_token)
+        default_id = default_harness_id(harnesses)
+        if default_id is not None:
+            harnesses.transcript_source(default_id)
+        health = HarnessHealthCache(
+            clock=self._clock,
+            probes=probes,
+            corpus=corpus,
+            selftest_results=self._stores.selftest_results,
+            configured_tiers=configured_tiers(sections),
         )
-        platform_tracing.instrument_client(identity_client)
-        return RunnerProcess(
-            host=host,
-            config=config,
-            connections=connections,
-            stores=stores,
-            external_usage_attempts=child.external_usage_attempts,
-            harness_sets=harness_sets,
-            executor=executor,
-            trace_settings=tracing,
-            trace_export=trace,
-            trace_sweep=trace_sweep,
-            trace_replay=trace_replay,
-            identity=identity,
-            identity_verdict=IdentityVerdictHolder(_identity_remedy(config, runner_id)),
-            retirement=RetiredRunnerWatch(
-                runner_id=runner_id,
-                rows=stores.identity,
-                retirement=HubNoticedRetirement(
-                    runner_id, host.host_stores.hosted_runners, host.clock, host.retirements
-                ),
-                token_identity=HttpHubClient(identity_client),
+        capability_versions = HarnessVersionCache(
+            clock=self._clock,
+            binary_versions=self._binary_versions,
+            binaries={section.harness_id: section.binary for section in sections if section.enabled},
+            service_harnesses=frozenset(
+                section.harness_id
+                for section in sections
+                if section.enabled and chosen.of(section.harness_id).service_version
             ),
-            hub_token=hub_token,
-            identity_client=identity_client,
-            events=RunnerEventPublisher.over(host.events, runner_id),
-            flags=FlagsHolder(resolve_flags(host.flag_registry, "runner", config.flags).flags),
-            harness_key=key_for,
         )
-    except BaseException as failure:
-        try:
-            if identity_client is not None:
-                identity_client.close()
-        finally:
-            executor.shutdown(wait=True)
-            if trace is not None:
-                try:
-                    trace.close()
-                except BaseException as cleanup:
-                    failure.add_note(f"closing the runner trace exporter after opening also failed: {cleanup!r}")
-        raise
+        selected_set = HarnessSet(
+            chosen,
+            snapshot,
+            harnesses,
+            probes,
+            health,
+            plan,
+            capability_versions,
+            recovery_only=recovering,
+            pending_recovery=frozenset(pending_recovery),
+        )
+        if recovery_sections:
+            recovery_key = replace(
+                key, values=(replace(inputs, sections=recovery_sections, publish=False, bundle=snapshot),)
+            )
+            selected_set = replace(selected_set, recovery=self.assemble(recovery_key, current, recovering=True))
+        return selected_set
+
+
+def runner_harness_assembly(
+    built: BuiltRunner,
+    compose: RunnerCompose,
+    tracing: TracingSettings,
+    readiness: ReadinessService,
+    workspaces: HostWorkspaces,
+    children: IChildProcesses,
+    process: LinuxProcessProbe,
+    clock: IClock,
+    monotonic_clock: IMonotonicClock,
+    platform_tracing: IPlatformTracing,
+    executor: SpawnerExecutor,
+    stores: RunnerChildStores,
+) -> RunnerHarnessAssembly:
+    return RunnerHarnessAssembly(
+        built,
+        compose,
+        tracing=tracing,
+        ready=readiness.evaluate().ready,
+        workspaces=workspaces,
+        children=children,
+        process=process,
+        clock=clock,
+        monotonic_clock=monotonic_clock,
+        platform_tracing=platform_tracing,
+        executor=executor,
+        stores=stores,
+    )
+
+
+def open_runner_harness_sets(assembly: RunnerHarnessAssembly) -> Iterator[HarnessSets]:
+    """A runner's harness sets, opened on their first set so a bad entry fails the child's opening; closing forgets
+    the invocations each set retains."""
+    sets = HarnessSets(assembly.assemble)
+    sets.select(assembly.first_key())
+    try:
+        yield sets
+    finally:
+        sets.clear()
+
+
+@dataclass(frozen=True)
+class RunnerHarnessKey:
+    """The harness assembly key a runner's rebuild selects from its current configuration."""
+
+    assembly: RunnerHarnessAssembly
+
+    def __call__(self, current: RunnerConfig) -> HarnessAssemblyKey:
+        return self.assembly.key_for(current)
+
+
+def runner_harness_key(assembly: RunnerHarnessAssembly) -> RunnerHarnessKey:
+    return RunnerHarnessKey(assembly)
+
+
+def runner_settings_reader(
+    built: BuiltRunner,
+    host_config: HostConfig,
+    compose: RunnerCompose,
+    settings: IWriteRunnerSettings,
+    host_settings: HostSettingsReader,
+) -> RunnerSettingsReader | None:
+    """A runner's settings reader over the entry it projected from, layered on the host's reader; ``None`` when its
+    compose options read no settings or it projected from no entry."""
+    if not compose.settings or built.entry is None:
+        return None
+    return RunnerSettingsReader(host_config, built.entry, settings, host_settings=host_settings)
+
+
+def runner_settings_seed(
+    reader: RunnerSettingsReader | None, settings: IWriteRunnerSettings
+) -> ISeedRunnerSettings | None:
+    """The seed of a runner's settings record over its reader's entry; ``None`` unless that entry is authored."""
+    if reader is None or reader.entry.authored is None:
+        return None
+    return reader.seeder(settings)
+
+
+def runner_process(
+    built: BuiltRunner,
+    host: HostProcess,
+    stores: RunnerChildStores,
+    identity: RunnerIdentityHolder,
+    identity_verdict: IdentityVerdictHolder,
+    retirement: RetiredRunnerWatch,
+    hub_token: HubTokenHolder,
+    events: IRunnerEventPublisher | None,
+    flags: FlagsHolder,
+    hub_version: HubVersionHolder,
+    harness_sets: HarnessSets,
+    harness_key: RunnerHarnessKey,
+    trace_settings: TracingSettings,
+    trace_sweep: LeaseTraceSweep | None,
+    trace_replay: LeaseTraceReplay,
+    settings_reader: RunnerSettingsReader | None,
+    settings_seed: ISeedRunnerSettings | None,
+) -> RunnerProcess:
+    """A runner child's runner, assembled from the collaborators its child registers."""
+    return RunnerProcess(
+        host=host,
+        config=built.config,
+        connections=stores.connections,
+        stores=stores.stores,
+        external_usage_attempts=stores.external_usage_attempts,
+        harness_sets=harness_sets,
+        trace_settings=trace_settings,
+        trace_sweep=trace_sweep,
+        trace_replay=trace_replay,
+        identity=identity,
+        identity_verdict=identity_verdict,
+        retirement=retirement,
+        hub_token=hub_token,
+        events=events,
+        flags=flags,
+        hub_version=hub_version,
+        settings_reader=settings_reader,
+        settings_seed=settings_seed,
+        harness_key=harness_key,
+    )
 
 
 def build_host_settings_application(
