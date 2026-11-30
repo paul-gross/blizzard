@@ -129,8 +129,8 @@ def wiring_to_hub(config: RunnerConfig | None) -> RunnerConfig:
 
 @dataclass(frozen=True)
 class HubProxies:
-    """One runner's forward channels to the hub, each built by :meth:`named` where the forward happens; a
-    collaborator the runner lacks refuses there, the unwired hub first."""
+    """One runner's forward channels to the hub, each built by :meth:`named` where the forward happens; a runner with
+    no hub or no proxy client refuses there, the unwired hub first."""
 
     config: RunnerConfig | None
     proxy_client: httpx2.Client | None

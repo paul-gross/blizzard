@@ -13,7 +13,7 @@ import httpx2
 
 from blizzard.foundation.clock import IMonotonicClock
 from blizzard.foundation.roles import collaborator, dto
-from blizzard.runner.api.wiring import HostRunnerRegistry, ServedRunner, ServedWorkspace
+from blizzard.runner.api.wiring import HostRunnerRegistry, ServedWorkspace
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.host_config import HaltedRunner
@@ -60,10 +60,8 @@ class BorrowedRunners:
 
 @dataclass(frozen=True)
 class BorrowedRunner:
-    """What an app built without a host root lends one served runner's child from that runner's seams: its stores,
-    binding, settings services, stepper, own config, hub proxy client, the identity check, token-identity reader and
-    hub token its hub forwards run under, its identity verdict, its status service and its environments' reads; each
-    ``None`` when its seams hold none."""
+    """What an app built without a host root lends one served runner's child from that runner's seams, each field
+    ``None`` when its seams hold none — the child resolves its services over these, never the seams themselves."""
 
     stores: RunnerReadStores | None
     binding: IRunnerBinding | None
@@ -102,11 +100,20 @@ class ServedRunnerView:
 
 @dto
 @dataclass(frozen=True)
+class ServedRunnerName:
+    """A served runner as a host read names it — its id and name, never its child or seams."""
+
+    runner_id: str
+    name: str
+
+
+@dto
+@dataclass(frozen=True)
 class ServedRunnerViews:
     """The host's runners from one read of its registry: each served runner beside its view, and those it holds
     halted."""
 
-    served: tuple[tuple[ServedRunner, ServedRunnerView], ...]
+    served: tuple[tuple[ServedRunnerName, ServedRunnerView], ...]
     halted: tuple[HaltedRunner, ...]
 
 

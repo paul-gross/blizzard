@@ -250,11 +250,9 @@ def register_app_edges(registry: Registry) -> None:
 
 
 def register_host_app(registry: Registry) -> None:
-    """The served app's host services over the host's own keys: its hub client, retry clock, live runner registry
-    (also its served runners), sign-in client, readiness, served workspaces, declared subscriptions, sealed hub tokens
-    and the host store reads its host routes degrade without, and the app edges over them; and each runner child's own
-    config, hub proxy client, proxy identity check, token-identity reader, hub token, identity verdict, status service
-    and environments' reads, with its runner app edges over them."""
+    """The served app's services over the host's own keys, at process lifetime for its host routes and at runner
+    lifetime for each runner child; a ``maybe`` read is ``None`` on a host without what it reads, so its routes
+    degrade rather than the graph refusing."""
     registry.resource(open_app_hub_client, lifetime=Lifetime.PROCESS)
     registry.factory(system_hub_retry_clock, lifetime=Lifetime.PROCESS)
     registry.factory(served_runner_registry, lifetime=Lifetime.PROCESS)
@@ -297,11 +295,8 @@ def register_host_settings_application(registry: Registry, *, settings_in_force:
 
 
 def register_borrowed_app(registry: Registry) -> None:
-    """The app edges over what an app built without a host root is handed: its config, clock, runner registry, hub
-    client, retry clock, sign-in inputs, readiness, invariant check, served workspaces, declared subscriptions, sealed
-    hub tokens and host stores' reads, the check and each store read absent when it is handed none; and the runner
-    lifetime it opens a child at for each runner it serves, lent what that runner's seams hold, with what a runner
-    route takes over them; the host settings apply is ``None``."""
+    """The app edges over what an app built without a host root is handed as scope context, and the runner child it
+    opens for each runner it serves over that runner's lent seams; a read it is handed none of resolves ``None``."""
     registry.context(port(RunnerConfig), lifetime=Lifetime.PROCESS)
     registry.context(port(IClock), lifetime=Lifetime.PROCESS)
     registry.context(port(BorrowedRunners), lifetime=Lifetime.PROCESS)

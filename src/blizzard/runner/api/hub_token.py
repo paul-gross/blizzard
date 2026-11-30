@@ -59,7 +59,7 @@ def set_runner_token(
     start."""
     held = runners.views()
     view = next((view for served, view in held.served if served.runner_id == runner_id), None)
-    if view is None and runner_id not in held_runner_ids(held, hosted, stored):
+    if view is None and runner_id not in held_runner_ids(held, hosted.hosted_runners, stored):
         return problem(404, "runner_unknown", f"this host holds no runner {runner_id}")
     if tokens is None:
         raise not_wired("sealed hub tokens")

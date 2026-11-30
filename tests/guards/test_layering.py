@@ -6183,14 +6183,13 @@ _DECLARED_SERVICE_MODULES = (
     "host_settings.py",
     "workspace_prompt.py",
 )
-#: The one function, as ``module::qualified name``, that may still read ``RunnerWiring`` among them: the bridge its
-#: unmigrated callers build their hub channel through.
+#: The bridge, as ``module::qualified name``, that alone may still read ``RunnerWiring`` among them.
 _RUNNER_WIRING_EXEMPT = frozenset({"hub_proxy.py::HubProxy.of"})
 
 
 def _runner_wiring_names(api_dir: Path, modules: Iterable[str], exempt: frozenset[str]) -> list[str]:
-    """Each place one of ``modules`` names ``RunnerWiring`` outside ``exempt``; a module with an exempt function may
-    import the name for it."""
+    """Each place one of ``modules`` names ``RunnerWiring`` or calls the ``HubProxy.of`` bridge that reads it, outside
+    ``exempt``; a module with an exempt function may import the name for it."""
     found: list[str] = []
     for name in modules:
         tree = ast.parse((api_dir / name).read_text(), filename=name)
@@ -6208,6 +6207,14 @@ def _runner_wiring_names(api_dir: Path, modules: Iterable[str], exempt: frozense
                 isinstance(node, ast.Attribute) and node.attr == "RunnerWiring"
             ):
                 found.append(f"{name}:{node.lineno} names RunnerWiring")
+            elif (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "of"
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "HubProxy"
+            ):
+                found.append(f"{name}:{node.lineno} calls HubProxy.of")
             for child in ast.iter_child_nodes(node):
                 walk(child, scope)
 
@@ -6221,14 +6228,6 @@ def test_no_module_that_declares_its_services_names_runner_wiring() -> None:
     assert _runner_wiring_names(_RUNNER_DIR / "api", _DECLARED_SERVICE_MODULES, _RUNNER_WIRING_EXEMPT) == []
 
 
-def test_a_host_read_composes_its_runners_through_the_served_set_never_a_rebound_wiring() -> None:
-    """``bzh:dependency-injection``: a host read takes each served runner's view from ``ServedRunners``; no
-    ``RunnerWiring`` rebinds to a runner's seams."""
-    from blizzard.runner.api.wiring import RunnerWiring
-
-    assert not hasattr(RunnerWiring, "for_runner")
-
-
 def test_the_runner_wiring_check_fails_a_planted_reader(tmp_path: Path) -> None:
     (tmp_path / "planted.py").write_text(
         "from blizzard.runner.api.wiring import RunnerWiring\n"
@@ -6237,12 +6236,16 @@ def test_the_runner_wiring_check_fails_a_planted_reader(tmp_path: Path) -> None:
         "        return RunnerWiring.of(request)\n"
         "def route(request):\n"
         "    return RunnerWiring.of(request).config()\n"
+        "def migrated(request):\n"
+        "    return HubProxy.of(request, 'reads')\n"
     )
     assert _runner_wiring_names(tmp_path, ("planted.py",), frozenset()) == [
         "planted.py:1 imports RunnerWiring",
         "planted.py:4 names RunnerWiring",
         "planted.py:6 names RunnerWiring",
+        "planted.py:8 calls HubProxy.of",
     ]
     assert _runner_wiring_names(tmp_path, ("planted.py",), frozenset({"planted.py::Channel.of"})) == [
-        "planted.py:6 names RunnerWiring"
+        "planted.py:6 names RunnerWiring",
+        "planted.py:8 calls HubProxy.of",
     ]

@@ -64,6 +64,7 @@ from blizzard.runner.api.app_roles import (
     HubProxyClient,
     HubRetryClock,
     ServedRunnerConfig,
+    ServedRunnerName,
     ServedRunnerView,
     ServedRunnerViews,
     SessionSecret,
@@ -3039,7 +3040,11 @@ class RegistryServedRunners:
 
     def views(self) -> ServedRunnerViews:
         current = self._registry.current()
-        return ServedRunnerViews(tuple(_each_served(current, ServedRunnerView)), current.halted)
+        served = tuple(
+            (ServedRunnerName(each.runner_id, each.name), view)
+            for each, view in _each_served(current, ServedRunnerView)
+        )
+        return ServedRunnerViews(served, current.halted)
 
 
 def _each_served[T](registry: RunnerRegistry, service: type[T]) -> Iterator[tuple[ServedRunner, T]]:
@@ -3385,7 +3390,8 @@ def hub_proxies(
     identity: IIdentityOnContact | None,
     token_identity: ITokenIdentityReader | None,
 ) -> HubProxies:
-    """A runner's forward channels to the hub; what it lacks refuses when a route names its channel, not here."""
+    """A runner's forward channels to the hub; a lacked hub or proxy client refuses when a route names its channel,
+    not here."""
     return HubProxies(
         config.config if config is not None else None,
         client.client if client is not None else None,

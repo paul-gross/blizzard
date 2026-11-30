@@ -11,8 +11,8 @@ from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter
 
 from blizzard.foundation.store.readiness import ReadinessService
-from blizzard.runner.api.app_roles import ServedRunnerView
-from blizzard.runner.api.wiring import ServedRunner, ServedRunners
+from blizzard.runner.api.app_roles import ServedRunnerName, ServedRunnerView
+from blizzard.runner.api.wiring import ServedRunners
 from blizzard.runner.hub.identity import served_runner_state
 from blizzard.wire.base import WireModel
 from blizzard.wire.runner_host import HostRunnerStateView
@@ -31,7 +31,7 @@ class ReadinessResponse(WireModel):
     runners: list[HostRunnerStateView] = []
 
 
-def _served_view(served: ServedRunner, view: ServedRunnerView) -> HostRunnerStateView:
+def _served_view(served: ServedRunnerName, view: ServedRunnerView) -> HostRunnerStateView:
     state, _ = served_runner_state(view.verdict.verdict() if view.verdict is not None else None)
     return HostRunnerStateView(runner_id=served.runner_id, name=served.name, state=state)
 

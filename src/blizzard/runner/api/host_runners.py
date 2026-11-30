@@ -13,16 +13,17 @@ from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
-from blizzard.runner.api.app_roles import HostServedWorkspaces, ServedRunnerView, ServedRunnerViews
+from blizzard.runner.api.app_roles import HostServedWorkspaces, ServedRunnerName, ServedRunnerView, ServedRunnerViews
 from blizzard.runner.api.control import throttle_view
 from blizzard.runner.api.federation import require_superuser
 from blizzard.runner.api.problems import problem, reject_worker_credential
 from blizzard.runner.api.settings import settings_problem
-from blizzard.runner.api.wiring import HostedServices, ServedRunner, ServedRunners, hosted_services
+from blizzard.runner.api.wiring import HostedServices, ServedRunners, hosted_services
 from blizzard.runner.auth.session import RunnerSession
 from blizzard.runner.hosting.model import API
 from blizzard.runner.hosting.ports import IReadHostedRunnerRepository
 from blizzard.runner.hosting.service import (
+    HostedRunnerService,
     HostRunnerHubRefused,
     NewRunner,
     RunnerSettingsInvalid,
@@ -79,14 +80,14 @@ def list_runners(
         listed = {item.runner_id for item in items}
         items.extend(
             HostRunnerView(runner_id=runner_id, name=name, state="starting")
-            for runner_id, name in _active(hosted, stored)
+            for runner_id, name in _active(hosted.hosted_runners, stored)
             if runner_id not in listed
         )
     return HostRunnerListResponse(items=items)
 
 
 def held_runner_ids(
-    held: ServedRunnerViews, hosted: HostedServices, stored: IReadHostedRunnerRepository | None
+    held: ServedRunnerViews, hosted: HostedRunnerService | None, stored: IReadHostedRunnerRepository | None
 ) -> frozenset[str]:
     """Every runner the host holds: served, halted, or hosted in its store and not started yet."""
     ids = {served.runner_id for served, _ in held.served}
@@ -95,14 +96,16 @@ def held_runner_ids(
     return frozenset(ids)
 
 
-def _active(hosted: HostedServices, stored: IReadHostedRunnerRepository | None) -> tuple[tuple[str, str], ...]:
+def _active(
+    hosted: HostedRunnerService | None, stored: IReadHostedRunnerRepository | None
+) -> tuple[tuple[str, str], ...]:
     """Each active hosted runner, (id, name)."""
-    if hosted.hosted_runners is not None:
-        return hosted.hosted_runners.active()
+    if hosted is not None:
+        return hosted.active()
     return tuple((runner_id, runner_id) for runner_id in stored.active()) if stored is not None else ()
 
 
-def _served_view(served: ServedRunner, view: ServedRunnerView) -> HostRunnerView:
+def _served_view(served: ServedRunnerName, view: ServedRunnerView) -> HostRunnerView:
     config = view.config
     bindings = [
         HostRunnerBindingView(project=b.project, workspace_id=b.workspace, agents=config.agents)
@@ -212,7 +215,7 @@ def retire_runner(
     retired; the host drains it at its next tick. Retirement is final: a retired runner's retire writes nothing."""
     service = hosted.hosted_runners
     if service is None:
-        if runner_id not in held_runner_ids(runners.views(), hosted, stored):
+        if runner_id not in held_runner_ids(runners.views(), service, stored):
             return problem(404, "runner_unknown", f"this host holds no runner {runner_id}")
         return problem(
             409, "host_unregistered", "this host holds no host token, so it cannot retire runners at its hub"

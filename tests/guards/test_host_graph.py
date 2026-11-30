@@ -217,8 +217,7 @@ _RUNNER_LIFETIME: dict[object, Kind] = {
 }
 
 
-#: The runner-lifetime services the served app's host root registers beside its app edges, by the kind of their
-#: registration — over the host root alone, since the borrowed host's graph holds no app edge.
+#: The runner-lifetime services the served app's host root registers beside its app edges, by registration kind.
 _RUNNER_APP_EDGES: dict[object, Kind] = {
     ServedRunnerConfig: Kind.FACTORY,
     ServedRunnerConfig | None: Kind.OPTIONAL,
@@ -237,8 +236,7 @@ _RUNNER_APP_EDGES: dict[object, Kind] = {
 }
 
 
-#: The host-lifetime services the served app's host root registers beside its app services, by the kind of their
-#: registration — over the host root alone, since a store-less host-free graph refuses the controlled clock.
+#: The host-lifetime services the served app's host root registers beside its app services, by registration kind.
 _HOST_APP_EDGES: dict[object, Kind] = {
     ControlledClock: Kind.FACTORY,
     ReadinessService | None: Kind.FACTORY,

@@ -138,10 +138,9 @@ from blizzard.runner.composition import (
     floor_clear_service,
     hermetic_hub_proxy_client,
     selftest_service,
-    served_workspaces_of,
 )
 from blizzard.runner.config import HostWorkspace, RunnerConfig, SubscriptionDeclaration
-from blizzard.runner.environments.workspaces import HostWorkspaces, IWorkspaces
+from blizzard.runner.environments.workspaces import IWorkspaces
 from blizzard.runner.events.broker import EventBroker, RunnerEventPublisher
 from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness.health import HarnessHealthResult
@@ -407,7 +406,6 @@ def create_app(
     workspaces: Sequence[ServedWorkspace] | None = None,
     subscriptions: Sequence[SubscriptionDeclaration] | Callable[[], Sequence[SubscriptionDeclaration]] | None = None,
     readiness: ReadinessService | None = None,
-    workspace_registry: IWorkspaces | None = None,
     harnesses: IHarnessRegistry | None = None,
     runner_stores: RunnerStores | None = None,
     host_stores: HostStores | None = None,
@@ -457,14 +455,28 @@ def create_app(
     """The host's app: its own routes at the root, and each of ``runners`` under its id, or a host of one from the
     seams :func:`runner_seams` passes; ``halted`` are the runners it holds unbuilt. A collaborator left absent
     answers its routes 503 — a store-free build reports ``ready=false``. Host routes resolve through
-    ``host_resolver``, the host root's process scope, which then supplies the runners and hub collaborators instead,
-    else through a host-free graph closed with the app."""
+    ``host_resolver``, the host root's process scope, which then supplies the runners and every host-free collaborator
+    instead, else through a host-free graph closed with the app."""
     if host_resolver is not None and (
-        runners or halted or any(each is not None for each in (hub_http_client, hub_retry_clock, jti_cache, identity))
-    ):
-        raise TypeError(
-            "an app over a host root takes its runners, hub client, retry clock, jti cache and identity from it"
+        runners
+        or halted
+        or workspaces is not None
+        or any(
+            each is not None
+            for each in (
+                hub_http_client,
+                hub_retry_clock,
+                jti_cache,
+                identity,
+                readiness,
+                hub_tokens,
+                host_registration,
+                host_identity,
+                host_invariants,
+            )
         )
+    ):
+        raise TypeError("an app over a host root takes its runners and host-free collaborators from it")
     log = get_logger("blizzard.runner")
     clock = clock or SystemClock()
     process = process or LinuxProcessProbe()
@@ -510,16 +522,12 @@ def create_app(
             ),
         )
     served_workspaces: Callable[[], tuple[ServedWorkspace, ...]]
-    if workspace_registry is not None and workspaces is None:
-        # Read at each request, so a workspace the host tick creates or retires is served from the next tick.
-        served_workspaces = functools.partial(served_workspaces_of, workspace_registry)
-    else:
-        fixed = (
-            tuple(workspaces)
-            if workspaces is not None
-            else tuple(_served_workspace(workspace, None) for workspace in config.workspaces)
-        )
-        served_workspaces = functools.partial(tuple, fixed)
+    fixed = (
+        tuple(workspaces)
+        if workspaces is not None
+        else tuple(_served_workspace(workspace, None) for workspace in config.workspaces)
+    )
+    served_workspaces = functools.partial(tuple, fixed)
 
     # No framework exporters: tests/component/test_apps.py::test_an_otlp_endpoint_installs_no_framework_exporters.
     app = FastAPI(
@@ -670,7 +678,9 @@ def create_app(
         app, (*RUNNER_SCHEMA_COMPONENTS.models, SettingsProblem, RunnerProblem), RUNNER_SCHEMA_COMPONENTS.enums
     )
 
-    log.info("runner app created", db_url=config.db_url, readiness_wired=readiness is not None)
+    log.info(
+        "runner app created", db_url=config.db_url, readiness_wired=resolver.get(ReadinessService | None) is not None
+    )
     return app
 
 
@@ -973,18 +983,12 @@ def _wire_hosted_app(
         config,
         subscriptions=host.tick_in_force.subscriptions,
         platform_tracing=host.platform_tracing,
-        readiness=host.readiness,
-        workspace_registry=resolver.get(HostWorkspaces),
         host_stores=host.host_stores,
-        hub_tokens=host.hub_tokens,
-        host_registration=host.host_registration,
-        host_identity=host.host_identity,
         telemetry_receiver=host.telemetry_receiver,
         events=host.events,
         clock=host.clock,
         process=host.process,
         host_stepper=host_stepper,
-        host_invariants=host.invariants,
         host_resolver=root.owner.resolver,
         flags=host.flags,
     )
