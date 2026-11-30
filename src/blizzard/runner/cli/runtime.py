@@ -269,8 +269,7 @@ class InitCollaborators:
     #: The runner store's migrations at a URL.
     store_migrations: Callable[[str], MigrationRunner] = runner_store_migrations
     build_host_process: Callable[..., HostProcess] = build_host_process
-    #: The standalone opener a verb driving one runner off any serving host opens its host root and runner child
-    #: through.
+    #: Opens the host root and runner child of a verb driving one runner off any serving host.
     open_standalone: Callable[..., OpenedHost] = open_standalone
     publish_harness_bundle: IPublishHarnessBundle = publish_harness_bundle
     #: The bindings a runner's configured binaries choose, probed once as it starts.
