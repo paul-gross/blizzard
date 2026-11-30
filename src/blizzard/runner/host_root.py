@@ -6,7 +6,6 @@ adopted host services depend on registered infrastructure rather than the assemb
 from __future__ import annotations
 
 import contextlib
-import os
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -46,7 +45,7 @@ from blizzard.runner.harness.bundle import BundleSnapshot
 from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_records import wiring as host_records
-from blizzard.runner.host_settings_reader import HostSettingsInForce
+from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosting import wiring as hosting
 from blizzard.runner.hosting.ports import IWriteHostedRunnerRepository
 from blizzard.runner.hub import wiring as hub
@@ -376,8 +375,8 @@ RUNNER_EAGER: tuple[type[Any], ...] = (RunnerIdentityHolder, HarnessSets, FlagsH
 def _child_values(compose: RunnerCompose | None) -> ScopeValues:
     """What each runner child is opened with beyond its :class:`BuiltRunner`: its trace export's options."""
     runner_compose = compose if compose is not None else RunnerCompose()
-    environ = os.environ if runner_compose.environ is None else runner_compose.environ
-    return ScopeValues((supply(port(RunnerTraceOptions), RunnerTraceOptions(environ, runner_compose.trace_exporter)),))
+    options = RunnerTraceOptions(runner_compose.environment(), runner_compose.trace_exporter)
+    return ScopeValues((supply(port(RunnerTraceOptions), options),))
 
 
 @collaborator
@@ -497,6 +496,7 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
                 supply(port(LinuxProcessProbe), host.process),
                 supply(port(IMonotonicClock), host.monotonic_clock),
                 supply(port(HostWorkspaces), infrastructure.get(HostWorkspaces)),
+                supply(port(HostSettingsReader), infrastructure.get(HostSettingsReader)),
                 supply(
                     port(cast("type[HostSettingsInForce | None]", HostSettingsInForce | None)),
                     infrastructure.get(HostSettingsInForce | None),
@@ -624,12 +624,14 @@ class StandaloneOptions(TypedDict, total=False):
     #: The host's own credential, so a runner of a registered host leaves its roster to the host.
     host_token: str
     monotonic_clock: IMonotonicClock | None
+    #: Whether the runner gets its settings reader and seed — only the verb that reads its settings.
+    settings: bool
 
 
 def open_standalone(host_config: HostConfig, built: BuiltRunner, **options: Unpack[StandaloneOptions]) -> OpenedHost:
     """A host of one for ``built``, from its config, and the host root opened over it with ``built``'s child beneath
-    it, for the standalone commands that drive one runner. The runner is composed with no settings reader: the one
-    verb that reads its settings attaches its own over the host's reader, which reads over ``host_config``."""
+    it, for the standalone commands that drive one runner. The runner is composed with no settings reader unless
+    ``settings`` asks for one, over the host's reader, which reads over ``host_config``."""
     environ = options.get("environ")
     host = build_host_of_one(
         built.config,
@@ -649,7 +651,7 @@ def open_standalone(host_config: HostConfig, built: BuiltRunner, **options: Unpa
         selections={built.id: selection} if selection is not None else {},
         environ=environ,
         trace_exporter=options.get("trace_exporter"),
-        settings=False,
+        settings=options.get("settings", False),
     )
     return open_host(host, host_config, (built,), compose=compose)
 

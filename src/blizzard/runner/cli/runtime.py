@@ -1710,16 +1710,9 @@ def tick_cmd(ctx: click.Context, directory: str, runner: str | None, host_pass: 
             raise click.ClickException(f"runner {entry.name} ({entry.id}) is retired, so a tick cannot drive it")
         with click_exception_on(ConfigError):
             graph = InitCollaborators.of(ctx).build_runner_process(
-                config, runner_built, publish_bundle=True, host_token=config.host_token.value
+                config, runner_built, publish_bundle=True, host_token=config.host_token.value, settings=True
             )
         try:
-            reader = RunnerSettingsReader(
-                config,
-                entry,
-                graph.stores.settings,
-                host_settings=graph.host.infrastructure.resolver.get(HostSettingsReader),
-            )
-            graph = replace(graph, settings_reader=reader, settings_seed=reader.seeder(graph.stores.settings))
             if snapshot := graph.harness_sets.current.bundle:
                 click.echo(snapshot.summary())
             _reconcile_host_scratch(

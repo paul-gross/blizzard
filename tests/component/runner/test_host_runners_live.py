@@ -693,14 +693,14 @@ def test_a_failed_start_leaves_no_open_child_and_the_next_reconcile_opens_a_new_
     failing = threading.Event()
     failing.set()
     if step == "compose":
-        compose = composition.compose_runner
+        assembly = composition.RunnerHarnessAssembly.__init__
 
-        def refusing_compose(*args: Any, **kwargs: Any) -> RunnerProcess:
+        def refusing_compose(self: Any, *args: Any, **kwargs: Any) -> None:
             if failing.is_set():
                 raise RuntimeError("bad entry")
-            return compose(*args, **kwargs)
+            assembly(self, *args, **kwargs)
 
-        monkeypatch.setattr(composition, "compose_runner", refusing_compose)
+        monkeypatch.setattr(composition.RunnerHarnessAssembly, "__init__", refusing_compose)
     else:
 
         def drivers(runner: RunnerProcess, stepper: RunnerStepper) -> composition.IRunnerDrivers:

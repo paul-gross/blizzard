@@ -52,12 +52,14 @@ from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.sealed_tokens import HubTokens
+from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.settings.authoring import HostSettingsAuthoring
+from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.pause_store import PauseStore
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.throttle import wiring as throttle
@@ -114,6 +116,7 @@ _VALUES = ScopeValues(
         supply(port(LinuxProcessProbe), object()),
         supply(port(IMonotonicClock), object()),
         supply(port(HostWorkspaces), object()),
+        supply(port(HostSettingsReader), object()),
         supply(port(cast("type[HostSettingsInForce | None]", HostSettingsInForce | None)), None),
         supply(port(RunnerTraceExportFactory), object()),
     )
@@ -131,6 +134,8 @@ _RUNNER_LIFETIME: dict[object, Kind] = {
     RunnerHarnessKey: Kind.FACTORY,
     LeaseTraceSweep | None: Kind.FACTORY,
     LeaseTraceReplay: Kind.FACTORY,
+    RunnerSettingsReader | None: Kind.FACTORY,
+    ISeedRunnerSettings | None: Kind.FACTORY,
 }
 
 

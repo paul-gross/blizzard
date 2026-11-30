@@ -16,11 +16,7 @@ from blizzard.runner.composition import (
     HostProcess,
     HostRunnerReconcile,
     HostRunnerSet,
-    RunnerChildStores,
     RunnerCompose,
-    RunnerHarnessCollaborators,
-    RunnerHubCollaborators,
-    RunnerProcess,
     open_runner_harness_sets,
     open_runner_identity_transport,
     open_spawner_executor,
@@ -28,14 +24,15 @@ from blizzard.runner.composition import (
     runner_events,
     runner_flags,
     runner_harness_assembly,
-    runner_harness_collaborators,
     runner_harness_key,
     runner_hub_binding,
-    runner_hub_collaborators,
     runner_hub_token,
     runner_hub_token_source,
     runner_identity_verdict,
+    runner_process,
     runner_replay_tracing,
+    runner_settings_reader,
+    runner_settings_seed,
     runner_trace_settings,
     running_host_runner_service,
     settings_seed_clock,
@@ -47,7 +44,7 @@ from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_pass import host_pass_stepper
 from blizzard.runner.host_records_live import HostRecordsReconcile
 from blizzard.runner.host_seeding import IHostedRunnerSource
-from blizzard.runner.host_settings_reader import HostSettingsInForce
+from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosting.ports import IReadHostedRunnerRepository, IWriteHostedRunnerRepository
 from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.retirement import RetirementNotices
@@ -151,7 +148,7 @@ def register_runner_edges(registry: LegacyRegistry) -> None:
     """Each runner child's collaborators built from its :class:`BuiltRunner`, its compose options and the host's
     inputs: the binding its hub areas answer for, its identity verdict, held token and that token's source, identity
     client, flags and events; its spawner, tracing settings, replay tracing source, harness assembly, sets and key;
-    and each group together."""
+    its settings reader and seed; and the runner assembled from them."""
     registry.factory(runner_hub_binding, lifetime=Lifetime.RUNNER)
     registry.factory(runner_identity_verdict, lifetime=Lifetime.RUNNER)
     registry.factory(runner_hub_token_source, lifetime=Lifetime.RUNNER)
@@ -159,14 +156,15 @@ def register_runner_edges(registry: LegacyRegistry) -> None:
     registry.resource(open_runner_identity_transport, lifetime=Lifetime.RUNNER)
     registry.factory(runner_flags, lifetime=Lifetime.RUNNER)
     registry.factory(runner_events, lifetime=Lifetime.RUNNER)
-    registry.factory(runner_hub_collaborators, lifetime=Lifetime.RUNNER)
     registry.resource(open_spawner_executor, lifetime=Lifetime.RUNNER)
     registry.factory(runner_trace_settings, lifetime=Lifetime.RUNNER)
     registry.factory(runner_replay_tracing, lifetime=Lifetime.RUNNER)
     registry.factory(runner_harness_assembly, lifetime=Lifetime.RUNNER)
     registry.resource(open_runner_harness_sets, lifetime=Lifetime.RUNNER)
     registry.factory(runner_harness_key, lifetime=Lifetime.RUNNER)
-    registry.factory(runner_harness_collaborators, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_settings_reader, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_settings_seed, lifetime=Lifetime.RUNNER)
+    registry.leaf(runner_process, lifetime=Lifetime.RUNNER)
 
 
 def register_runner_children(registry: LegacyRegistry) -> None:
@@ -179,31 +177,6 @@ def register_runner_children(registry: LegacyRegistry) -> None:
     registry.factory(runner_store_binding, lifetime=Lifetime.RUNNER)
     registry.factory(runner_child_stores, lifetime=Lifetime.RUNNER)
     register_runner_edges(registry)
-    registry.leaf(registered_runner, lifetime=Lifetime.RUNNER)
-
-
-def registered_runner(
-    built: BuiltRunner,
-    host_config: HostConfig,
-    host: HostProcess,
-    compose: RunnerCompose,
-    stores: RunnerChildStores,
-    hub: RunnerHubCollaborators,
-    harness: RunnerHarnessCollaborators,
-) -> RunnerProcess:
-    return compose.runner(host_config, host, built, stores=stores, hub=hub, harness=harness)
-
-
-def composed_runner(
-    built: BuiltRunner,
-    host_config: HostConfig,
-    host: HostProcess,
-    compose: RunnerCompose,
-    stores: RunnerChildStores,
-    hub: RunnerHubCollaborators,
-    harness: RunnerHarnessCollaborators,
-) -> RunnerProcess:
-    return compose.runner(host_config, host, built, stores=stores, hub=hub, harness=harness)
 
 
 def register_legacy_host(registry: LegacyRegistry) -> Ref[IWriteSubscriptionUsageLimitRepository]:
@@ -218,7 +191,6 @@ def register_legacy_host(registry: LegacyRegistry) -> Ref[IWriteSubscriptionUsag
     registry.factory(settings_seed_clock, lifetime=Lifetime.PROCESS)
     registry.factory(runner_child_stores, lifetime=Lifetime.RUNNER)
     register_runner_edges(registry)
-    registry.leaf(composed_runner, lifetime=Lifetime.RUNNER)
     usage_limits = registry.context(port(IWriteSubscriptionUsageLimitRepository), lifetime=Lifetime.PROCESS)
     registry.context(port(IClock), lifetime=Lifetime.PROCESS)
     registry.context(port(ReadinessService), lifetime=Lifetime.PROCESS)
@@ -231,6 +203,7 @@ def register_legacy_host(registry: LegacyRegistry) -> Ref[IWriteSubscriptionUsag
     registry.context(port(IChildProcesses), lifetime=Lifetime.PROCESS)
     registry.context(port(IMonotonicClock), lifetime=Lifetime.PROCESS)
     registry.context(port(HostWorkspaces), lifetime=Lifetime.PROCESS)
+    registry.context(port(HostSettingsReader), lifetime=Lifetime.PROCESS)
     registry.context(
         port(cast("type[HostSettingsInForce | None]", HostSettingsInForce | None)), lifetime=Lifetime.PROCESS
     )

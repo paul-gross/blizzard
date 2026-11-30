@@ -14,11 +14,10 @@ from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.registry.interface import ScopeClosed
 from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.cli import runtime
 from blizzard.runner.cli.runtime import InitCollaborators
 from blizzard.runner.composition import HostRunnerSet, RunnerProcess
 from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.host_root import OpenedHost, StandaloneOptions, open_standalone
+from blizzard.runner.host_root import HostRoot, OpenedHost, StandaloneOptions, open_standalone
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.loop_wiring import LoopWiring
 from blizzard.runner.settings_reader import RunnerSettingsReader
@@ -34,11 +33,28 @@ class _RecordingOpener:
 
     def __init__(self) -> None:
         self.opened: list[OpenedHost] = []
+        #: Each host root an opening served, kept whether or not its runner's child opened.
+        self.roots: list[HostRoot[Any, Any]] = []
+        #: Whether an opening is under way, so a fault meant for the runner's child spares the tick's seeding.
+        self.opening = False
 
     def __call__(
         self, host_config: HostConfig, built: BuiltRunner, **options: Unpack[StandaloneOptions]
     ) -> RunnerProcess:
-        opened = open_standalone(host_config, built, **options)
+        serving = HostRoot[Any, Any].serving
+
+        def recording(*args: Any, **kwargs: Any) -> HostRoot[Any, Any]:
+            root = serving(*args, **kwargs)
+            self.roots.append(root)
+            return root
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(HostRoot, "serving", recording)
+            self.opening = True
+            try:
+                opened = open_standalone(host_config, built, **options)
+            finally:
+                self.opening = False
         self.opened.append(opened)
         (runner,) = opened.runners
         return replace(runner, closes=opened.close)
@@ -51,20 +67,21 @@ def _tick(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, fails: str | None)
 
     def tick_once(_wiring: LoopWiring, process: RunnerProcess) -> None:
         assert process.settings_reader is not None
+        assert process.settings_seed is not None
         if fails == "pass":
             raise RuntimeError("the pass failed")
 
     monkeypatch.setattr(LoopWiring, "tick_once", tick_once)
     opener = _RecordingOpener()
     if fails == "reader":
-        real = runtime.RunnerSettingsReader
+        real = RunnerSettingsReader.__init__
 
-        def reader(*args: Any, **kwargs: Any) -> RunnerSettingsReader:
-            if any(args[2] is opened.runners[0].stores.settings for opened in opener.opened):
+        def reader(self: RunnerSettingsReader, *args: Any, **kwargs: Any) -> None:
+            if opener.opening:
                 raise RuntimeError("the settings reader failed")
-            return real(*args, **kwargs)
+            real(self, *args, **kwargs)
 
-        monkeypatch.setattr(runtime, "RunnerSettingsReader", reader)
+        monkeypatch.setattr(RunnerSettingsReader, "__init__", reader)
     collaborators = InitCollaborators(
         hub.clients, hub.host_clients, InMemorySessionStore(), build_runner_process=opener
     )
@@ -76,13 +93,17 @@ def _tick(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, fails: str | None)
 def test_tick_closes_the_host_root_it_opened(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fails: str | None
 ) -> None:
-    """On success, when the pass raises, and when the runner's settings reader fails to build."""
+    """On success, when the pass raises, and when the runner's settings reader fails to build as its child opens."""
     code, opener = _tick(tmp_path, monkeypatch, fails=fails)
 
     assert code == (0 if fails is None else 1)
-    (opened,) = opener.opened
+    (root,) = opener.roots
     with pytest.raises(ScopeClosed):
-        opened.root.owner.resolver.get(HostRunnerSet)
+        root.owner.resolver.get(HostRunnerSet)
+    if fails == "reader":
+        assert opener.opened == []
+        return
+    (opened,) = opener.opened
     (child,) = opened.children
     with pytest.raises(ScopeClosed):
         child.resolver.get(RunnerProcess)

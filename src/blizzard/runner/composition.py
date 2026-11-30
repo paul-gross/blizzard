@@ -630,20 +630,6 @@ def settings_seed_clock() -> SettingsSeedClock:
     return SettingsSeedClock(SystemClock())
 
 
-@dataclass(frozen=True)
-class RunnerHubCollaborators:
-    """A runner child's registered identity, token, retirement, flags, hub version and events, together."""
-
-    identity: RunnerIdentityHolder
-    identity_verdict: IdentityVerdictHolder
-    retirement: RetiredRunnerWatch
-    hub_token: HubTokenHolder
-    identity_transport: RunnerIdentityTransport
-    events: IRunnerEventPublisher | None
-    flags: FlagsHolder
-    hub_version: HubVersionHolder
-
-
 def runner_hub_binding(built: BuiltRunner) -> HubRunnerBinding:
     """The runner a child's hub collaborators answer for: its hosted row's id, never the host file's."""
     return HubRunnerBinding(built.id)
@@ -696,22 +682,6 @@ def runner_events(broker: EventBroker | None, binding: HubRunnerBinding) -> IRun
     return RunnerEventPublisher.over(broker, binding.runner_id)
 
 
-def runner_hub_collaborators(
-    identity: RunnerIdentityHolder,
-    identity_verdict: IdentityVerdictHolder,
-    retirement: RetiredRunnerWatch,
-    hub_token: HubTokenHolder,
-    identity_transport: RunnerIdentityTransport,
-    events: IRunnerEventPublisher | None,
-    flags: FlagsHolder,
-    hub_version: HubVersionHolder,
-) -> RunnerHubCollaborators:
-    """A runner child's registered hub collaborators, together."""
-    return RunnerHubCollaborators(
-        identity, identity_verdict, retirement, hub_token, identity_transport, events, flags, hub_version
-    )
-
-
 @collaborator
 @dataclass(frozen=True)
 class RunnerCompose:
@@ -726,21 +696,12 @@ class RunnerCompose:
     environ: Mapping[str, str] | None = None
     #: Replaces the OTLP binding an enabled sweep would build.
     trace_exporter: ITraceExporter | None = None
-    #: Whether each runner gets its settings reader; a standalone one's settings-reading verb attaches its own.
+    #: Whether each runner gets its settings reader and seed.
     settings: bool = True
 
-    def runner(
-        self,
-        host_config: HostConfig,
-        host: HostProcess,
-        built: BuiltRunner,
-        *,
-        stores: RunnerChildStores,
-        hub: RunnerHubCollaborators,
-        harness: RunnerHarnessCollaborators,
-    ) -> RunnerProcess:
-        """``built`` composed over ``host`` from its child's registered collaborators under these options."""
-        return compose_runner(host_config, host, built, stores=stores, hub=hub, harness=harness, settings=self.settings)
+    def environment(self) -> Mapping[str, str]:
+        """The environment that decides whether tracing is enabled: ``environ``, else the process's."""
+        return os.environ if self.environ is None else self.environ
 
 
 def build_host_process(
@@ -843,35 +804,6 @@ def build_host_of_one(
         extend=extend,
         extra_values=extra_values,
     )
-
-
-def compose_runner(
-    host_config: HostConfig,
-    host: HostProcess,
-    built: BuiltRunner,
-    *,
-    stores: RunnerChildStores,
-    hub: RunnerHubCollaborators,
-    harness: RunnerHarnessCollaborators,
-    settings: bool = True,
-) -> RunnerProcess:
-    """One runner composed over ``host``, the stores bound to ``built``'s id and its hub and harness collaborators —
-    and, with ``settings``, its settings reader over the entry it projected from — not yet placed among the host's
-    runners."""
-    runner = _build_runner(built.config, host, child=stores, hub=hub, harness=harness, runner_id=built.id)
-    if not settings:
-        return runner
-    entry = built.entry or next((entry for entry in host_config.runners if entry.id == built.id), None)
-    if entry is None:
-        return runner
-    reader = RunnerSettingsReader(
-        host_config,
-        entry,
-        runner.stores.settings,
-        host_settings=host.infrastructure.resolver.get(HostSettingsReader),
-    )
-    seed = reader.seeder(runner.stores.settings) if entry.authored is not None else None
-    return replace(runner, settings_reader=reader, settings_seed=seed)
 
 
 class IRunnerResume(Protocol):
@@ -1922,7 +1854,7 @@ def open_spawner_executor() -> Iterator[SpawnerExecutor]:
 
 def runner_trace_settings(compose: RunnerCompose) -> TracingSettings:
     """Whether OpenTelemetry's own variables enable lease tracing, read once for a runner."""
-    return TracingSettings.of(os.environ if compose.environ is None else compose.environ)
+    return TracingSettings.of(compose.environment())
 
 
 def runner_replay_tracing(built: BuiltRunner, in_force: HostSettingsInForce | None) -> ReplayTracingConfig:
@@ -1968,7 +1900,7 @@ class RunnerHarnessAssembly:
         self._executor = executor
         self._stores = stores.stores
         self._selection = compose.selections.get(built.id)
-        self._environ = tuple(sorted((os.environ if compose.environ is None else compose.environ).items()))
+        self._environ = tuple(sorted(compose.environment().items()))
         self._first = self._inputs(
             built.config, publish=built.id in compose.publish, bundle=compose.bundles.get(built.id)
         )
@@ -2202,57 +2134,69 @@ def runner_harness_key(assembly: RunnerHarnessAssembly) -> RunnerHarnessKey:
     return RunnerHarnessKey(assembly)
 
 
-@dataclass(frozen=True)
-class RunnerHarnessCollaborators:
-    """A runner child's registered harness sets and key, and its lease tracing, together."""
+def runner_settings_reader(
+    built: BuiltRunner,
+    host_config: HostConfig,
+    compose: RunnerCompose,
+    settings: IWriteRunnerSettings,
+    host_settings: HostSettingsReader,
+) -> RunnerSettingsReader | None:
+    """A runner's settings reader over the entry it projected from, layered on the host's reader; ``None`` when its
+    compose options read no settings or it projected from no entry."""
+    if not compose.settings or built.entry is None:
+        return None
+    return RunnerSettingsReader(host_config, built.entry, settings, host_settings=host_settings)
 
-    harness_sets: HarnessSets
-    harness_key: RunnerHarnessKey
-    trace_settings: TracingSettings
-    trace_sweep: LeaseTraceSweep | None
-    trace_replay: LeaseTraceReplay
+
+def runner_settings_seed(
+    reader: RunnerSettingsReader | None, settings: IWriteRunnerSettings
+) -> ISeedRunnerSettings | None:
+    """The seed of a runner's settings record over its reader's entry; ``None`` unless that entry is authored."""
+    if reader is None or reader.entry.authored is None:
+        return None
+    return reader.seeder(settings)
 
 
-def runner_harness_collaborators(
+def runner_process(
+    built: BuiltRunner,
+    host: HostProcess,
+    stores: RunnerChildStores,
+    identity: RunnerIdentityHolder,
+    identity_verdict: IdentityVerdictHolder,
+    retirement: RetiredRunnerWatch,
+    hub_token: HubTokenHolder,
+    events: IRunnerEventPublisher | None,
+    flags: FlagsHolder,
+    hub_version: HubVersionHolder,
     harness_sets: HarnessSets,
     harness_key: RunnerHarnessKey,
     trace_settings: TracingSettings,
     trace_sweep: LeaseTraceSweep | None,
     trace_replay: LeaseTraceReplay,
-) -> RunnerHarnessCollaborators:
-    return RunnerHarnessCollaborators(harness_sets, harness_key, trace_settings, trace_sweep, trace_replay)
-
-
-def _build_runner(
-    config: RunnerConfig,
-    host: HostProcess,
-    *,
-    child: RunnerChildStores,
-    hub: RunnerHubCollaborators,
-    harness: RunnerHarnessCollaborators,
-    runner_id: str,
+    settings_reader: RunnerSettingsReader | None,
+    settings_seed: ISeedRunnerSettings | None,
 ) -> RunnerProcess:
-    """One runner over ``host`` and ``child``'s stores, bound to ``runner_id``, from its registered collaborators;
-    connections bound to another runner raise :class:`~blizzard.runner.store.scoped.RunnerAlreadyBound`."""
-    child.connections.bind(runner_id)
+    """A runner child's runner, assembled from the collaborators its child registers."""
     return RunnerProcess(
         host=host,
-        config=config,
-        connections=child.connections,
-        stores=child.stores,
-        external_usage_attempts=child.external_usage_attempts,
-        harness_sets=harness.harness_sets,
-        trace_settings=harness.trace_settings,
-        trace_sweep=harness.trace_sweep,
-        trace_replay=harness.trace_replay,
-        identity=hub.identity,
-        identity_verdict=hub.identity_verdict,
-        retirement=hub.retirement,
-        hub_token=hub.hub_token,
-        events=hub.events,
-        flags=hub.flags,
-        hub_version=hub.hub_version,
-        harness_key=harness.harness_key,
+        config=built.config,
+        connections=stores.connections,
+        stores=stores.stores,
+        external_usage_attempts=stores.external_usage_attempts,
+        harness_sets=harness_sets,
+        trace_settings=trace_settings,
+        trace_sweep=trace_sweep,
+        trace_replay=trace_replay,
+        identity=identity,
+        identity_verdict=identity_verdict,
+        retirement=retirement,
+        hub_token=hub_token,
+        events=events,
+        flags=flags,
+        hub_version=hub_version,
+        settings_reader=settings_reader,
+        settings_seed=settings_seed,
+        harness_key=harness_key,
     )
 
 

@@ -129,9 +129,18 @@ class _NoHarnesses:
         return cast("HarnessSet", object())
 
 
-def no_harnesses(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Compose each runner on the rig's borrowed host with no harness, so a test faking its runner reaches it."""
-    monkeypatch.setattr(composition, "RunnerHarnessAssembly", _NoHarnesses)
+def no_harnesses(
+    monkeypatch: pytest.MonkeyPatch, composing: Callable[[str, object], object] = lambda _runner_id, _assembly: None
+) -> None:
+    """Compose each runner on the rig's borrowed host with no harness, calling ``composing`` with its id and its
+    harness assembly as its child opens, ahead of its runner."""
+
+    class _Composing(_NoHarnesses):
+        def __init__(self, built: BuiltRunner, compose: RunnerCompose, **inputs: object) -> None:
+            composing(built.id, self)
+            super().__init__(built, compose, **inputs)
+
+    monkeypatch.setattr(composition, "RunnerHarnessAssembly", _Composing)
 
 
 @dataclass

@@ -29,7 +29,7 @@ from blizzard.runner.composition import (
     drain_runner,
     start_runner,
 )
-from blizzard.runner.host_config import BuiltRunner, HostConfig
+from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_root import HostRoot, open_host, register_host
 from blizzard.runner.hub.sealed_tokens import IWriteHubTokenRepository
 from tests.support.host_runner_graph import (
@@ -112,18 +112,13 @@ class _Drivers:
 def _compose_with(
     monkeypatch: pytest.MonkeyPatch, runner_for: Callable[[str], object], then: Callable[[], None] = lambda: None
 ) -> None:
-    """Compose each built runner as ``runner_for`` its id, running ``then`` first."""
-    no_harnesses(monkeypatch)
+    """Call ``runner_for`` with each runner's id as its child composes it, running ``then`` first."""
 
-    def compose(host_config: HostConfig, host: HostProcess, built: BuiltRunner, **kwargs: object) -> object:
+    def composing(runner_id: str, _assembly: object) -> None:
         then()
-        return runner_for(built.id)
+        runner_for(runner_id)
 
-    monkeypatch.setattr(composition, "compose_runner", compose)
-
-
-def _compose_fake(journal: Journal, monkeypatch: pytest.MonkeyPatch) -> None:
-    _compose_with(monkeypatch, lambda runner_id: FakeRunner(runner_id, journal))
+    no_harnesses(monkeypatch, composing)
 
 
 def _no_startup_steps(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -275,7 +270,7 @@ def test_hosted_app_rejects_duplicate_boot_batch_before_opening(monkeypatch: pyt
 
 def test_boot_batch_rejects_foreign_unplaced_reservation_before_composition(monkeypatch: pytest.MonkeyPatch) -> None:
     rig = host_rig()
-    _compose_fake(rig.journal, monkeypatch)
+    no_harnesses(monkeypatch)
     existing, child = rig.root.runners.open_composed(built_runner("rn_2"))
     composed: list[str] = []
     _compose_with(monkeypatch, lambda runner_id: composed.append(runner_id))
@@ -352,7 +347,7 @@ def test_duplicate_start_closes_only_its_graph_and_cannot_withdraw_the_owner(mon
     other = HostRoot[FakeWiring, FakeResume].open(registry, cast("HostProcess", rig.host), cast("HostConfig", object()))
     rig.place("rn_1")
     original = rig.host.runners[0]
-    _compose_fake(rig.journal, monkeypatch)
+    no_harnesses(monkeypatch)
     _no_startup_steps(monkeypatch)
     start = _Start(rig.journal)
     with pytest.raises(RunnerStartFailed, match="already held"):
@@ -376,7 +371,7 @@ def test_opening_reserves_id_before_composition_and_releases_after_failure(monke
         assert release.wait(5)
         raise ValueError("composition failed")
 
-    _compose_with(monkeypatch, lambda runner_id: FakeRunner(runner_id, rig.journal), then=fail_after_wait)
+    _compose_with(monkeypatch, lambda runner_id: None, then=fail_after_wait)
     with ThreadPoolExecutor(max_workers=1) as pool:
         opening = pool.submit(rig.root.runners.open_composed, built_runner("rn_1"))
         try:
@@ -387,7 +382,7 @@ def test_opening_reserves_id_before_composition_and_releases_after_failure(monke
             release.set()
         with pytest.raises(ValueError, match="composition failed"):
             opening.result()
-    _compose_fake(rig.journal, monkeypatch)
+    no_harnesses(monkeypatch)
     graph, child = other.runners.open_composed(built_runner("rn_1"))
     other.runners.close_graph(graph, child)
     other.close()
@@ -526,7 +521,7 @@ def test_failed_lazy_composition_passes_the_failure_to_resource_finalizers(monke
 
 def test_a_start_whose_eager_types_fail_fails_compose_and_places_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     rig = host_rig(eager=(RunnerResource, _Bomb), extra=_with_bomb(_Fuse()))
-    _compose_fake(rig.journal, monkeypatch)
+    no_harnesses(monkeypatch)
 
     with pytest.raises(RunnerStartFailed) as failed:
         _start(rig, _Start(rig.journal))
@@ -555,7 +550,7 @@ def test_a_failed_composition_closes_the_child_alone(monkeypatch: pytest.MonkeyP
 
 def test_a_start_failing_before_placement_closes_the_graph_then_the_child(monkeypatch: pytest.MonkeyPatch) -> None:
     rig = host_rig()
-    _compose_fake(rig.journal, monkeypatch)
+    no_harnesses(monkeypatch)
 
     with pytest.raises(ValueError, match="no resume"):
         _start(rig, _RefusingResume(rig.journal))
@@ -566,7 +561,7 @@ def test_a_start_failing_before_placement_closes_the_graph_then_the_child(monkey
 
 def test_a_start_that_loses_to_close_all_is_refused_at_placement_and_closed(monkeypatch: pytest.MonkeyPatch) -> None:
     rig = host_rig()
-    _compose_with(monkeypatch, lambda runner_id: FakeRunner(runner_id, rig.journal), then=rig.root.runners.close_all)
+    _compose_with(monkeypatch, lambda runner_id: None, then=rig.root.runners.close_all)
     _no_startup_steps(monkeypatch)
 
     with pytest.raises(RunnerStartFailed) as failed:
@@ -592,7 +587,7 @@ def test_a_cleanup_failure_does_not_mask_the_start_failure(monkeypatch: pytest.M
         registry.resource(_open_refusing_close, lifetime=Lifetime.RUNNER)
 
     rig = host_rig(eager=(RunnerResource, _RefusingClose), extra=register)
-    _compose_fake(rig.journal, monkeypatch)
+    no_harnesses(monkeypatch)
 
     with pytest.raises(ValueError, match="no resume") as failed:
         _start(rig, _RefusingResume(rig.journal))
@@ -604,14 +599,9 @@ def test_a_cleanup_failure_does_not_mask_the_start_failure(monkeypatch: pytest.M
 
 def test_failed_starts_do_not_retain_closed_runners(monkeypatch: pytest.MonkeyPatch) -> None:
     rig = host_rig()
-    references: list[weakref.ReferenceType[FakeRunner]] = []
+    references: list[weakref.ReferenceType[object]] = []
 
-    def make_runner(runner_id: str) -> FakeRunner:
-        runner = FakeRunner(runner_id, rig.journal)
-        references.append(weakref.ref(runner))
-        return runner
-
-    _compose_with(monkeypatch, make_runner)
+    no_harnesses(monkeypatch, lambda _runner_id, assembly: references.append(weakref.ref(assembly)))
     for _ in range(100):
         with pytest.raises(ValueError, match="no resume"):
             _start(rig, _RefusingResume(rig.journal))
@@ -701,7 +691,7 @@ def test_shutdown_waits_for_an_opening_child_then_closes_it() -> None:
 
 def test_shutdown_waits_for_startup_before_closing_graph(monkeypatch: pytest.MonkeyPatch) -> None:
     rig = host_rig()
-    _compose_fake(rig.journal, monkeypatch)
+    no_harnesses(monkeypatch)
     _no_startup_steps(monkeypatch)
     entered, release, shutting_down = threading.Event(), threading.Event(), threading.Event()
 
@@ -732,7 +722,7 @@ def test_shutdown_waits_for_startup_before_closing_graph(monkeypatch: pytest.Mon
 
 def test_prepared_runner_cannot_serve_after_shutdown(monkeypatch: pytest.MonkeyPatch) -> None:
     rig = host_rig()
-    _compose_fake(rig.journal, monkeypatch)
+    no_harnesses(monkeypatch)
     _no_startup_steps(monkeypatch)
     prepared = start_runner(built_runner("rn_1"), _seams(_Start(rig.journal)), rig.root.runners)
     rig.root.close()
@@ -884,7 +874,7 @@ def test_shutdown_joins_the_whole_retirement(operation: str, fail: bool) -> None
 
 def test_a_started_runner_holds_its_child_and_a_closed_one_refuses_lookups(monkeypatch: pytest.MonkeyPatch) -> None:
     rig = host_rig()
-    _compose_fake(rig.journal, monkeypatch)
+    no_harnesses(monkeypatch)
     _no_startup_steps(monkeypatch)
 
     _start(rig, _Start(rig.journal))

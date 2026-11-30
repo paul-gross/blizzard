@@ -802,17 +802,23 @@ def test_a_boot_compose_failure_fails_the_host_start_and_leaves_no_child_open(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     config = _config(tmp_path)
-    compose = composition.compose_runner
+    identity_client = composition.runner_identity_client
     opened: list[httpx2.Client] = []
 
-    def refusing(host_config: Any, host: HostProcess, built: BuiltRunner, **kwargs: Any) -> RunnerProcess:
+    assembly = composition.RunnerHarnessAssembly.__init__
+
+    def refusing(self: Any, built: BuiltRunner, *args: Any, **kwargs: Any) -> None:
         if built.id == "rn_b":
             raise ConfigError("runner rn_b: a bad entry")
-        runner = compose(host_config, host, built, **kwargs)
-        opened.append(kwargs["hub"].identity_transport.client)
-        return runner
+        assembly(self, built, *args, **kwargs)
 
-    monkeypatch.setattr(composition, "compose_runner", refusing)
+    def recording(*args: Any) -> httpx2.Client:
+        client = identity_client(*args)
+        opened.append(client)
+        return client
+
+    monkeypatch.setattr(composition.RunnerHarnessAssembly, "__init__", refusing)
+    monkeypatch.setattr(composition, "runner_identity_client", recording)
     host = composition.build_host_process(host_config_of(config))
     try:
         with pytest.raises(ConfigError, match="a bad entry"):
