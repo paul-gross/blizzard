@@ -7,6 +7,7 @@ borrowed host are inventoried, not refused: the runner children still hold them.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import tzinfo
 from pathlib import Path
 from typing import Any, cast, get_origin
 
@@ -51,16 +52,20 @@ from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.host_options import HostHubOptions
+from blizzard.runner.hub.host_registration import HostRegistrationHolder
 from blizzard.runner.hub.sealed_tokens import HubTokens
+from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
+from blizzard.runner.loop_wiring import LoopContextFactory, RunnerStepper
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.settings.authoring import HostSettingsAuthoring
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.pause_store import PauseStore
+from blizzard.runner.stores import HostStores
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.throttle import wiring as throttle
 from blizzard.runner.throttle.floor_clear import IRecordSubscriptionFloorClear, SubscriptionFloorClearService
@@ -81,6 +86,7 @@ from tests.support.container_guards import (
     default_factory_violations,
     duplicate_owners,
     graph_builds,
+    legacy_bag_takers,
     legacy_registrations,
     lifetime_violations,
     role_key_violations,
@@ -103,6 +109,9 @@ _VALUES = ScopeValues(
         supply(port(HostConfig), object()),
         supply(port(RunnerCompose), RunnerCompose()),
         supply(port(IClock), object()),
+        supply(port(HostStores), object()),
+        supply(port(tzinfo), object()),
+        supply(port(HostRegistrationHolder), object()),
         supply(port(Engine), object()),
         supply(port(IWriteSubscriptionUsageLimitRepository), object()),
         supply(port(ReadinessService), object()),
@@ -136,6 +145,9 @@ _RUNNER_LIFETIME: dict[object, Kind] = {
     LeaseTraceReplay: Kind.FACTORY,
     RunnerSettingsReader | None: Kind.FACTORY,
     ISeedRunnerSettings | None: Kind.FACTORY,
+    EnvironmentRelease: Kind.FACTORY,
+    LoopContextFactory: Kind.FACTORY,
+    RunnerStepper: Kind.RESOURCE,
 }
 
 
@@ -192,6 +204,22 @@ def test_the_host_graph_builds_and_keeps_every_registration_rule() -> None:
 
 def test_the_host_graph_inventories_the_legacy_leaves_over_its_borrowed_host() -> None:
     assert legacy_registrations(_host()) == ["RunnerProcess is a legacy leaf"]
+
+
+def _takes_the_legacy_host(host: HostProcess) -> HarnessSets:
+    raise NotImplementedError
+
+
+def test_no_runner_lifetime_provider_takes_the_legacy_host() -> None:
+    assert legacy_bag_takers(_host(), HostProcess, Lifetime.RUNNER) == []
+
+
+def test_the_legacy_host_gate_fails_a_planted_runner_lifetime_taker() -> None:
+    registry = _host()
+    registry.factory(_takes_the_legacy_host, lifetime=Lifetime.RUNNER)
+    assert legacy_bag_takers(registry, HostProcess, Lifetime.RUNNER) == [
+        "_takes_the_legacy_host parameter 'host' takes HostProcess"
+    ]
 
 
 def test_the_host_graph_inventories_each_runner_childs_collaborators() -> None:

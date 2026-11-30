@@ -25,10 +25,10 @@ from blizzard.runner.harness.harness_shared import build_identity_env
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.listeners import AdoptedTcp, Uds
-from blizzard.runner.loop_wiring import LoopWiring
 from blizzard.runner.process.child_env import AllowlistedEnv
 from tests.support.composed_host import build_host_process
 from tests.support.host_files import host_config_of
+from tests.support.loop_roots import loop_context_of
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, FakeHub, migrated_store_at
 
 _HOST = "127.0.0.1"
@@ -172,7 +172,7 @@ def test_a_host_composed_on_a_bound_port_zero_derives_every_runner_url_from_the_
                 sockets[0].close()
                 Uds(runner.config.socket_path).unlink()
 
-            ctx = LoopWiring(runner.config, "").context(FakeHub(), runner)
+            ctx = loop_context_of(runner, runner.config, FakeHub())
             assert ctx.config.local_api_url == expected
             preamble = WorkerPreamble(environments=[], lease_id="lease_1", local_api_url=ctx.config.local_api_url)
             env = build_identity_env(preamble, "ch_1", "sess", AllowlistedEnv.of(()))

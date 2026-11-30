@@ -3,15 +3,26 @@ the runner the production standalone opener takes, derived from that config."""
 
 from __future__ import annotations
 
-from typing import Unpack
+from collections.abc import Generator
+from contextlib import contextmanager
+from typing import NamedTuple, Unpack
 
+from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.runner.app import HostedApp, build_hosted_app
-from blizzard.runner.composition import HostProcess, RunnerProcess
+from blizzard.runner.composition import HostProcess
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.host_root import OpenedHost, StandaloneOptions, build_runner_process, open_standalone
-from blizzard.runner.loop_wiring import Standalone
+from blizzard.runner.host_root import OpenedHost, StandaloneOptions, open_standalone
+from blizzard.runner.loop_wiring import tick_once
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID
+from tests.support.runner_process import StandaloneRunner, build_runner_process
+
+
+class Standalone(NamedTuple):
+    """A host file and one of its runners, which a standalone opening takes."""
+
+    host_config: HostConfig
+    built: BuiltRunner
 
 
 def standalone_of(config: RunnerConfig, runner_id: str | None = None) -> Standalone:
@@ -23,7 +34,7 @@ def standalone_of(config: RunnerConfig, runner_id: str | None = None) -> Standal
 
 def standalone_runner(
     config: RunnerConfig, *, runner_id: str | None = None, **options: Unpack[StandaloneOptions]
-) -> RunnerProcess:
+) -> StandaloneRunner:
     """``config``'s runner on a host of one, through the production opener; closing it closes the host too."""
     standalone = standalone_of(config, runner_id)
     return build_runner_process(standalone.host_config, standalone.built, **options)
@@ -40,6 +51,25 @@ def open_standalone_of(
     from ``config``, is the host's."""
     standalone = standalone_of(config, runner_id)
     return open_standalone(host_config or standalone.host_config, standalone.built, **options)
+
+
+@contextmanager
+def standalone_child(
+    config: RunnerConfig, *, runner_id: str | None = None, **options: Unpack[StandaloneOptions]
+) -> Generator[OwnedChild]:
+    """``config``'s runner child on a host of one, closed on exit."""
+    opened = open_standalone_of(config, runner_id=runner_id, **options)
+    try:
+        (child,) = opened.children
+        yield child
+    finally:
+        opened.close()
+
+
+def tick_standalone(config: RunnerConfig, *, runner_id: str | None = None) -> None:
+    """One tick over a standalone opening of ``config``'s runner."""
+    with standalone_child(config, runner_id=runner_id) as child:
+        tick_once(child)
 
 
 def hosted_app(

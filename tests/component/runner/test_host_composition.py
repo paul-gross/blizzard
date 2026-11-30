@@ -61,6 +61,7 @@ from tests.support.composed_host import build_host_process, runner_child
 from tests.support.harness_bundle import bundle as harness_bundle
 from tests.support.harness_bundle import runtime as harness_runtime
 from tests.support.host_files import host_config_of
+from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import FakeSubscriptionSampler, migrated_store_at
 from tests.support.runner_mint import new_mint
 from tests.support.standalone import held_host_config
@@ -117,9 +118,7 @@ def test_restart_recovers_disabled_session_without_advertising_it(
     section = OpenCodeSection(binary=str(binary), enabled=False)
     config = dataclasses.replace(config, harness_sections=config.harness_sections.replaced(section))
     host = _host(config, "rn_a")
-    stepper = loop_wiring.RunnerStepper(
-        config, process_graph=dataclasses.replace(host.runners[0], settings_reader=None)
-    )
+    stepper = stepper_of(dataclasses.replace(host.runners[0], settings_reader=None), config)
     try:
         ctx = stepper._context()  # pyright: ignore[reportPrivateUsage]
         sets = host.runners[0].harness_sets
@@ -184,9 +183,7 @@ def test_stepper_rebinds_all_harness_consumers_without_replacing_hub_client(
     host = _host(config, "rn_a")
     # An externally selected set is the source of truth for graphs without a
     # live settings reader; reader-backed graphs instead select from the record.
-    stepper = loop_wiring.RunnerStepper(
-        config, process_graph=dataclasses.replace(host.runners[0], settings_reader=None)
-    )
+    stepper = stepper_of(dataclasses.replace(host.runners[0], settings_reader=None), config)
     try:
         sets = host.runners[0].harness_sets
         original = stepper._context()  # pyright: ignore[reportPrivateUsage]
@@ -446,10 +443,8 @@ def test_one_runners_blocked_tick_delays_neither_the_other_runner_nor_the_host_t
     monkeypatch.setattr(loop_wiring, "tick", tick)
     renewal: Any = _CountingRenewal()
     host.tick_in_force.hold(HostTick(credential_renewal=renewal), host.tick_in_force.subscriptions())
-    drivers = [
-        PeriodicDriver(config, interval=lambda: 0.01, process_graph=runner, clock=SystemMonotonicClock())
-        for runner in (blocked, free)
-    ]
+    steppers = [stepper_of(runner, config) for runner in (blocked, free)]
+    drivers = [PeriodicDriver(stepper, interval=lambda: 0.01, clock=SystemMonotonicClock()) for stepper in steppers]
     host_tick = host_tick_driver(host, interval=lambda: 0.01)
     assert not isinstance(renewal, CredentialRenewalPass)  # a counting double stands in for the renewal pass
     try:
@@ -469,6 +464,8 @@ def test_one_runners_blocked_tick_delays_neither_the_other_runner_nor_the_host_t
         host_tick.stop()
         for driver in drivers:
             driver.stop()
+        for stepper in steppers:
+            stepper.close()
         host.close()
 
 

@@ -16,11 +16,11 @@ from blizzard.runner.hub.client import HubClientError
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.lifecycle.registration import Registration
 from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from tests.support import composed_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import make_store
 
 
@@ -76,7 +76,7 @@ def test_registration_holds_name_capacity_and_bindings_through_inflight_edit_and
             registration.run()
 
     monkeypatch.setattr(loop_wiring, "tick", run_registration)
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     try:
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED

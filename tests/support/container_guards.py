@@ -332,6 +332,18 @@ def legacy_registrations(registry: RecordingRegistry) -> list[str]:
     ]
 
 
+def legacy_bag_takers(registry: RecordingRegistry, bag: type, lifetime: Lifetime) -> list[str]:
+    """Each provider or service ``registry`` declares at ``lifetime``, legacy leaves aside, that takes ``bag``."""
+    problems: list[str] = []
+    for entry in registry.entries:
+        if entry.kind not in _CONSTRUCTED or entry.kind is Kind.LEAF or entry.lifetime is not lifetime:
+            continue
+        for name, parameter in inspect.signature(entry.source, eval_str=True).parameters.items():
+            if bag in _types_in(parameter.annotation):
+                problems.append(f"{_name(entry.source)} parameter {name!r} takes {_name(bag)}")
+    return problems
+
+
 def typed_accessor_violations(registry: RecordingRegistry) -> list[str]:
     """Each registered provider or service parameter that takes a generic resolver or process handle, however it is
     wrapped (``X | None``, a ``Callable``'s arguments, a generic's parameters)."""

@@ -80,10 +80,10 @@ class _Passes:
 
 
 class _Stepper:
-    """The slice of ``RunnerStepper`` ``PeriodicDriver`` drives: its wiring and the timed tick."""
+    """The slice of ``RunnerStepper`` ``PeriodicDriver`` drives: its runner name and the timed tick."""
 
     def __init__(self, passes: _Passes) -> None:
-        self.wiring = cast(Any, type("_Wiring", (), {"config": type("_Config", (), {"name": "r"})()})())
+        self.runner_name = "r"
         self.timed_tick = passes.run
 
 
@@ -94,10 +94,8 @@ def _runner_driver(
     passes: _Passes, interval: Callable[[], float], signal: WakeSignal, time: _ManualTime
 ) -> PeriodicDriver:
     return PeriodicDriver(
-        cast(Any, None),
+        cast(Any, _Stepper(passes)),
         interval=interval,
-        process_graph=cast(Any, None),
-        stepper=cast(Any, _Stepper(passes)),
         signal=signal,
         clock=time,
         wait=time.wait,

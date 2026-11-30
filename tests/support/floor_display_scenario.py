@@ -39,6 +39,7 @@ from blizzard.runner.throttle.floor import FLOOR_UNCONFIRMED_GRACE
 from tests.support.composed_host import open_host
 from tests.support.config_inputs import init_host
 from tests.support.host_files import host_config_of
+from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import FakeSubscriptionSampler, usage_limit_mark
 from tests.support.runner_join import add_runner
 
@@ -180,9 +181,9 @@ def main() -> None:
                     return ticks
 
                 check("before")
+                steppers = [stepper_of(r) for r in host.runners]
                 drivers = [
-                    PeriodicDriver(r.config, interval=lambda: 8, process_graph=r, clock=SystemMonotonicClock())
-                    for r in host.runners
+                    PeriodicDriver(stepper, interval=lambda: 8, clock=SystemMonotonicClock()) for stepper in steppers
                 ]
                 host_driver = host_tick_driver(host, interval=lambda: 8)
                 started: list[PeriodicDriver] = []
@@ -231,6 +232,8 @@ def main() -> None:
                         host_driver.stop()
                     for driver in reversed(started):
                         driver.stop()
+                    for stepper in steppers:
+                        stepper.close()
     finally:
         opened.close()
 

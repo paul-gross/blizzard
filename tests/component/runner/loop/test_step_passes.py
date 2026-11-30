@@ -29,6 +29,7 @@ from blizzard.runner.loop_wiring import RunnerStepper
 from tests.support.composed_host import open_host
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import host_config_of, one_workspace
+from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, loop_graph, migrated_store_at
 
 _NOW = datetime(2026, 8, 1, 12, 0, tzinfo=UTC)
@@ -120,7 +121,7 @@ def test_a_requested_runner_tick_runs_the_loops_tick_over_one_long_lived_context
     monkeypatch.setattr(loop_wiring, "tick", contexts.append)
     config = _config(tmp_path)
     with loop_graph(config) as graph:
-        stepper = RunnerStepper(config, process_graph=graph)
+        stepper = stepper_of(graph, config)
         try:
             first, second = stepper.request(), stepper.request()
         finally:
@@ -137,7 +138,7 @@ def test_a_runner_tick_that_raises_answers_failed(tmp_path: Path, monkeypatch: p
     monkeypatch.setattr(loop_wiring, "tick", boom)
     config = _config(tmp_path)
     with loop_graph(config) as graph:
-        stepper = RunnerStepper(config, process_graph=graph)
+        stepper = stepper_of(graph, config)
         try:
             result = stepper.request()
             stepper.timed_tick()
@@ -168,7 +169,7 @@ def test_a_requested_runner_pass_runs_one_trace_sweep_after_its_tick_when_tracin
     config = _config(tmp_path)
     with loop_graph(config) as graph:
         traced = dataclasses.replace(graph, trace_sweep=sweep)
-        stepper = RunnerStepper(config, process_graph=traced)
+        stepper = stepper_of(traced, config)
         sweep.sweep = lambda config=None: order.append("sweep")
         try:
             assert stepper.traces()
@@ -186,7 +187,7 @@ def test_a_requested_runner_pass_is_refused_while_a_timed_tick_runs_and_the_time
     monkeypatch.setattr(loop_wiring, "tick", blocking)
     config = _config(tmp_path)
     with loop_graph(config) as graph:
-        stepper = RunnerStepper(config, process_graph=graph)
+        stepper = stepper_of(graph, config)
         timed = threading.Thread(target=stepper.timed_tick)
         timed.start()
         try:
@@ -223,8 +224,8 @@ def test_one_runners_held_lock_refuses_only_that_runner_and_never_the_host_pass(
     config_a = dataclasses.replace(_config(tmp_path / "a"), runner_id="rn_a")
     config_b = dataclasses.replace(_config(tmp_path / "b"), runner_id="rn_b")
     with loop_graph(config_a, runner_id="rn_a") as graph_a, loop_graph(config_b, runner_id="rn_b") as graph_b:
-        stepper_a = RunnerStepper(config_a, process_graph=graph_a)
-        stepper_b = RunnerStepper(config_b, process_graph=graph_b)
+        stepper_a = stepper_of(graph_a, config_a)
+        stepper_b = stepper_of(graph_b, config_b)
         host = _host_stepper(lambda: None)
         holder = _hold_in_thread(stepper_a, blocking)
         try:
@@ -245,7 +246,7 @@ def test_quiesce_waits_out_a_requested_tick(tmp_path: Path, monkeypatch: pytest.
     monkeypatch.setattr(loop_wiring, "tick", blocking)
     config = _config(tmp_path)
     with loop_graph(config) as graph:
-        stepper = RunnerStepper(config, process_graph=graph)
+        stepper = stepper_of(graph, config)
         holder = _hold_in_thread(stepper, blocking)
         waited = threading.Thread(target=stepper.quiesce)
         waited.start()
@@ -434,7 +435,7 @@ def test_a_requested_pass_whose_tick_and_trace_sweep_both_raise_answers_both_mes
     monkeypatch.setattr(loop_wiring, "tick", boom)
     config = _config(tmp_path)
     with loop_graph(config) as graph:
-        stepper = RunnerStepper(config, process_graph=dataclasses.replace(graph, trace_sweep=cast(Any, _Failing())))
+        stepper = stepper_of(dataclasses.replace(graph, trace_sweep=cast(Any, _Failing())), config)
         try:
             result = stepper.request()
         finally:
@@ -447,7 +448,7 @@ def test_stepper_close_waits_for_tick_and_trace_context_borrowers(tmp_path: Path
     config = _config(tmp_path)
     timeout = [30.0]
     with loop_graph(config) as graph:
-        stepper = RunnerStepper(config, process_graph=graph, timeout=lambda: timeout[0])
+        stepper = stepper_of(graph, config, timeout=lambda: timeout[0])
         tick_entered, trace_entered = threading.Event(), threading.Event()
         release_tick, release_trace, closed = threading.Event(), threading.Event(), threading.Event()
 
@@ -490,7 +491,7 @@ def test_retirement_after_trace_waits_for_tick_borrowing_old_client(
     timeout = [30.0]
     tick_entered, release_tick = threading.Event(), threading.Event()
     with loop_graph(config) as graph:
-        stepper = RunnerStepper(config, process_graph=graph, timeout=lambda: timeout[0])
+        stepper = stepper_of(graph, config, timeout=lambda: timeout[0])
 
         def held_tick(_ctx: LoopContext) -> None:
             tick_entered.set()
@@ -541,7 +542,7 @@ def test_trace_sweep_uses_its_own_snapshot_until_it_finishes(tmp_path: Path) -> 
 
     with loop_graph(config) as graph:
         traced = dataclasses.replace(graph, settings_reader=cast(Any, Reader()), trace_sweep=cast(Any, Sweep()))
-        stepper = RunnerStepper(config, process_graph=traced)
+        stepper = stepper_of(traced, config)
         thread = threading.Thread(target=stepper.timed_trace_sweep)
         thread.start()
         try:

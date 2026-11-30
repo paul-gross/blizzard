@@ -12,6 +12,7 @@ import click
 from blizzard.cli.collaborators import CliCollaborators
 from blizzard.cli.runtime import click_exception_on
 from blizzard.foundation.clock import IClock
+from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.cli.children import command_versions
 from blizzard.runner.cli.daemon import Door, runner_option
@@ -22,18 +23,19 @@ from blizzard.runner.config import RunnerConfig
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.harness.bundle import BundleSnapshot
 from blizzard.runner.harness.wiring import load_published_harness_bundle, select_harness_bindings
-from blizzard.runner.host_config import BuiltRunner, HostConfigError
-from blizzard.runner.loop_wiring import LoopWiring, Standalone
+from blizzard.runner.host_config import BuiltRunner, HostConfig, HostConfigError
+from blizzard.runner.host_root import open_standalone
+from blizzard.runner.loop_wiring import backfill_transcripts, reship_transcript
 from blizzard.runner.transcripts.backfill import TranscriptReshipError
 
 
 @contextmanager
 def _transcript_config(
     directory: str, *, runner: str | None, verb: str, action: str, door: Door, clock: IClock
-) -> Generator[Standalone, None, None]:
+) -> Generator[tuple[HostConfig, BuiltRunner], None, None]:
     """Every store-writing transcript verb's guards, and the host directory held while the verb runs — shared so a
     second verb cannot ship with fewer of them than the first. Yields the host file and the runner the verb opens its
-    graph over."""
+    runner child over."""
     host = load_host(directory)
     with click_exception_on(ConfigError):
         entry = resolve_runner(host, runner, clock)
@@ -54,11 +56,11 @@ def _transcript_config(
         clock=clock,
         refuse_foreign=True,
     ):
-        yield Standalone(host, BuiltRunner(config.runner_id, config, entry=entry))
+        yield host, BuiltRunner(config.runner_id, config, entry=entry)
 
 
-def _loop_wiring(ctx: click.Context, config: RunnerConfig) -> LoopWiring:
-    """The wiring for a verb that composes the bindings without serving: a configured bundle is the snapshot already
+def _published_bundle(ctx: click.Context, config: RunnerConfig) -> BundleSnapshot | None:
+    """The bundle for a verb that composes the bindings without serving: a configured bundle is the snapshot already
     published (never published from here, which would move ``current`` under a live daemon), refused when none is."""
     bundle: BundleSnapshot | None = None
     if config.harness_config_dir is not None:
@@ -70,7 +72,18 @@ def _loop_wiring(ctx: click.Context, config: RunnerConfig) -> LoopWiring:
             bundle = load_published_harness_bundle(config.harness_config_dir, config.root, selection=selection)
         except ConfigError as exc:
             raise click.ClickException(str(exc)) from exc
-    return LoopWiring.of(config, bundle=bundle)
+    return bundle
+
+
+@contextmanager
+def _transcript_runner(ctx: click.Context, host: HostConfig, built: BuiltRunner) -> Generator[OwnedChild]:
+    """``built``'s runner child on a host of one of the verb's own, closed with it."""
+    opened = open_standalone(host, built, bundle=_published_bundle(ctx, built.config))
+    try:
+        (child,) = opened.children
+        yield child
+    finally:
+        opened.close()
 
 
 @click.command("reship")
@@ -97,9 +110,10 @@ def transcript_reship(ctx: click.Context, segment_id: str, directory: str, runne
         action="reship a transcript",
         door=Door.of(ctx),
         clock=CliCollaborators.of(ctx).wall_clock,
-    ) as standalone:
+    ) as (host, built):
         try:
-            report = _loop_wiring(ctx, standalone.built.config).reship_transcript(standalone, segment_id)
+            with _transcript_runner(ctx, host, built) as child:
+                report = reship_transcript(child, segment_id)
         except TranscriptReshipError as exc:
             raise click.ClickException(str(exc)) from exc
     click.echo(
@@ -149,17 +163,18 @@ def transcript_backfill(
     runner's own user with its environment; refused while the host is running."""
     if limit is not None and limit < 1:
         raise click.UsageError("--limit must be at least 1")
-    with _transcript_config(
-        directory,
-        runner=runner,
-        verb="backfilling",
-        action="backfill transcripts",
-        door=Door.of(ctx),
-        clock=CliCollaborators.of(ctx).wall_clock,
-    ) as standalone:
-        report = _loop_wiring(ctx, standalone.built.config).backfill_transcripts(
-            standalone, dry_run=dry_run, limit=limit
-        )
+    with (
+        _transcript_config(
+            directory,
+            runner=runner,
+            verb="backfilling",
+            action="backfill transcripts",
+            door=Door.of(ctx),
+            clock=CliCollaborators.of(ctx).wall_clock,
+        ) as (host, built),
+        _transcript_runner(ctx, host, built) as child,
+    ):
+        report = backfill_transcripts(child, dry_run=dry_run, limit=limit)
     prefix = "would import" if dry_run else "imported"
     click.echo(f"{prefix} {report.imported}, already present {report.already_present}, gone {report.gone}")
     if report.deferred:

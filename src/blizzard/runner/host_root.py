@@ -8,7 +8,7 @@ from __future__ import annotations
 import contextlib
 import threading
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import tzinfo
 from typing import Any, TypedDict, Unpack, cast
 
@@ -135,11 +135,12 @@ def register_runner_store_graph(registry: LegacyRegistry) -> RunnerStoreRefs:
 
 
 def register_runner_child_graph(registry: LegacyRegistry) -> None:
-    """Register each runner child's hub-area holders, retirement watch and lease tracing over its registered stores
-    and the collaborators its edge registers."""
+    """Register each runner child's hub-area holders, retirement watch, lease tracing and environment release over
+    its registered stores and the collaborators its edge registers."""
     retirement = hosting.register_runner_infrastructure(registry)
     hub.register_runner_infrastructure(registry, retirement)
     tracing.register_runner_tracing(registry)
+    lifecycle.register_runner_release(registry)
 
 
 def register_host_infrastructure(
@@ -482,6 +483,9 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
                 supply(port(HostConfig), host_config),
                 supply(port(RunnerCompose), compose if compose is not None else RunnerCompose()),
                 supply(port(IClock), host.clock),
+                supply(port(HostStores), host.host_stores),
+                supply(port(tzinfo), host.zone),
+                supply(port(HostRegistrationHolder), host.host_registration),
                 host_resources.borrowed_engine(host.engine),
                 supply(port(IWriteSubscriptionUsageLimitRepository), host.host_stores.usage_limits),
                 supply(port(ReadinessService), host.readiness),
@@ -653,16 +657,6 @@ def open_standalone(host_config: HostConfig, built: BuiltRunner, **options: Unpa
         settings=options.get("settings", False),
     )
     return open_host(host, host_config, (built,), compose=compose)
-
-
-def build_runner_process(
-    host_config: HostConfig, built: BuiltRunner, **options: Unpack[StandaloneOptions]
-) -> RunnerProcess:
-    """``built``'s runner on a host of one, opened by :func:`open_standalone` under ``options``: closing it closes
-    its child, the host root and the host, each once."""
-    opened = open_standalone(host_config, built, **options)
-    (runner,) = opened.runners
-    return replace(runner, closes=opened.close)
 
 
 def open_host_free() -> OwnedChild:

@@ -33,7 +33,6 @@ from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.subscription_miss import SampleMissReason
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.foundation.usage_kind import UsageKind
-from blizzard.runner.composition import RunnerProcess
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.environments.provider import (
     AcquiredEnvironment,
@@ -66,7 +65,6 @@ from blizzard.runner.harness.session_settings import SessionEnvironment, Session
 from blizzard.runner.harness.transcript import IHarnessTranscriptSource, TranscriptBatch, TranscriptPosition
 from blizzard.runner.harness.usage import UsageLimit, UsageSample
 from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.host_root import build_runner_process
 from blizzard.runner.hub.chunk_status_cache import IChunkViews, ReadThroughChunkViews
 from blizzard.runner.hub.client import (
     BindingDeclaration,
@@ -106,7 +104,7 @@ from blizzard.runner.lifecycle.judgement.internal.elicitation_files import Elici
 from blizzard.runner.lifecycle.routing import RoutedBinding
 from blizzard.runner.lifecycle.session import HarnessSelector, SessionResolver
 from blizzard.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription, lease_transcript_source
-from blizzard.runner.loop_wiring import LoopWiring, UsageRegistryLookup
+from blizzard.runner.loop_wiring import UsageRegistryLookup
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.node_steps.envelope import Envelope, EnvelopeNode, GraphArtifact, ProducesSpec, RotateBounds
 from blizzard.runner.node_steps.submissions import ApplyReply, Completion, GateSubmission
@@ -180,6 +178,8 @@ from blizzard.runner.usage.repository import IWriteUsageRepository, derive_invoc
 from blizzard.tools.invariants import runner_invariants
 from blizzard.wire.transcript_segment import TranscriptSegmentRecord
 from tests.support import engine_lifecycle
+from tests.support.loop_roots import loop_context_of
+from tests.support.runner_process import StandaloneRunner, build_runner_process
 
 #: The runner every test store is bound to unless a test names another — the id :class:`FakeHub` mints by default, so
 #: a fixture's registration adopts the binding it already holds.
@@ -1908,7 +1908,7 @@ def make_context(
         harness_selector=HarnessSelector(harnesses=_harnesses),
         env_release=EnvironmentRelease(environments=store, clock=_clock, workspaces=_workspaces, events=publisher),
         # Wired exactly when `harness` itself holds a transcript source, resolved once here;
-        # `LoopWiring.context` always wires it, its graph's default harness being guarded to resolve one.
+        # `LoopContextFactory.build` always wires it, its graph's default harness being guarded to resolve one.
         transcripts_wired=_transcripts_wired,
         events=publisher,
         harnesses=_harnesses,
@@ -2065,7 +2065,7 @@ def no_retry_clock() -> ManualMonotonicClock:
 @contextmanager
 def loop_graph(
     config: RunnerConfig, *, events: EventBroker | None = None, runner_id: str | None = None
-) -> Generator[RunnerProcess, None, None]:
+) -> Generator[StandaloneRunner, None, None]:
     """The composition root's process graph over ``config``, closed on exit — the one owner
     of a graph for every test that builds a :class:`LoopContext` or a ``PeriodicDriver``. Its runner is bound to
     ``runner_id``, else to the id ``config`` carries, else to the fixture runner."""
@@ -2084,9 +2084,9 @@ def loop_context(
     broker: EventBroker | None = None,
     runner_prompt: str = "",
 ) -> Generator[LoopContext, None, None]:
-    """A :class:`LoopContext` built by ``LoopWiring.context`` over its own graph, closed on exit."""
+    """A :class:`LoopContext` built by the loop-context factory over its own graph, closed on exit."""
     with loop_graph(config, events=broker) as graph:
-        ctx = LoopWiring(config, runner_prompt, broker).context(FakeHub(), graph)
+        ctx = loop_context_of(graph, config, FakeHub(), runner_prompt=runner_prompt)
         yield ctx
 
 

@@ -420,7 +420,7 @@ def test_boot_claim_is_exclusive_until_failed_wiring_cleanup_finishes() -> None:
             assert finish_close.wait(5)
 
     class Start:
-        def wire(self, runner: RunnerProcess) -> Wiring:
+        def wire(self, runner: RunnerProcess, child: OwnedChild | None) -> Wiring:
             wiring_started.set()
             assert resume_wiring.wait(5)
             return Wiring(runner.runner_id, rig.journal)
@@ -730,7 +730,7 @@ def test_shutdown_waits_for_wiring_and_stops_new_drivers() -> None:
     entered, release, shutting_down = threading.Event(), threading.Event(), threading.Event()
 
     class SlowWire(_Start):
-        def wire(self, runner: RunnerProcess) -> FakeWiring:
+        def wire(self, runner: RunnerProcess, child: OwnedChild | None) -> FakeWiring:
             entered.set()
             assert release.wait(5)
             return FakeWiring("rn_1", self.journal)
@@ -773,7 +773,7 @@ def test_shutdown_waits_for_boot_wiring() -> None:
     entered, release, shutting_down = threading.Event(), threading.Event(), threading.Event()
 
     class BootStart(_Start):
-        def wire(self, runner: RunnerProcess) -> FakeWiring:
+        def wire(self, runner: RunnerProcess, child: OwnedChild | None) -> FakeWiring:
             entered.set()
             assert release.wait(5)
             return FakeWiring("rn_1", self.journal)

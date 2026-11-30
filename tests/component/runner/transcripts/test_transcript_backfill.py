@@ -493,7 +493,7 @@ def test_a_hub_refused_import_is_counted_capped() -> None:
 
 
 def test_the_ship_switch_is_held_in_the_domain_not_only_at_the_cli() -> None:
-    """`LoopWiring.backfill_transcripts` is a public entry; the CLI refusal is the operator's
+    """`loop_wiring.backfill_transcripts` is a public entry; the CLI refusal is the operator's
     message, never the enforcement — the same gate the pump holds."""
     ctx, source = _ctx(sessions={"sess-a": [_turn(0, "hello")]})
     _historical_lease(ctx, lease_id="lease_1", session_id="sess-a", epoch=1)
@@ -605,7 +605,7 @@ def test_reship_refuses_a_session_whose_owner_is_unresolvable() -> None:
 
 
 def test_the_reship_ship_switch_is_held_in_the_domain_not_only_at_the_cli() -> None:
-    """`LoopWiring.reship_transcript` is a public entry — the same gate the backfill holds."""
+    """`loop_wiring.reship_transcript` is a public entry — the same gate the backfill holds."""
     ctx, _ = _ctx(sessions={"sess-a": [_turn(0, "hello")]})
     first = _import_one(ctx)
     off = replace(ctx, config=replace(ctx.config, transcripts_ship=False))

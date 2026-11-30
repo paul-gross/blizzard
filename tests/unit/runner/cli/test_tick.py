@@ -3,7 +3,6 @@ collaborators carry, and closes it whether the pass completes or raises."""
 
 from __future__ import annotations
 
-from dataclasses import replace
 from pathlib import Path
 from typing import Any, Unpack
 
@@ -19,10 +18,10 @@ from blizzard.runner.composition import HostRunnerSet, RunnerProcess
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import HostRoot, OpenedHost, StandaloneOptions, open_standalone
 from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.loop_wiring import LoopWiring
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.wiring import build_host_stores
 from tests.support.config_inputs import load_host_config
+from tests.support.loop_roots import patch_tick
 from tests.support.runner_fakes import runner_store_errors
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
 from tests.support.session_store_fakes import InMemorySessionStore
@@ -38,9 +37,7 @@ class _RecordingOpener:
         #: Whether an opening is under way, so a fault meant for the runner's child spares the tick's seeding.
         self.opening = False
 
-    def __call__(
-        self, host_config: HostConfig, built: BuiltRunner, **options: Unpack[StandaloneOptions]
-    ) -> RunnerProcess:
+    def __call__(self, host_config: HostConfig, built: BuiltRunner, **options: Unpack[StandaloneOptions]) -> OpenedHost:
         serving = HostRoot[Any, Any].serving
 
         def recording(*args: Any, **kwargs: Any) -> HostRoot[Any, Any]:
@@ -56,8 +53,7 @@ class _RecordingOpener:
             finally:
                 self.opening = False
         self.opened.append(opened)
-        (runner,) = opened.runners
-        return replace(runner, closes=opened.close)
+        return opened
 
 
 def _tick(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, fails: str | None) -> tuple[int, _RecordingOpener]:
@@ -65,13 +61,13 @@ def _tick(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, fails: str | None)
     root = tmp_path / "runner"
     assert init_runner(hub).invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0
 
-    def tick_once(_wiring: LoopWiring, process: RunnerProcess) -> None:
+    def tick_once(process: RunnerProcess) -> None:
         assert process.settings_reader is not None
         assert process.settings_seed is not None
         if fails == "pass":
             raise RuntimeError("the pass failed")
 
-    monkeypatch.setattr(LoopWiring, "tick_once", tick_once)
+    patch_tick(monkeypatch, tick_once)
     opener = _RecordingOpener()
     if fails == "reader":
         real = RunnerSettingsReader.__init__
@@ -82,9 +78,7 @@ def _tick(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, fails: str | None)
             real(self, *args, **kwargs)
 
         monkeypatch.setattr(RunnerSettingsReader, "__init__", reader)
-    collaborators = InitCollaborators(
-        hub.clients, hub.host_clients, InMemorySessionStore(), build_runner_process=opener
-    )
+    collaborators = InitCollaborators(hub.clients, hub.host_clients, InMemorySessionStore(), open_standalone=opener)
     result = init_runner(hub).invoke(blizzard, ["runner", "tick", "--dir", str(root)], obj=collaborators)
     return result.exit_code, opener
 
@@ -130,13 +124,13 @@ def test_tick_layers_the_stored_host_record_over_its_runners_settings_through_th
         engine.dispose()
     seen: list[tuple[int | None, bool]] = []
 
-    def tick_once(_wiring: LoopWiring, process: RunnerProcess) -> None:
+    def tick_once(process: RunnerProcess) -> None:
         reader = process.settings_reader
         assert reader is not None
         held = process.host.infrastructure.resolver.get(HostSettingsReader)
         seen.append((reader.snapshot()[1].worker_stdout_retention_days, reader.host_settings is held))
 
-    monkeypatch.setattr(LoopWiring, "tick_once", tick_once)
+    patch_tick(monkeypatch, tick_once)
     collaborators = InitCollaborators(hub.clients, hub.host_clients, InMemorySessionStore())
 
     result = init_runner(hub).invoke(blizzard, ["runner", "tick", "--dir", str(root)], obj=collaborators)

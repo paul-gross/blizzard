@@ -25,7 +25,6 @@ from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.registration import Registration
 from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
@@ -34,6 +33,7 @@ from tests.support.composed_host import build_host_process
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, UnresolvableSettings, write_minimal_host
 from tests.support.hub_tokens import host_hub_tokens
+from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import FakeHub, make_store, migrated_store_at, runner_store_errors
 from tests.support.runner_mint import new_mint
 
@@ -106,7 +106,7 @@ def test_live_settings_rebuild_and_failed_prompt_retry(tmp_path: Path, monkeypat
     graph = build_host_process(host, ready)
     try:
         runner = graph.runners[0]
-        stepper = RunnerStepper(runner.config, process_graph=runner)
+        stepper = stepper_of(runner)
         try:
             first = stepper._context()  # pyright: ignore[reportPrivateUsage]
             assert first.config.agents == 3
@@ -158,7 +158,7 @@ def test_snapshot_resolution_failure_reports_revision_and_recovers(
     assert not halted
     graph = build_host_process(host, ready)
     runner = graph.runners[0]
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     try:
         first = stepper._context()  # pyright: ignore[reportPrivateUsage]
         reader = runner.settings_reader
@@ -201,7 +201,7 @@ def test_recovery_read_failure_keeps_context_and_set_atomic(
     ready, _ = seed_runners(host, clock=SystemClock())
     graph = build_host_process(host, ready)
     runner = graph.runners[0]
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     try:
         first = stepper._context()  # pyright: ignore[reportPrivateUsage]
         old_set = runner.harness_sets.current
@@ -290,7 +290,7 @@ def test_disabled_session_recovers_when_binary_becomes_available(
     ready, _ = seed_runners(host, clock=SystemClock())
     graph = build_host_process(host, ready)
     runner = graph.runners[0]
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     try:
         first = stepper._context()  # pyright: ignore[reportPrivateUsage]
         assert runner.harness_sets.find(WorkerInvocation("lease_a", 1)) is None
@@ -343,7 +343,7 @@ def test_recovery_retry_preserves_enabled_opencode_version_hold(
     ready, _ = seed_runners(host, clock=SystemClock())
     graph = build_host_process(host, ready)
     runner = graph.runners[0]
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     try:
         stepper._context()  # pyright: ignore[reportPrivateUsage]
         first = runner.harness_sets.current
@@ -426,7 +426,7 @@ def test_recovery_retries_unchanged_binary_version_after_transient_failure(
     clock = ManualMonotonicClock()
     graph = build_host_process(host, ready, monotonic_clock=clock)
     runner = graph.runners[0]
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     try:
         first = stepper._context()  # pyright: ignore[reportPrivateUsage]
         selected = runner.harness_sets.current
@@ -475,7 +475,7 @@ def test_registration_keeps_pass_snapshot_across_a_write_and_retries_failed_rebu
     assert not halted
     graph = build_host_process(host, ready)
     runner = graph.runners[0]
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     hub = FakeHub(default_runner_id=TEST_RUNNER_ID)
     settings = runner.stores.settings
     reader = runner.settings_reader
@@ -540,7 +540,7 @@ def test_stored_launch_settings_reach_replacement_harness_without_mutating_old_s
     assert not halted
     graph = build_host_process(host, ready)
     runner = graph.runners[0]
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     try:
         before = stepper._context()  # pyright: ignore[reportPrivateUsage]
         old = before.harnesses.lifecycle(CLAUDE_CODE_HARNESS_ID).launch_settings()
@@ -580,7 +580,7 @@ def test_registration_not_a_read_seeds_and_a_later_start_preserves_unset_after_f
     assert RunnerIdentityStore(base.connections).runner_identity() is None
     graph = build_host_process(host, ready)
     runner = graph.runners[0]
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     try:
         reader = runner.settings_reader
         assert reader is not None

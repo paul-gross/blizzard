@@ -6,19 +6,15 @@ from __future__ import annotations
 import json
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
 
 import pytest
 
-import blizzard.runner.loop_wiring as loop_wiring
 from blizzard.foundation.fact_kinds import EVENT_RECORDED
 from blizzard.runner.composition import RunnerProcess
 from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.host_root import build_runner_process
 from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.loop_wiring import LoopWiring
+from blizzard.runner.loop_wiring import tick_once
 from blizzard.runner.tracing.config import RunnerTracingConfig
 from blizzard.runner.tracing.runner_export import RunnerTraceExport
 from blizzard.runner.tracing.sweep import LeaseTraceSweep, announce_rejected_tracing
@@ -31,7 +27,7 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_trace_leases import closed_lease
 from tests.support.scaffolding import InMemoryTraceExporter
-from tests.support.standalone import open_standalone_of, standalone_of, standalone_runner
+from tests.support.standalone import open_standalone_of, standalone_child, standalone_runner
 
 _ENDPOINT = {"OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:4318"}
 
@@ -143,17 +139,11 @@ def test_runner_uses_its_registered_trace_binding(tmp_path: Path, enabled: bool,
 def test_runner_tick_never_drives_the_sweep(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config, store = _config(tmp_path)
     exporter = InMemoryTraceExporter()
-    built: list[RunnerProcess] = []
 
-    def traced(host_config: HostConfig, runner: BuiltRunner, **kwargs: Any) -> RunnerProcess:
-        graph = build_runner_process(host_config, runner, environ=_ENDPOINT, trace_exporter=exporter, **kwargs)
-        built.append(graph)
-        return graph
+    with standalone_child(config, runner_id=FIXTURE_RUNNER_ID, environ=_ENDPOINT, trace_exporter=exporter) as child:
+        assert child.resolver.get(RunnerProcess).trace_sweep is not None
+        tick_once(child)
 
-    monkeypatch.setattr(loop_wiring, "build_runner_process", traced)
-    LoopWiring.of(config).tick_once(standalone_of(config, FIXTURE_RUNNER_ID))
-
-    assert built and built[0].trace_sweep is not None
     assert exporter.attempts == 0
     assert _cursor_rows(store) == 0
     assert _events(store) == []

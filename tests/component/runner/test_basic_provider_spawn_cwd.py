@@ -18,8 +18,8 @@ from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.spawn_cwd import SpawnCwd
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop_wiring import LoopWiring
 from tests.support.host_files import TEST_WORKSPACE_ID, one_workspace
+from tests.support.loop_roots import loop_context_of
 from tests.support.runner_client import runner_client, runner_seams
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, FakeHub, make_store, migrated_store_at
 from tests.support.runner_mint import new_mint
@@ -45,7 +45,7 @@ def test_basic_takeover_escalation_and_transcript_resolve_to_the_environment_wor
     (graph,) = opened.runners
     hosted = build_hosted_app(config, opened)
     try:
-        ctx = LoopWiring(config, "", graph.host.events).context(FakeHub(), graph)
+        ctx = loop_context_of(graph, config, FakeHub())
         for lease_id, chunk_id in (("lease_1", "ch_1"), ("lease_2", "ch_2")):
             store.record_mint(
                 new_mint(

@@ -28,10 +28,10 @@ from blizzard.runner.lifecycle.judgement.git_commit_declaration import (
     RIDES_NO_COMPLETION_NOTE,
     GitCommitDeclarationService,
 )
-from blizzard.runner.loop_wiring import LoopWiring
 from tests.support.config_inputs import create_runner_app
 from tests.support.factory_fields import NewLeaseFields
 from tests.support.host_files import TEST_WORKSPACE_ID, one_workspace
+from tests.support.loop_roots import loop_context_of
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -363,7 +363,7 @@ def test_hosted_winter_reacquire_updates_worker_declarations_on_the_shared_provi
     (graph,) = opened.runners
     hosted = build_hosted_app(config, opened)
     try:
-        loop = LoopWiring(config, "").context(FakeHub(), graph)
+        loop = loop_context_of(graph, config, FakeHub())
         assert hosted.app.state.workspace_registry is loop.workspaces
         assert loop.workspaces.provider(TEST_WORKSPACE_ID) is provider
         provider.acquire("ch_1", 1, held_ids=[])

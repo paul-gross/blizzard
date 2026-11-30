@@ -33,10 +33,10 @@ from blizzard.runner.hub.client import TokenIdentity, TokenRefusal
 from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.hub.sealed_tokens import HubTokens, StoredToken
 from blizzard.runner.lifecycle.identity_check import IdentityCheck
-from blizzard.runner.loop_wiring import RunnerStepper
 from tests.support.composed_host import build_host_process, open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.hub_tokens import host_hub_tokens
+from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import migrated_store_at
 
 _RUNNER = "rn_one"
@@ -93,7 +93,7 @@ def _served(config: HostConfig) -> Generator[tuple[TestClient, RunnerProcess]]:
 
 
 def _check(runner: RunnerProcess, refusal: RunnerTokenRefusalReason = RunnerTokenRefusalReason.UNKNOWN) -> None:
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     try:
         ctx = stepper._context()  # pyright: ignore[reportPrivateUsage]
         hub = _PresentedTokenHub(runner.hub_token, {_OLD: runner.runner_id, _NEW: runner.runner_id}, refusal)

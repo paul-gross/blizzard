@@ -1,4 +1,5 @@
-"""The lifecycle area's aliases onto the host store adapters it is handed."""
+"""The lifecycle area's aliases onto the host store adapters it is handed, and each runner child's environment
+release."""
 
 from __future__ import annotations
 
@@ -6,6 +7,7 @@ from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.runner.lifecycle.artifacts import IReadGraphArtifactRepository, IWriteGraphArtifactRepository
 from blizzard.runner.lifecycle.daemon_liveness import IReadDaemonLivenessRepository, IWriteDaemonLivenessRepository
 from blizzard.runner.lifecycle.host_lane_drain import HostLaneDrain, host_lane_drain
+from blizzard.runner.lifecycle.internal.runner_release import environment_release
 from blizzard.runner.lifecycle.judgement.checks import IReadCheckRepository, IWriteCheckRepository
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, IWriteTakeoverRepository
@@ -14,6 +16,11 @@ from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, IWriteTa
 def register_host_infrastructure(registry: Registry, *, registered: bool) -> None:
     drain = registry.factory(host_lane_drain, lifetime=Lifetime.PROCESS) if registered else None
     registry.optional(port(HostLaneDrain), drain, lifetime=Lifetime.PROCESS)
+
+
+def register_runner_release(registry: Registry) -> None:
+    """Each runner child's environment release, over its registered environment store."""
+    registry.factory(environment_release, lifetime=Lifetime.RUNNER)
 
 
 def register_host_store_ports(

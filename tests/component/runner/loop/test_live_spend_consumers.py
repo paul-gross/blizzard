@@ -18,7 +18,6 @@ from blizzard.runner.harness.usage import UsageSample
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.lifecycle.spend_ceiling import SpendCeilingCheck
 from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.throttle.gate import ThrottleGate
 from blizzard.runner.throttle.pause import USAGE_LIMIT_PARK_CAUSE, PausePark
@@ -26,6 +25,7 @@ from blizzard.runner.throttle.release import releases_between_steps, releases_us
 from tests.support.composed_host import build_host_process, open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import make_store, record_usage
 
 
@@ -210,7 +210,7 @@ def test_live_spend_windows_reach_ceiling_and_budget_consumers(tmp_path: Path, m
             )
 
     monkeypatch.setattr(loop_wiring, "tick", run)
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     try:
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
@@ -261,7 +261,7 @@ def test_live_schedule_changes_gate_answer_on_next_pass(tmp_path: Path, monkeypa
             answers.append(ThrottleGate(ctx).verdict().admits_claim)
 
     monkeypatch.setattr(loop_wiring, "tick", run)
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     try:
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
@@ -331,7 +331,7 @@ def test_live_throttle_levers_and_release_policies_change_at_pass_boundary(
             )
 
     monkeypatch.setattr(loop_wiring, "tick", observe)
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     try:
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
