@@ -51,9 +51,11 @@ def _refusing(status: int, refused: Callable[[httpx2.Request], bool]) -> Callabl
 
 def _source(answer: Callable[[httpx2.Request], httpx2.Response]) -> GitHubWorkSource:
     gate = ForgeBudgets(clock=FixedClock(_NOW), dialects=rate_dialect).sweeping(_FORGE, "gh", "github")
-    client = httpx2.Client(base_url="http://forge", transport=httpx2.MockTransport(answer))
+    client = httpx2.Client(transport=httpx2.MockTransport(answer))
     return GitHubWorkSource(
         client,
+        api_base="http://forge",
+        auth=httpx2.Auth(),
         source_id="widget",
         slug="widget",
         repo="acme/widget",

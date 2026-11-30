@@ -728,7 +728,12 @@ def _land(
 
 
 def _work_source(world: _World, authorization: ForgeAuthorization) -> GitHubWorkSource:
-    client = httpx2.Client(base_url=API_BASE, auth=authorization.auth, transport=world.github.transport)
     return GitHubWorkSource(
-        client, source_id="wsrc_1", slug="issues", repo="acme/widget", web_base="https://github.test"
+        httpx2.Client(transport=world.github.transport),
+        api_base=API_BASE,
+        auth=authorization.auth,
+        source_id="wsrc_1",
+        slug="issues",
+        repo="acme/widget",
+        web_base="https://github.test",
     )

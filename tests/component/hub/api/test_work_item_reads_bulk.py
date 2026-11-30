@@ -175,7 +175,7 @@ def test_store_backed_labels_cost_the_same_at_two_and_eight_pointers(
         registry = StoreWorkSourceRegistry(
             records=hub.default_adapter(IReadWorkSourceRepository),
             objects=ConfigObjectCache(ConfigRevisionsStore(hub_store_connections(hub.engine))),
-            build=lambda record: BuiltWorkSource(record, FakeWorkSource(name=record.name, title="t"), lambda: None),
+            build=lambda record: BuiltWorkSource(record, FakeWorkSource(name=record.name, title="t")),
             built_in=built_in,
         )
         resolve_default_tenant_with(hub, monkeypatch, {IWorkSourceRegistry: registry})

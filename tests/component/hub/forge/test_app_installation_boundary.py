@@ -51,6 +51,7 @@ from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecor
 from blizzard.hub.store.schema import repositories, work_sources
 from blizzard.hub.tenancy import StoreScope
 from blizzard.hub.work_sources.held_reads import HeldReads
+from blizzard.hub.work_sources.internal.client import WorkSourceClient
 from blizzard.hub.work_sources.internal.factory import WorkSourceEntry
 from blizzard.hub.work_sources.source import WorkSourceAuthRefused
 from tests.support.forge_auth import sent_header
@@ -139,6 +140,7 @@ class _World:
             resolution=self.tenant_scope.get(GardenProposalDeliveryResolution),
             budgets=self.budgets,
             hold=HeldReads(self.clock),
+            client=WorkSourceClient(),
         )
 
     def _repository(self, repo: str) -> RepositoryId:
@@ -185,7 +187,7 @@ class _World:
     def ingest(self) -> str:
         """The ``Authorization`` header the work source's client puts on a request."""
         source = github_adapter(self.sources.get(WorkSourceId(self.source)))
-        header = sent_header(source.client.auth)
+        header = sent_header(source.auth)
         assert header is not None
         return header
 

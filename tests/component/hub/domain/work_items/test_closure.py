@@ -574,7 +574,7 @@ def test_a_drain_pass_s_registry_statements_are_flat_across_due_intents(tmp_path
         hub = build_hub(tmp_path / str(n))
         for i in range(2 * n):
             _land(hub, ingest(hub, [{"source": "default", "ref": str(i)}], promote=True))
-        registry = stored_registry(hub, lambda record: BuiltWorkSource(record, _ClosingSource(), lambda: None))
+        registry = stored_registry(hub, lambda record: BuiltWorkSource(record, _ClosingSource()))
         delivery = cast(IWriteChunkDeliveryRepository, hub.default_adapter(IReadChunkDeliveryRepository))
         drainer = CloseIntentDrainer(
             delivery=delivery,

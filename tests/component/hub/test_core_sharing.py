@@ -36,6 +36,7 @@ from blizzard.hub.store.scoped import ScopedConnections
 from blizzard.hub.store.transactions import HubTransactions
 from blizzard.hub.tenancy import StoreScope, TenantId
 from blizzard.hub.work_sources.authorizations import IWorkSourceAuthorizations
+from blizzard.hub.work_sources.internal.client import WorkSourceClient
 from blizzard.hub.work_sources.internal.hub_work_source import HubWorkSource
 from blizzard.hub.work_sources.rate_gate import IWorkSourceRateBudgets
 from blizzard.hub.work_sources.refusal_reader import IWorkSourceRefusalReaders
@@ -207,3 +208,31 @@ def test_the_urgency_ports_and_services_are_one_instance_within_a_tenant_and_apa
     assert hub.resolve(first, IWriteUrgencyRepository) is adapter
     for key in (UrgencyStore, UrgencyReading, TenantDefault, UrgencyLifecycle):
         assert hub.resolve(second, key) is not hub.resolve(first, key)
+
+
+def test_a_tenants_work_source_client_is_its_own_and_closes_once_when_the_tenant_does(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    closed: list[WorkSourceClient] = []
+    close = WorkSourceClient.close
+
+    def counting_close(client: WorkSourceClient) -> None:
+        closed.append(client)
+        close(client)
+
+    monkeypatch.setattr(WorkSourceClient, "close", counting_close)
+    hub = build_hub(tmp_path)
+    process = configured_core(hub.engine, tmp_path, clock=hub.clock)
+    first = StoreScope(default_tenant(hub.engine))
+    second = StoreScope(add_tenant(hub.engine, "second"))
+    kept = process.tenants.resolve(first, WorkSourceClient)
+    evicted = process.tenants.resolve(second, WorkSourceClient)
+    assert process.tenants.resolve(first, WorkSourceClient) is kept
+    assert evicted is not kept
+
+    process.tenants.evict(second.tenant)
+
+    assert closed == [evicted]
+    assert not kept.is_closed
+    process.tenants.close()
+    assert closed == [evicted, kept]

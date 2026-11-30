@@ -105,23 +105,36 @@ def test_a_source_created_mid_run_claims_ingest_with_no_rebuild(
     assert _sources(app).get(source_id) is not None
 
 
-def test_a_secret_replace_reaches_the_next_get_and_a_later_one_closes_the_replaced_client(
+def test_a_secret_replace_reaches_the_next_get_over_the_same_client(
     hub: tuple[TestClient, FastAPI], forge: tuple[ForgeDouble, str]
 ) -> None:
     client, app = hub
     create(client, app, forge[1])
     before = _adapter(app)
-    assert sent_header(before.client.auth) == "token tok-a"
+    assert sent_header(before.auth) == "token tok-a"
     assert _adapter(app) is before  # a hit reuses the built adapter
 
     assert client.put("/api/secrets/gh/value", json={"value": "tok-b"}).status_code == 200
 
     after = _adapter(app)
-    assert sent_header(after.client.auth) == "token tok-b"
-    assert not before.client.is_closed  # a caller may still be mid-request on it
-    assert client.put("/api/secrets/gh/value", json={"value": "tok-c"}).status_code == 200
-    _adapter(app)
-    assert before.client.is_closed
+    assert sent_header(after.auth) == "token tok-b"
+    assert after.client is before.client
+
+
+def test_a_bound_adapter_stays_callable_across_two_rebuilds_of_its_source(
+    hub: tuple[TestClient, FastAPI], forge: tuple[ForgeDouble, str]
+) -> None:
+    client, app = hub
+    source_id = create(client, app, forge[1])
+    bound = _sources(app).bindings([source_id])
+    held = bound.get(source_id)
+    assert held is not None
+
+    for value in ("tok-b", "tok-c"):
+        assert client.put("/api/secrets/gh/value", json={"value": value}).status_code == 200
+        assert _sources(app).get(source_id) is not held
+
+    assert held.fetch(WorkRef(source=source_id, ref="1")).title == "t1"
 
 
 def test_a_forge_edit_rebuilds_the_adapter_of_every_source_naming_it(
@@ -483,7 +496,7 @@ def test_bindings_seat_no_configured_closer_while_close_writes_are_disabled(
     source_id = create(client, app, forge[1])
     registry = _stored_registry(
         app,
-        lambda record: BuiltWorkSource(record, FakeWorkSource(), lambda: None),
+        lambda record: BuiltWorkSource(record, FakeWorkSource()),
         close_forge_writes_enabled=False,
     )
 
@@ -503,7 +516,7 @@ def test_bindings_raise_a_failing_build_at_that_source_s_call_alone(
     def build(record: ConfiguredWorkSource) -> BuiltWorkSource:
         if record.work_source_id == broken:
             raise WorkSourceError(f"work source {record.slug} cannot be built")
-        return BuiltWorkSource(record, FakeWorkSource(), lambda: None)
+        return BuiltWorkSource(record, FakeWorkSource())
 
     bound = _stored_registry(app, build).bindings([broken, working])
 
@@ -557,7 +570,7 @@ def test_bindings_render_the_fallback_slug_of_the_record_they_read(
         def label(self, pointer: WorkRef) -> None:
             return None
 
-    registry = _stored_registry(app, lambda record: BuiltWorkSource(record, Unlabelled(), lambda: None))
+    registry = _stored_registry(app, lambda record: BuiltWorkSource(record, Unlabelled()))
     bound = registry.bindings([source_id])
     _rename(app, source_id, "widget-core")
     pointer = WorkRef(source=source_id, ref="1")
@@ -587,7 +600,7 @@ class _Slugged(FakeWorkSource):
 
 
 def _slugged(record: ConfiguredWorkSource) -> BuiltWorkSource:
-    return BuiltWorkSource(record, _Slugged(record.slug), lambda: None)
+    return BuiltWorkSource(record, _Slugged(record.slug))
 
 
 def test_a_binding_older_than_the_cached_adapter_hands_out_that_one_and_leaves_it_installed(
@@ -595,19 +608,50 @@ def test_a_binding_older_than_the_cached_adapter_hands_out_that_one_and_leaves_i
 ) -> None:
     client, app = hub
     source_id = create(client, app, forge[1])
-    released: list[str] = []
-
-    def build(record: ConfiguredWorkSource) -> BuiltWorkSource:
-        return BuiltWorkSource(record, _Slugged(record.slug), lambda: released.append(record.slug))
-
-    registry = _stored_registry(app, build)
+    registry = _stored_registry(app, _slugged)
     bound = registry.bindings([source_id])
     _rename(app, source_id, "widget-core")
     newer = registry.get(source_id)
 
     assert bound.get(source_id) is newer
     assert registry.get(source_id) is newer
-    assert released == []
+
+
+def test_a_resolve_older_than_the_cached_adapter_leaves_that_one_installed(
+    hub: tuple[TestClient, FastAPI], forge: tuple[ForgeDouble, str]
+) -> None:
+    """A newer adapter installed after ``resolve``'s batched revision read is not displaced by the older read."""
+    client, app = hub
+    source_id = create(client, app, forge[1])
+    installed: list[object] = []
+    interleavings: list[Callable[[], None]] = []
+
+    class EditingRevisions(ConfigRevisionsStore):
+        def revisions_for(self, kind: RecordKind, keys: Sequence[str]) -> dict[str, ConfigRevisions]:
+            found = super().revisions_for(kind, keys)
+            while interleavings:
+                interleavings.pop()()
+            return found
+
+    registry = registry_over(
+        tenant_adapter_of(app, IReadWorkSourceRepository),
+        EditingRevisions(hub_store_connections(hosted_engine(app))),
+        _sources(app).get("hub"),
+        _slugged,
+    )
+    assert registry.get(source_id) is not None
+
+    def install_newer() -> None:
+        _rename(app, source_id, "widget-core")
+        installed.append(registry.get(source_id))
+
+    interleavings.append(install_newer)
+
+    # No source claims the token, so every active one is handed out.
+    assert registry.resolve("unclaimed") is None
+
+    assert interleavings == []
+    assert registry.get(source_id) is installed[0]
 
 
 def test_an_edit_landing_between_a_binding_s_two_reads_is_not_cached_as_current(

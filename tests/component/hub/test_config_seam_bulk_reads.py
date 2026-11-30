@@ -439,7 +439,7 @@ def test_resolve_reads_every_active_source_s_revisions_once(tmp_path: Path) -> N
         registry = StoreWorkSourceRegistry(
             records=hub.default_adapter(IReadWorkSourceRepository),
             objects=ConfigObjectCache(ConfigRevisionsStore(hub_store_connections(hub.engine))),
-            build=lambda record: BuiltWorkSource(record, FakeWorkSource(name=record.name), lambda: None),
+            build=lambda record: BuiltWorkSource(record, FakeWorkSource(name=record.name)),
             built_in=built_in,
         )
         registry.resolve("unclaimed")  # Builds every source, so the measured call only compares revisions.
@@ -451,9 +451,7 @@ def test_resolve_reads_every_active_source_s_revisions_once(tmp_path: Path) -> N
 def test_bindings_statements_are_flat_across_source_counts_and_repeated_lookups(tmp_path: Path) -> None:
     names = [f"src{i}" for i in range(10)]
     hub = build_hub(tmp_path, work_sources={name: FakeWorkSource(name=name) for name in names})
-    registry = stored_registry(
-        hub, lambda record: BuiltWorkSource(record, FakeWorkSource(name=record.name), lambda: None)
-    )
+    registry = stored_registry(hub, lambda record: BuiltWorkSource(record, FakeWorkSource(name=record.name)))
     ids = [_source_id(hub, name) for name in names]
 
     def look_up(n: int, times: int) -> None:

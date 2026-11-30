@@ -1,5 +1,6 @@
-"""The work-source area's registrations: each tenant's held work-item reads, its work-source registry over its
-configured records, and the work ref label it renders, whose single owner this area is.
+"""The work-source area's registrations: each tenant's held work-item reads, the one HTTP client its configured work
+sources share, its work-source registry over its configured records, and the work ref label it renders, whose single
+owner this area is.
 
 The held reads stand outside the built-object cache (:mod:`~blizzard.hub.work_sources.held_reads`). The store-free
 graph declares the registrations absent."""
@@ -8,7 +9,6 @@ from __future__ import annotations
 
 from typing import Any, cast
 
-from blizzard.foundation.platform_tracing.handle import IInstrumentClient
 from blizzard.foundation.registry.interface import Lifetime, Registry, port
 from blizzard.hub.auth.users import IReadUserRepository
 from blizzard.hub.domain.chunk.ingest import IWorkRefLabels
@@ -25,6 +25,7 @@ from blizzard.hub.settings.source import HubConfigSource
 from blizzard.hub.tenancy import STORE_UNAVAILABLE
 from blizzard.hub.work_sources.authorizations import IWorkSourceAuthorizations
 from blizzard.hub.work_sources.held_reads import HeldReads
+from blizzard.hub.work_sources.internal.client import WorkSourceClient, open_work_source_client
 from blizzard.hub.work_sources.internal.factory import WorkSourceEntry
 from blizzard.hub.work_sources.rate_gate import IWorkSourceRateBudgets
 from blizzard.hub.work_sources.refusal_reader import IWorkSourceRefusalReaders
@@ -45,7 +46,7 @@ def work_source_registry(
     hold: HeldReads,
     refusals: IWorkSourceRefusalReaders,
     config: HubConfigSource,
-    instrument: IInstrumentClient,
+    client: WorkSourceClient,
 ) -> IWorkSourceRegistry:
     """The tenant's work-source registry: its built-in hub source and each configured source it stores."""
     return WorkSourceEntry.registry(
@@ -62,7 +63,7 @@ def work_source_registry(
         hold=hold,
         refusals=refusals,
         close_forge_writes_enabled=lambda: config.current().close_forge_writes_enabled,
-        instrument_client=instrument,
+        client=client,
     )
 
 
@@ -88,9 +89,10 @@ def work_ref_labels(registry: IWorkSourceRegistry) -> IWorkRefLabels:
 
 
 def register(registry: Registry) -> None:
-    """Declare the tenant's held work-item reads, its work-source registry, the close and annotate halves and labels the
-    domain reads it through, and its work ref label."""
+    """Declare the tenant's held work-item reads, its work-source client and registry, the close and annotate halves
+    and labels the domain reads it through, and its work ref label."""
     registry.service(HeldReads, lifetime=Lifetime.TENANT)
+    registry.resource(open_work_source_client, lifetime=Lifetime.TENANT)
     registry.factory(work_source_registry, lifetime=Lifetime.TENANT)
     registry.factory(work_closers, lifetime=Lifetime.TENANT)
     registry.factory(work_annotators, lifetime=Lifetime.TENANT)
@@ -99,9 +101,10 @@ def register(registry: Registry) -> None:
 
 
 def register_absent(registry: Registry) -> None:
-    """Declare the held reads, the registry, its closers, annotators, labels and label absent, for the store-free
-    graph."""
+    """Declare the held reads, the client, the registry, its closers, annotators, labels and label absent, for the
+    store-free graph."""
     registry.absent(port(HeldReads), lifetime=Lifetime.TENANT, label=STORE_UNAVAILABLE)
+    registry.absent(port(WorkSourceClient), lifetime=Lifetime.TENANT, label=STORE_UNAVAILABLE)
     registry.absent(port(IWorkSourceRegistry), lifetime=Lifetime.TENANT, label=STORE_UNAVAILABLE)
     registry.absent(port(IWorkClosers), lifetime=Lifetime.TENANT, label=STORE_UNAVAILABLE)
     registry.absent(port(IWorkAnnotators), lifetime=Lifetime.TENANT, label=STORE_UNAVAILABLE)

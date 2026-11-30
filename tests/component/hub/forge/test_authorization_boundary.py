@@ -43,6 +43,7 @@ from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecor
 from blizzard.hub.store.schema import repositories, work_sources
 from blizzard.hub.tenancy import StoreScope
 from blizzard.hub.work_sources.held_reads import HeldReads
+from blizzard.hub.work_sources.internal.client import WorkSourceClient
 from blizzard.hub.work_sources.internal.factory import WorkSourceEntry
 from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
 from tests.support.forge_auth import sent_header
@@ -139,6 +140,7 @@ class _World:
             resolution=self.tenant_scope.get(GardenProposalDeliveryResolution),
             budgets=self.budgets,
             hold=HeldReads(clock),
+            client=WorkSourceClient(),
         )
 
     def _repository(self, repo: str) -> RepositoryId:
@@ -217,7 +219,7 @@ def test_a_record_naming_no_credential_sends_its_secret_and_keys_its_budget_on_i
     assert request.headers["Authorization"] == "token tok-1"
     key = BudgetKey(world.forge_id, "secret/gh")
     assert [reading.remaining for reading in world.budgets.readings(key)] == [70]
-    assert sent_header(world.ingesting().client.auth) == "token tok-1"
+    assert sent_header(world.ingesting().auth) == "token tok-1"
     assert world.budgets.gates[-1].key == key
 
 
@@ -235,7 +237,7 @@ def test_a_replaced_secret_reaches_the_next_landing_and_work_source_request_with
     world.replace(secret, "tok-2")
 
     assert world.land(loop, world.widget).headers["Authorization"] == "token tok-2"
-    assert sent_header(world.ingesting().client.auth) == "token tok-2"
+    assert sent_header(world.ingesting().auth) == "token tok-2"
 
 
 @pytest.mark.parametrize("credential", [False, True], ids=["implicit", "credential"])
