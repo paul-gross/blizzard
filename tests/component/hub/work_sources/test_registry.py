@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import cast
 
+import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -38,7 +39,6 @@ from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSour
 from blizzard.hub.work_sources.registry import BuiltWorkSource, StoreWorkSourceRegistry
 from blizzard.hub.work_sources.source import IWorkSourceRegistry, WorkSourceAuthRefused, WorkSourceError
 from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub
-from tests.support.forge_auth import sent_header
 from tests.support.registry_statements import registry_over
 from tests.support.scaffolding import (
     OP,
@@ -91,6 +91,14 @@ def _adapter(app: FastAPI) -> GitHubWorkSource:
     return github_adapter(_sources(app).get(_id(app, "widget")))
 
 
+def _sent_authorization(source: GitHubWorkSource) -> str:
+    """The ``Authorization`` header a read through ``source`` puts on the wire."""
+    sent: list[httpx2.Request] = []
+    source.client.event_hooks = {"request": [sent.append]}
+    source.marked_refs()
+    return sent[-1].headers["Authorization"]
+
+
 def test_a_source_created_mid_run_claims_ingest_with_no_rebuild(
     hub: tuple[TestClient, FastAPI], forge: tuple[ForgeDouble, str]
 ) -> None:
@@ -111,13 +119,13 @@ def test_a_secret_replace_reaches_the_next_get_over_the_same_client(
     client, app = hub
     create(client, app, forge[1])
     before = _adapter(app)
-    assert sent_header(before.auth) == "token tok-a"
+    assert _sent_authorization(before) == "token tok-a"
     assert _adapter(app) is before  # a hit reuses the built adapter
 
     assert client.put("/api/secrets/gh/value", json={"value": "tok-b"}).status_code == 200
 
     after = _adapter(app)
-    assert sent_header(after.auth) == "token tok-b"
+    assert _sent_authorization(after) == "token tok-b"
     assert after.client is before.client
 
 

@@ -76,7 +76,7 @@ class ConfigObjectCache:
 
     def revisions_for(self, kind: RecordKind, keys: Sequence[str]) -> dict[str, ConfigRevisions]:
         """The current revisions of each of ``keys`` in one read, for a caller handing out several records' objects
-        through :meth:`get_under`; a key with no record is dropped."""
+        through :meth:`get_since` under a :meth:`mark` taken first; a key with no record is dropped."""
         return self._revisions.revisions_for(kind, keys)
 
     def mark(self) -> int:

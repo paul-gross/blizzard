@@ -46,7 +46,6 @@ from blizzard.hub.work_sources.held_reads import HeldReads
 from blizzard.hub.work_sources.internal.client import WorkSourceClient
 from blizzard.hub.work_sources.internal.factory import WorkSourceEntry
 from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
-from tests.support.forge_auth import sent_header
 from tests.support.scaffolding import (
     OP,
     config_authoring,
@@ -113,6 +112,7 @@ class _World:
         ).work_source_id
         live = tenant_live(self.tenant_scope)
         self.requests: list[httpx2.Request] = []
+        self.source_requests: list[httpx2.Request] = []
         self.headers: dict[str, str] = {}
         self.bindings: dict[str, ForgeBinding] = {}
         self.budgets = _Budgets()
@@ -140,8 +140,12 @@ class _World:
             resolution=self.tenant_scope.get(GardenProposalDeliveryResolution),
             budgets=self.budgets,
             hold=HeldReads(clock),
-            client=WorkSourceClient(),
+            client=WorkSourceClient(transport=httpx2.MockTransport(self._answer_source)),
         )
+
+    def _answer_source(self, request: httpx2.Request) -> httpx2.Response:
+        self.source_requests.append(request)
+        return httpx2.Response(200, json=[])
 
     def _repository(self, repo: str) -> RepositoryId:
         draft = RepositoryDraft(owner="acme", repo=repo, base_branch="main", secret_name="gh")
@@ -162,6 +166,11 @@ class _World:
 
     def ingesting(self) -> GitHubWorkSource:
         return github_adapter(self.sources.get(WorkSourceId(self.source)))
+
+    def ingest(self) -> str:
+        """The ``Authorization`` header the work source's next request carries."""
+        self.ingesting().marked_refs()
+        return self.source_requests[-1].headers["Authorization"]
 
     def replace(self, name: str, value: str) -> None:
         secret = self.tenant_scope.get(SecretStore).get(name)
@@ -219,7 +228,7 @@ def test_a_record_naming_no_credential_sends_its_secret_and_keys_its_budget_on_i
     assert request.headers["Authorization"] == "token tok-1"
     key = BudgetKey(world.forge_id, "secret/gh")
     assert [reading.remaining for reading in world.budgets.readings(key)] == [70]
-    assert sent_header(world.ingesting().auth) == "token tok-1"
+    assert world.ingest() == "token tok-1"
     assert world.budgets.gates[-1].key == key
 
 
@@ -232,12 +241,12 @@ def test_a_replaced_secret_reaches_the_next_landing_and_work_source_request_with
         world.act_with_credential()
         secret = "deploy"
     world.land(loop, world.widget)
-    world.ingesting()
+    world.ingest()
 
     world.replace(secret, "tok-2")
 
     assert world.land(loop, world.widget).headers["Authorization"] == "token tok-2"
-    assert sent_header(world.ingesting().auth) == "token tok-2"
+    assert world.ingest() == "token tok-2"
 
 
 @pytest.mark.parametrize("credential", [False, True], ids=["implicit", "credential"])

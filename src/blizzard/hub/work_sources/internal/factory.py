@@ -1,9 +1,8 @@
 """Builds the hub's work source registry over the stored records.
 
-Each configured source's adapter is built over the tenant's one work-source client, on the addresses of the forge the
-record names, sending each request with the authorization of the credential the record acts with. The family reveals
-nothing: it asks its own :class:`IWorkSourceAuthorizations` for an authorization. A ``provider -> entry`` map selects
-the adapter; confined to ``internal/`` (``bzh:dependency-inversion``), keeping ``httpx2`` out of the root.
+Each source's adapter sends over the tenant's one work-source client, authenticated per request by the authorization of
+the credential its record acts with. The family reveals nothing: it asks its own :class:`IWorkSourceAuthorizations`.
+A ``provider -> entry`` map selects the adapter; confined to ``internal/`` (``bzh:dependency-inversion``).
 """
 
 from __future__ import annotations
@@ -45,7 +44,7 @@ class WorkSourceEntry:
     record: ConfiguredWorkSource
     forge: ConfiguredForge
     authorization: IWorkSourceAuthorization | None
-    #: The source's forge key's rate gate; its adapter admits each call through it and teaches it from each answer.
+    #: The source's forge key's rate gate; its adapter admits each call through it and teaches it.
     gate: IWorkSourceRateGate | None = None
     #: The source's forge kind's refusal reader, classifying a credential refusal its gate declines as a rate one.
     refusals: IWorkSourceRefusalReader | None = None
@@ -141,17 +140,17 @@ class WorkSourceEntry:
             close_forge_writes_enabled=close_forge_writes_enabled,
         )
 
-    def auth(self) -> httpx2.Auth:
-        """What authenticates each of the source's requests: its authorization's."""
+    def source(self, client: httpx2.Client) -> IHoldableWorkSource:
+        """The entry's adapter over ``client``; a source naming no secret is refused, whatever its kind."""
         if self.authorization is None:
             raise WorkSourceError(f"work source {self.record.slug} names no secret")
-        return self.authorization.auth
+        return self.adapter(client, self.authorization.auth)
 
     @property
     def api_base(self) -> str:
         raise NotImplementedError
 
-    def source(self, client: httpx2.Client) -> IHoldableWorkSource:
+    def adapter(self, client: httpx2.Client, auth: httpx2.Auth) -> IHoldableWorkSource:
         raise NotImplementedError
 
 
@@ -165,11 +164,11 @@ class GithubEntry(WorkSourceEntry):
         """The forge's effective web origin."""
         return self.forge.web_origin
 
-    def source(self, client: httpx2.Client) -> IHoldableWorkSource:
+    def adapter(self, client: httpx2.Client, auth: httpx2.Auth) -> IHoldableWorkSource:
         return GitHubWorkSource(
             client,
             api_base=self.api_base,
-            auth=self.auth(),
+            auth=auth,
             source_id=self.record.work_source_id,
             slug=self.record.slug,
             repo=self.record.fields.locator,

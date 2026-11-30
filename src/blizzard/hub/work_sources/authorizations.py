@@ -1,4 +1,4 @@
-"""What a work source's client is authenticated with — the family's own narrow view of the forge authorization
+"""What a work source's requests are authenticated with — the family's own narrow view of the forge authorization
 boundary, so the family never reaches the forge seam itself."""
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from blizzard.hub.domain.config.credentials import ResolvedCredential
 
 
 class IWorkSourceAuthorization(Protocol):
-    """What a source's client is authenticated with: the ``auth`` on each request, and the ``authority`` it acts as,
+    """What a source acts with: the ``auth`` each of its requests carries, and the ``authority`` it acts as,
     which keys the forge budget it shares with every caller acting as that authority."""
 
     @property

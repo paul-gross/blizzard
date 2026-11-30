@@ -1,7 +1,7 @@
 """The live config's registration: each tenant's built-object cache, a resource of the tenant's scope.
 
-The cache owns the clients its forge adapters hold, so the tenant scope's finalizer is where the last of them close: on
-the tenant's eviction, and at hub shutdown while the action loop still runs. The store-free graph declares the cache
+The cache closes the closeable objects it built, so the tenant scope's finalizer is where the last of them close: on the
+tenant's eviction, and at hub shutdown while the action loop still runs. The store-free graph declares the cache
 absent."""
 
 from __future__ import annotations

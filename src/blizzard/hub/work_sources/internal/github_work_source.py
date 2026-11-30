@@ -1,10 +1,8 @@
 """The GitHub-shaped work-source binding (``bzh:pluggable-seams``).
 
-Implements :class:`~blizzard.hub.work_sources.source.IWorkSource` against a GitHub REST
-v3 surface. Confined to ``internal/`` (``bzh:dependency-inversion``); ``httpx2`` is used
-only here. One instance per work-source record revision, pinned to its own ``repo``
-``api_base`` and ``web_base``, sending over a client it shares and does not own, with its own credential on each
-request."""
+Implements :class:`~blizzard.hub.work_sources.source.IWorkSource` against a GitHub REST v3 surface, confined to
+``internal/`` (``bzh:dependency-inversion``). One instance per work-source record revision, pinned to its own ``repo``,
+sending its own credential over a client it shares."""
 
 from __future__ import annotations
 
@@ -82,8 +80,7 @@ class GitHubWorkSource:
     """Vendor-native issue reader over a GitHub-shaped forge, pinned to one repo.
 
     Also implements :class:`~blizzard.hub.domain.chunk.ports.work_sources.IWorkAnnotator` and
-    :class:`~blizzard.hub.domain.chunk.ports.work_sources.IWorkCloser` over the same client. It owns nothing to
-    close."""
+    :class:`~blizzard.hub.domain.chunk.ports.work_sources.IWorkCloser`."""
 
     def __init__(
         self,
@@ -99,12 +96,11 @@ class GitHubWorkSource:
         refusals: IWorkSourceRefusalReader | None = None,
         forge_id: str | None = None,
     ) -> None:
-        """``source_id`` is the key every pointer it parses holds; ``slug`` is the source's current slug, which its
-        labels and error text render — the adapter is rebuilt when the record's revision moves. Relative request paths
-        extend ``api_base``, and ``auth`` authenticates every request. ``gate`` admits each forge-calling method once
-        before its first request and learns from every answer; ``None`` admits every call. ``refusals`` classifies a
-        401 or 403 the gate declines as a rate refusal, as the forge ``forge_id`` refusing the credential; without
-        both, such an answer fails as any other."""
+        """``source_id`` keys every pointer parsed; ``slug`` renders in labels and errors. Relative request paths extend
+        ``api_base``; ``auth`` authenticates every request. ``gate`` admits each forge-calling method once before its
+        first request and learns as :meth:`_send` says; ``None`` admits every call. ``refusals`` classifies a 401 or
+        403 the gate declines as a rate refusal, as the forge ``forge_id`` refusing the credential; without both, such
+        an answer fails as any other."""
         self._client = client
         self._api_base = api_base.rstrip("/")
         self._auth = auth
@@ -120,10 +116,6 @@ class GitHubWorkSource:
     @property
     def client(self) -> httpx2.Client:
         return self._client
-
-    @property
-    def auth(self) -> httpx2.Auth:
-        return self._auth
 
     @property
     def web_base(self) -> str:
@@ -152,8 +144,8 @@ class GitHubWorkSource:
         params: Mapping[str, str | int] | None = None,
     ) -> httpx2.Response:
         """The one path every forge call takes. A relative ``url`` extends ``api_base``'s own path; an absolute one, a
-        ``Link`` header's next page, goes as it stands. The gate learns before the caller judges the status, so an
-        error answer teaches it too."""
+        ``Link`` header's next page, goes as it stands. The gate learns from the answer the request ends on, an error
+        among them, and from none ``auth`` answered by retrying."""
         if httpx2.URL(url).is_relative_url:
             url = f"{self._api_base}/{url.lstrip('/')}"
         response = self._client.request(method, url, json=json, params=params, auth=self._auth)
