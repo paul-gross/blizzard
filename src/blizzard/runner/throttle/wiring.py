@@ -1,4 +1,5 @@
-"""The throttle area's host registrations: the subscription floor clear, over the usage-limit store it is handed.
+"""The throttle area's registrations: the subscription floor clear, over the usage-limit store it is handed, and
+each runner child's pause service.
 
 The host-free graph declares the clear absent."""
 
@@ -6,7 +7,7 @@ from __future__ import annotations
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.runner.throttle.floor_clear import IRecordSubscriptionFloorClear, SubscriptionFloorClearService
-from blizzard.runner.throttle.pause import IReadPauseRepository, IWritePauseRepository
+from blizzard.runner.throttle.pause import IReadPauseRepository, IWritePauseRepository, pause_service
 from blizzard.runner.throttle.usage_limits import (
     IReadRunnerUsageLimitRepository,
     IReadSubscriptionUsageLimitRepository,
@@ -29,6 +30,11 @@ def register_absent(registry: Registry) -> None:
     registry.absent(
         port(SubscriptionFloorClearService), lifetime=Lifetime.PROCESS, label=SUBSCRIPTION_FLOOR_CLEAR_ABSENT
     )
+
+
+def register_runner_services(registry: Registry) -> None:
+    """Each runner child's pause service, over its registered pause port."""
+    registry.factory(pause_service, lifetime=Lifetime.RUNNER)
 
 
 def register_host_store_ports(

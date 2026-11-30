@@ -32,7 +32,8 @@ def test_hosted_close_respects_engine_ownership(tmp_path: Path, ownership: str) 
                 raw.execute("SELECT 1")
         finally:
             hosted.close()
-        assert hosted.hub_http_client.is_closed
+        # The app's hub client is the host scope's: closed with an owned host, left open over a caller's.
+        assert hosted.hub_http_client.is_closed is (graph is None)
         assert all(client.is_closed for client in hosted.runner_clients)
         if graph is None:
             with pytest.raises(sqlite3.ProgrammingError, match="closed"):
@@ -46,6 +47,7 @@ def test_hosted_close_respects_engine_ownership(tmp_path: Path, ownership: str) 
         if graph is not None:
             graph.close()
     if graph is not None:
+        assert hosted.hub_http_client.is_closed
         assert usage_client is not None and usage_client.is_closed
         with pytest.raises(sqlite3.ProgrammingError, match="closed"):
             raw.execute("SELECT 1")

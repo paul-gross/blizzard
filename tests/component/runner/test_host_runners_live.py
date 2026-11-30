@@ -4,15 +4,17 @@ store's hosted ones — it starts an added runner and drains a retired one — w
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Mapping
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import Annotated, Any, cast
 
 import pytest
 import structlog
-from fastapi import HTTPException
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import Depends, HTTPException, Request
 from fastapi.testclient import TestClient
 
 import blizzard.foundation.store.engine as store_engine
@@ -21,12 +23,14 @@ import blizzard.runner.composition as composition
 import blizzard.runner.host_seeding as host_seeding
 import blizzard.runner.loop_wiring as loop_wiring
 from blizzard.foundation.clock import SystemClock
+from blizzard.foundation.platform_tracing.handle import SpanStamp
 from blizzard.foundation.registry.interface import ScopeClosed
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.secrets.value import SecretValue
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.foundation.sweep_passes import SweepPassOutcome
+from blizzard.runner.api.wiring import ServedRunners
 from blizzard.runner.app import HostedApp, build_hosted_app_over_process
 from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.composition import (
@@ -54,12 +58,15 @@ from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.host_tick import HostTick
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop_wiring import RunnerStepper
+from blizzard.runner.route_paths import runner_prefix
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
+from blizzard.runner.tracing.platform import identity_stamp
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.hub_tokens import host_hub_tokens
 from tests.support.loop_roots import runner_threads
 from tests.support.runner_fakes import make_store, migrated_store_at, runner_store_errors
+from tests.support.runner_probe import PROBE_PATH, mount_runner_probe
 
 _ADDED = "rn_night1"
 _NOW = datetime(2026, 11, 19, 12, 0, tzinfo=UTC)
@@ -750,3 +757,82 @@ def test_the_boot_publishes_each_runners_bundle_and_a_reconcile_start_publishes_
     world.config, world.host, world.hosted = _boot(world.root)
 
     assert published == {_ADDED: True, TEST_RUNNER_ID: True}
+
+
+def test_served_runners_leave_out_a_runner_that_drains_mid_iteration(world: _World) -> None:
+    world.add()
+    world.host_pass()
+    served = world.hosted.root.owner.resolver.get(ServedRunners)
+
+    each = served.each(BuiltRunner)
+    first = next(each)
+    world.retire(_ADDED)
+    world.host_pass()
+
+    assert [(first[0], first[1].id), *((runner_id, built.id) for runner_id, built in each)] == [
+        (TEST_RUNNER_ID, TEST_RUNNER_ID)
+    ]
+
+
+@inject_sync
+def _probe_built(built: FromDishka[BuiltRunner]) -> dict[str, str]:
+    return {"built": built.id}
+
+
+def _drain_mid_request(request: Request) -> None:
+    request.app.state.drain_mid_request(request.path_params["runner_id"])
+
+
+@inject_sync
+def _probe_built_after_drain(
+    _drained: Annotated[None, Depends(_drain_mid_request)], built: FromDishka[BuiltRunner]
+) -> dict[str, str]:
+    return {"built": built.id}
+
+
+def test_a_runner_drained_while_its_request_resolves_answers_the_withdrawn_404(world: _World) -> None:
+    world.add()
+    world.host_pass()
+
+    def drain(runner_id: str) -> None:
+        if runner_id == _ADDED and world.hosted.runners.get(_ADDED) is not None:
+            world.retire(_ADDED)
+            world.host_pass()
+
+    world.hosted.app.state.drain_mid_request = drain
+    mount_runner_probe(world.hosted.app, _probe_built_after_drain)
+    with TestClient(world.hosted.app, raise_server_exceptions=False) as client:
+        served = client.get(runner_prefix(TEST_RUNNER_ID) + PROBE_PATH)
+        drained = client.get(runner_prefix(_ADDED) + PROBE_PATH)
+        withdrawn = client.get(runner_prefix(_ADDED) + PROBE_PATH)
+
+    assert (served.status_code, served.json()) == (200, {"built": TEST_RUNNER_ID})
+    assert drained.status_code == 404
+    assert drained.json() == withdrawn.json() == {"detail": f"no runner {_ADDED} on this host"}
+
+
+def test_a_child_closing_during_the_identity_stamp_is_stamped_from_its_entry_not_answered_500(
+    world: _World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world.add()
+    world.host_pass()
+    child = world.live(_ADDED).child
+    assert child is not None
+    expected = identity_stamp(world.runner(_ADDED).identity)()
+    assert expected is not None
+    stamps: list[Mapping[str, str] | None] = []
+    stamping = world.host.platform_tracing.stamping
+
+    def closing_stamping(stamp: SpanStamp) -> AbstractContextManager[None]:
+        child.close()
+        stamps.append(stamp())
+        return stamping(stamp)
+
+    monkeypatch.setattr(world.host.platform_tracing, "stamping", closing_stamping)
+    mount_runner_probe(world.hosted.app, _probe_built)
+    with TestClient(world.hosted.app, raise_server_exceptions=False) as client:
+        response = client.get(runner_prefix(_ADDED) + PROBE_PATH)
+
+    assert _closed(child)
+    assert stamps == [expected]
+    assert (response.status_code, response.json()) == (404, {"detail": f"no runner {_ADDED} on this host"})

@@ -10,34 +10,62 @@ from typing import Any, cast
 from blizzard.foundation.clock import IClock, IMonotonicClock
 from blizzard.foundation.flags import FlagRegistry
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing
-from blizzard.foundation.registry.interface import Lifetime, Ref, port
+from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.store.readiness import ReadinessService
+from blizzard.runner.api.app_roles import AppHubClient, BorrowedRunner, BorrowedRunners, HubRetryClock
 from blizzard.runner.composition import (
     HostProcess,
     HostRunnerReconcile,
     HostRunnerSet,
     RunnerCompose,
+    app_hub_auth_mode,
+    app_hub_origin,
+    app_jwks_cache,
+    app_session_secret,
+    app_trusted_proxies,
+    borrowed_runner_binding,
+    borrowed_runner_registry,
+    borrowed_runner_usage,
+    borrowed_sign_in,
+    federation_settings,
+    host_sign_in,
+    open_app_hub_client,
+    open_archived_transcript_client,
+    open_hub_proxy_client,
     open_runner_harness_sets,
     open_runner_identity_transport,
     open_spawner_executor,
+    runner_attachments,
     runner_child_stores,
     runner_events,
     runner_flags,
+    runner_floor_clears,
+    runner_git_commit_declarations,
     runner_harness_assembly,
     runner_harness_key,
     runner_hub_binding,
     runner_hub_token,
     runner_identity_verdict,
+    runner_lease_service,
     runner_process,
     runner_replay_tracing,
+    runner_requeue,
+    runner_selftests,
+    runner_settings_authoring,
     runner_settings_reader,
     runner_settings_seed,
+    runner_takeover,
     runner_trace_settings,
+    runner_trace_status,
+    runner_transcripts,
     running_host_runner_service,
+    served_runner_registry,
+    served_runners,
     settings_seed_clock,
+    system_hub_retry_clock,
 )
-from blizzard.runner.config import SubscriptionDeclaration
+from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.host_config import BuiltRunner, HostConfig
@@ -49,16 +77,20 @@ from blizzard.runner.hosting.ports import IReadHostedRunnerRepository, IWriteHos
 from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.service import HostedRunnerService
-from blizzard.runner.hub.host_registration import HostRegistrationHolder
+from blizzard.runner.hub.host_identity import ICurrentHostIdentity
+from blizzard.runner.hub.host_registration import HostRegistrationHolder, ICurrentHostRegistration
+from blizzard.runner.hub.identity import ICurrentRunnerIdentity
 from blizzard.runner.hub.sealed_tokens import HubTokens, IWriteHubTokenRepository
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
-from blizzard.runner.loop_wiring import loop_context_factory, open_runner_stepper
+from blizzard.runner.loop_wiring import loop_context_factory, open_runner_stepper, runner_status_service
+from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.store import host_resources
 from blizzard.runner.store.runner_bound import RunnerStoreBinding
 from blizzard.runner.stores import HostStores
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
+from blizzard.runner.tracing.receiving import TelemetryReceiver
 
 
 class LegacyHostRef:
@@ -142,6 +174,54 @@ def register_hosted_runners(registry: LegacyRegistry, *, store_hosts: bool, regi
     registry.factory(registered_host_pass_stepper, lifetime=Lifetime.PROCESS)
 
 
+def register_app_edges(registry: Registry) -> None:
+    """The app-level services every graph an app serves from derives from its config, hub client and sign-in
+    client: the hub auth mode, JWKS cache, trusted proxies, hub origin, session secret and federation settings."""
+    registry.factory(app_hub_auth_mode, lifetime=Lifetime.PROCESS)
+    registry.factory(app_jwks_cache, lifetime=Lifetime.PROCESS)
+    registry.factory(app_trusted_proxies, lifetime=Lifetime.PROCESS)
+    registry.factory(app_hub_origin, lifetime=Lifetime.PROCESS)
+    registry.factory(app_session_secret, lifetime=Lifetime.PROCESS)
+    registry.factory(federation_settings, lifetime=Lifetime.PROCESS)
+
+
+def register_host_app(registry: Registry) -> None:
+    """The served app's host services over the host's own keys: its hub client, retry clock, live runner registry
+    (also its served runners) and sign-in client, and the app edges over them."""
+    registry.resource(open_app_hub_client, lifetime=Lifetime.PROCESS)
+    registry.factory(system_hub_retry_clock, lifetime=Lifetime.PROCESS)
+    registry.factory(served_runner_registry, lifetime=Lifetime.PROCESS)
+    registry.factory(served_runners, lifetime=Lifetime.PROCESS)
+    registry.factory(host_sign_in, lifetime=Lifetime.PROCESS)
+    register_app_edges(registry)
+
+
+def register_borrowed_app(registry: Registry) -> None:
+    """The app edges over what an app built without a host root is handed: its config, runner registry, hub client,
+    retry clock and sign-in inputs; and the runner lifetime it opens a child at for each runner it serves, lent that
+    runner's stores and binding, with the usage reads and binding a runner route takes over them."""
+    registry.context(port(RunnerConfig), lifetime=Lifetime.PROCESS)
+    registry.context(port(BorrowedRunners), lifetime=Lifetime.PROCESS)
+    registry.factory(borrowed_runner_registry, lifetime=Lifetime.PROCESS)
+    registry.factory(served_runners, lifetime=Lifetime.PROCESS)
+    registry.context(port(AppHubClient), lifetime=Lifetime.PROCESS)
+    registry.context(port(HubRetryClock), lifetime=Lifetime.PROCESS)
+    registry.context(
+        port(cast("type[ICurrentRunnerIdentity | None]", ICurrentRunnerIdentity | None)), lifetime=Lifetime.PROCESS
+    )
+    registry.context(
+        port(cast("type[ICurrentHostRegistration | None]", ICurrentHostRegistration | None)), lifetime=Lifetime.PROCESS
+    )
+    registry.context(
+        port(cast("type[ICurrentHostIdentity | None]", ICurrentHostIdentity | None)), lifetime=Lifetime.PROCESS
+    )
+    registry.factory(borrowed_sign_in, lifetime=Lifetime.PROCESS)
+    register_app_edges(registry)
+    registry.context(port(BorrowedRunner), lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_usage, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_binding, lifetime=Lifetime.RUNNER)
+
+
 def runner_store_binding(built: BuiltRunner) -> RunnerStoreBinding:
     """The runner a child's stores are bound to: its hosted row's id, never the host file's."""
     return RunnerStoreBinding(built.id)
@@ -169,6 +249,26 @@ def register_runner_edges(registry: LegacyRegistry) -> None:
     registry.factory(loop_context_factory, lifetime=Lifetime.RUNNER)
     registry.resource(open_runner_stepper, lifetime=Lifetime.RUNNER)
     registry.leaf(runner_process, lifetime=Lifetime.RUNNER)
+    register_runner_route_edges(registry)
+
+
+def register_runner_route_edges(registry: Registry) -> None:
+    """The services each runner's routes are served over: its two authenticated hub clients; its lease, transcript,
+    status, takeover, requeue, attachment, commit-declaration, trace-status, settings-authoring, floor-clear and
+    selftest services."""
+    registry.resource(open_archived_transcript_client, lifetime=Lifetime.RUNNER)
+    registry.resource(open_hub_proxy_client, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_lease_service, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_transcripts, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_status_service, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_takeover, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_requeue, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_attachments, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_git_commit_declarations, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_trace_status, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_settings_authoring, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_floor_clears, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_selftests, lifetime=Lifetime.RUNNER)
 
 
 def register_runner_children(registry: LegacyRegistry) -> None:
@@ -210,6 +310,9 @@ def register_legacy_host(registry: LegacyRegistry) -> Ref[IWriteSubscriptionUsag
     registry.context(port(IChildProcesses), lifetime=Lifetime.PROCESS)
     registry.context(port(IMonotonicClock), lifetime=Lifetime.PROCESS)
     registry.context(port(HostWorkspaces), lifetime=Lifetime.PROCESS)
+    registry.context(port(HostTickInForce[SubscriptionDeclaration]), lifetime=Lifetime.PROCESS)
+    registry.context(port(TelemetryReceiver), lifetime=Lifetime.PROCESS)
+    registry.context(port(ToolProfileHolder), lifetime=Lifetime.PROCESS)
     registry.context(port(HostSettingsReader), lifetime=Lifetime.PROCESS)
     registry.context(
         port(cast("type[HostSettingsInForce | None]", HostSettingsInForce | None)), lifetime=Lifetime.PROCESS

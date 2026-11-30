@@ -237,3 +237,8 @@ class AskService:
         if self._events is not None:
             self._events.publish_ask_changed(lease.lease_id, lease.chunk_id, question_id, cause="asked")
         return question_id
+
+
+def ask_service(store: IWriteAskRepository, clock: IClock, events: IRunnerEventPublisher | None) -> AskService:
+    """An :class:`AskService` with its publisher passed, which its constructor defaults."""
+    return AskService(store, clock, events=events)

@@ -28,6 +28,8 @@ _INTERFACE = "blizzard.foundation.registry.interface"
 _REGISTRY_PACKAGE = ("foundation", "registry")
 #: The hub's and the runner host's route edges, and the one dishka module each may import.
 _ROUTE_EDGES = (("hub", "api"), ("runner", "api"))
+#: The runner app module, a route edge outside ``runner/api/``.
+_ROUTE_EDGE_MODULES = (("runner", "app.py"),)
 _ROUTE_EDGE_DISHKA = "dishka.integrations.fastapi"
 
 #: The CLI's command roots, relative to the source root; they compose areas and register nothing themselves.
@@ -153,13 +155,14 @@ def _defaulted(entry: Registration) -> Iterable[str]:
 
 def dishka_importers(source_root: Path) -> list[str]:
     """Modules under ``source_root`` that import dishka from outside ``foundation/registry/internal/``; a route edge
-    module under ``hub/api/`` or ``runner/api/`` may import ``dishka.integrations.fastapi`` and nothing else of dishka."""
+    module under ``hub/api/`` or ``runner/api/``, or the runner app module (``src/blizzard/runner/app.py``), may import
+    ``dishka.integrations.fastapi`` and nothing else of dishka."""
     problems: list[str] = []
     for path in sorted(source_root.rglob("*.py")):
         relative = path.relative_to(source_root).parts
         if relative[:3] == (*_REGISTRY_PACKAGE, "internal"):
             continue
-        edge = relative[:2] in _ROUTE_EDGES
+        edge = relative[:2] in _ROUTE_EDGES or relative in _ROUTE_EDGE_MODULES
         if any(_is_dishka(name) and not (edge and _is_route_edge_dishka(name)) for name in _imports(path)):
             problems.append(str(path.relative_to(source_root)))
     return problems

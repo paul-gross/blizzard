@@ -248,7 +248,6 @@ def test_hosted_app_rejects_duplicate_boot_batch_before_opening(monkeypatch: pyt
             None,
             rig.host,
             rig.root,
-            None,
             opened=(),
             opened_host=None,
             host_config=None,
