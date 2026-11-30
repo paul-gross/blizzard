@@ -345,7 +345,7 @@ def test_lost_judge_relaunch_retains_earlier_owner_until_collection(tmp_path: Pa
         versions=None,
     )
     remaining = [new, old]
-    sets = HarnessSets(lambda _: remaining.pop())
+    sets = HarnessSets(lambda _key, _current: remaining.pop())
     sets.select(HarnessAssemblyKey((1,)))
     ctx = with_harness_sets(ctx, sets)
 

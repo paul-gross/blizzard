@@ -32,7 +32,14 @@ from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.foundation.trace_spans import FinishedSpan
 from blizzard.runner.app import build_hosted_app, build_hosted_app_over_process
-from blizzard.runner.composition import HostProcess, HostRunnerSet, LiveRunner, RunnerCompose, RunnerProcess
+from blizzard.runner.composition import (
+    HostProcess,
+    HostRunnerSet,
+    LiveRunner,
+    RunnerCompose,
+    RunnerProcess,
+    SpawnerExecutor,
+)
 from blizzard.runner.config import (
     ConfigError,
     RunnerConfig,
@@ -574,7 +581,10 @@ def test_tick_once_over_a_supplied_graph_traces_through_it_and_leaves_it_open(
         db_url=HostLayout(tmp_path).default_db_url,
         hub_url="http://hub.test:8421",
     )
-    graph = standalone_runner(config, runner_id=FIXTURE_RUNNER_ID)
+    opened = open_standalone_of(config, runner_id=FIXTURE_RUNNER_ID)
+    (runner,) = opened.runners
+    (child,) = opened.children
+    graph = replace(runner, closes=opened.close)
     ticked: list[object] = []
     instrumented: list[httpx2.Client | httpx2.AsyncClient] = []
 
@@ -591,9 +601,9 @@ def test_tick_once_over_a_supplied_graph_traces_through_it_and_leaves_it_open(
         for client in instrumented:
             assert type(client) is httpx2.Client
             assert client.base_url == httpx2.URL(config.hub_url)
-        assert graph.harness_sets.current is graph.harness_sets.current
+        assert child.resolver.get(SpawnerExecutor).submit(lambda: "open").result() == "open"
     finally:
-        graph.close()
+        opened.close()
 
 
 def test_periodic_driver_instruments_its_own_hub_client_before_ticking(
@@ -775,7 +785,7 @@ def test_standalone_close_closes_borrowed_roots_before_infrastructure(tmp_path: 
     host = opened.host
     journal = Journal()
     root = HostRoot[Any, Any].attach(host.infrastructure, host, held_host_config(host), eager=())
-    fake = FakeRunner("rn_borrowed", journal)
+    fake = FakeRunner("rn_borrowed")
     root.runners.place(LiveRunner(cast("RunnerProcess", fake), FakeResume(), wired=FakeWiring(fake.runner_id, journal)))
     opened.close()
     root.close()
@@ -796,7 +806,7 @@ def test_borrowed_close_joins_owner_driven_set_teardown(tmp_path: Path) -> None:
             assert release.wait(5)
 
     root = HostRoot[Any, Any].attach(host.infrastructure, host, held_host_config(host), eager=())
-    fake = FakeRunner("rn_borrowed", journal)
+    fake = FakeRunner("rn_borrowed")
     root.runners.place(
         LiveRunner(
             cast("RunnerProcess", fake),
@@ -851,7 +861,7 @@ def test_borrower_finalizer_can_reenter_owner_while_owner_waits(
             opened.root.close()
 
     root = HostRoot[Any, Any].attach(host.infrastructure, host, held_host_config(host), eager=())
-    fake = FakeRunner("rn_borrowed", journal)
+    fake = FakeRunner("rn_borrowed")
     root.runners.place(
         LiveRunner(
             cast("RunnerProcess", fake),
@@ -888,7 +898,7 @@ def test_borrower_finalizer_defers_owner_close_until_its_wiring_closes(tmp_path:
             super().close()
 
     root = HostRoot[Any, Any].attach(host.infrastructure, host, held_host_config(host), eager=())
-    fake = FakeRunner("rn_borrowed", journal)
+    fake = FakeRunner("rn_borrowed")
     root.runners.place(
         LiveRunner(
             cast("RunnerProcess", fake),
@@ -936,7 +946,7 @@ def test_concurrent_borrower_finalizers_can_close_each_other(tmp_path: Path, mon
     for root, runner_id, close_other in ((first, "rn_first", second.close), (second, "rn_second", first.close)):
         root.runners.place(
             LiveRunner(
-                cast("RunnerProcess", FakeRunner(runner_id, journal)),
+                cast("RunnerProcess", FakeRunner(runner_id)),
                 FakeResume(),
                 wired=FakeWiring(runner_id, journal),
                 child=cast("OwnedChild", CrossClosingChild(close_other)),
@@ -1014,13 +1024,12 @@ def test_independent_roots_update_shared_roster_without_lost_runners(tmp_path: P
     host_config = held_host_config(host)
     first = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
     second = HostRoot[Any, Any].attach(host.infrastructure, host, host_config, eager=())
-    journal = Journal()
     barrier = threading.Barrier(2)
 
     def place(root: HostRoot[Any, Any], prefix: str) -> None:
         barrier.wait(timeout=5)
         for index in range(100):
-            runner = FakeRunner(f"rn_{prefix}{index}", journal)
+            runner = FakeRunner(f"rn_{prefix}{index}")
             root.runners.place(LiveRunner(cast("RunnerProcess", runner), FakeResume()))
 
     with ThreadPoolExecutor(2) as pool:
@@ -1065,8 +1074,8 @@ def test_owner_closes_all_borrowed_sets_even_when_cleanup_fails(tmp_path: Path) 
         def quiesce(self) -> None:
             journal.note("quiesce:rn_2")
 
-    one = FakeRunner("rn_1", journal)
-    two = FakeRunner("rn_2", journal)
+    one = FakeRunner("rn_1")
+    two = FakeRunner("rn_2")
     first.runners.place(LiveRunner(cast("RunnerProcess", one), FakeResume(), wired=FakeWiring("rn_1", journal)))
     second.runners.place(
         LiveRunner(cast("RunnerProcess", two), FakeResume(), wired=Wiring("rn_2", journal), drivers=Drivers())

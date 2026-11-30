@@ -27,7 +27,6 @@ from blizzard.runner.composition import (
     runner_harness_key,
     runner_hub_binding,
     runner_hub_token,
-    runner_hub_token_source,
     runner_identity_verdict,
     runner_process,
     runner_replay_tracing,
@@ -146,12 +145,11 @@ def runner_store_binding(built: BuiltRunner) -> RunnerStoreBinding:
 
 def register_runner_edges(registry: LegacyRegistry) -> None:
     """Each runner child's collaborators built from its :class:`BuiltRunner`, its compose options and the host's
-    inputs: the binding its hub areas answer for, its identity verdict, held token and that token's source, identity
-    client, flags and events; its spawner, tracing settings, replay tracing source, harness assembly, sets and key;
-    its settings reader and seed; and the runner assembled from them."""
+    inputs: the binding its hub areas answer for, its identity verdict, held token, identity client, flags and events;
+    its spawner, tracing settings, replay tracing source, harness assembly, sets and key; its settings reader and seed;
+    and the runner assembled from them."""
     registry.factory(runner_hub_binding, lifetime=Lifetime.RUNNER)
     registry.factory(runner_identity_verdict, lifetime=Lifetime.RUNNER)
-    registry.factory(runner_hub_token_source, lifetime=Lifetime.RUNNER)
     registry.factory(runner_hub_token, lifetime=Lifetime.RUNNER)
     registry.resource(open_runner_identity_transport, lifetime=Lifetime.RUNNER)
     registry.factory(runner_flags, lifetime=Lifetime.RUNNER)

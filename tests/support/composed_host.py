@@ -6,6 +6,7 @@ over a host, for the tests that start one more runner on it."""
 from __future__ import annotations
 
 import dataclasses
+import weakref
 from collections.abc import Mapping, Sequence
 from typing import Any, cast
 
@@ -17,7 +18,6 @@ from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.runner import composition
 from blizzard.runner.composition import (
     HostProcess,
-    HostRunnerSet,
     IRunnerStart,
     RunnerCompose,
     RunnerProcess,
@@ -56,7 +56,8 @@ def build_host_process(
     try:
         root = HostRoot[Any, Any].serving(process, host, compose=compose)
         for built in runners:
-            runner, _ = root.runners.open_composed(built)
+            runner, child = root.runners.open_composed(built)
+            _remember_child(runner, child)
             process.runners = (*process.runners, runner)
     except BaseException:
         process.close()
@@ -64,11 +65,19 @@ def build_host_process(
     return process
 
 
-def runner_child(host: HostProcess, runner: RunnerProcess) -> OwnedChild:
-    """The open child ``runner`` was composed in on ``host``."""
-    child = host.infrastructure.resolver.get(HostRunnerSet[Any, Any]).child_of(runner)
-    assert child is not None, f"runner {runner.runner_id} holds no open child"
-    return child
+#: The child each runner composed here was opened in, by the runner's identity, forgotten with the runner.
+_CHILDREN: dict[int, OwnedChild] = {}
+
+
+def _remember_child(runner: RunnerProcess, child: OwnedChild | None) -> None:
+    assert child is not None, f"runner {runner.runner_id} was composed in no child"
+    _CHILDREN[id(runner)] = child
+    weakref.finalize(runner, _CHILDREN.pop, id(runner), None)
+
+
+def runner_child(runner: RunnerProcess) -> OwnedChild:
+    """The child ``runner`` was composed in by :func:`build_host_process` or :func:`start_on`."""
+    return _CHILDREN[id(runner)]
 
 
 def open_host(
@@ -134,7 +143,9 @@ def start_on(root: HostRoot[FakeWiring, FakeResume], built: BuiltRunner) -> Runn
     """``built`` started on ``root`` as a reconcile starts one — its child opened and its runner composed and placed —
     and never served. Raises :class:`~blizzard.runner.composition.RunnerStartFailed`."""
     start = cast("IRunnerStart[FakeWiring, FakeResume]", _QuietStart())
-    return start_runner(built, start, root.runners).live.runner
+    live = start_runner(built, start, root.runners).live
+    _remember_child(live.runner, live.child)
+    return live.runner
 
 
 def running_host_service(host_config: HostConfig, host: HostProcess, hub: IHostRunnerHub) -> HostedRunnerService:

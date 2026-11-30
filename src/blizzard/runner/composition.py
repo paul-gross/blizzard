@@ -361,11 +361,8 @@ class HostProcess:
 
 @dataclass(frozen=True)
 class RunnerProcess:
-    """One runner's own graph over a :class:`HostProcess`: its bound stores, identity, harnesses and spawner.
-
-    Close after the loop has stopped and resume marking has drained workers: the spawner thread is the kernel parent
-    of children awaiting durable confirmation. The host's engine outlives it.
-    """
+    """One runner's own graph over a :class:`HostProcess`: its bound stores, identity and harnesses, composed in the
+    runner's child, which owns their resources and closes them."""
 
     host: HostProcess
     #: The configuration this runner was built from.
@@ -398,7 +395,7 @@ class RunnerProcess:
     flags: FlagsHolder
     #: The hub's version and window, as this runner's latest registration reply answered them.
     hub_version: HubVersionHolder
-    #: What a standalone opening closes after this runner's graph; ``None`` when a host's runner set closes it.
+    #: What a standalone opening closes with the runner's child; ``None`` when a host's runner set closes the child.
     closes: Callable[[], None] | None = None
     settings_reader: RunnerSettingsReader | None = None
     #: The seed of this runner's settings record, built beside ``settings_reader`` over the same entry.
@@ -637,10 +634,6 @@ def runner_hub_binding(built: BuiltRunner) -> HubRunnerBinding:
 
 def runner_identity_verdict(built: BuiltRunner) -> IdentityVerdictHolder:
     return IdentityVerdictHolder(_identity_remedy(built.config, built.id))
-
-
-def runner_hub_token_source(tokens: HubTokens, binding: HubRunnerBinding) -> RunnerHubTokenSource:
-    return RunnerHubTokenSource(tokens, binding.runner_id)
 
 
 def runner_hub_token(built: BuiltRunner, source: RunnerHubTokenSource) -> HubTokenHolder:
@@ -1126,11 +1119,6 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
     def running(self) -> frozenset[str]:
         with self._lock:
             return frozenset(self._live)
-
-    def child_of(self, runner: RunnerProcess) -> OwnedChild | None:
-        """The open child ``runner`` was composed in; ``None`` once it closes or for a runner it never composed."""
-        with self._lock:
-            return next((child for child, held in self._children.values() if held is runner), None)
 
     def place(self, live: LiveRunner[W, R]) -> None:
         """Hold ``live`` live, its runner among the host's runners. Refused after :meth:`close_all`, which would
@@ -1906,7 +1894,6 @@ class RunnerHarnessAssembly:
         )
         self._version_env = self._first.worker_env.tool()
         self._binary_versions = BinaryVersionCache(ToolBinaryIdentity(self._version_env))
-        self._sets: HarnessSets | None = None
 
     def _inputs(self, config: RunnerConfig, *, publish: bool, bundle: BundleSnapshot | None) -> HarnessAssemblyInputs:
         settings = replace(config.harness_settings(self._tracing), runner_id=self._runner_id)
@@ -1933,16 +1920,9 @@ class RunnerHarnessAssembly:
         """The key a rebuild from ``current`` selects; it publishes as the opening set did."""
         return harness_assembly_key(self._inputs(current, publish=self._first.publish, bundle=self._first.bundle))
 
-    def own(self, sets: HarnessSets) -> None:
-        """Hold ``sets``, the owner of the sets this assembly builds, whose current set a rebuild may keep."""
-        self._sets = sets
-
-    def _held(self) -> HarnessSets:
-        assert self._sets is not None
-        return self._sets
-
-    def assemble(self, key: HarnessAssemblyKey, *, recovering: bool = False) -> HarnessSet:
-        """The set ``key`` names; ``recovering`` assembles only the retained bindings' recovery set."""
+    def assemble(self, key: HarnessAssemblyKey, current: HarnessSet | None, *, recovering: bool = False) -> HarnessSet:
+        """The set ``key`` names over the runner's ``current`` set, whose selection a rebuild may keep; ``recovering``
+        assembles only the retained bindings' recovery set."""
         inputs = cast(HarnessAssemblyInputs, key.values[0])
         sections = HarnessSections(inputs.sections)
         settings = HarnessSettings(
@@ -1959,7 +1939,9 @@ class RunnerHarnessAssembly:
             self._version_env = tool_env
             self._binary_versions = self._binary_versions.with_identities(ToolBinaryIdentity(tool_env))
         versions = CachedVersionProbe(VersionProbe(self._children, tool_env), self._binary_versions)
-        held_selection = self._held().current.selection if key.preserve_selection and not recovering else None
+        held_selection = (
+            current.selection if current is not None and key.preserve_selection and not recovering else None
+        )
         chosen = (
             held_selection
             or (None if recovering else self._selection)
@@ -2004,8 +1986,8 @@ class RunnerHarnessAssembly:
                         for harness_id, declaration in chosen.chosen.items()
                     }
                 )
-        if key.retry_unresolved and frozenset(pending_recovery) == self._held().current.pending_recovery:
-            return self._held().current
+        if current is not None and key.retry_unresolved and frozenset(pending_recovery) == current.pending_recovery:
+            return current
         snapshot = inputs.bundle
         if inputs.publish and inputs.config_dir is not None and snapshot is None:
             snapshot = publish_harness_bundle(
@@ -2074,7 +2056,7 @@ class RunnerHarnessAssembly:
             recovery_key = replace(
                 key, values=(replace(inputs, sections=recovery_sections, publish=False, bundle=snapshot),)
             )
-            selected_set = replace(selected_set, recovery=self.assemble(recovery_key, recovering=True))
+            selected_set = replace(selected_set, recovery=self.assemble(recovery_key, current, recovering=True))
         return selected_set
 
 
@@ -2112,7 +2094,6 @@ def open_runner_harness_sets(assembly: RunnerHarnessAssembly) -> Iterator[Harnes
     """A runner's harness sets, opened on their first set so a bad entry fails the child's opening; closing forgets
     the invocations each set retains."""
     sets = HarnessSets(assembly.assemble)
-    assembly.own(sets)
     sets.select(assembly.first_key())
     try:
         yield sets

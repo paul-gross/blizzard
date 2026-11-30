@@ -110,7 +110,7 @@ def test_one_instrumented_client_serves_every_identity_call_and_presents_the_rep
         built.clear()
         runner = start_on(root, _second(config, hub_token=""))
         assert host.runners[-1] is runner
-        client = _client(root.runners.child_of(runner))
+        client = _client(runner_child(runner))
         assert built == [client] == instrumented
         record = RunnerIdentity(runner_id="rn_b", runner_name="b", registered_at=datetime(2026, 1, 1, tzinfo=UTC))
         runner.stores.identity.record_runner_identity(record)
@@ -132,7 +132,7 @@ def test_a_hosts_close_and_a_runners_close_each_close_its_identity_client(tmp_pa
     root = serving_root(held_host_config(host), host)
     [original] = host.runners
     added = start_on(root, _second(config))
-    clients = [_client(runner_child(host, original)), _client(root.runners.child_of(added))]
+    clients = [_client(runner_child(original)), _client(runner_child(added))]
     assert all(not client.is_closed for client in clients)
     root.close()
     assert [client.is_closed for client in clients] == [False, True]
@@ -144,7 +144,7 @@ def test_closing_a_host_with_a_borrowed_root_still_closes_its_original_runner(tm
     config = _config(tmp_path)
     host = _host(config)
     [runner] = host.runners
-    client = _client(runner_child(host, runner))
+    client = _client(runner_child(runner))
     root = serving_root(held_host_config(host), host)
     try:
         host.close()
@@ -186,7 +186,7 @@ def test_a_build_that_fails_after_the_client_opens_closes_it_and_leaves_the_host
     monkeypatch.setattr(composition.SpawnerExecutor, "shutdown", recording_shutdown)
     monkeypatch.setattr(HarnessSets, "clear", recording_clear)
     [original] = host.runners
-    held = _client(runner_child(host, original))
+    held = _client(runner_child(original))
     root = serving_root(held_host_config(host), host)
     try:
         with pytest.raises(RunnerStartFailed, match="build failed") as failed:

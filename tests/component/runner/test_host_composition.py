@@ -714,7 +714,7 @@ def test_a_hosts_close_shuts_every_runners_executor_down_waiting_before_it_dispo
     host = _host(config, "rn_a", "rn_b")
     order: list[str] = []
     for runner in host.runners:
-        executor = runner_child(host, runner).resolver.get(SpawnerExecutor)
+        executor = runner_child(runner).resolver.get(SpawnerExecutor)
         shutdown = executor.shutdown
         waited: list[bool] = []
 

@@ -27,7 +27,7 @@ from blizzard.runner.hub.internal.host_infrastructure import (
     open_host_hub_transport,
 )
 from blizzard.runner.hub.internal.http_hub import HttpHostHubClient
-from blizzard.runner.hub.internal.runner_infrastructure import retired_runner_watch
+from blizzard.runner.hub.internal.runner_infrastructure import retired_runner_watch, runner_hub_token_source
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository, IWriteOutboundRepository
 from blizzard.runner.hub.sealed_tokens import HubTokens, IReadHubTokenRepository, IWriteHubTokenRepository
 from blizzard.runner.hub.served_projects import IReadServedProjectsRepository, IWriteServedProjectsRepository
@@ -83,9 +83,10 @@ def register_runner_store_ports(
 
 
 def register_runner_infrastructure(registry: Registry, retirement: Ref[IRecordRunnerRetired]) -> None:
-    """Each runner's hub version and identity holders, the identity seeded from its store at schema head, and the
-    watch recording its retirement through ``retirement``."""
+    """Each runner's hub version and identity holders, the identity seeded from its store at schema head, the source
+    of its hub token, and the watch recording its retirement through ``retirement``."""
     registry.service(HubVersionHolder, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_hub_token_source, lifetime=Lifetime.RUNNER)
     identity = registry.factory(seeded_runner_identity, lifetime=Lifetime.RUNNER)
     registry.alias(port(ICurrentRunnerIdentity), identity)
     registry.alias(port(IRecordRunnerRetired), retirement)

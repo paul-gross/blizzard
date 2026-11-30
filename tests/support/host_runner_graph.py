@@ -28,7 +28,7 @@ from blizzard.runner.composition import (
     RunnerProcess,
 )
 from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSet, HarnessSets
+from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSet
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner, HostConfig
 from blizzard.runner.host_root import HostRoot, register_host
 from blizzard.runner.hosting.retirement import RetirementNotices
@@ -122,10 +122,7 @@ class _NoHarnesses:
     def key_for(self, current: RunnerConfig) -> HarnessAssemblyKey:
         return self._key
 
-    def own(self, sets: HarnessSets) -> None:
-        return None
-
-    def assemble(self, key: HarnessAssemblyKey) -> HarnessSet:
+    def assemble(self, key: HarnessAssemblyKey, current: HarnessSet | None) -> HarnessSet:
         return cast("HarnessSet", object())
 
 
@@ -185,7 +182,6 @@ class Borrowed:
 @dataclass
 class FakeRunner:
     runner_id: str
-    journal: Journal
 
 
 @dataclass
@@ -228,7 +224,7 @@ class Rig:
     def place(self, runner_id: str, drivers: IRunnerDrivers | None = None) -> OwnedChild:
         """One served runner over a child of its own."""
         child = self.open(runner_id)
-        runner = cast("RunnerProcess", FakeRunner(runner_id, self.journal))
+        runner = cast("RunnerProcess", FakeRunner(runner_id))
         wired = FakeWiring(runner_id, self.journal)
         self.root.runners.place(LiveRunner(runner, FakeResume(), wired=wired, drivers=drivers, child=child))
         return child

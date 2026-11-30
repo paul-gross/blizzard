@@ -109,16 +109,9 @@ class _Drivers:
         self.journal.note(f"drivers:{self.runner_id}")
 
 
-def _compose_with(
-    monkeypatch: pytest.MonkeyPatch, runner_for: Callable[[str], object], then: Callable[[], None] = lambda: None
-) -> None:
-    """Call ``runner_for`` with each runner's id as its child composes it, running ``then`` first."""
-
-    def composing(runner_id: str, _assembly: object) -> None:
-        then()
-        runner_for(runner_id)
-
-    no_harnesses(monkeypatch, composing)
+def _compose_with(monkeypatch: pytest.MonkeyPatch, composing: Callable[[str], object]) -> None:
+    """Call ``composing`` with each runner's id as its child composes it."""
+    no_harnesses(monkeypatch, lambda runner_id, _assembly: composing(runner_id))
 
 
 def _no_startup_steps(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -155,9 +148,7 @@ def test_concurrent_drains_do_not_remove_a_replacement(monkeypatch: pytest.Monke
             assert release.wait(5)
 
     rig.root.runners.place(
-        LiveRunner(
-            cast("RunnerProcess", FakeRunner("rn_1", rig.journal)), FakeResume(), wired=Wiring("rn_1", rig.journal)
-        )
+        LiveRunner(cast("RunnerProcess", FakeRunner("rn_1")), FakeResume(), wired=Wiring("rn_1", rig.journal))
     )
     dropped: list[str] = []
     tokens = cast("IWriteHubTokenRepository", SimpleNamespace(drop=dropped.append))
@@ -196,7 +187,7 @@ def test_concurrent_drains_do_not_remove_a_replacement(monkeypatch: pytest.Monke
     assert waiting.wait(5)
     release.set()
     assert second_entered.wait(5)
-    replacement = cast("RunnerProcess", FakeRunner("rn_1", rig.journal))
+    replacement = cast("RunnerProcess", FakeRunner("rn_1"))
     rig.root.runners.place(LiveRunner(replacement, FakeResume()))
     second_release.set()
     first.join(5)
@@ -295,9 +286,9 @@ def test_attached_sets_refuse_duplicate_roster_ids_and_release_on_close(reverse:
     register_host(registry)
     other = HostRoot[FakeWiring, FakeResume].open(registry, cast("HostProcess", rig.host), cast("HostConfig", object()))
     first, second = (other, rig.root) if reverse else (rig.root, other)
-    runner = cast("RunnerProcess", FakeRunner("rn_1", rig.journal))
+    runner = cast("RunnerProcess", FakeRunner("rn_1"))
     first.runners.place(LiveRunner(runner, FakeResume()))
-    competing = cast("RunnerProcess", FakeRunner("rn_1", rig.journal))
+    competing = cast("RunnerProcess", FakeRunner("rn_1"))
     child = second.runners.open_runner(built_runner("rn_1"))
     assert child is not None
     with pytest.raises(RuntimeError, match="already held"):
@@ -310,7 +301,7 @@ def test_attached_sets_refuse_duplicate_roster_ids_and_release_on_close(reverse:
     else:
         first.runners.close_all()
     assert rig.host.runners == ()
-    second.runners.place(LiveRunner(cast("RunnerProcess", FakeRunner("rn_1", rig.journal)), FakeResume()))
+    second.runners.place(LiveRunner(cast("RunnerProcess", FakeRunner("rn_1")), FakeResume()))
     rig.root.close()
     other.close()
 
@@ -323,7 +314,7 @@ def test_attached_sets_atomically_place_competing_ids_and_keep_different_ids() -
     barrier = threading.Barrier(2)
 
     def place(runners: HostRunnerSet[FakeWiring, FakeResume]) -> bool:
-        live = LiveRunner[FakeWiring, FakeResume](cast("RunnerProcess", FakeRunner("rn_1", rig.journal)), FakeResume())
+        live = LiveRunner[FakeWiring, FakeResume](cast("RunnerProcess", FakeRunner("rn_1")), FakeResume())
         barrier.wait()
         try:
             runners.place(live)
@@ -334,7 +325,7 @@ def test_attached_sets_atomically_place_competing_ids_and_keep_different_ids() -
     with ThreadPoolExecutor(max_workers=2) as pool:
         outcomes = list(pool.map(place, (rig.root.runners, other.runners)))
     assert sorted(outcomes) == [False, True]
-    other.runners.place(LiveRunner(cast("RunnerProcess", FakeRunner("rn_2", rig.journal)), FakeResume()))
+    other.runners.place(LiveRunner(cast("RunnerProcess", FakeRunner("rn_2")), FakeResume()))
     assert {runner.runner_id for runner in rig.host.runners} == {"rn_1", "rn_2"}
     other.close()
     rig.root.close()
@@ -371,7 +362,7 @@ def test_opening_reserves_id_before_composition_and_releases_after_failure(monke
         assert release.wait(5)
         raise ValueError("composition failed")
 
-    _compose_with(monkeypatch, lambda runner_id: None, then=fail_after_wait)
+    _compose_with(monkeypatch, lambda _runner_id: fail_after_wait())
     with ThreadPoolExecutor(max_workers=1) as pool:
         opening = pool.submit(rig.root.runners.open_composed, built_runner("rn_1"))
         try:
@@ -401,7 +392,7 @@ def test_shutdown_retains_id_until_wiring_finishes() -> None:
             entered.set()
             assert release.wait(5)
 
-    runner = cast("RunnerProcess", FakeRunner("rn_1", rig.journal))
+    runner = cast("RunnerProcess", FakeRunner("rn_1"))
     rig.root.runners.place(LiveRunner(runner, FakeResume(), wired=BlockingWiring("rn_1", rig.journal)))
     with ThreadPoolExecutor(max_workers=1) as pool:
         closing = pool.submit(rig.root.runners.close_all)
@@ -412,14 +403,14 @@ def test_shutdown_retains_id_until_wiring_finishes() -> None:
         finally:
             release.set()
         closing.result()
-    other.runners.place(LiveRunner(cast("RunnerProcess", FakeRunner("rn_1", rig.journal)), FakeResume()))
+    other.runners.place(LiveRunner(cast("RunnerProcess", FakeRunner("rn_1")), FakeResume()))
     other.close()
     rig.root.close()
 
 
 def test_boot_claim_is_exclusive_until_failed_wiring_cleanup_finishes() -> None:
     rig = host_rig()
-    graph = cast("RunnerProcess", FakeRunner("rn_1", rig.journal))
+    graph = cast("RunnerProcess", FakeRunner("rn_1"))
     wiring_started, resume_wiring = threading.Event(), threading.Event()
     closing, finish_close = threading.Event(), threading.Event()
 
@@ -512,7 +503,7 @@ def test_failed_lazy_composition_passes_the_failure_to_resource_finalizers(monke
         raise RuntimeError("lazy composition failed")
 
     monkeypatch.setattr(composition, "open_child", open_with_resource)
-    _compose_with(monkeypatch, lambda runner_id: None, then=refuse)
+    _compose_with(monkeypatch, lambda _runner_id: refuse())
     with pytest.raises(RuntimeError, match="lazy composition failed") as failed:
         rig.root.runners.open_composed(built_runner("rn_1"))
     assert seen == [failed.value]
@@ -538,7 +529,7 @@ def test_a_failed_composition_closes_the_child_alone(monkeypatch: pytest.MonkeyP
     def refuse() -> None:
         raise RuntimeError("bad entry")
 
-    _compose_with(monkeypatch, lambda runner_id: None, then=refuse)
+    _compose_with(monkeypatch, lambda _runner_id: refuse())
 
     with pytest.raises(RunnerStartFailed) as failed:
         _start(rig, _Start(rig.journal))
@@ -548,7 +539,7 @@ def test_a_failed_composition_closes_the_child_alone(monkeypatch: pytest.MonkeyP
     rig.root.close()
 
 
-def test_a_start_failing_before_placement_closes_the_graph_then_the_child(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_start_failing_before_placement_closes_the_child(monkeypatch: pytest.MonkeyPatch) -> None:
     rig = host_rig()
     no_harnesses(monkeypatch)
 
@@ -561,7 +552,7 @@ def test_a_start_failing_before_placement_closes_the_graph_then_the_child(monkey
 
 def test_a_start_that_loses_to_close_all_is_refused_at_placement_and_closed(monkeypatch: pytest.MonkeyPatch) -> None:
     rig = host_rig()
-    _compose_with(monkeypatch, lambda runner_id: None, then=rig.root.runners.close_all)
+    _compose_with(monkeypatch, lambda _runner_id: rig.root.runners.close_all())
     _no_startup_steps(monkeypatch)
 
     with pytest.raises(RunnerStartFailed) as failed:
@@ -638,7 +629,7 @@ def test_shutdown_joins_inflight_child_closure() -> None:
             assert release.wait(5)
             rig.journal.note("child:rn_1")
 
-    runner = FakeRunner("rn_1", rig.journal)
+    runner = FakeRunner("rn_1")
     child = BlockingChild()
     rig.root.runners.place(
         LiveRunner(
@@ -778,7 +769,7 @@ def test_shutdown_waits_for_wiring_and_stops_new_drivers() -> None:
 def test_shutdown_waits_for_boot_wiring() -> None:
     rig = host_rig()
     child = rig.open("rn_1")
-    graph = cast("RunnerProcess", FakeRunner("rn_1", rig.journal))
+    graph = cast("RunnerProcess", FakeRunner("rn_1"))
     entered, release, shutting_down = threading.Event(), threading.Event(), threading.Event()
 
     class BootStart(_Start):

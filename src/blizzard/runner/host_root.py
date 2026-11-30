@@ -367,8 +367,7 @@ class _AttachedRoots:
             raise failure
 
 
-#: What a runner child builds as it opens, ahead of its runner: its identity, so no request builds it on the event
-#: loop, and its harness sets and flags, so a bad entry fails the child's opening.
+#: Built as a runner child opens: no request builds its identity on the loop, and a bad entry fails the opening.
 RUNNER_EAGER: tuple[type[Any], ...] = (RunnerIdentityHolder, HarnessSets, FlagsHolder, RunnerProcess)
 
 
