@@ -59,6 +59,8 @@ from blizzard.runner.api.app_roles import (
     ArchivedTranscriptClient,
     BorrowedRunner,
     BorrowedRunners,
+    HostDeclaredSubscriptions,
+    HostServedWorkspaces,
     HubProxyClient,
     HubRetryClock,
     ServedRunnerConfig,
@@ -73,7 +75,14 @@ from blizzard.runner.api.federation import (
     RunnerSignInClient,
 )
 from blizzard.runner.api.hub_proxy import HubProxies
-from blizzard.runner.api.wiring import RUNNER_STORE, HostRunnerRegistry, RunnerRegistry, ServedRunner, ServedRunners
+from blizzard.runner.api.wiring import (
+    RUNNER_STORE,
+    HostRunnerRegistry,
+    RunnerRegistry,
+    ServedRunner,
+    ServedRunners,
+    ServedWorkspace,
+)
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.internal.http_hub_auth_mode import HttpHubAuthMode
 from blizzard.runner.auth.internal.http_jwks_cache import JwksCache
@@ -90,6 +99,7 @@ from blizzard.runner.config_table import ConfigError
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.environments.workspaces import (
     HostWorkspaces,
+    IWorkspaceEntries,
     IWorkspaceSpawnRoots,
 )
 from blizzard.runner.events.broker import EventBroker, RunnerEventPublisher
@@ -148,6 +158,7 @@ from blizzard.runner.host_layout import (
     hold_host,
 )
 from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, key_name
+from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
 from blizzard.runner.host_records.prompt import PromptChange
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
@@ -306,6 +317,8 @@ from blizzard.runner.transfer.rows import HostIngest, IRunnerRowRemoval, IRunner
 from blizzard.runner.transfer.runner_stores import HeldBinding, IRunnerBoundStores, RunnerStoreView
 from blizzard.runner.transfer.source import SQLITE_HEADER, DirectoryState, SourceKind, classify_source
 from blizzard.runner.usage.repository import (
+    IReadExternalUsageRepository,
+    IReadHostLaneRepository,
     IReadUsageRepository,
     IWriteExternalUsageAttemptRepository,
     IWriteExternalUsageRepository,
@@ -3267,6 +3280,101 @@ def borrowed_host_invariants(check: HostInvariantCheck | None) -> HostInvariantC
 def borrowed_host_identity(identity: ICurrentHostIdentity | None) -> ICurrentHostIdentity:
     """The host identity an app built without a host root is handed, else one holding none."""
     return identity if identity is not None else HostIdentityHolder()
+
+
+def borrowed_host_registration(registration: ICurrentHostRegistration | None) -> ICurrentHostRegistration:
+    """The host registration an app built without a host root is handed, else one standing unregistered."""
+    return registration if registration is not None else HostRegistrationHolder.for_host(registered=False)
+
+
+def served_workspaces_of(registry: IWorkspaceEntries) -> tuple[ServedWorkspace, ...]:
+    """The host's active workspaces as its registry holds them now, each over its provider's pool."""
+    return tuple(
+        ServedWorkspace(
+            workspace_id=entry.workspace_id,
+            env_pool=entry.provider.pool(),
+            max_environments=entry.max_environments,
+        )
+        for entry in registry.entries()
+    )
+
+
+def host_served_workspaces(workspaces: HostWorkspaces) -> HostServedWorkspaces:
+    """The workspaces the host's registry in force serves, read at each call."""
+    return HostServedWorkspaces(functools.partial(served_workspaces_of, workspaces))
+
+
+def host_declared_subscriptions(tick_in_force: HostTickInForce[SubscriptionDeclaration]) -> HostDeclaredSubscriptions:
+    """The subscriptions the host tick holds in force, read at each call."""
+    return HostDeclaredSubscriptions(tick_in_force.subscriptions)
+
+
+def host_maybe_hub_tokens(tokens: HubTokens) -> HubTokens | None:
+    return tokens
+
+
+def host_maybe_lane(lane: IReadHostLaneRepository) -> IReadHostLaneRepository | None:
+    return lane
+
+
+def host_maybe_workspace_records(records: IReadHostWorkspaceRecords) -> IReadHostWorkspaceRecords | None:
+    return records
+
+
+def host_maybe_subscription_records(records: IReadHostSubscriptionRecords) -> IReadHostSubscriptionRecords | None:
+    return records
+
+
+def host_maybe_external_usage(usage: IReadExternalUsageRepository) -> IReadExternalUsageRepository | None:
+    return usage
+
+
+def host_maybe_hosted_runners(hosted: IReadHostedRunnerRepository) -> IReadHostedRunnerRepository | None:
+    return hosted
+
+
+def _host_read_stores(stores: HostReadStores | None) -> HostReadStores:
+    if stores is None:
+        raise ServiceAbsent(RUNNER_STORE)
+    return stores
+
+
+def borrowed_workspace_records(stores: HostReadStores | None) -> IReadHostWorkspaceRecords:
+    """The workspace records of the host stores an app built without a host root is handed; absent as the runner
+    store without them."""
+    return _host_read_stores(stores).workspaces
+
+
+def borrowed_subscription_records(stores: HostReadStores | None) -> IReadHostSubscriptionRecords:
+    """The subscription records of the host stores an app built without a host root is handed; absent as the runner
+    store without them."""
+    return _host_read_stores(stores).subscriptions
+
+
+def borrowed_external_usage(stores: HostReadStores | None) -> IReadExternalUsageRepository:
+    """The external-usage reads of the host stores an app built without a host root is handed; absent as the runner
+    store without them."""
+    return _host_read_stores(stores).external_usage
+
+
+def borrowed_maybe_lane(stores: HostReadStores | None) -> IReadHostLaneRepository | None:
+    return stores.host_lane if stores is not None else None
+
+
+def borrowed_maybe_workspace_records(stores: HostReadStores | None) -> IReadHostWorkspaceRecords | None:
+    return stores.workspaces if stores is not None else None
+
+
+def borrowed_maybe_subscription_records(stores: HostReadStores | None) -> IReadHostSubscriptionRecords | None:
+    return stores.subscriptions if stores is not None else None
+
+
+def borrowed_maybe_external_usage(stores: HostReadStores | None) -> IReadExternalUsageRepository | None:
+    return stores.external_usage if stores is not None else None
+
+
+def borrowed_maybe_hosted_runners(stores: HostReadStores | None) -> IReadHostedRunnerRepository | None:
+    return stores.hosted_runners if stores is not None else None
 
 
 def hub_proxies(

@@ -33,6 +33,8 @@ from blizzard.runner import wiring as runner_wiring
 from blizzard.runner.api.app_roles import (
     AppHubClient,
     ArchivedTranscriptClient,
+    HostDeclaredSubscriptions,
+    HostServedWorkspaces,
     HubProxyClient,
     HubRetryClock,
     ServedRunnerConfig,
@@ -60,11 +62,12 @@ from blizzard.runner.environments.workspaces import HostWorkspaces, WorkspaceReg
 from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.host_config import BuiltRunner, HostConfig
+from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
 from blizzard.runner.host_records_live import HostRecordsReconcile, HostReportSource
 from blizzard.runner.host_root import HOST_EAGER, register_host, register_host_infrastructure
 from blizzard.runner.host_seeding import HostedRunnerSeeder, StoreHostedRunners
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
-from blizzard.runner.hosting.ports import IWriteHostedRunnerRepository
+from blizzard.runner.hosting.ports import IReadHostedRunnerRepository, IWriteHostedRunnerRepository
 from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.service import HostedRunnerService
@@ -121,7 +124,7 @@ from blizzard.runner.usage.external_usage_sample import (
     IAttemptLaneRoster,
     SampledSubscription,
 )
-from blizzard.runner.usage.repository import IReadUsageRepository
+from blizzard.runner.usage.repository import IReadExternalUsageRepository, IReadHostLaneRepository, IReadUsageRepository
 from tests.support.composed_host import open_host
 from tests.support.container_guards import (
     alias_identity_violations,
@@ -136,7 +139,6 @@ from tests.support.container_guards import (
 )
 from tests.support.host_files import host_config_of
 from tests.support.host_free_runner import store_less_host_free
-from tests.support.repo_files import repo_root
 from tests.support.route_resolution import (
     RouteDependency,
     non_eager_async_dependencies,
@@ -240,6 +242,14 @@ _RUNNER_APP_EDGES: dict[object, Kind] = {
 _HOST_APP_EDGES: dict[object, Kind] = {
     ControlledClock: Kind.FACTORY,
     ReadinessService | None: Kind.FACTORY,
+    HostServedWorkspaces: Kind.FACTORY,
+    HostDeclaredSubscriptions: Kind.FACTORY,
+    HubTokens | None: Kind.FACTORY,
+    IReadHostLaneRepository | None: Kind.FACTORY,
+    IReadHostWorkspaceRecords | None: Kind.FACTORY,
+    IReadHostSubscriptionRecords | None: Kind.FACTORY,
+    IReadExternalUsageRepository | None: Kind.FACTORY,
+    IReadHostedRunnerRepository | None: Kind.FACTORY,
 }
 
 
@@ -498,12 +508,6 @@ _SETTINGS_AND_WORKSPACE_ROUTES = {
     "GET /api/host/settings/export",
     *(f"{method} /api/host/workspaces/{{workspace_id}}/prompt" for method in ("GET", "PUT", "DELETE")),
 }
-
-
-def test_no_settings_or_workspace_prompt_route_module_reads_the_runner_wiring() -> None:
-    api = repo_root() / "src/blizzard/runner/api"
-    modules = ("settings.py", "host_settings.py", "workspace_prompt.py")
-    assert [name for name in modules if "RunnerWiring" in (api / name).read_text()] == []
 
 
 def test_every_runner_app_routes_container_dependencies_resolve_where_the_route_runs(

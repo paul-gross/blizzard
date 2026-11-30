@@ -1,7 +1,7 @@
 """The host's runners — ``GET /api/host/runners``, ``POST /api/host/runners`` and
 ``POST /api/host/runners/{runner_id}/retire``.
 
-The list composes each served runner's own bound seams, stamping its id; none reads across runners
+The list composes each served runner's own view, stamping its id; none reads across runners
 (``bzh:runner-scoped-store``). An add or a retire asks the hub under the host's own token, then writes the store; the
 host tick starts the added runner, or drains the retired one."""
 
@@ -9,16 +9,19 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
+from blizzard.runner.api.app_roles import HostServedWorkspaces, ServedRunnerView, ServedRunnerViews
 from blizzard.runner.api.control import throttle_view
 from blizzard.runner.api.federation import require_superuser
 from blizzard.runner.api.problems import problem, reject_worker_credential
 from blizzard.runner.api.settings import settings_problem
-from blizzard.runner.api.wiring import RunnerWiring, ServedRunner
+from blizzard.runner.api.wiring import HostedServices, ServedRunner, ServedRunners, hosted_services
 from blizzard.runner.auth.session import RunnerSession
 from blizzard.runner.hosting.model import API
+from blizzard.runner.hosting.ports import IReadHostedRunnerRepository
 from blizzard.runner.hosting.service import (
     HostRunnerHubRefused,
     NewRunner,
@@ -45,16 +48,20 @@ _SETTINGS_PROBLEM = {"application/problem+json": {"schema": {"$ref": "#/componen
 
 
 @router.get("/runners", response_model=HostRunnerListResponse)
-def list_runners(request: Request) -> HostRunnerListResponse:
+@inject_sync
+def list_runners(
+    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    runners: FromDishka[ServedRunners],
+    stored: FromDishka[IReadHostedRunnerRepository | None],
+) -> HostRunnerListResponse:
     """Every runner the host holds — a served one with its brake, bindings and agents in use, a halted one with its
     reasons, one whose latest start failed with its step and error, and one added and not started yet. A served
     runner its identity verdict refuses — its token refused or naming another runner, or its hub not holding it under
     the host — is halted too, naming why."""
-    wiring = RunnerWiring.of(request)
-    registry = wiring.runners()
-    items = [_served_view(wiring, served) for served in registry.served]
-    failures = wiring.maybe_start_failures()
-    for halted in registry.halted:
+    held = runners.views()
+    items = [_served_view(served, view) for served, view in held.served]
+    failures = hosted.start_failures
+    for halted in held.halted:
         failure = failures.of(halted.id) if failures is not None and halted.id is not None else None
         items.append(
             HostRunnerView(
@@ -72,40 +79,37 @@ def list_runners(request: Request) -> HostRunnerListResponse:
         listed = {item.runner_id for item in items}
         items.extend(
             HostRunnerView(runner_id=runner_id, name=name, state="starting")
-            for runner_id, name in _active(wiring)
+            for runner_id, name in _active(hosted, stored)
             if runner_id not in listed
         )
     return HostRunnerListResponse(items=items)
 
 
-def held_runner_ids(wiring: RunnerWiring) -> frozenset[str]:
+def held_runner_ids(
+    held: ServedRunnerViews, hosted: HostedServices, stored: IReadHostedRunnerRepository | None
+) -> frozenset[str]:
     """Every runner the host holds: served, halted, or hosted in its store and not started yet."""
-    registry = wiring.runners()
-    held = {served.runner_id for served in registry.served}
-    held.update(halted.id for halted in registry.halted if halted.id is not None)
-    held.update(runner_id for runner_id, _ in _active(wiring))
-    return frozenset(held)
+    ids = {served.runner_id for served, _ in held.served}
+    ids.update(halted.id for halted in held.halted if halted.id is not None)
+    ids.update(runner_id for runner_id, _ in _active(hosted, stored))
+    return frozenset(ids)
 
 
-def _active(wiring: RunnerWiring) -> tuple[tuple[str, str], ...]:
+def _active(hosted: HostedServices, stored: IReadHostedRunnerRepository | None) -> tuple[tuple[str, str], ...]:
     """Each active hosted runner, (id, name)."""
-    service = wiring.maybe_hosted_runners()
-    if service is not None:
-        return service.active()
-    stores = wiring.maybe_host_read_stores()
-    return tuple((runner_id, runner_id) for runner_id in stores.hosted_runners.active()) if stores is not None else ()
+    if hosted.hosted_runners is not None:
+        return hosted.hosted_runners.active()
+    return tuple((runner_id, runner_id) for runner_id in stored.active()) if stored is not None else ()
 
 
-def _served_view(wiring: RunnerWiring, served: ServedRunner) -> HostRunnerView:
-    runner = wiring.for_runner(served)
-    config = runner.config()
+def _served_view(served: ServedRunner, view: ServedRunnerView) -> HostRunnerView:
+    config = view.config
     bindings = [
         HostRunnerBindingView(project=b.project, workspace_id=b.workspace, agents=config.agents)
         for b in config.bindings or ()
     ]
-    current = runner.maybe_identity_verdict()
-    state, halted_reasons = served_runner_state(current.verdict() if current is not None else None)
-    service = runner.maybe_status()
+    state, halted_reasons = served_runner_state(view.verdict.verdict() if view.verdict is not None else None)
+    service = view.status
     if service is None:
         # A store-free runner: listed, with nothing of its brake or capacity to read.
         return HostRunnerView(
@@ -149,22 +153,23 @@ def _served_view(wiring: RunnerWiring, served: ServedRunner) -> HostRunnerView:
         503: {"description": "The hub could not be reached", "content": _PROBLEM},
     },
 )
+@inject_sync
 def add_runner(
-    request: Request,
     body: HostRunnerAddRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
+    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    workspaces: FromDishka[HostServedWorkspaces],
 ) -> HostRunnerView | JSONResponse:
     """Add a runner to this host: its settings judged as a write of them is, then minted at the hub under the host's
     token and written to the store in one transaction. The host starts it at its next tick."""
-    wiring = RunnerWiring.of(request)
-    service = wiring.maybe_hosted_runners()
+    service = hosted.hosted_runners
     if service is None:
         return problem(409, "host_unregistered", "this host holds no host token, so it cannot add runners at its hub")
     new = NewRunner.of(
         body.name,
         [(project.project, project.workspace) for project in body.projects],
         body.settings,
-        workspaces=[workspace.workspace_id for workspace in wiring.workspaces()],
+        workspaces=[workspace.workspace_id for workspace in workspaces.current()],
     )
     try:
         added = service.add(new, actor=session.username, door=API)
@@ -194,18 +199,20 @@ def add_runner(
         503: {"description": "The hub could not be reached", "content": _PROBLEM},
     },
 )
+@inject_sync
 def retire_runner(
-    request: Request,
     runner_id: str,
     body: HostRunnerRetireRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
+    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    runners: FromDishka[ServedRunners],
+    stored: FromDishka[IReadHostedRunnerRepository | None],
 ) -> HostRunnerRetiredView | JSONResponse:
     """Retire one of this host's runners at its hub — with ``force``, releasing the chunks it holds — then record it
     retired; the host drains it at its next tick. Retirement is final: a retired runner's retire writes nothing."""
-    wiring = RunnerWiring.of(request)
-    service = wiring.maybe_hosted_runners()
+    service = hosted.hosted_runners
     if service is None:
-        if runner_id not in held_runner_ids(wiring):
+        if runner_id not in held_runner_ids(runners.views(), hosted, stored):
             return problem(404, "runner_unknown", f"this host holds no runner {runner_id}")
         return problem(
             409, "host_unregistered", "this host holds no host token, so it cannot retire runners at its hub"

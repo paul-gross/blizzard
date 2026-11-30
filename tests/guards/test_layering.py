@@ -6175,6 +6175,13 @@ _DECLARED_SERVICE_MODULES = (
     "readiness.py",
     "clock.py",
     "invariants.py",
+    "host.py",
+    "host_records.py",
+    "host_runners.py",
+    "hub_token.py",
+    "settings.py",
+    "host_settings.py",
+    "workspace_prompt.py",
 )
 #: The one function, as ``module::qualified name``, that may still read ``RunnerWiring`` among them: the bridge its
 #: unmigrated callers build their hub channel through.
@@ -6212,6 +6219,14 @@ def test_no_module_that_declares_its_services_names_runner_wiring() -> None:
     """``bzh:dependency-injection``: a runner API module migrated onto declared services reads none of them through
     ``RunnerWiring``, bar the hub channel bridge its unmigrated callers still build through."""
     assert _runner_wiring_names(_RUNNER_DIR / "api", _DECLARED_SERVICE_MODULES, _RUNNER_WIRING_EXEMPT) == []
+
+
+def test_a_host_read_composes_its_runners_through_the_served_set_never_a_rebound_wiring() -> None:
+    """``bzh:dependency-injection``: a host read takes each served runner's view from ``ServedRunners``; no
+    ``RunnerWiring`` rebinds to a runner's seams."""
+    from blizzard.runner.api.wiring import RunnerWiring
+
+    assert not hasattr(RunnerWiring, "for_runner")
 
 
 def test_the_runner_wiring_check_fails_a_planted_reader(tmp_path: Path) -> None:

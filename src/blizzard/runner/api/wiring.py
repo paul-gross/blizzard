@@ -27,8 +27,6 @@ from blizzard.foundation.registry.scopes import OwnedChild, Resolver
 from blizzard.foundation.roles import collaborator, dto
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
-from blizzard.runner.environments.workspaces import IWorkspaces
-from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness.health_cache import IReadHarnessHealth
 from blizzard.runner.harness.registry import IHarnessRegistry
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner
@@ -37,14 +35,10 @@ from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken
-from blizzard.runner.hub.host_identity import HostIdentityHolder, ICurrentHostIdentity
-from blizzard.runner.hub.host_registration import HostRegistrationHolder, ICurrentHostRegistration
-from blizzard.runner.hub.identity import ICurrentIdentityVerdict, ICurrentRunnerIdentity, IIdentityOnContact
-from blizzard.runner.hub.sealed_tokens import HubTokens
+from blizzard.runner.hub.identity import ICurrentRunnerIdentity, IIdentityOnContact
 from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.asks import AskService
 from blizzard.runner.leases.liveness import LeaseLivenessService
-from blizzard.runner.leases.model import Lease
 from blizzard.runner.leases.session import LeaseSessionService
 from blizzard.runner.leases.worker_lease import WorkerLease
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
@@ -230,6 +224,34 @@ def sign_in_set(request: Request) -> SignInSet:
 
 
 @dataclass(frozen=True)
+class HostedServices:
+    """What the app holds over its host config, under that config's gates: each runner whose latest start failed —
+    ``None`` on a host whose tick starts no runner —, what writes the host's records — ``None`` on an app built
+    without the host's store —, and what adds and retires the host's runners — ``None`` on a host holding no host
+    token."""
+
+    start_failures: RunnerStartFailures | None
+    host_records: HostRecordServices | None
+    hosted_runners: HostedRunnerService | None
+
+    def records(self, kind: RecordKind) -> HostRecordService:
+        """What writes the host's ``kind`` records; refused ``503`` on an app built without the host's store."""
+        if self.host_records is None:
+            raise not_wired("host records")
+        return self.host_records[kind]
+
+
+def hosted_services(request: Request) -> HostedServices:
+    """The host-config services the app was built with, read at each request."""
+    state = request.app.state
+    return HostedServices(
+        getattr(state, "start_failures", None),
+        getattr(state, "host_records", None),
+        getattr(state, "hosted_runners", None),
+    )
+
+
+@dataclass(frozen=True)
 class RunnerWiring:
     """One route's view of the wired runner — each accessor resolves its seam or refuses,
     bar the ``maybe_`` pair, for the two reads that degrade instead."""
@@ -255,25 +277,10 @@ class RunnerWiring:
             return registry.current()
         return registry if registry is not None else RunnerRegistry()
 
-    def for_runner(self, runner: ServedRunner) -> RunnerWiring:
-        """This wiring, bound to ``runner`` — how a host read composes each runner's own seams."""
-        return RunnerWiring(self.state, runner.seams)
-
     def flags(self) -> Flags:
         """The host's resolved flags."""
         flags: Flags | None = self._seam("flags")
         return flags if flags is not None else self._refuse("flags")
-
-    def workspaces(self) -> tuple[ServedWorkspace, ...]:
-        workspaces: Callable[[], tuple[ServedWorkspace, ...]] | None = self._seam("workspaces")
-        return workspaces() if workspaces is not None else ()
-
-    def workspace(self, workspace_id: str) -> ServedWorkspace:
-        """The served workspace ``workspace_id`` names; ``404`` for one the host does not declare."""
-        for workspace in self.workspaces():
-            if workspace.workspace_id == workspace_id:
-                return workspace
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"no workspace {workspace_id} on this host")
 
     def subscriptions(self) -> tuple[SubscriptionDeclaration, ...]:
         """The subscriptions the host declares."""
@@ -296,24 +303,15 @@ class RunnerWiring:
         stores = self.maybe_read_stores()
         return stores if stores is not None else self._refuse(RUNNER_STORE)
 
-    def hub_tokens(self) -> HubTokens:
-        tokens: HubTokens | None = self._seam("hub_tokens")
-        return tokens if tokens is not None else self._refuse("sealed hub tokens")
-
     def host_read_stores(self) -> HostReadStores:
         stores = self.maybe_host_read_stores()
         return stores if stores is not None else self._refuse(RUNNER_STORE)
 
-    def worker_lease(self, lease_id: str) -> Lease:
-        """The lease a worker verb may act against: the active lease, or — when the ordinary
-        active lease is gone — the one an open takeover names. An open takeover
-        is a second, independent source of worker-verb authorization, not a re-mint: the
-        resolved record's id, node and epoch are unchanged from whatever they already were."""
-        return self.worker_lease_standing(lease_id).lease
-
     def worker_lease_standing(self, lease_id: str) -> WorkerLease:
-        """:meth:`worker_lease`, with whether it resolved to the active lease or to the
-        closed reference lease an open takeover names."""
+        """The lease a worker verb may act against, and whether it resolved to the active lease or — when the ordinary
+        active lease is gone — to the closed reference lease an open takeover names. An open takeover is a second,
+        independent source of worker-verb authorization, not a re-mint: the resolved record's id, node and epoch are
+        unchanged from whatever they already were."""
         stores = self.read_stores()
         active = stores.lease_record.active_lease(lease_id)
         if active is not None:
@@ -337,10 +335,6 @@ class RunnerWiring:
     def status(self) -> RunnerStatusService:
         service: RunnerStatusService | None = self._seam("runner_status")
         return service if service is not None else self._refuse("runner status service")
-
-    def maybe_status(self) -> RunnerStatusService | None:
-        """The runner status service; ``None`` on a store-free runner — never refused, so a host read lists it still."""
-        return self._seam("runner_status")
 
     def trace_status(self) -> LeaseTraceStatusReader:
         reader: LeaseTraceStatusReader | None = self._seam("trace_status")
@@ -418,24 +412,6 @@ class RunnerWiring:
         service: LeaseSessionService | None = self._seam("lease_sessions")
         return service if service is not None else self._refuse("lease session service")
 
-    def workspace_registry(self) -> IWorkspaces:
-        registry = self.maybe_workspace_registry()
-        return registry if registry is not None else self._refuse("workspace registry")
-
-    def maybe_workspace_registry(self) -> IWorkspaces | None:
-        """The host's workspace registry; ``None`` on an app built without one."""
-        return getattr(self.state, "workspace_registry", None)
-
-    def host_records(self, kind: RecordKind) -> HostRecordService:
-        """What writes the host's ``kind`` records; refused ``503`` on an app built without the host's store."""
-        services: HostRecordServices | None = getattr(self.state, "host_records", None)
-        return services[kind] if services is not None else self._refuse("host records")
-
-    def events(self) -> IRunnerEventPublisher | None:
-        """The publish seam, typed against :mod:`~blizzard.runner.events.publisher`'s Protocol.
-        ``None`` when none is wired — never refused."""
-        return self._seam("events")
-
     def maybe_event_broker(self) -> EventBroker | None:
         """The SSE broker the stream route reads; ``None`` when no stream is wired — never refused."""
         return self._seam("event_broker")
@@ -443,20 +419,6 @@ class RunnerWiring:
     def maybe_shutdown(self) -> asyncio.Event | None:
         """The event ``_lifespan`` sets on shutdown; ``None`` where the app was built without one."""
         return self._seam("shutdown")
-
-    def maybe_identity_verdict(self) -> ICurrentIdentityVerdict | None:
-        """The runner's identity verdict; ``None`` on a runner built without one."""
-        return self._seam("identity_verdict")
-
-    def host_registration(self) -> ICurrentHostRegistration:
-        """Where the host stands with its hub."""
-        registration: ICurrentHostRegistration | None = self._seam("host_registration")
-        return registration if registration is not None else HostRegistrationHolder.for_host(registered=False)
-
-    def host_identity(self) -> ICurrentHostIdentity:
-        """The identity the host's first answered report recorded."""
-        identity: ICurrentHostIdentity | None = self._seam("host_identity")
-        return identity if identity is not None else HostIdentityHolder()
 
     def maybe_identity_check(self) -> IIdentityOnContact | None:
         return self._seam("identity_check")
@@ -475,14 +437,6 @@ class RunnerWiring:
 
     def maybe_host_read_stores(self) -> HostReadStores | None:
         return self._seam("host_read_stores")
-
-    def maybe_hosted_runners(self) -> HostedRunnerService | None:
-        """What adds and retires the host's runners — ``None`` on a host holding no host token."""
-        return getattr(self.state, "hosted_runners", None)
-
-    def maybe_start_failures(self) -> RunnerStartFailures | None:
-        """Each runner whose latest start failed — ``None`` on a host whose tick starts no runner."""
-        return getattr(self.state, "start_failures", None)
 
     def host_resolver(self) -> Resolver:
         """The host's process scope a host-root route resolves its services through — the host root's, else the

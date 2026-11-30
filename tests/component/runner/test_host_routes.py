@@ -24,6 +24,7 @@ from blizzard.runner.app import runner_seams
 from blizzard.runner.config import ProjectBinding, RunnerConfig
 from blizzard.runner.harness.registry import HarnessRegistry
 from blizzard.runner.host_config import HaltedRunner
+from blizzard.runner.hosting.model import SEED, HostingFact
 from blizzard.runner.hub.client import BindingDeclaration
 from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder
 from blizzard.runner.hub.host_registration import HostRegistrationHolder, HostRegistrationStatus
@@ -229,6 +230,53 @@ def test_host_runners_lists_each_runner_served_or_halted(tmp_path: Path) -> None
     assert (items[0]["agents_in_use"], items[0]["max_agents"]) == (0, 2)
     assert items[1]["pause"]["local"] is True
     assert (items[2]["pause"], items[2]["halted_reasons"]) == (None, ["has no id"])
+
+
+def test_a_host_list_over_two_runners_one_draining_answers_with_the_other(tmp_path: Path) -> None:
+    app, a_stores, b_stores = _two_runner_app(tmp_path)
+    a_stores.environments.record_binding(
+        chunk_id="ch_a", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws-1"
+    )
+    b_stores.environments.record_binding(
+        chunk_id="ch_b", environment_id="e3", workdir="/ws/e3", bound_at=_NOW, workspace_id="ws-1"
+    )
+    draining, _serving = app.state.host_free_runners
+    draining.close()
+    client = TestClient(app)
+
+    runners = client.get("/api/host/runners")
+    environments = client.get("/api/host/environments")
+    subscriptions = client.get("/api/host/subscriptions")
+
+    assert [item["runner_id"] for item in runners.json()["items"]] == ["rn_b"]
+    (workspace,) = environments.json()["workspaces"]
+    assert [item["runner_id"] for item in workspace["items"] if item["held"]] == ["rn_b"]
+    assert subscriptions.status_code == 200
+
+
+def test_a_host_without_a_reconcile_lists_no_runner_its_store_hosts_as_starting(tmp_path: Path) -> None:
+    app, _a, _b = _two_runner_app(tmp_path)
+    host_store = make_store(f"sqlite:///{tmp_path / 'host.db'}", None)
+    make_host_stores(host_store).hosted_runners.host(["rn_a", "rn_c"], HostingFact(actor=SEED, door=SEED, at=_NOW))
+
+    items = TestClient(app).get("/api/host/runners").json()["items"]
+
+    assert [(item["runner_id"], item["state"]) for item in items] == [("rn_a", "serving"), ("rn_b", "serving")]
+
+
+def test_an_app_built_without_the_hosts_store_refuses_its_store_reads_and_degrades_the_rest(tmp_path: Path) -> None:
+    config = RunnerConfig(root=tmp_path, db_url="sqlite://", runner_id="rn_a", workspaces=one_workspace(id="ws-1"))
+    client = TestClient(create_runner_app(config))
+    refused = "runner store not wired — start via `blizzard runner host`"
+
+    registration = client.get("/api/host/registration")
+    assert (registration.status_code, registration.json()["buffered_facts"]) == (200, 0)
+    workspaces = client.get("/api/host/workspaces")
+    assert [item["workspace_id"] for item in workspaces.json()["items"]] == ["ws-1"]
+    for path in ("/api/host/environments", "/api/host/subscriptions", "/api/host/workspaces/ws-1"):
+        response = client.get(path)
+        assert (response.status_code, response.json()["detail"]) == (503, refused), path
+    assert [item["runner_id"] for item in client.get("/api/host/runners").json()["items"]] == ["rn_a"]
 
 
 def test_a_served_runner_its_hub_halts_is_listed_halted_naming_why_and_still_served(tmp_path: Path) -> None:

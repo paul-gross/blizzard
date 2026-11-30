@@ -1,18 +1,20 @@
 """The runner app's roles over shared types: each a key of its own, so none registers under ``httpx2.Client``,
 ``bytes`` or ``IMonotonicClock``; and what an app built without a host root lends its graph — its live runner registry,
-and what each served runner's seams hold; and the view a host read takes of each served runner."""
+and what each served runner's seams hold; the view a host read takes of each served runner; and the host's served
+workspaces and declared subscriptions, each read at each call."""
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import httpx2
 
 from blizzard.foundation.clock import IMonotonicClock
-from blizzard.foundation.roles import dto
-from blizzard.runner.api.wiring import HostRunnerRegistry, ServedRunner
-from blizzard.runner.config import RunnerConfig
+from blizzard.foundation.roles import collaborator, dto
+from blizzard.runner.api.wiring import HostRunnerRegistry, ServedRunner, ServedWorkspace
+from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.host_config import HaltedRunner
 from blizzard.runner.hub.client import ITokenIdentityReader
@@ -106,6 +108,29 @@ class ServedRunnerViews:
 
     served: tuple[tuple[ServedRunner, ServedRunnerView], ...]
     halted: tuple[HaltedRunner, ...]
+
+
+@collaborator
+@dataclass(frozen=True)
+class HostServedWorkspaces:
+    """The workspaces the host serves, read at each call, so one the host tick creates or retires is served from the
+    next tick."""
+
+    read: Callable[[], tuple[ServedWorkspace, ...]]
+
+    def current(self) -> tuple[ServedWorkspace, ...]:
+        return self.read()
+
+
+@collaborator
+@dataclass(frozen=True)
+class HostDeclaredSubscriptions:
+    """The subscriptions the host declares, read at each call."""
+
+    read: Callable[[], Sequence[SubscriptionDeclaration]]
+
+    def current(self) -> tuple[SubscriptionDeclaration, ...]:
+        return tuple(self.read())
 
 
 @dataclass(frozen=True)

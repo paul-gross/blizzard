@@ -669,7 +669,7 @@ def test_hosted_graph_shares_process_scoped_dependencies_with_loop_and_recovery(
     try:
         (child,) = opened.children
         ctx = child.resolver.get(LoopContextFactory).build(config, FakeHub(), harness_set=graph.harness_sets.current)
-        assert hosted.app.state.workspace_registry is ctx.workspaces is workspaces_of(graph)
+        assert ctx.workspaces is workspaces_of(graph)
         assert runner_seams(hosted.app).harnesses is ctx.harnesses is graph.harnesses
         assert ctx.harness_health is graph.health is hosted.harness_health
         assert hosted.app.state.event_broker is graph.host.events

@@ -17,6 +17,8 @@ from blizzard.runner.api.app_roles import (
     AppHubClient,
     BorrowedRunner,
     BorrowedRunners,
+    HostDeclaredSubscriptions,
+    HostServedWorkspaces,
     HubRetryClock,
     ServedRunnerConfig,
 )
@@ -32,13 +34,20 @@ from blizzard.runner.composition import (
     app_session_secret,
     app_trusted_proxies,
     borrowed_environments,
+    borrowed_external_usage,
     borrowed_host_identity,
     borrowed_host_invariants,
+    borrowed_host_registration,
     borrowed_hub_proxy_client,
     borrowed_hub_token,
     borrowed_identity_check,
     borrowed_identity_verdict,
+    borrowed_maybe_external_usage,
+    borrowed_maybe_hosted_runners,
+    borrowed_maybe_lane,
     borrowed_maybe_runner_config,
+    borrowed_maybe_subscription_records,
+    borrowed_maybe_workspace_records,
     borrowed_runner_binding,
     borrowed_runner_config,
     borrowed_runner_registry,
@@ -47,10 +56,20 @@ from blizzard.runner.composition import (
     borrowed_runner_status,
     borrowed_runner_usage,
     borrowed_sign_in,
+    borrowed_subscription_records,
     borrowed_token_identity,
+    borrowed_workspace_records,
     build_host_settings_application,
     federation_settings,
+    host_declared_subscriptions,
+    host_maybe_external_usage,
+    host_maybe_hosted_runners,
+    host_maybe_hub_tokens,
+    host_maybe_lane,
     host_maybe_readiness,
+    host_maybe_subscription_records,
+    host_maybe_workspace_records,
+    host_served_workspaces,
     host_sign_in,
     hub_proxies,
     open_app_hub_client,
@@ -131,7 +150,7 @@ from blizzard.runner.settings.authoring import HostSettingsApplication
 from blizzard.runner.status.invariants import HostInvariantCheck
 from blizzard.runner.store import host_resources
 from blizzard.runner.store.runner_bound import RunnerStoreBinding
-from blizzard.runner.stores import HostStores
+from blizzard.runner.stores import HostReadStores, HostStores
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
 from blizzard.runner.tracing.receiving import TelemetryReceiver
 
@@ -232,7 +251,8 @@ def register_app_edges(registry: Registry) -> None:
 
 def register_host_app(registry: Registry) -> None:
     """The served app's host services over the host's own keys: its hub client, retry clock, live runner registry
-    (also its served runners), sign-in client and readiness, and the app edges over them; and each runner child's own
+    (also its served runners), sign-in client, readiness, served workspaces, declared subscriptions, sealed hub tokens
+    and the host store reads its host routes degrade without, and the app edges over them; and each runner child's own
     config, hub proxy client, proxy identity check, token-identity reader, hub token, identity verdict, status service
     and environments' reads, with its runner app edges over them."""
     registry.resource(open_app_hub_client, lifetime=Lifetime.PROCESS)
@@ -241,6 +261,14 @@ def register_host_app(registry: Registry) -> None:
     registry.factory(served_runners, lifetime=Lifetime.PROCESS)
     registry.factory(host_sign_in, lifetime=Lifetime.PROCESS)
     registry.factory(host_maybe_readiness, lifetime=Lifetime.PROCESS)
+    registry.factory(host_served_workspaces, lifetime=Lifetime.PROCESS)
+    registry.factory(host_declared_subscriptions, lifetime=Lifetime.PROCESS)
+    registry.factory(host_maybe_hub_tokens, lifetime=Lifetime.PROCESS)
+    registry.factory(host_maybe_lane, lifetime=Lifetime.PROCESS)
+    registry.factory(host_maybe_workspace_records, lifetime=Lifetime.PROCESS)
+    registry.factory(host_maybe_subscription_records, lifetime=Lifetime.PROCESS)
+    registry.factory(host_maybe_external_usage, lifetime=Lifetime.PROCESS)
+    registry.factory(host_maybe_hosted_runners, lifetime=Lifetime.PROCESS)
     register_app_edges(registry)
     config = registry.factory(runner_own_config, lifetime=Lifetime.RUNNER)
     registry.optional(port(ServedRunnerConfig), config, lifetime=Lifetime.RUNNER)
@@ -270,9 +298,10 @@ def register_host_settings_application(registry: Registry, *, settings_in_force:
 
 def register_borrowed_app(registry: Registry) -> None:
     """The app edges over what an app built without a host root is handed: its config, clock, runner registry, hub
-    client, retry clock, sign-in inputs, readiness and invariant check, the check absent when it is handed none; and
-    the runner lifetime it opens a child at for each runner it serves, lent what that runner's seams hold, with what a
-    runner route takes over them; the host settings apply is ``None``."""
+    client, retry clock, sign-in inputs, readiness, invariant check, served workspaces, declared subscriptions, sealed
+    hub tokens and host stores' reads, the check and each store read absent when it is handed none; and the runner
+    lifetime it opens a child at for each runner it serves, lent what that runner's seams hold, with what a runner
+    route takes over them; the host settings apply is ``None``."""
     registry.context(port(RunnerConfig), lifetime=Lifetime.PROCESS)
     registry.context(port(IClock), lifetime=Lifetime.PROCESS)
     registry.context(port(BorrowedRunners), lifetime=Lifetime.PROCESS)
@@ -296,6 +325,19 @@ def register_borrowed_app(registry: Registry) -> None:
         port(cast("type[HostInvariantCheck | None]", HostInvariantCheck | None)), lifetime=Lifetime.PROCESS
     )
     registry.factory(borrowed_host_invariants, lifetime=Lifetime.PROCESS)
+    registry.factory(borrowed_host_registration, lifetime=Lifetime.PROCESS)
+    registry.context(port(HostServedWorkspaces), lifetime=Lifetime.PROCESS)
+    registry.context(port(HostDeclaredSubscriptions), lifetime=Lifetime.PROCESS)
+    registry.context(port(cast("type[HubTokens | None]", HubTokens | None)), lifetime=Lifetime.PROCESS)
+    registry.context(port(cast("type[HostReadStores | None]", HostReadStores | None)), lifetime=Lifetime.PROCESS)
+    registry.factory(borrowed_workspace_records, lifetime=Lifetime.PROCESS)
+    registry.factory(borrowed_subscription_records, lifetime=Lifetime.PROCESS)
+    registry.factory(borrowed_external_usage, lifetime=Lifetime.PROCESS)
+    registry.factory(borrowed_maybe_lane, lifetime=Lifetime.PROCESS)
+    registry.factory(borrowed_maybe_workspace_records, lifetime=Lifetime.PROCESS)
+    registry.factory(borrowed_maybe_subscription_records, lifetime=Lifetime.PROCESS)
+    registry.factory(borrowed_maybe_external_usage, lifetime=Lifetime.PROCESS)
+    registry.factory(borrowed_maybe_hosted_runners, lifetime=Lifetime.PROCESS)
     register_app_edges(registry)
     registry.context(port(BorrowedRunner), lifetime=Lifetime.RUNNER)
     registry.factory(borrowed_runner_usage, lifetime=Lifetime.RUNNER)

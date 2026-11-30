@@ -364,7 +364,6 @@ def test_hosted_winter_reacquire_updates_worker_declarations_on_the_shared_provi
     hosted = build_hosted_app(config, opened)
     try:
         loop = loop_context_of(graph, config, FakeHub())
-        assert hosted.app.state.workspace_registry is loop.workspaces
         assert loop.workspaces.provider(TEST_WORKSPACE_ID) is provider
         provider.acquire("ch_1", 1, held_ids=[])
         _seed_lease(store)

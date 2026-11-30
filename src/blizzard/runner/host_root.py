@@ -25,7 +25,13 @@ from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.runner import host_legacy
 from blizzard.runner import wiring as runner_wiring
-from blizzard.runner.api.app_roles import AppHubClient, BorrowedRunners, HubRetryClock
+from blizzard.runner.api.app_roles import (
+    AppHubClient,
+    BorrowedRunners,
+    HostDeclaredSubscriptions,
+    HostServedWorkspaces,
+    HubRetryClock,
+)
 from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.auth import wiring as auth
 from blizzard.runner.auth.jti_cache import IJtiCache
@@ -69,7 +75,7 @@ from blizzard.runner.settings import wiring as settings
 from blizzard.runner.status import wiring as status
 from blizzard.runner.store import host_resources
 from blizzard.runner.store.wiring import HostStoreRefs, RunnerStoreRefs, register_host_stores, register_runner_stores
-from blizzard.runner.stores import HostStores
+from blizzard.runner.stores import HostReadStores, HostStores
 from blizzard.runner.subscriptions import wiring as subscriptions
 from blizzard.runner.throttle import wiring as throttle
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
@@ -687,6 +693,10 @@ def open_host_free(
     identity: ICurrentRunnerIdentity | None,
     host_registration: ICurrentHostRegistration | None,
     host_identity: ICurrentHostIdentity | None,
+    served_workspaces: HostServedWorkspaces,
+    declared_subscriptions: HostDeclaredSubscriptions,
+    hub_tokens: HubTokens | None,
+    host_stores: HostReadStores | None,
 ) -> OwnedChild:
     """The graph an app built without a host root serves from: its app services over the values it is handed, and
     each host service it is not handed declared absent."""
@@ -713,6 +723,10 @@ def open_host_free(
                 port(cast("type[ICurrentHostRegistration | None]", ICurrentHostRegistration | None)), host_registration
             ),
             supply(port(cast("type[ICurrentHostIdentity | None]", ICurrentHostIdentity | None)), host_identity),
+            supply(port(HostServedWorkspaces), served_workspaces),
+            supply(port(HostDeclaredSubscriptions), declared_subscriptions),
+            supply(port(cast("type[HubTokens | None]", HubTokens | None)), hub_tokens),
+            supply(port(cast("type[HostReadStores | None]", HostReadStores | None)), host_stores),
         )
     )
     return build_container(registry, HOST_LIFETIMES, owner=HOST_OWNER, values=values)

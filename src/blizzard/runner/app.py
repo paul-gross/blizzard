@@ -43,6 +43,8 @@ from blizzard.runner.api.app_roles import (
     AppHubClient,
     ArchivedTranscriptClient,
     BorrowedRunner,
+    HostDeclaredSubscriptions,
+    HostServedWorkspaces,
     HubProxyClient,
     HubRetryClock,
     SessionSecret,
@@ -136,9 +138,10 @@ from blizzard.runner.composition import (
     floor_clear_service,
     hermetic_hub_proxy_client,
     selftest_service,
+    served_workspaces_of,
 )
 from blizzard.runner.config import HostWorkspace, RunnerConfig, SubscriptionDeclaration
-from blizzard.runner.environments.workspaces import HostWorkspaces, IWorkspaceEntries, IWorkspaces
+from blizzard.runner.environments.workspaces import HostWorkspaces, IWorkspaces
 from blizzard.runner.events.broker import EventBroker, RunnerEventPublisher
 from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness.health import HarnessHealthResult
@@ -151,8 +154,8 @@ from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken
-from blizzard.runner.hub.host_identity import HostIdentityHolder, ICurrentHostIdentity
-from blizzard.runner.hub.host_registration import HostRegistrationHolder, ICurrentHostRegistration
+from blizzard.runner.hub.host_identity import ICurrentHostIdentity
+from blizzard.runner.hub.host_registration import ICurrentHostRegistration
 from blizzard.runner.hub.identity import (
     ICurrentIdentityVerdict,
     ICurrentRunnerIdentity,
@@ -509,7 +512,7 @@ def create_app(
     served_workspaces: Callable[[], tuple[ServedWorkspace, ...]]
     if workspace_registry is not None and workspaces is None:
         # Read at each request, so a workspace the host tick creates or retires is served from the next tick.
-        served_workspaces = functools.partial(_served_workspaces, workspace_registry)
+        served_workspaces = functools.partial(served_workspaces_of, workspace_registry)
     else:
         fixed = (
             tuple(workspaces)
@@ -531,21 +534,15 @@ def create_app(
     app.state.config = config
     app.state.host_stepper = host_stepper
     app.state.flags = flags
-    app.state.workspaces = served_workspaces
-    app.state.subscriptions = (
+    declared_subscriptions = (
         subscriptions
         if callable(subscriptions)
         else functools.partial(tuple, subscriptions if subscriptions is not None else config.subscriptions)
     )
-    # The host's workspace registry; `None` on the store-free app.
-    app.state.workspace_registry = workspace_registry
+    app.state.subscriptions = declared_subscriptions
     # The host-scoped stores, narrowed for controllers the way each runner's are.
-    app.state.host_read_stores = HostReadStores.of(host_stores) if host_stores is not None else None
-    # Each runner's sealed hub token, which the host's token route replaces; `None` on an app built without a host.
-    app.state.hub_tokens = hub_tokens
-    # Where the host stands with its hub, as its registration step last found it.
-    app.state.host_registration = host_registration or HostRegistrationHolder.for_host(registered=False)
-    app.state.host_identity = host_identity or HostIdentityHolder()
+    host_read_stores = HostReadStores.of(host_stores) if host_stores is not None else None
+    app.state.host_read_stores = host_read_stores
     # The SSE broker; `None` when no stream is wired.
     app.state.event_broker = events
     # Set on shutdown by `_lifespan`; the stream route's live wait races it.
@@ -582,6 +579,12 @@ def create_app(
             identity=identity,
             host_registration=host_registration,
             host_identity=host_identity,
+            served_workspaces=HostServedWorkspaces(served_workspaces),
+            declared_subscriptions=HostDeclaredSubscriptions(declared_subscriptions),
+            # Each runner's sealed hub token, which the host's token route replaces; `None` on an app built without a
+            # host.
+            hub_tokens=hub_tokens,
+            host_stores=host_read_stores,
         )
         if host_resolver is None
         else None
@@ -1094,18 +1097,6 @@ def _wire_runner(config: RunnerConfig, host: HostProcess, graph: RunnerProcess, 
     )
     served = replace(served, child=child, built=resolver.get(BuiltRunner))
     return _WiredRunner(served, stepper, graph.health, (archived_transcript_client, hub_proxy_client))
-
-
-def _served_workspaces(registry: IWorkspaceEntries) -> tuple[ServedWorkspace, ...]:
-    """The host's active workspaces as its registry holds them now, each over its provider's pool."""
-    return tuple(
-        ServedWorkspace(
-            workspace_id=entry.workspace_id,
-            env_pool=entry.provider.pool(),
-            max_environments=entry.max_environments,
-        )
-        for entry in registry.entries()
-    )
 
 
 def _served_workspace(workspace: HostWorkspace, registry: IWorkspaces | None) -> ServedWorkspace:
