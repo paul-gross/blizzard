@@ -25,13 +25,22 @@ from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES
 from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, supply
 from blizzard.foundation.store.readiness import ReadinessService
+from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner import composition
 from blizzard.runner import wiring as runner_wiring
 from blizzard.runner.app import create_app_for_export
-from blizzard.runner.composition import HostProcess, HostRunnerReconcile, RunnerCompose
+from blizzard.runner.composition import (
+    HostProcess,
+    HostRunnerReconcile,
+    RunnerCompose,
+    RunnerHarnessAssembly,
+    RunnerHarnessKey,
+    SpawnerExecutor,
+)
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.workspaces import HostWorkspaces, WorkspaceRegistry
 from blizzard.runner.events.broker import EventBroker
+from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_records_live import HostRecordsReconcile, HostReportSource
 from blizzard.runner.host_root import HostRoot, open_host_free, register_host, register_host_infrastructure
@@ -46,6 +55,8 @@ from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
+from blizzard.runner.process.child_processes import IChildProcesses
+from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.settings.authoring import HostSettingsAuthoring
 from blizzard.runner.store.internal.pause_store import PauseStore
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
@@ -53,7 +64,10 @@ from blizzard.runner.throttle import wiring as throttle
 from blizzard.runner.throttle.floor_clear import IRecordSubscriptionFloorClear, SubscriptionFloorClearService
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
 from blizzard.runner.tracing.host_options import HostTracingOptions
+from blizzard.runner.tracing.internal.runner_export import RunnerTraceExportFactory
+from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
 from blizzard.runner.tracing.runner_export import RunnerTraceExport, RunnerTraceOptions
+from blizzard.runner.tracing.sweep import LeaseTraceSweep
 from blizzard.runner.usage.credential_renewal import CredentialRenewalPass, RenewableSubscription
 from blizzard.runner.usage.external_usage_sample import (
     ExternalUsageSamplePass,
@@ -96,8 +110,35 @@ _VALUES = ScopeValues(
         supply(port(IPlatformTracing), object()),
         supply(port(RetirementNotices), object()),
         supply(port(IWriteHostedRunnerRepository), object()),
+        supply(port(IChildProcesses), object()),
+        supply(port(LinuxProcessProbe), object()),
+        supply(port(IMonotonicClock), object()),
+        supply(port(HostWorkspaces), object()),
+        supply(port(cast("type[HostSettingsInForce | None]", HostSettingsInForce | None)), None),
+        supply(port(RunnerTraceExportFactory), object()),
     )
 )
+
+#: The collaborators each runner child owns at runner lifetime, by the kind of their registration.
+_RUNNER_LIFETIME: dict[object, Kind] = {
+    RunnerTraceOptions: Kind.CONTEXT,
+    RunnerTraceExport: Kind.RESOURCE,
+    SpawnerExecutor: Kind.RESOURCE,
+    TracingSettings: Kind.FACTORY,
+    ReplayTracingConfig: Kind.FACTORY,
+    RunnerHarnessAssembly: Kind.FACTORY,
+    HarnessSets: Kind.RESOURCE,
+    RunnerHarnessKey: Kind.FACTORY,
+    LeaseTraceSweep | None: Kind.FACTORY,
+    LeaseTraceReplay: Kind.FACTORY,
+}
+
+
+def _runner_lifetime_inventory(registry: LegacyRegistry) -> dict[object, list[tuple[Kind, Lifetime | None]]]:
+    return {
+        key: [(entry.kind, entry.lifetime) for entry in registry.entries if entry.key == key]
+        for key in _RUNNER_LIFETIME
+    }
 
 
 def _host() -> LegacyRegistry:
@@ -146,6 +187,12 @@ def test_the_host_graph_builds_and_keeps_every_registration_rule() -> None:
 
 def test_the_host_graph_inventories_the_legacy_leaves_over_its_borrowed_host() -> None:
     assert legacy_registrations(_host()) == ["RunnerProcess is a legacy leaf"]
+
+
+def test_the_host_graph_inventories_each_runner_childs_collaborators() -> None:
+    assert _runner_lifetime_inventory(_host()) == {
+        key: [(kind, Lifetime.RUNNER)] for key, kind in _RUNNER_LIFETIME.items()
+    }
 
 
 @pytest.mark.parametrize("store_hosts", [False, True])
@@ -212,12 +259,9 @@ def test_production_host_graph_inventory_and_validation(
         "HostRunnerSet is a legacy leaf",
         "RunnerProcess is a legacy leaf",
     ]
-    assert [(entry.kind, entry.lifetime) for entry in registry.entries if entry.key is RunnerTraceOptions] == [
-        (Kind.CONTEXT, Lifetime.RUNNER)
-    ]
-    assert [(entry.kind, entry.lifetime) for entry in registry.entries if entry.key is RunnerTraceExport] == [
-        (Kind.RESOURCE, Lifetime.RUNNER)
-    ]
+    assert _runner_lifetime_inventory(registry) == {
+        key: [(kind, Lifetime.RUNNER)] for key, kind in _RUNNER_LIFETIME.items()
+    }
 
 
 def test_the_host_graph_gate_fails_a_planted_unresolvable_dependency() -> None:

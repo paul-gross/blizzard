@@ -26,6 +26,7 @@ from blizzard.runner.tracing.internal.host_infrastructure import (
     telemetry_receiver,
 )
 from blizzard.runner.tracing.internal.runner_export import RunnerTraceExportFactory, runner_trace_export
+from blizzard.runner.tracing.internal.runner_tracing import lease_trace_replay, lease_trace_sweep
 from blizzard.runner.tracing.repository import IReadLeaseTraces, IWriteLeaseTraces
 from blizzard.runner.tracing.runner_export import RunnerTraceOptions
 
@@ -33,8 +34,7 @@ from blizzard.runner.tracing.runner_export import RunnerTraceOptions
 def register_host_infrastructure(registry: Registry) -> None:
     registry.service(BoundedTraceExporters, lifetime=Lifetime.PROCESS)
     registry.service(RunnerTraceExportFactory, lifetime=Lifetime.PROCESS)
-    registry.context(port(RunnerTraceOptions), lifetime=Lifetime.RUNNER)
-    registry.resource(runner_trace_export, lifetime=Lifetime.RUNNER)
+    register_runner_export(registry)
     registry.resource(platform_tracing, lifetime=Lifetime.PROCESS)
     registry.resource(received_export, lifetime=Lifetime.PROCESS)
     registry.factory(span_limiter, lifetime=Lifetime.PROCESS)
@@ -44,6 +44,24 @@ def register_host_infrastructure(registry: Registry) -> None:
     registry.factory(log_bounds, lifetime=Lifetime.PROCESS)
     registry.factory(receiver_tracing, lifetime=Lifetime.PROCESS)
     registry.factory(telemetry_receiver, lifetime=Lifetime.PROCESS)
+
+
+def register_runner_export(registry: Registry) -> None:
+    """Each runner child's trace export, built from its tracing options by the host's export factory."""
+    registry.context(port(RunnerTraceOptions), lifetime=Lifetime.RUNNER)
+    registry.resource(runner_trace_export, lifetime=Lifetime.RUNNER)
+
+
+def register_borrowed_runner_export(registry: Registry) -> None:
+    """Each runner child's trace export, built by the export factory a borrowed host lends."""
+    registry.context(port(RunnerTraceExportFactory), lifetime=Lifetime.PROCESS)
+    register_runner_export(registry)
+
+
+def register_runner_tracing(registry: Registry) -> None:
+    """Each runner child's lease-trace sweep, absent while tracing is off, and replay over its trace export."""
+    registry.factory(lease_trace_sweep, lifetime=Lifetime.RUNNER)
+    registry.factory(lease_trace_replay, lifetime=Lifetime.RUNNER)
 
 
 def register_runner_store_ports(

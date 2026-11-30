@@ -86,7 +86,6 @@ def test_tick_closes_the_host_root_it_opened(
     (child,) = opened.children
     with pytest.raises(ScopeClosed):
         child.resolver.get(RunnerProcess)
-    assert opened.runners[0].identity_client.is_closed
 
 
 def test_tick_layers_the_stored_host_record_over_its_runners_settings_through_the_registered_reader(

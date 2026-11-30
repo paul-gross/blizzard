@@ -9,7 +9,6 @@ import pytest
 from sqlalchemy import Engine
 
 from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.runner.composition import RunnerChildStores, compose_runner
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.hub.identity import IReadRunnerIdentityRepository, IRunnerIdentityStore, RunnerIdentity
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
@@ -17,8 +16,6 @@ from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.store.scoped import RunnerAlreadyBound
 from blizzard.runner.stores import RunnerStores
 from blizzard.runner.usage.repository import IWriteExternalUsageAttemptRepository
-from tests.support.composed_host import hub_collaborators_outside_child
-from tests.support.host_files import host_config_of
 from tests.support.runner_fakes import REGISTERED_AT
 from tests.support.served_host_root import served_host_root
 
@@ -76,12 +73,10 @@ def test_a_usage_attempts_report_lands_in_the_recording_runners_outbox(
     assert second.resolver.get(IReadOutboundRepository).pending_outbound() == []
 
 
-def test_a_runner_composed_over_another_runners_stores_is_refused(tmp_path: Path) -> None:
-    with served_host_root(tmp_path) as (host, root, config):
-        runner, _ = root.runners.open_composed(BuiltRunner(_RUNNERS[0], replace(config, runner_id=_RUNNERS[0])))
-        taken = RunnerChildStores(runner.stores, runner.connections, runner.external_usage_attempts)
+def test_a_childs_connections_refuse_binding_to_another_runner(
+    _children: tuple[Engine, OwnedChild, OwnedChild],
+) -> None:
+    _, first, _ = _children
 
-        with pytest.raises(RunnerAlreadyBound):
-            built = BuiltRunner(_RUNNERS[1], config)
-            hub = hub_collaborators_outside_child(host, built, taken)
-            compose_runner(host_config_of(config), host, built, stores=taken, hub=hub)
+    with pytest.raises(RunnerAlreadyBound):
+        first.resolver.get(RunnerBoundConnections).bind(_RUNNERS[1])

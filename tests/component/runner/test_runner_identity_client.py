@@ -5,20 +5,24 @@ from __future__ import annotations
 import dataclasses
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import httpx2
 import pytest
 
 import blizzard.runner.composition as composition
+from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.secrets.value import SecretValue
 from blizzard.runner.composition import HostProcess, RunnerStartFailed
 from blizzard.runner.config import RunnerConfig
+from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hosting.retirement import HubNoticedRetirement
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.hub.internal import runner_infrastructure
-from tests.support.composed_host import build_host_process, serving_root, start_on
+from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
+from tests.support.composed_host import build_host_process, runner_child, serving_root, start_on
 from tests.support.host_files import host_config_of
 from tests.support.hub_tokens import host_hub_tokens
 from tests.support.runner_fakes import migrated_store_at
@@ -43,6 +47,11 @@ def _host(config: RunnerConfig) -> HostProcess:
 
 def _second(config: RunnerConfig, **changes: object) -> BuiltRunner:
     return BuiltRunner("rn_b", dataclasses.replace(config, runner_id="rn_b", **changes))
+
+
+def _client(child: OwnedChild | None) -> httpx2.Client:
+    assert child is not None
+    return child.resolver.get(RunnerIdentityTransport).client
 
 
 def _retired_answer(request: httpx2.Request, seen: list[str]) -> httpx2.Response:
@@ -101,7 +110,8 @@ def test_one_instrumented_client_serves_every_identity_call_and_presents_the_rep
         built.clear()
         runner = start_on(root, _second(config, hub_token=""))
         assert host.runners[-1] is runner
-        assert built == [runner.identity_client] == instrumented
+        client = _client(root.runners.child_of(runner))
+        assert built == [client] == instrumented
         record = RunnerIdentity(runner_id="rn_b", runner_name="b", registered_at=datetime(2026, 1, 1, tzinfo=UTC))
         runner.stores.identity.record_runner_identity(record)
         assert runner.retirement.record_if_retired() is True
@@ -110,7 +120,7 @@ def test_one_instrumented_client_serves_every_identity_call_and_presents_the_rep
         runner.hub_token.refresh()
         assert runner.retirement.record_if_retired() is False
         assert seen == ["Bearer old", "Bearer new"]
-        assert built == [runner.identity_client]
+        assert built == [client]
     finally:
         root.close()
         host.close()
@@ -120,9 +130,10 @@ def test_a_hosts_close_and_a_runners_close_each_close_its_identity_client(tmp_pa
     config = _config(tmp_path)
     host = _host(config)
     root = serving_root(held_host_config(host), host)
-    start_on(root, _second(config))
-    clients = [runner.identity_client for runner in host.runners]
-    assert len(clients) == 2 and all(not client.is_closed for client in clients)
+    [original] = host.runners
+    added = start_on(root, _second(config))
+    clients = [_client(runner_child(host, original)), _client(root.runners.child_of(added))]
+    assert all(not client.is_closed for client in clients)
     root.close()
     assert [client.is_closed for client in clients] == [False, True]
     host.close()
@@ -133,21 +144,13 @@ def test_closing_a_host_with_a_borrowed_root_still_closes_its_original_runner(tm
     config = _config(tmp_path)
     host = _host(config)
     [runner] = host.runners
+    client = _client(runner_child(host, runner))
     root = serving_root(held_host_config(host), host)
     try:
         host.close()
-        assert runner.identity_client.is_closed
+        assert client.is_closed
     finally:
         root.close()
-
-
-def test_closing_a_runner_twice_closes_its_client_once_in_effect(tmp_path: Path) -> None:
-    host = _host(_config(tmp_path))
-    [runner] = host.runners
-    runner.close_runner()
-    assert runner.identity_client.is_closed
-    runner.close_runner()
-    host.close()
 
 
 def test_a_build_that_fails_after_the_client_opens_closes_it_and_leaves_the_hosts_resources_open(
@@ -166,14 +169,32 @@ def test_a_build_that_fails_after_the_client_opens_closes_it_and_leaves_the_host
     def failing(*_args: object, **_kwargs: object) -> object:
         raise RuntimeError("build failed after the client opened")
 
+    shutdowns: list[bool] = []
+    cleared: list[HarnessSets] = []
+    shutdown, clear = composition.SpawnerExecutor.shutdown, HarnessSets.clear
+
+    def recording_shutdown(executor: composition.SpawnerExecutor, wait: bool = True, **kwargs: Any) -> None:
+        shutdowns.append(wait)
+        shutdown(executor, wait, **kwargs)
+
+    def recording_clear(sets: HarnessSets) -> None:
+        cleared.append(sets)
+        clear(sets)
+
     monkeypatch.setattr(composition.httpx2, "Client", recording_client)
     monkeypatch.setattr(runner_infrastructure, "RetiredRunnerWatch", failing)
+    monkeypatch.setattr(composition.SpawnerExecutor, "shutdown", recording_shutdown)
+    monkeypatch.setattr(HarnessSets, "clear", recording_clear)
+    [original] = host.runners
+    held = _client(runner_child(host, original))
     root = serving_root(held_host_config(host), host)
     try:
-        with pytest.raises(RunnerStartFailed, match="build failed"):
+        with pytest.raises(RunnerStartFailed, match="build failed") as failed:
             start_on(root, _second(config))
+        assert failed.value.step == "compose"
         assert opened and all(client.is_closed for client in opened)
-        assert not any(runner.identity_client.is_closed for runner in host.runners)
+        assert shutdowns == [True] and len(cleared) == 1
+        assert not held.is_closed
         with host.engine.connect():
             pass
     finally:

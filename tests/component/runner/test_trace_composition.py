@@ -130,7 +130,7 @@ def test_runner_uses_its_registered_trace_binding(tmp_path: Path, enabled: bool,
         (runner,) = opened.runners
         (child,) = opened.children
         trace = child.resolver.get(RunnerTraceExport)
-        assert runner.trace_export is trace
+        assert runner.trace_sweep is child.resolver.get(LeaseTraceSweep | None)
         assert (trace.exporter is not None) is enabled
         assert (runner.trace_sweep is not None) is enabled
     finally:

@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.operator_window import OperatorWindow, fault_message
-from blizzard.foundation.roles import domain_model
+from blizzard.foundation.roles import collaborator, domain_model
 from blizzard.foundation.trace_export.config import TracingConfig
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.foundation.trace_spans import FinishedSpan
@@ -23,6 +23,18 @@ from blizzard.runner.tracing.cursor import LeaseCursorKey
 from blizzard.runner.tracing.repository import IReadLeaseTraces
 
 _log = get_logger("blizzard.runner.trace_export")
+
+
+@collaborator
+@dataclass(frozen=True)
+class ReplayTracingConfig:
+    """Where a runner's replay reads the tracing settings in force as each replay starts."""
+
+    read: Callable[[], TracingConfig]
+
+    def current(self) -> TracingConfig:
+        """The tracing settings in force now."""
+        return self.read()
 
 
 class ReplayWindowRefused(ValueError):

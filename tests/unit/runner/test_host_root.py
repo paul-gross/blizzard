@@ -113,7 +113,6 @@ def test_closing_the_root_closes_each_child_then_its_wiring_before_the_process_r
     for runner_id in ("rn_1", "rn_2"):
         assert rig.journal.of(runner_id) == [
             f"built:{runner_id}",
-            f"graph:{runner_id}",
             f"child:{runner_id}",
             f"wiring:{runner_id}",
         ]
@@ -141,7 +140,7 @@ def _open_stubborn() -> Iterator[_Stubborn]:
 
 
 def test_a_failing_cleanup_does_not_mask_the_failure_to_open(monkeypatch: pytest.MonkeyPatch) -> None:
-    def refuse(runners: object, parent: OwnedChild, *, eager: object) -> None:
+    def refuse(runners: object, parent: OwnedChild, *, eager: object, child_values: object) -> None:
         parent.resolver.get(_Stubborn)
         raise ValueError("no bind")
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import gc
 import threading
 import weakref
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from types import SimpleNamespace
@@ -44,6 +44,7 @@ from tests.support.host_runner_graph import (
     RunnerService,
     built_runner,
     host_rig,
+    no_harnesses,
 )
 
 
@@ -112,6 +113,7 @@ def _compose_with(
     monkeypatch: pytest.MonkeyPatch, runner_for: Callable[[str], object], then: Callable[[], None] = lambda: None
 ) -> None:
     """Compose each built runner as ``runner_for`` its id, running ``then`` first."""
+    no_harnesses(monkeypatch)
 
     def compose(host_config: HostConfig, host: HostProcess, built: BuiltRunner, **kwargs: object) -> object:
         then()
@@ -144,7 +146,7 @@ def test_a_drain_closes_the_child_then_the_wiring_once() -> None:
     assert drain_runner(tokens, rig.root.runners, _seams(_Start(rig.journal)), "rn_1")
     rig.root.close()
 
-    assert rig.journal.of("rn_1") == ["withdraw:rn_1", "drivers:rn_1", "graph:rn_1", "child:rn_1", "wiring:rn_1"]
+    assert rig.journal.of("rn_1") == ["withdraw:rn_1", "drivers:rn_1", "child:rn_1", "wiring:rn_1"]
 
 
 def test_concurrent_drains_do_not_remove_a_replacement(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -217,7 +219,7 @@ def test_an_abandon_closes_the_child_then_the_wiring_once() -> None:
     rig.root.runners.abandon("rn_1", _seams(_Start(rig.journal)))
     rig.root.close()
 
-    assert rig.journal.of("rn_1") == ["withdraw:rn_1", "drivers:rn_1", "graph:rn_1", "child:rn_1", "wiring:rn_1"]
+    assert rig.journal.of("rn_1") == ["withdraw:rn_1", "drivers:rn_1", "child:rn_1", "wiring:rn_1"]
     assert rig.root.runners.get("rn_1") is None
 
 
@@ -559,7 +561,7 @@ def test_a_start_failing_before_placement_closes_the_graph_then_the_child(monkey
         _start(rig, _RefusingResume(rig.journal))
     rig.root.close()
 
-    assert rig.journal.of("rn_1") == ["graph:rn_1", "child:rn_1"]
+    assert rig.journal.of("rn_1") == ["child:rn_1"]
 
 
 def test_a_start_that_loses_to_close_all_is_refused_at_placement_and_closed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -572,24 +574,25 @@ def test_a_start_that_loses_to_close_all_is_refused_at_placement_and_closed(monk
 
     assert failed.value.step == "serve"
     assert rig.root.runners.live() == ()
-    assert rig.journal.of("rn_1") == ["graph:rn_1", "child:rn_1"]
+    assert rig.journal.of("rn_1") == ["child:rn_1"]
     rig.root.close()
 
 
+class _RefusingClose:
+    """A runner resource whose finalizer fails."""
+
+
+def _open_refusing_close() -> Iterator[_RefusingClose]:
+    yield _RefusingClose()
+    raise OSError("close refused")
+
+
 def test_a_cleanup_failure_does_not_mask_the_start_failure(monkeypatch: pytest.MonkeyPatch) -> None:
-    rig = host_rig()
+    def register(registry: RecordingRegistry) -> None:
+        registry.resource(_open_refusing_close, lifetime=Lifetime.RUNNER)
 
-    def close_runner() -> None:
-        raise OSError("close refused")
-
-    class RefusingRunner:
-        def __init__(self, runner_id: str) -> None:
-            self.runner_id = runner_id
-
-        def close_runner(self) -> None:
-            close_runner()
-
-    _compose_with(monkeypatch, RefusingRunner)
+    rig = host_rig(eager=(RunnerResource, _RefusingClose), extra=register)
+    _compose_fake(rig.journal, monkeypatch)
 
     with pytest.raises(ValueError, match="no resume") as failed:
         _start(rig, _RefusingResume(rig.journal))
@@ -618,43 +621,34 @@ def test_failed_starts_do_not_retain_closed_runners(monkeypatch: pytest.MonkeyPa
     rig.root.close()
 
 
-def test_concurrent_graph_closes_close_once() -> None:
+def test_concurrent_child_closes_close_once() -> None:
     rig = host_rig()
-    runner = FakeRunner("rn_1", rig.journal)
+    child = rig.open("rn_1")
     barrier = threading.Barrier(16)
 
     def close() -> None:
         barrier.wait(timeout=5)
-        rig.root.runners.close_graph(cast("RunnerProcess", runner), None)
+        rig.root.runners.close_graph(None, child)
 
     with ThreadPoolExecutor(16) as pool:
         for future in [pool.submit(close) for _ in range(16)]:
             future.result()
-    rig.root.runners.close_graph(cast("RunnerProcess", runner), None)
-    assert rig.journal.of("rn_1") == ["graph:rn_1"]
+    rig.root.runners.close_graph(None, child)
+    assert rig.journal.of("rn_1") == ["child:rn_1"]
     rig.root.close()
 
 
-@pytest.mark.parametrize("block_child", [False, True])
-def test_shutdown_joins_inflight_graph_and_child_closure(block_child: bool) -> None:
+def test_shutdown_joins_inflight_child_closure() -> None:
     rig = host_rig()
     entered, release = threading.Event(), threading.Event()
 
-    class BlockingRunner(FakeRunner):
-        def close_runner(self) -> None:
-            if not block_child:
-                entered.set()
-                assert release.wait(5)
-            super().close_runner()
-
     class BlockingChild:
         def close(self) -> None:
-            if block_child:
-                entered.set()
-                assert release.wait(5)
+            entered.set()
+            assert release.wait(5)
             rig.journal.note("child:rn_1")
 
-    runner = BlockingRunner("rn_1", rig.journal)
+    runner = FakeRunner("rn_1", rig.journal)
     child = BlockingChild()
     rig.root.runners.place(
         LiveRunner(
@@ -673,7 +667,7 @@ def test_shutdown_joins_inflight_graph_and_child_closure(block_child: bool) -> N
         release.set()
         first.result(timeout=5)
         shutdown.result(timeout=5)
-    assert rig.journal.of("rn_1") == ["graph:rn_1", "child:rn_1", "wiring:rn_1"]
+    assert rig.journal.of("rn_1") == ["child:rn_1", "wiring:rn_1"]
 
 
 class _SlowOpening:
@@ -728,12 +722,12 @@ def test_shutdown_waits_for_startup_before_closing_graph(monkeypatch: pytest.Mon
         assert shutting_down.wait(5)
         with pytest.raises(TimeoutError):
             closing.result(timeout=0.1)
-        assert "graph:rn_1" not in rig.journal.entries
+        assert "child:rn_1" not in rig.journal.entries
         release.set()
         with pytest.raises(RunnerStartFailed):
             starting.result(timeout=5)
         closing.result(timeout=5)
-    assert rig.journal.of("rn_1") == ["graph:rn_1", "child:rn_1"]
+    assert rig.journal.of("rn_1") == ["child:rn_1"]
 
 
 def test_prepared_runner_cannot_serve_after_shutdown(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -744,7 +738,7 @@ def test_prepared_runner_cannot_serve_after_shutdown(monkeypatch: pytest.MonkeyP
     rig.root.close()
     with pytest.raises(RunnerStartFailed, match="closed"):
         prepared.run()
-    assert rig.journal.of("rn_1") == ["graph:rn_1", "child:rn_1"]
+    assert rig.journal.of("rn_1") == ["child:rn_1"]
 
 
 def test_shutdown_waits_for_wiring_and_stops_new_drivers() -> None:
@@ -778,7 +772,7 @@ def test_shutdown_waits_for_wiring_and_stops_new_drivers() -> None:
         assert shutting_down.wait(5)
         with pytest.raises(TimeoutError):
             closing.result(timeout=0.1)
-        assert "graph:rn_1" not in rig.journal.entries
+        assert "child:rn_1" not in rig.journal.entries
         release.set()
         serving.result(timeout=5)
         closing.result(timeout=5)
@@ -786,7 +780,6 @@ def test_shutdown_waits_for_wiring_and_stops_new_drivers() -> None:
         "serve:rn_1",
         "drive:rn_1",
         "drivers:rn_1",
-        "graph:rn_1",
         "child:rn_1",
         "wiring:rn_1",
     ]
@@ -826,7 +819,7 @@ def test_shutdown_waits_for_boot_wiring() -> None:
         with pytest.raises(RuntimeError, match="closed"):
             boot.result(timeout=5)
         closing.result(timeout=5)
-    assert rig.journal.of("rn_1") == ["graph:rn_1", "child:rn_1", "wiring:rn_1"]
+    assert rig.journal.of("rn_1") == ["child:rn_1", "wiring:rn_1"]
 
 
 @pytest.mark.parametrize("operation", ["abandon", "drain"])
@@ -871,7 +864,7 @@ def test_shutdown_joins_the_whole_retirement(operation: str, fail: bool) -> None
         assert shutting_down.wait(5)
         with pytest.raises(TimeoutError):
             closing.result(timeout=0.1)
-        assert "graph:rn_1" not in rig.journal.entries
+        assert "child:rn_1" not in rig.journal.entries
         assert "close:host-resource" not in rig.journal.entries
         release.set()
         if fail:
@@ -884,8 +877,8 @@ def test_shutdown_joins_the_whole_retirement(operation: str, fail: bool) -> None
                 closing.result(timeout=5)
         else:
             closing.result(timeout=5)
-    assert rig.journal.entries.index("drivers:rn_1") < rig.journal.entries.index("graph:rn_1")
-    assert rig.journal.entries.index("graph:rn_1") < rig.journal.entries.index("wiring:rn_1")
+    assert rig.journal.entries.index("drivers:rn_1") < rig.journal.entries.index("child:rn_1")
+    assert rig.journal.entries.index("child:rn_1") < rig.journal.entries.index("wiring:rn_1")
     assert rig.journal.entries.index("wiring:rn_1") < rig.journal.entries.index("close:host-resource")
 
 

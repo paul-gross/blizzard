@@ -9,6 +9,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
+import pytest
+
+import blizzard.runner.composition as composition
 from blizzard.foundation.flags import FlagRegistry
 from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing, IPlatformTracing
 from blizzard.foundation.registry.interface import Lifetime
@@ -16,11 +19,21 @@ from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.store.readiness import Readiness
-from blizzard.runner.composition import HostProcess, HostRunnerRoster, IRunnerDrivers, LiveRunner, RunnerProcess
+from blizzard.runner.composition import (
+    HostProcess,
+    HostRunnerRoster,
+    IRunnerDrivers,
+    LiveRunner,
+    RunnerCompose,
+    RunnerProcess,
+)
 from blizzard.runner.config import RunnerConfig
+from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSet, HarnessSets
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner, HostConfig
 from blizzard.runner.host_root import HostRoot, register_host
 from blizzard.runner.hosting.retirement import RetirementNotices
+from blizzard.runner.tracing.internal.runner_export import RunnerTraceExportFactory
+from blizzard.runner.tracing.runner_export import RunnerTraceExport, RunnerTraceOptions
 
 
 @dataclass
@@ -84,6 +97,43 @@ class _NoHubTokens:
         return None
 
 
+class _NoTraceExports:
+    """A trace export factory whose runners export nothing."""
+
+    def build(self, options: RunnerTraceOptions) -> RunnerTraceExport:
+        return RunnerTraceExport(None)
+
+
+def _lent(dependency_type: object) -> object:
+    """What the borrowed host's own scope lends a stand-in graph: trace exports that export nothing, and nothing
+    else a journalled runner reads."""
+    return _NoTraceExports() if dependency_type is RunnerTraceExportFactory else object()
+
+
+class _NoHarnesses:
+    """A harness assembly building no harness: each set it assembles is a placeholder."""
+
+    def __init__(self, built: BuiltRunner, compose: RunnerCompose, **_inputs: object) -> None:
+        self._key = HarnessAssemblyKey(values=(built.id,), binary_identities=(), bundle_source_identity=None)
+
+    def first_key(self) -> HarnessAssemblyKey:
+        return self._key
+
+    def key_for(self, current: RunnerConfig) -> HarnessAssemblyKey:
+        return self._key
+
+    def own(self, sets: HarnessSets) -> None:
+        return None
+
+    def assemble(self, key: HarnessAssemblyKey) -> HarnessSet:
+        return cast("HarnessSet", object())
+
+
+def no_harnesses(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Compose each runner on the rig's borrowed host with no harness, so a test faking its runner reaches it."""
+    monkeypatch.setattr(composition, "RunnerHarnessAssembly", _NoHarnesses)
+
+
 @dataclass
 class Borrowed:
     """The host the root borrows: only what the runner set reads and writes, and a close it must never call."""
@@ -113,6 +163,11 @@ class Borrowed:
     events: None = None
     platform_tracing: IPlatformTracing = field(default_factory=DisabledPlatformTracing)
     retirements: RetirementNotices = field(default_factory=RetirementNotices)
+    children: object = field(default_factory=object)
+    process: object = field(default_factory=object)
+    monotonic_clock: object = field(default_factory=object)
+    #: The host scope a stand-in graph reads its lent workspaces, settings in force and trace export factory from.
+    infrastructure: object = field(default_factory=lambda: SimpleNamespace(resolver=SimpleNamespace(get=_lent)))
 
     def close(self) -> None:
         self.journal.note("close:borrowed-host")
@@ -122,9 +177,6 @@ class Borrowed:
 class FakeRunner:
     runner_id: str
     journal: Journal
-
-    def close_runner(self) -> None:
-        self.journal.note(f"graph:{self.runner_id}")
 
 
 @dataclass

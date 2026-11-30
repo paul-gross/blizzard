@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
+import httpx2
 import pytest
 from sqlalchemy import func, select
 
@@ -24,7 +25,7 @@ from blizzard.foundation.registry.interface import ScopeClosed
 from blizzard.runner import host_records_live
 from blizzard.runner.app import build_hosted_app_over_process
 from blizzard.runner.cli.runtime import host_tick_driver
-from blizzard.runner.composition import HostProcess, RunnerProcess
+from blizzard.runner.composition import HostProcess, RunnerProcess, SpawnerExecutor
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.events.broker import EventBroker
@@ -45,6 +46,7 @@ from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.hub.host_identity import HostIdentity
 from blizzard.runner.hub.identity import IdentityVerdictHolder, RunnerIdentity, RunnerIdentityHolder
+from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.host_tick import HostTick
@@ -55,7 +57,7 @@ from blizzard.runner.stores import RunnerStores
 from blizzard.runner.subscriptions.internal import subscription_bindings
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, ExternalSubscriptionUsageSnapshot
 from blizzard.runner.usage.credential_renewal import CredentialRenewalPass
-from tests.support.composed_host import build_host_process
+from tests.support.composed_host import build_host_process, runner_child
 from tests.support.harness_bundle import bundle as harness_bundle
 from tests.support.harness_bundle import runtime as harness_runtime
 from tests.support.host_files import host_config_of
@@ -712,7 +714,8 @@ def test_a_hosts_close_shuts_every_runners_executor_down_waiting_before_it_dispo
     host = _host(config, "rn_a", "rn_b")
     order: list[str] = []
     for runner in host.runners:
-        shutdown = runner.executor.shutdown
+        executor = runner_child(host, runner).resolver.get(SpawnerExecutor)
+        shutdown = executor.shutdown
         waited: list[bool] = []
 
         def record(
@@ -727,7 +730,7 @@ def test_a_hosts_close_shuts_every_runners_executor_down_waiting_before_it_dispo
             order.append(f"{name}:{'wait' if wait else 'nowait'}")
             original(wait=wait, **kw)
 
-        runner.executor.shutdown = record
+        executor.shutdown = record
     dispose = host.engine.dispose
 
     def disposed(*args: Any, **kw: Any) -> None:
@@ -778,16 +781,18 @@ def test_the_boot_composes_each_runner_as_its_child_opens_and_closes_child_then_
     try:
         live = hosted.runners.live()
         assert [runner.runner_id for runner in host.runners] == ["rn_a", "rn_b"]
+        clients: list[httpx2.Client] = []
         for runner in live:
             assert runner.child is not None and runner.child.owner == runner.runner_id
             assert runner.child.resolver.get(RunnerProcess) is runner.runner
+            clients.append(runner.child.resolver.get(RunnerIdentityTransport).client)
     finally:
         hosted.close()
     for runner in live:
         assert runner.child is not None
         with pytest.raises(ScopeClosed):
             runner.child.resolver.get(RunnerProcess)
-        assert runner.runner.identity_client.is_closed
+    assert all(client.is_closed for client in clients)
     with host.engine.connect():
         pass
     host.close()
@@ -798,13 +803,13 @@ def test_a_boot_compose_failure_fails_the_host_start_and_leaves_no_child_open(
 ) -> None:
     config = _config(tmp_path)
     compose = composition.compose_runner
-    opened: list[RunnerProcess] = []
+    opened: list[httpx2.Client] = []
 
     def refusing(host_config: Any, host: HostProcess, built: BuiltRunner, **kwargs: Any) -> RunnerProcess:
         if built.id == "rn_b":
             raise ConfigError("runner rn_b: a bad entry")
         runner = compose(host_config, host, built, **kwargs)
-        opened.append(runner)
+        opened.append(kwargs["hub"].identity_transport.client)
         return runner
 
     monkeypatch.setattr(composition, "compose_runner", refusing)
@@ -818,7 +823,7 @@ def test_a_boot_compose_failure_fails_the_host_start_and_leaves_no_child_open(
                 boot=[BuiltRunner(rid, dataclasses.replace(config, runner_id=rid)) for rid in ("rn_a", "rn_b")],
             )
         [first] = opened
-        assert first.identity_client.is_closed
+        assert first.is_closed
     finally:
         host.close()
 

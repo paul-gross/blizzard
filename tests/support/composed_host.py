@@ -12,24 +12,16 @@ from typing import Any, cast
 from sqlalchemy import Engine
 
 from blizzard.foundation.clock import IClock
-from blizzard.foundation.logging import get_logger
+from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.runner import composition
 from blizzard.runner.composition import (
     HostProcess,
+    HostRunnerSet,
     IRunnerStart,
-    RunnerChildStores,
     RunnerCompose,
-    RunnerHubCollaborators,
     RunnerProcess,
     StartupNote,
-    runner_events,
-    runner_flags,
-    runner_hub_binding,
-    runner_hub_token,
-    runner_hub_token_source,
-    runner_identity_client,
-    runner_identity_verdict,
     start_runner,
 )
 from blizzard.runner.harness.binding_selection import BindingSelection
@@ -39,17 +31,8 @@ from blizzard.runner.host_root import HostRoot, OpenedHost
 from blizzard.runner.host_root import open_host as open_production_host
 from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.hosting.ports import IHostRunnerHub
-from blizzard.runner.hosting.retirement import hub_noticed_retirement
 from blizzard.runner.hosting.service import HostedRunnerService
-from blizzard.runner.hub.hub_version import HubVersionHolder
-from blizzard.runner.hub.identity import seeded_runner_identity
-from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
-from blizzard.runner.hub.internal.runner_infrastructure import retired_runner_watch
 from blizzard.runner.hub.sealed_tokens import HubTokens
-from blizzard.runner.store.errors import RunnerStoreErrorFactory
-from blizzard.runner.store.internal.host_external_usage_store import ExternalUsageStore
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.wiring import runner_store_bundle
 from blizzard.runner.stores import HostStores
 from tests.support.host_runner_graph import FakeResume, FakeWiring
 
@@ -65,50 +48,27 @@ def build_host_process(
     trace_exporter: ITraceExporter | None = None,
     **host_options: Any,
 ) -> HostProcess:
-    """The host ``host`` declares, and each of ``runners`` composed over it under the options a boot would compose it
-    with; closing the host closes them. ``host_options`` are :func:`~blizzard.runner.composition.build_host_process`'s."""
+    """The host ``host`` declares, and each of ``runners`` composed over it in a child of its own under the options a
+    boot would compose it with; closing the host closes them. ``host_options`` are
+    :func:`~blizzard.runner.composition.build_host_process`'s."""
     process = composition.build_host_process(host, environ=environ, **host_options)
     compose = _compose(runners, bundles, selections, publish_bundles, environ, trace_exporter)
     try:
+        root = HostRoot[Any, Any].serving(process, host, compose=compose)
         for built in runners:
-            process.runners = (*process.runners, _composed(compose, host, process, built))
+            runner, _ = root.runners.open_composed(built)
+            process.runners = (*process.runners, runner)
     except BaseException:
         process.close()
         raise
     return process
 
 
-def _composed(compose: RunnerCompose, host: HostConfig, process: HostProcess, built: BuiltRunner) -> RunnerProcess:
-    """``built`` composed outside a runner child, over stores bound to it as its child would bind them."""
-    errors = RunnerStoreErrorFactory(get_logger("blizzard.runner.store"))
-    connections = RunnerStoreConnections(process.engine, errors, built.id)
-    stores = RunnerChildStores(
-        runner_store_bundle(connections, process.clock), connections, ExternalUsageStore(connections)
-    )
-    return compose.runner(
-        host, process, built, stores=stores, hub=hub_collaborators_outside_child(process, built, stores)
-    )
-
-
-def hub_collaborators_outside_child(
-    process: HostProcess, built: BuiltRunner, stores: RunnerChildStores
-) -> RunnerHubCollaborators:
-    """``built``'s hub collaborators built over ``process`` and ``stores`` by the providers its child registers."""
-    binding = runner_hub_binding(built)
-    rows = stores.stores.identity
-    token = runner_hub_token(built, runner_hub_token_source(process.hub_tokens, binding))
-    transport = RunnerIdentityTransport(runner_identity_client(built, token, process.platform_tracing))
-    retirement = hub_noticed_retirement(binding, process.host_stores.hosted_runners, process.clock, process.retirements)
-    return RunnerHubCollaborators(
-        identity=seeded_runner_identity(process.readiness, rows),
-        identity_verdict=runner_identity_verdict(built),
-        retirement=retired_runner_watch(binding, rows, retirement, transport),
-        hub_token=token,
-        identity_transport=transport,
-        events=runner_events(process.events, binding),
-        flags=runner_flags(built, process.flag_registry),
-        hub_version=HubVersionHolder(),
-    )
+def runner_child(host: HostProcess, runner: RunnerProcess) -> OwnedChild:
+    """The open child ``runner`` was composed in on ``host``."""
+    child = host.infrastructure.resolver.get(HostRunnerSet[Any, Any]).child_of(runner)
+    assert child is not None, f"runner {runner.runner_id} holds no open child"
+    return child
 
 
 def open_host(

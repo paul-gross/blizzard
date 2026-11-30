@@ -35,6 +35,7 @@ from blizzard.runner.composition import (
     LiveRunner,
     RunnerCompose,
     RunnerProcess,
+    SpawnerExecutor,
     build_runner_admission,
 )
 from blizzard.runner.config_table import ConfigError
@@ -47,6 +48,7 @@ from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.retirement import HubNoticedRetirement
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.identity import HostStanding, RunnerIdentity
+from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.host_tick import HostTick
@@ -484,7 +486,9 @@ def test_a_retire_drains_only_its_own_runner(world: _World) -> None:
         live = world.live(runner_id)
         live.resume = resume
         live.started_up = True
-    added = world.runner(_ADDED)
+    added = world.live(_ADDED).child
+    assert added is not None
+    executor, client = added.resolver.get(SpawnerExecutor), added.resolver.get(RunnerIdentityTransport).client
     neighbour = world.stepper(TEST_RUNNER_ID)
 
     world.retire(_ADDED)
@@ -493,8 +497,8 @@ def test_a_retire_drains_only_its_own_runner(world: _World) -> None:
     assert (resumes[_ADDED].shutdowns, resumes[TEST_RUNNER_ID].shutdowns) == (1, 0)
     assert world.served() == {TEST_RUNNER_ID}
     assert world.hosted.runners.get(_ADDED) is None
-    assert added.executor._shutdown
-    assert added.identity_client.is_closed
+    assert executor._shutdown
+    assert client.is_closed
     assert not world.sealed(_ADDED) and world.sealed(TEST_RUNNER_ID)
     assert RunnerIdentityStore(make_store(world.url, _ADDED).connections).runner_identity() is not None
     assert world.stepper(TEST_RUNNER_ID) is neighbour
@@ -549,10 +553,10 @@ def test_a_hub_side_retirement_stops_the_runners_threads_in_the_tick_that_notice
 
 
 def _record_closes(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
-    """Each runner graph, child scope, wiring and host close as it happens, by runner id."""
+    """Each runner child scope, wiring and host close as it happens, by runner id."""
     closed: list[tuple[str, str]] = []
     wired_type = cast(Any, runner_app)._WiredRunner
-    close_graph, close_wiring = RunnerProcess.close_runner, wired_type.close
+    close_wiring = wired_type.close
     close_child = cast(Any, HostRunnerSet).close_graph
     close_host = HostProcess.close
 
@@ -568,20 +572,15 @@ def _record_closes(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
     monkeypatch.setattr(HostRunnerSet, "close_graph", child)
     monkeypatch.setattr(HostProcess, "close", host)
 
-    def graph(runner: RunnerProcess) -> None:
-        closed.append(("graph", runner.runner_id))
-        close_graph(runner)
-
     def wiring(wired: Any) -> None:
         closed.append(("wiring", wired.served.runner_id))
         close_wiring(wired)
 
-    monkeypatch.setattr(RunnerProcess, "close_runner", graph)
     monkeypatch.setattr(wired_type, "close", wiring)
     return closed
 
 
-def test_abandoning_a_start_that_failed_after_placement_closes_the_graph_before_the_wiring(
+def test_abandoning_a_start_that_failed_after_placement_closes_the_child_before_the_wiring(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def refuse(runner: RunnerProcess, stepper: RunnerStepper) -> composition.IRunnerDrivers:
@@ -594,10 +593,10 @@ def test_abandoning_a_start_that_failed_after_placement_closes_the_graph_before_
     world.host_pass()
 
     assert world.served() == {TEST_RUNNER_ID}
-    assert closed == [("graph", _ADDED), ("child", _ADDED), ("wiring", _ADDED)]
+    assert closed == [("child", _ADDED), ("wiring", _ADDED)]
 
 
-def test_host_stop_closes_each_runners_graph_before_its_wiring(world: _World, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_host_stop_closes_each_runners_child_before_its_wiring(world: _World, monkeypatch: pytest.MonkeyPatch) -> None:
     world.add()
     world.host_pass()
     closed = _record_closes(monkeypatch)
@@ -609,7 +608,7 @@ def test_host_stop_closes_each_runners_graph_before_its_wiring(world: _World, mo
     world.host.close()
 
     for runner_id in (TEST_RUNNER_ID, _ADDED):
-        assert [kind for kind, closed_id in before_host_close if closed_id == runner_id] == ["graph", "child", "wiring"]
+        assert [kind for kind, closed_id in before_host_close if closed_id == runner_id] == ["child", "wiring"]
     assert closed[len(before_host_close) :][0] == ("host", "host")
 
 
@@ -733,14 +732,13 @@ def test_the_boot_publishes_each_runners_bundle_and_a_reconcile_start_publishes_
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     published: dict[str, bool] = {}
-    compose = composition.compose_runner
+    assembly = composition.RunnerHarnessAssembly.__init__
 
-    def recording(*args: Any, publish_bundle: bool = False, **kwargs: Any) -> RunnerProcess:
-        runner = compose(*args, publish_bundle=publish_bundle, **kwargs)
-        published[runner.runner_id] = publish_bundle
-        return runner
+    def recording(self: Any, built: BuiltRunner, compose: composition.RunnerCompose, **kwargs: Any) -> None:
+        published[built.id] = built.id in compose.publish
+        assembly(self, built, compose, **kwargs)
 
-    monkeypatch.setattr(composition, "compose_runner", recording)
+    monkeypatch.setattr(composition.RunnerHarnessAssembly, "__init__", recording)
     world.add()
     world.host_pass()
     assert published == {_ADDED: False}

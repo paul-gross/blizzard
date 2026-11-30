@@ -1,5 +1,5 @@
-"""Each runner child registers its hub collaborators, in the production and the stand-in host graphs alike, and its
-runner carries the very instances the child resolves."""
+"""Each runner child registers its hub, harness and tracing collaborators, in the production and the stand-in host
+graphs alike, and its runner carries the very instances the child resolves."""
 
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -11,11 +11,20 @@ from blizzard.foundation.registry.interface import Lifetime
 from blizzard.foundation.registry.internal.recording import Kind
 from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild
+from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner import wiring as runner_wiring
-from blizzard.runner.composition import RunnerHubCollaborators, RunnerProcess
+from blizzard.runner.composition import (
+    RunnerHarnessAssembly,
+    RunnerHarnessCollaborators,
+    RunnerHarnessKey,
+    RunnerHubCollaborators,
+    RunnerProcess,
+    SpawnerExecutor,
+)
 from blizzard.runner.events.publisher import IRunnerEventPublisher
+from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.host_root import HostRoot, register_host, register_host_infrastructure
+from blizzard.runner.host_root import RUNNER_EAGER, HostRoot, register_host, register_host_infrastructure
 from blizzard.runner.hosting.retirement import HubNoticedRetirement
 from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.hub.held_token import HubTokenHolder
@@ -30,10 +39,13 @@ from blizzard.runner.hub.identity import (
 from blizzard.runner.hub.identity_service import RetiredRunnerWatch
 from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
 from blizzard.runner.hub.sealed_tokens import RunnerHubTokenSource
+from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
+from blizzard.runner.tracing.runner_export import RunnerTraceExport
+from blizzard.runner.tracing.sweep import LeaseTraceSweep
 from tests.support.host_files import host_config_of
 from tests.support.served_host_root import served_host_root
 
-#: Every hub collaborator a runner child owns, and the kind of its registration.
+#: Every collaborator a runner child owns, and the kind of its registration.
 _OWNED: dict[object, Kind] = {
     HubRunnerBinding: Kind.FACTORY,
     HubVersionHolder: Kind.SERVICE,
@@ -47,6 +59,16 @@ _OWNED: dict[object, Kind] = {
     FlagsHolder: Kind.FACTORY,
     IRunnerEventPublisher | None: Kind.FACTORY,
     RunnerHubCollaborators: Kind.FACTORY,
+    SpawnerExecutor: Kind.RESOURCE,
+    TracingSettings: Kind.FACTORY,
+    ReplayTracingConfig: Kind.FACTORY,
+    RunnerHarnessAssembly: Kind.FACTORY,
+    HarnessSets: Kind.RESOURCE,
+    RunnerHarnessKey: Kind.FACTORY,
+    RunnerHarnessCollaborators: Kind.FACTORY,
+    RunnerTraceExport: Kind.RESOURCE,
+    LeaseTraceSweep | None: Kind.FACTORY,
+    LeaseTraceReplay: Kind.FACTORY,
 }
 
 #: The ports a runner child aliases onto one of the collaborators it owns.
@@ -73,7 +95,7 @@ _GRAPHS: dict[str, Callable[[], LegacyRegistry]] = {"production": _production, "
 
 
 @pytest.mark.parametrize("graph", sorted(_GRAPHS))
-def test_each_hub_collaborator_is_owned_once_at_runner_lifetime(graph: str) -> None:
+def test_each_runner_collaborator_is_owned_once_at_runner_lifetime(graph: str) -> None:
     entries = _GRAPHS[graph]().entries
     owners = {
         key: [(entry.kind, entry.lifetime) for entry in entries if entry.key == key and entry.kind is not Kind.ALIAS]
@@ -106,7 +128,7 @@ def _child(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[tuple[Run
             root.close()
 
 
-def test_the_runner_carries_the_childs_hub_collaborators(_child: tuple[RunnerProcess, OwnedChild]) -> None:
+def test_the_runner_carries_the_childs_collaborators(_child: tuple[RunnerProcess, OwnedChild]) -> None:
     runner, child = _child
     resolver = child.resolver
     assert resolver.get(ICurrentRunnerIdentity) is runner.identity
@@ -114,7 +136,15 @@ def test_the_runner_carries_the_childs_hub_collaborators(_child: tuple[RunnerPro
     assert runner.identity_verdict is resolver.get(IdentityVerdictHolder)
     assert runner.retirement is resolver.get(RetiredRunnerWatch)
     assert runner.hub_token is resolver.get(HubTokenHolder)
-    assert runner.identity_client is resolver.get(RunnerIdentityTransport).client
     assert runner.events is resolver.get(IRunnerEventPublisher | None)
     assert runner.flags is resolver.get(FlagsHolder)
     assert runner.hub_version is resolver.get(HubVersionHolder)
+    assert runner.harness_sets is resolver.get(HarnessSets)
+    assert runner.harness_key is resolver.get(RunnerHarnessKey)
+    assert runner.trace_settings is resolver.get(TracingSettings)
+    assert runner.trace_sweep is resolver.get(LeaseTraceSweep | None)
+    assert runner.trace_replay is resolver.get(LeaseTraceReplay)
+
+
+def test_a_runner_child_builds_its_identity_harness_sets_and_flags_ahead_of_its_runner() -> None:
+    assert (RunnerIdentityHolder, HarnessSets, FlagsHolder, RunnerProcess) == RUNNER_EAGER
