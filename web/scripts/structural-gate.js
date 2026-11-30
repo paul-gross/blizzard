@@ -65,9 +65,11 @@
  *
  * Finally, the containers-compose sweep (`containers-compose-sweep.js`,
  * `bzh:frontend-containers-compose`), with no exemption list: in a `@Component` class that calls a
- * query-bearing `inject*` helper, a `computed()` callback — and every same-class member it reaches
- * through `this` — holds no branch, loop, or collection transform; that derivation belongs in a pure
- * `*.model.ts` the container calls.
+ * query-bearing `inject*` helper, a `computed()` or `effect()`/`afterRenderEffect()` callback, a
+ * member its template names, and a function passed to a query-bearing helper — each with every
+ * same-class member it reaches through `this` — hold no branch, loop, or collection transform, past
+ * the allowances the sweep's own module doc owns; that derivation belongs in a pure `*.model.ts`
+ * the container calls.
  *
  * Run from `web/`: `npm run structural-gate` (`node scripts/structural-gate.js`).
  */
@@ -1600,10 +1602,10 @@ function main() {
       console.error(`structural-gate: ${CONTAINERS_COMPOSE_HEADER}:\n`);
       for (const line of containersComposeLines) console.error(line);
       console.error(
-        "\nA container's computed() only composes — it reads signals and query results and calls imported " +
-          'functions. Move the branch, loop, or collection transform into a pure `*.model.ts` function beside the ' +
-          'feature, unit-tested without TestBed, and keep the computed() field calling it; a derivation that is ' +
-          'really a backend classification goes onto the wire instead.',
+        "\nA container only composes — it reads signals and query results and calls imported functions. Move " +
+          'the branch, loop, or collection transform into a pure `*.model.ts` function beside the feature, ' +
+          'unit-tested without TestBed, and keep the member or callback calling it; a derivation that is really a ' +
+          'backend classification goes onto the wire instead.',
       );
     }
     if (templateSwitchLines.length > 0) {
