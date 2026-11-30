@@ -532,7 +532,7 @@ def test_a_windows_registry_statements_are_flat_across_chunks_and_refs(tmp_path:
         (tmp_path / str(n)).mkdir()
         hub, _ = trace_hub(tmp_path / str(n))
         chunk_ids = [ingest(hub, [{"source": "default", "ref": f"{c}-{r}"} for r in range(n)]) for c in range(n)]
-        registry = stored_registry(hub, lambda record: BuiltWorkSource(record, FakeWorkSource(), lambda: None))
+        registry = stored_registry(hub, lambda record: BuiltWorkSource(record, FakeWorkSource()))
 
         def hydration(
             tenant: TenantId, hub: HubHarness = hub, registry: StoreWorkSourceRegistry = registry

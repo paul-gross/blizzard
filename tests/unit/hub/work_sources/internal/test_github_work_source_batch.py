@@ -68,13 +68,17 @@ class _World:
 
     def source(self, base_url: str = "http://forge") -> GitHubWorkSource:
         gate = self.budgets.sweeping(_FORGE, "gh", "github")
-        client = httpx2.Client(base_url=base_url, transport=httpx2.MockTransport(self._handle))
-
-        def _learn(response: httpx2.Response) -> None:
-            gate.learn(response.headers)
-
-        client.event_hooks["response"].append(_learn)
-        return GitHubWorkSource(client, source_id="widget", slug="widget", repo="acme/widget", web_base="x", gate=gate)
+        client = httpx2.Client(transport=httpx2.MockTransport(self._handle))
+        return GitHubWorkSource(
+            client,
+            api_base=base_url,
+            auth=httpx2.Auth(),
+            source_id="widget",
+            slug="widget",
+            repo="acme/widget",
+            web_base="x",
+            gate=gate,
+        )
 
 
 def test_a_batch_is_one_request_and_a_missing_alias_errors_only_its_ref() -> None:

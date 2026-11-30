@@ -1,9 +1,8 @@
 """The GitHub-shaped work-source binding (``bzh:pluggable-seams``).
 
-Implements :class:`~blizzard.hub.work_sources.source.IWorkSource` against a GitHub REST
-v3 surface. Confined to ``internal/`` (``bzh:dependency-inversion``); ``httpx2`` is used
-only here. One instance per work-source record revision, pinned to its own ``repo``
-and ``web_base`` and carrying its own credentialed client."""
+Implements :class:`~blizzard.hub.work_sources.source.IWorkSource` against a GitHub REST v3 surface, confined to
+``internal/`` (``bzh:dependency-inversion``). One instance per work-source record revision, pinned to its own ``repo``,
+sending its own credential over a client it shares."""
 
 from __future__ import annotations
 
@@ -81,12 +80,14 @@ class GitHubWorkSource:
     """Vendor-native issue reader over a GitHub-shaped forge, pinned to one repo.
 
     Also implements :class:`~blizzard.hub.domain.chunk.ports.work_sources.IWorkAnnotator` and
-    :class:`~blizzard.hub.domain.chunk.ports.work_sources.IWorkCloser` over the same client."""
+    :class:`~blizzard.hub.domain.chunk.ports.work_sources.IWorkCloser`."""
 
     def __init__(
         self,
         client: httpx2.Client,
         *,
+        api_base: str,
+        auth: httpx2.Auth,
         source_id: str,
         slug: str,
         repo: str,
@@ -95,12 +96,14 @@ class GitHubWorkSource:
         refusals: IWorkSourceRefusalReader | None = None,
         forge_id: str | None = None,
     ) -> None:
-        """``source_id`` is the key every pointer it parses holds; ``slug`` is the source's current slug, which its
-        labels and error text render — the adapter is rebuilt when the record's revision moves. ``gate`` admits each
-        forge-calling method once before its first request; ``None`` admits every call. ``refusals`` classifies a
-        401 or 403 the gate declines as a rate refusal, as the forge ``forge_id`` refusing the credential; without
-        both, such an answer fails as any other."""
+        """``source_id`` keys every pointer parsed; ``slug`` renders in labels and errors. Relative request paths extend
+        ``api_base``; ``auth`` authenticates every request. ``gate`` admits each forge-calling method once before its
+        first request and learns as :meth:`_send` says; ``None`` admits every call. ``refusals`` classifies a 401 or
+        403 the gate declines as a rate refusal, as the forge ``forge_id`` refusing the credential; without both, such
+        an answer fails as any other."""
         self._client = client
+        self._api_base = api_base.rstrip("/")
+        self._auth = auth
         self._gate = gate
         self._refusals = refusals
         self._forge_id = forge_id
@@ -131,6 +134,24 @@ class GitHubWorkSource:
         if match is not None and f"{match['owner']}/{match['repo']}" == self._repo:
             return WorkRef(source=self._id, ref=match["number"])
         return None
+
+    def _send(
+        self,
+        method: str,
+        url: str,
+        *,
+        json: object = None,
+        params: Mapping[str, str | int] | None = None,
+    ) -> httpx2.Response:
+        """The one path every forge call takes. A relative ``url`` extends ``api_base``'s own path; an absolute one, a
+        ``Link`` header's next page, goes as it stands. The gate learns from the answer the request ends on, an error
+        among them, and from none ``auth`` answered by retrying."""
+        if httpx2.URL(url).is_relative_url:
+            url = f"{self._api_base}/{url.lstrip('/')}"
+        response = self._client.request(method, url, json=json, params=params, auth=self._auth)
+        if self._gate is not None:
+            self._gate.learn(response.headers)
+        return response
 
     def _turned_away(self) -> datetime | None:
         return self._gate.admit() if self._gate is not None else None
@@ -214,7 +235,8 @@ class GitHubWorkSource:
                 for p in pointers
             }
         try:
-            answer = self._client.post(
+            answer = self._send(
+                "POST",
                 self._graphql_url(),
                 json={"query": _batch_query(pointers, include_comments), "variables": self._owner_name()},
             )
@@ -250,7 +272,7 @@ class GitHubWorkSource:
     def _graphql_url(self) -> str:
         """The forge's GraphQL address from its REST base: GHES serves it at ``/api/graphql`` beside ``/api/v3``,
         every other base (``https://api.github.com``, the mock forge) at ``/graphql``."""
-        base = str(self._client.base_url).rstrip("/")
+        base = self._api_base
         return f"{base.removesuffix('/api/v3')}/api/graphql" if base.endswith("/api/v3") else f"{base}/graphql"
 
     def _graphql_rate_refusal(self, errors: list[object], headers: Mapping[str, str]) -> datetime | None:
@@ -284,7 +306,9 @@ class GitHubWorkSource:
         for marker in WorkStatusMarker:
             label = Label(marker)
             try:
-                resp = self._client.post(f"/repos/{self._repo}/labels", json={"name": label.name, "color": label.color})
+                resp = self._send(
+                    "POST", f"/repos/{self._repo}/labels", json={"name": label.name, "color": label.color}
+                )
                 if resp.status_code != 422:
                     resp.raise_for_status()
             except (httpx2.HTTPError, ForgeMintRefused) as exc:
@@ -304,11 +328,11 @@ class GitHubWorkSource:
         self._ensure_labels_bootstrapped("set_status")
         endpoint = "POST /repos/{owner}/{repo}/issues/{number}/labels"
         try:
-            added = self._client.post(f"/repos/{self._repo}/issues/{pointer.ref}/labels", json=[Label(marker).name])
+            added = self._send("POST", f"/repos/{self._repo}/issues/{pointer.ref}/labels", json=[Label(marker).name])
             added.raise_for_status()
             other = Label(marker).excluded.name
             endpoint = "DELETE /repos/{owner}/{repo}/issues/{number}/labels/{name}"
-            resp = self._client.delete(f"/repos/{self._repo}/issues/{pointer.ref}/labels/{other}")
+            resp = self._send("DELETE", f"/repos/{self._repo}/issues/{pointer.ref}/labels/{other}")
             if resp.status_code != 404:
                 resp.raise_for_status()
         except (httpx2.HTTPError, ForgeMintRefused) as exc:
@@ -328,7 +352,7 @@ class GitHubWorkSource:
         self._ensure_labels_bootstrapped("clear_status")
         try:
             for marker in WorkStatusMarker:
-                resp = self._client.delete(f"/repos/{self._repo}/issues/{pointer.ref}/labels/{Label(marker).name}")
+                resp = self._send("DELETE", f"/repos/{self._repo}/issues/{pointer.ref}/labels/{Label(marker).name}")
                 if resp.status_code != 404:
                     resp.raise_for_status()
         except (httpx2.HTTPError, ForgeMintRefused) as exc:
@@ -358,7 +382,7 @@ class GitHubWorkSource:
                     "per_page": 100,
                 }
                 while url is not None:
-                    resp = self._client.get(url, params=params)
+                    resp = self._send("GET", url, params=params)
                     resp.raise_for_status()
                     for item in resp.json():
                         if "pull_request" in item:
@@ -389,7 +413,8 @@ class GitHubWorkSource:
         try:
             if trace is not None:
                 self._post_trace_once(pointer, trace)
-            resp = self._client.patch(
+            resp = self._send(
+                "PATCH",
                 f"/repos/{self._repo}/issues/{pointer.ref}",
                 json={"state": "closed", "state_reason": "completed"},
             )
@@ -408,7 +433,7 @@ class GitHubWorkSource:
         url: str | None = path
         params: dict[str, str | int] | None = {"per_page": 100}
         while url is not None:
-            resp = self._client.get(url, params=params)
+            resp = self._send("GET", url, params=params)
             if resp.status_code in (404, 410):
                 raise WorkItemGoneError(f"{self._name}#{pointer.ref} no longer exists")
             resp.raise_for_status()
@@ -417,7 +442,7 @@ class GitHubWorkSource:
             next_link = resp.links.get("next")
             url = next_link["url"] if next_link else None
             params = None  # the Link header's next URL already carries the query
-        resp = self._client.post(path, json={"body": _trace_comment(trace, marker)})
+        resp = self._send("POST", path, json={"body": _trace_comment(trace, marker)})
         if resp.status_code in (404, 410):
             raise WorkItemGoneError(f"{self._name}#{pointer.ref} no longer exists")
         resp.raise_for_status()

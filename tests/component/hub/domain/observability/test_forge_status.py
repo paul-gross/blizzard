@@ -853,7 +853,7 @@ class _AnnotatingSource(FakeWorkSource):
 def test_a_reconcile_s_registry_statements_are_flat_across_annotating_sources(tmp_path: Path) -> None:
     def annotating(record: ConfiguredWorkSource) -> BuiltWorkSource:
         opted_in = replace(record, fields=replace(record.fields, annotate=True))
-        return BuiltWorkSource(opted_in, _AnnotatingSource(), lambda: None)
+        return BuiltWorkSource(opted_in, _AnnotatingSource())
 
     counts: list[int] = []
     for n in (1, 3):

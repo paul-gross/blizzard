@@ -146,7 +146,7 @@ def test_list_resolves_store_backed_sources_in_one_read_and_only_on_the_page(
     registry = StoreWorkSourceRegistry(
         records=hub.default_adapter(IReadWorkSourceRepository),
         objects=ConfigObjectCache(revisions),
-        build=lambda record: BuiltWorkSource(record, FakeWorkSource(name=record.name), lambda: None),
+        build=lambda record: BuiltWorkSource(record, FakeWorkSource(name=record.name)),
         built_in=built_in,
     )
     views = rebuilt_default_service(hub, ChunkViewAssembler, work_sources=registry)
@@ -207,7 +207,7 @@ def test_on_page_fallback_pointers_do_not_repeat_record_reads(tmp_path: Path, mo
     registry = StoreWorkSourceRegistry(
         records=hub.default_adapter(IReadWorkSourceRepository),
         objects=ConfigObjectCache(revisions),
-        build=lambda record: BuiltWorkSource(record, FallbackSource(name=record.slug), lambda: None),
+        build=lambda record: BuiltWorkSource(record, FallbackSource(name=record.slug)),
         built_in=built_in,
     )
     views = rebuilt_default_service(hub, ChunkViewAssembler, work_sources=registry)

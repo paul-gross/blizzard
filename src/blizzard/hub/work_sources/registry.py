@@ -40,14 +40,11 @@ class IBuiltInWorkSource(IWorkSource, IWorkEditor, IWorkCloser, Protocol):
 
 @dataclass(frozen=True)
 class BuiltWorkSource:
-    """An adapter with the record it was built from; closing it releases the adapter's client."""
+    """An adapter with the record it was built from. It owns nothing to close, so a caller holding one past its
+    replacement can still call it."""
 
     record: ConfiguredWorkSource
     source: IWorkSource
-    release: Callable[[], None]
-
-    def close(self) -> None:
-        self.release()
 
 
 def label_from_binding(pointer: WorkRef, source: IWorkSource | None, fallback_slug: Callable[[], str]) -> str:
@@ -164,15 +161,6 @@ class StoreWorkSourceRegistry(_SourceLookups):
             source, lambda: self._objects.get(RecordKind.WORK_SOURCE, source, partial(self._build_current, source))
         )
 
-    def _built_under(self, source: str, current: ConfigRevisions | None) -> BuiltWorkSource | None:
-        """:meth:`_built` against ``current``, the source's revisions the caller read ahead."""
-        return self._unless_retired(
-            source,
-            lambda: self._objects.get_under(
-                RecordKind.WORK_SOURCE, source, current, partial(self._build_current, source)
-            ),
-        )
-
     def _record(self, source: str) -> ConfiguredWorkSource | None:
         return self._records.get(WorkSourceId(source))
 
@@ -231,10 +219,23 @@ class StoreWorkSourceRegistry(_SourceLookups):
                 return built.source.parse(f"{record.work_source_id}{sep}{ref}") if built is not None else None
         # Every active source's revisions in one read; each is still compared and built only when its turn comes,
         # so a source claiming the token spares building those after it.
+        mark = self._objects.mark()
         active = self._records.list_all(include_retired=False)
         current = self._objects.revisions_for(RecordKind.WORK_SOURCE, [record.work_source_id for record in active])
         for record in active:
-            built = self._built_under(record.work_source_id, current.get(record.work_source_id))
+            source = record.work_source_id
+            built = self._unless_retired(
+                source,
+                partial(
+                    self._objects.get_since,
+                    RecordKind.WORK_SOURCE,
+                    source,
+                    mark,
+                    current.get(source),
+                    partial(self._build_current, source),
+                    partial(self._built, source),
+                ),
+            )
             pointer = built.source.parse(token) if built is not None else None
             if pointer is not None:
                 return pointer

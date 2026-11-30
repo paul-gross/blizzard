@@ -51,9 +51,9 @@ from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecor
 from blizzard.hub.store.schema import repositories, work_sources
 from blizzard.hub.tenancy import StoreScope
 from blizzard.hub.work_sources.held_reads import HeldReads
+from blizzard.hub.work_sources.internal.client import WorkSourceClient
 from blizzard.hub.work_sources.internal.factory import WorkSourceEntry
 from blizzard.hub.work_sources.source import WorkSourceAuthRefused
-from tests.support.forge_auth import sent_header
 from tests.support.github_app import API_BASE, APP_ID, FULL_GRANT, INSTALLATION_ID, AppGitHub, app_key_pem
 from tests.support.scaffolding import (
     OP,
@@ -139,6 +139,7 @@ class _World:
             resolution=self.tenant_scope.get(GardenProposalDeliveryResolution),
             budgets=self.budgets,
             hold=HeldReads(self.clock),
+            client=WorkSourceClient(transport=self.github.transport),
         )
 
     def _repository(self, repo: str) -> RepositoryId:
@@ -183,11 +184,9 @@ class _World:
         return self.github.sent[-1]
 
     def ingest(self) -> str:
-        """The ``Authorization`` header the work source's client puts on a request."""
-        source = github_adapter(self.sources.get(WorkSourceId(self.source)))
-        header = sent_header(source.client.auth)
-        assert header is not None
-        return header
+        """The ``Authorization`` header the work source's next request carries."""
+        github_adapter(self.sources.get(WorkSourceId(self.source))).marked_refs()
+        return self.github.sent[-1]
 
 
 @pytest.fixture

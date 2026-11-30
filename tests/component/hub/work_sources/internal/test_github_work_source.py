@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
+import httpx2
 import pytest
 
 from blizzard.foundation.clock import FixedClock
@@ -40,10 +41,10 @@ from blizzard.hub.store.internal.work_item_store import WorkItemStore
 from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
 from blizzard.hub.tenancy import StoreScope
 from blizzard.hub.work_sources.held_reads import HeldReads
+from blizzard.hub.work_sources.internal.client import WorkSourceClient
 from blizzard.hub.work_sources.internal.factory import WorkSourceEntry
 from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
 from blizzard.hub.work_sources.source import IWorkSourceRegistry, WorkSourceError
-from tests.support.forge_auth import sent_header
 from tests.support.scaffolding import (
     OMIT_TITLE,
     OP,
@@ -81,6 +82,10 @@ def _github(locator: str, *, secret: str = "gh", api_base: str = GITHUB_API_BASE
     return _Source(locator, secret, api_base, annotate)
 
 
+#: The double's own address, and an auth that adds nothing to a request.
+_DOUBLE = "http://testserver"
+_NO_AUTH = httpx2.Auth()
+
 _HELD_SCOPES: list[Resolver] = []
 
 
@@ -95,6 +100,7 @@ def _registry_world(
     *sources: tuple[str, _Source],
     tokens: dict[str, str] | None = None,
     close_forge_writes_enabled: bool = True,
+    client: WorkSourceClient | None = None,
 ) -> tuple[IWorkSourceRegistry, ConfigAuthoring, Resolver, dict[str, WorkSourceId]]:
     """The production registry over a migrated store holding ``sources`` and their secrets,
     each written through ``ConfigAuthoring``, and each source's id by its slug."""
@@ -127,6 +133,7 @@ def _registry_world(
         resolution=stores.get(GardenProposalDeliveryResolution),
         budgets=ForgeBudgets(clock=clock, dialects=rate_dialect),
         hold=HeldReads(clock),
+        client=client or WorkSourceClient(),
         close_forge_writes_enabled=close_forge_writes_enabled,
     )
     return registry, authoring, stores, ids
@@ -150,7 +157,13 @@ def test_fetch_reads_issue_body_and_comments() -> None:
         "acme/widget#12": {"title": "the bug title", "body": "the bug", "comments": ["me too", "repro"]}
     }
     source = GitHubWorkSource(
-        github_double(issues=issues), source_id="widget", slug="widget", repo="acme/widget", web_base="https://x"
+        github_double(issues=issues),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
     )
     item = source.fetch(WorkRef(source="widget", ref="12"))
     assert item.title == "the bug title"
@@ -162,7 +175,13 @@ def test_label_renders_source_name_hash_ref() -> None:
     """The label is ``{name}#{ref}`` — the source's own configured name, not a
     provider short-code."""
     source = GitHubWorkSource(
-        github_double(), source_id="widget", slug="widget", repo="acme/widget", web_base="https://x"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
     )
     pointer = WorkRef(source="widget", ref="12")
     assert source.label(pointer) == "widget#12"
@@ -175,7 +194,13 @@ def test_fetch_maps_a_missing_or_null_title_to_empty_string() -> None:
         "acme/widget#6": {"title": None, "body": "null title", "comments": []},
     }
     source = GitHubWorkSource(
-        github_double(issues=issues), source_id="widget", slug="widget", repo="acme/widget", web_base="https://x"
+        github_double(issues=issues),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
     )
     missing = source.fetch(WorkRef(source="widget", ref="5"))
     null = source.fetch(WorkRef(source="widget", ref="6"))
@@ -185,7 +210,13 @@ def test_fetch_maps_a_missing_or_null_title_to_empty_string() -> None:
 
 def test_web_url_renders_the_browser_issue_address() -> None:
     source = GitHubWorkSource(
-        github_double(), source_id="widget", slug="widget", repo="acme/widget", web_base="https://github.com"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://github.com",
     )
     pointer = WorkRef(source="widget", ref="12")
     assert source.web_url(pointer, live_holder=None) == "https://github.com/acme/widget/issues/12"
@@ -194,14 +225,26 @@ def test_web_url_renders_the_browser_issue_address() -> None:
 def test_forge_reference_names_the_configured_repo_not_the_source_alias() -> None:
     """GitHub cross-links ``owner/repo#n``; the source ``name`` is only a config alias."""
     source = GitHubWorkSource(
-        github_double(), source_id="widget", slug="widget", repo="acme/widget", web_base="https://github.com"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://github.com",
     )
     assert source.forge_reference(WorkRef(source="widget", ref="12")) == "acme/widget#12"
 
 
 def test_parse_accepts_this_source_s_own_colon_token_form() -> None:
     source = GitHubWorkSource(
-        github_double(), source_id="widget", slug="widget", repo="acme/widget", web_base="https://github.com"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://github.com",
     )
     pointer = source.parse("widget:12")
     assert pointer is not None
@@ -211,7 +254,13 @@ def test_parse_accepts_this_source_s_own_colon_token_form() -> None:
 
 def test_parse_accepts_this_source_s_own_hash_token_form() -> None:
     source = GitHubWorkSource(
-        github_double(), source_id="widget", slug="widget", repo="acme/widget", web_base="https://github.com"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://github.com",
     )
     pointer = source.parse("widget#12")
     assert pointer is not None
@@ -221,7 +270,13 @@ def test_parse_accepts_this_source_s_own_hash_token_form() -> None:
 
 def test_parse_accepts_this_source_s_own_full_issue_url() -> None:
     source = GitHubWorkSource(
-        github_double(), source_id="widget", slug="widget", repo="acme/widget", web_base="https://github.com"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://github.com",
     )
     pointer = source.parse("https://github.com/acme/widget/issues/12")
     assert pointer is not None
@@ -232,7 +287,13 @@ def test_parse_accepts_this_source_s_own_full_issue_url() -> None:
 def test_parse_accepts_this_source_s_own_schemeless_issue_url() -> None:
     """The schemeless shorthand (``{owner}/{repo}/issues/{n}``) the service tier ingests."""
     source = GitHubWorkSource(
-        github_double(), source_id="widget", slug="widget", repo="acme/widget", web_base="https://github.com"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://github.com",
     )
     pointer = source.parse("acme/widget/issues/12")
     assert pointer is not None
@@ -243,7 +304,13 @@ def test_parse_accepts_this_source_s_own_schemeless_issue_url() -> None:
 def test_parse_resolves_a_url_even_when_the_source_name_is_not_the_repo_tail() -> None:
     """A source whose name is not its repo tail must still resolve."""
     source = GitHubWorkSource(
-        github_double(), source_id="bz", slug="bz", repo="paul-gross/blizzard", web_base="https://github.com"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="bz",
+        slug="bz",
+        repo="paul-gross/blizzard",
+        web_base="https://github.com",
     )
     pointer = source.parse("https://github.com/paul-gross/blizzard/issues/26")
     assert pointer is not None
@@ -253,7 +320,13 @@ def test_parse_resolves_a_url_even_when_the_source_name_is_not_the_repo_tail() -
 
 def test_parse_rejects_a_token_naming_a_different_source() -> None:
     source = GitHubWorkSource(
-        github_double(), source_id="widget", slug="widget", repo="acme/widget", web_base="https://github.com"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://github.com",
     )
     assert source.parse("other:12") is None
 
@@ -262,7 +335,13 @@ def test_parse_matches_the_source_id_and_never_its_slug() -> None:
     """The registry rewrites a slug prefix to the id before ``parse`` sees it; ``parse`` itself answers only to
     the id, and every pointer it mints holds the id."""
     source = GitHubWorkSource(
-        github_double(), source_id="wsrc_widget", slug="widget", repo="acme/widget", web_base="https://github.com"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="wsrc_widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://github.com",
     )
     assert source.parse("widget:12") is None
     assert source.parse("wsrc_widget#12") == WorkRef(source="wsrc_widget", ref="12")
@@ -271,21 +350,39 @@ def test_parse_matches_the_source_id_and_never_its_slug() -> None:
 
 def test_label_renders_the_slug_for_a_pointer_holding_the_id() -> None:
     source = GitHubWorkSource(
-        github_double(), source_id="wsrc_widget", slug="widget", repo="acme/widget", web_base="https://github.com"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="wsrc_widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://github.com",
     )
     assert source.label(WorkRef(source="wsrc_widget", ref="12")) == "widget#12"
 
 
 def test_parse_rejects_a_url_naming_a_different_repo() -> None:
     source = GitHubWorkSource(
-        github_double(), source_id="widget", slug="widget", repo="acme/widget", web_base="https://github.com"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://github.com",
     )
     assert source.parse("https://github.com/other-org/other-repo/issues/12") is None
 
 
 def test_parse_rejects_an_unshaped_token() -> None:
     source = GitHubWorkSource(
-        github_double(), source_id="widget", slug="widget", repo="acme/widget", web_base="https://github.com"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://github.com",
     )
     assert source.parse("no-separator-here") is None
 
@@ -313,21 +410,64 @@ def test_factory_derives_web_base_by_stripping_the_api_v3_path_suffix(tmp_path: 
     assert source.web_url(pointer, live_holder=None) == "https://git.corp.internal/acme/internal-tool/issues/2"
 
 
-def test_factory_gives_each_source_its_own_credentialed_client(tmp_path: Path) -> None:
-    """Two sources, two secrets: each built client carries only its own credential — the
-    work-source seam never shares one client (or token) across sources."""
-    registry, ids = _registry(
+def test_two_sources_on_one_forge_send_their_own_credentials_over_the_shared_client(tmp_path: Path) -> None:
+    """Two sources, two secrets, one client: each request carries its own source's credential, and a cookie one
+    source's answer sets rides no later request."""
+    requests: list[httpx2.Request] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        return httpx2.Response(200, json=[], headers={"Set-Cookie": "session=one; Path=/"})
+
+    client = WorkSourceClient(transport=httpx2.MockTransport(answer))
+    registry, _authoring, _stores, ids = _registry_world(
         tmp_path,
         ("one", _github("acme/one", secret="tok-one")),
         ("two", _github("acme/two", secret="tok-two")),
         tokens={"tok-one": "token-one", "tok-two": "token-two"},
+        client=client,
     )
-    assert sorted(registry.names()) == ["hub", "one", "two"]
     source_one = github_adapter(registry.get(ids["one"]))
     source_two = github_adapter(registry.get(ids["two"]))
-    assert sent_header(source_one.client.auth) == "token token-one"
-    assert sent_header(source_two.client.auth) == "token token-two"
-    assert source_one.client is not source_two.client
+    assert source_one.client is client
+    assert source_two.client is client
+
+    for source in (source_one, source_two, source_one):
+        source.marked_refs()
+
+    sent = {(request.url.path.split("/")[3], request.headers["Authorization"]) for request in requests}
+    assert sent == {("one", "token token-one"), ("two", "token token-two")}
+    assert [request.headers.get("Cookie") for request in requests] == [None] * len(requests)
+    assert client.auth is None
+
+
+@pytest.mark.parametrize(
+    ("api_base", "path"),
+    [("http://forge", "/repos/acme/widget/issues"), ("https://git.corp/api/v3", "/api/v3/repos/acme/widget/issues")],
+)
+def test_a_relative_path_extends_the_api_base_and_a_link_next_url_goes_as_it_stands(api_base: str, path: str) -> None:
+    requests: list[httpx2.Request] = []
+    next_url = "http://elsewhere/page-two?cursor=2"
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        first = request.url.host != "elsewhere"
+        return httpx2.Response(200, json=[], headers={"Link": f'<{next_url}>; rel="next"'} if first else None)
+
+    source = GitHubWorkSource(
+        WorkSourceClient(transport=httpx2.MockTransport(answer)),
+        api_base=api_base,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
+
+    source.marked_refs()
+
+    assert requests[0].url.path == path
+    assert str(requests[1].url) == next_url
 
 
 def test_a_retired_source_whose_secret_cannot_be_revealed_reads_as_absent(tmp_path: Path) -> None:
@@ -374,6 +514,7 @@ def test_a_source_whose_credential_builds_no_authorization_raises_work_source_er
             authorizations=ScopedAuthorizations(live.authorizations, ForgeScope.WORK_SOURCE),
             budgets=ForgeBudgets(clock=clock, dialects=rate_dialect),
             hold=HeldReads(clock),
+            client=WorkSourceClient(),
         )
 
 
@@ -390,8 +531,24 @@ def test_registry_get_picks_the_named_binding_over_real_adapters() -> None:
     """Resolution is a plain name lookup — ``registry.get(pointer.source)`` —
     never registration order. Proven against the real adapters that ship, not
     ``FakeWorkSource``."""
-    alpha = GitHubWorkSource(github_double(), source_id="alpha", slug="alpha", repo="acme/alpha", web_base="https://x")
-    beta = GitHubWorkSource(github_double(), source_id="beta", slug="beta", repo="acme/beta", web_base="https://x")
+    alpha = GitHubWorkSource(
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="alpha",
+        slug="alpha",
+        repo="acme/alpha",
+        web_base="https://x",
+    )
+    beta = GitHubWorkSource(
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="beta",
+        slug="beta",
+        repo="acme/beta",
+        web_base="https://x",
+    )
     registry = WorkSourceRegistry({"alpha": alpha, "beta": beta})
 
     beta_pointer = WorkRef(source="beta", ref="7")
@@ -412,8 +569,24 @@ def test_registry_get_picks_the_named_binding_over_real_adapters() -> None:
 
 
 def test_resolve_tries_every_binding_and_returns_the_first_claim() -> None:
-    alpha = GitHubWorkSource(github_double(), source_id="alpha", slug="alpha", repo="acme/alpha", web_base="https://x")
-    beta = GitHubWorkSource(github_double(), source_id="beta", slug="beta", repo="acme/beta", web_base="https://x")
+    alpha = GitHubWorkSource(
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="alpha",
+        slug="alpha",
+        repo="acme/alpha",
+        web_base="https://x",
+    )
+    beta = GitHubWorkSource(
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="beta",
+        slug="beta",
+        repo="acme/beta",
+        web_base="https://x",
+    )
     registry = WorkSourceRegistry({"alpha": alpha, "beta": beta})
 
     pointer = registry.resolve("beta:7")
@@ -425,7 +598,13 @@ def test_resolve_over_a_url_naming_a_source_whose_name_is_not_its_repo_tail() ->
     """A source whose name isn't its repo tail must still resolve at the registry —
     the resolver a hub route actually calls — not just the binding directly."""
     bz = GitHubWorkSource(
-        github_double(), source_id="bz", slug="bz", repo="paul-gross/blizzard", web_base="https://github.com"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="bz",
+        slug="bz",
+        repo="paul-gross/blizzard",
+        web_base="https://github.com",
     )
     registry = WorkSourceRegistry({"bz": bz})
 
@@ -436,7 +615,13 @@ def test_resolve_over_a_url_naming_a_source_whose_name_is_not_its_repo_tail() ->
 
 def test_resolve_returns_none_when_no_binding_claims_the_token() -> None:
     widget = GitHubWorkSource(
-        github_double(), source_id="widget", slug="widget", repo="acme/widget", web_base="https://x"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
     )
     registry = WorkSourceRegistry({"widget": widget})
 
@@ -457,7 +642,15 @@ def test_registry_get_over_an_empty_registry_is_none() -> None:
 
 def test_set_status_adds_the_desired_label_and_removes_the_other() -> None:
     double = github_double()
-    source = GitHubWorkSource(double, source_id="widget", slug="widget", repo="acme/widget", web_base="https://x")
+    source = GitHubWorkSource(
+        double,
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
     pointer = WorkRef(source="widget", ref="1")
 
     source.set_status(pointer, WorkStatusMarker.INGESTED)
@@ -469,7 +662,15 @@ def test_set_status_adds_the_desired_label_and_removes_the_other() -> None:
 
 def test_set_status_is_idempotent() -> None:
     double = github_double()
-    source = GitHubWorkSource(double, source_id="widget", slug="widget", repo="acme/widget", web_base="https://x")
+    source = GitHubWorkSource(
+        double,
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
     pointer = WorkRef(source="widget", ref="1")
 
     source.set_status(pointer, WorkStatusMarker.INGESTED)
@@ -480,7 +681,15 @@ def test_set_status_is_idempotent() -> None:
 
 def test_clear_status_removes_every_marker() -> None:
     double = github_double()
-    source = GitHubWorkSource(double, source_id="widget", slug="widget", repo="acme/widget", web_base="https://x")
+    source = GitHubWorkSource(
+        double,
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
     pointer = WorkRef(source="widget", ref="1")
     source.set_status(pointer, WorkStatusMarker.INGESTED)
 
@@ -491,14 +700,28 @@ def test_clear_status_removes_every_marker() -> None:
 
 def test_clear_status_over_an_unlabelled_ref_is_a_no_op() -> None:
     source = GitHubWorkSource(
-        github_double(), source_id="widget", slug="widget", repo="acme/widget", web_base="https://x"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
     )
     source.clear_status(WorkRef(source="widget", ref="1"))  # must not raise
 
 
 def test_label_bootstrap_creates_both_markers_before_the_first_write() -> None:
     double = github_double()
-    source = GitHubWorkSource(double, source_id="widget", slug="widget", repo="acme/widget", web_base="https://x")
+    source = GitHubWorkSource(
+        double,
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
 
     source.set_status(WorkRef(source="widget", ref="1"), WorkStatusMarker.INGESTED)
 
@@ -518,8 +741,24 @@ def test_label_bootstrap_tolerates_an_already_existing_label() -> None:
     """Two annotator instances against the same repo each bootstrap independently;
     the second's 422 (label already exists) must not surface as a failure."""
     double = github_double()
-    first = GitHubWorkSource(double, source_id="widget", slug="widget", repo="acme/widget", web_base="https://x")
-    second = GitHubWorkSource(double, source_id="widget", slug="widget", repo="acme/widget", web_base="https://x")
+    first = GitHubWorkSource(
+        double,
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
+    second = GitHubWorkSource(
+        double,
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
 
     first.set_status(WorkRef(source="widget", ref="1"), WorkStatusMarker.INGESTED)
     second.set_status(WorkRef(source="widget", ref="2"), WorkStatusMarker.INGESTED)  # must not raise
@@ -527,7 +766,15 @@ def test_label_bootstrap_tolerates_an_already_existing_label() -> None:
 
 def test_marked_refs_lists_every_marker() -> None:
     double = github_double()
-    source = GitHubWorkSource(double, source_id="widget", slug="widget", repo="acme/widget", web_base="https://x")
+    source = GitHubWorkSource(
+        double,
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
     source.set_status(WorkRef(source="widget", ref="1"), WorkStatusMarker.INGESTED)
     source.set_status(WorkRef(source="widget", ref="2"), WorkStatusMarker.IN_PROGRESS)
 
@@ -544,7 +791,15 @@ def test_marked_refs_reports_a_doubly_labelled_ref_as_carrying_both_markers() ->
     reconciler's diff, not as already-correct — ``marked_refs`` must surface it."""
     double = github_double()
     forge_state(double)["issue_labels"]["acme/widget#3"] = {"blizzard:ingested", "blizzard:in-progress"}
-    source = GitHubWorkSource(double, source_id="widget", slug="widget", repo="acme/widget", web_base="https://x")
+    source = GitHubWorkSource(
+        double,
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
 
     result = source.marked_refs()
 
@@ -558,7 +813,15 @@ def test_marked_refs_paginates_past_the_first_page() -> None:
     GitHub's default page size would otherwise silently strand the 101st."""
     double = github_double()
     forge_state(double)["issue_labels"] = {f"acme/widget#{n}": {"blizzard:ingested"} for n in range(1, 102)}
-    source = GitHubWorkSource(double, source_id="widget", slug="widget", repo="acme/widget", web_base="https://x")
+    source = GitHubWorkSource(
+        double,
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
 
     result = source.marked_refs()
 
@@ -574,7 +837,15 @@ def test_marked_refs_excludes_pull_request_entries() -> None:
         "acme/widget#1": {"blizzard:ingested"},
         "acme/widget#2": {"blizzard:ingested"},
     }
-    source = GitHubWorkSource(double, source_id="widget", slug="widget", repo="acme/widget", web_base="https://x")
+    source = GitHubWorkSource(
+        double,
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
 
     result = source.marked_refs()
 
@@ -584,7 +855,15 @@ def test_marked_refs_excludes_pull_request_entries() -> None:
 def test_marked_refs_scope_failure_degrades_to_work_annotate_error() -> None:
     double = github_double()
     forge_state(double)["forbidden"] = True
-    source = GitHubWorkSource(double, source_id="widget", slug="widget", repo="acme/widget", web_base="https://x")
+    source = GitHubWorkSource(
+        double,
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
 
     with pytest.raises(WorkAnnotateError):
         source.marked_refs()
@@ -593,7 +872,15 @@ def test_marked_refs_scope_failure_degrades_to_work_annotate_error() -> None:
 def test_set_status_scope_failure_degrades_to_work_annotate_error() -> None:
     double = github_double()
     forge_state(double)["forbidden"] = True
-    source = GitHubWorkSource(double, source_id="widget", slug="widget", repo="acme/widget", web_base="https://x")
+    source = GitHubWorkSource(
+        double,
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
 
     with pytest.raises(WorkAnnotateError):
         source.set_status(WorkRef(source="widget", ref="1"), WorkStatusMarker.INGESTED)
@@ -604,7 +891,15 @@ def test_set_status_add_label_failure_degrades_to_work_annotate_error() -> None:
     the broad ``forbidden`` lever, which trips the label bootstrap first and never
     reaches the add call, so this one fails only the add."""
     double = github_double()
-    source = GitHubWorkSource(double, source_id="widget", slug="widget", repo="acme/widget", web_base="https://x")
+    source = GitHubWorkSource(
+        double,
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
     forge_state(double)["label_add_forbidden"] = True
 
     with pytest.raises(WorkAnnotateError):
@@ -617,7 +912,13 @@ def test_registry_annotator_is_none_for_a_source_not_opted_in() -> None:
     """A source configured but not bound into the annotator map — the structural
     ``registry.annotator(name) is None`` a non-opted-in source gets."""
     widget = GitHubWorkSource(
-        github_double(), source_id="widget", slug="widget", repo="acme/widget", web_base="https://x"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
     )
     registry = WorkSourceRegistry({"widget": widget})
 
@@ -627,7 +928,13 @@ def test_registry_annotator_is_none_for_a_source_not_opted_in() -> None:
 
 def test_registry_annotator_returns_the_bound_annotator() -> None:
     widget = GitHubWorkSource(
-        github_double(), source_id="widget", slug="widget", repo="acme/widget", web_base="https://x"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
     )
     registry = WorkSourceRegistry({"widget": widget}, {"widget": widget})
 
@@ -662,7 +969,15 @@ def test_factory_builds_an_annotator_for_an_opted_in_source(tmp_path: Path) -> N
 
 def test_close_issues_the_documented_patch() -> None:
     double = github_double(issues={"acme/widget#1": {"body": "b"}})
-    source = GitHubWorkSource(double, source_id="widget", slug="widget", repo="acme/widget", web_base="https://x")
+    source = GitHubWorkSource(
+        double,
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
 
     source.close(WorkRef(source="widget", ref="1"), trace=None)
 
@@ -674,7 +989,15 @@ def test_close_issues_the_documented_patch() -> None:
 
 def test_close_is_idempotent() -> None:
     double = github_double(issues={"acme/widget#1": {"body": "b"}})
-    source = GitHubWorkSource(double, source_id="widget", slug="widget", repo="acme/widget", web_base="https://x")
+    source = GitHubWorkSource(
+        double,
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
     pointer = WorkRef(source="widget", ref="1")
 
     source.close(pointer, trace=None)
@@ -688,7 +1011,13 @@ def test_close_is_idempotent() -> None:
 
 def test_close_a_missing_item_raises_work_item_gone() -> None:
     source = GitHubWorkSource(
-        github_double(), source_id="widget", slug="widget", repo="acme/widget", web_base="https://x"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
     )
 
     with pytest.raises(WorkItemGoneError):
@@ -698,7 +1027,15 @@ def test_close_a_missing_item_raises_work_item_gone() -> None:
 def test_close_scope_failure_degrades_to_work_close_error() -> None:
     double = github_double(issues={"acme/widget#1": {"body": "b"}})
     forge_state(double)["forbidden"] = True
-    source = GitHubWorkSource(double, source_id="widget", slug="widget", repo="acme/widget", web_base="https://x")
+    source = GitHubWorkSource(
+        double,
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
 
     with pytest.raises(WorkCloseError):
         source.close(WorkRef(source="widget", ref="1"), trace=None)
@@ -727,7 +1064,15 @@ def _trace_comments(double: ForgeDouble, key: str = "acme/widget#1") -> list[str
 
 def _closer_over(issues: dict[str, ForgeIssue]) -> tuple[ForgeDouble, GitHubWorkSource]:
     double = github_double(issues=issues)
-    return double, GitHubWorkSource(double, source_id="widget", slug="widget", repo="acme/widget", web_base="https://x")
+    return double, GitHubWorkSource(
+        double,
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
+    )
 
 
 def test_close_with_a_trace_comments_the_landing_then_closes() -> None:
@@ -797,7 +1142,13 @@ def test_registry_closer_is_none_when_no_closer_is_bound() -> None:
     """A source built with no closer entry — the structural ``registry.closer(name) is
     None`` an outbox intent whose source dropped out of config would find."""
     widget = GitHubWorkSource(
-        github_double(), source_id="widget", slug="widget", repo="acme/widget", web_base="https://x"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
     )
     registry = WorkSourceRegistry({"widget": widget})
 
@@ -807,7 +1158,13 @@ def test_registry_closer_is_none_when_no_closer_is_bound() -> None:
 
 def test_registry_closer_returns_the_bound_closer() -> None:
     widget = GitHubWorkSource(
-        github_double(), source_id="widget", slug="widget", repo="acme/widget", web_base="https://x"
+        github_double(),
+        api_base=_DOUBLE,
+        auth=_NO_AUTH,
+        source_id="widget",
+        slug="widget",
+        repo="acme/widget",
+        web_base="https://x",
     )
     registry = WorkSourceRegistry({"widget": widget}, closers={"widget": widget})
 

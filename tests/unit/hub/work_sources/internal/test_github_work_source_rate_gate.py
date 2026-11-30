@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
@@ -16,6 +17,7 @@ from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, Forg
 from blizzard.hub.domain.config.work_sources import ConfiguredWorkSource, WorkSourceFields, WorkSourceId
 from blizzard.hub.forge.budget import BudgetKey, BudgetReading, ForgeBudgetLow, ForgeBudgets, ForgePriority
 from blizzard.hub.forge.rates import rate_dialect
+from blizzard.hub.work_sources.internal.client import WorkSourceClient
 from blizzard.hub.work_sources.internal.factory import WorkSourceEntry
 from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
 from blizzard.hub.work_sources.source import WorkSourceError
@@ -61,13 +63,17 @@ class _World:
 
     def source(self, authority: str | None = _KEY.authority) -> GitHubWorkSource:
         gate = self.budgets.sweeping(_FORGE, authority, "github")
-        client = httpx2.Client(base_url="http://forge", transport=httpx2.MockTransport(self._handle))
-
-        def learn(response: httpx2.Response) -> None:
-            gate.learn(response.headers)
-
-        client.event_hooks["response"].append(learn)
-        return GitHubWorkSource(client, source_id="widget", slug="widget", repo="acme/widget", web_base="x", gate=gate)
+        client = httpx2.Client(transport=httpx2.MockTransport(self._handle))
+        return GitHubWorkSource(
+            client,
+            api_base="http://forge",
+            auth=httpx2.Auth(),
+            source_id="widget",
+            slug="widget",
+            repo="acme/widget",
+            web_base="x",
+            gate=gate,
+        )
 
 
 def _batch(source: GitHubWorkSource) -> object:
@@ -197,9 +203,18 @@ def test_the_factory_binds_each_source_to_its_forge_key_s_budget(secret: str | N
     assert entry.gate == budgets.sweeping(_FORGE, f"secret/{secret}" if secret is not None else None, "github")
 
 
-def test_the_factory_s_client_teaches_the_budget_from_each_answer() -> None:
+@pytest.mark.parametrize("status", [200, 500])
+def test_the_factory_s_adapter_teaches_the_budget_from_each_answer(status: int) -> None:
     budgets = ForgeBudgets(clock=FixedClock(_NOW), dialects=rate_dialect)
-    client = WorkSourceEntry.of(_record("gh"), _CONFIGURED_FORGE, token_authorization(), budgets=budgets).client()
-    for hook in client.event_hooks["response"]:
-        hook(httpx2.Response(200, headers=_rate(7)))
+    entry = WorkSourceEntry.of(_record("gh"), _CONFIGURED_FORGE, token_authorization(), budgets=budgets)
+    answer = httpx2.MockTransport(lambda _request: httpx2.Response(status, json=[], headers=_rate(7)))
+    source = entry.source(WorkSourceClient(transport=answer))
+    with contextlib.suppress(WorkSourceError):
+        source.fetch(_POINTER)
     assert [reading.remaining for reading in budgets.readings(_KEY)] == [7]
+
+
+def test_the_factory_refuses_a_source_naming_no_secret() -> None:
+    entry = WorkSourceEntry.of(_record(None), _CONFIGURED_FORGE, None)
+    with pytest.raises(WorkSourceError, match="names no secret"):
+        entry.source(WorkSourceClient())
