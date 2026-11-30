@@ -7,9 +7,11 @@ host's reads share rather than behind a superuser session. A workspace the host 
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -17,13 +19,13 @@ from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.runner.api.federation import require_human_api
 from blizzard.runner.api.host_records import record_write
 from blizzard.runner.api.problems import problem
-from blizzard.runner.api.wiring import RunnerWiring
 from blizzard.runner.auth.session import RunnerSession
+from blizzard.runner.config import RunnerConfig
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.host_config import record_prompt
 from blizzard.runner.host_records.model import HostRecord, RecordUnknown
 from blizzard.runner.host_records.prompt import PromptChange
-from blizzard.runner.host_records.service import HostRecordService
+from blizzard.runner.host_records.service import HostRecordService, HostRecordServices
 from blizzard.runner.hosting.model import API
 from blizzard.wire.runner_host import WorkspacePromptResponse
 
@@ -67,55 +69,62 @@ _WRITE: dict[int | str, dict[str, Any]] = {
 }
 
 
-def _response(wiring: RunnerWiring, record: HostRecord) -> WorkspacePromptResponse | JSONResponse:
+def _response(root: Path, record: HostRecord) -> WorkspacePromptResponse | JSONResponse:
     try:
-        effective = record_prompt(record, wiring.config().root)
+        effective = record_prompt(record, root)
     except ConfigError as exc:
         return problem(409, "prompt_unresolved", str(exc))
     return WorkspacePromptResponse(prompt=effective.prompt, source=effective.source)
 
 
 def _write(
-    request: Request, workspace_id: str, change: PromptChange, session: RunnerSession
+    records: HostRecordService, root: Path, workspace_id: str, change: PromptChange, session: RunnerSession
 ) -> WorkspacePromptResponse | JSONResponse:
-    wiring = RunnerWiring.of(request)
-
     def write(service: HostRecordService) -> HostRecord:
         record = service.held(workspace_id)
         return service.edit(
             record, change.sets, change.unsets, if_match=record.revision, actor=session.username, door=API
         )
 
-    return record_write(write, wiring.host_records(RecordKind.WORKSPACE), lambda written: _response(wiring, written))
+    return record_write(write, records, lambda written: _response(root, written))
 
 
 @router.get("/prompt", response_model=WorkspacePromptResponse, responses=_READ)
-def read_workspace_prompt(workspace_id: str, request: Request) -> WorkspacePromptResponse | JSONResponse:
+@inject_sync
+def read_workspace_prompt(
+    workspace_id: str, records: FromDishka[HostRecordServices], config: FromDishka[RunnerConfig]
+) -> WorkspacePromptResponse | JSONResponse:
     """The effective spawn preamble prompt the workspace's record resolves to."""
-    wiring = RunnerWiring.of(request)
     try:
-        record = wiring.host_records(RecordKind.WORKSPACE).held(workspace_id)
+        record = records[RecordKind.WORKSPACE].held(workspace_id)
     except RecordUnknown as exc:
         return problem(404, "workspace_unknown", str(exc))
-    return _response(wiring, record)
+    return _response(config.root, record)
 
 
 @router.put("/prompt", response_model=WorkspacePromptResponse, responses=_WRITE)
+@inject_sync
 def replace_workspace_prompt(
     workspace_id: str,
     request_body: WorkspacePromptReplacement,
-    request: Request,
     session: Annotated[RunnerSession, Depends(require_human_api)],
+    records: FromDishka[HostRecordServices],
+    config: FromDishka[RunnerConfig],
 ) -> WorkspacePromptResponse | JSONResponse:
     """Set the workspace's ``prompt``, returning ``prompt_file`` and ``prompt_package`` to their defaults — the host's
     next pass rebuilds the workspace, and every spawn after it reads the new prompt."""
-    return _write(request, workspace_id, PromptChange.stating("prompt", request_body.prompt), session)
+    change = PromptChange.stating("prompt", request_body.prompt)
+    return _write(records[RecordKind.WORKSPACE], config.root, workspace_id, change, session)
 
 
 @router.delete("/prompt", response_model=WorkspacePromptResponse, responses=_WRITE)
+@inject_sync
 def clear_workspace_prompt(
-    workspace_id: str, request: Request, session: Annotated[RunnerSession, Depends(require_human_api)]
+    workspace_id: str,
+    session: Annotated[RunnerSession, Depends(require_human_api)],
+    records: FromDishka[HostRecordServices],
+    config: FromDishka[RunnerConfig],
 ) -> WorkspacePromptResponse | JSONResponse:
     """Return the workspace's three prompt settings to their defaults, so it carries no standing prompt — the host's
     next pass rebuilds the workspace, and every spawn after it carries none."""
-    return _write(request, workspace_id, PromptChange.cleared(), session)
+    return _write(records[RecordKind.WORKSPACE], config.root, workspace_id, PromptChange.cleared(), session)

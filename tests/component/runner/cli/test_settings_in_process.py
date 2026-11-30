@@ -26,7 +26,6 @@ from tests.support.composed_host import build_host_process, open_host
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.loop_roots import stepper_of
-from tests.support.runner_client import runner_seams
 from tests.support.runner_fakes import make_store
 
 
@@ -44,25 +43,32 @@ def test_cli_and_real_settings_routes_round_trip(tmp_path: Path, monkeypatch: py
     assert host.runners[0].authored is not None
     assert host.runners[0].own is not None
     store.seed(host.runners[0].authored, (*reader.keys, *reader.aliases), validate=reader.validate)
-    app = create_runner_app(
-        host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value)
-    )
-    runner_seams(app).settings_reader = reader
-    runner_seams(app).settings_authoring = RunnerSettingsAuthoring(reader, store, HOST_REGISTRY)
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
     stepper = stepper_of(graph.runners[0])
-    runner_seams(app).stepper = stepper
+    app = create_runner_app(
+        host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
+        settings_reader=reader,
+        settings_authoring=RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
+        stepper=stepper,
+    )
 
     race = False
 
     class RacingClient(TestClient):
+        # The CLI enters and exits its client per command; the app's lifespan, whose end closes the graph its routes
+        # resolve from, is not that client's to run.
+        def __enter__(self) -> "RacingClient":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
         def patch(self, url: Any, **kwargs: Any) -> Any:
             if race:
-                with TestClient(app) as other:
-                    response = other.patch(url, headers=kwargs["headers"], json={"set": {"agents": 3}})
-                    assert response.status_code == 200, response.text
+                response = TestClient(app).patch(url, headers=kwargs["headers"], json={"set": {"agents": 3}})
+                assert response.status_code == 200, response.text
             return super().patch(url, **kwargs)
 
     def factory(

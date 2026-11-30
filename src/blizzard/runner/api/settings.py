@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, Request
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, Depends, Header, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -14,10 +15,14 @@ from blizzard.foundation.settings_record.refusals import SettingsInvalid, Settin
 from blizzard.foundation.settings_record.vocabulary import Door, Entry, Op
 from blizzard.runner.api.federation import require_superuser
 from blizzard.runner.api.problems import RunnerProblem, problem, reject_worker_credential
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.api.wiring import not_wired, require_bound
 from blizzard.runner.auth.session import RunnerSession
+from blizzard.runner.loop_wiring import RunnerStepper
+from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
 from blizzard.runner.settings.policy import SettingRefusal
 from blizzard.runner.settings.ports import SettingsChange, SettingsSnapshot
+from blizzard.runner.settings_reader import RunnerSettingsReader
+from blizzard.runner.stores import IRunnerBinding
 from blizzard.wire.base import WireModel
 from blizzard.wire.runner_settings import (
     ChangesPage,
@@ -75,9 +80,16 @@ def settings_problem(status: int, code: str, message: str, **members: object) ->
     return problem(status, code, message, model=SettingsProblem, **members)
 
 
-def _view(wiring: RunnerWiring) -> SettingsView:
-    service = wiring.settings_service()
-    stepper = wiring.stepper()
+def _reader(reader: RunnerSettingsReader | None) -> RunnerSettingsReader:
+    if reader is None:
+        raise not_wired("runner settings")
+    return reader
+
+
+def _view(service: RunnerSettingsReader | None, stepper: RunnerStepper | None) -> SettingsView:
+    service = _reader(service)
+    if stepper is None:
+        raise not_wired("runner stepper")
     snapshot: SettingsSnapshot
     provenance: Mapping[str, SettingsChange]
 
@@ -125,27 +137,33 @@ def _view(wiring: RunnerWiring) -> SettingsView:
 
 
 @router.get("", response_model=SettingsView)
-def get_settings(request: Request) -> SettingsView:
-    return _view(RunnerWiring.of(request))
+@inject_sync
+def get_settings(
+    reader: FromDishka[RunnerSettingsReader | None], stepper: FromDishka[RunnerStepper | None]
+) -> SettingsView:
+    return _view(reader, stepper)
 
 
 @router.patch("", response_model=SettingsView, responses=WRITE_RESPONSES)
+@inject_sync
 def patch_settings(
-    request: Request,
     body: SettingsWrite,
     session: Annotated[RunnerSession, Depends(require_superuser)],
+    binding: FromDishka[IRunnerBinding | None],
+    authoring: FromDishka[RunnerSettingsAuthoring | None],
+    reader: FromDishka[RunnerSettingsReader | None],
+    stepper: FromDishka[RunnerStepper | None],
     if_match: Annotated[str | None, Header()] = None,
 ) -> SettingsView | JSONResponse:
-    wiring = RunnerWiring.of(request)
-    wiring.require_bound()
+    require_bound(binding)
     try:
         revision = int(if_match) if if_match is not None else None
     except ValueError:
         revision = None
+    if authoring is None:
+        raise not_wired("runner settings authoring")
     try:
-        wiring.settings_authoring().edit(
-            body.set, frozenset(body.unset), if_match=revision, door="api", actor=session.username
-        )
+        authoring.edit(body.set, frozenset(body.unset), if_match=revision, door="api", actor=session.username)
     except SettingRefusal as exc:
         return settings_problem(422, exc.code, str(exc), key=exc.key)
     except SettingsRevisionConflict as exc:
@@ -157,7 +175,7 @@ def patch_settings(
             str(exc),
             errors=[{"key": key, "message": message} for key, message in exc.errors.items()],
         )
-    return _view(wiring)
+    return _view(reader, stepper)
 
 
 def entry_view(value: Entry | None) -> EntryView | None:
@@ -165,11 +183,13 @@ def entry_view(value: Entry | None) -> EntryView | None:
 
 
 @router.get("/changes", response_model=ChangesPage)
+@inject_sync
 def settings_changes(
-    request: Request, limit: Annotated[int, Query(ge=1, le=100)] = 50, before: Annotated[int | None, Query(ge=1)] = None
+    reader: FromDishka[RunnerSettingsReader | None],
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    before: Annotated[int | None, Query(ge=1)] = None,
 ) -> ChangesPage:
-    reader = RunnerWiring.of(request).settings_service()
-    changes = reader.changes(limit=limit + 1, before=before)
+    changes = _reader(reader).changes(limit=limit + 1, before=before)
     page = changes[:limit]
     return ChangesPage(
         changes=[

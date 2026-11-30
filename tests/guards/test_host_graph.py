@@ -129,6 +129,7 @@ from tests.support.container_guards import (
 )
 from tests.support.host_files import host_config_of
 from tests.support.host_free_runner import store_less_host_free
+from tests.support.repo_files import repo_root
 from tests.support.route_resolution import (
     RouteDependency,
     non_eager_async_dependencies,
@@ -440,6 +441,24 @@ def _served(tmp_path: Path) -> Iterator[_Served]:
         opened.close()
 
 
+_SETTINGS_AND_WORKSPACE_ROUTES = {
+    *(f"{method} /runners/{{runner_id}}/api/settings" for method in ("GET", "PATCH")),
+    "GET /runners/{runner_id}/api/settings/changes",
+    "GET /api/host/settings",
+    "PATCH /api/host/settings",
+    "GET /api/host/settings/changes",
+    "POST /api/host/settings/apply",
+    "GET /api/host/settings/export",
+    *(f"{method} /api/host/workspaces/{{workspace_id}}/prompt" for method in ("GET", "PUT", "DELETE")),
+}
+
+
+def test_no_settings_or_workspace_prompt_route_module_reads_the_runner_wiring() -> None:
+    api = repo_root() / "src/blizzard/runner/api"
+    modules = ("settings.py", "host_settings.py", "workspace_prompt.py")
+    assert [name for name in modules if "RunnerWiring" in (api / name).read_text()] == []
+
+
 def test_every_runner_app_routes_container_dependencies_resolve_where_the_route_runs(
     _host_routes: list[RouteDependency], _served: _Served
 ) -> None:
@@ -448,6 +467,7 @@ def test_every_runner_app_routes_container_dependencies_resolve_where_the_route_
         ("GET /runners/{runner_id}/api/chunks/{chunk_id}/usage", IReadUsageRepository),
         ("GET /runners/{runner_id}/api/chunks/{chunk_id}/usage", cast("type[Any]", IRunnerBinding | None)),
     }
+    assert {each.route for each in _host_routes} >= _SETTINGS_AND_WORKSPACE_ROUTES
     assert unresolved_runner_app_dependencies(_host_routes, _served.process, _served.runner) == []
 
 
