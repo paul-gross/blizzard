@@ -89,7 +89,7 @@ describe('BoardShell layouts', () => {
 
     TestBed.resetTestingModule();
     const read = (
-      await render('board', new Map([['ch_01runninga', { items: [{ source: 'hub', ref: 'a', title: 'Fix the lease', label: null, web_url: null }] }]]))
+      await render('board', new Map([['ch_01runninga', { items: [{ source: 'hub', ref: 'a', title: 'Fix the lease', label: null, web_url: null, error: null }], failure: null }]]))
     ).nativeElement as HTMLElement;
     expect(read.querySelector('[data-testid="chunk-title"]')?.textContent?.trim()).toBe('Fix the lease');
   });

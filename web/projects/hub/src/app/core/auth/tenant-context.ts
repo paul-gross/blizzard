@@ -8,7 +8,7 @@ import {
 import { QueryClient } from '@tanstack/angular-query-experimental';
 
 import { type Membership, type TenantResolution, resolveTenant } from './session.domain';
-import { hubMeKey } from '../query-keys';
+import { hubBoardChunkWorkItemsRootKey, hubMeKey } from '../query-keys';
 
 /** The request header that names the tenant a hub call acts in. */
 export const TENANT_HEADER = 'X-Blizzard-Tenant';
@@ -62,11 +62,14 @@ export class TenantContext {
   }
 
   /** Enters `tenant`: this tab's calls name it from now on and the browser remembers it. Entering a tenant other than
-   * the one the calls named re-reads every query but `/api/me` — whatever they answered was another tenant's. */
+   * the one the calls named re-reads every query but `/api/me` — whatever they answered was another tenant's. The
+   * board's per-chunk work-item holds are removed first, as an invalidation leaves them standing; the batch queries
+   * stay, so it refetches them. */
   enter(tenant: string): void {
     this.remember(tenant);
     if (this.held() === tenant) return;
     this.held.set(tenant);
+    this.queryClient.removeQueries({ queryKey: hubBoardChunkWorkItemsRootKey });
     void this.queryClient.invalidateQueries({
       predicate: (query) =>
         !hubMeKey.every((part, index) => query.queryKey[index] === part),

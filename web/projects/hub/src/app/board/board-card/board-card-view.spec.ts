@@ -493,3 +493,13 @@ describe('boardCardView step label', () => {
     expect((await render(HELD)).querySelector('[data-testid="chunk-node"]')?.textContent?.trim()).toBe('adv-dwf/build · xps/r-claude');
   });
 });
+
+describe('ChunkCard failed work line', () => {
+  it('says the forge was not reached in the title slot, with the message as hover text', async () => {
+    const el = await render({ ...BASE, workLines: [{ label: 'hub#1', title: null, failure: 'rate limited' }] });
+    const title = el.querySelector('[data-testid="chunk-title"]');
+
+    expect(title?.textContent?.trim()).toBe('Failed to reach the forge');
+    expect(title?.getAttribute('title')).toBe('rate limited');
+  });
+});

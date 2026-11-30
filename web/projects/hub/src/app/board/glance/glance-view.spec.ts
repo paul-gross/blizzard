@@ -464,4 +464,15 @@ describe('GlanceView', () => {
       expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="vital-runners-up"]')?.tagName).toBe('DIV');
     });
   });
+
+  it('says a failed work line did not reach the forge, with the message on the title and the card link', async () => {
+    const fixture = render({ live: [row({ lines: [{ label: 'hub#1', title: null, failure: 'rate limited' }] })] });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const title = el.querySelector('[data-testid="glance-title"]');
+
+    expect(text(title)).toBe('Failed to reach the forge');
+    expect(title?.getAttribute('title')).toBe('rate limited');
+    expect(el.querySelector('.hit')?.getAttribute('title')).toBe('rate limited');
+  });
 });

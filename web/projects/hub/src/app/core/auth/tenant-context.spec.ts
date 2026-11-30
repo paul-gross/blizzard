@@ -1,10 +1,14 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { ChangeDetectionStrategy, Component, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   QueryClient,
   provideTanStackQuery,
 } from '@tanstack/angular-query-experimental';
 import { vi } from 'vitest';
+
+import { settle, stubHubClient } from 'fleet/testing';
+import { injectBoardWorkItemsQuery } from '../work-items/board-work-items.query';
+import { hubBoardChunkWorkItemsKey } from '../query-keys';
 
 import { membership } from './session.builders';
 import {
@@ -16,6 +20,15 @@ import {
 
 const ACME = membership({ tenant_id: 'ten_a', name: 'Acme', permissions: ['fleet:view', 'user:manage'] });
 const BETA = membership({ tenant_id: 'ten_b', name: 'Beta', permissions: ['fleet:view'] });
+
+@Component({
+  selector: 'app-test-tenant-board',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '',
+})
+class TestBoard {
+  readonly workItems = injectBoardWorkItemsQuery(() => ['ch_a'], () => []);
+}
 
 describe('TenantContext', () => {
   let queryClient: QueryClient;
@@ -93,6 +106,29 @@ describe('TenantContext', () => {
 
     tenant.enter('ten_a');
     expect(invalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes the board's held work items, so an observed board reads the forge again", async () => {
+    const stub = stubHubClient({ 'GET /api/work-items': () => ({ chunks: { ch_a: [] } }) });
+    try {
+      const tenant = context();
+      tenant.enter('ten_a');
+      const fixture = TestBed.createComponent(TestBoard);
+      await settle(fixture);
+      expect(stub.requests).toHaveLength(1);
+      const before = queryClient.getQueryState(hubBoardChunkWorkItemsKey('ch_a'))!.dataUpdateCount;
+
+      tenant.enter('ten_b');
+      await settle(fixture);
+
+      expect(stub.requests).toHaveLength(2);
+      expect(before).toBe(1);
+      expect(queryClient.getQueryState(hubBoardChunkWorkItemsKey('ch_a'))!.dataUpdateCount).toBe(1);
+      fixture.destroy();
+    } finally {
+      stub.restore();
+      queryClient.clear();
+    }
   });
 
   it('switches by remembering the tenant and reloading the page into it', () => {

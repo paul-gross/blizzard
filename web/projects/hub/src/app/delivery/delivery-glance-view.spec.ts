@@ -92,4 +92,17 @@ describe('DeliveryGlanceView', () => {
     TestBed.configureTestingModule({ imports: [DeliveryGlanceView], providers: [provideZonelessChangeDetection(), provideRouter([])] });
     expect((await render('empty', { delivering: [], delivered: [] })).el.querySelector('[data-testid="delivery-empty"]')).not.toBeNull();
   });
+
+  it.each([
+    ['alone', null, 'rate limited'],
+    ['after its bounce', 'conflict in main', 'conflict in main\nrate limited'],
+  ])("puts a failed line's message on the card link %s", async (_name, bounceTitle, expected) => {
+    const failed = row('ch_failed', {
+      chunk: { chunkId: 'ch_failed', shortId: 'ch_failed', lines: [{ label: 'hub#1', title: null, failure: 'rate limited' }], titlesPending: false, tint: null, projectName: null },
+      bounce: bounceTitle === null ? null : { ...LIST.delivering[1].bounce!, title: bounceTitle },
+    });
+    const { el } = await render('ready', { delivering: [failed], delivered: [] });
+
+    expect(el.querySelector('[data-testid="delivery-card"] .hit')?.getAttribute('title')).toBe(expected);
+  });
 });

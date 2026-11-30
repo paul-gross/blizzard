@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { LaneIcon } from 'fleet/chunk-card';
+import { LaneIcon, WORK_LINE_FAILURE } from 'fleet/chunk-card';
 import { formatSeenTag } from 'fleet/core';
 import {
   KitAsyncState,
@@ -13,7 +13,7 @@ import {
   KitSkeleton,
 } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
-import { cardStageColor, cardStageLabel, deliveredRecently, type DeliveryList, type DeliveryRow } from './delivery.model';
+import { cardStageColor, cardStageLabel, deliveredRecently, deliveryHoverTitle, type DeliveryList, type DeliveryRow } from './delivery.model';
 
 /** The phone list's two groups. */
 type DeliveryFilter = 'delivering' | 'recent';
@@ -66,6 +66,8 @@ export class DeliveryGlanceView {
     this.filter.update((current) => (current === filter ? null : filter));
   }
 
+  protected readonly failureText = WORK_LINE_FAILURE;
+  protected readonly hoverTitle = deliveryHoverTitle;
   protected readonly stageLabel = cardStageLabel;
   protected readonly stageColor = cardStageColor;
 

@@ -281,7 +281,7 @@ export class BoardPage {
   protected readonly urgencyIconUrls = injectUrgencyIconUrls(() => bannerUrgencyIcons(this.boardChunks(), this.urgenciesQuery.data()));
 
   /** Every chunk's work items, read once the chunk list has answered. */
-  protected readonly workItems = injectBoardWorkItemsQuery(() => orderedChunkIds(this.boardChunks()));
+  protected readonly workItems = injectBoardWorkItemsQuery(() => orderedChunkIds(this.boardChunks()), () => this.boardChunks());
 
   /** Select a chunk — or clear the selection — by writing the URL. A different chunk drops the Tracks layout's
    * `?step=` and `?at=`, which name a step of the chunk it replaces. */

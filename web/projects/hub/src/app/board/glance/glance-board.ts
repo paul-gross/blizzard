@@ -67,7 +67,7 @@ export class GlanceBoard {
   private readonly runners = computed(() => liveRunners(this.runnersQuery.data() ?? []));
 
   /** Every chunk's work items — the board's own batched read, so the glance and the board share one cache. */
-  private readonly workItems = injectBoardWorkItemsQuery(() => orderedChunkIds(this.chunks()));
+  private readonly workItems = injectBoardWorkItemsQuery(() => orderedChunkIds(this.chunks()), () => this.chunks());
 
   /** Every chunk as one ordered list of cards, as the desktop list orders its rows. */
   protected readonly list = computed<GlanceListGroups>(() =>

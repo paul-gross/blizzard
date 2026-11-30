@@ -8,7 +8,9 @@ export {
   foldTitles,
   stepLabel,
   type WorkLine,
+  WORK_LINE_FAILURE,
   workLines,
+  workLinesFailure,
 } from '../lib/chunk/chunk-card/chunk-card.model';
 export { ChunkCard, ChunkCardProgress } from '../lib/chunk/chunk-card/chunk-card';
 export { ChunkListRow } from '../lib/chunk/chunk-card/chunk-list-row';

@@ -13,7 +13,7 @@ import {
   hubEventStreamUrl,
 } from 'fleet/sse';
 import { HUB_PROJECT_FILTER } from '../project-filter';
-import { hubDecisionsKey } from '../query-keys';
+import { hubBoardChunkWorkItemsKey, hubChunksKey, hubDecisionsKey, hubWorkItemsBatchKey } from '../query-keys';
 import { HubLiveUpdates } from './hub-live-updates';
 
 /** EventSource stand-in with named-listener support — jsdom ships none. */
@@ -595,10 +595,11 @@ describe('HubLiveUpdates', () => {
     expect(live.log()[0].seq).toBe(1);
   });
 
-  it('re-GETs the whole tree on the confirmed reopen, not on drop detection (D1)', () => {
+  it('re-GETs on the confirmed reopen, not on drop detection (D1)', () => {
     vi.useFakeTimers();
     try {
-      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+      queryClient.setQueryData(hubChunksKey, {});
+      const invalidated = () => queryClient.getQueryState(hubChunksKey)?.isInvalidated;
       TestBed.runInInjectionContext(() => TestBed.inject(HubLiveUpdates).start());
 
       const source = FakeEventSource.instances[0];
@@ -611,13 +612,13 @@ describe('HubLiveUpdates', () => {
       // no blanket invalidation has fired — moving the re-GET back to drop
       // detection would fail this assertion.
       expect(FakeEventSource.instances).toHaveLength(2);
-      expect(invalidate.mock.calls.some((call) => call[0] === undefined)).toBe(false);
+      expect(invalidated()).toBe(false);
 
       FakeEventSource.instances[1].open();
       TestBed.flushEffects();
 
-      // A blanket invalidation (no filter) fires once the reconnect is confirmed.
-      expect(invalidate.mock.calls.some((call) => call[0] === undefined)).toBe(true);
+      // The invalidation fires once the reconnect is confirmed.
+      expect(invalidated()).toBe(true);
     } finally {
       vi.useRealTimers();
     }
@@ -713,10 +714,11 @@ describe('HubLiveUpdates', () => {
       }
     }
 
-    it('does not throw NG0602 on render, and the reopens watcher still invalidates the cache', async () => {
+    it('does not throw NG0602 on render, and the reopens watcher still invalidates all but the board work-items cache', async () => {
       vi.useFakeTimers();
       try {
-        const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+        const untouched = [hubWorkItemsBatchKey(['ch_a']), hubBoardChunkWorkItemsKey('ch_a')];
+        for (const key of [hubChunksKey, ...untouched]) queryClient.setQueryData(key, {});
         const fixture = TestBed.createComponent(Host);
 
         expect(() => fixture.detectChanges()).not.toThrow();
@@ -730,7 +732,9 @@ describe('HubLiveUpdates', () => {
         FakeEventSource.instances[1].open();
         TestBed.flushEffects();
 
-        expect(invalidate.mock.calls.some((call) => call[0] === undefined)).toBe(true);
+        const invalidated = (key: readonly unknown[]) => queryClient.getQueryState(key)?.isInvalidated;
+        expect(invalidated(hubChunksKey)).toBe(true);
+        expect(untouched.map(invalidated)).toEqual([false, false]);
       } finally {
         vi.useRealTimers();
       }

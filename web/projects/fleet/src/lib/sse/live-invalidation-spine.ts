@@ -1,5 +1,5 @@
 import { type DestroyRef, type EffectRef, type EnvironmentInjector, type Signal, computed, effect, signal, untracked } from '@angular/core';
-import { QueryClient } from '@tanstack/angular-query-experimental';
+import { type Query, QueryClient } from '@tanstack/angular-query-experimental';
 import type { Subscription } from 'rxjs';
 
 import { type SseHandle, type SseStatus, SseService } from './sse.service';
@@ -29,6 +29,8 @@ export interface LiveInvalidationSpineOptions<TPayload extends object, TType> {
   mapFrame?: (type: string, data: unknown) => { type: TType; data: TPayload } | null;
   registry: (type: TType) => (data: TPayload) => readonly (readonly unknown[])[];
   coalesceWindowMs: number;
+  /** Which queries a reconnect invalidates; every query where absent. */
+  invalidatesOnReopen?: (query: Query) => boolean;
   onFrame?: (type: TType, data: TPayload) => void;
   onAuthFailed?: () => void;
 }
@@ -36,7 +38,7 @@ export interface LiveInvalidationSpineOptions<TPayload extends object, TType> {
 /**
  * Kind-agnostic, registry-driven live invalidation: one SSE subscription,
  * dispatched through the caller's registry into a coalesced `invalidateQueries`
- * pass, plus reconnect-then-re-GET gap recovery.
+ * pass, plus reconnect-then-re-GET gap recovery over every query the caller's `invalidatesOnReopen` admits.
  */
 export class LiveInvalidationSpine<TPayload extends object, TType> {
   /** The open stream, held in a signal so {@link status} and {@link authFailed} follow it across a
@@ -97,7 +99,7 @@ export class LiveInvalidationSpine<TPayload extends object, TType> {
   }
 
   private open(): void {
-    const { sse, queryClient, injector, destroyRef, streamUrl, eventTypes, onFrame, onAuthFailed } = this.opts;
+    const { sse, queryClient, injector, destroyRef, streamUrl, eventTypes, invalidatesOnReopen, onFrame, onAuthFailed } = this.opts;
     const url = typeof streamUrl === 'string' ? streamUrl : streamUrl();
     const handle = sse.connect<TPayload>(url, { events: [...eventTypes] });
     this.current.set(handle);
@@ -109,8 +111,8 @@ export class LiveInvalidationSpine<TPayload extends object, TType> {
       this.dispatch(frame.type, frame.data);
     });
 
-    // Reconnect-then-re-GET: a fresh reconnect re-reads the whole tree to close any
-    // gap. `untracked` around the `effect()` call itself (not its body): `open()` may
+    // Reconnect-then-re-GET: a fresh reconnect re-reads every query the caller admits to
+    // close any gap. `untracked` around the `effect()` call itself (not its body): `open()` may
     // be invoked from within another reactive context, and `effect()` asserts it is
     // not called from one (NG0602) — `untracked` clears the active consumer for the
     // duration of this call, so `start()`/`restart()` stay safe regardless of their
@@ -122,7 +124,7 @@ export class LiveInvalidationSpine<TPayload extends object, TType> {
           const reopens = handle.reopens();
           if (reopens > lastReopens) {
             lastReopens = reopens;
-            void queryClient.invalidateQueries();
+            void queryClient.invalidateQueries(invalidatesOnReopen && { predicate: invalidatesOnReopen });
           }
         },
         { injector },
@@ -170,7 +172,7 @@ export class LiveInvalidationSpine<TPayload extends object, TType> {
   /** Queue this frame's keys for the next flush rather than invalidating them
    * immediately — a burst of frames whose key sets overlap collapses to one
    * invalidation pass per distinct key within {@link LiveInvalidationSpineOptions.coalesceWindowMs}.
-   * Reconnect-driven whole-tree invalidation (the `reopens()` watcher in {@link start})
+   * Reconnect-driven invalidation (the `reopens()` watcher in {@link start})
    * bypasses this entirely and stays synchronous. */
   private dispatch(type: TType, data: TPayload): void {
     const keys = this.opts.registry(type)(data);

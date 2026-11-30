@@ -9,8 +9,61 @@ import { bounceView, chunkDetail, domainBounce, chunkSummary, FIXTURE_NOW, fixtu
 import { DeliveryPage } from './delivery-page';
 import { DeliveryChunkPage } from './delivery-chunk-page';
 import { DeliveryGlanceView } from './delivery-glance-view';
+import { DeliveryChunk } from './delivery-chunk';
 import { deliveryChunk } from './delivery.builders';
 import { deliveryList } from './delivery.model';
+
+const FAILURE = 'GitHub answered 403: API rate limit exceeded for installation, retry after the window resets';
+
+describe('Delivery failed work line shell sweep (web:shell-sweep)', () => {
+  for (const width of [390, 320]) {
+    it(`keeps a failed work line inside its card and row at ${width}px`, async () => {
+      await page.viewport(width, 800);
+      TestBed.resetTestingModule();
+      const tokens = document.createElement('style');
+      tokens.textContent = await commands.readFile('projects/fleet/src/lib/core/design/tokens.css');
+      document.head.appendChild(tokens);
+      await TestBed.configureTestingModule({
+        imports: [DeliveryGlanceView, DeliveryChunk],
+        providers: [provideZonelessChangeDetection(), provideRouter([])],
+      }).compileComponents();
+      const lines = [{ label: 'blizzard#2548', title: null, failure: FAILURE }];
+      const glance = TestBed.createComponent(DeliveryGlanceView);
+      const built = deliveryList({
+        chunks: [deliveryChunk({ chunk_id: deliveryId, laneStatus: 'needs_human', bounce_count: 1, latest_bounce: domainBounce({ cause: 'poll-timeout', envelope: '{}', recorded_at: fixtureInstant(-60) }) })],
+        flows: [], repositories: [], facts: new Map(), workItems: new Map(), projectColors: null, runnerHosts: new Map(), now: FIXTURE_NOW,
+      });
+      glance.componentRef.setInput('state', 'ready');
+      glance.componentRef.setInput('list', { ...built, delivering: built.delivering.map((row) => ({ ...row, chunk: { ...row.chunk, lines, titlesPending: false } })) });
+      glance.componentRef.setInput('now', FIXTURE_NOW);
+      const chunk = TestBed.createComponent(DeliveryChunk);
+      chunk.componentRef.setInput('ref', { chunkId: deliveryId, shortId: 'C-FAIL', lines, titlesPending: false, tint: null, projectName: null });
+      const glanceRoot = glance.nativeElement as HTMLElement;
+      const chunkRoot = chunk.nativeElement as HTMLElement;
+      document.body.append(glanceRoot, chunkRoot);
+      try {
+        await glance.whenStable();
+        await chunk.whenStable();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const card = glanceRoot.querySelector<HTMLElement>('[data-testid="delivery-card"]')!;
+        for (const [container, name] of [[card, 'card'], [chunkRoot.querySelector<HTMLElement>('[data-testid="delivery-chunk"]')!, 'row']] as const) {
+          const title = container.querySelector<HTMLElement>('.title')!;
+          expect(title.textContent?.trim()).toBe('Failed to reach the forge');
+          const rect = title.getBoundingClientRect();
+          const bounds = container.getBoundingClientRect();
+          expect(rect.height, `${width}px: the failed line did not render in the ${name}`).toBeGreaterThan(0);
+          expect(rect.left, `${width}px: the failed line starts outside the ${name}`).toBeGreaterThanOrEqual(bounds.left - 0.5);
+          expect(rect.right, `${width}px: the failed line overflows the ${name}`).toBeLessThanOrEqual(bounds.right + 0.5);
+        }
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+      } finally {
+        glanceRoot.remove();
+        chunkRoot.remove();
+        tokens.remove();
+      }
+    });
+  }
+});
 
 /** The app shell bounds and clips the routed page; neither route may grow it to fit its history. */
 @Component({

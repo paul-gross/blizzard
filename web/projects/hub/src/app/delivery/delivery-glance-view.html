@@ -8,7 +8,7 @@
     [class.tinted]="row.chunk.tint !== null"
     [style.--project-tint]="row.chunk.tint"
   >
-    <a class="hit" [routerLink]="['/delivery', 'chunk', row.chunk.chunkId] | appLink" [attr.aria-label]="'Open delivery of ' + row.chunk.shortId" [attr.title]="row.bounce?.title ?? null"></a>
+    <a class="hit" [routerLink]="['/delivery', 'chunk', row.chunk.chunkId] | appLink" [attr.aria-label]="'Open delivery of ' + row.chunk.shortId" [attr.title]="hoverTitle(row)"></a>
     <fleet-lane-icon class="lane" [lane]="row.icon.lane" [status]="row.icon.status" />
     <span class="grow">
       <span class="head">
@@ -19,6 +19,8 @@
       </span>
       @if (row.chunk.titlesPending) {
         <fleet-kit-skeleton class="title-skeleton" [rows]="titleSkeletonRows(row.chunk.chunkId)" />
+      } @else if (row.chunk.lines[0]?.failure; as failure) {
+        <span class="title" [title]="failure">{{ failureText }}</span>
       } @else if (row.chunk.lines[0]?.title; as title) {
         <span class="title" [title]="title">{{ title }}</span>
       }
