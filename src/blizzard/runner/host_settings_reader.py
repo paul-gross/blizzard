@@ -21,10 +21,14 @@ from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.host_config import HostConfig, HostConfigError
 from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, key_name
-from blizzard.runner.host_records.ports import IReadHostRecordRepository
 from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.settings.keys import host_keys
-from blizzard.runner.settings.ports import HostSettingsChange, IReadHostSettings, SettingsSnapshot
+from blizzard.runner.settings.ports import (
+    HostSettingsChange,
+    IReadHostPassSnapshot,
+    IReadHostSettings,
+    SettingsSnapshot,
+)
 
 _log = get_logger("blizzard.runner.loop")
 
@@ -42,47 +46,34 @@ class HostSettingsSnapshot(SettingsSnapshot):
         return (self.revision, self.records.versions() if self.records is not None else None)
 
 
-@dataclass(frozen=True)
-class HostRecordReads:
-    """The host's workspace and subscription records, read for every pass's snapshot."""
-
-    workspaces: IReadHostRecordRepository
-    subscriptions: IReadHostRecordRepository
-
-    def snapshot(self) -> HostRecordsSnapshot:
-        """The active records of both kinds and the retired workspaces, one read of each kind."""
-        workspaces = self.workspaces.records(retired=True)
-        return HostRecordsSnapshot(
-            workspaces=tuple(record for record in workspaces if not record.retired),
-            subscriptions=self.subscriptions.records(),
-            retired_workspaces=tuple(record for record in workspaces if record.retired),
-        )
-
-
 class HostSettingsReader:
     """The effective host configuration at a host revision: the file's boot keys, the host's entries laid over it,
     and — for a host keeping records — its workspaces and subscriptions taken from its active records.
 
     Resolved once per version, so every pass at one version shares one resolution."""
 
-    def __init__(self, host: HostConfig, store: IReadHostSettings, records: HostRecordReads | None = None) -> None:
+    def __init__(
+        self, host: HostConfig, store: IReadHostSettings, pass_snapshot: IReadHostPassSnapshot | None = None
+    ) -> None:
         self.host = host
         self.store = store
-        self.records = records
+        self.pass_snapshot = pass_snapshot
         self.keys = host_keys(HOST_REGISTRY)
         self._resolved: tuple[Hashable, HostConfig] | None = None
         self._lock = threading.Lock()
 
     def snapshot_record(self) -> HostSettingsSnapshot:
-        held = self.store.snapshot()
-        records = self.records.snapshot() if self.records is not None else None
+        if self.pass_snapshot is None:
+            held = self.store.snapshot()
+            return HostSettingsSnapshot(held.revision, held.entries)
+        held, records = self.pass_snapshot.snapshot()
         return HostSettingsSnapshot(held.revision, held.entries, records)
 
     def _records_of(self, snapshot: SettingsSnapshot) -> HostRecordsSnapshot | None:
         """``snapshot``'s records; read now for a snapshot of the host record alone."""
         if isinstance(snapshot, HostSettingsSnapshot):
             return snapshot.records
-        return self.records.snapshot() if self.records is not None else None
+        return self.pass_snapshot.records() if self.pass_snapshot is not None else None
 
     def _host_snapshot(self, snapshot: SettingsSnapshot) -> HostSettingsSnapshot:
         if isinstance(snapshot, HostSettingsSnapshot):
@@ -147,7 +138,7 @@ class HostSettingsReader:
             return self._resolved[1] if self._resolved is not None else self.host
 
     def validate(self, entries: Mapping[str, Entry]) -> Mapping[str, str]:
-        return self.validate_with(entries, self.records.snapshot() if self.records is not None else None)
+        return self.validate_with(entries, self.pass_snapshot.records() if self.pass_snapshot is not None else None)
 
     def validate_with(self, entries: Mapping[str, Entry], records: HostRecordsSnapshot | None) -> Mapping[str, str]:
         """``entries`` judged beside ``records`` rather than the records the store holds now."""
@@ -195,7 +186,7 @@ class HostSettingsReader:
         if records is not None:
             current = records
         else:
-            current = self.records.snapshot() if self.records is not None else HostRecordsSnapshot()
+            current = self.pass_snapshot.records() if self.pass_snapshot is not None else HostRecordsSnapshot()
         mine = current.workspaces if kind is RecordKind.WORKSPACE else current.subscriptions
         if candidate.retired:
             placed: tuple[HostRecord, ...] = (candidate,)

@@ -85,7 +85,7 @@ def register_host_store_graph(registry: LegacyRegistry) -> HostStoreRefs:
     hosting.register_host_store_ports(registry, stores.hosted_runners)
     hub.register_host_store_ports(registry, stores.host_identity, stores.hub_tokens)
     lifecycle.register_host_store_ports(registry, stores.graph_artifacts, stores.daemon_liveness)
-    settings.register_host_store_ports(registry, stores.settings)
+    settings.register_host_store_ports(registry, stores.settings, stores.pass_snapshot)
     throttle.register_host_store_ports(registry, stores.usage_limits)
     throttle.register(registry, stores.usage_limits)
     transfer.register_host_store_ports(registry, stores.host_ingests)

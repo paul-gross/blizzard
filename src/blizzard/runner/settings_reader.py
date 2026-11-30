@@ -320,7 +320,7 @@ class HostApplyJudge:
         self._runners = runners
 
     def host(self, entries: Mapping[str, Entry], records: HostRecordsSnapshot) -> Mapping[str, str]:
-        return self._host.validate_with(entries, records if self._host.records is not None else None)
+        return self._host.validate_with(entries, records if self._host.pass_snapshot is not None else None)
 
     def record(
         self, kind: RecordKind, candidate: HostRecord, entries: Mapping[str, Entry], records: HostRecordsSnapshot
@@ -335,7 +335,7 @@ class HostApplyJudge:
         host_entries: Mapping[str, Entry],
         records: HostRecordsSnapshot,
     ) -> Mapping[str, str]:
-        host = self._host.resolve_with(host_entries, records if self._host.records is not None else None)
+        host = self._host.resolve_with(host_entries, records if self._host.pass_snapshot is not None else None)
         return RunnerEntriesJudge(host, self._runners()[runner_id]).validate(entries)
 
 

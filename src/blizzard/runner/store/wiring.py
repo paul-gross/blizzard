@@ -30,6 +30,7 @@ from blizzard.runner.store.internal.host_identity_store import HostIdentityStore
 from blizzard.runner.store.internal.host_ingest_store import HostIngestStore
 from blizzard.runner.store.internal.host_jti_cache_store import JtiCacheRepository
 from blizzard.runner.store.internal.host_lane_store import HostLaneStore
+from blizzard.runner.store.internal.host_pass_snapshot_store import HostPassSnapshotStore
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
 from blizzard.runner.store.internal.host_runner_audit import RunnerAudit
 from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
@@ -83,6 +84,7 @@ def assemble_host_stores(
     settings: HostSettingsStore,
     workspaces: HostWorkspaceStore,
     subscriptions: HostSubscriptionStore,
+    pass_snapshot: HostPassSnapshotStore,
     runner_audit: RunnerAudit,
 ) -> HostStores:
     """Collect registered adapters without constructing another instance."""
@@ -101,6 +103,7 @@ def assemble_host_stores(
         settings=settings,
         workspaces=workspaces,
         subscriptions=subscriptions,
+        pass_snapshot=pass_snapshot,
         runner_audit=runner_audit,
     )
 
@@ -122,6 +125,7 @@ def host_stores(connections: RunnerStoreConnections, clock: IClock) -> HostStore
         settings=HostSettingsStore(connections, clock),
         workspaces=HostWorkspaceStore(connections, clock),
         subscriptions=HostSubscriptionStore(connections, clock),
+        pass_snapshot=HostPassSnapshotStore(connections, clock),
         runner_audit=build_runner_audit(connections),
     )
 
@@ -155,6 +159,7 @@ class HostStoreRefs:
     settings: Ref[HostSettingsStore]
     workspaces: Ref[HostWorkspaceStore]
     subscriptions: Ref[HostSubscriptionStore]
+    pass_snapshot: Ref[HostPassSnapshotStore]
     runner_audit: Ref[RunnerAudit]
     invariants: Ref[RunnerInvariants]
     bundle: Ref[HostStores]
@@ -183,6 +188,7 @@ def register_host_stores(registry: Registry) -> HostStoreRefs:
     settings = registry.service(HostSettingsStore, lifetime=Lifetime.PROCESS)
     workspaces = registry.service(HostWorkspaceStore, lifetime=Lifetime.PROCESS)
     subscriptions = registry.service(HostSubscriptionStore, lifetime=Lifetime.PROCESS)
+    pass_snapshot = registry.service(HostPassSnapshotStore, lifetime=Lifetime.PROCESS)
     runner_audit, checker = register_invariant_checker(registry)
     bundle = registry.factory(assemble_host_stores, lifetime=Lifetime.PROCESS)
     return HostStoreRefs(
@@ -200,6 +206,7 @@ def register_host_stores(registry: Registry) -> HostStoreRefs:
         settings=settings,
         workspaces=workspaces,
         subscriptions=subscriptions,
+        pass_snapshot=pass_snapshot,
         runner_audit=runner_audit,
         invariants=checker,
         bundle=bundle,

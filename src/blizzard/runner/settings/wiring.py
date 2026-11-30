@@ -6,6 +6,7 @@ from __future__ import annotations
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.runner.settings.authoring import HostSettingsAuthoring, build_host_settings_authoring
 from blizzard.runner.settings.ports import (
+    IReadHostPassSnapshot,
     IReadHostSettings,
     IReadRunnerSettings,
     IWriteHostSettings,
@@ -31,10 +32,12 @@ def register_authoring_absent(registry: Registry) -> None:
 def register_host_store_ports(
     registry: Registry,
     settings: Ref[IWriteHostSettings],
+    pass_snapshot: Ref[IReadHostPassSnapshot],
 ) -> None:
     """Alias this area's host ports onto the adapters handed by the process root."""
     registry.alias(port(IReadHostSettings), settings)
     registry.alias(port(IWriteHostSettings), settings)
+    registry.alias(port(IReadHostPassSnapshot), pass_snapshot)
 
 
 def register_runner_store_ports(

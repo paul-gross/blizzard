@@ -68,6 +68,7 @@ from blizzard.runner.lifecycle.judgement.checks import IReadCheckRepository, IWr
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, IWriteTakeoverRepository
 from blizzard.runner.settings.ports import (
+    IReadHostPassSnapshot,
     IReadHostSettings,
     IReadRunnerSettings,
     IWriteHostSettings,
@@ -321,8 +322,8 @@ class IRunnerAudit(Protocol):
 
 @dataclass(frozen=True)
 class HostStores:
-    """The wired host-scoped collaborators, each typed to its write Protocol, plus the named member exempt from the
-    runner statement guard."""
+    """The wired host-scoped collaborators, each typed to its write Protocol, bar the read-only ``pass_snapshot``, plus
+    the named member exempt from the runner statement guard."""
 
     workspace_prompt: IWriteWorkspacePromptRepository
     graph_artifacts: IWriteGraphArtifactRepository
@@ -345,6 +346,8 @@ class HostStores:
     workspaces: IWriteHostRecordRepository
     #: The host's subscription records and their lifecycle facts, each change row beside the host's own.
     subscriptions: IWriteHostRecordRepository
+    #: The settings record and both kinds' records read together, as a host pass takes them; it writes nothing.
+    pass_snapshot: IReadHostPassSnapshot
     #: Exempt: reads every runner's rows at once — the invariant audit, ``init``'s which-runners read, and a workspace
     #: pool's held read.
     runner_audit: IRunnerAudit
@@ -372,6 +375,7 @@ class HostReadStores:
     settings: IReadHostSettings
     workspaces: IReadHostRecordRepository
     subscriptions: IReadHostRecordRepository
+    pass_snapshot: IReadHostPassSnapshot
 
     def records_of(self, kind: RecordKind) -> IReadHostRecordRepository:
         """The host's records of ``kind``."""
@@ -393,4 +397,5 @@ class HostReadStores:
             settings=stores.settings,
             workspaces=stores.workspaces,
             subscriptions=stores.subscriptions,
+            pass_snapshot=stores.pass_snapshot,
         )

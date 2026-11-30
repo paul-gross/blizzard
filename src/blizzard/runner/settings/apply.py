@@ -198,11 +198,7 @@ def plan_host_settings(
         runners=tuple(runners),
         outcomes=tuple(outcomes),
         entries=decision.candidate,
-        records_after=HostRecordsSnapshot(
-            workspaces=tuple(record for record in workspaces if not record.retired),
-            subscriptions=tuple(record for record in subscriptions if not record.retired),
-            retired_workspaces=tuple(record for record in workspaces if record.retired),
-        ),
+        records_after=HostRecordsSnapshot.of(workspaces, subscriptions),
     )
 
 

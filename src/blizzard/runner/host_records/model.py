@@ -6,7 +6,7 @@ moves nothing is ``None`` and writes nothing."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -190,6 +190,16 @@ class HostRecordsSnapshot:
     workspaces: tuple[HostRecord, ...] = ()
     subscriptions: tuple[HostRecord, ...] = ()
     retired_workspaces: tuple[HostRecord, ...] = ()
+
+    @classmethod
+    def of(cls, workspaces: Sequence[HostRecord], subscriptions: Sequence[HostRecord]) -> HostRecordsSnapshot:
+        """Both kinds' every record, retired ones included, each in key order, split as a pass reads them: a retired
+        subscription is left out."""
+        return cls(
+            workspaces=tuple(record for record in workspaces if not record.retired),
+            subscriptions=tuple(record for record in subscriptions if not record.retired),
+            retired_workspaces=tuple(record for record in workspaces if record.retired),
+        )
 
     def versions(self) -> tuple[tuple[str, int], ...]:
         """Each record's kind-qualified key and revision, retired workspaces included: moves whenever any record is
