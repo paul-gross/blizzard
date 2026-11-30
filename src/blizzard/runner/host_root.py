@@ -25,7 +25,10 @@ from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.runner import host_legacy
 from blizzard.runner import wiring as runner_wiring
+from blizzard.runner.api.app_roles import AppHubClient, BorrowedRunners, HubRetryClock
+from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.auth import wiring as auth
+from blizzard.runner.auth.jti_cache import IJtiCache
 from blizzard.runner.composition import (
     HostProcess,
     HostRunnerSet,
@@ -50,9 +53,10 @@ from blizzard.runner.hosting import wiring as hosting
 from blizzard.runner.hosting.ports import IWriteHostedRunnerRepository
 from blizzard.runner.hub import wiring as hub
 from blizzard.runner.hub.flags import FlagsHolder
+from blizzard.runner.hub.host_identity import ICurrentHostIdentity
 from blizzard.runner.hub.host_options import HostHubOptions
-from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder
-from blizzard.runner.hub.identity import RunnerIdentityHolder
+from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder, ICurrentHostRegistration
+from blizzard.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentityHolder
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.leases import wiring as leases
 from blizzard.runner.lifecycle import wiring as lifecycle
@@ -172,6 +176,7 @@ def register_host_infrastructure(
     status.register_host_infrastructure(registry, stores.invariants)
     runner_wiring.register_hosted_runners(registry)
     host_legacy.register_hosted_runners(registry, store_hosts=store_hosts, registered=registered)
+    host_legacy.register_host_app(registry)
     return stores
 
 
@@ -659,8 +664,35 @@ def open_standalone(host_config: HostConfig, built: BuiltRunner, **options: Unpa
     return open_host(host, host_config, (built,), compose=compose)
 
 
-def open_host_free() -> OwnedChild:
-    """The graph an app built without a host root serves its host routes from: each host service declared absent."""
+def open_host_free(
+    config: RunnerConfig,
+    runners: HostRunnerRegistry,
+    *,
+    hub_client: AppHubClient,
+    retry_clock: IMonotonicClock,
+    jti_cache: IJtiCache | None,
+    identity: ICurrentRunnerIdentity | None,
+    host_registration: ICurrentHostRegistration | None,
+    host_identity: ICurrentHostIdentity | None,
+) -> OwnedChild:
+    """The graph an app built without a host root serves from: its app services over the values it is handed, and
+    each host service declared absent."""
     registry = RecordingRegistry()
+    host_legacy.register_borrowed_app(registry)
+    auth.register_borrowed_jti_cache(registry)
     throttle.register_absent(registry)
-    return build_container(registry, HOST_LIFETIMES, owner=HOST_OWNER, values=ScopeValues())
+    values = ScopeValues(
+        (
+            supply(port(RunnerConfig), config),
+            supply(port(BorrowedRunners), BorrowedRunners(runners)),
+            supply(port(AppHubClient), hub_client),
+            supply(port(HubRetryClock), HubRetryClock(retry_clock)),
+            supply(port(cast("type[IJtiCache | None]", IJtiCache | None)), jti_cache),
+            supply(port(cast("type[ICurrentRunnerIdentity | None]", ICurrentRunnerIdentity | None)), identity),
+            supply(
+                port(cast("type[ICurrentHostRegistration | None]", ICurrentHostRegistration | None)), host_registration
+            ),
+            supply(port(cast("type[ICurrentHostIdentity | None]", ICurrentHostIdentity | None)), host_identity),
+        )
+    )
+    return build_container(registry, HOST_LIFETIMES, owner=HOST_OWNER, values=values)

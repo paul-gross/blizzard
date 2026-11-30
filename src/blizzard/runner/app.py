@@ -10,7 +10,6 @@ import asyncio
 import contextlib
 import functools
 import os
-import secrets
 from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -40,6 +39,7 @@ from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.foundation.web import Frontend, install_schema_components
 from blizzard.runner.api.analytics import router as analytics_router
+from blizzard.runner.api.app_roles import AppHubClient, HubRetryClock, SessionSecret
 from blizzard.runner.api.artifacts import router as artifacts_router
 from blizzard.runner.api.asks import router as asks_router
 from blizzard.runner.api.attachments import router as attachments_router
@@ -54,10 +54,7 @@ from blizzard.runner.api.events import router as events_router
 from blizzard.runner.api.facts import router as facts_router
 from blizzard.runner.api.federation import (
     FederationSettings,
-    HostSignInClient,
-    ISignInClient,
     NeedsFederationBounce,
-    RunnerSignInClient,
     SuperuserRequired,
     require_human_api,
     require_human_session,
@@ -114,9 +111,9 @@ from blizzard.runner.api.wiring import (
 )
 from blizzard.runner.api.work_items import router as work_items_router
 from blizzard.runner.api.workspace_prompt import router as workspace_prompt_router
-from blizzard.runner.auth.internal.http_hub_auth_mode import HttpHubAuthMode
-from blizzard.runner.auth.internal.http_jwks_cache import JwksCache
+from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.jti_cache import IJtiCache
+from blizzard.runner.auth.jwks_cache import IJwksCache
 from blizzard.runner.composition import (
     HostProcess,
     HostRunnerReconcile,
@@ -151,7 +148,6 @@ from blizzard.runner.hub.identity import (
     ICurrentIdentityVerdict,
     ICurrentRunnerIdentity,
     IIdentityOnContact,
-    RunnerIdentity,
 )
 from blizzard.runner.hub.internal.http_hub import HeldTokenAuth, HttpHubClient
 from blizzard.runner.hub.sealed_tokens import HubTokens
@@ -526,8 +522,6 @@ def create_app(
     )
     app.add_exception_handler(SuperuserRequired, superuser_required_response)
     app.state.config = config
-    # Decided once: the one cross-origin caller `GET /api/health` admits.
-    app.state.hub_origin = HubOrigin.of(config.hub_url)
     app.state.host_stepper = host_stepper
     # The runner half of the invariant checker; absent, `GET /api/host/invariants` answers 503.
     app.state.host_invariants = host_invariants
@@ -536,26 +530,12 @@ def create_app(
     app.state.host_settings_authoring = host_settings_authoring
     app.state.host_settings_application = host_settings_application
     app.state.flags = flags
-    app.state.runners = HostRunnerRegistry(RunnerRegistry(tuple(runners), tuple(halted)))
     app.state.workspaces = served_workspaces
     app.state.subscriptions = (
         subscriptions
         if callable(subscriptions)
         else functools.partial(tuple, subscriptions if subscriptions is not None else config.subscriptions)
     )
-    # A registered host signs in as itself; an unregistered one as its first runner.
-    sign_in: ISignInClient | None = None
-    if host_registration is not None and host_identity is not None and host_registration.current().registered():
-        sign_in = HostSignInClient(host_registration, host_identity)
-    elif identity is not None:
-        sign_in = RunnerSignInClient(identity)
-    if sign_in is not None:
-        app.state.federation = FederationSettings(
-            public_origins=config.public_origins,
-            hub_url=config.hub_url,
-            client=sign_in,
-            role_policy=config.role_policy,
-        )
     app.state.readiness = readiness
     # The host's workspace registry; `None` on the store-free app.
     app.state.workspace_registry = workspace_registry
@@ -576,35 +556,48 @@ def create_app(
     # The worker telemetry receiver, built once by the composition root and shared by every runner.
     app.state.telemetry_receiver = telemetry_receiver
     # The host-free graph this app owns, else `None` beside the host root's borrowed resolver.
-    host_free = open_host_free() if host_resolver is None else None
-    app.state.host_free = host_free
-    app.state.host_resolver = host_free.resolver if host_free is not None else host_resolver
-    # This default must **not** reach the network — pinned by
-    # tests/unit/runner/test_pin_misc.py::test_the_default_hub_client_never_reaches_the_configured_hub_url
-    hub_http_client = hub_http_client or httpx2.Client(
-        transport=httpx2.MockTransport(lambda _request: httpx2.Response(404)),
-        # A fixed placeholder: `config.hub_url` may be empty or not a valid absolute
-        # base, and every request here is answered locally by the transport above.
-        base_url="http://runner-hub-client-hermetic-default.invalid",
-    )
-    app.state.hub_auth_mode = HttpHubAuthMode(hub_http_client)
-    app.state.jwks_cache = JwksCache(hub_http_client, "/api/auth/jwks.json")
-    # The monotonic clock the hub retry schedule reads — the system clock unless one is injected.
-    app.state.hub_retry_clock = hub_retry_clock or SystemMonotonicClock()
-    app.state.jti_cache = jti_cache or (host_stores.jti_cache if host_stores is not None else None)
-    # The reverse-proxy trust set, empty by default — so
-    # `X-Forwarded-Proto` is ignored from every peer.
-    app.state.trusted_proxies = TrustedProxies.parse(config.trusted_proxies)
-    # The configured secret keeps sessions alive across a restart; without one, a fresh
-    # per-process secret means a restart invalidates every live session.
-    if config.session_secret:
-        app.state.session_secret = config.session_secret
-    else:
-        log.warning(
-            "session secret unset; sessions will not survive a runner restart",
-            env_var=config.session_secret_env,
+    host_free = (
+        open_host_free(
+            config,
+            HostRunnerRegistry(RunnerRegistry(tuple(runners), tuple(halted))),
+            # This default must **not** reach the network — pinned by
+            # tests/unit/runner/test_pin_misc.py::test_the_default_hub_client_never_reaches_the_configured_hub_url
+            hub_client=AppHubClient(
+                hub_http_client
+                or httpx2.Client(
+                    transport=httpx2.MockTransport(lambda _request: httpx2.Response(404)),
+                    # A fixed placeholder: `config.hub_url` may be empty or not a valid absolute
+                    # base, and every request here is answered locally by the transport above.
+                    base_url="http://runner-hub-client-hermetic-default.invalid",
+                )
+            ),
+            # The system clock unless one is injected.
+            retry_clock=hub_retry_clock or SystemMonotonicClock(),
+            jti_cache=jti_cache or (host_stores.jti_cache if host_stores is not None else None),
+            identity=identity,
+            host_registration=host_registration,
+            host_identity=host_identity,
         )
-        app.state.session_secret = secrets.token_bytes(32)
+        if host_resolver is None
+        else None
+    )
+    app.state.host_free = host_free
+    resolver = host_free.resolver if host_free is not None else host_resolver
+    assert resolver is not None
+    app.state.host_resolver = resolver
+    app.state.runners = resolver.get(HostRunnerRegistry)
+    # Decided once: the one cross-origin caller `GET /api/health` admits.
+    app.state.hub_origin = resolver.get(HubOrigin)
+    # A registered host signs in as itself; an unregistered one as its first runner; absent either, no sign-in.
+    federation = resolver.get(FederationSettings | None)
+    if federation is not None:
+        app.state.federation = federation
+    app.state.hub_auth_mode = resolver.get(IHubAuthMode)
+    app.state.jwks_cache = resolver.get(IJwksCache)
+    app.state.hub_retry_clock = resolver.get(HubRetryClock).clock
+    app.state.jti_cache = resolver.get(IJtiCache | None)
+    app.state.trusted_proxies = resolver.get(TrustedProxies)
+    app.state.session_secret = resolver.get(SessionSecret).value
 
     app.add_exception_handler(FlagOffError, refuse_flag_off)
     app.add_exception_handler(UpstreamRefusal, relay_upstream_refusal)
@@ -729,14 +722,15 @@ _wired_runner_conforms: type[IWiredRunner] = _WiredRunner
 class HostedApp:
     """The served app over one host graph, and the host's live runner set it serves.
 
-    Closing releases wrapper resources, the host root and an opened host it was handed; a caller's host process stays
-    the caller's, its engine exposed here."""
+    Closing releases the host root and an opened host it was handed; a caller's host process stays the caller's, its
+    engine and hub client exposed here."""
 
     app: FastAPI
     engine: Engine
     #: The one `HarnessHealthCache` shared with the app for the first runner it was built over, so a read and the
     #: registered availability agree; ``None`` when the host built no runner.
     harness_health: HarnessHealthCache | None
+    #: The host scope's network-reaching hub client, closed when that scope closes.
     hub_http_client: httpx2.Client
     #: The host's process scope and the runner children beneath it, which closing the app closes.
     root: HostRoot[_WiredRunner, ResumeMarking]
@@ -776,16 +770,7 @@ class HostedApp:
         return tuple(client for wired in _served(self.runners) for client in wired.clients)
 
     def close(self) -> None:
-        try:
-            self.hub_http_client.close()
-        except BaseException as failure:
-            try:
-                (self.opened.close if self.opened is not None else self.root.close)()
-            except BaseException as cleanup:
-                failure.add_note(f"closing the host after the app client also failed: {cleanup!r}")
-            raise
-        else:
-            (self.opened.close if self.opened is not None else self.root.close)()
+        (self.opened.close if self.opened is not None else self.root.close)()
 
 
 def _served(runners: HostRunnerSet[_WiredRunner, ResumeMarking]) -> tuple[_WiredRunner, ...]:
@@ -859,20 +844,6 @@ class AppRunnerStart:
 _runner_start_conforms: type[IRunnerStart[_WiredRunner, ResumeMarking]] = AppRunnerStart
 
 
-class _FirstServedIdentity:
-    """The identity of the first runner the app serves now — what an unregistered host signs in as."""
-
-    def __init__(self, registry: HostRunnerRegistry) -> None:
-        self._registry = registry
-
-    def current(self) -> RunnerIdentity | None:
-        for served in self._registry.served:
-            identity: ICurrentRunnerIdentity | None = getattr(served.seams, "identity", None)
-            if identity is not None:
-                return identity.current()
-        return None
-
-
 def build_hosted_app(
     config: RunnerConfig,
     host: OpenedHost,
@@ -888,13 +859,12 @@ def build_hosted_app(
             config,
             host.host,
             cast("HostRoot[_WiredRunner, ResumeMarking]", host.root),
-            startup,
             opened=tuple(zip(host.runners, host.children, strict=True)),
             opened_host=host,
             host_config=host_config,
             boot=(),
         )
-        startup.pop_all()  # HostedApp.close releases the registered wrapper resources and the opened host.
+        startup.pop_all()  # HostedApp.close releases the opened host.
         return hosted
 
 
@@ -917,13 +887,12 @@ def build_hosted_app_over_process(
             config,
             host,
             root,
-            startup,
             opened=(),
             opened_host=None,
             host_config=host_config,
             boot=boot,
         )
-        startup.pop_all()  # HostedApp.close releases the registered wrapper resources and the root.
+        startup.pop_all()  # HostedApp.close releases the root.
         return hosted
 
 
@@ -931,7 +900,6 @@ def _wire_hosted_app(
     config: RunnerConfig,
     host: HostProcess,
     root: HostRoot[_WiredRunner, ResumeMarking],
-    startup: contextlib.ExitStack,
     *,
     opened: Sequence[tuple[RunnerProcess, OwnedChild]],
     opened_host: OpenedHost | None,
@@ -942,7 +910,8 @@ def _wire_hosted_app(
     own seams and its own authenticated hub clients; an app over no runner is the runnerless host. Each of ``opened``
     is a runner whose child already opened beneath ``root``; each of ``boot`` opens its child there."""
     runners = root.runners
-    registry = HostRunnerRegistry(RunnerRegistry((), tuple(host.halted)))
+    resolver = host.infrastructure.resolver
+    registry = resolver.get(HostRunnerRegistry)
     start = AppRunnerStart(config, host, registry)
     with runners.reserve_batch([built.id for built in boot]) as claims:
         for graph, child in opened:
@@ -950,7 +919,6 @@ def _wire_hosted_app(
         for built in boot:
             # Composed as the child opens: a bad entry raises, its child closed.
             _serve_at_boot(runners, start, *runners.open_composed(built, reservation=claims[built.id]))
-    resolver = host.infrastructure.resolver
     reconcile = cast(
         "HostRunnerReconcile[_WiredRunner, ResumeMarking] | None",
         resolver.get(HostRunnerReconcile[Any, Any] | None),
@@ -959,16 +927,12 @@ def _wire_hosted_app(
         reconcile.bind(start, runners)
     settings_in_force = resolver.get(HostSettingsInForce | None)
     host_stepper = resolver.get(HostPassStepper)
-    # The real, network-reaching hub client — only `host` wires one.
-    hub_http_client = startup.enter_context(httpx2.Client(base_url=config.hub_url, timeout=5.0))
-    host.platform_tracing.instrument_client(hub_http_client)
     app = create_app(
         config,
         runners=(),
         halted=host.halted,
         subscriptions=host.tick_in_force.subscriptions,
         platform_tracing=host.platform_tracing,
-        identity=_FirstServedIdentity(registry),
         readiness=host.readiness,
         workspace_registry=resolver.get(HostWorkspaces),
         host_stores=host.host_stores,
@@ -976,7 +940,6 @@ def _wire_hosted_app(
         host_registration=host.host_registration,
         host_identity=host.host_identity,
         telemetry_receiver=host.telemetry_receiver,
-        hub_http_client=hub_http_client,
         events=host.events,
         clock=host.clock,
         process=host.process,
@@ -988,7 +951,6 @@ def _wire_hosted_app(
         host_resolver=root.owner.resolver,
         flags=host.flags,
     )
-    app.state.runners = registry
     app.state.start_failures = reconcile.failures if reconcile is not None else None
     # The host's workspace and subscription writes, judged by the reader its passes resolve through.
     app.state.host_records = (
@@ -1001,7 +963,7 @@ def _wire_hosted_app(
         app,
         host.engine,
         first.harness_health if first is not None else None,
-        hub_http_client,
+        resolver.get(AppHubClient).client,
         root,
         start,
         opened_host,

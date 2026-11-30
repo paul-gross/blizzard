@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import functools
 import os
+import secrets
 import socket
 import threading
 import weakref
@@ -31,6 +32,7 @@ from blizzard.foundation.clock import (
     resolve_clock,
 )
 from blizzard.foundation.flags import FlagRegistry, Flags, resolve_flags
+from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.platform_tracing.handle import (
@@ -51,6 +53,18 @@ from blizzard.foundation.store.migrations import MigrationRunner
 from blizzard.foundation.store.readiness import Readiness, ReadinessService
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.foundation.trace_export.settings import TracingSettings
+from blizzard.runner.api.app_roles import AppHubClient, BorrowedRunners, HubRetryClock, SessionSecret
+from blizzard.runner.api.federation import (
+    FederationSettings,
+    HostSignInClient,
+    ISignInClient,
+    RunnerSignInClient,
+)
+from blizzard.runner.api.wiring import HostRunnerRegistry, RunnerRegistry
+from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
+from blizzard.runner.auth.internal.http_hub_auth_mode import HttpHubAuthMode
+from blizzard.runner.auth.internal.http_jwks_cache import JwksCache
+from blizzard.runner.auth.jwks_cache import IJwksCache
 from blizzard.runner.config import (
     HostWorkspace,
     ProjectBinding,
@@ -146,14 +160,19 @@ from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import IHostHubClient
 from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.hub.held_token import HubTokenHolder, IHubTokenSource
-from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder
-from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder
+from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder, ICurrentHostIdentity
+from blizzard.runner.hub.host_registration import (
+    HostRegistration,
+    HostRegistrationHolder,
+    ICurrentHostRegistration,
+)
 from blizzard.runner.hub.hub_version import HubVersionHolder
 from blizzard.runner.hub.identity import (
     HubRunnerBinding,
     ICurrentRunnerIdentity,
     IdentityVerdictHolder,
     IRunnerIdentityStore,
+    RunnerIdentity,
     RunnerIdentityHolder,
 )
 from blizzard.runner.hub.identity_service import RetiredRunnerWatch
@@ -174,6 +193,7 @@ from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.process.child_env import ChildEnv, ToolProfileHolder
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
+from blizzard.runner.public_origins import HubOrigin
 from blizzard.runner.runtime import (
     StoreResetRefused,
     runner_store_migrations,
@@ -2916,3 +2936,109 @@ def build_runner_ingest(
         migrations=migrations,
         records=SeededHereRecords(host),
     )
+
+
+class FirstServedIdentity:
+    """The identity of the first runner the app serves now — what an unregistered host signs in as."""
+
+    def __init__(self, registry: HostRunnerRegistry) -> None:
+        self._registry = registry
+
+    def current(self) -> RunnerIdentity | None:
+        for served in self._registry.served:
+            identity: ICurrentRunnerIdentity | None = getattr(served.seams, "identity", None)
+            if identity is not None:
+                return identity.current()
+        return None
+
+
+def open_app_hub_client(config: RunnerConfig, tracing: IPlatformTracing) -> Iterator[AppHubClient]:
+    """The host's real, network-reaching hub client, instrumented, closed with the host scope."""
+    client = httpx2.Client(base_url=config.hub_url, timeout=5.0)
+    try:
+        tracing.instrument_client(client)
+    except BaseException as failure:
+        try:
+            client.close()
+        except BaseException as cleanup:
+            failure.add_note(f"closing the hub client after instrumentation also failed: {cleanup!r}")
+        raise
+    try:
+        yield AppHubClient(client)
+    finally:
+        client.close()
+
+
+def system_hub_retry_clock() -> HubRetryClock:
+    return HubRetryClock(SystemMonotonicClock())
+
+
+def served_runner_registry(host: HostProcess) -> HostRunnerRegistry:
+    """The app's live runner registry, holding the host's halted runners until each served one is placed."""
+    return HostRunnerRegistry(RunnerRegistry((), tuple(host.halted)))
+
+
+def borrowed_runner_registry(borrowed: BorrowedRunners) -> HostRunnerRegistry:
+    return borrowed.runners
+
+
+def host_sign_in(
+    registration: ICurrentHostRegistration, host_identity: ICurrentHostIdentity, runners: HostRunnerRegistry
+) -> ISignInClient | None:
+    """A registered host signs in as itself; an unregistered one as its first served runner."""
+    if registration.current().registered():
+        return HostSignInClient(registration, host_identity)
+    return RunnerSignInClient(FirstServedIdentity(runners))
+
+
+def borrowed_sign_in(
+    registration: ICurrentHostRegistration | None,
+    host_identity: ICurrentHostIdentity | None,
+    identity: ICurrentRunnerIdentity | None,
+) -> ISignInClient | None:
+    """:func:`host_sign_in` over what an app built without a host root is handed; none without either."""
+    if registration is not None and host_identity is not None and registration.current().registered():
+        return HostSignInClient(registration, host_identity)
+    if identity is not None:
+        return RunnerSignInClient(identity)
+    return None
+
+
+def federation_settings(config: RunnerConfig, sign_in: ISignInClient | None) -> FederationSettings | None:
+    if sign_in is None:
+        return None
+    return FederationSettings(
+        public_origins=config.public_origins,
+        hub_url=config.hub_url,
+        client=sign_in,
+        role_policy=config.role_policy,
+    )
+
+
+def app_hub_auth_mode(client: AppHubClient) -> IHubAuthMode:
+    return HttpHubAuthMode(client.client)
+
+
+def app_jwks_cache(client: AppHubClient) -> IJwksCache:
+    return JwksCache(client.client, "/api/auth/jwks.json")
+
+
+def app_trusted_proxies(config: RunnerConfig) -> TrustedProxies:
+    """The reverse-proxy trust set, empty by default — so ``X-Forwarded-Proto`` is ignored from every peer."""
+    return TrustedProxies.parse(config.trusted_proxies)
+
+
+def app_hub_origin(config: RunnerConfig) -> HubOrigin:
+    """The one cross-origin caller ``GET /api/health`` admits."""
+    return HubOrigin.of(config.hub_url)
+
+
+def app_session_secret(config: RunnerConfig) -> SessionSecret:
+    """The configured secret keeps sessions alive across a restart; without one, a fresh per-process secret means a
+    restart invalidates every live session."""
+    if config.session_secret:
+        return SessionSecret(config.session_secret)
+    get_logger("blizzard.runner").warning(
+        "session secret unset; sessions will not survive a runner restart", env_var=config.session_secret_env
+    )
+    return SessionSecret(secrets.token_bytes(32))
