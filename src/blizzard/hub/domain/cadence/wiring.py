@@ -1,7 +1,7 @@
 """The cadence area's registrations: its ports over the store's adapters, its services, the sweep's tenant half, the
 clearing of the chore overrides a retiring urgency names, and the one sequence of every area's clearing the urgency
 lifecycle takes. The sweep is one per process, reaching each tenant's half through the :class:`TenantCadences`
-accessor the root supplies, and mints only while the ``cadences`` flag is on. Cadence may import garden, so it composes
+accessor the root supplies. Cadence may import garden, so it composes
 the routine clearing with its own; the urgency area declares only the key. The store-free graph declares both
 absent."""
 
@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from typing import Any, cast
 
-from blizzard.foundation.flags import Flags
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.hub.domain.cadence.mint import CadenceMint, ErrandPlanning
 from blizzard.hub.domain.cadence.ports import (
@@ -38,9 +37,9 @@ def urgency_reference_clearings(
     return (routines, cadences)
 
 
-def cadence_sweep(corpus: IReadCadenceCorpus, cadences: TenantCadences, flags: Flags) -> CadenceSweep:
-    """The cadence sweep's one pass per hub, minting only while the ``cadences`` flag is on."""
-    return CadenceSweep(corpus=corpus, tenant=cadences, minting=lambda: flags.on("cadences"))
+def cadence_sweep(corpus: IReadCadenceCorpus, cadences: TenantCadences) -> CadenceSweep:
+    """The cadence sweep's one pass per hub."""
+    return CadenceSweep(corpus=corpus, tenant=cadences)
 
 
 #: The process keys the sweep declares.

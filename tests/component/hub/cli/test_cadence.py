@@ -1,10 +1,8 @@
 """``blizzard hub cadence`` and its ``chore`` verbs (component tier) — a real ``build_hosted_app`` the CLI's requests
-are routed into, so each verb meets the hub's own validation, revision check, and attention, and the flag notice
-reads the hub's own flags answer."""
+are routed into, so each verb meets the hub's own validation, revision check, and attention."""
 
 from __future__ import annotations
 
-import dataclasses
 import json
 from collections.abc import Iterator
 from pathlib import Path
@@ -16,9 +14,8 @@ import pytest
 from click.testing import Result
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.flags import resolve_flags
 from blizzard.hub.cli import hub as hub_group
-from tests.support.config_inputs import FLAG_REGISTRY, build_hosted_hub_app, init_hub
+from tests.support.config_inputs import build_hosted_hub_app, init_hub
 from tests.support.worker_http import Bound, bind_stubs
 
 _HUB = "http://hub.local:8421"
@@ -36,16 +33,12 @@ nodes:
           description: it works
           to: done
 """
-_NOTICE = "cadences mint nothing until the flag cadences is on"
-
 _bound: dict[str, Bound] = {}
 
 
-def _serve(tmp_path: Path, flags: dict[str, bool]) -> Iterator[TestClient]:
-    config = dataclasses.replace(
-        init_hub(tmp_path / "hub"), flags=flags, flag_resolution=resolve_flags(FLAG_REGISTRY, "hub", flags)
-    )
-    with TestClient(build_hosted_hub_app(config)) as c:
+@pytest.fixture
+def client(tmp_path: Path) -> Iterator[TestClient]:
+    with TestClient(build_hosted_hub_app(init_hub(tmp_path / "hub"))) as c:
 
         def forward(method: str, url: str, *, timeout: float, **kwargs: Any) -> httpx2.Response:
             return c.request(method.upper(), urlsplit(url).path, **kwargs)
@@ -57,16 +50,6 @@ def _serve(tmp_path: Path, flags: dict[str, bool]) -> Iterator[TestClient]:
         )
         assert created.status_code == 201, created.text
         yield c
-
-
-@pytest.fixture
-def client(tmp_path: Path) -> Iterator[TestClient]:
-    yield from _serve(tmp_path, {})
-
-
-@pytest.fixture
-def flag_on_client(tmp_path: Path) -> Iterator[TestClient]:
-    yield from _serve(tmp_path, {"cadences": True})
 
 
 def _cli(*args: str) -> Result:
@@ -83,7 +66,7 @@ def _shown(slug: str = "evening") -> dict[str, Any]:
     return json.loads(_ok("get", slug, "--json").stdout)
 
 
-def test_create_list_and_show_with_the_flag_notice_on_stderr_while_off(client: TestClient) -> None:
+def test_create_list_and_show(client: TestClient) -> None:
     _ok("create", "evening", "--cron", "0 20 * * *", "--zone", "America/Chicago", "--spacing", "10d")
 
     shown = _cli("get", "evening", "--json")
@@ -96,21 +79,12 @@ def test_create_list_and_show_with_the_flag_notice_on_stderr_while_off(client: T
     )
     assert (body["slug"], body["spacing_minutes"], body["anchor"]) == ("evening", 14400, "started")
     assert body["attention"] == [{"reason": "no_chores", "chore": None, "scope": None}]
-    assert _NOTICE in shown.stderr
-    assert _NOTICE not in shown.stdout
+    assert shown.stderr == ""
 
     listed = _cli("list")
     assert listed.exit_code == 0, listed.output
     assert "slug=evening" in listed.stdout
-    assert _NOTICE in listed.stderr
-
-
-def test_the_flag_notice_is_absent_while_the_flag_is_on(flag_on_client: TestClient) -> None:
-    _ok("create", "evening", "--spacing", "1d")
-
-    for args in (("get", "evening"), ("list",)):
-        result = _ok(*args)
-        assert _NOTICE not in result.stderr
+    assert listed.stderr == ""
 
 
 def test_a_bad_create_is_refused_naming_the_field(client: TestClient) -> None:

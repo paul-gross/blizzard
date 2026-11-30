@@ -18,7 +18,6 @@ from blizzard.foundation.roles import dto
 from blizzard.foundation.run_mode import RunMode
 from blizzard.hub.cli.command import FleetCommand
 from blizzard.hub.cli.context import CliContext, project_required
-from blizzard.hub.cli.flag_gate import hub_flag_on
 from blizzard.hub.cli.project_option import project_option, project_path, project_query
 from blizzard.hub.cli.views import Listing
 from blizzard.wire.cadence import REVISION_CONFLICT, CadenceErrandView, CadenceView
@@ -29,7 +28,6 @@ _CADENCE = TypeAdapter(CadenceView)
 _CADENCES = TypeAdapter(list[CadenceView])
 _ERRANDS = TypeAdapter(list[CadenceErrandView])
 
-_FLAG_OFF_NOTICE = "note: cadences mint nothing until the flag cadences is on"
 _ANCHORS = click.Choice(["scheduled", "started", "finished"])
 _STATES = ("due", "running", "waiting", "stopped")
 _MODES = click.Choice([mode.value for mode in RunMode])
@@ -111,12 +109,6 @@ class ErrandListing(Listing):
         return f"{errand.chore}  scope={errand.scope}  {errand.state}  due_at={due}  {last}{stopped}"
 
 
-def _flag_notice() -> None:
-    """Say on stderr, so ``--json`` output is unchanged, that cadences mint nothing while their flag is off."""
-    if not hub_flag_on("cadences", click.get_current_context()):
-        click.echo(_FLAG_OFF_NOTICE, err=True)
-
-
 @click.group("cadence", cls=GetGroup)
 def cadence_group() -> None:
     """Manage cadences — a project's rhythms — and the chores each keeps."""
@@ -190,7 +182,6 @@ def cadence_list(cli: CliContext, include_retired: bool, project: str | None) ->
     params = {"include_retired": "true"} if include_retired else {}
     resp = cli.get("/api/cadences", "GET /cadences", params=(params | project_query(project)) or None)
     raw, rows = cli.decode(resp, _CADENCES, "GET /cadences")
-    _flag_notice()
     cli.show(raw, CadenceListing(rows))
 
 
@@ -213,7 +204,6 @@ def _resolve_cadence(cli: CliContext, slug: str, project: str | None) -> tuple[A
 def cadence_show(cli: CliContext, slug: str, project: str | None) -> None:
     """One cadence's whole record — its rhythm, its chores with their ids, and its attention."""
     raw, body = _resolve_cadence(cli, slug, project)
-    _flag_notice()
     cli.show(raw, CadenceDetail(body))
 
 
@@ -227,7 +217,6 @@ def cadence_errands(cli: CliContext, slug: str, project: str | None) -> None:
     _, cadence = _resolve_cadence(cli, slug, project)
     resp = cli.get(f"/api/cadences/{cadence.cadence_id}/errands", "GET /cadences/{id}/errands")
     raw, rows = cli.decode(resp, _ERRANDS, "GET /cadences/{id}/errands")
-    _flag_notice()
     cli.show(raw, ErrandListing(rows))
 
 

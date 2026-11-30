@@ -1,7 +1,6 @@
 ---
 kind: added
 surfaces: [http-api, wire]
-flag: cadences
 ---
 
 A routine's view gains `kept_by`: one entry for each chore that keeps the routine on an enabled cadence of its project,

@@ -4,8 +4,7 @@ One pass per hub reads the open tenants holding a live cadence, judges each tena
 (``bzh:sweep-acts-in-row-tenant``) against one clock read, keeps up to ``CADENCE_PASS_LIMIT`` due errands by
 :func:`~blizzard.hub.domain.sweeps.fair_share.fair_share`, and mints each tenant's share through its own
 :class:`TenantCadence`. A tenant's fault is caught at its own boundary (``bzh:pass-isolates-tenants``); a failed
-mint is retried by the next pass, with no backoff. While the ``cadences`` flag is off a pass judges but mints
-nothing (``bzh:flag-hides-behavior``)."""
+mint is retried by the next pass, with no backoff."""
 
 from __future__ import annotations
 
@@ -177,25 +176,21 @@ class TenantCadences:
 
 
 class CadenceSweep:
-    """The cadence sweep's one pass per hub, acting in each tenant through its own :class:`TenantCadence`;
-    ``minting`` answers, each pass, whether the ``cadences`` flag lets it mint."""
+    """The cadence sweep's one pass per hub, acting in each tenant through its own :class:`TenantCadence`."""
 
     def __init__(
         self,
         *,
         corpus: IReadCadenceCorpus,
         tenant: Callable[[TenantId], TenantCadence],
-        minting: Callable[[], bool],
     ) -> None:
         self._corpus = corpus
         self._tenant = tenant
-        self._minting = minting
         self._rotation = 0
 
     def sweep(self) -> None:
         """One pass over every open tenant holding a live cadence, minting up to ``CADENCE_PASS_LIMIT`` due
         errands; a closed tenant is skipped and a fault in one tenant is caught there."""
-        minting = self._minting()
         due: dict[TenantId, list[DueErrand]] = {}
         failed: list[TenantId] = []
         for tenant in self._corpus.tenants_with_live_cadences():
@@ -212,28 +207,26 @@ class CadenceSweep:
         share = fair_share(due, CADENCE_PASS_LIMIT, self._rotation)
         self._rotation += 1
         tally = CadenceTally(due=sum(map(len, due.values())))
-        if minting:
-            for tenant, errands_due in share.items():
-                with bound_contextvars(tenant_id=tenant):
-                    try:
-                        if self._mint(tenant, errands_due, tally) is not None:
-                            failed.append(tenant)
-                    except (TenantClosed, UnknownTenant):
-                        _log.info("cadence sweep skipped a closed tenant")
-        self._completed(tally, minting=minting, tenants=len(due), tenants_failed=sorted(failed))
+        for tenant, errands_due in share.items():
+            with bound_contextvars(tenant_id=tenant):
+                try:
+                    if self._mint(tenant, errands_due, tally) is not None:
+                        failed.append(tenant)
+                except (TenantClosed, UnknownTenant):
+                    _log.info("cadence sweep skipped a closed tenant")
+        self._completed(tally, tenants=len(due), tenants_failed=sorted(failed))
 
     def sweep_tenant(self, tenant: TenantId) -> TenantFault | None:
         """:meth:`sweep` narrowed to ``tenant``: up to ``CADENCE_PASS_LIMIT`` of its own due errands in judging
         order, and the rotation left unmoved. Its fault is returned; a closed tenant's refusal propagates."""
         with bound_contextvars(tenant_id=tenant):
-            minting = self._minting()
             found = self._judge(tenant)
             if isinstance(found, TenantFault):
-                self._completed(CadenceTally(), minting=minting, tenant_failed=True)
+                self._completed(CadenceTally(), tenant_failed=True)
                 return found
             tally = CadenceTally(due=len(found))
-            fault = self._mint(tenant, found[:CADENCE_PASS_LIMIT], tally) if minting and found else None
-            self._completed(tally, minting=minting, tenant_failed=fault is not None)
+            fault = self._mint(tenant, found[:CADENCE_PASS_LIMIT], tally) if found else None
+            self._completed(tally, tenant_failed=fault is not None)
             return fault
 
     def _judge(self, tenant: TenantId) -> list[DueErrand] | TenantFault:
@@ -258,5 +251,5 @@ class CadenceSweep:
         return None
 
     @staticmethod
-    def _completed(tally: CadenceTally, *, minting: bool, **outcome: object) -> None:
-        _log.info("cadence sweep completed", minting=minting, **tally.fields(), **outcome)
+    def _completed(tally: CadenceTally, **outcome: object) -> None:
+        _log.info("cadence sweep completed", **tally.fields(), **outcome)

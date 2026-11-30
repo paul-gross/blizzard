@@ -53,10 +53,8 @@ def _flag(**fields: str) -> str:
 
 def test_the_packaged_registry_loads_with_its_declarations() -> None:
     registry = packaged_flag_registry()
-    assert sorted(registry.live) == ["cadences"]
-    cadences = registry.live["cadences"]
-    assert (cadences.owner, cadences.scope, cadences.default) == ("epic:cadence", "hub", False)
-    assert dict(registry.retired) == {}
+    assert dict(registry.live) == {}
+    assert dict(registry.retired) == {"cadences": "hub"}
 
 
 def test_a_fixture_registry_holds_its_declarations() -> None:
@@ -207,7 +205,6 @@ _READ_CALLS = frozenset(
         "flag_option",
         "hub_flag_command",
         "hub_flag_option",
-        "hub_flag_on",
         "runner_flag_command",
         "runner_flag_option",
     }

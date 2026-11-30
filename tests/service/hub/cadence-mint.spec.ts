@@ -49,8 +49,8 @@ function nextAt(after: Date, hour: number): Date {
   return at;
 }
 
-test.describe('a cadence on a fresh hub with cadences on', () => {
-  test.use({ isolation: 'fresh-hub', clockMode: 'controlled', hubConfig: { flags: { cadences: true } } });
+test.describe('a cadence minting runs on a fresh hub', () => {
+  test.use({ isolation: 'fresh-hub', clockMode: 'controlled' });
 
   test.beforeEach(async ({ api, project }) => {
     const created = await api.post(`/api/projects/${project.slug}/routines`, {
