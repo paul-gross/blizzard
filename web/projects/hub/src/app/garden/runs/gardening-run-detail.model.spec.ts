@@ -44,26 +44,6 @@ describe('runDeltaVm', () => {
     });
   });
 
-  it('names no cadence for a run started by hand', () => {
-    expect(runDeltaVm(delta(), noMintedAt, [])?.cadence).toBeNull();
-  });
-
-  it('names the cadence and chore of a run a cadence minted', () => {
-    expect(runDeltaVm(delta({ cadence: { slug: 'evening', name: 'Evening', choreKey: 'nightly' } }), noMintedAt, [])?.cadence).toEqual({
-      slug: 'evening',
-      name: 'Evening',
-      choreKey: 'nightly',
-    });
-  });
-
-  it('keeps the cadence but no chore key once the chore was removed', () => {
-    expect(runDeltaVm(delta({ cadence: { slug: 'evening', name: 'evening', choreKey: null } }), noMintedAt, [])?.cadence).toEqual({
-      slug: 'evening',
-      name: 'evening',
-      choreKey: null,
-    });
-  });
-
   it('shapes each set, labelling revisions sorted by repo', () => {
     expect(runDeltaVm(delta({ sets: [set] }), noMintedAt, [])?.sets).toEqual([
       {

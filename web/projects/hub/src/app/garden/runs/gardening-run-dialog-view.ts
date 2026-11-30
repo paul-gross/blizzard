@@ -98,11 +98,9 @@ export class GardeningRunDialogView {
     if (this.canSubmit()) this.save.emit();
   }
 
-  /** Escape, a backdrop click, and Cancel all route through `KitDialog`'s one
-   * `(closed)` output — gating it here, rather than each dismissal path separately,
-   * keeps a run in flight from being torn down before its confirmed chunk id and
-   * board link ever render. The run itself still lands; only the confirmation would
-   * be lost. */
+  /** The close is ignored while a run is in flight, so it is not torn down before its
+   * confirmed chunk id and board link render. The run itself still lands; only the
+   * confirmation would be lost. */
   protected onClosed(): void {
     if (this.submitting()) return;
     this.closed.emit();

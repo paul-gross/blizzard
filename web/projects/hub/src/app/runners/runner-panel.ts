@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
 
 import { RunnerPanelView } from './runner-view';
 import { injectRunnerRows } from './runner-rows';
+import { injectConsolidatedSubscriptionsQuery } from '../core/subscriptions.query';
 
 /**
  * The runner panel — the fleet at a glance in the board's right rail: its subscriptions' pace, one
@@ -23,4 +24,6 @@ export class RunnerPanel {
   protected readonly rows = this.runnerRows.rows;
   protected readonly cards = this.runnerRows.cards;
   protected readonly state = this.runnerRows.state;
+  private readonly subscriptionsQuery = injectConsolidatedSubscriptionsQuery();
+  protected readonly subscriptions = computed(() => this.subscriptionsQuery.data() ?? []);
 }

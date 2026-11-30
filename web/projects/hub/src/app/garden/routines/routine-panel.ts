@@ -18,16 +18,13 @@ import {
   KitSectionHead,
   KitTextInput,
 } from 'fleet/kit';
-import { KitConfirmDialog } from 'fleet/kit/dialog';
+import { KitConfirmDialog, KitDialog } from 'fleet/kit/dialog';
 import { KitSelect } from 'fleet/kit/select';
 import { AppLink } from 'fleet/shell';
 
 import { lifecycleTone } from '../../core/lifecycle-tone';
 import { defaultUrgencyName, urgencyOptions } from '../../core/urgency-options.model';
 import type { RoutineEditDraft } from '../core/routine.domain';
-
-/** Which inline field of the routine is open for editing. */
-export type RoutineEditField = 'graph' | 'urgency';
 
 /** The routine's own record — its graph alone is editable here. `RoutineView` also carries `routine_id`/`created_at`, neither
  * displayed here — identity is the list's own compact ref (`RoutineListRowVm`),
@@ -38,6 +35,8 @@ export interface RoutineRecordVm {
   /** The routine's display name. */
   readonly name: string;
   readonly graphName: string;
+  /** The effective graph mint's id the Graph fact links to — `null` while unresolved or with none. */
+  readonly graphId: string | null;
   readonly defaultScopeSlug: string;
   /** The default model and effort as one fact, `opus · high`. */
   readonly modelEffort: string;
@@ -133,8 +132,6 @@ export interface RoutinePanelVm {
   readonly recentRunsState: KitAsyncStateValue;
   /** The measurement section's own async state, gated on the sweeps read (`bzh:frontend-empty-state-gated`). */
   readonly measurementsState: KitAsyncStateValue;
-  /** The Runs fact: how many runs the window holds, labelled with the window — `null` while the runs read is pending. */
-  readonly runsLabel: string | null;
   /** The chores keeping this routine — `null` while no routine is selected. */
   readonly keptBy: readonly KeptByVm[] | null;
   /** The Kept by fact's own async state, gated on the routine read (`bzh:frontend-empty-state-gated`); `'empty'`
@@ -146,7 +143,7 @@ export interface RoutinePanelVm {
  * The gardening routine panel's single-routine detail, as three stacked
  * `fleet-kit-panel`s (`blizzard-product:/delivered/garden/user-interface.md` §Declaring
  * and running a routine): **Routine** — what the routine *is*: a header holding its
- * name, project chip and lifecycle with Run…, Edit and Retire at the right, its record as a
+ * name · lifecycle with Run…, Edit and Retire at the right, its record as a
  * fact list, and its recent runs in the runs window; **Activity** — what it *has done*, the inflow/outflow trend,
  * measurements, and last-swept table, all runtime observations rather than routine
  * definition; and **Strategy** — the effective graph's read-only prompts.
@@ -165,8 +162,8 @@ export interface RoutinePanelVm {
  * definition, so the Strategy panel reads the same whether or not a run is currently
  * offered.
  *
- * Edit opens the graph in place, and a chosen default urgency opens its own field. Presentational: both render the
- * field tree the container hands in, and Save and Cancel are the container's to answer.
+ * Edit opens a dialog over the graph and default urgency. Presentational: it renders the field tree the container
+ * hands in, and Save and Cancel are the container's to answer.
  *
  * Retire/enable confirm before emitting — `FleetScopePanel`'s own confirm-then-emit
  * pattern.
@@ -174,24 +171,19 @@ export interface RoutinePanelVm {
 @Component({
   selector: 'app-routine-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, FleetWhen, KitBadge, KitButton, FormField, KitConfirmDialog, KitErrorLine, KitFactList, KitField, KitForm, KitPanel, KitProseBlock, KitSectionHead, KitSelect, KitTextInput, AppLink, RouterLink],
+  imports: [KitAsyncState, FleetWhen, KitBadge, KitButton, FormField, KitConfirmDialog, KitDialog, KitErrorLine, KitFactList, KitField, KitForm, KitPanel, KitProseBlock, KitSectionHead, KitSelect, KitTextInput, AppLink, RouterLink],
   templateUrl: './routine-panel.html',
   styleUrl: './routine-panel.css',
 })
 export class FleetRoutinePanel {
   readonly urgencies = input<readonly Urgency[]>([]);
-  readonly urgenciesReady = input(false);
   readonly defaultUrgency = input<string | null>(null);
-  /** The inline edit's field tree while a field is open, `null` otherwise. */
+  /** The Edit dialog's field tree while it is open, `null` otherwise. */
   readonly editForm = input<FieldTree<RoutineEditDraft> | null>(null);
-  /** Which inline field {@link editForm} is open on. */
-  readonly editField = input<RoutineEditField | null>(null);
-  /** Whether the routine offers an inline edit — withheld when it has no revision to guard one with. */
+  /** Whether the routine offers an edit — withheld when it has no revision to guard one with. */
   readonly editable = input(false);
-  /** The Graph's Edit pressed: the container captures the baseline and hands back {@link editForm}. */
-  readonly startEditGraph = output<void>();
-  /** A default urgency chosen while none is open: the container opens the urgency edit on it. */
-  readonly startEditUrgency = output<string>();
+  /** Edit pressed: the container captures the baseline and hands back {@link editForm}. */
+  readonly startEdit = output<void>();
   readonly saveEdit = output<void>();
   readonly cancelEdit = output<void>();
   /** A retire or enable confirmation opened: the container captures the revision it will act on. */
@@ -203,19 +195,15 @@ export class FleetRoutinePanel {
       inherit: { label: 'Tenant default', name: defaultUrgencyName(this.urgencies()) },
     }));
   protected urgencyLabel(): string {
-    return this.urgencyOptions().find((o) => o.value === this.urgencyValue())?.label ?? this.urgencyValue();
-  }
-  protected urgencyValue(): string {
-    const value = this.defaultUrgency() ?? '';
-    return this.urgencies().find((u) => u.id === value)?.slug ?? value;
+    const id = this.defaultUrgency() ?? '';
+    const value = this.urgencies().find((u) => u.id === id)?.slug ?? id;
+    return this.urgencyOptions().find((o) => o.value === value)?.label ?? value;
   }
 
   readonly vm = input<RoutinePanelVm | null>(null);
   readonly state = input.required<KitAsyncStateValue>();
   readonly relatedScopesState = input<KitAsyncStateValue>('ready');
 
-  /** The project the routine belongs to, shown beside its name; `null` until read. */
-  readonly project = input<string | null>(null);
 
   /** Whether the current identity may edit or retire/enable this routine (`graph:edit`) —
    * withholds Edit and the lifecycle controls when `false`, `FleetScopePanel.canEdit`'s own
@@ -252,15 +240,14 @@ export class FleetRoutinePanel {
   protected recordRows(
     panel: RoutinePanelVm,
     graph: TemplateRef<unknown>,
-    runs: TemplateRef<unknown>,
     keptBy: TemplateRef<unknown>,
   ): readonly KitFact[] {
     return [
       { label: 'Graph', template: graph, testid: 'gardening-routine-fact-graph' },
+      { label: 'Default urgency', value: this.urgencyLabel(), testid: 'gardening-routine-urgency' },
       { label: 'Default scope', value: panel.record.defaultScopeSlug, testid: 'gardening-routine-fact-scope' },
       { label: 'Model · effort', value: panel.record.modelEffort, testid: 'gardening-routine-fact-model' },
       { label: 'Kept by', template: keptBy, testid: 'gardening-routine-fact-kept-by' },
-      { label: 'Runs', template: runs, testid: 'gardening-routine-fact-runs' },
     ];
   }
 
@@ -314,5 +301,11 @@ export class FleetRoutinePanel {
 
   protected onCancelled(): void {
     this.pendingConfirm.set(null);
+  }
+
+  /** The dialog's close is ignored while the save is in flight, so a refusal lands on the form still shown. */
+  protected onEditClosed(): void {
+    if (this.editForm()?.().submitting()) return;
+    this.cancelEdit.emit();
   }
 }

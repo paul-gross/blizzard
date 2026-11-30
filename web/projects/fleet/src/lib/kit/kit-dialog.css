@@ -50,6 +50,12 @@
   background: var(--kit-panel-bg, linear-gradient(180deg, var(--panel) 0%, var(--panel-deep) 100%));
   border: 1px solid var(--bezel);
   box-shadow: 0 16px 48px var(--overlay-40);
+  /* Dialog actions anywhere in the panel — a form's actions in the body as much as
+     the footer's — are full-size targets, the same as the board's standard action
+     buttons, not the hairline `KitButton` default. Set through `KitButton`'s own
+     override custom properties, which inherit into all projected dialog content. */
+  --kit-button-pad: 10px 14px;
+  --kit-button-fs: var(--fs-sm);
 }
 
 .p-hdr {
@@ -102,6 +108,7 @@
   flex-shrink: 0;
 }
 
+/* Footer actions inherit their full-size button sizing from `.panel`. */
 .p-ftr {
   flex: none;
   padding: 12px 16px;

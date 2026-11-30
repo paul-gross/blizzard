@@ -11,7 +11,6 @@ const ROWS = cadenceRows([
     slug: 'evening',
     name: 'Evening sweep',
     chores: [gardenChore(), gardenChore({ id: 'chr_2', key: 'docs' })],
-    errandCounts: { due: 1, running: 1, waiting: 4, stopped: 0 },
   }),
   gardenCadence({
     slug: 'weekly-deep-review-of-every-scope-the-project-keeps',
@@ -21,7 +20,6 @@ const ROWS = cadenceRows([
     anchor: 'finished',
     chores: [gardenChore({ mode: { kind: 'unknown', raw: 'sampled' } })],
     attention: [gardenCadenceAttention(), gardenCadenceAttention({ scope: 'other' })],
-    errandCounts: { due: 0, running: 0, waiting: 1, stopped: 2 },
   }),
   gardenCadence({ slug: 'paused', retired: true, nextMoments: [], schedule: null, chores: [gardenChore()] }),
 ]);

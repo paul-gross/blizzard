@@ -14,7 +14,6 @@ export * from './entries/forms';
 export * from './entries/host';
 export * from './entries/hub-api';
 export * from './entries/kit';
-export * from './entries/kit/accordion';
 export * from './entries/kit/chips';
 export * from './entries/kit/combobox';
 export * from './entries/kit/dialog';

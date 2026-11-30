@@ -47,13 +47,3 @@ export interface RoutineEditDraft {
 /** The empty edit draft — what the inline edit's field tree holds while no field is open. */
 export const EMPTY_ROUTINE_EDIT_DRAFT: RoutineEditDraft = { graph: '', urgency: '' };
 
-/** The fields a routine create states, as typed: `urgency` is an urgency slug, `''` for the tenant default. */
-export interface RoutineCreateDraft {
-  readonly slug: string;
-  readonly name: string;
-  readonly graph: string;
-  readonly scope: string;
-  readonly urgency: string;
-}
-
-export const EMPTY_ROUTINE_CREATE_DRAFT: RoutineCreateDraft = { slug: '', name: '', graph: '', scope: '', urgency: '' };

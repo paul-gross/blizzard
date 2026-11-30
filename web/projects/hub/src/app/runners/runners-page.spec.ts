@@ -66,6 +66,7 @@ describe('RunnersPage (mobile Fleet screen)', () => {
       'GET /api/runners': () => RUNNERS,
       'GET /api/hosts': () => ({ hosts: [HOST] }),
       'GET /api/chunks': () => ({ chunks: CHUNKS, next_cursor: null, board_done_policy: null }),
+      'GET /api/subscriptions': () => ({ subscriptions: [] }),
       ...over,
     });
     TestBed.configureTestingModule({
@@ -87,13 +88,20 @@ describe('RunnersPage (mobile Fleet screen)', () => {
   afterEach(() => stub.restore());
 
   describe('the overview (/fleet)', () => {
-    it("renders the board rail's runner panel, each runner's name opening its Fleet detail", async () => {
+    it("renders the board rail's runner panel, each runner card opening the runner and each host heading its host", async () => {
       const { el } = await open('/fleet');
 
       expect(el.querySelectorAll('[data-testid="runner"]')).toHaveLength(2);
-      expect(el.querySelector('[data-runner="rn_online"] [data-testid="runner-card-link"]')?.getAttribute('href')).toBe('/fleet/hs_h1');
+      expect(el.querySelector('[data-runner="rn_online"] [data-testid="runner-card-link"]')?.getAttribute('href')).toBe('/fleet/rn_online');
       expect(el.querySelector('[data-runner="rn_paused"] [data-testid="runner-card-link"]')?.getAttribute('href')).toBe('/fleet/rn_paused');
+      expect(el.querySelector('[data-testid="runner-host-link"]')?.getAttribute('href')).toBe('/fleet/hs_h1');
       expect(el.querySelector('[data-testid="mobile-fleet-detail"]')).toBeNull();
+    });
+
+    it('reads the consolidated subscriptions the pace lines fold into', async () => {
+      await open('/fleet');
+
+      expect(stub.forRoute('/api/subscriptions', 'GET').length).toBeGreaterThan(0);
     });
 
     it('labels each toggle by its runner\'s hub brake, and pauses through the client call', async () => {
@@ -211,6 +219,17 @@ describe('RunnersPage (mobile Fleet screen)', () => {
       const { el } = await open('/fleet/hs_h1', ADMIN_ME);
 
       expect(el.querySelector('[data-testid="host-verbs"]')).toBeNull();
+    });
+
+    it('opens a hosted runner as its own instance: named in the title, with no connection or workspaces', async () => {
+      const { el } = await open('/fleet/rn_online');
+
+      expect(el.querySelector('[data-testid="fleet-detail-name"]')?.textContent).toContain('rn_online');
+      expect(el.querySelector('[data-testid="fleet-detail-report"]')?.textContent).toContain('on build-box');
+      expect(el.querySelector('[data-testid="fleet-runner-detail"] [data-runner="rn_online"]')).not.toBeNull();
+      expect(el.querySelector('[data-testid="fleet-connection"]')).toBeNull();
+      expect(el.querySelector('[data-testid="fleet-workspaces"]')).toBeNull();
+      expect(el.querySelector('[data-testid="runner-instance-toggle"]')?.textContent?.trim()).toBe('Pause');
     });
 
     it('opens a hostless runner by its own id', async () => {

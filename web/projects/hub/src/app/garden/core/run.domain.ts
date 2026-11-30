@@ -30,13 +30,6 @@ export interface RunEscalation {
   readonly wrappedTakeoverCommand: string;
 }
 
-/** The cadence chore that minted a run; `choreKey` is `null` once the chore has left the cadence. */
-export interface RunCadence {
-  readonly slug: string;
-  readonly name: string;
-  readonly choreKey: string | null;
-}
-
 /** One finding set a run delivered, counted: what it added, re-observed, and found gone. */
 export interface DeliveredSetCounts {
   readonly addedCount: number;
@@ -93,15 +86,13 @@ export interface RunDeltaSet {
   readonly gone: readonly RunGoneFinding[];
 }
 
-/** One run's detail: its identity, escalation, the cadence that minted it, and each delivered set's delta. */
+/** One run's detail: its identity, escalation, and each delivered set's delta. */
 export interface RunDelta {
   readonly chunkId: string;
   /** The routine's slug. */
   readonly routineSlug: string;
   readonly scopeSlug: string;
   readonly escalation: RunEscalation | null;
-  /** `null` for a run started by hand. */
-  readonly cadence: RunCadence | null;
   readonly sets: readonly RunDeltaSet[];
 }
 

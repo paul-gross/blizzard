@@ -14,6 +14,7 @@ import type { FleetList, FleetSelection } from './fleet-page.model';
 import { HostDetail } from './host-detail';
 import type { HostOrigin } from './host-origin.model';
 import { HostlessRunnerDetail } from './hostless-runner-detail';
+import { RunnerInstanceDetail } from './runner-instance-detail';
 import type { HostVerbEvent, HostVerbsVm } from './host-verbs.model';
 import { NO_HOST_VERBS } from './host-verbs.model';
 import type { RunnerRow } from './runner-rows.model';
@@ -21,13 +22,13 @@ import { StatusLight } from './status-light';
 
 /**
  * The desktop Fleet tab's presentational half: host cards (then a "No host" group) beside
- * the selected host's detail. Fully controlled — the selection is the URL's, held by the
+ * the selected host's, host-less runner's or hosted runner's detail. Fully controlled — the selection is the URL's, held by the
  * container; a pick only emits.
  */
 @Component({
   selector: 'app-fleet-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HostDetail, HostlessRunnerDetail, KitAsyncState, KitMasterDetail, KitPanel, KitSectionHead, KitSelectList, KitSelectRow, NgTemplateOutlet, StatusLight, KitErrorLine],
+  imports: [HostDetail, HostlessRunnerDetail, KitAsyncState, KitMasterDetail, KitPanel, KitSectionHead, KitSelectList, KitSelectRow, NgTemplateOutlet, RunnerInstanceDetail, StatusLight, KitErrorLine],
   templateUrl: './fleet-view.html',
   styleUrl: './fleet-view.css',
 })
@@ -50,7 +51,16 @@ export class FleetView {
   protected readonly detailLabel = computed(() => {
     const sel = this.selection();
     if (sel === null) return null;
-    return sel.kind === 'host' ? 'Host' : sel.kind === 'runner' ? 'Runner · no host' : 'Fleet';
+    switch (sel.kind) {
+      case 'host':
+        return 'Host';
+      case 'runner':
+        return 'Runner · no host';
+      case 'instance':
+        return `Runner · ${sel.hostName}`;
+      default:
+        return 'Fleet';
+    }
   });
 
   /** The detail panel's trailing header value: the open card's short ref. */

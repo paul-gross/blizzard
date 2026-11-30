@@ -53,13 +53,12 @@
                 <span class="c-id" [attr.title]="claim.chunkId">{{ claim.shortId }}</span>
                 <span class="node" [title]="claim.node">{{ claim.node }}</span>
                 <span class="sep">·</span>
-                <fleet-kit-badge variant="soft" [tone]="toneFor(claim.status)">{{ openWord(claim.status) }}</fleet-kit-badge>
+                <span class="c-status" data-testid="fleet-runner-claim-status" [style.color]="statusColor(claim.status)">{{ statusText(claim.status) }}</span>
               </a>
             </li>
           }
         </ul>
       </fleet-kit-async-state>
-      @if (showNext()) { <app-runner-next-claim [runnerId]="row().runner_id" /> }
     </div>
   </div>
 </article>

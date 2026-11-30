@@ -20,7 +20,7 @@ import { injectRunnerPauseMutation, type RunnerPauseVars } from './runners.mutat
 
 /**
  * The desktop `/fleet` route — host cards beside the selected host's detail. Selection is
- * the URL's `:id` child (a host id or a hostless runner id), so a selection is a deep link
+ * the URL's `:id` child (a host id, or a runner id — hosted or host-less), so a selection is a deep link
  * and the list stays mounted across picks. A bare `/fleet` opens the first card.
  *
  * A container (`bzh:frontend-container-presentational`): it composes {@link injectRunnerRows},

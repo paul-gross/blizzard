@@ -4,11 +4,11 @@ import { form, submit } from '@angular/forms/signals';
 import type { Urgency } from 'fleet/core';
 
 import { EMPTY_ROUTINE_EDIT_DRAFT, type RoutineEditDraft } from '../core/routine.domain';
-import { type RoutineEditField, type RoutinePanelVm, FleetRoutinePanel } from './routine-panel';
-import { routineEditRules } from './routine.form';
+import { type RoutinePanelVm, FleetRoutinePanel } from './routine-panel';
+import { routineEditSchema } from './routine.form';
 
 /**
- * The routine panel with an inline field open, over an edit `form()` this host owns as the detail container does.
+ * The routine panel with its Edit dialog open, over an edit `form()` this host owns as the detail container does.
  * `draft` seeds the fields; `fieldError` lands a hub refusal on the open field and `formError` on the form line, as a
  * revision conflict does.
  */
@@ -19,14 +19,15 @@ import { routineEditRules } from './routine.form';
 })
 export class RoutinePanelEditingStoryHost {
   readonly vm = input.required<RoutinePanelVm>();
-  readonly field = input<RoutineEditField>('graph');
+  /** Which field `fieldError` lands on. */
+  readonly field = input<'graph' | 'urgency'>('graph');
   readonly draft = input<Partial<RoutineEditDraft>>({});
   readonly fieldError = input<string | null>(null);
   readonly formError = input<string | null>(null);
   readonly urgencies = input<readonly Urgency[]>([]);
 
   private readonly model = signal<RoutineEditDraft>(EMPTY_ROUTINE_EDIT_DRAFT);
-  protected readonly tree = form(this.model, routineEditRules);
+  protected readonly tree = form(this.model, routineEditSchema(() => true));
 
   constructor() {
     queueMicrotask(() => this.seed());

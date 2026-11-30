@@ -1,10 +1,3 @@
-import { Component, input } from '@angular/core';
-import { FleetRunnerRow } from './fleet-runner-row';
-import { RunnerNextClaim } from './runner-next-claim';
-
-@Component({ selector: 'app-runner-next-claim', template: '' })
-class StubRunnerNextClaim { readonly runnerId = input.required<string>(); }
-
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -80,7 +73,7 @@ describe('HostDetail', () => {
     await TestBed.configureTestingModule({
       imports: [HostDetail],
       providers: [provideZonelessChangeDetection(), provideRouter([]), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } }))],
-    }).overrideComponent(FleetRunnerRow, { remove: { imports: [RunnerNextClaim] }, add: { imports: [StubRunnerNextClaim] } }).compileComponents();
+    }).compileComponents();
   });
 
   afterEach(() => client.restore());
@@ -111,7 +104,7 @@ describe('HostDetail', () => {
     expect(text(skewed, 'fleet-fact-last-report')).toBe('Jul 16 11:59');
   });
 
-  it('states the connection: last report with its age, URL, token enrollment, and agents busy across its runners', async () => {
+  it('states the connection: last report with its age, URL, token enrollment as plain text, and its agents busy of declared', async () => {
     const el = await render(vm(card(), [row('rn_1', 2, 1), row('rn_2', 3, 2)]));
 
     expect(text(el, 'fleet-fact-last-report')).toBe('Jul 16 11:59 [4s]');
@@ -121,7 +114,9 @@ describe('HostDetail', () => {
     expect(link?.getAttribute('target')).toBe('_blank');
     expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(text(el, 'fleet-fact-token')).toBe('ENROLLED');
-    expect(text(el, 'fleet-fact-agents')).toBe('3 / 5 busy across 2 runners');
+    expect(el.querySelector('[data-testid="fleet-fact-token"] fleet-kit-badge')?.getAttribute('data-tone')).toBe('done');
+    expect(el.querySelector('[data-testid="fleet-fact-token"] .badge.pill')).toBeNull();
+    expect(text(el, 'fleet-fact-agents')).toBe('3 / 5');
 
     const hostless = await render(vm(card({ url: null })));
     expect(text(hostless, 'fleet-fact-url')).toBe('—');
@@ -129,6 +124,25 @@ describe('HostDetail', () => {
 
     const unenrolled = await render(vm(card({ enrolled: false })));
     expect(text(unenrolled, 'fleet-fact-token')).toBe('UNENROLLED');
+    expect(unenrolled.querySelector('[data-testid="fleet-fact-token"] fleet-kit-badge')?.getAttribute('data-tone')).toBe('needs');
+  });
+
+  it('orders its sections as the board rail does: connection, subscription usage, runners, then workspaces', async () => {
+    const pace = {
+      slug: 'claude',
+      name: 'Claude Max',
+      paceBars: [],
+      condition: null,
+      sampledAt: null,
+      refreshedLabel: '',
+      refreshedTag: '',
+      freshness: 'fresh' as const,
+      missReason: null,
+    };
+    const el = await render(vm(card({ subscriptionPaces: [pace] }), [row('rn_1', 2, 1)]));
+
+    const order = [...el.querySelectorAll(':scope > fleet-kit-panel')].map((panel) => panel.getAttribute('data-testid'));
+    expect(order).toEqual(['fleet-connection', 'fleet-subscriptions', 'fleet-runners', 'fleet-workspaces']);
   });
 
   it('counts environments in use over capacity, says when a section has nothing reported, and leaves out a usage panel with no subscription', async () => {

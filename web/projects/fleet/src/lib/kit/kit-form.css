@@ -19,3 +19,7 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+/* Inside a dialog the row is emitted Cancel-first (kit-form.html), so right-aligning it keeps visual and tab order one. */
+.actions.in-dialog {
+  justify-content: flex-end;
+}

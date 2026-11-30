@@ -20,20 +20,25 @@
 .cd-flag {
   flex: none;
 }
-.cd-rhythm {
-  margin-top: 2px;
-  color: var(--label);
-  font-size: var(--fs-sm);
-  overflow-wrap: anywhere;
-}
-.cd-counts {
+.cd-meta {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 6px;
-  margin-top: 4px;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 2px;
   font-size: var(--fs-xs);
-}
-.cd-chores {
   color: var(--label);
+}
+.cd-slug {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cd-ref {
+  flex: none;
+  margin-left: auto;
+  color: var(--label-dim);
+  white-space: nowrap;
 }

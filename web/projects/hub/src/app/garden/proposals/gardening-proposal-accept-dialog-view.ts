@@ -30,8 +30,7 @@ export class GardeningProposalAcceptDialogView {
   readonly closed = output<void>();
   readonly save = output<void>();
 
-  /** Escape, a backdrop click, and Cancel all route through one close — gated here so an accept in flight cannot be
-   * torn down before it lands. */
+  /** The close is ignored while an accept is in flight, so it cannot be torn down before it lands. */
   protected onClosed(): void {
     if (this.form()().submitting()) return;
     this.closed.emit();

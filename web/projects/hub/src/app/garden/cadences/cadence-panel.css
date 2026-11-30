@@ -1,8 +1,18 @@
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
   font-family: var(--mono);
   font-size: var(--fs-base);
   color: var(--text);
+}
+/* Panels stack at natural height; the page's `.gc-right` column is the one scroller. */
+fleet-kit-panel {
+  flex: none;
+}
+.cp-chores > .cp-chore + .cp-chore {
+  border-top: 1px solid var(--line);
 }
 .cp {
   display: flex;
@@ -31,26 +41,27 @@
   color: var(--label);
   overflow-wrap: anywhere;
 }
-.cp-grow {
-  flex: 1;
+.cp-head .cp-slug::before,
+.cp-head .cp-state::before {
+  content: '·';
+  margin-right: 10px;
+  color: var(--label);
 }
 .cp-actions {
+  --kit-button-pad: 10px 14px;
+  --kit-button-fs: var(--fs-sm);
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
+  margin-left: auto;
 }
-.cp-error,
-.cp-form {
+.cp-error {
   margin: 8px 12px 0;
 }
 .cp-facts {
   --kv-label-col: max-content;
   padding: 8px 12px;
-}
-.cp-moments {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 .cp-rel,
 .cp-dim,
@@ -65,8 +76,8 @@
   padding: 0 12px 10px;
   min-width: 0;
 }
-.cp-section fleet-kit-section-head {
-  margin-top: 8px;
+.cp-section.cp-chores {
+  padding: 0;
 }
 .cp-attention {
   margin: 0;
@@ -77,8 +88,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
+  padding: 10px 12px;
   min-width: 0;
 }
 .cp-chore-head {
@@ -91,6 +101,16 @@
 }
 .cp-chore-key {
   color: var(--snow);
+}
+/* Each head part after the key opens on a dim middle dot, as `run-delta.css`'s `.rd-entry-head` does. */
+.cp-part::before {
+  content: '·';
+  margin-right: 8px;
+  color: var(--label);
+}
+/* The chore's short id — the gold reference color of `run-delta.css`'s `.rd-ref`. */
+.cp-ref {
+  color: var(--amber-hi);
 }
 .cp-note {
   margin: 0;
@@ -124,4 +144,8 @@
 .cp-errands td {
   padding: 3px 8px 3px 0;
   vertical-align: baseline;
+}
+/* The edit dialogs ask for room for their forms; the kit still clamps to the viewport. */
+fleet-kit-dialog {
+  --kit-dialog-width: 640px;
 }

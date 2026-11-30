@@ -50,14 +50,6 @@ export interface CadenceAttention {
   readonly reason: Open<CadenceAttentionReason>;
 }
 
-/** A cadence's errands counted by state. */
-export interface CadenceErrandCounts {
-  readonly due: number;
-  readonly running: number;
-  readonly waiting: number;
-  readonly stopped: number;
-}
-
 /** A cadence as the hub reads it, its iteration included. */
 export interface Cadence {
   readonly id: string;
@@ -73,7 +65,6 @@ export interface Cadence {
   readonly anchor: Open<CadenceAnchor> | null;
   readonly chores: readonly Chore[];
   readonly attention: readonly CadenceAttention[];
-  readonly errandCounts: CadenceErrandCounts;
   /** The next moments the cadence fires, soonest first. */
   readonly nextMoments: readonly string[];
   readonly retired: boolean;
@@ -101,13 +92,18 @@ export const EMPTY_CADENCE_DRAFT: CadenceDraft = {
   anchor: 'unstated',
 };
 
+/** How a chore draft states its scopes. */
+export type ChoreScopesMode = 'default' | 'all' | 'chosen';
+
 /** A chore as its form states it, every field as typed. */
 export interface ChoreDraft {
   readonly key: string;
   /** The routine's slug. */
   readonly routine: string;
-  /** `all`, a comma- or space-separated list of scope slugs, or blank for the routine's default scope. */
-  readonly scopes: string;
+  /** Which scopes the chore runs over: the routine's default, every linked scope, or the ones chosen. */
+  readonly scopesMode: ChoreScopesMode;
+  /** The chosen scope slugs; read only when {@link scopesMode} is `chosen`. */
+  readonly scopes: readonly string[];
   /** The run mode — kept verbatim, a mode this build does not know included. */
   readonly mode: string;
   readonly promote: boolean;
@@ -120,7 +116,8 @@ export interface ChoreDraft {
 export const EMPTY_CHORE_DRAFT: ChoreDraft = {
   key: '',
   routine: '',
-  scopes: 'all',
+  scopesMode: 'all',
+  scopes: [],
   mode: 'full',
   promote: true,
   note: '',

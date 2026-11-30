@@ -3,9 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { form } from '@angular/forms/signals';
 
 import { type CadenceDraft, EMPTY_CADENCE_DRAFT } from '../core/cadence.domain';
-import { cadenceCreateRules, cadenceEditRules } from './cadence.form';
+import { cadenceEditRules } from './cadence.form';
 
-function kinds(rules: typeof cadenceCreateRules, draft: Partial<CadenceDraft>) {
+function kinds(rules: typeof cadenceEditRules, draft: Partial<CadenceDraft>) {
   const f = form(signal<CadenceDraft>({ ...EMPTY_CADENCE_DRAFT, ...draft }), rules, { injector: TestBed.inject(Injector) });
   const of = (field: keyof CadenceDraft) => f[field]().errors().map((e) => e.kind);
   return {
@@ -20,10 +20,8 @@ function kinds(rules: typeof cadenceCreateRules, draft: Partial<CadenceDraft>) {
 }
 
 describe('the cadence rules', () => {
-  it('require a slug on create only', () => {
-    expect(kinds(cadenceCreateRules, { spacing: '1d' }).slug).toEqual(['required']);
-    expect(kinds(cadenceCreateRules, { slug: 'evening', spacing: '1d' }).valid).toBe(true);
-    expect(kinds(cadenceEditRules, { spacing: '1d' })).toMatchObject({ slug: [], valid: true });
+  it('leave the fixed slug unjudged', () => {
+    expect(kinds(cadenceEditRules, { slug: '', spacing: '1d' })).toMatchObject({ slug: [], valid: true });
   });
 
   it('pair a cron with a zone', () => {
@@ -47,7 +45,6 @@ describe('the cadence rules', () => {
   });
 
   it('refuse an empty cadence', () => {
-    expect(kinds(cadenceCreateRules, { slug: 'evening' })).toMatchObject({ root: ['cadence'], valid: false });
-    expect(kinds(cadenceEditRules, {}).root).toEqual(['cadence']);
+    expect(kinds(cadenceEditRules, { slug: 'evening' })).toMatchObject({ root: ['cadence'], valid: false });
   });
 });

@@ -1,7 +1,8 @@
 <app-chore-form
-  [form]="adding() ? addForm : editForm"
-  [adding]="adding()"
+  [form]="editForm"
   [urgencies]="urgencies()"
   [heldMode]="heldMode()"
+  [scopeOptions]="scopeOptions()"
+  [scopesState]="scopesState()"
   (save)="onSave()"
 />

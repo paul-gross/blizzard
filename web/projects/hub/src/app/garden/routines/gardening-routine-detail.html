@@ -2,29 +2,25 @@
   [vm]="panelVm()"
   [state]="panelState()"
   [relatedScopesState]="relatedScopesState()"
-  [project]="projectName()"
   [canEdit]="canEdit()"
   [actionError]="lifecycleActionError()"
   [lifecyclePending]="lifecyclePending()"
   [editable]="editable()"
   [editForm]="editForm()"
-  [editField]="editField()"
   [urgencies]="urgenciesQuery.data() ?? []"
-  [urgenciesReady]="urgenciesQuery.isSuccess()"
   [defaultUrgency]="selectedRoutine()?.defaultUrgency ?? null"
   (run)="run()"
-  (startEditGraph)="onStartEditGraph()"
-  (startEditUrgency)="onStartEditUrgency($event)"
+  (startEdit)="onStartEdit()"
   (saveEdit)="onSaveEdit()"
   (cancelEdit)="onCancelEdit()"
   (confirmOpened)="onConfirmOpened()"
   (retire)="onRetireRoutine($event)"
   (enable)="onEnableRoutine($event)"
-/>
-
-@if (panelVm(); as panel) {
-  <app-routine-proposal-counts [rows]="proposalCountsRows()" [state]="proposalCountsState()" />
-}
+>
+  @if (panelVm(); as panel) {
+    <app-routine-proposal-counts routinePanelAfterRecord [rows]="proposalCountsRows()" [state]="proposalCountsState()" />
+  }
+</app-routine-panel>
 
 @if (runningRoutine(); as routine) {
   <app-gardening-run-dialog

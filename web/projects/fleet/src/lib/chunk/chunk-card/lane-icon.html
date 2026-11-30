@@ -1,4 +1,4 @@
-<svg class="icon" viewBox="0 0 16 16" role="img" [attr.aria-label]="label()">
+<svg class="icon" [class.spinning]="glyph() === 'running'" viewBox="0 0 16 16" role="img" [attr.aria-label]="label()">
   @switch (glyph()) {
     @case ('notready') {
       <!-- Three stacked layers: work held, not yet queued. -->
@@ -32,7 +32,7 @@
     @case ('running') {
       <!-- A turning arc around a live core. -->
       <circle class="faint" cx="8" cy="8" r="6.25" />
-      <path class="spin" d="M8 1.75a6.25 6.25 0 0 1 6.25 6.25" />
+      <path d="M8 1.75a6.25 6.25 0 0 1 6.25 6.25" />
       <circle class="fill solid" cx="8" cy="8" r="2" />
     }
     @case ('done') {

@@ -27,12 +27,14 @@
   letter-spacing: 0.02em;
   overflow-wrap: anywhere;
 }
-.sp-grow {
-  flex: 1;
-}
 .sp-actions {
+  --kit-button-pad: 10px 14px;
+  --kit-button-fs: var(--fs-sm);
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
+  margin-left: auto;
 }
 .sp-error {
   margin: 8px 12px 0;

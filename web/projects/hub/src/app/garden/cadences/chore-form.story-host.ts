@@ -2,15 +2,15 @@ import { Component, input, signal } from '@angular/core';
 import { form, submit } from '@angular/forms/signals';
 
 import type { Urgency } from 'fleet/core';
+import type { KitAsyncStateValue } from 'fleet/kit';
 
 import { type ChoreDraft, EMPTY_CHORE_DRAFT } from '../core/cadence.domain';
-import { choreAddRules, choreEditRules } from './chore.form';
+import { choreEditRules } from './chore.form';
 import { FleetChoreForm } from './chore-form';
 
 /**
- * The chore form over a `form()` this host owns, as its container owns one. `draft` seeds the fields; `touched`
- * touches every field so rule failures show; `keyError` and `formError` land a hub refusal on the key and the form
- * line.
+ * The chore edit form over a `form()` this host owns, as its container owns one. `draft` seeds the fields; `touched`
+ * touches every field so rule failures show; `formError` lands a hub refusal on the form line.
  */
 @Component({
   selector: 'app-story-chore-form',
@@ -18,16 +18,15 @@ import { FleetChoreForm } from './chore-form';
   templateUrl: './chore-form.form-story.html',
 })
 export class ChoreFormStoryHost {
-  readonly adding = input(true);
   readonly draft = input<Partial<ChoreDraft>>({});
   readonly touched = input(false);
-  readonly keyError = input<string | null>(null);
   readonly formError = input<string | null>(null);
   readonly urgencies = input<readonly Urgency[]>([]);
   readonly heldMode = input<string | null>(null);
+  readonly scopeOptions = input<readonly string[]>([]);
+  readonly scopesState = input<KitAsyncStateValue>('ready');
 
   private readonly model = signal<ChoreDraft>(EMPTY_CHORE_DRAFT);
-  protected readonly addForm = form(this.model, choreAddRules);
   protected readonly editForm = form(this.model, choreEditRules);
 
   constructor() {
@@ -36,20 +35,14 @@ export class ChoreFormStoryHost {
 
   private seed(): void {
     this.model.set({ ...EMPTY_CHORE_DRAFT, ...this.draft() });
-    const f = this.adding() ? this.addForm : this.editForm;
-    if (this.touched()) f().markAsTouched();
-    const keyError = this.keyError();
+    if (this.touched()) this.editForm().markAsTouched();
     const formError = this.formError();
-    if (keyError !== null || formError !== null) {
-      void submit(f, async () => [
-        ...(keyError === null ? [] : [{ kind: 'hub', fieldTree: f.key, message: keyError }]),
-        ...(formError === null ? [] : [{ kind: 'hub', fieldTree: f, message: formError }]),
-      ]);
+    if (formError !== null) {
+      void submit(this.editForm, async () => [{ kind: 'hub', fieldTree: this.editForm, message: formError }]);
     }
   }
 
   protected onSave(): void {
-    const f = this.adding() ? this.addForm : this.editForm;
-    void submit(f, async () => undefined);
+    void submit(this.editForm, async () => undefined);
   }
 }

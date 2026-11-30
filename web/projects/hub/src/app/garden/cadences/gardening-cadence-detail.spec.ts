@@ -7,6 +7,7 @@ import {
   gardenCadenceErrandView,
   gardenCadenceView,
   gardenChoreView,
+  gardenRoutineView,
   type RequestClientStub,
   settle,
   stubError,
@@ -31,7 +32,7 @@ describe('GardeningCadenceDetail', () => {
   afterEach(() => stub?.restore());
 
   async function render(
-    opts: { url?: string; patch?: () => unknown; errands?: () => unknown; cadences?: () => unknown[] } = {},
+    opts: { url?: string; patch?: () => unknown; errands?: () => unknown; cadences?: () => unknown[]; routineScopes?: () => unknown } = {},
   ) {
     stub = stubHubClient({
       'GET /api/me': () => OPERATOR_ME_RESPONSE,
@@ -42,6 +43,8 @@ describe('GardeningCadenceDetail', () => {
       ])) as never,
       'PATCH /api/cadences/{cadence_id}': (opts.patch ?? (() => EVENING)) as never,
       'POST /api/cadences/{cadence_id}/retire': () => ({ ...EVENING, retired: true }),
+      'GET /api/projects/{project}/routines': () => [gardenRoutineView({ routine_id: 'rtn_docs', name: 'Docs', slug: 'docs' })],
+      'GET /api/routines/{routine_id}/scopes': (opts.routineScopes ?? (() => ['api', 'web'])) as never,
     });
     await TestBed.configureTestingModule({
       imports: [TestCadenceDetailHost],
@@ -74,6 +77,19 @@ describe('GardeningCadenceDetail', () => {
     return { fixture, el, q, click, type, queryClient };
   }
 
+  /** A PATCH that refuses with a revision conflict once `release` is called. */
+  function heldConflict() {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const patch = async () => {
+      await held;
+      return stubError(409, { type: 'urn:blizzard:problem:revision-conflict', detail: 'the cadence changed since it was read' });
+    };
+    return { patch, release };
+  }
+
+  const escape = (dialog: HTMLElement) => dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
   it('rests on its own empty state with nothing selected', async () => {
     const { q } = await render({ url: '/gardening/cadences' });
     expect(q('gardening-cadence-panel-empty')).not.toBeNull();
@@ -92,7 +108,8 @@ describe('GardeningCadenceDetail', () => {
     const { q } = await render({ errands: () => stubError(500, { detail: 'failed' }) });
     expect(q('gardening-cadence-errands-error-nightly')).not.toBeNull();
     expect(q('gardening-cadence-errands-error-odd')).not.toBeNull();
-    expect(q('gardening-cadence-chore-add')).not.toBeNull();
+    expect(q('gardening-cadence-chore-edit-nightly')).not.toBeNull();
+    expect(q('gardening-cadence-panel-edit')).not.toBeNull();
   });
 
   it('shows empty only for chores without matching errands', async () => {
@@ -212,6 +229,24 @@ describe('GardeningCadenceDetail', () => {
       expect(q('gardening-cadence-edit')).toBeNull();
     });
 
+    it('ignores Escape while the save is in flight, so its refusal shows in the dialog still open', async () => {
+      const { patch, release } = heldConflict();
+      const { click, type, q, fixture } = await render({ cadences, patch });
+
+      await click('gardening-cadence-panel-edit');
+      await type('gardening-cadence-edit-cron', '0 21 * * *');
+      q('gardening-cadence-edit-save')!.click();
+      fixture.detectChanges();
+      escape(q('gardening-cadence-edit-dialog')!);
+      fixture.detectChanges();
+      expect(q('gardening-cadence-edit-dialog')).not.toBeNull();
+
+      release();
+      await settle(fixture, 12);
+      expect(q('gardening-cadence-edit-line')?.textContent).toContain('the cadence changed since it was read');
+      expect((q('gardening-cadence-edit-cron') as HTMLInputElement).value).toBe('0 21 * * *');
+    });
+
     it('refuses an invalid edit inline, sending nothing', async () => {
       const { fixture, click, type, q } = await render();
 
@@ -233,10 +268,10 @@ describe('GardeningCadenceDetail', () => {
       const { click, q } = await render();
 
       await click('gardening-cadence-panel-edit');
-      await click('gardening-cadence-chore-add');
+      await click('gardening-cadence-chore-edit-odd');
 
       expect(q('gardening-cadence-edit')).toBeNull();
-      expect(q('gardening-chore-add-key')).not.toBeNull();
+      expect(q('gardening-chore-edit-dialog-odd')).not.toBeNull();
     });
   });
 
@@ -248,30 +283,95 @@ describe('GardeningCadenceDetail', () => {
     it('refuses a blank routine on its field, sending nothing, and focuses it', async () => {
       const { click, type, q } = await render();
 
-      await click('gardening-cadence-chore-add');
-      await type('gardening-chore-add-key', 'weekly');
-      await click('gardening-chore-add-save');
+      await click('gardening-cadence-chore-edit-odd');
+      await type('gardening-chore-edit-odd-routine', '');
+      await click('gardening-chore-edit-odd-save');
 
       expect(stub.forRoute('/api/cadences/cad_evening', 'PATCH')).toHaveLength(0);
-      expect(q('gardening-chore-add-routine')!.closest('fleet-kit-field')!.textContent).toContain('required');
-      expect(document.activeElement).toBe(q('gardening-chore-add-routine'));
+      expect(q('gardening-chore-edit-odd-routine')!.closest('fleet-kit-field')!.textContent).toContain('required');
+      expect(document.activeElement).toBe(q('gardening-chore-edit-odd-routine'));
     });
 
-    it('adds a chore against the revision it opened on, and closes on success', async () => {
-      const { click, type, q, fixture, queryClient } = await render({ cadences });
+    it('edits a chore in place against the revision it opened on, and closes on success', async () => {
+      const { click, q, fixture, queryClient } = await render({ cadences });
 
-      await click('gardening-cadence-chore-add');
+      await click('gardening-cadence-chore-edit-odd');
       read = { ...EVENING, revision: 9 };
       await queryClient.invalidateQueries({ queryKey: ['hub', 'cadences'] });
       await settle(fixture, 12);
-      await type('gardening-chore-add-key', 'weekly');
-      await type('gardening-chore-add-routine', 'deep');
-      await click('gardening-chore-add-save');
+      await click('gardening-chore-edit-odd-scopes-all');
+      await click('gardening-chore-edit-odd-save');
 
       const [call] = stub.forRoute('/api/cadences/cad_evening', 'PATCH');
       expect(call.headers['if-match']).toBe('7');
-      expect((call.body as { chores: { key: string }[] }).chores.map((c) => c.key)).toEqual(['nightly', 'odd', 'weekly']);
-      expect(q('gardening-chore-add')).toBeNull();
+      const chores = (call.body as { chores: { key: string; scopes: unknown }[] }).chores;
+      expect(chores.map((c) => [c.key, c.scopes])).toEqual([
+        ['nightly', 'all'],
+        ['odd', 'all'],
+      ]);
+      expect(q('gardening-chore-edit-odd')).toBeNull();
+    });
+
+    it("offers the chore routine's linked scopes, then a chosen one it no longer links", async () => {
+      const { click, q } = await render({
+        cadences: () => [
+          { ...EVENING, chores: [gardenChoreView({ chore_id: 'chr_2', key: 'odd', routine: 'docs', scopes: ['old'] })] },
+        ],
+      });
+
+      await click('gardening-cadence-chore-edit-odd');
+
+      const offered = [...q('gardening-chore-edit-odd')!.querySelectorAll('[data-testid^="gardening-chore-edit-odd-scope-"]')];
+      expect(offered.map((e) => e.getAttribute('data-testid'))).toEqual([
+        'gardening-chore-edit-odd-scope-api',
+        'gardening-chore-edit-odd-scope-web',
+        'gardening-chore-edit-odd-scope-old',
+      ]);
+      expect((q('gardening-chore-edit-odd-scope-old') as HTMLInputElement).checked).toBe(true);
+      expect(stub.forRoute('/api/routines/rtn_docs/scopes', 'GET')).toHaveLength(1);
+    });
+
+    it("says the routine's scopes are unavailable when their read fails, not that none is linked", async () => {
+      const { click, q } = await render({
+        cadences: () => [
+          { ...EVENING, chores: [gardenChoreView({ chore_id: 'chr_2', key: 'odd', routine: 'docs', scopes: ['old'] })] },
+        ],
+        routineScopes: () => stubError(500, { title: 'boom', status: 500 }),
+      });
+
+      await click('gardening-cadence-chore-edit-odd');
+
+      expect(q('gardening-chore-edit-odd-scopes-error')).not.toBeNull();
+      expect(q('gardening-chore-edit-odd-scopes-empty')).toBeNull();
+    });
+
+    it('refuses chosen scopes with none checked, sending nothing', async () => {
+      const { click, q } = await render();
+
+      await click('gardening-cadence-chore-edit-odd');
+      await click('gardening-chore-edit-odd-scope-web');
+      await click('gardening-chore-edit-odd-save');
+
+      expect(stub.forRoute('/api/cadences/cad_evening', 'PATCH')).toHaveLength(0);
+      expect(q('gardening-chore-edit-odd')!.textContent).toContain('choose at least one scope');
+    });
+
+    it('ignores Escape while a chore save is in flight, so its refusal shows in the dialog still open', async () => {
+      const { patch, release } = heldConflict();
+      const { click, type, q, fixture } = await render({ patch });
+
+      await click('gardening-cadence-chore-edit-odd');
+      await type('gardening-chore-edit-odd-note', 'typed');
+      q('gardening-chore-edit-odd-save')!.click();
+      fixture.detectChanges();
+      escape(q('gardening-chore-edit-dialog-odd')!);
+      fixture.detectChanges();
+      expect(q('gardening-chore-edit-dialog-odd')).not.toBeNull();
+
+      release();
+      await settle(fixture, 12);
+      expect(q('gardening-chore-edit-odd-line')?.textContent).toContain('the cadence changed since it was read');
+      expect((q('gardening-chore-edit-odd-note') as HTMLInputElement).value).toBe('typed');
     });
 
     it('keeps an edit open with its draft on a raced save, sending once, and Cancel restarts from the read', async () => {
@@ -293,18 +393,16 @@ describe('GardeningCadenceDetail', () => {
       expect((q('gardening-chore-edit-odd-note') as HTMLInputElement).value).toBe('');
     });
 
-    it('lands a hub refusal of the key on the key', async () => {
-      const { click, type, q } = await render({
-        patch: () => stubError(422, { detail: [{ loc: ['body', 'chores', 2, 'key'], msg: 'duplicate key', type: 'value_error' }] }),
+    it("lands a hub refusal of the edited chore's routine on its field", async () => {
+      const { click, q } = await render({
+        patch: () => stubError(422, { detail: [{ loc: ['body', 'chores', 1, 'routine'], msg: 'unknown routine', type: 'value_error' }] }),
       });
 
-      await click('gardening-cadence-chore-add');
-      await type('gardening-chore-add-key', 'odd');
-      await type('gardening-chore-add-routine', 'deep');
-      await click('gardening-chore-add-save');
+      await click('gardening-cadence-chore-edit-odd');
+      await click('gardening-chore-edit-odd-save');
 
-      expect(q('gardening-chore-add-key')!.closest('fleet-kit-field')!.textContent).toContain('duplicate key');
-      expect(q('gardening-chore-add')).not.toBeNull();
+      expect(q('gardening-chore-edit-odd-routine')!.closest('fleet-kit-field')!.textContent).toContain('unknown routine');
+      expect(q('gardening-chore-edit-odd')).not.toBeNull();
     });
 
     it('is open one at a time with the cadence edit and the remove confirm', async () => {
@@ -315,10 +413,10 @@ describe('GardeningCadenceDetail', () => {
       expect(q('gardening-chore-edit-odd')).toBeNull();
       expect(q('gardening-cadence-edit')).not.toBeNull();
 
-      await click('gardening-cadence-chore-add');
+      await click('gardening-cadence-chore-edit-nightly');
       expect(q('gardening-cadence-edit')).toBeNull();
       await click('gardening-cadence-chore-remove-odd');
-      expect(q('gardening-chore-add')).toBeNull();
+      expect(q('gardening-chore-edit-nightly')).toBeNull();
       expect(q('confirm-dialog')).not.toBeNull();
     });
 

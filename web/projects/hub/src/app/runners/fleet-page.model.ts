@@ -110,7 +110,15 @@ export interface RunnerDetailVm {
   readonly facts: readonly KitFact[];
 }
 
-export type FleetSelection = HostDetailVm | RunnerDetailVm | { readonly kind: 'not-found'; readonly id: string };
+/** What the Fleet tab — desktop and mobile alike — renders for one runner standing under a host. */
+export interface RunnerInstanceVm {
+  readonly kind: 'instance';
+  readonly row: RunnerRow;
+  readonly ref: string;
+  readonly hostName: string;
+}
+
+export type FleetSelection = HostDetailVm | RunnerDetailVm | RunnerInstanceVm | { readonly kind: 'not-found'; readonly id: string };
 
 const dash = (value: string | null): string => value ?? '—';
 
@@ -142,7 +150,7 @@ function runnerFacts(row: RunnerRow): readonly KitFact[] {
   ];
 }
 
-/** Resolves the URL's `:id` to a host, a hostless runner, or not-found; `null` for none. */
+/** Resolves the URL's `:id` to a host, a hostless runner, a hosted runner instance, or not-found; `null` for none. */
 export function resolveSelection(groups: HostGroups<RunnerRow>, id: string | null): FleetSelection | null {
   if (id === null) return null;
   const host = groups.cards.find(({ card }) => card.hostId === id);
@@ -165,6 +173,10 @@ export function resolveSelection(groups: HostGroups<RunnerRow>, id: string | nul
   }
   const row = groups.hostless.find((candidate) => candidate.runner_id === id);
   if (row) return { kind: 'runner', row, ref: compactRef(row.runner_id), facts: runnerFacts(row) };
+  for (const { card, rows } of groups.cards) {
+    const hosted = rows.find((candidate) => candidate.runner_id === id);
+    if (hosted) return { kind: 'instance', row: hosted, ref: compactRef(hosted.runner_id), hostName: card.hostName };
+  }
   return { kind: 'not-found', id };
 }
 

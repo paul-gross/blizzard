@@ -3,8 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { form } from '@angular/forms/signals';
 
 import type { Urgency } from 'fleet/core';
+import type { KitAsyncStateValue } from 'fleet/kit';
 import { type ChoreDraft, EMPTY_CHORE_DRAFT } from '../core/cadence.domain';
-import { choreAddRules, choreEditRules } from './chore.form';
+import { choreEditRules } from './chore.form';
 import { FleetChoreForm } from './chore-form';
 
 const DRAFT: ChoreDraft = { ...EMPTY_CHORE_DRAFT, key: 'nightly', routine: 'nightly' };
@@ -14,8 +15,9 @@ const URGENT = { id: 'u', slug: 'urgent', name: 'Urgent', default: false, retire
   selector: 'app-test-chore-form-host',
   imports: [FleetChoreForm],
   template: `<app-chore-form
-    [form]="adding() ? addTree : editTree"
-    [adding]="adding()"
+    [form]="editTree"
+    [scopeOptions]="scopeOptions()"
+    [scopesState]="scopesState()"
     [urgencies]="urgencies()"
     [heldMode]="heldMode()"
     (save)="saves = saves + 1"
@@ -23,24 +25,25 @@ const URGENT = { id: 'u', slug: 'urgent', name: 'Urgent', default: false, retire
   />`,
 })
 class Host {
-  readonly adding = input(false);
+  readonly scopeOptions = input<readonly string[]>([]);
+  readonly scopesState = input<KitAsyncStateValue>('ready');
   readonly urgencies = input<readonly Urgency[]>([]);
   readonly heldMode = input<string | null>(null);
   readonly draft = signal<ChoreDraft>(EMPTY_CHORE_DRAFT);
-  readonly addTree = form(this.draft, choreAddRules);
   readonly editTree = form(this.draft, choreEditRules);
   saves = 0;
   cancels = 0;
 }
 
 describe('FleetChoreForm', () => {
-  async function mount(inputs: { adding?: boolean; draft?: ChoreDraft; heldMode?: string | null } = {}) {
+  async function mount(inputs: { draft?: ChoreDraft; heldMode?: string | null; scopeOptions?: readonly string[]; scopesState?: KitAsyncStateValue } = {}) {
     await TestBed.configureTestingModule({
       imports: [Host],
       providers: [provideZonelessChangeDetection()],
     }).compileComponents();
     const fixture = TestBed.createComponent(Host);
-    fixture.componentRef.setInput('adding', inputs.adding ?? false);
+    fixture.componentRef.setInput('scopeOptions', inputs.scopeOptions ?? []);
+    fixture.componentRef.setInput('scopesState', inputs.scopesState ?? 'ready');
     fixture.componentRef.setInput('heldMode', inputs.heldMode ?? null);
     fixture.componentInstance.draft.set(inputs.draft ?? DRAFT);
     await fixture.whenStable();
@@ -49,29 +52,79 @@ describe('FleetChoreForm', () => {
     return { fixture, host: fixture.componentInstance, el, q };
   }
 
-  it('binds the mode, promote, and key fields into the draft it is handed', async () => {
-    const { fixture, host, q } = await mount({ adding: true, draft: { ...DRAFT, key: '' } });
+  it('binds the mode, promote, and note fields into the draft it is handed', async () => {
+    const { fixture, host, q } = await mount();
 
-    const key = q('key') as HTMLInputElement;
-    key.value = 'weekly';
-    key.dispatchEvent(new Event('input', { bubbles: true }));
     q('mode-delta')!.click();
     q('promote')!.click();
+    const note = q('note') as HTMLTextAreaElement;
+    note.value = 'line one\nline two';
+    note.dispatchEvent(new Event('input', { bubbles: true }));
     await fixture.whenStable();
 
-    expect(host.draft()).toMatchObject({ key: 'weekly', mode: 'delta', promote: false });
+    expect(host.draft()).toMatchObject({ mode: 'delta', promote: false, note: 'line one\nline two' });
   });
 
-  it('renders the key only when adding', async () => {
-    expect((await mount({ adding: true })).q('key')).not.toBeNull();
-    TestBed.resetTestingModule();
-    expect((await mount({ adding: false })).q('key')).toBeNull();
+  it('renders no key field, and the note as a multiline box', async () => {
+    const { q } = await mount();
+    expect(q('key')).toBeNull();
+    expect(q('note')?.tagName).toBe('TEXTAREA');
+  });
+
+  it('offers the scopes as the routine default, all linked, or chosen', async () => {
+    const { fixture, host, q } = await mount({ scopeOptions: ['web', 'hub'] });
+
+    expect(host.draft().scopesMode).toBe('all');
+    expect(q('scope-web')).toBeNull();
+    q('scopes-default')!.click();
+    await fixture.whenStable();
+    expect(host.draft().scopesMode).toBe('default');
+    q('scopes-chosen')!.click();
+    await fixture.whenStable();
+    expect(host.draft().scopesMode).toBe('chosen');
+    expect(q('scope-web')).not.toBeNull();
+    expect(q('scope-hub')).not.toBeNull();
+  });
+
+  it('checks the chosen scopes and toggles one in and out of the draft', async () => {
+    const { fixture, host, q } = await mount({ draft: { ...DRAFT, scopesMode: 'chosen', scopes: ['old'] }, scopeOptions: ['web', 'old'] });
+
+    const box = (slug: string) => q(`scope-${slug}`) as HTMLInputElement;
+    expect(box('old').checked).toBe(true);
+    expect(box('web').checked).toBe(false);
+    box('web').click();
+    await fixture.whenStable();
+    expect(host.draft().scopes).toEqual(['old', 'web']);
+    box('old').click();
+    await fixture.whenStable();
+    expect(host.draft().scopes).toEqual(['web']);
+    expect(host.editTree.scopes().touched()).toBe(true);
+  });
+
+  it('says so when the routine links no scope to choose from', async () => {
+    const { q } = await mount({ draft: { ...DRAFT, scopesMode: 'chosen', scopes: [] }, scopesState: 'empty' });
+    expect(q('scopes-empty')?.textContent).toContain('No scope is linked to this routine.');
+    expect(q('scopes-loading')).toBeNull();
+  });
+
+  it('says the scopes are loading, not absent, while the routine is still read', async () => {
+    const { q } = await mount({ draft: { ...DRAFT, scopesMode: 'chosen', scopes: [] }, scopesState: 'loading' });
+    expect(q('scopes-loading')).not.toBeNull();
+    expect(q('scopes-empty')).toBeNull();
+  });
+
+  it('says the scopes are unavailable when their read fails', async () => {
+    const { q } = await mount({ draft: { ...DRAFT, scopesMode: 'chosen', scopes: ['web'] }, scopeOptions: ['web'], scopesState: 'error' });
+    expect(q('scopes-error')).not.toBeNull();
+    expect(q('scope-web')).toBeNull();
+    expect(q('scopes-empty')).toBeNull();
   });
 
   it('offers a held mode this build does not know as itself, kept once another is picked', async () => {
     const { fixture, el, q } = await mount({ draft: { ...DRAFT, mode: 'sampled' }, heldMode: 'sampled' });
 
-    const labels = () => Array.from(el.querySelectorAll('fleet-kit-option')).map((o) => o.textContent?.trim());
+    const labels = () =>
+      Array.from(el.querySelectorAll('[data-testid^="gardening-chore-form-mode-"]')).map((o) => o.closest('label')?.textContent?.trim());
     expect(labels()).toEqual(['full', 'delta', 'sampled']);
     q('mode-delta')!.click();
     await fixture.whenStable();

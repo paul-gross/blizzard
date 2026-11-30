@@ -32,17 +32,3 @@
 .gc-right {
   min-height: 240px;
 }
-
-.gc-flag-off {
-  margin: 0;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
-  color: var(--amber);
-  font-family: var(--mono);
-  font-size: var(--fs-sm);
-}
-.gc-create {
-  display: block;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
-}

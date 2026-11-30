@@ -361,7 +361,7 @@ describe('GardeningRunDialog', () => {
     });
   });
 
-  it('keeps a submitting run mounted through Escape, a backdrop click, and a disabled Cancel', async () => {
+  it('keeps a submitting run mounted through Escape and a disabled Cancel', async () => {
     // The run POST hangs until resolved below, so the mutation stays genuinely pending.
     let resolveRun!: (response: RunAnswer) => void;
     const pendingRun = new Promise<RunAnswer>((resolve) => {
@@ -377,7 +377,6 @@ describe('GardeningRunDialog', () => {
     expect(el.querySelector<HTMLButtonElement>('[data-testid="run-dialog-cancel"]')!.disabled).toBe(true);
 
     el.querySelector<HTMLElement>('.scrim')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    el.querySelector<HTMLElement>('.scrim')!.click();
     await pump(fixture);
 
     expect(el.querySelector('[data-testid="gardening-run-dialog"]')).not.toBeNull();

@@ -18,7 +18,6 @@ import {
   keptByVms,
   modelEffortLabel,
   routineRecentRuns,
-  routineRunsLabel,
   lastSweptRows,
   measurementReadings,
   proposalCountsRows,
@@ -122,6 +121,7 @@ function query(state: { pending?: boolean; error?: boolean }): AsyncStateQuery {
 
 const PARTS: RoutinePanelParts = {
   blocked: false,
+  graphId: 'gr_1',
   strategy: [{ name: 'survey', prompt: 'Survey the repo.' }],
   trend: undefined,
   measurements: [],
@@ -317,6 +317,7 @@ describe('routinePanelVm', () => {
         slug: 'nightly',
         name: 'Nightly sweep',
         graphName: 'garden-routine',
+        graphId: 'gr_1',
         defaultScopeSlug: 'blizzard',
         modelEffort: 'claude-sonnet-5 · medium',
       },
@@ -332,10 +333,13 @@ describe('routinePanelVm', () => {
       recentRuns: null,
       recentRunsState: 'loading',
       measurementsState: 'loading',
-      runsLabel: null,
       keptBy: null,
       keptByState: 'loading',
     });
+  });
+
+  it('carries no graph id while the effective graph is unresolved', () => {
+    expect(routinePanelVm(ROUTINE, { ...PARTS, graphId: null })?.record.graphId).toBeNull();
   });
 
   it('defaults an unset model and effort', () => {
@@ -434,11 +438,6 @@ describe('routineRecentRuns', () => {
     expect(routineRecentRuns(runs, null)).toBeNull();
   });
 
-  it('counts the runs the window holds, labelled with the window', () => {
-    expect(routineRunsLabel(routineRecentRuns(runs, 'nightly'), 'last 28 days')).toBe('2 in the last 28 days');
-    expect(routineRunsLabel([], 'last 28 days')).toBe('0 in the last 28 days');
-    expect(routineRunsLabel(null, 'last 28 days')).toBeNull();
-  });
 });
 
 describe('whileEditing', () => {
@@ -464,11 +463,9 @@ describe('routineEditBaseline', () => {
 describe('routineEditOpening', () => {
   const draft = { graph: 'sweep', urgency: 'low' };
 
-  it('keeps the baseline draft for a field edit, and an urgency choice over its urgency', () => {
-    expect(routineEditOpening(draft, null)).toEqual(draft);
-    expect(routineEditOpening(draft, null)).not.toBe(draft);
-    expect(routineEditOpening(draft, 'high')).toEqual({ graph: 'sweep', urgency: 'high' });
-    expect(routineEditOpening(draft, '')).toEqual({ graph: 'sweep', urgency: '' });
+  it('opens on a copy of the baseline draft', () => {
+    expect(routineEditOpening(draft)).toEqual(draft);
+    expect(routineEditOpening(draft)).not.toBe(draft);
   });
 });
 

@@ -35,7 +35,6 @@ import {
   hubUrgenciesKey,
   hubHostsKey,
   hubRunnersKey,
-  hubRunnerNextClaimKey,
 } from '../query-keys';
 import { HUB_PROJECT_FILTER } from '../project-filter';
 
@@ -69,7 +68,6 @@ function chunkChangedKeys(data: HubEventData): readonly (readonly unknown[])[] {
   return [
     hubChunksKey,
     hubQueueKey,
-    hubRunnerNextClaimKey,
     hubUrgenciesKey,
     ...chunkDetailKeys(data),
     hubFleetSpendKey,
@@ -127,9 +125,9 @@ const EVENT_INVALIDATION_REGISTRY = openLookup<HubEventKind, (data: HubEventData
     [HubEventKind.DECISION_RESOLVED]: chunkDecisionKeys,
     // A backlog reorder fires the same event as a ready-queue one (no distinct
     // payload key, `bzh:ranking-is-per-list`), so both cached orders invalidate.
-    [HubEventKind.QUEUE_CHANGED]: () => [hubQueueKey, hubBacklogKey, hubUrgenciesKey, hubRunnerNextClaimKey],
+    [HubEventKind.QUEUE_CHANGED]: () => [hubQueueKey, hubBacklogKey, hubUrgenciesKey],
     // A host's usage samples arrive only as its spenders' frames, so a runner frame re-reads the hosts too.
-    [HubEventKind.RUNNER_CHANGED]: () => [hubRunnersKey, hubHostsKey, hubEnvTimelineLiveKey, hubRunnerNextClaimKey],
+    [HubEventKind.RUNNER_CHANGED]: () => [hubRunnersKey, hubHostsKey, hubEnvTimelineLiveKey],
     // Adopt, release and retire move runners between hosts, so a host frame re-reads both registries.
     [HubEventKind.HOST_CHANGED]: () => [hubHostsKey, hubRunnersKey],
     // A flow fact moves the line every flow read and every card's place shows, and the named chunk's record.

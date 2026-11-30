@@ -15,7 +15,6 @@
         <fleet-kit-badge data-testid="gardening-scope-panel-state" [tone]="lifecycleTone(panel.renderedRetired)">{{
           panel.renderedRetired ? 'retired' : 'enabled'
         }}</fleet-kit-badge>
-        <span class="sp-grow"></span>
         <!-- The lifecycle control shown stays keyed off the real `panel.retired`, not
              `panel.renderedRetired` — a pending Retire/Enable's own predicted outcome
              must never flip which verb the next click would fire

@@ -135,11 +135,6 @@ export function routineRecentRuns(runs: readonly RunRow[] | undefined, slug: str
     }));
 }
 
-/** The Runs fact: how many runs the window holds, labelled with it — `3 in the last 28 days`; `null` while pending. */
-export function routineRunsLabel(recent: readonly RecentRunVm[] | null, windowLabel: string): string | null {
-  return recent === null ? null : `${recent.length} in the ${windowLabel}`;
-}
-
 /** The chores keeping `routine`, one row each, as the hub serves them on its `kept_by`; `null` with no routine selected. */
 export function keptByVms(routine: Pick<Routine, 'keptBy'> | null): readonly KeptByVm[] | null {
   if (routine === null) return null;
@@ -154,6 +149,7 @@ export function keptByVms(routine: Pick<Routine, 'keptBy'> | null): readonly Kep
 /** Everything {@link routinePanelVm} composes beside the routine itself. */
 export interface RoutinePanelParts {
   readonly blocked: boolean;
+  readonly graphId: string | null;
   readonly strategy: readonly StrategyStepVm[];
   readonly trend: RoutineTrend | undefined;
   readonly measurements: readonly MeasurementReadingVm[];
@@ -177,6 +173,7 @@ export function routinePanelVm(routine: Routine | null, parts: RoutinePanelParts
       slug: routine.slug,
       name: routine.name,
       graphName: routine.graph,
+      graphId: parts.graphId,
       defaultScopeSlug: routine.defaultScope,
       modelEffort: modelEffortLabel(routine.defaultModel, routine.defaultEffort),
     },
@@ -188,11 +185,10 @@ export function routinePanelVm(routine: Routine | null, parts: RoutinePanelParts
     windowLabel: parts.windowLabel,
     relatedScopes: parts.relatedScopes,
     retired: routine.retired,
-    renderedRetired: parts.overrideRetired ?? (routine.retired),
+    renderedRetired: parts.overrideRetired ?? routine.retired,
     recentRuns: parts.recentRuns,
     recentRunsState: parts.recentRunsState,
     measurementsState: parts.measurementsState,
-    runsLabel: routineRunsLabel(parts.recentRuns, parts.windowLabel),
     keptBy: parts.keptBy,
     keptByState: parts.keptByState,
   };
@@ -225,9 +221,9 @@ export function routineEditBaseline(routine: Routine | null): EditBaseline<Routi
   return routine === null ? null : toEditBaseline(routine);
 }
 
-/** The draft an inline edit opens on: the baseline's own, with an urgency edit's choice in place of its urgency. */
-export function routineEditOpening(draft: RoutineEditDraft, urgency: string | null): RoutineEditDraft {
-  return { ...draft, ...(urgency === null ? {} : { urgency }) };
+/** The draft an edit opens on: a copy of the baseline's own, so editing it leaves the baseline intact. */
+export function routineEditOpening(draft: RoutineEditDraft): RoutineEditDraft {
+  return { ...draft };
 }
 
 /** The routine and revision a retire or enable confirmation acts on — `null` with no routine selected. */

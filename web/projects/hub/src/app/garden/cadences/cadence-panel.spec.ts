@@ -3,6 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { form } from '@angular/forms/signals';
 import { provideRouter } from '@angular/router';
 
+import { compactRef } from 'fleet/core';
+
 import {
   gardenCadence,
   gardenCadenceAttention,
@@ -10,11 +12,11 @@ import {
   gardenChore,
   gardenErrandRun,
 } from '../core/cadence.builders';
-import { type CadenceDraft, type ChoreDraft, EMPTY_CHORE_DRAFT } from '../core/cadence.domain';
+import { type CadenceDraft, type ChoreDraft } from '../core/cadence.domain';
 import { toChoreDraft, toDraft } from '../core/cadence.translate';
 import { cadenceEditRules } from './cadence.form';
 import { type CadencePanelVm, FleetCadencePanel } from './cadence-panel';
-import { choreAddRules, choreEditRules } from './chore.form';
+import { choreEditRules } from './chore.form';
 import { cadencePanelVm } from './gardening-cadence-detail.model';
 
 const CADENCE = gardenCadence({
@@ -57,17 +59,66 @@ describe('FleetCadencePanel', () => {
     return { fixture, el, q, click, type };
   }
 
-  it('shows the rhythm and all five next moments', async () => {
+  /** Mounts a second panel in the same module, handed `vm`. */
+  async function remount(vm: CadencePanelVm) {
+    const fixture = TestBed.createComponent(FleetCadencePanel);
+    fixture.componentRef.setInput('vm', vm);
+    fixture.componentRef.setInput('state', 'ready');
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    return { q: (testid: string) => el.querySelector<HTMLElement>(`[data-testid="${testid}"]`) };
+  }
+
+  it('shows the rhythm and the single next moment', async () => {
     const { el, q } = await mount();
 
     expect(q('gardening-cadence-panel-rhythm')?.textContent).toContain('0 20 * * * America/Chicago, at least 10 days apart');
     const moments = el.querySelectorAll('[data-testid="gardening-cadence-panel-moment"]');
-    expect(moments).toHaveLength(5);
-    expect(moments[0].textContent).toContain(VM.nextMoments[0].text);
+    expect(moments).toHaveLength(1);
+    expect(moments[0].textContent).toContain(VM.nextMoment!.text);
+  });
+
+  it('heads the cadence with its name, its slug only when it differs, and its state', async () => {
+    const { q, fixture } = await mount();
+    expect(q('gardening-cadence-panel-slug')?.textContent).toBe('evening');
+    expect(q('gardening-cadence-panel-state')?.textContent).toContain('enabled');
+
+    fixture.componentRef.setInput('vm', { ...VM, name: 'evening' });
+    await fixture.whenStable();
+    expect(q('gardening-cadence-panel-slug')).toBeNull();
+  });
+
+  it('heads each chore with its key, short ref, its routine named only when it differs, "all scopes" only when all, and mode', async () => {
+    const { q } = await mount();
+
+    const parts = (key: string) =>
+      [...q(`gardening-cadence-chore-${key}`)!.querySelector('.cp-chore-head')!.querySelectorAll('.cp-chore-key, .cp-part')].map((e) =>
+        e.textContent!.trim(),
+      );
+    expect(parts('nightly')).toEqual(['nightly', compactRef('chr_1'), 'all scopes', 'full', 'promoting']);
+    expect(parts('odd')).toEqual(['odd', compactRef('chr_2'), 'nightly', 'sampled', 'promoting']);
+    expect(q('gardening-cadence-chore-nightly')!.querySelectorAll('a[href="/gardening/routines/nightly"]')).toHaveLength(1);
+
+    const linked = { ...VM, chores: [{ ...VM.chores[1], routine: 'docs' }] };
+    const again = await remount(linked);
+    expect(again.q('gardening-cadence-chore-odd')!.querySelector('a[href="/gardening/routines/docs"]')?.textContent).toBe('docs');
+  });
+
+  it('links the key to the routine when the chore is keyed by its routine slug', async () => {
+    const { q } = await mount();
+    const link = q('gardening-cadence-chore-nightly')!.querySelector('.cp-chore-head a[href="/gardening/routines/nightly"]');
+    expect(link?.textContent?.trim()).toBe('nightly');
+    expect(link?.querySelector('.cp-chore-key')).not.toBeNull();
+  });
+
+  it('splits the chores into their own counted panel', async () => {
+    const { q } = await mount();
+    expect(q('gardening-cadence-chores-count')?.textContent?.trim()).toBe('2');
+    expect(q('gardening-cadence-panel-box')!.contains(q('gardening-cadence-panel-chores'))).toBe(false);
   });
 
   it('says so when no moment is scheduled', async () => {
-    const { q } = await mount({ vm: { ...VM, nextMoments: [] } });
+    const { q } = await mount({ vm: { ...VM, nextMoment: null } });
     expect(q('gardening-cadence-panel-no-moments')).not.toBeNull();
   });
 
@@ -92,7 +143,7 @@ describe('FleetCadencePanel', () => {
     expect(stopped.textContent).toContain('never');
     expect(q('gardening-cadence-errand-odd-web')?.textContent).toContain('due');
     expect(q('gardening-cadence-chore-odd')?.textContent).toContain('sampled');
-    expect(el.querySelector('a[href="/gardening/routines/nightly"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="gardening-cadence-errands-odd"]')?.textContent).toContain('web');
   });
 
   it.each(['loading', 'error', 'empty'] as const)('shows errands %s inline without hiding controls', async (state) => {
@@ -102,14 +153,19 @@ describe('FleetCadencePanel', () => {
     expect(q('gardening-cadence-errands-nightly')).toBeNull();
     expect(q('gardening-cadence-panel-edit')).not.toBeNull();
     expect(q('gardening-cadence-chore-edit-nightly')).not.toBeNull();
-    expect(q('gardening-cadence-chore-add')).not.toBeNull();
+  });
+
+  it('offers no way to add a chore', async () => {
+    const { q } = await mount();
+    expect(q('gardening-cadence-chore-add')).toBeNull();
+    expect(q('gardening-chore-add')).toBeNull();
   });
 
   it('withholds every control from an identity that may not edit', async () => {
     const { q } = await mount({ canEdit: false });
     expect(q('gardening-cadence-panel-edit')).toBeNull();
     expect(q('gardening-cadence-panel-retire')).toBeNull();
-    expect(q('gardening-cadence-chore-add')).toBeNull();
+    expect(q('gardening-cadence-chore-edit-nightly')).toBeNull();
     expect(q('gardening-cadence-chore-remove-nightly')).toBeNull();
   });
 
@@ -147,37 +203,27 @@ describe('FleetCadencePanel', () => {
     expect(events).toEqual(['start:odd', 'confirm']);
   });
 
-  it('asks its container to start a chore add or edit, and renders a chore form exactly while handed one', async () => {
+  it('asks its container to start a chore edit, and renders the chore form in a dialog exactly while handed one', async () => {
     const { fixture, click, q } = await mount();
-    const events: (string | undefined)[] = [];
-    fixture.componentInstance.startAddChore.subscribe(() => events.push('add'));
+    const events: string[] = [];
     fixture.componentInstance.startEditChore.subscribe((key) => events.push(`edit:${key}`));
     fixture.componentInstance.saveChore.subscribe(() => events.push('save'));
     fixture.componentInstance.cancelChore.subscribe(() => events.push('cancel'));
 
-    await click('gardening-cadence-chore-add');
     await click('gardening-cadence-chore-edit-odd');
-    expect(events).toEqual(['add', 'edit:odd']);
-    expect(q('gardening-chore-add')).toBeNull();
-    expect(q('gardening-chore-edit-odd')).toBeNull();
-
-    const addTree = TestBed.runInInjectionContext(() => form(signal<ChoreDraft>(EMPTY_CHORE_DRAFT), choreAddRules));
-    fixture.componentRef.setInput('choreForm', { key: null, form: addTree });
-    await fixture.whenStable();
-    expect(q('gardening-chore-add')).not.toBeNull();
-    expect(q('gardening-cadence-chore-add')).toBeNull();
-    await click('gardening-chore-add-cancel');
-    expect(events.at(-1)).toBe('cancel');
+    expect(events).toEqual(['edit:odd']);
+    expect(q('gardening-chore-edit-dialog-odd')).toBeNull();
 
     const editTree = TestBed.runInInjectionContext(() =>
       form(signal<ChoreDraft>(toChoreDraft(CADENCE.chores[1])), choreEditRules),
     );
-    fixture.componentRef.setInput('choreForm', { key: 'odd', form: editTree });
+    fixture.componentRef.setInput('choreForm', { key: 'odd', form: editTree, scopeOptions: ['web', 'hub'], scopesState: 'ready' });
     await fixture.whenStable();
-    expect(q('gardening-chore-add')).toBeNull();
-    expect(q('gardening-chore-edit-odd')).not.toBeNull();
+    const dialog = q('gardening-chore-edit-dialog-odd')!;
+    expect(dialog.getAttribute('role')).toBe('dialog');
+    expect(dialog.querySelector('[data-testid="gardening-chore-edit-odd"]')).not.toBeNull();
     expect(q('gardening-chore-edit-odd-key')).toBeNull();
-    expect(q('gardening-cadence-chore-add')).not.toBeNull();
+    expect(q('gardening-chore-edit-odd-scope-hub')).not.toBeNull();
     expect((q('gardening-cadence-chore-edit-odd') as HTMLButtonElement).disabled).toBe(true);
     expect(q('gardening-chore-edit-odd')!.textContent).toContain('sampled');
 
@@ -187,6 +233,8 @@ describe('FleetCadencePanel', () => {
 
     await click('gardening-chore-edit-odd-save');
     expect(events.at(-1)).toBe('save');
+    await click('gardening-chore-edit-odd-cancel');
+    expect(events.at(-1)).toBe('cancel');
   });
 
   it('asks its container to start an edit, and renders the edit form exactly while handed a field tree', async () => {
@@ -201,6 +249,7 @@ describe('FleetCadencePanel', () => {
     const tree = TestBed.runInInjectionContext(() => form(signal<CadenceDraft>(toDraft(CADENCE)), cadenceEditRules));
     fixture.componentRef.setInput('editForm', tree);
     await fixture.whenStable();
+    expect(q('gardening-cadence-edit-dialog')?.getAttribute('role')).toBe('dialog');
     expect((q('gardening-cadence-edit-cron') as HTMLInputElement).value).toBe('0 20 * * *');
     expect((q('gardening-cadence-panel-edit') as HTMLButtonElement).disabled).toBe(true);
 

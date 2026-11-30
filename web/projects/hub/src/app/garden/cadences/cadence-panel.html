@@ -1,3 +1,4 @@
+<fleet-kit-panel label="Cadence" data-testid="gardening-cadence-panel-box" [bodyScroll]="false">
 <fleet-kit-async-state
   [state]="state()"
   placement="inline"
@@ -12,10 +13,9 @@
         @if (panel.name !== panel.slug) {
           <code class="cp-slug" data-testid="gardening-cadence-panel-slug">{{ panel.slug }}</code>
         }
-        <fleet-kit-badge data-testid="gardening-cadence-panel-state" [tone]="lifecycleTone(panel.renderedRetired)">{{
+        <fleet-kit-badge class="cp-state" data-testid="gardening-cadence-panel-state" [tone]="lifecycleTone(panel.renderedRetired)">{{
           panel.renderedRetired ? 'retired' : 'enabled'
         }}</fleet-kit-badge>
-        <span class="cp-grow"></span>
         @if (canEdit()) {
           <span class="cp-actions">
             <fleet-kit-button
@@ -49,25 +49,28 @@
       </header>
 
       @if (editForm(); as edit) {
-        <app-cadence-form
-          class="cp-form"
-          testid="gardening-cadence-edit"
-          [form]="edit"
-          (save)="saveEdit.emit()"
-          (cancel)="cancelEdit.emit()"
-        />
+        <fleet-kit-dialog
+          [open]="true"
+          [ariaLabel]="'Edit ' + panel.name"
+          testid="gardening-cadence-edit-dialog"
+          (closed)="onEditClosed()"
+        >
+          <h2 fleetKitDialogHeader>Edit {{ panel.name }}</h2>
+          <app-cadence-form
+            testid="gardening-cadence-edit"
+            [form]="edit"
+            (save)="saveEdit.emit()"
+            (cancel)="cancelEdit.emit()"
+          />
+        </fleet-kit-dialog>
       }
       <fleet-kit-error-line class="cp-error" [message]="actionError()" testid="gardening-cadence-panel-error" />
 
       <ng-template #momentsFact>
-        @if (panel.nextMoments.length) {
-          <ol class="cp-moments">
-            @for (moment of panel.nextMoments; track moment.iso) {
-              <li data-testid="gardening-cadence-panel-moment">
-                {{ moment.text }} <fleet-when class="cp-rel" [iso]="moment.iso" [relative]="true" />
-              </li>
-            }
-          </ol>
+        @if (panel.nextMoment; as moment) {
+          <span data-testid="gardening-cadence-panel-moment"
+            >{{ moment.text }} <fleet-when class="cp-rel" [iso]="moment.iso" [relative]="true"
+          /></span>
         } @else {
           <span class="cp-dim" data-testid="gardening-cadence-panel-no-moments">no scheduled moment</span>
         }
@@ -95,16 +98,33 @@
         </section>
       }
 
-      <section class="cp-section" data-testid="gardening-cadence-panel-chores">
-        <fleet-kit-section-head label="Chores" [level]="4" />
+    </section>
+  }
+</fleet-kit-async-state>
+</fleet-kit-panel>
+
+@if (vm(); as panel) {
+  <fleet-kit-panel label="Chores" [count]="panel.chores.length" countTestid="gardening-cadence-chores-count" [bodyScroll]="false">
+      <section class="cp-section cp-chores" data-testid="gardening-cadence-panel-chores">
         @for (chore of panel.chores; track chore.key) {
           <article class="cp-chore" [attr.data-testid]="'gardening-cadence-chore-' + chore.key">
             <div class="cp-chore-head">
-              <code class="cp-chore-key">{{ chore.key }}</code>
-              <span class="cp-dim">runs</span>
-              <a class="cp-link" [routerLink]="['/gardening', 'routines', chore.routine] | appLink">{{ chore.routine }}</a>
-              <span class="cp-dim">over {{ chore.scopes }}, {{ chore.mode }}{{ chore.promote ? ', promoting' : '' }}</span>
-              <span class="cp-grow"></span>
+              @if (chore.routine === chore.key) {
+                <a class="cp-link" [routerLink]="['/gardening', 'routines', chore.routine] | appLink"><code class="cp-chore-key">{{ chore.key }}</code></a>
+              } @else {
+                <code class="cp-chore-key">{{ chore.key }}</code>
+              }
+              <span class="cp-part"><span class="cp-ref" [title]="chore.id">{{ compactRef(chore.id) }}</span></span>
+              @if (chore.routine !== chore.key) {
+                <span class="cp-part"><a class="cp-link" [routerLink]="['/gardening', 'routines', chore.routine] | appLink">{{ chore.routine }}</a></span>
+              }
+              @if (chore.allScopes) {
+                <span class="cp-part cp-dim">all scopes</span>
+              }
+              <span class="cp-part cp-dim">{{ chore.mode }}</span>
+              @if (chore.promote) {
+                <span class="cp-part cp-dim">promoting</span>
+              }
               @if (canEdit()) {
                 <span class="cp-actions">
                   <fleet-kit-button
@@ -130,14 +150,24 @@
             }
             @if (choreForm(); as open) {
               @if (open.key === chore.key) {
-                <app-chore-form
-                  [form]="open.form"
-                  [urgencies]="urgencies()"
-                  [heldMode]="chore.heldMode"
-                  [testid]="'gardening-chore-edit-' + chore.key"
-                  (save)="saveChore.emit()"
-                  (cancel)="cancelChore.emit()"
-                />
+                <fleet-kit-dialog
+                  [open]="true"
+                  [ariaLabel]="'Edit chore ' + chore.key"
+                  [testid]="'gardening-chore-edit-dialog-' + chore.key"
+                  (closed)="onChoreClosed()"
+                >
+                  <h2 fleetKitDialogHeader>Edit chore {{ chore.key }}</h2>
+                  <app-chore-form
+                    [form]="open.form"
+                    [urgencies]="urgencies()"
+                    [heldMode]="chore.heldMode"
+                    [scopeOptions]="open.scopeOptions"
+                    [scopesState]="open.scopesState"
+                    [testid]="'gardening-chore-edit-' + chore.key"
+                    (save)="saveChore.emit()"
+                    (cancel)="cancelChore.emit()"
+                  />
+                </fleet-kit-dialog>
               }
             }
             <fleet-kit-async-state
@@ -203,27 +233,9 @@
         } @empty {
           <p class="cp-dim" data-testid="gardening-cadence-panel-no-chores">The cadence keeps no chore.</p>
         }
-        @if (canEdit()) {
-          @if (choreForm(); as open) {
-            @if (open.key === null) {
-              <app-chore-form
-                [form]="open.form"
-                [adding]="true"
-                [urgencies]="urgencies()"
-                testid="gardening-chore-add"
-                (save)="saveChore.emit()"
-                (cancel)="cancelChore.emit()"
-              />
-            }
-          }
-          @if (choreForm()?.key !== null) {
-            <fleet-kit-button testid="gardening-cadence-chore-add" (click)="startAddChore.emit()">Add chore</fleet-kit-button>
-          }
-        }
       </section>
-    </section>
-  }
-</fleet-kit-async-state>
+  </fleet-kit-panel>
+}
 
 @let vmNow = vm();
 @if (removing(); as key) {

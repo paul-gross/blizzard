@@ -1,11 +1,4 @@
 import type { HubRunner } from '../core/runners.domain';
-import { Component, input } from '@angular/core';
-import { FleetRunnerRow } from './fleet-runner-row';
-import { RunnerNextClaim } from './runner-next-claim';
-
-@Component({ selector: 'app-runner-next-claim', template: '' })
-class StubRunnerNextClaim { readonly runnerId = input.required<string>(); }
-
 
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -92,7 +85,7 @@ describe('HostlessRunnerDetail', () => {
         provideZonelessChangeDetection(), provideRouter([]),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false } } })),
       ],
-    }).overrideComponent(FleetRunnerRow, { remove: { imports: [RunnerNextClaim] }, add: { imports: [StubRunnerNextClaim] } }).compileComponents();
+    }).compileComponents();
   });
 
   async function render(r: RunnerRow) {

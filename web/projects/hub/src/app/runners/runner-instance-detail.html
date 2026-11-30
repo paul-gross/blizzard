@@ -1,0 +1,43 @@
+<div class="hd" data-testid="fleet-detail-title">
+  <app-status-light class="dot" [light]="light()" />
+  <h2 class="name" data-testid="fleet-detail-name" [title]="detail().row.runner_name">{{ detail().row.runner_name }}</h2>
+  <span class="sep" aria-hidden="true">·</span>
+  <span class="ref" data-testid="fleet-detail-ref" [title]="detail().row.runner_id">{{ detail().ref }}</span>
+  <span class="sep" aria-hidden="true">·</span>
+  <fleet-kit-badge class="state" data-testid="fleet-detail-state" variant="text" [tone]="state().tone">{{
+    state().label
+  }}</fleet-kit-badge>
+  <span class="sep" aria-hidden="true">·</span>
+  <span class="report" data-testid="fleet-detail-report" [title]="seenLabel(detail().row)">{{
+    detail().row.connection === 'never_connected' ? 'on ' + detail().hostName : ageTag(detail().row) + ' · on ' + detail().hostName
+  }}</span>
+  @if (canPause()) {
+    <fleet-kit-button
+      class="verbs"
+      testid="runner-instance-toggle"
+      [variant]="detail().row.hub_paused ? 'primary' : 'default'"
+      [ariaLabel]="(detail().row.hub_paused ? 'Resume ' : 'Pause ') + detail().row.runner_name + ' (' + detail().row.runner_id + ') at the hub'"
+      [title]="toggleHint(detail().row)"
+      [disabled]="pausePending()"
+      (click)="togglePause.emit(detail().row)"
+    >
+      {{ detail().row.hub_paused ? 'Resume' : 'Pause' }}
+    </fleet-kit-button>
+  }
+</div>
+@if (detail().row.subscriptionPaces.length > 0) {
+  <fleet-kit-panel class="sec" label="Subscription usage" [bodyScroll]="false" data-testid="fleet-subscriptions">
+    <div class="sec-bd">
+      <fleet-subscription-pace-group
+        class="subs"
+        data-testid="fleet-runner-subscription-groups"
+        [subscriptionPaces]="detail().row.subscriptionPaces"
+      />
+    </div>
+  </fleet-kit-panel>
+}
+<fleet-kit-panel class="sec" label="Runner" [bodyScroll]="false" data-testid="fleet-runner-detail">
+  <div role="list">
+    <app-fleet-runner-row [row]="detail().row" [hosted]="true" [canPause]="false" />
+  </div>
+</fleet-kit-panel>

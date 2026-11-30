@@ -84,11 +84,6 @@ export const editRoutineMutationKey = [
   'mutation',
   'edit-routine',
 ] as const;
-export const createCadenceMutationKey = [
-  'hub',
-  'mutation',
-  'create-cadence',
-] as const;
 export const editCadenceMutationKey = [
   'hub',
   'mutation',

@@ -1,8 +1,12 @@
 import type { SubscriptionPace } from 'fleet/host';
 
 import type { HostCard, HostGroups } from './host-rows.model';
-import { agentGauges, envGauges, railVm, subscriptionLines } from './runner-rail.model';
+import type { ConsolidatedSubscription } from '../core/subscriptions.domain';
+import { agentGauges, consolidateLines, envGauges, railVm, subscriptionLines } from './runner-rail.model';
 import type { RunnerRow } from './runner-rows.model';
+
+/** A fixed reading of the clock for lines whose age the test does not judge. */
+const NOW_MS = Date.parse('2026-07-16T12:10:00.000Z');
 
 const card = (id: string, workspaces: { capacity: number | null; inUse: number }[]): HostCard =>
   ({
@@ -99,7 +103,7 @@ describe('agentGauges', () => {
 describe('railVm', () => {
   it('gauges a runner against the count it registered, not its bindings', () => {
     const a = row('a', { agents: 2, bindingLines: [binding('p', 1), binding('q', 1)] });
-    const vm = railVm(groups([], [a]));
+    const vm = railVm(groups([], [a]), [], NOW_MS);
 
     expect(vm.rows.map((entry) => entry.agents)).toEqual([[{ name: 'agents', used: 2, total: 2 }]]);
   });
@@ -108,16 +112,50 @@ describe('railVm', () => {
   it('lists hosted runners in card order, then the host-less, each with its agents', () => {
     const a = row('a', { agents: 1, bindingLines: [binding('p', 0)] });
     const b = row('b');
-    const vm = railVm(groups([{ card: card('h1', [{ capacity: 1, inUse: 0 }]), rows: [a] }], [b]));
+    const vm = railVm(groups([{ card: card('h1', [{ capacity: 1, inUse: 0 }]), rows: [a] }], [b]), [], NOW_MS);
 
     expect(vm.rows.map((entry) => entry.row.runner_id)).toEqual(['a', 'b']);
-    expect(vm.rows.map((entry) => [entry.hostName, entry.fleetId])).toEqual([
-      ['h1-name', 'h1'],
-      [null, 'b'],
-    ]);
+    expect(vm.rows.map((entry) => entry.fleetId)).toEqual(['h1', 'b']);
     expect(vm.rows.map((entry) => entry.agents)).toEqual([[{ name: 'agents', used: 0, total: 1 }], []]);
-    expect(vm.envs).toEqual([{ name: 'h1-ws0', used: 0, total: 1 }]);
     expect(vm.subscriptions).toEqual([]);
+  });
+});
+
+describe('railVm groups', () => {
+  it('groups each host its runners and env strips in card order, the host-less in a trailing unhosted group', () => {
+    const a = row('a');
+    const b = row('b');
+    const solo = row('solo', { env_capacity: 2, workspace_id: 'ws-solo' });
+    const vm = railVm(
+      groups(
+        [
+          { card: card('h1', [{ capacity: 3, inUse: 1 }]), rows: [a] },
+          { card: card('h2', []), rows: [b] },
+        ],
+        [solo],
+      ),
+      [],
+      NOW_MS,
+    );
+
+    expect(vm.groups.map((g) => [g.key, g.label, g.hostId, g.rows.map((r) => r.row.runner_id), g.envs.map((e) => e.name)])).toEqual([
+      ['host:h1', 'h1-name', 'h1', ['a'], ['h1-ws0']],
+      ['host:h2', 'h2-name', 'h2', ['b'], []],
+      ['unhosted', 'unhosted', null, ['solo'], ['ws-solo']],
+    ]);
+  });
+
+  it('drops a host with neither runners nor env strips, keeps one with only strips, and adds no unhosted group without host-less runners', () => {
+    const vm = railVm(
+      groups([
+        { card: card('empty', [{ capacity: null, inUse: 0 }]), rows: [] },
+        { card: card('strips', [{ capacity: 2, inUse: 0 }]), rows: [] },
+      ]),
+      [],
+      NOW_MS,
+    );
+
+    expect(vm.groups.map((g) => g.key)).toEqual(['host:strips']);
   });
 });
 
@@ -199,5 +237,90 @@ describe('subscriptionLines', () => {
       ['unsampled', 0],
       ['unsampled', 0],
     ]);
+  });
+});
+
+const entry = (runnerCount: number, ...members: [hostId: string | null, runnerId: string | null, slug: string][]): ConsolidatedSubscription => ({
+  fingerprint: 'fp',
+  members: members.map(([hostId, runnerId, slug]) => ({ hostId, hostName: hostId === null ? null : `${hostId}-name`, runnerId, slug })),
+  runnerCount,
+  sampledAt: null,
+  windows: [],
+  lapsed: false,
+});
+
+describe('consolidateLines', () => {
+  const lines = () =>
+    subscriptionLines(
+      groups(
+        [
+          { card: withPaces('h1', [pace('claude'), pace('gpt')]), rows: [] },
+          { card: withPaces('h2', [pace('claude')]), rows: [] },
+        ],
+        [row('solo', { subscriptionPaces: [pace('claude')] })],
+      ),
+    );
+
+  it('folds every member of one consolidated subscription into its first line, naming the runners and hosts spending it', () => {
+    const out = consolidateLines(lines(), [entry(3, ['h1', null, 'claude'], ['h2', null, 'claude'], [null, 'solo', 'claude'])], NOW_MS);
+
+    expect(out.map((l) => [l.slug, l.name, l.hostName, l.key])).toEqual([
+      ['claude', 'claude-name (3)', 'h1-name, h2-name', 'host:h1\u0000claude'],
+      ['gpt', 'gpt-name', 'h1-name', 'host:h1\u0000gpt'],
+    ]);
+  });
+
+  it("draws the hub's own pick of the reading, not the first member's, when the first member is lapsed and a later one fresh", () => {
+    const nowMs = Date.parse('2026-07-16T12:10:00.000Z');
+    const lapsedFirst = subscriptionLines(
+      groups([
+        { card: withPaces('h1', [pace('claude', { condition: 'credential_lapsed', paceBars: [] })]), rows: [] },
+        { card: withPaces('h2', [pace('claude')]), rows: [] },
+      ]),
+    );
+    const fresh = {
+      ...entry(2, ['h1', null, 'claude'], ['h2', null, 'claude']),
+      sampledAt: '2026-07-16T12:05:00.000Z',
+      windows: [{ window: '5h', utilization_pct: 30, resets_at: '2026-07-16T14:10:00.000Z', window_seconds: 18000 }],
+    };
+
+    const [line] = consolidateLines(lapsedFirst, [fresh], nowMs);
+
+    expect(lapsedFirst[0].state).toBe('lapsed');
+    expect(line.state).toBe('paced');
+    expect(line.windows).toEqual([{ window: '5h', utilizationPct: 30, elapsedPct: 60 }]);
+    expect(line.stale).toBe(false);
+    expect(line.hostName).toBe('h1-name, h2-name');
+  });
+
+  it('reads lapsed when every member of the entry has lapsed', () => {
+    const [line] = consolidateLines(lines(), [{ ...entry(2, ['h1', null, 'claude'], ['h2', null, 'claude']), lapsed: true }], NOW_MS);
+
+    expect(line.state).toBe('lapsed');
+  });
+
+  it('leaves the name bare when one runner spends it, and keeps a line no entry claims as it is', () => {
+    const out = consolidateLines(lines(), [entry(1, ['h2', null, 'claude'])], NOW_MS);
+
+    expect(out.map((l) => l.name)).toEqual(['claude-name', 'gpt-name', 'claude-name', 'claude-name']);
+    expect(out).toEqual(lines());
+  });
+
+  it('keeps every line when nothing is consolidated, and ignores a member naming neither host nor runner', () => {
+    expect(consolidateLines(lines(), [], NOW_MS)).toEqual(lines());
+    expect(consolidateLines(lines(), [entry(2, [null, null, 'claude'])], NOW_MS)).toEqual(lines());
+  });
+
+  it('folds through railVm with the consolidated subscriptions it is handed', () => {
+    const vm = railVm(
+      groups([
+        { card: withPaces('h1', [pace('claude')]), rows: [row('a')] },
+        { card: withPaces('h2', [pace('claude')]), rows: [row('b')] },
+      ]),
+      [entry(2, ['h1', null, 'claude'], ['h2', null, 'claude'])],
+      NOW_MS,
+    );
+
+    expect(vm.subscriptions.map((l) => l.name)).toEqual(['claude-name (2)']);
   });
 });

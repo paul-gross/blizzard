@@ -23,9 +23,6 @@ export const errandStateLook = openLookup<ErrandState, ErrandStateLook>(
   (raw) => ({ label: raw, tone: 'idle' }),
 );
 
-/** The errand states in the order a cadence's counts read them. */
-export const ERRAND_STATES: readonly ErrandState[] = ['due', 'running', 'waiting', 'stopped'];
-
 /** Why attention stops an errand, as a person reads it. A reason this build does not know renders raw. */
 export const attentionReasonLabel = openLookup<CadenceAttentionReason, string>(
   {

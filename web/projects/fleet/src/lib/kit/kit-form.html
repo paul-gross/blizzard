@@ -5,21 +5,37 @@
   @for (message of messages(); track $index) {
   <fleet-kit-error-line [message]="message" [testid]="testid() + '-line'" />
   }
-  <div class="actions">
-    <fleet-kit-button
-      type="submit"
-      variant="primary"
-      [disabled]="submitting() || saveDisabled()"
-      [testid]="testid() + '-save'"
-      >{{ saveLabel() }}</fleet-kit-button
-    >
+  <!-- One DOM order per context, so the tab order follows the visual one: Save first on a page, and in a dialog
+       Cancel first with the primary last, right-aligned like the confirm dialog's footer. -->
+  <div class="actions" [class.in-dialog]="inDialog">
+    @if (inDialog) {
+      <ng-container *ngTemplateOutlet="cancelButton" />
+    } @else {
+      <ng-container *ngTemplateOutlet="saveButton" />
+    }
     <ng-content select="[fleetKitFormActions]" />
-    <fleet-kit-button
-      type="button"
-      [disabled]="submitting()"
-      (click)="cancel.emit()"
-      [testid]="testid() + '-cancel'"
-      >{{ cancelLabel() }}</fleet-kit-button
-    >
+    @if (inDialog) {
+      <ng-container *ngTemplateOutlet="saveButton" />
+    } @else {
+      <ng-container *ngTemplateOutlet="cancelButton" />
+    }
   </div>
 </form>
+<ng-template #saveButton>
+  <fleet-kit-button
+    type="submit"
+    variant="primary"
+    [disabled]="submitting() || saveDisabled()"
+    [testid]="testid() + '-save'"
+    >{{ saveLabel() }}</fleet-kit-button
+  >
+</ng-template>
+<ng-template #cancelButton>
+  <fleet-kit-button
+    type="button"
+    [disabled]="submitting()"
+    (click)="cancel.emit()"
+    [testid]="testid() + '-cancel'"
+    >{{ cancelLabel() }}</fleet-kit-button
+  >
+</ng-template>

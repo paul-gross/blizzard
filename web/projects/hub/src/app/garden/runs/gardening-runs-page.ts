@@ -7,7 +7,6 @@ import { ViewportService } from 'fleet/viewport';
 import { injectChildRouteParam } from '../../core/route-state';
 import { GardeningRunsState } from './gardening-runs-state';
 import { ProjectLens } from '../../core/project-lens';
-import { injectLensedProject } from '../../core/lensed-project';
 import { firstRowToOpen } from '../../core/first-row';
 import { rowIds } from '../../core/row-ids.model';
 
@@ -43,11 +42,6 @@ export class GardeningRunsPage {
   protected readonly mobile = computed(() => this.viewport.mode() === 'mobile');
 
   protected readonly runs = inject(GardeningRunsState);
-
-  private readonly project = injectLensedProject();
-
-  /** The project every row listed here belongs to: its name once read, its slug until then. */
-  protected readonly projectName = computed(() => this.project()?.name ?? this.lens.slug() ?? '');
 
   /** The `chunkId` the active detail child names (`route-state.ts`). */
   protected readonly chunkId = injectChildRouteParam('chunkId');

@@ -55,7 +55,6 @@ const meta: Meta<FleetCadencePanel> = {
     cancelEdit: fn(),
     choreForm: null,
     removing: null,
-    startAddChore: fn(),
     startEditChore: fn(),
     saveChore: fn(),
     cancelChore: fn(),
@@ -88,13 +87,9 @@ export const Editing: Story = {
   render: () => ({ props: { vm: VM }, template: '<app-story-cadence-panel-editing [vm]="vm" />' }),
 };
 export const EditingPhone: Story = { ...Editing, globals: { viewport: { value: 'phone', isRotated: false } } };
-export const ChoreAdding: Story = {
-  decorators: [moduleMetadata({ imports: [CadencePanelChoreStoryHost] })],
-  render: () => ({ props: { vm: VM }, template: '<app-story-cadence-panel-chore [vm]="vm" [adding]="true" />' }),
-};
 export const ChoreEditing: Story = {
   decorators: [moduleMetadata({ imports: [CadencePanelChoreStoryHost] })],
-  render: () => ({ props: { vm: VM }, template: '<app-story-cadence-panel-chore [vm]="vm" [adding]="false" />' }),
+  render: () => ({ props: { vm: VM }, template: '<app-story-cadence-panel-chore [vm]="vm" />' }),
 };
 export const ChoreEditingPhone: Story = { ...ChoreEditing, globals: { viewport: { value: 'phone', isRotated: false } } };
 export const RemovingChore: Story = { args: { removing: 'samples' } };

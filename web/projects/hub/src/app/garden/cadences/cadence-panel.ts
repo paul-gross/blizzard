@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, type TemplateRef, input, output, si
 import type { FieldTree } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 
-import { FleetWhen } from 'fleet/core';
+import { compactRef, FleetWhen, type Urgency } from 'fleet/core';
 import {
   KitAsyncState,
   type KitAsyncStateValue,
@@ -11,10 +11,11 @@ import {
   KitErrorLine,
   type KitFact,
   KitFactList,
+  KitPanel,
   KitSectionHead,
   type Tone,
 } from 'fleet/kit';
-import { KitConfirmDialog } from 'fleet/kit/dialog';
+import { KitConfirmDialog, KitDialog } from 'fleet/kit/dialog';
 import { AppLink } from 'fleet/shell';
 
 import { lifecycleTone } from '../../core/lifecycle-tone';
@@ -46,9 +47,11 @@ export interface ErrandRowVm {
 
 /** One chore of the cadence, with its errands and read state. */
 export interface ChorePanelVm {
+  readonly id: string;
   readonly key: string;
   readonly routine: string;
-  readonly scopes: string;
+  /** Whether the chore runs over every linked scope — otherwise its errand table lists the scopes. */
+  readonly allScopes: boolean;
   readonly mode: string;
   readonly promote: boolean;
   readonly note: string | null;
@@ -76,26 +79,28 @@ export interface CadencePanelVm {
   /** The lifecycle badge's value — a pending retire or enable's predicted flag while one is in flight. */
   readonly renderedRetired: boolean;
   readonly rhythm: string;
-  /** The next five moments the schedule fires, earliest first — empty with no schedule or when retired. */
-  readonly nextMoments: readonly MomentVm[];
+  /** The next moment the schedule fires — `null` with no schedule or when retired. */
+  readonly nextMoment: MomentVm | null;
   readonly attention: readonly AttentionVm[];
   readonly chores: readonly ChorePanelVm[];
 }
 
-/** The chore form the panel renders: the chore's key as served, or `null` while a chore is being added, and its tree. */
+/** The chore form the panel renders: the key of the chore it edits, as served, its tree, and the scopes it offers and where they stand. */
 export interface ChoreFormVm {
-  readonly key: string | null;
+  readonly key: string;
   readonly form: FieldTree<ChoreDraft>;
+  readonly scopeOptions: readonly string[];
+  readonly scopesState: KitAsyncStateValue;
 }
 
 /**
  * The gardening cadence panel — a header with the cadence's name, slug and lifecycle, and Edit and Retire (or
- * Re-enable) at its right; its rhythm and next five moments; what stops its errands; and each chore with its errands
- * over each scope, each chore editable and removable, and a chore added at the foot. Presentational: it renders the
+ * Re-enable) at its right; its rhythm and next moment; what stops its errands; and each chore with its errands
+ * over each scope and each chore editable and removable. Presentational: it renders the
  * view model it is handed and emits each gesture; the caller sends it.
  *
- * The cadence edit and a chore add or edit are its container's: the panel renders the edit form exactly while it is
- * handed {@link editForm}, a chore form exactly while it is handed {@link choreForm}, and the remove confirm exactly
+ * The cadence edit and a chore edit are its container's: the panel renders the edit form in a dialog exactly while it is
+ * handed {@link editForm}, a chore form in a dialog exactly while it is handed {@link choreForm}, and the remove confirm exactly
  * while it is handed {@link removing}, so a refresh of the read never closes one and a refused save leaves it open
  * beside its error.
  */
@@ -110,8 +115,10 @@ export interface ChoreFormVm {
     KitBadge,
     KitButton,
     KitConfirmDialog,
+    KitDialog,
     KitErrorLine,
     KitFactList,
+    KitPanel,
     KitSectionHead,
     AppLink,
     RouterLink,
@@ -120,7 +127,7 @@ export interface ChoreFormVm {
   styleUrl: './cadence-panel.css',
 })
 export class FleetCadencePanel {
-  readonly urgencies = input<readonly import('fleet/core').Urgency[]>([]);
+  readonly urgencies = input<readonly Urgency[]>([]);
   readonly vm = input<CadencePanelVm | null>(null);
   readonly state = input.required<KitAsyncStateValue>();
 
@@ -128,7 +135,7 @@ export class FleetCadencePanel {
   readonly canEdit = input(false);
   /** The cadence edit's field tree while an edit is under way, `null` otherwise. */
   readonly editForm = input<FieldTree<CadenceDraft> | null>(null);
-  /** The chore form under way — adding, or editing one chore — `null` otherwise. */
+  /** The chore edit under way, `null` otherwise. */
   readonly choreForm = input<ChoreFormVm | null>(null);
   /** The key of the chore whose removal awaits confirmation, `null` otherwise. */
   readonly removing = input<string | null>(null);
@@ -143,7 +150,6 @@ export class FleetCadencePanel {
   readonly startEdit = output<void>();
   readonly saveEdit = output<void>();
   readonly cancelEdit = output<void>();
-  readonly startAddChore = output<void>();
   readonly startEditChore = output<string>();
   readonly saveChore = output<void>();
   readonly cancelChore = output<void>();
@@ -153,6 +159,7 @@ export class FleetCadencePanel {
   readonly retire = output<void>();
   readonly enable = output<void>();
 
+  protected readonly compactRef = compactRef;
   protected readonly lifecycleTone = lifecycleTone;
 
   protected readonly pendingConfirm = signal<{
@@ -163,7 +170,7 @@ export class FleetCadencePanel {
     readonly run: () => void;
   } | null>(null);
 
-  /** The record's facts — its rhythm and its next moments. */
+  /** The record's facts — its rhythm and its next moment. */
   protected factRows(moments: TemplateRef<unknown>, rhythm: string): readonly KitFact[] {
     return [
       { label: 'Rhythm', value: rhythm, testid: 'gardening-cadence-panel-rhythm' },
@@ -203,6 +210,18 @@ export class FleetCadencePanel {
 
   protected onCancelled(): void {
     this.pendingConfirm.set(null);
+  }
+
+  /** The dialog's close is ignored while the save is in flight, so a refusal lands on the form still shown. */
+  protected onEditClosed(): void {
+    if (this.editForm()?.().submitting()) return;
+    this.cancelEdit.emit();
+  }
+
+  /** The chore dialog's close is ignored while its save is in flight. */
+  protected onChoreClosed(): void {
+    if (this.choreForm()?.form().submitting()) return;
+    this.cancelChore.emit();
   }
 
   /** The panel's removal prompt for the chore keyed `key`. */

@@ -1,11 +1,10 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
 import { vi } from 'vitest';
 
 import { gardenCadenceView, type RequestClientStub, stubError, stubHubClient } from 'fleet/testing';
-import { injectCreateCadenceMutation, injectEditCadenceMutation } from './cadence-edit.mutations';
-import { HUB_PROJECT_FILTER } from '../../core/project-filter';
+import { injectEditCadenceMutation } from './cadence-edit.mutations';
 
 describe('cadence edit mutations', () => {
   let stub: RequestClientStub;
@@ -18,7 +17,6 @@ describe('cadence edit mutations', () => {
       providers: [
         provideZonelessChangeDetection(),
         provideTanStackQuery(queryClient),
-        { provide: HUB_PROJECT_FILTER, useValue: signal('acme').asReadonly() },
       ],
     });
   }
@@ -28,21 +26,6 @@ describe('cadence edit mutations', () => {
   function invalidated(spy: { mock: { calls: unknown[][] } }): unknown[] {
     return spy.mock.calls.map((call) => (call[0] as { queryKey: readonly unknown[] }).queryKey);
   }
-
-  it('creates a cadence in the lensed project and answers it', async () => {
-    configure({ 'POST /api/projects/{project}/cadences': () => gardenCadenceView({ slug: 'evening' }) });
-    const spy = vi.spyOn(queryClient, 'invalidateQueries');
-    const mutation = TestBed.runInInjectionContext(() => injectCreateCadenceMutation());
-
-    const created = await mutation.mutateAsync({ slug: 'evening', spacing: '1d' });
-
-    expect(created.slug).toBe('evening');
-    const calls = stub.forRoute('/api/projects/acme/cadences', 'POST');
-    expect(calls).toHaveLength(1);
-    expect(calls[0].body).toEqual({ slug: 'evening', spacing: '1d' });
-    expect(invalidated(spy)).toContainEqual(['hub', 'cadences']);
-    expect(invalidated(spy)).toContainEqual(['hub', 'routines']);
-  });
 
   it('patches the whole chore list against the read revision', async () => {
     configure({ 'PATCH /api/cadences/{cadence_id}': () => gardenCadenceView({ slug: 'evening', revision: 4 }) });

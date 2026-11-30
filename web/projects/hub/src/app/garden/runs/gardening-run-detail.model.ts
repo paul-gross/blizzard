@@ -29,7 +29,6 @@ export function runDeltaVm(
     scopeSlug: delta.scopeSlug,
     mintedAt: mintedAtFor(delta.chunkId),
     escalation: delta.escalation,
-    cadence: delta.cadence,
     sets: delta.sets.map((set) => ({
       findingSetId: set.findingSetId,
       revisionsLabel: revisionsLabel(set.revisions),

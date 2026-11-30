@@ -5,17 +5,17 @@ import { FleetRoutinePanel, type RoutinePanelVm } from './routine-panel';
 import { RoutinePanelEditingStoryHost } from './routine-panel.story-host';
 
 const VM: RoutinePanelVm = {
-  record: { slug: 'nightly', name: 'Nightly', graphName: 'garden', defaultScopeSlug: 'blizzard', modelEffort: 'sonnet · medium' },
+  record: { slug: 'nightly', name: 'Nightly', graphName: 'garden', graphId: null, defaultScopeSlug: 'blizzard', modelEffort: 'sonnet · medium' },
   blockedReason: null,
   strategy: [], trend: null, measurements: [], lastSwept: [], windowLabel: 'last 28 days',
   relatedScopes: [{ slug: 'blizzard', isDefault: true }, { slug: 'a-long-related-scope-name-for-wrapping', isDefault: false }],
   retired: false, renderedRetired: false, recentRuns: [], recentRunsState: 'empty', measurementsState: 'empty',
-  runsLabel: '0 in the last 28 days', keptBy: [], keptByState: 'empty',
+  keptBy: [], keptByState: 'empty',
 };
 
 const meta: Meta<FleetRoutinePanel> = {
   title: 'Hub garden/Routine panel', component: FleetRoutinePanel,
-  args: { vm: VM, state: 'ready', relatedScopesState: 'ready', project: 'Blizzard' },
+  args: { vm: VM, state: 'ready', relatedScopesState: 'ready' },
 };
 export default meta;
 type Story = StoryObj<FleetRoutinePanel>;
@@ -24,7 +24,7 @@ export const RelatedScopesPending: Story = { args: { vm: { ...VM, relatedScopes:
 export const RelatedScopesError: Story = { args: { vm: { ...VM, relatedScopes: null }, relatedScopesState: 'error' } };
 export const RelatedScopesEmpty: Story = { args: { vm: { ...VM, relatedScopes: [] }, relatedScopesState: 'empty' } };
 
-export const DefaultUrgency: Story = { args: { canEdit: true, editable: true, urgenciesReady: true, defaultUrgency: null,
+export const DefaultUrgency: Story = { args: { canEdit: true, editable: true, defaultUrgency: null,
   urgencies: [{ id: 'u', slug: 'normal', name: 'Normal', default: true, retired: false } as Urgency] } };
 
 const URGENCIES = [

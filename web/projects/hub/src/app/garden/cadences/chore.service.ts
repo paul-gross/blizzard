@@ -3,17 +3,16 @@ import { readRefusal } from 'fleet/core';
 import { type EditBaseline, type SaveOutcome } from 'fleet/forms';
 
 import type { Chore, ChoreDraft } from '../core/cadence.domain';
-import { choreRefusals, choresAdding, choresRemoving, choresReplacing } from '../core/cadence.translate';
+import { choreRefusals, choresRemoving, choresReplacing } from '../core/cadence.translate';
 import { type CadenceEditVars, injectEditCadenceMutation } from './cadence-edit.mutations';
 
 /** What a chore save starts from: the cadence's chores as one read held them, and the revision of that read. */
 export type ChoresBaseline = EditBaseline<readonly Chore[]>;
 
-/** Saves a chore add, edit, or remove: domain in, a `SaveOutcome` out. */
+/** Saves a chore edit or remove: domain in, a `SaveOutcome` out. */
 export interface ChoreService {
   /** Whether an edit of a cadence is in flight. */
   readonly pending: Signal<boolean>;
-  add(before: ChoresBaseline, draft: ChoreDraft): Promise<SaveOutcome<ChoreDraft>>;
   /** Replaces the chore keyed `key`, which keeps that key; every other chore is resent as read. */
   edit(before: ChoresBaseline, key: string, draft: ChoreDraft): Promise<SaveOutcome<ChoreDraft>>;
   remove(before: ChoresBaseline, key: string): Promise<SaveOutcome<ChoreDraft>>;
@@ -44,7 +43,6 @@ export function injectChoreService(): ChoreService {
 
   return {
     pending: computed(() => mutation.isPending()),
-    add: (before, draft) => send(before, choresAdding(before.draft, draft), before.draft.length, 'Add chore failed.'),
     edit: (before, key, draft) =>
       send(
         before,

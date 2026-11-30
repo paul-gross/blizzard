@@ -8,22 +8,42 @@
   (cancel)="cancel.emit()"
 >
   <div class="chf-row">
-    @if (adding()) {
-      <fleet-kit-field label="Key" [field]="f.key">
-        <fleet-kit-text-input [formField]="f.key" placeholder="nightly" [testid]="testid() + '-key'" />
-      </fleet-kit-field>
-    }
     <fleet-kit-field label="Routine" [field]="f.routine">
       <fleet-kit-text-input [formField]="f.routine" placeholder="nightly" [testid]="testid() + '-routine'" />
     </fleet-kit-field>
   </div>
-  <fleet-kit-field label="Scopes" [field]="f.scopes">
-    <fleet-kit-text-input
-      [formField]="f.scopes"
-      placeholder="all, a list of slugs, or blank for the routine's default"
-      [testid]="testid() + '-scopes'"
-    />
+  <fleet-kit-field label="Scopes" [field]="f.scopesMode">
+    <fleet-kit-option-group [formField]="f.scopesMode" ariaLabel="Chore scopes">
+      <fleet-kit-option value="default" [testid]="testid() + '-scopes-default'">Routine's default scope</fleet-kit-option>
+      <fleet-kit-option value="all" [testid]="testid() + '-scopes-all'">All linked scopes</fleet-kit-option>
+      <fleet-kit-option value="chosen" [testid]="testid() + '-scopes-chosen'">Choose scopes</fleet-kit-option>
+    </fleet-kit-option-group>
   </fleet-kit-field>
+  @if (f.scopesMode().value() === 'chosen') {
+    <fleet-kit-field label="Chosen scopes" [field]="f.scopes">
+      <fleet-kit-async-state
+        [state]="scopesState()"
+        placement="inline"
+        loadingText="Loading the routine's scopes…"
+        errorText="The routine's scopes are unavailable."
+        emptyText="No scope is linked to this routine."
+        [loadingTestid]="testid() + '-scopes-loading'"
+        [errorTestid]="testid() + '-scopes-error'"
+        [emptyTestid]="testid() + '-scopes-empty'"
+      >
+        <div class="chf-scopes">
+          @for (slug of scopeOptions(); track slug) {
+            <fleet-kit-checkbox
+              [checked]="isChosen(slug)"
+              (checkedChange)="toggleScope(slug, $event)"
+              [label]="slug"
+              [testid]="testid() + '-scope-' + slug"
+            />
+          }
+        </div>
+      </fleet-kit-async-state>
+    </fleet-kit-field>
+  }
   <div class="chf-row">
     <fleet-kit-field label="Mode" [field]="f.mode">
       <fleet-kit-option-group [formField]="f.mode" ariaLabel="Chore mode">
@@ -40,6 +60,6 @@
     <fleet-kit-select [formField]="f.urgency" [options]="urgencyOptions()" ariaLabel="Urgency" [testid]="testid() + '-urgency'" />
   </fleet-kit-field>
   <fleet-kit-field label="Note" [field]="f.note">
-    <fleet-kit-text-input [formField]="f.note" [testid]="testid() + '-note'" />
+    <fleet-kit-text-input [formField]="f.note" [multiline]="true" [rows]="4" [testid]="testid() + '-note'" />
   </fleet-kit-field>
 </fleet-kit-form>

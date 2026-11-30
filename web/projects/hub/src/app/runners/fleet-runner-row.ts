@@ -3,13 +3,12 @@ import { RouterLink } from '@angular/router';
 
 import { compactRef, domainStatusTone, harnessName, type LaneStatus, openWord } from 'fleet/core';
 import { GateBadgeGroup } from 'fleet/host';
-import { KitAsyncState, KitBadge, KitButton, type KitFact, KitFactList, type Tone } from 'fleet/kit';
+import { KitAsyncState, KitBadge, KitButton, type KitFact, KitFactList, toneColor } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
 import { CapabilityBadgeGroup } from './capability-badge-group';
 import { runnerLight, runnerStateBadges } from './connection-status.model';
 import { busyAgents, declaredAgents } from './host-rows.model';
 import { decliningLabels, runnerSeenLabel, runnerSeenTag, runnerToggleHint, type RunnerRow, versionStandingBadge } from './runner-rows.model';
-import { RunnerNextClaim } from './runner-next-claim';
 import { RunnerSubscription } from './runner-subscription';
 import { ServedProjectGroup } from './served-project-group';
 import { StatusLight } from './status-light';
@@ -35,7 +34,6 @@ import { StatusLight } from './status-light';
     AppLink,
     RouterLink,
     RunnerSubscription,
-    RunnerNextClaim,
     ServedProjectGroup,
     StatusLight,
   ],
@@ -47,8 +45,6 @@ export class FleetRunnerRow {
 
   /** Whether the runner sits under a host — switching its served line to bindings mode. */
   readonly hosted = input(false);
-
-  readonly showNext = input(false);
 
   /** Whether to render the hub brake — the identity's `runner:pause`. */
   readonly canPause = input(false);
@@ -123,7 +119,13 @@ export class FleetRunnerRow {
       : []),
   ]);
 
-  protected toneFor(status: LaneStatus): Tone {
-    return domainStatusTone(openWord(status));
+  /** A held chunk's status in its board lane's color — the tone the lane icon reads in. */
+  protected statusColor(status: LaneStatus): string {
+    return toneColor(domainStatusTone(openWord(status)));
+  }
+
+  /** A held chunk's status as words: `waiting_on_human` reads "waiting on human". */
+  protected statusText(status: LaneStatus): string {
+    return openWord(status).replaceAll('_', ' ');
   }
 }

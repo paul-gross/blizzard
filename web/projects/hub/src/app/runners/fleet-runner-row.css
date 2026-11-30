@@ -152,8 +152,12 @@
   color: var(--label-dim);
   font-size: var(--fs-label);
 }
-.claim-link > fleet-kit-badge {
+.c-status {
   flex: none;
+  font-size: var(--fs-label);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .declining {

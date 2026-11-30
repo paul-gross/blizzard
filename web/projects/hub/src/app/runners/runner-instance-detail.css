@@ -1,0 +1,4 @@
+/* The pause/resume sits at the title bar's right edge. */
+.hd > .verbs {
+  margin-left: auto;
+}

@@ -6,7 +6,7 @@ import type { HostOrigin } from './host-origin.model';
 @Component({
   selector: 'app-host-origin-fact',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrls: ['./fleet-detail.css', './host-detail.css'],
+  styleUrls: ['./host-detail.css'],
   templateUrl: './host-origin-fact.html',
 })
 export class HostOriginFact {

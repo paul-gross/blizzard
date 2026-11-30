@@ -6,7 +6,7 @@ import { FLEET_CLOCK, asyncState, errorMessage, injectPendingMutationVariables, 
 import { type EditBaseline, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { defaultRoutineWindow } from '../core/routine-window';
-import { FleetRoutinePanel, type RoutineEditField, type LastSweptRowVm, type MeasurementReadingVm, type RelatedScopeVm, type RoutinePanelVm, type StrategyStepVm } from './routine-panel';
+import { FleetRoutinePanel, type LastSweptRowVm, type MeasurementReadingVm, type RelatedScopeVm, type RoutinePanelVm, type StrategyStepVm } from './routine-panel';
 import {
   keptByVms,
   lastSweptRows,
@@ -32,14 +32,13 @@ import { injectHubGraphQuery, injectHubGraphsQuery } from '../../graphs/graphs.q
 import { injectHubRoutineProposalCountsQuery, injectHubRoutineScopesQuery, injectHubRoutineSweepsQuery, injectHubRoutineTrendQuery, injectHubRoutinesQuery } from '../core/routines.query';
 import { EMPTY_ROUTINE_EDIT_DRAFT, type Routine, type RoutineEditDraft } from '../core/routine.domain';
 import { toEditBaseline } from '../core/routine.translate';
-import { routineEditRules } from './routine.form';
+import { routineEditSchema } from './routine.form';
 import { injectRoutineService } from './routine.service';
 import { injectRoutineLifecycleMutation, type RoutineLifecycleVars } from './routine-lifecycle.mutations';
 import { routineLifecycleMutationKey } from '../../core/mutation-keys';
 import { map } from 'rxjs';
 
 import { isRoutineBlocked } from './gardening-effective-graph';
-import { injectLensedProject } from '../../core/lensed-project';
 import { injectHubRunRowsQuery } from '../runs/garden-runs.query';
 import { GardeningRunDialog } from '../runs/gardening-run-dialog';
 import { injectDomainUrgenciesQuery } from '../../core/urgencies.query';
@@ -94,11 +93,6 @@ export class GardeningRoutineDetail {
   private readonly window = defaultRoutineWindow(inject(FLEET_CLOCK)());
 
   private readonly routines = computed<readonly Routine[]>(() => this.routinesQuery.data() ?? []);
-
-  private readonly project = injectLensedProject();
-
-  /** The project the routine belongs to, for the chip beside its name. */
-  protected readonly projectName = computed(() => this.project()?.name ?? null);
 
   /** The project's runs in the reporting window — the selected routine's recent runs and its Runs count. */
   private readonly runsQuery = injectHubRunRowsQuery(() => this.window.since);
@@ -212,6 +206,7 @@ export class GardeningRoutineDetail {
   protected readonly panelVm = computed<RoutinePanelVm | null>(() =>
     routinePanelVm(this.selectedRoutine(), {
       blocked: this.blocked(),
+      graphId: this.effectiveGraph()?.graphId ?? null,
       strategy: this.strategy(),
       trend: this.trendQuery.data(),
       measurements: this.measurements(),
@@ -270,38 +265,27 @@ export class GardeningRoutineDetail {
     isPendingFor(this.pendingRoutineLifecycle(), (v) => v.routineId === this.selectedRoutine()?.id),
   );
 
-  /** What the open inline edit started from — `null` while no field is open. */
+  /** What the open edit started from — `null` while the dialog is closed. */
   private readonly editBaseline = signal<EditBaseline<RoutineEditDraft> | null>(null);
-  private readonly editFieldOpen = signal<RoutineEditField | null>(null);
   private readonly editDraft = signal<RoutineEditDraft>(EMPTY_ROUTINE_EDIT_DRAFT);
-  private readonly editTree = form(this.editDraft, routineEditRules);
+  private readonly editTree = form(this.editDraft, routineEditSchema(() => this.urgenciesQuery.isSuccess()));
 
-  /** The inline edit's field tree while a field is open. */
+  /** The edit dialog's field tree while it is open. */
   protected readonly editForm = computed(() => whileEditing(this.editBaseline(), this.editTree));
-  protected readonly editField = computed(() => whileEditing(this.editBaseline(), this.editFieldOpen()));
 
-  /** Whether the selected routine offers an inline edit: it may be edited, and it has a revision to guard one with. */
+  /** Whether the selected routine offers an edit: it may be edited, and it has a revision to guard one with. */
   protected readonly editable = computed(() => {
     const routine = this.selectedRoutine();
     return this.canEdit() && routine !== null && toEditBaseline(routine) !== null;
   });
 
-  protected onStartEditGraph(): void {
-    this.beginEdit('graph', null);
-  }
-
-  protected onStartEditUrgency(urgency: string): void {
-    this.beginEdit('urgency', urgency);
-  }
-
-  /** Opens `field` on a baseline captured from this read; an urgency edit opens on the choice made. */
-  private beginEdit(field: RoutineEditField, urgency: string | null): void {
+  /** Opens the Edit dialog on a baseline captured from this read. */
+  protected onStartEdit(): void {
     const baseline = routineEditBaseline(this.selectedRoutine());
     if (baseline === null) return;
     this.lifecycleActionError.set(null);
-    this.editTree().reset(routineEditOpening(baseline.draft, urgency));
+    this.editTree().reset(routineEditOpening(baseline.draft));
     this.editBaseline.set(baseline);
-    this.editFieldOpen.set(field);
   }
 
   protected async onSaveEdit(): Promise<void> {

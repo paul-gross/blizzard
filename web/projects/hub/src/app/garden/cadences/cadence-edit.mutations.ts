@@ -2,50 +2,19 @@ import { inject } from '@angular/core';
 import { QueryClient, injectMutation } from '@tanstack/angular-query-experimental';
 
 import {
-  type CadenceCreateRequest,
   type CadenceEditRequest,
-  type CadenceView,
-  createProjectCadenceApiProjectsProjectCadencesPost,
   editCadenceApiCadencesCadenceIdPatch,
 } from 'fleet/hub-api';
-import { createCadenceMutationKey, editCadenceMutationKey } from '../../core/mutation-keys';
+import { editCadenceMutationKey } from '../../core/mutation-keys';
 import { hubCadenceErrandsKey, hubCadencesKey } from '../core/cadences.query';
-import { gardenProject } from '../core/garden-project';
 import { hubRoutinesKey } from '../../core/query-keys';
-import { injectProjectFilter } from '../../core/project-filter';
 
-/** An edit of one cadence, sent against the revision it was read at. A chore add, edit, or remove is an edit whose body
+/** An edit of one cadence, sent against the revision it was read at. A chore edit or remove is an edit whose body
  * carries the whole `chores` list. */
 export interface CadenceEditVars {
   readonly cadenceId: string;
   readonly revision: number;
   readonly body: CadenceEditRequest;
-}
-
-/**
- * `POST /api/projects/{project}/cadences` — creates a cadence in the lensed project and answers it. Settles on the
- * refetch of the cadence list.
- */
-export function injectCreateCadenceMutation() {
-  const queryClient = inject(QueryClient);
-  const project = injectProjectFilter();
-  return injectMutation(() => ({
-    mutationKey: createCadenceMutationKey,
-    mutationFn: async (body: CadenceCreateRequest): Promise<CadenceView> => {
-      const { data, error } = await createProjectCadenceApiProjectsProjectCadencesPost({
-        path: { project: gardenProject(project()) },
-        body,
-        throwOnError: false,
-      });
-      if (error) throw error;
-      return data!;
-    },
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: hubCadencesKey }),
-        queryClient.invalidateQueries({ queryKey: hubRoutinesKey }),
-      ]),
-  }));
 }
 
 /**

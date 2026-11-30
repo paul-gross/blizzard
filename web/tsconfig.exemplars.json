@@ -23,7 +23,6 @@
       "fleet/host": ["./projects/fleet/src/entries/host.ts"],
       "fleet/hub-api": ["../exemplars/web/fleet/src/exemplar-hub-api.ts"],
       "fleet/kit": ["./projects/fleet/src/entries/kit.ts"],
-      "fleet/kit/accordion": ["./projects/fleet/src/entries/kit/accordion.ts"],
       "fleet/kit/chips": ["./projects/fleet/src/entries/kit/chips.ts"],
       "fleet/kit/combobox": ["./projects/fleet/src/entries/kit/combobox.ts"],
       "fleet/kit/dialog": ["./projects/fleet/src/entries/kit/dialog.ts"],

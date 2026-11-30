@@ -7,7 +7,6 @@ import {
   CadenceAnchor as WireCadenceAnchor,
   type CadenceAttentionView,
   type CadenceErrandView,
-  type CadenceCreateRequest,
   type CadenceEditRequest,
   type CadenceView,
   type ChoreDocument,
@@ -100,7 +99,6 @@ export function fromCadenceView(wire: CadenceView): Cadence {
     anchor: wire.anchor === null ? null : anchorOf(wire.anchor),
     chores: wire.chores.map(choreOf),
     attention: wire.attention.map(attentionOf),
-    errandCounts: { ...wire.errand_counts },
     nextMoments: [...wire.next_moments],
     retired: wire.retired,
     createdAt: wire.created_at,
@@ -146,7 +144,6 @@ export function toEditBaseline(cadence: Cadence): EditBaseline<CadenceDraft> {
 }
 
 const REFUSAL_FIELDS: Readonly<Record<string, keyof CadenceDraft>> = {
-  slug: 'slug',
   name: 'name',
   'schedule.cron': 'cron',
   'schedule.zone': 'zone',
@@ -155,30 +152,16 @@ const REFUSAL_FIELDS: Readonly<Record<string, keyof CadenceDraft>> = {
   anchor: 'anchor',
 };
 
-/** How the hub's cadence refusals reach the draft: a field path to its field, and a slug already taken to the slug. */
+/** How the hub's cadence refusals reach the draft: a field path to its field. */
 export const CADENCE_REFUSALS: RefusalMap<CadenceDraft> = {
   field: (path) => (Object.hasOwn(REFUSAL_FIELDS, path) ? REFUSAL_FIELDS[path] : null),
-  kinds: { 'urn:blizzard:problem:cadence-slug-taken': 'slug' },
+  kinds: {},
 };
 
 function scheduleOf(draft: CadenceDraft): { cron: string | null; zone: string | null } | null {
   const cron = draft.cron.trim();
   const zone = draft.zone.trim();
   return cron || zone ? { cron: cron || null, zone: zone || null } : null;
-}
-
-/** The create body a draft states: a field left blank is left out, so the hub's own default applies. */
-export function toCreateRequest(draft: CadenceDraft): CadenceCreateRequest {
-  const schedule = scheduleOf(draft);
-  const name = draft.name.trim();
-  const spacing = draft.spacing.trim();
-  return {
-    slug: draft.slug.trim(),
-    ...(name ? { name } : {}),
-    ...(schedule ? { schedule } : {}),
-    ...(spacing ? { spacing } : {}),
-    ...(draft.anchor !== 'unstated' ? { anchor: draft.anchor } : {}),
-  };
 }
 
 /** The edit body for `after` against the draft it started from: only the fields that changed. The schedule goes as a
@@ -215,7 +198,8 @@ export function toChoreDraft(chore: Chore): ChoreDraft {
   return {
     key: chore.key,
     routine: chore.routine,
-    scopes: chore.scopes === 'all' ? 'all' : (chore.scopes ?? []).join(', '),
+    scopesMode: chore.scopes === 'all' ? 'all' : chore.scopes === null ? 'default' : 'chosen',
+    scopes: chore.scopes === 'all' || chore.scopes === null ? [] : [...chore.scopes],
     mode: openWord(chore.mode),
     promote: chore.promote,
     note: chore.note ?? '',
@@ -223,14 +207,12 @@ export function toChoreDraft(chore: Chore): ChoreDraft {
   };
 }
 
-/** The document a chore draft states. Scopes read `all`, a comma- or space-separated slug list, or blank for the
- * routine's default scope. */
+/** The document a chore draft states: scopes `all`, the chosen slugs, or `null` for the routine's default scope. */
 export function choreDraftDocument(draft: ChoreDraft): ChoreDocument {
-  const scopes = draft.scopes.trim();
   return {
     key: draft.key.trim(),
     routine: draft.routine.trim(),
-    scopes: scopes === 'all' ? 'all' : scopes === '' ? null : scopes.split(/[\s,]+/).filter((s) => s !== ''),
+    scopes: draft.scopesMode === 'all' ? 'all' : draft.scopesMode === 'default' ? null : [...draft.scopes],
     mode: draft.mode as RunMode,
     promote: draft.promote,
     note: draft.note.trim() || null,
@@ -238,7 +220,7 @@ export function choreDraftDocument(draft: ChoreDraft): ChoreDocument {
   };
 }
 
-/** What a chore add, edit, or remove starts from: the cadence's id, the revision it was read at, and its chores, all
+/** What a chore edit or remove starts from: the cadence's id, the revision it was read at, and its chores, all
  * from that one read. */
 export function toChoresBaseline(cadence: Cadence): EditBaseline<readonly Chore[]> {
   return { id: cadence.id, revision: cadence.revision, draft: [...cadence.chores] };
@@ -269,11 +251,6 @@ const CHORE_REFUSAL_FIELDS: Readonly<Record<string, keyof ChoreDraft>> = {
   note: 'note',
   urgency: 'urgency',
 };
-
-/** The whole chore list with `draft` added at its end. */
-export function choresAdding(chores: readonly Chore[], draft: ChoreDraft): ChoreDocument[] {
-  return [...chores.map(choreDocument), choreDraftDocument(draft)];
-}
 
 /** The whole chore list with the chore keyed `key` replaced, in place, by `draft`. */
 export function choresReplacing(chores: readonly Chore[], key: string, draft: ChoreDraft): ChoreDocument[] {

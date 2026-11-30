@@ -13,3 +13,9 @@
   flex: 1 1 140px;
   min-width: 0;
 }
+
+.chf-scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}

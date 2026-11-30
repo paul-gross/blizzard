@@ -67,6 +67,10 @@
  *     detail the phone's Fleet tab opens full-screen: its `@container` breakpoint
  *     stacks connection facts, environment lines and each runner's facts over its
  *     finger-sized held-chunk links, with no horizontal overflow at 390/320px.
+ *   - projects/hub/src/app/runners/runner-instance-detail.shell-sweep.spec.ts — the
+ *     runner detail the phone's Fleet tab opens full-screen: with a long runner name,
+ *     a long host name and the Pause/Resume button, its one-line title bar stays inside
+ *     the viewport and the button stays whole and clear of the title, at 390/320px.
  *   - projects/hub/src/app/runners/fleet-page.shell-sweep.spec.ts — the desktop
  *     Fleet tab: the host list and detail sit side by side at 1280px, the
  *     title-bar host actions are on screen and hit-testable, a selected
@@ -386,6 +390,7 @@ const SWEEPS = [
   { project: 'runner', spec: 'projects/runner/src/app/board/rail/hub-panel.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/runners/runner-view.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/runners/host-detail.shell-sweep.spec.ts' },
+  { project: 'hub', spec: 'projects/hub/src/app/runners/runner-instance-detail.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/runners/fleet-page.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/chunk/awaiting-human/chunk-awaiting-human.shell-sweep.spec.ts' },
   { project: 'runner', spec: 'projects/runner/src/app/core/identity/session-recovery-view.shell-sweep.spec.ts' },

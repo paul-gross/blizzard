@@ -36,7 +36,7 @@ function tokenColor(token: string): string {
  * (`kit-dialog.shell-sweep.spec.ts`) does not cover: the scope field's radio rows
  * genuinely stack, the mode field's delta baseline block genuinely stacks its
  * finding-set-id line above its per-repo landed-since lines, and the form's
- * Run/Cancel buttons genuinely sit side by side with neither overflowing the panel —
+ * Cancel/Run buttons genuinely sit side by side with neither overflowing the panel —
  * real CSS layout claims jsdom (this repo's default unit-test environment, whose
  * `getBoundingClientRect` never lays anything out) cannot make.
  *
@@ -116,11 +116,11 @@ describe('GardeningRunDialogView shell sweep (web:shell-sweep, blizzard#399 D6)'
           Math.abs(cancelRect.top - submitRect.top),
           'Run and Cancel must sit on the same row, not stacked',
         ).toBeLessThan(2);
-        expect(cancelRect.left, 'Cancel must follow Run without overlapping it').toBeGreaterThanOrEqual(submitRect.right);
+        expect(submitRect.left, 'Run must follow Cancel without overlapping it').toBeGreaterThanOrEqual(cancelRect.right);
 
         const panel = root.querySelector<HTMLElement>('[data-testid="gardening-run-dialog"]')!;
         const panelRect = panel.getBoundingClientRect();
-        expect(cancelRect.right, 'Cancel must not overflow the dialog panel').toBeLessThanOrEqual(panelRect.right + 1);
+        expect(submitRect.right, 'Run must not overflow the dialog panel').toBeLessThanOrEqual(panelRect.right + 1);
       } finally {
         root.remove();
       }
