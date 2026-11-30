@@ -65,6 +65,7 @@ EXPECTED_OPERATIONS = {
 /api/fleet/chunks/{chunk_id}/analytics/counts/skills
 /api/fleet/chunks/{chunk_id}/analytics/spend/graphs
 /api/fleet/chunks/{chunk_id}/analytics/spend/nodes
+/api/fleet/chunks/{chunk_id}/artifacts
 /api/fleet/chunks/{chunk_id}/envelope
 /api/fleet/chunks/{chunk_id}/findings
 /api/fleet/chunks/{chunk_id}/findings/{finding_id}

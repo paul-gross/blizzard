@@ -437,6 +437,7 @@ _PROBES: dict[tuple[str, str], _Probe] = {
     ("GET", "/api/fleet/chunks/{chunk_id}/analytics/counts/skills"): _f(params=_SINCE, ids=_RUN),
     ("GET", "/api/fleet/chunks/{chunk_id}/analytics/spend/graphs"): _f(params=_SINCE, ids=_RUN),
     ("GET", "/api/fleet/chunks/{chunk_id}/analytics/spend/nodes"): _f(params=_SINCE, ids=_RUN),
+    ("GET", "/api/fleet/chunks/{chunk_id}/artifacts"): _f(),
     ("POST", "/api/fleet/chunks/{chunk_id}/completions"): _f(
         {"choice": "pass", "epoch": 1, "from_node_id": "build", "route_token": "{route_token}"}
     ),

@@ -115,6 +115,7 @@ PROXY_RESOURCE_DECLARATIONS: tuple[ProblemDeclaration, ...] = (
     ProblemDeclaration("GET", "/api/auth/authorize", 403, HostRetiredProblem),
     ProblemDeclaration("GET", "/api/fleet/scopes", 404, ChunkNotFoundProblem),
     ProblemDeclaration("GET", "/api/fleet/system-artifacts/{name:path}", 404, SystemArtifactNotFoundProblem),
+    ProblemDeclaration("GET", "/api/fleet/chunks/{chunk_id}/artifacts", 404, ChunkNotFoundProblem),
     ProblemDeclaration("GET", "/api/fleet/chunks/{chunk_id}/envelope", 404, ChunkNotFoundProblem),
     ProblemDeclaration("GET", "/api/fleet/chunks/{chunk_id}/envelope", 409, NoCurrentNodeProblem),
     ProblemDeclaration("GET", "/api/fleet/chunks/{chunk_id}/envelope", 500, PinnedGraphMissingProblem),

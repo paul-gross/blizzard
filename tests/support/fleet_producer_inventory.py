@@ -81,6 +81,7 @@ REVIEWED[("POST", "/api/fleet/host/runners/{runner_id}/retire")].add(
 READ_OPERATIONS = {
     ("GET", "/api/fleet/chunk-statuses"),
     ("GET", "/api/fleet/chunks/{chunk_id}"),
+    ("GET", "/api/fleet/chunks/{chunk_id}/artifacts"),
     *(
         ("GET", f"/api/fleet/chunks/{{chunk_id}}/analytics/{suffix}")
         for suffix in (

@@ -87,7 +87,7 @@ from blizzard.hub.domain.execution.claim import (
 )
 from blizzard.hub.domain.execution.completion import MigrationTargets
 from blizzard.hub.domain.execution.decisions import DecisionService
-from blizzard.hub.domain.execution.envelope import Envelope, NoCurrentNode
+from blizzard.hub.domain.execution.envelope import Envelope, LatestArtifacts, NoCurrentNode
 from blizzard.hub.domain.execution.facts import FactIngestService
 from blizzard.hub.domain.execution.release import ReleaseRefused, ReleaseService
 from blizzard.hub.domain.execution.submissions import Completion
@@ -138,7 +138,7 @@ from blizzard.wire.chunk import (
 )
 from blizzard.wire.completion import CompletionSubmission
 from blizzard.wire.decision import DecisionSubmission, OpenDecisionsResponse
-from blizzard.wire.envelope import ApplyResponse, NodeEnvelope
+from blizzard.wire.envelope import ApplyResponse, EnvelopeArtifact, NodeEnvelope
 from blizzard.wire.facts import (
     RunnerFactAck,
     RunnerFactBatch,
@@ -496,6 +496,17 @@ def get_question(
         labels.fields(row.project_id),
         superseded_by_restart=facts.restarted_past(row.chunk_id, row.epoch),
     )
+
+
+@router.get("/chunks/{chunk_id}/artifacts", response_model=list[EnvelopeArtifact])
+@inject_sync
+def get_chunk_artifacts(
+    chunk_id: str, records: Records, artifacts: FromDishka[IReadChunkArtifactsRepository]
+) -> list[EnvelopeArtifact]:
+    """Latest node artifacts, including those of ended chunks."""
+    if not records.exists(chunk_id):
+        raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
+    return node_steps.carried_artifacts(LatestArtifacts.of(artifacts.load_latest_artifacts(chunk_id)).carried)
 
 
 @router.get("/chunks/{chunk_id}/envelope", response_model=NodeEnvelope)

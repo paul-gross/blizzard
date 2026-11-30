@@ -29,7 +29,7 @@ from blizzard.runner.lifecycle.artifacts import (
 )
 from blizzard.wire.chunk import ArtifactView
 from blizzard.wire.chunk_artifacts import ChunkArtifactsSource
-from blizzard.wire.envelope import EnvelopeArtifact, NodeEnvelope, WorkerArtifact
+from blizzard.wire.envelope import EnvelopeArtifact, WorkerArtifact
 from blizzard.wire.system_artifact import SYSTEM_ARTIFACT_NOT_FOUND
 
 router = APIRouter(prefix="/api", tags=["runner"])
@@ -103,8 +103,8 @@ class NodeArtifacts:
     @classmethod
     def newest(cls, chunk_id: str, request: Request) -> NodeArtifacts:
         """The newest entry of each series, as the chunk's envelope carries them."""
-        upstream = HubProxy.of(request, "artifacts").get(f"/api/fleet/chunks/{chunk_id}/envelope", chunk_id=chunk_id)
-        return cls([_node_row(a) for a in NodeEnvelope.model_validate(upstream.json()).artifacts])
+        upstream = HubProxy.of(request, "artifacts").get(f"/api/fleet/chunks/{chunk_id}/artifacts", chunk_id=chunk_id)
+        return cls([_node_row(EnvelopeArtifact.model_validate(a)) for a in upstream.json()])
 
     @classmethod
     def every_epoch(cls, chunk_id: str, request: Request) -> NodeArtifacts:

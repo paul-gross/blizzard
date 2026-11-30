@@ -361,6 +361,7 @@ FLEET: set[tuple[str, str]] = {
     ("POST", "/api/fleet/chunks/{chunk_id}/resume"),
     ("GET", "/api/fleet/summary"),
     ("GET", "/api/fleet/questions/{question_id}"),
+    ("GET", "/api/fleet/chunks/{chunk_id}/artifacts"),
     ("GET", "/api/fleet/chunks/{chunk_id}/envelope"),
     ("POST", "/api/fleet/chunks/{chunk_id}/artifact-check"),
     ("GET", "/api/fleet/chunks/{chunk_id}/garden/findings"),

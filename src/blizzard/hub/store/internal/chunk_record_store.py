@@ -123,6 +123,15 @@ class ChunkRecordStore:
                 return None  # a grouped-away or deleted chunk is ephemeral — gone from every read
             return chunk_row(conn, row)
 
+    def exists(self, chunk_id: str) -> bool:
+        with self._store.read("exists") as conn:
+            query = (
+                self._store.select(s.chunks, s.chunks.c.chunk_id)
+                .where(s.chunks.c.chunk_id == chunk_id)
+                .where(s.chunks.c.chunk_id.not_in(ephemeral_ids_select(self._store)))
+            )
+            return conn.execute(query).first() is not None
+
     def get_many(self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None) -> dict[str, Chunk]:
         """`src/blizzard/hub/domain/chunk/ports/record.py`'s `IReadChunkRecordRepository.get_many`.
 

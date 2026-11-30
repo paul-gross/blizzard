@@ -12,6 +12,11 @@ DIRECT_PRODUCERS = {
             "problem_response(authentication_required_problem(instance=request.url.path, detail='not authenticated'))"
         },
     },
+    ("GET", "/api/fleet/chunks/{chunk_id}/artifacts"): {
+        "get_chunk_artifacts": {
+            "ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))",
+        },
+    },
     # Missing chunk, missing pinned graph, or a chunk with no current node.
     ("GET", "/api/fleet/chunks/{chunk_id}/envelope"): {
         "get_envelope": {

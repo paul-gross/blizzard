@@ -3036,6 +3036,7 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadChunkQueueRepository, "promoted_ats"): lambda w: w.read.queue.promoted_ats(
         [w.chunk_ready_1, w.chunk_ready_2]
     ),
+    (IReadChunkRecordRepository, "exists"): lambda w: w.read.record.exists(w.chunk_ready_1),
     (IReadChunkRecordRepository, "get"): lambda w: w.read.record.get(w.chunk_ready_1),
     (IReadChunkRecordRepository, "get_many"): lambda w: w.read.record.get_many([w.chunk_ready_1, w.chunk_ready_2]),
     (IReadChunkRecordRepository, "graph_id_of_many"): lambda w: w.read.record.graph_id_of_many(
