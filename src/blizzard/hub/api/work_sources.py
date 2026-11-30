@@ -38,8 +38,8 @@ from blizzard.hub.auth.models import ResolvedIdentity
 from blizzard.hub.auth.users import IReadUserRepository
 from blizzard.hub.domain.chunk.errors import ChunkNotFound
 from blizzard.hub.domain.chunk.ingest import IngestConflict
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import HubWorkItem, WorkItemAuthor, WorkItemAuthorKind, WorkRef
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
 from blizzard.hub.domain.config.authoring import Authored, ConfigAuthoring
 from blizzard.hub.domain.config.credential_naming import CREDENTIAL_FIELD
 from blizzard.hub.domain.config.credentials import ConfiguredCredential
@@ -93,7 +93,7 @@ router = APIRouter(
 Sources = FromDishka[IWorkSourceRegistry]
 SourceRecords = FromDishka[IReadWorkSourceRepository]
 Authoring = FromDishka[ConfigAuthoring]
-Holders = FromDishka[IReadChunkWorkRefsRepository]
+Holders = FromDishka[LiveHolderReads]
 Runners = FromDishka[IReadRunnerRegistry]
 Users = FromDishka[IReadUserRepository]
 Frames = FromDishka[ChunkFrameLoader]

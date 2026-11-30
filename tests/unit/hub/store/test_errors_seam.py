@@ -109,11 +109,9 @@ _ADAPTER_CASES = [
     ),
     _AdapterCase(
         "ChunkWorkRefsStore",
-        lambda store: ChunkWorkRefsStore(store, FixedClock(_NOW), facts=ChunkFactsStore(store, FixedClock(_NOW))),
-        # `find_live_holder` delegates to `live_holders([pointer])`, so the
-        # driver fault it raises wraps `live_holders`' own operation name.
-        lambda a: a.find_live_holder(WorkRef(source="s", ref="1")),
-        "live_holders",
+        lambda store: ChunkWorkRefsStore(store, FixedClock(_NOW)),
+        lambda a: a.holder_candidates([WorkRef(source="s", ref="1")]),
+        "holder_candidates",
     ),
     _AdapterCase(
         "ChunkQueueStore",
@@ -153,8 +151,8 @@ _ADAPTER_CASES = [
     ),
     _AdapterCase(
         "ChunkEscalationsStore",
-        lambda store: ChunkEscalationsStore(store, FixedClock(_NOW), facts=ChunkFactsStore(store, FixedClock(_NOW))),
-        lambda a: a.list_open_escalations(),
+        lambda store: ChunkEscalationsStore(store, FixedClock(_NOW)),
+        lambda a: a.escalation_candidates(),
         "newest_escalation_per_chunk",
     ),
     _AdapterCase(

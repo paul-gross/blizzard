@@ -28,7 +28,7 @@ from blizzard.hub.domain.garden.runs.history import (
     RunDeliveries,
     RunIdentity,
 )
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction
 from blizzard.hub.domain.projects.model import ProjectId
 
 _PROJECT = "proj_test"
@@ -112,6 +112,9 @@ class _FakeChunkFacts:
     def load_facts(self, chunk_id: str, *, transaction: object = None) -> ChunkFacts | None:
         return self.facts.get(chunk_id)
 
+    def facts_of(self, chunk: Chunk, *, transaction: object = None) -> ChunkFacts | None:
+        return self.facts.get(chunk.chunk_id)
+
     def restarted_past(self, chunk_id: str, epoch: int) -> bool:
         return ChunkFacts.or_default(self.facts.get(chunk_id)).restarted_past(epoch)
 
@@ -119,7 +122,7 @@ class _FakeChunkFacts:
         return dict(self.facts)
 
     def load_facts_for(
-        self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, ChunkFacts]:
         return {chunk_id: f for chunk_id in chunk_ids if (f := self.facts.get(chunk_id)) is not None}
 

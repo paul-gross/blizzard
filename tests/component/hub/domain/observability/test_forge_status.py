@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.hub.domain.chunk.event_log import EventLogService
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import OperationalEvent, WorkRef
 from blizzard.hub.domain.chunk.ports.events import IReadChunkEventsRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
@@ -58,7 +59,7 @@ from tests.support.work_source_registry_ops import create, forge, promote
 # Re-exported so pytest resolves the registry suite's `forge` fixture here; the tests request it by name.
 _FIXTURES = (forge,)
 
-# --- IReadChunkWorkRefsRepository.live_work_refs() — real store, real migrations ---
+# --- LiveHolderReads.live_work_refs() — real store, real migrations ---
 
 
 def test_live_work_refs_includes_not_ready_and_ready_chunks(tmp_path: Path) -> None:
@@ -66,7 +67,7 @@ def test_live_work_refs_includes_not_ready_and_ready_chunks(tmp_path: Path) -> N
     ingest(hub, [{"source": "default", "ref": "1"}], promote=False)
     ingest(hub, [{"source": "default", "ref": "2"}], promote=True)
 
-    refs = hub.default_adapter(IReadChunkWorkRefsRepository).live_work_refs()
+    refs = hub.default_adapter(LiveHolderReads).live_work_refs()
 
     assert refs[WorkRef(source="default", ref="1")] is ChunkStatus.NOT_READY
     assert refs[WorkRef(source="default", ref="2")] is ChunkStatus.READY
@@ -79,7 +80,7 @@ def test_live_work_refs_excludes_a_terminal_chunk(tmp_path: Path) -> None:
     assert chunk is not None
     hub.default_adapter(StopService).stop(chunk, by="test")
 
-    refs = hub.default_adapter(IReadChunkWorkRefsRepository).live_work_refs()
+    refs = hub.default_adapter(LiveHolderReads).live_work_refs()
 
     assert WorkRef(source="default", ref="1") not in refs
 
@@ -90,7 +91,7 @@ def test_live_work_refs_excludes_a_grouped_chunk_but_carries_its_ref_via_the_sur
     merged_id = ingest(hub, [{"source": "default", "ref": "2"}], promote=False)
 
     hub.default_adapter(GroupService).group(survivor_id, [merged_id])
-    refs = hub.default_adapter(IReadChunkWorkRefsRepository).live_work_refs()
+    refs = hub.default_adapter(LiveHolderReads).live_work_refs()
 
     assert refs[WorkRef(source="default", ref="1")] is ChunkStatus.NOT_READY
     assert refs[WorkRef(source="default", ref="2")] is ChunkStatus.NOT_READY  # via the survivor now
@@ -100,11 +101,11 @@ def test_live_work_refs_statement_count_does_not_grow_with_work_ref_count(tmp_pa
     hub = build_hub(tmp_path, work_sources={"default": FakeWorkSource(name="default")})
     for ref in ("1", "2", "3"):
         ingest(hub, [{"source": "default", "ref": ref}], promote=True)
-    few_count = count_queries(hub.engine, lambda: hub.default_adapter(IReadChunkWorkRefsRepository).live_work_refs())
+    few_count = count_queries(hub.engine, lambda: hub.default_adapter(LiveHolderReads).live_work_refs())
 
     for ref in ("4", "5", "6", "7", "8", "9", "10", "11", "12"):
         ingest(hub, [{"source": "default", "ref": ref}], promote=True)
-    many_count = count_queries(hub.engine, lambda: hub.default_adapter(IReadChunkWorkRefsRepository).live_work_refs())
+    many_count = count_queries(hub.engine, lambda: hub.default_adapter(LiveHolderReads).live_work_refs())
 
     assert few_count == many_count
 

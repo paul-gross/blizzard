@@ -32,7 +32,7 @@ from blizzard.hub.domain.kernel.id_or_slug import IIdOrSlugLookup, SluggedKind
 from blizzard.hub.domain.kernel.id_or_slug import resolve as resolve_reference
 from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
 from blizzard.hub.domain.kernel.slugs import NAME_MAX, SLUG_MAX, DisplayName, Slug, derive_slug
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 from blizzard.hub.domain.kernel.unset import UNSET, UnsetType
 
 ForgeId = NewType("ForgeId", str)
@@ -541,7 +541,7 @@ class IReadForgeRepository(Protocol):
     def get(self, forge_id: ForgeId) -> ConfiguredForge | None: ...
 
     def get_many(
-        self, forge_ids: list[ForgeId], *, transaction: Transaction | None = None
+        self, forge_ids: list[ForgeId], *, transaction: ReadTransaction | None = None
     ) -> dict[ForgeId, ConfiguredForge]:
         """Every named forge that exists, keyed by id (``bzh:bulk-reconstitution``) — read in ``transaction`` when
         one is given (``bzh:transaction-participation``)."""

@@ -15,6 +15,7 @@ from blizzard.foundation.roles import domain_model
 from blizzard.foundation.work_items import WorkItemClosure, WorkItemPriority
 from blizzard.hub.domain.chunk.errors import ChunkNotFound
 from blizzard.hub.domain.chunk.ingest import require_no_live_holder
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import (
     Chunk,
     ChunkDraft,
@@ -27,7 +28,7 @@ from blizzard.hub.domain.chunk.model import (
 )
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository, IWriteChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, work_ref_lock
+from blizzard.hub.domain.chunk.ports.work_refs import work_ref_lock
 from blizzard.hub.domain.graph.model import Graph
 from blizzard.hub.domain.kernel.locks import LockKey
 from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction
@@ -49,7 +50,7 @@ from blizzard.hub.domain.work_items.ports import IWriteWorkItemRepository
 
 def prepare_mint(
     items: IWriteWorkItemRepository,
-    work_refs: IReadChunkWorkRefsRepository,
+    work_refs: LiveHolderReads,
     clock: IClock,
     source: str,
     *,
@@ -202,7 +203,7 @@ class WorkItemEditService:
         self,
         *,
         items: IWriteWorkItemRepository,
-        work_refs: IReadChunkWorkRefsRepository,
+        work_refs: LiveHolderReads,
         record: IReadChunkRecordRepository,
         chunks: IWriteChunkRecordRepository,
         facts: IReadChunkFactsRepository,

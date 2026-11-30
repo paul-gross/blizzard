@@ -19,7 +19,7 @@ from blizzard.foundation.roles import collaborator, domain_model
 from blizzard.hub.domain.config.changes import ChangeContext
 from blizzard.hub.domain.kernel import id_or_slug
 from blizzard.hub.domain.kernel.locks import LockKey
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, Transaction
+from blizzard.hub.domain.kernel.transactions import IHubTransactions, ReadTransaction, Transaction
 from blizzard.hub.domain.kernel.unset import UNSET, UnsetType
 from blizzard.hub.domain.projects.color import ColorPick
 from blizzard.hub.domain.urgency.chain import URGENCY_FIELD, ChainLinks, resolve_chain
@@ -196,10 +196,10 @@ class UrgencyReading:
         by_id = {u.urgency_id: u for u in self._urgencies.list_all()}
         return [by_id[p.urgency_id] for p in order.placed if include_retired or not p.retired]
 
-    def by_id(self) -> dict[UrgencyId, Urgency]:
+    def by_id(self, *, transaction: ReadTransaction | None = None) -> dict[UrgencyId, Urgency]:
         """Every urgency of the tenant by id, the retired ones included, in one read — what a response naming
-        chunks' urgencies joins them to."""
-        return {u.urgency_id: u for u in self._urgencies.list_all()}
+        chunks' urgencies joins them to. The read joins ``transaction`` when one is given."""
+        return {u.urgency_id: u for u in self._urgencies.list_all(transaction=transaction)}
 
     def default_id(self) -> UrgencyId:
         """The id of the urgency the tenant's settings name as the default, in one read of the settings."""

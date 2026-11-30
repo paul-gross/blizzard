@@ -28,7 +28,7 @@ from blizzard.hub.composition import connections_for_engine
 from blizzard.hub.config import HubConfig
 from blizzard.hub.delivery.action_loop import ActionLoop
 from blizzard.hub.domain.chunk.model import WorkRef, WorkRefLabel
-from blizzard.hub.domain.chunk.ports.commit_links import IReadLandedCommitLinks
+from blizzard.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.credentials import IReadCredentialRepository
 from blizzard.hub.domain.config.forges import (
@@ -200,7 +200,7 @@ def _shared(hub: HubHarness, tenant: StoreScope) -> dict[str, list[object]]:
     scope = hub.process.tenants.open(tenant).resolver
     return {
         "forge records": [scope.get(IReadForgeRepository), scope.get(IWriteForgeRepository)],
-        "landed commit links": [scope.get(LandedCommitLinks), scope.get(IReadLandedCommitLinks)],
+        "landed commit links": [scope.get(LandedCommitLinks), scope.get(ILandedCommitLinks)],
         "forge registry": [scope.get(ForgeRegistry)],
         "forge budgets": [scope.get(ForgeBudgets)],
         "work sources": [scope.get(IWorkSourceRegistry)],

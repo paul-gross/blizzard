@@ -1,11 +1,9 @@
-"""The chunk area's registrations: each chunk concept's port over the tenant's one chunk-store bundle, the flow
-submissions and work-item reads ingest and the operations read, and the event log, ingest and dependency services;
-ingest's work-ref labels are the work-source area's, and the event log's live publisher the event area's.
+"""The chunk area's registrations: each chunk concept's port over the tenant's one chunk-store bundle, the ports other
+areas answer for it, and its domain services.
 
-The bundle is the ``Ref`` the root hands in, aliased onto the area's bundle port. Each concept has one owner — a
-factory over that port keyed by the concept's write port — and its read port is aliased onto that owner, so a concept's
-read and write keys resolve to one instance. The ports another adapter answers to are aliased onto the ``Ref`` the root
-hands in; the area names no adapter. The store-free graph declares each registration absent, from the same roster."""
+The bundle is the ``Ref`` the root hands in, aliased onto the area's bundle port. Each concept's one owner — a factory
+over that port keyed by its write port — also answers its read port, so both keys resolve to one instance. The area
+names no adapter; the store-free graph declares each registration absent, from the same roster."""
 
 from __future__ import annotations
 
@@ -15,6 +13,7 @@ from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.hub.domain.chunk.dependencies import DependencyService
 from blizzard.hub.domain.chunk.event_log import EventLogService
 from blizzard.hub.domain.chunk.ingest import IngestService, IWorkItemProjectRead
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads, OpenEscalationReads
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
 from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository, IWriteChunkDecisionsRepository
 from blizzard.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository, IWriteChunkDeliveryRepository
@@ -144,7 +143,13 @@ _CONCEPTS: tuple[tuple[Any, type[Any] | None], ...] = (
 )
 
 #: The area's services, each registered by class.
-_SERVICES: tuple[type[Any], ...] = (EventLogService, IngestService, DependencyService)
+_SERVICES: tuple[type[Any], ...] = (
+    EventLogService,
+    IngestService,
+    DependencyService,
+    LiveHolderReads,
+    OpenEscalationReads,
+)
 
 
 def register(

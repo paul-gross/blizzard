@@ -632,7 +632,7 @@ HUB_ALLOWED_SCANS: list[Allowance] = [
         "an OR of two equalities (dependent or prerequisite) that SQLite plans as one walk of the tenant's "
         "dependency edges; standing edges are declared by operators and routines, not minted per chunk.",
     ),
-    IndexWalkAllowance(IReadChunkEscalationsRepository, "list_open_escalations", ("chunks",), _TENANT_SNAPSHOT_REASON),
+    IndexWalkAllowance(IReadChunkEscalationsRepository, "escalation_candidates", ("chunks",), _TENANT_SNAPSHOT_REASON),
     IndexWalkAllowance(IReadChunkEventsRepository, "list_events", ("event_log",), _PAGED_LISTING_REASON),
     IndexWalkAllowance(
         IReadChunkFactsRepository,
@@ -786,21 +786,7 @@ HUB_ALLOWED_SCANS: list[Allowance] = [
     IndexWalkAllowance(
         IReadChunkRouteRepository, "load_all_routes", ("route_created", "route_released"), _TENANT_SNAPSHOT_REASON
     ),
-    IndexWalkAllowance(IReadChunkWorkRefsRepository, "live_holders", ("chunks",), _TENANT_SNAPSHOT_REASON),
-    IndexWalkAllowance(
-        IReadChunkWorkRefsRepository,
-        "live_work_refs",
-        (
-            "chunk_migrations",
-            "chunk_restarts",
-            "chunks",
-            "decision_resolutions",
-            "decisions",
-            "escalations",
-            "transitions",
-        ),
-        _TENANT_SNAPSHOT_REASON,
-    ),
+    IndexWalkAllowance(IReadChunkWorkRefsRepository, "holder_candidates", ("chunks",), _TENANT_SNAPSHOT_REASON),
     IndexWalkAllowance(
         IReadChunkWorkRefsRepository,
         "live_work_refs_signature",

@@ -19,8 +19,8 @@ from blizzard.hub.api import problems_runners
 from blizzard.hub.api.auth import reject_runner_principal
 from blizzard.hub.api.auth_session import require, tenant_bound
 from blizzard.hub.api.problem_exceptions import ProblemHTTPException
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
 from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
 from blizzard.hub.work_sources.reads import ReadWorkItem, read_work_items
 from blizzard.hub.work_sources.source import AuthorView, IWorkSourceRegistry
@@ -41,7 +41,7 @@ def read_chunk_work_items(
     chunk_ids: Sequence[str],
     *,
     records: IReadChunkRecordRepository,
-    work_refs: IReadChunkWorkRefsRepository,
+    work_refs: LiveHolderReads,
     sources: IWorkSourceRegistry,
     clock: IClock,
     runners: IReadRunnerRegistry,
@@ -106,7 +106,7 @@ def _author_view(author: AuthorView, runner_names: Mapping[str, str]) -> WorkIte
 @inject_sync
 def get_bulk_work_items(
     records: FromDishka[IReadChunkRecordRepository],
-    work_refs: FromDishka[IReadChunkWorkRefsRepository],
+    work_refs: FromDishka[LiveHolderReads],
     sources: FromDishka[IWorkSourceRegistry],
     clock: FromDishka[IClock],
     runners: FromDishka[IReadRunnerRegistry],

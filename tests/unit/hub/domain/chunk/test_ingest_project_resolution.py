@@ -17,13 +17,13 @@ from blizzard.hub.domain.chunk.ingest import (
     IngestSourceNotLinked,
     choose_ingest_project,
 )
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import (
     Chunk,
     ChunkProjectMissing,
     WorkRef,
     mint_chunk,
 )
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
 from blizzard.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.domain.urgency.model import UrgencyId
@@ -171,7 +171,7 @@ class _NoHolders:
 def test_prepare_mint_drafts_the_allocated_pointer_into_the_project_it_names() -> None:
     pointer, draft, at = prepare_mint(
         cast(IWriteWorkItemRepository, _Items()),
-        cast(IReadChunkWorkRefsRepository, _NoHolders()),
+        cast(LiveHolderReads, _NoHolders()),
         FixedClock(instant=_T0),
         RESERVED_HUB_SOURCE_NAME,
         graph=make_graph("gr_1", "default"),

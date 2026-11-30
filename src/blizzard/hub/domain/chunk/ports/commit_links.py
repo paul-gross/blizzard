@@ -6,6 +6,7 @@ from collections.abc import Callable, Sequence
 from typing import Protocol
 
 from blizzard.hub.domain.chunk.model import Chunk
+from blizzard.hub.domain.projects.repo_config import ProjectRepoConfig
 
 #: A landed ``owner/repo`` and sha to its forge commit address, or ``None`` when none is known.
 CommitLink = Callable[[str, str], str | None]
@@ -16,10 +17,10 @@ def no_commit_link(_repo: str, _sha: str) -> str | None:
     return None
 
 
-class IReadLandedCommitLinks(Protocol):
-    """Each given chunk's landed-commit lookup, from its repository records' forges."""
+class ILandedCommitLinks(Protocol):
+    """Each given chunk's landed-commit lookup, projected from a repository config it is handed — it reads nothing."""
 
-    def for_chunks(self, chunks: Sequence[Chunk]) -> dict[str, CommitLink]:
-        """Each of ``chunks``' lookups keyed by chunk id, every chunk present; one read of links, one of repository
-        records and one of forges serve the whole batch."""
+    def for_chunks(self, chunks: Sequence[Chunk], config: ProjectRepoConfig) -> dict[str, CommitLink]:
+        """Each of ``chunks``' lookups keyed by chunk id, every chunk present, from ``config``: the chunks' projects,
+        read with forges."""
         ...

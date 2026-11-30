@@ -3,7 +3,7 @@
 from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import sqlalchemy as sa
@@ -23,7 +23,13 @@ from blizzard.hub.store.internal.chunk_store_factory import build_chunk_stores
 from blizzard.hub.store.scoped import ScopedConnections
 from blizzard.hub.tenancy import StoreScope, TenantId
 from tests.support.chunk_units import chunk_unit
-from tests.support.scaffolding import hub_store_connections, migrate_to, seed_chunk_record, seed_graph
+from tests.support.scaffolding import (
+    connection_checkouts,
+    hub_store_connections,
+    migrate_to,
+    seed_chunk_record,
+    seed_graph,
+)
 
 
 @pytest.fixture
@@ -233,3 +239,38 @@ def test_dependency_mutations_require_dependency_key(tmp_path: Path) -> None:
         with pytest.raises(TransactionMisuse):
             chunks.dependencies.record_fold([], grouped_into="ch_a", by="test", at=now, transaction=locked)
     engine.dispose()
+
+
+def test_a_read_unit_runs_every_joined_read_on_one_connection(store: ScopedConnections) -> None:
+    with tx.HubTransactions(store).begin() as unit:
+        tx.connection_for(store, unit).execute(store.insert(s.keyed_locks).values(namespace="n", key="seen"))
+    with (
+        connection_checkouts(store.engine) as checkouts,
+        tx.HubReadUnits(store).read() as unit,
+        tx.connection_in(store, unit, "first") as first,
+        tx.connection_in(store, unit, "second") as second,
+    ):
+        assert first is second
+        assert first.execute(store.select(s.keyed_locks, s.keyed_locks.c.key)).scalars().all() == ["seen"]
+    assert len(checkouts) == 1
+
+
+def test_a_read_unit_refuses_a_write(store: ScopedConnections) -> None:
+    with tx.HubReadUnits(store).read() as unit:
+        with pytest.raises(TransactionMisuse):
+            tx.connection_in(store, unit, "write", write=True)
+        with pytest.raises(TransactionMisuse):
+            tx.connection_for(store, cast(Any, unit))
+
+
+def test_a_read_unit_token_is_refused_after_its_unit_closes(store: ScopedConnections) -> None:
+    with tx.HubReadUnits(store).read() as unit:
+        pass
+    with pytest.raises(TransactionMisuse):
+        tx.connection_in(store, unit, "late")
+
+
+def test_a_read_unit_token_is_refused_by_another_store_scope(store: ScopedConnections) -> None:
+    other = HubStoreConnections(store.engine, store.errors).scoped(StoreScope(TenantId("other")))
+    with tx.HubReadUnits(store).read() as unit, pytest.raises(TransactionMisuse):
+        tx.connection_in(other, unit, "elsewhere")

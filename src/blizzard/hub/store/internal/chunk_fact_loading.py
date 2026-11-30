@@ -9,7 +9,7 @@ without reaching into another adapter (``bzh:sibling-adapter-independence``)."""
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -117,8 +117,19 @@ def load_chunk_facts(
     return result
 
 
-def _load_batch(conn: Connection, batch: Sequence[str] | None, families: frozenset[str]) -> dict[str, ChunkFacts]:
-    graph_id_of = graph_id_of_batch(conn, batch)
+def load_pinned_chunk_facts(conn: Connection, pins: Mapping[str, str]) -> dict[str, ChunkFacts]:
+    """:func:`load_chunk_facts` over every family for chunks already read live: ``pins`` maps each chunk id to its
+    graph pin, read with the chunk, so the chunk row and its ephemeral probes are not read again."""
+    result: dict[str, ChunkFacts] = {}
+    for batch in id_batches(sorted(pins)):
+        result.update(_load_batch(conn, batch, ALL_FAMILIES, pins={chunk_id: pins[chunk_id] for chunk_id in batch}))
+    return result
+
+
+def _load_batch(
+    conn: Connection, batch: Sequence[str] | None, families: frozenset[str], *, pins: Mapping[str, str] | None = None
+) -> dict[str, ChunkFacts]:
+    graph_id_of = dict(pins) if pins is not None else graph_id_of_batch(conn, batch)
     if not graph_id_of:
         return {}
     # The connection's scope governs every read on it — a ``*_conn`` sibling's connection is

@@ -14,13 +14,12 @@ from sqlalchemy import Connection, Row
 
 from blizzard.foundation.clock import IClock
 from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.model import CloseEnqueueDecision, EscalationOpen
+from blizzard.hub.domain.chunk.model import CloseEnqueueDecision
 from blizzard.hub.domain.chunk.ports.escalations import (
     BounceEscalationOutcome,
     EscalationWrite,
     IWriteChunkEscalationsRepository,
 )
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.fence import Claimant, EpochAdmission, FenceRefusal
 from blizzard.hub.domain.kernel.transactions import LockedTransaction
 from blizzard.hub.domain.projects.model import ProjectId
@@ -42,29 +41,12 @@ from blizzard.hub.store.transactions import connection_for
 class ChunkEscalationsStore:
     """The chunk's escalation and delivery-bounce facts."""
 
-    def __init__(self, store: ScopedConnections, clock: IClock, *, facts: IReadChunkFactsRepository) -> None:
+    def __init__(self, store: ScopedConnections, clock: IClock) -> None:
         self._store = store
         self._clock = clock
-        self._facts = facts
 
-    def list_open_escalations(
-        self, *, project: ProjectId | None = None, chunk_id: str | None = None
-    ) -> list[EscalationOpen]:
-        """Every open escalation fleet-wide, each decided by ``ChunkFacts.open_escalation``
-        (#293) — the rule's one implementation, never a second derivation from raw rows."""
-        candidates = list(self.newest_escalation_per_chunk(project, chunk_id))
-        facts_by_id = self._facts.status_facts_for(candidates)
-        return [
-            EscalationOpen(
-                chunk_id=chunk_id,
-                recorded_at=open_.recorded_at,
-                takeover_command=open_.takeover_command,
-                cause=open_.cause,
-                detail=open_.detail,
-            )
-            for chunk_id in candidates
-            if (facts := facts_by_id.get(chunk_id)) is not None and (open_ := facts.open_escalation()) is not None
-        ]
+    def escalation_candidates(self, *, project: ProjectId | None = None, chunk_id: str | None = None) -> list[str]:
+        return list(self.newest_escalation_per_chunk(project, chunk_id))
 
     def record_escalation(
         self,

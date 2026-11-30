@@ -15,7 +15,13 @@ class GraduationError(TransactionMisuse):
     """A transaction cannot acquire locks after a statement or a prior graduation."""
 
 
-class Transaction(Protocol):
+class ReadTransaction(Protocol):
+    """An open unit a read joins through ``transaction=``, opaque to its callers: either a read-only unit
+    (:class:`IHubReadUnits`) or a write unit (:class:`Transaction`). A read method types its ``transaction=`` as this,
+    so it takes either; a write method types it :class:`Transaction`, so a read-only unit never reaches it."""
+
+
+class Transaction(ReadTransaction, Protocol):
     """An open write unit, opaque to domain callers.
 
     Graduation: a unit declares the resources it locks exactly once — through one ``lock_*``
@@ -56,4 +62,13 @@ class IHubTransactions(Protocol):
 
     def begin(self) -> AbstractContextManager[Transaction]:
         """Open one write unit that commits when the block exits cleanly and rolls back otherwise."""
+        ...
+
+
+class IHubReadUnits(Protocol):
+    """Opens tenant-scoped read-only units: no locks, no writes, and nothing else."""
+
+    def read(self) -> AbstractContextManager[ReadTransaction]:
+        """Open one read-only unit over one connection: every read joining it sees the store as of one moment, and a
+        write through it is refused. It rolls back when the block exits."""
         ...

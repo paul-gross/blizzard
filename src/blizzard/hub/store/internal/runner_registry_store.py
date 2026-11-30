@@ -18,7 +18,7 @@ from sqlalchemy import Connection, Row, Table
 from blizzard.foundation.instants import as_utc, iso_utc
 from blizzard.foundation.runner_version import VersionRefusalReason
 from blizzard.foundation.store.batching import id_batches
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.domain.runners.lifecycle_version import HostLifecycleVersion
 from blizzard.hub.domain.runners.registration import (
     DeclaredSubscription,
@@ -251,12 +251,12 @@ class RunnerRegistryStore:
         ]
         return heapq.nlargest(limit, rows, key=lambda row: (row.set_at, row.id))
 
-    def names_for(self, runner_ids: Iterable[str]) -> dict[str, str]:
+    def names_for(self, runner_ids: Iterable[str], *, transaction: ReadTransaction | None = None) -> dict[str, str]:
         ids = list(dict.fromkeys(runner_ids))
         names: dict[str, str] = {}
         if not ids:
             return names
-        with self._store.read("names_for") as conn:
+        with connection_in(self._store, transaction, "names_for") as conn:
             for batch in id_batches(ids):
                 rows = conn.execute(
                     self._store.select(

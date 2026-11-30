@@ -13,6 +13,7 @@ from sqlalchemy import Connection, event
 
 from blizzard.hub.domain.chunk.no_code import no_code_marker
 from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeId, IReadForgeRepository
+from blizzard.hub.domain.kernel.transactions import ReadTransaction
 from blizzard.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.store import schema as s
@@ -111,17 +112,19 @@ def test_a_landing_with_no_pr_links_its_commit_through_the_repository_records_fo
     forges = hub.default_adapter(IReadForgeRepository)
     get_many = forges.get_many
 
-    def moved(ids: list[ForgeId]) -> dict[ForgeId, ConfiguredForge]:
+    def moved(ids: list[ForgeId], *, transaction: ReadTransaction | None = None) -> dict[ForgeId, ConfiguredForge]:
         return {
             key: replace(forge, fields=replace(forge.fields, web_base="https://code.acme.example"))
-            for key, forge in get_many(ids).items()
+            for key, forge in get_many(ids, transaction=transaction).items()
         }
 
     monkeypatch.setattr(forges, "get_many", moved)
     assert urls()[1] == {"acme/widget": "https://code.acme.example/acme/widget/commit/widget-sha"}
 
-    def _other_kind(ids: list[ForgeId]) -> dict[ForgeId, ConfiguredForge]:
-        return {k: replace(f, kind="other") for k, f in get_many(ids).items()}
+    def _other_kind(
+        ids: list[ForgeId], *, transaction: ReadTransaction | None = None
+    ) -> dict[ForgeId, ConfiguredForge]:
+        return {k: replace(f, kind="other") for k, f in get_many(ids, transaction=transaction).items()}
 
     monkeypatch.setattr(forges, "get_many", _other_kind)
     assert urls()[1] == {"acme/widget": None}
@@ -318,9 +321,11 @@ def test_no_code_declarations_resolve_a_page_in_one_batch(tmp_path: Path, monkey
     calls: list[Sequence[ProjectId]] = []
     original = links.repositories_of_projects
 
-    def read(project_ids: Sequence[ProjectId]) -> dict[ProjectId, list[RepositoryLink]]:
+    def read(
+        project_ids: Sequence[ProjectId], *, transaction: ReadTransaction | None = None
+    ) -> dict[ProjectId, list[RepositoryLink]]:
         calls.append(project_ids)
-        return original(project_ids)
+        return original(project_ids, transaction=transaction)
 
     monkeypatch.setattr(links, "repositories_of_projects", read)
     response = hub.client.get("/api/chunks")
@@ -328,5 +333,5 @@ def test_no_code_declarations_resolve_a_page_in_one_batch(tmp_path: Path, monkey
     chunks = response.json()["chunks"]
     assert len(chunks) == 3
     assert all(not chunk["open_prs"] and len(chunk["closed_prs"]) == 1 for chunk in chunks)
-    # The page's landed-link rendering and declaration resolution each read projects once.
-    assert len(calls) == 2
+    # The page's landed-link rendering and declaration resolution share one read of the projects' links.
+    assert len(calls) == 1

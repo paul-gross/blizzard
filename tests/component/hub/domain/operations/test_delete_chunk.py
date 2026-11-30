@@ -16,6 +16,7 @@ from sqlalchemy import Engine
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.work_items import WorkItemClosure
 from blizzard.hub.domain.chunk.errors import ChunkNotFound
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import Chunk, PendingCloseIntent, WorkItemAuthor, WorkRef, decide_close_enqueue
 from blizzard.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
@@ -103,8 +104,9 @@ def test_delete_removes_the_chunk_from_every_read(tmp_path: Path) -> None:
     assert chunks.record.get("ch_1") is None
     assert chunks.facts.load_facts("ch_1") is None
     assert chunks.record.list_all() == []
-    assert chunks.work_refs.find_live_holder(pointer) is None
-    assert chunks.work_refs.live_work_refs() == {}
+    holders = LiveHolderReads(work_refs=chunks.work_refs, facts=chunks.facts)
+    assert holders.find_live_holder(pointer) is None
+    assert holders.live_work_refs() == {}
     assert chunks.delivery.pending_close_intents() == []
 
 

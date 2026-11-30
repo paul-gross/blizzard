@@ -24,7 +24,7 @@ from blizzard.hub.domain.chunk.ports.queue import QueueList
 from blizzard.hub.domain.chunk.ports.record import ChunkPage, IWriteChunkRecordRepository, QueueKey
 from blizzard.hub.domain.chunk.ports.work_refs import work_ref_lock
 from blizzard.hub.domain.kernel.pagination import MalformedCursor, decode_cursor, encode_cursor
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.domain.urgency.model import UrgencyId
 from blizzard.hub.store import schema as s
@@ -115,7 +115,7 @@ class ChunkRecordStore:
             self._store.update(s.chunks).where(s.chunks.c.chunk_id == chunk_id).values(urgency_id=urgency_id)
         )
 
-    def get(self, chunk_id: str, *, transaction: Transaction | None = None) -> Chunk | None:
+    def get(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> Chunk | None:
         connection = connection_in(self._store, transaction, "get")
         with connection as conn:
             row = conn.execute(self._store.select(s.chunks).where(s.chunks.c.chunk_id == chunk_id)).one_or_none()
@@ -132,7 +132,7 @@ class ChunkRecordStore:
             )
             return conn.execute(query).first() is not None
 
-    def get_many(self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None) -> dict[str, Chunk]:
+    def get_many(self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None) -> dict[str, Chunk]:
         """`src/blizzard/hub/domain/chunk/ports/record.py`'s `IReadChunkRecordRepository.get_many`.
 
         Reads each batch's full ``chunks`` rows once, via :func:`ephemeral_ids_in`."""

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import Chunk, WorkItemAuthor, WorkRef
 from blizzard.hub.domain.graph.authoring import DefaultGraphService
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
@@ -123,7 +124,8 @@ def test_work_items_carries_a_hub_pointer_s_author_and_priority_beside_a_forge_p
         PACKAGED_GRAPHS.default.doc, definition_yaml=packaged_default_yaml()
     )
     hub_store = hub_store_connections(hub.engine)
-    work_refs = ChunkWorkRefsStore(hub_store, hub.clock, facts=ChunkFactsStore(hub_store, hub.clock))
+    work_refs = ChunkWorkRefsStore(hub_store, hub.clock)
+    holders = LiveHolderReads(work_refs=work_refs, facts=ChunkFactsStore(hub_store, hub.clock))
     author = WorkItemAuthor.fleet(runner_id="runner-local", chunk_id="ch_proposer", node_name="triage")
     hub_item = seed_work_item(
         hub_store,
@@ -136,7 +138,7 @@ def test_work_items_carries_a_hub_pointer_s_author_and_priority_beside_a_forge_p
     )
     # `seed_work_item` mints its own resting chunk holding the hub pointer alone
     # — grow *that* chunk with the forge pointer to avoid re-holding it.
-    chunk_id = work_refs.find_live_holder(WorkRef(source="hub", ref=hub_item.ref))
+    chunk_id = holders.find_live_holder(WorkRef(source="hub", ref=hub_item.ref))
     assert chunk_id is not None
     with chunk_unit(hub_store_connections(hub.engine), [chunk_id]) as tx:
         work_refs.add_work_refs(chunk_id, [WorkRef(source="widget", ref="42")], at=hub.clock.now(), transaction=tx)
@@ -196,7 +198,7 @@ def test_work_items_an_unresolvable_hub_pointer_still_carries_an_in_app_web_url(
     hub = build_hub(tmp_path, work_sources={"widget": FakeWorkSource(name="widget")})
     chunk_id = hub.client.post("/api/chunks", json={"tokens": [pointer_token(_POINTER)]}).json()["chunk_id"]
     hub_store = hub_store_connections(hub.engine)
-    work_refs = ChunkWorkRefsStore(hub_store, hub.clock, facts=ChunkFactsStore(hub_store, hub.clock))
+    work_refs = ChunkWorkRefsStore(hub_store, hub.clock)
     with chunk_unit(hub_store_connections(hub.engine), [chunk_id]) as tx:
         work_refs.add_work_refs(chunk_id, [WorkRef(source="hub", ref="999")], at=hub.clock.now(), transaction=tx)
 

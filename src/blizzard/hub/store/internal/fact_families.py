@@ -197,6 +197,13 @@ def tables(projection: Projection) -> tuple[Table, ...]:
     return tuple(e.table for e in entries(projection))
 
 
+def status_family_tables() -> tuple[Table, ...]:
+    """Every table the status families read, plus ``chunks`` (the roster the facts load keys on)."""
+    by_name = {t.name: t for t in tables(Projection.STATUS)}
+    by_name["chunks"] = s.chunks
+    return tuple(by_name[name] for name in sorted(by_name))
+
+
 def ephemeral_tables() -> tuple[Table, ...]:
     """The tables whose chunk ids are gone from every read."""
     return tuple(e.table for e in FACT_TABLES if e.ephemeral)

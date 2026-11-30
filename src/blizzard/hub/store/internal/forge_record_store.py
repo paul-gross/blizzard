@@ -33,7 +33,7 @@ from blizzard.hub.domain.config.forges import (
     forge_lock,
     resolve_forge_reference,
 )
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction
 
 # Appends the config audit record on the caller's connection, atomically with the write.
 # ast-grep-ignore: bzh:hub-store-adapter-imports
@@ -249,7 +249,7 @@ class ForgeRecordStore:
         return self.get_many([forge_id]).get(forge_id)
 
     def get_many(
-        self, forge_ids: list[ForgeId], *, transaction: Transaction | None = None
+        self, forge_ids: list[ForgeId], *, transaction: ReadTransaction | None = None
     ) -> dict[ForgeId, ConfiguredForge]:
         if not forge_ids:
             return {}

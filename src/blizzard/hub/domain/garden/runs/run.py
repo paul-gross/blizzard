@@ -16,9 +16,10 @@ from dataclasses import dataclass
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.run_mode import RunMode
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import HubWorkItem, WorkItemAuthor
 from blizzard.hub.domain.chunk.ports.record import IWriteChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, work_ref_lock
+from blizzard.hub.domain.chunk.ports.work_refs import work_ref_lock
 from blizzard.hub.domain.garden.findings.model import FindingSet, IReadFindingSetRepository
 from blizzard.hub.domain.garden.routines import (
     IReadRoutineRepository,
@@ -212,7 +213,7 @@ class RunService:
         items: IWriteWorkItemRepository,
         chunks: IWriteChunkRecordRepository,
         run_contexts: IWriteRunContextRepository,
-        work_refs: IReadChunkWorkRefsRepository,
+        work_refs: LiveHolderReads,
         clock: IClock,
         default: TenantDefault,
         transactions: IHubTransactions,

@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from blizzard.auth_core import Permission
-from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkDeleteRefusal, ChunkStatus
+from blizzard.foundation.chunk_status import TERMINAL_STATUSES
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.instants import as_utc, iso_utc
 from blizzard.foundation.roles import collaborator
@@ -26,9 +26,10 @@ from blizzard.hub.api import chunk_events, problems, problems_chunks
 from blizzard.hub.api.auth import reject_runner_principal
 from blizzard.hub.api.auth_session import require, tenant_bound
 from blizzard.hub.api.board_window import BOARD_DONE_WINDOW
+from blizzard.hub.api.chunk_detail import ChunkDetailLoader, render_chunk_detail
 from blizzard.hub.api.chunk_edit import ChunkPatchBody
 from blizzard.hub.api.chunk_frames import ChunkFrameLoader
-from blizzard.hub.api.chunk_views import ChunkViewAssembler, blocked_view, ingest_conflict_refusal
+from blizzard.hub.api.chunk_views import ChunkViewAssembler, ingest_conflict_refusal
 from blizzard.hub.api.graph_names import GraphNames, graph_by_ref
 from blizzard.hub.api.problem_exceptions import ProblemHTTPException
 from blizzard.hub.api.problem_rendering import declared_problem_response
@@ -38,11 +39,6 @@ from blizzard.hub.api.urgencies import stated_urgency, urgency_refusal
 from blizzard.hub.api.work_item_reads import read_chunk_work_items
 from blizzard.hub.auth.models import ResolvedIdentity
 from blizzard.hub.delivery.flow_changes import publish_flow_facts
-from blizzard.hub.domain.chunk.dependencies import (
-    ChunkNeighbor,
-    derive_blocked_prerequisites,
-    derive_chunk_neighborhood,
-)
 from blizzard.hub.domain.chunk.errors import ChunkNotFound
 from blizzard.hub.domain.chunk.ingest import (
     EmptyIngest,
@@ -54,12 +50,11 @@ from blizzard.hub.domain.chunk.ingest import (
     IngestSourceNotLinked,
     ingest_work_refs,
 )
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, FleetSummary, WorkRef
 from blizzard.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository
-from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
 from blizzard.hub.domain.execution.decisions import NotEscalated, RequeueService
 from blizzard.hub.domain.execution.detach import DetachService, NotRouted
 from blizzard.hub.domain.graph.authoring import DefaultGraphRetired, DefaultGraphService
@@ -70,8 +65,6 @@ from blizzard.hub.domain.operations.delete import (
     ChunkHasDependents,
     ChunkNotDeletable,
     DeleteService,
-    delete_refusal,
-    dependent_chunk_ids,
 )
 from blizzard.hub.domain.operations.demote import ChunkNotDemotable, DemoteService
 from blizzard.hub.domain.operations.edit import (
@@ -100,7 +93,6 @@ from blizzard.hub.events.broker import EventBroker
 from blizzard.hub.graphs import PackagedDefaultGraph
 from blizzard.hub.work_sources.source import IWorkSourceRegistry
 from blizzard.wire.chunk import (
-    BlockedView,
     BoardDonePolicyView,
     ChunkCompleteRequest,
     ChunkCountsView,
@@ -109,8 +101,6 @@ from blizzard.wire.chunk import (
     ChunkDetail,
     ChunkIngestRequest,
     ChunkIngestResponse,
-    ChunkNeighborhoodView,
-    ChunkNeighborView,
     ChunkPatchRequest,
     ChunkPatchResponse,
     ChunkPauseRequest,
@@ -345,45 +335,6 @@ def chunk_counts(
     )
 
 
-def _neighbor_view(neighbor: ChunkNeighbor) -> ChunkNeighborView:
-    return ChunkNeighborView(chunk_id=neighbor.chunk_id, status=neighbor.status, satisfied=neighbor.satisfied)
-
-
-def _dependency_views_for_chunk(
-    dependencies: IReadChunkDependenciesRepository,
-    chunk_facts: IReadChunkFactsRepository,
-    chunk_id: str,
-    *,
-    facts: ChunkFacts,
-) -> tuple[BlockedView | None, ChunkNeighborhoodView, ChunkDeleteRefusal | None]:
-    """``GET /api/chunks/{chunk_id}``'s blocked marking, neighborhood and delete refusal — all derived
-    from the one standing-edges read and one statuses map, since a chunk's dependent edges are a subset of its own
-    neighborhood edges and reading them separately would risk a release or completion landing between the two reads.
-    ``facts`` is the caller's own already-loaded value for ``chunk_id``, so this need not reload them a second
-    time."""
-    edges = dependencies.standing_edges_for(chunk_id)
-    refusal = delete_refusal(facts, dependent_chunk_ids(chunk_id, edges))
-    if not edges:
-        return None, ChunkNeighborhoodView(prerequisites=[], dependents=[]), refusal
-    statuses: dict[str, ChunkStatus] = {chunk_id: facts.status()}
-    neighbor_ids = {
-        edge.prerequisite_chunk_id if edge.dependent_chunk_id == chunk_id else edge.dependent_chunk_id for edge in edges
-    }
-    neighbor_facts_by_id = chunk_facts.status_facts_for(list(neighbor_ids))
-    statuses.update((neighbor_id, nf.status()) for neighbor_id, nf in neighbor_facts_by_id.items())
-    dependent_edges = [e for e in edges if e.dependent_chunk_id == chunk_id]
-    blocked = blocked_view(derive_blocked_prerequisites(dependent_edges, statuses).get(chunk_id))
-    neighborhood = derive_chunk_neighborhood(chunk_id, edges, statuses)
-    return (
-        blocked,
-        ChunkNeighborhoodView(
-            prerequisites=[_neighbor_view(n) for n in neighborhood.prerequisites],
-            dependents=[_neighbor_view(n) for n in neighborhood.dependents],
-        ),
-        refusal,
-    )
-
-
 @dataclass(frozen=True)
 class FleetPulse:
     """Every chunk's derived status folded to the four fleet-summary counts."""
@@ -516,56 +467,17 @@ def landing_facts(
 
 @router.get("/chunks/{chunk_id}", response_model=ChunkDetail, dependencies=[Depends(require(Permission.FLEET_VIEW))])
 @inject_sync
-def get_chunk(
-    chunk_id: str,
-    records: Records,
-    dependencies: FromDishka[IReadChunkDependenciesRepository],
-    views: Views,
-    facts: FromDishka[IReadChunkFactsRepository],
-    graphs: FromDishka[IReadGraphRepository],
-) -> ChunkDetail:
+def get_chunk(chunk_id: str, loader: FromDishka[ChunkDetailLoader]) -> ChunkDetail:
     """One chunk aggregate in full — derived status, current node, route."""
-    return chunk_detail(chunk_id, records, dependencies, views, facts, graphs)
+    return chunk_detail(chunk_id, loader)
 
 
-def chunk_detail(
-    chunk_id: str,
-    records: IReadChunkRecordRepository,
-    dependencies: IReadChunkDependenciesRepository,
-    views: ChunkViewAssembler,
-    fact_reads: IReadChunkFactsRepository,
-    graphs: IReadGraphRepository,
-) -> ChunkDetail:
+def chunk_detail(chunk_id: str, loader: ChunkDetailLoader) -> ChunkDetail:
     """One chunk aggregate in full, as the operator and the fleet read it; 404 for an unknown chunk."""
-    chunk = records.get(chunk_id)
-    if chunk is None:
+    inputs = loader.load(chunk_id)
+    if inputs is None:
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
-    facts = fact_reads.load_facts(chunk_id) or ChunkFacts(minted=True)
-    blocked, neighborhood, refusal = _dependency_views_for_chunk(dependencies, fact_reads, chunk_id, facts=facts)
-    # Primed with every graph id this chunk's history ever names.
-    names = GraphNames(graphs)
-    names.prime(_detail_graph_ids(chunk, facts))
-    return views.view(
-        chunk, names=names, blocked=blocked, facts=facts, neighborhood=neighborhood, delete_refusal=refusal
-    ).detail()
-
-
-def _detail_graph_ids(chunk: Chunk, facts: ChunkFacts) -> set[str]:
-    """Every graph id ``GraphNames`` must prime for one chunk detail read: the current
-    pin, every transition's/restart's/migration's own graph, and the intended
-    migration's target — the full set the detail render's history walks against."""
-    graph_ids = {chunk.graph_id}
-    graph_ids.update(t.graph_id for t in facts.transitions if t.graph_id is not None)
-    for r in facts.restarts:
-        graph_ids.add(r.graph_id)
-        if r.from_graph_id is not None:
-            graph_ids.add(r.from_graph_id)
-    for m in facts.migrations:
-        graph_ids.add(m.from_graph_id)
-        graph_ids.add(m.to_graph_id)
-    if chunk.intended_migration is not None:
-        graph_ids.add(chunk.intended_migration.graph_id)
-    return graph_ids
+    return render_chunk_detail(inputs)
 
 
 @router.post(
@@ -1042,7 +954,7 @@ def delete_chunk(
 def get_work_items(
     chunk_id: str,
     records: Records,
-    work_refs: FromDishka[IReadChunkWorkRefsRepository],
+    work_refs: FromDishka[LiveHolderReads],
     sources: FromDishka[IWorkSourceRegistry],
     clock: FromDishka[IClock],
     runners: FromDishka[IReadRunnerRegistry],
@@ -1056,7 +968,7 @@ def get_work_items(
 def chunk_work_items(
     chunk_id: str,
     records: IReadChunkRecordRepository,
-    work_refs: IReadChunkWorkRefsRepository,
+    work_refs: LiveHolderReads,
     sources: IWorkSourceRegistry,
     clock: IClock,
     runners: IReadRunnerRegistry,

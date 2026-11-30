@@ -332,7 +332,7 @@ def test_chunk_filtered_escalations_do_not_read_other_open_chunks(tmp_path: Path
 def test_noncritical_and_runner_filtered_events_skip_escalation_store(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from blizzard.hub.domain.chunk.ports.escalations import IReadChunkEscalationsRepository
+    from blizzard.hub.domain.chunk.live_reads import OpenEscalationReads
     from tests.support.scaffolding import resolve_default_tenant_with
 
     hub = build_hub(tmp_path)
@@ -341,6 +341,6 @@ def test_noncritical_and_runner_filtered_events_skip_escalation_store(
         def list_open_escalations(self, **kwargs: object) -> NoReturn:
             raise AssertionError("escalation read should be skipped")
 
-    resolve_default_tenant_with(hub, monkeypatch, {IReadChunkEscalationsRepository: NoEscalations()})
+    resolve_default_tenant_with(hub, monkeypatch, {OpenEscalationReads: NoEscalations()})
     assert _events(hub, severity="warning") == []
     assert _events(hub, runner_id="r1") == []

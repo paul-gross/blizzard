@@ -25,7 +25,7 @@ from blizzard.hub.domain.chunk.model import (
 )
 from blizzard.hub.domain.chunk.ports.decisions import DecisionWrite, IWriteChunkDecisionsRepository, LiveDecisionStatus
 from blizzard.hub.domain.chunk.ports.fence import Claimant, EpochAdmission, FenceRefusal
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.chunk_rows import enqueue_close_intents, fence, insert_artifacts, is_landing_marker
@@ -67,18 +67,20 @@ class ChunkDecisionsStore:
             ).one_or_none()
             return self._decision_row(conn, row) if row is not None else None
 
-    def decision_for_chunk(self, chunk_id: str) -> GateDecision | None:
+    def decision_for_chunk(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> GateDecision | None:
         """The newest not-yet-transitioned decision is live — picked in SQL by
         :meth:`_newest_live_decisions_select`, so only the one surviving row (if any) ever gets
         hydrated."""
-        with self._store.read("decision_for_chunk") as conn:
+        with connection_in(self._store, transaction, "decision_for_chunk") as conn:
             row = conn.execute(self._newest_live_decisions_select([chunk_id])).one_or_none()
             return self._decision_row(conn, row) if row is not None else None
 
-    def resolutions_for_chunk(self, chunk_id: str) -> list[GateResolution]:
+    def resolutions_for_chunk(
+        self, chunk_id: str, *, transaction: ReadTransaction | None = None
+    ) -> list[GateResolution]:
         """One join of the chunk's decisions to their resolutions — never a lookup per decision."""
         d, r = s.decisions, s.decision_resolutions
-        with self._store.read("resolutions_for_chunk") as conn:
+        with connection_in(self._store, transaction, "resolutions_for_chunk") as conn:
             stmts = statements_of(conn)
             rows = conn.execute(
                 stmts.select(

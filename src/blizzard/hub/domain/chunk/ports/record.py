@@ -12,7 +12,7 @@ from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.chunk.model import Chunk, IntendedMigration
 from blizzard.hub.domain.chunk.ports.queue import QueueList
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.domain.urgency.model import UrgencyId
 
@@ -44,8 +44,8 @@ class IReadChunkRecordRepository(Protocol):
         """Whether a non-ephemeral chunk exists, without loading its record."""
         ...
 
-    def get(self, chunk_id: str, *, transaction: Transaction | None = None) -> Chunk | None: ...
-    def get_many(self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None) -> dict[str, Chunk]:
+    def get(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> Chunk | None: ...
+    def get_many(self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None) -> dict[str, Chunk]:
         """`get`'s batched sibling — every requested id's chunk, keyed by chunk id. An id
         that doesn't exist or is ephemeral is silently dropped, the same as `get`
         returning None for it. Joins ``transaction`` when one is given."""

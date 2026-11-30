@@ -22,7 +22,7 @@ from blizzard.hub.domain.chunk.ports.dependencies import (
     FoldTarget,
     IWriteChunkDependenciesRepository,
 )
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.chunk_rows import record_grouped_row_conn
 from blizzard.hub.store.scoped import ScopedConnections, statements_of
@@ -69,7 +69,7 @@ class ChunkDependenciesStore:
             row = _standing_row(conn, dependent_chunk_id, prerequisite_chunk_id)
         return _edge(row) if row is not None else None
 
-    def standing_edges_for(self, chunk_id: str, *, transaction: Transaction | None = None) -> list[DependencyEdge]:
+    def standing_edges_for(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> list[DependencyEdge]:
         connection = connection_in(self._store, transaction, "standing_edges_for")
         with connection as conn:
             rows = conn.execute(

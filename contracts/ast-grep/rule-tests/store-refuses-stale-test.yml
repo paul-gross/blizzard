@@ -34,6 +34,6 @@ invalid:
   - |
     def claim(self, key):
         with self._store.write("claim") as conn:
-            if live_holders(conn, key):
+            if holder_candidates(conn, key):
                 raise Refused(key)
             conn.execute(self._store.insert(t).values(k=key))

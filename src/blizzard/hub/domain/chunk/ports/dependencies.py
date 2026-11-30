@@ -11,7 +11,7 @@ from typing import NamedTuple, Protocol
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.chunk.model import DependencyEdge
 from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 
 DEPENDENCIES_LOCK = LockKey(LockNamespace.CHUNK_DEPENDENCIES, "standing")
 
@@ -59,7 +59,7 @@ class IReadChunkDependenciesRepository(Protocol):
         :meth:`list_standing_edges`."""
         ...
 
-    def standing_edges_for(self, chunk_id: str, *, transaction: Transaction | None = None) -> list[DependencyEdge]:
+    def standing_edges_for(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> list[DependencyEdge]:
         """Every standing edge naming ``chunk_id``, as dependent or as prerequisite alike,
         bounded by ``chunk_id``'s own edge count rather than the
         fleet's. Same order as :meth:`list_standing_edges`."""

@@ -18,7 +18,7 @@ from blizzard.hub.domain.chunk.model import (
     GateResolution,
 )
 from blizzard.hub.domain.chunk.ports.fence import Claimant, EpochAdmission, FenceRefusal
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 from blizzard.hub.domain.projects.model import ProjectId
 
 
@@ -57,12 +57,14 @@ class IReadChunkDecisionsRepository(Protocol):
         for a re-submitted runner-config gate decision (a lost-ack replay)."""
         ...
 
-    def decision_for_chunk(self, chunk_id: str) -> GateDecision | None:
-        """The chunk's newest not-yet-transitioned decision."""
+    def decision_for_chunk(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> GateDecision | None:
+        """The chunk's newest not-yet-transitioned decision. Joins ``transaction`` when given."""
         ...
 
-    def resolutions_for_chunk(self, chunk_id: str) -> list[GateResolution]:
-        """Every resolution of a gate decision on the chunk, oldest first."""
+    def resolutions_for_chunk(
+        self, chunk_id: str, *, transaction: ReadTransaction | None = None
+    ) -> list[GateResolution]:
+        """Every resolution of a gate decision on the chunk, oldest first. Joins ``transaction`` when given."""
         ...
 
     def list_open_decisions(

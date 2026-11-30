@@ -17,6 +17,7 @@ from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.cadence.errands import Errand, ErrandKey, ErrandRun
 from blizzard.hub.domain.cadence.model import AttentionFacts
 from blizzard.hub.domain.cadence.ports import IReadErrandRunsRepository, errand_lock
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import Chunk, ErrandMark, HubWorkItem, WorkItemAuthor, WorkRef
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.queue import (
@@ -26,7 +27,7 @@ from blizzard.hub.domain.chunk.ports.queue import (
     QueueList,
 )
 from blizzard.hub.domain.chunk.ports.record import IWriteChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, work_ref_lock
+from blizzard.hub.domain.chunk.ports.work_refs import work_ref_lock
 from blizzard.hub.domain.garden.findings.model import FindingSet, IReadFindingSetRepository
 from blizzard.hub.domain.garden.routines import Routine
 from blizzard.hub.domain.garden.run_context import IWriteRunContextRepository
@@ -158,7 +159,7 @@ class CadenceMint:
         *,
         items: IWriteWorkItemRepository,
         run_contexts: IWriteRunContextRepository,
-        work_refs: IReadChunkWorkRefsRepository,
+        work_refs: LiveHolderReads,
         runs: IReadErrandRunsRepository,
         record: IWriteChunkRecordRepository,
         queue: IWriteChunkQueueRepository,

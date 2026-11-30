@@ -1,14 +1,9 @@
-"""The hub store's adapter registrations: every adapter and transaction primitive ``hub/store`` defines.
+"""The hub store's adapter registrations: every adapter and transaction primitive ``hub/store`` defines, each over the
+tenant's one :class:`ScopedConnections` and handed back as the ``Ref`` an area aliases its ports onto — the transaction
+primitives aliased onto ``IHubTransactions`` and ``IHubReadUnits`` here. The store-free graph declares each registered
+key absent, from the same roster.
 
-The tenant's adapters are registered at the tenant scope, each over the tenant's one :class:`ScopedConnections`. Each
-registration is a service, except the seam itself (opened only through the borrowed connections' ``scoped``) and the
-adapters a borrowed-connection root also builds, whose one constructor function the registry shares. The registrations
-hand back the ``Ref`` an area aliases its own ports onto, so a port and its adapter are one instance — except the
-transaction primitive, which this module aliases onto ``IHubTransactions`` itself. The store-free graph declares each
-registered key absent, from the same roster, so the two cannot drift.
-
-This is the only module besides the composition roots that names ``hub/store/internal``. It acquires nothing: the
-engine and the connections are borrowed process values the entrypoint supplies."""
+The only module besides the composition roots naming ``hub/store/internal``; it acquires nothing."""
 
 from __future__ import annotations
 
@@ -33,7 +28,7 @@ from blizzard.hub.domain.cadence.ports import IReadCadenceCorpus
 from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.chunk.ports.work_refs import IReadWorkRefsCorpus
 from blizzard.hub.domain.delivery.ports.flows import IReadFlowLinesCorpus
-from blizzard.hub.domain.kernel.transactions import IHubTransactions
+from blizzard.hub.domain.kernel.transactions import IHubReadUnits, IHubTransactions
 from blizzard.hub.domain.observability.analytics.derivation import IReadDerivationCorpus
 from blizzard.hub.domain.observability.egress.repository import IReadEgressEvents, IReadUsageCorpus
 from blizzard.hub.domain.observability.tracing.repository import StepHydrations
@@ -95,7 +90,7 @@ from blizzard.hub.store.internal.urgency_store import UrgencyOrderStore, Urgency
 from blizzard.hub.store.internal.work_item_store import WorkItemStore
 from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
 from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.store.transactions import ClosedTenantUnits, HubTransactions
+from blizzard.hub.store.transactions import ClosedTenantUnits, HubReadUnits, HubTransactions
 from blizzard.hub.tenancy import STORE_UNAVAILABLE, StoreScope
 
 
@@ -111,9 +106,10 @@ class StoreRefs:
         return self._refs[adapter]
 
 
-#: The tenant's connection-bound services: its transaction primitive and its invitation store.
+#: The tenant's connection-bound services: its transaction primitives and its invitation store.
 _TENANT_SERVICES: tuple[type[Any], ...] = (
     HubTransactions,
+    HubReadUnits,
     InvitationStore,
 )
 
@@ -163,18 +159,19 @@ def scoped_connections(connections: HubStoreConnections, scope: StoreScope) -> S
 
 
 def register_tenant(registry: Registry) -> Ref[InvitationStore]:
-    """Declare the tenant's scoped connections, its transaction primitive — answering ``IHubTransactions`` — and its
-    invitation store once per tenant, handing back the invitation store's ``Ref``, which the identity area's write
-    port aliases."""
+    """Declare the tenant's scoped connections, its transaction primitives — answering ``IHubTransactions`` and
+    ``IHubReadUnits`` — and its invitation store once per tenant, handing back the invitation store's ``Ref``, which
+    the identity area's write port aliases."""
     registry.factory(scoped_connections, lifetime=Lifetime.TENANT)
     refs = StoreRefs({each: registry.service(each, lifetime=Lifetime.TENANT) for each in _TENANT_SERVICES})
     registry.alias(port(IHubTransactions), refs.of(HubTransactions))
+    registry.alias(port(IHubReadUnits), refs.of(HubReadUnits))
     return refs.of(InvitationStore)
 
 
 def register_tenant_absent(registry: Registry) -> None:
-    """Declare every tenant adapter and the transaction port absent, for the store-free graph."""
-    for missing in (*_TENANT_FACTORY_KEYS, *_TENANT_SERVICES, IHubTransactions):
+    """Declare every tenant adapter and the transaction ports absent, for the store-free graph."""
+    for missing in (*_TENANT_FACTORY_KEYS, *_TENANT_SERVICES, IHubTransactions, IHubReadUnits):
         registry.absent(port(missing), lifetime=Lifetime.TENANT, label=STORE_UNAVAILABLE)
 
 

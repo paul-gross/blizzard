@@ -617,8 +617,8 @@ def _planted_calls_delegate() -> None:
     _planted_delegated()
 
 
-def _planted_known_helper(chunk_id: str, reads: Any) -> Any:
-    return chunks_api.chunk_detail(chunk_id, reads, reads, reads, reads, reads)
+def _planted_known_helper(chunk_id: str, loader: Any) -> Any:
+    return chunks_api.chunk_detail(chunk_id, loader)
 
 
 def test_unlisted_direct_producer_cannot_borrow_another_operation() -> None:

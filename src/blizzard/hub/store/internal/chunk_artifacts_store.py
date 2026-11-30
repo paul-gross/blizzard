@@ -27,7 +27,7 @@ from blizzard.hub.domain.chunk.ports.artifacts import (
 )
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
 from blizzard.hub.domain.chunk.pr_markers import PR_MARKER_PREFIX, PrMarker, decode_pr_marker
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.chunk_rows import (
     enqueue_close_intents,
@@ -65,14 +65,16 @@ class ChunkArtifactsStore:
         self._store = store
         self._clock = clock
 
-    def delivery_sources_for(self, chunk_ids: list[str]) -> dict[str, DeliverySources]:
+    def delivery_sources_for(
+        self, chunk_ids: list[str], *, transaction: ReadTransaction | None = None
+    ) -> dict[str, DeliverySources]:
         """Only the requested chunks and delivery families; no fleet artifact scan. Each
         chunk's markers arrive in durable write order (``artifacts.seq``)."""
         markers: dict[str, list[StoredArtifact]] = defaultdict(list)
         pr_markers: dict[str, list[PrMarker]] = defaultdict(list)
         landed: dict[str, dict[str, str]] = defaultdict(dict)
         commits: dict[str, list[StoredArtifact]] = defaultdict(list)
-        with self._store.read("delivery_sources_for") as conn:
+        with connection_in(self._store, transaction, "delivery_sources_for") as conn:
             for batch in id_batches(chunk_ids):
                 for a in conn.execute(
                     self._store.select(s.artifacts)
@@ -154,7 +156,7 @@ class ChunkArtifactsStore:
             for chunk_id in chunk_ids
         }
 
-    def load_artifacts(self, chunk_id: str, *, transaction: Transaction | None = None) -> list[StoredArtifact]:
+    def load_artifacts(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> list[StoredArtifact]:
         with connection_in(self._store, transaction, "load_artifacts") as conn:
             return [
                 _stored_artifact(a)

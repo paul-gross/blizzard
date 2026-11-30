@@ -23,7 +23,7 @@ from blizzard.hub.domain.config.errors import ConfigRevisionConflict
 from blizzard.hub.domain.config.repositories import RepositoryId
 from blizzard.hub.domain.config.work_sources import WorkSourceId, is_built_in
 from blizzard.hub.domain.kernel.locks import LockNamespace
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.domain.projects.links import LINKED_FIELD, IWriteProjectLinks, RepositoryLink, SourceLink
 from blizzard.hub.domain.projects.model import ProjectId
 
@@ -330,11 +330,14 @@ class ProjectLinkStore:
             for project_id, standing in self._standing_of("sources_of_projects", _SOURCES, project_ids).items()
         }
 
-    def repositories_of_projects(self, project_ids: Sequence[ProjectId]) -> dict[ProjectId, list[RepositoryLink]]:
-        standing_of = self._standing_of("repositories_of_projects", _REPOSITORIES, project_ids)
+    def repositories_of_projects(
+        self, project_ids: Sequence[ProjectId], *, transaction: ReadTransaction | None = None
+    ) -> dict[ProjectId, list[RepositoryLink]]:
+        standing_of = self._standing_of("repositories_of_projects", _REPOSITORIES, project_ids, transaction=transaction)
         positions = self._positions(
             "repositories_of_projects",
             {(project_id, name) for project_id, standing in standing_of.items() for name, _ in standing},
+            transaction=transaction,
         )
         return {
             ProjectId(project_id): [
@@ -384,22 +387,24 @@ class ProjectLinkStore:
             )
         return {pair: (revision, linked.get(pair, False)) for pair, revision in revisions.items()}
 
-    def _positions(self, operation: str, pairs: set[tuple[str, str]]) -> dict[tuple[str, str], float | None]:
+    def _positions(
+        self, operation: str, pairs: set[tuple[str, str]], *, transaction: ReadTransaction | None = None
+    ) -> dict[tuple[str, str], float | None]:
         """The newest landing position of each repository link of ``pairs`` that has one."""
         if not pairs:
             return {}
-        with self._store.read(operation) as conn:
+        with connection_in(self._store, transaction, operation) as conn:
             return newest_positions(conn, pairs)
 
     def _standing_of(
-        self, operation: str, kind: LinkKind, project_ids: Sequence[str]
+        self, operation: str, kind: LinkKind, project_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, list[tuple[str, _Row]]]:
         """Each project's standing links as ``(name, row)``, ordered by name — a project with none dropped: the links
         its newest facts read linked, then those links' rows."""
         if not project_ids:
             return {}
         found: dict[str, list[tuple[str, _Row]]] = {}
-        with self._store.read(operation) as conn:
+        with connection_in(self._store, transaction, operation) as conn:
             standing = _standing(self._store, conn, kind, list(dict.fromkeys(project_ids)))
             for (project_id, name), row in _revisions(self._store, conn, kind, standing).items():
                 found.setdefault(project_id, []).append((name, row))

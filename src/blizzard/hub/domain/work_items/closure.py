@@ -24,11 +24,12 @@ from blizzard.hub.domain.chunk.delivery_read import DeliverySources, DeliveryTra
 from blizzard.hub.domain.chunk.event_log import EventLogService
 from blizzard.hub.domain.chunk.model import Chunk, PendingCloseIntent, WorkItemCloseOutcome
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.commit_links import IReadLandedCommitLinks, no_commit_link
+from blizzard.hub.domain.chunk.ports.commit_links import ILandedCommitLinks, no_commit_link
 from blizzard.hub.domain.chunk.ports.delivery import IWriteChunkDeliveryRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.work_sources import IWorkClosers, WorkCloseError, WorkItemGoneError
 from blizzard.hub.domain.kernel.tenant_fault import TenantFault
+from blizzard.hub.domain.projects.repo_config import ProjectRepoConfigs
 from blizzard.hub.domain.sweeps.fair_share import fair_share
 from blizzard.hub.tenancy import TenantClosed, TenantId, UnknownTenant
 
@@ -162,10 +163,12 @@ class CloseIntentDrainer:
         events: EventLogService,
         work_sources: IWorkClosers,
         clock: IClock,
-        commit_links: IReadLandedCommitLinks,
+        commit_links: ILandedCommitLinks,
+        repo_configs: ProjectRepoConfigs,
         public_url: str | None = None,
     ) -> None:
         self._commit_links = commit_links
+        self._repo_configs = repo_configs
         self._delivery = delivery
         self._artifacts = artifacts
         self._public_url = public_url
@@ -180,7 +183,9 @@ class CloseIntentDrainer:
         if not chunk_ids:
             return {}
         sources = self._artifacts.delivery_sources_for(sorted(chunk_ids))
-        links = self._commit_links.for_chunks(records)
+        links = self._commit_links.for_chunks(
+            records, self._repo_configs.resolve((chunk.project_id for chunk in records), with_forges=True)
+        )
         return {
             chunk_id: DeliveryTrace.of(
                 chunk_id,

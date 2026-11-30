@@ -20,7 +20,7 @@ from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
 from blizzard.foundation.runner_version import RunnerVersionStanding, VersionRefusalReason
 from blizzard.foundation.subscription_miss import SampleMissReason
 from blizzard.foundation.usage_windows import admit_usage_window
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.domain.runners.lifecycle_version import HostLifecycleVersion
 from blizzard.hub.domain.runners.route import Route
 from blizzard.hub.domain.runners.version import VersionJudgement
@@ -771,9 +771,9 @@ class IReadRunnerRegistry(Protocol):
         those standing under ``host_id`` when it is given."""
         ...
 
-    def names_for(self, runner_ids: Iterable[str]) -> dict[str, str]:
+    def names_for(self, runner_ids: Iterable[str], *, transaction: ReadTransaction | None = None) -> dict[str, str]:
         """Each named runner's current name, keyed by its id, in one batched read; an id with no
-        registration is absent from the result, never mapped to a placeholder."""
+        registration is absent from the result, never mapped to a placeholder. Joins ``transaction`` when given."""
         ...
 
     def list_pause_facts_since(

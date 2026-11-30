@@ -3017,6 +3017,22 @@ def count_queries(engine: Engine, fn: Callable[[], object]) -> int:
     return len(statements)
 
 
+@contextmanager
+def connection_checkouts(engine: Engine) -> Generator[list[object]]:
+    """Every connection ``engine``'s pool hands out while the context is open, in checkout order — what a test asserts
+    a read stays on one connection by, beside :func:`count_queries`."""
+    checkouts: list[object] = []
+
+    def _listener(dbapi_connection: object, record: object, proxy: object) -> None:
+        checkouts.append(dbapi_connection)
+
+    event.listen(engine, "checkout", _listener)
+    try:
+        yield checkouts
+    finally:
+        event.remove(engine, "checkout", _listener)
+
+
 def most_bound_per_statement(engine: Engine, fn: Callable[[], object], ids: Collection[str]) -> int:
     """The most of ``ids`` any one statement ``fn`` issues on ``engine`` binds — what a batching test holds at or
     under a lowered ``BATCH_SIZE``."""

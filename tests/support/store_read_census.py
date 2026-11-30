@@ -69,7 +69,6 @@ from blizzard.hub.domain.chunk.model import (
     decide_close_enqueue,
 )
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.commit_links import IReadLandedCommitLinks
 from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
 from blizzard.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository
 from blizzard.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK, IReadChunkDependenciesRepository
@@ -2711,6 +2710,12 @@ def _queue_standing(w: HubWorld) -> QueueStanding | None:
         return w.hub.default_adapter(IReadFlows).queue_standing(w.flow_submission_id, transaction=unit)
 
 
+def _loaded(chunk: Chunk | None) -> Chunk:
+    """A census chunk read live, which every seeded chunk is."""
+    assert chunk is not None
+    return chunk
+
+
 HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadHubSettings, "revision"): lambda w: HubSettingsStore(
         hub_level_connections(w.engine), w.clock, lambda _: {}
@@ -2937,9 +2942,9 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadChunkDependenciesRepository, "standing_edges_for_dependents"): lambda w: (
         w.read.dependencies.standing_edges_for_dependents([w.chunk_dependency_dependent])
     ),
-    (IReadChunkEscalationsRepository, "list_open_escalations"): lambda w: (
-        w.read.escalations.list_open_escalations(),
-        w.read.escalations.list_open_escalations(project=w.project_id),
+    (IReadChunkEscalationsRepository, "escalation_candidates"): lambda w: (
+        w.read.escalations.escalation_candidates(),
+        w.read.escalations.escalation_candidates(project=w.project_id),
     ),
     (IReadChunkEventsRepository, "list_events"): lambda w: (
         w.read.events.list_events(),
@@ -2956,6 +2961,9 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
         ),
     ),
     (IReadChunkFactsRepository, "load_facts"): lambda w: w.read.facts.load_facts(w.chunk_ready_1),
+    (IReadChunkFactsRepository, "facts_of"): lambda w: w.read.facts.facts_of(
+        _loaded(w.read.record.get(w.chunk_ready_1))
+    ),
     (IReadChunkFactsRepository, "restarted_past"): lambda w: w.read.facts.restarted_past(w.chunk_ready_1, 0),
     (IReadChunkFactsRepository, "load_all_facts"): lambda w: w.read.facts.load_all_facts(),
     (IReadChunkFactsRepository, "load_facts_for"): lambda w: w.read.facts.load_facts_for(
@@ -3075,13 +3083,10 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
         w.read.usage.usage_total_since(_HUB_BASE),
         w.read.usage.usage_total_since(_HUB_BASE, project=w.project_id),
     ),
-    (IReadChunkWorkRefsRepository, "find_live_holder"): lambda w: w.read.work_refs.find_live_holder(
-        WorkRef(source="default", ref="1001")
-    ),
-    (IReadChunkWorkRefsRepository, "live_holders"): lambda w: w.read.work_refs.live_holders(
+    (IReadChunkWorkRefsRepository, "holder_candidates"): lambda w: w.read.work_refs.holder_candidates(
         [WorkRef(source="default", ref="1001"), WorkRef(source="default", ref="1002")]
     ),
-    (IReadChunkWorkRefsRepository, "live_work_refs"): lambda w: w.read.work_refs.live_work_refs(),
+    (IReadChunkWorkRefsRepository, "held_work_refs"): lambda w: w.read.work_refs.held_work_refs(),
     (IReadChunkWorkRefsRepository, "live_work_refs_signature"): lambda w: w.read.work_refs.live_work_refs_signature(),
     (IReadAnnotatedSources, "annotated_sources"): lambda w: w.annotated_sources.annotated_sources(),
     (IReadFindingRepository, "get"): lambda w: w.hub.default_adapter(IReadFindingRepository).get(w.finding_1),
@@ -3413,9 +3418,6 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
         IReadProjectRepository
     ).get_by_former_slug(ProjectSlug.parse("default")),
     (IReadProjectRepository, "resolve"): lambda w: w.hub.default_adapter(IReadProjectRepository).resolve("default"),
-    (IReadLandedCommitLinks, "for_chunks"): lambda w: w.hub.default_adapter(IReadLandedCommitLinks).for_chunks(
-        [chunk for chunk in [w.hub.default_adapter(IReadChunkRecordRepository).get(w.flow_chunk)] if chunk is not None]
-    ),
     (IReadProjectLinks, "source_link"): lambda w: w.hub.default_adapter(IReadProjectLinks).source_link(
         w.project_id, w.work_source_id
     ),

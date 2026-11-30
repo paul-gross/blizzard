@@ -15,17 +15,19 @@ import pytest
 
 from blizzard.foundation.clock import IClock
 from blizzard.hub.api.chunk_views import ChunkViewAssembler
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import ChunkFacts, WorkRef
 from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
 from blizzard.hub.domain.config.changes import RecordKind
 from blizzard.hub.domain.config.revisions import ConfigRevisions
 from blizzard.hub.domain.config.work_sources import IReadWorkSourceRepository
 from blizzard.hub.domain.delivery.flows import FlowResource
 from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
 from blizzard.hub.domain.kernel.pagination import MAX_LIMIT
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.domain.runners.route import Route
 from blizzard.hub.live_config import ConfigObjectCache
 from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
@@ -246,7 +248,7 @@ class _CountingFactsStore(ChunkFactsStore):
         return super().load_all_facts()
 
     def load_facts_for(
-        self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, ChunkFacts]:
         self.load_facts_for_calls += 1
         return super().load_facts_for(chunk_ids, transaction=transaction)
@@ -274,7 +276,7 @@ class _CountingRouteStore(ChunkRouteStore):
         self.routes_for_calls += 1
         return super().routes_for(chunk_ids)
 
-    def route_of(self, chunk_id: str, *, transaction: Transaction | None = None) -> Route | None:
+    def route_of(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> Route | None:
         self.route_of_calls += 1
         return super().route_of(chunk_id, transaction=transaction)
 
@@ -306,21 +308,21 @@ def test_list_chunks_reads_its_page_in_batches_and_never_the_whole_tenant(
     assert counting_route.route_of_calls == 0
 
 
-class _CountingWorkRefsStore(ChunkWorkRefsStore):
+class _CountingHolders(LiveHolderReads):
     """Counts calls to the pointer-liveness reads, so a test can pin that a fan-out
     read never reaches the per-pointer `find_live_holder`."""
 
-    def __init__(self, store: ScopedConnections, clock: IClock, *, facts: ChunkFactsStore) -> None:
-        super().__init__(store, clock, facts=facts)
+    def __init__(self, *, work_refs: IReadChunkWorkRefsRepository, facts: IReadChunkFactsRepository) -> None:
+        super().__init__(work_refs=work_refs, facts=facts)
         self.find_live_holder_calls = 0
         self.live_holders_calls = 0
 
-    def find_live_holder(self, pointer: WorkRef) -> str | None:
+    def find_live_holder(self, pointer: WorkRef, *, transaction: ReadTransaction | None = None) -> str | None:
         self.find_live_holder_calls += 1
-        return super().find_live_holder(pointer)
+        return super().find_live_holder(pointer, transaction=transaction)
 
     def live_holders(
-        self, pointers: Iterable[WorkRef], *, transaction: Transaction | None = None
+        self, pointers: Iterable[WorkRef], *, transaction: ReadTransaction | None = None
     ) -> dict[WorkRef, str]:
         self.live_holders_calls += 1
         return super().live_holders(pointers, transaction=transaction)
@@ -336,9 +338,11 @@ def test_list_chunks_renders_work_refs_with_one_batched_live_holders_call(
     created = hub.client.post("/api/work-sources/hub/items", json={"title": "t", "body": "b"}).json()
 
     counting_facts = _CountingFactsStore(hub_store_connections(hub.engine), hub.clock)
-    counting_work_refs = _CountingWorkRefsStore(hub_store_connections(hub.engine), hub.clock, facts=counting_facts)
+    counting_work_refs = _CountingHolders(
+        work_refs=ChunkWorkRefsStore(hub_store_connections(hub.engine), hub.clock), facts=counting_facts
+    )
     assert hub.app is not None
-    views = rebuilt_default_service(hub, ChunkViewAssembler, facts=counting_facts, work_refs=counting_work_refs)
+    views = rebuilt_default_service(hub, ChunkViewAssembler, facts=counting_facts, holders=counting_work_refs)
     resolve_default_tenant_with(
         hub, monkeypatch, {ChunkViewAssembler: views, IReadChunkFactsRepository: counting_facts}
     )

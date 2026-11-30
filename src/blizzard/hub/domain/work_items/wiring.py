@@ -12,10 +12,11 @@ from blizzard.foundation.clock import IClock
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.hub.domain.chunk.event_log import EventLogService
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.commit_links import IReadLandedCommitLinks
+from blizzard.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
 from blizzard.hub.domain.chunk.ports.delivery import IWriteChunkDeliveryRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.work_sources import IWorkClosers
+from blizzard.hub.domain.projects.repo_config import ProjectRepoConfigs
 from blizzard.hub.domain.work_items.closure import (
     BoardPublicUrl,
     CloseDrainSweep,
@@ -35,7 +36,8 @@ def close_intent_drainer(
     events: EventLogService,
     work_sources: IWorkClosers,
     clock: IClock,
-    commit_links: IReadLandedCommitLinks,
+    commit_links: ILandedCommitLinks,
+    repo_configs: ProjectRepoConfigs,
     public_url: BoardPublicUrl,
 ) -> CloseIntentDrainer:
     """The tenant's half of the close drain, linking each chunk's board page under the hub's public URL."""
@@ -47,6 +49,7 @@ def close_intent_drainer(
         work_sources=work_sources,
         clock=clock,
         commit_links=commit_links,
+        repo_configs=repo_configs,
         public_url=public_url.url,
     )
 

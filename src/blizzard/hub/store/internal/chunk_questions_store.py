@@ -15,7 +15,7 @@ from blizzard.foundation.clock import IClock
 from blizzard.hub.domain.chunk.model import AnswerOutcome, NodeQuestion
 from blizzard.hub.domain.chunk.ports.fence import Claimant, EpochAdmission, FenceRefusal
 from blizzard.hub.domain.chunk.ports.questions import IWriteChunkQuestionsRepository
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.chunk_rows import QUESTIONS, fence
@@ -56,8 +56,8 @@ class ChunkQuestionsStore:
             ).all()
             return [QUESTIONS.of(row) for row in rows]
 
-    def load_questions(self, chunk_id: str) -> list[NodeQuestion]:
-        with self._store.read("load_questions") as conn:
+    def load_questions(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> list[NodeQuestion]:
+        with connection_in(self._store, transaction, "load_questions") as conn:
             rows = conn.execute(
                 QUESTIONS.select(self._store).where(s.questions.c.chunk_id == chunk_id).order_by(s.questions.c.asked_at)
             ).all()

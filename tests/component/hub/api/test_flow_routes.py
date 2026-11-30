@@ -17,6 +17,7 @@ from blizzard.hub.api.board_window import BOARD_DONE_WINDOW
 from blizzard.hub.domain.actions.effects import ActionEscalation, Pass
 from blizzard.hub.domain.chunk.model import CloseEnqueueDecision, WorkRef
 from blizzard.hub.domain.delivery.flows import FlowOverview, Submission, SubmissionRecord
+from blizzard.hub.domain.kernel.transactions import ReadTransaction
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.flow_store import FlowStore
 from tests.support.flow_driver_world import (
@@ -175,8 +176,10 @@ def test_a_submission_closed_between_the_chunk_reads_holds_no_place(
     store = FlowStore(hub_store_connections(line.world.hub.engine), line.world.hub.clock)
     found_open = FlowStore.open_submissions_of
 
-    def then_closed(self: FlowStore, chunk_ids: Sequence[str]) -> list[Submission]:
-        found = found_open(self, chunk_ids)
+    def then_closed(
+        self: FlowStore, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+    ) -> list[Submission]:
+        found = found_open(self, chunk_ids, transaction=transaction)
         with flow_unit(hub_store_connections(line.world.hub.engine), closing) as unit:
             store.close(closing.submission_id, outcome="superseded", at=line.world.hub.clock.now(), transaction=unit)
         return found

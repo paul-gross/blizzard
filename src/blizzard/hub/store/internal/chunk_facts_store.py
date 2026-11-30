@@ -13,15 +13,16 @@ from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import Connection, Table, and_, func, select
+from sqlalchemy import Connection, and_, func, select
 
 from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
 from blizzard.foundation.clock import IClock
 from blizzard.hub.domain.chunk.model import (
+    Chunk,
     ChunkFacts,
 )
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.chunk_fact_loading import (
@@ -29,6 +30,7 @@ from blizzard.hub.store.internal.chunk_fact_loading import (
     STATUS_FAMILIES,
     TICK_STATUS_FAMILIES,
     load_chunk_facts,
+    load_pinned_chunk_facts,
 )
 from blizzard.hub.store.internal.chunk_rows import ephemeral_ids_select
 from blizzard.hub.store.internal.chunk_terminal_predicates import (
@@ -37,16 +39,8 @@ from blizzard.hub.store.internal.chunk_terminal_predicates import (
     settled_done,
     settled_stopped,
 )
-from blizzard.hub.store.internal.fact_families import Projection, tables
 from blizzard.hub.store.scoped import ScopedConnections
 from blizzard.hub.store.transactions import connection_in
-
-
-def status_family_tables() -> tuple[Table, ...]:
-    """Every table the status families read, plus ``chunks`` (the roster the facts load keys on)."""
-    by_name = {t.name: t for t in tables(Projection.STATUS)}
-    by_name["chunks"] = s.chunks
-    return tuple(by_name[name] for name in sorted(by_name))
 
 
 class ChunkFactsStore:
@@ -61,6 +55,11 @@ class ChunkFactsStore:
         with connection as conn:
             result = load_chunk_facts(conn, [chunk_id])
         return result.get(chunk_id)
+
+    def facts_of(self, chunk: Chunk, *, transaction: ReadTransaction | None = None) -> ChunkFacts | None:
+        """`src/blizzard/hub/domain/chunk/ports/facts.py`'s `IReadChunkFactsRepository.facts_of`."""
+        with connection_in(self._store, transaction, "facts_of") as conn:
+            return load_pinned_chunk_facts(conn, {chunk.chunk_id: chunk.graph_id}).get(chunk.chunk_id)
 
     def restarted_past(self, chunk_id: str, epoch: int) -> bool:
         """`src/blizzard/hub/domain/chunk/ports/facts.py`'s `IReadChunkFactsRepository.restarted_past`."""
@@ -80,7 +79,7 @@ class ChunkFactsStore:
             return load_chunk_facts(conn, None)
 
     def load_facts_for(
-        self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, ChunkFacts]:
         """`load_facts`'s batched sibling — every id's
         :class:`ChunkFacts` (`bzh:bulk-reconstitution`)."""
@@ -97,7 +96,7 @@ class ChunkFactsStore:
             return load_chunk_facts(conn, chunk_ids, families=MOVEMENT_FAMILIES)
 
     def status_facts_for(
-        self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, ChunkFacts]:
         """`load_facts_for`'s status-only sibling — every id's :class:`ChunkFacts`, keyed
         by chunk id, reading only the families ``TICK_STATUS_FAMILIES`` names rather than
@@ -107,12 +106,6 @@ class ChunkFactsStore:
             return {}
         with connection_in(self._store, transaction, "status_facts_for") as conn:
             return load_chunk_facts(conn, chunk_ids, families=TICK_STATUS_FAMILIES)
-
-    def status_facts_for_conn(self, conn: Connection, chunk_ids: Sequence[str]) -> dict[str, ChunkFacts]:
-        """`status_facts_for`'s already-open-connection sibling, resolved on the caller's connection."""
-        if not chunk_ids:
-            return {}
-        return load_chunk_facts(conn, chunk_ids, families=TICK_STATUS_FAMILIES)
 
     def load_live_statuses(self, *, transaction: Transaction | None = None) -> dict[str, ChunkStatus]:
         """Every non-ephemeral, non-terminal chunk's derived :class:`ChunkStatus`, keyed by

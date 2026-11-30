@@ -18,7 +18,6 @@ from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.chunk_artifacts_store import ChunkArtifactsStore
 from blizzard.hub.store.internal.chunk_decisions_store import ChunkDecisionsStore
 from blizzard.hub.store.internal.chunk_escalations_store import ChunkEscalationsStore
-from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
 from blizzard.hub.store.internal.chunk_route_store import ChunkRouteStore
 from blizzard.hub.store.internal.graph_store import GraphStore
 from tests.support.scaffolding import count_rows_read, hub_store_connections, migrate_to, seed_chunk, seed_graph, stamp
@@ -202,7 +201,7 @@ def test_route_read_rows_flat_across_history_depth(tmp_path: Path) -> None:
 
 def _escalations(engine: Engine) -> ChunkEscalationsStore:
     store = hub_store_connections(engine)
-    return ChunkEscalationsStore(store, FixedClock(_T0), facts=ChunkFactsStore(store, FixedClock(_T0)))
+    return ChunkEscalationsStore(store, FixedClock(_T0))
 
 
 def _escalate(conn: Connection, chunk_id: str, *, at: datetime) -> None:

@@ -8,63 +8,47 @@ from enum import Enum
 from functools import partial
 from typing import Final, TypedDict
 
-from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkDeleteRefusal
-from blizzard.foundation.ids import Id
+from blizzard.foundation.chunk_status import TERMINAL_STATUSES
 from blizzard.foundation.instants import iso_utc
-from blizzard.foundation.usage_kind import UsageKind
-from blizzard.foundation.wait_kinds import WaitKind
+from blizzard.foundation.roles import dto
 from blizzard.hub.api import problems
-from blizzard.hub.api.decisions import to_decision_view
-from blizzard.hub.api.flow_places import FlowLineReads, chunk_flow_places, fact_view
-from blizzard.hub.api.graph_names import GraphNames
+from blizzard.hub.api.flow_places import FlowLineReads, chunk_flow_places
+from blizzard.hub.api.graph_names import GraphNames, GraphNaming
 from blizzard.hub.api.problem_exceptions import ProblemHTTPException
 from blizzard.hub.api.project_label_fields import ProjectLabelFields, project_label_fields
-from blizzard.hub.api.questions import question_view
 from blizzard.hub.api.urgency_refs import urgency_ref
 from blizzard.hub.domain.artifact.model import GitCommitArtifact, StoredArtifact
 from blizzard.hub.domain.chunk.delivery_read import DeliveryRead, DeliverySources
 from blizzard.hub.domain.chunk.dependencies import BlockedMarking, derive_blocked_prerequisites
 from blizzard.hub.domain.chunk.ingest import IngestConflict
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import (
     Chunk,
     ChunkFacts,
-    ChunkVerb,
-    GateDecision,
-    GateResolution,
-    NodeQuestion,
     PauseFact,
     UsageTotal,
     WorkRef,
     holds_claim,
-    verb_legal_from,
 )
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.commit_links import IReadLandedCommitLinks
-from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
+from blizzard.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
 from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
-from blizzard.hub.domain.config.forges import IReadForgeRepository
-from blizzard.hub.domain.config.repositories import CommitOrigin, IReadRepositoryRecordRepository, resolve_origin_record
-from blizzard.hub.domain.delivery.declarations import delivery_declarations_for
+from blizzard.hub.domain.config.repositories import CommitOrigin, RepositoryId, resolve_origin_record
+from blizzard.hub.domain.delivery.declarations import declaring_chunks, delivery_declarations_for
 from blizzard.hub.domain.delivery.flows import (
-    FlowFact,
-    PollPolicy,
     SubmissionRecord,
     bounce_is_rework,
     bounce_withdrew,
 )
-from blizzard.hub.domain.delivery.ports.flows import IReadFlows, IReadFlowViews
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL, Graph, IReadGraphRepository
+from blizzard.hub.domain.delivery.ports.flows import IReadFlows
+from blizzard.hub.domain.graph.model import IReadGraphRepository
 from blizzard.hub.domain.graph.progress import NodeVisit, node_progress
-from blizzard.hub.domain.operations.complete import is_completion_replay
-from blizzard.hub.domain.operations.edit import is_graph_editable
 from blizzard.hub.domain.operations.promote import is_promotable
-from blizzard.hub.domain.projects.links import IReadProjectLinks
 from blizzard.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId
-from blizzard.hub.domain.projects.targets import ChunkTargets, TargetChunk, with_records
+from blizzard.hub.domain.projects.repo_config import ProjectRepoConfig, ProjectRepoConfigs, chunk_repository_targets
+from blizzard.hub.domain.projects.targets import BranchTarget, ChunkTargets, TargetChunk, Targets
 from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
 from blizzard.hub.domain.runners.route import Route
 from blizzard.hub.domain.urgency.model import Urgency, UrgencyId
@@ -72,33 +56,24 @@ from blizzard.hub.domain.urgency.services import UrgencyReading
 from blizzard.hub.forge.web import web_links
 from blizzard.hub.work_sources.source import IWorkSourceBindings, IWorkSourceRegistry
 from blizzard.wire.chunk import (
-    ArtifactView,
     BlockedView,
     BounceView,
-    ChunkDetail,
-    ChunkEscalationView,
-    ChunkNeighborhoodView,
     ChunkRepositoryTargetView,
     ChunkSummary,
     ChunkUsageTotalView,
-    ChunkUsageView,
     GraphProgressNodeView,
     IntendedMigrationView,
     LandedRepoView,
     MigrationView,
     PauseView,
-    PendingView,
     PrView,
     RequeueView,
-    ResolutionView,
     RestartView,
-    RouteView,
     TransitionView,
     WorkRefView,
 )
 from blizzard.wire.flow import ChunkFlowPlaceView
 from blizzard.wire.urgency import UrgencyRef
-from blizzard.wire.vocabulary import open_value
 
 
 class _RouteNotInjected(Enum):
@@ -180,52 +155,42 @@ class DeliveryWireFields(TypedDict):
 
 
 class ChunkViewAssembler:
-    """Builds each :class:`ChunkView`, owning every port a chunk read renders from — the chunk's reads and edges,
-    graphs, urgencies, project and delivery records, runner names, work sources, and the flow reads its places and
-    bounces come from. A view reads lazily through these methods; no caller reaches a port."""
+    """Builds each :class:`ChunkView`, owning every port a chunk's summary row renders from — the chunk's reads and
+    edges, graphs, urgencies, project and delivery records, runner names, work sources, and the flow reads its places
+    and bounces come from. A view reads lazily through these methods; no caller reaches a port."""
 
     def __init__(
         self,
         facts: IReadChunkFactsRepository,
         route: IReadChunkRouteRepository,
-        work_refs: IReadChunkWorkRefsRepository,
+        holders: LiveHolderReads,
         artifacts: IReadChunkArtifactsRepository,
-        decisions: IReadChunkDecisionsRepository,
-        questions: IReadChunkQuestionsRepository,
         dependencies: IReadChunkDependenciesRepository,
         graphs: IReadGraphRepository,
         urgency_reading: UrgencyReading,
         projects: IReadProjectRepository,
-        project_links: IReadProjectLinks,
-        repository_records: IReadRepositoryRecordRepository,
-        forge_records: IReadForgeRepository,
+        repo_configs: ProjectRepoConfigs,
         chunk_targets: ChunkTargets,
-        commit_links: IReadLandedCommitLinks,
+        commit_links: ILandedCommitLinks,
         registry: IReadRunnerRegistry,
         work_sources: IWorkSourceRegistry,
         flows: IReadFlows,
-        flow_views: IReadFlowViews,
         lines: FlowLineReads,
     ) -> None:
         self._facts = facts
         self._route = route
-        self._work_refs = work_refs
+        self._holders = holders
         self._artifacts = artifacts
-        self._decisions = decisions
-        self._questions = questions
         self._dependencies = dependencies
         self._graphs = graphs
         self._urgency_reading = urgency_reading
         self._projects = projects
-        self._project_links = project_links
-        self._repository_records = repository_records
-        self._forge_records = forge_records
+        self._repo_configs = repo_configs
         self._chunk_targets = chunk_targets
         self._commit_links = commit_links
         self._registry = registry
         self._work_sources = work_sources
         self._flows = flows
-        self._flow_views = flow_views
         self._lines = lines
 
     def view(
@@ -235,8 +200,6 @@ class ChunkViewAssembler:
         names: GraphNames | None = None,
         blocked: BlockedView | None = None,
         facts: ChunkFacts | None = None,
-        neighborhood: ChunkNeighborhoodView | None = None,
-        delete_refusal: ChunkDeleteRefusal | None = None,
     ) -> ChunkView:
         """One chunk's view. ``facts`` hands in the chunk's own facts a caller already loaded; omitted, this
         loads them."""
@@ -246,8 +209,6 @@ class ChunkViewAssembler:
             facts=facts if facts is not None else (self._facts.load_facts(chunk.chunk_id) or ChunkFacts(minted=True)),
             names=names or GraphNames(self._graphs),
             blocked=blocked,
-            neighborhood=neighborhood,
-            delete_refusal=delete_refusal,
         )
 
     def page(self, chunks: Sequence[Chunk], facts: Mapping[str, ChunkFacts], names: GraphNames) -> list[ChunkView]:
@@ -285,17 +246,17 @@ class ChunkViewAssembler:
         )
         # Delivery belongs only to rendered rows: one narrowed, batched read over this page's ids.
         delivery_sources = self._artifacts.delivery_sources_for([chunk.chunk_id for chunk in chunks])
+        # One read each of the page's links, records and forges serves its declarations and commit links.
+        repo_config = self._repo_configs.resolve((chunk.project_id for chunk in chunks), with_forges=True)
         declarations = delivery_declarations_for(
             chunks,
             delivery_sources,
-            project_links=self._project_links,
-            repository_records=self._repository_records,
-            forge_records=self._forge_records,
-            targets=self._chunk_targets,
+            config=repo_config,
+            captured=self._declaring_captured(chunks, delivery_sources),
         )
-        commit_links = self._commit_links.for_chunks(chunks)
+        commit_links = self._commit_links.for_chunks(chunks, repo_config)
         # A pointer the page renders can be held live by a chunk outside it; the store narrows to live candidates.
-        live_holders = self._work_refs.live_holders(p for chunk in chunks for p in chunk.work_refs)
+        live_holders = self._holders.live_holders(p for chunk in chunks for p in chunk.work_refs)
         # The page's routed runners' registered names — one batched read, narrowed to the page.
         runner_names = self._registry.names_for(
             route.runner_id for chunk in chunks if (route := routes.get(chunk.chunk_id)) is not None
@@ -347,18 +308,21 @@ class ChunkViewAssembler:
     def project(self, project_id: ProjectId) -> Project | None:
         return self._projects.get(project_id)
 
+    def _declaring_captured(
+        self, chunks: Sequence[Chunk], sources: Mapping[str, DeliverySources]
+    ) -> dict[str, dict[RepositoryId, BranchTarget]]:
+        """The captured targets of the chunks that declare delivery; no read when none does."""
+        declaring = declaring_chunks(chunks, sources)
+        return self._chunk_targets.captured_for([chunk.chunk_id for chunk in declaring]) if declaring else {}
+
     def delivery(self, chunk: Chunk, facts: ChunkFacts) -> DeliveryRead:
         """One chunk's delivery read, from its own declarations and commit links."""
         sources = self._artifacts.delivery_sources_for([chunk.chunk_id])
+        repo_config = self._repo_configs.resolve([chunk.project_id], with_forges=True)
         declarations = delivery_declarations_for(
-            [chunk],
-            sources,
-            project_links=self._project_links,
-            repository_records=self._repository_records,
-            forge_records=self._forge_records,
-            targets=self._chunk_targets,
+            [chunk], sources, config=repo_config, captured=self._declaring_captured([chunk], sources)
         )
-        commit_links = self._commit_links.for_chunks([chunk])
+        commit_links = self._commit_links.for_chunks([chunk], repo_config)
         return DeliveryRead.of(
             facts,
             sources.get(chunk.chunk_id, DeliverySources()),
@@ -373,77 +337,124 @@ class ChunkViewAssembler:
         return self._registry.names_for(runner_ids)
 
     def live_holders(self, work_refs: Sequence[WorkRef]) -> dict[WorkRef, str]:
-        return self._work_refs.live_holders(work_refs)
+        return self._holders.live_holders(work_refs)
 
     def source_bindings(self, source_keys: Iterable[str]) -> IWorkSourceBindings:
         return self._work_sources.bindings(source_keys)
 
-    def artifacts(self, chunk_id: str) -> list[StoredArtifact]:
-        return self._artifacts.load_artifacts(chunk_id)
-
-    def decision(self, chunk_id: str) -> GateDecision | None:
-        return self._decisions.decision_for_chunk(chunk_id)
-
-    def resolutions(self, chunk_id: str) -> list[GateResolution]:
-        return self._decisions.resolutions_for_chunk(chunk_id)
-
-    def questions(self, chunk_id: str) -> list[NodeQuestion]:
-        return self._questions.load_questions(chunk_id)
-
     def submissions(self, chunk_id: str) -> list[SubmissionRecord]:
         return self._flows.submissions_of(chunk_id)
 
-    def flow_record(self, chunk_id: str) -> Sequence[FlowFact]:
-        return self._flow_views.chunk_records([chunk_id]).get(chunk_id, [])
 
-    def graph(self, graph_id: str) -> Graph | None:
-        return self._graphs.get(graph_id)
+def delivery_fields(delivery: DeliveryRead) -> DeliveryWireFields:
+    """A delivery read's wire fields, as every chunk shape carrying them renders them."""
+    return {
+        "open_prs": [PrView(repo=p.repo, number=p.number, url=p.url) for p in delivery.open_prs],
+        "closed_prs": [PrView(repo=p.repo, number=p.number, url=p.url) for p in delivery.closed_prs],
+        "awaiting_external_merge": delivery.awaiting_external_merge,
+        "landed_repos": [
+            LandedRepoView(repo=r.repo, commit_hash=r.commit_hash, url=r.url) for r in delivery.landed_repos
+        ],
+        "landed": delivery.landed,
+    }
 
-    def repository_targets(self, chunk: Chunk) -> list[ChunkRepositoryTargetView]:
-        """The chunk's effective targets (:func:`with_records`): each captured one, else its live preview."""
-        targets = self._chunk_targets.effective(TargetChunk(chunk.chunk_id, chunk.project_id))
-        records = self._repository_records.get_many(sorted(targets)) if targets else {}
-        return [
-            ChunkRepositoryTargetView(
-                repository_id=target.repository_id,
-                repository_slug=record.slug,
-                base_branch=target.base_branch,
-                inherited=target.inherited,
-                captured_at=iso_utc(target.captured_at) if target.captured_at is not None else None,
+
+def current_node(chunk: Chunk, facts: ChunkFacts, names: GraphNaming) -> tuple[str | None, str | None]:
+    """The chunk's current node as ``(id, name)`` — the newest transition's target, or the pinned graph's entry node
+    before the first transition (a nicer board value than ``None``). The name rides along so the board is legible
+    without reassembly."""
+    node_id = facts.current_node_id() or names.entry_node_id(chunk.graph_id)
+    return node_id, names.node_name(chunk.graph_id, node_id)
+
+
+def pointer_views(
+    work_refs: Sequence[WorkRef], sources: IWorkSourceBindings, holders: Mapping[WorkRef, str]
+) -> list[WorkRefView]:
+    """Each pointer with its board-legible label and browser URL. The label renders under the source's current slug,
+    and falls back to ``{slug}#{ref}`` when no adapter is built for the source; the URL is null then. Each resolves to
+    its own binding by key, so a chunk's pointers need not all share one source; ``holders`` is each pointer's live
+    holder."""
+    views: list[WorkRefView] = []
+    for p in work_refs:
+        source = sources.get(p.source)
+        views.append(
+            WorkRefView(
+                source=p.source,
+                ref=p.ref,
+                label=sources.label(p),
+                web_url=source.web_url(p, live_holder=holders.get(p)) if source is not None else None,
             )
-            for target, record in with_records(targets, records)
-        ]
-
-    def branch_links(
-        self, chunk: Chunk, rows: list[StoredArtifact]
-    ) -> Callable[[StoredArtifact, GitCommitArtifact], str | None]:
-        """Each git-commit artifact's branch link: the forge ``tree`` address on the record its repository resolves to
-        by delivery's rules, among those the chunk's project links, standing at its mint time. ``None`` when it resolves
-        to no one record (unknown, ambiguous, or not linked). One read each of the links, records and linked forges
-        serves every commit of the view, and none is made when it carries no commit."""
-        if not any(isinstance(row.artifact, GitCommitArtifact) for row in rows):
-            return lambda _row, _commit: None
-        project_id = chunk.project_id
-        linked = (
-            frozenset(link.repository_id for link in self._project_links.repositories_of(project_id))
-            if project_id is not None
-            else frozenset[str]()
         )
-        records = self._repository_records.list_all(include_retired=True) if linked else []
-        forges = self._forge_records.get_many(
-            list({record.fields.forge_id for record in records if record.repository_id in linked})
+    return views
+
+
+def intended_migration_view(chunk: Chunk, names: GraphNaming) -> IntendedMigrationView | None:
+    """The chunk's standing migration intent as a view, or ``None`` when no intent is set."""
+    intent = chunk.intended_migration
+    if intent is None:
+        return None
+    return IntendedMigrationView(
+        mode=intent.mode,
+        graph_id=intent.graph_id,
+        graph_name=names.graph_name(intent.graph_id),
+        node_name=intent.node_name,
+    )
+
+
+def bounce_views(facts: ChunkFacts, submissions: Sequence[SubmissionRecord]) -> list[BounceView]:
+    """The chunk's bounces, oldest first, each marked with whether its turn withdrew its submission, read against the
+    chunk's ``submissions``."""
+    return [
+        BounceView(
+            cause=b.cause,
+            envelope=b.envelope,
+            recorded_at=iso_utc(b.recorded_at),
+            withdrawn=bounce_withdrew(b, submissions),
+            rework=bounce_is_rework(b, submissions),
         )
-        minted_at = chunk.minted_at
+        for b in sorted(facts.bounces, key=lambda b: b.recorded_at)
+    ]
 
-        def link(row: StoredArtifact, commit: GitCommitArtifact) -> str | None:
-            origin = CommitOrigin.of(commit.forge or None, commit.repo or row.name)
-            record = resolve_origin_record(origin, records, forges.values(), minted_at=minted_at, linked=linked)
-            if record is None:
-                return None
-            links = web_links(forges[record.fields.forge_id])
-            return links.branch_url(record.fields, commit.branch_name) if links is not None else None
 
-        return link
+def no_branch_link(_row: StoredArtifact, _commit: GitCommitArtifact) -> str | None:
+    return None
+
+
+def repository_target_views(
+    chunk: Chunk, captured: Targets, config: ProjectRepoConfig
+) -> list[ChunkRepositoryTargetView]:
+    """The chunk's effective targets (:func:`chunk_repository_targets`): each ``captured`` one, else its live preview.
+    ``config`` holds the chunk's project and its captured repositories."""
+    return [
+        ChunkRepositoryTargetView(
+            repository_id=target.repository_id,
+            repository_slug=record.slug,
+            base_branch=target.base_branch,
+            inherited=target.inherited,
+            captured_at=iso_utc(target.captured_at) if target.captured_at is not None else None,
+        )
+        for target, record in chunk_repository_targets(TargetChunk(chunk.chunk_id, chunk.project_id), captured, config)
+    ]
+
+
+def branch_links(chunk: Chunk, config: ProjectRepoConfig) -> Callable[[StoredArtifact, GitCommitArtifact], str | None]:
+    """Each git-commit artifact's branch link: the forge ``tree`` address on the record its repository resolves to by
+    delivery's rules, among those the chunk's project links, standing at its mint time. ``None`` when it resolves to
+    no one record (unknown, ambiguous, or not linked). ``config`` holds the chunk's project, read with forges."""
+    linked = config.linked(chunk.project_id)
+    records = config.linked_records() if linked else []
+    minted_at = chunk.minted_at
+
+    def link(row: StoredArtifact, commit: GitCommitArtifact) -> str | None:
+        forges = config.read_forges()
+        origin = CommitOrigin.of(commit.forge or None, commit.repo or row.name)
+        record = resolve_origin_record(origin, records, forges.values(), minted_at=minted_at, linked=linked)
+        if record is None:
+            return None
+        links = web_links(forges[record.fields.forge_id])
+        return links.branch_url(record.fields, commit.branch_name) if links is not None else None
+
+    return link
 
 
 @dataclass(frozen=True)
@@ -460,13 +471,6 @@ class ChunkView:
     live_holders: dict[WorkRef, str] | _LiveHoldersNotInjected = _LIVE_HOLDERS_NOT_INJECTED
     #: The chunk's derived blocked marking; ``None`` when the view's builder derived none.
     blocked: BlockedView | None = None
-    #: The chunk's standing-edge neighborhood — the caller's own
-    #: already-derived value, the same shape ``blocked`` takes.
-    neighborhood: ChunkNeighborhoodView | None = None
-    #: Why a delete of the chunk would be refused — the caller's own value, derived by
-    #: :func:`~blizzard.hub.domain.operations.delete.delete_refusal` from the same standing edges
-    #: ``neighborhood`` is; only the detail read renders it.
-    delete_refusal: ChunkDeleteRefusal | None = None
     delivery: DeliveryRead | None = None
     #: Runner names by id — the caller's own batched read; ``None`` makes each render read the names it shows.
     runner_names: Mapping[str, str] | None = None
@@ -502,25 +506,6 @@ class ChunkView:
 
     def _delivery(self) -> DeliveryRead:
         return self.delivery if self.delivery is not None else self.assembler.delivery(self.chunk, self.facts)
-
-    @staticmethod
-    def _delivery_fields(delivery: DeliveryRead) -> DeliveryWireFields:
-        return {
-            "open_prs": [PrView(repo=p.repo, number=p.number, url=p.url) for p in delivery.open_prs],
-            "closed_prs": [PrView(repo=p.repo, number=p.number, url=p.url) for p in delivery.closed_prs],
-            "awaiting_external_merge": delivery.awaiting_external_merge,
-            "landed_repos": [
-                LandedRepoView(repo=r.repo, commit_hash=r.commit_hash, url=r.url) for r in delivery.landed_repos
-            ],
-            "landed": delivery.landed,
-        }
-
-    def _resolved_route(self) -> Route | None:
-        """The chunk's route: the injected value if one was given, otherwise fetched lazily
-        via :meth:`ChunkViewAssembler.route_of`."""
-        if self.route is not _ROUTE_NOT_INJECTED:
-            return self.route
-        return self.assembler.route_of(self.chunk.chunk_id)
 
     def _runner_names(self, runner_ids: Iterable[str | None]) -> Mapping[str, str]:
         """The registered names of the runners this render shows: the injected map, else one
@@ -569,7 +554,7 @@ class ChunkView:
             completed_at=iso_utc(completed_at) if completed_at is not None else None,
             blocked=self.blocked,
             flow_places=self._flow_places(),
-            **self._delivery_fields(self._delivery()),
+            **delivery_fields(self._delivery()),
             **self._project_fields(),
             graph_name=self.names.graph_name(self.chunk.graph_id),
             urgency=self.urgency(),
@@ -605,282 +590,42 @@ class ChunkView:
         ]
 
     def current_node(self) -> tuple[str | None, str | None]:
-        """The chunk's current node as ``(id, name)`` — the newest transition's target, or the
-        pinned graph's entry node before the first transition (a nicer board value than ``None``).
-        The name rides along so the board is legible without reassembly."""
-        node_id = self.facts.current_node_id() or self.names.entry_node_id(self.chunk.graph_id)
-        return node_id, self.names.node_name(self.chunk.graph_id, node_id)
+        """The chunk's current node (:func:`current_node`)."""
+        return current_node(self.chunk, self.facts, self.names)
 
     def pointer_views(self) -> list[WorkRefView]:
-        """Each pointer with its board-legible label and browser URL. The label renders under the source's current
-        slug, and falls back to ``{slug}#{ref}`` when no adapter is built for the source; the URL is null then. Each
-        resolves to its own binding by key, so a chunk's pointers need not all share one source. Liveness resolves
-        via :meth:`_resolved_live_holders`'s one bulk call."""
+        """Each pointer's view (:func:`pointer_views`); liveness resolves via :meth:`_resolved_live_holders`'s one bulk
+        call."""
         holders = self._resolved_live_holders()
         sources = self.sources or self.assembler.source_bindings(p.source for p in self.chunk.work_refs)
-        views: list[WorkRefView] = []
-        for p in self.chunk.work_refs:
-            source = sources.get(p.source)
-            views.append(
-                WorkRefView(
-                    source=p.source,
-                    ref=p.ref,
-                    label=sources.label(p),
-                    web_url=source.web_url(p, live_holder=holders.get(p)) if source is not None else None,
-                )
-            )
-        return views
+        return pointer_views(self.chunk.work_refs, sources, holders)
 
     def usage_total(self) -> ChunkUsageTotalView:
         return usage_total_view(self.facts.usage_total())
 
-    def detail(self) -> ChunkDetail:
-        node_id, node_name = self.current_node()
-        graph_created_at = self.names.created_at(self.chunk.graph_id)
-        artifacts = self.assembler.artifacts(self.chunk.chunk_id)
-        history = ChunkHistoryView(self.facts, self.names)
-        status = self.facts.status()
-        route = self._resolved_route()
-        decision = self.assembler.decision(self.chunk.chunk_id)
-        questions = self.assembler.questions(self.chunk.chunk_id)
-        # One read names every runner the detail shows: the route's, the gate's, each asker's.
-        runner_names = self._runner_names(
-            [
-                route.runner_id if route is not None else None,
-                decision.imposed_by_runner_id if decision is not None else None,
-                *(question.runner_id for question in questions),
-            ]
-        )
-        project = self._project_fields()
-        return ChunkDetail(
-            chunk_id=self.chunk.chunk_id,
-            graph_id=self.chunk.graph_id,
-            graph_name=self.names.graph_name(self.chunk.graph_id),
-            graph_created_at=iso_utc(graph_created_at) if graph_created_at is not None else None,
-            status=status,
-            current_node_id=node_id,
-            current_node_name=node_name,
-            pausable=verb_legal_from(ChunkVerb.PAUSE, status),
-            status_if_paused=self.facts.status_if_paused(),
-            completable=not is_completion_replay(self.facts),
-            deletable=verb_legal_from(ChunkVerb.DELETE, status),
-            delete_refusal=self.delete_refusal,
-            promotable=is_promotable(self.facts),
-            graph_editable=is_graph_editable(self.facts),
-            terminal=status in TERMINAL_STATUSES,
-            current_node_terminal=node_id == RESERVED_TERMINAL,
-            latest_epoch=self.facts.latest_epoch(),
-            work_refs=self.pointer_views(),
-            default_model=list(self.chunk.default_model),
-            default_effort=self.chunk.default_effort,
-            default_harnesses=list(self.chunk.default_harnesses),
-            intended_migration=self.intended_migration(),
-            urgency=self.urgency(),
-            route=self._route(route, runner_names),
-            escalation=self._escalation(),
-            pause=self._pause(),
-            blocked=self.blocked,
-            neighborhood=self.neighborhood
-            if self.neighborhood is not None
-            else ChunkNeighborhoodView(prerequisites=[], dependents=[]),
-            decision=to_decision_view(decision, runner_names, project) if decision is not None else None,
-            history=history.transitions(),
-            migrations=history.migrations(),
-            restarts=history.restarts(),
-            resolutions=self._resolutions(),
-            requeues=history.requeues(),
-            artifacts=self._artifacts(artifacts),
-            questions=[
-                question_view(
-                    question, runner_names, project, superseded_by_restart=self.facts.restarted_past(question.epoch)
-                )
-                for question in questions
-            ],
-            **self._delivery_fields(self._delivery()),
-            repository_targets=self.assembler.repository_targets(self.chunk),
-            cost=self.usage_total(),
-            usage=self._usage_history(),
-            pending=self._pending(),
-            bounces=self._bounces(),
-            flow_places=self._flow_places(),
-            # The whole flow history, not its newest fact: the board derives wait poll counts and first/last time
-            # ranges, landing attempts, the elapsed span and each repository's outcome from the complete sequence.
-            # The read grows with this chunk's history, repeated waits included — even one submission can wait many
-            # times — so it sits outside the page-bounded rule; no detail-load slowdown has been shown.
-            flow_record=[fact_view(fact) for fact in self.assembler.flow_record(self.chunk.chunk_id)],
-            **project,
-        )
-
-    @staticmethod
-    def _route(route: Route | None, runner_names: Mapping[str, str]) -> RouteView | None:
-        if route is None:
-            return None
-        return RouteView(
-            runner_id=route.runner_id,
-            runner_name=runner_names.get(route.runner_id),
-            workspace_id=route.workspace_id,
-            environment_ids=route.environment_ids,
-        )
-
-    def _resolutions(self) -> list[ResolutionView]:
-        """The chunk's gate resolutions oldest-first — one per-chunk read, the single-chunk detail's own."""
-        return [
-            ResolutionView(
-                decision_id=d.decision_id,
-                node_id=d.node_id,
-                node_name=d.node_name,
-                epoch=d.epoch,
-                choice=d.choice,
-                resolved_by=d.resolved_by,
-                resolved_at=iso_utc(d.resolved_at),
-                overrode_red_checks=d.overrode_red_checks,
-                note=d.note,
-            )
-            for d in self.assembler.resolutions(self.chunk.chunk_id)
-        ]
-
-    def _escalation(self) -> ChunkEscalationView | None:
-        escalation = self.facts.open_escalation()
-        if escalation is None:
-            return None
-        return ChunkEscalationView(
-            epoch=escalation.epoch,
-            takeover_command=escalation.takeover_command,
-            wrapped_takeover_command=escalation.wrapped_takeover_command,
-            cause=escalation.cause,
-            detail=escalation.detail,
-        )
-
-    def _pause(self) -> PauseView | None:
-        return pause_view(self.facts.open_pause())
-
-    def _pending(self) -> PendingView | None:
-        """Reifies a full :class:`Graph` because the poll policy it needs lives only on a
-        :class:`Node`, not the :class:`GraphSummary`/name projection :attr:`names`
-        otherwise resolves through."""
-        pending = self.facts.hub_node_pending()
-        if pending is None or self.facts.open_escalation() is not None:
-            return None
-        graph = self.assembler.graph(self.chunk.graph_id)
-        node = graph.node_by_id(pending.node_id) if graph is not None else None
-        if node is None:
-            return None
-        return PendingView(
-            node_name=node.name,
-            next_poll_at=iso_utc(PollPolicy.of(node).due_at(pending)),
-            kind=open_value(WaitKind, pending.kind),
-            since=iso_utc(
-                self.facts.hub_node_pending_since(node_id=pending.node_id, epoch=pending.epoch) or pending.polled_at
-            ),
-        )
-
     def intended_migration(self) -> IntendedMigrationView | None:
-        """The chunk's standing migration intent as a view, or ``None`` when no
-        intent is set."""
-        intent = self.chunk.intended_migration
-        if intent is None:
-            return None
-        return IntendedMigrationView(
-            mode=intent.mode,
-            graph_id=intent.graph_id,
-            graph_name=self.names.graph_name(intent.graph_id),
-            node_name=intent.node_name,
-        )
-
-    def _usage_history(self) -> list[ChunkUsageView]:
-        """The chunk's per-node-step usage facts, oldest first."""
-        return [
-            ChunkUsageView(
-                node_id=u.node_id,
-                epoch=u.epoch,
-                kind=open_value(UsageKind, u.kind),
-                model=u.model,
-                input_tokens=u.input_tokens,
-                output_tokens=u.output_tokens,
-                cache_read_tokens=u.cache_read_tokens,
-                cache_create_tokens=u.cache_create_tokens,
-                cost_usd=u.cost_usd,
-                harness_id=u.harness_id,
-                harness_version=u.harness_version,
-                estimated_cost_usd=u.estimated_cost_usd,
-                cost_partial=u.cost_partial(),
-                runner_id=u.runner_id,
-            )
-            for u in sorted(self.facts.usage, key=lambda u: u.recorded_at)
-        ]
+        """The chunk's standing migration intent (:func:`intended_migration_view`)."""
+        return intended_migration_view(self.chunk, self.names)
 
     def _bounces(self) -> list[BounceView]:
-        """The chunk's bounces, oldest first, each marked with whether its turn withdrew its submission — one read of
-        the chunk's submissions, only when it has bounced, unless the caller injected its own batched read."""
-        bounces = sorted(self.facts.bounces, key=lambda b: b.recorded_at)
-        if not bounces:
-            submissions: list[SubmissionRecord] = []
+        """The chunk's bounces (:func:`bounce_views`) — one read of the chunk's submissions, only when it has bounced,
+        unless the caller injected its own batched read."""
+        if not self.facts.bounces:
+            submissions: Sequence[SubmissionRecord] = []
         elif self.submissions is not None:
             submissions = self.submissions.get(self.chunk.chunk_id, [])
         else:
             submissions = self.assembler.submissions(self.chunk.chunk_id)
-        return [
-            BounceView(
-                cause=b.cause,
-                envelope=b.envelope,
-                recorded_at=iso_utc(b.recorded_at),
-                withdrawn=bounce_withdrew(b, submissions),
-                rework=bounce_is_rework(b, submissions),
-            )
-            for b in bounces
-        ]
-
-    def _artifacts(self, rows: list[StoredArtifact]) -> list[ArtifactView]:
-        """The chunk's inline artifact store — every entry, with an asset's content and a
-        git-commit's pinned reference surfaced; ordered by ``{node}.{name}.{epoch}``
-        so a re-run's later-epoch entry follows its predecessors (append-only history)."""
-        branch_link = self.assembler.branch_links(self.chunk, rows)
-        views: list[ArtifactView] = []
-        for row in sorted(rows, key=lambda r: (r.node_name, r.name, r.epoch)):
-            artifact = row.artifact
-            artifact_id = Id.parse(row.artifact_id)
-            attached = artifact_id.minted_at if artifact_id is not None else None
-            recorded_at = iso_utc(attached) if attached is not None else None
-            if isinstance(artifact, GitCommitArtifact):
-                views.append(
-                    ArtifactView(
-                        key=row.store_key,
-                        kind=row.kind,
-                        name=row.name,
-                        node_id=row.node_id,
-                        node_name=row.node_name,
-                        epoch=row.epoch,
-                        recorded_at=recorded_at,
-                        produced_at=iso_utc(row.produced_at) if row.produced_at is not None else None,
-                        repo=artifact.repo,
-                        branch_name=artifact.branch_name,
-                        commit_hash=artifact.commit_hash,
-                        branch_url=branch_link(row, artifact),
-                    )
-                )
-            else:
-                views.append(
-                    ArtifactView(
-                        key=row.store_key,
-                        kind=row.kind,
-                        name=row.name,
-                        node_id=row.node_id,
-                        node_name=row.node_name,
-                        epoch=row.epoch,
-                        recorded_at=recorded_at,
-                        produced_at=iso_utc(row.produced_at) if row.produced_at is not None else None,
-                        content=artifact.content,
-                    )
-                )
-        return views
+        return bounce_views(self.facts, submissions)
 
 
+@dto
 @dataclass(frozen=True)
 class ChunkHistoryView:
     """A chunk's path through its graphs, rendered from facts and a resolver alone."""
 
     facts: ChunkFacts
-    names: GraphNames
+    names: GraphNaming
 
     def transitions(self) -> list[TransitionView]:
         """The chunk's transitions oldest-first.

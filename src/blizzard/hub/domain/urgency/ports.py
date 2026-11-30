@@ -12,7 +12,7 @@ from typing import Protocol
 
 from blizzard.hub.domain.config.changes import ChangeContext, ConfigChange
 from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.domain.urgency.mark import Icon
 from blizzard.hub.domain.urgency.model import MarkWrite, Urgency, UrgencyId
 from blizzard.hub.domain.urgency.order import PositionFact, UrgencyOrder
@@ -45,7 +45,7 @@ class IReadUrgencyRepository(Protocol):
 
     def get_by_slug(self, slug: str, *, transaction: Transaction | None = None) -> Urgency | None: ...
 
-    def list_all(self, *, transaction: Transaction | None = None) -> list[Urgency]:
+    def list_all(self, *, transaction: ReadTransaction | None = None) -> list[Urgency]:
         """Every urgency of the tenant, retired ones included, by slug."""
         ...
 

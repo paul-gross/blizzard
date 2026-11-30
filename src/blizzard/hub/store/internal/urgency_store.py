@@ -21,7 +21,7 @@ from blizzard.foundation.project_colors import HexColor, ProjectColor
 from blizzard.foundation.store.batching import id_batches
 from blizzard.hub.domain.config.changes import ConfigChange
 from blizzard.hub.domain.config.errors import ConfigRevisionConflict
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.domain.urgency.declarations import NamedRevision
 from blizzard.hub.domain.urgency.mark import Icon, IconMark, IconMediaType
 from blizzard.hub.domain.urgency.model import MarkWrite, Urgency, UrgencyId, UrgencySlugTaken
@@ -220,7 +220,7 @@ class UrgencyStore:
     def get_by_slug(self, slug: str, *, transaction: Transaction | None = None) -> Urgency | None:
         return self._one(urgencies.c.slug == slug, "get_urgency_by_slug", transaction)
 
-    def list_all(self, *, transaction: Transaction | None = None) -> list[Urgency]:
+    def list_all(self, *, transaction: ReadTransaction | None = None) -> list[Urgency]:
         with connection_in(self._store, transaction, "list_urgencies") as conn:
             rows = conn.execute(self._store.select(urgencies, *_VIEW_COLUMNS).order_by(urgencies.c.slug)).all()
             return _reconstituted(conn, rows)
