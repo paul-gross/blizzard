@@ -34,8 +34,8 @@
  *   - a bare-`return` guard (an `if` with no `else` whose consequent is only `return;`) passes in
  *     the `effect`, `template`, and `query-option` roots;
  *   - every `if` and `switch` passes in the reach of an `effect` root, and of a `template` member
- *     the template names only from event bindings. A member a value position also names is judged
- *     under the full test, and each other root that reaches a member judges it under its own.
+ *     the template names only from event bindings. A member a value position also names keeps only
+ *     the guard allowance, and every root that reaches a member judges it under its own.
  *
  * `host` metadata, `@HostListener` methods, and subscription callbacks are not roots.
  *
@@ -816,7 +816,7 @@ const SEEDED_EXPECTED = [
  * transitively from each root and terminates, a project-local wrapper makes a container, each root
  * flags (an inline, a `templateUrl`, and a two-way binding, an aliased `effect`, every phase of an
  * object-form `afterRenderEffect`), and a member named from a value position and an event binding
- * both takes the full test. Composition, a bare-`return` guard, an `if`/`switch` in an effect or an
+ * both loses the statement allowance. Composition, a bare-`return` guard, an `if`/`switch` in an effect or an
  * event-only member, a member no template names, presentational components, non-component
  * classes, a local or foreign `computed`, specs, stories, and the generated clients all pass
  * (`bzh:case-pins-its-own-name`). */
