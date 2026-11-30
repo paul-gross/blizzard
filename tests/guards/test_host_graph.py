@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Iterator
-from datetime import tzinfo
+from datetime import UTC, datetime, tzinfo
 from pathlib import Path
 from typing import Any, cast, get_origin
 
@@ -18,8 +18,8 @@ from fastapi import FastAPI
 from sqlalchemy import Engine
 
 from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.foundation.clock import IClock, IMonotonicClock
-from blizzard.foundation.flags import FlagRegistry
+from blizzard.foundation.clock import ENV_CLOCK, ENV_CLOCK_FENCE, ControlledClock, IClock, IMonotonicClock
+from blizzard.foundation.flags import FlagRegistry, resolve_flags
 from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.foundation.registry.interface import Lifetime, Registry, ServiceAbsent, port
@@ -36,12 +36,13 @@ from blizzard.runner.api.app_roles import (
     HubProxyClient,
     HubRetryClock,
     ServedRunnerConfig,
+    ServedRunnerView,
     SessionSecret,
 )
 from blizzard.runner.api.federation import FederationSettings
 from blizzard.runner.api.hub_proxy import HubProxies
 from blizzard.runner.api.wiring import HostRunnerRegistry
-from blizzard.runner.app import create_app_for_export
+from blizzard.runner.app import create_app, create_app_for_export
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.jti_cache import IJtiCache
 from blizzard.runner.auth.jwks_cache import IJwksCache
@@ -54,6 +55,7 @@ from blizzard.runner.composition import (
     SpawnerExecutor,
 )
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
+from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.environments.workspaces import HostWorkspaces, WorkspaceRegistry
 from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.harness.harness_set import HarnessSets
@@ -70,7 +72,7 @@ from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.host_registration import HostRegistrationHolder
-from blizzard.runner.hub.identity import IIdentityOnContact
+from blizzard.runner.hub.identity import ICurrentIdentityVerdict, IIdentityOnContact
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.asks import AskService
@@ -226,6 +228,18 @@ _RUNNER_APP_EDGES: dict[object, Kind] = {
     ICurrentHubToken: Kind.FACTORY,
     ICurrentHubToken | None: Kind.OPTIONAL,
     HubProxies: Kind.FACTORY,
+    ICurrentIdentityVerdict | None: Kind.FACTORY,
+    RunnerStatusService | None: Kind.FACTORY,
+    IReadEnvironmentRepository | None: Kind.FACTORY,
+    ServedRunnerView: Kind.FACTORY,
+}
+
+
+#: The host-lifetime services the served app's host root registers beside its app services, by the kind of their
+#: registration — over the host root alone, since a store-less host-free graph refuses the controlled clock.
+_HOST_APP_EDGES: dict[object, Kind] = {
+    ControlledClock: Kind.FACTORY,
+    ReadinessService | None: Kind.FACTORY,
 }
 
 
@@ -392,11 +406,14 @@ def test_production_host_graph_inventory_and_validation(
         key: [(entry.kind, entry.lifetime) for entry in registry.entries if entry.key == key]
         for key in _RUNNER_APP_EDGES
     } == {key: [(kind, Lifetime.RUNNER)] for key, kind in _RUNNER_APP_EDGES.items()}
+    assert {
+        key: [(entry.kind, entry.lifetime) for entry in registry.entries if entry.key == key] for key in _HOST_APP_EDGES
+    } == {key: [(kind, Lifetime.PROCESS)] for key, kind in _HOST_APP_EDGES.items()}
 
 
 def test_the_borrowed_hosts_graph_holds_no_runner_app_edge() -> None:
     registry = _host()
-    assert [entry.key for entry in registry.entries if entry.key in _RUNNER_APP_EDGES] == []
+    assert [entry.key for entry in registry.entries if entry.key in {**_RUNNER_APP_EDGES, **_HOST_APP_EDGES}] == []
 
 
 def test_the_host_graph_gate_fails_a_planted_unresolvable_dependency() -> None:
@@ -513,6 +530,53 @@ def test_the_runner_app_gate_fails_a_planted_runner_route_its_child_cannot_resol
         "GET /api/host/planted: _Unregistered in the process: NoFactoryError",
         "GET /api/host/usage: IReadUsageRepository in the process: NoFactoryError",
     ]
+
+
+def _fenced_clock_routes() -> list[RouteDependency]:
+    """The clock routes' container dependencies, from an app over a controlled clock: the export app mounts none."""
+    app = create_app(RunnerConfig(root=Path("."), db_url="sqlite://"), clock=ControlledClock(_FENCED_AT), flags=_FLAGS)
+    try:
+        return [each for each in route_dependencies(app) if each.route.split(" ")[1] == "/api/host/clock"]
+    finally:
+        app.state.host_free.close()
+
+
+_FENCED_AT = datetime(2026, 7, 1, 12, 0, tzinfo=UTC)
+_FLAGS = resolve_flags(packaged_flag_registry(), "runner", {}).flags
+
+
+def test_a_fenced_apps_clock_routes_resolve_on_a_host_root_over_a_controlled_clock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    routes = _fenced_clock_routes()
+    assert {each.route for each in routes} == {"GET /api/host/clock", "POST /api/host/clock"}
+    monkeypatch.setenv(ENV_CLOCK, "controlled")
+    monkeypatch.setenv(ENV_CLOCK_FENCE, "1")
+    config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}")
+    make_store(config.db_url)
+    opened = open_host(host_config_of(config), (BuiltRunner(_WALKED, dataclasses.replace(config, runner_id=_WALKED)),))
+    try:
+        (child,) = opened.children
+        assert unresolved_runner_app_dependencies(routes, opened.root.owner, child) == []
+    finally:
+        opened.close()
+
+
+def test_a_fenced_apps_clock_routes_resolve_on_its_host_free_graph_and_refuse_as_absent_on_another(
+    _host_free: _Served,
+) -> None:
+    routes = _fenced_clock_routes()
+    app = create_app(RunnerConfig(root=Path("."), db_url="sqlite://"), clock=ControlledClock(_FENCED_AT), flags=_FLAGS)
+    host_free: OwnedChild = app.state.host_free
+    try:
+        for each in routes:
+            assert isinstance(host_free.resolver.get(each.dependency), ControlledClock)
+    finally:
+        host_free.close()
+    assert unanswered_host_free_dependencies(routes, _host_free.process, _host_free.runner) == []
+    with pytest.raises(ServiceAbsent) as refused:
+        _host_free.process.resolver.get(ControlledClock)
+    assert refused.value.label == "controlled clock"
 
 
 def test_every_async_routes_container_dependency_is_built_eagerly(_host_routes: list[RouteDependency]) -> None:

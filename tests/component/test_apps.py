@@ -31,6 +31,14 @@ def test_health_endpoint(daemon: Daemon) -> None:
     assert body["service"] == f"blizzard-{daemon.name}"
 
 
+def test_health_endpoint_on_a_store_wired_host(daemon: Daemon, tmp_path: Path) -> None:
+    app = daemon.build_hosted_app(daemon.init(tmp_path))
+    with TestClient(app) as client:
+        response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.json()["service"] == f"blizzard-{daemon.name}"
+
+
 def test_health_reports_the_installed_version_not_a_literal(daemon: Daemon) -> None:
     """``/api/health`` reports ``importlib.metadata.version("blizzard")``, and the
     OpenAPI document's version must agree with it."""

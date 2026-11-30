@@ -120,7 +120,6 @@ from blizzard.runner.api.work_items import router as work_items_router
 from blizzard.runner.api.workspace_prompt import router as workspace_prompt_router
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.jti_cache import IJtiCache
-from blizzard.runner.auth.jwks_cache import IJwksCache
 from blizzard.runner.composition import (
     HostProcess,
     HostRunnerReconcile,
@@ -174,7 +173,6 @@ from blizzard.runner.process.child_env import IToolProfile
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
-from blizzard.runner.public_origins import HubOrigin
 from blizzard.runner.route_paths import RUNNER_ROUTE_PREFIX, RUNNERS_SEGMENT, is_api_path
 from blizzard.runner.selftest.service import SelfTestService
 from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
@@ -532,8 +530,6 @@ def create_app(
     app.add_exception_handler(SuperuserRequired, superuser_required_response)
     app.state.config = config
     app.state.host_stepper = host_stepper
-    # The runner half of the invariant checker; absent, `GET /api/host/invariants` answers 503.
-    app.state.host_invariants = host_invariants
     app.state.flags = flags
     app.state.workspaces = served_workspaces
     app.state.subscriptions = (
@@ -541,7 +537,6 @@ def create_app(
         if callable(subscriptions)
         else functools.partial(tuple, subscriptions if subscriptions is not None else config.subscriptions)
     )
-    app.state.readiness = readiness
     # The host's workspace registry; `None` on the store-free app.
     app.state.workspace_registry = workspace_registry
     # The host-scoped stores, narrowed for controllers the way each runner's are.
@@ -567,6 +562,10 @@ def create_app(
         open_host_free(
             config,
             served_runners,
+            clock=clock,
+            readiness=readiness,
+            # The runner half of the invariant checker; absent, `GET /api/host/invariants` answers 503.
+            host_invariants=host_invariants,
             # This default must **not** reach the network — pinned by
             # tests/unit/runner/test_pin_misc.py::test_the_default_hub_client_never_reaches_the_configured_hub_url
             hub_client=AppHubClient(
@@ -598,14 +597,12 @@ def create_app(
     assert resolver is not None
     app.state.host_resolver = resolver
     app.state.runners = resolver.get(HostRunnerRegistry)
-    app.state.hub_origin = resolver.get(HubOrigin)
+    # The sign-in set the human lane's gates read at each request (`sign_in_set`).
     federation = resolver.get(FederationSettings | None)
     if federation is not None:
         app.state.federation = federation
     app.state.hub_auth_mode = resolver.get(IHubAuthMode)
-    app.state.jwks_cache = resolver.get(IJwksCache)
     app.state.hub_retry_clock = resolver.get(HubRetryClock).clock
-    app.state.jti_cache = resolver.get(IJtiCache | None)
     app.state.trusted_proxies = resolver.get(TrustedProxies)
     app.state.session_secret = resolver.get(SessionSecret).value
 
@@ -676,6 +673,7 @@ def create_app(
 
 def _open_host_free_runner(host_free: OwnedChild, registry: HostRunnerRegistry, served: ServedRunner) -> OwnedChild:
     """``served``'s child beneath the host-free graph, lent what its seams hold, and served in its place."""
+    stores: RunnerReadStores | None = getattr(served.seams, "runner_read_stores", None)
     child = open_child(
         host_free,
         lifetime=Lifetime.RUNNER,
@@ -685,7 +683,7 @@ def _open_host_free_runner(host_free: OwnedChild, registry: HostRunnerRegistry, 
                 supply(
                     port(BorrowedRunner),
                     BorrowedRunner(
-                        stores=getattr(served.seams, "runner_read_stores", None),
+                        stores=stores,
                         binding=getattr(served.seams, "binding", None),
                         settings_reader=getattr(served.seams, "settings_reader", None),
                         settings_authoring=getattr(served.seams, "settings_authoring", None),
@@ -695,6 +693,9 @@ def _open_host_free_runner(host_free: OwnedChild, registry: HostRunnerRegistry, 
                         identity_check=getattr(served.seams, "identity_check", None),
                         token_identity=getattr(served.seams, "token_identity", None),
                         hub_token=getattr(served.seams, "hub_token", None),
+                        identity_verdict=getattr(served.seams, "identity_verdict", None),
+                        status=getattr(served.seams, "runner_status", None),
+                        environments=stores.environments if stores is not None else None,
                     ),
                 ),
             )

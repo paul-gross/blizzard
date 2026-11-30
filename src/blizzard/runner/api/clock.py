@@ -4,26 +4,27 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from fastapi import APIRouter, Request, status
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, status
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
 
-from blizzard.foundation.clock import ClockBackwards, ClockMove
+from blizzard.foundation.clock import ClockBackwards, ClockMove, ControlledClock
 from blizzard.foundation.instants import iso_utc
-from blizzard.runner.api.wiring import RunnerWiring
 from blizzard.wire.clock import ClockMoveRequest, ClockMoveResponse, ClockReading
 
 host_clock_router = APIRouter(prefix="/api/host/clock", tags=["host"], include_in_schema=False)
 
 
 @host_clock_router.get("", response_model=ClockReading)
-def read_clock(request: Request) -> ClockReading:
-    return ClockReading(now=iso_utc(RunnerWiring.of(request).controlled_clock().now()))
+@inject_sync
+def read_clock(clock: FromDishka[ControlledClock]) -> ClockReading:
+    return ClockReading(now=iso_utc(clock.now()))
 
 
 @host_clock_router.post("", response_model=ClockMoveResponse)
-def move_clock(body: ClockMoveRequest, request: Request) -> ClockMoveResponse | JSONResponse:
-    clock = RunnerWiring.of(request).controlled_clock()
+@inject_sync
+def move_clock(body: ClockMoveRequest, clock: FromDishka[ControlledClock]) -> ClockMoveResponse | JSONResponse:
     try:
         if body.to is not None:
             move: ClockMove = clock.set(body.to)

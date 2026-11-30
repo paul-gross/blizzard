@@ -7,10 +7,10 @@ status the gate produces; an unclassified route or a stale lane entry fails the 
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 
 import httpx2
 import pytest
@@ -21,8 +21,10 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from blizzard.auth_core import Role
 from blizzard.foundation.clock import FixedClock
-from blizzard.runner.api.federation import HumanLane
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.foundation.forwarded import TrustedProxies
+from blizzard.runner.api.federation import FederationSettings, HumanLane
+from blizzard.runner.api.wiring import RunnerWiring, SignInSet
+from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
 from blizzard.runner.config import RunnerConfig
 from tests.support.config_inputs import create_runner_app
@@ -258,14 +260,15 @@ _COOKIES = CookieNames("runner-guard")
 
 def _lane(cookie: str | None) -> HumanLane:
     """A TCP request against a gated hub, presenting ``cookie`` under the runner's session name."""
-    state = State()
-    state.hub_auth_mode = SimpleNamespace(enabled=lambda: True)
-    state.federation = SimpleNamespace(cookie_names=lambda: _COOKIES)
-    state.session_secret = _SECRET
-    state.clock = FixedClock(_GATE_NOW)
+    sign_in = SignInSet(
+        auth_mode=cast("IHubAuthMode", SimpleNamespace(enabled=lambda: True)),
+        federation=cast("FederationSettings", SimpleNamespace(cookie_names=lambda: _COOKIES)),
+        session_secret=_SECRET,
+        clock=FixedClock(_GATE_NOW),
+        trusted_proxies=TrustedProxies(),
+    )
     headers = [] if cookie is None else [(b"cookie", f"{_COOKIES.session}={cookie}".encode())]
-    scope = {"type": "http", "app": SimpleNamespace(state=state), "headers": headers, "client": ("10.0.0.1", 1)}
-    return HumanLane(Request(scope))
+    return HumanLane(Request({"type": "http", "headers": headers, "client": ("10.0.0.1", 1)}), sign_in)
 
 
 def _minted(*, expires_at: datetime, secret: bytes = _SECRET) -> str:
@@ -289,27 +292,15 @@ def test_an_absent_expired_or_foreign_session_cookie_is_refused_401(cookie: str 
     assert refused.value.status_code == 401
 
 
-@pytest.mark.parametrize(
-    ("accessor", "seam", "named"),
-    [
-        (RunnerWiring.jwks_cache, "jwks_cache", "JWKS cache"),
-        (RunnerWiring.jti_cache, "jti_cache", "JTI cache"),
-        (RunnerWiring.hub_auth_mode, "hub_auth_mode", "hub auth-mode cache"),
-        (RunnerWiring.trusted_proxies, "trusted_proxies", "trusted proxies"),
-        (RunnerWiring.flags, "flags", "flags"),
-    ],
-)
-def test_each_auth_seam_resolves_when_wired_and_refuses_503_naming_itself_when_not(
-    accessor: Callable[[RunnerWiring], object], seam: str, named: str
-) -> None:
+def test_the_flags_seam_resolves_when_wired_and_refuses_503_naming_itself_when_not() -> None:
     wired = State()
-    setattr(wired, seam, sentinel := object())
-    assert accessor(RunnerWiring(wired)) is sentinel
+    wired.flags = sentinel = object()
+    assert RunnerWiring(wired).flags() is sentinel
     with pytest.raises(HTTPException) as refused:
-        accessor(RunnerWiring(State()))
+        RunnerWiring(State()).flags()
     assert (refused.value.status_code, refused.value.detail) == (
         503,
-        f"{named} not wired — start via `blizzard runner host`",
+        "flags not wired — start via `blizzard runner host`",
     )
 
 
@@ -322,13 +313,6 @@ def test_an_app_with_no_flags_wired_answers_its_flags_route_503() -> None:
         503,
         "flags not wired — start via `blizzard runner host`",
     )
-
-
-def test_an_unwired_readiness_service_degrades_to_none_rather_than_refusing() -> None:
-    assert RunnerWiring(State()).maybe_readiness() is None
-    wired = State()
-    wired.readiness = sentinel = object()
-    assert RunnerWiring(wired).maybe_readiness() is sentinel
 
 
 # --- The fenced clock routes ---------------------------------------------------------------

@@ -1,6 +1,6 @@
 """The runner app's roles over shared types: each a key of its own, so none registers under ``httpx2.Client``,
 ``bytes`` or ``IMonotonicClock``; and what an app built without a host root lends its graph — its live runner registry,
-and each served runner's lent collaborators."""
+and what each served runner's seams hold; and the view a host read takes of each served runner."""
 
 from __future__ import annotations
 
@@ -11,11 +11,14 @@ import httpx2
 
 from blizzard.foundation.clock import IMonotonicClock
 from blizzard.foundation.roles import dto
-from blizzard.runner.api.wiring import HostRunnerRegistry
+from blizzard.runner.api.wiring import HostRunnerRegistry, ServedRunner
 from blizzard.runner.config import RunnerConfig
+from blizzard.runner.environments.repository import IReadEnvironmentRepository
+from blizzard.runner.host_config import HaltedRunner
 from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken
-from blizzard.runner.hub.identity import IIdentityOnContact
+from blizzard.runner.hub.identity import ICurrentIdentityVerdict, IIdentityOnContact
+from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.stores import IRunnerBinding, RunnerReadStores
 
 if TYPE_CHECKING:
@@ -56,8 +59,9 @@ class BorrowedRunners:
 @dataclass(frozen=True)
 class BorrowedRunner:
     """What an app built without a host root lends one served runner's child from that runner's seams: its stores,
-    binding, settings services, stepper, own config, hub proxy client, and the identity check, token-identity reader
-    and hub token its hub forwards run under; each ``None`` when its seams hold none."""
+    binding, settings services, stepper, own config, hub proxy client, the identity check, token-identity reader and
+    hub token its hub forwards run under, its identity verdict, its status service and its environments' reads; each
+    ``None`` when its seams hold none."""
 
     stores: RunnerReadStores | None
     binding: IRunnerBinding | None
@@ -69,6 +73,9 @@ class BorrowedRunner:
     identity_check: IIdentityOnContact | None
     token_identity: ITokenIdentityReader | None
     hub_token: ICurrentHubToken | None
+    identity_verdict: ICurrentIdentityVerdict | None
+    status: RunnerStatusService | None
+    environments: IReadEnvironmentRepository | None
 
 
 @dto
@@ -78,6 +85,27 @@ class ServedRunnerConfig:
     ``RunnerConfig``, which a runner child never resolves for its per-runner data."""
 
     config: RunnerConfig
+
+
+@dataclass(frozen=True)
+class ServedRunnerView:
+    """What a host read takes of one served runner: its own config, and its identity verdict, status service and
+    environments' reads, each ``None`` on a runner built without it."""
+
+    config: RunnerConfig
+    verdict: ICurrentIdentityVerdict | None
+    status: RunnerStatusService | None
+    environments: IReadEnvironmentRepository | None
+
+
+@dto
+@dataclass(frozen=True)
+class ServedRunnerViews:
+    """The host's runners from one read of its registry: each served runner beside its view, and those it holds
+    halted."""
+
+    served: tuple[tuple[ServedRunner, ServedRunnerView], ...]
+    halted: tuple[HaltedRunner, ...]
 
 
 @dataclass(frozen=True)

@@ -6165,7 +6165,17 @@ def runner_invariants(engine):
 
 
 #: The runner API modules that take their services from the container, under ``runner/api/``.
-_DECLARED_SERVICE_MODULES = ("fleet_summary.py", "chunk_detail.py", "work_items.py", "hub_proxy.py")
+_DECLARED_SERVICE_MODULES = (
+    "fleet_summary.py",
+    "chunk_detail.py",
+    "work_items.py",
+    "hub_proxy.py",
+    "federation.py",
+    "health.py",
+    "readiness.py",
+    "clock.py",
+    "invariants.py",
+)
 #: The one function, as ``module::qualified name``, that may still read ``RunnerWiring`` among them: the bridge its
 #: unmigrated callers build their hub channel through.
 _RUNNER_WIRING_EXEMPT = frozenset({"hub_proxy.py::HubProxy.of"})

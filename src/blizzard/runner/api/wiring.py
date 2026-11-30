@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import threading
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Annotated, Any, NoReturn, Protocol
 
 import httpx2
@@ -18,17 +18,14 @@ from fastapi import Path, Request, status
 from fastapi.exceptions import HTTPException
 from starlette.datastructures import State
 
-from blizzard.foundation.clock import ControlledClock, IClock, IMonotonicClock
+from blizzard.foundation.clock import IClock, IMonotonicClock
 from blizzard.foundation.events.broker import EventBroker
 from blizzard.foundation.flags import Flags
 from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.registry.scopes import OwnedChild, Resolver
 from blizzard.foundation.roles import collaborator, dto
-from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
-from blizzard.runner.auth.jti_cache import IJtiCache
-from blizzard.runner.auth.jwks_cache import IJwksCache
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.workspaces import IWorkspaces
 from blizzard.runner.events.publisher import IRunnerEventPublisher
@@ -55,9 +52,7 @@ from blizzard.runner.lifecycle.takeover import TakeoverService
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.operator.attachments import AttachmentService
 from blizzard.runner.operator.requeue import RequeueService
-from blizzard.runner.public_origins import HubOrigin
 from blizzard.runner.selftest.service import SelfTestService
-from blizzard.runner.status.invariants import HostInvariantCheck
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.stores import HostReadStores, IRunnerBinding, RunnerReadStores
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
@@ -68,7 +63,9 @@ from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from blizzard.runner.transcripts.service import TranscriptService
 
 if TYPE_CHECKING:
-    # `src/blizzard/runner/api/federation.py` resolves its own collaborators through this module.
+    # `src/blizzard/runner/api/federation.py` and `src/blizzard/runner/api/app_roles.py` import this module; it names
+    # their types only.
+    from blizzard.runner.api.app_roles import ServedRunnerViews
     from blizzard.runner.api.federation import FederationSettings
     from blizzard.runner.loop_wiring import RunnerStepper
 
@@ -125,6 +122,11 @@ class ServedRunners(Protocol):
     def each[T](self, service: type[T]) -> Iterator[tuple[str, T]]:
         """Each served runner's id and its ``service``, from one read of the served set; a runner whose child is
         closing is left out."""
+        ...
+
+    def views(self) -> ServedRunnerViews:
+        """Each served runner beside its view, and the halted runners, from one read of the served set; a runner whose
+        child is closing is left out."""
         ...
 
 
@@ -197,6 +199,37 @@ def bind_runner(request: Request, runner_id: Annotated[str, Path(description="Th
 
 
 @dataclass(frozen=True)
+class SignInSet:
+    """What the human lane's gates and the sign-in bounce read, as the app was built with it: the hub's auth mode,
+    the federation settings — ``None`` on an app offering no sign-in — the session secret, the clock a session is
+    judged by, and the proxies whose forwarded headers are trusted."""
+
+    auth_mode: IHubAuthMode
+    federation: FederationSettings | None
+    session_secret: bytes = field(repr=False)
+    clock: IClock
+    trusted_proxies: TrustedProxies
+
+    def federation_settings(self) -> FederationSettings:
+        """The federation settings; refused on an app offering no sign-in."""
+        if self.federation is None:
+            raise not_wired("federation settings")
+        return self.federation
+
+
+def sign_in_set(request: Request) -> SignInSet:
+    """The sign-in set the app was built with, read at each request."""
+    state = request.app.state
+    return SignInSet(
+        state.hub_auth_mode,
+        getattr(state, "federation", None),
+        state.session_secret,
+        state.clock,
+        state.trusted_proxies,
+    )
+
+
+@dataclass(frozen=True)
 class RunnerWiring:
     """One route's view of the wired runner — each accessor resolves its seam or refuses,
     bar the ``maybe_`` pair, for the two reads that degrade instead."""
@@ -251,39 +284,6 @@ class RunnerWiring:
         config = self.maybe_config()
         return config if config is not None else self._refuse(RUNNER_STORE)
 
-    def clock(self) -> IClock:
-        clock: IClock | None = self._seam("clock")
-        return clock if clock is not None else self._refuse(RUNNER_STORE)
-
-    def controlled_clock(self) -> ControlledClock:
-        """The wired clock, narrowed to the controllable one; refused when the host runs on any other."""
-        clock = self.clock()
-        return clock if isinstance(clock, ControlledClock) else self._refuse("controlled clock")
-
-    def federation(self) -> FederationSettings:
-        settings: FederationSettings | None = self._seam("federation")
-        return settings if settings is not None else self._refuse("federation settings")
-
-    def hub_auth_mode(self) -> IHubAuthMode:
-        cache: IHubAuthMode | None = self._seam("hub_auth_mode")
-        return cache if cache is not None else self._refuse("hub auth-mode cache")
-
-    def jwks_cache(self) -> IJwksCache:
-        cache: IJwksCache | None = self._seam("jwks_cache")
-        return cache if cache is not None else self._refuse("JWKS cache")
-
-    def jti_cache(self) -> IJtiCache:
-        cache: IJtiCache | None = self._seam("jti_cache")
-        return cache if cache is not None else self._refuse("JTI cache")
-
-    def session_secret(self) -> bytes:
-        secret: bytes | None = self._seam("session_secret")
-        return secret if secret is not None else self._refuse("session secret")
-
-    def trusted_proxies(self) -> TrustedProxies:
-        proxies: TrustedProxies | None = self._seam("trusted_proxies")
-        return proxies if proxies is not None else self._refuse("trusted proxies")
-
     def hub_proxy_client(self) -> httpx2.Client:
         client: httpx2.Client | None = self._seam("hub_proxy_client")
         return client if client is not None else self._refuse("hub proxy client")
@@ -333,11 +333,6 @@ class RunnerWiring:
     def host_stepper(self) -> HostPassStepper:
         stepper: HostPassStepper | None = self._seam("host_stepper")
         return stepper if stepper is not None else self._refuse("host stepper")
-
-    def host_invariants(self) -> HostInvariantCheck:
-        """The runner half of the invariant checker over every runner on the host."""
-        check: HostInvariantCheck | None = self._seam("host_invariants")
-        return check if check is not None else self._refuse("host invariant check")
 
     def status(self) -> RunnerStatusService:
         service: RunnerStatusService | None = self._seam("runner_status")
@@ -449,10 +444,6 @@ class RunnerWiring:
         """The event ``_lifespan`` sets on shutdown; ``None`` where the app was built without one."""
         return self._seam("shutdown")
 
-    def maybe_readiness(self) -> ReadinessService | None:
-        """The readiness service; ``None`` on the store-free app, which reports not ready — never refused."""
-        return self._seam("readiness")
-
     def maybe_identity_verdict(self) -> ICurrentIdentityVerdict | None:
         """The runner's identity verdict; ``None`` on a runner built without one."""
         return self._seam("identity_verdict")
@@ -466,11 +457,6 @@ class RunnerWiring:
         """The identity the host's first answered report recorded."""
         identity: ICurrentHostIdentity | None = self._seam("host_identity")
         return identity if identity is not None else HostIdentityHolder()
-
-    def hub_origin(self) -> HubOrigin:
-        """The origin the host admits cross-origin on its liveness probe; admits nothing when unwired."""
-        origin: HubOrigin | None = self._seam("hub_origin")
-        return origin if origin is not None else HubOrigin()
 
     def maybe_identity_check(self) -> IIdentityOnContact | None:
         return self._seam("identity_check")

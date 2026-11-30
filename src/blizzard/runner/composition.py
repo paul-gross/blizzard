@@ -25,6 +25,7 @@ from sqlalchemy import Engine
 
 from blizzard import __version__
 from blizzard.foundation.clock import (
+    ControlledClock,
     IClock,
     IMonotonicClock,
     SystemClock,
@@ -61,6 +62,8 @@ from blizzard.runner.api.app_roles import (
     HubProxyClient,
     HubRetryClock,
     ServedRunnerConfig,
+    ServedRunnerView,
+    ServedRunnerViews,
     SessionSecret,
 )
 from blizzard.runner.api.federation import (
@@ -70,7 +73,7 @@ from blizzard.runner.api.federation import (
     RunnerSignInClient,
 )
 from blizzard.runner.api.hub_proxy import HubProxies
-from blizzard.runner.api.wiring import RUNNER_STORE, HostRunnerRegistry, RunnerRegistry, ServedRunners
+from blizzard.runner.api.wiring import RUNNER_STORE, HostRunnerRegistry, RunnerRegistry, ServedRunner, ServedRunners
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.internal.http_hub_auth_mode import HttpHubAuthMode
 from blizzard.runner.auth.internal.http_jwks_cache import JwksCache
@@ -84,6 +87,7 @@ from blizzard.runner.config import (
 )
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.config_table import ConfigError
+from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.environments.workspaces import (
     HostWorkspaces,
     IWorkspaceSpawnRoots,
@@ -179,6 +183,7 @@ from blizzard.runner.hub.host_registration import (
 from blizzard.runner.hub.hub_version import HubVersionHolder
 from blizzard.runner.hub.identity import (
     HubRunnerBinding,
+    ICurrentIdentityVerdict,
     ICurrentRunnerIdentity,
     IdentityVerdictHolder,
     IIdentityOnContact,
@@ -231,6 +236,7 @@ from blizzard.runner.settings.authoring import HostSettingsApplication, RunnerSe
 from blizzard.runner.settings.ports import IWakeDrivers, IWriteHostSettings, IWriteRunnerSettings
 from blizzard.runner.settings_reader import HostApplyJudge, RunnerEntriesJudge, RunnerSettingsReader
 from blizzard.runner.status.invariants import HostInvariantCheck
+from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
 from blizzard.runner.store.internal.host_settings_apply_store import HostSettingsApplyStore
@@ -3015,16 +3021,26 @@ class RegistryServedRunners:
         self._registry = registry
 
     def each[T](self, service: type[T]) -> Iterator[tuple[str, T]]:
-        for served in self._registry.current().served:
-            if served.child is None:
-                continue
-            try:
-                resolved = served.child.resolver.get(service)
-            except ScopeClosed as closed:
-                if closed.lifetime is not Lifetime.RUNNER:
-                    raise
-                continue
+        for served, resolved in _each_served(self._registry.current(), service):
             yield served.runner_id, resolved
+
+    def views(self) -> ServedRunnerViews:
+        current = self._registry.current()
+        return ServedRunnerViews(tuple(_each_served(current, ServedRunnerView)), current.halted)
+
+
+def _each_served[T](registry: RunnerRegistry, service: type[T]) -> Iterator[tuple[ServedRunner, T]]:
+    """Each runner ``registry`` serves beside its ``service``, leaving out a runner whose child is closing."""
+    for served in registry.served:
+        if served.child is None:
+            continue
+        try:
+            resolved = served.child.resolver.get(service)
+        except ScopeClosed as closed:
+            if closed.lifetime is not Lifetime.RUNNER:
+                raise
+            continue
+        yield served, resolved
 
 
 _served_runners_conforms: type[ServedRunners] = RegistryServedRunners
@@ -3189,6 +3205,68 @@ def borrowed_token_identity(borrowed: BorrowedRunner) -> ITokenIdentityReader | 
 
 def borrowed_hub_token(borrowed: BorrowedRunner) -> ICurrentHubToken | None:
     return borrowed.hub_token
+
+
+def borrowed_identity_verdict(borrowed: BorrowedRunner) -> ICurrentIdentityVerdict | None:
+    return borrowed.identity_verdict
+
+
+def borrowed_runner_status(borrowed: BorrowedRunner) -> RunnerStatusService | None:
+    return borrowed.status
+
+
+def borrowed_environments(borrowed: BorrowedRunner) -> IReadEnvironmentRepository | None:
+    return borrowed.environments
+
+
+def served_identity_verdict(verdict: IdentityVerdictHolder) -> ICurrentIdentityVerdict | None:
+    return verdict
+
+
+def served_runner_status(status: RunnerStatusService) -> RunnerStatusService | None:
+    return status
+
+
+def served_environments(environments: IReadEnvironmentRepository) -> IReadEnvironmentRepository | None:
+    return environments
+
+
+def served_runner_view(
+    config: ServedRunnerConfig,
+    verdict: ICurrentIdentityVerdict | None,
+    status: RunnerStatusService | None,
+    environments: IReadEnvironmentRepository | None,
+) -> ServedRunnerView:
+    return ServedRunnerView(config.config, verdict, status, environments)
+
+
+#: What answers a resolution of the controlled clock on a host running any other.
+CONTROLLED_CLOCK_ABSENT = "controlled clock"
+#: What answers a resolution of the invariant check on an app handed none.
+HOST_INVARIANTS_ABSENT = "host invariant check"
+
+
+def app_controlled_clock(clock: IClock) -> ControlledClock:
+    """The app's clock, narrowed to the controllable one; absent on a host running any other."""
+    if not isinstance(clock, ControlledClock):
+        raise ServiceAbsent(CONTROLLED_CLOCK_ABSENT)
+    return clock
+
+
+def host_maybe_readiness(readiness: ReadinessService) -> ReadinessService | None:
+    return readiness
+
+
+def borrowed_host_invariants(check: HostInvariantCheck | None) -> HostInvariantCheck:
+    """The invariant check an app built without a host root is handed; absent without one."""
+    if check is None:
+        raise ServiceAbsent(HOST_INVARIANTS_ABSENT)
+    return check
+
+
+def borrowed_host_identity(identity: ICurrentHostIdentity | None) -> ICurrentHostIdentity:
+    """The host identity an app built without a host root is handed, else one holding none."""
+    return identity if identity is not None else HostIdentityHolder()
 
 
 def hub_proxies(

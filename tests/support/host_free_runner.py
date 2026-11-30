@@ -22,7 +22,7 @@ def store_less_host_free() -> Generator[tuple[OwnedChild, OwnedChild]]:
             host_free,
             lifetime=Lifetime.RUNNER,
             owner="rn_store_less",
-            values=ScopeValues((supply(port(BorrowedRunner), BorrowedRunner(*(None,) * 10)),)),
+            values=ScopeValues((supply(port(BorrowedRunner), BorrowedRunner(*(None,) * 13)),)),
         )
         try:
             yield host_free, child

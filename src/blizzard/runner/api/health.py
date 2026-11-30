@@ -6,10 +6,12 @@ the answer cross-origin."""
 
 from __future__ import annotations
 
+from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Request, Response
 
 from blizzard import __version__
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.hub.host_identity import ICurrentHostIdentity
+from blizzard.runner.public_origins import HubOrigin
 from blizzard.wire.base import WireModel
 
 router = APIRouter(prefix="/api", tags=["meta"])
@@ -25,14 +27,19 @@ class HealthResponse(WireModel):
     host_id: str | None
 
 
-@router.get("/health")
-def health(request: Request, response: Response) -> HealthResponse:
-    wiring = RunnerWiring.of(request)
+@router.get("/health", response_model=HealthResponse)
+@inject_sync
+def health(
+    request: Request,
+    response: Response,
+    hub_origin: FromDishka[HubOrigin],
+    host_identity: FromDishka[ICurrentHostIdentity],
+) -> HealthResponse:
     origin = request.headers.get("origin")
-    if wiring.hub_origin().admits(origin):
+    if hub_origin.admits(origin):
         response.headers["Access-Control-Allow-Origin"] = str(origin)
         response.headers["Vary"] = "Origin"
-    identity = wiring.host_identity().current()
+    identity = host_identity.current()
     return HealthResponse(
         status="ok",
         service="blizzard-runner",

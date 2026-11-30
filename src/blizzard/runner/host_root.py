@@ -678,6 +678,9 @@ def open_host_free(
     config: RunnerConfig,
     runners: HostRunnerRegistry,
     *,
+    clock: IClock,
+    readiness: ReadinessService | None,
+    host_invariants: status.HostInvariantCheck | None,
     hub_client: AppHubClient,
     retry_clock: IMonotonicClock,
     jti_cache: IJtiCache | None,
@@ -686,7 +689,7 @@ def open_host_free(
     host_identity: ICurrentHostIdentity | None,
 ) -> OwnedChild:
     """The graph an app built without a host root serves from: its app services over the values it is handed, and
-    each host service declared absent."""
+    each host service it is not handed declared absent."""
     registry = RecordingRegistry()
     host_legacy.register_borrowed_app(registry)
     auth.register_borrowed_jti_cache(registry)
@@ -696,6 +699,11 @@ def open_host_free(
     values = ScopeValues(
         (
             supply(port(RunnerConfig), config),
+            supply(port(IClock), clock),
+            supply(port(cast("type[ReadinessService | None]", ReadinessService | None)), readiness),
+            supply(
+                port(cast("type[status.HostInvariantCheck | None]", status.HostInvariantCheck | None)), host_invariants
+            ),
             supply(port(BorrowedRunners), BorrowedRunners(runners)),
             supply(port(AppHubClient), hub_client),
             supply(port(HubRetryClock), HubRetryClock(retry_clock)),
