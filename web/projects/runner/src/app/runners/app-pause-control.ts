@@ -4,7 +4,7 @@ import { KitBadge, KitButton, KitErrorLine } from 'fleet/kit';
 
 import { localPauseMutationKey } from '../core/mutation-keys';
 import { injectLocalPauseMutation, injectRunnerDashboardStatusQuery, type LocalPauseVars } from '../core/status.query';
-import { pendingLocalPause } from './app-pause-control.model';
+import { pauseFailureFallback, pendingLocalPause } from './app-pause-control.model';
 
 /**
  * One runner's pause/unpause control. The toggle flips only the **local** brake
@@ -78,7 +78,7 @@ export class LocalPauseControl {
     this.error.set(null);
     this.pauseMutation.mutate(
       { runnerId: this.runnerId(), paused: next },
-      { onError: (error) => this.error.set(errorMessage(error, next ? 'Pause failed.' : 'Resume failed.')) },
+      { onError: (error) => this.error.set(errorMessage(error, pauseFailureFallback(next))) },
     );
   }
 }

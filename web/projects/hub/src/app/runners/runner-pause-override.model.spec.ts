@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { pendingRunnerIds, withPendingRunnerPauses } from './runner-pause-override.model';
+import { pauseFailureFallback, pendingRunnerIds, withPendingRunnerPauses } from './runner-pause-override.model';
 
 const row = (runnerId: string, hubPaused: boolean) => ({ runner_id: runnerId, hub_paused: hubPaused, label: runnerId });
 
@@ -43,5 +43,12 @@ describe('withPendingRunnerPauses', () => {
   it('ignores a request for a runner not in the rows', () => {
     const result = withPendingRunnerPauses(rows, [{ runnerId: 'r9', paused: true }]);
     expect(result).toEqual(rows);
+  });
+});
+
+describe('pauseFailureFallback', () => {
+  it('names a resume for a paused runner and a pause otherwise', () => {
+    expect(pauseFailureFallback(true)).toBe('Resume failed.');
+    expect(pauseFailureFallback(false)).toBe('Pause failed.');
   });
 });

@@ -28,9 +28,9 @@ import {
   DEFAULT_TRACK_WINDOW,
   type TrackWindow,
   liveCoverFor,
-  rangeFor,
   resolveTrackWindow,
   spanChoice,
+  uncoveredRange,
   windowForSpan,
   windowFromRange,
 } from './tracks-window.model';
@@ -65,7 +65,7 @@ export class TracksPanel {
   /** Whether the window on screen lies inside the live read — always, while following now. */
   private readonly covered = computed(() => windowCovered(this.resolved(), this.liveQuery.data()));
   private readonly rangeQuery = injectHubEnvTimelineRangeQuery(() =>
-    this.covered() ? null : rangeFor(this.resolved().startMs, this.resolved().endMs),
+    uncoveredRange(this.covered(), this.resolved),
   );
   private readonly data = computed(
     () => windowData(this.covered(), this.liveQuery.data(), this.rangeQuery.data()) ?? NO_TIMELINE,

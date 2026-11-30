@@ -88,6 +88,16 @@ export function rangeFor(startMs: number, endMs: number): TimelineRange {
   return { since: new Date(since).toISOString(), until: new Date(until).toISOString() };
 }
 
+/**
+ * The pinned range's read bounds, `null` while the live read covers the window. The window is read only when it is
+ * needed, so a reactive caller tracks it only while uncovered.
+ */
+export function uncoveredRange(covered: boolean, resolveWindow: () => ResolvedTrackWindow): TimelineRange | null {
+  if (covered) return null;
+  const { startMs, endMs } = resolveWindow();
+  return rangeFor(startMs, endMs);
+}
+
 /** The live cover a span needs: the smallest preset-sized cover at least that wide, up to the hub's widest read. */
 export function liveCoverFor(spanMs: number): number {
   return [6, 24, 72, 168, 336].map((h) => h * HOUR_MS).find((c) => c >= spanMs) ?? LOOKBACK_MS;

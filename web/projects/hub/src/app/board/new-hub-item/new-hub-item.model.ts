@@ -8,3 +8,8 @@ export function projectOptions(projects: readonly Project[]) {
 export function urgencyOptions(urgencies: readonly Urgency[]) {
   return buildUrgencyOptions(urgencies, { key: 'id', retired: 'exclude' });
 }
+
+/** The urgency a new item starts on: the active default, else none. */
+export function defaultUrgencyId(urgencies: readonly Urgency[] | undefined): string | null {
+  return urgencies?.find((u) => u.default && !u.retired)?.id ?? null;
+}

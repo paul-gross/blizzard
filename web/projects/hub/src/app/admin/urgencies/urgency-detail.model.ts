@@ -47,3 +47,32 @@ export function urgencyImageError(urgency: Urgency | undefined, actions: ConfigA
   return urgency?.icon && actions && state.status === 'error'
     ? 'Could not load the urgency image. A new edit is unavailable.' : null;
 }
+
+/** The record a retire confirmation opened on, as the dialog captured it. */
+export interface UrgencyRetireSnapshot { readonly key: string; readonly revision: number; readonly openChunks: number }
+
+/** The lifecycle request for a retire or enable. */
+export interface UrgencyLifecycleVars { readonly key: string; readonly revision: number; readonly retired: boolean; readonly moveTo?: string }
+
+/** The destination a retire confirmation preselects: the default urgency, else none. */
+export function defaultDestination(destinations: readonly Urgency[]): string {
+  return destinations.find((u) => u.default)?.id ?? '';
+}
+
+/** The captured record a lifecycle change answers to: the retire dialog's while it is open, else none. */
+export function retireSnapshot(open: boolean, revision: UrgencyRetireSnapshot | null): UrgencyRetireSnapshot | null {
+  return open ? revision : null;
+}
+
+/**
+ * The lifecycle request for the shown record, or `null` when it must not be sent: the retire dialog opened on
+ * another record, or open chunks must move and the chosen destination is not one on offer.
+ */
+export function urgencyLifecycleVars(
+  record: Urgency, snapshot: UrgencyRetireSnapshot | null, retired: boolean, destination: string, destinations: readonly Urgency[],
+): UrgencyLifecycleVars | null {
+  if (snapshot && snapshot.key !== record.id) return null;
+  const moving = retired && (snapshot?.openChunks ?? record.openChunks) > 0;
+  if (moving && !destinations.some((u) => u.id === destination)) return null;
+  return { key: record.id, revision: snapshot?.revision ?? record.revision, retired, ...(moving ? { moveTo: destination } : {}) };
+}

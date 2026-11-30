@@ -11,7 +11,7 @@ import { resolveSelection } from './fleet-page.model';
 import { HostDetail } from './host-detail';
 import { groupHostRows } from './host-rows.model';
 import { HostlessRunnerDetail } from './hostless-runner-detail';
-import { pendingRunnerIds, withPendingRunnerPauses } from './runner-pause-override.model';
+import { pauseFailureFallback, pendingRunnerIds, withPendingRunnerPauses } from './runner-pause-override.model';
 import { selectHostOrigin } from './host-origin.model';
 import { injectRunnerRows } from './runner-rows';
 import { type RunnerRow } from './runner-rows.model';
@@ -83,7 +83,7 @@ export class RunnersPage {
       { runnerId: row.runner_id, paused: !row.hub_paused },
       {
         onError: (error) =>
-          this.actionError.set(errorMessage(error, row.hub_paused ? 'Resume failed.' : 'Pause failed.')),
+          this.actionError.set(errorMessage(error, pauseFailureFallback(row.hub_paused))),
       },
     );
   }

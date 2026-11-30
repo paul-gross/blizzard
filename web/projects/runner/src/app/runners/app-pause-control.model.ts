@@ -6,3 +6,8 @@ export function pendingLocalPause(
 ): boolean | null {
   return pendingLocalPauses.find((vars) => vars.runnerId === runnerId)?.paused ?? null;
 }
+
+/** The fallback a failed flip reports: pausing when `paused` was the flip's target, else resuming. */
+export function pauseFailureFallback(paused: boolean): string {
+  return paused ? 'Pause failed.' : 'Resume failed.';
+}

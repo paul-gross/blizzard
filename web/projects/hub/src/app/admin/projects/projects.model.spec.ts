@@ -18,6 +18,7 @@ import {
   projectLightTone,
   projectIdForSlug,
   projectRows,
+  repositoryLinkFor,
   repositoryLinkRows,
   servedProjectIds,
   sourceLinkRows,
@@ -215,6 +216,17 @@ describe('projects model', () => {
         branch: { name: 'main', marker: 'inherited', override: null, inherits: 'main' },
       },
     ]);
+  });
+
+  it('finds the repository link a row stands for', () => {
+    const link = (repository_id: string): ProjectRepositoryLink => ({
+      project_id: 'proj_b', repository_id, slug: repository_id, name: repository_id, linked: true, revision: 1,
+      position: null, base_branch: null, effective_base_branch: 'main',
+    });
+    const links = [link('repo_a'), link('repo_b')];
+    expect(repositoryLinkFor(links, 'repo_b')).toBe(links[1]);
+    expect(repositoryLinkFor(links, 'repo_x')).toBeUndefined();
+    expect(repositoryLinkFor(undefined, 'repo_a')).toBeUndefined();
   });
 
   it("marks a repository link's own branch as an override over the branch it would inherit", () => {

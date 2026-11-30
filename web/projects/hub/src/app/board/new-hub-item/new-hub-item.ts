@@ -7,7 +7,7 @@ import { injectProjectDomainsQuery } from '../../core/projects.query';
 import { injectDomainUrgenciesQuery } from '../../core/urgencies.query';
 import { EMPTY_NEW_HUB_ITEM_DRAFT, type NewHubItemDraft, startingDraft } from './new-hub-item.domain';
 import { newHubItemRules } from './new-hub-item.form';
-import { projectOptions, urgencyOptions } from './new-hub-item.model';
+import { defaultUrgencyId, projectOptions, urgencyOptions } from './new-hub-item.model';
 import { injectNewHubItemService } from './new-hub-item.service';
 import { NewHubItemView } from './new-hub-item-view';
 
@@ -36,7 +36,7 @@ export class NewHubItem {
 
   protected start(): void {
     if (this.form().submitting()) return;
-    const urgency = this.urgencies.data()?.find((u) => u.default && !u.retired)?.id ?? null;
+    const urgency = defaultUrgencyId(this.urgencies.data());
     this.refusal.clear();
     this.form().reset(startingDraft(this.lens.slug(), urgency));
     this.open.set(true);

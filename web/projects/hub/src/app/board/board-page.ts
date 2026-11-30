@@ -10,7 +10,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, InjectionToken, s
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
-import { boardLayoutOf, type BoardLayout } from '../core/board-layout.model';
+import { boardLayoutOf, boardLayoutParam, type BoardLayout } from '../core/board-layout.model';
 import { BoardShell } from './board-shell/board-shell';
 import { TracksPanel } from './tracks/tracks-panel';
 import { type BoardLaneMove, type BoardReposition } from './board-shell/board-column';
@@ -41,7 +41,7 @@ import { injectDemoteChunkMutation, type DemoteVars } from './chunks/demote.muta
 import { injectPromoteChunkMutation, type PromoteVars } from './chunks/promote.mutations';
 import { injectRepositionBacklogMutation, injectRepositionQueueMutation, type RepositionVars } from './queue/queue.mutations';
 import { repositionPlacement } from './queue/queue.domain';
-import { foldRepositions, gatedChunkIds, orderedChunkIds, placedMoves, resolveSelectedChunk, withPendingBoardChanges } from './board-page.model';
+import { foldRepositions, forRankedList, gatedChunkIds, orderedChunkIds, placedMoves, resolveSelectedChunk, withPendingBoardChanges } from './board-page.model';
 import { injectProjectFilter } from '../core/project-filter';
 import { laneSkeletonCounts, listSkeletonCount } from './board-shell/board-skeletons.model';
 import { injectProjectDomainsQuery } from '../core/projects.query';
@@ -203,7 +203,7 @@ export class BoardPage {
    * A refusal shows in the error line and the lane refetches; it is never retried another way. */
   protected reposition(move: BoardReposition): void {
     this.actionError.set(null);
-    const mutation = move.list === 'notready' ? this.repositionBacklog : this.repositionQueue;
+    const mutation = forRankedList(move.list, this.repositionBacklog, this.repositionQueue);
     mutation.mutate({
       chunkId: move.chunkId,
       afterChunkId: move.afterChunkId,
@@ -260,7 +260,7 @@ export class BoardPage {
   protected setLayout(layout: BoardLayout): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { layout: layout === 'board' ? null : layout },
+      queryParams: { layout: boardLayoutParam(layout) },
       queryParamsHandling: 'merge',
     });
   }

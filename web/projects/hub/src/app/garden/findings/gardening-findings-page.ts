@@ -11,6 +11,7 @@ import { injectFindingsBucketFilters } from './gardening-findings-bucket-filters
 import { findingListRows } from './gardening-findings-page.model';
 import { ProjectLens } from '../../core/project-lens';
 import { firstRowToOpen } from '../../core/first-row';
+import { rowIds } from '../core/row-ids.model';
 
 /**
  * The `/gardening/findings` sub-tab — the findings triage list and its filter row,
@@ -77,7 +78,7 @@ export class GardeningFindingsPage {
     effect(() => {
       const query = this.filters.bucketQuery;
       const settled = !query.isPending() && !query.isError();
-      const ids = this.findingListRows().map((row) => row.findingId);
+      const ids = rowIds(this.findingListRows(), 'findingId');
       const first = firstRowToOpen(this.findingId(), ids, settled, this.mobile());
       if (first === null) return;
       void this.router.navigate(this.lens.link(['/gardening', 'findings', first]), {

@@ -5,7 +5,7 @@ import { createRefusalState, submitForm } from 'fleet/forms';
 
 import { blankRecordDraft, type HostRecordKind, type RecordDraft, recordFields } from './host-records.domain';
 import { recordFormRules } from './host-records.form';
-import { hostRecordOf, hostRecordVms, recordsTitle, whileCreating } from './host-records.model';
+import { hostRecordOf, hostRecordVms, recordsTitle, toggledKey, whileCreating } from './host-records.model';
 import { injectHostRecordsQuery } from './host-records.query';
 import { injectHostRecordsService } from './host-records.service';
 import { HostRecordDetail } from './host-record-detail';
@@ -49,7 +49,7 @@ export class HostRecordsPanel {
   protected readonly createForm = computed(() => whileCreating(this.creating(), this.tree));
 
   protected onToggle(key: string): void {
-    this.openKey.update((open) => (open === key ? null : key));
+    this.openKey.update((open) => toggledKey(open, key));
   }
 
   protected onCreate(): void {

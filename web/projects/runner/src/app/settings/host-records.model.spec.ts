@@ -1,5 +1,5 @@
 import type { HostRecord } from './host-records.domain';
-import { hostRecordOf, hostRecordVms, recordStateBadge, recordVerbs, retirePrompt, whileCreating } from './host-records.model';
+import { hostRecordOf, hostRecordVms, recordStateBadge, recordVerbs, retirePrompt, toggledKey, whileCreating } from './host-records.model';
 
 const record = (overrides: Partial<HostRecord> = {}): HostRecord => ({
   kind: 'workspace',
@@ -57,5 +57,19 @@ describe('host records model', () => {
   it('holds the create form only while a create is open', () => {
     expect(whileCreating(false, 'tree')).toBeNull();
     expect(whileCreating(true, 'tree')).toBe('tree');
+  });
+});
+
+describe('toggledKey', () => {
+  it('opens a record when none is open', () => {
+    expect(toggledKey(null, 'k1')).toBe('k1');
+  });
+
+  it('switches to a different record', () => {
+    expect(toggledKey('k1', 'k2')).toBe('k2');
+  });
+
+  it('closes the open record', () => {
+    expect(toggledKey('k1', 'k1')).toBeNull();
   });
 });

@@ -7,15 +7,20 @@ import { gardenRoutine } from '../core/routine.builders';
 import {
   ALL_CLASSES,
   ALL_ROUTINES,
+  CLASS_VALUE_PREFIX,
   SHOW_ALL,
   classChipValue,
+  classParam,
   filterProposals,
   isGardenProposalWaiting,
   pendingClosureIds,
   proposalClassChips,
   proposalListRows,
+  proposalRoute,
   proposalSelectionTarget,
   proposalRoutineChips,
+  routineParam,
+  showParam,
   waitingChipValue,
   type ProposalFilters,
 } from './gardening-proposals-page.model';
@@ -220,5 +225,34 @@ describe('proposalSelectionTarget', () => {
   it('returns an excluded proposal to the docket on mobile and leaves a bare route there', () => {
     expect(proposalSelectionTarget(true, 'gone', ROWS, true)).toEqual({ proposalId: null });
     expect(proposalSelectionTarget(true, null, ROWS, true)).toBeNull();
+  });
+});
+
+describe('classParam', () => {
+  it('drops the param for all classes and unprefixes a real class', () => {
+    expect(classParam(ALL_CLASSES)).toBeNull();
+    expect(classParam(`${CLASS_VALUE_PREFIX}stale-docstring`)).toBe('stale-docstring');
+    expect(classParam(`${CLASS_VALUE_PREFIX}all`)).toBe('all');
+  });
+});
+
+describe('routineParam', () => {
+  it('drops the param for all routines and keeps a routine slug', () => {
+    expect(routineParam(ALL_ROUTINES)).toBeNull();
+    expect(routineParam('comments')).toBe('comments');
+  });
+});
+
+describe('showParam', () => {
+  it('widens to every proposal only for the all chip', () => {
+    expect(showParam(SHOW_ALL)).toBe(SHOW_ALL);
+    expect(showParam('waiting')).toBeNull();
+  });
+});
+
+describe('proposalRoute', () => {
+  it('routes to the bare docket or to the named proposal', () => {
+    expect(proposalRoute(null)).toEqual(['/gardening', 'proposals']);
+    expect(proposalRoute('gp_1')).toEqual(['/gardening', 'proposals', 'gp_1']);
   });
 });

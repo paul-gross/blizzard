@@ -38,3 +38,13 @@ export function baselineForScope(
 ): RoutineBaseline | undefined {
   return baselines.find((b) => b.scopeSlug === scope);
 }
+
+/** The slugs of the scopes a run is offered — the set the offered-scope rule admits. */
+export function offeredScopeSlugs(scopes: readonly Scope[]): ReadonlySet<string> {
+  return new Set(scopes.map((scope) => scope.slug));
+}
+
+/** The scope a run defaults to — the first offered — or `null` while none is offered. */
+export function defaultRunScope(scopes: readonly Scope[]): string | null {
+  return scopes.length > 0 ? scopes[0].slug : null;
+}

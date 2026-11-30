@@ -74,3 +74,13 @@ export function sameSlugProjects(
 export function scopeIdentity(scope: Scope | null): string | null {
   return scope === null ? null : `${scope.projectId ?? ''}/${scope.slug}`;
 }
+
+/** The description editor an edit opens on: the one still saving for this scope, else the shown one — unless that is
+ * mid-save for another scope, when a fresh one from `create` takes over. */
+export function scopeEditorToOpen<E extends { form(): { submitting(): boolean } }>(
+  saving: E | undefined,
+  shown: E,
+  create: () => E,
+): E {
+  return saving ?? (shown.form().submitting() ? create() : shown);
+}

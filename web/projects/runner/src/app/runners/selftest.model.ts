@@ -84,3 +84,8 @@ export function selftestTone(status: SelftestStatus): Tone {
 export function checkTone(passed: boolean): Tone {
   return passed ? 'done' : 'needs';
 }
+
+/** Whether `harness`'s row is busy — `undefined` when no row is for it. */
+export function harnessBusy(rows: readonly SelftestRow[], harness: string): boolean | undefined {
+  return rows.find((row) => row.harness === harness)?.busy;
+}

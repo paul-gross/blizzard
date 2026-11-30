@@ -44,6 +44,25 @@ export function nextFocus(
   };
 }
 
+/** The focus request a standalone sidechain change earns: the sidechain's back control when one
+ * opens (`path` set), the segment detail's back control when it closes. */
+export function sidechainFocus(path: string | null): FocusRequest {
+  return { kind: 'detail', testid: path === null ? 'transcript-segment-back' : 'transcript-sidechain-back' };
+}
+
+/** The element a settled {@link FocusRequest} lands on under `root`: the detail's control, the list
+ * row whose `attribute` holds the origin value, or — when that row is gone, or for a `tab`
+ * request — the active tab, `tab` read only on those paths. `null` when none is rendered. */
+export function focusTarget(root: ParentNode, request: FocusRequest, tab: () => string): HTMLElement | null {
+  return request.kind === 'detail'
+    ? root.querySelector<HTMLElement>(`[data-testid="${request.testid}"]`)
+    : request.kind === 'list'
+      ? Array.from(root.querySelectorAll<HTMLElement>(`[${request.attribute}]`)).find(
+          (row) => row.getAttribute(request.attribute) === request.value,
+        ) ?? root.querySelector<HTMLElement>(`[data-testid="tab-${tab()}"]`)
+      : root.querySelector<HTMLElement>(`[data-testid="tab-${tab()}"]`);
+}
+
 /** Which pre-detail state renders — a failed read is not the same as a slow one. */
 export function preDetailState(isError: boolean): KitAsyncStateValue {
   return isError ? 'error' : 'loading';

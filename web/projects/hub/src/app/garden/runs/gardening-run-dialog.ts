@@ -13,7 +13,14 @@ import { runRules } from './run.form';
 import { injectRunService } from './run.service';
 
 import { GardeningRunDialogView } from './gardening-run-dialog-view';
-import { baselineForScope, liveRelatedScopes, orderScopesBySwept, sweptScopeSlugs } from './gardening-run-dialog.model';
+import {
+  baselineForScope,
+  defaultRunScope,
+  liveRelatedScopes,
+  offeredScopeSlugs,
+  orderScopesBySwept,
+  sweptScopeSlugs,
+} from './gardening-run-dialog.model';
 
 /**
  * The gardening run dialog's container — kicks off a routine run
@@ -84,7 +91,7 @@ export class GardeningRunDialog {
   private readonly draft = signal<RunDraft>(EMPTY_RUN_DRAFT);
   private readonly refusal = createRefusalState<RunDraft>();
   private readonly rules = runRules(
-    () => new Set(this.orderedScopes().map((scope) => scope.slug)),
+    () => offeredScopeSlugs(this.orderedScopes()),
     () => this.sweptSlugs(),
   );
   protected readonly runForm = form(this.draft, (p) => {
@@ -103,8 +110,8 @@ export class GardeningRunDialog {
     // place for the offered-scope rule to refuse, so a run never goes to a scope the operator did not pick.
     effect(() => {
       if (this.state() !== 'ready' || this.draft().scope !== '') return;
-      const scopes = this.orderedScopes();
-      if (scopes.length > 0) this.draft.update((d) => ({ ...d, scope: scopes[0].slug }));
+      const scope = defaultRunScope(this.orderedScopes());
+      if (scope !== null) this.draft.update((d) => ({ ...d, scope }));
     });
   }
 

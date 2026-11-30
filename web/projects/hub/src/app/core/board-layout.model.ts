@@ -14,3 +14,8 @@ export function isBoardLayout(value: string | null): value is BoardLayout {
 export function boardLayoutOf(value: string | null): BoardLayout {
   return isBoardLayout(value) ? value : 'board';
 }
+
+/** The URL's `layout` param for a layout: absent for the lane grid, the default. */
+export function boardLayoutParam(layout: BoardLayout): BoardLayout | null {
+  return layout === 'board' ? null : layout;
+}

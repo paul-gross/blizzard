@@ -1,5 +1,5 @@
 import type { Urgency } from 'fleet/core';
-import { bannerUrgencyIcons, resolveUrgency, urgencyPill } from './urgencies.model';
+import { bannerUrgencyIcons, resolveUrgency, urgencyIconRef, urgencyPill } from './urgencies.model';
 
 const urgent = { id: 'u', slug: 'urgent', default: false, retired: true } as Urgency;
 const normal = { id: 'n', slug: 'normal', default: true } as Urgency;
@@ -26,5 +26,16 @@ describe('urgency presentation', () => {
     const at = (id: string, terminal = false) => ({ urgency: { id: id, slug: id }, terminal });
     expect(bannerUrgencyIcons([at('i'), at('i'), at('e'), at('p'), at('n'), at('i', true), { urgency: null, terminal: false }], all)).toEqual([{ key: 'i', digest: 'd1' }]);
     expect(bannerUrgencyIcons([at('i')], undefined)).toEqual([]);
+  });
+});
+
+describe('urgencyIconRef', () => {
+  it('addresses an icon by the urgency id and the icon digest, whether or not an emoji is set', () => {
+    expect(urgencyIconRef({ id: 'u', icon: { digest: 'd1' } } as Urgency)).toEqual({ key: 'u', digest: 'd1' });
+    expect(urgencyIconRef({ id: 'u', emoji: '!', icon: { digest: 'd1' } } as Urgency)).toEqual({ key: 'u', digest: 'd1' });
+  });
+  it('is null without an icon or an urgency', () => {
+    expect(urgencyIconRef({ id: 'u', icon: null } as Urgency)).toBeNull();
+    expect(urgencyIconRef(undefined)).toBeNull();
   });
 });

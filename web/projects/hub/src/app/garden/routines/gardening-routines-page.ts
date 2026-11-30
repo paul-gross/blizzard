@@ -21,6 +21,7 @@ import { injectDomainUrgenciesQuery } from '../../core/urgencies.query';
 import { RoutineCreateForm } from './routine-create-form';
 import { routineCreateRules } from './routine.form';
 import { injectRoutineService } from './routine.service';
+import { rowIds } from '../core/row-ids.model';
 
 /**
  * The `/gardening/routines` sub-tab (`blizzard-product:/delivered/garden/user-interface.md` §Declaring
@@ -114,7 +115,7 @@ export class GardeningRoutinesPage {
   constructor() {
     effect(() => {
       const settled = !this.routinesQuery.isPending() && !this.routinesQuery.isError();
-      const slugs = this.listRows().map((row) => row.slug);
+      const slugs = rowIds(this.listRows(), 'slug');
       const first = firstRowToOpen(this.routineSlugParam(), slugs, settled, this.mobile());
       if (first === null) return;
       void this.router.navigate(this.lens.link(['/gardening', 'routines', first]), {

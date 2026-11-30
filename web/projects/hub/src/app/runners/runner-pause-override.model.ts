@@ -24,3 +24,8 @@ export function withPendingRunnerPauses<Row extends { readonly runner_id: string
     return override === undefined ? row : { ...row, hub_paused: override };
   });
 }
+
+/** The failure line a pause/resume falls back to, named for the verb the toggle asked: a resume of a paused runner. */
+export function pauseFailureFallback(hubPaused: boolean): string {
+  return hubPaused ? 'Resume failed.' : 'Pause failed.';
+}

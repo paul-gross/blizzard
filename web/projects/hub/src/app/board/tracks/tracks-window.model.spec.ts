@@ -8,6 +8,7 @@ import {
   rangeFor,
   resolveTrackWindow,
   spanChoice,
+  uncoveredRange,
   windowForSpan,
   windowFromRange,
 } from './tracks-window.model';
@@ -121,5 +122,17 @@ describe('liveCoverFor', () => {
 
   it('never exceeds the hubs widest read', () => {
     expect(liveCoverFor(400 * HOUR)).toBe(LOOKBACK_MS);
+  });
+});
+
+describe('uncoveredRange', () => {
+  const window = resolveTrackWindow({ ...DEFAULT_TRACK_WINDOW }, ms('2026-07-01T16:20:00Z'));
+  it('reads nothing while the live read covers the window', () => {
+    let reads = 0;
+    expect(uncoveredRange(true, () => { reads += 1; return window; })).toBeNull();
+    expect(reads).toBe(0);
+  });
+  it('snaps an uncovered window to its pinned range', () => {
+    expect(uncoveredRange(false, () => window)).toEqual(rangeFor(window.startMs, window.endMs));
   });
 });

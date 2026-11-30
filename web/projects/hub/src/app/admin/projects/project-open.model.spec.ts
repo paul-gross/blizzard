@@ -1,4 +1,4 @@
-import { projectToOpen } from './project-open.model';
+import { createdProjectLens, projectToOpen } from './project-open.model';
 
 const base = { selected: null, lensId: null, rows: ['proj_b', 'proj_w'], settled: true, mobile: false };
 
@@ -25,5 +25,12 @@ describe('projectToOpen', () => {
 
   it('opens the lensed project under a lens, on a phone too', () => {
     expect(projectToOpen({ ...base, lensId: 'proj_w', mobile: true })).toBe('proj_w');
+  });
+});
+
+describe('createdProjectLens', () => {
+  it('opens a created project in its own lens under a lens, and on All otherwise', () => {
+    expect(createdProjectLens(true, 'new-one')).toBe('new-one');
+    expect(createdProjectLens(false, 'new-one')).toBeNull();
   });
 });

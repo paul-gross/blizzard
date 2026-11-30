@@ -23,7 +23,7 @@ import {
   SLUG_HINT,
   servedProjectIds,
 } from './projects.model';
-import { projectToOpen, rowKeys } from './project-open.model';
+import { createdProjectLens, projectToOpen, rowKeys } from './project-open.model';
 import { injectProjectFigures } from './projects.query';
 import { ProjectsTable } from './projects-table';
 
@@ -112,7 +112,7 @@ export class ProjectsPage {
       this.projectService.create(draft, (project) => {
         this.createOpen.set(false);
         // Under a lens the new project opens in its own lens, where the list shows it.
-        const commands = lensLink(['/admin', 'projects', project.project_id], this.lens.lensed() ? project.slug : null);
+        const commands = lensLink(['/admin', 'projects', project.project_id], createdProjectLens(this.lens.lensed(), project.slug));
         void this.router.navigate(commands);
       }),
       { refusalState: this.createRefusal },

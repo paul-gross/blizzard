@@ -1,5 +1,5 @@
 import { openUnknown } from '../../core/open-vocabulary.domain';
-import { boardBackParams, chunkProjectColor, chunkStatusText, chunkTabOptions, nextFocus, preDetailState } from './chunk-page.model';
+import { boardBackParams, chunkProjectColor, chunkStatusText, chunkTabOptions, focusTarget, nextFocus, preDetailState, sidechainFocus } from './chunk-page.model';
 
 describe('chunkStatusText', () => {
   it('reads a known status as itself', () => {
@@ -56,6 +56,64 @@ describe('nextFocus', () => {
       request: { kind: 'tab' },
       origin: null,
     });
+  });
+});
+
+describe('sidechainFocus', () => {
+  it('focuses the sidechain back control when a sidechain opens', () => {
+    expect(sidechainFocus('p1')).toEqual({ kind: 'detail', testid: 'transcript-sidechain-back' });
+  });
+
+  it('focuses the segment back control when the sidechain closes', () => {
+    expect(sidechainFocus(null)).toEqual({ kind: 'detail', testid: 'transcript-segment-back' });
+  });
+});
+
+describe('focusTarget', () => {
+  const root = () => {
+    const el = document.createElement('div');
+    el.innerHTML = `
+      <button data-testid="node-history-back"></button>
+      <button data-step-key="s1"></button>
+      <button data-step-key="s2"></button>
+      <button data-testid="tab-node-history"></button>`;
+    return el;
+  };
+  const tabRead = () => {
+    const tab = vi.fn(() => 'node-history');
+    return tab;
+  };
+
+  it('finds the detail control by test id without reading the tab', () => {
+    const el = root();
+    const tab = tabRead();
+    expect(focusTarget(el, { kind: 'detail', testid: 'node-history-back' }, tab)).toBe(el.querySelector('[data-testid="node-history-back"]'));
+    expect(tab).not.toHaveBeenCalled();
+  });
+
+  it('is null when the detail control is not rendered', () => {
+    expect(focusTarget(root(), { kind: 'detail', testid: 'artifacts-tab-back' }, tabRead())).toBeNull();
+  });
+
+  it('finds the origin row by its attribute value without reading the tab', () => {
+    const el = root();
+    const tab = tabRead();
+    expect(focusTarget(el, { kind: 'list', attribute: 'data-step-key', value: 's2' }, tab)).toBe(el.querySelector('[data-step-key="s2"]'));
+    expect(tab).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the active tab when the origin row is gone', () => {
+    const el = root();
+    expect(focusTarget(el, { kind: 'list', attribute: 'data-step-key', value: 's9' }, tabRead())).toBe(el.querySelector('[data-testid="tab-node-history"]'));
+  });
+
+  it('focuses the active tab for a tab request', () => {
+    const el = root();
+    expect(focusTarget(el, { kind: 'tab' }, tabRead())).toBe(el.querySelector('[data-testid="tab-node-history"]'));
+  });
+
+  it('is null when the active tab is not rendered', () => {
+    expect(focusTarget(root(), { kind: 'tab' }, () => 'artifacts')).toBeNull();
   });
 });
 

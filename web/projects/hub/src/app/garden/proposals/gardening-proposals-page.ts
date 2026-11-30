@@ -13,22 +13,25 @@ import { GardeningProposalsState } from './gardening-proposals-state';
 import { injectHubRoutinesQuery } from '../core/routines.query';
 import type { Proposal } from '../core/proposal.domain';
 import {
-  ALL_CLASSES,
   ALL_ROUTINES,
-  CLASS_VALUE_PREFIX,
   SHOW_ALL,
   classChipValue,
+  classParam,
   filterProposals,
   pendingClosureIds,
   proposalClassChips,
   proposalListRows,
+  proposalRoute,
   proposalRoutineChips,
   proposalSelectionTarget,
+  routineParam,
+  showParam,
   waitingChipValue,
 } from './gardening-proposals-page.model';
 
 import { injectChildRouteParam, injectQueryFilters } from '../../core/route-state';
 import { ProjectLens } from '../../core/project-lens';
+import { rowIds } from '../core/row-ids.model';
 
 /**
  * The `/gardening/proposals` sub-tab
@@ -108,7 +111,7 @@ export class GardeningProposalsPage {
   protected readonly classChipValue = computed<string>(() => classChipValue(this.classFilter()));
 
   protected onClassChoose(value: string): void {
-    this.url.patch({ class: value === ALL_CLASSES ? null : value.slice(CLASS_VALUE_PREFIX.length) });
+    this.url.patch({ class: classParam(value) });
   }
 
   /** `All` renders first, matching the class row's own "All classes" lead, while
@@ -132,13 +135,13 @@ export class GardeningProposalsPage {
   protected readonly routineChipValue = computed<string>(() => this.routineFilter() ?? ALL_ROUTINES);
 
   protected onRoutineChoose(value: string): void {
-    this.url.patch({ routine: value === ALL_ROUTINES ? null : value });
+    this.url.patch({ routine: routineParam(value) });
   }
 
   protected readonly waitingChipValue = computed<string>(() => waitingChipValue(this.waitingOnly()));
 
   protected onWaitingChoose(value: string): void {
-    this.url.patch({ show: value === SHOW_ALL ? SHOW_ALL : null });
+    this.url.patch({ show: showParam(value) });
   }
 
   /** The filtered set every other view model derives from; a proposal with a
@@ -196,15 +199,13 @@ export class GardeningProposalsPage {
     const target = proposalSelectionTarget(
       !this.proposalsQuery.isPending() && !this.proposalsQuery.isError(),
       this.proposalId(),
-      this.filteredProposals().map((p) => p.id),
+      rowIds(this.filteredProposals(), 'id'),
       this.mobile(),
       this.state.dialogProposalId(),
     );
     if (target === null) return;
     void this.router.navigate(
-      this.lens.link(
-        target.proposalId === null ? ['/gardening', 'proposals'] : ['/gardening', 'proposals', target.proposalId],
-      ),
+      this.lens.link(proposalRoute(target.proposalId)),
       { replaceUrl: true, queryParamsHandling: 'preserve' },
     );
   }

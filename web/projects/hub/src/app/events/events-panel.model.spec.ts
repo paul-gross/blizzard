@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { eventChunkIds, eventRunnerIds, eventRunnerNames, filterUniverse } from './events-panel.model';
+import { chunkFilterParam, eventChunkIds, eventRunnerIds, eventRunnerNames, filterUniverse } from './events-panel.model';
 
 describe('filterUniverse', () => {
   it('retains a single distinct id with no selection', () => {
@@ -53,5 +53,12 @@ describe('eventChunkIds', () => {
 
   it('offers a single chunk alongside chunkless events', () => {
     expect(eventChunkIds([{ chunkId: 'ch_a' }, { chunkId: null }], null)).toEqual(['ch_a']);
+  });
+});
+
+describe('chunkFilterParam', () => {
+  it('drops the param for the empty choice and names a picked chunk', () => {
+    expect(chunkFilterParam('')).toBeNull();
+    expect(chunkFilterParam('chk_1')).toBe('chk_1');
   });
 });

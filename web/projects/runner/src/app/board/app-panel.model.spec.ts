@@ -2,7 +2,7 @@ import type { Escalation } from '../core/escalation.domain';
 import { type BoardLane, type MachineChunkRow } from '../core/chunk-rows.model';
 import type { MachineChunkStatus } from '../core/chunk-status';
 import type { PanelLease } from '../core/panel-reads.model';
-import { chunkLeasesFor, chunkStatusFor, escalationFor, rankedRows, showsChunkStatus } from './app-panel.model';
+import { chunkLeasesFor, chunkStatusFor, escalationFor, layoutParam, rankedRows, showsChunkStatus } from './app-panel.model';
 
 const OWNER = { runnerId: 'rn_1', name: 'r1', label: 'r1' };
 
@@ -145,5 +145,15 @@ describe('showsChunkStatus', () => {
 
   it("names a human fact that outranks the live worker's state", () => {
     expect(showsChunkStatus(row('ch_a', { label: 'WAITING · ASK', tone: 'waiting' }))).toBe(true);
+  });
+});
+
+describe('layoutParam', () => {
+  it('writes list for the list layout', () => {
+    expect(layoutParam('list')).toBe('list');
+  });
+
+  it('drops the param for the lane board', () => {
+    expect(layoutParam('board')).toBeNull();
   });
 });

@@ -8,8 +8,13 @@ import {
   gardenChore,
   gardenErrandRun,
 } from '../core/cadence.builders';
+import { EMPTY_CHORE_DRAFT } from '../core/cadence.domain';
+import { toChoresBaseline } from '../core/cadence.translate';
 import {
   cadenceBySlug,
+  cadenceChore,
+  choreTree,
+  saveChore,
   cadenceOverrideRetired,
   cadencePanelVm,
   choreScopesText,
@@ -151,5 +156,35 @@ describe('whileEditing', () => {
     const tree = { field: 'tree' };
     expect(whileEditing(null, tree)).toBeNull();
     expect(whileEditing({ id: 'cad_evening', revision: 1 }, tree)).toBe(tree);
+  });
+});
+
+describe('choreTree', () => {
+  it('picks the add tree for an add and the edit tree for an edit', () => {
+    expect(choreTree(null, 'add', 'edit')).toBe('add');
+    expect(choreTree('nightly', 'add', 'edit')).toBe('edit');
+  });
+});
+
+describe('saveChore', () => {
+  const service = {
+    add: (_before: unknown, draft: unknown) => ({ op: 'add', draft }),
+    edit: (_before: unknown, key: string, draft: unknown) => ({ op: 'edit', key, draft }),
+  };
+  const baseline = toChoresBaseline(gardenCadence({ slug: 'evening', chores: [NIGHTLY] }));
+  const draft = EMPTY_CHORE_DRAFT;
+
+  it('adds for a null key and edits the keyed chore otherwise', () => {
+    expect(saveChore(service, baseline, null, draft)).toEqual({ op: 'add', draft });
+    expect(saveChore(service, baseline, NIGHTLY.key, draft)).toEqual({ op: 'edit', key: NIGHTLY.key, draft });
+  });
+});
+
+describe('cadenceChore', () => {
+  it('finds the keyed chore on the shown cadence, else null', () => {
+    const cadence = gardenCadence({ slug: 'evening', chores: [NIGHTLY] });
+    expect(cadenceChore(cadence, NIGHTLY.key)?.key).toBe(NIGHTLY.key);
+    expect(cadenceChore(cadence, 'gone')).toBeNull();
+    expect(cadenceChore(null, NIGHTLY.key)).toBeNull();
   });
 });

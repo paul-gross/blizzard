@@ -32,6 +32,9 @@ import {
   strategySteps,
   trendTotals,
   type RoutinePanelParts,
+  routineEditBaseline,
+  routineEditOpening,
+  routineLifecycleCapture,
 } from './gardening-routine-detail.model';
 
 const ROUTINE: Routine = gardenRoutine({
@@ -442,5 +445,37 @@ describe('whileEditing', () => {
   it('answers the value only while a baseline is held', () => {
     expect(whileEditing({ id: 'rtn_1' }, 'graph')).toBe('graph');
     expect(whileEditing(null, 'graph')).toBeNull();
+  });
+});
+
+describe('routineEditBaseline', () => {
+  it('captures the selected routine at its revision, null with none or no revision', () => {
+    const routine = gardenRoutine({ slug: 'docs', revision: 3 });
+    expect(routineEditBaseline(routine)).toEqual({
+      id: routine.id,
+      revision: 3,
+      draft: { graph: routine.graph, urgency: routine.defaultUrgency ?? '' },
+    });
+    expect(routineEditBaseline(gardenRoutine({ slug: 'docs', revision: null }))).toBeNull();
+    expect(routineEditBaseline(null)).toBeNull();
+  });
+});
+
+describe('routineEditOpening', () => {
+  const draft = { graph: 'sweep', urgency: 'low' };
+
+  it('keeps the baseline draft for a field edit, and an urgency choice over its urgency', () => {
+    expect(routineEditOpening(draft, null)).toEqual(draft);
+    expect(routineEditOpening(draft, null)).not.toBe(draft);
+    expect(routineEditOpening(draft, 'high')).toEqual({ graph: 'sweep', urgency: 'high' });
+    expect(routineEditOpening(draft, '')).toEqual({ graph: 'sweep', urgency: '' });
+  });
+});
+
+describe('routineLifecycleCapture', () => {
+  it('captures the routine id and revision, null with none selected', () => {
+    expect(routineLifecycleCapture(gardenRoutine({ slug: 'docs', revision: 4 }))).toEqual({ routineId: 'rtn_docs', revision: 4 });
+    expect(routineLifecycleCapture(gardenRoutine({ slug: 'docs', revision: null }))).toEqual({ routineId: 'rtn_docs', revision: null });
+    expect(routineLifecycleCapture(null)).toBeNull();
   });
 });

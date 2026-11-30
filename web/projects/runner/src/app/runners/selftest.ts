@@ -4,7 +4,7 @@ import { asyncState, errorMessage, injectPendingMutationVariables } from 'fleet/
 import { selftestStartMutationKey } from '../core/mutation-keys';
 import { injectRunnerDashboardStatusQuery } from '../core/status.query';
 import type { SelftestRun } from './selftest.domain';
-import { pendingHarnesses, selftestRows, selftestRunRefs } from './selftest.model';
+import { harnessBusy, pendingHarnesses, selftestRows, selftestRunRefs } from './selftest.model';
 import { injectSelftestStartMutation, type SelftestStartVars } from './selftest.mutations';
 import { injectSelftestRunsQuery } from './selftest.query';
 import { SelftestView } from './selftest-view';
@@ -39,7 +39,7 @@ export class LocalSelftest {
     selftestRows(this.health(), this.started(), this.reads(), pendingHarnesses(this.pendingStarts()), this.startErrors()));
 
   protected run(harness: string): void {
-    if (this.rows().find((row) => row.harness === harness)?.busy) return;
+    if (harnessBusy(this.rows(), harness)) return;
     this.startErrors.update((errors) => withoutKey(errors, harness));
     this.mutation.mutate({ runnerId: this.runnerId(), harness });
   }
