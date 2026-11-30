@@ -7,8 +7,7 @@ from __future__ import annotations
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.runner.throttle.floor_clear import IRecordSubscriptionFloorClear, SubscriptionFloorClearService
-from blizzard.runner.throttle.internal.runner_pause import pause_service
-from blizzard.runner.throttle.pause import IReadPauseRepository, IWritePauseRepository
+from blizzard.runner.throttle.pause import IReadPauseRepository, IWritePauseRepository, pause_service
 from blizzard.runner.throttle.usage_limits import (
     IReadRunnerUsageLimitRepository,
     IReadSubscriptionUsageLimitRepository,

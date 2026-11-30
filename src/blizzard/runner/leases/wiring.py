@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
-from blizzard.runner.leases.asks import IReadAskRepository, IWriteAskRepository
+from blizzard.runner.leases.asks import IReadAskRepository, IWriteAskRepository, ask_service
 from blizzard.runner.leases.elicitation import IReadElicitationRepository, IWriteElicitationRepository
 from blizzard.runner.leases.escalations import IReadEscalationRepository, IWriteEscalationRepository
 from blizzard.runner.leases.execution_observation import (
@@ -11,7 +11,6 @@ from blizzard.runner.leases.execution_observation import (
     IWriteExecutionObservationRepository,
 )
 from blizzard.runner.leases.git_commit_declaration import IReadGitCommitDeclarationRepository
-from blizzard.runner.leases.internal.runner_services import ask_service
 from blizzard.runner.leases.lease_lock import IWriteLeaseLock
 from blizzard.runner.leases.liveness import (
     IReadLeaseLivenessRepository,

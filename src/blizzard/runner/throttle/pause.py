@@ -386,3 +386,8 @@ class PauseService:
     def _publish(self, seq: int, fact: LocalPauseFact) -> None:
         if self._events is not None:
             self._events.publish_fact_changed(seq=seq, kind=fact.report_kind, chunk_id=None, lease_id=None)
+
+
+def pause_service(store: IWritePauseRepository, clock: IClock, events: IRunnerEventPublisher | None) -> PauseService:
+    """A :class:`PauseService` with its publisher passed, which its constructor defaults."""
+    return PauseService(store, clock, events=events)

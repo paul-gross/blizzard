@@ -162,7 +162,7 @@ from blizzard.runner.hub.identity import (
 from blizzard.runner.hub.internal.http_hub import HttpHubClient
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.leases.activity import LocalLeaseService
-from blizzard.runner.leases.asks import AskService
+from blizzard.runner.leases.asks import AskService, ask_service
 from blizzard.runner.leases.liveness import LeaseLivenessService
 from blizzard.runner.leases.session import LeaseSessionService
 from blizzard.runner.lifecycle.identity_check import ProxyIdentityCheck
@@ -184,7 +184,7 @@ from blizzard.runner.status.invariants import HostInvariantCheck
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.stores import HostReadStores, HostStores, IRunnerBinding, RunnerReadStores, RunnerStores
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
-from blizzard.runner.throttle.pause import PauseService
+from blizzard.runner.throttle.pause import PauseService, pause_service
 from blizzard.runner.tracing.exclusion import is_excluded
 from blizzard.runner.tracing.platform import identity_stamp
 from blizzard.runner.tracing.receiving import TelemetryReceiver
@@ -365,8 +365,8 @@ def runner_seams(
     seams.attachments = attachments
     seams.git_commit_declarations = git_commit_declarations
     # Each single-concept over its own write seam and the clock, derived from `runner_stores` when not handed in.
-    seams.asks = asks or (AskService(runner_stores.asks, clock, events=events) if runner_stores else None)
-    seams.pause = pause or (PauseService(runner_stores.pause, clock, events=events) if runner_stores else None)
+    seams.asks = asks or (ask_service(runner_stores.asks, clock, events) if runner_stores else None)
+    seams.pause = pause or (pause_service(runner_stores.pause, clock, events) if runner_stores else None)
     seams.runner_floor_clears = runner_floor_clears or (
         floor_clear_service(runner_stores, config, clock) if runner_stores else None
     )
