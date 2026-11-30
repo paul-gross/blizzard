@@ -12,15 +12,15 @@ from typing import Any, cast
 import pytest
 
 from blizzard.foundation.clock import IClock
-from blizzard.hub.api.chunk_views import ChunkViewAssembler
-from blizzard.hub.domain.chunk.model import ChunkFacts
+from blizzard.hub.api.chunk_detail import ChunkDetailLoader
+from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts
 from blizzard.hub.domain.chunk.ports.dependencies import (
     DEPENDENCIES_LOCK,
     IReadChunkDependenciesRepository,
     IWriteChunkDependenciesRepository,
 )
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
 from blizzard.hub.store.scoped import ScopedConnections
 from tests.support.chunk_units import chunk_unit
@@ -140,6 +140,7 @@ class _CountingFactsStore(ChunkFactsStore):
         super().__init__(store, clock)
         self.load_all_facts_calls = 0
         self.load_facts_calls = 0
+        self.facts_of_calls = 0
 
     def load_all_facts(self) -> dict[str, ChunkFacts]:
         self.load_all_facts_calls += 1
@@ -148,6 +149,10 @@ class _CountingFactsStore(ChunkFactsStore):
     def load_facts(self, chunk_id: str, *, transaction: Transaction | None = None) -> ChunkFacts | None:
         self.load_facts_calls += 1
         return super().load_facts(chunk_id, transaction=transaction)
+
+    def facts_of(self, chunk: Chunk, *, transaction: ReadTransaction | None = None) -> ChunkFacts | None:
+        self.facts_of_calls += 1
+        return super().facts_of(chunk, transaction=transaction)
 
 
 def test_a_chunk_with_no_standing_edges_costs_no_additional_facts_reads(
@@ -160,15 +165,16 @@ def test_a_chunk_with_no_standing_edges_costs_no_additional_facts_reads(
 
     counting = _CountingFactsStore(hub_store_connections(hub.engine), hub.clock)
     assert hub.app is not None
-    views = rebuilt_default_service(hub, ChunkViewAssembler, facts=counting)
-    resolve_default_tenant_with(hub, monkeypatch, {ChunkViewAssembler: views, IReadChunkFactsRepository: counting})
+    loader = rebuilt_default_service(hub, ChunkDetailLoader, facts=counting)
+    resolve_default_tenant_with(hub, monkeypatch, {ChunkDetailLoader: loader, IReadChunkFactsRepository: counting})
 
     resp = hub.client.get(f"/api/chunks/{bare_id}")
 
     assert resp.status_code == 200, resp.text
     assert resp.json()["neighborhood"] == {"prerequisites": [], "dependents": []}
     assert counting.load_all_facts_calls == 0
-    assert counting.load_facts_calls == 1
+    assert counting.load_facts_calls == 0
+    assert counting.facts_of_calls == 1
 
 
 def test_the_neighborhoods_facts_reads_are_bounded_by_its_own_edges_not_fleet_size(tmp_path: Path) -> None:

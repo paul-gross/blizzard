@@ -8,7 +8,7 @@ from typing import Protocol
 
 from blizzard.hub.domain.chunk.model import AnswerOutcome, NodeQuestion
 from blizzard.hub.domain.chunk.ports.fence import Claimant, EpochAdmission, FenceRefusal
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 from blizzard.hub.domain.projects.model import ProjectId
 
 
@@ -25,8 +25,8 @@ class IReadChunkQuestionsRepository(Protocol):
         or only the given project's."""
         ...
 
-    def load_questions(self, chunk_id: str) -> list[NodeQuestion]:
-        """A chunk's questions, open and answered."""
+    def load_questions(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> list[NodeQuestion]:
+        """A chunk's questions, open and answered. Joins ``transaction`` when given."""
         ...
 
 

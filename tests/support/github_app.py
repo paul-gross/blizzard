@@ -30,7 +30,7 @@ from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.credentials import ResolvedCredential
 from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId, ForgeSlug, IReadForgeRepository
 from blizzard.hub.domain.config.secrets import RevealedSecret, SecretName
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction
 
 API_BASE = "https://api.github.test"
 APP_ID = 12
@@ -262,7 +262,7 @@ class Forges(IReadForgeRepository):
         )
 
     def get_many(
-        self, forge_ids: list[ForgeId], *, transaction: Transaction | None = None
+        self, forge_ids: list[ForgeId], *, transaction: ReadTransaction | None = None
     ) -> dict[ForgeId, ConfiguredForge]:
         raise NotImplementedError
 

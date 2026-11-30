@@ -17,7 +17,7 @@ from blizzard.hub.domain.config.repositories import (
     RepositoryFields,
     RepositoryId,
 )
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction
 from blizzard.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
 from blizzard.hub.domain.projects.model import Project, ProjectId
 from blizzard.hub.domain.projects.targets import (
@@ -148,10 +148,10 @@ class _Held:
 
     def __init__(self) -> None:
         self.held: dict[RepositoryId, BranchTarget] = {}
-        self.read_in: list[Transaction | None] = []
+        self.read_in: list[ReadTransaction | None] = []
 
     def captured_for(
-        self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, dict[RepositoryId, BranchTarget]]:
         self.read_in.append(transaction)
         return {chunk_id: dict(self.held) for chunk_id in chunk_ids if self.held}

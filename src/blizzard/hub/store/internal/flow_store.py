@@ -42,7 +42,7 @@ from blizzard.hub.domain.delivery.flows import (
     flow_lock,
 )
 from blizzard.hub.domain.delivery.ports.flows import IReadFlowViews, IWriteFlows
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.chunk_rows import write_landing_rows
 from blizzard.hub.store.internal.flow_rows import (
@@ -104,12 +104,12 @@ class FlowStore:
                 for r in rows
             ]
 
-    def open_turns_of(self, submission_ids: Sequence[str]) -> list[Turn]:
+    def open_turns_of(self, submission_ids: Sequence[str], *, transaction: ReadTransaction | None = None) -> list[Turn]:
         ids = sorted(set(submission_ids))
         if not ids:
             return []
         turns = s.hub_turns
-        with self._store.read("open_turns_of") as conn:
+        with connection_in(self._store, transaction, "open_turns_of") as conn:
             rows = [
                 r
                 for batch in id_batches(ids)
@@ -146,11 +146,13 @@ class FlowStore:
             ).scalar()
             return self._submissions(conn, [row], closed={row.submission_id: outcome})[0]
 
-    def submissions_of(self, chunk_id: str) -> list[SubmissionRecord]:
-        return self.submissions_of_chunks([chunk_id]).get(chunk_id, [])
+    def submissions_of(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> list[SubmissionRecord]:
+        return self.submissions_of_chunks([chunk_id], transaction=transaction).get(chunk_id, [])
 
-    def submissions_of_chunks(self, chunk_ids: Sequence[str]) -> dict[str, list[SubmissionRecord]]:
-        with self._store.read("submissions_of_chunks") as conn:
+    def submissions_of_chunks(
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+    ) -> dict[str, list[SubmissionRecord]]:
+        with connection_in(self._store, transaction, "submissions_of_chunks") as conn:
             joined = self._store.scope_join(
                 _sub, _closures, _closures.c.submission_id == _sub.c.submission_id, isouter=True
             )
@@ -290,8 +292,10 @@ class FlowStore:
                 for r in conn.execute(query.order_by(_facts.c.id.desc()).limit(limit)).all()
             ]
 
-    def open_submissions_on(self, flow_ids: Sequence[str]) -> list[Submission]:
-        with self._store.read("open_submissions_on") as conn:
+    def open_submissions_on(
+        self, flow_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+    ) -> list[Submission]:
+        with connection_in(self._store, transaction, "open_submissions_on") as conn:
             joined = self._store.scope_join(_sub, _held, _held.c.submission_id == _sub.c.submission_id)
             rows: dict[str, Row[Any]] = {}
             for batch in id_batches(sorted(set(flow_ids))):
@@ -301,8 +305,10 @@ class FlowStore:
                     rows.setdefault(row.submission_id, row)
             return self._submissions(conn, sorted(rows.values(), key=lambda r: r.arrival), closed={})
 
-    def open_submissions_of(self, chunk_ids: Sequence[str]) -> list[Submission]:
-        with self._store.read("open_submissions_of") as conn:
+    def open_submissions_of(
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+    ) -> list[Submission]:
+        with connection_in(self._store, transaction, "open_submissions_of") as conn:
             rows = [
                 row
                 for batch in id_batches(sorted(set(chunk_ids)))
@@ -310,8 +316,10 @@ class FlowStore:
             ]
             return self._submissions(conn, sorted(rows, key=lambda r: r.arrival), closed={})
 
-    def chunk_records(self, chunk_ids: Sequence[str]) -> dict[str, list[FlowFact]]:
-        with self._store.read("chunk_flow_records") as conn:
+    def chunk_records(
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+    ) -> dict[str, list[FlowFact]]:
+        with connection_in(self._store, transaction, "chunk_flow_records") as conn:
             submission_ids = [
                 submission_id
                 for batch in id_batches(sorted(set(chunk_ids)))

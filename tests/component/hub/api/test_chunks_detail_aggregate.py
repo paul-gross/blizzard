@@ -20,6 +20,7 @@ from blizzard.hub.domain.chunk.ports.commit_links import IReadLandedCommitLinks
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeId, IReadForgeRepository
+from blizzard.hub.domain.kernel.transactions import ReadTransaction
 from blizzard.hub.domain.projects.repo_config import ProjectRepoConfig, ProjectRepoConfigs
 from tests.support.scaffolding import (
     FakeWorkSource,
@@ -229,8 +230,8 @@ def test_a_repository_on_an_unhandled_forge_has_no_github_shaped_branch_link(
     forges = hub.default_adapter(IReadForgeRepository)
     get_many = forges.get_many
 
-    def other_kind(ids: list[ForgeId]) -> dict[ForgeId, ConfiguredForge]:
-        return {key: replace(forge, kind="other") for key, forge in get_many(ids).items()}
+    def other_kind(ids: list[ForgeId], *, transaction: ReadTransaction | None = None) -> dict[ForgeId, ConfiguredForge]:
+        return {key: replace(forge, kind="other") for key, forge in get_many(ids, transaction=transaction).items()}
 
     monkeypatch.setattr(forges, "get_many", other_kind)
     assert _branch_urls(hub, chunk_id) == {"acme/widget": None}

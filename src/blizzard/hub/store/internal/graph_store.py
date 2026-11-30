@@ -34,7 +34,7 @@ from blizzard.hub.domain.graph.model import (
     RotatePolicy,
     SessionDecl,
 )
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.store.internal.newest_fact import newer_row_exists, newest_retired_select
 from blizzard.hub.store.schema import (
     graph_artifacts,
@@ -397,14 +397,14 @@ class GraphStore:
             .limit(1)
         )
 
-    def get_many(self, graph_ids: Sequence[str]) -> dict[str, Graph]:
+    def get_many(self, graph_ids: Sequence[str], *, transaction: ReadTransaction | None = None) -> dict[str, Graph]:
         """``get``'s batched sibling — every requested id's
         whole :class:`Graph`, keyed by graph id, read as one batched-``IN`` query per
         table rather than :meth:`_reify`'s own five-query fan-out repeated per graph."""
         if not graph_ids:
             return {}
         result: dict[str, Graph] = {}
-        with self._store.read("get_many") as conn:
+        with connection_in(self._store, transaction, "get_many") as conn:
             for batch in id_batches(graph_ids):
                 result.update(self._reify_many(conn, batch))
         return result
@@ -470,14 +470,16 @@ class GraphStore:
             for row in graph_rows
         }
 
-    def load_graph_summaries(self, graph_ids: Sequence[str]) -> dict[str, GraphSummary]:
+    def load_graph_summaries(
+        self, graph_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+    ) -> dict[str, GraphSummary]:
         """``{graph_id: GraphSummary}`` for every requested id that exists. Graphs are
         immutable/insert-only — no ephemeral concept to exclude, just "exists or
         doesn't"."""
         if not graph_ids:
             return {}
         result: dict[str, GraphSummary] = {}
-        with self._store.read("load_graph_summaries") as conn:
+        with connection_in(self._store, transaction, "load_graph_summaries") as conn:
             for batch in id_batches(graph_ids):
                 rows = conn.execute(
                     self._store.select(
@@ -497,7 +499,9 @@ class GraphStore:
                 )
         return result
 
-    def load_node_names(self, graph_ids: Sequence[str]) -> dict[str, dict[str, str]]:
+    def load_node_names(
+        self, graph_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+    ) -> dict[str, dict[str, str]]:
         """``{graph_id: {node_id: name}}`` for every node belonging to any of
         ``graph_ids`` — keyed per graph so a node id is never resolved against the wrong
         one (a node id is a freshly-minted, globally-unique ULID, but the caller may hold
@@ -505,7 +509,7 @@ class GraphStore:
         if not graph_ids:
             return {}
         result: dict[str, dict[str, str]] = {}
-        with self._store.read("load_node_names") as conn:
+        with connection_in(self._store, transaction, "load_node_names") as conn:
             for batch in id_batches(graph_ids):
                 rows = conn.execute(
                     self._store.select(

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Generator, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import Connection, Select, event
@@ -10,8 +11,10 @@ from sqlalchemy.exc import IntegrityError
 from blizzard.hub.domain.kernel.locks import HubLock, LockKey, LockNamespace
 from blizzard.hub.domain.kernel.transactions import (
     GraduationError,
+    IHubReadUnits,
     IHubTransactions,
     LockedTransaction,
+    ReadTransaction,
     Transaction,
     TransactionMisuse,
 )
@@ -97,6 +100,40 @@ class HubTransactions:
                 event.remove(conn, "before_cursor_execute", unit.account)
 
 
+@dataclass
+class _ReadUnit:
+    store: ScopedConnections
+    conn: Connection
+    active: bool = True
+
+
+@dataclass(frozen=True)
+class _ReadTransaction:
+    unit: _ReadUnit
+
+
+class HubReadUnits:
+    """Open tenant read-only units, each over one read transaction of the tenant's scoped connections."""
+
+    def __init__(self, store: ScopedConnections) -> None:
+        self._store = store
+
+    @contextmanager
+    def read(self) -> Generator[ReadTransaction, None, None]:
+        with (
+            self._store.read_transaction("hub_read_unit") as borrowed,
+            borrowed.scoped(self._store.scope).read("hub_read_unit") as conn,
+        ):
+            unit = _ReadUnit(self._store, conn)
+            try:
+                yield _ReadTransaction(unit)
+            finally:
+                unit.active = False
+
+
+_read_units_conform: type[IHubReadUnits] = HubReadUnits
+
+
 def connection_for(
     store: ScopedConnections,
     transaction: Transaction,
@@ -122,12 +159,26 @@ def connection_for(
     return unit.conn
 
 
+def _read_connection(store: ScopedConnections, transaction: _ReadTransaction, *, write: bool) -> Connection:
+    """A read-only unit's connection, for a read of its own store scope while it is open."""
+    unit = transaction.unit
+    if write:
+        raise TransactionMisuse("a read-only unit refuses a write")
+    if not unit.active or not unit.store.same_store_and_scope(store):
+        raise TransactionMisuse("transaction is inactive or belongs to another store scope")
+    return unit.conn
+
+
 def connection_in(
-    store: ScopedConnections, transaction: Transaction | None, operation: str, *, write: bool = False
+    store: ScopedConnections, transaction: ReadTransaction | None, operation: str, *, write: bool = False
 ) -> AbstractContextManager[Connection]:
-    """The connection an operation runs on: the caller's unit when it passes one, else a fresh
-    scoped ``read`` (or ``write``) that closes with the operation."""
+    """The connection an operation runs on: the caller's unit when it passes one — a read-only unit only for a read
+    — else a fresh scoped ``read`` (or ``write``) that closes with the operation."""
+    if isinstance(transaction, _ReadTransaction):
+        return nullcontext(_read_connection(store, transaction, write=write))
     if transaction is not None:
+        if not isinstance(transaction, _Transaction):
+            raise TransactionMisuse("transaction was not created by the hub store")
         return nullcontext(connection_for(store, transaction))
     return store.write(operation) if write else store.read(operation)
 

@@ -11,8 +11,8 @@ from datetime import datetime
 from typing import Protocol
 
 from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.hub.domain.chunk.model import ChunkFacts
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.domain.projects.model import ProjectId
 
 
@@ -21,6 +21,11 @@ class IReadChunkFactsRepository(Protocol):
     reads from."""
 
     def load_facts(self, chunk_id: str, *, transaction: Transaction | None = None) -> ChunkFacts | None: ...
+    def facts_of(self, chunk: Chunk, *, transaction: ReadTransaction | None = None) -> ChunkFacts | None:
+        """:meth:`load_facts` of a chunk already read live, returning exactly what it returns for that chunk's id
+        while not reading the chunk row or its ephemeral probes again. Joins ``transaction`` when one is given."""
+        ...
+
     def restarted_past(self, chunk_id: str, epoch: int) -> bool:
         """Whether an operator restart minted an epoch above ``epoch``, answering what ``ChunkFacts.restarted_past``
         answers over :meth:`load_facts` — ``False`` for an ephemeral or unknown chunk."""
@@ -35,7 +40,7 @@ class IReadChunkFactsRepository(Protocol):
         ...
 
     def load_facts_for(
-        self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, ChunkFacts]:
         """`load_facts`'s batched sibling (`bzh:bulk-reconstitution`) — every id's
         :class:`ChunkFacts`, keyed by chunk id. An id that doesn't exist or is ephemeral
@@ -69,7 +74,7 @@ class IReadChunkFactsRepository(Protocol):
         ...
 
     def status_facts_for(
-        self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, ChunkFacts]:
         """`load_facts_for`'s status-only sibling — every id's :class:`ChunkFacts`, keyed
         by chunk id, reading only the fact families behind status, pause, latest epoch,

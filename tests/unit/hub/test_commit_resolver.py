@@ -38,7 +38,7 @@ from blizzard.hub.domain.config.repositories import (
 from blizzard.hub.domain.config.work_sources import WorkSourceId
 from blizzard.hub.domain.garden.delivery.validation import CommitResolution, ICommitResolver
 from blizzard.hub.domain.kernel.forge_refusals import AuthRefusal, ClassifiedRefusal, ForgeDiagnostic
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.domain.projects.links import IReadProjectLinks, RepositoryLink, SourceLink
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.forge.budget import ForgeBudgetLow, ForgePriority
@@ -95,7 +95,9 @@ class _Records(IReadRepositoryRecordRepository):
     def get(self, repository_id: RepositoryId) -> ConfiguredRepository | None:
         raise NotImplementedError
 
-    def get_many(self, repository_ids: list[RepositoryId]) -> dict[RepositoryId, ConfiguredRepository]:
+    def get_many(
+        self, repository_ids: list[RepositoryId], *, transaction: ReadTransaction | None = None
+    ) -> dict[RepositoryId, ConfiguredRepository]:
         raise NotImplementedError
 
     def get_by_slug(self, slug: RepositorySlug) -> ConfiguredRepository | None:
@@ -121,7 +123,7 @@ class _ForgeRecords(IReadForgeRepository):
         raise NotImplementedError
 
     def get_many(
-        self, forge_ids: list[ForgeId], *, transaction: Transaction | None = None
+        self, forge_ids: list[ForgeId], *, transaction: ReadTransaction | None = None
     ) -> dict[ForgeId, ConfiguredForge]:
         raise NotImplementedError
 
@@ -173,7 +175,9 @@ class _Links(IReadProjectLinks):
     def sources_of_projects(self, project_ids: Sequence[ProjectId]) -> dict[ProjectId, list[SourceLink]]:
         raise NotImplementedError
 
-    def repositories_of_projects(self, project_ids: Sequence[ProjectId]) -> dict[ProjectId, list[RepositoryLink]]:
+    def repositories_of_projects(
+        self, project_ids: Sequence[ProjectId], *, transaction: ReadTransaction | None = None
+    ) -> dict[ProjectId, list[RepositoryLink]]:
         raise NotImplementedError
 
     def projects_linking_sources(

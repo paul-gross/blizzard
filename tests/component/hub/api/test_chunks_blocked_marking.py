@@ -14,11 +14,11 @@ from pathlib import Path
 import pytest
 
 from blizzard.foundation.clock import IClock
-from blizzard.hub.api.chunk_views import ChunkViewAssembler
-from blizzard.hub.domain.chunk.model import ChunkFacts
+from blizzard.hub.api.chunk_detail import ChunkDetailLoader
+from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts
 from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
 from blizzard.hub.store.scoped import ScopedConnections
 from tests.support.scaffolding import (
@@ -211,6 +211,7 @@ class _CountingFactsStore(ChunkFactsStore):
         super().__init__(store, clock)
         self.load_all_facts_calls = 0
         self.load_facts_calls = 0
+        self.facts_of_calls = 0
         self.load_facts_for_calls = 0
         self.status_facts_for_ids: list[set[str]] = []
 
@@ -222,14 +223,18 @@ class _CountingFactsStore(ChunkFactsStore):
         self.load_facts_calls += 1
         return super().load_facts(chunk_id, transaction=transaction)
 
+    def facts_of(self, chunk: Chunk, *, transaction: ReadTransaction | None = None) -> ChunkFacts | None:
+        self.facts_of_calls += 1
+        return super().facts_of(chunk, transaction=transaction)
+
     def load_facts_for(
-        self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, ChunkFacts]:
         self.load_facts_for_calls += 1
         return super().load_facts_for(chunk_ids, transaction=transaction)
 
     def status_facts_for(
-        self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, ChunkFacts]:
         self.status_facts_for_ids.append(set(chunk_ids))
         return super().status_facts_for(chunk_ids, transaction=transaction)
@@ -247,17 +252,18 @@ def test_detail_routes_blocked_derivation_never_reaches_load_all_facts(
 
     counting = _CountingFactsStore(hub_store_connections(hub.engine), hub.clock)
     assert hub.app is not None
-    views = rebuilt_default_service(hub, ChunkViewAssembler, facts=counting)
-    resolve_default_tenant_with(hub, monkeypatch, {ChunkViewAssembler: views, IReadChunkFactsRepository: counting})
+    loader = rebuilt_default_service(hub, ChunkDetailLoader, facts=counting)
+    resolve_default_tenant_with(hub, monkeypatch, {ChunkDetailLoader: loader, IReadChunkFactsRepository: counting})
 
     resp = hub.client.get(f"/api/chunks/{dependent_id}")
 
     assert resp.status_code == 200, resp.text
     assert resp.json()["blocked"] == {"prerequisite_chunk_id": prerequisite_id, "unmet_count": 1}
     assert counting.load_all_facts_calls == 0
-    # the dependent's own facts (`load_facts`) plus one narrowed bulk read covering
+    # the dependent's own facts (`facts_of`, over the chunk already read) plus one narrowed bulk read covering
     # every neighbor, including the shared prerequisite.
-    assert counting.load_facts_calls == 1
+    assert counting.load_facts_calls == 0
+    assert counting.facts_of_calls == 1
     assert counting.load_facts_for_calls == 0
     assert counting.status_facts_for_ids == [{prerequisite_id}]
 
@@ -276,8 +282,8 @@ def test_detail_reads_resolve_neighbor_statuses_through_the_narrowed_plural(
 
     counting = _CountingFactsStore(hub_store_connections(hub.engine), hub.clock)
     assert hub.app is not None
-    views = rebuilt_default_service(hub, ChunkViewAssembler, facts=counting)
-    resolve_default_tenant_with(hub, monkeypatch, {ChunkViewAssembler: views, IReadChunkFactsRepository: counting})
+    loader = rebuilt_default_service(hub, ChunkDetailLoader, facts=counting)
+    resolve_default_tenant_with(hub, monkeypatch, {ChunkDetailLoader: loader, IReadChunkFactsRepository: counting})
 
     resp = hub.client.get(f"{prefix}/{subject_id}")
 

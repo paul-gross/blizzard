@@ -13,7 +13,7 @@ from blizzard.hub.domain.artifact.model import StoredArtifact
 from blizzard.hub.domain.chunk.delivery_read import DeliverySources
 from blizzard.hub.domain.chunk.model import CloseEnqueueDecision
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction
 
 
 @domain_model
@@ -39,7 +39,7 @@ class ArtifactLandingWrite:
 class IReadChunkArtifactsRepository(Protocol):
     """Read-only chunk-artifacts access."""
 
-    def load_artifacts(self, chunk_id: str, *, transaction: Transaction | None = None) -> list[StoredArtifact]:
+    def load_artifacts(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> list[StoredArtifact]:
         """Every artifact row of a chunk; the caller resolves latest-by-epoch. Read in ``transaction`` when given
         (``bzh:transaction-participation``)."""
         ...
@@ -55,9 +55,11 @@ class IReadChunkArtifactsRepository(Protocol):
         artifact rows is absent from the result; read it with `.get(chunk_id, [])` for the singular's `[]`."""
         ...
 
-    def delivery_sources_for(self, chunk_ids: list[str]) -> dict[str, DeliverySources]:
+    def delivery_sources_for(
+        self, chunk_ids: list[str], *, transaction: ReadTransaction | None = None
+    ) -> dict[str, DeliverySources]:
         """Narrowed plural: git commits, merged/no-code/PR/external-merge markers and historical
-        per-repo landing hashes and PR closures, batched by caller-supplied ids."""
+        per-repo landing hashes and PR closures, batched by caller-supplied ids. Joins ``transaction`` when given."""
         ...
 
     def latest_artifact(self, chunk_id: str, name: str) -> StoredArtifact | None:

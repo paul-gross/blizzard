@@ -17,7 +17,7 @@ from blizzard.foundation.store.batching import id_batches
 from blizzard.hub.domain.chunk.model import RouteReleaseCause
 from blizzard.hub.domain.chunk.ports.fence import Claimant, EpochOwner, FenceRefusal
 from blizzard.hub.domain.chunk.ports.route import IWriteChunkRouteRepository
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 from blizzard.hub.domain.runners.lifecycle_version import RunnerLifecycleVersion
 from blizzard.hub.domain.runners.route import Route
 from blizzard.hub.store import schema as s
@@ -47,7 +47,7 @@ class ChunkRouteStore:
         self._store = store
         self._clock = clock
 
-    def route_of(self, chunk_id: str, *, transaction: Transaction | None = None) -> Route | None:
+    def route_of(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> Route | None:
         """The chunk's live route, or ``None`` if its newest release has caught up to it."""
         with connection_in(self._store, transaction, "route_of") as conn:
             return route_of_conn(conn, chunk_id)

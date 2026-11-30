@@ -35,7 +35,7 @@ from blizzard.hub.domain.kernel.id_or_slug import IIdOrSlugLookup, SluggedKind
 from blizzard.hub.domain.kernel.id_or_slug import resolve as resolve_reference
 from blizzard.hub.domain.kernel.locks import LockKey
 from blizzard.hub.domain.kernel.slugs import NAME_MAX, SLUG_MAX, DisplayName, Slug
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 from blizzard.hub.domain.kernel.unset import UNSET, UnsetType
 
 RepositoryId = NewType("RepositoryId", str)
@@ -597,8 +597,11 @@ class IReadRepositoryRecordRepository(Protocol):
 
     def get(self, repository_id: RepositoryId) -> ConfiguredRepository | None: ...
 
-    def get_many(self, repository_ids: list[RepositoryId]) -> dict[RepositoryId, ConfiguredRepository]:
-        """Every named repository that exists, keyed by id (``bzh:bulk-reconstitution``)."""
+    def get_many(
+        self, repository_ids: list[RepositoryId], *, transaction: ReadTransaction | None = None
+    ) -> dict[RepositoryId, ConfiguredRepository]:
+        """Every named repository that exists, keyed by id (``bzh:bulk-reconstitution``). Joins ``transaction`` when
+        given."""
         ...
 
     def list_all(self, *, include_retired: bool) -> list[ConfiguredRepository]:

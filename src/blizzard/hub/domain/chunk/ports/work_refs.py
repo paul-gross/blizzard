@@ -14,7 +14,7 @@ from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.chunk.model import ChunkFacts, WorkRef, holds_work_refs
 from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction
 from blizzard.hub.tenancy import TenantId
 
 
@@ -127,7 +127,7 @@ class IReadChunkWorkRefsRepository(Protocol):
     domain resolves them against chunk facts (:func:`resolve_live_holders`, :func:`held_work_ref_statuses`)."""
 
     def holder_candidates(
-        self, pointers: Iterable[WorkRef], *, transaction: Transaction | None = None
+        self, pointers: Iterable[WorkRef], *, transaction: ReadTransaction | None = None
     ) -> list[tuple[WorkRef, str]]:
         """Every ``(pointer, chunk_id)`` pair naming one of ``pointers`` whose chunk might still hold it — neither
         ephemeral nor settled terminal, a sound prefilter (``bzh:live-set-read``) whose survivors the domain

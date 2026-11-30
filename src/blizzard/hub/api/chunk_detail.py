@@ -1,0 +1,545 @@
+"""One chunk's detail aggregate: every value it renders, loaded once on one read unit, then rendered from those values
+alone."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+
+from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkDeleteRefusal, ChunkStatus
+from blizzard.foundation.ids import Id
+from blizzard.foundation.instants import iso_utc
+from blizzard.foundation.roles import dto
+from blizzard.foundation.usage_kind import UsageKind
+from blizzard.foundation.wait_kinds import WaitKind
+from blizzard.hub.api.chunk_views import (
+    ChunkHistoryView,
+    blocked_view,
+    bounce_views,
+    branch_links,
+    current_node,
+    delivery_fields,
+    intended_migration_view,
+    no_branch_link,
+    pause_view,
+    pointer_views,
+    repository_target_views,
+    usage_total_view,
+)
+from blizzard.hub.api.decisions import to_decision_view
+from blizzard.hub.api.flow_places import FlowLineReads, LineKnown, chunk_flow_places, fact_view
+from blizzard.hub.api.graph_names import GraphNames, ResolvedGraphNames
+from blizzard.hub.api.project_label_fields import project_label_fields
+from blizzard.hub.api.questions import question_view
+from blizzard.hub.api.urgency_refs import urgency_ref
+from blizzard.hub.domain.artifact.model import GitCommitArtifact, StoredArtifact
+from blizzard.hub.domain.chunk.delivery_read import DeliveryRead, DeliverySources
+from blizzard.hub.domain.chunk.dependencies import (
+    ChunkNeighbor,
+    derive_blocked_prerequisites,
+    derive_chunk_neighborhood,
+)
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
+from blizzard.hub.domain.chunk.model import (
+    Chunk,
+    ChunkFacts,
+    ChunkVerb,
+    DependencyEdge,
+    GateDecision,
+    GateResolution,
+    NodeQuestion,
+    WorkRef,
+    verb_legal_from,
+)
+from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from blizzard.hub.domain.chunk.ports.commit_links import IReadLandedCommitLinks
+from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
+from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
+from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
+from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from blizzard.hub.domain.chunk.ports.work_refs import resolve_live_holders
+from blizzard.hub.domain.delivery.declarations import declaring_chunks, delivery_declarations_for
+from blizzard.hub.domain.delivery.flows import FlowFact, PollPolicy, SubmissionRecord
+from blizzard.hub.domain.delivery.ports.flows import IReadFlows, IReadFlowViews
+from blizzard.hub.domain.graph.model import RESERVED_TERMINAL, Graph, GraphSummary, IReadGraphRepository
+from blizzard.hub.domain.kernel.transactions import IHubReadUnits, ReadTransaction
+from blizzard.hub.domain.operations.complete import is_completion_replay
+from blizzard.hub.domain.operations.delete import delete_refusal, dependent_chunk_ids
+from blizzard.hub.domain.operations.edit import is_graph_editable
+from blizzard.hub.domain.operations.promote import is_promotable
+from blizzard.hub.domain.projects.model import IReadProjectRepository, Project
+from blizzard.hub.domain.projects.repo_config import ProjectRepoConfig, ProjectRepoConfigs
+from blizzard.hub.domain.projects.targets import ChunkTargets, Targets
+from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
+from blizzard.hub.domain.runners.route import Route
+from blizzard.hub.domain.urgency.model import Urgency, UrgencyId
+from blizzard.hub.domain.urgency.services import UrgencyReading
+from blizzard.hub.work_sources.source import IWorkSourceRegistry
+from blizzard.wire.chunk import (
+    ArtifactView,
+    BlockedView,
+    ChunkDetail,
+    ChunkEscalationView,
+    ChunkNeighborhoodView,
+    ChunkNeighborView,
+    ChunkUsageView,
+    PendingView,
+    ResolutionView,
+    RouteView,
+    WorkRefView,
+)
+from blizzard.wire.flow import ChunkFlowPlaceView
+from blizzard.wire.vocabulary import open_value
+
+
+@dto
+@dataclass(frozen=True)
+class ChunkDetailInputs:
+    """Every value one chunk's detail renders from, read on one read unit — the work refs' labels and addresses
+    excepted, which resolve through their sources' configuration once that unit has closed."""
+
+    chunk: Chunk
+    facts: ChunkFacts
+    #: The summaries and node names of every graph the chunk's history names, by graph id.
+    graph_summaries: Mapping[str, GraphSummary]
+    node_names: Mapping[str, Mapping[str, str]]
+    #: The chunk's pinned graph, read only while a hub node's poll is pending and no escalation is open.
+    pending_graph: Graph | None
+    blocked: BlockedView | None
+    neighborhood: ChunkNeighborhoodView
+    delete_refusal: ChunkDeleteRefusal | None
+    #: Each work ref with its resolved label and web address, in the chunk's order.
+    work_refs: Sequence[WorkRefView]
+    route: Route | None
+    #: The names of the runners the detail shows — the route's, the gate's, each asker's — by id.
+    runner_names: Mapping[str, str]
+    decision: GateDecision | None
+    resolutions: Sequence[GateResolution]
+    questions: Sequence[NodeQuestion]
+    artifacts: Sequence[StoredArtifact]
+    project: Project | None
+    urgencies: Mapping[UrgencyId, Urgency]
+    delivery: DeliveryRead
+    captured: Targets
+    #: The chunk's project's repository config, its captured repositories' records included.
+    repo_config: ProjectRepoConfig
+    #: The chunk's submissions, read only when it has bounced.
+    submissions: Sequence[SubmissionRecord]
+    flow_places: Sequence[ChunkFlowPlaceView]
+    flow_record: Sequence[FlowFact]
+
+
+class ChunkDetailLoader:
+    """Loads one chunk's :class:`ChunkDetailInputs`: every chunk-data read on one read unit, each optional read made
+    only when a value already read calls for it, and the work-source bindings resolved after the unit closes."""
+
+    def __init__(
+        self,
+        units: IHubReadUnits,
+        records: IReadChunkRecordRepository,
+        facts: IReadChunkFactsRepository,
+        dependencies: IReadChunkDependenciesRepository,
+        holders: LiveHolderReads,
+        route: IReadChunkRouteRepository,
+        artifacts: IReadChunkArtifactsRepository,
+        decisions: IReadChunkDecisionsRepository,
+        questions: IReadChunkQuestionsRepository,
+        graphs: IReadGraphRepository,
+        urgency_reading: UrgencyReading,
+        projects: IReadProjectRepository,
+        repo_configs: ProjectRepoConfigs,
+        chunk_targets: ChunkTargets,
+        commit_links: IReadLandedCommitLinks,
+        registry: IReadRunnerRegistry,
+        work_sources: IWorkSourceRegistry,
+        flows: IReadFlows,
+        flow_views: IReadFlowViews,
+        lines: FlowLineReads,
+    ) -> None:
+        self._units = units
+        self._records = records
+        self._facts = facts
+        self._dependencies = dependencies
+        self._holders = holders
+        self._route = route
+        self._artifacts = artifacts
+        self._decisions = decisions
+        self._questions = questions
+        self._graphs = graphs
+        self._urgency_reading = urgency_reading
+        self._projects = projects
+        self._repo_configs = repo_configs
+        self._chunk_targets = chunk_targets
+        self._commit_links = commit_links
+        self._registry = registry
+        self._work_sources = work_sources
+        self._flows = flows
+        self._flow_views = flow_views
+        self._lines = lines
+
+    def load(self, chunk_id: str) -> ChunkDetailInputs | None:
+        """The chunk's inputs, or ``None`` when no live chunk has ``chunk_id``."""
+        with self._units.read() as transaction:
+            read = self._read(chunk_id, transaction)
+        if read is None:
+            return None
+        inputs, holders = read
+        work_refs = inputs.chunk.work_refs
+        sources = self._work_sources.bindings(pointer.source for pointer in work_refs)
+        return replace(inputs, work_refs=tuple(pointer_views(work_refs, sources, holders)))
+
+    def _read(self, chunk_id: str, transaction: ReadTransaction) -> tuple[ChunkDetailInputs, dict[WorkRef, str]] | None:
+        """The inputs bar the work refs' views, and each work ref's live holder, read on ``transaction``."""
+        chunk = self._records.get(chunk_id, transaction=transaction)
+        if chunk is None:
+            return None
+        facts = self._facts.facts_of(chunk, transaction=transaction) or ChunkFacts(minted=True)
+        edges = self._dependencies.standing_edges_for(chunk_id, transaction=transaction)
+        candidates = self._holders.holder_candidates(chunk.work_refs, transaction=transaction)
+        # One status read covers the dependency neighbors and the work refs' other holders; the chunk's own facts are
+        # already held.
+        others = sorted(({_neighbor_of(chunk_id, edge) for edge in edges} | {c for _, c in candidates}) - {chunk_id})
+        other_facts = self._facts.status_facts_for(others, transaction=transaction) if others else {}
+        holders = resolve_live_holders(candidates, {**other_facts, chunk_id: facts})
+        blocked, neighborhood, refusal = dependency_views(chunk_id, edges, facts, other_facts)
+
+        names = GraphNames(self._graphs, transaction=transaction)
+        names.prime(_detail_graph_ids(chunk, facts))
+        pending = facts.hub_node_pending()
+        pending_graph = names.graph(chunk.graph_id) if pending is not None and facts.open_escalation() is None else None
+
+        route = self._route.route_of(chunk_id, transaction=transaction)
+        decision = self._decisions.decision_for_chunk(chunk_id, transaction=transaction)
+        questions = self._questions.load_questions(chunk_id, transaction=transaction)
+        runner_ids = sorted(
+            {
+                runner_id
+                for runner_id in (
+                    route.runner_id if route is not None else None,
+                    decision.imposed_by_runner_id if decision is not None else None,
+                    *(question.runner_id for question in questions),
+                )
+                if runner_id is not None
+            }
+        )
+        runner_names = self._registry.names_for(runner_ids, transaction=transaction) if runner_ids else {}
+
+        artifacts = self._artifacts.load_artifacts(chunk_id, transaction=transaction)
+        sources = self._artifacts.delivery_sources_for([chunk_id], transaction=transaction)
+        source = sources.get(chunk_id, DeliverySources())
+        captured = self._chunk_targets.captured_for([chunk_id], transaction=transaction).get(chunk_id, {})
+        config = self._repo_configs.resolve(
+            [chunk.project_id],
+            repositories=captured,
+            with_forges=_needs_forges(artifacts, source),
+            transaction=transaction,
+        )
+        declarations = delivery_declarations_for(
+            [chunk],
+            sources,
+            config=config,
+            captured={chunk_id: captured} if declaring_chunks([chunk], sources) else {},
+        )
+        delivery = DeliveryRead.of(
+            facts,
+            source,
+            declarations.get(chunk_id, []),
+            self._commit_links.for_chunks([chunk], config)[chunk_id],
+        )
+
+        project = (
+            self._projects.get(chunk.project_id, transaction=transaction) if chunk.project_id is not None else None
+        )
+        places = chunk_flow_places(
+            self._lines,
+            [chunk_id],
+            transaction=transaction,
+            known=LineKnown(chunks={chunk_id: (chunk, facts)}, repositories=config.records),
+        )
+        inputs = ChunkDetailInputs(
+            chunk=chunk,
+            facts=facts,
+            graph_summaries=names.summaries(),
+            node_names=names.node_names(),
+            pending_graph=pending_graph,
+            blocked=blocked,
+            neighborhood=neighborhood,
+            delete_refusal=refusal,
+            work_refs=(),
+            route=route,
+            runner_names=runner_names,
+            decision=decision,
+            resolutions=tuple(self._decisions.resolutions_for_chunk(chunk_id, transaction=transaction)),
+            questions=tuple(questions),
+            artifacts=tuple(artifacts),
+            project=project,
+            urgencies=self._urgency_reading.by_id(transaction=transaction),
+            delivery=delivery,
+            captured=captured,
+            repo_config=config,
+            submissions=tuple(self._flows.submissions_of(chunk_id, transaction=transaction)) if facts.bounces else (),
+            flow_places=tuple(places.get(chunk_id, [])),
+            flow_record=tuple(self._flow_views.chunk_records([chunk_id], transaction=transaction).get(chunk_id, [])),
+        )
+        return inputs, holders
+
+
+def _neighbor_of(chunk_id: str, edge: DependencyEdge) -> str:
+    return edge.prerequisite_chunk_id if edge.dependent_chunk_id == chunk_id else edge.dependent_chunk_id
+
+
+def _needs_forges(artifacts: Sequence[StoredArtifact], source: DeliverySources) -> bool:
+    """Whether the detail renders a forge address: a git-commit artifact's branch link, or a delivery that declares
+    or lands a repository."""
+    return (
+        any(isinstance(row.artifact, GitCommitArtifact) for row in artifacts)
+        or bool(source.markers)
+        or bool(source.legacy_landed)
+    )
+
+
+def _detail_graph_ids(chunk: Chunk, facts: ChunkFacts) -> set[str]:
+    """Every graph id one chunk detail names: the current pin, every transition's, restart's and migration's own
+    graph, and the intended migration's target — the full set the detail render's history walks against."""
+    graph_ids = {chunk.graph_id}
+    graph_ids.update(t.graph_id for t in facts.transitions if t.graph_id is not None)
+    for r in facts.restarts:
+        graph_ids.add(r.graph_id)
+        if r.from_graph_id is not None:
+            graph_ids.add(r.from_graph_id)
+    for m in facts.migrations:
+        graph_ids.add(m.from_graph_id)
+        graph_ids.add(m.to_graph_id)
+    if chunk.intended_migration is not None:
+        graph_ids.add(chunk.intended_migration.graph_id)
+    return graph_ids
+
+
+def _neighbor_view(neighbor: ChunkNeighbor) -> ChunkNeighborView:
+    return ChunkNeighborView(chunk_id=neighbor.chunk_id, status=neighbor.status, satisfied=neighbor.satisfied)
+
+
+def dependency_views(
+    chunk_id: str, edges: Sequence[DependencyEdge], facts: ChunkFacts, neighbor_facts: Mapping[str, ChunkFacts]
+) -> tuple[BlockedView | None, ChunkNeighborhoodView, ChunkDeleteRefusal | None]:
+    """The chunk's blocked marking, neighborhood and delete refusal — all derived from its one standing-edges read
+    and its neighbors' facts, since a chunk's dependent edges are a subset of its own neighborhood edges and reading
+    them separately would risk a release or completion landing between the two reads."""
+    refusal = delete_refusal(facts, dependent_chunk_ids(chunk_id, edges))
+    if not edges:
+        return None, ChunkNeighborhoodView(prerequisites=[], dependents=[]), refusal
+    neighbor_ids = {_neighbor_of(chunk_id, edge) for edge in edges}
+    statuses: dict[str, ChunkStatus] = {chunk_id: facts.status()}
+    statuses.update(
+        (neighbor_id, neighbor.status())
+        for neighbor_id, neighbor in neighbor_facts.items()
+        if neighbor_id in neighbor_ids
+    )
+    dependent_edges = [e for e in edges if e.dependent_chunk_id == chunk_id]
+    blocked = blocked_view(derive_blocked_prerequisites(dependent_edges, statuses).get(chunk_id))
+    neighborhood = derive_chunk_neighborhood(chunk_id, edges, statuses)
+    return (
+        blocked,
+        ChunkNeighborhoodView(
+            prerequisites=[_neighbor_view(n) for n in neighborhood.prerequisites],
+            dependents=[_neighbor_view(n) for n in neighborhood.dependents],
+        ),
+        refusal,
+    )
+
+
+def render_chunk_detail(inputs: ChunkDetailInputs) -> ChunkDetail:
+    """The chunk's detail aggregate, from its inputs alone."""
+    chunk, facts = inputs.chunk, inputs.facts
+    names = ResolvedGraphNames(inputs.graph_summaries, inputs.node_names)
+    node_id, node_name = current_node(chunk, facts, names)
+    graph_created_at = names.created_at(chunk.graph_id)
+    history = ChunkHistoryView(facts, names)
+    status = facts.status()
+    runner_names = inputs.runner_names
+    project = project_label_fields(chunk.project_id, inputs.project)
+    decision = inputs.decision
+    return ChunkDetail(
+        chunk_id=chunk.chunk_id,
+        graph_id=chunk.graph_id,
+        graph_name=names.graph_name(chunk.graph_id),
+        graph_created_at=iso_utc(graph_created_at) if graph_created_at is not None else None,
+        status=status,
+        current_node_id=node_id,
+        current_node_name=node_name,
+        pausable=verb_legal_from(ChunkVerb.PAUSE, status),
+        status_if_paused=facts.status_if_paused(),
+        completable=not is_completion_replay(facts),
+        deletable=verb_legal_from(ChunkVerb.DELETE, status),
+        delete_refusal=inputs.delete_refusal,
+        promotable=is_promotable(facts),
+        graph_editable=is_graph_editable(facts),
+        terminal=status in TERMINAL_STATUSES,
+        current_node_terminal=node_id == RESERVED_TERMINAL,
+        latest_epoch=facts.latest_epoch(),
+        work_refs=list(inputs.work_refs),
+        default_model=list(chunk.default_model),
+        default_effort=chunk.default_effort,
+        default_harnesses=list(chunk.default_harnesses),
+        intended_migration=intended_migration_view(chunk, names),
+        urgency=urgency_ref(chunk.urgency_id, inputs.urgencies),
+        route=_route_view(inputs.route, runner_names),
+        escalation=_escalation_view(facts),
+        pause=pause_view(facts.open_pause()),
+        blocked=inputs.blocked,
+        neighborhood=inputs.neighborhood,
+        decision=to_decision_view(decision, runner_names, project) if decision is not None else None,
+        history=history.transitions(),
+        migrations=history.migrations(),
+        restarts=history.restarts(),
+        resolutions=[_resolution_view(resolution) for resolution in inputs.resolutions],
+        requeues=history.requeues(),
+        artifacts=_artifact_views(inputs),
+        questions=[
+            question_view(question, runner_names, project, superseded_by_restart=facts.restarted_past(question.epoch))
+            for question in inputs.questions
+        ],
+        **delivery_fields(inputs.delivery),
+        repository_targets=repository_target_views(chunk, inputs.captured, inputs.repo_config),
+        cost=usage_total_view(facts.usage_total()),
+        usage=_usage_views(facts),
+        pending=_pending_view(facts, inputs.pending_graph),
+        bounces=bounce_views(facts, inputs.submissions),
+        flow_places=list(inputs.flow_places),
+        # The whole flow history, not its newest fact: the board derives wait poll counts and first/last time ranges,
+        # landing attempts, the elapsed span and each repository's outcome from the complete sequence. The read grows
+        # with this chunk's history, repeated waits included — even one submission can wait many times — so it sits
+        # outside the page-bounded rule; no detail-load slowdown has been shown.
+        flow_record=[fact_view(fact) for fact in inputs.flow_record],
+        **project,
+    )
+
+
+def _route_view(route: Route | None, runner_names: Mapping[str, str]) -> RouteView | None:
+    if route is None:
+        return None
+    return RouteView(
+        runner_id=route.runner_id,
+        runner_name=runner_names.get(route.runner_id),
+        workspace_id=route.workspace_id,
+        environment_ids=route.environment_ids,
+    )
+
+
+def _resolution_view(resolution: GateResolution) -> ResolutionView:
+    return ResolutionView(
+        decision_id=resolution.decision_id,
+        node_id=resolution.node_id,
+        node_name=resolution.node_name,
+        epoch=resolution.epoch,
+        choice=resolution.choice,
+        resolved_by=resolution.resolved_by,
+        resolved_at=iso_utc(resolution.resolved_at),
+        overrode_red_checks=resolution.overrode_red_checks,
+        note=resolution.note,
+    )
+
+
+def _escalation_view(facts: ChunkFacts) -> ChunkEscalationView | None:
+    escalation = facts.open_escalation()
+    if escalation is None:
+        return None
+    return ChunkEscalationView(
+        epoch=escalation.epoch,
+        takeover_command=escalation.takeover_command,
+        wrapped_takeover_command=escalation.wrapped_takeover_command,
+        cause=escalation.cause,
+        detail=escalation.detail,
+    )
+
+
+def _pending_view(facts: ChunkFacts, graph: Graph | None) -> PendingView | None:
+    """The pending hub node's poll, named in the chunk's pinned graph — whose node alone carries the poll policy."""
+    pending = facts.hub_node_pending()
+    if pending is None or facts.open_escalation() is not None:
+        return None
+    node = graph.node_by_id(pending.node_id) if graph is not None else None
+    if node is None:
+        return None
+    return PendingView(
+        node_name=node.name,
+        next_poll_at=iso_utc(PollPolicy.of(node).due_at(pending)),
+        kind=open_value(WaitKind, pending.kind),
+        since=iso_utc(facts.hub_node_pending_since(node_id=pending.node_id, epoch=pending.epoch) or pending.polled_at),
+    )
+
+
+def _usage_views(facts: ChunkFacts) -> list[ChunkUsageView]:
+    """The chunk's per-node-step usage facts, oldest first."""
+    return [
+        ChunkUsageView(
+            node_id=u.node_id,
+            epoch=u.epoch,
+            kind=open_value(UsageKind, u.kind),
+            model=u.model,
+            input_tokens=u.input_tokens,
+            output_tokens=u.output_tokens,
+            cache_read_tokens=u.cache_read_tokens,
+            cache_create_tokens=u.cache_create_tokens,
+            cost_usd=u.cost_usd,
+            harness_id=u.harness_id,
+            harness_version=u.harness_version,
+            estimated_cost_usd=u.estimated_cost_usd,
+            cost_partial=u.cost_partial(),
+            runner_id=u.runner_id,
+        )
+        for u in sorted(facts.usage, key=lambda u: u.recorded_at)
+    ]
+
+
+def _artifact_views(inputs: ChunkDetailInputs) -> list[ArtifactView]:
+    """The chunk's inline artifact store — every entry, with an asset's content and a git-commit's pinned reference
+    surfaced; ordered by ``{node}.{name}.{epoch}`` so a re-run's later-epoch entry follows its predecessors
+    (append-only history)."""
+    rows = inputs.artifacts
+    branch_link = (
+        branch_links(inputs.chunk, inputs.repo_config)
+        if any(isinstance(row.artifact, GitCommitArtifact) for row in rows)
+        else no_branch_link
+    )
+    views: list[ArtifactView] = []
+    for row in sorted(rows, key=lambda r: (r.node_name, r.name, r.epoch)):
+        artifact = row.artifact
+        artifact_id = Id.parse(row.artifact_id)
+        attached = artifact_id.minted_at if artifact_id is not None else None
+        recorded_at = iso_utc(attached) if attached is not None else None
+        produced_at = iso_utc(row.produced_at) if row.produced_at is not None else None
+        if isinstance(artifact, GitCommitArtifact):
+            views.append(
+                ArtifactView(
+                    key=row.store_key,
+                    kind=row.kind,
+                    name=row.name,
+                    node_id=row.node_id,
+                    node_name=row.node_name,
+                    epoch=row.epoch,
+                    recorded_at=recorded_at,
+                    produced_at=produced_at,
+                    repo=artifact.repo,
+                    branch_name=artifact.branch_name,
+                    commit_hash=artifact.commit_hash,
+                    branch_url=branch_link(row, artifact),
+                )
+            )
+        else:
+            views.append(
+                ArtifactView(
+                    key=row.store_key,
+                    kind=row.kind,
+                    name=row.name,
+                    node_id=row.node_id,
+                    node_name=row.node_name,
+                    epoch=row.epoch,
+                    recorded_at=recorded_at,
+                    produced_at=produced_at,
+                    content=artifact.content,
+                )
+            )
+    return views

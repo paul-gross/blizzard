@@ -29,7 +29,7 @@ from blizzard.hub.domain.delivery.flows import (
     Withdrawal,
 )
 from blizzard.hub.domain.graph.model import Graph, Node
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 from blizzard.hub.tenancy import TenantId
 
 
@@ -45,8 +45,9 @@ class IReadFlows(Protocol):
         """Every turn of this tenant with no ``ended_at``."""
         ...
 
-    def open_turns_of(self, submission_ids: Sequence[str]) -> list[Turn]:
-        """The turns of ``submission_ids`` with no ``ended_at``, ordered like :meth:`open_turns`."""
+    def open_turns_of(self, submission_ids: Sequence[str], *, transaction: ReadTransaction | None = None) -> list[Turn]:
+        """The turns of ``submission_ids`` with no ``ended_at``, ordered like :meth:`open_turns`. Joins
+        ``transaction`` when given."""
         ...
 
     def submission_for_visit(
@@ -56,12 +57,14 @@ class IReadFlows(Protocol):
         in ``transaction`` when given (``bzh:transaction-participation``)."""
         ...
 
-    def submissions_of(self, chunk_id: str) -> list[SubmissionRecord]:
+    def submissions_of(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> list[SubmissionRecord]:
         """Every submission of the chunk's visits, open or closed, in arrival order, each with its closure — bounded
-        by the chunk's visits."""
+        by the chunk's visits. Joins ``transaction`` when given."""
         ...
 
-    def submissions_of_chunks(self, chunk_ids: Sequence[str]) -> dict[str, list[SubmissionRecord]]:
+    def submissions_of_chunks(
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+    ) -> dict[str, list[SubmissionRecord]]:
         """:meth:`submissions_of` for each named chunk in one read, by chunk id; a chunk with no submission has no
         entry."""
         ...
@@ -124,17 +127,25 @@ class IReadFlowViews(Protocol):
         """At most ``limit`` of the flow's facts, newest first, each with an ``id`` below ``before`` when given."""
         ...
 
-    def open_submissions_on(self, flow_ids: Sequence[str]) -> list[Submission]:
-        """Every open submission holding any of ``flow_ids``, in arrival order, each with every flow it holds."""
+    def open_submissions_on(
+        self, flow_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+    ) -> list[Submission]:
+        """Every open submission holding any of ``flow_ids``, in arrival order, each with every flow it holds. Joins
+        ``transaction`` when given."""
         ...
 
-    def open_submissions_of(self, chunk_ids: Sequence[str]) -> list[Submission]:
-        """Every open submission of the named chunks, in arrival order, each with every flow it holds."""
+    def open_submissions_of(
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+    ) -> list[Submission]:
+        """Every open submission of the named chunks, in arrival order, each with every flow it holds. Joins
+        ``transaction`` when given."""
         ...
 
-    def chunk_records(self, chunk_ids: Sequence[str]) -> dict[str, list[FlowFact]]:
+    def chunk_records(
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+    ) -> dict[str, list[FlowFact]]:
         """Every fact each named chunk's submissions wrote, on every flow, in write order, by chunk id; a chunk that
-        never submitted has no entry."""
+        never submitted has no entry. Joins ``transaction`` when given."""
         ...
 
 

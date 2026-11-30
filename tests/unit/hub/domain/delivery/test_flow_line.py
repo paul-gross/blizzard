@@ -15,6 +15,7 @@ from blizzard.foundation.flow_place_state import FlowPlaceState
 from blizzard.foundation.landing_policy import LandingPolicy
 from blizzard.foundation.node_steps import Executor
 from blizzard.hub.domain.chunk.model import (
+    Chunk,
     ChunkFacts,
     EscalationFact,
     HubNodePollFact,
@@ -51,7 +52,7 @@ from blizzard.hub.domain.delivery.flows import (
     withdrawal_for,
 )
 from blizzard.hub.domain.graph.actions import ActionSpec
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.store.internal.invariants import FlowLineStanding
 
@@ -498,7 +499,7 @@ class _Flows:
     def open_turns(self) -> list[Turn]:
         return self.turns
 
-    def open_turns_of(self, submission_ids: Sequence[str]) -> list[Turn]:
+    def open_turns_of(self, submission_ids: Sequence[str], *, transaction: ReadTransaction | None = None) -> list[Turn]:
         return [turn for turn in self.turns if turn.submission_id in set(submission_ids)]
 
     def submission_for_visit(
@@ -506,10 +507,12 @@ class _Flows:
     ) -> Submission | None:
         raise NotImplementedError
 
-    def submissions_of(self, chunk_id: str) -> list[SubmissionRecord]:
+    def submissions_of(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> list[SubmissionRecord]:
         raise NotImplementedError
 
-    def submissions_of_chunks(self, chunk_ids: Sequence[str]) -> dict[str, list[SubmissionRecord]]:
+    def submissions_of_chunks(
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+    ) -> dict[str, list[SubmissionRecord]]:
         raise NotImplementedError
 
     def turns_page(self, submission_id: str, *, before: str | None, limit: int) -> list[Turn]:
@@ -542,11 +545,14 @@ class _Facts:
     by_id: dict[str, ChunkFacts]
 
     def load_facts_for(
-        self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, ChunkFacts]:
         return {chunk_id: self.by_id[chunk_id] for chunk_id in chunk_ids if chunk_id in self.by_id}
 
     def load_facts(self, chunk_id: str, *, transaction: Transaction | None = None) -> ChunkFacts | None:
+        raise NotImplementedError
+
+    def facts_of(self, chunk: Chunk, *, transaction: ReadTransaction | None = None) -> ChunkFacts | None:
         raise NotImplementedError
 
     def restarted_past(self, chunk_id: str, epoch: int) -> bool:

@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import partial
+from typing import Protocol
 
 from blizzard.hub.api import problems_admin
 from blizzard.hub.api.problem_exceptions import ProblemHTTPException
 from blizzard.hub.domain.graph.model import Graph, GraphSummary, IReadGraphRepository
+from blizzard.hub.domain.kernel.transactions import ReadTransaction
 
 
 def graph_by_ref(graphs: IReadGraphRepository, ref: str) -> Graph:
@@ -23,6 +25,43 @@ def graph_by_ref(graphs: IReadGraphRepository, ref: str) -> Graph:
     return graph
 
 
+class GraphNaming(Protocol):
+    """The names a chunk read renders its graphs and nodes under."""
+
+    def graph_name(self, graph_id: str | None) -> str | None: ...
+
+    def entry_node_id(self, graph_id: str | None) -> str | None: ...
+
+    def created_at(self, graph_id: str | None) -> datetime | None: ...
+
+    def node_name(self, graph_id: str | None, node_id: str | None) -> str | None: ...
+
+
+class ResolvedGraphNames:
+    """:class:`GraphNaming` over summaries and node names already read: an id they do not hold names nothing."""
+
+    def __init__(self, summaries: Mapping[str, GraphSummary], node_names: Mapping[str, Mapping[str, str]]) -> None:
+        self._summaries = summaries
+        self._node_names = node_names
+
+    def graph_name(self, graph_id: str | None) -> str | None:
+        summary = self._summaries.get(graph_id) if graph_id is not None else None
+        return summary.name if summary is not None else None
+
+    def entry_node_id(self, graph_id: str | None) -> str | None:
+        summary = self._summaries.get(graph_id) if graph_id is not None else None
+        return summary.entry_node_id if summary is not None else None
+
+    def created_at(self, graph_id: str | None) -> datetime | None:
+        summary = self._summaries.get(graph_id) if graph_id is not None else None
+        return summary.created_at if summary is not None else None
+
+    def node_name(self, graph_id: str | None, node_id: str | None) -> str | None:
+        if graph_id is None or node_id is None:
+            return None
+        return self._node_names.get(graph_id, {}).get(node_id)
+
+
 @dataclass
 class GraphNames:
     """The graph summaries and node names one read resolves, primed in bulk and
@@ -32,6 +71,8 @@ class GraphNames:
     time, the first time it's asked for."""
 
     graphs: IReadGraphRepository
+    #: The unit every read here joins, when the caller holds one.
+    transaction: ReadTransaction | None = None
     _summaries: dict[str, GraphSummary | None] = field(default_factory=lambda: {})
     _node_names: dict[str, dict[str, str]] = field(default_factory=lambda: {})
     _graphs: dict[str, Graph | None] = field(default_factory=lambda: {})
@@ -44,8 +85,8 @@ class GraphNames:
         unresolved = sorted({graph_id for graph_id in graph_ids if graph_id is not None} - self._summaries.keys())
         if not unresolved:
             return
-        summaries = self.graphs.load_graph_summaries(unresolved)
-        node_names = self.graphs.load_node_names(unresolved)
+        summaries = self.graphs.load_graph_summaries(unresolved, transaction=self.transaction)
+        node_names = self.graphs.load_node_names(unresolved, transaction=self.transaction)
         for graph_id in unresolved:
             self._summaries[graph_id] = summaries.get(graph_id)
             self._node_names[graph_id] = node_names.get(graph_id, {})
@@ -55,9 +96,17 @@ class GraphNames:
         unresolved = sorted({graph_id for graph_id in graph_ids if graph_id is not None} - self._graphs.keys())
         if not unresolved:
             return
-        graphs = self.graphs.get_many(unresolved)
+        graphs = self.graphs.get_many(unresolved, transaction=self.transaction)
         for graph_id in unresolved:
             self._graphs[graph_id] = graphs.get(graph_id)
+
+    def summaries(self) -> dict[str, GraphSummary]:
+        """Every summary resolved so far, by graph id; an id that resolved to no graph is absent."""
+        return {graph_id: summary for graph_id, summary in self._summaries.items() if summary is not None}
+
+    def node_names(self) -> dict[str, dict[str, str]]:
+        """Every graph's node names resolved so far, by graph id."""
+        return {graph_id: dict(names) for graph_id, names in self._node_names.items()}
 
     def graph(self, graph_id: str | None) -> Graph | None:
         """``graph_id`` reified in full — nodes and edges — or ``None`` when it is unknown."""

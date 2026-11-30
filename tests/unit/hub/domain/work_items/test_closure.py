@@ -33,6 +33,7 @@ from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.pr_markers import PrMarker
 from blizzard.hub.domain.config.forges import IReadForgeRepository
 from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository
+from blizzard.hub.domain.kernel.transactions import ReadTransaction
 from blizzard.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.domain.projects.repo_config import ProjectRepoConfig, ProjectRepoConfigs
@@ -197,7 +198,9 @@ class _ForgeCommitLinks:
 class _NoProjectLinks:
     """A tenant whose projects link no repository: the config resolves empty, reading no record or forge."""
 
-    def repositories_of_projects(self, project_ids: Sequence[ProjectId]) -> dict[ProjectId, list[RepositoryLink]]:
+    def repositories_of_projects(
+        self, project_ids: Sequence[ProjectId], *, transaction: ReadTransaction | None = None
+    ) -> dict[ProjectId, list[RepositoryLink]]:
         return {}
 
 

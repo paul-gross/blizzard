@@ -13,7 +13,7 @@ from sqlalchemy.engine import Connection
 
 from blizzard.foundation.store.batching import id_batches
 from blizzard.hub.domain.config.repositories import RepositoryId
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction
 from blizzard.hub.domain.projects.targets import BranchTarget, IWriteChunkTargets
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.scoped import ScopedConnections, statements_of
@@ -49,7 +49,7 @@ class ChunkTargetsStore:
         self._store = store
 
     def captured_for(
-        self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, dict[RepositoryId, BranchTarget]]:
         ids = sorted(set(chunk_ids))
         if not ids:

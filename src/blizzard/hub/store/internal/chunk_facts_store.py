@@ -18,10 +18,11 @@ from sqlalchemy import Connection, and_, func, select
 from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
 from blizzard.foundation.clock import IClock
 from blizzard.hub.domain.chunk.model import (
+    Chunk,
     ChunkFacts,
 )
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.chunk_fact_loading import (
@@ -29,6 +30,7 @@ from blizzard.hub.store.internal.chunk_fact_loading import (
     STATUS_FAMILIES,
     TICK_STATUS_FAMILIES,
     load_chunk_facts,
+    load_pinned_chunk_facts,
 )
 from blizzard.hub.store.internal.chunk_rows import ephemeral_ids_select
 from blizzard.hub.store.internal.chunk_terminal_predicates import (
@@ -54,6 +56,11 @@ class ChunkFactsStore:
             result = load_chunk_facts(conn, [chunk_id])
         return result.get(chunk_id)
 
+    def facts_of(self, chunk: Chunk, *, transaction: ReadTransaction | None = None) -> ChunkFacts | None:
+        """`src/blizzard/hub/domain/chunk/ports/facts.py`'s `IReadChunkFactsRepository.facts_of`."""
+        with connection_in(self._store, transaction, "facts_of") as conn:
+            return load_pinned_chunk_facts(conn, {chunk.chunk_id: chunk.graph_id}).get(chunk.chunk_id)
+
     def restarted_past(self, chunk_id: str, epoch: int) -> bool:
         """`src/blizzard/hub/domain/chunk/ports/facts.py`'s `IReadChunkFactsRepository.restarted_past`."""
         restarts = s.chunk_restarts
@@ -72,7 +79,7 @@ class ChunkFactsStore:
             return load_chunk_facts(conn, None)
 
     def load_facts_for(
-        self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, ChunkFacts]:
         """`load_facts`'s batched sibling — every id's
         :class:`ChunkFacts` (`bzh:bulk-reconstitution`)."""
@@ -89,7 +96,7 @@ class ChunkFactsStore:
             return load_chunk_facts(conn, chunk_ids, families=MOVEMENT_FAMILIES)
 
     def status_facts_for(
-        self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, ChunkFacts]:
         """`load_facts_for`'s status-only sibling — every id's :class:`ChunkFacts`, keyed
         by chunk id, reading only the families ``TICK_STATUS_FAMILIES`` names rather than

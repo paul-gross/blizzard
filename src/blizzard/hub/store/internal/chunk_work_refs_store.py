@@ -17,7 +17,7 @@ from blizzard.foundation.clock import IClock
 from blizzard.foundation.store.batching import id_batches
 from blizzard.hub.domain.chunk.model import WorkRef
 from blizzard.hub.domain.chunk.ports.work_refs import IWriteChunkWorkRefsRepository, WorkRefsSignature
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.chunk_rows import ephemeral_ids, ephemeral_ids_in
 from blizzard.hub.store.internal.chunk_terminal_predicates import maybe_live
@@ -63,7 +63,7 @@ class ChunkWorkRefsStore:
         )
 
     def holder_candidates(
-        self, pointers: Iterable[WorkRef], *, transaction: Transaction | None = None
+        self, pointers: Iterable[WorkRef], *, transaction: ReadTransaction | None = None
     ) -> list[tuple[WorkRef, str]]:
         pointers = list(pointers)
         if not pointers:

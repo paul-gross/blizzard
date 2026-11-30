@@ -2710,6 +2710,12 @@ def _queue_standing(w: HubWorld) -> QueueStanding | None:
         return w.hub.default_adapter(IReadFlows).queue_standing(w.flow_submission_id, transaction=unit)
 
 
+def _loaded(chunk: Chunk | None) -> Chunk:
+    """A census chunk read live, which every seeded chunk is."""
+    assert chunk is not None
+    return chunk
+
+
 HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadHubSettings, "revision"): lambda w: HubSettingsStore(
         hub_level_connections(w.engine), w.clock, lambda _: {}
@@ -2955,6 +2961,9 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
         ),
     ),
     (IReadChunkFactsRepository, "load_facts"): lambda w: w.read.facts.load_facts(w.chunk_ready_1),
+    (IReadChunkFactsRepository, "facts_of"): lambda w: w.read.facts.facts_of(
+        _loaded(w.read.record.get(w.chunk_ready_1))
+    ),
     (IReadChunkFactsRepository, "restarted_past"): lambda w: w.read.facts.restarted_past(w.chunk_ready_1, 0),
     (IReadChunkFactsRepository, "load_all_facts"): lambda w: w.read.facts.load_all_facts(),
     (IReadChunkFactsRepository, "load_facts_for"): lambda w: w.read.facts.load_facts_for(

@@ -19,7 +19,7 @@ from blizzard.hub.domain.chunk.model import ChunkFacts, GateDecision
 from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.domain.runners.route import Route
 from blizzard.hub.store.internal.chunk_decisions_store import ChunkDecisionsStore
 from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
@@ -160,7 +160,7 @@ class _CountingFactsStore(ChunkFactsStore):
         self.load_facts_calls = 0
 
     def status_facts_for(
-        self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, ChunkFacts]:
         self.status_facts_for_calls += 1
         return super().status_facts_for(chunk_ids, transaction=transaction)
@@ -182,7 +182,7 @@ class _CountingRouteStore(ChunkRouteStore):
         self.routes_for_calls += 1
         return super().routes_for(chunk_ids)
 
-    def route_of(self, chunk_id: str, *, transaction: Transaction | None = None) -> Route | None:
+    def route_of(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> Route | None:
         self.route_of_calls += 1
         return super().route_of(chunk_id, transaction=transaction)
 
@@ -199,7 +199,7 @@ class _CountingDecisionsStore(ChunkDecisionsStore):
         self.resolved_choices_calls += 1
         return super().resolved_choices(decision_ids)
 
-    def decision_for_chunk(self, chunk_id: str) -> GateDecision | None:
+    def decision_for_chunk(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> GateDecision | None:
         self.decision_for_chunk_calls += 1
         return super().decision_for_chunk(chunk_id)
 

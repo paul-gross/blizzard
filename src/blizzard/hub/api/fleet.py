@@ -41,6 +41,7 @@ from blizzard.hub.api.analytics import (
 )
 from blizzard.hub.api.auth import RunnerPrincipal, require_runner_principal, require_runner_principal_even_if_retired
 from blizzard.hub.api.auth_session import AdmittedTenant, resolve_tenant, tenant_bound
+from blizzard.hub.api.chunk_detail import ChunkDetailLoader
 from blizzard.hub.api.chunk_frames import ChunkFrameLoader
 from blizzard.hub.api.chunk_views import ChunkViewAssembler
 from blizzard.hub.api.decisions import to_decision_view
@@ -64,7 +65,6 @@ from blizzard.hub.domain.chunk.model import (
 )
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
 from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
-from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
@@ -382,16 +382,9 @@ def get_system_artifact_route(
 
 @router.get("/chunks/{chunk_id}", response_model=ChunkDetail)
 @inject_sync
-def get_chunk(
-    chunk_id: str,
-    records: FromDishka[IReadChunkRecordRepository],
-    dependencies: FromDishka[IReadChunkDependenciesRepository],
-    views: FromDishka[ChunkViewAssembler],
-    facts: FromDishka[IReadChunkFactsRepository],
-    graphs: FromDishka[IReadGraphRepository],
-) -> ChunkDetail:
+def get_chunk(chunk_id: str, loader: FromDishka[ChunkDetailLoader]) -> ChunkDetail:
     """The runner's chunk-status poll — the same aggregate as ``GET /api/chunks/{chunk_id}``."""
-    return chunks_api.chunk_detail(chunk_id, records, dependencies, views, facts, graphs)
+    return chunks_api.chunk_detail(chunk_id, loader)
 
 
 @router.get("/chunk-statuses", response_model=list[ChunkStatusView])

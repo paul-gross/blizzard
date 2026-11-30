@@ -21,6 +21,7 @@ from blizzard.hub.domain.config.lifecycle import (
     slug_left_for,
 )
 from blizzard.hub.domain.kernel.slugs import NAME_MAX, SLUG_MAX, DisplayName, Slug
+from blizzard.hub.domain.kernel.transactions import ReadTransaction
 from blizzard.hub.domain.kernel.unset import UNSET, UnsetType
 from blizzard.hub.domain.projects.color import parse_color
 
@@ -181,10 +182,13 @@ def sole_project(projects: Sequence[Project]) -> Project:
 class IReadProjectRepository(Protocol):
     """Read-only project operations, within one tenant."""
 
-    def get(self, project_id: ProjectId) -> Project | None: ...
+    def get(self, project_id: ProjectId, *, transaction: ReadTransaction | None = None) -> Project | None: ...
 
-    def get_many(self, project_ids: list[ProjectId]) -> dict[ProjectId, Project]:
-        """Every named project that exists, keyed by id (``bzh:bulk-reconstitution``)."""
+    def get_many(
+        self, project_ids: list[ProjectId], *, transaction: ReadTransaction | None = None
+    ) -> dict[ProjectId, Project]:
+        """Every named project that exists, keyed by id (``bzh:bulk-reconstitution``). Joins ``transaction`` when
+        given."""
         ...
 
     def list_all(self) -> list[Project]:

@@ -14,6 +14,7 @@ from blizzard.hub.domain.config.repositories import (
     IReadRepositoryRecordRepository,
     RepositoryId,
 )
+from blizzard.hub.domain.kernel.transactions import ReadTransaction
 from blizzard.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.domain.projects.targets import (
@@ -82,14 +83,16 @@ class ProjectRepoConfigs:
         *,
         repositories: Iterable[RepositoryId] = (),
         with_forges: bool = False,
+        transaction: ReadTransaction | None = None,
     ) -> ProjectRepoConfig:
         """The config of ``project_ids``: their links, then the records they link plus ``repositories`` in one read,
-        then — with ``with_forges`` — the linked records' forges. A read with nothing to name is not made."""
+        then — with ``with_forges`` — the linked records' forges. A read with nothing to name is not made. Every read
+        joins ``transaction`` when one is given."""
         ids = sorted({project_id for project_id in project_ids if project_id is not None})
-        links = self._links.repositories_of_projects(ids) if ids else {}
+        links = self._links.repositories_of_projects(ids, transaction=transaction) if ids else {}
         linked = {link.repository_id for rows in links.values() for link in rows}
         wanted = sorted(linked | set(repositories))
-        records = self._records.get_many(wanted) if wanted else {}
+        records = self._records.get_many(wanted, transaction=transaction) if wanted else {}
         forge_ids = list({record.fields.forge_id for record in records.values() if record.repository_id in linked})
-        forges = self._forges.get_many(forge_ids) if with_forges and forge_ids else {}
+        forges = self._forges.get_many(forge_ids, transaction=transaction) if with_forges and forge_ids else {}
         return ProjectRepoConfig(links=links, records=records, forges=forges)

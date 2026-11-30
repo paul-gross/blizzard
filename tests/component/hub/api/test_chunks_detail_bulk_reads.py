@@ -1,17 +1,19 @@
 """``GET /chunks/{id}`` — the detail route's graph-name priming (component tier).
 
 Proves the route primes every graph id its history/restarts/migrations/intended
-migration name, so it never reaches `IReadGraphRepository.get` except the one
-conditional reify `_pending` still needs for a node's poll policy."""
+migration name, so it never reifies a whole graph except the one conditional read
+the pending poll still needs for a node's poll policy."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
 
-from blizzard.hub.api.chunk_views import ChunkViewAssembler
+from blizzard.hub.api.chunk_detail import ChunkDetailLoader
 from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
+from blizzard.hub.domain.kernel.transactions import ReadTransaction
 from blizzard.hub.store.internal.graph_store import GraphStore
 from blizzard.hub.store.scoped import ScopedConnections
 from tests.support.scaffolding import (
@@ -24,8 +26,8 @@ from tests.support.scaffolding import (
 
 
 class _CountingGraphStore(GraphStore):
-    """Counts calls to the fully-reifying `get`, so a test can pin that the detail
-    route reaches it only through `_pending`'s own conditional path."""
+    """Counts calls to the fully-reifying reads, `get` and `get_many`, so a test can pin that the detail
+    route reaches them only through the pending poll's own conditional path."""
 
     def __init__(self, store: ScopedConnections) -> None:
         super().__init__(store)
@@ -35,8 +37,12 @@ class _CountingGraphStore(GraphStore):
         self.get_calls += 1
         return super().get(graph_id)
 
+    def get_many(self, graph_ids: Sequence[str], *, transaction: ReadTransaction | None = None) -> dict[str, Graph]:
+        self.get_calls += 1
+        return super().get_many(graph_ids, transaction=transaction)
 
-def test_chunk_detail_never_calls_graphs_get_with_no_pending_poll(
+
+def test_chunk_detail_never_reifies_a_graph_with_no_pending_poll(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     hub = build_hub(tmp_path)
@@ -44,8 +50,8 @@ def test_chunk_detail_never_calls_graphs_get_with_no_pending_poll(
 
     counting_graphs = _CountingGraphStore(hub_store_connections(hub.engine))
     assert hub.app is not None
-    views = rebuilt_default_service(hub, ChunkViewAssembler, graphs=counting_graphs)
-    resolve_default_tenant_with(hub, monkeypatch, {ChunkViewAssembler: views, IReadGraphRepository: counting_graphs})
+    loader = rebuilt_default_service(hub, ChunkDetailLoader, graphs=counting_graphs)
+    resolve_default_tenant_with(hub, monkeypatch, {ChunkDetailLoader: loader, IReadGraphRepository: counting_graphs})
 
     resp = hub.client.get(f"/api/chunks/{chunk_id}")
 

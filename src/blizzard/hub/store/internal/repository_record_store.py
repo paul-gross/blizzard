@@ -31,7 +31,7 @@ from blizzard.hub.domain.config.repositories import (
     RepositorySlugTaken,
     resolve_repository_reference,
 )
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 
 # Appends the config audit record on the caller's connection, atomically with the write.
 # ast-grep-ignore: bzh:hub-store-adapter-imports
@@ -241,11 +241,13 @@ class RepositoryRecordStore:
     def get(self, repository_id: RepositoryId) -> ConfiguredRepository | None:
         return self.get_many([repository_id]).get(repository_id)
 
-    def get_many(self, repository_ids: list[RepositoryId]) -> dict[RepositoryId, ConfiguredRepository]:
+    def get_many(
+        self, repository_ids: list[RepositoryId], *, transaction: ReadTransaction | None = None
+    ) -> dict[RepositoryId, ConfiguredRepository]:
         if not repository_ids:
             return {}
         found: dict[RepositoryId, ConfiguredRepository] = {}
-        with self._store.read("get_many") as conn:
+        with connection_in(self._store, transaction, "get_many") as conn:
             retired = retirements(conn, repository_ids)
             for batch in id_batches(repository_ids):
                 rows = conn.execute(

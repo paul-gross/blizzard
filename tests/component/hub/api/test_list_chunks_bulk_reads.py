@@ -27,7 +27,7 @@ from blizzard.hub.domain.config.work_sources import IReadWorkSourceRepository
 from blizzard.hub.domain.delivery.flows import FlowResource
 from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
 from blizzard.hub.domain.kernel.pagination import MAX_LIMIT
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.domain.runners.route import Route
 from blizzard.hub.live_config import ConfigObjectCache
 from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
@@ -248,7 +248,7 @@ class _CountingFactsStore(ChunkFactsStore):
         return super().load_all_facts()
 
     def load_facts_for(
-        self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, ChunkFacts]:
         self.load_facts_for_calls += 1
         return super().load_facts_for(chunk_ids, transaction=transaction)
@@ -276,7 +276,7 @@ class _CountingRouteStore(ChunkRouteStore):
         self.routes_for_calls += 1
         return super().routes_for(chunk_ids)
 
-    def route_of(self, chunk_id: str, *, transaction: Transaction | None = None) -> Route | None:
+    def route_of(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> Route | None:
         self.route_of_calls += 1
         return super().route_of(chunk_id, transaction=transaction)
 
@@ -331,7 +331,7 @@ class _CountingHolders(LiveHolderReads):
         self,
         pointers: Iterable[WorkRef],
         *,
-        transaction: Transaction | None = None,
+        transaction: ReadTransaction | None = None,
         known: Mapping[str, ChunkFacts] | None = None,
     ) -> dict[WorkRef, str]:
         self.live_holders_calls += 1

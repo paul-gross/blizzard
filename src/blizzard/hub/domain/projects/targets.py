@@ -17,7 +17,7 @@ from blizzard.hub.domain.config.repositories import (
     IReadRepositoryRecordRepository,
     RepositoryId,
 )
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 from blizzard.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
 from blizzard.hub.domain.projects.model import ProjectId
 
@@ -110,7 +110,7 @@ class IReadChunkTargets(Protocol):
     """Reads of the targets chunks captured, within one tenant."""
 
     def captured_for(
-        self, chunk_ids: Sequence[str], *, transaction: Transaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, dict[RepositoryId, BranchTarget]]:
         """Each chunk's captured targets by repository id; a chunk that captured none is dropped. Read in
         ``transaction`` when given."""
@@ -159,9 +159,12 @@ class ChunkTargets:
             for chunk in chunks
         }
 
-    def captured_for(self, chunk_ids: Sequence[str]) -> dict[str, dict[RepositoryId, BranchTarget]]:
-        """Each chunk's captured targets by repository id; a chunk that captured none is dropped."""
-        return self._targets.captured_for(chunk_ids)
+    def captured_for(
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+    ) -> dict[str, dict[RepositoryId, BranchTarget]]:
+        """Each chunk's captured targets by repository id; a chunk that captured none is dropped. Joins
+        ``transaction`` when given."""
+        return self._targets.captured_for(chunk_ids, transaction=transaction)
 
     def effective(
         self, chunk: TargetChunk, *, transaction: Transaction | None = None

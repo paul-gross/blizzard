@@ -3,13 +3,14 @@ surface shows is judged exactly as the driver judges a turn."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
-from blizzard.hub.domain.chunk.model import ChunkFacts
+from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.delivery.flows import FlowLine, PollPolicy, Submission
 from blizzard.hub.domain.graph.model import IReadManyGraphs, Node
+from blizzard.hub.domain.kernel.transactions import ReadTransaction
 
 
 class FlowLineFactory:
@@ -23,12 +24,28 @@ class FlowLineFactory:
         self._record = record
         self._graphs = graphs
 
-    def line(self, submissions: Sequence[Submission], *, turning: frozenset[str]) -> FlowLine:
+    def line(
+        self,
+        submissions: Sequence[Submission],
+        *,
+        turning: frozenset[str],
+        transaction: ReadTransaction | None = None,
+        known: Mapping[str, tuple[Chunk, ChunkFacts]] | None = None,
+    ) -> FlowLine:
         """The line of ``submissions``, ``turning`` naming those with an open turn. A submission whose node its
-        chunk's graph no longer holds polls at the default cadence."""
+        chunk's graph no longer holds polls at the default cadence. ``known`` holds chunks, with their facts, the
+        caller already read, so only the line's other chunks are read; every read joins ``transaction`` when one is
+        given."""
+        known = known or {}
         chunk_ids = sorted({sub.chunk_id for sub in submissions})
-        loaded = self._facts.load_facts_for(chunk_ids) if chunk_ids else {}
-        nodes = self.nodes(chunk_ids)
+        unknown = [chunk_id for chunk_id in chunk_ids if chunk_id not in known]
+        loaded = {
+            **(self._facts.load_facts_for(unknown, transaction=transaction) if unknown else {}),
+            **{chunk_id: facts for chunk_id, (_, facts) in known.items()},
+        }
+        nodes = self.nodes(
+            chunk_ids, transaction=transaction, known={chunk_id: chunk for chunk_id, (chunk, _) in known.items()}
+        )
         return FlowLine(
             submissions=tuple(submissions),
             facts={chunk_id: ChunkFacts.or_default(loaded.get(chunk_id)) for chunk_id in chunk_ids},
@@ -41,12 +58,23 @@ class FlowLineFactory:
             turning=turning,
         )
 
-    def nodes(self, chunk_ids: Sequence[str]) -> dict[tuple[str, str], Node]:
-        """Each named chunk's graph's nodes, by ``(chunk_id, node_id)``."""
+    def nodes(
+        self,
+        chunk_ids: Sequence[str],
+        *,
+        transaction: ReadTransaction | None = None,
+        known: Mapping[str, Chunk] | None = None,
+    ) -> dict[tuple[str, str], Node]:
+        """Each named chunk's graph's nodes, by ``(chunk_id, node_id)``; a chunk in ``known`` is not read again."""
         if not chunk_ids:
             return {}
-        chunks = self._record.get_many(list(chunk_ids))
-        graphs = self._graphs.get_many(sorted({chunk.graph_id for chunk in chunks.values()}))
+        known = known or {}
+        unknown = [chunk_id for chunk_id in chunk_ids if chunk_id not in known]
+        chunks = {
+            **(self._record.get_many(unknown, transaction=transaction) if unknown else {}),
+            **{chunk_id: chunk for chunk_id, chunk in known.items() if chunk_id in chunk_ids},
+        }
+        graphs = self._graphs.get_many(sorted({chunk.graph_id for chunk in chunks.values()}), transaction=transaction)
         return {
             (chunk.chunk_id, node.node_id): node
             for chunk in chunks.values()

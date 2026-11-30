@@ -22,7 +22,7 @@ from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.graph.actions import ArtifactFormat, HubActionCatalogue
 from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 
 
 class GraphParseError(ValueError):
@@ -988,11 +988,11 @@ class FollowLatest:
 class IReadManyGraphs(Protocol):
     """The plural reifying read of graphs, composed into :class:`IReadGraphRepository`."""
 
-    def get_many(self, graph_ids: Sequence[str]) -> dict[str, Graph]:
+    def get_many(self, graph_ids: Sequence[str], *, transaction: ReadTransaction | None = None) -> dict[str, Graph]:
         """``{graph_id: Graph}`` for every requested id that exists, each reified in full
         (nodes, edges, sessions, artifacts) — :meth:`IReadGraphRepository.get`'s batched
         sibling. An id that doesn't exist is silently dropped, the same as ``get``
-        returning ``None`` for it."""
+        returning ``None`` for it. Joins ``transaction`` when given."""
         ...
 
 
@@ -1073,14 +1073,18 @@ class IReadGraphRepository(IReadManyGraphs, Protocol):
         """
         ...
 
-    def load_graph_summaries(self, graph_ids: Sequence[str]) -> dict[str, GraphSummary]:
+    def load_graph_summaries(
+        self, graph_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+    ) -> dict[str, GraphSummary]:
         """``{graph_id: GraphSummary}`` for every requested id that exists — a narrow
         projection that never reifies a whole :class:`Graph`, for a caller priming several
         ids' summaries at once. The entry node rides along on :class:`GraphSummary`
         itself, so a caller needing it never reifies for that alone."""
         ...
 
-    def load_node_names(self, graph_ids: Sequence[str]) -> dict[str, dict[str, str]]:
+    def load_node_names(
+        self, graph_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+    ) -> dict[str, dict[str, str]]:
         """``{graph_id: {node_id: name}}`` for every node belonging to any of the
         requested graphs — the node-level sibling of :meth:`load_graph_summaries`, keyed
         per graph so a node id is never looked up against the wrong one."""

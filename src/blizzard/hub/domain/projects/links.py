@@ -26,7 +26,7 @@ from blizzard.hub.domain.config.repositories import ConfiguredRepository, Reposi
 from blizzard.hub.domain.config.work_sources import WorkSourceId, require_configurable
 from blizzard.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
 from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
-from blizzard.hub.domain.kernel.transactions import Transaction
+from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.domain.kernel.unset import UNSET, UnsetType
 from blizzard.hub.domain.projects.model import Project, ProjectId
 
@@ -265,9 +265,11 @@ class IReadProjectLinks(Protocol):
         with none is dropped."""
         ...
 
-    def repositories_of_projects(self, project_ids: Sequence[ProjectId]) -> dict[ProjectId, list[RepositoryLink]]:
+    def repositories_of_projects(
+        self, project_ids: Sequence[ProjectId], *, transaction: ReadTransaction | None = None
+    ) -> dict[ProjectId, list[RepositoryLink]]:
         """:meth:`repositories_of`'s batched sibling: each project's standing repository links, ordered by repository
-        id; a project with none is dropped."""
+        id; a project with none is dropped. Joins ``transaction`` when given."""
         ...
 
     def projects_linking_sources(

@@ -15,6 +15,7 @@ from blizzard.foundation.project_colors import HexColor, ProjectColor
 from blizzard.foundation.store.batching import id_batches
 from blizzard.hub.domain.config.changes import ConfigChange
 from blizzard.hub.domain.config.errors import ConfigRevisionConflict
+from blizzard.hub.domain.kernel.transactions import ReadTransaction
 from blizzard.hub.domain.projects.model import (
     IWriteProjectRepository,
     Project,
@@ -30,6 +31,7 @@ from blizzard.hub.store.internal.config_change_store import append_change
 from blizzard.hub.store.internal.former_slugs import SlugTables
 from blizzard.hub.store.schema import project_former_slugs, projects
 from blizzard.hub.store.scoped import ScopedConnections, statements_of
+from blizzard.hub.store.transactions import connection_in
 
 _SLUGS = SlugTables(projects, project_former_slugs, "project_id", ProjectSlugTaken)
 
@@ -106,14 +108,16 @@ class ProjectStore:
             raise ProjectSlugTaken(record.slug) from exc
         return record
 
-    def get(self, project_id: ProjectId) -> Project | None:
-        return self.get_many([project_id]).get(project_id)
+    def get(self, project_id: ProjectId, *, transaction: ReadTransaction | None = None) -> Project | None:
+        return self.get_many([project_id], transaction=transaction).get(project_id)
 
-    def get_many(self, project_ids: list[ProjectId]) -> dict[ProjectId, Project]:
+    def get_many(
+        self, project_ids: list[ProjectId], *, transaction: ReadTransaction | None = None
+    ) -> dict[ProjectId, Project]:
         if not project_ids:
             return {}
         found: dict[ProjectId, Project] = {}
-        with self._store.read("get_many") as conn:
+        with connection_in(self._store, transaction, "get_many") as conn:
             for batch in id_batches(project_ids):
                 rows = conn.execute(self._store.select(projects).where(projects.c.project_id.in_(batch))).all()
                 found.update({ProjectId(row.project_id): _of(row) for row in rows})
