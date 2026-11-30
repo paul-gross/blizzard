@@ -13,10 +13,12 @@ from blizzard.runner.composition import (
     HostProcess,
     HostRunnerReconcile,
     HostRunnerSet,
+    RunnerChildStores,
     RunnerCompose,
     RunnerProcess,
-    runner_settings_store_factory,
+    runner_child_stores,
     running_host_runner_service,
+    settings_seed_clock,
 )
 from blizzard.runner.config import SubscriptionDeclaration
 from blizzard.runner.host_config import BuiltRunner, HostConfig
@@ -31,6 +33,8 @@ from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.sealed_tokens import IWriteHubTokenRepository
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
+from blizzard.runner.store import host_resources
+from blizzard.runner.store.runner_bound import RunnerStoreBinding
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
 from blizzard.runner.tracing.runner_export import RunnerTraceExport
 
@@ -96,10 +100,9 @@ def registered_host_pass_stepper(
 
 
 def register_hosted_runners(registry: LegacyRegistry, *, store_hosts: bool, registered: bool) -> None:
-    """Declare the runner settings stores a seed builds, the reconcile of the host's live runners against its
+    """Declare the reconcile of the host's live runners against its
     hosted ones — absent unless ``store_hosts`` — the running host's runner service — absent unless ``registered``,
     which gives the host a hub client — and the host pass stepping both reconciles."""
-    registry.leaf(runner_settings_store_factory, lifetime=Lifetime.PROCESS)
     if store_hosts:
         reconcile = registry.factory(runner_reconcile, lifetime=Lifetime.PROCESS)
         registry.optional(port(HostRunnerReconcile[Any, Any]), reconcile, lifetime=Lifetime.PROCESS)
@@ -117,12 +120,20 @@ def register_hosted_runners(registry: LegacyRegistry, *, store_hosts: bool, regi
     registry.factory(registered_host_pass_stepper, lifetime=Lifetime.PROCESS)
 
 
+def runner_store_binding(built: BuiltRunner) -> RunnerStoreBinding:
+    """The runner a child's stores are bound to: its hosted row's id, never the host file's."""
+    return RunnerStoreBinding(built.id)
+
+
 def register_runner_children(registry: LegacyRegistry) -> None:
     registry.service(LegacyHostRef, lifetime=Lifetime.PROCESS)
     registry.leaf(legacy_host, lifetime=Lifetime.PROCESS)
     registry.leaf(legacy_runner_set, lifetime=Lifetime.PROCESS)
     registry.context(port(BuiltRunner), lifetime=Lifetime.RUNNER)
     registry.context(port(RunnerCompose), lifetime=Lifetime.RUNNER)
+    registry.factory(settings_seed_clock, lifetime=Lifetime.PROCESS)
+    registry.factory(runner_store_binding, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_child_stores, lifetime=Lifetime.RUNNER)
     registry.leaf(registered_runner, lifetime=Lifetime.RUNNER)
 
 
@@ -132,14 +143,30 @@ def registered_runner(
     host: HostProcess,
     compose: RunnerCompose,
     trace: RunnerTraceExport,
+    stores: RunnerChildStores,
 ) -> RunnerProcess:
-    return compose.runner(host_config, host, built, runner_trace_export=trace)
+    return compose.runner(
+        host_config,
+        host,
+        built,
+        stores=stores,
+        runner_trace_export=trace,
+    )
 
 
 def composed_runner(
-    built: BuiltRunner, host_config: HostConfig, host: HostProcess, compose: RunnerCompose
+    built: BuiltRunner,
+    host_config: HostConfig,
+    host: HostProcess,
+    compose: RunnerCompose,
+    stores: RunnerChildStores,
 ) -> RunnerProcess:
-    return compose.runner(host_config, host, built)
+    return compose.runner(
+        host_config,
+        host,
+        built,
+        stores=stores,
+    )
 
 
 def register_legacy_host(registry: LegacyRegistry) -> Ref[IWriteSubscriptionUsageLimitRepository]:
@@ -149,6 +176,10 @@ def register_legacy_host(registry: LegacyRegistry) -> Ref[IWriteSubscriptionUsag
     registry.context(port(RunnerCompose), lifetime=Lifetime.PROCESS)
     registry.service(HostRunnerSet, lifetime=Lifetime.PROCESS)
     registry.context(port(BuiltRunner), lifetime=Lifetime.RUNNER)
+    registry.factory(runner_store_binding, lifetime=Lifetime.RUNNER)
+    host_resources.register_borrowed_engine(registry)
+    registry.factory(settings_seed_clock, lifetime=Lifetime.PROCESS)
+    registry.factory(runner_child_stores, lifetime=Lifetime.RUNNER)
     registry.leaf(composed_runner, lifetime=Lifetime.RUNNER)
     usage_limits = registry.context(port(IWriteSubscriptionUsageLimitRepository), lifetime=Lifetime.PROCESS)
     registry.context(port(IClock), lifetime=Lifetime.PROCESS)

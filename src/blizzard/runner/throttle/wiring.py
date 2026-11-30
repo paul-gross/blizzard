@@ -6,8 +6,11 @@ from __future__ import annotations
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.runner.throttle.floor_clear import IRecordSubscriptionFloorClear, SubscriptionFloorClearService
+from blizzard.runner.throttle.pause import IReadPauseRepository, IWritePauseRepository
 from blizzard.runner.throttle.usage_limits import (
+    IReadRunnerUsageLimitRepository,
     IReadSubscriptionUsageLimitRepository,
+    IWriteRunnerUsageLimitRepository,
     IWriteSubscriptionUsageLimitRepository,
 )
 
@@ -35,3 +38,15 @@ def register_host_store_ports(
     """Alias this area's host ports onto the adapters handed by the process root."""
     registry.alias(port(IReadSubscriptionUsageLimitRepository), usage_limits)
     registry.alias(port(IWriteSubscriptionUsageLimitRepository), usage_limits)
+
+
+def register_runner_store_ports(
+    registry: Registry,
+    pause: Ref[IWritePauseRepository],
+    usage_limits: Ref[IWriteRunnerUsageLimitRepository],
+) -> None:
+    """Alias this area's runner ports onto the runner's adapters handed by the process root."""
+    registry.alias(port(IReadPauseRepository), pause)
+    registry.alias(port(IWritePauseRepository), pause)
+    registry.alias(port(IReadRunnerUsageLimitRepository), usage_limits)
+    registry.alias(port(IWriteRunnerUsageLimitRepository), usage_limits)

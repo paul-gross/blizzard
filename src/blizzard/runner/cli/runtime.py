@@ -195,7 +195,7 @@ from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store import MIGRATIONS_DIR
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.wiring import build_host_stores
-from blizzard.runner.stores import HostReadStores, HostStores, RunnerReadStores
+from blizzard.runner.stores import HostReadStores, HostStores
 
 #: Bounds each of ``init``'s hub calls, so an unresponsive hub fails the command instead of hanging it.
 _INIT_HUB_TIMEOUT_SECONDS = 15.0
@@ -1760,21 +1760,9 @@ def _tick_running_host(directory: str, door: Door, runner: str | None, host_pass
 
 
 @contextmanager
-def read_stores(config: RunnerConfig) -> Generator[RunnerReadStores, None, None]:
-    """The runner's read-only store bundle for a short-lived CLI verb, bound to the runner its host file configures —
-    builds its own engine and disposes it on exit, so a caller never holds the engine past the bundle's use."""
-    engine = create_engine_from_url(config.db_url)
-    try:
-        yield build_read_stores(
-            engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), runner_id=config.runner_id
-        )
-    finally:
-        engine.dispose()
-
-
-@contextmanager
 def read_host_stores(config: RunnerConfig | HostConfig) -> Generator[HostReadStores, None, None]:
-    """:func:`read_stores`'s host-scoped twin, for a short-lived CLI verb reading a host table."""
+    """The read-only host stores for a short-lived CLI verb reading a host table, over an engine of its own that is
+    disposed on exit."""
     engine = create_engine_from_url(config.db_url)
     try:
         yield build_host_read_stores(engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")))

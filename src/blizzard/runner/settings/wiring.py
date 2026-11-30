@@ -5,7 +5,12 @@ from __future__ import annotations
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.runner.settings.authoring import HostSettingsAuthoring, build_host_settings_authoring
-from blizzard.runner.settings.ports import IReadHostSettings, IWriteHostSettings
+from blizzard.runner.settings.ports import (
+    IReadHostSettings,
+    IReadRunnerSettings,
+    IWriteHostSettings,
+    IWriteRunnerSettings,
+)
 
 #: What answers a resolution of the authoring on a host that serves no settings.
 HOST_SETTINGS_AUTHORING_ABSENT = "host settings authoring"
@@ -30,3 +35,12 @@ def register_host_store_ports(
     """Alias this area's host ports onto the adapters handed by the process root."""
     registry.alias(port(IReadHostSettings), settings)
     registry.alias(port(IWriteHostSettings), settings)
+
+
+def register_runner_store_ports(
+    registry: Registry,
+    settings: Ref[IWriteRunnerSettings],
+) -> None:
+    """Alias this area's runner ports onto the runner's adapters handed by the process root."""
+    registry.alias(port(IReadRunnerSettings), settings)
+    registry.alias(port(IWriteRunnerSettings), settings)

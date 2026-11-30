@@ -1,8 +1,10 @@
-"""Runner host-store registrations over borrowed connections and clock."""
+"""Runner store registrations over borrowed connections and clock: the host's adapters, and each runner's bound ones."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import cast
 
 from sqlalchemy import Engine
 
@@ -11,8 +13,16 @@ from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.foundation.roles import adapter_model
 from blizzard.runner.process.probe import IProcessProbe
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
+from blizzard.runner.store.internal.ask_store import AskStore
+from blizzard.runner.store.internal.attachment_store import AttachmentStore
+from blizzard.runner.store.internal.check_store import CheckStore
+from blizzard.runner.store.internal.elicitation_store import ElicitationStore
+from blizzard.runner.store.internal.environment_store import EnvironmentStore
+from blizzard.runner.store.internal.escalation_store import EscalationStore
+from blizzard.runner.store.internal.execution_observation_store import ExecutionObservationStore
+from blizzard.runner.store.internal.git_commit_declaration_store import GitCommitDeclarationStore
 from blizzard.runner.store.internal.host_daemon_liveness_store import DaemonLivenessStore
-from blizzard.runner.store.internal.host_external_usage_store import ExternalUsageStore
+from blizzard.runner.store.internal.host_external_usage_store import ExternalUsageStore, RunnerBoundExternalUsageStore
 from blizzard.runner.store.internal.host_graph_artifact_store import GraphArtifactStore
 from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
 from blizzard.runner.store.internal.host_hub_token_store import HostHubTokenStore
@@ -25,9 +35,37 @@ from blizzard.runner.store.internal.host_runner_audit import RunnerAudit
 from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
 from blizzard.runner.store.internal.host_usage_limit_store import SubscriptionUsageLimitStore
 from blizzard.runner.store.internal.host_workspace_prompt_store import WorkspacePromptStore
+from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.internal.invariants import RunnerInvariants
+from blizzard.runner.store.internal.invocation_boundary_store import InvocationBoundaryStore
+from blizzard.runner.store.internal.lease_liveness_store import LeaseLivenessStore
+from blizzard.runner.store.internal.lease_lock_store import LeaseLockStore
+from blizzard.runner.store.internal.lease_record_store import LeaseRecordStore
+from blizzard.runner.store.internal.lease_resume_intent_store import LeaseResumeIntentStore
+from blizzard.runner.store.internal.lease_session_store import LeaseSessionStore
+from blizzard.runner.store.internal.lease_trace_facts_store import LeaseTraceFactsStore
+from blizzard.runner.store.internal.outbound_store import OutboundStore
+from blizzard.runner.store.internal.overload_store import OverloadStore
+from blizzard.runner.store.internal.pause_store import PauseStore
+from blizzard.runner.store.internal.projects_answer_store import ServedProjectsStore
+from blizzard.runner.store.internal.requeue_store import RequeueStore
+from blizzard.runner.store.internal.runner_admission_store import RunnerAdmissionStore
+from blizzard.runner.store.internal.runner_transfer_store import RunnerRowRemovalStore, RunnerTransferStore
+from blizzard.runner.store.internal.selftest_result_store import SelfTestResultStore
+from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
+from blizzard.runner.store.internal.takeover_store import TakeoverStore
+from blizzard.runner.store.internal.token_store import TokenStore
+from blizzard.runner.store.internal.transcript_ledger_store import TranscriptLedgerStore
+from blizzard.runner.store.internal.usage_limit_store import RunnerUsageLimitStore
+from blizzard.runner.store.internal.usage_store import UsageStore
+from blizzard.runner.store.runner_bound import (
+    RunnerBoundConnections,
+    RunnerSettingsAdapters,
+    RunnerStoreBinding,
+    SettingsSeedClock,
+)
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.stores import HostStores, IRunnerAudit
+from blizzard.runner.stores import HostStores, IRunnerAudit, RunnerStores
 
 
 def assemble_host_stores(
@@ -173,3 +211,290 @@ def build_host_stores(
 ) -> HostStores:
     """Build host stores over a borrowed engine, optionally binding cross-kind writes to a runner."""
     return host_stores(RunnerStoreConnections(engine, errors, runner_id), clock)
+
+
+def assemble_runner_stores(
+    lease_record: LeaseRecordStore,
+    session: LeaseSessionStore,
+    liveness: LeaseLivenessStore,
+    resume_intent: LeaseResumeIntentStore,
+    environments: EnvironmentStore,
+    transcript_ledger: TranscriptLedgerStore,
+    tokens: TokenStore,
+    outbound: OutboundStore,
+    overload: OverloadStore,
+    asks: AskStore,
+    pause: PauseStore,
+    identity: RunnerIdentityStore,
+    settings: RunnerSettingsStore,
+    served_projects: ServedProjectsStore,
+    takeover: TakeoverStore,
+    requeue: RequeueStore,
+    escalations: EscalationStore,
+    usage: UsageStore,
+    attachments: AttachmentStore,
+    git_commit_declarations: GitCommitDeclarationStore,
+    lease_lock: LeaseLockStore,
+    checks: CheckStore,
+    elicitations: ElicitationStore,
+    invocation_boundaries: InvocationBoundaryStore,
+    selftest_results: SelfTestResultStore,
+    lease_traces: LeaseTraceFactsStore,
+    usage_limits: RunnerUsageLimitStore,
+    execution_observations: ExecutionObservationStore,
+) -> RunnerStores:
+    """Collect one runner's registered adapters without constructing another instance."""
+    return RunnerStores(
+        lease_record=lease_record,
+        session=session,
+        liveness=liveness,
+        resume_intent=resume_intent,
+        environments=environments,
+        transcript_ledger=transcript_ledger,
+        tokens=tokens,
+        outbound=outbound,
+        overload=overload,
+        asks=asks,
+        pause=pause,
+        identity=identity,
+        settings=settings,
+        served_projects=served_projects,
+        takeover=takeover,
+        requeue=requeue,
+        escalations=escalations,
+        usage=usage,
+        attachments=attachments,
+        git_commit_declarations=git_commit_declarations,
+        lease_lock=lease_lock,
+        checks=checks,
+        elicitations=elicitations,
+        invocation_boundaries=invocation_boundaries,
+        selftest_results=selftest_results,
+        lease_traces=lease_traces,
+        usage_limits=usage_limits,
+        execution_observations=execution_observations,
+    )
+
+
+def runner_store_bundle(connections: RunnerStoreConnections, clock: IClock) -> RunnerStores:
+    """Compatibility builder using the same adapter constructors as the runner registry, over ``connections`` as
+    bound — or not — as the caller made them."""
+    identity, settings = settings_adapters(connections, clock)
+    return assemble_runner_stores(
+        identity=identity,
+        settings=settings,
+        lease_record=LeaseRecordStore(connections),
+        session=LeaseSessionStore(connections),
+        liveness=LeaseLivenessStore(connections),
+        resume_intent=LeaseResumeIntentStore(connections),
+        environments=EnvironmentStore(connections),
+        transcript_ledger=TranscriptLedgerStore(connections),
+        tokens=TokenStore(connections),
+        outbound=OutboundStore(connections),
+        overload=OverloadStore(connections),
+        asks=AskStore(connections),
+        pause=PauseStore(connections),
+        served_projects=ServedProjectsStore(connections),
+        takeover=TakeoverStore(connections),
+        requeue=RequeueStore(connections),
+        escalations=EscalationStore(connections),
+        usage=UsageStore(connections),
+        attachments=AttachmentStore(connections),
+        git_commit_declarations=GitCommitDeclarationStore(connections),
+        lease_lock=LeaseLockStore(connections),
+        checks=CheckStore(connections),
+        elicitations=ElicitationStore(connections),
+        invocation_boundaries=InvocationBoundaryStore(connections),
+        selftest_results=SelfTestResultStore(connections),
+        lease_traces=LeaseTraceFactsStore(connections),
+        usage_limits=RunnerUsageLimitStore(connections),
+        execution_observations=ExecutionObservationStore(connections),
+    )
+
+
+def settings_adapters(
+    connections: RunnerStoreConnections, clock: IClock
+) -> tuple[RunnerIdentityStore, RunnerSettingsStore]:
+    """The identity and settings adapters over one runner's connections."""
+    return RunnerIdentityStore(connections), RunnerSettingsStore(connections, clock)
+
+
+def runner_settings_adapters(
+    engine: Engine, errors: RunnerStoreErrorFactory, seeding: SettingsSeedClock
+) -> RunnerSettingsAdapters:
+    """The identity and settings adapters of whichever runner a caller names, over the borrowed engine."""
+    return RunnerSettingsAdapters(
+        lambda runner_id: settings_adapters(RunnerStoreConnections(engine, errors, runner_id), seeding.clock)
+    )
+
+
+def bound_connections(
+    engine: Engine, errors: RunnerStoreErrorFactory, binding: RunnerStoreBinding
+) -> RunnerBoundConnections:
+    return RunnerBoundConnections(engine, errors, binding.runner_id)
+
+
+def bound_settings(connections: RunnerBoundConnections, clock: IClock) -> RunnerSettingsStore:
+    return RunnerSettingsStore(connections, clock)
+
+
+def bound_external_usage(connections: RunnerBoundConnections) -> RunnerBoundExternalUsageStore:
+    return RunnerBoundExternalUsageStore(connections)
+
+
+def _register_bound[T](registry: Registry, adapter: type[T]) -> Ref[T]:
+    """Register ``adapter`` once per runner over its bound connections. Registered as a service, its
+    ``RunnerStoreConnections`` parameter would resolve the host's unbound ones."""
+
+    def build(connections: RunnerBoundConnections) -> T:
+        return cast("Callable[[RunnerStoreConnections], T]", adapter)(connections)
+
+    build.__annotations__ = {"connections": RunnerBoundConnections, "return": adapter}
+    build.__name__ = build.__qualname__ = f"bound_{adapter.__name__}"
+    return registry.factory(build, lifetime=Lifetime.RUNNER)
+
+
+@adapter_model
+@dataclass(frozen=True)
+class RunnerStoreRefs:
+    """One runner's adapters, which concept areas alias onto their own ports."""
+
+    connections: Ref[RunnerBoundConnections]
+    external_usage: Ref[RunnerBoundExternalUsageStore]
+    lease_record: Ref[LeaseRecordStore]
+    session: Ref[LeaseSessionStore]
+    liveness: Ref[LeaseLivenessStore]
+    resume_intent: Ref[LeaseResumeIntentStore]
+    environments: Ref[EnvironmentStore]
+    transcript_ledger: Ref[TranscriptLedgerStore]
+    tokens: Ref[TokenStore]
+    outbound: Ref[OutboundStore]
+    overload: Ref[OverloadStore]
+    asks: Ref[AskStore]
+    pause: Ref[PauseStore]
+    identity: Ref[RunnerIdentityStore]
+    settings: Ref[RunnerSettingsStore]
+    served_projects: Ref[ServedProjectsStore]
+    takeover: Ref[TakeoverStore]
+    requeue: Ref[RequeueStore]
+    escalations: Ref[EscalationStore]
+    usage: Ref[UsageStore]
+    attachments: Ref[AttachmentStore]
+    git_commit_declarations: Ref[GitCommitDeclarationStore]
+    lease_lock: Ref[LeaseLockStore]
+    checks: Ref[CheckStore]
+    elicitations: Ref[ElicitationStore]
+    invocation_boundaries: Ref[InvocationBoundaryStore]
+    selftest_results: Ref[SelfTestResultStore]
+    lease_traces: Ref[LeaseTraceFactsStore]
+    usage_limits: Ref[RunnerUsageLimitStore]
+    execution_observations: Ref[ExecutionObservationStore]
+    bundle: Ref[RunnerStores]
+
+
+def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
+    """Declare each runner's bound connections, adapters and bundle over the host's engine, errors and clock and the
+    runner's binding, and the per-runner settings adapters of a caller that names its runner."""
+    registry.factory(runner_settings_adapters, lifetime=Lifetime.PROCESS)
+    connections = registry.factory(bound_connections, lifetime=Lifetime.RUNNER)
+    external_usage = registry.factory(bound_external_usage, lifetime=Lifetime.RUNNER)
+    lease_record = _register_bound(registry, LeaseRecordStore)
+    session = _register_bound(registry, LeaseSessionStore)
+    liveness = _register_bound(registry, LeaseLivenessStore)
+    resume_intent = _register_bound(registry, LeaseResumeIntentStore)
+    environments = _register_bound(registry, EnvironmentStore)
+    transcript_ledger = _register_bound(registry, TranscriptLedgerStore)
+    tokens = _register_bound(registry, TokenStore)
+    outbound = _register_bound(registry, OutboundStore)
+    overload = _register_bound(registry, OverloadStore)
+    asks = _register_bound(registry, AskStore)
+    pause = _register_bound(registry, PauseStore)
+    identity = _register_bound(registry, RunnerIdentityStore)
+    settings = registry.factory(bound_settings, lifetime=Lifetime.RUNNER)
+    served_projects = _register_bound(registry, ServedProjectsStore)
+    takeover = _register_bound(registry, TakeoverStore)
+    requeue = _register_bound(registry, RequeueStore)
+    escalations = _register_bound(registry, EscalationStore)
+    usage = _register_bound(registry, UsageStore)
+    attachments = _register_bound(registry, AttachmentStore)
+    git_commit_declarations = _register_bound(registry, GitCommitDeclarationStore)
+    lease_lock = _register_bound(registry, LeaseLockStore)
+    checks = _register_bound(registry, CheckStore)
+    elicitations = _register_bound(registry, ElicitationStore)
+    invocation_boundaries = _register_bound(registry, InvocationBoundaryStore)
+    selftest_results = _register_bound(registry, SelfTestResultStore)
+    lease_traces = _register_bound(registry, LeaseTraceFactsStore)
+    usage_limits = _register_bound(registry, RunnerUsageLimitStore)
+    execution_observations = _register_bound(registry, ExecutionObservationStore)
+    bundle = registry.factory(assemble_runner_stores, lifetime=Lifetime.RUNNER)
+    return RunnerStoreRefs(
+        connections=connections,
+        external_usage=external_usage,
+        lease_record=lease_record,
+        session=session,
+        liveness=liveness,
+        resume_intent=resume_intent,
+        environments=environments,
+        transcript_ledger=transcript_ledger,
+        tokens=tokens,
+        outbound=outbound,
+        overload=overload,
+        asks=asks,
+        pause=pause,
+        identity=identity,
+        settings=settings,
+        served_projects=served_projects,
+        takeover=takeover,
+        requeue=requeue,
+        escalations=escalations,
+        usage=usage,
+        attachments=attachments,
+        git_commit_declarations=git_commit_declarations,
+        lease_lock=lease_lock,
+        checks=checks,
+        elicitations=elicitations,
+        invocation_boundaries=invocation_boundaries,
+        selftest_results=selftest_results,
+        lease_traces=lease_traces,
+        usage_limits=usage_limits,
+        execution_observations=execution_observations,
+        bundle=bundle,
+    )
+
+
+def hub_token_store(connections: RunnerStoreConnections) -> HostHubTokenStore:
+    """The sealed-token adapter over ``connections``, for an edge that holds no host graph."""
+    return HostHubTokenStore(connections)
+
+
+def runner_admission_store(connections: RunnerStoreConnections, clock: IClock) -> RunnerAdmissionStore:
+    """The admission of the runner ``connections`` is bound to."""
+    identity, settings = settings_adapters(connections, clock)
+    return RunnerAdmissionStore(
+        connections,
+        identity=identity,
+        settings=settings,
+        hosted=HostHostedRunnerStore(connections),
+        hub_tokens=hub_token_store(connections),
+        named_runners=build_runner_audit(connections).named_runners,
+    )
+
+
+def runner_transfer_store(
+    source: RunnerStoreConnections, into: RunnerStoreConnections, clock: IClock
+) -> RunnerTransferStore:
+    """The copy of one runner from ``source`` into ``into``, both bound to it, ``into``'s host member running the host
+    half on the copy's transaction."""
+    return RunnerTransferStore(
+        source,
+        into,
+        host_stores(into, clock).host_ingests,
+        HostHostedRunnerStore(into),
+        hub_token_store(into),
+        build_runner_audit(into).named_runners,
+    )
+
+
+def runner_row_removal_store(connections: RunnerStoreConnections) -> RunnerRowRemovalStore:
+    """The removal of the rows of the runner ``connections`` is bound to."""
+    return RunnerRowRemovalStore(connections, HostHostedRunnerStore(connections), hub_token_store(connections))

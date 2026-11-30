@@ -11,6 +11,7 @@ from blizzard.runner.hub.host_identity import (
     seeded_host_identity,
 )
 from blizzard.runner.hub.host_registration import HostRegistration, ICurrentHostRegistration
+from blizzard.runner.hub.identity import IReadRunnerIdentityRepository, IRunnerIdentityStore
 from blizzard.runner.hub.internal.host_infrastructure import (
     HostHubTransport,
     host_hub_client,
@@ -19,7 +20,9 @@ from blizzard.runner.hub.internal.host_infrastructure import (
     open_host_hub_transport,
 )
 from blizzard.runner.hub.internal.http_hub import HttpHostHubClient
+from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository, IWriteOutboundRepository
 from blizzard.runner.hub.sealed_tokens import HubTokens, IReadHubTokenRepository, IWriteHubTokenRepository
+from blizzard.runner.hub.served_projects import IReadServedProjectsRepository, IWriteServedProjectsRepository
 
 
 def register_host_store_ports(
@@ -54,3 +57,18 @@ def register_host_infrastructure(registry: Registry, *, registered: bool) -> Ref
     registry.optional(port(HttpHostHubClient), client, lifetime=Lifetime.PROCESS)
     registry.optional(port(HostRegistration), registration, lifetime=Lifetime.PROCESS)
     return client
+
+
+def register_runner_store_ports(
+    registry: Registry,
+    identity: Ref[IRunnerIdentityStore],
+    outbound: Ref[IWriteOutboundRepository],
+    served_projects: Ref[IWriteServedProjectsRepository],
+) -> None:
+    """Alias this area's runner ports onto the runner's adapters handed by the process root."""
+    registry.alias(port(IReadRunnerIdentityRepository), identity)
+    registry.alias(port(IRunnerIdentityStore), identity)
+    registry.alias(port(IReadOutboundRepository), outbound)
+    registry.alias(port(IWriteOutboundRepository), outbound)
+    registry.alias(port(IReadServedProjectsRepository), served_projects)
+    registry.alias(port(IWriteServedProjectsRepository), served_projects)

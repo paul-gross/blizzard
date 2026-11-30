@@ -6,7 +6,8 @@ from sqlalchemy import Engine
 
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing
-from blizzard.foundation.registry.interface import Lifetime, Registry
+from blizzard.foundation.registry.interface import Lifetime, Registry, port
+from blizzard.foundation.registry.scopes import ScopeValue, supply
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.factories import store_status_reader
 from blizzard.foundation.store.readiness import ReadinessService
@@ -32,8 +33,23 @@ def open_engine(config: RunnerConfig, tracing: IPlatformTracing) -> Iterator[Eng
         engine.dispose()
 
 
-def connections(engine: Engine) -> RunnerStoreConnections:
-    return RunnerStoreConnections(engine, RunnerStoreErrorFactory(get_logger("blizzard.runner.store")))
+def store_errors() -> RunnerStoreErrorFactory:
+    return RunnerStoreErrorFactory(get_logger("blizzard.runner.store"))
+
+
+def connections(engine: Engine, errors: RunnerStoreErrorFactory) -> RunnerStoreConnections:
+    return RunnerStoreConnections(engine, errors)
+
+
+def register_borrowed_engine(registry: Registry) -> None:
+    """Declare the engine a graph over a borrowed host is handed, and the errors its stores translate through."""
+    registry.context(port(Engine), lifetime=Lifetime.PROCESS)
+    registry.factory(store_errors, lifetime=Lifetime.PROCESS)
+
+
+def borrowed_engine(engine: Engine) -> ScopeValue[Engine]:
+    """``engine`` as the context value :func:`register_borrowed_engine` declares."""
+    return supply(port(Engine), engine)
 
 
 def readiness(engine: Engine, config: RunnerConfig) -> ReadinessService:
@@ -44,5 +60,6 @@ def readiness(engine: Engine, config: RunnerConfig) -> ReadinessService:
 
 def register(registry: Registry) -> None:
     registry.resource(open_engine, lifetime=Lifetime.PROCESS)
+    registry.factory(store_errors, lifetime=Lifetime.PROCESS)
     registry.factory(connections, lifetime=Lifetime.PROCESS)
     registry.factory(readiness, lifetime=Lifetime.PROCESS)

@@ -13,6 +13,7 @@ from typing import Any, get_origin
 import pytest
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import FastAPI
+from sqlalchemy import Engine
 
 from blizzard.cli.config_inputs import packaged_flag_registry
 from blizzard.foundation.clock import IClock, IMonotonicClock
@@ -39,6 +40,7 @@ from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.settings.authoring import HostSettingsAuthoring
+from blizzard.runner.store.internal.pause_store import PauseStore
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.throttle import wiring as throttle
 from blizzard.runner.throttle.floor_clear import IRecordSubscriptionFloorClear, SubscriptionFloorClearService
@@ -59,6 +61,7 @@ from tests.support.container_guards import (
     legacy_registrations,
     lifetime_violations,
     role_key_violations,
+    unbound_connection_takers,
 )
 from tests.support.host_files import host_config_of
 from tests.support.route_resolution import (
@@ -77,6 +80,7 @@ _VALUES = ScopeValues(
         supply(port(HostConfig), object()),
         supply(port(RunnerCompose), RunnerCompose()),
         supply(port(IClock), object()),
+        supply(port(Engine), object()),
         supply(port(IWriteSubscriptionUsageLimitRepository), object()),
     )
 )
@@ -123,6 +127,7 @@ def test_the_host_graph_builds_and_keeps_every_registration_rule() -> None:
     assert alias_identity_violations(registry) == []
     assert role_key_violations(registry) == []
     assert default_factory_violations(registry) == []
+    assert unbound_connection_takers(registry) == []
 
 
 def test_the_host_graph_inventories_the_legacy_leaves_over_its_borrowed_host() -> None:
@@ -159,6 +164,7 @@ def test_production_host_graph_inventory_and_validation(
     assert role_key_violations(registry) == []
     assert default_factory_violations(registry) == []
     assert alias_identity_violations(registry) == []
+    assert unbound_connection_takers(registry) == []
     assert [entry.lifetime for entry in registry.entries if entry.key is HostConfig] == [Lifetime.PROCESS]
     assert [entry.kind for entry in registry.entries if entry.key is HostSettingsReader] == [Kind.FACTORY]
     assert [entry.kind for entry in registry.entries if entry.key is WakeSignals] == [Kind.SERVICE]
@@ -191,7 +197,6 @@ def test_production_host_graph_inventory_and_validation(
         "HostProcess is a legacy leaf",
         "HostRunnerSet is a legacy leaf",
         "RunnerProcess is a legacy leaf",
-        "RunnerSettingsStoreFactory is a legacy leaf",
     ]
     assert [(entry.kind, entry.lifetime) for entry in registry.entries if entry.key is RunnerTraceOptions] == [
         (Kind.CONTEXT, Lifetime.RUNNER)
@@ -234,6 +239,14 @@ def test_the_host_graph_gate_fails_a_planted_legacy_leaf() -> None:
     registry = _host()
     registry.leaf(_second_floor_clear, lifetime=Lifetime.PROCESS)
     assert "SubscriptionFloorClearService is a legacy leaf" in legacy_registrations(registry)
+
+
+def test_the_host_graph_gate_fails_a_planted_runner_adapter_over_the_unbound_connections() -> None:
+    registry = _host()
+    registry.service(PauseStore, lifetime=Lifetime.RUNNER)
+    assert unbound_connection_takers(registry) == [
+        "PauseStore parameter 'store' takes the unbound RunnerStoreConnections"
+    ]
 
 
 @pytest.fixture(scope="module")

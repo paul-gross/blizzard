@@ -322,3 +322,7 @@ class ExternalUsageStore:
 
 
 _external_usage_store_conforms: type[IWriteExternalUsageRepository] = ExternalUsageStore
+
+
+class RunnerBoundExternalUsageStore(ExternalUsageStore):
+    """The external-usage adapter over one runner's bound connections, for the attempt that runner records."""

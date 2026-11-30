@@ -117,8 +117,8 @@ class RunnerStoreConnections:
     takes in place of ``Engine`` (``bzh:dependency-injection``), bound to one runner (or none yet), and the statement
     builders that confine every runner-scoped table to it.
 
-    Builders read the binding as they build, so one instance shared by every adapter serves both sides of
-    :meth:`bind`."""
+    The binding is given at construction or set once by :meth:`bind`, which also checks a bound instance against an
+    id; builders read it as they build, so every adapter sharing the instance sees it."""
 
     def __init__(self, engine: Engine, errors: RunnerStoreErrorFactory, runner_id: str | None = None) -> None:
         self._engine = engine
