@@ -368,9 +368,6 @@ def runner_seams(
     seams.requeue = requeue
     seams.attachments = attachments
     seams.git_commit_declarations = git_commit_declarations
-    # Each single-concept, no cross-collaborator beyond its own write seam and the clock
-    # — built here, like `selftests` below, rather than requiring
-    # every composer to repeat the derivation `runner_stores` already makes trivial.
     # Each single-concept over its own write seam and the clock, derived from `runner_stores` when not handed in.
     seams.asks = asks or (ask_service(runner_stores, clock, events) if runner_stores else None)
     seams.pause = pause or (pause_service(runner_stores, clock, events) if runner_stores else None)
