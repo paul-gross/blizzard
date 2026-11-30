@@ -19,7 +19,7 @@ import { type ChunkDetailTab, injectChunkDetailSelection } from './chunk-detail-
 import { ChunkGeneralTab } from './chunk-general-tab';
 import { ChunkNodeHistoryContainer } from './chunk-node-history-container';
 import { CHUNK_PAGE_DAEMON } from './chunk-page-daemon';
-import { boardBackParams, chunkProjectColor, chunkStatusText, attributeSelector, chunkTabOptions, focusPlan, type FocusRequest, nextFocus, preDetailState, sidechainFocus } from './chunk-page.model';
+import { boardBackParams, chunkProjectColor, chunkStatusText, chunkTabOptions, focusPlan, type FocusRequest, nextFocus, originRow, preDetailState, sidechainFocus } from './chunk-page.model';
 import { ChunkPageHeader } from './chunk-page-header';
 import { ChunkPageShell } from './chunk-page-shell';
 import { AppLink, AppScope } from '../../core/app-scope';
@@ -114,10 +114,11 @@ export class ChunkPage {
       if (request === null) return;
 
       const root = this.element.nativeElement as HTMLElement;
-      const { selector, tabFallback } = focusPlan(request);
+      const { testid, row, tabFallback } = focusPlan(request);
       const target =
-        (selector && root.querySelector<HTMLElement>(selector)) ||
-        (tabFallback && root.querySelector<HTMLElement>(attributeSelector('data-testid', `tab-${this.tab()}`)));
+        (testid && root.querySelector<HTMLElement>(`[data-testid="${testid}"]`)) ||
+        (row && originRow(root.querySelectorAll<HTMLElement>(`[${row.attribute}]`), row)) ||
+        (tabFallback && root.querySelector<HTMLElement>(`[data-testid="tab-${this.tab()}"]`));
       if (target) target.focus();
       this.focusRequest = null;
     });

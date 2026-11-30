@@ -334,6 +334,32 @@ describe('ChunkPage on a runner daemon', () => {
     expect(TestBed.inject(Router).url).toContain('attempt=lease_1');
   });
 
+  it.each(['build.cr\rname.1', 'build.ff\fname.1', 'build.nul\0name.1'])(
+    'on mobile, returns focus to the artifact row it came from when its key is %j',
+    async (key) => {
+      stub.restore();
+      stub = stubRunner([], {
+        'GET /runners/{runner_id}/api/chunks/{chunk_id}': () => ({ ...DETAIL, artifacts: [{ ...DETAIL.artifacts![0], key }] }),
+      });
+      TestBed.inject(ViewportService).setOverride('mobile');
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(`/board/chunk/${CHUNK_ID}?tab=artifacts`);
+      await settle(harness.fixture);
+      const el = harness.fixture.nativeElement as HTMLElement;
+
+      el.querySelector<HTMLButtonElement>('[data-testid="artifacts-tab-nav-item"]')?.click();
+      await settle(harness.fixture);
+      el.querySelector<HTMLButtonElement>('[data-testid="artifacts-tab-back"]')?.click();
+      await settle(harness.fixture);
+
+      // The row hands its focus to the listbox that holds it.
+      const row = el.querySelector('[data-artifact-key]');
+      expect(row?.getAttribute('data-artifact-key')).toBe(key);
+      expect(document.activeElement).toBe(row?.closest('[role="listbox"]'));
+      expect(document.activeElement?.getAttribute('aria-activedescendant')).toBe(row?.id);
+    },
+  );
+
   it('defaults to the General tab for a garbage ?tab value', async () => {
     const el = await open(`/board/chunk/${CHUNK_ID}?tab=not-a-real-tab`);
 

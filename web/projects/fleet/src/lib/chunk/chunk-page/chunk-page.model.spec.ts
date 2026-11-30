@@ -1,5 +1,5 @@
 import { openUnknown } from '../../core/open-vocabulary.domain';
-import { boardBackParams, chunkProjectColor, chunkStatusText, attributeSelector, chunkTabOptions, focusPlan, nextFocus, preDetailState, sidechainFocus } from './chunk-page.model';
+import { boardBackParams, chunkProjectColor, chunkStatusText, chunkTabOptions, focusPlan, nextFocus, originRow, preDetailState, sidechainFocus } from './chunk-page.model';
 
 describe('chunkStatusText', () => {
   it('reads a known status as itself', () => {
@@ -71,25 +71,32 @@ describe('sidechainFocus', () => {
 
 describe('focusPlan', () => {
   it('asks for the detail control alone', () => {
-    expect(focusPlan({ kind: 'detail', testid: 'node-history-back' })).toEqual({ selector: '[data-testid="node-history-back"]', tabFallback: false });
+    expect(focusPlan({ kind: 'detail', testid: 'node-history-back' })).toEqual({ testid: 'node-history-back', row: null, tabFallback: false });
   });
 
   it('asks for the origin row, with the tab standing in', () => {
-    expect(focusPlan({ kind: 'list', attribute: 'data-step-key', value: 's2' })).toEqual({ selector: '[data-step-key="s2"]', tabFallback: true });
+    expect(focusPlan({ kind: 'list', attribute: 'data-step-key', value: 's2' })).toEqual({
+      testid: null,
+      row: { attribute: 'data-step-key', value: 's2' },
+      tabFallback: true,
+    });
   });
 
   it('asks for the tab alone', () => {
-    expect(focusPlan({ kind: 'tab' })).toEqual({ selector: null, tabFallback: true });
+    expect(focusPlan({ kind: 'tab' })).toEqual({ testid: null, row: null, tabFallback: true });
   });
 });
 
-describe('attributeSelector', () => {
-  it.each(['plain', 'a"b', 'a\\b', 'a\nb', 'a]b c'])('matches the element holding exactly %j', (value) => {
-    const root = document.createElement('div');
-    const row = document.createElement('button');
-    row.setAttribute('data-step-key', value);
-    root.append(row);
-    expect(root.querySelector(attributeSelector('data-step-key', value))).toBe(row);
+describe('originRow', () => {
+  const row = (value: string | null) => ({ getAttribute: (name: string) => (name === 'data-artifact-key' ? value : null) });
+
+  it.each(['plain', 'a"b', 'a\\b', 'a\nb', 'a\rb', 'a\r\nb', 'a\fb', 'a\0b', 'a]b c'])('finds the row holding exactly %j', (value) => {
+    const wanted = row(value);
+    expect(originRow([row('other'), wanted], { attribute: 'data-artifact-key', value })).toBe(wanted);
+  });
+
+  it('finds nothing when the origin row is gone', () => {
+    expect(originRow([row('other'), row(null)], { attribute: 'data-artifact-key', value: 'gone' })).toBeUndefined();
   });
 });
 
