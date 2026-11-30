@@ -180,6 +180,31 @@ def register_host_infrastructure(
     return stores
 
 
+#: The host-lifetime services the host root builds when it opens, before it serves.
+HOST_EAGER: tuple[Any, ...] = (
+    HostStores,
+    HubTokens,
+    EventBroker | None,
+    tzinfo,
+    Listeners,
+    ToolProfileHolder,
+    FlagRegistry,
+    Flags,
+    HostRegistrationHolder,
+    hub.HostHubTransport | None,
+    hub.HttpHostHubClient | None,
+    HostRegistration | None,
+    lifecycle.HostLaneDrain | None,
+    TelemetryReceiver,
+    subscriptions.LazyUsageHttpClient,
+    status.HostInvariantCheck,
+    hosting.RetirementNotices,
+    process.IProcessProbe,
+    process.IChildProcesses,
+    HostWorkspaces,
+)
+
+
 def open_host_infrastructure(
     config: RunnerConfig,
     clock: IClock,
@@ -224,28 +249,7 @@ def open_host_infrastructure(
     )
     owner = build_container(registry, HOST_LIFETIMES, owner=HOST_OWNER, values=values)
     try:
-        for key in (
-            HostStores,
-            HubTokens,
-            EventBroker | None,
-            tzinfo,
-            Listeners,
-            ToolProfileHolder,
-            FlagRegistry,
-            Flags,
-            HostRegistrationHolder,
-            hub.HostHubTransport | None,
-            hub.HttpHostHubClient | None,
-            HostRegistration | None,
-            lifecycle.HostLaneDrain | None,
-            TelemetryReceiver,
-            subscriptions.LazyUsageHttpClient,
-            status.HostInvariantCheck,
-            hosting.RetirementNotices,
-            process.IProcessProbe,
-            process.IChildProcesses,
-            HostWorkspaces,
-        ):
+        for key in HOST_EAGER:
             owner.resolver.get(key)
     except BaseException as failure:
         try:

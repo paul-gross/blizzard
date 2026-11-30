@@ -94,6 +94,12 @@ def test_the_dishka_gate_fails_a_planted_importer_and_passes_the_package(tmp_pat
             "hub/api/provider.py": "from dishka.integrations.fastapi import FromDishka\nfrom dishka import Provider\n",
             "hub/api/whole.py": "from dishka.integrations import fastapi\n",
             "hub/domain/findings.py": "from dishka.integrations.fastapi import FromDishka\n",
+            "runner/api/usage.py": "from dishka.integrations.fastapi import FromDishka, inject_sync\n",
+            "runner/app.py": "from dishka.integrations.fastapi import FromDishka\n",
+            "runner/composition.py": "from dishka.integrations.fastapi import FromDishka\n",
+            "runner/api/provider.py": "from dishka import Provider\n",
+            "runner/app/leak.py": "from dishka.integrations.fastapi import FromDishka\n",
+            "runner/usage/wiring.py": "import dishka\n",
         },
     )
     assert dishka_importers(root) == [
@@ -102,6 +108,10 @@ def test_the_dishka_gate_fails_a_planted_importer_and_passes_the_package(tmp_pat
         "hub/api/whole.py",
         "hub/domain/findings.py",
         "hub/leak.py",
+        "runner/api/provider.py",
+        "runner/app/leak.py",
+        "runner/composition.py",
+        "runner/usage/wiring.py",
     ]
 
 

@@ -25,7 +25,9 @@ from blizzard.runner.composition import (
     app_session_secret,
     app_trusted_proxies,
     ask_service,
+    borrowed_runner_binding,
     borrowed_runner_registry,
+    borrowed_runner_usage,
     borrowed_sign_in,
     federation_settings,
     host_sign_in,
@@ -201,7 +203,7 @@ def register_host_app(registry: Registry) -> None:
 def register_borrowed_app(registry: Registry) -> None:
     """The app edges over what an app built without a host root is handed: its config, runner registry, hub client,
     retry clock and sign-in inputs; and the runner lifetime it opens a child at for each runner it serves, lent that
-    runner's stores and binding."""
+    runner's stores and binding, with the usage reads and binding a runner route takes over them."""
     registry.context(port(RunnerConfig), lifetime=Lifetime.PROCESS)
     registry.context(port(BorrowedRunners), lifetime=Lifetime.PROCESS)
     registry.factory(borrowed_runner_registry, lifetime=Lifetime.PROCESS)
@@ -220,6 +222,8 @@ def register_borrowed_app(registry: Registry) -> None:
     registry.factory(borrowed_sign_in, lifetime=Lifetime.PROCESS)
     register_app_edges(registry)
     registry.context(port(BorrowedRunner), lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_usage, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_binding, lifetime=Lifetime.RUNNER)
 
 
 def runner_store_binding(built: BuiltRunner) -> RunnerStoreBinding:

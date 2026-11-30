@@ -66,7 +66,7 @@ from blizzard.runner.store.runner_bound import (
     SettingsSeedClock,
 )
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.stores import HostStores, IRunnerAudit, RunnerStores
+from blizzard.runner.stores import HostStores, IRunnerAudit, IRunnerBinding, RunnerStores
 
 
 def assemble_host_stores(
@@ -400,10 +400,12 @@ class RunnerStoreRefs:
 
 
 def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
-    """Declare each runner's bound connections, adapters and bundle over the host's engine, errors and clock and the
-    runner's binding, and the per-runner settings adapters of a caller that names its runner."""
+    """Declare each runner's bound connections, also its optional binding, adapters and bundle over the host's engine,
+    errors and clock and the runner's binding, and the per-runner settings adapters of a caller that names its
+    runner."""
     registry.factory(runner_settings_adapters, lifetime=Lifetime.PROCESS)
     connections = registry.factory(bound_connections, lifetime=Lifetime.RUNNER)
+    registry.optional(port(IRunnerBinding), connections, lifetime=Lifetime.RUNNER)
     external_usage = registry.factory(bound_external_usage, lifetime=Lifetime.RUNNER)
     lease_record = _register_bound(registry, LeaseRecordStore)
     session = _register_bound(registry, LeaseSessionStore)

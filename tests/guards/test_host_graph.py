@@ -1,11 +1,14 @@
-"""The runner host's registered graph keeps every registration rule, every host-root route's container dependency
-resolves from its process scope, and the host-free graph refuses each as absent.
+"""The runner host's registered graph keeps every registration rule; every runner-app route's container dependency
+resolves where its route resolves it — a host route's from the process scope, a ``/runners/{id}`` route's from a served
+runner's child — and the host-free graph resolves each or refuses it as absent; an asynchronous route takes only what
+the host root builds eagerly.
 
 Each gate runs over the production graph and over a planted violation it must fail. The legacy leaves over the
 borrowed host are inventoried, not refused: the runner children still hold them."""
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Iterator
 from datetime import tzinfo
 from pathlib import Path
@@ -25,14 +28,14 @@ from blizzard.foundation.registry.interface import Lifetime, Registry, port
 from blizzard.foundation.registry.internal.recording import Kind
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES
 from blizzard.foundation.registry.legacy import LegacyRegistry
-from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, supply
+from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
 from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner import composition
 from blizzard.runner import wiring as runner_wiring
 from blizzard.runner.api.app_roles import (
     AppHubClient,
     ArchivedTranscriptClient,
+    BorrowedRunner,
     HubProxyClient,
     HubRetryClock,
     SessionSecret,
@@ -55,9 +58,9 @@ from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.workspaces import HostWorkspaces, WorkspaceRegistry
 from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.harness.harness_set import HarnessSets
-from blizzard.runner.host_config import HostConfig
+from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_records_live import HostRecordsReconcile, HostReportSource
-from blizzard.runner.host_root import HostRoot, register_host, register_host_infrastructure
+from blizzard.runner.host_root import HOST_EAGER, register_host, register_host_infrastructure
 from blizzard.runner.host_seeding import HostedRunnerSeeder, StoreHostedRunners
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosting.ports import IWriteHostedRunnerRepository
@@ -90,7 +93,7 @@ from blizzard.runner.settings.authoring import HostSettingsAuthoring, RunnerSett
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.store.internal.pause_store import PauseStore
-from blizzard.runner.stores import HostStores
+from blizzard.runner.stores import HostStores, IRunnerBinding
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.throttle import wiring as throttle
 from blizzard.runner.throttle.floor_clear import (
@@ -114,6 +117,8 @@ from blizzard.runner.usage.external_usage_sample import (
     IAttemptLaneRoster,
     SampledSubscription,
 )
+from blizzard.runner.usage.repository import IReadUsageRepository
+from tests.support.composed_host import open_host
 from tests.support.container_guards import (
     alias_identity_violations,
     default_factory_violations,
@@ -128,10 +133,10 @@ from tests.support.container_guards import (
 from tests.support.host_files import host_config_of
 from tests.support.route_resolution import (
     RouteDependency,
+    non_eager_async_dependencies,
     route_dependencies,
-    runner_route_dependencies,
-    unrefused_absent_dependencies,
-    unresolved_process_dependencies,
+    unanswered_host_free_dependencies,
+    unresolved_runner_app_dependencies,
 )
 from tests.support.runner_fakes import make_store
 
@@ -413,82 +418,130 @@ def _host_routes() -> list[RouteDependency]:
     return route_dependencies(create_app_for_export(packaged_flag_registry()))
 
 
+#: The runner the walked host root serves.
+_WALKED = "rn_walked"
+
+
+@dataclasses.dataclass(frozen=True)
+class _Served:
+    """A served host root's process scope and the child of the one runner it serves."""
+
+    process: OwnedChild
+    runner: OwnedChild
+
+
 @pytest.fixture
-def _process(tmp_path: Path) -> Iterator[OwnedChild]:
+def _served(tmp_path: Path) -> Iterator[_Served]:
     config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}")
     make_store(config.db_url)
-    host_config = host_config_of(config)
-    host = composition.build_host_process(host_config)
+    opened = open_host(host_config_of(config), (BuiltRunner(_WALKED, dataclasses.replace(config, runner_id=_WALKED)),))
     try:
-        root = HostRoot[Any, Any].serving(host, host_config)
-        try:
-            yield root.owner
-        finally:
-            root.close()
+        (child,) = opened.children
+        yield _Served(opened.root.owner, child)
     finally:
-        host.close()
+        opened.close()
 
 
-def test_every_host_routes_container_dependencies_resolve_from_the_process_scope(
-    _host_routes: list[RouteDependency], _process: OwnedChild
+def test_every_runner_app_routes_container_dependencies_resolve_where_the_route_runs(
+    _host_routes: list[RouteDependency], _served: _Served
 ) -> None:
     assert {(each.route, each.dependency) for each in _host_routes} >= {
         ("POST /api/host/subscriptions/{slug}/floor/clear", SubscriptionFloorClearService),
+        ("GET /runners/{runner_id}/api/chunks/{chunk_id}/usage", IReadUsageRepository),
+        ("GET /runners/{runner_id}/api/chunks/{chunk_id}/usage", cast("type[Any]", IRunnerBinding | None)),
     }
-    assert runner_route_dependencies(_host_routes) == []
-    assert unresolved_process_dependencies(_host_routes, _process) == []
+    assert unresolved_runner_app_dependencies(_host_routes, _served.process, _served.runner) == []
 
 
-def test_the_runner_route_gate_fails_a_planted_runner_route_taking_a_container_dependency() -> None:
+def test_the_runner_app_gate_fails_a_planted_runner_route_its_child_cannot_resolve(_served: _Served) -> None:
     planted = [
-        RouteDependency("POST /runners/{runner_id}/api/planted", tenant=False, dependency=_Unregistered),
-        RouteDependency("POST /api/host/planted", tenant=False, dependency=_Unregistered),
+        RouteDependency("GET /runners/{runner_id}/api/planted", tenant=False, dependency=_Unregistered),
+        RouteDependency("GET /runners/{runner_id}/api/host-only", tenant=False, dependency=HostWorkspaces),
+        RouteDependency("GET /api/host/planted", tenant=False, dependency=_Unregistered),
+        RouteDependency("GET /api/host/usage", tenant=False, dependency=IReadUsageRepository),
     ]
-    assert runner_route_dependencies(planted) == ["POST /runners/{runner_id}/api/planted: _Unregistered"]
+    assert unresolved_runner_app_dependencies(planted, _served.process, _served.runner) == [
+        "GET /runners/{runner_id}/api/planted: _Unregistered in the runner: NoFactoryError",
+        "GET /api/host/planted: _Unregistered in the process: NoFactoryError",
+        "GET /api/host/usage: IReadUsageRepository in the process: NoFactoryError",
+    ]
 
 
-def _host_free() -> OwnedChild:
+def test_every_async_routes_container_dependency_is_built_eagerly(_host_routes: list[RouteDependency]) -> None:
+    assert non_eager_async_dependencies(_host_routes, HOST_EAGER) == []
+
+
+def test_the_async_gate_fails_a_planted_async_route_taking_a_non_eager_service() -> None:
+    app = FastAPI()
+
+    @app.post("/api/host/planted")
+    @inject_sync
+    async def planted(clears: FromDishka[SubscriptionFloorClearService], stores: FromDishka[HostStores]) -> None:
+        del clears, stores
+
+    found = route_dependencies(app)
+    assert [each.asynchronous for each in found] == [True, True]
+    assert non_eager_async_dependencies(found, HOST_EAGER) == [
+        "POST /api/host/planted: SubscriptionFloorClearService is not built eagerly"
+    ]
+
+
+@pytest.fixture
+def _host_free() -> Iterator[_Served]:
+    """The export app's host-free graph and a store-less runner child beneath it."""
     host_free: OwnedChild = create_app_for_export(packaged_flag_registry()).state.host_free
-    return host_free
+    child = open_child(
+        host_free,
+        lifetime=Lifetime.RUNNER,
+        owner="rn_store_less",
+        values=ScopeValues((supply(port(BorrowedRunner), BorrowedRunner(None, None)),)),
+    )
+    try:
+        yield _Served(host_free, child)
+    finally:
+        child.close()
+        host_free.close()
 
 
-def test_the_host_free_graph_refuses_every_host_routes_dependency_as_absent(
-    _host_routes: list[RouteDependency],
+def test_the_host_free_graph_resolves_or_refuses_as_absent_every_routes_dependency(
+    _host_routes: list[RouteDependency], _host_free: _Served
 ) -> None:
-    host_free = _host_free()
-    try:
-        assert unrefused_absent_dependencies(_host_routes, host_free) == []
-    finally:
-        host_free.close()
+    assert unanswered_host_free_dependencies(_host_routes, _host_free.process, _host_free.runner) == []
 
 
-def test_the_host_free_graph_holds_every_app_service() -> None:
-    host_free = _host_free()
-    try:
-        for key in _APP_SERVICES:
-            host_free.resolver.get(key)
-    finally:
-        host_free.close()
+def test_the_host_free_graph_holds_every_app_service(_host_free: _Served) -> None:
+    for key in _APP_SERVICES:
+        _host_free.process.resolver.get(key)
 
 
 def test_the_host_free_gate_fails_an_area_that_declares_nothing_absent(
     _host_routes: list[RouteDependency], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(throttle, "register_absent", _declares_nothing)
-    host_free = _host_free()
+    host_free: OwnedChild = create_app_for_export(packaged_flag_registry()).state.host_free
+    child = open_child(
+        host_free,
+        lifetime=Lifetime.RUNNER,
+        owner="rn_store_less",
+        values=ScopeValues((supply(port(BorrowedRunner), BorrowedRunner(None, None)),)),
+    )
     try:
-        assert unrefused_absent_dependencies(_host_routes, host_free) == [
+        assert unanswered_host_free_dependencies(_host_routes, host_free, child) == [
             "POST /api/host/subscriptions/{slug}/floor/clear: SubscriptionFloorClearService is not absent: "
             "NoFactoryError"
         ]
     finally:
+        child.close()
         host_free.close()
 
 
-def test_the_host_route_gate_fails_a_planted_unregistered_dependency(_process: OwnedChild) -> None:
-    planted = [RouteDependency("GET /planted", tenant=False, dependency=_Unregistered)]
-    assert unresolved_process_dependencies(planted, _process) == [
-        "GET /planted: _Unregistered in the process: NoFactoryError"
+def test_the_host_free_gate_fails_a_planted_runner_route_the_child_lacks(_host_free: _Served) -> None:
+    planted = [
+        RouteDependency("GET /runners/{runner_id}/api/planted", tenant=False, dependency=_Unregistered),
+        RouteDependency("GET /runners/{runner_id}/api/usage", tenant=False, dependency=IReadUsageRepository),
+    ]
+    assert unanswered_host_free_dependencies(planted, _host_free.process, _host_free.runner) == [
+        "GET /runners/{runner_id}/api/planted: _Unregistered is not absent: NoFactoryError"
     ]
 
 

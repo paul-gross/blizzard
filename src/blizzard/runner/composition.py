@@ -40,7 +40,7 @@ from blizzard.foundation.platform_tracing.handle import (
     IPlatformTracing,
     build_platform_tracing,
 )
-from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, port
+from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, ServiceAbsent, port
 from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
 from blizzard.foundation.roles import collaborator, domain_model
@@ -56,6 +56,7 @@ from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.api.app_roles import (
     AppHubClient,
     ArchivedTranscriptClient,
+    BorrowedRunner,
     BorrowedRunners,
     HubProxyClient,
     HubRetryClock,
@@ -67,7 +68,7 @@ from blizzard.runner.api.federation import (
     ISignInClient,
     RunnerSignInClient,
 )
-from blizzard.runner.api.wiring import HostRunnerRegistry, RunnerRegistry, ServedRunners
+from blizzard.runner.api.wiring import RUNNER_STORE, HostRunnerRegistry, RunnerRegistry, ServedRunners
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.internal.http_hub_auth_mode import HttpHubAuthMode
 from blizzard.runner.auth.internal.http_jwks_cache import JwksCache
@@ -247,7 +248,14 @@ from blizzard.runner.store.wiring import (
     settings_adapters,
 )
 from blizzard.runner.store.wiring import host_stores as _build_host_stores
-from blizzard.runner.stores import HostReadStores, HostStores, IRunnerAudit, RunnerReadStores, RunnerStores
+from blizzard.runner.stores import (
+    HostReadStores,
+    HostStores,
+    IRunnerAudit,
+    IRunnerBinding,
+    RunnerReadStores,
+    RunnerStores,
+)
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
@@ -292,6 +300,7 @@ from blizzard.runner.transfer.rows import HostIngest, IRunnerRowRemoval, IRunner
 from blizzard.runner.transfer.runner_stores import HeldBinding, IRunnerBoundStores, RunnerStoreView
 from blizzard.runner.transfer.source import SQLITE_HEADER, DirectoryState, SourceKind, classify_source
 from blizzard.runner.usage.repository import (
+    IReadUsageRepository,
     IWriteExternalUsageAttemptRepository,
     IWriteExternalUsageRepository,
     IWriteHostLaneRepository,
@@ -3058,6 +3067,17 @@ def borrowed_sign_in(
     if identity is not None:
         return RunnerSignInClient(identity)
     return None
+
+
+def borrowed_runner_usage(borrowed: BorrowedRunner) -> IReadUsageRepository:
+    """The usage reads of the stores a host-free runner child is lent; absent as the runner store without them."""
+    if borrowed.stores is None:
+        raise ServiceAbsent(RUNNER_STORE)
+    return borrowed.stores.usage
+
+
+def borrowed_runner_binding(borrowed: BorrowedRunner) -> IRunnerBinding | None:
+    return borrowed.binding
 
 
 def federation_settings(config: RunnerConfig, sign_in: ISignInClient | None) -> FederationSettings | None:

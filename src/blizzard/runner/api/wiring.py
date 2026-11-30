@@ -79,7 +79,8 @@ if TYPE_CHECKING:
     )
     from blizzard.runner.settings_reader import RunnerSettingsReader
 
-_STORE = "runner store"
+#: The label a request needing the runner's store is refused with on an app built without it.
+RUNNER_STORE = "runner store"
 
 #: The ``request.state`` attribute dishka's FastAPI integration resolves through.
 RESOLVER_STATE = "dishka_container"
@@ -255,11 +256,11 @@ class RunnerWiring:
 
     def config(self) -> RunnerConfig:
         config = self.maybe_config()
-        return config if config is not None else self._refuse(_STORE)
+        return config if config is not None else self._refuse(RUNNER_STORE)
 
     def clock(self) -> IClock:
         clock: IClock | None = self._seam("clock")
-        return clock if clock is not None else self._refuse(_STORE)
+        return clock if clock is not None else self._refuse(RUNNER_STORE)
 
     def controlled_clock(self) -> ControlledClock:
         """The wired clock, narrowed to the controllable one; refused when the host runs on any other."""
@@ -300,7 +301,7 @@ class RunnerWiring:
 
     def read_stores(self) -> RunnerReadStores:
         stores = self.maybe_read_stores()
-        return stores if stores is not None else self._refuse(_STORE)
+        return stores if stores is not None else self._refuse(RUNNER_STORE)
 
     def hub_tokens(self) -> HubTokens:
         tokens: HubTokens | None = self._seam("hub_tokens")
@@ -308,7 +309,7 @@ class RunnerWiring:
 
     def host_read_stores(self) -> HostReadStores:
         stores = self.maybe_host_read_stores()
-        return stores if stores is not None else self._refuse(_STORE)
+        return stores if stores is not None else self._refuse(RUNNER_STORE)
 
     def worker_lease(self, lease_id: str) -> Lease:
         """The lease a worker verb may act against: the active lease, or — when the ordinary
@@ -534,16 +535,20 @@ class RunnerWiring:
         """Refuse with a ``503`` when the store is bound to no runner. The host binds each store to its configured
         id before it serves, so this only guards an app wired with a binding that was never bound; an app wired
         without a binding checks nothing."""
-        binding: IRunnerBinding | None = self._seam("binding")
-        if binding is not None and binding.runner_id is None:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="runner store is bound to no runner id — the host binds it from its configured id at startup",
-            )
+        require_bound(self._seam("binding"))
 
     @staticmethod
     def _refuse(what: str) -> NoReturn:
         raise not_wired(what)
+
+
+def require_bound(binding: IRunnerBinding | None) -> None:
+    """Refuse with a ``503`` when ``binding`` is bound to no runner; no binding checks nothing."""
+    if binding is not None and binding.runner_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="runner store is bound to no runner id — the host binds it from its configured id at startup",
+        )
 
 
 def not_wired(what: str) -> HTTPException:
