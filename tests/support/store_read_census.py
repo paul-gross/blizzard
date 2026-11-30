@@ -307,7 +307,7 @@ from blizzard.runner.lifecycle.artifacts import IReadGraphArtifactRepository, Pi
 from blizzard.runner.lifecycle.daemon_liveness import IReadDaemonLivenessRepository
 from blizzard.runner.lifecycle.judgement.checks import ExecutedCheck, IReadCheckRepository
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
-from blizzard.runner.settings.ports import IReadHostSettings, IReadRunnerSettings
+from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IReadRunnerSettings
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.stores import HostReadStores, HostStores, RunnerReadStores, RunnerStores
 from blizzard.runner.throttle.pause import IReadPauseRepository
@@ -1104,6 +1104,8 @@ RUNNER_CENSUS: dict[tuple[type, str], RunnerRecipe] = {
         w.host_read.external_usage.latest_external_usage_attempts_by_slug([w.usage_slug])
     ),
     (IReadHostIdentityRepository, "host_identity"): lambda w: w.host_read.host_identity.host_identity(),
+    (IReadHostPassSnapshot, "snapshot"): lambda w: w.host_read.pass_snapshot.snapshot(),
+    (IReadHostPassSnapshot, "records"): lambda w: w.host_read.pass_snapshot.records(),
     (IReadHostSettings, "snapshot"): lambda w: w.host_read.settings.snapshot(),
     (IReadHostSettings, "revision"): lambda w: w.host_read.settings.revision(),
     (IReadHostSettings, "snapshot_with_provenance"): lambda w: w.host_read.settings.snapshot_with_provenance(),

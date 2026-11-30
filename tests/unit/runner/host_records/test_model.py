@@ -141,3 +141,14 @@ def test_the_snapshots_versions_move_with_a_retired_workspaces_revision() -> Non
     after = HostRecordsSnapshot(retired_workspaces=(edited.record,))
 
     assert after.versions() != before.versions()
+
+
+def test_a_snapshot_keeps_retired_workspaces_apart_and_leaves_retired_subscriptions_out() -> None:
+    retired_workspace = HostRecord(RecordKind.WORKSPACE, "ws-b", revision=2, retired=True)
+    retired_subscription = HostRecord(RecordKind.SUBSCRIPTION, "sub-b", revision=2, retired=True)
+
+    snapshot = HostRecordsSnapshot.of((_WORKSPACE, retired_workspace), (_SUBSCRIPTION, retired_subscription))
+
+    assert snapshot == HostRecordsSnapshot(
+        workspaces=(_WORKSPACE,), subscriptions=(_SUBSCRIPTION,), retired_workspaces=(retired_workspace,)
+    )

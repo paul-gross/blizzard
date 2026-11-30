@@ -19,7 +19,6 @@ from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_keys import host_token_keys
 from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
     build_host_record_services,
@@ -33,7 +32,7 @@ from blizzard.runner.host_seeding import (
     RunnerSettingsStoreFactory,
     StoreHostedRunners,
 )
-from blizzard.runner.host_settings_reader import HostRecordReads, HostSettingsInForce, HostSettingsReader
+from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hub.client import IHostReportSource
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.sealed_tokens import HubTokens, IHostTokenKeys, IReadHubTokenRepository
@@ -42,7 +41,7 @@ from blizzard.runner.loop.host_tick import HostTickInForce, register_host_tick
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.settings.authoring import HostSettingsValidator
-from blizzard.runner.settings.ports import IReadHostSettings, IWakeDrivers
+from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IWakeDrivers
 from blizzard.runner.store.runner_bound import RunnerSettingsAdapters
 from blizzard.runner.tracing.host_options import HostTracingOptions
 from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
@@ -92,12 +91,9 @@ def host_flags(config: RunnerConfig) -> Flags:
 
 
 def host_settings_reader(
-    host: HostConfig,
-    store: IReadHostSettings,
-    workspaces: IReadHostWorkspaceRecords,
-    subscriptions: IReadHostSubscriptionRecords,
+    host: HostConfig, store: IReadHostSettings, pass_snapshot: IReadHostPassSnapshot
 ) -> HostSettingsReader:
-    return HostSettingsReader(host, store, HostRecordReads(workspaces=workspaces, subscriptions=subscriptions))
+    return HostSettingsReader(host, store, pass_snapshot)
 
 
 def host_settings_in_force(

@@ -46,7 +46,7 @@ from blizzard.runner.host_records.ports import IReadHostRecordRepository
 from blizzard.runner.hosting.ports import IReadHostedRunnerRepository
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
 from blizzard.runner.hub.sealed_tokens import IReadHubTokenRepository
-from blizzard.runner.settings.ports import IReadHostSettings, IReadRunnerSettings
+from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IReadRunnerSettings
 from blizzard.runner.tracing.repository import IReadLeaseTraceCursor
 from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository
 
@@ -232,6 +232,26 @@ RUNNER_ALLOWED_SCANS: list[Allowance] = [
     *[
         MethodScopedAllowance(IReadHostSettings, method, "host_setting_changes", 200, _RARE_OPERATOR_EVENT_REASON)
         for method in ("snapshot_with_provenance", "changes")
+    ],
+    # The host-pass snapshot: the finite host key vocabulary, and every workspace and subscription record the host ever
+    # held, read whole because a pass resolves from all of them.
+    MethodScopedAllowance(
+        IReadHostPassSnapshot,
+        "snapshot",
+        "host_setting_entries",
+        50,
+        "host settings snapshots read the host's finite set of pass and session keys",
+    ),
+    *[
+        MethodScopedAllowance(
+            IReadHostPassSnapshot,
+            method,
+            table,
+            200,
+            "the host holds one row per workspace and subscription it ever declared, a handful by lifetime",
+        )
+        for method in ("snapshot", "records")
+        for table in ("host_workspaces", "host_subscriptions")
     ],
     # The sealed hub tokens: one row per runner the host holds a token for, read whole to list key ids and holders.
     *[

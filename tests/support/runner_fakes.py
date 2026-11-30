@@ -131,6 +131,7 @@ from blizzard.runner.store.internal.host_identity_store import HostIdentityStore
 from blizzard.runner.store.internal.host_ingest_store import HostIngestStore
 from blizzard.runner.store.internal.host_jti_cache_store import JtiCacheRepository
 from blizzard.runner.store.internal.host_lane_store import HostLaneStore
+from blizzard.runner.store.internal.host_pass_snapshot_store import HostPassSnapshotStore
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
 from blizzard.runner.store.internal.host_runner_audit import RunnerAudit
 from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
@@ -400,6 +401,7 @@ def make_host_stores(store: SqlAlchemyRunnerStore, clock: IClock | None = None) 
         settings=HostSettingsStore(store.connections, clock or SystemClock()),
         workspaces=HostWorkspaceStore(store.connections, clock or SystemClock()),
         subscriptions=HostSubscriptionStore(store.connections, clock or SystemClock()),
+        pass_snapshot=HostPassSnapshotStore(store.connections, clock or SystemClock()),
         runner_audit=RunnerAudit(store.connections),
     )
 

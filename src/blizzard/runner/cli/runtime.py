@@ -75,7 +75,7 @@ from blizzard.runner.composition import (
     build_hosted_runner_seeder,
     build_read_stores,
     build_settings_stores,
-    host_record_reads,
+    host_pass_reads,
     recorded_host_config,
     run_startup_steps,
     runner_admission,
@@ -1067,7 +1067,7 @@ def seed_host(config: HostConfig, environ: Mapping[str, str], *, clock: IClock) 
             engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock
         )
         store = stores.settings
-        reader = HostSettingsReader(config, store, host_record_reads(stores))
+        reader = HostSettingsReader(config, store, host_pass_reads(stores))
         held = store.snapshot().entries
         tools = tuple(key for key in reader.keys if key.startswith("tools."))
         if config.tool_profile_conflict is not None and not any(key in held for key in tools):

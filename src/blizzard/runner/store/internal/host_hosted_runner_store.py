@@ -63,7 +63,7 @@ class HostHostedRunnerStore:
             return tuple(_fact(row) for row in rows)
 
     def all_hosted(self) -> tuple[HostedRunner, ...]:
-        with self._store.connect() as conn:
+        with self._store.read_transaction() as conn:
             order = {
                 str(row.runner_id): position
                 for position, row in enumerate(

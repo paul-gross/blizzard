@@ -129,6 +129,18 @@ class IWriteHostSettings(IReadHostSettings, Protocol):
     ) -> tuple[FieldChange, ...]: ...
 
 
+class IReadHostPassSnapshot(Protocol):
+    """What a host pass resolves from, each read one committed state of the store."""
+
+    def snapshot(self) -> tuple[SettingsSnapshot, HostRecordsSnapshot]:
+        """The host's own record beside its workspace and subscription records, read together."""
+        ...
+
+    def records(self) -> HostRecordsSnapshot:
+        """The workspace and subscription records alone, both kinds read together."""
+        ...
+
+
 class IWakeDrivers(Protocol):
     """The host's timed drivers, woken to re-read their intervals."""
 

@@ -135,7 +135,6 @@ from blizzard.runner.host_seeding import (
     RunnerSettingsStoreFactory,
 )
 from blizzard.runner.host_settings_reader import (
-    HostRecordReads,
     HostSettingsInForce,
     HostSettingsReader,
     HostSettingsSnapshot,
@@ -184,7 +183,12 @@ from blizzard.runner.runtime import (
     sqlite_url,
 )
 from blizzard.runner.settings.authoring import HostSettingsApplication
-from blizzard.runner.settings.ports import IWakeDrivers, IWriteHostSettings, IWriteRunnerSettings
+from blizzard.runner.settings.ports import (
+    IReadHostPassSnapshot,
+    IWakeDrivers,
+    IWriteHostSettings,
+    IWriteRunnerSettings,
+)
 from blizzard.runner.settings_reader import HostApplyJudge, RunnerEntriesJudge, RunnerSettingsReader
 from blizzard.runner.status.invariants import HostInvariantCheck
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
@@ -620,7 +624,7 @@ def build_hosted_runner_seeder(
     stores = build_host_stores(engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock)
     return HostedRunnerSeeder(
         config,
-        HostSettingsReader(config, stores.settings, host_record_reads(stores)),
+        HostSettingsReader(config, stores.settings, host_pass_reads(stores)),
         functools.partial(_sealing_hub_tokens, stores.hub_tokens, config.root, environ=environ, clock=clock),
         runner_settings_store_factory(engine),
     )
@@ -2311,14 +2315,14 @@ class _SealingTokens:
         return self.tokens().seal_first(runner_id, token)
 
 
-def host_record_reads(stores: HostStores | HostReadStores) -> HostRecordReads:
-    """The host's workspace and subscription records, as the host's settings reader reads them every pass."""
-    return HostRecordReads(workspaces=stores.workspaces, subscriptions=stores.subscriptions)
+def host_pass_reads(stores: HostStores | HostReadStores) -> IReadHostPassSnapshot:
+    """What the host's settings reader reads every pass, off ``stores``."""
+    return stores.pass_snapshot
 
 
 def host_settings_reader(host: HostConfig, stores: HostStores | HostReadStores) -> HostSettingsReader:
     """The reader of ``host``'s stored entries and records over ``stores``."""
-    return HostSettingsReader(host, stores.settings, host_record_reads(stores))
+    return HostSettingsReader(host, stores.settings, host_pass_reads(stores))
 
 
 def _file_records(config: HostConfig, stores: HostStores | HostReadStores) -> tuple[HostRecord, ...]:
@@ -2399,7 +2403,7 @@ def recorded_host_config(
 ) -> HostConfig:
     """``config`` with its workspaces and subscriptions the store's active records — or ``records`` — over its stored
     entries; raises :class:`ValueError` when they do not resolve."""
-    reader = HostSettingsReader(config, stores.settings, host_record_reads(stores))
+    reader = HostSettingsReader(config, stores.settings, host_pass_reads(stores))
     if records is None:
         return reader.current()
     held = stores.settings.snapshot()

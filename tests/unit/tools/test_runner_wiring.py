@@ -73,7 +73,7 @@ def test_registered_roles_resolve_to_bundle_instances_without_owning_engine() ->
     transfer.register_host_store_ports(registry, refs.host_ingests)
     hosting.register_host_store_ports(registry, refs.hosted_runners)
     throttle.register_host_store_ports(registry, refs.usage_limits)
-    settings.register_host_store_ports(registry, refs.settings)
+    settings.register_host_store_ports(registry, refs.settings, refs.pass_snapshot)
     host_records.register_host_store_ports(registry, refs.workspaces, refs.subscriptions)
     assert duplicate_owners(registry) == []
     assert role_key_violations(registry) == []
@@ -111,6 +111,7 @@ def test_registered_roles_resolve_to_bundle_instances_without_owning_engine() ->
             ("hosted_runners", ports.IWriteHostedRunnerRepository),
             ("usage_limits", ports.IWriteSubscriptionUsageLimitRepository),
             ("settings", ports.IWriteHostSettings),
+            ("pass_snapshot", ports.IReadHostPassSnapshot),
         ):
             assert owner.resolver.get(role) is getattr(bundle, field)
     finally:

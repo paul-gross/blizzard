@@ -23,6 +23,7 @@ from blizzard.runner.store.internal.host_hub_token_store import HostHubTokenStor
 from blizzard.runner.store.internal.host_runner_audit import RunnerAudit
 from blizzard.runner.store.runner_guard import GUARD_ENVIRONMENT_VARIABLE, install_runner_guard
 from tests.support.runner_fakes import make_store, runner_store_errors
+from tests.support.straddle import read_straddling
 
 _AT = datetime(2026, 11, 19, tzinfo=UTC)
 _SEEDED = HostingFact(actor=SEED, door=SEED, at=_AT)
@@ -154,6 +155,29 @@ def test_all_hosted_reads_every_runner_with_its_facts_in_the_order_it_was_first_
 
     (tmp_path / "empty").mkdir()
     assert HostHostedRunnerStore(make_store(_url(tmp_path / "empty")).connections).all_hosted() == ()
+
+
+def test_all_hosted_never_mixes_a_roster_replaced_between_its_reads(tmp_path: Path) -> None:
+    store = make_store(_url(tmp_path))
+    hosted = HostHostedRunnerStore(store.connections)
+    hosted.host(["rn_out"], _SEEDED)
+    before = hosted.all_hosted()
+
+    def replace_the_runner() -> None:
+        with store.engine.begin() as conn:
+            conn.execute(schema.hosted_runner_facts.delete())
+            conn.execute(schema.hosted_runners.delete())
+            conn.execute(schema.hosted_runners.insert().values(runner_id="rn_in", added_at=_AT, added_by=SEED))
+            conn.execute(
+                schema.hosted_runner_facts.insert().values(
+                    runner_id="rn_in", recorded_at=_AT, op=str(HostedRunnerOp.ADDED), actor=SEED, door=SEED
+                )
+            )
+
+    straddled = read_straddling(store.engine, hosted.all_hosted, after="FROM hosted_runners", write=replace_the_runner)
+
+    assert straddled == before
+    assert [runner.runner_id for runner in hosted.all_hosted()] == ["rn_in"]
 
 
 def test_the_host_roster_reads_names_hosting_and_the_store_doors_of_a_store_file_once(tmp_path: Path) -> None:

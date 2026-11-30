@@ -42,6 +42,7 @@ from tests.support.composed_host import build_host_process, open_host, running_h
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.runner_fakes import make_store
+from tests.support.straddle import read_straddling
 
 
 def _host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, top: str = "") -> HostProcess:
@@ -78,6 +79,40 @@ def _write(host: HostProcess, **sets: object) -> int:
         actor="test",
     )
     return settings.revision()
+
+
+def test_an_apply_committed_while_a_pass_takes_its_snapshot_is_not_seen_in_part(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened = _opened(tmp_path, monkeypatch)
+    host = opened.host
+    hosted = build_hosted_app(host.runners[0].config, opened)
+    reader = host.infrastructure.resolver.get(HostSettingsReader)
+    application = host.host_settings_application
+    assert application is not None
+    (tmp_path / "ws-new").mkdir()
+    document = {
+        "tracing": {"batch_limit": 40},
+        "workspace": [{"id": "ws-new", "root": str(tmp_path / "ws-new")}],
+    }
+    try:
+        before = reader.snapshot_record()
+
+        straddled = read_straddling(
+            host.engine,
+            reader.snapshot_record,
+            after="FROM host_settings ",
+            write=lambda: application.apply(document, actor="test", dry_run=False),
+        )
+
+        assert straddled == before
+        after = reader.snapshot_record()
+        assert after.revision == before.revision + 1
+        assert after.records is not None
+        assert "ws-new" in [record.key for record in after.records.workspaces]
+    finally:
+        hosted.close()
+        opened.close()
 
 
 def test_a_transcripts_or_worker_stdout_write_reaches_the_next_runner_tick(
