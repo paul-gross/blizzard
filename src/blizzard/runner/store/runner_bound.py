@@ -1,7 +1,9 @@
-"""The keys one runner's stores are registered under, each distinct from the host's own.
+"""The store package's own types for registering runner-bound stores: a runner's bound connections and binding, and
+what a caller that names its runner builds settings stores through.
 
 A registration resolves by annotation, and the host owns :class:`~blizzard.runner.store.scoped.RunnerStoreConnections`
-and the external-usage adapter for the whole process, so a runner's bound instance of either needs a role of its own."""
+and the external-usage adapter for the whole process, so a runner's bound instance of either needs a role of its own.
+:class:`RunnerSettingsAdapters` is process-lifetime, serving any runner it is asked for."""
 
 from __future__ import annotations
 

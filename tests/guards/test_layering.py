@@ -1433,7 +1433,7 @@ def test_every_adapter_listed_for_the_runner_composition_is_still_named_there() 
 
 #: The runner's process-graph collaborators, built once for each runner its composition composes.
 _RUNNER_GRAPH_CONSTRUCTORS = frozenset(
-    {"build_stores", "bound_runner_stores", "build_production_harnesses", "HarnessHealthCache"}
+    {"build_stores", "runner_store_bundle", "build_production_harnesses", "HarnessHealthCache"}
 )
 
 

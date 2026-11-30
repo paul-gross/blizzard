@@ -4,46 +4,33 @@ from collections.abc import Iterator
 from dataclasses import fields, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
 
 import pytest
 from sqlalchemy import Engine
 
 from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.runner.composition import build_host_process
-from blizzard.runner.config import RunnerConfig
+from blizzard.runner.composition import RunnerChildStores, compose_runner
 from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.host_root import HostRoot
 from blizzard.runner.hub.identity import IReadRunnerIdentityRepository, IRunnerIdentityStore, RunnerIdentity
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
 from blizzard.runner.store.runner_bound import RunnerBoundConnections
+from blizzard.runner.store.scoped import RunnerAlreadyBound
 from blizzard.runner.stores import RunnerStores
 from blizzard.runner.usage.repository import IWriteExternalUsageAttemptRepository
 from tests.support.host_files import host_config_of
-from tests.support.runner_fakes import REGISTERED_AT, migrated_store_at
+from tests.support.runner_fakes import REGISTERED_AT
+from tests.support.served_host_root import served_host_root
 
 _RUNNERS = ("rn_000a", "rn_000b")
 
 
 @pytest.fixture
 def _children(tmp_path: Path) -> Iterator[tuple[Engine, OwnedChild, OwnedChild]]:
-    config = RunnerConfig(root=tmp_path, db_url=HostLayout(tmp_path).default_db_url, hub_url="http://127.0.0.1:9")
-    config.data_dir.mkdir(parents=True, exist_ok=True)
-    migrated_store_at(config.db_url)
-    host_config = host_config_of(config)
-    host = build_host_process(host_config)
-    try:
-        root = HostRoot[Any, Any].serving(host, host_config)
-        try:
-            first, second = (
-                root.runners.open_composed(BuiltRunner(each, replace(config, runner_id=each)))[1] for each in _RUNNERS
-            )
-            yield host.engine, first, second
-        finally:
-            root.close()
-    finally:
-        host.close()
+    with served_host_root(tmp_path) as (host, root, config):
+        first, second = (
+            root.runners.open_composed(BuiltRunner(each, replace(config, runner_id=each)))[1] for each in _RUNNERS
+        )
+        yield host.engine, first, second
 
 
 def test_two_children_share_the_engine_and_no_store(
@@ -86,3 +73,12 @@ def test_a_usage_attempts_report_lands_in_the_recording_runners_outbox(
 
     assert [fact.seq for fact in first.resolver.get(IReadOutboundRepository).pending_outbound()] == [seq]
     assert second.resolver.get(IReadOutboundRepository).pending_outbound() == []
+
+
+def test_a_runner_composed_over_another_runners_stores_is_refused(tmp_path: Path) -> None:
+    with served_host_root(tmp_path) as (host, root, config):
+        runner, _ = root.runners.open_composed(BuiltRunner(_RUNNERS[0], replace(config, runner_id=_RUNNERS[0])))
+        taken = RunnerChildStores(runner.stores, runner.connections, runner.external_usage_attempts)
+
+        with pytest.raises(RunnerAlreadyBound):
+            compose_runner(host_config_of(config), host, BuiltRunner(_RUNNERS[1], config), stores=taken)

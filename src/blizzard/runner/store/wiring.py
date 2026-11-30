@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import cast
 
 from sqlalchemy import Engine
 
@@ -276,8 +276,9 @@ def assemble_runner_stores(
     )
 
 
-def bound_runner_stores(connections: RunnerStoreConnections, clock: IClock) -> RunnerStores:
-    """Compatibility builder using the same adapter constructors as the runner registry."""
+def runner_store_bundle(connections: RunnerStoreConnections, clock: IClock) -> RunnerStores:
+    """Compatibility builder using the same adapter constructors as the runner registry, over ``connections`` as
+    bound — or not — as the caller made them."""
     identity, settings = settings_adapters(connections, clock)
     return assemble_runner_stores(
         identity=identity,
@@ -345,12 +346,12 @@ def _register_bound[T](registry: Registry, adapter: type[T]) -> Ref[T]:
     """Register ``adapter`` once per runner over its bound connections. Registered as a service, its
     ``RunnerStoreConnections`` parameter would resolve the host's unbound ones."""
 
-    def build(connections: RunnerBoundConnections) -> Any:
+    def build(connections: RunnerBoundConnections) -> T:
         return cast("Callable[[RunnerStoreConnections], T]", adapter)(connections)
 
     build.__annotations__ = {"connections": RunnerBoundConnections, "return": adapter}
     build.__name__ = build.__qualname__ = f"bound_{adapter.__name__}"
-    return cast("Ref[T]", registry.factory(build, lifetime=Lifetime.RUNNER))
+    return registry.factory(build, lifetime=Lifetime.RUNNER)
 
 
 @adapter_model

@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import cast, get_args
 
+from blizzard.foundation.registry.interface import Lifetime
 from blizzard.foundation.registry.internal.recording import OWNING, Kind, RecordingRegistry, Registration
 from blizzard.foundation.registry.internal.translation import (
     GraphRefused,
@@ -21,6 +22,7 @@ from blizzard.foundation.registry.internal.translation import (
 from blizzard.foundation.registry.scopes import OwnedChild, Resolver, ScopeValues
 from blizzard.hub.process_root import HubProcess
 from blizzard.hub.scopes.tenants import TenantContainers
+from blizzard.runner.store.scoped import RunnerStoreConnections
 
 _INTERFACE = "blizzard.foundation.registry.interface"
 _REGISTRY_PACKAGE = ("foundation", "registry")
@@ -307,6 +309,18 @@ def root_registration_violations(source_root: Path, roots: Iterable[Path] = HUB_
             ):
                 problems.append(f"{relative}:{node.lineno}: calls .{node.func.attr}(...)")
     return sorted(problems)
+
+
+def unbound_connection_takers(registry: RecordingRegistry) -> list[str]:
+    """Runner-lifetime providers taking the host's unbound ``RunnerStoreConnections``: an adapter built so reads as an
+    empty store and refuses every write."""
+    return [
+        f"{_name(entry.key)} parameter {name!r} takes the unbound RunnerStoreConnections"
+        for entry in registry.entries
+        if entry.kind in _CONSTRUCTED and entry.lifetime is Lifetime.RUNNER
+        for name, parameter in inspect.signature(entry.source, eval_str=True).parameters.items()
+        if RunnerStoreConnections in _types_in(parameter.annotation)
+    ]
 
 
 def legacy_registrations(registry: RecordingRegistry) -> list[str]:

@@ -36,7 +36,7 @@ from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.internal.host_external_usage_store import ExternalUsageStore
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.wiring import bound_runner_stores
+from blizzard.runner.store.wiring import runner_store_bundle
 from blizzard.runner.stores import HostStores
 from tests.support.host_runner_graph import FakeResume, FakeWiring
 
@@ -70,7 +70,7 @@ def _composed(compose: RunnerCompose, host: HostConfig, process: HostProcess, bu
     errors = RunnerStoreErrorFactory(get_logger("blizzard.runner.store"))
     connections = RunnerStoreConnections(process.engine, errors, built.id)
     stores = RunnerChildStores(
-        bound_runner_stores(connections, process.clock), connections, ExternalUsageStore(connections)
+        runner_store_bundle(connections, process.clock), connections, ExternalUsageStore(connections)
     )
     return compose.runner(host, process, built, stores=stores)
 

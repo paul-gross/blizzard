@@ -196,11 +196,11 @@ from blizzard.runner.store.runner_bound import RunnerBoundConnections, SettingsS
 from blizzard.runner.store.runner_guard import install_runner_guard
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.store.wiring import (
-    bound_runner_stores,
     build_host_stores,
     hub_token_store,
     runner_admission_store,
     runner_row_removal_store,
+    runner_store_bundle,
     runner_transfer_store,
     settings_adapters,
 )
@@ -1910,7 +1910,8 @@ def _build_runner(
     runner_id: str,
     token: StoredToken | None,
 ) -> RunnerProcess:
-    """Compose one runner and its harness-set builder over ``host`` and ``child``'s stores, bound to ``runner_id``.
+    """Compose one runner and its harness-set builder over ``host`` and ``child``'s stores, bound to ``runner_id``;
+    connections bound to another runner raise :class:`~blizzard.runner.store.scoped.RunnerAlreadyBound`.
 
     A supplied ``selection`` overrides selection in the builder;
     ``bzh:pluggable-seams`` owns binding lifetime."""
@@ -1923,6 +1924,7 @@ def _build_runner(
         # Seeded only from a store at the code's schema head: a store mid-migration fails readiness, not boot.
         ready = host.readiness.evaluate().ready
         stores, connections = child.stores, child.connections
+        connections.bind(runner_id)
         clock = host.clock
         registered = stores.identity.runner_identity() if ready else None
         if registered is not None:
@@ -2223,7 +2225,7 @@ def build_host_settings_store(engine: Engine, *, errors: RunnerStoreErrorFactory
 def build_stores(engine: Engine, *, errors: RunnerStoreErrorFactory, runner_id: str | None) -> RunnerStores:
     """Construct and wire every extracted concept-store adapter over a migrated engine, bound to ``runner_id`` (or
     unbound, ``None``)."""
-    return bound_runner_stores(RunnerStoreConnections(engine, errors, runner_id), SystemClock())
+    return runner_store_bundle(RunnerStoreConnections(engine, errors, runner_id), SystemClock())
 
 
 def build_runner_admission(

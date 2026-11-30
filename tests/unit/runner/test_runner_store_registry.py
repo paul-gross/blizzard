@@ -9,13 +9,10 @@ import pytest
 
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.runner.auth.tokens import IReadTokenRepository, IWriteTokenRepository
-from blizzard.runner.composition import RunnerProcess, build_host_process
-from blizzard.runner.config import RunnerConfig
+from blizzard.runner.composition import RunnerProcess
 from blizzard.runner.environments.repository import IReadEnvironmentRepository, IWriteEnvironmentRepository
 from blizzard.runner.harness.selftest_result import IReadSelfTestResultRepository, IWriteSelfTestResultRepository
 from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.host_root import HostRoot
 from blizzard.runner.hub.identity import IReadRunnerIdentityRepository, IRunnerIdentityStore
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository, IWriteOutboundRepository
 from blizzard.runner.hub.served_projects import IReadServedProjectsRepository, IWriteServedProjectsRepository
@@ -58,8 +55,7 @@ from blizzard.runner.usage.repository import (
     IWriteExternalUsageAttemptRepository,
     IWriteUsageRepository,
 )
-from tests.support.host_files import host_config_of
-from tests.support.runner_fakes import migrated_store_at
+from tests.support.served_host_root import served_host_root
 
 #: Each ``RunnerStores`` field's ports: every one a child must resolve to the field's own object.
 _PORTS: dict[str, tuple[type[Any], ...]] = {
@@ -96,19 +92,8 @@ _PORTS: dict[str, tuple[type[Any], ...]] = {
 
 @pytest.fixture
 def _child(tmp_path: Path) -> Iterator[tuple[RunnerProcess, OwnedChild]]:
-    config = RunnerConfig(root=tmp_path, db_url=HostLayout(tmp_path).default_db_url, hub_url="http://127.0.0.1:9")
-    config.data_dir.mkdir(parents=True, exist_ok=True)
-    migrated_store_at(config.db_url)
-    host_config = host_config_of(config)
-    host = build_host_process(host_config)
-    try:
-        root = HostRoot[Any, Any].serving(host, host_config)
-        try:
-            yield root.runners.open_composed(BuiltRunner("rn_000a", config))
-        finally:
-            root.close()
-    finally:
-        host.close()
+    with served_host_root(tmp_path) as (_, root, config):
+        yield root.runners.open_composed(BuiltRunner("rn_000a", config))
 
 
 def test_every_bundle_field_has_its_ports_listed() -> None:

@@ -135,7 +135,7 @@ def register_settings_in_force_absent(registry: Registry) -> None:
     registry.optional(port(HostRecordsReconcile), None, lifetime=Lifetime.PROCESS)
 
 
-def runner_settings_store_factory(adapters: RunnerSettingsAdapters) -> RunnerSettingsStoreFactory:
+def hosted_runner_settings_stores(adapters: RunnerSettingsAdapters) -> RunnerSettingsStoreFactory:
     return RunnerSettingsStoreFactory(adapters.stores)
 
 
@@ -151,7 +151,7 @@ def hosted_runner_seeder(
 def register_hosted_runners(registry: Registry) -> None:
     """Declare the seeder of a runner the store comes to host, over the host's settings reader and sealed tokens, and
     the running host's source of such a runner."""
-    registry.factory(runner_settings_store_factory, lifetime=Lifetime.PROCESS)
+    registry.factory(hosted_runner_settings_stores, lifetime=Lifetime.PROCESS)
     registry.factory(hosted_runner_seeder, lifetime=Lifetime.PROCESS)
     source = registry.service(StoreHostedRunners, lifetime=Lifetime.PROCESS)
     registry.alias(port(IHostedRunnerSource), source)
