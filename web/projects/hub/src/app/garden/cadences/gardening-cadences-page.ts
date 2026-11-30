@@ -18,6 +18,7 @@ import { injectCadenceService } from './cadence.service';
 import { FleetCadenceForm } from './cadence-form';
 import { FleetCadenceList, type CadenceRowVm } from './cadence-list';
 import { cadenceRows, flagOffLine, presentCadenceSlug } from './gardening-cadences-page.model';
+import { rowIds } from '../../core/row-ids.model';
 
 /**
  * The `/gardening/cadences` sub-tab — the project's cadences, beside a `<router-outlet>` holding whichever cadence the
@@ -104,7 +105,7 @@ export class GardeningCadencesPage {
   constructor() {
     effect(() => {
       const settled = !this.cadencesQuery.isPending() && !this.cadencesQuery.isError();
-      const slugs = this.cadenceRows().map((row) => row.slug);
+      const slugs = rowIds(this.cadenceRows(), 'slug');
       const first = firstRowToOpen(this.cadenceSlugParam(), slugs, settled, this.mobile());
       if (first === null) return;
       void this.router.navigate(this.lens.link(['/gardening', 'cadences', first]), {

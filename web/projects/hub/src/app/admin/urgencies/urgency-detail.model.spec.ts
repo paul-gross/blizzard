@@ -1,6 +1,8 @@
 import type { Urgency } from 'fleet/core';
 import { toDraft as urgencyFormValues } from './urgency.translate';
-import { urgencyActions, urgencyCliCommand, urgencyDestinations, urgencyRecordVm } from './urgency-detail.model';
+import {
+  defaultDestination, retireSnapshot, urgencyActions, urgencyCliCommand, urgencyDestinations, urgencyLifecycleVars, urgencyRecordVm,
+} from './urgency-detail.model';
 
 const urgency: Urgency = {
   id: 'u', slug: 'soon', name: 'Soon', color: 'red', emoji: '🔥', icon: null,
@@ -45,5 +47,44 @@ describe('urgency detail model', () => {
     expect(urgencyCliCommand('desktop', urgency)).toBeNull();
     expect(urgencyCliCommand('mobile', undefined)).toBeNull();
     expect(urgencyCliCommand('mobile', urgency)).toBe('blizzard hub urgency edit soon');
+  });
+});
+
+describe('urgency lifecycle', () => {
+  const other: Urgency = { ...urgency, id: 'o', slug: 'later', default: true };
+  const plain: Urgency = { ...urgency, id: 'p', slug: 'plain', default: false };
+
+  it('preselects the default destination, else none', () => {
+    expect(defaultDestination([plain, other])).toBe('o');
+    expect(defaultDestination([plain])).toBe('');
+    expect(defaultDestination([])).toBe('');
+  });
+
+  it('answers to the retire snapshot only while the dialog is open', () => {
+    const snapshot = { key: 'u', revision: 1, openChunks: 0 };
+    expect(retireSnapshot(true, snapshot)).toBe(snapshot);
+    expect(retireSnapshot(true, null)).toBeNull();
+    expect(retireSnapshot(false, snapshot)).toBeNull();
+  });
+
+  it('enables against the record revision without moving chunks', () => {
+    expect(urgencyLifecycleVars(urgency, null, false, '', [])).toEqual({ key: 'u', revision: 2, retired: false });
+  });
+
+  it('retires with a move when open chunks need an offered destination', () => {
+    expect(urgencyLifecycleVars(urgency, null, true, 'o', [other])).toEqual({ key: 'u', revision: 2, retired: true, moveTo: 'o' });
+    expect(urgencyLifecycleVars(urgency, null, true, 'x', [other])).toBeNull();
+    expect(urgencyLifecycleVars(urgency, null, true, '', [])).toBeNull();
+  });
+
+  it('prefers the snapshot revision and chunk count, and refuses a snapshot of another record', () => {
+    expect(urgencyLifecycleVars(urgency, { key: 'u', revision: 1, openChunks: 0 }, true, '', [])).toEqual({ key: 'u', revision: 1, retired: true });
+    expect(urgencyLifecycleVars({ ...urgency, openChunks: 0 }, { key: 'u', revision: 1, openChunks: 4 }, true, 'o', [other]))
+      .toEqual({ key: 'u', revision: 1, retired: true, moveTo: 'o' });
+    expect(urgencyLifecycleVars(urgency, { key: 'z', revision: 1, openChunks: 0 }, false, '', [])).toBeNull();
+  });
+
+  it('retires without a move when nothing is open', () => {
+    expect(urgencyLifecycleVars({ ...urgency, openChunks: 0 }, null, true, 'x', [])).toEqual({ key: 'u', revision: 2, retired: true });
   });
 });

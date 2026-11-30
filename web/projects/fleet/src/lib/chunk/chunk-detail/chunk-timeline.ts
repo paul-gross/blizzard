@@ -3,7 +3,6 @@ import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import type { TimelineDetail } from './chunk-timeline-rows';
-import { harnessName } from '../../core/harness-name';
 import { injectRunnerHostNames, injectRunnerNames, runnerBoardLabel, runnerBoardParts } from '../../core/runner-display-name';
 import { SessionEfficiency } from '../../core/session-efficiency-view';
 import { formatCost } from '../../core/cost-format';
@@ -24,6 +23,7 @@ import { AppLink } from '../../core/app-scope';
 import { toneColor } from '../../kit/kit-badge';
 import { verdictTone } from './verdict-tone';
 import { deriveActiveGraphHeader, deriveGraphHeaders } from './chunk-timeline-graphs.model';
+import { activatedKey, ranBy, rowSpan, rowTestid } from './chunk-timeline.model';
 
 /** The chunk's node-history timeline — one row per judged node,
  * oldest-first: the node, the verdict that closed it in an aligned column
@@ -103,14 +103,13 @@ export class ChunkTimeline {
 
   protected readonly chunkId = computed(() => this.detail().chunk_id);
 
-  /** A history row's test id — `history-step` for a transition, `history-<kind>-step` otherwise. */
   protected rowTestid(row: HistoryRow): string {
-    return row.kind === 'transition' ? 'history-step' : `history-${row.kind}-step`;
+    return rowTestid(row);
   }
 
   protected onActivate(key: string | null): void {
     if (!this.activatable() || key === null) return;
-    this.pickStep.emit(key === this.selectedKey() ? null : key);
+    this.pickStep.emit(activatedKey(key, this.selectedKey()));
   }
 
 
@@ -129,24 +128,18 @@ export class ChunkTimeline {
    * (`done`/`stopped`): those states have no node mid-flight to report. */
   protected readonly activeRow = computed(() => deriveActiveRow(this.detail()));
 
-  /** How many grid rows an entry takes — its main row, plus its usage line, plus a bounce's reason — which the stamp
-   * cell spans. */
+  /** The grid rows the stamp cell spans. */
   protected rowSpan(row: HistoryRow): number {
-    return 1 + (this.usageForStep(row) ? 1 : 0) + (row.bounce?.identity ? 1 : 0);
+    return rowSpan(!!this.usageForStep(row), row.bounce?.identity);
   }
 
   private readonly runnerHosts = injectRunnerHostNames();
   private readonly runnerNames = injectRunnerNames();
 
-  /** Who ran a step — `xps/r-claude · claude code`: its runner as {@link runnerBoardLabel} writes it, then its
-   * harness; either alone when the other is unrecorded, `null` when neither is. */
+  /** The step's "ran by" line, its runner written as {@link runnerBoardLabel} writes it. */
   protected ranBy(u: StepUsageTotal): string | null {
-    let runner: string | null = null;
-    if (u.runnerId !== null) {
-      runner = runnerBoardLabel(runnerBoardParts(u.runnerId, this.runnerNames().get(u.runnerId), this.runnerHosts().get(u.runnerId)));
-    }
-    const harness = u.harnessId ? harnessName(u.harnessId) : null;
-    return [runner, harness].filter((part) => part !== null).join(' · ') || null;
+    return ranBy(u, (runnerId) =>
+      runnerBoardLabel(runnerBoardParts(runnerId, this.runnerNames().get(runnerId), this.runnerHosts().get(runnerId))));
   }
 
   /** One history row's summed usage, or `null` when no usage fact has landed for its

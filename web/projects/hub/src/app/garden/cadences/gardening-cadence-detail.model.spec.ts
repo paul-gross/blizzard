@@ -10,6 +10,8 @@ import {
 } from '../core/cadence.builders';
 import {
   cadenceBySlug,
+  cadenceChore,
+  choreTree,
   cadenceOverrideRetired,
   cadencePanelVm,
   choreScopesText,
@@ -151,5 +153,21 @@ describe('whileEditing', () => {
     const tree = { field: 'tree' };
     expect(whileEditing(null, tree)).toBeNull();
     expect(whileEditing({ id: 'cad_evening', revision: 1 }, tree)).toBe(tree);
+  });
+});
+
+describe('choreTree', () => {
+  it('picks the add tree for an add and the edit tree for an edit', () => {
+    expect(choreTree(null, 'add', 'edit')).toBe('add');
+    expect(choreTree('nightly', 'add', 'edit')).toBe('edit');
+  });
+});
+
+describe('cadenceChore', () => {
+  it('finds the keyed chore on the shown cadence, else null', () => {
+    const cadence = gardenCadence({ slug: 'evening', chores: [NIGHTLY] });
+    expect(cadenceChore(cadence, NIGHTLY.key)?.key).toBe(NIGHTLY.key);
+    expect(cadenceChore(cadence, 'gone')).toBeNull();
+    expect(cadenceChore(null, NIGHTLY.key)).toBeNull();
   });
 });

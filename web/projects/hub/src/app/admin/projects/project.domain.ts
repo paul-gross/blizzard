@@ -32,3 +32,11 @@ export function projectDraftErrors(draft: ProjectDraft, create: boolean): Partia
   const name = projectNameError(draft.name, create);
   return { ...(slug ? { slug } : {}), ...(name ? { name } : {}) };
 }
+
+/**
+ * Whether a saved edit renamed the project the lens is following: the edited project is the one on screen,
+ * the lens carries its old slug, and the save changed that slug.
+ */
+export function lensFollowsRename(viewedId: string | null, lensSlug: string | null, editedId: string, before: string, after: string): boolean {
+  return viewedId === editedId && lensSlug === before && after !== before;
+}

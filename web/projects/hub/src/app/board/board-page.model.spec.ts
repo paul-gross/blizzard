@@ -3,6 +3,7 @@ import type { BoardChunk } from '../core/chunks.model';
 import type { LaneStatus } from 'fleet/core';
 type KnownLaneStatus = Extract<LaneStatus, string>;
 import { describe, expect, it } from 'vitest';
+import { forRankedList } from './board-page.model';
 
 import {
   foldRepositions,
@@ -152,5 +153,12 @@ describe('placedMoves', () => {
       { chunkId: 'ch_a', afterChunkId: 'ch_b' },
       { chunkId: 'ch_c', afterChunkId: null },
     ]);
+  });
+});
+
+describe('forRankedList', () => {
+  it('picks the backlog for a not-ready drop and the queue for a ready one', () => {
+    expect(forRankedList('notready', 'backlog', 'queue')).toBe('backlog');
+    expect(forRankedList('ready', 'backlog', 'queue')).toBe('queue');
   });
 });

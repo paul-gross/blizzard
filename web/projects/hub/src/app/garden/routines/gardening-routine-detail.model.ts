@@ -1,6 +1,8 @@
 import { type AsyncStateQuery, restingAsyncState, openWord } from 'fleet/core';
 import { type KitAsyncStateValue } from 'fleet/kit';
-import type { Routine } from '../core/routine.domain';
+import { type EditBaseline } from 'fleet/forms';
+import type { Routine, RoutineEditDraft } from '../core/routine.domain';
+import { toEditBaseline } from '../core/routine.translate';
 import type { RoutineProposalCounts, RoutineSweeps, RoutineTrend } from '../core/routine-read.domain';
 import type { RunRow } from '../core/run.domain';
 import type { Graph, GraphSummary } from '../../graphs/graph.domain';
@@ -216,4 +218,21 @@ export function routinePanelState(
 /** The inline edit's value — its field tree, or the open field — while it holds a baseline, else `null`. */
 export function whileEditing<T>(baseline: unknown, value: T): T | null {
   return baseline === null ? null : value;
+}
+
+/** What an inline edit of the selected routine starts from — `null` with none selected, or one with no revision. */
+export function routineEditBaseline(routine: Routine | null): EditBaseline<RoutineEditDraft> | null {
+  return routine === null ? null : toEditBaseline(routine);
+}
+
+/** The draft an inline edit opens on: the baseline's own, with an urgency edit's choice in place of its urgency. */
+export function routineEditOpening(draft: RoutineEditDraft, urgency: string | null): RoutineEditDraft {
+  return { ...draft, ...(urgency === null ? {} : { urgency }) };
+}
+
+/** The routine and revision a retire or enable confirmation acts on — `null` with no routine selected. */
+export function routineLifecycleCapture(
+  routine: Routine | null,
+): { readonly routineId: string; readonly revision: number | null } | null {
+  return routine === null ? null : { routineId: routine.id, revision: routine.revision };
 }

@@ -82,3 +82,8 @@ export function resolveSelectedChunk(
   if (chunks.some((chunk) => chunk.chunk_id === chunkId)) return chunkId;
   return linkedDetailChunkId === chunkId ? chunkId : null;
 }
+
+/** The ranked list's own pick of two: the BACKLOG's for a not-ready drop, the READY queue's otherwise. */
+export function forRankedList<B, Q>(list: 'ready' | 'notready', backlog: B, queue: Q): B | Q {
+  return list === 'notready' ? backlog : queue;
+}

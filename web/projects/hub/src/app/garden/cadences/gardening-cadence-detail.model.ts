@@ -1,6 +1,7 @@
 import { asyncState, type AsyncStateQuery, formatAbsolute, openWord } from 'fleet/core';
 
 import { type Cadence, type CadenceAttention, type CadenceErrand, type Chore } from '../core/cadence.domain';
+import { toChoresBaseline } from '../core/cadence.translate';
 import type { ChoresBaseline } from './chore.service';
 import type { CadenceLifecycleVars } from './cadence-lifecycle.mutations';
 import type { AttentionVm, CadencePanelVm, ChorePanelVm, ErrandRowVm } from './cadence-panel';
@@ -101,7 +102,17 @@ export function choreFormVm<T>(
   editTree: T,
 ): { readonly key: string | null; readonly form: T } | null {
   if (session === null) return null;
-  return { key: session.key, form: session.key === null ? addTree : editTree };
+  return { key: session.key, form: choreTree(session.key, addTree, editTree) };
+}
+
+/** The chore form tree for the chore keyed `key` — the add tree for an add (`null`), else the edit tree. */
+export function choreTree<T>(key: string | null, addTree: T, editTree: T): T {
+  return key === null ? addTree : editTree;
+}
+
+/** The chore keyed `key` in the shown cadence's chores, `null` with no cadence shown or no such chore. */
+export function cadenceChore(cadence: Cadence | null, key: string): Chore | null {
+  return cadence === null ? null : baselineChore(toChoresBaseline(cadence), key);
 }
 
 /** The chore keyed `key` in `baseline`, `null` when it holds none. */

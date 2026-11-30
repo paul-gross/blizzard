@@ -84,3 +84,8 @@ export function retirePrompt(kind: HostRecordKind, key: string) {
 export function whileCreating<T>(creating: boolean, tree: T): T | null {
   return creating ? tree : null;
 }
+
+/** The open record after toggling `key`: closed (`null`) when it was the open one, else `key`. */
+export function toggledKey(open: string | null, key: string): string | null {
+  return open === key ? null : key;
+}

@@ -29,6 +29,21 @@ export const SHOW_ALL = 'all';
 /** The routine chip row's "All routines" value. */
 export const ALL_ROUTINES = 'all';
 
+/** The `class` URL param a class chip's `value` names — `null` for {@link ALL_CLASSES}, which drops it. */
+export function classParam(value: string): string | null {
+  return value === ALL_CLASSES ? null : value.slice(CLASS_VALUE_PREFIX.length);
+}
+
+/** The `routine` URL param a routine chip's `value` names — `null` for {@link ALL_ROUTINES}, which drops it. */
+export function routineParam(value: string): string | null {
+  return value === ALL_ROUTINES ? null : value;
+}
+
+/** The `show` URL param a waiting chip's `value` names — `null`, the waiting-only default, for any but {@link SHOW_ALL}. */
+export function showParam(value: string): string | null {
+  return value === SHOW_ALL ? SHOW_ALL : null;
+}
+
 /** The docket's three filters plus the proposals a Pass/Accept is in flight for. */
 export interface ProposalFilters {
   readonly waitingOnly: boolean;
@@ -151,4 +166,9 @@ export function proposalSelectionTarget(
   if (mobile) return routed === null ? null : { proposalId: null };
   const first = rowIds[0] ?? null;
   return routed === null && first === null ? null : { proposalId: first };
+}
+
+/** The route a reconciled selection navigates to — the bare docket for `null`, else that proposal's detail. */
+export function proposalRoute(proposalId: string | null): readonly string[] {
+  return proposalId === null ? ['/gardening', 'proposals'] : ['/gardening', 'proposals', proposalId];
 }

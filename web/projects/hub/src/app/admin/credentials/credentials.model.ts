@@ -1,4 +1,4 @@
-import type { CredentialBinding, CredentialChange, CredentialDraft, CredentialForgeBindings } from './credential.domain';
+import { settingDrafts, type CredentialBinding, type CredentialChange, type CredentialDraft, type CredentialForgeBindings } from './credential.domain';
 import { type CredentialEditBaseline, toEditRequest } from './credential.translate';
 import type { ConfigFieldView } from '../config-field-tree.model';
 import type { ForgeChoice } from '../repositories/repository.domain';
@@ -224,6 +224,19 @@ export function removedCreateSettings(draft: CredentialDraft, bindings: readonly
   const binding = bindings.find((item) => item.name === draft.binding);
   if (!binding) return [];
   return draft.settings.filter((setting) => setting.binding === draft.binding && setting.text.trim() !== '' && !binding.settings.some((item) => item.key === setting.key)).map((setting) => setting.key);
+}
+
+/** Re-sync a create draft's settings to the bindings: keep entered text, adopt each setting's current type, add new ones. */
+export function withSyncedSettings(draft: CredentialDraft, bindings: readonly CredentialBinding[]): CredentialDraft {
+  const definitions = settingDrafts(bindings);
+  const settings = draft.settings.map((setting) => {
+    const current = definitions.find((item) => item.binding === setting.binding && item.key === setting.key);
+    return current ? { ...setting, type: current.type } : setting;
+  });
+  for (const definition of definitions) {
+    if (!settings.some((setting) => setting.binding === definition.binding && setting.key === definition.key)) settings.push(definition);
+  }
+  return { ...draft, settings };
 }
 
 /** The displayed diff uses the exact same request judgment as save. */

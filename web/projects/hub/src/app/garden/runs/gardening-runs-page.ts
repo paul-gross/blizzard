@@ -9,6 +9,7 @@ import { GardeningRunsState } from './gardening-runs-state';
 import { ProjectLens } from '../../core/project-lens';
 import { injectLensedProject } from '../../core/lensed-project';
 import { firstRowToOpen } from '../../core/first-row';
+import { rowIds } from '../../core/row-ids.model';
 
 /**
  * The `/gardening/runs` sub-tab — the run list, beside a `<router-outlet>` holding
@@ -63,7 +64,7 @@ export class GardeningRunsPage {
     effect(() => {
       const query = this.runs.runsQuery;
       const settled = !query.isPending() && !query.isError();
-      const ids = this.runs.listRows().map((row) => row.chunkId);
+      const ids = rowIds(this.runs.listRows(), 'chunkId');
       const first = firstRowToOpen(this.chunkId(), ids, settled, this.mobile());
       if (first === null) return;
       void this.router.navigate(this.lens.link(['/gardening', 'runs', first]), {

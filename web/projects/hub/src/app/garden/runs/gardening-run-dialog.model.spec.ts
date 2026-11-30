@@ -4,7 +4,14 @@ import { gardenRoutineBaseline } from '../core/run.builders';
 import type { RoutineBaseline } from '../core/run.domain';
 import { gardenScope } from '../core/scope.builders';
 import type { Scope } from '../core/scope.domain';
-import { baselineForScope, liveRelatedScopes, orderScopesBySwept, sweptScopeSlugs } from './gardening-run-dialog.model';
+import {
+  baselineForScope,
+  defaultRunScope,
+  liveRelatedScopes,
+  offeredScopeSlugs,
+  orderScopesBySwept,
+  sweptScopeSlugs,
+} from './gardening-run-dialog.model';
 
 function scope(slug: string, retired = false): Scope {
   return gardenScope({ slug, description: `${slug} scope`, retired });
@@ -68,5 +75,19 @@ describe('baselineForScope', () => {
     expect(baselineForScope([web], 'web')).toBe(web);
     expect(baselineForScope([web], 'hub')).toBeUndefined();
     expect(baselineForScope([web], '')).toBeUndefined();
+  });
+});
+
+describe('offeredScopeSlugs', () => {
+  it('collects the offered scopes by slug', () => {
+    expect(offeredScopeSlugs([ALPHA, BETA])).toEqual(new Set(['alpha', 'beta']));
+    expect(offeredScopeSlugs([])).toEqual(new Set());
+  });
+});
+
+describe('defaultRunScope', () => {
+  it('defaults to the first offered scope, null while none is offered', () => {
+    expect(defaultRunScope([BETA, ALPHA])).toBe('beta');
+    expect(defaultRunScope([])).toBeNull();
   });
 });

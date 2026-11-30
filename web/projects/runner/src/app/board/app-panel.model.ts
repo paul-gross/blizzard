@@ -47,3 +47,8 @@ export function escalationFor(
 export function showsChunkStatus(row: MachineChunkRow): boolean {
   return row.live === null || row.status.label !== deriveLeaseStatus(row.live).label;
 }
+
+/** The `?layout` query param a layout writes: `list` for the list, absent (`null`) for the lane board. */
+export function layoutParam(layout: string): 'list' | null {
+  return layout === 'list' ? 'list' : null;
+}

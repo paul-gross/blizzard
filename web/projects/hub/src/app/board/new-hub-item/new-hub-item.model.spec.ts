@@ -1,6 +1,6 @@
 import type { Urgency } from 'fleet/core';
 import type { Project } from '../../core/project.domain';
-import { projectOptions, urgencyOptions } from './new-hub-item.model';
+import { defaultUrgencyId, projectOptions, urgencyOptions } from './new-hub-item.model';
 
 describe('new hub item options', () => {
   it('maps projects by their stable id and name', () => {
@@ -17,5 +17,15 @@ describe('new hub item options', () => {
     ] as Urgency[];
     expect(urgencyOptions(urgencies)).toEqual([{ value: 'u1', label: 'Urgent' }, { value: 'u2', label: 'Standard' }]);
     expect(urgencyOptions([])).toEqual([]);
+  });
+});
+
+describe('defaultUrgencyId', () => {
+  it('starts on the active default urgency, else none', () => {
+    const u = (id: string, isDefault: boolean, retired: boolean) => ({ id, default: isDefault, retired }) as Urgency;
+    expect(defaultUrgencyId([u('a', false, false), u('b', true, false)])).toBe('b');
+    expect(defaultUrgencyId([u('a', true, true)])).toBeNull();
+    expect(defaultUrgencyId([])).toBeNull();
+    expect(defaultUrgencyId(undefined)).toBeNull();
   });
 });

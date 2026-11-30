@@ -1,7 +1,7 @@
 import type { HarnessHealth } from '../core/runner-status.domain';
 import { selftestRun } from './selftest.builders';
 import type { SelftestRun, SelftestStatus } from './selftest.domain';
-import { checkTone, pendingHarnesses, selftestPhase, selftestRows, selftestRunRefs, selftestTone } from './selftest.model';
+import { checkTone, harnessBusy, pendingHarnesses, selftestPhase, selftestRows, selftestRunRefs, selftestTone, type SelftestRow } from './selftest.model';
 
 const health = (harness_id: string, available = true): HarnessHealth => ({
   harness_id, available, admitted_range: null, cause: null, degradations: [], version: null,
@@ -90,5 +90,19 @@ describe('checkTone', () => {
   it('tones a passed check as a passed run, a failed one as a failed run', () => {
     expect(checkTone(true)).toBe(selftestTone('passed'));
     expect(checkTone(false)).toBe(selftestTone('failed'));
+  });
+});
+
+describe('harnessBusy', () => {
+  const row = (harness: string, busy: boolean) => ({ harness, busy }) as SelftestRow;
+
+  it('reads the busy flag of the harness row', () => {
+    expect(harnessBusy([row('a', false), row('b', true)], 'b')).toBe(true);
+    expect(harnessBusy([row('a', false), row('b', true)], 'a')).toBe(false);
+  });
+
+  it('is undefined when no row is for the harness', () => {
+    expect(harnessBusy([row('a', true)], 'z')).toBeUndefined();
+    expect(harnessBusy([], 'a')).toBeUndefined();
   });
 });

@@ -21,12 +21,13 @@ import type { CadenceEditVars } from './cadence-edit.mutations';
 import { type CadenceLifecycleVars, injectCadenceLifecycleMutation } from './cadence-lifecycle.mutations';
 import { type CadencePanelVm, FleetCadencePanel } from './cadence-panel';
 import {
-  baselineChore,
   cadenceBySlug,
+  cadenceChore,
   cadenceOverrideRetired,
   cadencePanelVm,
   type ChoreSession,
   choreFormVm,
+  choreTree,
   whileEditing,
 } from './gardening-cadence-detail.model';
 
@@ -143,8 +144,7 @@ export class GardeningCadenceDetail {
   }
 
   protected onStartEditChore(key: string): void {
-    const cadence = this.selected();
-    const chore = cadence === null ? null : baselineChore(toChoresBaseline(cadence), key);
+    const chore = cadenceChore(this.selected(), key);
     if (chore !== null) this.beginChore(key, toChoreDraft(chore));
   }
 
@@ -152,9 +152,10 @@ export class GardeningCadenceDetail {
     const session = this.choreSession();
     if (session === null) return;
     const { baseline, key } = session;
-    const saved = await submitForm(key === null ? this.addTree : this.choreEditTree, (draft) =>
-      key === null ? this.choreService.add(baseline, draft) : this.choreService.edit(baseline, key, draft),
-    );
+    const saved = await submitForm(choreTree(key, this.addTree, this.choreEditTree), (draft) => {
+      if (key === null) return this.choreService.add(baseline, draft);
+      return this.choreService.edit(baseline, key, draft);
+    });
     if (saved && this.choreSession() === session) this.choreSession.set(null);
   }
 
@@ -187,7 +188,7 @@ export class GardeningCadenceDetail {
     if (cadence === null) return;
     this.endForms();
     this.actionError.set(null);
-    (key === null ? this.addTree : this.choreEditTree)().reset({ ...draft });
+    choreTree(key, this.addTree, this.choreEditTree)().reset({ ...draft });
     this.choreSession.set({ baseline: toChoresBaseline(cadence), key });
   }
 

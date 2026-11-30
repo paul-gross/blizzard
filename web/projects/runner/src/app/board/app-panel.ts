@@ -11,7 +11,7 @@ import type { PanelLease } from '../core/panel-reads.model';
 
 import type { MachineChunkStatus } from '../core/chunk-status';
 import { type MachineChunkRow, machineChunkRows } from '../core/chunk-rows.model';
-import { chunkLeasesFor, chunkStatusFor, escalationFor } from './app-panel.model';
+import { chunkLeasesFor, chunkStatusFor, escalationFor, layoutParam } from './app-panel.model';
 import { LocalPanelLayout } from './app-panel-layout';
 import type { BoardLayout } from './chunk-list/chunk-board';
 import { LocalPanelMobile } from './app-panel-mobile';
@@ -90,7 +90,7 @@ export class LocalPanel {
   protected setLayout(layout: BoardLayout): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { layout: layout === 'list' ? 'list' : null },
+      queryParams: { layout: layoutParam(layout) },
       queryParamsHandling: 'merge',
     });
   }

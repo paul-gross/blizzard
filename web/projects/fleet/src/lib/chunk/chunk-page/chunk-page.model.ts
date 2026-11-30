@@ -44,6 +44,42 @@ export function nextFocus(
   };
 }
 
+/** The focus request a standalone sidechain change earns: the sidechain's back control when one
+ * opens (`path` set), the segment detail's back control when it closes. */
+export function sidechainFocus(path: string | null): FocusRequest {
+  return { kind: 'detail', testid: path === null ? 'transcript-segment-back' : 'transcript-sidechain-back' };
+}
+
+/** The list row a return to the origin looks for: the one whose `attribute` holds exactly `value`. */
+export interface OriginRow {
+  readonly attribute: string;
+  readonly value: string;
+}
+
+/** Where a settled {@link FocusRequest} lands: the detail control's test id, or the origin row to
+ * look for, and whether the active tab stands in when that is not rendered — as it does for an
+ * origin row that is gone, and for a `tab` request, which names neither. */
+export function focusPlan(request: FocusRequest): {
+  readonly testid: string | null;
+  readonly row: OriginRow | null;
+  readonly tabFallback: boolean;
+} {
+  if (request.kind === 'detail') return { testid: request.testid, row: null, tabFallback: false };
+  if (request.kind === 'list') {
+    return { testid: null, row: { attribute: request.attribute, value: request.value }, tabFallback: true };
+  }
+  return { testid: null, row: null, tabFallback: true };
+}
+
+/** The first of `rows` that is the origin row. Values are compared as strings, never written into a
+ * selector: a row's key may hold characters CSS cannot express. */
+export function originRow<T extends { getAttribute(name: string): string | null }>(
+  rows: Iterable<T>,
+  { attribute, value }: OriginRow,
+): T | undefined {
+  return Array.from(rows).find((row) => row.getAttribute(attribute) === value);
+}
+
 /** Which pre-detail state renders — a failed read is not the same as a slow one. */
 export function preDetailState(isError: boolean): KitAsyncStateValue {
   return isError ? 'error' : 'loading';

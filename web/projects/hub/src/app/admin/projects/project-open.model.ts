@@ -21,7 +21,7 @@ export function projectToOpen(input: ProjectToOpenInput): string | null {
   return firstRowToOpen(input.selected, input.rows, input.settled, input.mobile);
 }
 
-/** The listed rows' keys, in list order. */
-export function rowKeys(rows: readonly { readonly key: string }[]): readonly string[] {
-  return rows.map((row) => row.key);
+/** The lens a newly created project opens in: its own under a lens, so the list shows it; `null` on All. */
+export function createdProjectLens(lensed: boolean, slug: string): string | null {
+  return lensed ? slug : null;
 }

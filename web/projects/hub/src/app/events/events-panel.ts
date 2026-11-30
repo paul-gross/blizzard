@@ -6,7 +6,7 @@ import { ViewportService } from 'fleet/viewport';
 import { injectQueryFilters } from '../core/route-state';
 import { injectHostFactsQuery } from '../core/hosts.query';
 import { EventsView } from './events-view';
-import { eventChunkIds, eventRunnerIds, eventRunnerNames } from './events-panel.model';
+import { chunkFilterParam, eventChunkIds, eventRunnerIds, eventRunnerNames } from './events-panel.model';
 import { narrowEventSeverity } from './event-log.domain';
 import { injectHubEventsQuery } from './events.query';
 
@@ -85,6 +85,6 @@ export class EventsPanel {
   }
 
   protected onChunkFilterChange(chunkId: string): void {
-    this.filters.patch({ chunk: chunkId === '' ? null : chunkId });
+    this.filters.patch({ chunk: chunkFilterParam(chunkId) });
   }
 }

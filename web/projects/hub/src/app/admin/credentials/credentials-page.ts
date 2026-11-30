@@ -16,7 +16,7 @@ import { injectCredentialService } from './credential.service';
 import { includeRetired, LIFECYCLE_FILTER_PARAM, lifecycleEmptyText, lifecycleFilterParam, parseLifecycleFilter } from '../config-filter.model';
 import { ConfigMaster } from '../config-master';
 import { injectForgeChoicesQuery } from '../forges/forges.query';
-import { credentialRows, credentialCreateFields, createSettingsUnavailable, removedCreateSettings } from './credentials.model';
+import { credentialRows, credentialCreateFields, createSettingsUnavailable, removedCreateSettings, withSyncedSettings } from './credentials.model';
 import { injectCredentialsQuery } from './credentials.query';
 
 /**
@@ -57,17 +57,7 @@ export class CredentialsPage {
   private readonly syncSettings = effect(() => {
     const bindings = this.bindings();
     if (!this.createOpen()) return;
-    untracked(() => this.draft.update((draft) => {
-      const definitions = settingDrafts(bindings);
-      const settings = draft.settings.map((setting) => {
-        const current = definitions.find((item) => item.binding === setting.binding && item.key === setting.key);
-        return current ? { ...setting, type: current.type } : setting;
-      });
-      for (const definition of definitions) {
-        if (!settings.some((setting) => setting.binding === definition.binding && setting.key === definition.key)) settings.push(definition);
-      }
-      return { ...draft, settings };
-    }));
+    untracked(() => this.draft.update((draft) => withSyncedSettings(draft, bindings)));
   });
 
   protected onFilter(value: string): void {

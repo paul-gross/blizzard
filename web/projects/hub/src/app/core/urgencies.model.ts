@@ -1,4 +1,5 @@
 import type { UrgencyReference, Urgency } from 'fleet/core';
+import type { UrgencyIconRef } from './urgency-icon.query';
 
 export function resolveUrgency(ref: UrgencyReference | null | undefined, urgencies: readonly Urgency[] | undefined): Urgency | null {
   return ref == null ? null : urgencies?.find((urgency) => urgency.id === ref.id) ?? null;
@@ -17,4 +18,9 @@ export function bannerUrgencyIcons(chunks: readonly { urgency?: UrgencyReference
     if (urgency && !urgency.emoji && urgency.icon) icons.set(urgency.id, urgency.icon.digest);
   }
   return [...icons].map(([key, digest]) => ({ key, digest }));
+}
+
+/** The ref an urgency's uploaded icon is read by, `null` when it has none. */
+export function urgencyIconRef(urgency: Urgency | undefined): UrgencyIconRef | null {
+  return urgency?.icon ? { key: urgency.id, digest: urgency.icon.digest } : null;
 }

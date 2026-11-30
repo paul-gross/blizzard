@@ -16,9 +16,13 @@ import { lastChange, revisionRows } from '../config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
 import { urgencyOptions } from './urgencies.model';
 import { injectUrgencyLifecycleMutation } from './urgencies.mutations';
-import { urgencyActions, urgencyCliCommand, urgencyDestinations, urgencyImageError, urgencyImageUrl, urgencyRecordVm } from './urgency-detail.model';
+import {
+  defaultDestination, retireSnapshot, urgencyActions, urgencyCliCommand, urgencyDestinations, urgencyImageError, urgencyImageUrl,
+  urgencyLifecycleVars, urgencyRecordVm, type UrgencyRetireSnapshot,
+} from './urgency-detail.model';
 import { injectDomainUrgencyQuery } from './urgencies.query';
 import { injectUrgencyIconDataUrlState } from '../../core/urgency-icon.query';
+import { urgencyIconRef } from '../../core/urgencies.model';
 import { UrgencyDetailView } from './urgency-detail-view';
 
 @Component({ selector: 'app-urgency-detail', changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,10 +34,7 @@ export class UrgencyDetail {
   private readonly all = injectDomainUrgenciesQuery();
   private readonly key = toSignal(this.route.paramMap.pipe(map((params) => params.get('key'))), { initialValue: null });
   private readonly query = injectDomainUrgencyQuery(() => this.key());
-  private readonly image = injectUrgencyIconDataUrlState(() => {
-    const u = this.query.data();
-    return u?.icon ? { key: u.id, digest: u.icon.digest } : null;
-  });
+  private readonly image = injectUrgencyIconDataUrlState(() => urgencyIconRef(this.query.data()));
   private readonly history = injectConfigHistoryQuery(URGENCY_RECORD_KIND, () => this.query.data()?.id ?? null);
   private readonly urgencyService = injectUrgencyService();
   private readonly editDraft = signal<UrgencyDraft>({ ...EMPTY_URGENCY_DRAFT });
@@ -42,7 +43,7 @@ export class UrgencyDetail {
   protected readonly editOpen = signal(false);
   protected readonly editRevision = signal<EditBaseline<UrgencyDraft> | null>(null);
   protected readonly retireOpen = signal(false);
-  protected readonly retireRevision = signal<{ key: string; revision: number; openChunks: number } | null>(null);
+  protected readonly retireRevision = signal<UrgencyRetireSnapshot | null>(null);
   protected readonly actionError = signal<string | null>(null);
   protected readonly destination = signal('');
   protected readonly vm = computed(() => urgencyRecordVm(this.query.data()));
@@ -78,7 +79,7 @@ export class UrgencyDetail {
     if (!record || !actions || this.busy() || (verb === 'retire' && actions.retireBlocked)) return;
     if (verb === 'retire') {
       this.retireRevision.set({ key: record.id, revision: record.revision, openChunks: record.openChunks });
-      this.destination.set(this.destinations().find((u) => u.default)?.id ?? '');
+      this.destination.set(defaultDestination(this.destinations()));
       this.actionError.set(null);
       this.retireOpen.set(true);
     } else this.submitLifecycle(false);
@@ -86,11 +87,10 @@ export class UrgencyDetail {
   protected submitLifecycle(retired: boolean): void {
     const record = this.query.data(); const actions = this.actions();
     if (!record || !actions || this.busy() || (retired && actions.retireBlocked)) return;
-    const snapshot = this.retireOpen() ? this.retireRevision() : null;
-    if (snapshot && snapshot.key !== record.id) return;
-    if (retired && (snapshot?.openChunks ?? record.openChunks) > 0 && !this.destinations().some((u) => u.id === this.destination())) return;
+    const vars = urgencyLifecycleVars(record, retireSnapshot(this.retireOpen(), this.retireRevision()), retired, this.destination(), this.destinations());
+    if (!vars) return;
     this.actionError.set(null);
-    this.lifecycleMutation.mutate({ key: record.id, revision: snapshot?.revision ?? record.revision, retired, ...(retired && (snapshot?.openChunks ?? record.openChunks) > 0 ? { moveTo: this.destination() } : {}) }, {
+    this.lifecycleMutation.mutate(vars, {
       onSuccess: () => this.retireOpen.set(false), onError: (e) => this.actionError.set(errorMessage(e, 'Lifecycle change failed.')),
     });
   }

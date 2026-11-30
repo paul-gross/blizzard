@@ -12,7 +12,7 @@ import { FleetView } from './fleet-view';
 import { groupHostRows } from './host-rows.model';
 import { injectHostVerbs } from './host-verbs';
 import type { HostVerbEvent } from './host-verbs.model';
-import { pendingRunnerIds, withPendingRunnerPauses } from './runner-pause-override.model';
+import { pauseFailureFallback, pendingRunnerIds, withPendingRunnerPauses } from './runner-pause-override.model';
 import { selectHostOrigin } from './host-origin.model';
 import { injectRunnerRows } from './runner-rows';
 import { type RunnerRow } from './runner-rows.model';
@@ -81,11 +81,12 @@ export class FleetPage {
 
   protected toggle(row: RunnerRow): void {
     this.actionError.set(null);
+    const paused = !row.hub_paused;
     this.pauseMutation.mutate(
-      { runnerId: row.runner_id, paused: !row.hub_paused },
+      { runnerId: row.runner_id, paused },
       {
         onError: (error) =>
-          this.actionError.set(errorMessage(error, row.hub_paused ? 'Resume failed.' : 'Pause failed.')),
+          this.actionError.set(errorMessage(error, pauseFailureFallback(paused))),
       },
     );
   }

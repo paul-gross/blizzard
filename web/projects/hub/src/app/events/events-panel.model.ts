@@ -37,3 +37,8 @@ export function eventChunkIds(
     selected,
   );
 }
+
+/** The URL's `chunk` filter param for a picked chunk: absent for the empty "any chunk" choice. */
+export function chunkFilterParam(chunkId: string): string | null {
+  return chunkId === '' ? null : chunkId;
+}

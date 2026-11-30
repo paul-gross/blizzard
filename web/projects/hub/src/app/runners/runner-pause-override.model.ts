@@ -24,3 +24,8 @@ export function withPendingRunnerPauses<Row extends { readonly runner_id: string
     return override === undefined ? row : { ...row, hub_paused: override };
   });
 }
+
+/** The fallback a failed flip reports: pausing when `paused` was the flip's target, else resuming. */
+export function pauseFailureFallback(paused: boolean): string {
+  return paused ? 'Pause failed.' : 'Resume failed.';
+}

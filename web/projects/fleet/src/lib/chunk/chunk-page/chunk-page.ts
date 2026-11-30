@@ -19,7 +19,7 @@ import { type ChunkDetailTab, injectChunkDetailSelection } from './chunk-detail-
 import { ChunkGeneralTab } from './chunk-general-tab';
 import { ChunkNodeHistoryContainer } from './chunk-node-history-container';
 import { CHUNK_PAGE_DAEMON } from './chunk-page-daemon';
-import { boardBackParams, chunkProjectColor, chunkStatusText, chunkTabOptions, type FocusRequest, nextFocus, preDetailState } from './chunk-page.model';
+import { boardBackParams, chunkProjectColor, chunkStatusText, chunkTabOptions, focusPlan, type FocusRequest, nextFocus, originRow, preDetailState, sidechainFocus } from './chunk-page.model';
 import { ChunkPageHeader } from './chunk-page-header';
 import { ChunkPageShell } from './chunk-page-shell';
 import { AppLink, AppScope } from '../../core/app-scope';
@@ -114,14 +114,12 @@ export class ChunkPage {
       if (request === null) return;
 
       const root = this.element.nativeElement as HTMLElement;
-      const target = request.kind === 'detail'
-        ? root.querySelector<HTMLElement>(`[data-testid="${request.testid}"]`)
-        : request.kind === 'list'
-          ? Array.from(root.querySelectorAll<HTMLElement>(`[${request.attribute}]`)).find(
-              (row) => row.getAttribute(request.attribute) === request.value,
-            ) ?? root.querySelector<HTMLElement>(`[data-testid="tab-${this.tab()}"]`)
-          : root.querySelector<HTMLElement>(`[data-testid="tab-${this.tab()}"]`);
-      target?.focus();
+      const { testid, row, tabFallback } = focusPlan(request);
+      const target =
+        (testid && root.querySelector<HTMLElement>(`[data-testid="${testid}"]`)) ||
+        (row && originRow(root.querySelectorAll<HTMLElement>(`[${row.attribute}]`), row)) ||
+        (tabFallback && root.querySelector<HTMLElement>(`[data-testid="tab-${this.tab()}"]`));
+      if (target) target.focus();
       this.focusRequest = null;
     });
   }
@@ -190,10 +188,7 @@ export class ChunkPage {
    * deep-linkable. */
   protected onSelectTranscriptSidechain(path: string | null): void {
     if (this.mobile()) {
-      this.focusRequest = {
-        kind: 'detail',
-        testid: path === null ? 'transcript-segment-back' : 'transcript-sidechain-back',
-      };
+      this.focusRequest = sidechainFocus(path);
     }
     this.selection.selectTranscriptSidechain(path);
   }

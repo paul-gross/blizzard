@@ -7,6 +7,7 @@ import {
   credentialCreateFields,
   createSettingsUnavailable,
   removedCreateSettings,
+  withSyncedSettings,
   checkFailure,
   checkOutcomeTone,
   credentialCheckTarget,
@@ -178,5 +179,22 @@ describe('credential create choices', () => {
     const choices = [{ forgeId: 'b', bindings: ['token'] }, { forgeId: 'c', bindings: ['app'] }];
     expect(withForge(draft, 'b', choices)).toMatchObject({ forge: 'b', binding: 'token', settings: draft.settings });
     expect(withForge(draft, 'c', choices)).toMatchObject({ forge: 'c', binding: '', settings: draft.settings });
+  });
+
+  it('re-syncs create-draft settings to the bindings, keeping entered text', () => {
+    const str = { kind: 'unknown', raw: 'string' } as const;
+    const int = { kind: 'positive-integer' } as const;
+    const draft = { ...EMPTY_CREDENTIAL_DRAFT, binding: 'token', settings: [
+      { binding: 'token', key: 'host', type: str, text: 'example.com' },
+      { binding: 'gone', key: 'old', type: str, text: 'kept' },
+    ] };
+    const bindings = [{ name: 'token', forgeKind: 'github', settings: [{ key: 'host', type: int }, { key: 'port', type: str }] }];
+    expect(withSyncedSettings(draft, bindings).settings).toEqual([
+      { binding: 'token', key: 'host', type: int, text: 'example.com' },
+      { binding: 'gone', key: 'old', type: str, text: 'kept' },
+      { binding: 'token', key: 'port', type: str, text: '' },
+    ]);
+    expect(withSyncedSettings(draft, bindings).binding).toBe('token');
+    expect(withSyncedSettings({ ...draft, settings: [] }, []).settings).toEqual([]);
   });
 });

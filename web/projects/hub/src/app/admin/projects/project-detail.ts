@@ -27,7 +27,7 @@ import { lastChange, revisionRows } from '../config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
 import { injectProjectRepositoriesQuery } from '../repositories/repositories.query';
 import { injectProjectWorkSourcesQuery } from '../work-sources/work-sources.query';
-import { projectDraft, type ProjectDraft } from './project.domain';
+import { lensFollowsRename, projectDraft, type ProjectDraft } from './project.domain';
 import { PROJECT_FIELDS } from './project-fields';
 import { projectLinkChoices, projectLinkDraft } from './project-link.domain';
 import { injectProjectLinkFormFactory } from './project-link-state';
@@ -64,6 +64,7 @@ import {
   type ProjectLinkRowVm,
   projectServedBy,
   repositoryChoices,
+  repositoryLinkFor,
   repositoryLinkRows,
   SLUG_HINT,
   sourceChoices,
@@ -304,7 +305,7 @@ export class ProjectDetail {
     if (!baseline || !this.canEdit()) return;
     await submitForm(this.editForm, (draft) => this.projectService.edit(baseline, draft, (saved) => {
       this.editOpen.set(false);
-      if (this.projectId() === baseline.id && this.lens.slug() === baseline.draft.slug && saved.slug !== baseline.draft.slug) {
+      if (lensFollowsRename(this.projectId(), this.lens.slug(), baseline.id, baseline.draft.slug, saved.slug)) {
         void this.router.navigate(lensLink(['/admin', 'projects', saved.project_id], saved.slug), {
           replaceUrl: true,
         });
@@ -348,7 +349,7 @@ export class ProjectDetail {
   }
 
   protected onBranchOpen(row: ProjectLinkRowVm): void {
-    const link = this.repositoryLinksQuery.data()?.find((item) => item.repository_id === row.key);
+    const link = repositoryLinkFor(this.repositoryLinksQuery.data(), row.key);
     if (!link || !row.branch || !this.canEdit()) return;
     const baseline = projectBranchBaseline(link);
     this.branchBaseline.set(baseline);

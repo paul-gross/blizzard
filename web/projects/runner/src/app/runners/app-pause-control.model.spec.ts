@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { pendingLocalPause } from './app-pause-control.model';
+import { pauseFailureFallback, pendingLocalPause } from './app-pause-control.model';
 
 describe('pendingLocalPause', () => {
   it('is null while no flip is pending', () => {
@@ -14,5 +14,15 @@ describe('pendingLocalPause', () => {
   it("reads this runner's pending flip, either way", () => {
     expect(pendingLocalPause([{ runnerId: 'r2', paused: false }, { runnerId: 'r1', paused: true }], 'r1')).toBe(true);
     expect(pendingLocalPause([{ runnerId: 'r1', paused: false }], 'r1')).toBe(false);
+  });
+});
+
+describe('pauseFailureFallback', () => {
+  it('reports a failed pause', () => {
+    expect(pauseFailureFallback(true)).toBe('Pause failed.');
+  });
+
+  it('reports a failed resume', () => {
+    expect(pauseFailureFallback(false)).toBe('Resume failed.');
   });
 });

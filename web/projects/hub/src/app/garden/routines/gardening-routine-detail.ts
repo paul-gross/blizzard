@@ -20,6 +20,9 @@ import {
   routinePanelState,
   routinePanelVm,
   strategySteps,
+  routineEditBaseline,
+  routineEditOpening,
+  routineLifecycleCapture,
   whileEditing,
 } from './gardening-routine-detail.model';
 import { FleetRoutineProposalCounts, type ProposalCountsRowVm } from './routine-proposal-counts';
@@ -293,11 +296,10 @@ export class GardeningRoutineDetail {
 
   /** Opens `field` on a baseline captured from this read; an urgency edit opens on the choice made. */
   private beginEdit(field: RoutineEditField, urgency: string | null): void {
-    const routine = this.selectedRoutine();
-    const baseline = routine === null ? null : toEditBaseline(routine);
+    const baseline = routineEditBaseline(this.selectedRoutine());
     if (baseline === null) return;
     this.lifecycleActionError.set(null);
-    this.editTree().reset({ ...baseline.draft, ...(urgency === null ? {} : { urgency }) });
+    this.editTree().reset(routineEditOpening(baseline.draft, urgency));
     this.editBaseline.set(baseline);
     this.editFieldOpen.set(field);
   }
@@ -317,8 +319,7 @@ export class GardeningRoutineDetail {
   private lifecycleCapture: { readonly routineId: string; readonly revision: number | null } | null = null;
 
   protected onConfirmOpened(): void {
-    const routine = this.selectedRoutine();
-    this.lifecycleCapture = routine === null ? null : { routineId: routine.id, revision: routine.revision };
+    this.lifecycleCapture = routineLifecycleCapture(this.selectedRoutine());
   }
 
   constructor() {

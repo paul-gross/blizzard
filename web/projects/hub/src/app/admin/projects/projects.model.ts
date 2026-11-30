@@ -195,6 +195,11 @@ export function sourceLinkRows(
     .sort((a, b) => Number(b.builtIn) - Number(a.builtIn) || a.name.localeCompare(b.name));
 }
 
+/** The repository link a row stands for, if the links have loaded and carry it. */
+export function repositoryLinkFor(links: readonly ProjectRepositoryLink[] | undefined, repositoryId: string): ProjectRepositoryLink | undefined {
+  return links?.find((link) => link.repository_id === repositoryId);
+}
+
 /** The repository links in force, in the project's landing order as the hub lists them. */
 export function repositoryLinkRows(
   links: readonly ProjectRepositoryLink[],

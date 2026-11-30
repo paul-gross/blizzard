@@ -14,6 +14,7 @@ import { firstRowToOpen } from '../../core/first-row';
 import { defaultRoutineWindow } from '../core/routine-window';
 import type { Scope } from '../core/scope.domain';
 import { injectHubScopeSweepsQuery } from '../runs/garden-runs.query';
+import { rowIds } from '../../core/row-ids.model';
 
 /**
  * The `/gardening/scopes` sub-tab (`blizzard-product:/delivered/garden/user-interface.md` §Declaring
@@ -82,7 +83,7 @@ export class GardeningScopesPage {
   constructor() {
     effect(() => {
       const settled = !this.scopesQuery.isPending() && !this.scopesQuery.isError();
-      const slugs = this.scopeRows().map((row) => row.slug);
+      const slugs = rowIds(this.scopeRows(), 'slug');
       const first = firstRowToOpen(this.scopeSlugParam(), slugs, settled, this.mobile());
       if (first === null) return;
       void this.router.navigate(this.lens.link(['/gardening', 'scopes', first]), {
