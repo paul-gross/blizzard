@@ -3,8 +3,9 @@ alone."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from functools import partial
 
 from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkDeleteRefusal, ChunkStatus
 from blizzard.foundation.ids import Id
@@ -52,15 +53,14 @@ from blizzard.hub.domain.chunk.model import (
     verb_legal_from,
 )
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.commit_links import IReadLandedCommitLinks
+from blizzard.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
 from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
 from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.chunk.ports.work_refs import resolve_live_holders
-from blizzard.hub.domain.delivery.declarations import declaring_chunks, delivery_declarations_for
+from blizzard.hub.domain.delivery.declarations import delivery_declarations_for
 from blizzard.hub.domain.delivery.flows import FlowFact, PollPolicy, SubmissionRecord
 from blizzard.hub.domain.delivery.ports.flows import IReadFlows, IReadFlowViews
 from blizzard.hub.domain.graph.model import RESERVED_TERMINAL, Graph, GraphSummary, IReadGraphRepository
@@ -151,7 +151,7 @@ class ChunkDetailLoader:
         projects: IReadProjectRepository,
         repo_configs: ProjectRepoConfigs,
         chunk_targets: ChunkTargets,
-        commit_links: IReadLandedCommitLinks,
+        commit_links: ILandedCommitLinks,
         registry: IReadRunnerRegistry,
         work_sources: IWorkSourceRegistry,
         flows: IReadFlows,
@@ -185,24 +185,26 @@ class ChunkDetailLoader:
             read = self._read(chunk_id, transaction)
         if read is None:
             return None
-        inputs, holders = read
-        work_refs = inputs.chunk.work_refs
-        sources = self._work_sources.bindings(pointer.source for pointer in work_refs)
-        return replace(inputs, work_refs=tuple(pointer_views(work_refs, sources, holders)))
+        chunk, holders, inputs = read
+        sources = self._work_sources.bindings(pointer.source for pointer in chunk.work_refs)
+        return inputs(work_refs=tuple(pointer_views(chunk.work_refs, sources, holders)))
 
-    def _read(self, chunk_id: str, transaction: ReadTransaction) -> tuple[ChunkDetailInputs, dict[WorkRef, str]] | None:
-        """The inputs bar the work refs' views, and each work ref's live holder, read on ``transaction``."""
+    def _read(
+        self, chunk_id: str, transaction: ReadTransaction
+    ) -> tuple[Chunk, dict[WorkRef, str], Callable[..., ChunkDetailInputs]] | None:
+        """The chunk, each of its work refs' live holder, and its inputs awaiting only the work refs' views — all read
+        on ``transaction``."""
         chunk = self._records.get(chunk_id, transaction=transaction)
         if chunk is None:
             return None
         facts = self._facts.facts_of(chunk, transaction=transaction) or ChunkFacts(minted=True)
         edges = self._dependencies.standing_edges_for(chunk_id, transaction=transaction)
-        candidates = self._holders.holder_candidates(chunk.work_refs, transaction=transaction)
-        # One status read covers the dependency neighbors and the work refs' other holders; the chunk's own facts are
-        # already held.
-        others = sorted(({_neighbor_of(chunk_id, edge) for edge in edges} | {c for _, c in candidates}) - {chunk_id})
-        other_facts = self._facts.status_facts_for(others, transaction=transaction) if others else {}
-        holders = resolve_live_holders(candidates, {**other_facts, chunk_id: facts})
+        holders, other_facts = self._holders.live_holders_with_facts(
+            chunk.work_refs,
+            known={chunk_id: facts},
+            also=(_neighbor_of(chunk_id, edge) for edge in edges),
+            transaction=transaction,
+        )
         blocked, neighborhood, refusal = dependency_views(chunk_id, edges, facts, other_facts)
 
         names = GraphNames(self._graphs, transaction=transaction)
@@ -236,12 +238,7 @@ class ChunkDetailLoader:
             with_forges=_needs_forges(artifacts, source),
             transaction=transaction,
         )
-        declarations = delivery_declarations_for(
-            [chunk],
-            sources,
-            config=config,
-            captured={chunk_id: captured} if declaring_chunks([chunk], sources) else {},
-        )
+        declarations = delivery_declarations_for([chunk], sources, config=config, captured={chunk_id: captured})
         delivery = DeliveryRead.of(
             facts,
             source,
@@ -258,7 +255,8 @@ class ChunkDetailLoader:
             transaction=transaction,
             known=LineKnown(chunks={chunk_id: (chunk, facts)}, repositories=config.records),
         )
-        inputs = ChunkDetailInputs(
+        inputs = partial(
+            ChunkDetailInputs,
             chunk=chunk,
             facts=facts,
             graph_summaries=names.summaries(),
@@ -267,7 +265,6 @@ class ChunkDetailLoader:
             blocked=blocked,
             neighborhood=neighborhood,
             delete_refusal=refusal,
-            work_refs=(),
             route=route,
             runner_names=runner_names,
             decision=decision,
@@ -283,7 +280,7 @@ class ChunkDetailLoader:
             flow_places=tuple(places.get(chunk_id, [])),
             flow_record=tuple(self._flow_views.chunk_records([chunk_id], transaction=transaction).get(chunk_id, [])),
         )
-        return inputs, holders
+        return chunk, holders, inputs
 
 
 def _neighbor_of(chunk_id: str, edge: DependencyEdge) -> str:
@@ -324,9 +321,8 @@ def _neighbor_view(neighbor: ChunkNeighbor) -> ChunkNeighborView:
 def dependency_views(
     chunk_id: str, edges: Sequence[DependencyEdge], facts: ChunkFacts, neighbor_facts: Mapping[str, ChunkFacts]
 ) -> tuple[BlockedView | None, ChunkNeighborhoodView, ChunkDeleteRefusal | None]:
-    """The chunk's blocked marking, neighborhood and delete refusal — all derived from its one standing-edges read
-    and its neighbors' facts, since a chunk's dependent edges are a subset of its own neighborhood edges and reading
-    them separately would risk a release or completion landing between the two reads."""
+    """The chunk's blocked marking, neighborhood and delete refusal, from its standing edges — its dependent edges
+    among them — and its neighbors' facts."""
     refusal = delete_refusal(facts, dependent_chunk_ids(chunk_id, edges))
     if not edges:
         return None, ChunkNeighborhoodView(prerequisites=[], dependents=[]), refusal
@@ -408,10 +404,7 @@ def render_chunk_detail(inputs: ChunkDetailInputs) -> ChunkDetail:
         pending=_pending_view(facts, inputs.pending_graph),
         bounces=bounce_views(facts, inputs.submissions),
         flow_places=list(inputs.flow_places),
-        # The whole flow history, not its newest fact: the board derives wait poll counts and first/last time ranges,
-        # landing attempts, the elapsed span and each repository's outcome from the complete sequence. The read grows
-        # with this chunk's history, repeated waits included — even one submission can wait many times — so it sits
-        # outside the page-bounded rule; no detail-load slowdown has been shown.
+        # The whole flow history, not its newest fact: the board derives its wait and landing summaries from it.
         flow_record=[fact_view(fact) for fact in inputs.flow_record],
         **project,
     )

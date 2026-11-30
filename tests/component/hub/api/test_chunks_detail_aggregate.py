@@ -16,7 +16,7 @@ import pytest
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.hub.domain.chunk.model import Chunk, ChunkVerb, WorkRef, decide_close_enqueue, verb_legal_from
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.commit_links import IReadLandedCommitLinks
+from blizzard.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeId, IReadForgeRepository
@@ -275,7 +275,7 @@ def test_the_commit_link_binding_resolves_a_landed_name_through_the_chunks_linke
     chunk = hub.default_adapter(IReadChunkRecordRepository).get_many([chunk_id])[chunk_id]
 
     chunks = [chunk, replace(chunk, chunk_id="ch_orphan", project_id=None)]
-    links = hub.default_adapter(IReadLandedCommitLinks).for_chunks(chunks, _repo_config(hub, chunks))
+    links = hub.default_adapter(ILandedCommitLinks).for_chunks(chunks, _repo_config(hub, chunks))
 
     link = links[chunk_id]
     assert link("acme/widget", "abc") == "http://forge.fixture/acme/widget/commit/abc"
@@ -295,7 +295,7 @@ def test_forked_branch_and_landed_commit_link_to_the_same_repository(tmp_path: P
     chunk = hub.default_adapter(IReadChunkRecordRepository).get_many([chunk_id])[chunk_id]
 
     branch = _branch_urls(hub, chunk_id)["acme/widget"]
-    commit = hub.default_adapter(IReadLandedCommitLinks).for_chunks([chunk], _repo_config(hub, [chunk]))[chunk_id](
+    commit = hub.default_adapter(ILandedCommitLinks).for_chunks([chunk], _repo_config(hub, [chunk]))[chunk_id](
         "acme/widget", "abc"
     )
     assert branch == "http://forge.fixture/acme/widget/tree/feature/widget"

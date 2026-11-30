@@ -1,7 +1,6 @@
-"""The API edge's registrations: each tenant's one chunk-frame loader, over the frame reads and the tenant's broker, the
-reads a flow line and a runner view render from, the chunk and queue view assemblers, the chunk-detail loader, the
-hub's version window, the process value a root serving runners supplies, and the hidden clock controls a controlled
-process clock is served with.
+"""The API edge's registrations: the tenant's loaders, read services and view assemblers the routes render from, and
+the process values — the hub's version window, a runner-serving root's supply, a controlled clock's controls — the
+edge is served with.
 
 The store-free graph declares the tenant services absent, a root that supplies no window declares the window absent, and
 a process whose clock is not controlled holds no clock controls."""

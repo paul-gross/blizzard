@@ -34,18 +34,18 @@ snapshots:
   ? |
     def claim(self, key):
         with self._store.write("claim") as conn:
-            if live_holders(conn, key):
+            if holder_candidates(conn, key):
                 raise Refused(key)
             conn.execute(self._store.insert(t).values(k=key))
   : labels:
-    - source: live_holders(conn, key)
+    - source: holder_candidates(conn, key)
       style: primary
       start: 78
-      end: 101
-    - source: live_holders
+      end: 106
+    - source: holder_candidates
       style: secondary
       start: 78
-      end: 90
+      end: 95
     - source: self._store.write("claim")
       style: secondary
       start: 31
@@ -56,12 +56,12 @@ snapshots:
       end: 65
     - source: |-
         with self._store.write("claim") as conn:
-                if live_holders(conn, key):
+                if holder_candidates(conn, key):
                     raise Refused(key)
                 conn.execute(self._store.insert(t).values(k=key))
       style: secondary
       start: 26
-      end: 191
+      end: 196
   ? |
     def fence(self, conn, key):
         if self.is_retired(conn, key):

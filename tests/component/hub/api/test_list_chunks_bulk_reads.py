@@ -6,7 +6,7 @@ reaches a whole-tenant read or `load_facts`/`route_of`."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -317,25 +317,15 @@ class _CountingHolders(LiveHolderReads):
         self.find_live_holder_calls = 0
         self.live_holders_calls = 0
 
-    def find_live_holder(
-        self,
-        pointer: WorkRef,
-        *,
-        transaction: Transaction | None = None,
-        known: Mapping[str, ChunkFacts] | None = None,
-    ) -> str | None:
+    def find_live_holder(self, pointer: WorkRef, *, transaction: ReadTransaction | None = None) -> str | None:
         self.find_live_holder_calls += 1
-        return super().find_live_holder(pointer, transaction=transaction, known=known)
+        return super().find_live_holder(pointer, transaction=transaction)
 
     def live_holders(
-        self,
-        pointers: Iterable[WorkRef],
-        *,
-        transaction: ReadTransaction | None = None,
-        known: Mapping[str, ChunkFacts] | None = None,
+        self, pointers: Iterable[WorkRef], *, transaction: ReadTransaction | None = None
     ) -> dict[WorkRef, str]:
         self.live_holders_calls += 1
-        return super().live_holders(pointers, transaction=transaction, known=known)
+        return super().live_holders(pointers, transaction=transaction)
 
 
 def test_list_chunks_renders_work_refs_with_one_batched_live_holders_call(

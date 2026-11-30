@@ -12,7 +12,7 @@ from blizzard.foundation.clock import IClock
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.hub.domain.chunk.event_log import EventLogService
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.commit_links import IReadLandedCommitLinks
+from blizzard.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
 from blizzard.hub.domain.chunk.ports.delivery import IWriteChunkDeliveryRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.work_sources import IWorkClosers
@@ -36,7 +36,7 @@ def close_intent_drainer(
     events: EventLogService,
     work_sources: IWorkClosers,
     clock: IClock,
-    commit_links: IReadLandedCommitLinks,
+    commit_links: ILandedCommitLinks,
     repo_configs: ProjectRepoConfigs,
     public_url: BoardPublicUrl,
 ) -> CloseIntentDrainer:

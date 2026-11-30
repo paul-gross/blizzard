@@ -15,9 +15,11 @@ import pytest
 
 from blizzard.foundation.clock import IClock
 from blizzard.hub.api.chunk_detail import ChunkDetailLoader
+from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts
 from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
 from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
 from blizzard.hub.store.scoped import ScopedConnections
@@ -252,7 +254,8 @@ def test_detail_routes_blocked_derivation_never_reaches_load_all_facts(
 
     counting = _CountingFactsStore(hub_store_connections(hub.engine), hub.clock)
     assert hub.app is not None
-    loader = rebuilt_default_service(hub, ChunkDetailLoader, facts=counting)
+    holders = LiveHolderReads(work_refs=hub.default_adapter(IReadChunkWorkRefsRepository), facts=counting)
+    loader = rebuilt_default_service(hub, ChunkDetailLoader, facts=counting, holders=holders)
     resolve_default_tenant_with(hub, monkeypatch, {ChunkDetailLoader: loader, IReadChunkFactsRepository: counting})
 
     resp = hub.client.get(f"/api/chunks/{dependent_id}")
@@ -282,7 +285,8 @@ def test_detail_reads_resolve_neighbor_statuses_through_the_narrowed_plural(
 
     counting = _CountingFactsStore(hub_store_connections(hub.engine), hub.clock)
     assert hub.app is not None
-    loader = rebuilt_default_service(hub, ChunkDetailLoader, facts=counting)
+    holders = LiveHolderReads(work_refs=hub.default_adapter(IReadChunkWorkRefsRepository), facts=counting)
+    loader = rebuilt_default_service(hub, ChunkDetailLoader, facts=counting, holders=holders)
     resolve_default_tenant_with(hub, monkeypatch, {ChunkDetailLoader: loader, IReadChunkFactsRepository: counting})
 
     resp = hub.client.get(f"{prefix}/{subject_id}")

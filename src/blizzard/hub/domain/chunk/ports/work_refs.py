@@ -61,12 +61,12 @@ def held_work_ref_statuses(
     """Every pointer in ``rows`` — ``(pointer, chunk_id)`` pairs already stripped of ephemeral holders — whose chunk
     still holds its work refs, with that chunk's status; a row whose chunk carries no status in ``statuses`` (minted
     after the statuses were read, or terminal) is excluded."""
-    result: dict[WorkRef, ChunkStatus] = {}
-    for pointer, chunk_id in rows:
-        status = statuses.get(chunk_id)
-        if status is not None and holds_work_refs(status):
-            result[pointer] = status
-    return result
+    return _held_statuses((pointer, statuses.get(chunk_id)) for pointer, chunk_id in rows)
+
+
+def _held_statuses(rows: Iterable[tuple[WorkRef, ChunkStatus | None]]) -> dict[WorkRef, ChunkStatus]:
+    """Every pointer in ``rows`` whose chunk's status holds its work refs, with that status; no status excludes it."""
+    return {pointer: status for pointer, status in rows if status is not None and holds_work_refs(status)}
 
 
 @domain_model
@@ -98,12 +98,7 @@ def live_work_ref_statuses(
     """Every pointer in ``rows`` whose chunk still holds its work refs, with that chunk's status,
     each chunk's status read from its own tenant's ``statuses``; a row whose tenant or chunk carries
     no status — the chunk minted after the statuses were read, or terminal — is excluded."""
-    result: dict[WorkRef, ChunkStatus] = {}
-    for row in rows:
-        status = statuses.get(row.tenant, {}).get(row.chunk_id)
-        if status is not None and holds_work_refs(status):
-            result[row.ref] = status
-    return result
+    return _held_statuses((row.ref, statuses.get(row.tenant, {}).get(row.chunk_id)) for row in rows)
 
 
 class IReadWorkRefsCorpus(Protocol):

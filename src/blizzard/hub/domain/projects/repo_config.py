@@ -27,15 +27,25 @@ from blizzard.hub.domain.projects.targets import (
 )
 
 
+class ForgesNotRead(RuntimeError):
+    """A forge address was asked of a :class:`ProjectRepoConfig` resolved without ``with_forges``."""
+
+
 @domain_model
 @dataclass(frozen=True)
 class ProjectRepoConfig:
     """The standing repository links of some projects, the records those links name plus any further ones the reader
-    asked for — retired included — and the forges of the linked records when they were read (empty otherwise)."""
+    asked for — retired included — and the forges of the linked records, ``None`` when they were not read."""
 
     links: Mapping[ProjectId, Sequence[RepositoryLink]]
     records: Mapping[RepositoryId, ConfiguredRepository]
-    forges: Mapping[ForgeId, ConfiguredForge]
+    forges: Mapping[ForgeId, ConfiguredForge] | None
+
+    def read_forges(self) -> Mapping[ForgeId, ConfiguredForge]:
+        """The linked records' forges; :class:`ForgesNotRead` for a config resolved without them."""
+        if self.forges is None:
+            raise ForgesNotRead
+        return self.forges
 
     def links_of(self, project_id: ProjectId | None) -> Sequence[RepositoryLink]:
         """The project's standing links; none for no project, or one the config was not read for."""
@@ -86,13 +96,15 @@ class ProjectRepoConfigs:
         transaction: ReadTransaction | None = None,
     ) -> ProjectRepoConfig:
         """The config of ``project_ids``: their links, then the records they link plus ``repositories`` in one read,
-        then — with ``with_forges`` — the linked records' forges. A read with nothing to name is not made. Every read
-        joins ``transaction`` when one is given."""
+        then — with ``with_forges`` — the linked records' forges, left unread (``None``) otherwise. A read with nothing
+        to name is not made. Every read joins ``transaction`` when one is given."""
         ids = sorted({project_id for project_id in project_ids if project_id is not None})
         links = self._links.repositories_of_projects(ids, transaction=transaction) if ids else {}
         linked = {link.repository_id for rows in links.values() for link in rows}
         wanted = sorted(linked | set(repositories))
         records = self._records.get_many(wanted, transaction=transaction) if wanted else {}
         forge_ids = list({record.fields.forge_id for record in records.values() if record.repository_id in linked})
-        forges = self._forges.get_many(forge_ids, transaction=transaction) if with_forges and forge_ids else {}
+        forges: Mapping[ForgeId, ConfiguredForge] | None = None
+        if with_forges:
+            forges = self._forges.get_many(forge_ids, transaction=transaction) if forge_ids else {}
         return ProjectRepoConfig(links=links, records=records, forges=forges)

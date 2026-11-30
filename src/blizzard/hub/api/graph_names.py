@@ -40,7 +40,9 @@ class GraphNaming(Protocol):
 class ResolvedGraphNames:
     """:class:`GraphNaming` over summaries and node names already read: an id they do not hold names nothing."""
 
-    def __init__(self, summaries: Mapping[str, GraphSummary], node_names: Mapping[str, Mapping[str, str]]) -> None:
+    def __init__(
+        self, summaries: Mapping[str, GraphSummary | None], node_names: Mapping[str, Mapping[str, str]]
+    ) -> None:
         self._summaries = summaries
         self._node_names = node_names
 
@@ -76,6 +78,10 @@ class GraphNames:
     _summaries: dict[str, GraphSummary | None] = field(default_factory=lambda: {})
     _node_names: dict[str, dict[str, str]] = field(default_factory=lambda: {})
     _graphs: dict[str, Graph | None] = field(default_factory=lambda: {})
+    _resolved: ResolvedGraphNames = field(init=False)
+
+    def __post_init__(self) -> None:
+        self._resolved = ResolvedGraphNames(self._summaries, self._node_names)
 
     def prime(self, graph_ids: Iterable[str | None]) -> None:
         """Resolve every id in ``graph_ids`` not already resolved, through one
@@ -116,30 +122,24 @@ class GraphNames:
             self.prime_graphs([graph_id])
         return self._graphs[graph_id]
 
-    def _summary(self, graph_id: str | None) -> GraphSummary | None:
-        if graph_id is None:
-            return None
-        if graph_id not in self._summaries:
+    def _primed(self, graph_id: str | None) -> ResolvedGraphNames:
+        """The memo as resolved names, ``graph_id`` primed into it first when it is not yet."""
+        if graph_id is not None and graph_id not in self._summaries:
             self.prime([graph_id])
-        return self._summaries[graph_id]
+        return self._resolved
 
     def graph_name(self, graph_id: str | None) -> str | None:
-        summary = self._summary(graph_id)
-        return summary.name if summary is not None else None
+        return self._primed(graph_id).graph_name(graph_id)
 
     def entry_node_id(self, graph_id: str | None) -> str | None:
-        summary = self._summary(graph_id)
-        return summary.entry_node_id if summary is not None else None
+        return self._primed(graph_id).entry_node_id(graph_id)
 
     def created_at(self, graph_id: str | None) -> datetime | None:
-        summary = self._summary(graph_id)
-        return summary.created_at if summary is not None else None
+        return self._primed(graph_id).created_at(graph_id)
 
     def node_name(self, graph_id: str | None, node_id: str | None) -> str | None:
         """``node_id``'s human name *in the graph that named it* — ``None`` when
         either is unresolvable, so a step from a graph since deleted degrades to its raw id."""
-        if graph_id is None or node_id is None:
+        if node_id is None:
             return None
-        if graph_id not in self._summaries:
-            self.prime([graph_id])
-        return self._node_names.get(graph_id, {}).get(node_id)
+        return self._primed(graph_id).node_name(graph_id, node_id)

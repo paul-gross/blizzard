@@ -17,8 +17,8 @@ def no_commit_link(_repo: str, _sha: str) -> str | None:
     return None
 
 
-class IReadLandedCommitLinks(Protocol):
-    """Each given chunk's landed-commit lookup, from its repository records' forges."""
+class ILandedCommitLinks(Protocol):
+    """Each given chunk's landed-commit lookup, projected from a repository config it is handed — it reads nothing."""
 
     def for_chunks(self, chunks: Sequence[Chunk], config: ProjectRepoConfig) -> dict[str, CommitLink]:
         """Each of ``chunks``' lookups keyed by chunk id, every chunk present, from ``config``: the chunks' projects,

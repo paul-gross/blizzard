@@ -27,7 +27,7 @@ from blizzard.hub.domain.chunk.model import (
     WorkRef,
 )
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.commit_links import CommitLink, IReadLandedCommitLinks, no_commit_link
+from blizzard.hub.domain.chunk.ports.commit_links import CommitLink, ILandedCommitLinks, no_commit_link
 from blizzard.hub.domain.chunk.ports.delivery import IWriteChunkDeliveryRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.pr_markers import PrMarker
@@ -226,7 +226,7 @@ def _drainer(
     clock: FixedClock | None = None,
     public_url: str | None = None,
     slugs: dict[str, str] | None = None,
-    commit_links: IReadLandedCommitLinks | None = None,
+    commit_links: ILandedCommitLinks | None = None,
 ) -> CloseDrainSweep:
     registry = WorkSourceRegistry({}, closers=closers, slugs=slugs)
     clock = clock or FixedClock(NOW)

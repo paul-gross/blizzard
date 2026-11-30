@@ -24,7 +24,7 @@ from blizzard.hub.domain.chunk.delivery_read import DeliverySources, DeliveryTra
 from blizzard.hub.domain.chunk.event_log import EventLogService
 from blizzard.hub.domain.chunk.model import Chunk, PendingCloseIntent, WorkItemCloseOutcome
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.commit_links import IReadLandedCommitLinks, no_commit_link
+from blizzard.hub.domain.chunk.ports.commit_links import ILandedCommitLinks, no_commit_link
 from blizzard.hub.domain.chunk.ports.delivery import IWriteChunkDeliveryRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.work_sources import IWorkClosers, WorkCloseError, WorkItemGoneError
@@ -163,7 +163,7 @@ class CloseIntentDrainer:
         events: EventLogService,
         work_sources: IWorkClosers,
         clock: IClock,
-        commit_links: IReadLandedCommitLinks,
+        commit_links: ILandedCommitLinks,
         repo_configs: ProjectRepoConfigs,
         public_url: str | None = None,
     ) -> None:

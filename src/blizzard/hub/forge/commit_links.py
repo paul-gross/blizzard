@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 
 from blizzard.hub.domain.chunk.model import Chunk
 from blizzard.hub.domain.chunk.ports.commit_links import CommitLink, no_commit_link
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeId
 from blizzard.hub.domain.config.repositories import (
     CommitOrigin,
     ConfiguredRepository,
@@ -30,7 +29,7 @@ class LandedCommitLinks:
             if not linked:
                 result[chunk.chunk_id] = no_commit_link
                 continue
-            result[chunk.chunk_id] = _lookup(chunk, linked, records, config.forges)
+            result[chunk.chunk_id] = _lookup(chunk, linked, records, config)
         return result
 
 
@@ -38,9 +37,10 @@ def _lookup(
     chunk: Chunk,
     linked: frozenset[RepositoryId],
     records: list[ConfiguredRepository],
-    forges: Mapping[ForgeId, ConfiguredForge],
+    config: ProjectRepoConfig,
 ) -> CommitLink:
     def link(repo: str, sha: str) -> str | None:
+        forges = config.read_forges()
         record = resolve_origin_record(
             CommitOrigin.of(None, repo), records, forges.values(), minted_at=chunk.minted_at, linked=linked
         )

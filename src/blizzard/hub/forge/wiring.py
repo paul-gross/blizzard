@@ -14,7 +14,7 @@ from blizzard.foundation.platform_tracing.handle import IInstrumentClient
 from blizzard.foundation.registry.interface import Lifetime, Registry, port
 from blizzard.hub.delivery.action_loop import ActionLoop
 from blizzard.hub.domain.chunk.event_log import EventLogService
-from blizzard.hub.domain.chunk.ports.commit_links import IReadLandedCommitLinks
+from blizzard.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
 from blizzard.hub.domain.config.credentials import IReadCredentialRepository
 from blizzard.hub.domain.config.forges import IReadForgeRepository
 from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository
@@ -155,7 +155,7 @@ def register_tenant(registry: Registry) -> None:
     resolver = registry.factory(commit_resolver, lifetime=Lifetime.TENANT)
     registry.alias(port(IProjectCommitResolvers), resolver)
     links = registry.service(LandedCommitLinks, lifetime=Lifetime.TENANT)
-    registry.alias(port(IReadLandedCommitLinks), links)
+    registry.alias(port(ILandedCommitLinks), links)
     registry.factory(credential_readiness, lifetime=Lifetime.TENANT)
     registry.service(BudgetNoticeDrain, lifetime=Lifetime.TENANT)
 
@@ -173,7 +173,7 @@ _TENANT_KEYS: tuple[type[Any], ...] = (
     SeamCommitResolver,
     IProjectCommitResolvers,
     LandedCommitLinks,
-    IReadLandedCommitLinks,
+    ILandedCommitLinks,
     CredentialReadiness,
     BudgetNoticeDrain,
 )

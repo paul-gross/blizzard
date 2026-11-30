@@ -30,7 +30,7 @@ def delivery_declarations_for(
     captured: Mapping[str, Targets],
 ) -> dict[str, list[dict[str, str | None]]]:
     """Each no-code chunk's commit declarations, resolved on its effective branches, read without capturing any.
-    ``config`` holds the chunks' projects with forges; ``captured`` the declaring chunks' captured targets."""
+    ``config`` holds the chunks' projects with forges; ``captured`` at least the declaring chunks' captured targets."""
     relevant = declaring_chunks(chunks, sources)
     if not relevant:
         return {}
@@ -45,7 +45,7 @@ def delivery_declarations_for(
         resolution = resolve_chunk_repositories(
             commits.origins(),
             records,
-            config.forges.values(),
+            config.read_forges().values(),
             minted_at=chunk.minted_at,
             linked=config.linked(chunk.project_id),
             branches=branches(effective),

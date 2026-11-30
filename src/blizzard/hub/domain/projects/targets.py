@@ -162,8 +162,7 @@ class ChunkTargets:
     def captured_for(
         self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> dict[str, dict[RepositoryId, BranchTarget]]:
-        """Each chunk's captured targets by repository id; a chunk that captured none is dropped. Joins
-        ``transaction`` when given."""
+        """:meth:`IReadChunkTargets.captured_for`."""
         return self._targets.captured_for(chunk_ids, transaction=transaction)
 
     def effective(

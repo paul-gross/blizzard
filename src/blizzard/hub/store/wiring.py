@@ -1,14 +1,9 @@
-"""The hub store's adapter registrations: every adapter and transaction primitive ``hub/store`` defines.
+"""The hub store's adapter registrations: every adapter and transaction primitive ``hub/store`` defines, each over the
+tenant's one :class:`ScopedConnections` and handed back as the ``Ref`` an area aliases its ports onto — the transaction
+primitives aliased onto ``IHubTransactions`` and ``IHubReadUnits`` here. The store-free graph declares each registered
+key absent, from the same roster.
 
-The tenant's adapters are registered at the tenant scope, each over the tenant's one :class:`ScopedConnections`. Each
-registration is a service, except the seam itself (opened only through the borrowed connections' ``scoped``) and the
-adapters a borrowed-connection root also builds, whose one constructor function the registry shares. The registrations
-hand back the ``Ref`` an area aliases its own ports onto, so a port and its adapter are one instance — except the
-transaction primitives, which this module aliases onto ``IHubTransactions`` and ``IHubReadUnits`` itself. The store-free
-graph declares each registered key absent, from the same roster, so the two cannot drift.
-
-This is the only module besides the composition roots that names ``hub/store/internal``. It acquires nothing: the
-engine and the connections are borrowed process values the entrypoint supplies."""
+The only module besides the composition roots naming ``hub/store/internal``; it acquires nothing."""
 
 from __future__ import annotations
 

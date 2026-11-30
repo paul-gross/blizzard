@@ -31,7 +31,7 @@ from blizzard.hub.domain.chunk.model import (
     holds_claim,
 )
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.commit_links import IReadLandedCommitLinks
+from blizzard.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
 from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
@@ -171,7 +171,7 @@ class ChunkViewAssembler:
         projects: IReadProjectRepository,
         repo_configs: ProjectRepoConfigs,
         chunk_targets: ChunkTargets,
-        commit_links: IReadLandedCommitLinks,
+        commit_links: ILandedCommitLinks,
         registry: IReadRunnerRegistry,
         work_sources: IWorkSourceRegistry,
         flows: IReadFlows,
@@ -443,10 +443,10 @@ def branch_links(chunk: Chunk, config: ProjectRepoConfig) -> Callable[[StoredArt
     no one record (unknown, ambiguous, or not linked). ``config`` holds the chunk's project, read with forges."""
     linked = config.linked(chunk.project_id)
     records = config.linked_records() if linked else []
-    forges = config.forges
     minted_at = chunk.minted_at
 
     def link(row: StoredArtifact, commit: GitCommitArtifact) -> str | None:
+        forges = config.read_forges()
         origin = CommitOrigin.of(commit.forge or None, commit.repo or row.name)
         record = resolve_origin_record(origin, records, forges.values(), minted_at=minted_at, linked=linked)
         if record is None:
@@ -590,9 +590,7 @@ class ChunkView:
         ]
 
     def current_node(self) -> tuple[str | None, str | None]:
-        """The chunk's current node as ``(id, name)`` — the newest transition's target, or the
-        pinned graph's entry node before the first transition (a nicer board value than ``None``).
-        The name rides along so the board is legible without reassembly."""
+        """The chunk's current node (:func:`current_node`)."""
         return current_node(self.chunk, self.facts, self.names)
 
     def pointer_views(self) -> list[WorkRefView]:
@@ -606,7 +604,7 @@ class ChunkView:
         return usage_total_view(self.facts.usage_total())
 
     def intended_migration(self) -> IntendedMigrationView | None:
-        """The chunk's standing migration intent as a view, or ``None`` when no intent is set."""
+        """The chunk's standing migration intent (:func:`intended_migration_view`)."""
         return intended_migration_view(self.chunk, self.names)
 
     def _bounces(self) -> list[BounceView]:
