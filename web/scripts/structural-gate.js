@@ -68,8 +68,8 @@
  * query-bearing `inject*` helper, a `computed()` or `effect()`/`afterRenderEffect()` callback, a
  * member its template names, and a function passed to a query-bearing helper — each with every
  * same-class member it reaches through `this` — hold no branch, loop, or collection transform, past
- * the allowances the sweep's own module doc owns; that derivation belongs in a pure `*.model.ts`
- * the container calls.
+ * the exceptions the rule names; that derivation belongs in a pure `*.model.ts` the container
+ * calls.
  *
  * Run from `web/`: `npm run structural-gate` (`node scripts/structural-gate.js`).
  */

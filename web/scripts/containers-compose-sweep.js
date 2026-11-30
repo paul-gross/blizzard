@@ -1,3 +1,4 @@
+// @ts-check
 /*
  * The containers-compose sweep — the tooled half of `bzh:frontend-containers-compose`, run inside
  * `web:structural-gate` (`structural-gate.js`'s `main` calls it like any other sweep). It has no
@@ -19,9 +20,13 @@
  *   - `computed` — the callback of a `computed()` call;
  *   - `effect` — the callback of an `effect()` or `afterRenderEffect()` call, every function-valued
  *     phase of the latter's object form included;
- *   - `template` — a same-class method, getter, or function-valued property its template (inline
- *     `template` or `templateUrl`) names on the implicit or `this` receiver;
+ *   - `template` — a same-class method, accessor, or function-valued property its template (inline
+ *     `template` or `templateUrl`) names on the `this` receiver, or on the implicit one where no
+ *     template local (`@let`, a block variable, `#ref`, `let-`) shadows it. A getter and setter
+ *     pair are one member;
  *   - `query-option` — a function-valued argument to a call of a query-bearing helper.
+ *   A callback is function-valued when written in place, or when it names a `this.<member>` or a
+ *   function declared in the same file (a shorthand phase included).
  *   `computed`, `effect`, and `afterRenderEffect` are the identifiers they are imported from
  *   `@angular/core` as (alias-aware); a local function of the same name is not one.
  * - **Deriving** is any of `DERIVING_SYNTAX`, a `.<name>(…)` call named in `TRANSFORMS` (optional
@@ -45,7 +50,15 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
-const { ImplicitReceiver, PropertyRead, ThisReceiver, TmplAstBoundEvent, parseTemplate } = require('@angular/compiler');
+const {
+  ImplicitReceiver,
+  PropertyRead,
+  R3TargetBinder,
+  SelectorMatcher,
+  ThisReceiver,
+  TmplAstBoundEvent,
+  parseTemplate,
+} = require('@angular/compiler');
 
 const ROOT = path.resolve(__dirname, '..');
 const PROJECTS_DIR = path.join(ROOT, 'projects');
@@ -286,6 +299,8 @@ function templateReferences(template) {
   const value = new Set();
   /** @type {Set<string>} */
   const event = new Set();
+  // The compiler's own binder decides what a bare name means, so scoping is its, not this walk's.
+  const bound = new R3TargetBinder(new SelectorMatcher()).bind({ template: parsed.nodes });
   // A generic walk over the node graph rather than a visitor per node kind, so a binding in a
   // block or declaration kind a later compiler adds is still read. The two visited sets are apart
   // because the parser shares one expression between the halves of a two-way binding, which are a
@@ -300,7 +315,8 @@ function templateReferences(template) {
     seen.add(node);
     if (
       node instanceof PropertyRead &&
-      (node.receiver instanceof ImplicitReceiver || node.receiver instanceof ThisReceiver)
+      (node.receiver instanceof ThisReceiver ||
+        (node.receiver instanceof ImplicitReceiver && !bound.getExpressionTarget(node)))
     ) {
       (events ? event : value).add(node.name);
     }
@@ -312,25 +328,36 @@ function templateReferences(template) {
   return { value, event };
 }
 
-/** The bodies of `cls`'s methods, getters, and function-valued properties, by member name.
- * @param {ts.ClassDeclaration} cls
- * @returns {Map<string, ts.Node>}
+/** A class member that runs code: its first declaration, and every body declared under its name (a
+ * getter and its setter are two).
+ * @typedef {{ at: ts.ClassElement, bodies: ts.Node[] }} Member
  */
-function memberBodies(cls) {
-  /** @type {Map<string, ts.Node>} */
-  const bodies = new Map();
+
+/** `cls`'s methods, accessors, and function-valued properties, by member name.
+ * @param {ts.ClassDeclaration} cls
+ * @returns {Map<string, Member>}
+ */
+function classMembers(cls) {
+  /** @type {Map<string, Member>} */
+  const members = new Map();
   for (const m of cls.members) {
     if (!m.name || !(ts.isIdentifier(m.name) || ts.isPrivateIdentifier(m.name))) continue;
-    if ((ts.isMethodDeclaration(m) || ts.isGetAccessorDeclaration(m)) && m.body) bodies.set(m.name.text, m.body);
+    /** @type {ts.Node | undefined} */
+    let body;
+    if (ts.isMethodDeclaration(m) || ts.isGetAccessorDeclaration(m) || ts.isSetAccessorDeclaration(m)) body = m.body;
     else if (
       ts.isPropertyDeclaration(m) &&
       m.initializer &&
       (ts.isArrowFunction(m.initializer) || ts.isFunctionExpression(m.initializer))
     ) {
-      bodies.set(m.name.text, m.initializer.body);
+      body = m.initializer.body;
     }
+    if (!body) continue;
+    const member = members.get(m.name.text) ?? { at: m, bodies: [] };
+    member.bodies.push(body);
+    members.set(m.name.text, member);
   }
-  return bodies;
+  return members;
 }
 
 /** An `if` with no `else` whose consequent is only `return;`.
@@ -351,15 +378,15 @@ const GUARDED = { guards: true, statements: false };
 const CONTROL_FLOW = { guards: true, statements: true };
 
 /** The deriving kinds in `fn`'s subtree, in source order and deduplicated, following every
- * `this.<member>` that names a same-class body in `bodies` once (`seen`), transitively.
+ * `this.<member>` that names one of `members` once (`seen`), transitively.
  * @param {ts.Node} fn
- * @param {Map<string, ts.Node>} bodies
+ * @param {Map<string, Member>} members
  * @param {Allowance} allow
  * @param {Set<string>} seen
  * @param {string} via `''`, or ` via this.<member>` for a followed body
  * @param {string[]} kinds accumulator
  */
-function derivingKinds(fn, bodies, allow, seen = new Set(), via = '', kinds = []) {
+function derivingKinds(fn, members, allow, seen = new Set(), via = '', kinds = []) {
   /** @param {string} kind */
   const add = (kind) => {
     if (!kinds.includes(kind + via)) kinds.push(kind + via);
@@ -380,11 +407,11 @@ function derivingKinds(fn, bodies, allow, seen = new Set(), via = '', kinds = []
       }
     }
     if (ts.isPropertyAccessExpression(n) && n.expression.kind === ts.SyntaxKind.ThisKeyword) {
-      const member = n.name.text;
-      const body = bodies.get(member);
-      if (body && !seen.has(member)) {
-        seen.add(member);
-        derivingKinds(body, bodies, allow, seen, ` via this.${member}`, kinds);
+      const name = n.name.text;
+      const member = members.get(name);
+      if (member && !seen.has(name)) {
+        seen.add(name);
+        for (const body of member.bodies) derivingKinds(body, members, allow, seen, ` via this.${name}`, kinds);
       }
     }
     n.forEachChild(visit);
@@ -410,36 +437,67 @@ function boundName(call, sf) {
   return '<anonymous>';
 }
 
-/** Whether `node` is a function written in place or a `this.<member>` naming a same-class body.
- * @param {ts.Node} node
- * @param {Map<string, ts.Node>} bodies
+/** The function `id` names among the declarations of its own file, found lexically; a parameter of
+ * the same name, or a declaration that is not a function, ends the search.
+ * @param {ts.Identifier} id
+ * @returns {ts.Node | undefined}
  */
-function isFunctionValued(node, bodies) {
-  return (
-    ts.isArrowFunction(node) ||
-    ts.isFunctionExpression(node) ||
-    ts.isMethodDeclaration(node) ||
-    (ts.isPropertyAccessExpression(node) &&
-      node.expression.kind === ts.SyntaxKind.ThisKeyword &&
-      bodies.has(node.name.text))
-  );
+function localFunction(id) {
+  for (let scope = id.parent; scope; scope = scope.parent) {
+    if (ts.isFunctionLike(scope) && scope.parameters.some((p) => ts.isIdentifier(p.name) && p.name.text === id.text)) {
+      return undefined;
+    }
+    if (!(ts.isBlock(scope) || ts.isSourceFile(scope) || ts.isModuleBlock(scope) || ts.isCaseOrDefaultClause(scope))) {
+      continue;
+    }
+    for (const stmt of scope.statements) {
+      if (ts.isFunctionDeclaration(stmt) && stmt.name?.text === id.text) return stmt;
+      if (!ts.isVariableStatement(stmt)) continue;
+      for (const { name, initializer } of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(name) || name.text !== id.text) continue;
+        return initializer && (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer))
+          ? initializer
+          : undefined;
+      }
+    }
+  }
+  return undefined;
+}
+
+/** The code `node` runs when handed over as a callback: a function written in place, a
+ * `this.<member>` naming one of `members`, or a same-file function named bare. `undefined` otherwise.
+ * @param {ts.Node} node
+ * @param {Map<string, Member>} members
+ * @returns {ts.Node | undefined}
+ */
+function callbackOf(node, members) {
+  if (ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isMethodDeclaration(node)) return node;
+  if (ts.isIdentifier(node)) return localFunction(node);
+  if (
+    ts.isPropertyAccessExpression(node) &&
+    node.expression.kind === ts.SyntaxKind.ThisKeyword &&
+    members.has(node.name.text)
+  ) {
+    return node;
+  }
+  return undefined;
 }
 
 /** The functions an `effect()`/`afterRenderEffect()` argument runs: itself, or each function-valued
  * phase of the object form.
  * @param {ts.Expression} arg
- * @param {Map<string, ts.Node>} bodies
+ * @param {Map<string, Member>} members
  * @returns {ts.Node[]}
  */
-function effectCallbacks(arg, bodies) {
-  if (!ts.isObjectLiteralExpression(arg)) return [arg];
+function effectCallbacks(arg, members) {
   /** @type {ts.Node[]} */
-  const phases = [];
-  for (const prop of arg.properties) {
-    const value = ts.isPropertyAssignment(prop) ? prop.initializer : prop;
-    if (isFunctionValued(value, bodies)) phases.push(value);
-  }
-  return phases;
+  const handed = ts.isObjectLiteralExpression(arg)
+    ? arg.properties.map((prop) => {
+        if (ts.isPropertyAssignment(prop)) return prop.initializer;
+        return ts.isShorthandPropertyAssignment(prop) ? prop.name : prop;
+      })
+    : [arg];
+  return handed.flatMap((node) => callbackOf(node, members) ?? []);
 }
 
 /** The deriving roots of one container class, as `{ pos, text }` findings.
@@ -453,7 +511,7 @@ function effectCallbacks(arg, bodies) {
 function containerFindings(cls, decorator, rel, sf, helpers, sources) {
   const computed = coreBindings(sf, 'computed');
   const effects = coreBindings(sf, 'effect', 'afterRenderEffect');
-  const bodies = memberBodies(cls);
+  const members = classMembers(cls);
   /** @type {{ pos: number, text: string }[]} */
   const findings = [];
   /** @param {ts.Node} at @param {string} root @param {string} name @param {string[]} kinds */
@@ -468,14 +526,14 @@ function containerFindings(cls, decorator, rel, sf, helpers, sources) {
       const callee = n.expression.text;
       const [first] = n.arguments;
       if (computed.has(callee) && first) {
-        report(n, 'computed', boundName(n, sf), derivingKinds(first, bodies, FULL));
+        report(n, 'computed', boundName(n, sf), derivingKinds(callbackOf(first, members) ?? first, members, FULL));
       } else if (effects.has(callee) && first) {
-        const kinds = effectCallbacks(first, bodies).flatMap((fn) => derivingKinds(fn, bodies, CONTROL_FLOW));
+        const kinds = effectCallbacks(first, members).flatMap((fn) => derivingKinds(fn, members, CONTROL_FLOW));
         report(n, 'effect', boundName(n, sf), [...new Set(kinds)]);
       } else if (helpers.has(callee)) {
         const kinds = n.arguments
-          .filter((arg) => isFunctionValued(arg, bodies))
-          .flatMap((fn) => derivingKinds(fn, bodies, GUARDED));
+          .flatMap((arg) => callbackOf(arg, members) ?? [])
+          .flatMap((fn) => derivingKinds(fn, members, GUARDED));
         report(n, 'query-option', `${callee} (${boundName(n, sf)})`, [...new Set(kinds)]);
       }
     }
@@ -486,12 +544,14 @@ function containerFindings(cls, decorator, rel, sf, helpers, sources) {
   const template = templateOf(decorator, rel, sources);
   if (template) {
     const { value, event } = templateReferences(template);
-    for (const member of cls.members) {
-      const name = member.name && (ts.isIdentifier(member.name) ? member.name.text : undefined);
-      const body = name === undefined ? undefined : bodies.get(name);
-      if (name === undefined || !body || !(value.has(name) || event.has(name))) continue;
+    for (const [name, { at, bodies }] of members) {
+      if (!(value.has(name) || event.has(name))) continue;
       const allow = value.has(name) ? GUARDED : CONTROL_FLOW;
-      report(member, 'template', name, derivingKinds(body, bodies, allow, new Set([name])));
+      const seen = new Set([name]);
+      /** @type {string[]} */
+      const kinds = [];
+      for (const body of bodies) derivingKinds(body, members, allow, seen, '', kinds);
+      report(at, 'template', name, kinds);
     }
   }
   return findings;
@@ -670,6 +730,62 @@ export class TwoWay {
   get draft() { if (this.query.isPending()) return 'a'; return 'b'; }
 }
 `,
+  'app/src/locals.ts': `
+import { Component } from '@angular/core';
+import { injectRowsQuery } from './rows.query';
+@Component({
+  selector: 'app-locals',
+  template: \`
+    @let st = 1; {{ st }} <input #ref /> {{ ref.value }}
+    @for (row of rows; track row; let i = $index) { {{ row }} {{ i }} }
+    @if (rows; as found) { {{ found }} } <ng-template let-item="x">{{ item }} {{ this.own }}</ng-template>
+  \`,
+})
+export class Locals {
+  readonly query = injectRowsQuery();
+  st() { return this.query.isPending() ? 1 : 2; }
+  ref() { return this.query.isPending() ? 1 : 2; }
+  row() { return this.query.isPending() ? 1 : 2; }
+  i() { return this.query.isPending() ? 1 : 2; }
+  found() { return this.query.isPending() ? 1 : 2; }
+  item() { return this.query.isPending() ? 1 : 2; }
+  own() { return this.query.isPending() ? 1 : 2; }
+}
+`,
+  'app/src/accessors.ts': `
+import { Component } from '@angular/core';
+import { injectRowsQuery } from './rows.query';
+@Component({ selector: 'app-accessors', template: '{{ paired }} <app-field [(value)]="written" /> {{ over(1) }}' })
+export class Accessors {
+  readonly query = injectRowsQuery();
+  get paired() { return this.query.isPending() ? 1 : 2; }
+  set paired(next: number) { this.query.refetch(); }
+  get written() { return 1; }
+  set written(next: number) { if (next) this.query.refetch(); }
+  over(n: number): number;
+  over(n: number) { return n ? 1 : 2; }
+}
+`,
+  'app/src/named.ts': `
+import { Component, afterRenderEffect, computed, effect } from '@angular/core';
+import { injectRowsQuery } from './rows.query';
+const mapped = () => [1].map(Number);
+function sliced() { return [1].slice(1); }
+@Component({ selector: 'app-named', template: '' })
+export class Named {
+  readonly query = injectRowsQuery();
+  readonly derived = computed(mapped);
+  readonly options = injectRowsQuery(sliced);
+  constructor() {
+    const write = () => [1].filter(Boolean);
+    const run = () => [1].some(Boolean);
+    afterRenderEffect({ write });
+    afterRenderEffect({ read: sliced });
+    effect(run);
+    ((run: () => void) => effect(run))(() => {});
+  }
+}
+`,
   'app/src/options.ts': `
 import { Component } from '@angular/core';
 import { injectRowsQuery } from './rows.query';
@@ -773,6 +889,9 @@ export class Generated {
 
 /** The exact report the seeded sources must produce. */
 const SEEDED_EXPECTED = [
+  '  projects/app/src/accessors.ts:6 template paired: ternary',
+  '  projects/app/src/accessors.ts:8 template written: if',
+  '  projects/app/src/accessors.ts:11 template over: ternary',
   '  projects/app/src/composing.ts:12 computed viaHelper: ternary via this.helper',
   '  projects/app/src/composing.ts:13 computed viaChain: if via this.second',
   '  projects/app/src/composing.ts:14 computed viaGetter: ternary via this.choice, .some() via this.choice',
@@ -804,6 +923,12 @@ const SEEDED_EXPECTED = [
   '  projects/app/src/kinds.ts:17 computed l: ternary',
   '  projects/app/src/kinds.ts:18 computed m: .filter(), .map(), .flatMap(), .reduce(), .reduceRight(), .sort(), .toSorted(), .find(), .findIndex(), .findLast(), .findLastIndex(), .some(), .every(), .forEach()',
   '  projects/app/src/kinds.ts:19 computed n: .flat(), .reverse(), .toReversed(), .slice(), .splice(), .toSpliced(), Array.from(), Object.entries(), Object.keys(), Object.values(), Object.fromEntries()',
+  '  projects/app/src/locals.ts:19 template own: ternary',
+  '  projects/app/src/named.ts:8 computed derived: .map()',
+  '  projects/app/src/named.ts:9 query-option injectRowsQuery (options): .slice()',
+  '  projects/app/src/named.ts:13 effect constructor: .filter()',
+  '  projects/app/src/named.ts:14 effect constructor: .slice()',
+  '  projects/app/src/named.ts:15 effect constructor: .some()',
   '  projects/app/src/options.ts:7 query-option injectRowsQuery (a): ternary',
   '  projects/app/src/options.ts:9 query-option injectRowsQuery (c): .map() via this.ids',
   '  projects/app/src/options.ts:10 query-option injectRowsQuery (d): if',
@@ -815,9 +940,10 @@ const SEEDED_EXPECTED = [
  * deriving kind flags, a typed `computed<T>()` included, a `this.<member>` reach is followed
  * transitively from each root and terminates, a project-local wrapper makes a container, each root
  * flags (an inline, a `templateUrl`, and a two-way binding, an aliased `effect`, every phase of an
- * object-form `afterRenderEffect`), and a member named from a value position and an event binding
+ * object-form `afterRenderEffect`, a callback named rather than written in place, a setter, each
+ * member once whatever its declarations), and a member named from a value position and an event binding
  * both loses the statement allowance. Composition, a bare-`return` guard, an `if`/`switch` in an effect or an
- * event-only member, a member no template names, presentational components, non-component
+ * event-only member, a member no template names or only a template local shadows, presentational components, non-component
  * classes, a local or foreign `computed`, specs, stories, and the generated clients all pass
  * (`bzh:case-pins-its-own-name`). */
 function assertContainersComposeDetectorWorks() {
@@ -829,6 +955,7 @@ function assertContainersComposeDetectorWorks() {
   const found = derivingContainerLines(sources);
   const missed = SEEDED_EXPECTED.filter((line) => !found.includes(line));
   const extra = found.filter((line) => !SEEDED_EXPECTED.includes(line));
+  extra.push(...found.filter((line, at) => found.indexOf(line) !== at));
   if (missed.length > 0 || extra.length > 0) {
     throw new Error(
       'containers-compose sweep disagreed with its seeded violations:\n' +
