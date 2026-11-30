@@ -32,8 +32,8 @@ from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.platform_tracing.attributes import annotate
 from blizzard.foundation.platform_tracing.handle import DISABLED_TELEMETRY, IPlatformTracing
-from blizzard.foundation.registry.interface import ServiceAbsent
-from blizzard.foundation.registry.scopes import OwnedChild, Resolver
+from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, ServiceAbsent, port
+from blizzard.foundation.registry.scopes import OwnedChild, Resolver, ScopeValues, open_child, supply
 from blizzard.foundation.roles import collaborator
 from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.trace_export.settings import TracingSettings
@@ -42,6 +42,7 @@ from blizzard.runner.api.analytics import router as analytics_router
 from blizzard.runner.api.app_roles import (
     AppHubClient,
     ArchivedTranscriptClient,
+    BorrowedRunner,
     HubProxyClient,
     HubRetryClock,
     SessionSecret,
@@ -95,7 +96,7 @@ from blizzard.runner.api.otlp_receiver import router as otlp_receiver_router
 from blizzard.runner.api.problems import RunnerProblem
 from blizzard.runner.api.readiness import router as readiness_router
 from blizzard.runner.api.requeues import router as requeues_router
-from blizzard.runner.api.resolution import host_request, refuse_absent_service
+from blizzard.runner.api.resolution import host_request, refuse_absent_service, refuse_closed_runner
 from blizzard.runner.api.scope import router as scope_router
 from blizzard.runner.api.selftests import router as selftests_router
 from blizzard.runner.api.session_end import router as session_end_router
@@ -292,6 +293,8 @@ async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         yield
     finally:
         app.state.shutdown.set()
+        for child in app.state.host_free_runners:
+            child.close()
         if app.state.host_free is not None:
             app.state.host_free.close()
 
@@ -391,7 +394,7 @@ def runner_seams(
     # This default must **not** reach the network — pinned by
     # tests/unit/runner/test_pin_misc.py::test_the_default_hub_client_never_reaches_the_configured_hub_url
     seams.hub_proxy_client = hub_proxy_client or hermetic_hub_proxy_client()
-    return ServedRunner(runner_id, config.name, seams)
+    return ServedRunner(runner_id, config.name, seams, identity=identity)
 
 
 def create_app(
@@ -553,10 +556,11 @@ def create_app(
     # The worker telemetry receiver, built once by the composition root and shared by every runner.
     app.state.telemetry_receiver = telemetry_receiver
     # The host-free graph this app owns, else `None` beside the host root's borrowed resolver.
+    served_runners = HostRunnerRegistry(RunnerRegistry(tuple(runners), tuple(halted)))
     host_free = (
         open_host_free(
             config,
-            HostRunnerRegistry(RunnerRegistry(tuple(runners), tuple(halted))),
+            served_runners,
             # This default must **not** reach the network — pinned by
             # tests/unit/runner/test_pin_misc.py::test_the_default_hub_client_never_reaches_the_configured_hub_url
             hub_client=AppHubClient(
@@ -579,6 +583,12 @@ def create_app(
         else None
     )
     app.state.host_free = host_free
+    # A child for each runner the host-free graph serves, closed before it.
+    app.state.host_free_runners = (
+        tuple(_open_host_free_runner(host_free, served_runners, served) for served in runners)
+        if host_free is not None
+        else ()
+    )
     resolver = host_free.resolver if host_free is not None else host_resolver
     assert resolver is not None
     app.state.host_resolver = resolver
@@ -599,6 +609,7 @@ def create_app(
     app.add_exception_handler(FlagOffError, refuse_flag_off)
     app.add_exception_handler(UpstreamRefusal, relay_upstream_refusal)
     app.add_exception_handler(ServiceAbsent, refuse_absent_service)
+    app.add_exception_handler(ScopeClosed, refuse_closed_runner)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> Response:
@@ -660,6 +671,27 @@ def create_app(
     return app
 
 
+def _open_host_free_runner(host_free: OwnedChild, registry: HostRunnerRegistry, served: ServedRunner) -> OwnedChild:
+    """``served``'s child beneath the host-free graph, lent its seams' stores and binding, and served in its place."""
+    child = open_child(
+        host_free,
+        lifetime=Lifetime.RUNNER,
+        owner=served.runner_id,
+        values=ScopeValues(
+            (
+                supply(
+                    port(BorrowedRunner),
+                    BorrowedRunner(
+                        getattr(served.seams, "runner_read_stores", None), getattr(served.seams, "binding", None)
+                    ),
+                ),
+            )
+        ),
+    )
+    registry.serve(replace(served, child=child))
+    return child
+
+
 class _RunnerStampMiddleware:
     """Stamp a request under ``/runners/{runner_id}`` as that runner — read from the app's registry, so a runner the
     host does not serve stamps nothing: its own server span, which opens before any middleware runs, and every span
@@ -688,7 +720,7 @@ def _served_identity(scope: Scope) -> ICurrentRunnerIdentity | None:
     registry: HostRunnerRegistry | None = getattr(scope["app"].state, "runners", None)
     for served in registry.served if registry is not None else ():
         if served.runner_id == parts[2]:
-            return getattr(served.seams, "identity", None)
+            return served.identity
     return None
 
 
@@ -1057,6 +1089,7 @@ def _wire_runner(config: RunnerConfig, host: HostProcess, graph: RunnerProcess, 
     settings_authoring = resolver.get(RunnerSettingsAuthoring | None)
     if settings_authoring is not None:
         served.seams.settings_authoring = settings_authoring
+    served = replace(served, child=child, built=resolver.get(BuiltRunner))
     return _WiredRunner(served, stepper, graph.health, (archived_transcript_client, hub_proxy_client))
 
 

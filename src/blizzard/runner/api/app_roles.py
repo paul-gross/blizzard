@@ -1,5 +1,6 @@
 """The runner app's roles over shared types: each a key of its own, so none registers under ``httpx2.Client``,
-``bytes`` or ``IMonotonicClock``; and the live runner registry an app built without a host root lends its graph."""
+``bytes`` or ``IMonotonicClock``; and what an app built without a host root lends its graph — its live runner registry,
+and each served runner's stores and binding."""
 
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ import httpx2
 from blizzard.foundation.clock import IMonotonicClock
 from blizzard.foundation.roles import dto
 from blizzard.runner.api.wiring import HostRunnerRegistry
+from blizzard.runner.stores import IRunnerBinding, RunnerReadStores
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,15 @@ class BorrowedRunners:
     """The live runner registry an app built without a host root serves, lent to its graph."""
 
     runners: HostRunnerRegistry
+
+
+@dataclass(frozen=True)
+class BorrowedRunner:
+    """One served runner's stores and binding an app built without a host root lends that runner's child; either
+    ``None`` when its seams hold none."""
+
+    stores: RunnerReadStores | None
+    binding: IRunnerBinding | None
 
 
 @dataclass(frozen=True)

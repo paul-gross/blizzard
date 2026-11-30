@@ -40,7 +40,7 @@ from blizzard.foundation.platform_tracing.handle import (
     IPlatformTracing,
     build_platform_tracing,
 )
-from blizzard.foundation.registry.interface import Lifetime, port
+from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, port
 from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
 from blizzard.foundation.roles import collaborator, domain_model
@@ -67,7 +67,7 @@ from blizzard.runner.api.federation import (
     ISignInClient,
     RunnerSignInClient,
 )
-from blizzard.runner.api.wiring import HostRunnerRegistry, RunnerRegistry
+from blizzard.runner.api.wiring import HostRunnerRegistry, RunnerRegistry, ServedRunners
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.internal.http_hub_auth_mode import HttpHubAuthMode
 from blizzard.runner.auth.internal.http_jwks_cache import JwksCache
@@ -2976,10 +2976,36 @@ class FirstServedIdentity:
 
     def current(self) -> RunnerIdentity | None:
         for served in self._registry.served:
-            identity: ICurrentRunnerIdentity | None = getattr(served.seams, "identity", None)
-            if identity is not None:
-                return identity.current()
+            if served.identity is not None:
+                return served.identity.current()
         return None
+
+
+class RegistryServedRunners:
+    """The runners the app serves now, each read from one :meth:`HostRunnerRegistry.current`; a runner whose child
+    refuses as closing is left out."""
+
+    def __init__(self, registry: HostRunnerRegistry) -> None:
+        self._registry = registry
+
+    def each[T](self, service: type[T]) -> Iterator[tuple[str, T]]:
+        for served in self._registry.current().served:
+            if served.child is None:
+                continue
+            try:
+                resolved = served.child.resolver.get(service)
+            except ScopeClosed as closed:
+                if closed.lifetime is not Lifetime.RUNNER:
+                    raise
+                continue
+            yield served.runner_id, resolved
+
+
+_served_runners_conforms: type[ServedRunners] = RegistryServedRunners
+
+
+def served_runners(registry: HostRunnerRegistry) -> ServedRunners:
+    return RegistryServedRunners(registry)
 
 
 def open_app_hub_client(config: RunnerConfig, tracing: IPlatformTracing) -> Iterator[AppHubClient]:

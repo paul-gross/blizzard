@@ -1,6 +1,8 @@
-"""The request bridge between a host route and the host's container: a request on a host-root lane resolves its
-services through the host's process scope (:func:`host_request`), borrowed and never closed here. A registration the
-host-free graph declares absent answers ``503`` (:func:`refuse_absent_service`)."""
+"""The request bridge between a route and the host's container: a request on a host-root lane resolves its services
+through the host's process scope (:func:`host_request`), borrowed and never closed here; one on a runner's lane through
+that runner's child, which :func:`~blizzard.runner.api.wiring.bind_runner` attaches. A registration the host-free graph
+declares absent answers ``503`` (:func:`refuse_absent_service`); a runner child closed mid-request answers the ``404``
+a withdrawn runner does (:func:`refuse_closed_runner`)."""
 
 from __future__ import annotations
 
@@ -8,19 +10,25 @@ from fastapi import Request
 from fastapi.exception_handlers import http_exception_handler
 from starlette.responses import Response
 
-from blizzard.foundation.registry.interface import ServiceAbsent
-from blizzard.runner.api.wiring import RunnerWiring, not_wired
-
-#: The ``request.state`` attribute dishka's FastAPI integration resolves through.
-_RESOLVER_STATE = "dishka_container"
+from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, ServiceAbsent
+from blizzard.runner.api.wiring import RESOLVER_STATE, RunnerWiring, not_wired, unknown_runner
 
 
 async def host_request(request: Request) -> None:
     """A host-root lane dependency: the request resolves through the host's process scope."""
-    setattr(request.state, _RESOLVER_STATE, RunnerWiring.of(request).host_resolver())
+    setattr(request.state, RESOLVER_STATE, RunnerWiring.of(request).host_resolver())
 
 
 async def refuse_absent_service(request: Request, exc: Exception) -> Response:
     """Answer a resolution of a service the host-free graph lacks as that service not being wired."""
     assert isinstance(exc, ServiceAbsent)
     return await http_exception_handler(request, not_wired(exc.label))
+
+
+async def refuse_closed_runner(request: Request, exc: Exception) -> Response:
+    """Answer a resolution refused by a closed runner child as that runner withdrawn; any other closed scope is
+    raised on."""
+    assert isinstance(exc, ScopeClosed)
+    if exc.lifetime is not Lifetime.RUNNER:
+        raise exc
+    return await http_exception_handler(request, unknown_runner(exc.owner))

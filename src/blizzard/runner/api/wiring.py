@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Annotated, Any, NoReturn
+from typing import TYPE_CHECKING, Annotated, Any, NoReturn, Protocol
 
 import httpx2
 from fastapi import Path, Request, status
@@ -23,7 +23,7 @@ from blizzard.foundation.events.broker import EventBroker
 from blizzard.foundation.flags import Flags
 from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.host_record_kind import RecordKind
-from blizzard.foundation.registry.scopes import Resolver
+from blizzard.foundation.registry.scopes import OwnedChild, Resolver
 from blizzard.foundation.roles import collaborator, dto
 from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
@@ -34,7 +34,7 @@ from blizzard.runner.environments.workspaces import IWorkspaces
 from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness.health_cache import IReadHarnessHealth
 from blizzard.runner.harness.registry import IHarnessRegistry
-from blizzard.runner.host_config import HaltedRunner
+from blizzard.runner.host_config import BuiltRunner, HaltedRunner
 from blizzard.runner.host_records.service import HostRecordService, HostRecordServices
 from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.service import HostedRunnerService
@@ -81,14 +81,28 @@ if TYPE_CHECKING:
 
 _STORE = "runner store"
 
+#: The ``request.state`` attribute dishka's FastAPI integration resolves through.
+RESOLVER_STATE = "dishka_container"
+
 
 @dataclass(frozen=True)
 class ServedRunner:
-    """One runner the host serves: its hub-minted id, its name, and the seams its routes resolve."""
+    """One runner the host serves: its hub-minted id, its name, the seams its routes resolve, and — once served — the
+    child its routes resolve their services from, with the runner and identity holder captured as that child opened,
+    which readers outside a request's resolution read in place of the child."""
 
     runner_id: str
     name: str
     seams: State
+    child: OwnedChild | None = None
+    #: The runner its child was opened for; ``None`` on an app built without a host root.
+    built: BuiltRunner | None = None
+    identity: ICurrentRunnerIdentity | None = None
+
+
+def unknown_runner(runner_id: str) -> HTTPException:
+    """The ``404`` answering a request for a runner the host does not serve."""
+    return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"no runner {runner_id} on this host")
 
 
 @collaborator
@@ -108,7 +122,16 @@ class RunnerRegistry:
         for halted in self.halted:
             if halted.id == runner_id:
                 raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=halted.describe())
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"no runner {runner_id} on this host")
+        raise unknown_runner(runner_id)
+
+
+class ServedRunners(Protocol):
+    """Each runner the host serves now, for a host route that reports per runner."""
+
+    def each[T](self, service: type[T]) -> Iterator[tuple[str, T]]:
+        """Each served runner's id and its ``service``, from one read of the served set; a runner whose child is
+        closing is left out."""
+        ...
 
 
 class HostRunnerRegistry:
@@ -171,8 +194,12 @@ class ServedWorkspace:
 
 def bind_runner(request: Request, runner_id: Annotated[str, Path(description="The runner's hub-minted id.")]) -> None:
     """The dependency every runner-owned router mounts behind: binds the runner ``runner_id`` names, so
-    :meth:`RunnerWiring.of` resolves that runner's seams."""
-    request.state.runner = RunnerWiring.of(request).runners().resolve(runner_id).seams
+    :meth:`RunnerWiring.of` resolves that runner's seams and the request resolves its services from that runner's
+    child."""
+    served = RunnerWiring.of(request).runners().resolve(runner_id)
+    request.state.runner = served.seams
+    if served.child is not None:
+        setattr(request.state, RESOLVER_STATE, served.child.resolver)
 
 
 @dataclass(frozen=True)
