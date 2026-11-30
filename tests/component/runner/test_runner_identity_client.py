@@ -17,6 +17,7 @@ from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hosting.retirement import HubNoticedRetirement
 from blizzard.runner.hub.identity import RunnerIdentity
+from blizzard.runner.hub.internal import runner_infrastructure
 from tests.support.composed_host import build_host_process, serving_root, start_on
 from tests.support.host_files import host_config_of
 from tests.support.hub_tokens import host_hub_tokens
@@ -166,7 +167,7 @@ def test_a_build_that_fails_after_the_client_opens_closes_it_and_leaves_the_host
         raise RuntimeError("build failed after the client opened")
 
     monkeypatch.setattr(composition.httpx2, "Client", recording_client)
-    monkeypatch.setattr(composition, "RetiredRunnerWatch", failing)
+    monkeypatch.setattr(runner_infrastructure, "RetiredRunnerWatch", failing)
     root = serving_root(held_host_config(host), host)
     try:
         with pytest.raises(RunnerStartFailed, match="build failed"):

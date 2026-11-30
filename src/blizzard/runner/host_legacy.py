@@ -4,33 +4,46 @@ absent declarations for objects it still builds."""
 from __future__ import annotations
 
 import threading
-from typing import Any
+from typing import Any, cast
 
 from blizzard.foundation.clock import IClock
+from blizzard.foundation.flags import FlagRegistry
+from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.foundation.registry.interface import Lifetime, Ref, port
 from blizzard.foundation.registry.legacy import LegacyRegistry
+from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.runner.composition import (
     HostProcess,
     HostRunnerReconcile,
     HostRunnerSet,
     RunnerChildStores,
     RunnerCompose,
+    RunnerHubCollaborators,
     RunnerProcess,
+    open_runner_identity_transport,
     runner_child_stores,
+    runner_events,
+    runner_flags,
+    runner_hub_binding,
+    runner_hub_collaborators,
+    runner_hub_token,
+    runner_hub_token_source,
+    runner_identity_verdict,
     running_host_runner_service,
     settings_seed_clock,
 )
 from blizzard.runner.config import SubscriptionDeclaration
+from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_pass import host_pass_stepper
 from blizzard.runner.host_records_live import HostRecordsReconcile
 from blizzard.runner.host_seeding import IHostedRunnerSource
 from blizzard.runner.host_settings_reader import HostSettingsInForce
-from blizzard.runner.hosting.ports import IReadHostedRunnerRepository
+from blizzard.runner.hosting.ports import IReadHostedRunnerRepository, IWriteHostedRunnerRepository
 from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.service import HostedRunnerService
-from blizzard.runner.hub.sealed_tokens import IWriteHubTokenRepository
+from blizzard.runner.hub.sealed_tokens import HubTokens, IWriteHubTokenRepository
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.store import host_resources
@@ -125,6 +138,20 @@ def runner_store_binding(built: BuiltRunner) -> RunnerStoreBinding:
     return RunnerStoreBinding(built.id)
 
 
+def register_runner_hub_edges(registry: LegacyRegistry) -> None:
+    """Each runner child's hub collaborators built from its :class:`BuiltRunner` and the host's inputs: the binding
+    its hub areas answer for, its identity verdict, held token and that token's source, identity client, flags and
+    events, and the collaborators together."""
+    registry.factory(runner_hub_binding, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_identity_verdict, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_hub_token_source, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_hub_token, lifetime=Lifetime.RUNNER)
+    registry.resource(open_runner_identity_transport, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_flags, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_events, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_hub_collaborators, lifetime=Lifetime.RUNNER)
+
+
 def register_runner_children(registry: LegacyRegistry) -> None:
     registry.service(LegacyHostRef, lifetime=Lifetime.PROCESS)
     registry.leaf(legacy_host, lifetime=Lifetime.PROCESS)
@@ -134,6 +161,7 @@ def register_runner_children(registry: LegacyRegistry) -> None:
     registry.factory(settings_seed_clock, lifetime=Lifetime.PROCESS)
     registry.factory(runner_store_binding, lifetime=Lifetime.RUNNER)
     registry.factory(runner_child_stores, lifetime=Lifetime.RUNNER)
+    register_runner_hub_edges(registry)
     registry.leaf(registered_runner, lifetime=Lifetime.RUNNER)
 
 
@@ -144,12 +172,14 @@ def registered_runner(
     compose: RunnerCompose,
     trace: RunnerTraceExport,
     stores: RunnerChildStores,
+    hub: RunnerHubCollaborators,
 ) -> RunnerProcess:
     return compose.runner(
         host_config,
         host,
         built,
         stores=stores,
+        hub=hub,
         runner_trace_export=trace,
     )
 
@@ -160,12 +190,14 @@ def composed_runner(
     host: HostProcess,
     compose: RunnerCompose,
     stores: RunnerChildStores,
+    hub: RunnerHubCollaborators,
 ) -> RunnerProcess:
     return compose.runner(
         host_config,
         host,
         built,
         stores=stores,
+        hub=hub,
     )
 
 
@@ -180,7 +212,15 @@ def register_legacy_host(registry: LegacyRegistry) -> Ref[IWriteSubscriptionUsag
     host_resources.register_borrowed_engine(registry)
     registry.factory(settings_seed_clock, lifetime=Lifetime.PROCESS)
     registry.factory(runner_child_stores, lifetime=Lifetime.RUNNER)
+    register_runner_hub_edges(registry)
     registry.leaf(composed_runner, lifetime=Lifetime.RUNNER)
     usage_limits = registry.context(port(IWriteSubscriptionUsageLimitRepository), lifetime=Lifetime.PROCESS)
     registry.context(port(IClock), lifetime=Lifetime.PROCESS)
+    registry.context(port(ReadinessService), lifetime=Lifetime.PROCESS)
+    registry.context(port(HubTokens), lifetime=Lifetime.PROCESS)
+    registry.context(port(FlagRegistry), lifetime=Lifetime.PROCESS)
+    registry.context(port(cast("type[EventBroker | None]", EventBroker | None)), lifetime=Lifetime.PROCESS)
+    registry.context(port(IPlatformTracing), lifetime=Lifetime.PROCESS)
+    registry.context(port(RetirementNotices), lifetime=Lifetime.PROCESS)
+    registry.context(port(IWriteHostedRunnerRepository), lifetime=Lifetime.PROCESS)
     return usage_limits

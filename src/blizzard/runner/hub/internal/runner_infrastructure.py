@@ -1,0 +1,19 @@
+"""The retirement watch of a runner, asking the hub over the runner's own identity transport."""
+
+from blizzard.runner.hub.identity import HubRunnerBinding, IReadRunnerIdentityRepository, IRecordRunnerRetired
+from blizzard.runner.hub.identity_service import RetiredRunnerWatch
+from blizzard.runner.hub.internal.http_hub import HttpHubClient, RunnerIdentityTransport
+
+
+def retired_runner_watch(
+    binding: HubRunnerBinding,
+    rows: IReadRunnerIdentityRepository,
+    retirement: IRecordRunnerRetired,
+    transport: RunnerIdentityTransport,
+) -> RetiredRunnerWatch:
+    return RetiredRunnerWatch(
+        runner_id=binding.runner_id,
+        rows=rows,
+        retirement=retirement,
+        token_identity=HttpHubClient(transport.client),
+    )

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, get_origin
+from typing import Any, cast, get_origin
 
 import pytest
 from dishka.integrations.fastapi import FromDishka, inject_sync
@@ -17,25 +17,32 @@ from sqlalchemy import Engine
 
 from blizzard.cli.config_inputs import packaged_flag_registry
 from blizzard.foundation.clock import IClock, IMonotonicClock
+from blizzard.foundation.flags import FlagRegistry
+from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.foundation.registry.interface import Lifetime, Registry, port
 from blizzard.foundation.registry.internal.recording import Kind
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES
 from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, supply
+from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.runner import composition
 from blizzard.runner import wiring as runner_wiring
 from blizzard.runner.app import create_app_for_export
 from blizzard.runner.composition import HostProcess, HostRunnerReconcile, RunnerCompose
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.workspaces import HostWorkspaces, WorkspaceRegistry
+from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_records_live import HostRecordsReconcile, HostReportSource
 from blizzard.runner.host_root import HostRoot, open_host_free, register_host, register_host_infrastructure
 from blizzard.runner.host_seeding import HostedRunnerSeeder, StoreHostedRunners
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
+from blizzard.runner.hosting.ports import IWriteHostedRunnerRepository
 from blizzard.runner.hosting.reconcile import RunnerStartFailures
+from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.host_options import HostHubOptions
+from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
@@ -82,6 +89,13 @@ _VALUES = ScopeValues(
         supply(port(IClock), object()),
         supply(port(Engine), object()),
         supply(port(IWriteSubscriptionUsageLimitRepository), object()),
+        supply(port(ReadinessService), object()),
+        supply(port(HubTokens), object()),
+        supply(port(FlagRegistry), object()),
+        supply(port(cast("type[EventBroker | None]", EventBroker | None)), None),
+        supply(port(IPlatformTracing), object()),
+        supply(port(RetirementNotices), object()),
+        supply(port(IWriteHostedRunnerRepository), object()),
     )
 )
 

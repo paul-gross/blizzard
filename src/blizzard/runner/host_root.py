@@ -21,6 +21,7 @@ from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
 from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, supply
+from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.runner import host_legacy
 from blizzard.runner import wiring as runner_wiring
@@ -44,6 +45,7 @@ from blizzard.runner.harness.bundle import BundleSnapshot
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_records import wiring as host_records
 from blizzard.runner.hosting import wiring as hosting
+from blizzard.runner.hosting.ports import IWriteHostedRunnerRepository
 from blizzard.runner.hub import wiring as hub
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder
@@ -126,6 +128,13 @@ def register_runner_store_graph(registry: LegacyRegistry) -> RunnerStoreRefs:
     return stores
 
 
+def register_runner_hub_graph(registry: LegacyRegistry) -> None:
+    """Register each runner child's hub-area holders and retirement watch over its registered stores and the
+    collaborators its edge registers."""
+    retirement = hosting.register_runner_infrastructure(registry)
+    hub.register_runner_infrastructure(registry, retirement)
+
+
 def register_host_infrastructure(
     registry: LegacyRegistry, *, registered: bool = False, settings_in_force: bool = False, store_hosts: bool = False
 ) -> HostStoreRefs:
@@ -143,6 +152,7 @@ def register_host_infrastructure(
     runner_wiring.register_host_infrastructure(registry)
     host_legacy.register_runner_children(registry)
     register_runner_store_graph(registry)
+    register_runner_hub_graph(registry)
     stores = register_host_store_graph(registry)
     runner_wiring.register_host_settings(registry)
     if settings_in_force:
@@ -237,6 +247,7 @@ def register_host(registry: LegacyRegistry) -> None:
     """Declare the existing borrowed-host runner graph."""
     usage_limits = host_legacy.register_legacy_host(registry)
     register_runner_store_graph(registry)
+    register_runner_hub_graph(registry)
     throttle.register(registry, usage_limits)
 
 
@@ -475,6 +486,13 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
                 supply(port(IClock), host.clock),
                 host_resources.borrowed_engine(host.engine),
                 supply(port(IWriteSubscriptionUsageLimitRepository), host.host_stores.usage_limits),
+                supply(port(ReadinessService), host.readiness),
+                supply(port(HubTokens), host.hub_tokens),
+                supply(port(FlagRegistry), host.flag_registry),
+                supply(port(cast("type[EventBroker | None]", EventBroker | None)), host.events),
+                supply(port(IPlatformTracing), host.platform_tracing),
+                supply(port(hosting.RetirementNotices), host.retirements),
+                supply(port(IWriteHostedRunnerRepository), host.host_stores.hosted_runners),
             )
         )
         owner = build_container(registry, HOST_LIFETIMES, owner=HOST_OWNER, values=values)

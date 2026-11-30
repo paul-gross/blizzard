@@ -17,6 +17,7 @@ from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.store.scoped import RunnerAlreadyBound
 from blizzard.runner.stores import RunnerStores
 from blizzard.runner.usage.repository import IWriteExternalUsageAttemptRepository
+from tests.support.composed_host import hub_collaborators_outside_child
 from tests.support.host_files import host_config_of
 from tests.support.runner_fakes import REGISTERED_AT
 from tests.support.served_host_root import served_host_root
@@ -81,4 +82,6 @@ def test_a_runner_composed_over_another_runners_stores_is_refused(tmp_path: Path
         taken = RunnerChildStores(runner.stores, runner.connections, runner.external_usage_attempts)
 
         with pytest.raises(RunnerAlreadyBound):
-            compose_runner(host_config_of(config), host, BuiltRunner(_RUNNERS[1], config), stores=taken)
+            built = BuiltRunner(_RUNNERS[1], config)
+            hub = hub_collaborators_outside_child(host, built, taken)
+            compose_runner(host_config_of(config), host, built, stores=taken, hub=hub)

@@ -12,7 +12,7 @@ import os
 import socket
 import threading
 import weakref
-from collections.abc import Callable, Generator, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import tzinfo
@@ -142,7 +142,7 @@ from blizzard.runner.host_settings_reader import (
 from blizzard.runner.hosting.names import RecordedName, hosted_name
 from blizzard.runner.hosting.ports import IHostRunnerHub, IReadHostedRunnerRepository, IRunnerAdmission
 from blizzard.runner.hosting.reconcile import RunnerStartFailure, RunnerStartFailures, reconcile
-from blizzard.runner.hosting.retirement import HubNoticedRetirement, RetirementNotices
+from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.roster import HostRoster, beside_the_file_of
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import IHostHubClient
@@ -152,13 +152,14 @@ from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder
 from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder
 from blizzard.runner.hub.hub_version import HubVersionHolder
 from blizzard.runner.hub.identity import (
+    HubRunnerBinding,
     ICurrentRunnerIdentity,
     IdentityVerdictHolder,
     IRunnerIdentityStore,
     RunnerIdentityHolder,
 )
 from blizzard.runner.hub.identity_service import RetiredRunnerWatch
-from blizzard.runner.hub.internal.http_hub import HeldTokenAuth, HttpHostHubClient, HttpHubClient
+from blizzard.runner.hub.internal.http_hub import HeldTokenAuth, HttpHostHubClient, RunnerIdentityTransport
 from blizzard.runner.hub.internal.token_file import HubTokenFile
 from blizzard.runner.hub.sealed_tokens import (
     HubTokens,
@@ -407,9 +408,9 @@ class RunnerProcess:
     events: IRunnerEventPublisher | None
     #: This runner's own resolved flags: its ``runner`` flags at the host's overrides, and its ``fleet`` flags as its
     #: hub last answered them.
-    flags: FlagsHolder = field(default_factory=lambda: FlagsHolder(resolve_flags(FlagRegistry(), "runner", {}).flags))
+    flags: FlagsHolder
     #: The hub's version and window, as this runner's latest registration reply answered them.
-    hub_version: HubVersionHolder = field(default_factory=HubVersionHolder)
+    hub_version: HubVersionHolder
     #: What a standalone opening closes after this runner's graph; ``None`` when a host's runner set closes it.
     closes: Callable[[], None] | None = None
     settings_reader: RunnerSettingsReader | None = None
@@ -658,6 +659,88 @@ def settings_seed_clock() -> SettingsSeedClock:
 
 
 @dataclass(frozen=True)
+class RunnerHubCollaborators:
+    """A runner child's registered identity, token, retirement, flags, hub version and events, together."""
+
+    identity: RunnerIdentityHolder
+    identity_verdict: IdentityVerdictHolder
+    retirement: RetiredRunnerWatch
+    hub_token: HubTokenHolder
+    identity_transport: RunnerIdentityTransport
+    events: IRunnerEventPublisher | None
+    flags: FlagsHolder
+    hub_version: HubVersionHolder
+
+
+def runner_hub_binding(built: BuiltRunner) -> HubRunnerBinding:
+    """The runner a child's hub collaborators answer for: its hosted row's id, never the host file's."""
+    return HubRunnerBinding(built.id)
+
+
+def runner_identity_verdict(built: BuiltRunner) -> IdentityVerdictHolder:
+    return IdentityVerdictHolder(_identity_remedy(built.config, built.id))
+
+
+def runner_hub_token_source(tokens: HubTokens, binding: HubRunnerBinding) -> RunnerHubTokenSource:
+    return RunnerHubTokenSource(tokens, binding.runner_id)
+
+
+def runner_hub_token(built: BuiltRunner, source: RunnerHubTokenSource) -> HubTokenHolder:
+    return held_hub_token(built.config, built.token, source)
+
+
+def runner_identity_client(built: BuiltRunner, token: HubTokenHolder, tracing: IPlatformTracing) -> httpx2.Client:
+    """This runner's own identity client: the host tick's watch reads on its thread, so no loop or app client is
+    shared. The held token is read per request."""
+    client = httpx2.Client(base_url=built.config.hub_url, timeout=_HOST_HUB_TIMEOUT_SECONDS, auth=HeldTokenAuth(token))
+    try:
+        tracing.instrument_client(client)
+    except BaseException as failure:
+        try:
+            client.close()
+        except BaseException as cleanup:
+            failure.add_note(f"closing the identity client after instrumentation also failed: {cleanup!r}")
+        raise
+    return client
+
+
+def open_runner_identity_transport(
+    built: BuiltRunner, token: HubTokenHolder, tracing: IPlatformTracing
+) -> Iterator[RunnerIdentityTransport]:
+    """:func:`runner_identity_client`, closed with the runner's child."""
+    client = runner_identity_client(built, token, tracing)
+    try:
+        yield RunnerIdentityTransport(client)
+    finally:
+        client.close()
+
+
+def runner_flags(built: BuiltRunner, flags: FlagRegistry) -> FlagsHolder:
+    """This runner's ``runner`` flags resolved at the host's overrides."""
+    return FlagsHolder(resolve_flags(flags, "runner", built.config.flags).flags)
+
+
+def runner_events(broker: EventBroker | None, binding: HubRunnerBinding) -> IRunnerEventPublisher | None:
+    return RunnerEventPublisher.over(broker, binding.runner_id)
+
+
+def runner_hub_collaborators(
+    identity: RunnerIdentityHolder,
+    identity_verdict: IdentityVerdictHolder,
+    retirement: RetiredRunnerWatch,
+    hub_token: HubTokenHolder,
+    identity_transport: RunnerIdentityTransport,
+    events: IRunnerEventPublisher | None,
+    flags: FlagsHolder,
+    hub_version: HubVersionHolder,
+) -> RunnerHubCollaborators:
+    """A runner child's registered hub collaborators, together."""
+    return RunnerHubCollaborators(
+        identity, identity_verdict, retirement, hub_token, identity_transport, events, flags, hub_version
+    )
+
+
+@dataclass(frozen=True)
 class RunnerCompose:
     """What a host composes each runner child with beyond its :class:`BuiltRunner`, for the host's lifetime; the
     per-runner options are keyed by runner id."""
@@ -680,14 +763,16 @@ class RunnerCompose:
         built: BuiltRunner,
         *,
         stores: RunnerChildStores,
+        hub: RunnerHubCollaborators,
         runner_trace_export: RunnerTraceExport | None = None,
     ) -> RunnerProcess:
-        """``built`` composed over ``host`` and its bound stores under these options."""
+        """``built`` composed over ``host``, its bound stores and its hub collaborators under these options."""
         return compose_runner(
             host_config,
             host,
             built,
             stores=stores,
+            hub=hub,
             bundle=self.bundles.get(built.id),
             selection=self.selections.get(built.id),
             publish_bundle=built.id in self.publish,
@@ -806,6 +891,7 @@ def compose_runner(
     built: BuiltRunner,
     *,
     stores: RunnerChildStores,
+    hub: RunnerHubCollaborators,
     bundle: BundleSnapshot | None = None,
     selection: BindingSelection | None = None,
     publish_bundle: bool = False,
@@ -814,12 +900,14 @@ def compose_runner(
     runner_trace_export: RunnerTraceExport | None = None,
     settings: bool = True,
 ) -> RunnerProcess:
-    """One runner composed over ``host`` and the stores bound to ``built``'s id — its graph, its harness set, and, with
-    ``settings``, its settings reader over the entry it projected from — not yet placed among the host's runners."""
+    """One runner composed over ``host``, the stores bound to ``built``'s id and its hub collaborators — its
+    graph, its harness set, and, with ``settings``, its settings reader over the entry it projected from — not yet
+    placed among the host's runners."""
     runner = _build_runner(
         built.config,
         host,
         child=stores,
+        hub=hub,
         bundle=bundle,
         selection=selection,
         publish_bundle=publish_bundle,
@@ -827,7 +915,6 @@ def compose_runner(
         trace_exporter=trace_exporter,
         runner_trace_export=runner_trace_export,
         runner_id=built.id,
-        token=built.token,
     )
     if not settings:
         return runner
@@ -1900,6 +1987,7 @@ def _build_runner(
     host: HostProcess,
     *,
     child: RunnerChildStores,
+    hub: RunnerHubCollaborators,
     bundle: BundleSnapshot | None,
     selection: BindingSelection | None,
     publish_bundle: bool,
@@ -1907,27 +1995,21 @@ def _build_runner(
     trace_exporter: ITraceExporter | None,
     runner_trace_export: RunnerTraceExport | None,
     runner_id: str,
-    token: StoredToken | None,
 ) -> RunnerProcess:
     """Compose one runner and its harness-set builder over ``host`` and ``child``'s stores, bound to ``runner_id``;
     connections bound to another runner raise :class:`~blizzard.runner.store.scoped.RunnerAlreadyBound`.
 
     A supplied ``selection`` overrides selection in the builder;
     ``bzh:pluggable-seams`` owns binding lifetime."""
-    identity = RunnerIdentityHolder()
+    identity = hub.identity
     platform_tracing = host.platform_tracing
     executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="blizzard-spawner")
-    identity_client: httpx2.Client | None = None
     trace = runner_trace_export
     try:
-        # Seeded only from a store at the code's schema head: a store mid-migration fails readiness, not boot.
         ready = host.readiness.evaluate().ready
         stores, connections = child.stores, child.connections
         connections.bind(runner_id)
         clock = host.clock
-        registered = stores.identity.runner_identity() if ready else None
-        if registered is not None:
-            identity.hold(registered)
         runner_environ = os.environ if environ is None else environ
         tracing = TracingSettings.of(runner_environ)
         workspaces = host.infrastructure.resolver.get(HostWorkspaces)
@@ -2130,13 +2212,6 @@ def _build_runner(
         trace_replay = LeaseTraceReplay(
             leases=stores.lease_traces, exporter=exporter, identity=identity, clock=clock, config=replay_tracing
         )
-        hub_token = held_hub_token(config, token, RunnerHubTokenSource(host.hub_tokens, runner_id))
-        # This runner's own identity client: the host tick's watch reads on its thread, so no loop or app client is
-        # shared. The held token is read per request; the runner closes the client with itself.
-        identity_client = httpx2.Client(
-            base_url=config.hub_url, timeout=_HOST_HUB_TIMEOUT_SECONDS, auth=HeldTokenAuth(hub_token)
-        )
-        platform_tracing.instrument_client(identity_client)
         return RunnerProcess(
             host=host,
             config=config,
@@ -2150,25 +2225,18 @@ def _build_runner(
             trace_sweep=trace_sweep,
             trace_replay=trace_replay,
             identity=identity,
-            identity_verdict=IdentityVerdictHolder(_identity_remedy(config, runner_id)),
-            retirement=RetiredRunnerWatch(
-                runner_id=runner_id,
-                rows=stores.identity,
-                retirement=HubNoticedRetirement(
-                    runner_id, host.host_stores.hosted_runners, host.clock, host.retirements
-                ),
-                token_identity=HttpHubClient(identity_client),
-            ),
-            hub_token=hub_token,
-            identity_client=identity_client,
-            events=RunnerEventPublisher.over(host.events, runner_id),
-            flags=FlagsHolder(resolve_flags(host.flag_registry, "runner", config.flags).flags),
+            identity_verdict=hub.identity_verdict,
+            retirement=hub.retirement,
+            hub_token=hub.hub_token,
+            identity_client=hub.identity_transport.client,
+            events=hub.events,
+            flags=hub.flags,
+            hub_version=hub.hub_version,
             harness_key=key_for,
         )
     except BaseException as failure:
         try:
-            if identity_client is not None:
-                identity_client.close()
+            hub.identity_transport.client.close()
         finally:
             executor.shutdown(wait=True)
             if trace is not None:

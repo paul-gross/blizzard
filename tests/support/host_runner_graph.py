@@ -5,16 +5,22 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 
+from blizzard.foundation.flags import FlagRegistry
+from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing, IPlatformTracing
 from blizzard.foundation.registry.interface import Lifetime
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild
+from blizzard.foundation.store.readiness import Readiness
 from blizzard.runner.composition import HostProcess, HostRunnerRoster, IRunnerDrivers, LiveRunner, RunnerProcess
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner, HostConfig
 from blizzard.runner.host_root import HostRoot, register_host
+from blizzard.runner.hosting.retirement import RetirementNotices
 
 
 @dataclass
@@ -64,6 +70,20 @@ def _open_runner_resource(built: BuiltRunner, journal: Journal) -> Iterator[Runn
         journal.note(f"child:{built.id}")
 
 
+class _UnreadyStore:
+    """A store whose readiness never seeds a runner's identity."""
+
+    def evaluate(self) -> Readiness:
+        return Readiness(ready=False, store_reachable=False, store_revision=None, expected_revision=None)
+
+
+class _NoHubTokens:
+    """Sealed hub tokens holding no runner's row."""
+
+    def revision(self, runner_id: str) -> int | None:
+        return None
+
+
 @dataclass
 class Borrowed:
     """The host the root borrows: only what the runner set reads and writes, and a close it must never call."""
@@ -85,7 +105,14 @@ class Borrowed:
     def host_stores(self) -> object:
         from types import SimpleNamespace
 
-        return SimpleNamespace(usage_limits=object())
+        return SimpleNamespace(usage_limits=object(), hosted_runners=object())
+
+    readiness: object = field(default_factory=lambda: _UnreadyStore())
+    hub_tokens: object = field(default_factory=lambda: _NoHubTokens())
+    flag_registry: FlagRegistry = field(default_factory=FlagRegistry)
+    events: None = None
+    platform_tracing: IPlatformTracing = field(default_factory=DisabledPlatformTracing)
+    retirements: RetirementNotices = field(default_factory=RetirementNotices)
 
     def close(self) -> None:
         self.journal.note("close:borrowed-host")
@@ -147,7 +174,9 @@ class Rig:
 
 
 def built_runner(runner_id: str) -> BuiltRunner:
-    return BuiltRunner(runner_id, cast("RunnerConfig", object()))
+    """``runner_id`` over the config fields its hub collaborators read."""
+    config = SimpleNamespace(name=runner_id, root=Path("host"), hub_token="", hub_url="http://hub.invalid", flags={})
+    return BuiltRunner(runner_id, cast("RunnerConfig", config))
 
 
 def host_rig(
