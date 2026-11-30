@@ -40,6 +40,7 @@ from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
 from blizzard.runner.throttle.gate import ThrottleGate
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_WORKSPACE_ID
+from tests.support.loop_roots import workspaces_of
 from tests.support.runner_fakes import FakeProvider, migrated_store_at
 from tests.support.seeded_host import seeded_host
 
@@ -161,7 +162,7 @@ def test_an_unmoved_workspace_keeps_its_provider_across_a_rebuild(host: _Host, t
 
 def test_a_held_environment_is_released_through_the_rebuilt_provider(host: _Host, tmp_path: Path) -> None:
     runner = host.process.runners[0]
-    release = EnvironmentRelease(runner.stores.environments, SystemClock(), runner.workspaces)
+    release = EnvironmentRelease(runner.stores.environments, SystemClock(), workspaces_of(runner))
     _edit(host.records(RecordKind.WORKSPACE), _HOME, root=str(tmp_path / "moved"))
     host.tick()
     release.release_binding("chunk-1", _HOME, [AcquiredEnvironment(environment_id="e1", workdir="/x")])
@@ -336,7 +337,7 @@ def test_a_retired_workspace_refuses_its_runners_next_write_while_the_other_bind
 
 def test_an_edit_to_a_retired_workspace_rebuilds_the_provider_it_releases_through(host: _Host, tmp_path: Path) -> None:
     runner = host.process.runners[0]
-    release = EnvironmentRelease(runner.stores.environments, SystemClock(), runner.workspaces)
+    release = EnvironmentRelease(runner.stores.environments, SystemClock(), workspaces_of(runner))
     service = host.records(RecordKind.WORKSPACE)
     service.create("ws-b", {"root": str(tmp_path / "b")}, actor="test", door="api")
     host.tick()

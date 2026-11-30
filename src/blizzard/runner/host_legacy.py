@@ -51,6 +51,7 @@ from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.sealed_tokens import HubTokens, IWriteHubTokenRepository
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
+from blizzard.runner.loop_wiring import loop_context_factory, open_runner_stepper
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.store import host_resources
 from blizzard.runner.store.runner_bound import RunnerStoreBinding
@@ -147,7 +148,7 @@ def register_runner_edges(registry: LegacyRegistry) -> None:
     """Each runner child's collaborators built from its :class:`BuiltRunner`, its compose options and the host's
     inputs: the binding its hub areas answer for, its identity verdict, held token, identity client, flags and events;
     its spawner, tracing settings, replay tracing source, harness assembly, sets and key; its settings reader and seed;
-    and the runner assembled from them."""
+    its loop-context factory and stepper; and the runner assembled from them."""
     registry.factory(runner_hub_binding, lifetime=Lifetime.RUNNER)
     registry.factory(runner_identity_verdict, lifetime=Lifetime.RUNNER)
     registry.factory(runner_hub_token, lifetime=Lifetime.RUNNER)
@@ -162,6 +163,8 @@ def register_runner_edges(registry: LegacyRegistry) -> None:
     registry.factory(runner_harness_key, lifetime=Lifetime.RUNNER)
     registry.factory(runner_settings_reader, lifetime=Lifetime.RUNNER)
     registry.factory(runner_settings_seed, lifetime=Lifetime.RUNNER)
+    registry.factory(loop_context_factory, lifetime=Lifetime.RUNNER)
+    registry.resource(open_runner_stepper, lifetime=Lifetime.RUNNER)
     registry.leaf(runner_process, lifetime=Lifetime.RUNNER)
 
 

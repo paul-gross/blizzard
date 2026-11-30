@@ -16,12 +16,12 @@ from blizzard.runner.hub.client import HubClientError
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.lifecycle.registration import Registration
 from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.throttle.gate import ThrottleGate
 from tests.support.composed_host import build_host_process
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import make_store
 
 
@@ -87,7 +87,7 @@ provider = "other"
             observe(ctx)
 
     monkeypatch.setattr(loop_wiring, "tick", run)
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     try:
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED

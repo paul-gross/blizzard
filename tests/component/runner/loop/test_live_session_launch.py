@@ -23,12 +23,12 @@ from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID
 from blizzard.runner.harness.preamble import Preamble
 from blizzard.runner.harness.registry import IHarnessRegistry
 from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from tests.support.child_launch import wait_for_exit
 from tests.support.composed_host import build_host_process
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.loop_roots import stepper_of
 from tests.support.opencode_adapter import preamble as opencode_preamble
 from tests.support.opencode_binary import worker_binary
 from tests.support.runner_fakes import make_envelope, make_store
@@ -85,7 +85,7 @@ def test_store_edits_reach_next_launch_and_preserve_running_owner(
     runner = graph.runners[0]
     reader = runner.settings_reader
     assert reader is not None
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     handles: list[WorkerHandle] = []
     dirs: list[Path] = []
     try:
@@ -185,7 +185,7 @@ def test_opencode_store_edits_reach_new_child(tmp_path: Path, monkeypatch: pytes
     runner = graph.runners[0]
     reader = runner.settings_reader
     assert reader is not None
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     settings = runner.stores.settings
 
     def launch(binary: str, config: Path, workdir: Path) -> dict[str, Any]:
@@ -243,7 +243,7 @@ def test_prompt_and_transcript_root_edits_reach_session_consumers(
     runner = graph.runners[0]
     reader = runner.settings_reader
     assert reader is not None
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     settings = runner.stores.settings
 
     def edit(values: dict[str, object]) -> None:
@@ -323,7 +323,7 @@ def test_live_bundle_enabled_and_auth_changes_reach_consumers(tmp_path: Path, mo
     runner = graph.runners[0]
     reader = runner.settings_reader
     assert reader is not None
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     settings = runner.stores.settings
 
     def edit(values: dict[str, object]) -> None:

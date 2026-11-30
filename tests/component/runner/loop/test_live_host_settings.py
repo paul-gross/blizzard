@@ -19,7 +19,6 @@ from blizzard.foundation.sweep_passes import SweepPassOutcome
 from blizzard.foundation.trace_export.config import TracingConfig
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.cli.runtime import (
-    build_runner_threads,
     host_tick_driver,
     seed_host,
     seed_runners,
@@ -35,12 +34,12 @@ from blizzard.runner.hosting.service import IHostRunnerHub
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.wake import WakeSignal, WakeSignals
-from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.settings.authoring import HostSettingsAuthoring
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from tests.support.composed_host import build_host_process, open_host, running_host_service
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.loop_roots import runner_threads, stepper_of
 from tests.support.runner_fakes import make_store
 from tests.support.straddle import read_straddling
 
@@ -161,7 +160,7 @@ def test_a_tracing_write_reaches_the_next_sweep_and_not_the_running_one(
     runner = host.runners[0]
     during: list[object] = [lambda: _write(host, tracing__batch_limit=20, tracing__sweep_seconds=2)]
     spy = _SweepSpy(during)
-    stepper = RunnerStepper(runner.config, process_graph=replace(runner, trace_sweep=spy))
+    stepper = stepper_of(replace(runner, trace_sweep=spy), runner.config)
     try:
         stepper.timed_trace_sweep()
         assert (spy.seen[-1].batch_limit, spy.seen[-1].sweep_seconds) == (10, 60)
@@ -179,7 +178,7 @@ def test_a_trace_sweep_keeps_its_last_good_tracing_when_a_revision_does_not_reso
     host = _host(tmp_path, monkeypatch, "[tracing]\nbatch_limit = 10")
     runner = host.runners[0]
     spy = _SweepSpy([])
-    stepper = RunnerStepper(runner.config, process_graph=replace(runner, trace_sweep=spy))
+    stepper = stepper_of(replace(runner, trace_sweep=spy), runner.config)
     reader = runner.settings_reader
     assert reader is not None
     try:
@@ -295,7 +294,7 @@ def test_a_tick_seconds_write_from_an_hour_to_a_second_takes_hold_without_waitin
             host_pass.timed()
             host_passes.release()
 
-    threads = build_runner_threads(host, host.runners[0], hosted.steppers[0])
+    threads = cast(Any, runner_threads(host, hosted.steppers[0]))
     host_driver = host_tick_driver(host, interval=tick_interval(held.reader), stepper=cast(Any, _CountedHostPass()))
     threads.start()
     host_driver.start()
@@ -418,10 +417,10 @@ def test_a_committed_interval_write_wakes_every_driver(
 
     monkeypatch.setattr(wakes, "signal", recording)
     runner = replace(host.runners[0], trace_sweep=cast(Any, _IdleSweep()))
-    stepper = hosted.steppers[0]
+    stepper = stepper_of(runner)
     try:
         # Built, never started: the runner's tick, its trace sweep and the host tick, each on its own signal.
-        build_runner_threads(host, runner, stepper)
+        runner_threads(host, stepper)
         host_tick_driver(
             host, interval=tick_interval(host.infrastructure.resolver.get(HostSettingsReader)), stepper=None
         )

@@ -68,7 +68,7 @@ from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.shutdown_drain import SHUTDOWN_DRAIN_DEADLINE
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.tick import tick
-from blizzard.runner.loop_wiring import LoopWiring, PeriodicDriver, ResumeMarking
+from blizzard.runner.loop_wiring import LoopContextFactory, PeriodicDriver, ResumeMarking
 from blizzard.runner.stores import RunnerReadStores
 from blizzard.runner.subscriptions.credential_renewer import RenewalOutcome
 from blizzard.runner.subscriptions.internal.anthropic_subscription_sampler import AnthropicSubscriptionSampler
@@ -92,6 +92,7 @@ from tests.support.host_files import (
     write_minimal_host,
 )
 from tests.support.host_runner_graph import FakeResume, FakeRunner, FakeWiring, Journal
+from tests.support.loop_roots import loop_context_of, stepper_of, workspaces_of
 from tests.support.runner_client import runner_client, runner_seams
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -107,7 +108,14 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import InMemoryTraceExporter
-from tests.support.standalone import held_host_config, hosted_app, open_standalone_of, standalone_of, standalone_runner
+from tests.support.standalone import (
+    held_host_config,
+    hosted_app,
+    open_standalone_of,
+    standalone_child,
+    standalone_of,
+    standalone_runner,
+)
 
 _NO_HARNESSES = HarnessRegistry({})
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
@@ -222,7 +230,7 @@ def test_loop_wiring_threads_a_declarations_credentials_path_and_cadence_into_it
     )
 
     with loop_graph(config) as graph:
-        ctx = LoopWiring(config, "", None).context(FakeHub(), graph)
+        ctx = loop_context_of(graph, config, FakeHub())
         assert isinstance(ctx.harnesses.lifecycle(CLAUDE_CODE_HARNESS_ID), ClaudeCodeAdapter)
         assert [s.slug for s in ctx.subscriptions] == ["anthropic"]
         assert ctx.subscriptions[0].sample_interval_seconds == 123
@@ -305,7 +313,7 @@ def test_a_tick_with_an_openai_subscription_never_invokes_a_renewer(
     make_store(config.db_url)  # schema only; the graph opens its own engine over it
 
     with loop_graph(config) as graph:
-        ctx = LoopWiring(config, "", None).context(FakeHub(), graph)
+        ctx = loop_context_of(graph, config, FakeHub())
         tick(ctx)
         assert (
             graph.host.host_stores.external_usage.last_external_usage_attempt_at("codex") is None
@@ -460,7 +468,7 @@ def test_loop_wiring_threads_runner_dir_from_the_resolved_root(tmp_path: Path) -
         assert ctx.config.runner_dir == str(real_root.resolve())
 
 
-def test_loop_wiring_of_defaults_to_no_broker(tmp_path: Path) -> None:
+def test_the_loop_context_defaults_to_no_broker(tmp_path: Path) -> None:
     """A loop-only caller (``blizzard runner tick``) threads no
     broker, so its ``LoopContext`` publishes nothing — the disposition for the
     store-free/export app and every other path with no stream to feed."""
@@ -470,7 +478,7 @@ def test_loop_wiring_of_defaults_to_no_broker(tmp_path: Path) -> None:
         assert ctx.events is None
 
 
-def test_loop_wiring_of_threads_the_broker_into_the_loop_context(tmp_path: Path) -> None:
+def test_the_host_broker_reaches_the_loop_context(tmp_path: Path) -> None:
     """The ``host`` verb's one broker reaches ``LoopContext`` — the
     seam's publish call sites read off."""
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
@@ -482,36 +490,6 @@ def test_loop_wiring_of_threads_the_broker_into_the_loop_context(tmp_path: Path)
     assert [json.loads(e.data)["runner_id"] for e in broker.snapshot()] == [FIXTURE_RUNNER_ID]
 
 
-def test_periodic_driver_threads_the_graph_broker_into_its_own_loop_wiring(tmp_path: Path) -> None:
-    """The broker the graph carries reaches ``PeriodicDriver``'s own ``LoopWiring``."""
-    config = RunnerConfig(
-        runner_id=FIXTURE_RUNNER_ID,
-        root=tmp_path,
-        db_url=HostLayout(tmp_path).default_db_url,
-        workspaces=one_workspace(root=str(tmp_path / "workspace")),
-    )
-    broker = EventBroker()
-
-    with loop_graph(config, events=broker) as graph:
-        driver = PeriodicDriver(config, interval=lambda: 30.0, process_graph=graph, clock=SystemMonotonicClock())
-
-    assert driver.wiring.events is broker
-
-
-def test_periodic_driver_defaults_to_no_broker(tmp_path: Path) -> None:
-    config = RunnerConfig(
-        runner_id=FIXTURE_RUNNER_ID,
-        root=tmp_path,
-        db_url=HostLayout(tmp_path).default_db_url,
-        workspaces=one_workspace(root=str(tmp_path / "workspace")),
-    )
-
-    with loop_graph(config) as graph:
-        driver = PeriodicDriver(config, interval=lambda: 30.0, process_graph=graph, clock=SystemMonotonicClock())
-
-    assert driver.wiring.events is None
-
-
 def test_context_health_is_the_graphs_own_cache(tmp_path: Path) -> None:
     config = RunnerConfig(
         runner_id=FIXTURE_RUNNER_ID,
@@ -521,7 +499,7 @@ def test_context_health_is_the_graphs_own_cache(tmp_path: Path) -> None:
     )
 
     with loop_graph(config) as graph:
-        ctx = LoopWiring(config, "").context(FakeHub(), graph)
+        ctx = loop_context_of(graph, config, FakeHub())
         assert ctx.harness_health is graph.health
 
 
@@ -592,12 +570,13 @@ def test_tick_once_over_a_supplied_graph_traces_through_it_and_leaves_it_open(
         ticked.append(ctx.tracer)
 
     monkeypatch.setattr(loop_wiring, "tick", recording_tick)
-    monkeypatch.setattr(graph.platform_tracing, "instrument_client", instrumented.append)
+    monkeypatch.setattr(graph.host.platform_tracing, "instrument_client", instrumented.append)
     try:
-        LoopWiring.of(config).tick_once(graph)
-        LoopWiring.of(config).tick_once(graph)
-        assert ticked == [graph.platform_tracing.tracer] * 2
-        assert len(instrumented) == 2
+        loop_wiring.tick_once(child)
+        loop_wiring.tick_once(child)
+        assert ticked == [graph.host.platform_tracing.tracer] * 2
+        # The child's one stepper serves both ticks, so its context and hub client are reused.
+        assert len(instrumented) == 1
         for client in instrumented:
             assert type(client) is httpx2.Client
             assert client.base_url == httpx2.URL(config.hub_url)
@@ -624,12 +603,14 @@ def test_periodic_driver_instruments_its_own_hub_client_before_ticking(
         ticked.set()
 
     monkeypatch.setattr(loop_wiring, "tick", signalling_tick)
-    monkeypatch.setattr(graph.platform_tracing, "instrument_client", instrumented.append)
+    monkeypatch.setattr(graph.host.platform_tracing, "instrument_client", instrumented.append)
+    stepper = stepper_of(graph, config)
     try:
-        driver = PeriodicDriver(config, interval=lambda: 30.0, process_graph=graph, clock=SystemMonotonicClock())
+        driver = PeriodicDriver(stepper, interval=lambda: 30.0, clock=SystemMonotonicClock())
         driver.start()
         assert ticked.wait(10)
         driver.stop()
+        stepper.close()
         assert len(instrumented) == 1
         assert type(instrumented[0]) is httpx2.Client
         assert instrumented[0].base_url == httpx2.URL(config.hub_url)
@@ -671,12 +652,11 @@ def test_a_transcript_operator_verb_checks_identity_before_its_first_hub_call(
 
     monkeypatch.setattr(loop_wiring, "HttpHubClient", fake_hub_client)
     monkeypatch.setattr(loop_wiring, "TranscriptBackfill", _HubCallingBackfill)
-    wiring = LoopWiring.of(config)
-
-    if verb == "backfill":
-        answer = wiring.backfill_transcripts(standalone_of(config), dry_run=False)
-    else:
-        answer = wiring.reship_transcript(standalone_of(config), "chk_backfill")
+    with standalone_child(config) as child:
+        if verb == "backfill":
+            answer = loop_wiring.backfill_transcripts(child, dry_run=False)
+        else:
+            answer = loop_wiring.reship_transcript(child, "chk_backfill")
 
     assert isinstance(answer, dict)
     assert hub.chunk_statuses_calls == [["chk_backfill"]]
@@ -688,8 +668,8 @@ def test_hosted_graph_shares_process_scoped_dependencies_with_loop_and_recovery(
     (graph,) = opened.runners
     hosted = build_hosted_app(config, opened)
     try:
-        ctx = LoopWiring(config, "", graph.host.events).context(FakeHub(), graph)
-        assert hosted.app.state.workspace_registry is ctx.workspaces is graph.workspaces
+        ctx = loop_context_of(graph, config, FakeHub())
+        assert hosted.app.state.workspace_registry is ctx.workspaces is workspaces_of(graph)
         assert runner_seams(hosted.app).harnesses is ctx.harnesses is graph.harnesses
         assert ctx.harness_health is graph.health is hosted.harness_health
         assert hosted.app.state.event_broker is graph.host.events
@@ -1231,7 +1211,7 @@ def test_create_app_for_export_stays_broker_less(tmp_path: Path) -> None:
     assert app.state.event_broker is None
 
 
-def test_periodic_driver_resolves_prompts_eagerly_at_construction(tmp_path: Path) -> None:
+def test_the_stepper_resolves_the_start_prompt_eagerly_at_construction(tmp_path: Path) -> None:
     """A configured-but-missing ``runner_prompt_file`` raises ``ConfigError`` from the
     constructor."""
     config = RunnerConfig(
@@ -1243,7 +1223,7 @@ def test_periodic_driver_resolves_prompts_eagerly_at_construction(tmp_path: Path
     )
 
     with loop_graph(config) as graph, pytest.raises(ConfigError):
-        PeriodicDriver(config, interval=lambda: 30.0, process_graph=graph, clock=SystemMonotonicClock())
+        stepper_of(graph, config)
 
 
 def test_resume_marking_on_shutdown_marks_via_its_injected_clock(tmp_path: Path) -> None:
@@ -1411,7 +1391,8 @@ def test_loop_wiring_of_delivers_its_bundle_to_the_graph_it_builds(tmp_path: Pat
         assert isinstance(adapter, ClaudeCodeAdapter)
         return adapter.settings_args()
 
-    argv = LoopWiring.of(config, bundle=snapshot).with_context(settings_argv, standalone_of(config))
+    with standalone_child(config, bundle=snapshot) as child:
+        argv = loop_wiring.with_loop_context(child, settings_argv)
 
     settings = snapshot.path.resolve() / "claude-code" / "settings.json"
     assert argv[:2] == ["--settings", str(settings)]
@@ -1632,7 +1613,7 @@ def test_stepper_reuses_timeout_and_defers_retirement_until_both_passes_idle(tmp
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     timeout = [30.0]
     with loop_graph(config) as graph:
-        stepper = loop_wiring.RunnerStepper(config, process_graph=graph, timeout=lambda: timeout[0])
+        stepper = stepper_of(graph, config, timeout=lambda: timeout[0])
         with stepper._trace_lock.hold():  # pyright: ignore[reportPrivateUsage]
             original = stepper._context()  # pyright: ignore[reportPrivateUsage]
             client = stepper._client  # pyright: ignore[reportPrivateUsage]
@@ -1658,7 +1639,7 @@ def test_stepper_failed_rebuild_closes_candidate_and_preserves_current(
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     timeout = [30.0]
     with loop_graph(config) as graph:
-        stepper = loop_wiring.RunnerStepper(config, process_graph=graph, timeout=lambda: timeout[0])
+        stepper = stepper_of(graph, config, timeout=lambda: timeout[0])
         original = stepper._context()  # pyright: ignore[reportPrivateUsage]
         client = stepper._client  # pyright: ignore[reportPrivateUsage]
         candidates: list[httpx2.Client] = []
@@ -1667,7 +1648,7 @@ def test_stepper_failed_rebuild_closes_candidate_and_preserves_current(
             candidates.append(candidate)
             raise RuntimeError("instrumentation failed")
 
-        monkeypatch.setattr(graph.platform_tracing, "instrument_client", fail_instrument)
+        monkeypatch.setattr(graph.host.platform_tracing, "instrument_client", fail_instrument)
         timeout[0] = 10.0
         with pytest.raises(RuntimeError, match="instrumentation failed"):
             stepper._context()  # pyright: ignore[reportPrivateUsage]
@@ -1685,7 +1666,7 @@ def test_stepper_retirement_waits_for_concurrent_trace_borrower(
     timeout = [30.0]
     entered, release = threading.Event(), threading.Event()
     with loop_graph(config) as graph:
-        stepper = loop_wiring.RunnerStepper(config, process_graph=graph, timeout=lambda: timeout[0])
+        stepper = stepper_of(graph, config, timeout=lambda: timeout[0])
         stepper._context()  # pyright: ignore[reportPrivateUsage]
         original = stepper._client  # pyright: ignore[reportPrivateUsage]
         assert original is not None
@@ -1722,7 +1703,7 @@ def test_stepper_close_waits_for_tick_and_refuses_subsequent_admission(
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     entered, release, closing, closed = (threading.Event() for _ in range(4))
     with loop_graph(config) as graph:
-        stepper = loop_wiring.RunnerStepper(config, process_graph=graph)
+        stepper = stepper_of(graph, config)
 
         def tick_held(_ctx: LoopContext) -> None:
             entered.set()
@@ -1758,12 +1739,12 @@ def test_stepper_failed_context_wiring_closes_candidate_and_can_retry(
 ) -> None:
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     with loop_graph(config) as graph:
-        stepper = loop_wiring.RunnerStepper(config, process_graph=graph)
+        stepper = stepper_of(graph, config)
         clients: list[httpx2.Client | httpx2.AsyncClient] = []
-        monkeypatch.setattr(graph.platform_tracing, "instrument_client", clients.append)
-        real_context = LoopWiring.context
+        monkeypatch.setattr(graph.host.platform_tracing, "instrument_client", clients.append)
+        real_build = LoopContextFactory.build
         with monkeypatch.context() as patch:
-            patch.setattr(LoopWiring, "context", _failing(real_context, "wiring failed"))
+            patch.setattr(LoopContextFactory, "build", _failing(real_build, "wiring failed"))
             with pytest.raises(RuntimeError, match="wiring failed"):
                 stepper._context()  # pyright: ignore[reportPrivateUsage]
         assert len(clients) == 1 and clients[0].is_closed

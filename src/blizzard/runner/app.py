@@ -715,8 +715,9 @@ class _WiredRunner:
         self.stepper.quiesce()
 
     def close(self) -> None:
+        """Quiesce this wiring's use of the stepper, which the runner's child closes, and close its clients."""
         with contextlib.ExitStack() as closing:
-            closing.callback(self.stepper.close)
+            closing.callback(self.stepper.quiesce)
             for client in self.clients:
                 closing.callback(client.close)
 
@@ -804,14 +805,14 @@ class AppRunnerStart:
     config: RunnerConfig
     host: HostProcess
     registry: HostRunnerRegistry
-    drivers: Callable[[RunnerProcess, RunnerStepper], IRunnerDrivers] = lambda _runner, _stepper: NoDrivers()
+    drivers: Callable[[RunnerStepper], IRunnerDrivers] = lambda _stepper: NoDrivers()
     scratch: Callable[[RunnerProcess], None] = lambda _runner: None
     said: Callable[[StartupNote], None] = _log_startup_note
 
     def serving(
         self,
         *,
-        drivers: Callable[[RunnerProcess, RunnerStepper], IRunnerDrivers],
+        drivers: Callable[[RunnerStepper], IRunnerDrivers],
         scratch: Callable[[RunnerProcess], None],
         said: Callable[[StartupNote], None],
     ) -> None:
@@ -835,8 +836,10 @@ class AppRunnerStart:
     def announce(self, note: StartupNote) -> None:
         self.said(note)
 
-    def wire(self, runner: RunnerProcess) -> _WiredRunner:
-        return _wire_runner(runner.config, self.host, runner)
+    def wire(self, runner: RunnerProcess, child: OwnedChild | None) -> _WiredRunner:
+        if child is None:
+            raise RuntimeError(f"runner {runner.runner_id}: wiring needs the runner's child")
+        return _wire_runner(runner.config, self.host, runner, child)
 
     def serve(self, runner: RunnerProcess, wired: _WiredRunner) -> None:
         self.registry.serve(wired.served)
@@ -848,7 +851,7 @@ class AppRunnerStart:
         self.registry.halt(runner)
 
     def drive(self, runner: RunnerProcess, wired: _WiredRunner) -> IRunnerDrivers:
-        drivers = self.drivers(runner, wired.stepper)
+        drivers = self.drivers(wired.stepper)
         drivers.start()
         return drivers
 
@@ -1020,7 +1023,7 @@ def _serve_at_boot(
         runners.reserve_graph(graph, child)
         wired = None
         try:
-            wired = start.wire(graph)
+            wired = start.wire(graph, child)
             runners.place(LiveRunner(graph, start.resume(graph), wired=wired, child=child))
         except BaseException as failure:
             close_after(functools.partial(runners.close_graph, graph, child), failure)
@@ -1053,16 +1056,20 @@ class _CurrentHarnessHealth:
         return self._graph.health.admitted_range(harness_id)
 
 
-def _wire_runner(config: RunnerConfig, host: HostProcess, graph: RunnerProcess) -> _WiredRunner:
+def _wire_runner(config: RunnerConfig, host: HostProcess, graph: RunnerProcess, child: OwnedChild) -> _WiredRunner:
     """``graph``'s seams, served under its id, with its own authenticated hub clients, which it closes."""
     with contextlib.ExitStack() as startup:
-        wired = _wire_runner_clients(config, host, graph, startup)
+        wired = _wire_runner_clients(config, host, graph, child, startup)
         startup.pop_all()
         return wired
 
 
 def _wire_runner_clients(
-    config: RunnerConfig, host: HostProcess, graph: RunnerProcess, startup: contextlib.ExitStack
+    config: RunnerConfig,
+    host: HostProcess,
+    graph: RunnerProcess,
+    child: OwnedChild,
+    startup: contextlib.ExitStack,
 ) -> _WiredRunner:
     """:func:`_wire_runner`, its hub clients entered on ``startup`` until it returns."""
     config = replace(config, runner_id=graph.runner_id)
@@ -1127,7 +1134,7 @@ def _wire_runner_clients(
         workspaces=workspaces,
     )
 
-    stepper = RunnerStepper(graph.config, process_graph=graph)
+    stepper = child.resolver.get(RunnerStepper)
     subscriptions = config.resolved_subscriptions()
     initial_gate_config = GateReadConfig(
         subscription=subscriptions[0].slug if subscriptions else None,

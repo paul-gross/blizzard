@@ -1,16 +1,16 @@
 """Reconciliation-loop wiring (``bzh:dependency-injection``).
 
-Every context is built over a :class:`~blizzard.runner.composition.RunnerProcess`: the
-hosted driver receives the shared graph, and each standalone command builds one and
-closes it after its one pass."""
+Each runner child registers its :class:`LoopContextFactory` and :class:`RunnerStepper` at runner lifetime: the
+hosted drivers and the app borrow the stepper, and a standalone command runs over a child it opened itself."""
 
 from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Callable, Hashable
+from collections.abc import Callable, Hashable, Iterator
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
+from datetime import tzinfo
 from functools import partial
 from typing import Protocol, TypeVar, cast
 
@@ -18,14 +18,16 @@ import httpx2
 
 from blizzard.foundation.clock import IClock, IMonotonicClock
 from blizzard.foundation.logging import get_logger
+from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.foundation.platform_tracing.tracer import IPlatformTracer, NoopPlatformTracer
-from blizzard.foundation.roles import collaborator, domain_model
-from blizzard.runner.composition import RunnerProcess
+from blizzard.foundation.registry.scopes import OwnedChild
+from blizzard.foundation.trace_export.settings import TracingSettings
+from blizzard.runner.composition import HostProcess, RunnerChildStores, RunnerHarnessKey
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.environments.internal.git import SubprocessEnvGit
 from blizzard.runner.environments.internal.subprocess_worktree_git import WORKTREE_GIT_TIMEOUT, SubprocessWorktreeGit
-from blizzard.runner.events.broker import EventBroker
-from blizzard.runner.harness.bundle import BundleSnapshot
+from blizzard.runner.environments.workspaces import HostWorkspaces
+from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness.capability_snapshot import default_harness_id
 from blizzard.runner.harness.harness_set import (
     HarnessAssemblyInputs,
@@ -35,24 +37,31 @@ from blizzard.runner.harness.harness_set import (
     WorkerInvocation,
 )
 from blizzard.runner.harness.registry import IHarnessRegistry
-from blizzard.runner.host_config import BuiltRunner, HostConfig
+from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_layout import (
     ELICITATION_OUTPUT_DIRNAME,
     LEGACY_WORKER_SCRATCH_DIRNAME,
     WORKER_SCRATCH_DIRNAME,
     WORKER_STDOUT_DIRNAME,
 )
-from blizzard.runner.host_root import build_runner_process
 from blizzard.runner.hub.chunk_status_cache import ReadThroughChunkViews
 from blizzard.runner.hub.client import BindingDeclaration, IHubClient, ITokenIdentityReader
+from blizzard.runner.hub.flags import FlagsHolder
+from blizzard.runner.hub.held_token import HubTokenHolder
+from blizzard.runner.hub.host_registration import HostRegistrationHolder
+from blizzard.runner.hub.hub_version import HubVersionHolder
+from blizzard.runner.hub.identity import ICurrentRunnerIdentity, IdentityVerdictHolder, RunnerIdentityHolder
 from blizzard.runner.hub.internal.http_hub import HeldTokenAuth, HttpHubClient
 from blizzard.runner.hub.verified import VerifiedHubClient
 from blizzard.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
+from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository
+from blizzard.runner.leases.record import IReadLeaseRecordRepository
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.lifecycle.identity_check import IdentityCheck
 from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
 from blizzard.runner.lifecycle.judgement.internal.subprocess_check_runner import SubprocessCheckRunner
 from blizzard.runner.lifecycle.orphan import orphan_session
+from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.lifecycle.resume_intents import ResumeIntents
 from blizzard.runner.lifecycle.session import HarnessSelector, SessionResolver
 from blizzard.runner.lifecycle.session_reconcile import SessionReconcile
@@ -63,10 +72,14 @@ from blizzard.runner.loop.retention_floor import RetentionPasses
 from blizzard.runner.loop.step_passes import PassResult, StepLock, TickInProgress, ended
 from blizzard.runner.loop.tick import tick
 from blizzard.runner.loop.wake import IntervalWait, Wait, WakeSignal
+from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from blizzard.runner.process.probe import IProcessProbe
+from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.stores import HostStores, RunnerStores
 from blizzard.runner.throttle.gate import GateReadConfig
+from blizzard.runner.tracing.platform import identity_stamp
+from blizzard.runner.tracing.sweep import LeaseTraceSweep
 from blizzard.runner.transcripts.transcript_backfill import (
     TranscriptBackfill,
     TranscriptBackfillReport,
@@ -82,53 +95,65 @@ _HTTP_TIMEOUT = 30.0
 _T = TypeVar("_T")
 
 
-@domain_model
-@dataclass(frozen=True)
-class Standalone:
-    """A host file and one of its runners, which a standalone verb opens its own graph over."""
+class ILoopContextFactory(Protocol):
+    """Builds one pass's :class:`LoopContext` from that pass's own values."""
 
-    host_config: HostConfig
-    built: BuiltRunner
-
-
-@collaborator
-@dataclass(frozen=True)
-class LoopWiring:
-    """Constructs the loop's collaborators from resolved config.
-
-    The runner prompt is an **already-resolved** value: resolving it on the caller's own thread
-    turns a missing prompt file into a startup error (``tests/unit/runner/test_pin_loop.py``); each
-    workspace's prompt is resolved where the host builds its workspaces."""
-
-    config: RunnerConfig
-    runner_prompt: str
-    #: The SSE broker a standalone verb hands to the graph it builds; absent when none is served.
-    events: EventBroker | None = None
-    #: The harness-config snapshot this process published, delivered to the graph it builds.
-    bundle: BundleSnapshot | None = None
-
-    @classmethod
-    def of(
-        cls, config: RunnerConfig, *, broker: EventBroker | None = None, bundle: BundleSnapshot | None = None
-    ) -> LoopWiring:
-        """Read the runner prompt file now, on the calling thread."""
-        return cls(config, config.resolved_runner_prompt(), broker, bundle)
-
-    def context(
+    def build(
         self,
+        config: RunnerConfig,
         hub: IVerifiableHubClient,
-        graph: RunnerProcess,
         *,
+        harness_set: HarnessSet,
         tracer: IPlatformTracer | None = None,
-        harness_set: HarnessSet | None = None,
-    ) -> LoopContext:
-        """Wire a :class:`LoopContext` over ``graph``, the process's one composition-root graph;
-        the caller owns the ``httpx2.Client`` behind ``hub``.
+        runner_prompt: str | None = None,
+    ) -> LoopContext: ...
 
-        ``tracer`` is the tick's span seam, absent by default."""
-        config = self.config
-        selected = harness_set or graph.harness_sets.current
-        stores, workspaces, harnesses, clock = graph.stores, graph.workspaces, selected.registry, graph.clock
+
+@dataclass(frozen=True)
+class LoopContextFactory:
+    """A runner's loop collaborators over its runner-lifetime capabilities.
+
+    What a build is handed — config, hub client, tracer, harness set — and what derives from it is held only by the
+    context it returns, never by the factory."""
+
+    stores: RunnerStores
+    host_stores: HostStores
+    #: The hub id the runner's stores are bound to.
+    runner_id: str
+    workspaces: HostWorkspaces
+    clock: IClock
+    process: IProcessProbe
+    children: IChildProcesses
+    identity: RunnerIdentityHolder
+    identity_verdict: IdentityVerdictHolder
+    hub_token: HubTokenHolder
+    flags: FlagsHolder
+    hub_version: HubVersionHolder
+    settings_seed: ISeedRunnerSettings | None
+    harness_sets: HarnessSets
+    events: IRunnerEventPublisher | None
+    trace_settings: TracingSettings
+    platform_tracing: IPlatformTracing
+    host_zone: tzinfo
+    host_registration: HostRegistrationHolder
+    env_release: EnvironmentRelease
+
+    def build(
+        self,
+        config: RunnerConfig,
+        hub: IVerifiableHubClient,
+        *,
+        harness_set: HarnessSet,
+        tracer: IPlatformTracer | None = None,
+        runner_prompt: str | None = None,
+    ) -> LoopContext:
+        """Wire a :class:`LoopContext` over ``config`` and ``harness_set``; the caller owns the ``httpx2.Client``
+        behind ``hub``.
+
+        ``tracer`` is the tick's span seam, absent by default. ``runner_prompt`` is ``config``'s prompt already
+        resolved by the caller, else it is read now."""
+        runner_prompt = config.resolved_runner_prompt() if runner_prompt is None else runner_prompt
+        stores, workspaces, harnesses, clock = self.stores, self.workspaces, harness_set.registry, self.clock
         # A startup guard: this composition's transcripts lane requires the default
         # harness's own binding to resolve one, not merely to be registered at all.
         default_id = default_harness_id(harnesses)
@@ -156,18 +181,18 @@ class LoopWiring:
         worker_scratch_root = config.worker_scratch_root or config.root / WORKER_SCRATCH_DIRNAME
         _worker_scratch = WorkerScratchDirs(
             str(worker_scratch_root),
-            runner_id=graph.runner_id,
+            runner_id=self.runner_id,
             legacy_root=str(config.root / LEGACY_WORKER_SCRATCH_DIRNAME),
             legacy_owned=lambda lease_id: stores.lease_record.lease(lease_id) is not None,
         )
         # The tool profile the runner's own `git` and check commands launch under: no lease identity.
-        tool_env = config.tool_env(graph.trace_settings)
+        tool_env = config.tool_env(self.trace_settings)
         loop_config = LoopConfig(
             runner_name=config.name,
-            runner_id=graph.runner_id,
+            runner_id=self.runner_id,
             public_url=config.public_url,  # this runner's own federation identity
             redirect_uris=config.redirect_uris,
-            local_api_url=replace(config, runner_id=graph.runner_id).local_api_url,
+            local_api_url=replace(config, runner_id=self.runner_id).local_api_url,
             gates=config.gates,
             projects=config.projects,
             bindings=(
@@ -177,10 +202,10 @@ class LoopWiring:
             ),
             agents=config.agents,
             subscription=resolved_subscriptions[0].slug if resolved_subscriptions else None,
-            declares_subscriptions=not graph.host.registered(),
+            declares_subscriptions=not self.host_registration.current().registered(),
             throttle=config.throttle,
-            host_zone=graph.host.zone,
-            runner_prompt=self.runner_prompt,
+            host_zone=self.host_zone,
+            runner_prompt=runner_prompt,
             worker_stdout_dir=str(worker_stdout_dir),
             worker_stdout_retention_days=config.worker_stdout_retention_days,
             elicitation_output_dir=str(elicitation_output_dir),
@@ -194,35 +219,35 @@ class LoopWiring:
             transcript_record_max_bytes=config.transcript_record_max_bytes,
             transcript_chunk_max_bytes=config.transcript_chunk_max_bytes,
             queue_strict=config.queue_strict,
-            platform_tracing=graph.platform_tracing.enabled,
-            worker_program_tracing=graph.platform_tracing.enabled and config.tracing.worker_programs,
+            platform_tracing=self.platform_tracing.enabled,
+            worker_program_tracing=self.platform_tracing.enabled and config.tracing.worker_programs,
         )
         _worker_files = WorkerStdoutFiles(str(worker_stdout_dir), stores.liveness)
         _elicitation_files = ElicitationFiles(str(elicitation_output_dir))
         # Every hub call but the identity read waits on the process's verdict.
-        verified = VerifiedHubClient(hub, graph.identity_verdict)
+        verified = VerifiedHubClient(hub, self.identity_verdict)
         return LoopContext(
             stores=stores,
-            host_stores=graph.host.host_stores,
+            host_stores=self.host_stores,
             clock=clock,
             hub=verified,
-            identity=graph.identity,
-            settings_seed=graph.settings_seed,
+            identity=self.identity,
+            settings_seed=self.settings_seed,
             token_identity=hub,
-            identity_verdict=graph.identity_verdict,
-            hub_token=graph.hub_token,
-            flags=graph.flags,
-            hub_version=graph.hub_version,
+            identity_verdict=self.identity_verdict,
+            hub_token=self.hub_token,
+            flags=self.flags,
+            hub_version=self.hub_version,
             # The non-memoizing default — only `tick()` itself upgrades this per call.
             chunk_views=ReadThroughChunkViews(verified),
             workspaces=workspaces,
             subscriptions=resolved_subscriptions,
-            process=graph.process,
+            process=self.process,
             worktree_git=SubprocessWorktreeGit(
-                SubprocessEnvGit(children=graph.children, env=tool_env, timeout=WORKTREE_GIT_TIMEOUT)
+                SubprocessEnvGit(children=self.children, env=tool_env, timeout=WORKTREE_GIT_TIMEOUT)
             ),
             # The check-runner seam — see `src/blizzard/runner/lifecycle/judgement/check_runner.py`.
-            check_runner=SubprocessCheckRunner(children=graph.children, env=tool_env),
+            check_runner=SubprocessCheckRunner(children=self.children, env=tool_env),
             config=loop_config,
             worker_files=_worker_files,
             elicitation_files=_elicitation_files,
@@ -235,89 +260,151 @@ class LoopWiring:
                 workspaces=workspaces,
                 harnesses=harnesses,
                 invocation_boundaries=stores.invocation_boundaries,
-                invocation_registry=UsageRegistryLookup(graph.harness_sets, harnesses),
+                invocation_registry=UsageRegistryLookup(self.harness_sets, harnesses),
                 transcripts_wired=True,
-                events=graph.events,
+                events=self.events,
             ),
             sessions=SessionResolver(
                 leases=stores.session,
                 harnesses=harnesses,
                 transcripts_wired=True,
-                transcript_for_lease=partial(lease_transcript_source, graph.harness_sets, stores.liveness),
+                transcript_for_lease=partial(lease_transcript_source, self.harness_sets, stores.liveness),
             ),
-            harness_selector=HarnessSelector(harnesses=harnesses, health=selected.health),
-            env_release=EnvironmentRelease(
-                environments=stores.environments,
-                clock=clock,
-                workspaces=workspaces,
-                events=graph.events,
-            ),
+            harness_selector=HarnessSelector(harnesses=harnesses, health=harness_set.health),
+            env_release=self.env_release,
             # The startup guard above already resolved the default harness's transcript
             # source (or raised) — this composition's transcripts lane is always wired.
             transcripts_wired=True,
-            events=graph.events,
+            events=self.events,
             harnesses=harnesses,
-            harness_sets=graph.harness_sets,
+            harness_sets=self.harness_sets,
             # The selected set owns these caches across ticks.
-            harness_versions=selected.versions,
-            harness_health=selected.health,
-            # Built once here, long-lived across every tick on this context.
+            harness_versions=harness_set.versions,
+            harness_health=harness_set.health,
+            # Built once per context; the stepper carries it across its rebuilds.
             retention_passes=RetentionPasses(),
             tracer=tracer or NoopPlatformTracer(),
         )
 
-    def with_context(self, use: Callable[[LoopContext], _T], over: RunnerProcess | Standalone) -> _T:
-        """Run ``use`` on one context over ``over``'s graph and a hub client — the standalone verbs' one shared
-        lifecycle. A caller's process graph, its platform tracing on the client, is left open for the caller; a
-        standalone opens its own graph, closed with the client."""
-        graph = self._graph(over)
-        try:
-            with httpx2.Client(
-                base_url=self.config.hub_url, timeout=_HTTP_TIMEOUT, auth=HeldTokenAuth(graph.hub_token)
-            ) as client:
-                graph.platform_tracing.instrument_client(client)
-                ctx = self.context(HttpHubClient(client), graph, tracer=graph.tracer)
-                return use(ctx)
-        finally:
-            if graph is not over:
-                graph.close()
 
-    def tick_once(self, over: RunnerProcess | Standalone) -> None:
-        """Run one synchronous reconciliation tick over ``over``'s graph: a caller's process graph, which this call
-        neither builds nor closes, or a standalone host file and runner, whose graph the tick opens and closes."""
-        graph = self._graph(over)
-        stepper = RunnerStepper(self.config, process_graph=graph)
-        try:
-            stepper.tick_once()
-        finally:
-            stepper.close()
-            if graph is not over:
-                graph.close()
+def loop_context_factory(
+    host: HostProcess,
+    child: RunnerChildStores,
+    workspaces: HostWorkspaces,
+    identity: RunnerIdentityHolder,
+    identity_verdict: IdentityVerdictHolder,
+    hub_token: HubTokenHolder,
+    flags: FlagsHolder,
+    hub_version: HubVersionHolder,
+    settings_seed: ISeedRunnerSettings | None,
+    harness_sets: HarnessSets,
+    events: IRunnerEventPublisher | None,
+    trace_settings: TracingSettings,
+    env_release: EnvironmentRelease,
+) -> LoopContextFactory:
+    """A runner child's loop-context factory over what its host and its own registrations hold."""
+    return LoopContextFactory(
+        stores=child.stores,
+        host_stores=host.host_stores,
+        runner_id=child.connections.bound_runner_id(),
+        workspaces=workspaces,
+        clock=host.clock,
+        process=host.process,
+        children=host.children,
+        identity=identity,
+        identity_verdict=identity_verdict,
+        hub_token=hub_token,
+        flags=flags,
+        hub_version=hub_version,
+        settings_seed=settings_seed,
+        harness_sets=harness_sets,
+        events=events,
+        trace_settings=trace_settings,
+        platform_tracing=host.platform_tracing,
+        host_zone=host.zone,
+        host_registration=host.host_registration,
+        env_release=env_release,
+    )
 
-    def _graph(self, over: RunnerProcess | Standalone) -> RunnerProcess:
-        """``over`` itself, or the standalone runner it names opened under this wiring's broker and bundle."""
-        if isinstance(over, RunnerProcess):
-            return over
-        return build_runner_process(over.host_config, over.built, events=self.events, bundle=self.bundle)
 
-    def backfill_transcripts(
-        self, over: Standalone, *, dry_run: bool, limit: int | None = None
-    ) -> TranscriptBackfillReport:
-        """Run one transcript-backfill pass — the operator verb's own entry,
-        wired here rather than at the CLI so the composition root stays the one place a
-        context is built."""
-        return self.with_context(
-            lambda ctx: TranscriptBackfill(_identity_checked(ctx), TranscriptPump(ctx)).run(
-                dry_run=dry_run, limit=limit
-            ),
-            over,
+def open_runner_stepper(
+    built: BuiltRunner,
+    host: HostProcess,
+    child: RunnerChildStores,
+    settings_reader: RunnerSettingsReader | None,
+    harness_key: RunnerHarnessKey,
+    harness_sets: HarnessSets,
+    hub_token: HubTokenHolder,
+    identity: RunnerIdentityHolder,
+    trace_sweep: LeaseTraceSweep | None,
+    contexts: LoopContextFactory,
+) -> Iterator[RunnerStepper]:
+    """The runner's stepper, closed with its child."""
+    stepper = RunnerStepper(
+        built.config,
+        settings_reader=settings_reader,
+        harness_key=harness_key,
+        harness_sets=harness_sets,
+        lease_records=child.stores.lease_record,
+        liveness=child.stores.liveness,
+        hub_token=hub_token,
+        platform_tracing=host.platform_tracing,
+        tracer=_runner_tracer(host.platform_tracing, identity),
+        trace_sweep=trace_sweep,
+        clock=host.clock,
+        monotonic_clock=host.monotonic_clock,
+        contexts=contexts,
+    )
+    try:
+        yield stepper
+    finally:
+        stepper.close()
+
+
+def _runner_tracer(platform_tracing: IPlatformTracing, identity: ICurrentRunnerIdentity) -> IPlatformTracer:
+    """The host's platform tracer, each span it opens stamped as this runner."""
+    return platform_tracing.stamped(identity_stamp(identity))
+
+
+def tick_once(runner: OwnedChild) -> None:
+    """Run one synchronous tick through the borrowed runner child's stepper, which the child still owns."""
+    runner.resolver.get(RunnerStepper).tick_once()
+
+
+def with_loop_context[T](runner: OwnedChild, use: Callable[[LoopContext], T]) -> T:
+    """Run ``use`` on one context over the borrowed runner child, left open, and a hub client of this thread's own,
+    closed after — the standalone verbs' one shared lifecycle."""
+    resolver = runner.resolver
+    config = resolver.get(BuiltRunner).config
+    contexts = resolver.get(LoopContextFactory)
+    platform_tracing = resolver.get(IPlatformTracing)
+    with httpx2.Client(
+        base_url=config.hub_url, timeout=_HTTP_TIMEOUT, auth=HeldTokenAuth(resolver.get(HubTokenHolder))
+    ) as client:
+        platform_tracing.instrument_client(client)
+        ctx = contexts.build(
+            config,
+            HttpHubClient(client),
+            harness_set=resolver.get(HarnessSets).current,
+            tracer=_runner_tracer(platform_tracing, resolver.get(RunnerIdentityHolder)),
         )
+        return use(ctx)
 
-    def reship_transcript(self, over: Standalone, segment_id: str) -> TranscriptReshipReport:
-        """Re-ship one already-imported segment — wired here for the reason above."""
-        return self.with_context(
-            lambda ctx: TranscriptBackfill(_identity_checked(ctx), TranscriptPump(ctx)).reship(segment_id), over
-        )
+
+def backfill_transcripts(runner: OwnedChild, *, dry_run: bool, limit: int | None = None) -> TranscriptBackfillReport:
+    """Run one transcript-backfill pass — the operator verb's own entry, wired here rather than at the CLI so the
+    composition root stays the one place a context is built."""
+    return with_loop_context(
+        runner,
+        lambda ctx: TranscriptBackfill(_identity_checked(ctx), TranscriptPump(ctx)).run(dry_run=dry_run, limit=limit),
+    )
+
+
+def reship_transcript(runner: OwnedChild, segment_id: str) -> TranscriptReshipReport:
+    """Re-ship one already-imported segment — wired here for the reason above."""
+    return with_loop_context(
+        runner, lambda ctx: TranscriptBackfill(_identity_checked(ctx), TranscriptPump(ctx)).reship(segment_id)
+    )
 
 
 def _identity_checked(ctx: LoopContext) -> LoopContext:
@@ -433,11 +520,37 @@ class RunnerStepper:
         self,
         config: RunnerConfig,
         *,
-        process_graph: RunnerProcess,
+        settings_reader: RunnerSettingsReader | None,
+        harness_key: Callable[[RunnerConfig], HarnessAssemblyKey] | None,
+        harness_sets: HarnessSets,
+        lease_records: IReadLeaseRecordRepository,
+        liveness: IReadLeaseLivenessRepository,
+        hub_token: HubTokenHolder,
+        platform_tracing: IPlatformTracing,
+        tracer: IPlatformTracer,
+        trace_sweep: LeaseTraceSweep | None,
+        clock: IClock,
+        monotonic_clock: IMonotonicClock,
+        contexts: ILoopContextFactory,
         timeout: Callable[[], float] = lambda: _HTTP_TIMEOUT,
     ) -> None:
-        self._wiring = LoopWiring.of(config, broker=process_graph.host.events)
-        self._graph = process_graph
+        # Read now, on the constructing thread, so a missing prompt file fails startup, not a pass.
+        config.resolved_runner_prompt()
+        #: The config of the last context built — the start config until then.
+        self._config = config
+        self._start_config = config
+        self._reader = settings_reader
+        self._harness_key = harness_key
+        self._harness_sets = harness_sets
+        self._lease_records = lease_records
+        self._liveness = liveness
+        self._hub_token = hub_token
+        self._platform_tracing = platform_tracing
+        self._tracer = tracer
+        self._trace_sweep = trace_sweep
+        self._clock = clock
+        self._monotonic_clock = monotonic_clock
+        self._contexts = contexts
         self._tick_lock = StepLock()
         self._trace_lock = StepLock()
         self._build = threading.Lock()
@@ -461,11 +574,11 @@ class RunnerStepper:
         self._next_recovery_retry = 0.0
 
     @property
-    def wiring(self) -> LoopWiring:
-        return self._wiring
+    def runner_name(self) -> str:
+        return self._config.name
 
     def traces(self) -> bool:
-        return self._graph.trace_sweep is not None
+        return self._trace_sweep is not None
 
     def tick_once(self) -> None:
         """Run a synchronous tick without a trace sweep, propagating failures."""
@@ -485,7 +598,7 @@ class RunnerStepper:
             if self.traces():
                 held.enter_context(self._trace_lock.hold())
             self._ensure_open()
-            clock = self._graph.clock
+            clock = self._clock
             started_at = clock.now()
             faults: list[Exception] = []
             for run in (self._tick, self._sweep_traces):
@@ -503,7 +616,7 @@ class RunnerStepper:
                 self._ensure_open()
                 self._tick()
         except TickInProgress:
-            _log.info("tick skipped; another pass is in progress", runner_name=self._wiring.config.name)
+            _log.info("tick skipped; another pass is in progress", runner_name=self.runner_name)
         except Exception as exc:  # a bad tick must not kill the daemon
             _log.error("tick failed", detail=str(exc))
         finally:
@@ -557,13 +670,13 @@ class RunnerStepper:
         tick(self._context())
 
     def _sweep_traces(self) -> None:
-        sweep = self._graph.trace_sweep
+        sweep = self._trace_sweep
         if sweep is None:
             return
-        reader = self._graph.settings_reader
+        reader = self._reader
         config = self._trace_config
         if reader is None:
-            config = self._graph.config.tracing
+            config = self._start_config.tracing
         else:
             revision = None
             try:
@@ -606,7 +719,7 @@ class RunnerStepper:
             if self._closed:
                 raise RuntimeError("runner stepper is closed")
             timeout = self._timeout()
-            reader = self._graph.settings_reader
+            reader = self._reader
             revision = None
             host_revision: int | None = None
             host_version: Hashable = None
@@ -621,13 +734,10 @@ class RunnerStepper:
                     host_version = pair.host_version()
                     config = reader.resolve_pair(pair)
                 else:
-                    config = self._wiring.config
-                wiring = LoopWiring.of(config, broker=self._graph.host.events)
-                key = (
-                    self._graph.harness_key(config)
-                    if reader is not None and self._graph.harness_key is not None
-                    else None
-                )
+                    config = self._config
+                # Resolved before a harness set is selected, so a missing prompt file selects none.
+                runner_prompt = config.resolved_runner_prompt()
+                key = self._harness_key(config) if reader is not None and self._harness_key is not None else None
                 previous = self._ctx_harness_key
                 if (
                     key is not None
@@ -643,10 +753,8 @@ class RunnerStepper:
                         for harness_id, identity in cast(tuple[tuple[str, object], ...], key.binary_identities)
                     )
                     key = replace(key, binary_identities=identities, preserve_selection=True)
-                selected = (
-                    self._graph.harness_sets.prepare(key) if key is not None else self._graph.harness_sets.current
-                )
-                now = self._graph.host.monotonic_clock.monotonic()
+                selected = self._harness_sets.prepare(key) if key is not None else self._harness_sets.current
+                now = self._monotonic_clock.monotonic()
                 if (
                     key is not None
                     and selected is self._ctx_harness_set
@@ -656,11 +764,11 @@ class RunnerStepper:
                     self._next_recovery_retry = now + _RECOVERY_RETRY_SECONDS
                     active_ids = {
                         lease.harness_id
-                        for lease in self._graph.stores.lease_record.list_active_leases()
+                        for lease in self._lease_records.list_active_leases()
                         if lease.session_id is not None
                     }
                     if not selected.pending_recovery.isdisjoint(active_ids):
-                        selected = self._graph.harness_sets.retry_recovery(key)
+                        selected = self._harness_sets.retry_recovery(key)
                 if (
                     self._ctx is not None
                     and self._client_timeout == timeout
@@ -672,20 +780,24 @@ class RunnerStepper:
                     return self._ctx
                 leases = [
                     lease
-                    for lease in self._graph.stores.lease_record.list_active_leases()
+                    for lease in self._lease_records.list_active_leases()
                     if lease.session_id is not None and lease.harness_id is not None
                 ]
-                generations = self._graph.stores.liveness.lease_generations([lease.lease_id for lease in leases])
+                generations = self._liveness.lease_generations([lease.lease_id for lease in leases])
                 if self._client is not None and self._client_timeout == timeout:
                     client = self._client
                 else:
                     client = httpx2.Client(
-                        base_url=config.hub_url, timeout=timeout, auth=HeldTokenAuth(self._graph.hub_token)
+                        base_url=config.hub_url, timeout=timeout, auth=HeldTokenAuth(self._hub_token)
                     )
                     new_client = True
-                    self._graph.platform_tracing.instrument_client(client)
-                ctx = wiring.context(
-                    HttpHubClient(client), self._graph, tracer=self._graph.tracer, harness_set=selected
+                    self._platform_tracing.instrument_client(client)
+                ctx = self._contexts.build(
+                    config,
+                    HttpHubClient(client),
+                    harness_set=selected,
+                    tracer=self._tracer,
+                    runner_prompt=runner_prompt,
                 )
                 ctx = replace(
                     ctx,
@@ -700,7 +812,7 @@ class RunnerStepper:
                 if revision is not None and (self.settings_failure is None or self.settings_failure[0] != revision):
                     from blizzard.foundation.instants import iso_utc
 
-                    self.settings_failure = (revision, str(exc), iso_utc(self._graph.host.clock.now()))
+                    self.settings_failure = (revision, str(exc), iso_utc(self._clock.now()))
                 if self._ctx is None or reader is None:
                     raise
                 if self._logged_failure != revision:
@@ -708,10 +820,10 @@ class RunnerStepper:
                     self._logged_failure = revision
                 return self._ctx
             if key is not None:
-                self._graph.harness_sets.publish(key, selected)
+                self._harness_sets.publish(key, selected)
             for lease in leases:
                 assert lease.harness_id is not None
-                self._graph.harness_sets.recover(
+                self._harness_sets.recover(
                     WorkerInvocation(lease.lease_id, generations.get(lease.lease_id, 0)), lease.harness_id, selected
                 )
             if self._client is not None and self._client is not client:
@@ -722,13 +834,13 @@ class RunnerStepper:
             self._ctx_harness_set = selected
             self._ctx_harness_key = key
             self._next_recovery_retry = now + _RECOVERY_RETRY_SECONDS
-            self._wiring = wiring
+            self._config = config
             self._revision = (host_version, revision)
             if self.settings_in_force_revision != revision or self.settings_in_force_since is None:
                 from blizzard.foundation.instants import iso_utc
 
                 self.settings_in_force_revision = revision
-                self.settings_in_force_since = iso_utc(self._graph.host.clock.now())
+                self.settings_in_force_since = iso_utc(self._clock.now())
             self.settings_failure = None
             self.failed_revision = None
             self._logged_failure = None
@@ -742,29 +854,19 @@ class PeriodicDriver:
 
     def __init__(
         self,
-        config: RunnerConfig,
+        stepper: RunnerStepper,
         *,
         interval: Callable[[], float],
-        process_graph: RunnerProcess,
-        stepper: RunnerStepper | None = None,
         signal: WakeSignal | None = None,
         clock: IMonotonicClock,
         wait: Wait | None = None,
     ) -> None:
-        # Wired eagerly on the constructing (``host``) thread so a missing prompt file
-        # fails startup rather than the loop thread (`tests/unit/runner/test_loop_build.py`).
-        self._owned = stepper is None
-        self._stepper = stepper or RunnerStepper(config, process_graph=process_graph)
-        self._wiring = self._stepper.wiring
+        self._stepper = stepper
         self._clock = clock
         self._waits = IntervalWait(
             interval, signal=signal or WakeSignal(), clock=self._clock, log=_log, label="reconciliation loop", wait=wait
         )
         self._thread = threading.Thread(target=self._run, name="blizzard-runner-loop", daemon=True)
-
-    @property
-    def wiring(self) -> LoopWiring:
-        return self._wiring
 
     def start(self) -> None:
         self._thread.start()
@@ -783,11 +885,9 @@ class PeriodicDriver:
         id with nowhere durable to poll it from until that handshake completes."""
         self._waits.stop()
         self._thread.join()
-        if self._owned:
-            self._stepper.close()
 
     def _run(self) -> None:
-        name = self._wiring.config.name
+        name = self._stepper.runner_name
         _log.info("reconciliation loop started", runner_name=name, interval=self._waits.interval())
         while not self._waits.stopped:
             self._stepper.timed_tick()

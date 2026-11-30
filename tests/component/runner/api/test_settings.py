@@ -18,7 +18,6 @@ from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.harness.claude_code.section import ClaudeCodeSection
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
@@ -26,6 +25,7 @@ from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from tests.support.composed_host import build_host_process
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, UnresolvableSettings, write_minimal_host
+from tests.support.loop_roots import stepper_of
 from tests.support.runner_client import runner_client, runner_seams
 from tests.support.runner_fakes import make_store, make_stores
 from tests.support.runner_mint import new_mint
@@ -57,7 +57,7 @@ def test_first_registration_seeds_settings_for_http_without_another_tick(
     assert len(ready) == 2 and not halted
     graph = build_host_process(host, ready)
     runner = graph.runners[0]
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     app = create_runner_app(runner.config)
     seams = runner_seams(app)
     seams.settings_reader = runner.settings_reader
@@ -125,7 +125,7 @@ def test_reading_an_identified_unseeded_record_writes_nothing_and_an_edit_needs_
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
-    stepper = RunnerStepper(graph.runners[0].config, process_graph=graph.runners[0])
+    stepper = stepper_of(graph.runners[0])
     seams.stepper = stepper
     # Identified since the start, so the start seeded nothing and the record is unwritten.
     RunnerIdentityStore(base.connections).record_runner_identity(
@@ -182,7 +182,7 @@ def test_settings_writes_are_revision_conditioned_and_history_is_paged(
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
-    stepper = RunnerStepper(graph.runners[0].config, process_graph=graph.runners[0])
+    stepper = stepper_of(graph.runners[0])
     seams.stepper = stepper
 
     def no_tick(ctx: loop_wiring.LoopContext) -> None:
@@ -377,7 +377,7 @@ def test_settings_human_roles_and_worker_credential(
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
-    stepper = RunnerStepper(graph.runners[0].config, process_graph=graph.runners[0])
+    stepper = stepper_of(graph.runners[0])
     seams.stepper = stepper
     app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: gated)
     names = CookieNames(TEST_RUNNER_ID)
@@ -452,7 +452,7 @@ def test_legacy_entry_projects_provenance_and_can_be_unset(
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
-    stepper = RunnerStepper(graph.runners[0].config, process_graph=graph.runners[0])
+    stepper = stepper_of(graph.runners[0])
     runner_seams(app).settings_reader = reader
     runner_seams(app).settings_authoring = RunnerSettingsAuthoring(reader, store, HOST_REGISTRY)
     runner_seams(app).stepper = stepper

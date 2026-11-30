@@ -369,7 +369,7 @@ def mock_runner(
 def http_hub_client(hub_url: str, *, token: str | None = None, name: str = "runner-parity") -> Generator[HttpHubClient]:
     """A real :class:`HttpHubClient` pointed at a hub subprocess at ``hub_url``, driven
     directly rather than through the runner loop — for a wire-parity assertion that needs
-    a specific ``IHubClient`` method's response (see ``LoopWiring.tick_once`` for the
+    a specific ``IHubClient`` method's response (see ``loop_wiring.tick_once`` for the
     behavioral-outcome alternative). It presents ``token``, else one for a runner it adds
     under ``name``, since the hub answers every tokenless fleet call ``401``."""
     if token is None:

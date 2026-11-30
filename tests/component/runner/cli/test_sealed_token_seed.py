@@ -16,10 +16,10 @@ from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hub.sealed_tokens import StoredToken, StoredTokenState
 from blizzard.runner.lifecycle.identity_check import IdentityCheck, TickScope, tick_scope
-from blizzard.runner.loop_wiring import RunnerStepper
 from tests.support.composed_host import build_host_process
 from tests.support.config_inputs import load_host_config
 from tests.support.hub_tokens import host_hub_tokens
+from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import migrated_store_at
 
 _RUNNERS = {"rn_env": ("r-env", "tok-env"), "rn_dot": ("r-dot", "tok-dot"), "rn_file": ("r-file", "tok-file")}
@@ -128,7 +128,7 @@ def test_a_lost_key_leaves_each_runner_built_and_refusing_with_the_token_set_rem
     try:
         runner = graph.runners[0]
         assert runner.hub_token.auth_headers() == {}
-        stepper = RunnerStepper(runner.config, process_graph=runner)
+        stepper = stepper_of(runner)
         try:
             ctx = stepper._context()  # pyright: ignore[reportPrivateUsage]
             # The hub URL answers nothing: had the check asked it, the verdict would still be unchecked.

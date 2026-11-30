@@ -18,11 +18,11 @@ from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.loop.tick import tick
-from blizzard.runner.loop_wiring import LoopWiring
 from blizzard.runner.store import schema
 from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION, RunnerAlreadyBound, RunnerUnbound
 from tests.support.config_inputs import create_runner_app, init_host
 from tests.support.host_files import declare_test_workspace, load_runner_config, with_workspace
+from tests.support.loop_roots import loop_context_of
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import FakeHarness, FakeHub, SqlAlchemyRunnerStore, loop_graph, make_store
 
@@ -111,7 +111,7 @@ def test_a_runner_is_bound_from_configuration_before_its_hub_answers_and_registr
     hub.down = True
     with loop_graph(config, runner_id="rn_a") as graph:
         assert graph.connections.runner_id == "rn_a"  # bound by its configured id, with the hub down
-        ctx = LoopWiring(config, "", None).context(hub, graph)
+        ctx = loop_context_of(graph, config, hub)
         tick(ctx)
         assert "runner_identity" not in _owners(graph.engine)  # an unreachable hub records no identity
 

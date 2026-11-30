@@ -35,12 +35,12 @@ from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.routing import RoutingConflict
 from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.loop.steps import Fill
-from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from tests.support.composed_host import build_host_process
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -203,7 +203,7 @@ def test_live_capacity_reduction_keeps_existing_holds_and_resumes_claiming(
     assert not halted
     graph = build_host_process(host, ready)
     runner = graph.runners[0]
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     reader = runner.settings_reader
     assert reader is not None
     hub = _Hub(default_runner_id=TEST_RUNNER_ID)
@@ -256,7 +256,7 @@ def test_live_budget_edit_gates_claims_at_the_next_snapshot(tmp_path: Path, monk
     runner = graph.runners[0]
     reader = runner.settings_reader
     assert reader is not None
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     hub = _Hub(default_runner_id=TEST_RUNNER_ID)
     hub.queue = [_entry("ch_new", "pr_b")]
     record_usage(
@@ -363,7 +363,7 @@ def test_stepper_live_budget_and_queue_policy_survive_hub_outage(
             Fill(replace(fake, config=ctx.config)).run()
 
     monkeypatch.setattr(loop_wiring, "tick", fill)
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     try:
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
         initial_peeks = 2 if during_tick else 1

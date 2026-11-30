@@ -18,7 +18,6 @@ from blizzard.runner.cli import runner as runner_group
 from blizzard.runner.cli.runtime import seed_host, seed_runners
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
@@ -26,6 +25,7 @@ from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from tests.support.composed_host import build_host_process, open_host
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.loop_roots import stepper_of
 from tests.support.runner_client import runner_seams
 from tests.support.runner_fakes import make_store
 
@@ -52,7 +52,7 @@ def test_cli_and_real_settings_routes_round_trip(tmp_path: Path, monkeypatch: py
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
-    stepper = RunnerStepper(graph.runners[0].config, process_graph=graph.runners[0])
+    stepper = stepper_of(graph.runners[0])
     runner_seams(app).stepper = stepper
 
     race = False

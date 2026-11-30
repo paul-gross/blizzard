@@ -20,11 +20,11 @@ from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.context_sample import ContextSampleSweep
 from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from tests.support.composed_host import build_host_process
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -116,7 +116,7 @@ def test_live_warning_and_cadence_apply_only_to_next_pass(tmp_path: Path, monkey
             calls.append(len(source.context_tokens_calls))
 
     monkeypatch.setattr(loop_wiring, "tick", run)
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     try:
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
@@ -215,7 +215,7 @@ def test_live_chunk_cap_parks_at_completion_boundary(tmp_path: Path, monkeypatch
             drain._consume(lease, ApplyReply(outcome=ApplyOutcome.NEXT))  # pyright: ignore[reportPrivateUsage]
 
     monkeypatch.setattr(loop_wiring, "tick", run)
-    stepper = RunnerStepper(runner.config, process_graph=runner)
+    stepper = stepper_of(runner)
     try:
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED

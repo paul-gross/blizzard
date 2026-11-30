@@ -28,7 +28,7 @@ from blizzard.foundation.secrets.value import SecretValue
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.foundation.sweep_passes import SweepPassOutcome
 from blizzard.runner.app import HostedApp, build_hosted_app_over_process
-from blizzard.runner.cli.runtime import build_runner_threads, seed_runners
+from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.composition import (
     HostProcess,
     HostRunnerSet,
@@ -58,6 +58,7 @@ from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.hub_tokens import host_hub_tokens
+from tests.support.loop_roots import runner_threads
 from tests.support.runner_fakes import make_store, migrated_store_at, runner_store_errors
 
 _ADDED = "rn_night1"
@@ -526,8 +527,8 @@ def test_retiring_the_first_runner_leaves_the_host_page_served(world: _World) ->
 def test_a_hub_side_retirement_stops_the_runners_threads_in_the_tick_that_notices_it(world: _World) -> None:
     host = world.host
 
-    def drivers(runner: RunnerProcess, stepper: RunnerStepper) -> composition.IRunnerDrivers:
-        return build_runner_threads(host, runner, stepper)
+    def drivers(stepper: RunnerStepper) -> composition.IRunnerDrivers:
+        return cast(Any, runner_threads(host, stepper))
 
     world.hosted.start.serving(drivers=drivers, scratch=lambda _runner: None, said=lambda _note: None)
     live = world.live(TEST_RUNNER_ID)
@@ -583,7 +584,7 @@ def _record_closes(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
 def test_abandoning_a_start_that_failed_after_placement_closes_the_child_before_the_wiring(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def refuse(runner: RunnerProcess, stepper: RunnerStepper) -> composition.IRunnerDrivers:
+    def refuse(stepper: RunnerStepper) -> composition.IRunnerDrivers:
         raise RuntimeError("no drivers")
 
     world.hosted.start.serving(drivers=refuse, scratch=lambda _runner: None, said=lambda _note: None)
@@ -615,8 +616,9 @@ def test_host_stop_closes_each_runners_child_before_its_wiring(world: _World, mo
 def test_a_failing_abandon_keeps_the_start_failure_and_its_sibling_still_starts(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def drivers(runner: RunnerProcess, stepper: RunnerStepper) -> composition.IRunnerDrivers:
-        if runner.runner_id == _ADDED:
+    def drivers(stepper: RunnerStepper) -> composition.IRunnerDrivers:
+        added = world.hosted.runners.get(_ADDED)
+        if added is not None and added.wired is not None and added.wired.stepper is stepper:
             raise RuntimeError("no drivers")
         return composition.NoDrivers()
 
@@ -703,7 +705,7 @@ def test_a_failed_start_leaves_no_open_child_and_the_next_reconcile_opens_a_new_
         monkeypatch.setattr(composition.RunnerHarnessAssembly, "__init__", refusing_compose)
     else:
 
-        def drivers(runner: RunnerProcess, stepper: RunnerStepper) -> composition.IRunnerDrivers:
+        def drivers(stepper: RunnerStepper) -> composition.IRunnerDrivers:
             if failing.is_set():
                 raise RuntimeError("no drivers")
             return composition.NoDrivers()

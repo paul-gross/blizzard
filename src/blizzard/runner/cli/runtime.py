@@ -30,7 +30,7 @@ from blizzard.cli.runtime import (
     run_init,
     run_migrate,
 )
-from blizzard.foundation.clock import IClock
+from blizzard.foundation.clock import IClock, IMonotonicClock
 from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.operator_sessions import IReadSessionStore
@@ -115,7 +115,7 @@ from blizzard.runner.host_layout import (
 )
 from blizzard.runner.host_pass import host_pass_stepper
 from blizzard.runner.host_records_live import HostRecordsReconcile
-from blizzard.runner.host_root import build_runner_process
+from blizzard.runner.host_root import OpenedHost, open_standalone
 from blizzard.runner.host_seeding import SeedRefused, source_words
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosting.model import CLI, JOIN, SEED, HostingFact
@@ -176,7 +176,7 @@ from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.loop.periodic_pass_driver import PeriodicPassDriver
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
-from blizzard.runner.loop_wiring import LoopWiring, PeriodicDriver, RunnerStepper
+from blizzard.runner.loop_wiring import PeriodicDriver, RunnerStepper, tick_once
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.scratch_binding_files import ScratchBindingFiles
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
@@ -258,7 +258,7 @@ def select_runner_bindings(config: RunnerConfig, children: IChildProcesses) -> B
 
 @dataclass(frozen=True)
 class InitCollaborators:
-    """The hub clients, store migrations, host-process and standalone builders, and harness-bundle publisher a
+    """The hub clients, store migrations, host-process builder, standalone opener, and harness-bundle publisher a
     runtime verb acts through: an invoker hands its own to the root group as ``obj``; with none, the HTTP clients
     and the real builders are used."""
 
@@ -269,8 +269,9 @@ class InitCollaborators:
     #: The runner store's migrations at a URL.
     store_migrations: Callable[[str], MigrationRunner] = runner_store_migrations
     build_host_process: Callable[..., HostProcess] = build_host_process
-    #: The standalone opener a verb driving one runner off any serving host builds its host root and runner through.
-    build_runner_process: Callable[..., RunnerProcess] = build_runner_process
+    #: The standalone opener a verb driving one runner off any serving host opens its host root and runner child
+    #: through.
+    open_standalone: Callable[..., OpenedHost] = open_standalone
     publish_harness_bundle: IPublishHarnessBundle = publish_harness_bundle
     #: The bindings a runner's configured binaries choose, probed once as it starts.
     select_bindings: ISelectRunnerBindings = select_runner_bindings
@@ -1423,7 +1424,6 @@ def publish_runner_bundle(
 class _RunnerThreads:
     """One runner's serving threads: its reconciliation driver and the off-tick drivers beside it."""
 
-    runner: RunnerProcess
     driver: PeriodicDriver
     pass_drivers: list[PeriodicPassDriver]
 
@@ -1448,18 +1448,12 @@ def sweep_interval(reader: HostSettingsReader) -> Callable[[], float]:
     return reader.live(lambda config: config.tracing.sweep_seconds)
 
 
-def build_runner_threads(host: HostProcess, runner: RunnerProcess, stepper: RunnerStepper) -> _RunnerThreads:
-    """One runner's timed drivers, each waiting its live interval on its own wake signal."""
-    resolver = host.infrastructure.resolver
-    driver = PeriodicDriver(
-        runner.config,
-        interval=tick_interval(resolver.get(HostSettingsReader)),
-        process_graph=runner,
-        stepper=stepper,
-        signal=resolver.get(WakeSignals).signal(),
-        clock=host.monotonic_clock,
-    )
-    return _RunnerThreads(runner, driver, _pass_drivers(host, runner, stepper))
+def build_runner_threads(
+    stepper: RunnerStepper, *, reader: HostSettingsReader, wakes: WakeSignals, clock: IMonotonicClock
+) -> _RunnerThreads:
+    """One runner's timed drivers over its stepper, each waiting its live interval on its own wake signal."""
+    driver = PeriodicDriver(stepper, interval=tick_interval(reader), signal=wakes.signal(), clock=clock)
+    return _RunnerThreads(driver, _pass_drivers(stepper, reader=reader, wakes=wakes, clock=clock))
 
 
 def _serve_host(
@@ -1478,8 +1472,16 @@ def _serve_host(
     app = hosted.app
     stepped = loop is LoopMode.STEPPED
 
-    def drivers(runner: RunnerProcess, stepper: RunnerStepper) -> IRunnerDrivers:
-        return NoDrivers() if stepped else build_runner_threads(host, runner, stepper)
+    def drivers(stepper: RunnerStepper) -> IRunnerDrivers:
+        if stepped:
+            return NoDrivers()
+        resolver = host.infrastructure.resolver
+        return build_runner_threads(
+            stepper,
+            reader=resolver.get(HostSettingsReader),
+            wakes=resolver.get(WakeSignals),
+            clock=host.monotonic_clock,
+        )
 
     def no_scratch(_runner: RunnerProcess) -> None:
         return None
@@ -1590,19 +1592,21 @@ def host_tick_driver(
     )
 
 
-def _pass_drivers(host: HostProcess, runner: RunnerProcess, stepper: RunnerStepper) -> list[PeriodicPassDriver]:
+def _pass_drivers(
+    stepper: RunnerStepper, *, reader: HostSettingsReader, wakes: WakeSignals, clock: IMonotonicClock
+) -> list[PeriodicPassDriver]:
     """One runner's off-tick drivers."""
     drivers: list[PeriodicPassDriver] = []
-    if runner.trace_sweep is not None:
+    if stepper.traces():
         drivers.append(
             PeriodicPassDriver(
                 stepper.timed_trace_sweep,
                 name="blizzard-runner-trace-sweep",
                 label="lease trace sweep",
                 log=get_logger("blizzard.runner.trace_export"),
-                interval=sweep_interval(host.infrastructure.resolver.get(HostSettingsReader)),
-                signal=host.infrastructure.resolver.get(WakeSignals).signal(),
-                clock=host.monotonic_clock,
+                interval=sweep_interval(reader),
+                signal=wakes.signal(),
+                clock=clock,
             )
         )
     return drivers
@@ -1709,18 +1713,20 @@ def tick_cmd(ctx: click.Context, directory: str, runner: str | None, host_pass: 
         if runner_built is None:
             raise click.ClickException(f"runner {entry.name} ({entry.id}) is retired, so a tick cannot drive it")
         with click_exception_on(ConfigError):
-            graph = InitCollaborators.of(ctx).build_runner_process(
+            opened = InitCollaborators.of(ctx).open_standalone(
                 config, runner_built, publish_bundle=True, host_token=config.host_token.value, settings=True
             )
         try:
+            (graph,) = opened.runners
+            (child,) = opened.children
             if snapshot := graph.harness_sets.current.bundle:
                 click.echo(snapshot.summary())
             _reconcile_host_scratch(
                 runner_built.config, graph.host, [entry.id for entry in config.runners if entry.id is not None]
             )
-            LoopWiring.of(runner_built.config, bundle=graph.harness_sets.current.bundle).tick_once(graph)
+            tick_once(child)
         finally:
-            graph.close()
+            opened.close()
     click.echo("tick complete")
 
 

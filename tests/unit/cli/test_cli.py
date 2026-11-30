@@ -503,7 +503,7 @@ def _enable_transcript_shipping(root: Path) -> None:
 def test_runner_transcript_backfill_drives_its_whole_production_route(tmp_path: Path) -> None:
     """`bzh:gating-tier-pins-production-paths`: the component tier constructs the service
     directly, so without this the composition-root wiring the operator actually runs
-    (CLI -> LoopWiring.backfill_transcripts -> the report line) is named by no gating test."""
+    (CLI -> loop_wiring.backfill_transcripts -> the report line) is named by no gating test."""
     root = tmp_path / "runner"
     assert init_runner().invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0
     _enable_transcript_shipping(root)
@@ -554,7 +554,7 @@ def test_runner_transcript_verbs_refuse_a_bundle_nothing_published(tmp_path: Pat
 
 def test_runner_transcript_reship_drives_its_whole_production_route(tmp_path: Path) -> None:
     """`bzh:gating-tier-pins-production-paths`, for the second verb: the component tier
-    constructs the service directly, so the CLI -> `LoopWiring.reship_transcript` ->
+    constructs the service directly, so the CLI -> `loop_wiring.reship_transcript` ->
     `TranscriptReshipError` -> `ClickException` route is otherwise named by no gating test."""
     root = tmp_path / "runner"
     assert init_runner().invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0

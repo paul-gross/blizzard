@@ -38,7 +38,6 @@ from blizzard.foundation.platform_tracing.handle import (
     IPlatformTracing,
     build_platform_tracing,
 )
-from blizzard.foundation.platform_tracing.tracer import IPlatformTracer
 from blizzard.foundation.registry.interface import Lifetime, port
 from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
@@ -424,10 +423,6 @@ class RunnerProcess:
         return self.host.engine
 
     @property
-    def workspaces(self) -> HostWorkspaces:
-        return self.host.infrastructure.resolver.get(HostWorkspaces)
-
-    @property
     def clock(self) -> IClock:
         return self.host.clock
 
@@ -438,16 +433,6 @@ class RunnerProcess:
     @property
     def children(self) -> IChildProcesses:
         return self.host.children
-
-    @property
-    def platform_tracing(self) -> IPlatformTracing:
-        return self.host.platform_tracing
-
-    @property
-    def tracer(self) -> IPlatformTracer:
-        """The host's platform tracer, each span it opens — and every span opened under one — stamped as this
-        runner."""
-        return self.host.platform_tracing.stamped(identity_stamp(self.identity))
 
     @property
     def received_telemetry(self) -> IReceivedTelemetryExport:
@@ -865,8 +850,8 @@ class IRunnerStart[W: IWiredRunner, R: IRunnerResume](Protocol):
         """Tell the operator what a startup step did."""
         ...
 
-    def wire(self, runner: RunnerProcess) -> W:
-        """Wire ``runner``'s routes and stepper, not yet served."""
+    def wire(self, runner: RunnerProcess, child: OwnedChild | None) -> W:
+        """Wire ``runner``'s routes and its stepper, resolved from ``child``, not yet served."""
         ...
 
     def serve(self, runner: RunnerProcess, wired: W) -> None:
@@ -1217,7 +1202,7 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
         with self.starting() as admitted:
             if not admitted:
                 raise RuntimeError(f"runner {live.runner_id}: the host's runners are closed")
-            wired = start.wire(live.runner)
+            wired = start.wire(live.runner, live.child)
             with self._lock:
                 live.wired = wired
                 start.serve(live.runner, wired)

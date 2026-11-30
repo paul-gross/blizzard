@@ -106,7 +106,7 @@ from blizzard.runner.lifecycle.judgement.internal.elicitation_files import Elici
 from blizzard.runner.lifecycle.routing import RoutedBinding
 from blizzard.runner.lifecycle.session import HarnessSelector, SessionResolver
 from blizzard.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription, lease_transcript_source
-from blizzard.runner.loop_wiring import LoopWiring, UsageRegistryLookup
+from blizzard.runner.loop_wiring import UsageRegistryLookup
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.node_steps.envelope import Envelope, EnvelopeNode, GraphArtifact, ProducesSpec, RotateBounds
 from blizzard.runner.node_steps.submissions import ApplyReply, Completion, GateSubmission
@@ -180,6 +180,7 @@ from blizzard.runner.usage.repository import IWriteUsageRepository, derive_invoc
 from blizzard.tools.invariants import runner_invariants
 from blizzard.wire.transcript_segment import TranscriptSegmentRecord
 from tests.support import engine_lifecycle
+from tests.support.loop_roots import loop_context_of
 
 #: The runner every test store is bound to unless a test names another — the id :class:`FakeHub` mints by default, so
 #: a fixture's registration adopts the binding it already holds.
@@ -1908,7 +1909,7 @@ def make_context(
         harness_selector=HarnessSelector(harnesses=_harnesses),
         env_release=EnvironmentRelease(environments=store, clock=_clock, workspaces=_workspaces, events=publisher),
         # Wired exactly when `harness` itself holds a transcript source, resolved once here;
-        # `LoopWiring.context` always wires it, its graph's default harness being guarded to resolve one.
+        # `LoopContextFactory.build` always wires it, its graph's default harness being guarded to resolve one.
         transcripts_wired=_transcripts_wired,
         events=publisher,
         harnesses=_harnesses,
@@ -2084,9 +2085,9 @@ def loop_context(
     broker: EventBroker | None = None,
     runner_prompt: str = "",
 ) -> Generator[LoopContext, None, None]:
-    """A :class:`LoopContext` built by ``LoopWiring.context`` over its own graph, closed on exit."""
+    """A :class:`LoopContext` built by the loop-context factory over its own graph, closed on exit."""
     with loop_graph(config, events=broker) as graph:
-        ctx = LoopWiring(config, runner_prompt, broker).context(FakeHub(), graph)
+        ctx = loop_context_of(graph, config, FakeHub(), runner_prompt=runner_prompt)
         yield ctx
 
 

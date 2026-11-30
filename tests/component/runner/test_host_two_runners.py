@@ -33,7 +33,6 @@ from blizzard.runner.host_layout import WORKER_SCRATCH_DIRNAME, HostLayout
 from blizzard.runner.host_root import OpenedHost
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop_wiring import LoopWiring
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from blizzard.runner.tracing.attributes import RUNNER_ID
 from blizzard.runner.tracing.config import RunnerTracingConfig
@@ -46,6 +45,7 @@ from blizzard.runner.tracing.received_export import build_received_telemetry_exp
 from tests.support import claude_code_telemetry
 from tests.support.composed_host import build_host_process, open_host
 from tests.support.host_files import host_config_of
+from tests.support.loop_roots import loop_context_of, tracer_of
 from tests.support.runner_fakes import REGISTERED_AT, FakeHub, migrated_store_at
 from tests.support.runner_mint import new_mint
 
@@ -178,7 +178,7 @@ def test_every_runners_graph_reads_the_hosts_one_host_stores(tmp_path: Path) -> 
     try:
         for runner in host.runners:
             assert not hasattr(runner, "host_stores")
-            ctx = LoopWiring.of(runner.config).context(FakeHub(), runner)
+            ctx = loop_context_of(runner, runner.config, FakeHub())
             assert ctx.host_stores is host.host_stores
         assert [resume.host_stores for resume in hosted.resumes] == [host.host_stores] * len(_RUNNERS)
         for served in hosted.app.state.runners.served:
@@ -208,7 +208,7 @@ def test_each_runners_worker_exports_and_platform_spans_carry_that_runners_ident
                     assert response.status_code == 200, (runner_id, signal, response.text)
         for runner in host.runners:
             with (
-                runner.tracer.root(f"tick {runner.runner_id}"),
+                tracer_of(runner).root(f"tick {runner.runner_id}"),
                 host.platform_tracing.tracer.child(f"step {runner.runner_id}"),
             ):
                 pass
@@ -246,7 +246,7 @@ def test_one_runners_start_sweep_leaves_the_other_runners_live_scratch(tmp_path:
     host = _host(tmp_path, _Exports())
     try:
         first, second = host.runners
-        first_ctx = LoopWiring.of(first.config).context(FakeHub(), first)
+        first_ctx = loop_context_of(first, first.config, FakeHub())
         live = Path(
             first_ctx.worker_scratch.ensure("lease_live_on_first")
         )  # a lease only the first runner's store holds
@@ -322,8 +322,8 @@ def test_runner_does_not_adopt_or_remove_another_runners_flat_legacy_payload(tmp
         flat = tmp_path / "worker-tmp" / lease
         flat.mkdir(parents=True)
         (flat / "sentinel").write_text("first")
-        first_scratch = LoopWiring.of(first.config).context(FakeHub(), first).worker_scratch
-        second_scratch = LoopWiring.of(second.config).context(FakeHub(), second).worker_scratch
+        first_scratch = loop_context_of(first, first.config, FakeHub()).worker_scratch
+        second_scratch = loop_context_of(second, second.config, FakeHub()).worker_scratch
         assert first_scratch.ensure(lease) == str(flat)
         assert second_scratch.ensure(lease) != str(flat)
         second_scratch.remove(lease)

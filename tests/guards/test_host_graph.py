@@ -52,10 +52,12 @@ from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.sealed_tokens import HubTokens
+from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
+from blizzard.runner.loop_wiring import LoopContextFactory, RunnerStepper
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.settings.authoring import HostSettingsAuthoring
@@ -136,6 +138,9 @@ _RUNNER_LIFETIME: dict[object, Kind] = {
     LeaseTraceReplay: Kind.FACTORY,
     RunnerSettingsReader | None: Kind.FACTORY,
     ISeedRunnerSettings | None: Kind.FACTORY,
+    EnvironmentRelease: Kind.FACTORY,
+    LoopContextFactory: Kind.FACTORY,
+    RunnerStepper: Kind.RESOURCE,
 }
 
 

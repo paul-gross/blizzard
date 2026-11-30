@@ -26,7 +26,6 @@ from blizzard.foundation.cli_spans import ENV_TRACE_SEND_CAP_MS
 from blizzard.hub.domain.observability.egress.config import EgressConfig
 from blizzard.runner.config import ENV_TRANSCRIPTS_ROOT, RunnerConfig
 from blizzard.runner.events.broker import EventBroker
-from blizzard.runner.loop_wiring import LoopWiring
 from tests.support.config_inputs import load_hub_config
 from tests.support.fleet_world import REPO_NAME, basic_workspace
 from tests.support.harness_sections import claude_code, opencode, sections
@@ -46,7 +45,7 @@ from tests.support.scaffolding import (
     spawn_daemon,
     write_mock_harness_credentials,
 )
-from tests.support.standalone import hosted_app, standalone_of
+from tests.support.standalone import hosted_app, tick_standalone
 
 # The fixture project repo the loop drives, under the repository record's owner.
 OWNER = "blizzard"
@@ -292,7 +291,7 @@ def drive_until_done(
             deadline = time.monotonic() + timeout
             status = "ready"
             while time.monotonic() < deadline:
-                LoopWiring.of(config).tick_once(standalone_of(config))
+                tick_standalone(config)
                 detail = hub.get(f"/api/chunks/{chunk_id}")
                 assert detail.status_code == 200, detail.text
                 status = detail.json()["status"]

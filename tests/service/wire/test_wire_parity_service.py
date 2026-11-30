@@ -22,7 +22,6 @@ from blizzard.runner.config import RunnerConfig
 from blizzard.runner.environments.repository import EnvBinding
 from blizzard.runner.harness.capability_snapshot import HarnessCapability
 from blizzard.runner.hub.client import ClaimRequest, PushedFact
-from blizzard.runner.loop_wiring import LoopWiring
 from tests.support.fleet_launchers import REPO, runner_config
 from tests.support.fleet_world import mint_world
 from tests.support.mock_fleet import (
@@ -36,7 +35,7 @@ from tests.support.mock_fleet import (
 from tests.support.runner_fakes import daemon_store
 from tests.support.runner_join import fleet_headers
 from tests.support.scaffolding import url_of
-from tests.support.standalone import standalone_of
+from tests.support.standalone import tick_standalone
 
 pytestmark = [pytest.mark.service, service_gate]
 
@@ -183,7 +182,7 @@ def _drive(config: RunnerConfig, fenced: dict[str, str], *, ticks: int, pause: f
     os.environ.update(fenced)
     try:
         for _ in range(ticks):
-            LoopWiring.of(config).tick_once(standalone_of(config))
+            tick_standalone(config)
             time.sleep(pause)
     finally:
         os.environ.clear()
