@@ -31,17 +31,9 @@
               >
             }
           </div>
-          <div class="cd-rhythm" [attr.data-testid]="'gardening-cadence-rhythm-' + row.slug">
-            {{ row.rhythm }}
-            @if (row.nextMoment; as next) {
-              · next <fleet-when [iso]="next" [relative]="true" [attr.data-testid]="'gardening-cadence-next-' + row.slug" />
-            }
-          </div>
-          <div class="cd-counts" [attr.data-testid]="'gardening-cadence-counts-' + row.slug">
-            <span class="cd-chores">{{ row.choreCount }} {{ row.choreCount === 1 ? 'chore' : 'chores' }}</span>
-            @for (count of row.counts; track count.state) {
-              <fleet-kit-badge variant="soft" [tone]="count.tone">{{ count.count }} {{ count.label }}</fleet-kit-badge>
-            }
+          <div class="cd-meta">
+            <span class="cd-slug">{{ row.slug }}</span>
+            <span class="cd-ref" [title]="row.id" [attr.data-testid]="'gardening-cadence-ref-' + row.slug">{{ compactRef(row.id) }}</span>
           </div>
         </fleet-kit-select-row>
     }

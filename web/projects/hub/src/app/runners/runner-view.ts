@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { openWord } from 'fleet/core';
+import { injectNowSignal, openWord } from 'fleet/core';
 
 import { SubscriptionBlocks } from 'fleet/host';
 import {
@@ -15,6 +15,7 @@ import {
   KitErrorLine,
 } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
+import type { ConsolidatedSubscription } from '../core/subscriptions.domain';
 import { groupHostRows, type HostCard } from './host-rows.model';
 import { railVm } from './runner-rail.model';
 import { localPauseHint, runnerSeenLabel, runnerSeenTag, runnerToggleHint, type RunnerRow } from './runner-rows.model';
@@ -22,9 +23,9 @@ import { StatusLight } from './status-light';
 
 /**
  * The board rail's runner panel — the presentational half, most important first: a pace line per
- * distinct subscription, then one compact row per runner (its light, name, pause glyphs, host and
- * last contact; its agents per project), each name a link to the Fleet tab, which owns every
- * detail and action, then an environment strip per pool. Where its host grants the hub brake
+ * distinct subscription, then one group per host under its heading — its compact runner rows (light,
+ * name, pause glyphs and last contact; its agents per project), each name a link to the Fleet tab,
+ * which owns every detail and action, then an environment strip per pool — the host-less last. Where its host grants the hub brake
  * (`canPause`, the phone's Fleet tab), each runner also carries a full-width pause/resume
  * toggle. Renders exactly the rows it is handed; injects no query or mutation, so a spec drives
  * it with plain inputs.
@@ -47,6 +48,9 @@ export class RunnerPanelView {
    * their subscriptions the pace lines. */
   readonly cards = input<readonly HostCard[]>([]);
 
+  /** The tenant's subscriptions consolidated by account fingerprint — the pace lines fold to one per entry. */
+  readonly subscriptions = input<readonly ConsolidatedSubscription[]>([]);
+
   /** The registry query's async state — loading/error withhold the empty copy until the read resolves. */
   readonly state = input.required<KitAsyncStateValue>();
 
@@ -63,7 +67,10 @@ export class RunnerPanelView {
   /** Emitted with the row to flip the **hub** brake on. */
   readonly togglePause = output<RunnerRow>();
 
-  protected readonly rail = computed(() => railVm(groupHostRows(this.rows(), this.cards())));
+  /** The shared one-second clock a consolidated subscription line's reading ages against. */
+  private readonly now = injectNowSignal();
+
+  protected readonly rail = computed(() => railVm(groupHostRows(this.rows(), this.cards()), this.subscriptions(), this.now()));
 
   protected readonly localPauseHint = localPauseHint;
 

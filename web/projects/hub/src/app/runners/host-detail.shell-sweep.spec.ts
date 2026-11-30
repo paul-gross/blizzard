@@ -1,5 +1,4 @@
 import type { HubRunner } from '../core/runners.domain';
-import { chunkDetail } from 'fleet/testing';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -11,7 +10,6 @@ import { HostDetail } from './host-detail';
 import { selectHostOrigin } from './host-origin.model';
 import type { HostCard } from './host-rows.model';
 import type { RunnerRow } from './runner-rows.model';
-import { hubRunnerNextClaimKey, hubUrgenciesKey, hubChunkKey } from '../core/query-keys';
 
 const REGISTRY: HubRunner = {
   agents: null,
@@ -125,25 +123,31 @@ const CARD: HostCard = {
   subscriptionPaces: [],
 };
 
-function detail(): HostDetailVm {
-  const sel = resolveSelection({ cards: [{ card: CARD, rows: [ROW] }], hostless: [] }, CARD.hostId);
+const PACE = {
+  slug: 'anthropic-default',
+  name: 'Anthropic (default)',
+  paceBars: [{ window: '5h', utilizationPct: 40, elapsedPct: 20 }],
+  condition: null,
+  sampledAt: NOW,
+  refreshedLabel: 'refreshed 0s ago',
+  freshness: 'fresh' as const,
+  missReason: null,
+};
+
+function detail(card: HostCard = CARD): HostDetailVm {
+  const sel = resolveSelection({ cards: [{ card, rows: [ROW] }], hostless: [] }, card.hostId);
   if (sel?.kind !== 'host') throw new Error('expected a host');
   return sel;
 }
 
-async function render() {
+async function render(card: HostCard = CARD) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
-  const entry = { chunk_id: 'ch_01KXKVVF1J3D6H6VYZ3XYNNEXT', graph_id: 'gr_1', position: 2, project_id: 'p', project_name: 'Blizzard', project_slug: 'blizzard', urgency: { urgency_id: 'urgent', slug: 'urgent' } };
-  const blocked = { ...entry, chunk_id: 'ch_01KXKVVF1J3D6H6VYZ3XYNPASS', reason: 'blocked', prerequisite: 'ch_01KXKVVF1J3D6H6VYZ3XYNPREQ', prerequisite_count: 2 };
-  queryClient.setQueryData([...hubRunnerNextClaimKey, ROW.runner_id], { next: entry, passed: [blocked], passed_total: 22, held_at: [blocked], if_holding: null, unserved: 2 });
-  queryClient.setQueryData(hubUrgenciesKey, [{ urgency_id: 'urgent', slug: 'urgent', name: 'Urgent', color: 'red', emoji: '🔥', icon: null, default: false, retired: false, place: 1, revision: 1, open_chunks: 0, created_at: '2026-01-01T00:00:00Z', created_by: 'operator' }]);
-  queryClient.setQueryData(hubChunkKey(blocked.prerequisite), chunkDetail({ chunk_id: blocked.prerequisite, status: 'running' }));
   await TestBed.configureTestingModule({
     imports: [HostDetail],
     providers: [provideZonelessChangeDetection(), provideRouter([]), provideTanStackQuery(queryClient)],
   }).compileComponents();
   const fixture = TestBed.createComponent(HostDetail);
-  const selection = detail();
+  const selection = detail(card);
   fixture.componentRef.setInput('detail', selection);
   fixture.componentRef.setInput('origin', selectHostOrigin(selection, window.location.hostname));
   fixture.componentRef.setInput('canPause', true);
@@ -152,33 +156,6 @@ async function render() {
 }
 
 describe('host detail at phone width shell sweep (web:shell-sweep)', () => {
-  it.each([1280, 390, 320])('separates the Next project and urgency without overflow at %ipx', async (width) => {
-    await page.viewport(width, 900);
-    await loadDesignTokens();
-    const fixture = await render();
-    const root = fixture.nativeElement as HTMLElement;
-    document.body.appendChild(root);
-    try {
-      await fixture.whenStable();
-      const next = root.querySelector<HTMLElement>('[data-testid="runner-next-claim"]')!;
-      const project = next.querySelector<HTMLElement>('[data-testid="runner-next-project"]')!;
-      const pill = next.querySelector<HTMLElement>('fleet-kit-urgency-pill .pill')!;
-      expect(project.textContent).toContain('Blizzard');
-      expect(pill.getAttribute('aria-label')).toBe('Urgent');
-      const projectBox = project.getBoundingClientRect();
-      const pillBox = pill.getBoundingClientRect();
-      if (pillBox.top < projectBox.bottom) {
-        expect(pillBox.left - projectBox.right).toBeGreaterThanOrEqual(4);
-      } else {
-        expect(pillBox.top).toBeGreaterThanOrEqual(projectBox.bottom);
-      }
-      expect(next.scrollWidth).toBeLessThanOrEqual(next.clientWidth);
-      expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
-    } finally {
-      root.remove();
-      fixture.destroy();
-    }
-  });
   it.each([390, 320])('stacks every section inside the column with no horizontal overflow at %ipx', async (width) => {
     await loadDesignTokens();
     const fixture = await render();
@@ -232,14 +209,6 @@ describe('host detail at phone width shell sweep (web:shell-sweep)', () => {
       const facts = runner.querySelector<HTMLElement>('.facts')!.getBoundingClientRect();
       const claims = runner.querySelector<HTMLElement>('.held')!.getBoundingClientRect();
       expect(claims.top, `${width}px: the held chunks sit beside the facts, not under them`).toBeGreaterThanOrEqual(facts.bottom - 1);
-      const next = runner.querySelector<HTMLElement>('[data-testid="runner-next-claim"]')!;
-      expect(next.textContent).toContain('C-NEXT');
-      next.querySelector<HTMLButtonElement>('[data-testid="accordion-section-head"]')!.click();
-      await fixture.whenStable();
-      expect(next.textContent).toContain('running');
-      expect(next.textContent).toContain('21 more passed');
-      expect(next.textContent).toContain('2 ahead from unserved projects');
-      expect(next.scrollWidth).toBeLessThanOrEqual(next.clientWidth);
       const links = runner.querySelectorAll<HTMLElement>('[data-testid="fleet-runner-claim-link"]');
       expect(links).toHaveLength(2);
       for (const link of links) {
@@ -271,6 +240,31 @@ describe('host detail at phone width shell sweep (web:shell-sweep)', () => {
         );
         expect(root.scrollWidth, `${width}px: ${origin.kind} overflows`).toBeLessThanOrEqual(root.clientWidth);
         expect(fact.scrollWidth, `${width}px: ${origin.kind} fact overflows`).toBeLessThanOrEqual(fact.clientWidth + 1);
+      }
+    } finally {
+      root.remove();
+    }
+  });
+
+  it.each([390, 320])('stacks connection, subscription usage, runners, then workspaces in that order at %ipx', async (width) => {
+    await loadDesignTokens();
+    const fixture = await render({ ...CARD, subscriptionPaces: [PACE] });
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+
+    try {
+      await page.viewport(width, 1400);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      expect(root.scrollWidth, `${width}px: the detail overflows horizontally`).toBeLessThanOrEqual(root.clientWidth);
+      const order = ['fleet-connection', 'fleet-subscriptions', 'fleet-runners', 'fleet-workspaces'];
+      const boxes = order.map((testid) => root.querySelector<HTMLElement>(`[data-testid="${testid}"]`)!.getBoundingClientRect());
+      for (let i = 1; i < boxes.length; i++) {
+        expect(boxes[i].top, `${width}px: ${order[i]} does not sit below ${order[i - 1]}`).toBeGreaterThanOrEqual(boxes[i - 1].bottom - 1);
+      }
+      for (const [i, box] of boxes.entries()) {
+        expect(box.right, `${width}px: ${order[i]} leaves the viewport`).toBeLessThanOrEqual(width);
       }
     } finally {
       root.remove();

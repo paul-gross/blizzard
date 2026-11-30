@@ -1,14 +1,18 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 
+import { KIT_DIALOG_HOST } from './kit-dialog-host';
+
 /**
  * The modal shell — the chrome a dialog needs and no dialog under
  * `fleet/lib/kit/` had before this one: a viewport-covering scrim, a centred, framed
- * panel with header/body/footer slots, `role="dialog"`/`aria-modal`, Escape and
- * backdrop dismissal, and focus containment. Presentational only, no client or query
+ * panel with header/body/footer slots, `role="dialog"`/`aria-modal`, Escape
+ * dismissal, and focus containment. Presentational only, no client or query
  * dependency (`bzh:frontend-kit-floor`, `bzh:frontend-kit`): it renders exactly what
- * it is handed and reports the two ways a user asks to leave through one `closed`
- * output, never deciding for itself whether closing is allowed.
+ * it is handed and reports Escape through one `closed` output, never deciding for
+ * itself whether closing is allowed. A click on the scrim does nothing, so a stray
+ * click never discards unsaved input; the consumer's own Cancel/close buttons are
+ * the other way out.
  *
  * Focus containment is `@angular/cdk/a11y`'s `CdkTrapFocus` (already a workspace
  * dependency via `@angular/cdk/menu`) — it cycles Tab within the panel and,
@@ -19,9 +23,7 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
  * Escape is bound on the scrim rather than the panel: a `keydown` fired on any element
  * the focus trap has captured still bubbles up through the panel to the scrim that
  * contains it, so one listener catches it regardless of which control inside currently
- * holds focus. A click on the panel stops propagation before it reaches the scrim's own
- * click handler, so only a genuine backdrop click — never a click that merely bubbled
- * up from inside the panel — dismisses.
+ * holds focus.
  *
  * `open` gates rendering outright (`@if`) rather than a `hidden`/`display:none` toggle,
  * so a closed dialog contributes no element — and no trapped focus — to the page at
@@ -42,6 +44,7 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
   selector: 'fleet-kit-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CdkTrapFocus],
+  providers: [{ provide: KIT_DIALOG_HOST, useValue: true }],
   templateUrl: './kit-dialog.html',
   styleUrl: './kit-dialog.css',
 })
@@ -57,17 +60,9 @@ export class KitDialog {
   /** The panel's `data-testid`, or `null` for none. */
   readonly testid = input<string | null>(null);
 
-  /** Fires on Escape or a backdrop click — the caller decides what closing means
+  /** Fires on Escape — the caller decides what closing means
    * (discard, confirm-then-discard, or refuse) and flips {@link open} itself. */
   readonly closed = output<void>();
-
-  protected onBackdropClick(): void {
-    this.closed.emit();
-  }
-
-  protected onPanelClick(event: MouseEvent): void {
-    event.stopPropagation();
-  }
 
   protected onEscape(): void {
     this.closed.emit();

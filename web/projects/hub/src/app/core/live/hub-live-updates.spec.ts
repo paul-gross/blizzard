@@ -99,7 +99,6 @@ describe('HubLiveUpdates', () => {
     const keys = invalidate.mock.calls.map((call) => call[0]?.queryKey);
     expect(keys).toContainEqual(['hub', 'chunks']);
     expect(keys).toContainEqual(['hub', 'queue']);
-    expect(keys).toContainEqual(['hub', 'runner-next-claim']);
     expect(keys).toContainEqual(['hub', 'config', 'urgencies']);
     expect(keys).toContainEqual(['hub', 'chunk', 'ch_live']);
     expect(keys).toContainEqual(['hub', 'fleet-spend']);
@@ -269,8 +268,7 @@ describe('HubLiveUpdates', () => {
     expect(keys).toContainEqual(['hub', 'runners']);
     expect(keys).toContainEqual(['hub', 'hosts']);
     expect(keys).toContainEqual(['hub', 'env-timeline', 'live']);
-    expect(keys).toContainEqual(['hub', 'runner-next-claim']);
-    expect(keys).toHaveLength(7);
+    expect(keys).toHaveLength(6);
   });
 
   it('flushes a lone event within the coalesce window bound on an otherwise quiet stream (issue #310)', () => {
@@ -405,14 +403,18 @@ describe('HubLiveUpdates', () => {
     expect(keys).toContainEqual(['hub', 'backlog']);
   });
 
-  it.each(['queue-changed', 'runner-changed'])('invalidates Next on %s', (event) => {
+  it.each([
+    ['queue-changed', [['hub', 'queue'], ['hub', 'backlog'], ['hub', 'config', 'urgencies']]],
+    ['runner-changed', [['hub', 'runners'], ['hub', 'hosts'], ['hub', 'env-timeline', 'live']]],
+  ])('invalidates exactly its own reads on %s', (event, expected) => {
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     TestBed.runInInjectionContext(() => TestBed.inject(HubLiveUpdates).start());
     const source = FakeEventSource.instances[0];
     source.open();
     source.emitNamed(event, JSON.stringify({ runner_id: 'rn_1', kind: 'heartbeat' }));
     vi.advanceTimersByTime(INVALIDATION_COALESCE_WINDOW_MS);
-    expect(invalidate.mock.calls.map((call) => call[0]?.queryKey)).toContainEqual(['hub', 'runner-next-claim']);
+    const keys = invalidate.mock.calls.map((call) => call[0]?.queryKey);
+    expect(new Set(keys.map((k) => JSON.stringify(k)))).toEqual(new Set(expected.map((k) => JSON.stringify(k))));
   });
 
   it('re-reads the registry on every runner-changed kind, including the muted ones', () => {

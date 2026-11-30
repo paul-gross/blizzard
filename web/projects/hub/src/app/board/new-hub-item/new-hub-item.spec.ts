@@ -119,7 +119,7 @@ describe('NewHubItem', () => {
     expect(title.value).toBe('Title');
     expect(el.textContent).toContain('Creation refused');
   });
-  it('refuses Escape and backdrop dismissal while creation is pending and preserves a failed draft', async () => {
+  it('refuses Escape dismissal while creation is pending and preserves a failed draft', async () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     const fixture = await mount({ lens: 'alpha', fail: true, held });
@@ -135,7 +135,6 @@ describe('NewHubItem', () => {
     fixture.detectChanges();
     const dialog = el.querySelector<HTMLElement>('[data-testid="new-hub-item-dialog"]')!;
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    dialog.parentElement!.click();
     el.querySelector<HTMLButtonElement>('[data-testid="new-hub-item"]')!.click();
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="new-hub-item-dialog"]')).not.toBeNull();

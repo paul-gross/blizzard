@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { form } from '@angular/forms/signals';
 import { provideRouter } from '@angular/router';
@@ -6,13 +6,14 @@ import { provideRouter } from '@angular/router';
 import type { Urgency } from 'fleet/core';
 import type { RoutineEditDraft } from '../core/routine.domain';
 import { FleetRoutinePanel, type RoutinePanelVm } from './routine-panel';
-import { routineEditRules } from './routine.form';
+import { routineEditSchema } from './routine.form';
 
 const VM: RoutinePanelVm = {
   record: {
     slug: 'nightly',
     name: 'Nightly sweep',
     graphName: 'garden-routine',
+    graphId: 'gr_1',
     defaultScopeSlug: 'blizzard',
     modelEffort: 'claude-sonnet-5 · medium',
   },
@@ -43,7 +44,6 @@ const VM: RoutinePanelVm = {
   ],
   recentRunsState: 'ready',
   measurementsState: 'ready',
-  runsLabel: '1 in the last 28 days',
   keptBy: [],
   keptByState: 'empty',
 };
@@ -95,7 +95,7 @@ describe('FleetRoutinePanel', () => {
     expect(el.querySelector('[data-testid="gardening-routine-strategy-panel"]')).toBeNull();
   });
 
-  it('renders the record as a fact list: graph, default scope, model · effort, cadence and runs', async () => {
+  it('renders the record as a fact list: graph, default urgency, default scope, model · effort, and kept by', async () => {
     const fixture = await mount({});
     const el = fixture.nativeElement as HTMLElement;
 
@@ -105,21 +105,32 @@ describe('FleetRoutinePanel', () => {
     expect(facts?.tagName.toLowerCase()).toBe('dl');
     expect(Array.from(facts!.querySelectorAll('dt')).map((dt) => dt.textContent?.trim())).toEqual([
       'Graph',
+      'Default urgency',
       'Default scope',
       'Model · effort',
       'Kept by',
-      'Runs',
     ]);
-    expect(el.querySelector('[data-testid="gardening-routine-fact-graph"]')?.textContent).toContain(
-      'garden-routine · tenant-wide library',
-    );
+    expect(el.querySelector('[data-testid="gardening-routine-fact-graph"]')?.textContent?.trim()).toBe('garden-routine');
+    expect(el.querySelector('[data-testid="gardening-routine-fact-runs"]')).toBeNull();
     expect(el.querySelector('[data-testid="gardening-routine-fact-model"]')?.textContent).toContain(
       'claude-sonnet-5 · medium',
     );
     expect(el.querySelector('[data-testid="gardening-routine-fact-kept-by"]')?.textContent).toContain(
       'No cadence keeps it — it runs when started.',
     );
-    expect(el.querySelector('[data-testid="gardening-routine-fact-runs"]')?.textContent).toContain('1 in the last 28 days');
+  });
+
+  it('links the graph to its graph page, and reads it as plain text until its id resolves', async () => {
+    const fixture = await mount({});
+    const el = fixture.nativeElement as HTMLElement;
+    const link = el.querySelector<HTMLAnchorElement>('[data-testid="gardening-routine-graph-link"]');
+    expect(link?.getAttribute('href')).toBe('/graphs/gr_1');
+    expect(link?.textContent?.trim()).toBe('garden-routine');
+
+    fixture.componentRef.setInput('vm', { ...VM, record: { ...VM.record, graphId: null } });
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="gardening-routine-graph-link"]')).toBeNull();
+    expect(el.querySelector('[data-testid="gardening-routine-fact-graph"]')?.textContent?.trim()).toBe('garden-routine');
   });
 
   it('names each chore keeping the routine, its cadence linked, and the next moment', async () => {
@@ -158,18 +169,29 @@ describe('FleetRoutinePanel', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     const run = el.querySelector('[data-testid="gardening-routine-recent-run-ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9"]');
-    expect(run?.textContent).toContain('blizzard · delta · 3 findings');
+    expect(run?.querySelector('.rp-run-what')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('C-3YJ9·blizzard·delta·3 findings');
+    const ref = run?.querySelector<HTMLAnchorElement>('a.rp-run-ref');
+    expect(ref?.getAttribute('href')).toBe('/gardening/runs/ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9');
+    expect(ref?.getAttribute('title')).toBe('ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9');
 
-    fixture.componentRef.setInput('vm', { ...VM, recentRuns: null, recentRunsState: 'loading', runsLabel: null });
+    fixture.componentRef.setInput('vm', { ...VM, recentRuns: null, recentRunsState: 'loading' });
     await fixture.whenStable();
     expect(el.querySelector('[data-testid="gardening-routine-recent-runs-loading"]')).toBeTruthy();
     expect(el.querySelector('[data-testid="gardening-routine-recent-runs-empty"]')).toBeNull();
 
-    fixture.componentRef.setInput('vm', { ...VM, recentRuns: [], recentRunsState: 'empty', runsLabel: '0 in the last 28 days' });
+    fixture.componentRef.setInput('vm', { ...VM, recentRuns: [], recentRunsState: 'empty' });
     await fixture.whenStable();
     expect(el.querySelector('[data-testid="gardening-routine-recent-runs-empty"]')?.textContent).toContain(
       'No runs in the last 28 days.',
     );
+  });
+
+  it('counts a single finding in the singular', async () => {
+    const [only] = VM.recentRuns!;
+    const fixture = await mount({ vm: { ...VM, recentRuns: [{ ...only, findings: 1 }] } });
+    const what = (fixture.nativeElement as HTMLElement).querySelector('.rp-run-what');
+    expect(what?.textContent).toContain('1 finding');
+    expect(what?.textContent).not.toContain('findings');
   });
 
   it('reads loading, not "no measurement", until the sweeps read answers', async () => {
@@ -190,14 +212,12 @@ describe('FleetRoutinePanel', () => {
     );
   });
 
-  it('names the project beside the routine', async () => {
+  it('heads the record with the name and the lifecycle only, naming no project', async () => {
     const fixture = await mount({});
-    fixture.componentRef.setInput('project', 'Blizzard');
-    await fixture.whenStable();
-
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="gardening-routine-panel-project"]')?.textContent,
-    ).toContain('Blizzard');
+    const record = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="gardening-routine-record"]')!;
+    expect(record.querySelector('h3')?.textContent?.trim()).toBe('Nightly sweep');
+    expect(record.querySelector('[data-testid="gardening-routine-panel-state"]')?.textContent?.trim()).toBe('enabled');
+    expect(record.querySelector('[data-testid="gardening-routine-panel-project"]')).toBeNull();
   });
 
   it('sits the definition inside a kit panel labelled Routine', async () => {
@@ -510,52 +530,70 @@ describe('FleetRoutinePanel', () => {
     expect(el.querySelector('[data-testid="gardening-routine-record"] [data-testid="gardening-routine-panel-edit"]')).toBeTruthy();
   });
 
-  const editTree = (draft: Partial<RoutineEditDraft> = {}) =>
-    TestBed.runInInjectionContext(() => form(signal<RoutineEditDraft>({ graph: 'garden-routine', urgency: '', ...draft }), routineEditRules));
+  const editTree = (draft: Partial<RoutineEditDraft> = {}, urgenciesReady = true) =>
+    TestBed.runInInjectionContext(() =>
+      form(signal<RoutineEditDraft>({ graph: 'garden-routine', urgency: '', ...draft }), routineEditSchema(() => urgenciesReady)),
+    );
 
-  it('offers no Edit control, and shows the urgency read-only, for a routine that is not editable', async () => {
+  it('offers no Edit control for a routine that is not editable', async () => {
     const fixture = await mount({ canEdit: true, editable: false });
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="gardening-routine-panel-edit"]')).toBeNull();
-    expect(el.querySelector('[data-testid="gardening-routine-urgency-select"]')).toBeNull();
     expect(el.querySelector('[data-testid="gardening-routine-panel-retire"]')).toBeTruthy();
   });
 
-  it('asks to open the graph when Edit is pressed, and shows no field until a form is handed in', async () => {
+  it('asks to open the edit when Edit is pressed, and opens no dialog until a form is handed in', async () => {
     const fixture = await mount({ canEdit: true });
     const el = fixture.nativeElement as HTMLElement;
     let started = 0;
-    fixture.componentInstance.startEditGraph.subscribe(() => started++);
+    fixture.componentInstance.startEdit.subscribe(() => started++);
 
     el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-panel-edit"]')!.click();
 
     expect(started).toBe(1);
-    expect(el.querySelector('[data-testid="gardening-routine-panel-graph-input"]')).toBeNull();
+    expect(el.querySelector('[data-testid="gardening-routine-edit-dialog"]')).toBeNull();
   });
 
-  it('renders the graph field over the handed tree and emits save and cancel', async () => {
+  it('edits the graph and the default urgency together in a dialog over the handed tree, and emits save and cancel', async () => {
     const fixture = await mount({ canEdit: true });
     const el = fixture.nativeElement as HTMLElement;
     const tree = editTree();
     fixture.componentRef.setInput('editForm', tree);
-    fixture.componentRef.setInput('editField', 'graph');
     await fixture.whenStable();
     let saves = 0;
     let cancels = 0;
     fixture.componentInstance.saveEdit.subscribe(() => saves++);
     fixture.componentInstance.cancelEdit.subscribe(() => cancels++);
 
-    const input = el.querySelector<HTMLInputElement>('[data-testid="gardening-routine-panel-graph-input"]')!;
+    const dialog = el.querySelector('[data-testid="gardening-routine-edit-dialog"]')!;
+    expect(dialog.getAttribute('role')).toBe('dialog');
+    const input = dialog.querySelector<HTMLInputElement>('[data-testid="gardening-routine-panel-graph-input"]')!;
     expect(input.value).toBe('garden-routine');
+    expect(dialog.querySelector('[data-testid="gardening-routine-urgency-select"]')).not.toBeNull();
     input.value = 'garden-delta';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await fixture.whenStable();
     expect(tree().value().graph).toBe('garden-delta');
 
-    el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-panel-graph-save"]')!.click();
-    el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-panel-graph-cancel"]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-edit-save"]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-edit-cancel"]')!.click();
     expect([saves, cancels]).toEqual([1, 1]);
     expect(el.querySelector('[data-testid="gardening-routine-panel-edit"]')?.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('holds the urgency select disabled while its options load, the graph still editable', async () => {
+    const fixture = await mount({ canEdit: true });
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('editForm', editTree({}, false));
+    await fixture.whenStable();
+
+    const dialog = el.querySelector('[data-testid="gardening-routine-edit-dialog"]')!;
+    expect(dialog.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-urgency-select"]')!.disabled).toBe(true);
+    expect(dialog.querySelector<HTMLInputElement>('[data-testid="gardening-routine-panel-graph-input"]')!.disabled).toBe(false);
+
+    fixture.componentRef.setInput('editForm', editTree());
+    await fixture.whenStable();
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-urgency-select"]')!.disabled).toBe(false);
   });
 
   it('shows the required-graph error on the field once it is touched', async () => {
@@ -563,11 +601,11 @@ describe('FleetRoutinePanel', () => {
     const el = fixture.nativeElement as HTMLElement;
     const tree = editTree({ graph: '' });
     fixture.componentRef.setInput('editForm', tree);
-    fixture.componentRef.setInput('editField', 'graph');
     tree.graph().markAsTouched();
     await fixture.whenStable();
 
-    expect(el.querySelector('[data-testid="gardening-routine-panel-graph"]')?.textContent?.toLowerCase()).toContain('required');
+    const field = el.querySelector('[data-testid="gardening-routine-panel-graph-input"]')!.closest('fleet-kit-field')!;
+    expect(field.textContent?.toLowerCase()).toContain('required');
   });
 
   it('shows a form-level refusal on the form line', async () => {
@@ -575,63 +613,46 @@ describe('FleetRoutinePanel', () => {
     const el = fixture.nativeElement as HTMLElement;
     const tree = editTree();
     fixture.componentRef.setInput('editForm', tree);
-    fixture.componentRef.setInput('editField', 'graph');
     await fixture.whenStable();
     const { submit } = await import('@angular/forms/signals');
     await submit(tree, async () => [{ kind: 'hub', fieldTree: tree, message: 'the routine changed since it was read' }]);
     tree().markAsTouched();
     await fixture.whenStable();
 
-    expect(el.querySelector('[data-testid="gardening-routine-panel-graph-line"]')?.textContent).toContain('changed since it was read');
+    expect(el.querySelector('[data-testid="gardening-routine-edit-line"]')?.textContent).toContain('changed since it was read');
   });
 
-  it('renders read-only urgency as a labelled fact', async () => {
-    const fixture = await mount({});
-    const fact = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="gardening-routine-urgency"]')!;
-    expect(fact.tagName.toLowerCase()).toBe('dl');
-    expect(fact.querySelector('dt')?.textContent?.trim()).toBe('Default urgency');
-    expect(fact.querySelector('dd')?.textContent?.trim()).toBe('Tenant default');
-    expect(fact.querySelector('fleet-kit-select')).toBeNull();
-  });
-
-  it('opens the urgency edit on the chosen urgency, and renders it as a form once handed one', async () => {
+  it('renders the default urgency read-only, below the graph', async () => {
     const fixture = await mount({ canEdit: true });
-    fixture.componentRef.setInput('urgenciesReady', true);
     fixture.componentRef.setInput('urgencies', [
       { id: 'n', slug: 'normal', name: 'Normal', default: true, retired: false } as Urgency,
       { id: 'u', slug: 'urgent', name: 'Urgent', default: false, retired: false } as Urgency,
     ]);
     await fixture.whenStable();
-    const root = fixture.nativeElement as HTMLElement;
-    const values: string[] = [];
-    fixture.componentInstance.startEditUrgency.subscribe((v) => values.push(v));
-    const trigger = root.querySelector<HTMLElement>('[data-testid="gardening-routine-urgency-select"]')!;
-    expect(trigger.textContent).toContain('Tenant default (Normal)');
-    trigger.click();
-    await fixture.whenStable();
-    [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.trim() === 'Urgent')!.click();
-    await fixture.whenStable();
-    expect(values).toEqual(['urgent']);
+    const el = fixture.nativeElement as HTMLElement;
+    const fact = el.querySelector('[data-testid="gardening-routine-urgency"]')!;
+    expect(fact.tagName.toLowerCase()).toBe('dd');
+    expect(fact.previousElementSibling?.textContent?.trim()).toBe('Default urgency');
+    expect(fact.previousElementSibling?.previousElementSibling?.textContent?.trim()).toBe('garden-routine');
+    expect(fact.textContent?.trim()).toBe('Tenant default (Normal)');
+    expect(el.querySelector('[data-testid="gardening-routine-urgency-select"]')).toBeNull();
 
-    fixture.componentRef.setInput('editForm', editTree({ urgency: 'urgent' }));
-    fixture.componentRef.setInput('editField', 'urgency');
+    fixture.componentRef.setInput('defaultUrgency', 'u');
     await fixture.whenStable();
-    expect(root.querySelector('[data-testid="gardening-routine-urgency-edit-save"]')).not.toBeNull();
-    expect(root.querySelector('[data-testid="gardening-routine-urgency-select"]')?.textContent).toContain('Urgent');
-    fixture.destroy();
+    expect(fact.textContent?.trim()).toBe('Urgent');
   });
 
   it.each([
     ['old', ['Tenant default (Normal)', 'Normal', 'Old']],
     [null, ['Tenant default (Normal)', 'Normal']],
-  ])('offers a retired urgency only while it is the routine default (%s)', async (current, expected) => {
+  ])('offers a retired urgency in the dialog only while it is the routine default (%s)', async (current, expected) => {
     const fixture = await mount({ canEdit: true });
-    fixture.componentRef.setInput('urgenciesReady', true);
     fixture.componentRef.setInput('urgencies', [
       { id: 'n', slug: 'normal', name: 'Normal', default: true, retired: false } as Urgency,
       { id: 'o', slug: 'old', name: 'Old', default: false, retired: true } as Urgency,
     ]);
     fixture.componentRef.setInput('defaultUrgency', current);
+    fixture.componentRef.setInput('editForm', editTree({ urgency: current ?? '' }));
     await fixture.whenStable();
     (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="gardening-routine-urgency-select"]')!.click();
     await fixture.whenStable();
@@ -639,4 +660,24 @@ describe('FleetRoutinePanel', () => {
     fixture.destroy();
   });
 
+  it('places projected content between the Routine and Activity panels', async () => {
+    @Component({
+      selector: 'app-test-routine-panel-slot-host',
+      imports: [FleetRoutinePanel],
+      template: `<app-routine-panel [vm]="vm" state="ready"><p routinePanelAfterRecord data-testid="slotted">counts</p></app-routine-panel>`,
+    })
+    class SlotHost {
+      readonly vm = VM;
+    }
+    await TestBed.configureTestingModule({
+      imports: [SlotHost],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(SlotHost);
+    await fixture.whenStable();
+    const host = (fixture.nativeElement as HTMLElement).querySelector('app-routine-panel')!;
+    const order = [...host.children].map((c) => c.getAttribute('data-testid') ?? c.className);
+    expect(order.slice(0, 3)).toEqual(['gardening-routine-panel', 'rp-after-record', 'gardening-routine-runtime']);
+    expect(host.querySelector('.rp-after-record [data-testid="slotted"]')).not.toBeNull();
+  });
 });

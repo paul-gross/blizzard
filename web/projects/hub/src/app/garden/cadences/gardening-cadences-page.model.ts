@@ -1,16 +1,6 @@
 import { type Cadence } from '../core/cadence.domain';
 import { openWord } from 'fleet/core';
-import type { CadenceCountVm, CadenceRowVm } from './cadence-list';
-import { ERRAND_STATES, errandStateLook } from './cadence-vocabulary';
-
-/** The line the list shows while the `cadences` flag is off: the records are served and editable, but mint nothing. */
-export const CADENCES_FLAG_OFF_LINE =
-  'The cadences flag is off: cadences are kept and editable here, but mint no run until it is turned on.';
-
-/** The flag-off line while minting is off, `null` while it is on. */
-export function flagOffLine(minting: boolean): string | null {
-  return minting ? null : CADENCES_FLAG_OFF_LINE;
-}
+import type { CadenceRowVm } from './cadence-list';
 
 /** The effective selection: `slug` while it still names a loaded cadence, else `null`. */
 export function presentCadenceSlug(slug: string | null, cadences: readonly Cadence[]): string | null {
@@ -41,26 +31,13 @@ export function rhythmText(cadence: Pick<Cadence, 'schedule' | 'spacingMinutes' 
   return parts.length === 0 ? 'no rhythm' : parts.join(', ');
 }
 
-/** A cadence's errands counted by state, the states holding none left out. */
-export function errandCounts(cadence: Cadence): readonly CadenceCountVm[] {
-  const counts = cadence.errandCounts;
-  return ERRAND_STATES.filter((state) => counts[state] > 0).map((state) => ({
-    state,
-    count: counts[state],
-    ...errandStateLook(state),
-  }));
-}
-
-/** The cadence list's rows: each cadence's name, rhythm, next moment, chores, errand counts, and attention. */
+/** The cadence list's rows: each cadence's id, slug, name, lifecycle, and attention. */
 export function cadenceRows(cadences: readonly Cadence[]): readonly CadenceRowVm[] {
   return cadences.map((c) => ({
+    id: c.id,
     slug: c.slug,
     name: c.name,
     retired: c.retired,
-    rhythm: rhythmText(c),
-    nextMoment: c.nextMoments[0] ?? null,
-    choreCount: c.chores.length,
-    counts: errandCounts(c),
     attentionCount: c.attention.length,
   }));
 }

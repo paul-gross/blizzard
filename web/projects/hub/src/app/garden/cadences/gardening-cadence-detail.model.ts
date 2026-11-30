@@ -1,4 +1,5 @@
 import { asyncState, type AsyncStateQuery, formatAbsolute, openWord } from 'fleet/core';
+import { type KitAsyncStateValue } from 'fleet/kit';
 
 import { type Cadence, type CadenceAttention, type CadenceErrand, type Chore } from '../core/cadence.domain';
 import { toChoresBaseline } from '../core/cadence.translate';
@@ -28,13 +29,6 @@ export function attentionVm(attention: CadenceAttention): AttentionVm {
   return { chore: attention.chore, scope: attention.scope, reason: attentionReasonLabel(openWord(attention.reason)) };
 }
 
-/** Which scopes a chore runs over, as text: every linked scope, the listed ones, or the routine's default. */
-export function choreScopesText(scopes: Chore['scopes']): string {
-  if (scopes === 'all') return 'all scopes';
-  if (scopes === null || scopes.length === 0) return "the routine's default scope";
-  return scopes.join(', ');
-}
-
 /** One errand as a chore's table row: its scope, state, last run, when it is next due, and why it is stopped. */
 export function errandRow(errand: CadenceErrand): ErrandRowVm {
   return {
@@ -50,9 +44,10 @@ export function errandRow(errand: CadenceErrand): ErrandRowVm {
 /** The cadence's chores, each with its own errands and read state. */
 export function choreRows(cadence: Cadence, errands: readonly CadenceErrand[] | undefined, query: AsyncStateQuery): readonly ChorePanelVm[] {
   return cadence.chores.map((chore) => ({
+    id: chore.id,
     key: chore.key,
     routine: chore.routine,
-    scopes: choreScopesText(chore.scopes),
+    allScopes: chore.scopes === 'all',
     mode: choreModeLabel(openWord(chore.mode)),
     promote: chore.promote,
     note: chore.note,
@@ -78,7 +73,7 @@ export function cadencePanelVm(
     retired: cadence.retired,
     renderedRetired: overrideRetired ?? cadence.retired,
     rhythm: rhythmText(cadence),
-    nextMoments: cadence.nextMoments.map((iso) => ({ iso, text: formatAbsolute(iso) })),
+    nextMoment: cadence.nextMoments[0] ? { iso: cadence.nextMoments[0], text: formatAbsolute(cadence.nextMoments[0]) } : null,
     attention: cadence.attention.map(attentionVm),
     chores: choreRows(cadence, errands, query),
   };
@@ -89,25 +84,52 @@ export function whileEditing<T>(baseline: unknown, tree: T): T | null {
   return baseline === null ? null : tree;
 }
 
-/** One chore add or edit under way: what it started from, and the key of the chore it edits (`null` for an add). */
+/** One chore edit under way: what it started from, and the key of the chore it edits. */
 export interface ChoreSession {
   readonly baseline: ChoresBaseline;
-  readonly key: string | null;
+  readonly key: string;
 }
 
-/** The chore form the panel renders for `session` — its add tree for an add, its edit tree for an edit — else `null`. */
+/** The chore form the panel renders for `session` over `tree`, offering `scopeOptions` in `scopesState`, else `null`. */
 export function choreFormVm<T>(
   session: ChoreSession | null,
-  addTree: T,
-  editTree: T,
-): { readonly key: string | null; readonly form: T } | null {
-  if (session === null) return null;
-  return { key: session.key, form: choreTree(session.key, addTree, editTree) };
+  tree: T,
+  scopeOptions: readonly string[],
+  scopesState: KitAsyncStateValue,
+): {
+  readonly key: string;
+  readonly form: T;
+  readonly scopeOptions: readonly string[];
+  readonly scopesState: KitAsyncStateValue;
+} | null {
+  return session === null ? null : { key: session.key, form: tree, scopeOptions, scopesState };
 }
 
-/** The chore form tree for the chore keyed `key` — the add tree for an add (`null`), else the edit tree. */
-export function choreTree<T>(key: string | null, addTree: T, editTree: T): T {
-  return key === null ? addTree : editTree;
+/**
+ * Where a chore edit's scope options stand: the routine list's own state first, then — once it names the chore's
+ * routine — its linked-scopes read; a routine the list does not name offers only the chosen scopes, so no read is owed.
+ */
+export function choreScopesState(
+  routines: AsyncStateQuery,
+  routineId: string | null,
+  routineScopes: AsyncStateQuery,
+  options: readonly string[],
+): KitAsyncStateValue {
+  if (routines.isPending()) return 'loading';
+  if (routines.isError()) return 'error';
+  if (routineId === null) return options.length === 0 ? 'empty' : 'ready';
+  return asyncState(routineScopes, options.length === 0);
+}
+
+/** The id of the routine slugged `slug` (trimmed) in `routines`, `null` while the list holds none such. */
+export function routineIdBySlug(slug: string, routines: readonly { readonly id: string; readonly slug: string }[]): string | null {
+  const wanted = slug.trim();
+  return routines.find((r) => r.slug === wanted)?.id ?? null;
+}
+
+/** The scopes a chore edit offers: those linked to its routine, then any chosen scope the routine no longer links. */
+export function choreScopeOptions(linked: readonly string[], chosen: readonly string[]): readonly string[] {
+  return [...linked, ...chosen.filter((s) => !linked.includes(s))];
 }
 
 /** The chore keyed `key` in the shown cadence's chores, `null` with no cadence shown or no such chore. */

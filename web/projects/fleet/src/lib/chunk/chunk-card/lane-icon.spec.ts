@@ -55,4 +55,20 @@ describe('LaneIcon', () => {
     expect(el.getAttribute('title')).toBe('newer-status');
     expect(el.style.color).toBe(toneColor('idle'));
   });
+
+  it('spins the whole running icon on its outer svg — a compositor transform — and no other drawing', async () => {
+    const running = await render('running', 'running');
+    expect(running.querySelector('svg')?.classList.contains('spinning')).toBe(true);
+    expect(running.querySelector('svg *.spinning, .spin')).toBeNull();
+
+    TestBed.resetTestingModule();
+    const done = await render('done', 'done');
+    expect(done.querySelector('.spinning')).toBeNull();
+  });
+
+  it('stills the spin for reduced motion', async () => {
+    await render('running', 'running');
+    const css = [...document.querySelectorAll('style')].map((style) => style.textContent ?? '').join('\n');
+    expect(css).toMatch(/@media \(prefers-reduced-motion: ?reduce\)\s*\{\s*\.spinning[^{]*\{[^}]*animation: ?none/);
+  });
 });

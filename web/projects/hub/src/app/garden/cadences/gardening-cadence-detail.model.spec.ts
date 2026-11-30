@@ -11,11 +11,13 @@ import {
 import {
   cadenceBySlug,
   cadenceChore,
-  choreTree,
   cadenceOverrideRetired,
   cadencePanelVm,
-  choreScopesText,
+  choreFormVm,
+  choreScopeOptions,
+  choreScopesState,
   errandRow,
+  routineIdBySlug,
   whileEditing,
 } from './gardening-cadence-detail.model';
 
@@ -46,14 +48,6 @@ describe('cadenceOverrideRetired', () => {
     expect(cadenceOverrideRetired(cadence, [{ cadenceId: cadence.id, revision: 1, retired: true }])).toBe(true);
     expect(cadenceOverrideRetired(cadence, [{ cadenceId: 'cad_other', revision: 1, retired: true }])).toBeNull();
     expect(cadenceOverrideRetired(null, [])).toBeNull();
-  });
-});
-
-describe('choreScopesText', () => {
-  it('reads every scope, a list, or the default', () => {
-    expect(choreScopesText('all')).toBe('all scopes');
-    expect(choreScopesText(['web', 'hub'])).toBe('web, hub');
-    expect(choreScopesText(null)).toBe("the routine's default scope");
   });
 });
 
@@ -95,11 +89,23 @@ describe('cadencePanelVm', () => {
     attention: [gardenCadenceAttention(), gardenCadenceAttention({ chore: null, scope: null, reason: 'no_chores' })],
   });
 
-  it('lists all five moments as full local text, earliest first', () => {
+  it('carries only the next moment, as full local text', () => {
     const vm = cadencePanelVm(cadence, null, undefined)!;
-    expect(vm.nextMoments).toHaveLength(5);
-    expect(vm.nextMoments.map((m) => m.iso)).toEqual(cadence.nextMoments);
-    expect(vm.nextMoments[0].text).toBe(formatAbsolute(cadence.nextMoments[0]));
+    expect(vm.nextMoment).toEqual({ iso: cadence.nextMoments[0], text: formatAbsolute(cadence.nextMoments[0]) });
+  });
+
+  it('has no next moment when the hub names none', () => {
+    expect(cadencePanelVm({ ...cadence, nextMoments: [] }, null, undefined)!.nextMoment).toBeNull();
+  });
+
+  it('marks only a chore over every linked scope as all-scoped, and carries its id', () => {
+    const withDefault = { ...cadence, chores: [NIGHTLY, ODD, gardenChore({ id: 'chr_3', key: 'dflt', scopes: null })] };
+    const chores = cadencePanelVm(withDefault, null, undefined)!.chores;
+    expect(chores.map((c) => [c.id, c.allScopes])).toEqual([
+      ['chr_1', true],
+      ['chr_2', false],
+      ['chr_3', false],
+    ]);
   });
 
   it('lists what needs attention, an unknown reason raw', () => {
@@ -156,10 +162,57 @@ describe('whileEditing', () => {
   });
 });
 
-describe('choreTree', () => {
-  it('picks the add tree for an add and the edit tree for an edit', () => {
-    expect(choreTree(null, 'add', 'edit')).toBe('add');
-    expect(choreTree('nightly', 'add', 'edit')).toBe('edit');
+describe('choreFormVm', () => {
+  it('hands out the key, tree, and scope options only while a session is held', () => {
+    const tree = { field: 'tree' };
+    expect(choreFormVm(null, tree, ['web'], 'ready')).toBeNull();
+    const session = { key: 'nightly', baseline: { cadenceId: 'cad_evening', revision: 1, draft: [] } };
+    expect(choreFormVm(session as never, tree, ['web'], 'loading')).toEqual({
+      key: 'nightly',
+      form: tree,
+      scopeOptions: ['web'],
+      scopesState: 'loading',
+    });
+  });
+});
+
+describe('routineIdBySlug', () => {
+  it('resolves a trimmed slug to its routine id, else null', () => {
+    const routines = [{ id: 'rt_1', slug: 'nightly' }];
+    expect(routineIdBySlug(' nightly ', routines)).toBe('rt_1');
+    expect(routineIdBySlug('gone', routines)).toBeNull();
+    expect(routineIdBySlug('nightly', [])).toBeNull();
+  });
+});
+
+describe('choreScopeOptions', () => {
+  it('offers the linked scopes first, then any chosen one no longer linked, once each', () => {
+    expect(choreScopeOptions(['web', 'hub'], ['hub', 'old'])).toEqual(['web', 'hub', 'old']);
+    expect(choreScopeOptions([], ['old'])).toEqual(['old']);
+    expect(choreScopeOptions(['web'], [])).toEqual(['web']);
+  });
+});
+
+describe('choreScopesState', () => {
+  const query = (isPending: boolean, isError: boolean) => ({ isPending: () => isPending, isError: () => isError });
+  const settled = query(false, false);
+
+  it('is loading or unavailable while the routine list is', () => {
+    expect(choreScopesState(query(true, false), null, settled, ['web'])).toBe('loading');
+    expect(choreScopesState(query(false, true), null, settled, ['web'])).toBe('error');
+  });
+
+  it("follows the routine's linked-scopes read once the list names the routine", () => {
+    expect(choreScopesState(settled, 'rt_1', query(true, false), [])).toBe('loading');
+    expect(choreScopesState(settled, 'rt_1', query(false, true), [])).toBe('error');
+    expect(choreScopesState(settled, 'rt_1', settled, [])).toBe('empty');
+    expect(choreScopesState(settled, 'rt_1', settled, ['web'])).toBe('ready');
+  });
+
+  it('owes no read for a routine the list does not name — only the chosen scopes are offered', () => {
+    const disabled = query(true, false);
+    expect(choreScopesState(settled, null, disabled, [])).toBe('empty');
+    expect(choreScopesState(settled, null, disabled, ['old'])).toBe('ready');
   });
 });
 

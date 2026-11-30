@@ -11,10 +11,11 @@ import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { cadenceLifecycleMutationKey, editCadenceMutationKey } from '../../core/mutation-keys';
 import { injectDomainUrgenciesQuery } from '../../core/urgencies.query';
 import { injectHubCadenceErrandsQuery, injectHubCadencesQuery } from '../core/cadences.query';
+import { injectHubRoutineScopesQuery, injectHubRoutinesQuery } from '../core/routines.query';
 import { type Cadence, type CadenceDraft, type ChoreDraft, EMPTY_CADENCE_DRAFT, EMPTY_CHORE_DRAFT } from '../core/cadence.domain';
 import { toChoreDraft, toChoresBaseline, toEditBaseline } from '../core/cadence.translate';
 import { cadenceEditRules } from './cadence.form';
-import { choreAddRules, choreEditRules } from './chore.form';
+import { choreEditRules } from './chore.form';
 import { type ChoresBaseline, injectChoreService } from './chore.service';
 import { injectCadenceService } from './cadence.service';
 import type { CadenceEditVars } from './cadence-edit.mutations';
@@ -27,7 +28,9 @@ import {
   cadencePanelVm,
   type ChoreSession,
   choreFormVm,
-  choreTree,
+  choreScopeOptions,
+  choreScopesState,
+  routineIdBySlug,
   whileEditing,
 } from './gardening-cadence-detail.model';
 
@@ -43,7 +46,7 @@ import {
  * its draft, and Save sends the working draft against that baseline, so a refresh of the read changes neither. A
  * refused save keeps both; Cancel, or selecting another cadence, ends the edit, and the next starts from a fresh read.
  *
- * It owns one chore session the same way: a chore add or edit captures the chores and revision it started from, and
+ * It owns one chore session the same way: a chore edit captures the chores and revision it started from, and
  * Save sends the whole chore list rebuilt from that capture, so a cadence changed since is refused, not merged. A
  * remove captures them when its confirm opens. The chore form, the remove confirm, and the cadence edit are open one
  * at a time. A retire or enable is sent against the revision the cadence now reads at.
@@ -127,21 +130,27 @@ export class GardeningCadenceDetail {
     this.editBaseline.set(null);
   }
 
-  /** The chore add or edit under way — `null` while none is. */
+  /** The chore edit under way — `null` while none is. */
   private readonly choreSession = signal<ChoreSession | null>(null);
   private readonly choreDraft = signal<ChoreDraft>(EMPTY_CHORE_DRAFT);
-  private readonly addTree = form(this.choreDraft, choreAddRules);
   private readonly choreEditTree = form(this.choreDraft, choreEditRules);
   /** The chore removal awaiting confirmation: its key and the chores and revision it captured. */
   private readonly removal = signal<{ readonly key: string; readonly baseline: ChoresBaseline } | null>(null);
 
-  /** The chore form's field tree while a chore add or edit is under way. */
-  protected readonly choreForm = computed(() => choreFormVm(this.choreSession(), this.addTree, this.choreEditTree));
-  protected readonly removing = computed(() => this.removal()?.key ?? null);
+  private readonly routinesQuery = injectHubRoutinesQuery();
+  /** The id of the routine the chore draft names, once the routine list knows its slug. */
+  private readonly choreRoutineId = computed(() =>
+    routineIdBySlug(this.choreDraft().routine, this.routinesQuery.data() ?? []),
+  );
+  private readonly choreRoutineScopes = injectHubRoutineScopesQuery(() => this.choreRoutineId());
 
-  protected onStartAddChore(): void {
-    this.beginChore(null, EMPTY_CHORE_DRAFT);
-  }
+  /** The chore form's field tree and scope options while a chore edit is under way. */
+  protected readonly choreForm = computed(() => {
+    const options = choreScopeOptions(this.choreRoutineScopes.data() ?? [], this.choreDraft().scopes);
+    const state = choreScopesState(this.routinesQuery, this.choreRoutineId(), this.choreRoutineScopes, options);
+    return choreFormVm(this.choreSession(), this.choreEditTree, options, state);
+  });
+  protected readonly removing = computed(() => this.removal()?.key ?? null);
 
   protected onStartEditChore(key: string): void {
     const chore = cadenceChore(this.selected(), key);
@@ -152,10 +161,7 @@ export class GardeningCadenceDetail {
     const session = this.choreSession();
     if (session === null) return;
     const { baseline, key } = session;
-    const saved = await submitForm(choreTree(key, this.addTree, this.choreEditTree), (draft) => {
-      if (key === null) return this.choreService.add(baseline, draft);
-      return this.choreService.edit(baseline, key, draft);
-    });
+    const saved = await submitForm(this.choreEditTree, (draft) => this.choreService.edit(baseline, key, draft));
     if (saved && this.choreSession() === session) this.choreSession.set(null);
   }
 
@@ -183,12 +189,12 @@ export class GardeningCadenceDetail {
     this.removal.set(null);
   }
 
-  private beginChore(key: string | null, draft: ChoreDraft): void {
+  private beginChore(key: string, draft: ChoreDraft): void {
     const cadence = this.selected();
     if (cadence === null) return;
     this.endForms();
     this.actionError.set(null);
-    choreTree(key, this.addTree, this.choreEditTree)().reset({ ...draft });
+    this.choreEditTree().reset({ ...draft });
     this.choreSession.set({ baseline: toChoresBaseline(cadence), key });
   }
 

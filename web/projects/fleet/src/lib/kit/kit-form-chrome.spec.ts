@@ -14,6 +14,7 @@ import {
 } from '@angular/forms/signals';
 
 import { KitButton } from './kit-button';
+import { KitDialog } from './kit-dialog';
 import { KitField } from './kit-field';
 import { KitForm } from './kit-form';
 import { submitDraft } from './kit-form-chrome.story-host';
@@ -110,6 +111,20 @@ class Host {
   save(): void {
     this.saves += 1;
   }
+}
+
+@Component({
+  imports: [KitDialog, KitForm, KitButton],
+  template: `
+    <fleet-kit-dialog [open]="true" ariaLabel="Edit">
+      <fleet-kit-form [form]="f">
+        <fleet-kit-button fleetKitFormActions testid="extra">Extra</fleet-kit-button>
+      </fleet-kit-form>
+    </fleet-kit-dialog>
+  `,
+})
+class DialogHost {
+  readonly f = form(signal({ slug: '' }));
 }
 
 async function mount() {
@@ -214,6 +229,23 @@ describe('form chrome', () => {
 
     expect(host.extras).toBe(1);
     expect([host.saves, host.cancels, submits]).toEqual([0, 0, 0]);
+  });
+
+  it('in a dialog, emits Cancel first and Save last — tab order matching the right-aligned row', async () => {
+    await TestBed.configureTestingModule({ imports: [DialogHost], providers: [provideZonelessChangeDetection()] }).compileComponents();
+    const fixture = TestBed.createComponent(DialogHost);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('.actions button')];
+    expect(buttons.map((b) => b.dataset['testid'])).toEqual(['kit-form-cancel', 'extra', 'kit-form-save']);
+    expect(root.querySelector('.actions')!.classList.contains('in-dialog')).toBe(true);
+  });
+
+  it('on a page, keeps Save first and the row unflagged', async () => {
+    const { root } = await mount();
+
+    expect(root.querySelector('.actions')!.classList.contains('in-dialog')).toBe(false);
   });
 
   it('disables Save during submission', async () => {

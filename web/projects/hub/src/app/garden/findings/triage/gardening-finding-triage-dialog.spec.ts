@@ -110,6 +110,24 @@ describe('GardeningFindingTriageDialog', () => {
     });
   }
 
+  const HEADINGS: readonly [FindingTriageVerb, string][] = [
+    ['resolve', 'Resolve finding'],
+    ['confirm-gone', 'Confirm finding gone'],
+    ['wont-fix', "Won't fix"],
+    ['not-a-finding', 'Not a finding'],
+    ['supersede', 'Supersede finding'],
+    ['reopen', 'Reopen finding'],
+  ];
+  for (const [verb, heading] of HEADINGS) {
+    it(`titles the ${verb} dialog and its save "${heading}"`, async () => {
+      const mounted = await mount(verb, ['fnd_1']);
+      stub = mounted.stub;
+      const title = mounted.el.querySelector('[data-testid="finding-triage-dialog-title"]')!;
+      expect(title.textContent?.trim()).toBe(heading);
+      expect(mounted.el.querySelector('[data-testid="kit-form-save"]')!.textContent?.trim()).toBe(heading);
+    });
+  }
+
   const submit = (el: HTMLElement) =>
     el.querySelector<HTMLButtonElement>('[data-testid="kit-form-save"]')!;
   const cancel = (el: HTMLElement) =>
@@ -216,7 +234,7 @@ describe('GardeningFindingTriageDialog', () => {
     expect(events).toEqual(['succeeded', 'closed']);
   });
 
-  it('disables Save and Cancel and ignores Escape and the backdrop while the save is pending', async () => {
+  it('disables Save and Cancel and ignores Escape while the save is pending', async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
     const mounted = await mount('resolve', ['fnd_1'], {

@@ -1,33 +1,13 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { fixtureInstant } from 'fleet/testing';
+
+import { compactRef } from 'fleet/core';
 
 import { FleetCadenceList, type CadenceRowVm } from './cadence-list';
 
 const ROWS: readonly CadenceRowVm[] = [
-  {
-    slug: 'evening',
-    name: 'Evening sweep',
-    retired: false,
-    rhythm: '0 20 * * * America/Chicago, at least 10 days apart',
-    nextMoment: fixtureInstant(14 * 3600),
-    choreCount: 2,
-    counts: [
-      { state: 'due', label: 'due', tone: 'spawning', count: 1 },
-      { state: 'stopped', label: 'stopped', tone: 'stale', count: 3 },
-    ],
-    attentionCount: 2,
-  },
-  {
-    slug: 'off',
-    name: 'off',
-    retired: true,
-    rhythm: 'at least 1 day apart',
-    nextMoment: null,
-    choreCount: 1,
-    counts: [],
-    attentionCount: 0,
-  },
+  { id: 'cad_01HZX4Y7Q8R9S0T1V2W3X4Y5Z6', slug: 'evening', name: 'Evening sweep', retired: false, attentionCount: 2 },
+  { id: 'cad_01HZX4Y7Q8R9S0T1V2W3X4Y5Z7', slug: 'off', name: 'off', retired: true, attentionCount: 0 },
 ];
 
 describe('FleetCadenceList', () => {
@@ -44,30 +24,34 @@ describe('FleetCadenceList', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
 
-  it('renders each cadence with its rhythm, next moment, chore count, and errand counts', async () => {
+  it('renders each cadence as its name over its slug and its id\u2019s short ref', async () => {
     const { el } = await mount();
 
     const row = el.querySelector('[data-testid="gardening-cadence-row-evening"]')!;
-    expect(row.textContent).toContain('Evening sweep');
-    expect(el.querySelector('[data-testid="gardening-cadence-rhythm-evening"]')?.textContent).toContain(
-      '0 20 * * * America/Chicago, at least 10 days apart',
-    );
-    expect(el.querySelector('[data-testid="gardening-cadence-next-evening"]')?.getAttribute('title')).toBeTruthy();
-    const counts = el.querySelector('[data-testid="gardening-cadence-counts-evening"]')!.textContent!.replace(/\s+/g, ' ');
-    expect(counts).toContain('2 chores');
-    expect(counts).toContain('1 due');
-    expect(counts).toContain('3 stopped');
+    expect(row.querySelector('.cd-name')?.textContent?.trim()).toBe('Evening sweep');
+    expect(row.querySelector('.cd-slug')?.textContent?.trim()).toBe('evening');
+    const ref = el.querySelector('[data-testid="gardening-cadence-ref-evening"]')!;
+    expect(ref.textContent?.trim()).toBe(compactRef(ROWS[0].id));
+    expect(ref.getAttribute('title')).toBe(ROWS[0].id);
   });
 
-  it('badges attention and a retired cadence, and names no next moment where there is none', async () => {
+  it('shows no rhythm, next moment, or counts on a row', async () => {
+    const { el } = await mount();
+
+    const row = el.querySelector('[data-testid="gardening-cadence-row-evening"]')!;
+    expect(row.textContent).not.toContain('chore');
+    expect(row.querySelector('fleet-when')).toBeNull();
+    expect(el.querySelector('[data-testid="gardening-cadence-rhythm-evening"]')).toBeNull();
+    expect(el.querySelector('[data-testid="gardening-cadence-counts-evening"]')).toBeNull();
+  });
+
+  it('badges attention and a retired cadence', async () => {
     const { el } = await mount();
 
     expect(el.querySelector('[data-testid="gardening-cadence-attention-evening"]')?.textContent).toContain('attention 2');
     expect(el.querySelector('[data-testid="gardening-cadence-attention-off"]')).toBeNull();
-    const off = el.querySelector('[data-testid="gardening-cadence-row-off"]')!;
-    expect(off.textContent).toContain('retired');
-    expect(off.textContent).toContain('1 chore');
-    expect(el.querySelector('[data-testid="gardening-cadence-next-off"]')).toBeNull();
+    expect(el.querySelector('[data-testid="gardening-cadence-row-off"]')!.textContent).toContain('retired');
+    expect(el.querySelector('[data-testid="gardening-cadence-row-evening"]')!.textContent).not.toContain('retired');
   });
 
   it('marks the route-backed selectedSlug row as the selected option', async () => {

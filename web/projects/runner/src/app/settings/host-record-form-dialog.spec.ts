@@ -48,7 +48,7 @@ describe('HostRecordFormDialog', () => {
 
     expect(button('save').disabled).toBe(true);
     expect(button('cancel').disabled).toBe(true);
-    document.querySelector<HTMLElement>('.scrim')!.click();
+    document.querySelector<HTMLElement>('.scrim')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(emitted).toEqual({ save: 0, closed: 0 });
   });
 

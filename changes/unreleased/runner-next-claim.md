@@ -1,6 +1,6 @@
 ---
 kind: added
-surfaces: [http-api, cli, board]
+surfaces: [http-api, cli]
 ---
 
 The hub explains, for one runner, the chunk it reaches for next and every chunk it passes on the way there, each with
@@ -9,6 +9,3 @@ its urgency and why it was passed: blocked, naming the first prerequisite and ho
 
 The explanation covers both a runner that prepares at repository targets and one that does not, never offered a chunk
 targeting a project link's own branch; `without_repository_targets` carries the second.
-
-Fleet runner rows show the hub’s projection, including passed work, blocking prerequisites and the alternative under a
-per-project hold.

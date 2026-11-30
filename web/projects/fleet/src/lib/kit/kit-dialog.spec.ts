@@ -50,19 +50,18 @@ describe('KitDialog', () => {
     expect(el.querySelector('[data-testid="footer-content"]')?.textContent).toBe('Footer');
   });
 
-  it('emits closed on a backdrop click but not on a click inside the panel', async () => {
+  it('stays open on a scrim click or a click inside the panel — only Escape or the consumer closes it', async () => {
     const fixture = TestBed.createComponent(Host);
     fixture.componentInstance.isOpen = true;
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
     el.querySelector<HTMLElement>('[data-testid="body-content"]')!.click();
-    await fixture.whenStable();
-    expect(fixture.componentInstance.closes).toBe(0);
-
     el.querySelector<HTMLElement>('.scrim')!.click();
     await fixture.whenStable();
-    expect(fixture.componentInstance.closes).toBe(1);
+
+    expect(fixture.componentInstance.closes).toBe(0);
+    expect(el.querySelector('[data-testid="test-dialog"]')).not.toBeNull();
   });
 
   it('emits closed on Escape', async () => {
@@ -83,9 +82,10 @@ describe('KitDialog', () => {
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
-    el.querySelector<HTMLElement>('.scrim')!.click();
+    el.querySelector<HTMLElement>('.scrim')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await fixture.whenStable();
 
+    expect(fixture.componentInstance.closes).toBe(1);
     expect(fixture.componentInstance.isOpen).toBe(true);
     expect(el.querySelector('[data-testid="test-dialog"]')).not.toBeNull();
   });

@@ -6,7 +6,6 @@ import { vi } from 'vitest';
 import { gardenCadenceView, gardenChoreView, type RequestClientStub, stubError, stubHubClient } from 'fleet/testing';
 import { HUB_PROJECT_FILTER } from '../../core/project-filter';
 import { gardenCadence, gardenChore } from '../core/cadence.builders';
-import { EMPTY_CHORE_DRAFT } from '../core/cadence.domain';
 import { toChoreDraft, toChoresBaseline } from '../core/cadence.translate';
 import { injectChoreService } from './chore.service';
 
@@ -35,24 +34,6 @@ describe('injectChoreService', () => {
   const ok = { 'PATCH /api/cadences/{cadence_id}': () => gardenCadenceView({ slug: 'evening', chores: [gardenChoreView()] }) };
 
   afterEach(() => stub.restore());
-
-  it('adds at the end, resending the held chores as read, against the captured revision', async () => {
-    const service = configure(ok);
-    const before = toChoresBaseline(CADENCE);
-
-    const outcome = await service.add(before, { ...EMPTY_CHORE_DRAFT, key: 'weekly', routine: 'deep', scopes: 'a, b' });
-
-    expect(outcome).toEqual({ ok: true });
-    expect(patches()).toHaveLength(1);
-    expect(patches()[0].headers['if-match']).toBe('3');
-    expect(patches()[0].body).toEqual({
-      chores: [
-        NIGHTLY_DOC,
-        ODD_DOC,
-        { key: 'weekly', routine: 'deep', scopes: ['a', 'b'], mode: 'full', promote: true, note: null, urgency: null },
-      ],
-    });
-  });
 
   it('edits in place, keeping the target key and every other chore, an unlisted mode included', async () => {
     const service = configure(ok);
@@ -97,14 +78,15 @@ describe('injectChoreService', () => {
     expect(await service.edit(before, 'odd', draft)).toEqual({ ok: false, fields: {}, form: 'chores[0].routine: unknown routine' });
   });
 
-  it('answers an add refusal on the new chore, at the end of the list', async () => {
+  it('lands a refusal on the edited chore’s scope entry on its scopes field', async () => {
     const service = configure({
       'PATCH /api/cadences/{cadence_id}': () =>
-        stubError(422, { detail: [{ loc: ['body', 'chores', 2, 'key'], msg: 'duplicate key', type: 'value_error' }] }),
+        stubError(422, { detail: [{ loc: ['body', 'chores', 1, 'scopes', 0], msg: 'unknown scope', type: 'value_error' }] }),
     });
-    expect(await service.add(toChoresBaseline(CADENCE), { ...EMPTY_CHORE_DRAFT, key: 'odd', routine: 'x' })).toEqual({
+    const draft = { ...toChoreDraft(CADENCE.chores[1]), scopesMode: 'chosen' as const, scopes: ['nope'] };
+    expect(await service.edit(toChoresBaseline(CADENCE), 'odd', draft)).toEqual({
       ok: false,
-      fields: { key: 'duplicate key' },
+      fields: { scopes: 'unknown scope' },
       form: null,
     });
   });

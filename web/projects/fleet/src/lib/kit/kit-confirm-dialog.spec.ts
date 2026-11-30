@@ -32,6 +32,17 @@ describe('KitConfirmDialog', () => {
     }).compileComponents();
   });
 
+  it('stays open on a backdrop click, emitting neither', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.scrim')!.click();
+    await fixture.whenStable();
+
+    expect([fixture.componentInstance.confirmed, fixture.componentInstance.cancelled]).toEqual([0, 0]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="confirm-dialog"]')).not.toBeNull();
+  });
+
   it('emits confirmed from its confirm control', async () => {
     const fixture = TestBed.createComponent(Host);
     await fixture.whenStable();
@@ -47,7 +58,6 @@ describe('KitConfirmDialog', () => {
   it.each([
     ['Cancel', '[data-testid="confirm-dialog-cancel"]', false],
     ['Escape', '.scrim', true],
-    ['backdrop', '.scrim', false],
   ])('emits cancelled from %s', async (_name, selector, escape) => {
     const fixture = TestBed.createComponent(Host);
     await fixture.whenStable();

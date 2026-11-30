@@ -104,3 +104,13 @@
   color: var(--label-dim);
   font-size: 0.75rem;
 }
+/* An off-screen row skips its style, layout and paint; until it first renders it holds the
+   common row's measured 68px (a two-line row; three-line rows run 88px), then — through `auto` —
+   its own remembered height, so the scrollbar settles rather than jumps. Width stays `none`: the
+   list sizes it. On the row itself, inside any drag wrapper, so the grip and cdk's preview
+   and placeholder stay unclipped; the row's focus outline is inset, so its paint containment
+   clips nothing. */
+fleet-chunk-list-row {
+  content-visibility: auto;
+  contain-intrinsic-size: none auto 68px;
+}

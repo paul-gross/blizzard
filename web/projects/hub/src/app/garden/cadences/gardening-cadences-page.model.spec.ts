@@ -3,9 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { gardenCadence, gardenCadenceAttention, gardenChore } from '../core/cadence.builders';
 import {
   cadenceRows,
-  errandCounts,
-  flagOffLine,
-  CADENCES_FLAG_OFF_LINE,
   presentCadenceSlug,
   rhythmText,
   spacingText,
@@ -42,50 +39,22 @@ describe('rhythmText', () => {
   });
 });
 
-describe('errandCounts', () => {
-  it('counts the errands by state in order, leaving out the states holding none', () => {
-    const cadence = gardenCadence({ slug: 'evening', errandCounts: { due: 2, running: 0, waiting: 3, stopped: 1 } });
-    expect(errandCounts(cadence)).toEqual([
-      { state: 'due', count: 2, label: 'due', tone: 'spawning' },
-      { state: 'waiting', count: 3, label: 'waiting', tone: 'waiting' },
-      { state: 'stopped', count: 1, label: 'stopped', tone: 'stale' },
-    ]);
-  });
-});
-
 describe('cadenceRows', () => {
-  it('carries the rhythm, next moment, chore count, counts, and attention of each cadence', () => {
+  it('carries the id, slug, name, lifecycle, and attention count of each cadence', () => {
     const cadence = gardenCadence({
       slug: 'evening',
       name: 'Evening sweep',
       chores: [gardenChore(), gardenChore({ id: 'chr_2', key: 'weekly' })],
       attention: [gardenCadenceAttention()],
-      errandCounts: { due: 1, running: 0, waiting: 0, stopped: 0 },
     });
-    const [row] = cadenceRows([cadence]);
-    expect(row).toEqual({
-      slug: 'evening',
-      name: 'Evening sweep',
-      retired: false,
-      rhythm: '0 20 * * * America/Chicago, at least 10 days apart',
-      nextMoment: cadence.nextMoments[0],
-      choreCount: 2,
-      counts: [{ state: 'due', count: 1, label: 'due', tone: 'spawning' }],
-      attentionCount: 1,
-    });
+    expect(cadenceRows([cadence])).toEqual([
+      { id: cadence.id, slug: 'evening', name: 'Evening sweep', retired: false, attentionCount: 1 },
+    ]);
   });
 
-  it('has no next moment for a cadence the hub names none for', () => {
-    const [row] = cadenceRows([gardenCadence({ slug: 'off', retired: true, nextMoments: [] })]);
-    expect(row.nextMoment).toBeNull();
+  it('marks a retired cadence', () => {
+    const [row] = cadenceRows([gardenCadence({ slug: 'off', retired: true })]);
     expect(row.retired).toBe(true);
-  });
-});
-
-describe('flagOffLine', () => {
-  it('says cadences mint nothing only while the flag is off', () => {
-    expect(flagOffLine(false)).toBe(CADENCES_FLAG_OFF_LINE);
-    expect(flagOffLine(true)).toBeNull();
   });
 });
 

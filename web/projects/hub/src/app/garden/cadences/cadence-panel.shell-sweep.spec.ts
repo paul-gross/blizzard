@@ -12,15 +12,15 @@ import {
   gardenErrandRun,
 } from '../core/cadence.builders';
 
-import { type ChoreDraft, EMPTY_CHORE_DRAFT } from '../core/cadence.domain';
+import { type ChoreDraft } from '../core/cadence.domain';
 import { toChoreDraft } from '../core/cadence.translate';
-import { type CadencePanelVm, FleetCadencePanel } from './cadence-panel';
-import { choreAddRules, choreEditRules } from './chore.form';
+import { type CadencePanelVm, type ChoreFormVm, FleetCadencePanel } from './cadence-panel';
+import { choreEditRules } from './chore.form';
 import { cadencePanelVm } from './gardening-cadence-detail.model';
 
 /**
  * The gardening cadence panel (`FleetCadencePanel`) at a desktop and a phone width — a real, headless-Chromium proof
- * that its header, rhythm and next moments, attention, and chores with their errands tables stack with no horizontal
+ * that its header, rhythm and next moment, attention, and its Chores panel with their errands tables stack with no horizontal
  * overflow, that a long routine slug and a long attention reason wrap inside the panel, and that each errands table
  * scrolls inside its own box rather than widening the panel. jsdom lays out none of this, and gardening sits in the
  * hub's mobile bottom tab bar, so the phone width binds (`bzh:narrow-viewport-tier-rule`).
@@ -99,7 +99,8 @@ describe('gardening cadence panel layout shell sweep (web:shell-sweep)', () => {
       for (const block of blocks) expect(block).not.toBeNull();
       const tops = blocks.map((b) => b.getBoundingClientRect().top);
       expect(new Set(tops).size, `blocks did not stack — tops were ${tops.join(', ')}`).toBe(blocks.length);
-      expect(root.querySelectorAll('[data-testid="gardening-cadence-panel-moment"]')).toHaveLength(5);
+      expect(root.querySelectorAll('[data-testid="gardening-cadence-panel-moment"]')).toHaveLength(1);
+      const chores = root.querySelector<HTMLElement>('[data-testid="gardening-cadence-panel-chores"]')!;
 
       expect(
         panel.scrollWidth,
@@ -109,31 +110,25 @@ describe('gardening cadence panel layout shell sweep (web:shell-sweep)', () => {
         const block = root.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
         expect(block.scrollWidth, `${id} overflows at ${width}px`).toBeLessThanOrEqual(block.clientWidth);
       }
+      expect(chores.scrollWidth, `the chores overflow at ${width}px`).toBeLessThanOrEqual(chores.clientWidth);
       for (const wrap of Array.from(root.querySelectorAll<HTMLElement>('.cp-table-wrap'))) {
-        expect(wrap.getBoundingClientRect().right).toBeLessThanOrEqual(panel.getBoundingClientRect().right + 1);
+        expect(wrap.getBoundingClientRect().right).toBeLessThanOrEqual(chores.getBoundingClientRect().right + 1);
       }
-      // The add form, touched so its rule errors show, then an edit form open on the long-routine chore.
-      const addTree = TestBed.runInInjectionContext(() => form(signal<ChoreDraft>(EMPTY_CHORE_DRAFT), choreAddRules));
-      addTree().markAsTouched();
-      addTree.key().markAsTouched();
-      addTree.routine().markAsTouched();
-      fixture.componentRef.setInput('choreForm', { key: null, form: addTree });
-      await fixture.whenStable();
+      // An edit dialog open on the long-routine chore, touched so any rule error shows, fits the viewport.
       const editTree = TestBed.runInInjectionContext(() =>
         form(signal<ChoreDraft>(toChoreDraft(CADENCE.chores[1])), choreEditRules),
       );
-      for (const open of [{ key: null, form: addTree, id: 'gardening-chore-add' }, { key: 'samples', form: editTree, id: 'gardening-chore-edit-samples' }]) {
-        fixture.componentRef.setInput('choreForm', { key: open.key, form: open.form });
-        await fixture.whenStable();
-        const choreForm = root.querySelector<HTMLElement>(`[data-testid="${open.id}"]`)!;
-        expect(choreForm, `${open.id} is not rendered`).not.toBeNull();
-        if (open.key === null) expect(addTree.routine().errors().length, 'the add form shows its rule errors').toBeGreaterThan(0);
-        expect(choreForm.scrollWidth, `${open.id} overflows at ${width}px`).toBeLessThanOrEqual(choreForm.clientWidth);
-        const urgency = root.querySelector<HTMLElement>(`[data-testid="${open.id}-urgency"]`)!;
-        expect(urgency).not.toBeNull();
-        expect(urgency.getBoundingClientRect().right).toBeLessThanOrEqual(panel.getBoundingClientRect().right + 1);
-        expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
-      }
+      editTree().markAsTouched();
+      const choreForm: ChoreFormVm = { key: 'samples', form: editTree, scopeOptions: ['web', 'hub', 'gone'], scopesState: 'ready' };
+      fixture.componentRef.setInput('choreForm', choreForm);
+      await fixture.whenStable();
+      const dialog = root.querySelector<HTMLElement>('[data-testid="gardening-chore-edit-dialog-samples"]')!;
+      expect(dialog, 'the chore edit dialog is not rendered').not.toBeNull();
+      expect(dialog.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+      expect(dialog.scrollWidth, `the chore edit dialog overflows at ${width}px`).toBeLessThanOrEqual(dialog.clientWidth);
+      const urgency = root.querySelector<HTMLElement>('[data-testid="gardening-chore-edit-samples-urgency"]')!;
+      expect(urgency).not.toBeNull();
+      expect(urgency.getBoundingClientRect().right).toBeLessThanOrEqual(dialog.getBoundingClientRect().right + 1);
       fixture.componentRef.setInput('choreForm', null);
       await fixture.whenStable();
       const retire = root.querySelector<HTMLElement>('[data-testid="gardening-cadence-panel-retire"]')!;
@@ -143,13 +138,48 @@ describe('gardening cadence panel layout shell sweep (web:shell-sweep)', () => {
         await fixture.whenStable();
         const status = root.querySelector<HTMLElement>(`[data-testid="gardening-cadence-errands-${state}-nightly"]`)!;
         expect(status).not.toBeNull();
-        expect(status.getBoundingClientRect().right).toBeLessThanOrEqual(panel.getBoundingClientRect().right + 1);
-        expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+        expect(status.getBoundingClientRect().right).toBeLessThanOrEqual(chores.getBoundingClientRect().right + 1);
+        expect(chores.scrollWidth).toBeLessThanOrEqual(chores.clientWidth);
       }
       expect(pageErrors).toEqual([]);
     } finally {
       root.remove();
       window.removeEventListener('error', onError);
+      await page.viewport(1280, 800);
+    }
+  });
+
+  it.each([390, 320])('lists the chosen scopes as checkboxes inside the chore edit dialog at %ipx', async (width) => {
+    const fixture = await render();
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+
+    try {
+      await page.viewport(width, 900);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      const editTree = TestBed.runInInjectionContext(() =>
+        form(signal<ChoreDraft>(toChoreDraft(CADENCE.chores[1])), choreEditRules),
+      );
+      expect(editTree.scopesMode().value()).toBe('chosen');
+      const scopeOptions = ['web', 'hub', 'a-scope-the-project-does-not-hold', 'another-linked-scope-with-a-long-operator-chosen-slug'];
+      const choreForm: ChoreFormVm = { key: 'samples', form: editTree, scopeOptions, scopesState: 'ready' };
+      fixture.componentRef.setInput('choreForm', choreForm);
+      await fixture.whenStable();
+
+      const dialog = root.querySelector<HTMLElement>('[data-testid="gardening-chore-edit-dialog-samples"]')!;
+      expect(dialog, 'the chore edit dialog is not rendered').not.toBeNull();
+      const edge = dialog.getBoundingClientRect().right;
+      expect(edge).toBeLessThanOrEqual(width);
+      expect(dialog.scrollWidth, `the chore edit dialog overflows at ${width}px`).toBeLessThanOrEqual(dialog.clientWidth);
+      for (const slug of scopeOptions) {
+        const box = root.querySelector<HTMLElement>(`[data-testid="gardening-chore-edit-samples-scope-${slug}"]`);
+        expect(box, `the ${slug} checkbox is not rendered`).not.toBeNull();
+        expect(box!.getBoundingClientRect().right, `the ${slug} checkbox leaves the dialog at ${width}px`).toBeLessThanOrEqual(edge + 1);
+      }
+    } finally {
+      root.remove();
       await page.viewport(1280, 800);
     }
   });

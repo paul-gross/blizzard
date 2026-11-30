@@ -6,7 +6,6 @@ import {
   hubApi,
   type RoutineBaselineView,
   type RoutineRunResponse,
-  type RunCadenceView,
   type RunDeltaView,
   RunMode as WireRunMode,
   type RunRowView,
@@ -15,7 +14,6 @@ import { laneStatus } from 'fleet/shell';
 
 import type {
   RoutineBaseline,
-  RunCadence,
   RunDelta,
   RunDeltaSet,
   RunDraft,
@@ -68,10 +66,6 @@ function escalationOf(wire: hubApi.RunEscalationView | null): RunEscalation | nu
     : { nodeName: wire.node_name, takeoverCommand: wire.takeover_command, wrappedTakeoverCommand: wire.wrapped_takeover_command };
 }
 
-function cadenceOf(wire: RunCadenceView | null): RunCadence | null {
-  return wire === null ? null : { slug: wire.cadence_slug, name: wire.cadence_name, choreKey: wire.chore_key };
-}
-
 /** A run-list row as the domain holds it; its outcome read as a lane status. */
 export function toRunRow(wire: RunRowView): RunRow {
   return {
@@ -114,7 +108,6 @@ export function fromRunDeltaView(wire: RunDeltaView): RunDelta {
     routineSlug: wire.routine_name,
     scopeSlug: wire.scope_slug,
     escalation: escalationOf(wire.escalation),
-    cadence: cadenceOf(wire.cadence),
     sets: wire.sets.map(deltaSetOf),
   };
 }

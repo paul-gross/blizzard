@@ -9,7 +9,6 @@ import { injectHubScopesQuery } from '../core/scopes.query';
 import { injectChildRouteParam } from '../../core/route-state';
 import { presentScopeSlug, scopeRows } from './gardening-scopes-page.model';
 import { ProjectLens } from '../../core/project-lens';
-import { injectLensedProject } from '../../core/lensed-project';
 import { firstRowToOpen } from '../../core/first-row';
 import { defaultRoutineWindow } from '../core/routine-window';
 import type { Scope } from '../core/scope.domain';
@@ -48,10 +47,7 @@ export class GardeningScopesPage {
   private readonly scopesQuery = injectHubScopesQuery();
   private readonly window = defaultRoutineWindow(inject(FLEET_CLOCK)());
   private readonly runsQuery = injectHubScopeSweepsQuery(() => this.window.since);
-  private readonly project = injectLensedProject();
 
-  /** The project every scope listed here belongs to: its name once read, its slug until then. */
-  protected readonly projectName = computed(() => this.project()?.name ?? this.lens.slug() ?? '');
   private readonly scopes = computed<readonly Scope[]>(() => this.scopesQuery.data() ?? []);
 
   /** The `scopeSlug` the active detail child names — the selection lives on that

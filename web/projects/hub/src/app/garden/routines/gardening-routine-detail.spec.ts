@@ -119,6 +119,7 @@ describe('GardeningRoutineDetail', () => {
       // `injectHubScopesQuery` independently of this pane.
       'GET /api/scopes': () => [],
       'GET /api/runs': () => [],
+      'GET /api/urgencies': () => ({ urgencies: [] }),
       'GET /api/me': () => me,
       'POST /api/routines/{routine_id}/retire': (_request, { routine_id }) =>
         gardenRoutineView({ ...ROUTINE, routine_id, retired: true }),
@@ -186,7 +187,9 @@ describe('GardeningRoutineDetail', () => {
     });
     const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelector('[data-testid="gardening-routine-fact-runs"]')?.textContent).toContain('1 in the');
+    expect(el.querySelectorAll('[data-testid^="gardening-routine-recent-run-"]')).toHaveLength(1);
+    expect(el.querySelector('[data-testid="gardening-routine-recent-run-ch_2"]')).toBeNull();
+    expect(el.querySelector('[data-testid="gardening-routine-fact-runs"]')).toBeNull();
   });
 
   it('shows its own empty state on the bare child route, selecting nothing', async () => {
@@ -205,13 +208,22 @@ describe('GardeningRoutineDetail', () => {
     expect(el.querySelector('[data-testid="gardening-routine-record"]')).toBeNull();
   });
 
-  it('renders the proposal counts panel alongside Activity and Strategy once a routine is selected', async () => {
+  it('renders the proposal counts panel between the Routine and Activity panels once a routine is selected', async () => {
     const fixture = await render({ params: { routineSlug: 'nightly' } });
     const el = fixture.nativeElement as HTMLElement;
 
     const panel = el.querySelector('[data-testid="gardening-routine-proposal-counts-panel"]');
     expect(panel?.tagName.toLowerCase()).toBe('fleet-kit-panel');
     expect(panel?.textContent).toContain('stale-docstring');
+    const order = [
+      'gardening-routine-panel',
+      'gardening-routine-proposal-counts-panel',
+      'gardening-routine-runtime',
+      'gardening-routine-strategy-panel',
+    ].map((testid) => el.querySelector(`[data-testid="${testid}"]`)!);
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
   });
 
   it('renders no proposal counts panel while nothing is selected', async () => {
@@ -498,7 +510,7 @@ describe('GardeningRoutineDetail', () => {
 
     await open('gardening-routine-panel-edit', el, fixture);
     await typeGraph(el, fixture, ' garden-delta ');
-    el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-panel-graph-save"]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-edit-save"]')?.click();
     await settle(fixture);
 
     const calls = stub.forRoute('/api/routines/rtn_1', 'PATCH');
@@ -513,11 +525,11 @@ describe('GardeningRoutineDetail', () => {
 
     await open('gardening-routine-panel-edit', el, fixture);
     await typeGraph(el, fixture, '');
-    el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-panel-graph-save"]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-edit-save"]')?.click();
     await settle(fixture);
 
     expect(stub.forRoute('/api/routines/rtn_1', 'PATCH')).toHaveLength(0);
-    expect(el.querySelector('[data-testid="gardening-routine-panel-graph"]')?.textContent?.toLowerCase()).toContain('required');
+    expect(el.querySelector('[data-testid="gardening-routine-panel-graph-input"]')!.closest('fleet-kit-field')?.textContent?.toLowerCase()).toContain('required');
   });
 
   it('closes the field and sends nothing for a save that changes nothing', async () => {
@@ -525,7 +537,7 @@ describe('GardeningRoutineDetail', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     await open('gardening-routine-panel-edit', el, fixture);
-    el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-panel-graph-save"]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-edit-save"]')?.click();
     await settle(fixture);
 
     expect(stub.forRoute('/api/routines/rtn_1', 'PATCH')).toHaveLength(0);
@@ -545,12 +557,12 @@ describe('GardeningRoutineDetail', () => {
 
     await open('gardening-routine-panel-edit', el, fixture);
     await typeGraph(el, fixture, 'nope');
-    el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-panel-graph-save"]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-edit-save"]')?.click();
     await settle(fixture);
 
     const input = el.querySelector<HTMLInputElement>('[data-testid="gardening-routine-panel-graph-input"]')!;
     expect(input.value).toBe('nope');
-    expect(el.querySelector('[data-testid="gardening-routine-panel-graph"]')?.textContent).toContain('no graph is named nope');
+    expect(el.querySelector('[data-testid="gardening-routine-panel-graph-input"]')!.closest('fleet-kit-field')?.textContent).toContain('no graph is named nope');
     expect(document.activeElement).toBe(input);
   });
 
@@ -568,13 +580,43 @@ describe('GardeningRoutineDetail', () => {
     await open('gardening-routine-panel-edit', el, fixture);
     await typeGraph(el, fixture, 'garden-delta');
     await TestBed.inject(QueryClient).invalidateQueries({ queryKey: ['hub', 'routines'] });
-    el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-panel-graph-save"]')?.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-edit-save"]')?.click();
     await settle(fixture);
 
     const calls = stub.forRoute('/api/routines/rtn_1', 'PATCH');
     expect(calls).toHaveLength(1);
     expect(calls[0].headers['if-match']).toBe('1');
-    expect(el.querySelector('[data-testid="gardening-routine-panel-graph-line"]')?.textContent).toContain('changed since it was read');
+    expect(el.querySelector('[data-testid="gardening-routine-edit-line"]')?.textContent).toContain('changed since it was read');
+    expect(el.querySelector<HTMLInputElement>('[data-testid="gardening-routine-panel-graph-input"]')!.value).toBe('garden-delta');
+  });
+
+  it('ignores Escape while an edit is saving, so its refusal shows in the dialog still open', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const fixture = await render({
+      me: OPERATOR_ME_RESPONSE,
+      params: { routineSlug: 'nightly' },
+      routes: {
+        'PATCH /api/routines/{routine_id}': async () => {
+          await held;
+          return stubError(409, { type: 'urn:blizzard:problem:revision-conflict', detail: 'the routine changed since it was read' });
+        },
+      },
+    });
+    const el = fixture.nativeElement as HTMLElement;
+
+    await open('gardening-routine-panel-edit', el, fixture);
+    await typeGraph(el, fixture, 'garden-delta');
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-edit-save"]')!.click();
+    fixture.detectChanges();
+    el.querySelector('[data-testid="gardening-routine-edit-dialog"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="gardening-routine-edit-dialog"]')).not.toBeNull();
+
+    release();
+    await settle(fixture);
+    expect(el.querySelector('[data-testid="gardening-routine-edit-line"]')?.textContent).toContain('changed since it was read');
     expect(el.querySelector<HTMLInputElement>('[data-testid="gardening-routine-panel-graph-input"]')!.value).toBe('garden-delta');
   });
 
@@ -602,11 +644,12 @@ describe('GardeningRoutineDetail', () => {
     const el = fixture.nativeElement as HTMLElement;
     await settle(fixture);
 
+    await open('gardening-routine-panel-edit', el, fixture);
     await open('gardening-routine-urgency-select', el, fixture);
     expect([...document.body.querySelectorAll<HTMLElement>('[role="option"]')].map((o) => o.textContent?.trim())).not.toContain('Retired');
     [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.trim() === 'Urgent')!.click();
     await fixture.whenStable();
-    el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-urgency-edit-save"]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-routine-edit-save"]')!.click();
     await settle(fixture);
 
     const calls = stub.forRoute('/api/routines/rtn_1', 'PATCH');

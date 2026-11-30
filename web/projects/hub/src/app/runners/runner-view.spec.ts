@@ -246,11 +246,45 @@ describe('RunnerPanelView', () => {
     expect(el.querySelector('[data-runner="rn_solo"] [data-testid="runner-agents"]')).toBeNull();
   });
 
-  it('names the host a hosted runner runs on, and none for a host-less one', async () => {
-    const el = await render([row('rn_hosted', { host_id: 'h1' }), row('rn_solo')], [CARD]);
+  it('groups the runners and env strips under a heading per host, the host-less last, with no host repeated on a row', async () => {
+    const other: HostCard = { ...CARD, hostId: 'h2', hostName: 'xps', workspaces: [] };
+    const el = await render([row('rn_solo'), row('rn_xps', { host_id: 'h2' }), row('rn_hosted', { host_id: 'h1' })], [CARD, other]);
 
-    expect(el.querySelector('[data-runner="rn_hosted"] [data-testid="runner-host"]')?.textContent?.trim()).toBe('build-box');
-    expect(el.querySelector('[data-runner="rn_solo"] [data-testid="runner-host"]')).toBeNull();
+    const groups = [...el.querySelectorAll('[data-testid="runner-host-group"]')];
+    expect(groups.map((group) => group.querySelector('[data-testid="runner-host-heading"]')?.textContent?.trim())).toEqual([
+      'build-box',
+      'xps',
+      'unhosted',
+    ]);
+    expect(groups.map((group) => [...group.querySelectorAll('[data-testid="runner"]')].map((r) => r.getAttribute('data-runner')))).toEqual([
+      ['rn_hosted'],
+      ['rn_xps'],
+      ['rn_solo'],
+    ]);
+    expect(groups[0].querySelectorAll('[data-testid="runner-env-strip"]')).toHaveLength(1);
+    expect(groups[1].querySelector('[data-testid="runner-env-strip"]')).toBeNull();
+    expect(el.querySelector('[data-testid="runner-host"]')).toBeNull();
+    expect(el.querySelector('[data-testid="runner-host-link"]')).toBeNull();
+  });
+
+  it('labels the panel the fleet registry', async () => {
+    const el = await render([row('rn_solo')]);
+
+    expect(el.querySelector('[data-testid="runner-panel"]')?.textContent).toMatch(/fleet registry/i);
+  });
+
+  it('on the phone, links each host heading to its host and each runner card to the runner itself', async () => {
+    const fixture = TestBed.createComponent(RunnerPanelView);
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('mobileOverview', true);
+    fixture.componentRef.setInput('rows', [row('rn_hosted', { host_id: 'h1' }), row('rn_solo')]);
+    fixture.componentRef.setInput('cards', [CARD]);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const links = [...el.querySelectorAll('[data-testid="runner-host-link"]')];
+    expect(links.map((link) => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([['build-box', '/fleet/h1']]);
+    expect(el.querySelector('[data-runner="rn_hosted"] [data-testid="runner-card-link"]')?.getAttribute('href')).toBe('/fleet/rn_hosted');
   });
 
   it('links each name to the Fleet tab — a hosted runner to its host, a host-less one to itself — with no footer link', async () => {
@@ -291,6 +325,44 @@ describe('RunnerPanelView', () => {
     expect(window.querySelector('[role="img"]')?.getAttribute('title')).toBe('5h · 90% used · 40% of window');
     expect(window.classList.contains('ahead')).toBe(true);
     expect(window.querySelectorAll('.cell.on')).toHaveLength(9);
+  });
+
+  it('folds the pace lines of hosts sharing an account fingerprint into one, counting its runners', async () => {
+    const pace = {
+      slug: 'claude',
+      name: 'Claude Max',
+      paceBars: [],
+      condition: null,
+      sampledAt: NOW,
+      refreshedLabel: 'refreshed 50s ago',
+      refreshedTag: '[50s]',
+      freshness: 'fresh' as const,
+      missReason: null,
+    };
+    const other: HostCard = { ...CARD, hostId: 'h2', hostName: 'xps', subscriptionPaces: [pace] };
+    const fixture = TestBed.createComponent(RunnerPanelView);
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('rows', [row('rn_a', { host_id: 'h1' }), row('rn_b', { host_id: 'h2' })]);
+    fixture.componentRef.setInput('cards', [{ ...CARD, subscriptionPaces: [pace] }, other]);
+    fixture.componentRef.setInput('subscriptions', [
+      {
+        fingerprint: 'fp',
+        members: [
+          { hostId: 'h1', hostName: 'build-box', runnerId: null, slug: 'claude' },
+          { hostId: 'h2', hostName: 'xps', runnerId: null, slug: 'claude' },
+        ],
+        runnerCount: 2,
+        sampledAt: NOW,
+        windows: [],
+        lapsed: false,
+      },
+    ]);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const names = [...el.querySelectorAll('[data-testid="subscription-blocks-name"]')].map((n) => n.textContent?.trim());
+    expect(names).toEqual(['Claude Max (2)']);
+    expect(el.querySelector('[data-testid="runner-subscription"]')?.getAttribute('data-host')).toBe('build-box, xps');
   });
 
   it('shows the empty state for no rows once loaded', async () => {

@@ -6,14 +6,14 @@ import { KitDialog } from 'fleet/kit/dialog';
 import { type FindingTriageVerb } from '../../core/finding-triage-verb.domain';
 import { type FindingTriageDraft } from './finding-triage.domain';
 
-/** Every verb's human-readable dialog heading label. */
-const VERB_LABELS: Record<FindingTriageVerb, string> = {
-  resolve: 'Resolve',
-  'confirm-gone': 'Confirm gone',
+/** Every verb's dialog heading, which is also its save label. */
+const VERB_HEADINGS: Record<FindingTriageVerb, string> = {
+  resolve: 'Resolve finding',
+  'confirm-gone': 'Confirm finding gone',
   'wont-fix': "Won't fix",
   'not-a-finding': 'Not a finding',
-  supersede: 'Supersede',
-  reopen: 'Reopen',
+  supersede: 'Supersede finding',
+  reopen: 'Reopen finding',
 };
 
 /** What each verb does to the finding, shown above the note field. */
@@ -51,13 +51,12 @@ export class GardeningFindingTriageDialogView {
   readonly closed = output<void>();
   readonly save = output<void>();
 
-  protected readonly heading = computed(() => `${VERB_LABELS[this.verb()]} finding`);
+  protected readonly heading = computed(() => VERB_HEADINGS[this.verb()]);
 
   /** {@link VERB_BLURBS}'s lookup for the verb this dialog was opened under. */
   protected readonly blurb = computed(() => VERB_BLURBS[this.verb()]);
 
-  /** Escape, a backdrop click, and Cancel all route through one close — gated here so a triage action in flight
-   * cannot be torn down before it lands. */
+  /** The close is ignored while a triage action is in flight, so it cannot be torn down before it lands. */
   protected onClosed(): void {
     if (this.form()().submitting()) return;
     this.closed.emit();

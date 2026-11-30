@@ -88,6 +88,14 @@
             (togglePause)="togglePause.emit($event)"
           />
         }
+        @case ('instance') {
+          <app-runner-instance-detail
+            [detail]="sel"
+            [canPause]="canPause()"
+            [pausePending]="isPausePending(sel.row)"
+            (togglePause)="togglePause.emit($event)"
+          />
+        }
         @case ('not-found') {
           <p class="not-found" data-testid="fleet-not-found">No host or runner {{ sel.id }}.</p>
         }

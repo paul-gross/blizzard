@@ -1,12 +1,12 @@
-import { apply, required, schema, validate } from '@angular/forms/signals';
+import { schema, validate } from '@angular/forms/signals';
 
 import type { CadenceDraft } from '../core/cadence.domain';
 
 const fiveFields = (cron: string): boolean => cron.trim().split(/\s+/).length === 5;
 
 // The frontend's own rules for a cadence (`product:immediate-validation`). Those the hub also enforces are written again
-// here on purpose; whether a slug is taken is left to the hub.
-const editRules = schema<CadenceDraft>((p) => {
+// here on purpose. The slug is fixed once a cadence exists, so it is not judged.
+export const cadenceEditRules = schema<CadenceDraft>((p) => {
   validate(p.cron, ({ value }) =>
     value().trim() === '' || fiveFields(value())
       ? null
@@ -33,13 +33,4 @@ const editRules = schema<CadenceDraft>((p) => {
       ? { kind: 'cadence', message: 'State a schedule, a spacing, or both' }
       : null,
   );
-});
-
-/** A cadence edit's rules: the slug is fixed, so it is not judged. */
-export const cadenceEditRules = editRules;
-
-/** A cadence create's rules: an edit's, and a slug. */
-export const cadenceCreateRules = schema<CadenceDraft>((p) => {
-  apply(p, editRules);
-  required(p.slug);
 });

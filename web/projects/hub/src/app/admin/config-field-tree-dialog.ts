@@ -155,7 +155,7 @@ export class ConfigFieldTreeDialog<D> {
     if (!this.saveHeld() && !this.submitting()) this.save.emit();
   }
 
-  /** Escape, a backdrop click, and Cancel all close — except while the save is in flight. */
+  /** The close is ignored while the save is in flight. */
   protected onClosed(): void {
     if (this.submitting()) return;
     this.reading.set(new Set());

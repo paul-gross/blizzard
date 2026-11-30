@@ -3,19 +3,13 @@
   [attr.data-testid]="testid()"
   [form]="f"
   [testid]="testid()"
-  [saveLabel]="creating() ? 'Create' : 'Save'"
+  saveLabel="Save"
   (save)="save.emit()"
   (cancel)="cancel.emit()"
 >
-  @if (creating()) {
-    <fleet-kit-field label="Slug" [field]="f.slug">
-      <fleet-kit-text-input [formField]="f.slug" placeholder="evening" [testid]="testid() + '-slug'" />
-    </fleet-kit-field>
-  }
   <fleet-kit-field label="Name" [field]="f.name">
     <fleet-kit-text-input
       [formField]="f.name"
-      [placeholder]="creating() ? 'the slug, when blank' : null"
       [testid]="testid() + '-name'"
     />
   </fleet-kit-field>

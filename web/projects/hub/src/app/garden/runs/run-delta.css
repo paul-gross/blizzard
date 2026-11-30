@@ -12,7 +12,7 @@
 .rd {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 .rd-hdr {
   display: flex;
@@ -35,12 +35,20 @@
   max-width: 1200px;
   min-width: 0;
   box-sizing: border-box;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 8px;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+.rd-set-hdr {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-base);
+  font-weight: normal;
+}
+.rd-set-id {
+  color: var(--amber-hi);
 }
 .rd-set-revisions {
   margin: 0;
@@ -123,6 +131,13 @@
   color: var(--label);
   overflow-wrap: anywhere;
   min-width: 0;
+}
+.rd-entry-head .rd-entry-class::before,
+.rd-entry-head .rd-entry-locus::before {
+  content: '·';
+  margin-right: 8px;
+  color: var(--label);
+  font-weight: normal;
 }
 .rd-entry-ref-none {
   color: var(--label);

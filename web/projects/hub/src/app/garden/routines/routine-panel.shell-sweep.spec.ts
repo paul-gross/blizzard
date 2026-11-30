@@ -1,13 +1,11 @@
-import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { form } from '@angular/forms/signals';
 import { provideRouter } from '@angular/router';
 import { commands, page } from 'vitest/browser';
 
 import { FleetRoutinePanel, type RoutinePanelVm } from './routine-panel';
-import { EMPTY_ROUTINE_CREATE_DRAFT } from '../core/routine.domain';
-import { RoutineCreateForm } from './routine-create-form';
-import { routineCreateRules, routineEditRules } from './routine.form';
+import { routineEditSchema } from './routine.form';
 
 /** The design tokens are a global stylesheet the app build loads, never a standalone mount —
  * injected so the kit badges' tone colours resolve to real colours. */
@@ -50,6 +48,7 @@ const VM: RoutinePanelVm = {
     slug: 'nightly',
     name: 'nightly',
     graphName: 'garden-routine',
+    graphId: 'gr_1',
     defaultScopeSlug: 'blizzard',
     modelEffort: 'claude-sonnet-5 · medium',
   },
@@ -87,7 +86,6 @@ const VM: RoutinePanelVm = {
   ],
   recentRunsState: 'ready',
   measurementsState: 'ready',
-  runsLabel: '2 in the last 28 days',
   keptBy: [
     {
       cadenceSlug: 'evening',
@@ -108,7 +106,6 @@ async function render(vm: RoutinePanelVm | null = VM, canEdit = false, state: 'l
   const fixture = TestBed.createComponent(FleetRoutinePanel);
   fixture.componentRef.setInput('state', state);
   fixture.componentRef.setInput('vm', vm);
-  fixture.componentRef.setInput('project', 'Blizzard');
   fixture.componentRef.setInput('canEdit', canEdit);
   fixture.componentRef.setInput('editable', canEdit);
   await fixture.whenStable();
@@ -182,7 +179,7 @@ describe('gardening routine record label column shell sweep (web:shell-sweep)', 
       await page.viewport(width, 900);
       await new Promise((resolve) => requestAnimationFrame(resolve));
 
-      // `Default scope` and `Model · effort` are wider than the kit fact grid's own
+      // `Default urgency`, `Default scope` and `Model · effort` are wider than the kit fact grid's own
       // label column and would wrap to a second line against it — `routine-panel.css`
       // sizes this list's column to `max-content` instead. Line count is what the fix
       // is about, so the claim is that every label is exactly as tall as the shortest
@@ -193,10 +190,10 @@ describe('gardening routine record label column shell sweep (web:shell-sweep)', 
       );
       expect(labels.map((l) => l.textContent?.trim())).toEqual([
         'Graph',
+        'Default urgency',
         'Default scope',
         'Model · effort',
         'Kept by',
-        'Runs',
       ]);
       const heights = labels.map((l) => l.getBoundingClientRect().height);
       expect(
@@ -264,7 +261,7 @@ describe('gardening routine panel lifecycle controls shell sweep (web:shell-swee
 });
 
 describe('gardening routine detail header shell sweep (web:shell-sweep)', () => {
-  it.each([1280, 390])('holds the name, project chip, Run…, Edit and Retire, all on screen, at %ipx', async (width) => {
+  it.each([1280, 390])('holds the name, state, Run…, Edit and Retire, all on screen, at %ipx', async (width) => {
     const fixture = await render(VM, true);
     const root = fixture.nativeElement as HTMLElement;
     document.body.appendChild(root);
@@ -277,7 +274,7 @@ describe('gardening routine detail header shell sweep (web:shell-sweep)', () => 
       const record = root.querySelector<HTMLElement>('[data-testid="gardening-routine-record"]')!;
       const parts = [
         record.querySelector('h3'),
-        record.querySelector('[data-testid="gardening-routine-panel-project"]'),
+        record.querySelector('[data-testid="gardening-routine-panel-state"]'),
         record.querySelector('[data-testid="gardening-routine-run"]'),
         record.querySelector('[data-testid="gardening-routine-panel-edit"]'),
         record.querySelector('[data-testid="gardening-routine-panel-retire"]'),
@@ -296,15 +293,20 @@ describe('gardening routine detail header shell sweep (web:shell-sweep)', () => 
       // The container answers Edit with the field tree; this sweep plays the container.
       fixture.componentRef.setInput(
         'editForm',
-        TestBed.runInInjectionContext(() => form(signal({ graph: 'garden-routine', urgency: '' }), routineEditRules)),
+        TestBed.runInInjectionContext(() => form(signal({ graph: 'garden-routine', urgency: '' }), routineEditSchema(() => true))),
       );
-      fixture.componentRef.setInput('editField', 'graph');
       await fixture.whenStable();
-      const editor = root.querySelector<HTMLElement>('[data-testid="gardening-routine-panel-graph-input"]');
-      expect(editor, `the graph editor did not open at ${width}px`).not.toBeNull();
-      expect(editor!.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-      const facts = root.querySelector<HTMLElement>('[data-testid="gardening-routine-record-facts"]')!;
-      expect(facts.scrollWidth, `the open editor overflows at ${width}px`).toBeLessThanOrEqual(facts.clientWidth);
+      const dialog = root.querySelector<HTMLElement>('[data-testid="gardening-routine-edit-dialog"]');
+      expect(dialog, `the edit dialog did not open at ${width}px`).not.toBeNull();
+      expect(dialog!.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+      expect(dialog!.scrollWidth, `the edit dialog overflows at ${width}px`).toBeLessThanOrEqual(dialog!.clientWidth);
+      for (const id of ['gardening-routine-panel-graph-input', 'gardening-routine-urgency-select']) {
+        const control = dialog!.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+        expect(control, `${id} is missing from the dialog`).not.toBeNull();
+        expect(control.getBoundingClientRect().right).toBeLessThanOrEqual(dialog!.getBoundingClientRect().right + 1);
+      }
+      fixture.componentRef.setInput('editForm', null);
+      await fixture.whenStable();
 
       const keptBy = root.querySelector<HTMLElement>('[data-testid="gardening-routine-fact-kept-by"]')!;
       expect(keptBy.querySelectorAll('li')).toHaveLength(2);
@@ -336,11 +338,10 @@ describe('gardening routine detail header shell sweep (web:shell-sweep)', () => 
       expect(empty.getBoundingClientRect().right).toBeLessThanOrEqual(width);
 
       fixture.componentRef.setInput('state', 'ready');
-      fixture.componentRef.setInput('vm', { ...VM, recentRuns: null, recentRunsState: 'loading', runsLabel: null });
+      fixture.componentRef.setInput('vm', { ...VM, recentRuns: null, recentRunsState: 'loading' });
       await fixture.whenStable();
       expect(root.querySelector('[data-testid="gardening-routine-recent-runs-loading"]')).not.toBeNull();
       expect(root.querySelector('[data-testid="gardening-routine-recent-runs-empty"]')).toBeNull();
-      expect(root.querySelector('[data-testid="gardening-routine-fact-runs"]')?.textContent).toContain('…');
 
       fixture.componentRef.setInput('vm', { ...VM, keptBy: [], keptByState: 'empty' });
       await fixture.whenStable();
@@ -348,7 +349,7 @@ describe('gardening routine detail header shell sweep (web:shell-sweep)', () => 
       expect(unkept.textContent).toContain('No cadence keeps it — it runs when started.');
       expect(unkept.getBoundingClientRect().right).toBeLessThanOrEqual(width);
 
-      fixture.componentRef.setInput('vm', { ...VM, recentRuns: [], recentRunsState: 'empty', runsLabel: '0 in the last 28 days' });
+      fixture.componentRef.setInput('vm', { ...VM, recentRuns: [], recentRunsState: 'empty' });
       await fixture.whenStable();
       const none = root.querySelector<HTMLElement>('[data-testid="gardening-routine-recent-runs-empty"]')!;
       expect(none.textContent).toContain('No runs in the last 28 days.');
@@ -387,43 +388,3 @@ describe('related scopes async layout', () => {
   });
 });
 
-
-@Component({
-  selector: 'app-test-routine-create-host',
-  imports: [RoutineCreateForm],
-  template: '<app-routine-create-form [form]="f" />',
-})
-class CreateHost {
-  readonly f = form(signal(EMPTY_ROUTINE_CREATE_DRAFT), routineCreateRules);
-}
-
-describe('routine create form layout', () => {
-  it('keeps fields compact in a tall container', async () => {
-    await TestBed.configureTestingModule({ imports: [CreateHost], providers: [provideZonelessChangeDetection()] }).compileComponents();
-    const fixture = TestBed.createComponent(CreateHost);
-    const root = fixture.nativeElement as HTMLElement;
-    root.style.cssText = 'display:block;width:320px;height:700px';
-    document.body.appendChild(root);
-    await fixture.whenStable();
-    try {
-      const fields = [...root.querySelectorAll<HTMLElement>('fleet-kit-field')];
-      expect(fields).toHaveLength(5);
-      expect(Math.max(...fields.map((field) => field.getBoundingClientRect().height))).toBeLessThan(100);
-    } finally { root.remove(); fixture.destroy(); }
-  });
-
-  it.each([390, 1024])('keeps the urgency selector inside the form at %ipx', async (width) => {
-    await TestBed.configureTestingModule({ imports: [CreateHost], providers: [provideZonelessChangeDetection()] }).compileComponents();
-    const fixture = TestBed.createComponent(CreateHost);
-    const root = fixture.nativeElement as HTMLElement;
-    document.body.appendChild(root);
-    await page.viewport(width, 800);
-    await fixture.whenStable();
-    try {
-      const form = root.querySelector<HTMLElement>('[data-testid="gardening-routine-create"]')!;
-      const urgency = root.querySelector<HTMLElement>('[data-testid="gardening-routine-create-urgency"]')!;
-      expect(urgency.getBoundingClientRect().right).toBeLessThanOrEqual(form.getBoundingClientRect().right + 1);
-      expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
-    } finally { root.remove(); fixture.destroy(); }
-  });
-});

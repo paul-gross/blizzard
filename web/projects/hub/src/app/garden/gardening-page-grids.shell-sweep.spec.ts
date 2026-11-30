@@ -83,14 +83,13 @@ const ROUTINES = [
   }),
 ];
 
-/** A long-named cadence beside a short one — the list row must wrap the name and rhythm rather than widen the pane. */
+/** A long-named cadence beside a short one — the list row must clip the name rather than widen the pane. */
 const CADENCES = [
   gardenCadenceView({ slug: 'evening', name: 'Evening sweep', chores: [gardenChoreView()] }),
   gardenCadenceView({
     slug: 'weekly-deep-review',
     name: 'A weekly deep review of every scope the project keeps, named at length',
     schedule: { cron: '30 4 * * 1', zone: 'America/Argentina/ComodRivadavia' },
-    errand_counts: { due: 2, running: 1, waiting: 4, stopped: 3 },
     retired: true,
   }),
 ];
@@ -503,7 +502,7 @@ describe('gardening sub-tab layout shell sweep (web:shell-sweep)', () => {
     }
   });
 
-  it.each([1280, 390, 320])('cadences: wraps the flag-off line and a long cadence inside the list at %ipx', async (width) => {
+  it.each([1280, 390, 320])('cadences: holds a long cadence, its slug and its short ref inside the list at %ipx', async (width) => {
     const { fixture, router, stub, viewport } = await render('/gardening/cadences');
     const root = fixture.nativeElement as HTMLElement;
     document.body.appendChild(root);
@@ -514,13 +513,19 @@ describe('gardening sub-tab layout shell sweep (web:shell-sweep)', () => {
       await router.navigateByUrl('/gardening/cadences');
       await settle(fixture);
 
-      const line = root.querySelector<HTMLElement>('[data-testid="gardening-cadences-flag-off"]')!;
-      expect(line, `${width}px: no flag-off line`).not.toBeNull();
       const row = root.querySelector<HTMLElement>('[data-testid="gardening-cadence-row-weekly-deep-review"]')!;
       expect(row.getBoundingClientRect().width, `${width}px: the list is not on screen`).toBeGreaterThan(0);
       const left = root.querySelector<HTMLElement>('.gc-left')!;
       expect(left.scrollWidth, `${width}px: cadence list overflows horizontally`).toBeLessThanOrEqual(left.clientWidth);
-      expect(line.getBoundingClientRect().right).toBeLessThanOrEqual(left.getBoundingClientRect().right + 1);
+      const rowRight = row.getBoundingClientRect().right + 1;
+      const name = row.querySelector<HTMLElement>('.cd-name')!;
+      const slug = row.querySelector<HTMLElement>('.cd-slug')!;
+      const ref = row.querySelector<HTMLElement>('[data-testid="gardening-cadence-ref-weekly-deep-review"]')!;
+      for (const part of [name, slug, ref]) expect(part.getBoundingClientRect().right).toBeLessThanOrEqual(rowRight);
+      expect(slug.getBoundingClientRect().top, `${width}px: the slug is not below the name`).toBeGreaterThanOrEqual(
+        name.getBoundingClientRect().bottom - 1,
+      );
+      expect(Math.abs(ref.getBoundingClientRect().top - slug.getBoundingClientRect().top)).toBeLessThan(6);
     } finally {
       viewport.setOverride('auto');
       root.remove();

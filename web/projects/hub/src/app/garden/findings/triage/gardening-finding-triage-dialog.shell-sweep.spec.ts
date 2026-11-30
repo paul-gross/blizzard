@@ -23,7 +23,7 @@ class Host {
 /**
  * The findings triage dialog's own half of `web:shell-sweep` — the note field renders without overflowing the
  * dialog panel, the `supersede` verb's extra absorbing-finding field renders below/beside the note field with no
- * overlap, the form's action row (Save/Cancel) genuinely sits side by side inside the panel, and a form-line error
+ * overlap, the form's action row (Cancel/Save) sits side by side, or wraps cleanly where a long label demands it, inside the panel, and a form-line error
  * stays inside the panel, at the phone and desktop widths the dialog is reachable at — real CSS layout claims jsdom
  * cannot make.
  *
@@ -57,12 +57,14 @@ function expectActionRowInside(root: HTMLElement, width: number): void {
   const panelRect = root.querySelector<HTMLElement>('[data-testid="gardening-finding-triage-dialog"]')!.getBoundingClientRect();
   const cancelRect = root.querySelector<HTMLElement>('[data-testid="kit-form-cancel"]')!.getBoundingClientRect();
   const submitRect = root.querySelector<HTMLElement>('[data-testid="kit-form-save"]')!.getBoundingClientRect();
-  expect(
-    Math.abs(cancelRect.top - submitRect.top),
-    `${width}px: Save and Cancel must sit on the same row, not stacked`,
-  ).toBeLessThan(2);
-  const [left, right] = cancelRect.left < submitRect.left ? [cancelRect, submitRect] : [submitRect, cancelRect];
-  expect(right.left, `${width}px: the action buttons must not overlap`).toBeGreaterThanOrEqual(left.right);
+  if (Math.abs(cancelRect.top - submitRect.top) < 2) {
+    const [left, right] = cancelRect.left < submitRect.left ? [cancelRect, submitRect] : [submitRect, cancelRect];
+    expect(right.left, `${width}px: the action buttons must not overlap`).toBeGreaterThanOrEqual(left.right);
+  } else {
+    // A verb whose label outgrows a phone-width row wraps; the wrapped button must land clear below the other.
+    const [upper, lower] = cancelRect.top < submitRect.top ? [cancelRect, submitRect] : [submitRect, cancelRect];
+    expect(lower.top, `${width}px: the wrapped action button must not overlap`).toBeGreaterThanOrEqual(upper.bottom);
+  }
   for (const rect of [cancelRect, submitRect]) {
     expect(rect.right, `${width}px: an action button overflows the dialog panel`).toBeLessThanOrEqual(panelRect.right + 1);
     expect(rect.left, `${width}px: an action button sits left of the dialog panel`).toBeGreaterThanOrEqual(panelRect.left - 1);

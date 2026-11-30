@@ -15,9 +15,8 @@ const ANCHOR_OPTIONS: readonly KitChipOption[] = [
 ];
 
 /**
- * A cadence's name and rhythm as a form — the create form, which also takes the slug, or the edit form, where the slug
- * is fixed. Presentational: it renders the field tree it is handed, and its container owns the draft, the rules, and
- * the save.
+ * A cadence's name and rhythm as its edit form; the slug is fixed. Presentational: it renders the field tree it is
+ * handed, and its container owns the draft, the rules, and the save.
  */
 @Component({
   selector: 'app-cadence-form',
@@ -28,8 +27,6 @@ const ANCHOR_OPTIONS: readonly KitChipOption[] = [
 })
 export class FleetCadenceForm {
   readonly form = input.required<FieldTree<CadenceDraft>>();
-  /** Whether the form creates a cadence — only then is the slug typed. */
-  readonly creating = input(false);
   /** The prefix every field's test id carries. */
   readonly testid = input('gardening-cadence-form');
 

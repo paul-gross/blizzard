@@ -6,6 +6,7 @@ import { KitAsyncState, KitBackBar, KitErrorLine } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
 import { hasPermission, injectMeQuery } from '../core/auth/me.query';
 import { runnerPauseMutationKey } from '../core/mutation-keys';
+import { injectConsolidatedSubscriptionsQuery } from '../core/subscriptions.query';
 import { injectChildRouteParam } from '../core/route-state';
 import { resolveSelection } from './fleet-page.model';
 import { HostDetail } from './host-detail';
@@ -15,6 +16,7 @@ import { pauseFailureFallback, pendingRunnerIds, withPendingRunnerPauses } from 
 import { selectHostOrigin } from './host-origin.model';
 import { injectRunnerRows } from './runner-rows';
 import { type RunnerRow } from './runner-rows.model';
+import { RunnerInstanceDetail } from './runner-instance-detail';
 import { RunnerPanelView } from './runner-view';
 import { injectRunnerPauseMutation, type RunnerPauseVars } from './runners.mutations';
 
@@ -33,7 +35,7 @@ import { injectRunnerPauseMutation, type RunnerPauseVars } from './runners.mutat
 @Component({
   selector: 'app-runners-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HostDetail, HostlessRunnerDetail, KitAsyncState, KitBackBar, AppLink, RouterLink, RunnerPanelView, KitErrorLine],
+  imports: [HostDetail, HostlessRunnerDetail, RunnerInstanceDetail, KitAsyncState, KitBackBar, AppLink, RouterLink, RunnerPanelView, KitErrorLine],
   templateUrl: './runners-page.html',
   styleUrl: './runners-page.css',
 })
@@ -54,6 +56,9 @@ export class RunnersPage {
   protected readonly chunksState = this.runnerRows.chunksState;
   protected readonly chunksError = this.runnerRows.chunksError;
   protected readonly cards = this.runnerRows.cards;
+
+  private readonly subscriptionsQuery = injectConsolidatedSubscriptionsQuery();
+  protected readonly subscriptions = computed(() => this.subscriptionsQuery.data() ?? []);
 
   /** Every runner id the shared `pauseMutation` is in flight for, scoped by `mutationKey` +
    * variables so only the tapped runner's toggle disables. */

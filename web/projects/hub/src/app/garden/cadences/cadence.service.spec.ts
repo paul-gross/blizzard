@@ -7,7 +7,6 @@ import { gardenCadenceView, type RequestClientStub, stubError, stubHubClient } f
 import { HUB_PROJECT_FILTER } from '../../core/project-filter';
 import { lensedKey } from '../../core/query-keys';
 import { gardenCadence } from '../core/cadence.builders';
-import { EMPTY_CADENCE_DRAFT } from '../core/cadence.domain';
 import { fromCadenceView, toEditBaseline } from '../core/cadence.translate';
 import { hubCadencesKey } from '../core/cadences.query';
 import { injectCadenceService } from './cadence.service';
@@ -84,30 +83,13 @@ describe('injectCadenceService', () => {
 
   it('answers a field refusal on its field, never throwing', async () => {
     const service = configure({
-      'POST /api/projects/{project}/cadences': () =>
+      'PATCH /api/cadences/{cadence_id}': () =>
         stubError(422, { detail: [{ loc: ['body', 'schedule', 'cron'], msg: 'a cron expression has five fields', type: 'value_error' }] }),
     });
+    const baseline = toEditBaseline(gardenCadence({ slug: 'evening' }));
 
-    const outcome = await service.create({ ...EMPTY_CADENCE_DRAFT, slug: 'evening', cron: '0 20 * *', zone: 'UTC' });
+    const outcome = await service.edit(baseline, { ...baseline.draft, cron: '0 21 * * *' });
 
     expect(outcome).toEqual({ ok: false, fields: { cron: 'a cron expression has five fields' }, form: null });
-  });
-
-  it('answers a slug already taken on the slug field', async () => {
-    const service = configure({
-      'POST /api/projects/{project}/cadences': () =>
-        stubError(422, { type: 'urn:blizzard:problem:cadence-slug-taken', detail: 'the project already holds slug evening' }),
-    });
-
-    const outcome = await service.create({ ...EMPTY_CADENCE_DRAFT, slug: 'evening', spacing: '1d' });
-
-    expect(outcome).toEqual({ ok: false, fields: { slug: 'the project already holds slug evening' }, form: null });
-  });
-
-  it('creates the trimmed draft and answers ok', async () => {
-    const service = configure({ 'POST /api/projects/{project}/cadences': () => gardenCadenceView({ slug: 'evening' }) });
-
-    expect(await service.create({ ...EMPTY_CADENCE_DRAFT, slug: ' evening ', spacing: '1d' })).toEqual({ ok: true });
-    expect(stub.forRoute('/api/projects/acme/cadences', 'POST')[0].body).toEqual({ slug: 'evening', spacing: '1d' });
   });
 });

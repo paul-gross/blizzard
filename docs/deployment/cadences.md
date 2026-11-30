@@ -177,9 +177,9 @@ key.
 
 ## The board
 
-The hub's board keeps cadences under the Gardening tab's Cadences list and detail, where a cadence is created, edited,
-retired and re-enabled and its chores added, edited and removed, and its errands and next moments read.
-[board.md](./board.md#the-gardening-tab) owns what the board shows.
+The hub's board keeps cadences under the Gardening tab's Cadences list and detail, where a cadence is edited, retired
+and re-enabled, its chores edited and removed, and its errands and next moment read. Cadences are created and chores
+added through the CLI. [board.md](./board.md#the-gardening-tab) owns what the board shows.
 
 ## The CLI
 

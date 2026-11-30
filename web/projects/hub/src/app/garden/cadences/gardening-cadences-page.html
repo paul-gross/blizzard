@@ -7,26 +7,7 @@
   [hasSelection]="cadenceSlugParam() !== null"
   (back)="onBack()"
 >
-  <fleet-kit-panel kit-master-detail-list class="gc-left" [label]="'Cadences · ' + projectName()">
-    @if (flagOffLine(); as line) {
-      <p class="gc-flag-off" data-testid="gardening-cadences-flag-off">{{ line }}</p>
-    }
-    @if (canEdit()) {
-      @if (creating()) {
-        <app-cadence-form
-          class="gc-create"
-          testid="gardening-cadence-create"
-          [form]="createForm"
-          [creating]="true"
-          (save)="onCreate()"
-          (cancel)="closeCreate()"
-        />
-      } @else {
-        <div class="gc-create">
-          <fleet-kit-button testid="gardening-cadence-new" (click)="openCreate()">New cadence</fleet-kit-button>
-        </div>
-      }
-    }
+  <fleet-kit-panel kit-master-detail-list class="gc-left" label="Cadences">
     <app-cadence-list
       [rows]="cadenceRows()"
       [selectedSlug]="selectedCadenceSlug()"
@@ -34,7 +15,7 @@
       (cadencePick)="selectCadence($event)"
     />
   </fleet-kit-panel>
-  <fleet-kit-panel kit-master-detail-detail class="gc-right" label="Cadence">
+  <div kit-master-detail-detail class="gc-right">
     <router-outlet />
-  </fleet-kit-panel>
+  </div>
 </fleet-kit-master-detail>

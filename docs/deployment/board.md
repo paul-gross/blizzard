@@ -67,14 +67,11 @@ Urgency is read-only on cards, in chunk details and in their action menus. Creat
 through the CLI; the Board has no hub-item creation control. The board still displays ready work in rank order, not
 claim order.
 
-The tenant's urgency set and default are managed under **Admin → Urgencies**. Garden proposal accept, routine run,
-routine and cadence chore forms also offer urgency choices. Their defaults and how urgency affects a runner's next claim
-are described in [urgencies.md](./urgencies.md#on-the-board).
+The tenant's urgency set and default are managed under **Admin → Urgencies**. Garden proposal accept, routine run, the
+routine edit dialog and the cadence chore edit dialog also offer urgency choices. Their defaults and how urgency affects
+a runner's next claim are described in [urgencies.md](./urgencies.md#on-the-board).
 
-On the Fleet tab, each runner row in a host's detail, including a hostless runner's detail, has a **Next** line. It
-links the chunk the hub expects that runner to reach for, with its project and urgency, or says `Nothing claimable`.
-Expand **Passed** to see the chunks it steps past and why, and what a per-project hold would reach or stop at. This is a
-snapshot, not a promise; its refresh and the walk behind it are explained in
+What a runner reaches for next is read through the CLI's `blizzard hub runner next`; the walk behind it is explained in
 [urgencies.md](./urgencies.md#a-runners-next-claim).
 
 ## Work item titles
@@ -145,8 +142,13 @@ the miss reads `—`, and a usage of no tokens at all reads its cost alone. Hove
 ## Fleet spend
 
 The board's right rail opens on Fleet spend: the fleet's session efficiency figure for today and for yesterday, each day
-running from local midnight. The mobile board shows the same two rows. Below it the rail stacks the runners, open
-questions, gates, and the Activity feed; empty Questions and Gates panels are hidden.
+running from local midnight. The mobile board shows the same two rows. Below it the rail stacks the Fleet registry, open
+questions, gates, and the Activity feed; empty Questions and Gates panels are hidden, and a long Questions panel scrolls
+within the rail. The Fleet registry groups the runners and environments under the host that holds them, each host under
+its own heading, and lists a subscription shared by several runners once, with the count of runners on it. On the
+phone's Fleet tab, a host's heading opens its detail and a runner's card opens the runner: one that runs under a host
+gets its own view, with its subscription usage and its runner row and **Pause** or **Resume** in its header. A link to
+that view opens it on a desktop too.
 
 ## The Delivery tab
 
@@ -179,28 +181,31 @@ a card changes the global project lens and opens Proposals; browser Back returns
 lens, one strip carries Scopes, Routines, Cadences, Runs, Findings and Proposals. Each opens a list beside the selected
 record's detail. Proposal bodies render Markdown; proposal bodies and finding text have a bounded reading width.
 
-**Cadences** lists the project's cadences at `/p/{project}/gardening/cadences`. A row names the cadence, its rhythm —
-its cron and zone, then its spacing, as in `0 20 * * * America/Chicago, at least 10 days apart` — and when its next
-moment comes, how many chores it keeps, its errands counted by state (`due`, `running`, `waiting`, `stopped`), and an
-`attention` badge counting what stops them. A retired cadence reads `retired`. A person who may edit graphs creates a
-cadence from **New cadence**: a slug, a name, a cron and zone, a spacing and its anchor.
+**Cadences** lists the project's cadences at `/p/{project}/gardening/cadences`. A row names the cadence, with an
+`attention` badge counting what stops its errands, and below it the cadence's slug and short id. A retired cadence reads
+`retired`. The board reads cadences and edits them; it does not create them or add chores to them, which
+`blizzard hub cadence create` and `blizzard hub cadence chore add` do ([cadences.md](./cadences.md#the-cli)).
 
 Selecting a cadence opens its detail at `/p/{project}/gardening/cadences/{slug}`: whether it is enabled or retired, its
-rhythm, its next five moments, what needs attention, and each chore — the routine it runs, linked, the scopes it runs
+rhythm — its cron and zone, then its spacing, as in `0 20 * * * America/Chicago, at least 10 days apart` — its next
+moment, what needs attention, and, in its own Chores panel, each chore — the routine it runs, linked, the scopes it runs
 over, its mode, whether it promotes — with a table of its errands: the scope, the errand's state and why it is stopped,
 its last run, linked to that run, and when it is next due. The detail's actions are **Edit**, **Retire** or
-**Re-enable**, and each chore's **Edit** and **Remove** and the cadence's **Add chore**; retiring, re-enabling and
-removing a chore ask first. Each edit carries the revision the detail read, so one made against a cadence someone else
-has since changed is refused and says so rather than overwriting it.
+**Re-enable**, and each chore's **Edit** and **Remove**; editing opens a dialog, and retiring, re-enabling and removing
+a chore ask first. A chore's edit dialog chooses its scopes as the routine's default, all of the routine's scopes, or
+the scopes picked from a list. Each edit carries the revision the detail read, so one made against a cadence someone
+else has since changed is refused and says so rather than overwriting it.
 
-A routine's detail edits its graph and its default urgency in place, and retires and re-enables it. Each carries the
-revision the detail read when the edit or the confirmation opened, so one made against a routine someone else has since
-changed is refused and says so rather than overwriting it. A routine the hub serves no revision for offers no edit.
+A routine's detail shows its graph, linked, and its default urgency, and edits both in one dialog opened from **Edit**;
+it also retires and re-enables the routine. Each carries the revision the detail read when the edit or the confirmation
+opened, so one made against a routine someone else has since changed is refused and says so rather than overwriting it.
+A routine the hub serves no revision for offers no edit. Routines are created through `blizzard hub routine create`, not
+on the board. The board's dialogs close through **Cancel** or Escape; a click outside one leaves it open, so a half-made
+edit is not lost.
 
 A routine's detail names what keeps it under **Kept by**: each chore that runs it on an enabled cadence of its project,
 with the cadence linked, the chore's key and its next moment. A routine no cadence keeps reads "No cadence keeps it — it
-runs when started." and its row in the routines list reads `manual` rather than `cadence`. A run a cadence minted names
-it on the run's detail — `Kept by` the cadence, linked, and the chore — or that its chore was removed since.
+runs when started." and its row in the routines list reads `manual` rather than `cadence`.
 
 ## The Events tab
 

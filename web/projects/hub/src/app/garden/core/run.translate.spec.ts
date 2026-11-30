@@ -4,7 +4,6 @@ import {
   deliveredSetView,
   routineBaselineView,
   routineRunResponse,
-  runCadenceView,
   runDeltaView,
   runEscalationView,
   runRowView,
@@ -82,11 +81,10 @@ describe('toRunRow', () => {
 });
 
 describe('fromRunDeltaView', () => {
-  it('carries the cadence, escalation, and each set’s added, observed, and gone groups', () => {
+  it('carries the escalation and each set’s added, observed, and gone groups', () => {
     const delta = fromRunDeltaView(
       runDeltaView({
         chunk_id: 'ch_1',
-        cadence: runCadenceView({ chore_key: null }),
         escalation: runEscalationView(),
         sets: [
           deliveredSetDeltaView({
@@ -100,7 +98,6 @@ describe('fromRunDeltaView', () => {
         ],
       }),
     );
-    expect(delta.cadence).toEqual({ slug: 'evening', name: 'evening', choreKey: null });
     expect(delta.escalation?.nodeName).toBe('survey');
     expect(delta.sets).toEqual([
       {
@@ -116,7 +113,7 @@ describe('fromRunDeltaView', () => {
 
   it('reads a run started by hand, unescalated, with no sets', () => {
     const delta = fromRunDeltaView(runDeltaView({ chunk_id: 'ch_1' }));
-    expect(delta).toEqual({ chunkId: 'ch_1', routineSlug: 'nightly', scopeSlug: 'blizzard', escalation: null, cadence: null, sets: [] });
+    expect(delta).toEqual({ chunkId: 'ch_1', routineSlug: 'nightly', scopeSlug: 'blizzard', escalation: null, sets: [] });
   });
 });
 

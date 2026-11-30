@@ -7,7 +7,7 @@
   [hasSelection]="chunkId() !== null"
   (back)="onBack()"
 >
-  <fleet-kit-panel kit-master-detail-list class="gr-list" [label]="'Runs · ' + projectName()">
+  <fleet-kit-panel kit-master-detail-list class="gr-list" label="Runs">
     <app-run-list
       [rows]="runs.listRows()"
       [selectedChunkId]="chunkId()"

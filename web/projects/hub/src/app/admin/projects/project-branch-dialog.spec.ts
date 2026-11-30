@@ -50,17 +50,17 @@ describe('ProjectBranchDialog', () => {
     expect(tree.branch().value()).toBe('release');
   });
 
-  it('places Inherit in the action row between Save and Cancel', async () => {
+  it('places Inherit in the dialog action row between Cancel and Save, the primary last', async () => {
     const { row } = await render();
 
-    expect(row()).toEqual(['branch-save', 'branch-inherit', 'branch-cancel']);
+    expect(row()).toEqual(['branch-cancel', 'branch-inherit', 'branch-save']);
   });
 
   it('offers no Inherit without an override', async () => {
     const { q, row } = await render({ override: null });
 
     expect(q('inherit')).toBeNull();
-    expect(row()).toEqual(['branch-save', 'branch-cancel']);
+    expect(row()).toEqual(['branch-cancel', 'branch-save']);
   });
 
   it('holds Save off on a blank or unchanged branch', async () => {

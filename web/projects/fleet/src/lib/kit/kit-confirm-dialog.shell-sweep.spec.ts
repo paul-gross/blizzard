@@ -42,6 +42,14 @@ describe('KitConfirmDialog shell sweep (web:shell-sweep)', () => {
       expect(footer.contains(cancel)).toBe(true);
       expect(footer.contains(confirm)).toBe(true);
       expect(cancel.getBoundingClientRect().top).toBeCloseTo(confirm.getBoundingClientRect().top, 0);
+      // Standard-size actions, not the hairline KitButton default: 10px 14px at --fs-sm.
+      for (const button of [cancel, confirm]) {
+        const style = getComputedStyle(button);
+        expect([style.paddingTop, style.paddingRight]).toEqual(['10px', '14px']);
+      }
+      // Right-aligned, Cancel before the primary in both DOM and visual order.
+      expect(cancel.getBoundingClientRect().left).toBeLessThan(confirm.getBoundingClientRect().left);
+      expect(footer.getBoundingClientRect().right - confirm.getBoundingClientRect().right).toBeLessThan(24);
       expect(panel.contains(document.activeElement)).toBe(true);
       for (let i = 0; i < 6; i += 1) {
         await userEvent.tab();

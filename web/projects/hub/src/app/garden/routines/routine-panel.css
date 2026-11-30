@@ -16,8 +16,13 @@
    is reached by scrolling the column past the panels above it. The panels also
    pass `bodyScroll` false, so no `.p-body` opens a second scrollport that would
    take the drag from that column. */
-fleet-kit-panel {
+fleet-kit-panel,
+.rp-after-record {
   flex: none;
+}
+/* With nothing projected, the slot takes no place in the column, so it adds no gap of its own. */
+.rp-after-record:empty {
+  display: none;
 }
 .rp-body {
   display: flex;
@@ -26,7 +31,7 @@ fleet-kit-panel {
   padding: 8px;
   min-width: 0;
 }
-/* The detail header: the name, its project chip and lifecycle, then the routine's own actions at the right. */
+/* The detail header: the name · its lifecycle, then the routine's own actions at the right. */
 .rp-record {
   display: flex;
   flex-wrap: wrap;
@@ -45,32 +50,19 @@ fleet-kit-panel {
   letter-spacing: 0.02em;
   overflow-wrap: anywhere;
 }
-.rp-grow {
-  flex: 1;
+.rp-record .rp-state::before {
+  content: '·';
+  margin-right: 10px;
+  color: var(--label);
 }
 .rp-actions {
+  --kit-button-pad: 10px 14px;
+  --kit-button-fs: var(--fs-sm);
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
-}
-/* The default urgency row: its label and picker, or its form once a choice is open. */
-.rp-urgency-edit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-}
-.rp-urgency {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  margin: 0;
-}
-.rp-urgency dd {
-  margin: 0;
-}
-.rp-dim {
-  color: var(--label);
+  margin-left: auto;
 }
 /* The kit fact grid's own 74px label column is narrower than `default effort`
    and its two `default …` siblings, which wrap onto a second line against it.
@@ -81,7 +73,6 @@ fleet-kit-panel {
 .rp-record-facts {
   --kv-label-col: max-content;
 }
-.rp-trend fleet-kit-section-head,
 .rp-measurements fleet-kit-section-head,
 .rp-last-swept fleet-kit-section-head {
   margin-top: 1.33em;
@@ -95,13 +86,23 @@ fleet-kit-panel {
 }
 .rp-runs li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
   padding: 6px 0;
   border-bottom: 1px solid var(--line);
 }
 .rp-run-ref {
-  color: var(--snow);
+  color: var(--amber-hi);
+  text-decoration: none;
+}
+.rp-run-ref:hover,
+.rp-run-ref:focus-visible {
+  text-decoration: underline;
+  outline: none;
+}
+.rp-dot {
+  margin: 0 8px;
+  color: var(--label);
 }
 .rp-run-what {
   overflow-wrap: anywhere;
@@ -114,11 +115,6 @@ fleet-kit-panel {
 .rp-scopes ul {
   margin: 0;
   padding-left: 16px;
-}
-.rp-scopes p {
-  margin: 0;
-  color: var(--label-dim);
-  font-size: var(--fs-xs);
 }
 .rp-blocked {
   color: var(--red, #c33);
@@ -164,4 +160,17 @@ td {
 .rp-link:hover,
 .rp-link:focus-visible {
   text-decoration: underline;
+}
+/* The edit dialog asks for room for its form; the kit still clamps to the viewport. */
+fleet-kit-dialog {
+  --kit-dialog-width: 640px;
+}
+/* Long-form prose reads at the same measure as a run's delta sets
+   (`runs/run-delta.css`'s `.rd-set`): the panels stay full width, and only their
+   text is capped, left-aligned, so a long measurement or prompt keeps a readable line. */
+.rp-trend,
+.rp-measurement,
+.rp-last-swept,
+.rp-strategy fleet-kit-prose-block {
+  max-width: 1200px;
 }

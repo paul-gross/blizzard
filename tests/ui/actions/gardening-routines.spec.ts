@@ -1,9 +1,9 @@
 import { expect, test, type Wire } from '../../harness/fixtures';
 
-// The Routines tab on a fresh hub: a routine created on the board and each inline edit on its detail, through the shared
-// form path — a blank required field shows its error before any request, a hub refusal lands on its field with what was
-// typed kept, a taken slug on the form line, and an edit made against a routine someone else changed since it opened is
-// refused at form level.
+// The Routines tab on a fresh hub: the board reads a routine agents created through the hub and offers no create flow,
+// and its graph and default urgency are edited in a dialog through the shared form path — a blank required field shows
+// its error before any request, a hub refusal lands on its field with what was typed kept, and an edit made against a
+// routine someone else changed since it opened is refused at form level.
 test.use({ isolation: 'fresh-hub' });
 
 const GRAPH = 'garden-routine';
@@ -11,75 +11,63 @@ const GRAPH = 'garden-routine';
 test('test_gardening_routines_browser', async ({ api, page, project, wideViewport, narrowViewport }) => {
   const scope = await api.post(`/api/projects/${project.slug}/scopes`, { data: { slug: 'north', description: 'the north beds' } });
   expect(scope.status, JSON.stringify(scope.body)).toBe(201);
+  const made = await api.post(`/api/projects/${project.slug}/routines`, {
+    data: { slug: 'nightly', graph_name: GRAPH, default_scope_slug: 'north' },
+  });
+  expect(made.status, JSON.stringify(made.body)).toBe(201);
+  const routine = made.body as Wire.RoutineView;
 
   await page.setViewportSize(wideViewport);
   await page.goto(`/p/${project.slug}/gardening/routines`);
-  const posts: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() === 'POST' && request.url().endsWith(`/api/projects/${project.slug}/routines`)) posts.push(request.url());
-  });
-
-  // A blank required field shows its error before any request is sent.
-  await page.getByTestId('gardening-routine-new').click();
-  const create = page.getByTestId('gardening-routine-create');
-  await create.getByTestId('gardening-routine-create-slug').fill('nightly');
-  await create.getByTestId('gardening-routine-create-save').click();
-  await expect(create).toContainText(/required/i);
-  expect(posts).toHaveLength(0);
-
-  // A hub refusal focuses its field and keeps what was typed: a malformed scope slug.
-  await create.getByTestId('gardening-routine-create-graph').fill(GRAPH);
-  await create.getByTestId('gardening-routine-create-scope').fill('Bad Scope!');
-  await create.getByTestId('gardening-routine-create-save').click();
-  await expect(create.getByTestId('gardening-routine-create-scope')).toBeFocused();
-  await expect(create.getByTestId('gardening-routine-create-slug')).toHaveValue('nightly');
-  await expect(create.getByTestId('gardening-routine-create-graph')).toHaveValue(GRAPH);
-
-  // The first routine is created, blank name and all.
-  await create.getByTestId('gardening-routine-create-scope').fill('north');
-  await create.getByTestId('gardening-routine-create-save').click();
+  await expect(page.getByTestId('gardening-routine-row-nightly')).toBeVisible();
+  await page.getByTestId('gardening-routine-row-nightly').click();
   await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/gardening/routines/nightly$`));
 
-  // A taken slug shows on the form line.
-  await page.getByTestId('gardening-routine-new').click();
-  await create.getByTestId('gardening-routine-create-slug').fill('nightly');
-  await create.getByTestId('gardening-routine-create-graph').fill(GRAPH);
-  await create.getByTestId('gardening-routine-create-scope').fill('north');
-  await create.getByTestId('gardening-routine-create-save').click();
-  await expect(create.getByTestId('gardening-routine-create-line')).toBeVisible();
-  await create.getByTestId('gardening-routine-create-cancel').click();
-  await page.goto(`/p/${project.slug}/gardening/routines/nightly`);
+  const patches: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH' && request.url().includes('/api/routines/')) patches.push(request.url());
+  });
+  const field = (testid: string) => page.locator('fleet-kit-field', { has: page.getByTestId(testid) });
 
-  // An unresolved graph on an inline edit lands on the graph field, and the draft is kept.
+  // The default urgency is read on the record; it is edited only in the dialog, alongside the graph.
   const panel = page.getByTestId('gardening-routine-panel');
+  await expect(page.getByTestId('gardening-routine-urgency-select')).toHaveCount(0);
   await panel.getByTestId('gardening-routine-panel-edit').click();
-  const graph = panel.getByTestId('gardening-routine-panel-graph-input');
+  const dialog = page.getByTestId('gardening-routine-edit-dialog');
+  await expect(dialog.getByTestId('gardening-routine-urgency-select')).toBeVisible();
+
+  // A blank graph shows its error before any request is sent.
+  const graph = dialog.getByTestId('gardening-routine-panel-graph-input');
   await graph.fill('');
-  await panel.getByTestId('gardening-routine-panel-graph-save').click();
-  await expect(panel.getByTestId('gardening-routine-panel-graph')).toContainText(/required/i);
+  await dialog.getByTestId('gardening-routine-edit-save').click();
+  await expect(field('gardening-routine-panel-graph-input')).toContainText(/required/i);
+  expect(patches).toHaveLength(0);
+
+  // An unresolved graph is the hub's to refuse: the refusal lands on the graph field, and the draft is kept.
   await graph.fill('no-such-graph');
-  await panel.getByTestId('gardening-routine-panel-graph-save').click();
+  await dialog.getByTestId('gardening-routine-edit-save').click();
   await expect(graph).toBeFocused();
   await expect(graph).toHaveValue('no-such-graph');
+  expect(patches).toHaveLength(1);
 
   // A stale edit is refused at form level: the routine changes after the edit opened.
-  const routines = await api.get(`/api/routines`);
-  const routine = (routines.body as Wire.RoutineView[]).find((r) => r.slug === 'nightly')!;
   const renamed = await api.patch(`/api/routines/${routine.routine_id}`, { data: { name: 'Nightly sweep' } });
   expect(renamed.status, JSON.stringify(renamed.body)).toBe(200);
-  // A refusal on the field blocks a resubmit until the value changes, so retype before pressing Set.
+  // A refusal on the field blocks a resubmit until the value changes, so retype before saving.
   await graph.fill('other-no-such-graph');
-  await panel.getByTestId('gardening-routine-panel-graph-save').click();
-  await expect(panel.getByTestId('gardening-routine-panel-graph-line')).toBeVisible();
+  await dialog.getByTestId('gardening-routine-edit-save').click();
+  await expect(dialog.getByTestId('gardening-routine-edit-line')).toBeVisible();
   await expect(graph).toHaveValue('other-no-such-graph');
 
-  // The forms hold at the narrow viewport.
+  // The dialog holds at the narrow viewport.
   await page.setViewportSize(narrowViewport);
-  await expect(panel.getByTestId('gardening-routine-panel-graph-save')).toBeVisible();
+  await expect(dialog.getByTestId('gardening-routine-edit-save')).toBeVisible();
   const overflow = await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth');
   expect(overflow).toBeLessThanOrEqual(0);
-  await panel.getByTestId('gardening-routine-panel-graph-cancel').click();
-  await page.goto(`/p/${project.slug}/gardening/routines`);
-  await page.getByTestId('gardening-routine-new').click();
-  await expect(page.getByTestId('gardening-routine-create-save')).toBeVisible();
+
+  // Cancel closes the dialog and nothing more is written.
+  await dialog.getByTestId('gardening-routine-edit-cancel').click();
+  await expect(page.getByTestId('gardening-routine-edit-dialog')).toHaveCount(0);
+  const held = await api.get(`/api/routines/${routine.routine_id}`);
+  expect((held.body as Wire.RoutineView).graph_name).toBe(GRAPH);
 });

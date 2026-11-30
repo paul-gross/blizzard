@@ -7,7 +7,7 @@
   [hasSelection]="scopeSlugParam() !== null"
   (back)="onBack()"
 >
-  <fleet-kit-panel kit-master-detail-list class="gs-left" [label]="'Scopes · ' + projectName()">
+  <fleet-kit-panel kit-master-detail-list class="gs-left" label="Scopes">
     <app-scope-list
       [rows]="scopeRows()"
       [selectedSlug]="selectedScopeSlug()"

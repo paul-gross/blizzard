@@ -7,14 +7,7 @@
   [hasSelection]="routineSlugParam() !== null"
   (back)="onBack()"
 >
-  <fleet-kit-panel kit-master-detail-list class="gr-left" [label]="'Routines · ' + projectName()">
-    @if (canEdit()) {
-      @if (creating()) {
-        <app-routine-create-form [form]="createForm" [urgencies]="urgenciesQuery.data() ?? []" (save)="onCreate()" (cancel)="creating.set(false)" />
-      } @else {
-        <fleet-kit-button testid="gardening-routine-new" (click)="openCreate()">New routine</fleet-kit-button>
-      }
-    }
+  <fleet-kit-panel kit-master-detail-list class="gr-left" label="Routines">
     <app-routine-list
       [rows]="listRows()"
       [selectedSlug]="selectedRoutineSlug()"

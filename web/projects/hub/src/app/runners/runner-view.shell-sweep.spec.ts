@@ -4,10 +4,9 @@ import { TestBed } from '@angular/core/testing';
 import { NavigationStart, provideRouter, Router } from '@angular/router';
 import { commands, page } from 'vitest/browser';
 
+import type { HostCard } from './host-rows.model';
 import type { RunnerRow } from './runner-rows.model';
 import { RunnerPanelView } from './runner-view';
-import { RunnerNextClaimView } from './runner-next-claim-view';
-import type { NextClaim, NextClaimCandidate, NextClaimPassed } from './runner-next-claim.domain';
 
 const REGISTRY: HubRunner = {
   agents: null,
@@ -131,10 +130,34 @@ const ROWS: readonly RunnerRow[] = [
   },
 ];
 
+/** Two hosts with long names, each carrying a workspace whose environments draw a strip. */
+const HOST_A = 'build-box-with-a-genuinely-long-operator-chosen-hostname.example.internal';
+const HOST_B = 'second-builder-whose-hostname-also-runs-on-and-on.example.internal';
+const card = (hostId: string, hostName: string, workspaceId: string): HostCard => ({
+  hostId,
+  hostName,
+  online: true,
+  connection: 'online',
+  reportLabel: 'seen 4s ago',
+  url: null,
+  urls: [],
+  enrolled: true,
+  registeredAt: NOW,
+  addedAt: NOW,
+  addedBy: null,
+  lastSeenLabel: '2026/10/22 20:39:19',
+  reportedAgo: '4s ago',
+  workspaces: [{ workspaceId, capacity: 6, inUse: 3, flag: null, environments: [] }],
+  heldChunks: new Map(),
+  subscriptionPaces: [],
+});
+const CARDS: readonly HostCard[] = [card('hs_1', HOST_A, 'ws_a'), card('hs_2', HOST_B, 'ws_b')];
+const HOSTED_ROWS: readonly RunnerRow[] = [ROWS[0], { ...ROWS[1], host_id: 'hs_2', workspace_id: 'ws_b' }];
+
 @Component({ template: '' })
 class RoutePlaceholder {}
 
-async function render(rows: readonly RunnerRow[] = ROWS, canPause = false, mobileOverview = false) {
+async function render(rows: readonly RunnerRow[] = ROWS, canPause = false, mobileOverview = false, cards: readonly HostCard[] = []) {
   await TestBed.configureTestingModule({
     imports: [RunnerPanelView],
     providers: [provideZonelessChangeDetection(), provideRouter([
@@ -147,40 +170,12 @@ async function render(rows: readonly RunnerRow[] = ROWS, canPause = false, mobil
   fixture.componentRef.setInput('rows', rows);
   fixture.componentRef.setInput('canPause', canPause);
   fixture.componentRef.setInput('mobileOverview', mobileOverview);
+  fixture.componentRef.setInput('cards', cards);
   await fixture.whenStable();
   return fixture;
 }
 
 describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
-  it.each([1280, 390, 320])('wraps long next-claim project names at %ipx', async (width) => {
-    const projectName = 'x'.repeat(200);
-    const candidate: NextClaimCandidate = { chunk_id: 'ch_next', graph_id: 'gr_1', position: 1, project_id: 'p', project_name: projectName, project_slug: 'p', urgency: null };
-    const passed: NextClaimPassed = { ...candidate, chunk_id: 'ch_passed', reason: 'blocked', prerequisite: 'ch_prereq', prerequisite_count: 1 };
-    const data: NextClaim = { next: candidate, passed: [passed], passed_total: 1, if_holding: null, held_at: [passed], unserved: 0, without_repository_targets: null };
-    await TestBed.configureTestingModule({
-      imports: [RunnerNextClaimView],
-      providers: [provideZonelessChangeDetection(), provideRouter([])],
-    }).compileComponents();
-    const fixture = TestBed.createComponent(RunnerNextClaimView);
-    fixture.componentRef.setInput('runnerId', 'rn_1');
-    fixture.componentRef.setInput('state', 'ready');
-    fixture.componentRef.setInput('data', data);
-    const root = fixture.nativeElement as HTMLElement;
-    document.body.appendChild(root);
-    try {
-      await page.viewport(width, 800);
-      await fixture.whenStable();
-      await page.elementLocator(root.querySelector('button')!).click();
-      await fixture.whenStable();
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      const section = root.querySelector<HTMLElement>('[data-testid="runner-next-claim"]')!;
-      expect(section.textContent!.split(projectName)).toHaveLength(4);
-      expect(section.scrollWidth).toBeLessThanOrEqual(section.clientWidth);
-      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
-    } finally {
-      root.remove();
-    }
-  });
   it.each([390, 1280])('stacks each row\'s lines inside the rail with no horizontal overflow at %ipx', async (width) => {
     await loadDesignTokens();
     const fixture = await render();
@@ -253,7 +248,7 @@ describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
     }
   });
 
-  it.each([390, 320])('holds a long runner name to one ellipsised line beside its whole host and seen tag at %ipx', async (width) => {
+  it.each([390, 320])('holds a long runner name to one ellipsised line beside its seen tag at %ipx', async (width) => {
     await loadDesignTokens();
     const long = { ...ROW, runner_name: `${NAME}-${NAME}-${NAME}` };
     const fixture = await render([long]);
@@ -356,5 +351,60 @@ describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
       subscription.unsubscribe();
       root.remove();
     }
+  });
+
+  describe.each([
+    { surface: 'board rail', mobileOverview: false },
+    { surface: 'mobile overview', mobileOverview: true },
+  ])('grouped under long-named hosts in the $surface', ({ mobileOverview }) => {
+    it.each([390, 320])('keeps every host heading, host link and environment strip inside the panel at %ipx', async (width) => {
+      await loadDesignTokens();
+      const fixture = await render(HOSTED_ROWS, true, mobileOverview, CARDS);
+      const root = fixture.nativeElement as HTMLElement;
+      document.body.appendChild(root);
+      await fixture.whenStable();
+
+      try {
+        await page.viewport(width, 900);
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+
+        const panel = root.querySelector<HTMLElement>('[data-testid="runner-panel"]')!;
+        const edge = panel.getBoundingClientRect().right;
+        expect(panel.scrollWidth, `${width}px: the panel overflows horizontally`).toBeLessThanOrEqual(panel.clientWidth);
+        expect(document.documentElement.scrollWidth, `${width}px: the page overflows the viewport`).toBeLessThanOrEqual(width);
+
+        const groups = root.querySelectorAll<HTMLElement>('[data-testid="runner-host-group"]');
+        expect([...groups].map((group) => group.dataset['host'])).toEqual([HOST_A, HOST_B]);
+        for (const group of groups) {
+          const heading = group.querySelector<HTMLElement>('[data-testid="runner-host-heading"]')!;
+          expect(heading.scrollWidth, `${width}px: a host heading overflows`).toBeLessThanOrEqual(heading.clientWidth);
+          expect(heading.getBoundingClientRect().right, `${width}px: a host heading leaves the panel`).toBeLessThanOrEqual(edge + 1);
+
+          const link = group.querySelector<HTMLElement>('[data-testid="runner-host-link"]');
+          if (mobileOverview) {
+            expect(link, `${width}px: the phone heading opens its host`).not.toBeNull();
+            expect(link!.getBoundingClientRect().right, `${width}px: a host link leaves the panel`).toBeLessThanOrEqual(edge + 1);
+          } else {
+            expect(link, 'the board rail heading is plain text').toBeNull();
+          }
+
+          const strips = group.querySelectorAll<HTMLElement>('[data-testid="runner-env-strip"]');
+          expect(strips, `${width}px: each host draws its environment strip`).toHaveLength(1);
+          for (const strip of strips) {
+            const box = strip.getBoundingClientRect();
+            expect(box.right, `${width}px: an environment strip leaves the panel`).toBeLessThanOrEqual(edge + 1);
+            expect(box.top, `${width}px: the strip sits under its host's runners`).toBeGreaterThanOrEqual(
+              group.querySelector<HTMLElement>('[data-testid="runner-list"]')!.getBoundingClientRect().bottom - 1,
+            );
+          }
+          for (const runner of group.querySelectorAll<HTMLElement>('[data-testid="runner"]')) {
+            expect(runner.scrollWidth, `${width}px: a runner overflows its group`).toBeLessThanOrEqual(runner.clientWidth);
+          }
+        }
+        expect(root.querySelector('[data-host="unhosted"]'), 'every runner sits under its host').toBeNull();
+      } finally {
+        root.remove();
+      }
+    });
   });
 });

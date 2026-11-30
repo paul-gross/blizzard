@@ -11,13 +11,9 @@
       <div class="rp-body">
         <header class="rp-record" data-testid="gardening-routine-record">
           <h3>{{ panel.record.name }}</h3>
-          @if (project(); as projectName) {
-            <fleet-kit-badge tone="running" variant="soft" data-testid="gardening-routine-panel-project">{{ projectName }}</fleet-kit-badge>
-          }
-          <fleet-kit-badge data-testid="gardening-routine-panel-state" [tone]="lifecycleTone(panel.renderedRetired)">{{
+          <fleet-kit-badge class="rp-state" data-testid="gardening-routine-panel-state" [tone]="lifecycleTone(panel.renderedRetired)">{{
             panel.renderedRetired ? 'retired' : 'enabled'
           }}</fleet-kit-badge>
-          <span class="rp-grow"></span>
           <span class="rp-actions">
             @if (panel.blockedReason === null && !panel.renderedRetired) {
               <span class="rp-run" data-testid="gardening-routine-actions">
@@ -32,8 +28,8 @@
               @if (editable()) {
                 <fleet-kit-button
                   testid="gardening-routine-panel-edit"
-                  [disabled]="editField() === 'graph'"
-                  (click)="startEditGraph.emit()"
+                  [disabled]="editForm() !== null"
+                  (click)="startEdit.emit()"
                 >
                   Edit
                 </fleet-kit-button>
@@ -62,43 +58,38 @@
 
         <fleet-kit-error-line [message]="actionError()" testid="gardening-routine-panel-error" />
 
-        @if (editable()) {
-          <div class="rp-urgency-edit" data-testid="gardening-routine-urgency">
-            @if (editField() === 'urgency' && editForm(); as edit) {
-              <fleet-kit-form
-                data-testid="gardening-routine-urgency-edit"
-                testid="gardening-routine-urgency-edit"
-                [form]="edit"
-                saveLabel="Set"
-                (save)="saveEdit.emit()"
-                (cancel)="cancelEdit.emit()"
-              >
-                <fleet-kit-field label="Default urgency" [field]="edit.urgency">
-                  <fleet-kit-select
-                    [formField]="edit.urgency"
-                    [options]="urgencyOptions()"
-                    ariaLabel="Default urgency"
-                    testid="gardening-routine-urgency-select"
-                  />
-                </fleet-kit-field>
-              </fleet-kit-form>
-            } @else {
-              <span>Default urgency</span>
-              <fleet-kit-select
-                ariaLabel="Default urgency"
-                [options]="urgencyOptions()"
-                [selectedValue]="urgencyValue()"
-                [disabled]="!urgenciesReady() || editField() !== null"
-                (choose)="startEditUrgency.emit($event)"
-                testid="gardening-routine-urgency-select"
-              />
-            }
-          </div>
-        } @else {
-          <dl class="rp-urgency" data-testid="gardening-routine-urgency">
-            <dt>Default urgency</dt>
-            <dd>{{ urgencyLabel() }}</dd>
-          </dl>
+        @if (editForm(); as edit) {
+          <fleet-kit-dialog
+            [open]="true"
+            [ariaLabel]="'Edit ' + panel.record.name"
+            testid="gardening-routine-edit-dialog"
+            (closed)="onEditClosed()"
+          >
+            <h2 fleetKitDialogHeader>Edit {{ panel.record.name }}</h2>
+            <fleet-kit-form
+              data-testid="gardening-routine-edit"
+              testid="gardening-routine-edit"
+              [form]="edit"
+              (save)="saveEdit.emit()"
+              (cancel)="cancelEdit.emit()"
+            >
+              <fleet-kit-field label="Graph" [field]="edit.graph">
+                <fleet-kit-text-input
+                  [formField]="edit.graph"
+                  testid="gardening-routine-panel-graph-input"
+                  [ariaLabel]="'Set graph for routine ' + panel.record.name"
+                />
+              </fleet-kit-field>
+              <fleet-kit-field label="Default urgency" [field]="edit.urgency">
+                <fleet-kit-select
+                  [formField]="edit.urgency"
+                  [options]="urgencyOptions()"
+                  ariaLabel="Default urgency"
+                  testid="gardening-routine-urgency-select"
+                />
+              </fleet-kit-field>
+            </fleet-kit-form>
+          </fleet-kit-dialog>
         }
 
         @if (panel.blockedReason !== null) {
@@ -110,29 +101,13 @@
         }
 
         <ng-template #graphValue>
-          @if (editField() === 'graph' && editForm(); as edit) {
-            <fleet-kit-form
-              data-testid="gardening-routine-panel-graph"
-              testid="gardening-routine-panel-graph"
-              [form]="edit"
-              saveLabel="Set"
-              (save)="saveEdit.emit()"
-              (cancel)="cancelEdit.emit()"
-            >
-              <fleet-kit-field label="Graph" [field]="edit.graph">
-                <fleet-kit-text-input
-                  [formField]="edit.graph"
-                  testid="gardening-routine-panel-graph-input"
-                  [ariaLabel]="'Set graph for routine ' + panel.record.name"
-                />
-              </fleet-kit-field>
-            </fleet-kit-form>
+          @if (panel.record.graphId; as graphId) {
+            <a class="rp-link" data-testid="gardening-routine-graph-link" [routerLink]="['/graphs', graphId] | appLink">{{
+              panel.record.graphName
+            }}</a>
           } @else {
-            {{ panel.record.graphName }} <span class="rp-dim">· tenant-wide library</span>
+            {{ panel.record.graphName }}
           }
-        </ng-template>
-        <ng-template #runsValue>
-          {{ panel.runsLabel ?? '…' }}
         </ng-template>
         <ng-template #keptByValue>
           <fleet-kit-async-state
@@ -160,7 +135,7 @@
         </ng-template>
         <fleet-kit-fact-list
           class="rp-record-facts"
-          [rows]="recordRows(panel, graphValue, runsValue, keptByValue)"
+          [rows]="recordRows(panel, graphValue, keptByValue)"
           testid="gardening-routine-record-facts"
         />
 
@@ -177,8 +152,13 @@
             <ul class="rp-runs">
               @for (r of panel.recentRuns ?? []; track r.chunkId) {
                 <li [attr.data-testid]="'gardening-routine-recent-run-' + r.chunkId">
-                  <span class="rp-run-ref" [title]="r.chunkId">{{ compactRef(r.chunkId) }}</span>
-                  <span class="rp-run-what">{{ r.scopeSlug }} · {{ r.mode }} · {{ r.findings }} findings</span>
+                  <span class="rp-run-what"
+                    ><a class="rp-run-ref" [routerLink]="['/gardening', 'runs', r.chunkId] | appLink" [title]="r.chunkId">{{
+                      compactRef(r.chunkId)
+                    }}</a
+                    ><span class="rp-dot">·</span>{{ r.scopeSlug }}<span class="rp-dot">·</span>{{ r.mode
+                    }}<span class="rp-dot">·</span>{{ r.findings }} {{ r.findings === 1 ? 'finding' : 'findings' }}</span
+                  >
                   <fleet-when class="rp-run-when" [iso]="r.mintedAt" [relative]="true" />
                 </li>
               }
@@ -207,6 +187,10 @@
     }
   </fleet-kit-async-state>
 </fleet-kit-panel>
+
+<!-- The wrapper is the host column's flex item for whatever the container projects between Routine and Activity:
+     emulated encapsulation cannot style the projected node itself, only an element this template owns. -->
+<div class="rp-after-record"><ng-content select="[routinePanelAfterRecord]" /></div>
 
 @if (panel) {
   <fleet-kit-panel label="Activity" data-testid="gardening-routine-runtime" [bodyScroll]="false">

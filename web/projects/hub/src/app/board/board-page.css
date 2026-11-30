@@ -33,6 +33,15 @@
   min-height: 0;
   max-height: 60%;
 }
+/* The open asks size to their content, but a long ask must not push the rail out of view: the
+   host is a flex column allowed to shrink below its content, and it gives way before the runner
+   panel does, so the kit panel's own body scrolls the asks while the fleet registry stays put. */
+.rail-questions {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1000 auto;
+  min-height: 0;
+}
 .rail-activity {
   flex: 1;
   min-height: 0;

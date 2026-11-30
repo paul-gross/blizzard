@@ -1,9 +1,9 @@
 import { type Clock, expect, test, type Wire } from '../../harness/fixtures';
 
-// The Cadences tab on a fresh hub, on the controlled clock: a cadence created on the board, a chore over every linked
-// scope added on its detail, a second chore naming a scope the project lacks and one it keeps but never linked to the
-// routine — the lacking one has no errand to stop, so the unlinked one's errand is the one stopped — and the next
-// moments moving with the clock once the board reads the cadence again. The browser renders local time, so it runs in
+// The Cadences tab on a fresh hub, on the controlled clock: the board reads a cadence agents created through the hub,
+// with a chore over every linked scope, then a second chore naming a scope the project lacks and one it keeps but never
+// linked to the routine — the lacking one has no errand to stop, so the unlinked one's errand is the one stopped — and
+// the next moment moving with the clock once the board reads the cadence again. The browser renders local time, so it runs in
 // UTC; every instant asserted is read from the clock, and nothing waits on the machine's time.
 test.use({ isolation: 'fresh-hub', clockMode: 'controlled', timezoneId: 'UTC' });
 
@@ -18,22 +18,14 @@ function nextEvening(after: Date): Date {
   return at;
 }
 
-/** The five evenings after the clock's instant, as the board writes an instant in UTC: `2026/11/06 20:00:00`. */
-function eveningsAfter(clock: Pick<Clock, 'now'>): string[] {
-  const first = nextEvening(clock.now());
-  return Array.from({ length: 5 }, (_, n) => {
-    const at = new Date(first.getTime() + n * DAY * 1000);
-    const pad = (v: number): string => `${v}`.padStart(2, '0');
-    return `${at.getUTCFullYear()}/${pad(at.getUTCMonth() + 1)}/${pad(at.getUTCDate())} 20:00:00`;
-  });
+/** The next evening after the clock's instant, as the board writes an instant in UTC: `2026/11/06 20:00:00`. */
+function eveningAfter(clock: Pick<Clock, 'now'>): string {
+  const at = nextEvening(clock.now());
+  const pad = (v: number): string => `${v}`.padStart(2, '0');
+  return `${at.getUTCFullYear()}/${pad(at.getUTCMonth() + 1)}/${pad(at.getUTCDate())} 20:00:00`;
 }
 
 test('test_gardening_cadences_browser', async ({ api, clock, page, project, wideViewport }) => {
-  // The zone box is pick-only: search the list for UTC, then pick its row.
-  const pickUtc = async (): Promise<void> => {
-    await page.getByTestId('gardening-cadence-create-zone').fill('UTC');
-    await page.getByRole('option').filter({ has: page.locator('.label', { hasText: /^UTC$/ }) }).click();
-  };
   const routine = await api.post(`/api/projects/${project.slug}/routines`, {
     data: { slug: 'sweep', graph_name: GRAPH, default_scope_slug: 'north' },
   });
@@ -47,30 +39,26 @@ test('test_gardening_cadences_browser', async ({ api, clock, page, project, wide
 
   await page.setViewportSize(wideViewport);
   await page.goto(`/p/${project.slug}/gardening/cadences`);
-  // The hub runs with the flag off: cadences are kept and shown, and the list says they mint nothing.
-  await expect(page.getByTestId('gardening-cadences-flag-off')).toBeVisible();
   await expect(page.getByTestId('gardening-cadences-empty')).toBeVisible();
 
-  // Create the cadence on the board.
-  await page.getByTestId('gardening-cadence-new').click();
-  await page.getByTestId('gardening-cadence-create-slug').fill('evening');
-  await page.getByTestId('gardening-cadence-create-name').fill('Evening sweep');
-  await page.getByTestId('gardening-cadence-create-cron').fill('0 20 * * *');
-  await pickUtc();
-  await page.getByTestId('gardening-cadence-create-save').click();
+  // The cadence, with a chore over every linked scope, is made through the hub; the board reads it.
+  const made = await api.post(`/api/projects/${project.slug}/cadences`, {
+    data: {
+      slug: 'evening',
+      name: 'Evening sweep',
+      schedule: { cron: '0 20 * * *', zone: 'UTC' },
+      chores: [{ key: 'every', routine: 'sweep', scopes: 'all' }],
+    },
+  });
+  expect(made.status, JSON.stringify(made.body)).toBe(201);
+  await page.reload();
+  await page.getByTestId('gardening-cadence-row-evening').click();
   await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/gardening/cadences/evening$`));
-  await expect(page.getByTestId('gardening-cadence-rhythm-evening')).toContainText('0 20 * * * UTC');
+  await expect(page.getByTestId('gardening-cadence-row-evening')).toContainText('Evening sweep');
   const panel = page.getByTestId('gardening-cadence-panel');
-  await expect(panel.getByTestId('gardening-cadence-panel-no-chores')).toBeVisible();
-  await expect(panel.getByTestId('gardening-cadence-panel-moment')).toHaveText(eveningsAfter(clock).map((t) => new RegExp(t)));
-
-  // Add a chore over every linked scope on its detail.
-  await page.getByTestId('gardening-cadence-chore-add').click();
-  await page.getByTestId('gardening-chore-add-key').fill('every');
-  await page.getByTestId('gardening-chore-add-routine').fill('sweep');
-  await page.getByTestId('gardening-chore-add-scopes').fill('all');
-  await page.getByTestId('gardening-chore-add-save').click();
-  await expect(page.getByTestId('gardening-cadence-chore-every')).toContainText('over all scopes');
+  await expect(panel.getByTestId('gardening-cadence-panel-rhythm')).toContainText('0 20 * * * UTC');
+  await expect(panel.getByTestId('gardening-cadence-panel-moment')).toContainText(eveningAfter(clock));
+  await expect(page.getByTestId('gardening-cadence-chore-every')).toContainText('all scopes');
   for (const slug of ['north', 'south']) {
     await expect(page.getByTestId(`gardening-cadence-errand-every-${slug}`)).toContainText('waiting');
   }
@@ -96,33 +84,27 @@ test('test_gardening_cadences_browser', async ({ api, clock, page, project, wide
   await expect(stopped).toContainText('the scope is not linked to the routine');
   await expect(page.getByTestId('gardening-cadence-errand-lost-nowhere')).toHaveCount(0);
   await expect(page.getByTestId('gardening-cadence-panel-attention')).toContainText('the scope does not exist');
-  await expect(page.getByTestId('gardening-cadence-counts-evening')).toContainText('2 waiting');
-  await expect(page.getByTestId('gardening-cadence-counts-evening')).toContainText('1 stopped');
+  await expect(page.getByTestId('gardening-cadence-attention-evening')).toBeVisible();
 
-  // Two days on, the board reads the cadence again and its next moments have moved with the clock.
-  const before = eveningsAfter(clock);
+  // Two days on, the board reads the cadence again and its next moment has moved with the clock.
+  const before = eveningAfter(clock);
   await clock.advance(2 * DAY);
-  const after = eveningsAfter(clock);
-  expect(after[0]).not.toBe(before[0]);
+  const after = eveningAfter(clock);
+  expect(after).not.toBe(before);
   await page.reload();
-  await expect(panel.getByTestId('gardening-cadence-panel-moment')).toHaveText(after.map((t) => new RegExp(t)));
+  await expect(panel.getByTestId('gardening-cadence-panel-moment')).toContainText(after);
 });
 
 test('test_gardening_cadence_form_refusals_browser', async ({ api, page, project, wideViewport }) => {
-  // The zone box is pick-only: search the list for UTC, then pick its row.
-  const pickUtc = async (): Promise<void> => {
-    await page.getByTestId('gardening-cadence-create-zone').fill('UTC');
-    await page.getByRole('option').filter({ has: page.locator('.label', { hasText: /^UTC$/ }) }).click();
-  };
-  const taken = await api.post(`/api/projects/${project.slug}/cadences`, {
+  const made = await api.post(`/api/projects/${project.slug}/cadences`, {
     data: { slug: 'evening', schedule: { cron: '0 20 * * *', zone: 'UTC' } },
   });
-  expect(taken.status, JSON.stringify(taken.body)).toBe(201);
-  const cadenceId = (taken.body as Wire.CadenceView).cadence_id;
+  expect(made.status, JSON.stringify(made.body)).toBe(201);
+  const cadenceId = (made.body as Wire.CadenceView).cadence_id;
 
-  const posts: string[] = [];
+  const patches: string[] = [];
   page.on('request', (request) => {
-    if (request.method() === 'POST' && request.url().includes('/cadences')) posts.push(request.url());
+    if (request.method() === 'PATCH' && request.url().includes('/cadences/')) patches.push(request.url());
   });
   const field = (testid: string) => page.locator('fleet-kit-field', { has: page.getByTestId(testid) });
 
@@ -130,24 +112,18 @@ test('test_gardening_cadence_form_refusals_browser', async ({ api, page, project
   await page.goto(`/p/${project.slug}/gardening/cadences/evening`);
   await expect(page.getByTestId('gardening-cadence-panel')).toBeVisible();
 
-  // A zone with no cron is refused on the board, and nothing is sent.
-  await page.getByTestId('gardening-cadence-new').click();
-  await expect(field('gardening-cadence-create-slug')).toContainText('*');
-  await page.getByTestId('gardening-cadence-create-slug').fill('evening');
-  await pickUtc();
-  await page.getByTestId('gardening-cadence-create-save').click();
-  await expect(field('gardening-cadence-create-zone')).toContainText('A schedule needs both a cron and a zone');
-  expect(posts).toHaveLength(0);
-
-  // A slug the project already holds is the hub's to refuse, and the refusal lands on the slug.
-  await page.getByTestId('gardening-cadence-create-cron').fill('0 21 * * *');
-  await page.getByTestId('gardening-cadence-create-save').click();
-  await expect(field('gardening-cadence-create-slug')).toContainText('evening');
-  await expect(page.getByTestId('gardening-cadence-create-slug')).toBeFocused();
-  await expect(page.getByTestId('gardening-cadence-create-slug')).toHaveValue('evening');
-  await expect(page.getByTestId('gardening-cadence-create-cron')).toHaveValue('0 21 * * *');
-  expect(posts).toHaveLength(1);
-  await page.getByTestId('gardening-cadence-create-cancel').click();
+  // The edit opens in a dialog; a zone left without its cron is refused on the board, and nothing is sent.
+  await page.getByTestId('gardening-cadence-panel-edit').click();
+  const dialog = page.getByTestId('gardening-cadence-edit-dialog');
+  await expect(dialog.getByTestId('gardening-cadence-edit')).toBeVisible();
+  await page.getByTestId('gardening-cadence-edit-cron').fill('');
+  await page.getByTestId('gardening-cadence-edit-save').click();
+  await expect(field('gardening-cadence-edit-zone')).toContainText('A schedule needs both a cron and a zone');
+  expect(patches).toHaveLength(0);
+  // Cancel closes the dialog without a write.
+  await page.getByTestId('gardening-cadence-edit-cancel').click();
+  await expect(page.getByTestId('gardening-cadence-edit')).toHaveCount(0);
+  expect(patches).toHaveLength(0);
 
   // An edit raced by another write is refused at the form, keeping what was typed; the other write stands.
   await page.getByTestId('gardening-cadence-panel-edit').click();
@@ -198,22 +174,16 @@ test('test_gardening_chore_form_refusals_browser', async ({ api, page, project, 
   await page.goto(`/p/${project.slug}/gardening/cadences/evening`);
   await expect(page.getByTestId('gardening-cadence-panel')).toBeVisible();
 
-  // A blank routine is refused on its field, which takes focus, and nothing is sent.
-  await page.getByTestId('gardening-cadence-chore-add').click();
-  await page.getByTestId('gardening-chore-add-key').fill('weekly');
-  await page.getByTestId('gardening-chore-add-save').click();
-  await expect(field('gardening-chore-add-routine')).toContainText('required');
-  await expect(page.getByTestId('gardening-chore-add-routine')).toBeFocused();
+  // The chore edit opens in a dialog; a blank routine is refused on its field, which takes focus, and nothing is sent.
+  await page.getByTestId('gardening-cadence-chore-edit-nightly').click();
+  await expect(page.getByTestId('gardening-chore-edit-dialog-nightly')).toBeVisible();
+  await page.getByTestId('gardening-chore-edit-nightly-routine').fill('');
+  await page.getByTestId('gardening-chore-edit-nightly-save').click();
+  await expect(field('gardening-chore-edit-nightly-routine')).toContainText('required');
+  await expect(page.getByTestId('gardening-chore-edit-nightly-routine')).toBeFocused();
   expect(patches).toHaveLength(0);
-
-  // A key the cadence already holds is the hub's to refuse, and the refusal lands on the key.
-  await page.getByTestId('gardening-chore-add-key').fill('nightly');
-  await page.getByTestId('gardening-chore-add-routine').fill('sweep');
-  await page.getByTestId('gardening-chore-add-save').click();
-  await expect(page.getByTestId('gardening-chore-add-key')).toBeFocused();
-  await expect(page.getByTestId('gardening-chore-add-key')).toHaveValue('nightly');
-  expect(patches).toHaveLength(1);
-  await page.getByTestId('gardening-chore-add-cancel').click();
+  await page.getByTestId('gardening-chore-edit-nightly-cancel').click();
+  await expect(page.getByTestId('gardening-chore-edit-nightly')).toHaveCount(0);
 
   // An edit raced by another write is refused on the form line, keeping what was typed; the other write stands.
   await page.getByTestId('gardening-cadence-chore-edit-nightly').click();

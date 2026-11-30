@@ -9,12 +9,11 @@ import {
 } from 'fleet/testing';
 import { describe, expect, it } from 'vitest';
 
-import { CADENCE_ANCHORS, EMPTY_CADENCE_DRAFT } from './cadence.domain';
+import { CADENCE_ANCHORS } from './cadence.domain';
 import {
   CADENCE_REFUSALS,
   choreDocument,
   choreDraftDocument,
-  choresAdding,
   choresRemoving,
   choresReplacing,
   fromCadenceErrandView,
@@ -23,7 +22,6 @@ import {
   choreRefusals,
   toChoreDraft,
   toChoresBaseline,
-  toCreateRequest,
   toDraft,
   toEditBaseline,
   toEditRequest,
@@ -90,7 +88,6 @@ describe('fromCadenceView', () => {
         },
       ],
       attention: [{ chore: 'nightly', scope: 'gone', reason: 'scope_unknown' }],
-      errandCounts: { due: 1, running: 2, waiting: 3, stopped: 4 },
       nextMoments: wire.next_moments,
       retired: false,
       createdAt: wire.created_at,
@@ -176,38 +173,6 @@ describe('spacingDraftText', () => {
   });
 });
 
-describe('toCreateRequest', () => {
-  it('sends every field typed, trimmed', () => {
-    expect(
-      toCreateRequest({
-        slug: ' evening ',
-        name: 'Evening',
-        cron: '0 20 * * *',
-        zone: 'America/Chicago',
-        spacing: '10d',
-        anchor: 'finished',
-      }),
-    ).toEqual({
-      slug: 'evening',
-      name: 'Evening',
-      schedule: { cron: '0 20 * * *', zone: 'America/Chicago' },
-      spacing: '10d',
-      anchor: 'finished',
-    });
-  });
-
-  it('leaves a blank field and an unstated anchor out', () => {
-    expect(toCreateRequest({ ...EMPTY_CADENCE_DRAFT, slug: 'daily', spacing: '1d' })).toEqual({ slug: 'daily', spacing: '1d' });
-  });
-
-  it('sends a half-typed schedule for the hub to refuse naming the missing half', () => {
-    expect(toCreateRequest({ ...EMPTY_CADENCE_DRAFT, slug: 'x', cron: '0 1 * * *' }).schedule).toEqual({
-      cron: '0 1 * * *',
-      zone: null,
-    });
-  });
-});
-
 describe('toEditRequest', () => {
   const before = toDraft(held);
 
@@ -245,16 +210,6 @@ describe('the whole chore list', () => {
     expect(choreDocument(ODD)).toEqual(oddDoc);
   });
 
-  it('adds a chore at the end, carrying the others verbatim', () => {
-    expect(
-      choresAdding(held.chores, { key: 'weekly', routine: 'deep', scopes: 'a, b c', mode: 'delta', promote: false, note: '', urgency: '' }),
-    ).toEqual([
-      nightlyDoc,
-      oddDoc,
-      { key: 'weekly', routine: 'deep', scopes: ['a', 'b', 'c'], mode: 'delta', promote: false, note: null, urgency: null },
-    ]);
-  });
-
   it('replaces one chore in place', () => {
     expect(choresReplacing(held.chores, 'nightly', { ...toChoreDraft(NIGHTLY), promote: false })).toEqual([
       { ...nightlyDoc, promote: false },
@@ -266,6 +221,20 @@ describe('the whole chore list', () => {
     expect(choresRemoving(held.chores, 'nightly')).toEqual([oddDoc]);
   });
 
+  it('opens a chore\u2019s scopes as the default, all, or the chosen list', () => {
+    expect(toChoreDraft({ ...NIGHTLY, scopes: null })).toMatchObject({ scopesMode: 'default', scopes: [] });
+    expect(toChoreDraft(NIGHTLY)).toMatchObject({ scopesMode: 'all', scopes: [] });
+    expect(toChoreDraft(ODD)).toMatchObject({ scopesMode: 'chosen', scopes: ['web', 'hub'] });
+    expect(toChoreDraft({ ...ODD, scopes: [] })).toMatchObject({ scopesMode: 'chosen', scopes: [] });
+  });
+
+  it('sends the scopes mode as null, all, or the chosen list, ignoring a list the mode does not read', () => {
+    const draft = { ...toChoreDraft(ODD), scopes: ['web'] };
+    expect(choreDraftDocument({ ...draft, scopesMode: 'default' }).scopes).toBeNull();
+    expect(choreDraftDocument({ ...draft, scopesMode: 'all' }).scopes).toBe('all');
+    expect(choreDraftDocument({ ...draft, scopesMode: 'chosen' }).scopes).toEqual(['web']);
+  });
+
   it('round-trips a held chore through its draft unchanged', () => {
     expect(choreDraftDocument(toChoreDraft(ODD))).toEqual(oddDoc);
     expect(choreDraftDocument(toChoreDraft({ ...NIGHTLY, scopes: null }))).toEqual({ ...nightlyDoc, scopes: null });
@@ -273,7 +242,7 @@ describe('the whole chore list', () => {
 
   it('clears a blank urgency on the edited chore only', () => {
     expect(choreDraftDocument({ ...toChoreDraft(ODD), urgency: '' }).urgency).toBeNull();
-    expect(choresAdding([ODD], toChoreDraft(NIGHTLY))[0].urgency).toBe('someday');
+    expect(choresReplacing([NIGHTLY, ODD], 'nightly', { ...toChoreDraft(NIGHTLY), urgency: '' })[1].urgency).toBe('someday');
   });
 });
 
@@ -294,7 +263,6 @@ describe('CADENCE_REFUSALS', () => {
     [['body', 'schedule'], 'cron'],
     [['body', 'spacing'], 'spacing'],
     [['body', 'anchor'], 'anchor'],
-    [['body', 'slug'], 'slug'],
     [['body', 'name'], 'name'],
   ])('lands a refusal at %j on the %s field', (loc, field) => {
     expect(readRefusal(entry(loc), CADENCE_REFUSALS)).toEqual({ ok: false, fields: { [field]: 'bad' }, form: null });
@@ -303,15 +271,6 @@ describe('CADENCE_REFUSALS', () => {
   it('sends a path no field owns, or an inherited key, to the form line', () => {
     expect(readRefusal(entry(['body', 'chores']), CADENCE_REFUSALS)).toEqual({ ok: false, fields: {}, form: 'chores: bad' });
     expect(CADENCE_REFUSALS.field('constructor')).toBeNull();
-  });
-
-  it('lands a slug already taken on the slug field', () => {
-    const taken = { type: 'urn:blizzard:problem:cadence-slug-taken', status: 422, detail: 'the project already holds slug evening' };
-    expect(readRefusal(taken, CADENCE_REFUSALS)).toEqual({
-      ok: false,
-      fields: { slug: 'the project already holds slug evening' },
-      form: null,
-    });
   });
 
   it('keeps a revision conflict on the form line', () => {

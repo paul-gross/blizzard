@@ -98,14 +98,6 @@
   align-items: baseline;
   gap: 6px;
 }
-.host {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--label);
-  font-size: var(--fs-label);
-}
 .seen {
   color: var(--label-dim);
   font-size: var(--fs-label);
@@ -131,8 +123,11 @@
   border: 0;
   background: var(--surface-resting);
 }
+/* One column that never grows past the overview: a long runner name ellipsises rather than
+   widen the track to its whole one-line length. */
 .mobile-overview .runners {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   margin: 0;
 }
@@ -190,7 +185,34 @@
 .skeleton-header { display: flex; align-items: center; gap: 6px; min-height: 16px; }
 .skeleton-light { width: 7px; flex: none; --kit-skeleton-height: 7px; }
 .skeleton-name { width: 28%; --kit-skeleton-height: 12px; }
-.skeleton-host { width: 19%; margin-left: auto; --kit-skeleton-height: 8px; }
-.skeleton-seen { width: 12%; --kit-skeleton-height: 8px; }
+.skeleton-seen { width: 12%; margin-left: auto; --kit-skeleton-height: 8px; }
 .skeleton-toggle { margin-top: 6px; --kit-skeleton-height: 36px; }
 /* A pause/resume failure reads above the runners. */
+/* One host's runners and environments under a heading naming the host; a rule and a little air
+   between consecutive hosts so each reads as its own block. */
+.host-group + .host-group {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+.host-heading {
+  margin: 0;
+  padding: 6px 8px 4px;
+  color: var(--amber-hi);
+  font-size: var(--fs-md);
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--line);
+}
+
+.host-link {
+  color: inherit;
+  font-weight: normal;
+  text-decoration: none;
+}
+.host-link:hover,
+.host-link:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  outline: none;
+}

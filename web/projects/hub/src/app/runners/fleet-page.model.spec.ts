@@ -109,6 +109,13 @@ describe('resolveSelection', () => {
     expect(resolveSelection(GROUPS, 'hs_nope')).toEqual({ kind: 'not-found', id: 'hs_nope' });
   });
 
+  it('resolves a runner under a host as its own instance, naming the host it runs on', () => {
+    const sel = resolveSelection(GROUPS, 'rn_2');
+    expect(sel).toMatchObject({ kind: 'instance', hostName: 'box-hs_AAAA1111' });
+    if (sel?.kind !== 'instance') throw new Error('expected an instance');
+    expect(sel.row.runner_id).toBe('rn_2');
+  });
+
   it('lays out held chunks then FREE lines up to capacity', () => {
     const ws: WorkspaceRow = { workspaceId: 'ws_a', capacity: 3, inUse: 1, flag: null, environments: [] };
     const held = { chunkId: 'ch_1', shortRef: 'C-0001', step: 'build', runnerName: 'name-rn_1', environments: 1 };
