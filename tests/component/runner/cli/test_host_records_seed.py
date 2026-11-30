@@ -12,7 +12,7 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.runner.cli.runtime import seed_host
-from blizzard.runner.composition import host_pass_reads, host_settings_reader
+from blizzard.runner.composition import host_settings_reader
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_records.model import HostRecord
 from blizzard.runner.host_records_live import build_host_record_services
@@ -92,7 +92,7 @@ def test_a_workspace_prompt_override_becomes_the_seeded_prompt(tmp_path: Path) -
 def test_the_reader_resolves_workspaces_from_records_and_its_version_moves_with_them(tmp_path: Path) -> None:
     config, stores = _host(tmp_path, workspace='root = "/srv/a"\nprovider = "basic"')
     seed_host(config, {}, clock=_CLOCK)
-    reader = HostSettingsReader(config, stores.settings, host_pass_reads(stores))
+    reader = HostSettingsReader(config, stores.settings, stores.pass_snapshot)
     service = build_host_record_services(
         host_settings_reader(config, stores), stores.workspaces, stores.subscriptions, _CLOCK
     )[RecordKind.WORKSPACE]

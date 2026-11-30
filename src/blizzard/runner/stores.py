@@ -322,8 +322,8 @@ class IRunnerAudit(Protocol):
 
 @dataclass(frozen=True)
 class HostStores:
-    """The wired host-scoped collaborators, each typed to its write Protocol, plus the named member exempt from the
-    runner statement guard."""
+    """The wired host-scoped collaborators, each typed to its write Protocol, bar the read-only ``pass_snapshot``, plus
+    the named member exempt from the runner statement guard."""
 
     workspace_prompt: IWriteWorkspacePromptRepository
     graph_artifacts: IWriteGraphArtifactRepository

@@ -53,27 +53,27 @@ class HostSettingsReader:
     Resolved once per version, so every pass at one version shares one resolution."""
 
     def __init__(
-        self, host: HostConfig, store: IReadHostSettings, records: IReadHostPassSnapshot | None = None
+        self, host: HostConfig, store: IReadHostSettings, pass_snapshot: IReadHostPassSnapshot | None = None
     ) -> None:
         self.host = host
         self.store = store
-        self.records = records
+        self.pass_snapshot = pass_snapshot
         self.keys = host_keys(HOST_REGISTRY)
         self._resolved: tuple[Hashable, HostConfig] | None = None
         self._lock = threading.Lock()
 
     def snapshot_record(self) -> HostSettingsSnapshot:
-        if self.records is None:
+        if self.pass_snapshot is None:
             held = self.store.snapshot()
             return HostSettingsSnapshot(held.revision, held.entries)
-        held, records = self.records.snapshot()
+        held, records = self.pass_snapshot.snapshot()
         return HostSettingsSnapshot(held.revision, held.entries, records)
 
     def _records_of(self, snapshot: SettingsSnapshot) -> HostRecordsSnapshot | None:
         """``snapshot``'s records; read now for a snapshot of the host record alone."""
         if isinstance(snapshot, HostSettingsSnapshot):
             return snapshot.records
-        return self.records.records() if self.records is not None else None
+        return self.pass_snapshot.records() if self.pass_snapshot is not None else None
 
     def _host_snapshot(self, snapshot: SettingsSnapshot) -> HostSettingsSnapshot:
         if isinstance(snapshot, HostSettingsSnapshot):
@@ -138,7 +138,7 @@ class HostSettingsReader:
             return self._resolved[1] if self._resolved is not None else self.host
 
     def validate(self, entries: Mapping[str, Entry]) -> Mapping[str, str]:
-        return self.validate_with(entries, self.records.records() if self.records is not None else None)
+        return self.validate_with(entries, self.pass_snapshot.records() if self.pass_snapshot is not None else None)
 
     def validate_with(self, entries: Mapping[str, Entry], records: HostRecordsSnapshot | None) -> Mapping[str, str]:
         """``entries`` judged beside ``records`` rather than the records the store holds now."""
@@ -186,7 +186,7 @@ class HostSettingsReader:
         if records is not None:
             current = records
         else:
-            current = self.records.records() if self.records is not None else HostRecordsSnapshot()
+            current = self.pass_snapshot.records() if self.pass_snapshot is not None else HostRecordsSnapshot()
         mine = current.workspaces if kind is RecordKind.WORKSPACE else current.subscriptions
         if candidate.retired:
             placed: tuple[HostRecord, ...] = (candidate,)

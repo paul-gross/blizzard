@@ -4,10 +4,9 @@ from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
-from threading import Barrier, Event, current_thread, main_thread
+from threading import Barrier
 
 import pytest
-from sqlalchemy import event
 
 from blizzard.foundation.clock import FixedClock, IClock
 from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
@@ -18,6 +17,7 @@ from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from tests.support.runner_fakes import make_store, runner_store_errors
 from tests.support.scaffolding import count_queries, count_rows_read
+from tests.support.straddle import read_straddling
 
 
 def _valid(entries: Mapping[str, Entry]) -> Mapping[str, str]:
@@ -142,31 +142,15 @@ def test_competing_writers_and_coherent_snapshot(tmp_path: Path) -> None:
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert sorted(pool.map(writer, (1, 2))) == [False, True]
     old = settings.snapshot()
-    read_revision, proceed = Event(), Event()
-
-    def pause(
-        conn: object, cursor: object, statement: str, parameters: object, context: object, executemany: object
-    ) -> None:
-        if (
-            current_thread() is not main_thread()
-            and statement.lstrip().upper().startswith("SELECT")
-            and "FROM runner_settings" in statement
-        ):
-            read_revision.set()
-            assert proceed.wait(timeout=5)
-
-    event.listen(base.engine, "after_cursor_execute", pause)
-    try:
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            future = pool.submit(settings.snapshot)
-            assert read_revision.wait(timeout=5)
-            settings.write(Change("edit", sets={"agents": 9}), if_match=1, validate=_valid, door="cli", actor="test")
-            proceed.set()
-            assert future.result(timeout=5) == old
-    finally:
-        proceed.set()
-        if event.contains(base.engine, "after_cursor_execute", pause):
-            event.remove(base.engine, "after_cursor_execute", pause)
+    straddled = read_straddling(
+        base.engine,
+        settings.snapshot,
+        after="FROM runner_settings",
+        write=lambda: settings.write(
+            Change("edit", sets={"agents": 9}), if_match=1, validate=_valid, door="cli", actor="test"
+        ),
+    )
+    assert straddled == old
     assert settings.snapshot().revision == 2
     assert settings.snapshot().entries == {"agents": Entry(9)}
 
