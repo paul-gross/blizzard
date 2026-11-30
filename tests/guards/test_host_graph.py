@@ -30,7 +30,13 @@ from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner import composition
 from blizzard.runner import wiring as runner_wiring
-from blizzard.runner.api.app_roles import AppHubClient, HubRetryClock, SessionSecret
+from blizzard.runner.api.app_roles import (
+    AppHubClient,
+    ArchivedTranscriptClient,
+    HubProxyClient,
+    HubRetryClock,
+    SessionSecret,
+)
 from blizzard.runner.api.federation import FederationSettings
 from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.app import create_app_for_export
@@ -61,28 +67,47 @@ from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.host_registration import HostRegistrationHolder
 from blizzard.runner.hub.sealed_tokens import HubTokens
+from blizzard.runner.leases.activity import LocalLeaseService
+from blizzard.runner.leases.asks import AskService
+from blizzard.runner.leases.liveness import LeaseLivenessService
+from blizzard.runner.leases.session import LeaseSessionService
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
+from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
+from blizzard.runner.lifecycle.takeover import TakeoverService
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.loop_wiring import LoopContextFactory, RunnerStepper
+from blizzard.runner.operator.attachments import AttachmentService
+from blizzard.runner.operator.requeue import RequeueService
+from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.public_origins import HubOrigin
-from blizzard.runner.settings.authoring import HostSettingsAuthoring
+from blizzard.runner.selftest.service import SelfTestService
+from blizzard.runner.settings.authoring import HostSettingsAuthoring, RunnerSettingsAuthoring
 from blizzard.runner.settings_reader import RunnerSettingsReader
+from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.store.internal.pause_store import PauseStore
 from blizzard.runner.stores import HostStores
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.throttle import wiring as throttle
-from blizzard.runner.throttle.floor_clear import IRecordSubscriptionFloorClear, SubscriptionFloorClearService
+from blizzard.runner.throttle.floor_clear import (
+    IRecordSubscriptionFloorClear,
+    RunnerFloorClearService,
+    SubscriptionFloorClearService,
+)
+from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
 from blizzard.runner.tracing.host_options import HostTracingOptions
 from blizzard.runner.tracing.internal.runner_export import RunnerTraceExportFactory
+from blizzard.runner.tracing.receiving import TelemetryReceiver
 from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
 from blizzard.runner.tracing.runner_export import RunnerTraceExport, RunnerTraceOptions
+from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from blizzard.runner.tracing.sweep import LeaseTraceSweep
+from blizzard.runner.transcripts.service import TranscriptService
 from blizzard.runner.usage.credential_renewal import CredentialRenewalPass, RenewableSubscription
 from blizzard.runner.usage.external_usage_sample import (
     ExternalUsageSamplePass,
@@ -133,6 +158,9 @@ _VALUES = ScopeValues(
         supply(port(LinuxProcessProbe), object()),
         supply(port(IMonotonicClock), object()),
         supply(port(HostWorkspaces), object()),
+        supply(port(HostTickInForce[SubscriptionDeclaration]), object()),
+        supply(port(TelemetryReceiver), object()),
+        supply(port(ToolProfileHolder), object()),
         supply(port(HostSettingsReader), object()),
         supply(port(cast("type[HostSettingsInForce | None]", HostSettingsInForce | None)), None),
         supply(port(RunnerTraceExportFactory), object()),
@@ -156,6 +184,23 @@ _RUNNER_LIFETIME: dict[object, Kind] = {
     EnvironmentRelease: Kind.FACTORY,
     LoopContextFactory: Kind.FACTORY,
     RunnerStepper: Kind.RESOURCE,
+    ArchivedTranscriptClient: Kind.RESOURCE,
+    HubProxyClient: Kind.RESOURCE,
+    LocalLeaseService: Kind.FACTORY,
+    TranscriptService: Kind.FACTORY,
+    RunnerStatusService: Kind.FACTORY,
+    TakeoverService: Kind.FACTORY,
+    RequeueService: Kind.FACTORY,
+    AttachmentService: Kind.FACTORY,
+    GitCommitDeclarationService: Kind.FACTORY,
+    LeaseTraceStatusReader: Kind.FACTORY,
+    RunnerSettingsAuthoring | None: Kind.FACTORY,
+    AskService: Kind.FACTORY,
+    PauseService: Kind.FACTORY,
+    RunnerFloorClearService: Kind.FACTORY,
+    LeaseLivenessService: Kind.FACTORY,
+    LeaseSessionService: Kind.FACTORY,
+    SelfTestService: Kind.FACTORY,
 }
 
 

@@ -1,6 +1,5 @@
-"""The runner app's host-lifetime roles over shared types: each a key of its own, so none registers under
-``httpx2.Client``, ``bytes`` or ``IMonotonicClock``; and the live runner registry an app built without a host root
-lends its graph."""
+"""The runner app's roles over shared types: each a key of its own, so none registers under ``httpx2.Client``,
+``bytes`` or ``IMonotonicClock``; and the live runner registry an app built without a host root lends its graph."""
 
 from __future__ import annotations
 
@@ -40,3 +39,17 @@ class BorrowedRunners:
     """The live runner registry an app built without a host root serves, lent to its graph."""
 
     runners: HostRunnerRegistry
+
+
+@dataclass(frozen=True)
+class ArchivedTranscriptClient:
+    """A runner's authenticated hub client its archived-transcript reads use."""
+
+    client: httpx2.Client
+
+
+@dataclass(frozen=True)
+class HubProxyClient:
+    """A runner's authenticated hub client its route forwards and attachment stage checks use."""
+
+    client: httpx2.Client

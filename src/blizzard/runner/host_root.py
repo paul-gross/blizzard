@@ -504,6 +504,9 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
                 supply(port(LinuxProcessProbe), host.process),
                 supply(port(IMonotonicClock), host.monotonic_clock),
                 supply(port(HostWorkspaces), infrastructure.get(HostWorkspaces)),
+                supply(port(HostTickInForce[SubscriptionDeclaration]), host.tick_in_force),
+                supply(port(TelemetryReceiver), host.telemetry_receiver),
+                supply(port(ToolProfileHolder), host.tool_profile),
                 supply(port(HostSettingsReader), infrastructure.get(HostSettingsReader)),
                 supply(
                     port(cast("type[HostSettingsInForce | None]", HostSettingsInForce | None)),

@@ -53,7 +53,14 @@ from blizzard.foundation.store.migrations import MigrationRunner
 from blizzard.foundation.store.readiness import Readiness, ReadinessService
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner.api.app_roles import AppHubClient, BorrowedRunners, HubRetryClock, SessionSecret
+from blizzard.runner.api.app_roles import (
+    AppHubClient,
+    ArchivedTranscriptClient,
+    BorrowedRunners,
+    HubProxyClient,
+    HubRetryClock,
+    SessionSecret,
+)
 from blizzard.runner.api.federation import (
     FederationSettings,
     HostSignInClient,
@@ -176,7 +183,12 @@ from blizzard.runner.hub.identity import (
     RunnerIdentityHolder,
 )
 from blizzard.runner.hub.identity_service import RetiredRunnerWatch
-from blizzard.runner.hub.internal.http_hub import HeldTokenAuth, HttpHostHubClient, RunnerIdentityTransport
+from blizzard.runner.hub.internal.http_hub import (
+    HeldTokenAuth,
+    HttpHostHubClient,
+    HttpHubClient,
+    RunnerIdentityTransport,
+)
 from blizzard.runner.hub.internal.token_file import HubTokenFile
 from blizzard.runner.hub.sealed_tokens import (
     HubTokens,
@@ -187,10 +199,20 @@ from blizzard.runner.hub.sealed_tokens import (
     StoredTokenState,
 )
 from blizzard.runner.hub.served_projects import ServedProjectsAnswer
+from blizzard.runner.hub.verified import VerifiedHubClient
+from blizzard.runner.leases.activity import LocalLeaseService
+from blizzard.runner.leases.asks import AskService
+from blizzard.runner.leases.liveness import LeaseLivenessService
+from blizzard.runner.leases.session import LeaseSessionService
+from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
+from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
+from blizzard.runner.lifecycle.takeover import TakeoverService
 from blizzard.runner.listeners import Listeners
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
-from blizzard.runner.process.child_env import ChildEnv, ToolProfileHolder
+from blizzard.runner.operator.attachments import AttachmentService
+from blizzard.runner.operator.requeue import RequeueService
+from blizzard.runner.process.child_env import ChildEnv, IToolProfile, ToolProfileHolder
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.public_origins import HubOrigin
@@ -201,7 +223,9 @@ from blizzard.runner.runtime import (
     sqlite_store_file,
     sqlite_url,
 )
-from blizzard.runner.settings.authoring import HostSettingsApplication
+from blizzard.runner.selftest.internal.subprocess_scratch_git import SubprocessScratchGit
+from blizzard.runner.selftest.service import SelfTestService
+from blizzard.runner.settings.authoring import HostSettingsApplication, RunnerSettingsAuthoring
 from blizzard.runner.settings.ports import IWakeDrivers, IWriteHostSettings, IWriteRunnerSettings
 from blizzard.runner.settings_reader import HostApplyJudge, RunnerEntriesJudge, RunnerSettingsReader
 from blizzard.runner.status.invariants import HostInvariantCheck
@@ -226,6 +250,8 @@ from blizzard.runner.store.wiring import host_stores as _build_host_stores
 from blizzard.runner.stores import HostReadStores, HostStores, IRunnerAudit, RunnerReadStores, RunnerStores
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
+from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
+from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
 from blizzard.runner.tracing.attributes import resource_attributes
 from blizzard.runner.tracing.platform import (
@@ -242,7 +268,11 @@ from blizzard.runner.tracing.received_export import (
 from blizzard.runner.tracing.receiver_limits import ReceiverBounds, ReceiverCounter, SpanRateLimiter
 from blizzard.runner.tracing.receiving import ReceiverTracing, ReceiverTracingInForce, TelemetryReceiver
 from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
+from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from blizzard.runner.tracing.sweep import LeaseTraceSweep, announce_rejected_tracing
+from blizzard.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
+from blizzard.runner.transcripts.internal.http_archived_transcript_repository import HttpArchivedTranscriptRepository
+from blizzard.runner.transcripts.service import TranscriptService
 from blizzard.runner.transfer.host_files import IHostFiles
 from blizzard.runner.transfer.hosts import (
     DeclaredBinding,
@@ -3042,3 +3072,245 @@ def app_session_secret(config: RunnerConfig) -> SessionSecret:
         "session secret unset; sessions will not survive a runner restart", env_var=config.session_secret_env
     )
     return SessionSecret(secrets.token_bytes(32))
+
+
+def served_runner_config(built: BuiltRunner) -> RunnerConfig:
+    """``built``'s configuration under the id its stores are bound to."""
+    return replace(built.config, runner_id=built.id)
+
+
+def _runner_hub_client(built: BuiltRunner, token: HubTokenHolder, tracing: IPlatformTracing) -> httpx2.Client:
+    client = httpx2.Client(base_url=built.config.hub_url, timeout=15.0, auth=HeldTokenAuth(token))
+    try:
+        tracing.instrument_client(client)
+    except BaseException as failure:
+        try:
+            client.close()
+        except BaseException as cleanup:
+            failure.add_note(f"closing the runner's hub client after instrumentation also failed: {cleanup!r}")
+        raise
+    return client
+
+
+def open_archived_transcript_client(
+    built: BuiltRunner, token: HubTokenHolder, tracing: IPlatformTracing
+) -> Iterator[ArchivedTranscriptClient]:
+    """The runner's authenticated archived-transcript client, closed with its child."""
+    client = _runner_hub_client(built, token, tracing)
+    try:
+        yield ArchivedTranscriptClient(client)
+    finally:
+        client.close()
+
+
+def open_hub_proxy_client(
+    built: BuiltRunner, token: HubTokenHolder, tracing: IPlatformTracing
+) -> Iterator[HubProxyClient]:
+    """The runner's authenticated route-forward client, its own lifetime and timeout beside the archived one's,
+    closed with its child."""
+    client = _runner_hub_client(built, token, tracing)
+    try:
+        yield HubProxyClient(client)
+    finally:
+        client.close()
+
+
+def hermetic_hub_proxy_client() -> httpx2.Client:
+    """A hub proxy client that never reaches the network: every forward answers ``404``."""
+    return httpx2.Client(
+        transport=httpx2.MockTransport(lambda _request: httpx2.Response(404)),
+        base_url="http://runner-hub-proxy-client-hermetic-default.invalid",
+    )
+
+
+def ask_service(stores: RunnerStores, clock: IClock, events: IRunnerEventPublisher | None) -> AskService:
+    return AskService(stores.asks, clock, events=events)
+
+
+def pause_service(stores: RunnerStores, clock: IClock, events: IRunnerEventPublisher | None) -> PauseService:
+    return PauseService(stores.pause, clock, events=events)
+
+
+def floor_clear_service(stores: RunnerStores, config: RunnerConfig, clock: IClock) -> RunnerFloorClearService:
+    """The runner's floor clears, over the first subscription it names."""
+    subscriptions = config.resolved_subscriptions()
+    return RunnerFloorClearService(stores.usage_limits, subscriptions[0].slug if subscriptions else None, clock)
+
+
+def runner_floor_clears(stores: RunnerStores, built: BuiltRunner, clock: IClock) -> RunnerFloorClearService:
+    return floor_clear_service(stores, built.config, clock)
+
+
+def lease_liveness_service(stores: RunnerStores, clock: IClock) -> LeaseLivenessService:
+    return LeaseLivenessService(stores.liveness, clock)
+
+
+def lease_session_service(stores: RunnerStores, clock: IClock) -> LeaseSessionService:
+    return LeaseSessionService(stores.session, clock)
+
+
+def selftest_service(
+    children: IChildProcesses,
+    process: LinuxProcessProbe,
+    clock: IClock,
+    monotonic_clock: IMonotonicClock,
+    tool_profile: IToolProfile,
+    stores: RunnerStores | None,
+) -> SelfTestService:
+    """The adapter-drift canary, its scratch ``git`` launched under ``tool_profile``; without stores it records no
+    durable outcome."""
+    return SelfTestService(
+        scratch_git=SubprocessScratchGit(children, tool_profile),
+        process=process,
+        elicitation_replies=ElicitationFiles(root=""),
+        clock=clock,
+        monotonic_clock=monotonic_clock,
+        results=stores.selftest_results if stores is not None else None,
+    )
+
+
+def runner_selftests(
+    children: IChildProcesses,
+    process: LinuxProcessProbe,
+    clock: IClock,
+    monotonic_clock: IMonotonicClock,
+    tool_profile: ToolProfileHolder,
+    stores: RunnerStores,
+) -> SelfTestService:
+    return selftest_service(children, process, clock, monotonic_clock, tool_profile, stores)
+
+
+def harnesses_for_lease(harness_sets: HarnessSets, lease_id: str) -> HarnessRegistry:
+    """The running worker's assembly, falling back to the current assembly after release or restart."""
+    return harness_sets.owner(lease_id).registry
+
+
+def runner_lease_service(clock: IClock, process: LinuxProcessProbe, stores: RunnerStores) -> LocalLeaseService:
+    """The runner's lease reads; ``stale_after`` stays at its default so its two readers never desync."""
+    read_stores = RunnerReadStores.of(stores)
+    return LocalLeaseService(
+        clock,
+        process,
+        lease_record=read_stores.lease_record,
+        liveness=read_stores.liveness,
+        asks=read_stores.asks,
+        environments=read_stores.environments,
+        overload=read_stores.overload,
+        elicitations=read_stores.elicitations,
+        git_commits=read_stores.git_commit_declarations,
+        takeovers=read_stores.takeover,
+        escalations=read_stores.escalations,
+    )
+
+
+def runner_transcripts(
+    stores: RunnerStores,
+    harness_sets: HarnessSets,
+    workspaces: HostWorkspaces,
+    archived: ArchivedTranscriptClient,
+) -> TranscriptService:
+    """The runner's transcripts, each lease's read through the harness set it ran under."""
+
+    def transcripts_for_lease(lease_id: str) -> HarnessTranscriptRepositories:
+        stamp = stores.liveness.latest_spawn_settings([lease_id]).get(lease_id)
+        return HarnessTranscriptRepositories(
+            harnesses_for_lease(harness_sets, lease_id), stamp.transcripts_root if stamp else None
+        )
+
+    def transcripts_for_invocation(lease_id: str, generation: int) -> HarnessTranscriptRepositories:
+        stamp = stores.liveness.spawn_settings(lease_id, generation)
+        registry = harness_sets.owner(lease_id, generation).registry
+        return HarnessTranscriptRepositories(registry, stamp.transcripts_root if stamp else None)
+
+    return TranscriptService(
+        leases=stores.lease_record,
+        transcript_ledger=stores.transcript_ledger,
+        environments=stores.environments,
+        transcripts=HarnessTranscriptRepositories(harness_sets.current.registry),
+        transcripts_for_lease=transcripts_for_lease,
+        transcripts_for_invocation=transcripts_for_invocation,
+        archived=HttpArchivedTranscriptRepository(archived.client),
+        workspaces=workspaces,
+    )
+
+
+def runner_takeover(
+    clock: IClock,
+    process: LinuxProcessProbe,
+    stores: RunnerStores,
+    built: BuiltRunner,
+    harness_sets: HarnessSets,
+    workspaces: HostWorkspaces,
+    events: IRunnerEventPublisher | None,
+) -> TakeoverService:
+    return TakeoverService(
+        clock,
+        process,
+        takeover=stores.takeover,
+        elicitations=stores.elicitations,
+        # The same derivation the spawn preamble uses, so the two agree.
+        local_api_url=built.config.local_api_url,
+        harnesses_for_lease=functools.partial(harnesses_for_lease, harness_sets),
+        workspaces=workspaces,
+        events=events,
+    )
+
+
+def runner_requeue(stores: RunnerStores, clock: IClock) -> RequeueService:
+    return RequeueService(stores.requeue, clock)
+
+
+def runner_attachments(
+    stores: RunnerStores, clock: IClock, proxy: HubProxyClient, verdict: IdentityVerdictHolder
+) -> AttachmentService:
+    return AttachmentService(
+        stores.attachments,
+        clock,
+        stores.outbound,
+        stores.lease_lock,
+        stage_check=VerifiedHubClient(HttpHubClient(proxy.client), verdict),
+    )
+
+
+def runner_git_commit_declarations(
+    stores: RunnerStores, clock: IClock, workspaces: HostWorkspaces
+) -> GitCommitDeclarationService:
+    """Takes the workspaces too: a declaration is checked against the environment's repo manifest, which the
+    provider of the environment's workspace declares."""
+    return GitCommitDeclarationService(
+        stores.git_commit_declarations,
+        clock,
+        workspaces,
+        outbound=stores.outbound,
+        lease_lock=stores.lease_lock,
+    )
+
+
+def runner_trace_status(
+    settings: TracingSettings,
+    stores: RunnerStores,
+    clock: IClock,
+    receiver: TelemetryReceiver,
+    built: BuiltRunner,
+    harness_sets: HarnessSets,
+) -> LeaseTraceStatusReader:
+    return LeaseTraceStatusReader(
+        settings=settings,
+        leases=RunnerReadStores.of(stores).lease_traces,
+        clock=clock,
+        receiver=receiver.span_counter,
+        replay_max_window=built.config.tracing.replay_max_window,
+        harness_telemetry=harness_sets.current.telemetry,
+        harness_span_receiver=receiver.harness_span_counter,
+        metric_receiver=receiver.metric_bounds.counter,
+        log_receiver=receiver.log_bounds.counter,
+    )
+
+
+def runner_settings_authoring(
+    reader: RunnerSettingsReader | None, stores: RunnerStores
+) -> RunnerSettingsAuthoring | None:
+    """The runner's settings writes, over its settings reader; none without one."""
+    if reader is None:
+        return None
+    return RunnerSettingsAuthoring(reader, stores.settings, HOST_REGISTRY)

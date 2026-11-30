@@ -174,6 +174,9 @@ class Borrowed:
     monotonic_clock: object = field(default_factory=object)
     zone: object = field(default_factory=object)
     host_registration: object = field(default_factory=object)
+    tick_in_force: object = field(default_factory=object)
+    telemetry_receiver: object = field(default_factory=object)
+    tool_profile: object = field(default_factory=object)
     #: The host scope a stand-in graph reads its lent workspaces, settings in force and trace export factory from.
     infrastructure: object = field(default_factory=lambda: SimpleNamespace(resolver=SimpleNamespace(get=_lent)))
 

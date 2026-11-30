@@ -22,8 +22,8 @@ from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.foundation.platform_tracing.tracer import IPlatformTracer, NoopPlatformTracer
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner.composition import RunnerChildStores, RunnerHarnessKey
-from blizzard.runner.config import RunnerConfig
+from blizzard.runner.composition import RunnerChildStores, RunnerHarnessKey, served_runner_config
+from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.internal.git import SubprocessEnvGit
 from blizzard.runner.environments.internal.subprocess_worktree_git import WORKTREE_GIT_TIMEOUT, SubprocessWorktreeGit
 from blizzard.runner.environments.workspaces import HostWorkspaces
@@ -68,6 +68,7 @@ from blizzard.runner.lifecycle.session_reconcile import SessionReconcile
 from blizzard.runner.lifecycle.shutdown_drain import ShutdownDrain
 from blizzard.runner.lifecycle.takeover import TakeoverRecovery
 from blizzard.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription, lease_transcript_source
+from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.retention_floor import RetentionPasses
 from blizzard.runner.loop.step_passes import PassResult, StepLock, TickInProgress, ended
 from blizzard.runner.loop.tick import tick
@@ -77,8 +78,9 @@ from blizzard.runner.process.internal.linux_process_probe import LinuxProcessPro
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from blizzard.runner.process.probe import IProcessProbe
 from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.stores import HostStores, RunnerStores
-from blizzard.runner.throttle.gate import GateReadConfig
+from blizzard.runner.status.view import RunnerStatusService
+from blizzard.runner.stores import HostStores, RunnerReadStores, RunnerStores
+from blizzard.runner.throttle.gate import GateReadConfig, GateReadContext, ThrottleGate
 from blizzard.runner.tracing.platform import identity_stamp
 from blizzard.runner.tracing.sweep import LeaseTraceSweep
 from blizzard.runner.transcripts.transcript_backfill import (
@@ -903,3 +905,68 @@ class PeriodicDriver:
             if not self._waits.until_due(self._clock.monotonic()):
                 break
         _log.info("reconciliation loop stopped", runner_name=name)
+
+
+def runner_status_service(
+    clock: IClock,
+    stores: RunnerStores,
+    host_stores: HostStores,
+    identity: RunnerIdentityHolder,
+    verdict: IdentityVerdictHolder,
+    hub_version: HubVersionHolder,
+    built: BuiltRunner,
+    harness_sets: HarnessSets,
+    workspaces: HostWorkspaces,
+    zone: tzinfo,
+    tick_in_force: HostTickInForce[SubscriptionDeclaration],
+    stepper: RunnerStepper,
+) -> RunnerStatusService:
+    """The runner's status, its throttle and capacity read through its stepper's settings in force."""
+    config = served_runner_config(built)
+    read_stores = RunnerReadStores.of(stores)
+    subscriptions = config.resolved_subscriptions()
+    initial_gate_config = GateReadConfig(
+        subscription=subscriptions[0].slug if subscriptions else None,
+        throttle=config.throttle,
+        host_zone=zone,
+    )
+    bindings = tuple(BindingDeclaration(b.project, b.workspace) for b in config.bindings or ())
+    harnesses = harness_sets.current.registry
+    return RunnerStatusService(
+        clock,
+        pause=read_stores.pause,
+        daemon_liveness=host_stores.daemon_liveness,
+        lease_record=read_stores.lease_record,
+        outbound=read_stores.outbound,
+        environments=read_stores.environments,
+        asks=read_stores.asks,
+        takeover=read_stores.takeover,
+        escalations=read_stores.escalations,
+        identity=identity,
+        identity_verdict=verdict,
+        hub_version=hub_version,
+        served_projects=read_stores.served_projects,
+        projects=config.projects,
+        runner_name=config.name,
+        # The runner's own workspace, as such, read on use: the first its bindings name that the host serves now.
+        home_workspace=lambda: workspaces.home(config.bound_workspace_ids),
+        bindings=bindings,
+        agents=config.agents,
+        hub_url=config.hub_url,
+        harnesses=harnesses,
+        workspaces=workspaces,
+        gates=config.gates,
+        runner_dir=str(config.root),
+        throttle_gate=ThrottleGate(
+            GateReadContext(
+                stores=read_stores,
+                host_stores=host_stores,
+                config=initial_gate_config,
+                clock=clock,
+                subscriptions=tick_in_force.subscriptions(),
+            )
+        ),
+        throttle=config.throttle,
+        throttle_config=lambda: stepper.gate_config(initial_gate_config),
+        capacity_config=lambda: stepper.capacity_config((bindings, config.agents)),
+    )

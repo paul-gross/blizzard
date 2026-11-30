@@ -24,27 +24,43 @@ from blizzard.runner.composition import (
     app_jwks_cache,
     app_session_secret,
     app_trusted_proxies,
+    ask_service,
     borrowed_runner_registry,
     borrowed_sign_in,
     federation_settings,
     host_sign_in,
+    lease_liveness_service,
+    lease_session_service,
     open_app_hub_client,
+    open_archived_transcript_client,
+    open_hub_proxy_client,
     open_runner_harness_sets,
     open_runner_identity_transport,
     open_spawner_executor,
+    pause_service,
+    runner_attachments,
     runner_child_stores,
     runner_events,
     runner_flags,
+    runner_floor_clears,
+    runner_git_commit_declarations,
     runner_harness_assembly,
     runner_harness_key,
     runner_hub_binding,
     runner_hub_token,
     runner_identity_verdict,
+    runner_lease_service,
     runner_process,
     runner_replay_tracing,
+    runner_requeue,
+    runner_selftests,
+    runner_settings_authoring,
     runner_settings_reader,
     runner_settings_seed,
+    runner_takeover,
     runner_trace_settings,
+    runner_trace_status,
+    runner_transcripts,
     running_host_runner_service,
     served_runner_registry,
     settings_seed_clock,
@@ -68,12 +84,14 @@ from blizzard.runner.hub.identity import ICurrentRunnerIdentity
 from blizzard.runner.hub.sealed_tokens import HubTokens, IWriteHubTokenRepository
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
-from blizzard.runner.loop_wiring import loop_context_factory, open_runner_stepper
+from blizzard.runner.loop_wiring import loop_context_factory, open_runner_stepper, runner_status_service
+from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.store import host_resources
 from blizzard.runner.store.runner_bound import RunnerStoreBinding
 from blizzard.runner.stores import HostStores
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
+from blizzard.runner.tracing.receiving import TelemetryReceiver
 
 
 class LegacyHostRef:
@@ -226,6 +244,31 @@ def register_runner_edges(registry: LegacyRegistry) -> None:
     registry.factory(loop_context_factory, lifetime=Lifetime.RUNNER)
     registry.resource(open_runner_stepper, lifetime=Lifetime.RUNNER)
     registry.leaf(runner_process, lifetime=Lifetime.RUNNER)
+    register_runner_route_edges(registry)
+
+
+def register_runner_route_edges(registry: Registry) -> None:
+    """The services each runner's routes are served over: its two authenticated hub clients, which the app resolves
+    before its stepper so the child's reverse-order close quiesces the stepper first; its lease, transcript, status, takeover,
+    requeue, attachment, commit-declaration, trace-status and settings-authoring services; and the store-derived
+    asks, pause, floor-clear, liveness, session and selftest services."""
+    registry.resource(open_archived_transcript_client, lifetime=Lifetime.RUNNER)
+    registry.resource(open_hub_proxy_client, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_lease_service, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_transcripts, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_status_service, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_takeover, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_requeue, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_attachments, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_git_commit_declarations, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_trace_status, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_settings_authoring, lifetime=Lifetime.RUNNER)
+    registry.factory(ask_service, lifetime=Lifetime.RUNNER)
+    registry.factory(pause_service, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_floor_clears, lifetime=Lifetime.RUNNER)
+    registry.factory(lease_liveness_service, lifetime=Lifetime.RUNNER)
+    registry.factory(lease_session_service, lifetime=Lifetime.RUNNER)
+    registry.factory(runner_selftests, lifetime=Lifetime.RUNNER)
 
 
 def register_runner_children(registry: LegacyRegistry) -> None:
@@ -267,6 +310,9 @@ def register_legacy_host(registry: LegacyRegistry) -> Ref[IWriteSubscriptionUsag
     registry.context(port(IChildProcesses), lifetime=Lifetime.PROCESS)
     registry.context(port(IMonotonicClock), lifetime=Lifetime.PROCESS)
     registry.context(port(HostWorkspaces), lifetime=Lifetime.PROCESS)
+    registry.context(port(HostTickInForce[SubscriptionDeclaration]), lifetime=Lifetime.PROCESS)
+    registry.context(port(TelemetryReceiver), lifetime=Lifetime.PROCESS)
+    registry.context(port(ToolProfileHolder), lifetime=Lifetime.PROCESS)
     registry.context(port(HostSettingsReader), lifetime=Lifetime.PROCESS)
     registry.context(
         port(cast("type[HostSettingsInForce | None]", HostSettingsInForce | None)), lifetime=Lifetime.PROCESS

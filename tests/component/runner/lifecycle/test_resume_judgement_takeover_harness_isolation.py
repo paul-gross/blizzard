@@ -19,7 +19,7 @@ import structlog
 
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import FixedClock
-from blizzard.runner.app import _harnesses_for_lease  # pyright: ignore[reportPrivateUsage]
+from blizzard.runner.composition import harnesses_for_lease
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
 from blizzard.runner.harness.claude_code.transcript import ClaudeCodeTranscriptSource
@@ -974,10 +974,9 @@ def test_hosted_services_follow_retained_then_current_set(tmp_path: Path) -> Non
     )
     sets.select(HarnessAssemblyKey((1,)))
     sets.retain(WorkerInvocation("lease_a", 1))
-    graph = Mock(harness_sets=sets)
 
     def resolve(lease_id: str) -> HarnessRegistry:
-        return _harnesses_for_lease(graph, lease_id)
+        return harnesses_for_lease(sets, lease_id)
 
     workspaces = single_workspace(FakeProvider({}))
     transcripts = TranscriptService(

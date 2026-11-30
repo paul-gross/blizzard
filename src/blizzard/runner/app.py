@@ -39,7 +39,13 @@ from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.foundation.web import Frontend, install_schema_components
 from blizzard.runner.api.analytics import router as analytics_router
-from blizzard.runner.api.app_roles import AppHubClient, HubRetryClock, SessionSecret
+from blizzard.runner.api.app_roles import (
+    AppHubClient,
+    ArchivedTranscriptClient,
+    HubProxyClient,
+    HubRetryClock,
+    SessionSecret,
+)
 from blizzard.runner.api.artifacts import router as artifacts_router
 from blizzard.runner.api.asks import router as asks_router
 from blizzard.runner.api.attachments import router as attachments_router
@@ -126,7 +132,14 @@ from blizzard.runner.composition import (
     RunnerCompose,
     RunnerProcess,
     StartupNote,
+    ask_service,
     close_after,
+    floor_clear_service,
+    hermetic_hub_proxy_client,
+    lease_liveness_service,
+    lease_session_service,
+    pause_service,
+    selftest_service,
 )
 from blizzard.runner.config import HostWorkspace, RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.workspaces import HostWorkspaces, IWorkspaceEntries, IWorkspaces
@@ -140,7 +153,7 @@ from blizzard.runner.host_records.service import HostRecordServices
 from blizzard.runner.host_root import HostRoot, OpenedHost, open_host_free
 from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.hosting.service import HostedRunnerService
-from blizzard.runner.hub.client import BindingDeclaration, ITokenIdentityReader
+from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken
 from blizzard.runner.hub.host_identity import HostIdentityHolder, ICurrentHostIdentity
 from blizzard.runner.hub.host_registration import HostRegistrationHolder, ICurrentHostRegistration
@@ -149,16 +162,14 @@ from blizzard.runner.hub.identity import (
     ICurrentRunnerIdentity,
     IIdentityOnContact,
 )
-from blizzard.runner.hub.internal.http_hub import HeldTokenAuth, HttpHubClient
+from blizzard.runner.hub.internal.http_hub import HttpHubClient
 from blizzard.runner.hub.sealed_tokens import HubTokens
-from blizzard.runner.hub.verified import VerifiedHubClient
 from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.asks import AskService
 from blizzard.runner.leases.liveness import LeaseLivenessService
 from blizzard.runner.leases.session import LeaseSessionService
 from blizzard.runner.lifecycle.identity_check import ProxyIdentityCheck
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
-from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
 from blizzard.runner.lifecycle.takeover import TakeoverService
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop_wiring import ResumeMarking, RunnerStepper
@@ -170,24 +181,18 @@ from blizzard.runner.process.internal.linux_process_probe import LinuxProcessPro
 from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
 from blizzard.runner.public_origins import HubOrigin
 from blizzard.runner.route_paths import RUNNER_ROUTE_PREFIX, RUNNERS_SEGMENT, is_api_path
-from blizzard.runner.selftest.internal.subprocess_scratch_git import SubprocessScratchGit
 from blizzard.runner.selftest.service import SelfTestService
-from blizzard.runner.settings.authoring import HostSettingsApplication, HostSettingsAuthoring
+from blizzard.runner.settings.authoring import HostSettingsApplication, HostSettingsAuthoring, RunnerSettingsAuthoring
 from blizzard.runner.status.invariants import HostInvariantCheck
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.stores import HostReadStores, HostStores, IRunnerBinding, RunnerReadStores, RunnerStores
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
-from blizzard.runner.throttle.gate import GateReadConfig, GateReadContext, ThrottleGate
 from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.tracing.exclusion import is_excluded
 from blizzard.runner.tracing.platform import identity_stamp
 from blizzard.runner.tracing.receiving import TelemetryReceiver
 from blizzard.runner.tracing.replay import LeaseTraceReplay
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
-from blizzard.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
-from blizzard.runner.transcripts.internal.http_archived_transcript_repository import (
-    HttpArchivedTranscriptRepository,
-)
 from blizzard.runner.transcripts.service import TranscriptService
 from blizzard.wire.components import RUNNER_SCHEMA_COMPONENTS
 
@@ -314,6 +319,7 @@ def runner_seams(
     git_commit_declarations: GitCommitDeclarationService | None = None,
     asks: AskService | None = None,
     pause: PauseService | None = None,
+    runner_floor_clears: RunnerFloorClearService | None = None,
     lease_liveness: LeaseLivenessService | None = None,
     lease_sessions: LeaseSessionService | None = None,
     hub_proxy_client: httpx2.Client | None = None,
@@ -362,38 +368,29 @@ def runner_seams(
     # Each single-concept, no cross-collaborator beyond its own write seam and the clock
     # — built here, like `selftests` below, rather than requiring
     # every composer to repeat the derivation `runner_stores` already makes trivial.
-    seams.asks = asks or (AskService(runner_stores.asks, clock, events=events) if runner_stores else None)
-    seams.pause = pause or (PauseService(runner_stores.pause, clock, events=events) if runner_stores else None)
-    subscription = config.resolved_subscriptions()[0].slug if config.resolved_subscriptions() else None
-    seams.runner_floor_clears = (
-        RunnerFloorClearService(runner_stores.usage_limits, subscription, clock) if runner_stores else None
+    # Each single-concept over its own write seam and the clock, derived from `runner_stores` when not handed in.
+    seams.asks = asks or (ask_service(runner_stores, clock, events) if runner_stores else None)
+    seams.pause = pause or (pause_service(runner_stores, clock, events) if runner_stores else None)
+    seams.runner_floor_clears = runner_floor_clears or (
+        floor_clear_service(runner_stores, config, clock) if runner_stores else None
     )
-    seams.lease_liveness = lease_liveness or (
-        LeaseLivenessService(runner_stores.liveness, clock) if runner_stores else None
-    )
-    seams.lease_sessions = lease_sessions or (
-        LeaseSessionService(runner_stores.session, clock) if runner_stores else None
-    )
+    seams.lease_liveness = lease_liveness or (lease_liveness_service(runner_stores, clock) if runner_stores else None)
+    seams.lease_sessions = lease_sessions or (lease_session_service(runner_stores, clock) if runner_stores else None)
     # The adapter-drift canary: wired unconditionally regardless of `runner_stores` —
     # only `results` needs one, and stays `None` (no durable outcome) without it.
-    seams.selftests = selftests or SelfTestService(
-        scratch_git=SubprocessScratchGit(
-            children, tool_profile or config.tool_env(tracing or TracingSettings.of(os.environ))
-        ),
-        process=process,
-        elicitation_replies=ElicitationFiles(root=""),
-        clock=clock,
-        monotonic_clock=monotonic_clock,
-        results=runner_stores.selftest_results if runner_stores else None,
+    seams.selftests = selftests or selftest_service(
+        children,
+        process,
+        clock,
+        monotonic_clock,
+        tool_profile or config.tool_env(tracing or TracingSettings.of(os.environ)),
+        runner_stores,
     )
     # The runner's own health diagnostics; absent, the route and dashboard refuse.
     seams.harness_health = harness_health
     # This default must **not** reach the network — pinned by
     # tests/unit/runner/test_pin_misc.py::test_the_default_hub_client_never_reaches_the_configured_hub_url
-    seams.hub_proxy_client = hub_proxy_client or httpx2.Client(
-        transport=httpx2.MockTransport(lambda _request: httpx2.Response(404)),
-        base_url="http://runner-hub-proxy-client-hermetic-default.invalid",
-    )
+    seams.hub_proxy_client = hub_proxy_client or hermetic_hub_proxy_client()
     return ServedRunner(runner_id, config.name, seams)
 
 
@@ -697,7 +694,7 @@ def _served_identity(scope: Scope) -> ICurrentRunnerIdentity | None:
 
 @dataclass(frozen=True)
 class _WiredRunner:
-    """One hosted runner's served seams, its stepper, its harness health, and the hub clients it owns."""
+    """One hosted runner's served seams, its stepper, its harness health, and the hub clients its child owns."""
 
     served: ServedRunner
     stepper: RunnerStepper
@@ -708,11 +705,8 @@ class _WiredRunner:
         self.stepper.quiesce()
 
     def close(self) -> None:
-        """Quiesce this wiring's use of the stepper, which the runner's child closes, and close its clients."""
-        with contextlib.ExitStack() as closing:
-            closing.callback(self.stepper.quiesce)
-            for client in self.clients:
-                closing.callback(client.close)
+        """Quiesce this wiring's use of the stepper; the runner's child closes the stepper and the clients."""
+        self.stepper.quiesce()
 
 
 _wired_runner_conforms: type[IWiredRunner] = _WiredRunner
@@ -997,11 +991,6 @@ def _serve_at_boot(
         start.serve(graph, wired)
 
 
-def _harnesses_for_lease(graph: RunnerProcess, lease_id: str) -> HarnessRegistry:
-    """Use the running worker's assembly, falling back to the current assembly after release or restart."""
-    return graph.harness_sets.owner(lease_id).registry
-
-
 class _CurrentHarnessHealth:
     """Read the health of the published harness set, not the boot-time set."""
 
@@ -1019,209 +1008,56 @@ class _CurrentHarnessHealth:
 
 
 def _wire_runner(config: RunnerConfig, host: HostProcess, graph: RunnerProcess, child: OwnedChild) -> _WiredRunner:
-    """``graph``'s seams, served under its id, with its own authenticated hub clients, which it closes."""
-    with contextlib.ExitStack() as startup:
-        wired = _wire_runner_clients(config, host, graph, child, startup)
-        startup.pop_all()
-        return wired
-
-
-def _wire_runner_clients(
-    config: RunnerConfig,
-    host: HostProcess,
-    graph: RunnerProcess,
-    child: OwnedChild,
-    startup: contextlib.ExitStack,
-) -> _WiredRunner:
-    """:func:`_wire_runner`, its hub clients entered on ``startup`` until it returns."""
-    config = replace(config, runner_id=graph.runner_id)
-    runner_stores = graph.stores
-    connections = graph.connections
-    harness_health = graph.health
-    workspaces = host.infrastructure.resolver.get(HostWorkspaces)
-    harnesses = graph.harnesses
-
-    def harnesses_for_lease(lease_id: str) -> HarnessRegistry:
-        return _harnesses_for_lease(graph, lease_id)
-
-    def transcripts_for_lease(lease_id: str) -> HarnessTranscriptRepositories:
-        stamp = runner_stores.liveness.latest_spawn_settings([lease_id]).get(lease_id)
-        return HarnessTranscriptRepositories(harnesses_for_lease(lease_id), stamp.transcripts_root if stamp else None)
-
-    def transcripts_for_invocation(lease_id: str, generation: int) -> HarnessTranscriptRepositories:
-        stamp = runner_stores.liveness.spawn_settings(lease_id, generation)
-        registry = graph.harness_sets.owner(lease_id, generation).registry
-        return HarnessTranscriptRepositories(registry, stamp.transcripts_root if stamp else None)
-
+    """``graph``'s seams, served under its id, over the services its child holds, its own authenticated hub clients
+    among them."""
+    resolver = child.resolver
+    # Entered before the stepper, so the child's reverse-order close quiesces the stepper first.
+    archived_transcript_client = resolver.get(ArchivedTranscriptClient).client
+    hub_proxy_client = resolver.get(HubProxyClient).client
+    stepper = resolver.get(RunnerStepper)
     clock = host.clock
-    process = host.process
-    platform_tracing = host.platform_tracing
-    read_stores = RunnerReadStores.of(runner_stores)
-    # ``stale_after`` is left at its default so the two readers never desync (#28).
-    leases = LocalLeaseService(
-        clock,
-        process,
-        lease_record=read_stores.lease_record,
-        liveness=read_stores.liveness,
-        asks=read_stores.asks,
-        environments=read_stores.environments,
-        overload=read_stores.overload,
-        elicitations=read_stores.elicitations,
-        git_commits=read_stores.git_commit_declarations,
-        takeovers=read_stores.takeover,
-        escalations=read_stores.escalations,
-    )
-    # The archived-transcript seam needs its own authenticated client:
-    # `hub_http_client` below carries no auth headers (JWKS/hub-auth-mode reads only).
-    archived_transcript_client = startup.enter_context(
-        httpx2.Client(base_url=config.hub_url, timeout=15.0, auth=HeldTokenAuth(graph.hub_token))
-    )
-    platform_tracing.instrument_client(archived_transcript_client)
-    archived_transcripts = HttpArchivedTranscriptRepository(archived_transcript_client)
-    # The route-forward seam (`HubProxy`) needs its own authenticated client too — separate
-    # from `hub_http_client` (no auth headers) and from `archived_transcript_client` (its own
-    # lifetime/timeout concerns).
-    hub_proxy_client = startup.enter_context(
-        httpx2.Client(base_url=config.hub_url, timeout=15.0, auth=HeldTokenAuth(graph.hub_token))
-    )
-    platform_tracing.instrument_client(hub_proxy_client)
-    transcripts = TranscriptService(
-        leases=runner_stores.lease_record,
-        transcript_ledger=runner_stores.transcript_ledger,
-        environments=runner_stores.environments,
-        transcripts=HarnessTranscriptRepositories(harnesses),
-        transcripts_for_lease=transcripts_for_lease,
-        transcripts_for_invocation=transcripts_for_invocation,
-        archived=archived_transcripts,
-        workspaces=workspaces,
-    )
-
-    stepper = child.resolver.get(RunnerStepper)
-    subscriptions = config.resolved_subscriptions()
-    initial_gate_config = GateReadConfig(
-        subscription=subscriptions[0].slug if subscriptions else None,
-        throttle=config.throttle,
-        host_zone=host.zone,
-    )
-
-    runner_status = RunnerStatusService(
-        clock,
-        pause=read_stores.pause,
-        daemon_liveness=graph.host.host_stores.daemon_liveness,
-        lease_record=read_stores.lease_record,
-        outbound=read_stores.outbound,
-        environments=read_stores.environments,
-        asks=read_stores.asks,
-        takeover=read_stores.takeover,
-        escalations=read_stores.escalations,
-        identity=graph.identity,
-        identity_verdict=graph.identity_verdict,
-        hub_version=graph.hub_version,
-        served_projects=read_stores.served_projects,
-        projects=config.projects,
-        runner_name=config.name,
-        # The runner's own workspace, as such, read on use: the first its bindings name that the host serves now.
-        home_workspace=lambda: workspaces.home(config.bound_workspace_ids),
-        bindings=tuple(BindingDeclaration(b.project, b.workspace) for b in config.bindings or ()),
-        agents=config.agents,
-        hub_url=config.hub_url,
-        harnesses=harnesses,
-        workspaces=workspaces,
-        gates=config.gates,
-        runner_dir=str(config.root),
-        throttle_gate=ThrottleGate(
-            GateReadContext(
-                stores=read_stores,
-                host_stores=graph.host.host_stores,
-                config=initial_gate_config,
-                clock=clock,
-                subscriptions=host.tick_in_force.subscriptions(),
-            )
-        ),
-        throttle=config.throttle,
-        throttle_config=lambda: stepper.gate_config(initial_gate_config),
-        capacity_config=lambda: stepper.capacity_config(
-            (tuple(BindingDeclaration(b.project, b.workspace) for b in config.bindings or ()), config.agents)
-        ),
-    )
-    takeover = TakeoverService(
-        clock,
-        process,
-        takeover=runner_stores.takeover,
-        elicitations=runner_stores.elicitations,
-        # The same derivation the spawn preamble uses, so the two agree.
-        local_api_url=config.local_api_url,
-        harnesses_for_lease=harnesses_for_lease,
-        workspaces=workspaces,
-        events=graph.events,
-    )
-    requeue = RequeueService(runner_stores.requeue, clock)
-    attachments = AttachmentService(
-        runner_stores.attachments,
-        clock,
-        runner_stores.outbound,
-        runner_stores.lease_lock,
-        stage_check=VerifiedHubClient(HttpHubClient(hub_proxy_client), graph.identity_verdict),
-    )
-    # Takes the workspaces too: a declaration is checked against the environment's repo manifest, which the
-    # provider of the environment's workspace declares.
-    git_commit_declarations = GitCommitDeclarationService(
-        runner_stores.git_commit_declarations,
-        clock,
-        workspaces,
-        outbound=runner_stores.outbound,
-        lease_lock=runner_stores.lease_lock,
-    )
     served = runner_seams(
-        config,
+        replace(config, runner_id=graph.runner_id),
         clock=clock,
         monotonic_clock=host.monotonic_clock,
-        process=process,
+        process=host.process,
         children=graph.children,
         tracing=graph.trace_settings,
         tool_profile=host.tool_profile,
         events=graph.events,
-        binding=connections,
+        binding=graph.connections,
         identity_verdict=graph.identity_verdict,
         # The proxy's forward is a first contact with the hub: it asks which runner its token names.
         identity_check=ProxyIdentityCheck(graph.runner_id, graph.identity_verdict, clock),
         token_identity=HttpHubClient(hub_proxy_client),
         hub_token=graph.hub_token,
-        harnesses=harnesses,
-        runner_stores=runner_stores,
-        leases=leases,
-        transcripts=transcripts,
-        runner_status=runner_status,
-        trace_status=LeaseTraceStatusReader(
-            settings=graph.trace_settings,
-            leases=read_stores.lease_traces,
-            clock=clock,
-            receiver=host.telemetry_receiver.span_counter,
-            replay_max_window=config.tracing.replay_max_window,
-            harness_telemetry=graph.harness_telemetry,
-            harness_span_receiver=host.telemetry_receiver.harness_span_counter,
-            metric_receiver=host.telemetry_receiver.metric_bounds.counter,
-            log_receiver=host.telemetry_receiver.log_bounds.counter,
-        ),
+        harnesses=graph.harnesses,
+        runner_stores=graph.stores,
+        leases=resolver.get(LocalLeaseService),
+        transcripts=resolver.get(TranscriptService),
+        runner_status=resolver.get(RunnerStatusService),
+        trace_status=resolver.get(LeaseTraceStatusReader),
         trace_replay=graph.trace_replay,
-        takeover=takeover,
-        requeue=requeue,
-        attachments=attachments,
-        git_commit_declarations=git_commit_declarations,
+        takeover=resolver.get(TakeoverService),
+        requeue=resolver.get(RequeueService),
+        attachments=resolver.get(AttachmentService),
+        git_commit_declarations=resolver.get(GitCommitDeclarationService),
+        asks=resolver.get(AskService),
+        pause=resolver.get(PauseService),
+        runner_floor_clears=resolver.get(RunnerFloorClearService),
+        lease_liveness=resolver.get(LeaseLivenessService),
+        lease_sessions=resolver.get(LeaseSessionService),
+        selftests=resolver.get(SelfTestService),
         harness_health=_CurrentHarnessHealth(graph),
         hub_proxy_client=hub_proxy_client,
         identity=graph.identity,
         stepper=stepper,
     )
     served.seams.settings_reader = graph.settings_reader
-    if graph.settings_reader is not None:
-        from blizzard.runner.config_keys import HOST_REGISTRY
-        from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
-
-        served.seams.settings_authoring = RunnerSettingsAuthoring(
-            graph.settings_reader, graph.stores.settings, HOST_REGISTRY
-        )
-    return _WiredRunner(served, stepper, harness_health, (archived_transcript_client, hub_proxy_client))
+    settings_authoring = resolver.get(RunnerSettingsAuthoring | None)
+    if settings_authoring is not None:
+        served.seams.settings_authoring = settings_authoring
+    return _WiredRunner(served, stepper, graph.health, (archived_transcript_client, hub_proxy_client))
 
 
 def _served_workspaces(registry: IWorkspaceEntries) -> tuple[ServedWorkspace, ...]:
