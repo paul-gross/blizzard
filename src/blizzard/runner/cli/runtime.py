@@ -35,6 +35,7 @@ from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.operator_sessions import IReadSessionStore
 from blizzard.foundation.operator_sessions.internal.session_file import SessionFile
+from blizzard.foundation.registry.scopes import Resolver
 from blizzard.foundation.roles import dto
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE, hub_token_variable
@@ -66,14 +67,12 @@ from blizzard.runner.composition import (
     IRunnerDrivers,
     NoDrivers,
     RunnerCompose,
-    RunnerProcess,
     RunnerStartFailed,
     StartupNote,
     build_host_process,
     build_host_read_stores,
     build_host_settings_store,
     build_hosted_runner_seeder,
-    build_read_stores,
     build_settings_stores,
     recorded_host_config,
     run_startup_steps,
@@ -86,6 +85,7 @@ from blizzard.runner.config import (
     DEFAULT_TICK_SECONDS,
     ENV_TICK_SECONDS,
     RunnerConfig,
+    SubscriptionDeclaration,
     resolve_tick_seconds,
     worker_shell_refusal,
 )
@@ -94,6 +94,7 @@ from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.harness.autonomy import Autonomy
 from blizzard.runner.harness.binding_selection import BindingSelection
 from blizzard.runner.harness.bundle import BundleSnapshot
+from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.harness.internal.version_probe import VersionProbe
 from blizzard.runner.harness.wiring import HarnessSections, publish_harness_bundle, select_harness_bindings
 from blizzard.runner.host_config import (
@@ -120,6 +121,7 @@ from blizzard.runner.host_seeding import SeedRefused, source_words
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosting.model import CLI, JOIN, SEED, HostingFact
 from blizzard.runner.hosting.names import stored_name
+from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hub.bootstrap import (
     BootstrapStop,
     BootstrapStopped,
@@ -171,7 +173,8 @@ from blizzard.runner.lifecycle.identity_check import (
     host_store_verdict,
     reset_hazard,
 )
-from blizzard.runner.listeners import ListenerError, Uds
+from blizzard.runner.listeners import ListenerError, Listeners, Uds
+from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.loop.periodic_pass_driver import PeriodicPassDriver
 from blizzard.runner.loop.step_passes import HostPassStepper
@@ -193,8 +196,9 @@ from blizzard.runner.runtime import (
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store import MIGRATIONS_DIR
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
+from blizzard.runner.store.runner_bound import RunnerLeaseRecords
 from blizzard.runner.store.wiring import build_host_stores
-from blizzard.runner.stores import HostReadStores, HostStores
+from blizzard.runner.stores import HostReadStores, HostStores, IRunnerAudit
 
 #: Bounds each of ``init``'s hub calls, so an unresponsive hub fails the command instead of hanging it.
 _INIT_HUB_TIMEOUT_SECONDS = 15.0
@@ -1278,7 +1282,7 @@ def start(
                 compose=RunnerCompose(publish=frozenset(built.id for built in runners)),
             )
         for live in hosted.runners.live():
-            if snapshot := live.runner.harness_sets.current.bundle:
+            if live.child is not None and (snapshot := live.child.resolver.get(HarnessSets).current.bundle):
                 click.echo(snapshot.summary())
         # The host's record resolved into ``config`` at its seed: its entry, else the file's, else the default.
         tick_seconds = config.tick_seconds if config.tick_seconds is not None else DEFAULT_TICK_SECONDS
@@ -1470,23 +1474,23 @@ def _serve_host(
     requested through its stepper. A runner the host tick starts later is driven the same way."""
     app = hosted.app
     stepped = loop is LoopMode.STEPPED
+    resolver = host.infrastructure.resolver
 
     def drivers(stepper: RunnerStepper) -> IRunnerDrivers:
         if stepped:
             return NoDrivers()
-        resolver = host.infrastructure.resolver
         return build_runner_threads(
             stepper,
             reader=resolver.get(HostSettingsReader),
             wakes=resolver.get(WakeSignals),
-            clock=host.monotonic_clock,
+            clock=resolver.get(IMonotonicClock),
         )
 
-    def no_scratch(_runner: RunnerProcess) -> None:
+    def no_scratch(_runner_id: str) -> None:
         return None
 
-    def own_scratch(runner: RunnerProcess) -> None:
-        _reconcile_host_scratch(config, host, [runner.runner_id], every_named=False)
+    def own_scratch(runner_id: str) -> None:
+        _reconcile_host_scratch(config, resolver, [runner_id], every_named=False)
 
     # The boot's runners share the one host-wide scratch reconcile below; a runner started later reconciles its own.
     hosted.start.serving(drivers=drivers, scratch=no_scratch, said=_echo_note)
@@ -1494,8 +1498,8 @@ def _serve_host(
         None
         if stepped or hosted.host_stepper is None
         else host_tick_driver(
-            host,
-            interval=tick_interval(host.infrastructure.resolver.get(HostSettingsReader)),
+            resolver,
+            interval=tick_interval(resolver.get(HostSettingsReader)),
             stepper=hosted.host_stepper,
         )
     )
@@ -1503,7 +1507,7 @@ def _serve_host(
     # Two doors onto the one app, bound up front so a clash fails startup loudly and
     # served by the single `Server` below, which keeps the shutdown path on one frame.
     with click_exception_on(ListenerError):
-        sockets = host.listeners.bound()
+        sockets = resolver.get(Listeners).bound()
     cadence = "stepped: a pass runs only on request" if stepped else f"loop tick {tick_seconds}s"
     click.echo(f"serving blizzard-runner on {config.host}:{config.port} and {config.socket_path} ({cadence})")
 
@@ -1526,9 +1530,9 @@ def _serve_host(
         signal.signal(signal.SIGINT, _handle_signal)
 
         # Include halted runners: their active leases also bind the host's root.
-        ids = [runner.runner_id for runner in host.runners]
-        ids.extend(runner.id for runner in host.halted if runner.id is not None)
-        _reconcile_host_scratch(config, host, ids)
+        ids = [live.runner_id for live in hosted.runners.live()]
+        ids.extend(runner.id for runner in hosted.runners.halted() if runner.id is not None)
+        _reconcile_host_scratch(config, resolver, ids)
 
         # Every runner's startup steps, before any driver or the host tick starts; a failing step fails the boot.
         for live in hosted.runners.live():
@@ -1540,7 +1544,7 @@ def _serve_host(
 
         # Report once before any runner ticks, so a runner the hub released under this host never claims across a
         # restart; a report that fails or times out starts the runners anyway.
-        host.tick_in_force.current().report()
+        resolver.get(HostTickInForce[SubscriptionDeclaration]).current().report()
         reconciled = True
         for live in hosted.runners.live():
             if live.wired is not None and live.drivers is None:
@@ -1564,21 +1568,21 @@ def _serve_host(
 
 
 def host_tick_driver(
-    host: HostProcess, *, interval: Callable[[], float], stepper: HostPassStepper | None = None
+    host: Resolver, *, interval: Callable[[], float], stepper: HostPassStepper | None = None
 ) -> PeriodicPassDriver:
-    """The host's own thread, passing on the tick's own interval with no jitter, so a credential lapsed across a
-    restart is renewed at once; each slug's own cadence gates it within the pass. ``interval`` is the live tick
-    interval it waits between passes, and ``stepper`` the host pass it
-    drives, else one built over the host's tick."""
+    """The host's own thread over the host scope's ``host`` resolver, passing on the tick's own interval with no
+    jitter, so a credential lapsed across a restart is renewed at once; each slug's own cadence gates it within the
+    pass. ``interval`` is the live tick interval it waits between passes, and ``stepper`` the host pass it drives, else
+    one built over the host's tick."""
     return PeriodicPassDriver(
         (
             stepper
             or host_pass_stepper(
-                host.tick_in_force,
-                clock=host.clock,
-                settings=host.infrastructure.resolver.get(HostSettingsInForce | None),
-                records=host.infrastructure.resolver.get(HostRecordsReconcile | None),
-                retirements=host.retirements,
+                host.get(HostTickInForce[SubscriptionDeclaration]),
+                clock=host.get(IClock),
+                settings=host.get(HostSettingsInForce | None),
+                records=host.get(HostRecordsReconcile | None),
+                retirements=host.get(RetirementNotices),
             )
         ).timed,
         name="blizzard-host-tick",
@@ -1586,8 +1590,8 @@ def host_tick_driver(
         log=get_logger("blizzard.runner.subscriptions"),
         interval=interval,
         jitter_seconds=0,
-        signal=host.infrastructure.resolver.get(WakeSignals).signal(),
-        clock=host.monotonic_clock,
+        signal=host.get(WakeSignals).signal(),
+        clock=host.get(IMonotonicClock),
     )
 
 
@@ -1646,17 +1650,14 @@ def _echo_note(note: StartupNote) -> None:
 
 
 def _reconcile_host_scratch(
-    config: RunnerConfig, host: HostProcess, runner_ids: list[str], *, every_named: bool = True
+    config: RunnerConfig, host: Resolver, runner_ids: list[str], *, every_named: bool = True
 ) -> None:
     """Reconcile the host's worker scratch for ``runner_ids`` — and, with ``every_named``, every runner the store's
-    identity rows name."""
-    errors = RunnerStoreErrorFactory(get_logger("blizzard.runner.store"))
+    identity rows name — over the host scope's ``host`` resolver."""
     if every_named:
-        runner_ids = list(dict.fromkeys((*runner_ids, *host.host_stores.runner_audit.named_runners())))
-    repositories = {
-        runner_id: build_read_stores(host.engine, errors=errors, runner_id=runner_id).lease_record
-        for runner_id in runner_ids
-    }
+        runner_ids = list(dict.fromkeys((*runner_ids, *host.get(IRunnerAudit).named_runners())))
+    lease_records = host.get(RunnerLeaseRecords)
+    repositories = {runner_id: lease_records.of(runner_id) for runner_id in runner_ids}
     root = config.worker_scratch_root or config.root / WORKER_SCRATCH_DIRNAME
     reconcile_scratch_roots(config.root, root, repositories, scratch_factory=WorkerScratchDirs)
 
@@ -1716,12 +1717,13 @@ def tick_cmd(ctx: click.Context, directory: str, runner: str | None, host_pass: 
                 config, runner_built, publish_bundle=True, host_token=config.host_token.value, settings=True
             )
         try:
-            (graph,) = opened.runners
             (child,) = opened.children
-            if snapshot := graph.harness_sets.current.bundle:
+            if snapshot := child.resolver.get(HarnessSets).current.bundle:
                 click.echo(snapshot.summary())
             _reconcile_host_scratch(
-                runner_built.config, graph.host, [entry.id for entry in config.runners if entry.id is not None]
+                runner_built.config,
+                opened.root.owner.resolver,
+                [entry.id for entry in config.runners if entry.id is not None],
             )
             tick_once(child)
         finally:

@@ -185,7 +185,7 @@ def main() -> None:
                 drivers = [
                     PeriodicDriver(stepper, interval=lambda: 8, clock=SystemMonotonicClock()) for stepper in steppers
                 ]
-                host_driver = host_tick_driver(host, interval=lambda: 8)
+                host_driver = host_tick_driver(host.infrastructure.resolver, interval=lambda: 8)
                 started: list[PeriodicDriver] = []
                 host_started = False
                 try:

@@ -26,7 +26,11 @@ from blizzard.runner.tracing.internal.host_infrastructure import (
     telemetry_receiver,
 )
 from blizzard.runner.tracing.internal.runner_export import RunnerTraceExportFactory, runner_trace_export
-from blizzard.runner.tracing.internal.runner_tracing import lease_trace_replay, lease_trace_sweep
+from blizzard.runner.tracing.internal.runner_tracing import (
+    lease_trace_replay,
+    lease_trace_sweep,
+    rejected_tracing_announcement,
+)
 from blizzard.runner.tracing.repository import IReadLeaseTraces, IWriteLeaseTraces
 from blizzard.runner.tracing.runner_export import RunnerTraceOptions
 
@@ -59,9 +63,11 @@ def register_borrowed_runner_export(registry: Registry) -> None:
 
 
 def register_runner_tracing(registry: Registry) -> None:
-    """Each runner child's lease-trace sweep, absent while tracing is off, and replay over its trace export."""
+    """Each runner child's lease-trace sweep, absent while tracing is off, replay over its trace export, and its
+    rejected-tracing announcement over its tracing settings."""
     registry.factory(lease_trace_sweep, lifetime=Lifetime.RUNNER)
     registry.factory(lease_trace_replay, lifetime=Lifetime.RUNNER)
+    registry.factory(rejected_tracing_announcement, lifetime=Lifetime.RUNNER)
 
 
 def register_runner_store_ports(

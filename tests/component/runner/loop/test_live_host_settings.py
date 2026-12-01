@@ -300,7 +300,9 @@ def test_a_tick_seconds_write_from_an_hour_to_a_second_takes_hold_without_waitin
             host_passes.release()
 
     threads = runner_threads(host, hosted.steppers[0])
-    host_driver = host_tick_driver(host, interval=tick_interval(held.reader), stepper=cast(Any, _CountedHostPass()))
+    host_driver = host_tick_driver(
+        host.infrastructure.resolver, interval=tick_interval(held.reader), stepper=cast(Any, _CountedHostPass())
+    )
     threads.start()
     host_driver.start()
     try:
@@ -426,7 +428,9 @@ def test_a_committed_interval_write_wakes_every_driver(
         # Built, never started: the runner's tick, its trace sweep and the host tick, each on its own signal.
         runner_threads(host, stepper)
         host_tick_driver(
-            host, interval=tick_interval(host.infrastructure.resolver.get(HostSettingsReader)), stepper=None
+            host.infrastructure.resolver,
+            interval=tick_interval(host.infrastructure.resolver.get(HostSettingsReader)),
+            stepper=None,
         )
         assert len(signals) == 3 and not any(signal.event.is_set() for signal in signals)
         if door == "authoring":

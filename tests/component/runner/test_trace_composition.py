@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from blizzard.foundation.fact_kinds import EVENT_RECORDED
+from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.composition import RunnerProcess
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_layout import HostLayout
@@ -17,7 +18,7 @@ from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.loop_wiring import tick_once
 from blizzard.runner.tracing.config import RunnerTracingConfig
 from blizzard.runner.tracing.runner_export import RunnerTraceExport
-from blizzard.runner.tracing.sweep import LeaseTraceSweep, announce_rejected_tracing
+from blizzard.runner.tracing.sweep import LeaseTraceSweep, RejectedTracingAnnouncement
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     REGISTERED_AT,
@@ -58,33 +59,29 @@ def _events(store: SqlAlchemyRunnerStore) -> list[dict[str, object]]:
 
 def test_no_endpoint_builds_no_sweep_and_writes_no_cursor_row(tmp_path: Path) -> None:
     config, store = _config(tmp_path)
-    graph = standalone_runner(config, environ={}, trace_exporter=InMemoryTraceExporter(), runner_id=FIXTURE_RUNNER_ID)
-    try:
-        assert graph.trace_settings.state == "disabled"
-        assert graph.trace_sweep is None
-        announce_rejected_tracing(graph.trace_settings, graph.stores.outbound, graph.clock.now())
+    with standalone_child(
+        config, environ={}, trace_exporter=InMemoryTraceExporter(), runner_id=FIXTURE_RUNNER_ID
+    ) as child:
+        assert child.resolver.get(TracingSettings).state == "disabled"
+        assert child.resolver.get(LeaseTraceSweep | None) is None
+        child.resolver.get(RejectedTracingAnnouncement).announce()
         assert _cursor_rows(store) == 0
         assert _events(store) == []
-    finally:
-        graph.close()
 
 
 def test_grpc_is_rejected_and_announced_once_with_no_sweep(tmp_path: Path) -> None:
     config, store = _config(tmp_path)
     environ = {**_ENDPOINT, "OTEL_EXPORTER_OTLP_PROTOCOL": "grpc"}
-    graph = standalone_runner(
+    with standalone_child(
         config, environ=environ, trace_exporter=InMemoryTraceExporter(), runner_id=FIXTURE_RUNNER_ID
-    )
-    try:
-        assert graph.trace_settings.state == "rejected"
-        assert graph.trace_sweep is None
-        announce_rejected_tracing(graph.trace_settings, graph.stores.outbound, graph.clock.now())
+    ) as child:
+        assert child.resolver.get(TracingSettings).state == "rejected"
+        assert child.resolver.get(LeaseTraceSweep | None) is None
+        child.resolver.get(RejectedTracingAnnouncement).announce()
         events = _events(store)
         assert [e["kind"] for e in events] == ["trace-config-rejected"]
         assert events[0]["detail"] == {"setting": "OTEL_EXPORTER_OTLP_PROTOCOL", "value": "grpc"}
         assert _cursor_rows(store) == 0
-    finally:
-        graph.close()
 
 
 def test_an_endpoint_builds_a_sweep_over_the_injected_exporter(tmp_path: Path) -> None:

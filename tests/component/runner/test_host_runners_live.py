@@ -61,6 +61,7 @@ from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.route_paths import runner_prefix
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.tracing.platform import identity_stamp
+from blizzard.runner.tracing.sweep import RejectedTracingAnnouncement
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.hub_tokens import host_hub_tokens
@@ -395,16 +396,16 @@ def test_a_runner_the_hub_released_is_told_so_before_its_first_tick(world: _Worl
 def test_a_failing_start_is_retried_at_the_next_tick_while_its_neighbour_keeps_ticking(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    announce = composition.announce_rejected_tracing
+    announce = RejectedTracingAnnouncement.announce
     failing = threading.Event()
     failing.set()
 
-    def flaky(*args: Any, **kwargs: Any) -> None:
+    def flaky(self: RejectedTracingAnnouncement) -> None:
         if failing.is_set():
             raise RuntimeError("outbound store unavailable")
-        announce(*args, **kwargs)
+        announce(self)
 
-    monkeypatch.setattr(composition, "announce_rejected_tracing", flaky)
+    monkeypatch.setattr(RejectedTracingAnnouncement, "announce", flaky)
     world.add()
 
     world.host_pass()
@@ -537,7 +538,7 @@ def test_a_hub_side_retirement_stops_the_runners_threads_in_the_tick_that_notice
     def drivers(stepper: RunnerStepper) -> composition.IRunnerDrivers:
         return runner_threads(host, stepper)
 
-    world.hosted.start.serving(drivers=drivers, scratch=lambda _runner: None, said=lambda _note: None)
+    world.hosted.start.serving(drivers=drivers, scratch=lambda _runner_id: None, said=lambda _note: None)
     live = world.live(TEST_RUNNER_ID)
     assert live.wired is not None
     live.drivers = world.hosted.start.drive(live.runner, live.wired)
@@ -594,7 +595,7 @@ def test_abandoning_a_start_that_failed_after_placement_closes_the_child_before_
     def refuse(stepper: RunnerStepper) -> composition.IRunnerDrivers:
         raise RuntimeError("no drivers")
 
-    world.hosted.start.serving(drivers=refuse, scratch=lambda _runner: None, said=lambda _note: None)
+    world.hosted.start.serving(drivers=refuse, scratch=lambda _runner_id: None, said=lambda _note: None)
     world.add()
     closed = _record_closes(monkeypatch)
 
@@ -629,7 +630,7 @@ def test_a_failing_abandon_keeps_the_start_failure_and_its_sibling_still_starts(
             raise RuntimeError("no drivers")
         return composition.NoDrivers()
 
-    world.hosted.start.serving(drivers=drivers, scratch=lambda _runner: None, said=lambda _note: None)
+    world.hosted.start.serving(drivers=drivers, scratch=lambda _runner_id: None, said=lambda _note: None)
     wired_type = cast(Any, runner_app)._WiredRunner
     close_wiring = wired_type.close
 
@@ -717,7 +718,7 @@ def test_a_failed_start_leaves_no_open_child_and_the_next_reconcile_opens_a_new_
                 raise RuntimeError("no drivers")
             return composition.NoDrivers()
 
-        world.hosted.start.serving(drivers=drivers, scratch=lambda _runner: None, said=lambda _note: None)
+        world.hosted.start.serving(drivers=drivers, scratch=lambda _runner_id: None, said=lambda _note: None)
     opened = _record_children(monkeypatch)
     world.add()
 

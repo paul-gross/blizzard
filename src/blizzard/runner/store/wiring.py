@@ -61,6 +61,7 @@ from blizzard.runner.store.internal.usage_limit_store import RunnerUsageLimitSto
 from blizzard.runner.store.internal.usage_store import UsageStore
 from blizzard.runner.store.runner_bound import (
     RunnerBoundConnections,
+    RunnerLeaseRecords,
     RunnerSettingsAdapters,
     RunnerStoreBinding,
     SettingsSeedClock,
@@ -335,6 +336,11 @@ def runner_settings_adapters(
     )
 
 
+def runner_lease_records(engine: Engine, errors: RunnerStoreErrorFactory) -> RunnerLeaseRecords:
+    """The lease-record reads of whichever runner a caller names, over the borrowed engine."""
+    return RunnerLeaseRecords(lambda runner_id: LeaseRecordStore(RunnerStoreConnections(engine, errors, runner_id)))
+
+
 def bound_connections(
     engine: Engine, errors: RunnerStoreErrorFactory, binding: RunnerStoreBinding
 ) -> RunnerBoundConnections:
@@ -402,8 +408,9 @@ class RunnerStoreRefs:
 def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
     """Declare each runner's bound connections, adapters and bundle over the host's engine, errors and clock and the
     runner's binding; the connections again as the ``IRunnerBinding`` its routes check; and the per-runner settings
-    adapters of a caller that names its runner."""
+    adapters and lease-record reads of a caller that names its runner."""
     registry.factory(runner_settings_adapters, lifetime=Lifetime.PROCESS)
+    registry.factory(runner_lease_records, lifetime=Lifetime.PROCESS)
     connections = registry.factory(bound_connections, lifetime=Lifetime.RUNNER)
     registry.optional(port(IRunnerBinding), connections, lifetime=Lifetime.RUNNER)
     external_usage = registry.factory(bound_external_usage, lifetime=Lifetime.RUNNER)

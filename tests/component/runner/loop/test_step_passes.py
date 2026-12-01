@@ -21,6 +21,7 @@ from blizzard.runner.cli import runtime
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.listeners import Listeners
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.host_tick import HostTick
 from blizzard.runner.loop.mode import LoopMode
@@ -384,10 +385,10 @@ def test_a_stepped_host_starts_no_timer_yet_reconciles_reports_once_and_marks_at
     registration = _Registration()
     host.tick_in_force.hold(HostTick(registration=cast(Any, registration)), host.tick_in_force.subscriptions())
 
-    def no_listeners() -> list[object]:
+    def no_listeners(_listeners: Listeners) -> list[object]:
         return []
 
-    cast(Any, host).listeners = SimpleNamespace(bound=no_listeners)
+    monkeypatch.setattr(Listeners, "bound", no_listeners)
     resume = _Resume()
     seen: dict[str, object] = {}
 

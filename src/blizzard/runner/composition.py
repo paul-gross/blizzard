@@ -305,7 +305,7 @@ from blizzard.runner.tracing.receiver_limits import ReceiverBounds, ReceiverCoun
 from blizzard.runner.tracing.receiving import ReceiverTracing, ReceiverTracingInForce, TelemetryReceiver
 from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
-from blizzard.runner.tracing.sweep import LeaseTraceSweep, announce_rejected_tracing
+from blizzard.runner.tracing.sweep import LeaseTraceSweep, RejectedTracingAnnouncement
 from blizzard.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
 from blizzard.runner.transcripts.internal.http_archived_transcript_repository import HttpArchivedTranscriptRepository
 from blizzard.runner.transcripts.service import TranscriptService
@@ -926,8 +926,8 @@ class IRunnerStart[W: IWiredRunner, R: IRunnerResume](Protocol):
         """``runner``'s restart-resume hooks."""
         ...
 
-    def reconcile_scratch(self, runner: RunnerProcess) -> None:
-        """Reconcile ``runner``'s worker scratch before it can spawn."""
+    def reconcile_scratch(self, runner_id: str) -> None:
+        """Reconcile ``runner_id``'s worker scratch before it can spawn."""
         ...
 
     def announce(self, note: StartupNote) -> None:
@@ -1512,14 +1512,17 @@ def run_startup_steps[W: IWiredRunner, R: IRunnerResume](live: LiveRunner[W, R],
     """``live``'s per-runner startup steps, in the boot's order: the worker-shell refusal, the rejected-tracing
     announcement, its worker-scratch reconcile, then crash-orphan marking, takeover recovery and session reconcile —
     all before any of its passes or requests can begin. Raises :class:`RunnerStartFailed` naming the step."""
-    runner, runner_id = live.runner, live.runner_id
+    runner_id, child = live.runner_id, live.child
     with _start_step(runner_id, "worker_shell"):
-        if refusal := worker_shell_refusal(runner.config.worker_shell):
-            raise ConfigError(f"runner {runner.config.name}: {refusal}")
+        if child is None:
+            raise RuntimeError(f"runner {runner_id}: its startup steps need the runner's child")
+        config = child.resolver.get(BuiltRunner).config
+        if refusal := worker_shell_refusal(config.worker_shell):
+            raise ConfigError(f"runner {config.name}: {refusal}")
     with _start_step(runner_id, "tracing"):
-        announce_rejected_tracing(runner.trace_settings, runner.stores.outbound, runner.clock.now())
+        child.resolver.get(RejectedTracingAnnouncement).announce()
     with _start_step(runner_id, "worker_scratch"):
-        start.reconcile_scratch(runner)
+        start.reconcile_scratch(runner_id)
     with _start_step(runner_id, "resume"):
         if resumable := live.resume.on_startup():
             start.announce(

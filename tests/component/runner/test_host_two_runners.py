@@ -370,11 +370,11 @@ def test_root_change_checks_stored_runner_removed_from_config(tmp_path: Path) ->
         first, removed = host.runners
         old, new = tmp_path / "old", tmp_path / "new"
         old_config = dataclasses.replace(first.config, worker_scratch_root=old)
-        _reconcile_host_scratch(old_config, host, [first.runner_id])
+        _reconcile_host_scratch(old_config, host.infrastructure.resolver, [first.runner_id])
         _register_with_a_lease(removed)
         new_config = dataclasses.replace(first.config, worker_scratch_root=new)
         with pytest.raises(RuntimeError, match="drain leases"):
-            _reconcile_host_scratch(new_config, host, [first.runner_id])
+            _reconcile_host_scratch(new_config, host.infrastructure.resolver, [first.runner_id])
         removed.stores.lease_record.record_closure(
             lease_id=f"lease_{removed.runner_id}",
             chunk_id=f"ch_{removed.runner_id}",
@@ -382,7 +382,7 @@ def test_root_change_checks_stored_runner_removed_from_config(tmp_path: Path) ->
             reason="done",
             closed_at=REGISTERED_AT,
         )
-        _reconcile_host_scratch(new_config, host, [first.runner_id])
+        _reconcile_host_scratch(new_config, host.infrastructure.resolver, [first.runner_id])
     finally:
         host.close()
 

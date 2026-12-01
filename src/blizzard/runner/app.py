@@ -856,14 +856,14 @@ class AppRunnerStart:
     host: HostProcess
     registry: HostRunnerRegistry
     drivers: Callable[[RunnerStepper], IRunnerDrivers] = lambda _stepper: NoDrivers()
-    scratch: Callable[[RunnerProcess], None] = lambda _runner: None
+    scratch: Callable[[str], None] = lambda _runner_id: None
     said: Callable[[StartupNote], None] = _log_startup_note
 
     def serving(
         self,
         *,
         drivers: Callable[[RunnerStepper], IRunnerDrivers],
-        scratch: Callable[[RunnerProcess], None],
+        scratch: Callable[[str], None],
         said: Callable[[StartupNote], None],
     ) -> None:
         """Start each runner served from now on under ``drivers``, reconciling its scratch through ``scratch`` and
@@ -880,8 +880,8 @@ class AppRunnerStart:
             invocation_harnesses=runner.harness_sets,
         )
 
-    def reconcile_scratch(self, runner: RunnerProcess) -> None:
-        self.scratch(runner)
+    def reconcile_scratch(self, runner_id: str) -> None:
+        self.scratch(runner_id)
 
     def announce(self, note: StartupNote) -> None:
         self.said(note)

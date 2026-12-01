@@ -133,7 +133,7 @@ class _QuietStart:
     def resume(self, runner: RunnerProcess) -> FakeResume:
         return FakeResume()
 
-    def reconcile_scratch(self, runner: RunnerProcess) -> None:
+    def reconcile_scratch(self, runner_id: str) -> None:
         return None
 
     def announce(self, note: StartupNote) -> None:

@@ -446,7 +446,7 @@ def test_one_runners_blocked_tick_delays_neither_the_other_runner_nor_the_host_t
     host.tick_in_force.hold(HostTick(credential_renewal=renewal), host.tick_in_force.subscriptions())
     steppers = [stepper_of(runner, config) for runner in (blocked, free)]
     drivers = [PeriodicDriver(stepper, interval=lambda: 0.01, clock=SystemMonotonicClock()) for stepper in steppers]
-    host_tick = host_tick_driver(host, interval=lambda: 0.01)
+    host_tick = host_tick_driver(host.infrastructure.resolver, interval=lambda: 0.01)
     assert not isinstance(renewal, CredentialRenewalPass)  # a counting double stands in for the renewal pass
     try:
         for driver in drivers:
