@@ -17,6 +17,7 @@ from typing import Protocol, cast
 
 import click
 
+from blizzard.cli import command_root
 from blizzard.cli.collaborators import CliCollaborators, ClientFactory
 from blizzard.cli.config_inputs import packaged_flag_registry, strict_config
 from blizzard.cli.host_directory import HostDirectory
@@ -34,6 +35,7 @@ from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.operator_sessions import IReadSessionStore
 from blizzard.foundation.operator_sessions.internal.session_file import SessionFile
+from blizzard.foundation.registry.scopes import ScopeValues, supply
 from blizzard.foundation.roles import dto
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE, hub_token_variable
@@ -47,13 +49,14 @@ from blizzard.foundation.store.migrations import (
 )
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.app import HostedApp, build_hosted_app_over_process
+from blizzard.runner.cli import runtime_wiring
 from blizzard.runner.cli.children import command_children
 from blizzard.runner.cli.daemon import Door, daemon_holding
 from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
 from blizzard.runner.cli.host_command_root import host_command_root
+from blizzard.runner.cli.host_directories import HostDirectories, HostDirectoryCarrier
 from blizzard.runner.cli.recorded_host import recorded_host_of
-from blizzard.runner.cli.store import runtime_of
 from blizzard.runner.cli.store_guard import (
     judge_store,
     judged_store,
@@ -73,9 +76,7 @@ from blizzard.runner.composition import (
     build_runner_store_files,
     host_record_reads,
     run_startup_steps,
-    runner_admission,
     seeded_records,
-    stored_hub_token,
 )
 from blizzard.runner.config import (
     DEFAULT_RUNNER_NAME,
@@ -158,6 +159,7 @@ from blizzard.runner.hub.internal.http_hub import HttpHostHubClient, HttpHubClie
 from blizzard.runner.hub.internal.token_file import HubTokenFile
 from blizzard.runner.hub.sealed_tokens import (
     HubTokens,
+    IHostTokenKeys,
     StoredToken,
     StoredTokenState,
     token_set_command,
@@ -194,7 +196,7 @@ from blizzard.runner.runtime import (
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store import MIGRATIONS_DIR
 from blizzard.runner.store.errors import RunnerStoreError, RunnerStoreErrorFactory
-from blizzard.runner.store.runner_bound import RunnerLeaseRecords
+from blizzard.runner.store.runner_bound import RunnerAdmissions, RunnerLeaseRecords
 from blizzard.runner.stores import HostReadStores, HostStores, IRunnerAudit
 
 #: Bounds each of ``init``'s hub calls, so an unresponsive hub fails the command instead of hanging it.
@@ -362,33 +364,62 @@ def init(
     named = projects or None
     door = Door.of(ctx)
     clock = CliCollaborators.of(ctx).wall_clock
+    collaborators = InitCollaborators.of(ctx)
+    with host_directories(ctx, door, collaborators.store_migrations) as directories:
+        _init(ctx, directories, Path(directory), hub_url, allow_readd, tenant_id, named, clock, collaborators)
+
+
+@contextmanager
+def host_directories(
+    ctx: click.Context, door: Door, migrations: Callable[[str], MigrationRunner]
+) -> Generator[HostDirectories]:
+    """The registered host-directory administration, resolved over ``door``, the packaged flag registry, the strict
+    mode in force and ``migrations``; its scope closes when the block ends."""
+    carrier = HostDirectoryCarrier(door, packaged_flag_registry(), strict_config(), migrations)
+    with command_root.command_scope(
+        (runtime_wiring.register,),
+        owner=ctx.command_path,
+        values=ScopeValues((supply(runtime_wiring.CARRIER, carrier),)),
+        collaborators={"directories": HostDirectories},
+    ) as resolved:
+        yield cast(HostDirectories, resolved["directories"])
+
+
+def _init(
+    ctx: click.Context,
+    directories: HostDirectories,
+    directory: Path,
+    hub_url: str | None,
+    allow_readd: bool,
+    tenant_id: str | None,
+    named: tuple[str, ...] | None,
+    clock: IClock,
+    collaborators: InitCollaborators,
+) -> None:
     initialized: list[HostConfig] = []
 
     def initialize(root: Path) -> HostConfig:
-        runtime = runtime_of(root, door, hub_url=hub_url, projects=named)
+        runtime = directories.of(root, hub_url=hub_url, projects=named)
         if allow_readd and (aside := runtime.set_aside_pre_host_store(now=clock.now())) is not None:
             for path in aside.moved:
                 click.echo(f"set the pre-host store aside as {path}")
-        initialized.append(
-            runtime.init(partial(InitCollaborators.of(ctx).select_bindings, children=command_children(ctx)))
-        )
+        initialized.append(runtime.init(partial(collaborators.select_bindings, children=command_children(ctx))))
         return initialized[0]
 
     run_init(
-        Path(directory),
+        directory,
         "runner",
         init_environment=initialize,
         migration_runner=migration_runner,
         config_error=ConfigError,
     )
     (config,) = initialized
-    collaborators = InitCollaborators.of(ctx)
     rerun = _Rerun(config.root, tenant_id=tenant_id, allow_readd=allow_readd, projects=named)
-    store = _RuntimeStore(config, door, clock)
+    store = _RuntimeStore(config, directories, clock)
     for entry in config.runners:
         _refuse_tokenless(config, entry, store, rerun)
     with collaborators.host_clients(config.hub_url) as host_clients:
-        host = register_host(config, collaborators, host_clients, store, rerun)
+        host = register_host(config, collaborators, host_clients, store, rerun, clock)
         for entry in config.runners:
             _join_runner(config, entry, collaborators, HostJoin(host, host_clients(host.token)), store, rerun, clock)
 
@@ -407,6 +438,7 @@ def register_host(
     host_clients: HostClients,
     store: IStoreSetAside,
     rerun: _Rerun,
+    clock: IClock,
 ) -> JoinedHost:
     """Keep the host the held host token names, or add one named after the first ``[[runner]]`` and write its
     token; any stop exits non-zero with no host added."""
@@ -416,7 +448,7 @@ def register_host(
     hub = config.hub_url
     name = config.runners[0].name if config.runners else DEFAULT_RUNNER_NAME
     with collaborators.join_with(hub, "") as (_identity, admin):
-        adopt = () if held is not None else _adoptable(config, collaborators, rerun)
+        adopt = () if held is not None else _adoptable(config, collaborators, rerun, clock)
         try:
             host = HostBootstrap(host_clients, admin, token_file, store).join(
                 name, held=held, allow_readd=rerun.allow_readd, tenant_id=rerun.tenant_id, adopt=adopt
@@ -446,12 +478,12 @@ def register_host(
     return host
 
 
-def _adoptable(config: HostConfig, collaborators: InitCollaborators, rerun: _Rerun) -> tuple[str, ...]:
+def _adoptable(config: HostConfig, collaborators: InitCollaborators, rerun: _Rerun, clock: IClock) -> tuple[str, ...]:
     """The runners a new host adopts as it is added: each whose held token the hub knows, in the tenant named if
     one is. A token the hub refuses, or a read that fails, adopts nothing — the runner's own join reports it."""
     adopt: list[str] = []
     for entry in config.runners:
-        token = held_runner_token(config, entry)
+        token = held_runner_token(config, entry, clock)
         if not token.value:
             continue
         try:
@@ -544,7 +576,7 @@ def _host_add_refused(exc: HostAddRefused, name: str, hub: str, rerun: _Rerun) -
 def _refuse_tokenless(config: HostConfig, entry: RunnerEntry, store: _RuntimeStore, rerun: _Rerun) -> None:
     """Stop before reaching the hub when ``entry`` holds no token and init would add another runner in place of
     the one it may not replace."""
-    token = held_runner_token(config, entry)
+    token = held_runner_token(config, entry, store.clock)
     held = _held(token)
     try:
         refuse_tokenless(
@@ -569,7 +601,7 @@ def _join_runner(
 ) -> None:
     """Join ``entry``'s runner to the hub under the host, then write its id into the host file and its identity
     row into the store."""
-    token = held_runner_token(config, entry)
+    token = held_runner_token(config, entry, clock)
     with collaborators.join_with(config.hub_url, token.value) as (identity, _admin):
         joined = _join_hub(
             config,
@@ -590,7 +622,8 @@ def _join_runner(
             write_runner_id(config.layout, entry.name, joined.runner_id, strict=config.strict)
     # The identity row and its hosting land together, so a scaffold joined on a hosting store is never judged stray.
     now = clock.now()
-    with runner_admission(config.db_url, runner_id=joined.runner_id, clock=clock) as admission:
+    with _store_root(config, clock, {"admissions": RunnerAdmissions}) as opened:
+        admission = cast(RunnerAdmissions, opened["admissions"]).admission(joined.runner_id)
         admission.record_joined(joined.identity_at(now), HostingFact(actor=JOIN, door=CLI, at=now))
 
 
@@ -599,7 +632,7 @@ def _refuse_unsettled(config: HostConfig, entry: RunnerEntry, joined: JoinedRunn
     written. The configured id is not counted as ours: a store naming a stale one under a re-add is foreign too."""
     siblings = tuple(other.id for other in config.runners if other.name != entry.name and other.id is not None)
     # The joined runner counts among the file's ids: its join writes its hosting with its row.
-    roster = host_roster(config, clock)
+    roster = _stored_roster(config, clock)
     verdict = host_store_verdict(roster.named, roster.hosted, (joined.runner_id, *siblings))
     if verdict is None:
         return
@@ -663,9 +696,9 @@ class _RuntimeStore:
     """The host's own store, as ``init`` sees it while the host is down. It is set aside at most once per init:
     the host added again and each runner added again share the one fresh store."""
 
-    def __init__(self, config: HostConfig, door: Door, clock: IClock) -> None:
+    def __init__(self, config: HostConfig, directories: HostDirectories, clock: IClock) -> None:
         self.config = config
-        self.door = door
+        self.directories = directories
         self.clock = clock
         self._set_aside = False
 
@@ -676,7 +709,7 @@ class _RuntimeStore:
         siblings = {e.id for e in self.config.runners if sibling_of is not None and e.name != sibling_of.name}
         # A runner the store hosts beside the file, or holds retired, is the host's own as a sibling's is: a scaffold
         # joins beside an API-added runner.
-        roster = host_roster(self.config, self.clock)
+        roster = _stored_roster(self.config, self.clock)
         siblings |= roster.through_a_door() if sibling_of is not None else frozenset()
         named = [runner_id for runner_id in roster.named if runner_id not in siblings]
         return named[0] if named else None
@@ -687,7 +720,7 @@ class _RuntimeStore:
     def set_aside(self) -> None:
         if self._set_aside:
             return
-        aside = runtime_of(self.config.root, self.door).reset_store(now=self.clock.now())
+        aside = self.directories.of(self.config.root).reset_store(now=self.clock.now())
         self._set_aside = True
         for path in aside.moved:
             click.echo(f"set the old store aside as {path}")
@@ -973,19 +1006,20 @@ def migrate_cmd(ctx: click.Context, directory: str, down: str | None, head: bool
     `data/runner.db` and no `data/host.db` adopts that store first. Adoption and --down hold the directory and are
     refused while a host is running; a plain upgrade is refused only while a pre-host daemon answers."""
     door = Door.of(ctx)
+    with host_directories(ctx, door, InitCollaborators.of(ctx).store_migrations) as directories:
 
-    def migrate(root: Path, down: str | None) -> None:
-        runtime_of(root, door).migrate(down=down)
+        def migrate(root: Path, down: str | None) -> None:
+            directories.of(root).migrate(down=down)
 
-    run_migrate(
-        Path(directory),
-        down,
-        head=head,
-        knows=knows,
-        script_location=MIGRATIONS_DIR,
-        migrate=migrate,
-        config_error=ConfigError,
-    )
+        run_migrate(
+            Path(directory),
+            down,
+            head=head,
+            knows=knows,
+            script_location=MIGRATIONS_DIR,
+            migrate=migrate,
+            config_error=ConfigError,
+        )
 
 
 @click.command()
@@ -1163,11 +1197,11 @@ def seed_runners(
     return ready, halted
 
 
-def held_runner_token(config: HostConfig, entry: RunnerEntry) -> ResolvedToken:
+def held_runner_token(config: HostConfig, entry: RunnerEntry, clock: IClock) -> ResolvedToken:
     """The token ``entry``'s runner holds: its stored row's, else what its deprecated sources hold. A row that does
     not open stops the verb, naming the remedy, rather than reading as no token. Never mints the host's key."""
     if entry.id is not None:
-        stored = _stored_token(config, entry.id)
+        stored = _stored_token(config, entry.id, clock)
         if stored.state is StoredTokenState.OPENED:
             return ResolvedToken(stored.value, TokenSource.STORE)
         if stored.state is StoredTokenState.UNREADABLE:
@@ -1178,14 +1212,29 @@ def held_runner_token(config: HostConfig, entry: RunnerEntry) -> ResolvedToken:
     return config.token_for(entry)
 
 
-def _stored_token(config: HostConfig, runner_id: str) -> StoredToken:
-    """``runner_id``'s stored-token outcome, read without minting the host's key."""
-    engine = create_engine_from_url(config.db_url)
-    try:
-        with click_exception_on(ConfigError):
-            return stored_hub_token(engine, config.root, runner_id, environ=os.environ)
-    finally:
-        engine.dispose()
+def _stored_token(config: HostConfig, runner_id: str, clock: IClock) -> StoredToken:
+    """``runner_id``'s stored-token outcome, read through a root over the store as it stands, without minting the
+    host's key. A malformed key variable refuses even where no row is stored."""
+    with (
+        _store_root(config, clock, {"keys": IHostTokenKeys, "tokens": HubTokens}) as opened,
+        click_exception_on(ConfigError),
+    ):
+        cast(IHostTokenKeys, opened["keys"]).opening()
+        return cast(HubTokens, opened["tokens"]).stored(runner_id)
+
+
+def _stored_roster(config: HostConfig, clock: IClock) -> HostRoster:
+    """The runners of ``config``'s store as it stands, read through a root that closes before the store can move."""
+    with _store_root(config, clock, {"roster": IReadHostRoster}) as opened:
+        return cast(IReadHostRoster, opened["roster"]).read()
+
+
+def _store_root(
+    config: HostConfig, clock: IClock, collaborators: Mapping[str, type[object]]
+) -> AbstractContextManager[dict[str, object]]:
+    """One ``init`` store read or write: a host command root over the store as it now stands. ``init`` moves the
+    store between its reads, so no root outlives the block it serves."""
+    return host_command_root(config, clock=clock, environ=os.environ, collaborators=collaborators)
 
 
 def start(
