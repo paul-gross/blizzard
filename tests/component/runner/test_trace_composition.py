@@ -9,14 +9,15 @@ from pathlib import Path
 
 import pytest
 
+from blizzard.foundation.clock import IClock
 from blizzard.foundation.fact_kinds import EVENT_RECORDED
 from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner.composition import RunnerProcess
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.loop_wiring import tick_once
 from blizzard.runner.tracing.config import RunnerTracingConfig
+from blizzard.runner.tracing.replay import LeaseTraceReplay
 from blizzard.runner.tracing.runner_export import RunnerTraceExport
 from blizzard.runner.tracing.sweep import LeaseTraceSweep, RejectedTracingAnnouncement
 from tests.support.runner_fakes import (
@@ -89,12 +90,13 @@ def test_an_endpoint_builds_a_sweep_over_the_injected_exporter(tmp_path: Path) -
     exporter = InMemoryTraceExporter()
     graph = standalone_runner(config, environ=_ENDPOINT, trace_exporter=exporter, runner_id=FIXTURE_RUNNER_ID)
     try:
-        assert graph.trace_settings.state == "enabled"
-        assert isinstance(graph.trace_sweep, LeaseTraceSweep)
-        graph.trace_sweep.sweep(graph.config.tracing)  # the first pass opens the cursor at now
-        now = graph.clock.now()
+        assert graph.get(TracingSettings).state == "enabled"
+        sweep = graph.child.resolver.get(LeaseTraceSweep | None)
+        assert isinstance(sweep, LeaseTraceSweep)
+        sweep.sweep(graph.config.tracing)  # the first pass opens the cursor at now
+        now = graph.host_get(IClock).now()
         closed_lease(store, "lease-01", opened=now - timedelta(minutes=1), closed=now)
-        graph.trace_sweep.sweep(graph.config.tracing)
+        sweep.sweep(graph.config.tracing)
         assert len(exporter.batches) == 1
         assert _cursor_rows(store) == 2
     finally:
@@ -105,7 +107,7 @@ def test_an_endpoint_without_an_injected_exporter_binds_otlp(tmp_path: Path) -> 
     config, _ = _config(tmp_path)
     graph = standalone_runner(config, environ=_ENDPOINT, runner_id=FIXTURE_RUNNER_ID)
     try:
-        assert isinstance(graph.trace_sweep, LeaseTraceSweep)
+        assert isinstance(graph.child.resolver.get(LeaseTraceSweep | None), LeaseTraceSweep)
     finally:
         graph.close()
 
@@ -120,15 +122,14 @@ def test_runner_uses_its_registered_trace_binding(tmp_path: Path, enabled: bool,
         trace_exporter=InMemoryTraceExporter() if injected else None,
     )
     try:
-        (runner,) = opened.runners
         (child,) = opened.children
         trace = child.resolver.get(RunnerTraceExport)
         assert (trace.exporter is not None) is enabled
-        assert (runner.trace_sweep is not None) is enabled
+        sweep = child.resolver.get(LeaseTraceSweep | None)
+        assert (sweep is not None) is enabled
         # The sweep and replay hold their exporter privately; reading it is the only way to see it is the child's.
-        sweep = runner.trace_sweep
-        assert sweep is None or sweep._exporter is trace.exporter  # pyright: ignore[reportPrivateUsage]
-        assert runner.trace_replay._exporter is trace.exporter  # pyright: ignore[reportPrivateUsage]
+        assert sweep is None or sweep._exporter is trace.exporter
+        assert child.resolver.get(LeaseTraceReplay)._exporter is trace.exporter  # pyright: ignore[reportPrivateUsage]
     finally:
         opened.close()
 
@@ -138,7 +139,7 @@ def test_runner_tick_never_drives_the_sweep(tmp_path: Path, monkeypatch: pytest.
     exporter = InMemoryTraceExporter()
 
     with standalone_child(config, runner_id=FIXTURE_RUNNER_ID, environ=_ENDPOINT, trace_exporter=exporter) as child:
-        assert child.resolver.get(RunnerProcess).trace_sweep is not None
+        assert child.resolver.get(LeaseTraceSweep | None) is not None
         tick_once(child)
 
     assert exporter.attempts == 0

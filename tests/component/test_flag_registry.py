@@ -15,7 +15,8 @@ from blizzard.hub.config import HubConfig
 from blizzard.hub.settings.wiring import build_hub_flags
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.host_config import BuiltRunner
-from tests.support.composed_host import open_host
+from blizzard.runner.hub.flags import FlagsHolder
+from tests.support.composed_host import host_runners, open_host, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.flag_registry import (
     _TOKEN,  # pyright: ignore[reportPrivateUsage]
@@ -87,8 +88,8 @@ def test_a_host_answers_its_runner_flags_and_warns_once_per_ignored_key(
     try:
         with TestClient(hosted.app) as client:
             assert client.get("/api/flags").json() == {"flags": {"runner-thing": False}, "overridden": ["runner-thing"]}
-        for runner in host.runners:
-            assert runner.flags.current().on("runner-thing") is False
+        for runner in host_runners(host):
+            assert runner_get(runner, FlagsHolder).current().on("runner-thing") is False
     finally:
         hosted.close()
         opened.close()

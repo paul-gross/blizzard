@@ -18,7 +18,7 @@ from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from blizzard.foundation.clock import SystemMonotonicClock
-from blizzard.foundation.platform_tracing.handle import build_platform_tracing
+from blizzard.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
 from blizzard.foundation.tokens import TokenHash
 from blizzard.foundation.trace_ids import StepKey, trace_id
 from blizzard.runner.app import build_hosted_app
@@ -35,6 +35,7 @@ from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from blizzard.runner.status.view import RunnerStatusService
+from blizzard.runner.stores import HostStores, RunnerStores
 from blizzard.runner.tracing.attributes import RUNNER_ID
 from blizzard.runner.tracing.config import RunnerTracingConfig
 from blizzard.runner.tracing.platform import (
@@ -42,9 +43,9 @@ from blizzard.runner.tracing.platform import (
     PLATFORM_INSTRUMENTATION_SCOPE_VERSION,
     host_stamp,
 )
-from blizzard.runner.tracing.received_export import build_received_telemetry_export
+from blizzard.runner.tracing.received_export import IReceivedTelemetryExport, build_received_telemetry_export
 from tests.support import claude_code_telemetry
-from tests.support.composed_host import build_host_process, open_host
+from tests.support.composed_host import build_host_process, host_get, host_runners, open_host, runner_get
 from tests.support.host_files import host_config_of
 from tests.support.loop_roots import loop_context_of, tracer_of
 from tests.support.runner_fakes import REGISTERED_AT, FakeHub, migrated_store_at
@@ -138,9 +139,9 @@ def _parts(tmp_path: Path, exports: _Exports) -> tuple[HostConfig, list[BuiltRun
 def _register_with_a_lease(runner: RunnerProcess) -> None:
     """``runner`` as registered, holding one open lease whose worker presents the runner's id as its token."""
     identity = RunnerIdentity(runner.runner_id, f"name-{runner.runner_id}", REGISTERED_AT)
-    runner.stores.identity.record_runner_identity(identity)
+    runner_get(runner, RunnerStores).identity.record_runner_identity(identity)
     runner.identity.hold(identity)
-    runner.stores.lease_record.record_mint(
+    runner_get(runner, RunnerStores).lease_record.record_mint(
         new_mint(
             NewLease(
                 lease_id=f"lease_{runner.runner_id}",
@@ -154,7 +155,9 @@ def _register_with_a_lease(runner: RunnerProcess) -> None:
             )
         )
     )
-    runner.stores.tokens.record_lease_token(f"lease_{runner.runner_id}", TokenHash(runner.runner_id).hex, REGISTERED_AT)
+    runner_get(runner, RunnerStores).tokens.record_lease_token(
+        f"lease_{runner.runner_id}", TokenHash(runner.runner_id).hex, REGISTERED_AT
+    )
 
 
 def _traces_body(runner_id: str) -> bytes:
@@ -175,17 +178,19 @@ def _stamp(span: ReadableSpan) -> object:
 def test_every_runners_graph_reads_the_hosts_one_host_stores(tmp_path: Path) -> None:
     opened = _opened(tmp_path, _Exports())
     host = opened.host
-    hosted = build_hosted_app(host.runners[0].config, opened)
+    hosted = build_hosted_app(host_runners(host)[0].config, opened)
     try:
-        for runner in host.runners:
+        for runner in host_runners(host):
             assert not hasattr(runner, "host_stores")
             ctx = loop_context_of(runner, runner.config, FakeHub())
-            assert ctx.host_stores is host.host_stores
-        assert [resume.host_stores for resume in hosted.resumes] == [host.host_stores] * len(_RUNNERS)
+            assert ctx.host_stores is host_get(host, HostStores)
+        assert [resume.daemon_liveness for resume in hosted.resumes] == [
+            host_get(host, HostStores).daemon_liveness
+        ] * len(_RUNNERS)
         for served in hosted.app.state.runners.served:
             assert served.child is not None
             status = served.child.resolver.get(RunnerStatusService)
-            assert status._daemon_liveness is host.host_stores.daemon_liveness
+            assert status._daemon_liveness is host_get(host, HostStores).daemon_liveness
     finally:
         hosted.close()
         opened.close()
@@ -195,9 +200,9 @@ def test_each_runners_worker_exports_and_platform_spans_carry_that_runners_ident
     exports = _Exports()
     opened = _opened(tmp_path, exports)
     host = opened.host
-    hosted = build_hosted_app(host.runners[0].config, opened)
+    hosted = build_hosted_app(host_runners(host)[0].config, opened)
     try:
-        for runner in host.runners:
+        for runner in host_runners(host):
             _register_with_a_lease(runner)
         with TestClient(hosted.app) as client:
             for runner_id in _RUNNERS:
@@ -209,16 +214,16 @@ def test_each_runners_worker_exports_and_platform_spans_carry_that_runners_ident
                 ):
                     response = client.post(f"/runners/{runner_id}/v1/{signal}", content=body, headers=headers)
                     assert response.status_code == 200, (runner_id, signal, response.text)
-        for runner in host.runners:
+        for runner in host_runners(host):
             with (
                 tracer_of(runner).root(f"tick {runner.runner_id}"),
-                host.platform_tracing.tracer.child(f"step {runner.runner_id}"),
+                host_get(host, IPlatformTracing).tracer.child(f"step {runner.runner_id}"),
             ):
                 pass
-        with host.platform_tracing.tracer.root("host-tick"):
+        with host_get(host, IPlatformTracing).tracer.root("host-tick"):
             pass
-        host.received_telemetry.shutdown(5.0)
-        host.platform_tracing.shutdown(5.0)
+        host_get(host, IReceivedTelemetryExport).shutdown(5.0)
+        host_get(host, IPlatformTracing).shutdown(5.0)
         spans = list(exports.spans.get_finished_spans())
 
         worker = [span for span in spans if span.resource.attributes.get("service.name") != "blizzard-runner"]
@@ -248,7 +253,7 @@ def test_each_runners_worker_exports_and_platform_spans_carry_that_runners_ident
 def test_one_runners_start_sweep_leaves_the_other_runners_live_scratch(tmp_path: Path) -> None:
     host = _host(tmp_path, _Exports())
     try:
-        first, second = host.runners
+        first, second = host_runners(host)
         first_ctx = loop_context_of(first, first.config, FakeHub())
         live = Path(
             first_ctx.worker_scratch.ensure("lease_live_on_first")
@@ -257,7 +262,7 @@ def test_one_runners_start_sweep_leaves_the_other_runners_live_scratch(tmp_path:
         reconcile_scratch_roots(
             tmp_path,
             first.config.root / WORKER_SCRATCH_DIRNAME,
-            {second.runner_id: second.stores.lease_record},
+            {second.runner_id: runner_get(second, RunnerStores).lease_record},
             scratch_factory=WorkerScratchDirs,
         )
 
@@ -271,12 +276,12 @@ def test_a_pre_upgrade_flat_entry_is_removed_only_when_the_sweeping_runner_holds
 ) -> None:
     host = _host(tmp_path, _Exports())
     try:
-        first = host.runners[0]
+        first = host_runners(host)[0]
         flat = tmp_path / "worker-tmp"
         flat.mkdir(exist_ok=True)
         (flat / "lease_never_held").mkdir()
         (flat / "lease_closed_here").mkdir()
-        first.stores.lease_record.record_mint(
+        runner_get(first, RunnerStores).lease_record.record_mint(
             new_mint(
                 NewLease(
                     lease_id="lease_closed_here",
@@ -290,23 +295,23 @@ def test_a_pre_upgrade_flat_entry_is_removed_only_when_the_sweeping_runner_holds
                 )
             )
         )
-        first.stores.lease_record.record_closure(
+        runner_get(first, RunnerStores).lease_record.record_closure(
             lease_id="lease_closed_here", chunk_id="ch_1", node_id="nd_build", reason="done", closed_at=REGISTERED_AT
         )
 
-        second = host.runners[1]
+        second = host_runners(host)[1]
         scratch_root = first.config.root / WORKER_SCRATCH_DIRNAME
         reconcile_scratch_roots(
             tmp_path,
             scratch_root,
-            {second.runner_id: second.stores.lease_record},
+            {second.runner_id: runner_get(second, RunnerStores).lease_record},
             scratch_factory=WorkerScratchDirs,
         )
         assert (flat / "lease_closed_here").is_dir()
         reconcile_scratch_roots(
             tmp_path,
             scratch_root,
-            {first.runner_id: first.stores.lease_record},
+            {first.runner_id: runner_get(first, RunnerStores).lease_record},
             scratch_factory=WorkerScratchDirs,
         )
 
@@ -319,7 +324,7 @@ def test_a_pre_upgrade_flat_entry_is_removed_only_when_the_sweeping_runner_holds
 def test_runner_does_not_adopt_or_remove_another_runners_flat_legacy_payload(tmp_path: Path) -> None:
     host = _host(tmp_path, _Exports())
     try:
-        first, second = host.runners
+        first, second = host_runners(host)
         _register_with_a_lease(first)
         lease = f"lease_{first.runner_id}"
         flat = tmp_path / "worker-tmp" / lease
@@ -338,11 +343,13 @@ def test_runner_does_not_adopt_or_remove_another_runners_flat_legacy_payload(tmp
 def test_root_change_checks_every_runners_scoped_active_leases(tmp_path: Path) -> None:
     host = _host(tmp_path, _Exports())
     try:
-        first, second = host.runners
-        repositories = {runner.runner_id: runner.stores.lease_record for runner in host.runners}
+        first, second = host_runners(host)
+        repositories = {
+            runner.runner_id: runner_get(runner, RunnerStores).lease_record for runner in host_runners(host)
+        }
         old, new = tmp_path / "old", tmp_path / "new"
         reconcile_scratch_roots(tmp_path, old, repositories, scratch_factory=WorkerScratchDirs)
-        second.stores.lease_record.record_mint(
+        runner_get(second, RunnerStores).lease_record.record_mint(
             new_mint(
                 NewLease(
                     lease_id="lease_active_second",
@@ -356,10 +363,10 @@ def test_root_change_checks_every_runners_scoped_active_leases(tmp_path: Path) -
                 )
             )
         )
-        assert not first.stores.lease_record.list_active_leases()
+        assert not runner_get(first, RunnerStores).lease_record.list_active_leases()
         with pytest.raises(RuntimeError, match="drain leases"):
             reconcile_scratch_roots(tmp_path, new, repositories, scratch_factory=WorkerScratchDirs)
-        second.stores.lease_record.record_closure(
+        runner_get(second, RunnerStores).lease_record.record_closure(
             lease_id="lease_active_second", chunk_id="ch_1", node_id="nd_build", reason="done", closed_at=REGISTERED_AT
         )
         reconcile_scratch_roots(tmp_path, new, repositories, scratch_factory=WorkerScratchDirs)
@@ -370,7 +377,7 @@ def test_root_change_checks_every_runners_scoped_active_leases(tmp_path: Path) -
 def test_root_change_checks_stored_runner_removed_from_config(tmp_path: Path) -> None:
     host = _host(tmp_path, _Exports())
     try:
-        first, removed = host.runners
+        first, removed = host_runners(host)
         old, new = tmp_path / "old", tmp_path / "new"
         old_config = dataclasses.replace(first.config, worker_scratch_root=old)
         _reconcile_host_scratch(old_config, host.infrastructure.resolver, [first.runner_id])
@@ -378,7 +385,7 @@ def test_root_change_checks_stored_runner_removed_from_config(tmp_path: Path) ->
         new_config = dataclasses.replace(first.config, worker_scratch_root=new)
         with pytest.raises(RuntimeError, match="drain leases"):
             _reconcile_host_scratch(new_config, host.infrastructure.resolver, [first.runner_id])
-        removed.stores.lease_record.record_closure(
+        runner_get(removed, RunnerStores).lease_record.record_closure(
             lease_id=f"lease_{removed.runner_id}",
             chunk_id=f"ch_{removed.runner_id}",
             node_id="nd_build",
@@ -393,10 +400,12 @@ def test_root_change_checks_stored_runner_removed_from_config(tmp_path: Path) ->
 def test_root_change_refuses_real_cleanup_failure(tmp_path: Path) -> None:
     host = _host(tmp_path, _Exports())
     try:
-        repositories = {runner.runner_id: runner.stores.lease_record for runner in host.runners}
+        repositories = {
+            runner.runner_id: runner_get(runner, RunnerStores).lease_record for runner in host_runners(host)
+        }
         old, new = tmp_path / "old", tmp_path / "new"
         reconcile_scratch_roots(tmp_path, old, repositories, scratch_factory=WorkerScratchDirs)
-        payload = Path(WorkerScratchDirs(str(old), host.runners[0].runner_id).ensure("lease_1111WXYZ"))
+        payload = Path(WorkerScratchDirs(str(old), host_runners(host)[0].runner_id).ensure("lease_1111WXYZ"))
         (payload / "file").write_text("data")
         payload.chmod(0o500)
         try:

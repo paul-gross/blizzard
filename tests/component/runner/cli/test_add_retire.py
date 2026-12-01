@@ -43,14 +43,25 @@ from blizzard.runner.host_layout import HostLayout, HostLock
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.hosting.roster import HostRoster
 from blizzard.runner.hub.client import ClaimRequest, HostRunnerRetireRefused, QueueEntry, RouteClaimOutcome
+from blizzard.runner.hub.host_registration import HostRegistrationHolder
 from blizzard.runner.hub.sealed_tokens import StoredToken
 from blizzard.runner.hub.token_file import ENV_FILENAME
 from blizzard.runner.listeners import Listeners, Uds
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop_wiring import LoopContextFactory
+from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.schema import hosted_runner_facts, hosted_runners, lease_spawns
+from blizzard.runner.stores import HostStores, RunnerStores
 from tests.support.child_launch import wait_for_exit
-from tests.support.composed_host import build_host_process, hosted_runners_asking, open_host
+from tests.support.composed_host import (
+    build_host_process,
+    host_get,
+    host_runners,
+    hosted_runners_asking,
+    open_host,
+    runner_child,
+    runner_get,
+)
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import UnresolvableSettings
 from tests.support.hub_tokens import host_hub_tokens
@@ -112,7 +123,7 @@ def test_tick_on_a_registered_host_drives_its_runner_as_one_the_host_reports(
     seen: list[bool] = []
 
     def tick_once(process: RunnerProcess) -> None:
-        seen.append(process.host.registered())
+        seen.append(runner_get(process, HostRegistrationHolder).current().registered())
 
     patch_tick(monkeypatch, tick_once)
 
@@ -131,10 +142,10 @@ def test_standalone_tick_uses_the_stored_runner_settings_revision(
     assert not halted
     graph = build_host_process(host, ready)
     try:
-        runner = graph.runners[0]
-        reader = runner.settings_reader
+        runner = host_runners(graph)[0]
+        reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
         assert reader is not None
-        settings = runner.stores.settings
+        settings = runner_get(runner, RunnerStores).settings
         settings.write(
             Change("edit", sets={"agents": 2}),
             if_match=settings.snapshot().revision,
@@ -231,10 +242,10 @@ def test_standalone_tick_spawn_records_stored_settings_revision(
     assert not halted
     graph = build_host_process(host, ready)
     try:
-        runner = graph.runners[0]
-        reader = runner.settings_reader
+        runner = host_runners(graph)[0]
+        reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
         assert reader is not None
-        settings = runner.stores.settings
+        settings = runner_get(runner, RunnerStores).settings
         settings.write(
             Change("edit", sets={"agents": 1, "claude_code.binary": str(binary)}),
             if_match=settings.snapshot().revision,
@@ -280,15 +291,15 @@ def test_spawn_after_failed_settings_rebuild_records_last_applied_revision(
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
-    runner = graph.runners[0]
+    runner = host_runners(graph)[0]
     store = make_store(host.db_url, runner.runner_id)
     _bind_spawn_seams(monkeypatch, store, runner.runner_id, tmp_path)
     stepper = stepper_of(runner)
     pid: int | None = None
     try:
-        reader = runner.settings_reader
+        reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
         assert reader is not None
-        settings = runner.stores.settings
+        settings = runner_get(runner, RunnerStores).settings
         settings.write(
             Change("edit", sets={"agents": 1, "claude_code.binary": str(binary)}),
             if_match=settings.snapshot().revision,
@@ -297,7 +308,7 @@ def test_spawn_after_failed_settings_rebuild_records_last_applied_revision(
             actor="test",
         )
         applied = settings.snapshot().revision
-        host_settings = graph.host_stores.settings
+        host_settings = host_get(graph, HostStores).settings
         host_settings.write(
             Change("edit", sets={"worker_stdout.retention_days": 9}),
             if_match=host_settings.revision(),

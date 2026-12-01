@@ -56,12 +56,6 @@ def register_runner_export(registry: Registry) -> None:
     registry.resource(runner_trace_export, lifetime=Lifetime.RUNNER)
 
 
-def register_borrowed_runner_export(registry: Registry) -> None:
-    """Each runner child's trace export, built by the export factory a borrowed host lends."""
-    registry.context(port(RunnerTraceExportFactory), lifetime=Lifetime.PROCESS)
-    register_runner_export(registry)
-
-
 def register_runner_tracing(registry: Registry) -> None:
     """Each runner child's lease-trace sweep, absent while tracing is off, replay over its trace export, and its
     rejected-tracing announcement over its tracing settings."""

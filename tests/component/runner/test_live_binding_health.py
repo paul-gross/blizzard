@@ -10,9 +10,13 @@ import blizzard.runner.composition as composition
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.runner.cli.runtime import seed_runners
+from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.hub.identity import RunnerIdentity
+from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
+from blizzard.runner.stores import RunnerStores
 from tests.support import composed_host
+from tests.support.composed_host import host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.loop_roots import stepper_of
@@ -47,14 +51,14 @@ def test_binding_change_rebuilds_health_probes_at_new_workspace_root(
 
     monkeypatch.setattr(composition, "build_production_harnesses", capture)
     host = composed_host.build_host_process(host_config, ready)
-    runner = host.runners[0]
+    runner = host_runners(host)[0]
     stepper = stepper_of(runner)
     try:
         before = stepper._context()  # pyright: ignore[reportPrivateUsage]
-        held = runner.harness_sets.retain("running")
-        reader = runner.settings_reader
+        held = runner_get(runner, HarnessSets).retain("running")
+        reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
         assert reader is not None
-        settings = runner.stores.settings
+        settings = runner_get(runner, RunnerStores).settings
         settings.write(
             Change("edit", sets={"projects": [{"project": "pr_a", "workspace": "second"}]}),
             if_match=settings.snapshot().revision,
@@ -65,7 +69,7 @@ def test_binding_change_rebuilds_health_probes_at_new_workspace_root(
         after = stepper._context()  # pyright: ignore[reportPrivateUsage]
         assert roots[-2:] == [("first",), ("second",)]
         assert after.harness_health is not before.harness_health
-        assert runner.harness_sets.lookup("running") is held
+        assert runner_get(runner, HarnessSets).lookup("running") is held
     finally:
         stepper.close()
         host.close()

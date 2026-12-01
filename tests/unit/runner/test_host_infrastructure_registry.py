@@ -152,18 +152,18 @@ def test_production_host_and_root_share_canonical_infrastructure(tmp_path: Path)
     host = build_host_of_one(config, host_config, clock=clock, monotonic_clock=monotonic)
     root = HostRoot[Any, Any].serving(host, host_config)
     try:
-        resolver = root.owner.resolver
-        assert resolver.get(HostStores) is host.host_stores
-        assert resolver.get(IClock) is host.clock is clock
-        assert resolver.get(IMonotonicClock) is host.monotonic_clock is monotonic
-        assert resolver.get(TelemetryReceiver) is host.telemetry_receiver
-        assert resolver.get(HostTickInForce[SubscriptionDeclaration]) is host.tick_in_force
-        assert resolver.get(SpanCounter).value is host.telemetry_receiver.span_counter
-        assert resolver.get(HarnessSpanCounter).value is host.telemetry_receiver.harness_span_counter
-        assert host.telemetry_receiver.span_counter is not host.telemetry_receiver.harness_span_counter
-        assert resolver.get(MetricBounds).value is host.telemetry_receiver.metric_bounds
-        assert resolver.get(LogBounds).value is host.telemetry_receiver.log_bounds
-        assert host.telemetry_receiver.metric_bounds is not host.telemetry_receiver.log_bounds
+        resolver, infrastructure = root.owner.resolver, host.infrastructure.resolver
+        for key in (HostStores, IMonotonicClock, TelemetryReceiver, HostTickInForce[SubscriptionDeclaration]):
+            assert resolver.get(key) is infrastructure.get(key)
+        assert resolver.get(IClock) is infrastructure.get(IClock) is clock
+        assert resolver.get(IMonotonicClock) is monotonic
+        receiver = infrastructure.get(TelemetryReceiver)
+        assert resolver.get(SpanCounter).value is receiver.span_counter
+        assert resolver.get(HarnessSpanCounter).value is receiver.harness_span_counter
+        assert receiver.span_counter is not receiver.harness_span_counter
+        assert resolver.get(MetricBounds).value is receiver.metric_bounds
+        assert resolver.get(LogBounds).value is receiver.log_bounds
+        assert receiver.metric_bounds is not receiver.log_bounds
         exporters = resolver.get(BoundedTraceExporters)
         exporter = cast("Any", object())
         assert exporters.for_exporter(exporter) is exporters.for_exporter(exporter)
@@ -255,7 +255,7 @@ def test_runner_closes_before_owned_infrastructure(tmp_path: Path, monkeypatch: 
     assert transport is not None
     engine_close, usage_close, hub_close = (
         host.engine.dispose,
-        host.usage_http_client.close,
+        host.infrastructure.resolver.get(LazyUsageHttpClient).close,
         transport.client.close,
     )
 
@@ -272,7 +272,7 @@ def test_runner_closes_before_owned_infrastructure(tmp_path: Path, monkeypatch: 
         hub_close()
 
     monkeypatch.setattr(host.engine, "dispose", engine)
-    monkeypatch.setattr(host.usage_http_client, "close", usage)
+    monkeypatch.setattr(host.infrastructure.resolver.get(LazyUsageHttpClient), "close", usage)
     monkeypatch.setattr(transport.client, "close", hub)
     root = HostRoot[FakeWiring, FakeResume].serving(host, host_config)
     root.runners.place(LiveRunner(cast("RunnerProcess", Runner()), FakeResume(), child=cast("OwnedChild", Child())))
@@ -302,7 +302,11 @@ def test_failed_runner_close_still_attempts_every_owned_finalizer(
     host = build_host_of_one(config, host_config, clock=SystemClock(), host_token="token")
     transport = host.infrastructure.resolver.get(HostHubTransport | None)
     assert transport is not None
-    engine_close, usage_close, hub_close = host.engine.dispose, host.usage_http_client.close, transport.client.close
+    engine_close, usage_close, hub_close = (
+        host.engine.dispose,
+        host.infrastructure.resolver.get(LazyUsageHttpClient).close,
+        transport.client.close,
+    )
 
     def engine() -> None:
         journal.append("engine")
@@ -323,7 +327,7 @@ def test_failed_runner_close_still_attempts_every_owned_finalizer(
             raise OSError("hub close refused")
 
     monkeypatch.setattr(host.engine, "dispose", engine)
-    monkeypatch.setattr(host.usage_http_client, "close", usage)
+    monkeypatch.setattr(host.infrastructure.resolver.get(LazyUsageHttpClient), "close", usage)
     monkeypatch.setattr(transport.client, "close", hub)
     root = HostRoot[FakeWiring, FakeResume].attach(host.infrastructure, host, host_config, owns_owner=True)
     root.runners.place(LiveRunner(cast("RunnerProcess", Runner()), FakeResume(), child=cast("OwnedChild", Child())))
@@ -354,7 +358,7 @@ def test_the_standalone_graph_reads_settings_but_holds_none_in_force(tmp_path: P
     try:
         resolver = host.infrastructure.resolver
         reader = resolver.get(HostSettingsReader)
-        assert reader.host is host_config and reader.store is host.host_stores.settings
+        assert reader.host is host_config and reader.store is host.infrastructure.resolver.get(HostStores).settings
         assert resolver.get(HostSettingsValidator) is reader
         assert resolver.get(IWakeDrivers) is resolver.get(WakeSignals)
         for key, label in (

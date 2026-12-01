@@ -57,6 +57,7 @@ from blizzard.runner.hub.verified import VerifiedHubClient
 from blizzard.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
 from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository
 from blizzard.runner.leases.record import IReadLeaseRecordRepository
+from blizzard.runner.lifecycle.daemon_liveness import IReadDaemonLivenessRepository
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.lifecycle.identity_check import IdentityCheck
 from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
@@ -468,7 +469,8 @@ class ResumeMarking:
     Store-only — no hub, no workspace provider."""
 
     stores: RunnerStores
-    host_stores: HostStores
+    #: The host daemon's last beat, which a crash-orphaned session's staleness is measured against.
+    daemon_liveness: IReadDaemonLivenessRepository
     clock: IClock
     process: IProcessProbe
     #: The runner's harness owners, each killed survivor's session is orphaned through.
@@ -499,7 +501,7 @@ class ResumeMarking:
         """Mark the sessions a crash orphaned, before the loop starts — the ungraceful
         counterpart, needing a process probe as well as the store."""
         return ResumeIntents(self.stores).mark_crashed(
-            process=self.process, liveness=self.host_stores.daemon_liveness, now=self.clock.now()
+            process=self.process, liveness=self.daemon_liveness, now=self.clock.now()
         )
 
     def reconcile_sessions(self) -> int:
@@ -520,6 +522,20 @@ class ResumeMarking:
             process=self.process,
             clock=self.clock,
         ).run()
+
+
+def resume_marking(
+    stores: RunnerStores,
+    daemon_liveness: IReadDaemonLivenessRepository,
+    clock: IClock,
+    process: IProcessProbe,
+    harness_sets: HarnessSets,
+) -> ResumeMarking:
+    """A runner child's restart-resume hooks over its stores and harness sets, its current set's owners the ones a
+    shutdown-drained survivor is orphaned through."""
+    return ResumeMarking(
+        stores, daemon_liveness, clock, process, harness_sets.current.registry, invocation_harnesses=harness_sets
+    )
 
 
 _RECOVERY_RETRY_SECONDS = 30.0

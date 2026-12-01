@@ -18,8 +18,10 @@ from blizzard.runner.composition import HostRunnerSet, RunnerProcess
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import HostRoot, OpenedHost, StandaloneOptions, open_standalone
 from blizzard.runner.host_settings_reader import HostSettingsReader
+from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.wiring import build_host_stores
+from tests.support.composed_host import runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.loop_roots import patch_tick
 from tests.support.runner_fakes import runner_store_errors
@@ -62,8 +64,8 @@ def _tick(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, fails: str | None)
     assert init_runner(hub).invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0
 
     def tick_once(process: RunnerProcess) -> None:
-        assert process.settings_reader is not None
-        assert process.settings_seed is not None
+        assert runner_child(process).resolver.get(RunnerSettingsReader | None) is not None
+        assert runner_child(process).resolver.get(ISeedRunnerSettings | None) is not None
         if fails == "pass":
             raise RuntimeError("the pass failed")
 
@@ -125,9 +127,9 @@ def test_tick_layers_the_stored_host_record_over_its_runners_settings_through_th
     seen: list[tuple[int | None, bool]] = []
 
     def tick_once(process: RunnerProcess) -> None:
-        reader = process.settings_reader
+        reader = runner_child(process).resolver.get(RunnerSettingsReader | None)
         assert reader is not None
-        held = process.host.infrastructure.resolver.get(HostSettingsReader)
+        held = runner_get(process, HostSettingsReader)
         seen.append((reader.snapshot()[1].worker_stdout_retention_days, reader.host_settings is held))
 
     patch_tick(monkeypatch, tick_once)

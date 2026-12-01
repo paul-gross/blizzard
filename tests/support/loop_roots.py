@@ -2,19 +2,23 @@
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 
+from blizzard.foundation.clock import IClock, IMonotonicClock
+from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.foundation.platform_tracing.tracer import IPlatformTracer
-from blizzard.foundation.registry.scopes import OwnedChild
+from blizzard.foundation.registry.scopes import OwnedChild, Resolver
 from blizzard.runner.cli import runtime as cli_runtime
-from blizzard.runner.composition import HostProcess, IRunnerDrivers, RunnerChildStores, RunnerProcess
+from blizzard.runner.composition import HostProcess, IRunnerDrivers, RunnerHarnessKey, RunnerProcess
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.environments.workspaces import HostWorkspaces
-from blizzard.runner.harness.harness_set import HarnessSet
+from blizzard.runner.harness.harness_set import HarnessSet, HarnessSets
 from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.lifecycle.internal.runner_release import environment_release
+from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.loop import context as loop
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.loop_wiring import (
@@ -23,42 +27,35 @@ from blizzard.runner.loop_wiring import (
     RunnerStepper,
     loop_context_factory,
 )
+from blizzard.runner.settings_reader import RunnerSettingsReader
+from blizzard.runner.stores import RunnerStores
 from blizzard.runner.tracing.platform import identity_stamp
+from blizzard.runner.tracing.sweep import LeaseTraceSweep
+from tests.support.composed_host import remember_child, runner_child, runner_get
+
+#: An override :func:`stepper_of` leaves to the runner's child.
+_CHILDS: Any = object()
 
 
 def workspaces_of(graph: RunnerProcess) -> HostWorkspaces:
     """The host's workspaces, as ``graph``'s runner child resolves them."""
-    return graph.host.infrastructure.resolver.get(HostWorkspaces)
+    return runner_get(graph, HostWorkspaces)
 
 
 def tracer_of(graph: RunnerProcess) -> IPlatformTracer:
     """The host's platform tracer, stamped as ``graph``'s runner."""
-    return graph.host.platform_tracing.stamped(identity_stamp(graph.identity))
+    return runner_get(graph, IPlatformTracing).stamped(identity_stamp(graph.identity))
+
+
+def provided[T](provider: Callable[..., T], resolver: Resolver) -> T:
+    """``provider`` called afresh with each of its parameters as ``resolver`` resolves its annotation."""
+    parameters = inspect.signature(provider, eval_str=True).parameters.values()
+    return provider(*(resolver.get(parameter.annotation) for parameter in parameters))
 
 
 def loop_context_factory_of(graph: RunnerProcess) -> LoopContextFactory:
-    """The production factory provider over ``graph``'s own fields, so a replaced field reaches the context."""
-    return loop_context_factory(
-        RunnerChildStores(graph.stores, graph.connections, graph.external_usage_attempts),
-        graph.host.host_stores,
-        graph.clock,
-        graph.process,
-        graph.children,
-        graph.host.platform_tracing,
-        graph.host.zone,
-        graph.host.host_registration,
-        workspaces_of(graph),
-        graph.identity,
-        graph.identity_verdict,
-        graph.hub_token,
-        graph.flags,
-        graph.hub_version,
-        graph.settings_seed,
-        graph.harness_sets,
-        graph.events,
-        graph.trace_settings,
-        environment_release(graph.stores.environments, graph.clock, workspaces_of(graph), graph.events),
-    )
+    """A fresh production factory over what ``graph``'s child resolves, owned by the caller."""
+    return provided(loop_context_factory, runner_child(graph).resolver)
 
 
 def loop_context_of(
@@ -74,29 +71,37 @@ def loop_context_of(
     return loop_context_factory_of(graph).build(
         config,
         hub,
-        harness_set=harness_set or graph.harness_sets.current,
+        harness_set=harness_set or runner_get(graph, HarnessSets).current,
         tracer=tracer,
         runner_prompt=runner_prompt,
     )
 
 
 def stepper_of(
-    graph: RunnerProcess, config: RunnerConfig | None = None, *, timeout: Callable[[], float] = lambda: 30.0
+    graph: RunnerProcess,
+    config: RunnerConfig | None = None,
+    *,
+    timeout: Callable[[], float] = lambda: 30.0,
+    trace_sweep: LeaseTraceSweep | None = _CHILDS,
+    settings_reader: RunnerSettingsReader | None = _CHILDS,
 ) -> RunnerStepper:
-    """A stepper over ``graph``'s own fields, owned by the caller; ``config``, else the graph's, is its start config."""
+    """A stepper over what ``graph``'s child resolves, owned by the caller; ``config``, else the graph's, is its start
+    config, and ``trace_sweep`` and ``settings_reader`` stand in for the child's own when given."""
+    resolver = runner_child(graph).resolver
+    stores = resolver.get(RunnerStores)
     return RunnerStepper(
         config or graph.config,
-        settings_reader=graph.settings_reader,
-        harness_key=graph.harness_key,
-        harness_sets=graph.harness_sets,
-        lease_records=graph.stores.lease_record,
-        liveness=graph.stores.liveness,
-        hub_token=graph.hub_token,
-        platform_tracing=graph.host.platform_tracing,
+        settings_reader=resolver.get(RunnerSettingsReader | None) if settings_reader is _CHILDS else settings_reader,
+        harness_key=resolver.get(RunnerHarnessKey),
+        harness_sets=resolver.get(HarnessSets),
+        lease_records=stores.lease_record,
+        liveness=stores.liveness,
+        hub_token=resolver.get(HubTokenHolder),
+        platform_tracing=resolver.get(IPlatformTracing),
         tracer=tracer_of(graph),
-        trace_sweep=graph.trace_sweep,
-        clock=graph.clock,
-        monotonic_clock=graph.host.monotonic_clock,
+        trace_sweep=resolver.get(LeaseTraceSweep | None) if trace_sweep is _CHILDS else trace_sweep,
+        clock=resolver.get(IClock),
+        monotonic_clock=resolver.get(IMonotonicClock),
         contexts=loop_context_factory_of(graph),
         timeout=timeout,
     )
@@ -109,7 +114,7 @@ def runner_threads(host: HostProcess, stepper: RunnerStepper) -> IRunnerDrivers:
         stepper,
         reader=resolver.get(HostSettingsReader),
         wakes=resolver.get(WakeSignals),
-        clock=host.monotonic_clock,
+        clock=resolver.get(IMonotonicClock),
     )
 
 
@@ -117,6 +122,8 @@ def patch_tick(monkeypatch: pytest.MonkeyPatch, fake: Callable[[RunnerProcess], 
     """Stand ``fake`` in for the pass ``runner tick`` runs here, handing it the runner the child composed."""
 
     def stood_in(child: OwnedChild) -> None:
-        fake(child.resolver.get(RunnerProcess))
+        runner = child.resolver.get(RunnerProcess)
+        remember_child(runner, child)
+        fake(runner)
 
     monkeypatch.setattr(cli_runtime, "tick_once", stood_in)

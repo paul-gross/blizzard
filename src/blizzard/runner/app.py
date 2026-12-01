@@ -21,7 +21,6 @@ from fastapi import APIRouter, Depends, FastAPI, Request, params
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import HTTPException, RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse, Response
-from sqlalchemy import Engine
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from blizzard import __version__
@@ -141,7 +140,7 @@ from blizzard.runner.config import HostWorkspace, RunnerConfig, SubscriptionDecl
 from blizzard.runner.environments.workspaces import IWorkspaces
 from blizzard.runner.events.broker import EventBroker, RunnerEventPublisher
 from blizzard.runner.events.publisher import IRunnerEventPublisher
-from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
+from blizzard.runner.harness.health_cache import IReadHarnessHealth
 from blizzard.runner.harness.registry import HarnessRegistry, IHarnessRegistry
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner, HostConfig
 from blizzard.runner.host_root import HostRoot, OpenedHost, open_host_free
@@ -161,6 +160,7 @@ from blizzard.runner.leases.liveness import LeaseLivenessService
 from blizzard.runner.leases.session import LeaseSessionService
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
 from blizzard.runner.lifecycle.takeover import TakeoverService
+from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop_wiring import ResumeMarking, RunnerStepper
 from blizzard.runner.operator.attachments import AttachmentService
@@ -720,12 +720,10 @@ def _served_identity(scope: Scope) -> ICurrentRunnerIdentity | None:
 
 @dataclass(frozen=True)
 class _WiredRunner:
-    """One hosted runner's served entry, its stepper, its harness health, and the hub clients its child owns."""
+    """One hosted runner's served entry and its stepper, whose in-flight pass quiescing waits out."""
 
     served: ServedRunner
     stepper: RunnerStepper
-    harness_health: HarnessHealthCache
-    clients: tuple[httpx2.Client, ...]
 
     def quiesce(self) -> None:
         self.stepper.quiesce()
@@ -742,25 +740,16 @@ _wired_runner_conforms: type[IWiredRunner] = _WiredRunner
 class HostedApp:
     """The served app over one host graph, and the host's live runner set it serves.
 
-    Closing releases the host root and an opened host it was handed; a caller's host process stays the caller's, its
-    engine and hub client exposed here."""
+    Closing releases the host root and an opened host it was handed; a caller's host process stays the caller's. Every
+    host service is resolved from :attr:`root`'s process scope, and every runner service from its runner's child."""
 
     app: FastAPI
-    engine: Engine
-    #: The one `HarnessHealthCache` shared with the app for the first runner it was built over, so a read and the
-    #: registered availability agree; ``None`` when the host built no runner.
-    harness_health: HarnessHealthCache | None
-    #: The host scope's network-reaching hub client, closed when that scope closes.
-    hub_http_client: httpx2.Client
     #: The host's process scope and the runner children beneath it, which closing the app closes.
     root: HostRoot[_WiredRunner, ResumeMarking]
     #: How a runner is started on this app; the host's serve hands it the drivers and the operator's output.
     start: AppRunnerStart
     #: The opened host the app serves from, which closing the app closes; ``None`` over a caller's host process.
     opened: OpenedHost | None = None
-    host_stepper: HostPassStepper | None = None
-    #: Reconciles live runners against hosted ones; ``None`` where the store hosts no runner to start.
-    reconcile: HostRunnerReconcile[_WiredRunner, ResumeMarking] | None = None
 
     @property
     def runners(self) -> HostRunnerSet[_WiredRunner, ResumeMarking]:
@@ -784,11 +773,6 @@ class HostedApp:
         """Each served runner's stepper, in the host's runner order."""
         return tuple(wired.stepper for wired in _served(self.runners))
 
-    @property
-    def runner_clients(self) -> tuple[httpx2.Client, ...]:
-        """The authenticated hub clients each served runner's routes own."""
-        return tuple(client for wired in _served(self.runners) for client in wired.clients)
-
     def close(self) -> None:
         (self.opened.close if self.opened is not None else self.root.close)()
 
@@ -804,11 +788,10 @@ def _log_startup_note(note: StartupNote) -> None:
 
 @dataclass
 class AppRunnerStart:
-    """How a runner is started on one app: its resume hooks and its wiring here, its registry the app's, and — once
-    the host serves — the drivers, scratch reconcile and operator output the host's serve hands it."""
+    """How a runner is started on one app: its resume hooks and its wiring resolved from its child, its registry the
+    app's, and — once the host serves — the drivers, scratch reconcile and operator output the host's serve hands
+    it."""
 
-    config: RunnerConfig
-    host: HostProcess
     registry: HostRunnerRegistry
     drivers: Callable[[RunnerStepper], IRunnerDrivers] = lambda _stepper: NoDrivers()
     scratch: Callable[[str], None] = lambda _runner_id: None
@@ -825,15 +808,8 @@ class AppRunnerStart:
         telling the operator through ``said``."""
         self.drivers, self.scratch, self.said = drivers, scratch, said
 
-    def resume(self, runner: RunnerProcess) -> ResumeMarking:
-        return ResumeMarking(
-            runner.stores,
-            self.host.host_stores,
-            self.host.clock,
-            self.host.process,
-            runner.harnesses,
-            invocation_harnesses=runner.harness_sets,
-        )
+    def resume(self, runner: RunnerProcess, child: OwnedChild | None) -> ResumeMarking:
+        return _runner_child(runner, child, "its resume hooks").resolver.get(ResumeMarking)
 
     def reconcile_scratch(self, runner_id: str) -> None:
         self.scratch(runner_id)
@@ -842,9 +818,7 @@ class AppRunnerStart:
         self.said(note)
 
     def wire(self, runner: RunnerProcess, child: OwnedChild | None) -> _WiredRunner:
-        if child is None:
-            raise RuntimeError(f"runner {runner.runner_id}: wiring needs the runner's child")
-        return _wire_runner(runner.config, self.host, runner, child)
+        return _wire_runner(runner, _runner_child(runner, child, "wiring"))
 
     def serve(self, runner: RunnerProcess, wired: _WiredRunner) -> None:
         self.registry.serve(wired.served)
@@ -864,6 +838,12 @@ class AppRunnerStart:
 _runner_start_conforms: type[IRunnerStart[_WiredRunner, ResumeMarking]] = AppRunnerStart
 
 
+def _runner_child(runner: RunnerProcess, child: OwnedChild | None, what: str) -> OwnedChild:
+    if child is None:
+        raise RuntimeError(f"runner {runner.runner_id}: {what} need the runner's child")
+    return child
+
+
 def build_hosted_app(
     config: RunnerConfig,
     host: OpenedHost,
@@ -875,7 +855,6 @@ def build_hosted_app(
         startup.callback(host.close)
         hosted = _wire_hosted_app(
             config,
-            host.host,
             cast("HostRoot[_WiredRunner, ResumeMarking]", host.root),
             opened=tuple(zip(host.runners, host.children, strict=True)),
             opened_host=host,
@@ -900,34 +879,25 @@ def build_hosted_app_over_process(
     with contextlib.ExitStack() as startup:
         root = HostRoot[_WiredRunner, ResumeMarking].serving(host, host_config, compose=compose)
         startup.callback(root.close)
-        hosted = _wire_hosted_app(
-            config,
-            host,
-            root,
-            opened=(),
-            opened_host=None,
-            boot=boot,
-        )
+        hosted = _wire_hosted_app(config, root, opened=(), opened_host=None, boot=boot)
         startup.pop_all()  # HostedApp.close releases the root.
         return hosted
 
 
 def _wire_hosted_app(
     config: RunnerConfig,
-    host: HostProcess,
     root: HostRoot[_WiredRunner, ResumeMarking],
     *,
     opened: Sequence[tuple[RunnerProcess, OwnedChild]],
     opened_host: OpenedHost | None,
     boot: Sequence[BuiltRunner],
 ) -> HostedApp:
-    """One app over ``host``, whether it serves runners or none: each runner's routes mount under its own id, over its
-    own child and its own authenticated hub clients; an app over no runner is the runnerless host. Each of ``opened``
-    is a runner whose child already opened beneath ``root``; each of ``boot`` opens its child there."""
+    """One app over ``root``'s host, whether it serves runners or none: each runner's routes mount under its own id,
+    over its own child and its own authenticated hub clients; an app over no runner is the runnerless host. Each of
+    ``opened`` is a runner whose child already opened beneath ``root``; each of ``boot`` opens its child there."""
     runners = root.runners
-    resolver = host.infrastructure.resolver
-    registry = resolver.get(HostRunnerRegistry)
-    start = AppRunnerStart(config, host, registry)
+    resolver = root.owner.resolver
+    start = AppRunnerStart(resolver.get(HostRunnerRegistry))
     with runners.reserve_batch([built.id for built in boot]) as claims:
         for graph, child in opened:
             _serve_at_boot(runners, start, graph, child)
@@ -940,37 +910,24 @@ def _wire_hosted_app(
     )
     if reconcile is not None:
         reconcile.bind(start, runners)
-    host_stepper = resolver.get(HostPassStepper)
     app = create_app(
         config,
-        subscriptions=host.tick_in_force.subscriptions,
-        platform_tracing=host.platform_tracing,
-        host_stores=host.host_stores,
-        clock=host.clock,
-        process=host.process,
-        host_resolver=root.owner.resolver,
-        flags=host.flags,
+        subscriptions=resolver.get(HostTickInForce[SubscriptionDeclaration]).subscriptions,
+        platform_tracing=resolver.get(IPlatformTracing),
+        host_stores=resolver.get(HostStores),
+        clock=resolver.get(IClock),
+        process=resolver.get(LinuxProcessProbe),
+        host_resolver=resolver,
+        flags=resolver.get(Flags),
     )
-    live = runners.live()
-    first = live[0].wired if live else None
-    return HostedApp(
-        app,
-        host.engine,
-        first.harness_health if first is not None else None,
-        resolver.get(AppHubClient).client,
-        root,
-        start,
-        opened_host,
-        host_stepper,
-        reconcile,
-    )
+    return HostedApp(app, root, start, opened_host)
 
 
 def _serve_at_boot(
     runners: HostRunnerSet[_WiredRunner, ResumeMarking],
     start: AppRunnerStart,
     graph: RunnerProcess,
-    child: OwnedChild | None,
+    child: OwnedChild,
 ) -> None:
     """Wire, place and serve one runner the host starts with; a failure closes its child, then its wiring."""
     with runners.starting() as admitted:
@@ -980,7 +937,7 @@ def _serve_at_boot(
         wired = None
         try:
             wired = start.wire(graph, child)
-            runners.place(LiveRunner(graph, start.resume(graph), wired=wired, child=child))
+            runners.place(LiveRunner(graph, start.resume(graph, child), wired=wired, child=child))
         except BaseException as failure:
             close_after(functools.partial(runners.close_graph, graph, child), failure)
             if wired is not None:
@@ -991,18 +948,44 @@ def _serve_at_boot(
         start.serve(graph, wired)
 
 
-def _wire_runner(config: RunnerConfig, host: HostProcess, graph: RunnerProcess, child: OwnedChild) -> _WiredRunner:
+#: The services a served runner's routes are served over, built as it is wired: a bad entry fails its start, not its
+#: first request.
+_SERVED: tuple[Any, ...] = (
+    IIdentityOnContact,
+    ITokenIdentityReader,
+    ICurrentHubToken,
+    IReadHarnessHealth,
+    LocalLeaseService,
+    TranscriptService,
+    RunnerStatusService,
+    LeaseTraceStatusReader,
+    TakeoverService,
+    RequeueService,
+    AttachmentService,
+    GitCommitDeclarationService,
+    AskService,
+    PauseService,
+    RunnerFloorClearService,
+    LeaseLivenessService,
+    LeaseSessionService,
+    SelfTestService,
+)
+
+
+def _wire_runner(graph: RunnerProcess, child: OwnedChild) -> _WiredRunner:
     """``graph`` served under its id, its routes resolving from its child, which holds its own authenticated hub
-    clients."""
+    clients and builds every service the routes are served over as it is wired."""
     resolver = child.resolver
     # Entered before the stepper, so the child's reverse-order close quiesces the stepper first.
-    archived_transcript_client = resolver.get(ArchivedTranscriptClient).client
-    hub_proxy_client = resolver.get(HubProxyClient).client
+    resolver.get(ArchivedTranscriptClient)
+    resolver.get(HubProxyClient)
     stepper = resolver.get(RunnerStepper)
+    for key in _SERVED:
+        resolver.get(key)
     served = ServedRunner(
-        graph.runner_id, config.name, None, child=child, built=resolver.get(BuiltRunner), identity=graph.identity
+        graph.runner_id, graph.config.name, None, child=child, built=resolver.get(BuiltRunner), identity=graph.identity
     )
-    return _WiredRunner(served, stepper, graph.health, (archived_transcript_client, hub_proxy_client))
+    return _WiredRunner(served, stepper)
 
 
 def _served_workspace(workspace: HostWorkspace, registry: IWorkspaces | None) -> ServedWorkspace:

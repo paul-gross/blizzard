@@ -1,4 +1,5 @@
-"""``HostRoot`` over a test-owned runner graph: one child scope per runner beneath the borrowed host (unit tier)."""
+"""``HostRoot`` attached to a host of one extended with a journalled area: one child scope per runner beneath the
+host's process scope (unit tier)."""
 
 from __future__ import annotations
 
@@ -8,37 +9,12 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from sqlalchemy import Engine
 
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, port
+from blizzard.foundation.registry.interface import Lifetime, ScopeClosed
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES
-from blizzard.foundation.registry.legacy import LegacyRegistry
-from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, supply
-from blizzard.runner.composition import HostProcess, HostRunnerSet, RunnerCompose
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_root import register_host
-from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
-from tests.support.container_guards import graph_builds
+from blizzard.foundation.registry.scopes import OwnedChild
+from blizzard.runner.composition import HostRunnerSet
 from tests.support.host_runner_graph import HostResource, RunnerService, host_rig
-
-
-def test_the_host_root_declares_a_graph_that_builds_under_strict_validation() -> None:
-    registry = LegacyRegistry()
-    register_host(registry)
-    values = ScopeValues(
-        (
-            supply(port(HostProcess), object()),
-            supply(port(HostConfig), object()),
-            supply(port(RunnerCompose), RunnerCompose()),
-            supply(port(IClock), object()),
-            supply(port(Engine), object()),
-            supply(port(IWriteSubscriptionUsageLimitRepository), object()),
-        )
-    )
-
-    assert graph_builds(registry, HOST_LIFETIMES, values) == []
 
 
 def test_two_runner_children_share_only_host_owned_resources() -> None:
@@ -50,7 +26,7 @@ def test_two_runner_children_share_only_host_owned_resources() -> None:
     assert one is not two
     assert (one.built.id, two.built.id) == ("rn_1", "rn_2")
     assert one.shared is two.shared is rig.root.owner.resolver.get(HostResource)
-    assert one.host is two.host
+    assert one.roster is two.roster is rig.roster
     assert (first.lifetime, first.owner) == (Lifetime.RUNNER, "rn_1")
     rig.root.close()
 
@@ -121,13 +97,15 @@ def test_closing_the_root_closes_each_child_then_its_wiring_before_the_process_r
     assert all(rig.journal.entries.index(f"wiring:{r}") < first_close for r in ("rn_1", "rn_2"))
 
 
-def test_the_borrowed_host_stays_open_after_the_root_closes() -> None:
-    rig = host_rig()
+def test_a_root_that_does_not_own_the_process_scope_leaves_it_open_for_the_host_to_close() -> None:
+    rig = host_rig(owns=False)
     rig.open("rn_1").resolver.get(RunnerService)
 
     rig.root.close()
 
-    assert "close:borrowed-host" not in rig.journal.entries
+    assert rig.journal.entries == ["built:rn_1", "child:rn_1"]
+    rig.host.close()
+    assert rig.journal.entries == ["built:rn_1", "child:rn_1", "close:host-resource"]
 
 
 class _Stubborn:

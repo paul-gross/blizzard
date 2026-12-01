@@ -3,19 +3,32 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from typing import Unpack
 
-from blizzard.runner.composition import RunnerProcess
+from blizzard.foundation.registry.scopes import OwnedChild
+from blizzard.runner.composition import HostProcess, RunnerProcess
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import StandaloneOptions, open_standalone
+from tests.support.composed_host import remember_child
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class StandaloneRunner(RunnerProcess):
-    """Closing it closes its child, the host root and the host, each once."""
+    """A runner's roster entry with the host of one and the child it was composed in. Closing it closes its child,
+    the host root and the host, each once."""
 
+    host: HostProcess = field(repr=False)
+    child: OwnedChild = field(repr=False)
     closes: Callable[[], None] = lambda: None
+
+    def get[T](self, key: type[T]) -> T:
+        """``key`` as the runner's child resolves it."""
+        return self.child.resolver.get(key)
+
+    def host_get[T](self, key: type[T]) -> T:
+        """``key`` as the host's process scope resolves it."""
+        return self.host.infrastructure.resolver.get(key)
 
     def close(self) -> None:
         self.closes()
@@ -27,5 +40,8 @@ def build_runner_process(
     """``built``'s runner on a host of one, opened by :func:`open_standalone` under ``options``."""
     opened = open_standalone(host_config, built, **options)
     (runner,) = opened.runners
-    held = {field.name: getattr(runner, field.name) for field in fields(runner)}
-    return StandaloneRunner(**held, closes=opened.close)
+    (child,) = opened.children
+    held = {each.name: getattr(runner, each.name) for each in fields(runner)}
+    standalone = StandaloneRunner(**held, host=opened.host, child=child, closes=opened.close)
+    remember_child(standalone, child)
+    return standalone

@@ -23,7 +23,6 @@ from blizzard.runner.composition import HostRunnerRoster
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
-from blizzard.runner.stores import HostStores
 from blizzard.runner.tracing.host_options import HostTracingOptions
 from exemplar.runner.api import disk
 from exemplar.runner.disk.reading import DiskReading, HostDiskReader
@@ -80,7 +79,7 @@ def test_every_request_resolves_the_one_reader_the_host_scope_holds(
 
     held = hosted.root.owner.resolver.get(HostDiskReader)
     assert hosted.opened is not None
-    assert hosted.root.owner.resolver.get(HostStores) is hosted.opened.host.host_stores
+    assert hosted.root.owner is hosted.opened.host.infrastructure
     assert len(served) == 2
     assert all(reader is held for reader in served)
 

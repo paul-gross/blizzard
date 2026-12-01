@@ -14,6 +14,7 @@ from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import OpenedHost, StandaloneOptions, open_standalone
 from blizzard.runner.loop_wiring import tick_once
+from tests.support.composed_host import remember_child
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID
 from tests.support.runner_process import StandaloneRunner, build_runner_process
 
@@ -50,7 +51,10 @@ def open_standalone_of(
     """``config``'s runner opened on a host of one, its child not yet served; ``host_config``, else the one derived
     from ``config``, is the host's."""
     standalone = standalone_of(config, runner_id)
-    return open_standalone(host_config or standalone.host_config, standalone.built, **options)
+    opened = open_standalone(host_config or standalone.host_config, standalone.built, **options)
+    for runner, child in zip(opened.runners, opened.children, strict=True):
+        remember_child(runner, child)
+    return opened
 
 
 @contextmanager

@@ -11,6 +11,7 @@ import httpx2
 import pytest
 
 import blizzard.runner.composition as composition
+from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.secrets.value import SecretValue
 from blizzard.runner.composition import HostProcess, RunnerStartFailed
@@ -18,11 +19,21 @@ from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hosting.retirement import HubNoticedRetirement
+from blizzard.runner.hosting.retirement import HubNoticedRetirement, RetirementNotices
+from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.hub.internal import runner_infrastructure
 from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
-from tests.support.composed_host import build_host_process, runner_child, serving_root, start_on
+from blizzard.runner.stores import HostStores, RunnerStores
+from tests.support.composed_host import (
+    build_host_process,
+    host_get,
+    host_runners,
+    runner_child,
+    runner_get,
+    serving_root,
+    start_on,
+)
 from tests.support.host_files import host_config_of
 from tests.support.hub_tokens import host_hub_tokens
 from tests.support.runner_fakes import migrated_store_at
@@ -74,13 +85,13 @@ def test_the_watch_reads_the_runners_own_identity_store_and_records_into_the_hos
 ) -> None:
     host = _host(_config(tmp_path))
     try:
-        [runner] = host.runners
+        [runner] = host_runners(host)
         watch = runner.retirement
-        assert watch._rows is runner.stores.identity  # pyright: ignore[reportPrivateUsage]
+        assert watch._rows is runner_get(runner, RunnerStores).identity  # pyright: ignore[reportPrivateUsage]
         retirement = watch._retirement  # pyright: ignore[reportPrivateUsage]
         assert isinstance(retirement, HubNoticedRetirement)
-        assert retirement.hosted is host.host_stores.hosted_runners
-        assert retirement.notices is host.retirements
+        assert retirement.hosted is host_get(host, HostStores).hosted_runners
+        assert retirement.notices is host_get(host, RetirementNotices)
     finally:
         host.close()
 
@@ -106,18 +117,18 @@ def test_one_instrumented_client_serves_every_identity_call_and_presents_the_rep
     host = _host(config)
     root = serving_root(held_host_config(host), host)
     try:
-        monkeypatch.setattr(host.platform_tracing, "instrument_client", instrumented.append)
+        monkeypatch.setattr(host_get(host, IPlatformTracing), "instrument_client", instrumented.append)
         built.clear()
         runner = start_on(root, _second(config, hub_token=""))
-        assert host.runners[-1] is runner
+        assert host_runners(host)[-1] is runner
         client = _client(runner_child(runner))
         assert built == [client] == instrumented
         record = RunnerIdentity(runner_id="rn_b", runner_name="b", registered_at=datetime(2026, 1, 1, tzinfo=UTC))
-        runner.stores.identity.record_runner_identity(record)
+        runner_get(runner, RunnerStores).identity.record_runner_identity(record)
         assert runner.retirement.record_if_retired() is True
         with host_hub_tokens(config.root, config.db_url) as tokens:
             tokens.replace("rn_b", "new", verdict=None)
-        runner.hub_token.refresh()
+        runner_get(runner, HubTokenHolder).refresh()
         assert runner.retirement.record_if_retired() is False
         assert seen == ["Bearer old", "Bearer new"]
         assert built == [client]
@@ -130,7 +141,7 @@ def test_a_hosts_close_and_a_runners_close_each_close_its_identity_client(tmp_pa
     config = _config(tmp_path)
     host = _host(config)
     root = serving_root(held_host_config(host), host)
-    [original] = host.runners
+    [original] = host_runners(host)
     added = start_on(root, _second(config))
     clients = [_client(runner_child(original)), _client(runner_child(added))]
     assert all(not client.is_closed for client in clients)
@@ -143,7 +154,7 @@ def test_a_hosts_close_and_a_runners_close_each_close_its_identity_client(tmp_pa
 def test_closing_a_host_with_a_borrowed_root_still_closes_its_original_runner(tmp_path: Path) -> None:
     config = _config(tmp_path)
     host = _host(config)
-    [runner] = host.runners
+    [runner] = host_runners(host)
     client = _client(runner_child(runner))
     root = serving_root(held_host_config(host), host)
     try:
@@ -185,7 +196,7 @@ def test_a_build_that_fails_after_the_client_opens_closes_it_and_leaves_the_host
     monkeypatch.setattr(runner_infrastructure, "RetiredRunnerWatch", failing)
     monkeypatch.setattr(composition.SpawnerExecutor, "shutdown", recording_shutdown)
     monkeypatch.setattr(HarnessSets, "clear", recording_clear)
-    [original] = host.runners
+    [original] = host_runners(host)
     held = _client(runner_child(original))
     root = serving_root(held_host_config(host), host)
     try:

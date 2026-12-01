@@ -1287,9 +1287,7 @@ def start(
         # The host's record resolved into ``config`` at its seed: its entry, else the file's, else the default.
         tick_seconds = config.tick_seconds if config.tick_seconds is not None else DEFAULT_TICK_SECONDS
         try:
-            _serve_host(
-                shared, process, hosted, loop=config.loop, tick_seconds=tick_seconds, listening_file=listening_file
-            )
+            _serve_host(shared, hosted, loop=config.loop, tick_seconds=tick_seconds, listening_file=listening_file)
         finally:
             hosted.close()
     finally:
@@ -1461,7 +1459,6 @@ def build_runner_threads(
 
 def _serve_host(
     config: RunnerConfig,
-    host: HostProcess,
     hosted: HostedApp,
     *,
     loop: LoopMode,
@@ -1474,7 +1471,7 @@ def _serve_host(
     requested through its stepper. A runner the host tick starts later is driven the same way."""
     app = hosted.app
     stepped = loop is LoopMode.STEPPED
-    resolver = host.infrastructure.resolver
+    resolver = hosted.root.owner.resolver
 
     def drivers(stepper: RunnerStepper) -> IRunnerDrivers:
         if stepped:
@@ -1496,11 +1493,11 @@ def _serve_host(
     hosted.start.serving(drivers=drivers, scratch=no_scratch, said=_echo_note)
     host_tick = (
         None
-        if stepped or hosted.host_stepper is None
+        if stepped
         else host_tick_driver(
             resolver,
             interval=tick_interval(resolver.get(HostSettingsReader)),
-            stepper=hosted.host_stepper,
+            stepper=resolver.get(HostPassStepper),
         )
     )
 

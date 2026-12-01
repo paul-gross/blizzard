@@ -27,7 +27,8 @@ from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from tests.support.composed_host import open_host, settings_application
+from blizzard.runner.stores import HostStores, RunnerStores
+from tests.support.composed_host import host_get, host_runners, open_host, runner_get, settings_application
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, TEST_WORKSPACE_ID, write_minimal_host
 from tests.support.runner_fakes import make_store
@@ -52,7 +53,7 @@ def hosted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[tuple[H
     assert not halted
     opened = open_host(config, ready)
     host = opened.host
-    app = build_hosted_app(host.runners[0].config, opened)
+    app = build_hosted_app(host_runners(host)[0].config, opened)
     try:
         yield host, app, tmp_path
     finally:
@@ -92,15 +93,15 @@ def test_apply_uses_the_live_host_store_instances(
     assert application is not None
     unit = cast(HostSettingsApplyStore, application._unit)  # pyright: ignore[reportPrivateUsage]  # composition identity
     assert unit._store is host.infrastructure.resolver.get(RunnerStoreConnections)  # pyright: ignore[reportPrivateUsage]  # composition identity
-    assert unit._settings is host.host_stores.settings  # pyright: ignore[reportPrivateUsage]  # composition identity
-    assert unit._records[RecordKind.WORKSPACE] is host.host_stores.workspaces  # pyright: ignore[reportPrivateUsage]  # composition identity
-    assert unit._records[RecordKind.SUBSCRIPTION] is host.host_stores.subscriptions  # pyright: ignore[reportPrivateUsage]  # composition identity
+    assert unit._settings is host_get(host, HostStores).settings  # pyright: ignore[reportPrivateUsage]  # composition identity
+    assert unit._records[RecordKind.WORKSPACE] is host_get(host, HostStores).workspaces  # pyright: ignore[reportPrivateUsage]  # composition identity
+    assert unit._records[RecordKind.SUBSCRIPTION] is host_get(host, HostStores).subscriptions  # pyright: ignore[reportPrivateUsage]  # composition identity
 
     locked: list[str] = []
     for name, store in (
-        ("settings", cast(HostSettingsStore, host.host_stores.settings)),
-        ("workspaces", cast(HostWorkspaceStore, host.host_stores.workspaces)),
-        ("subscriptions", cast(HostSubscriptionStore, host.host_stores.subscriptions)),
+        ("settings", cast(HostSettingsStore, host_get(host, HostStores).settings)),
+        ("workspaces", cast(HostWorkspaceStore, host_get(host, HostStores).workspaces)),
+        ("subscriptions", cast(HostSubscriptionStore, host_get(host, HostStores).subscriptions)),
     ):
         original = store.lock_locked
 
@@ -124,7 +125,7 @@ def test_apply_uses_the_held_runner_settings_store(
     application = settings_application(host)
     assert application is not None
     unit = cast(HostSettingsApplyStore, application._unit)  # pyright: ignore[reportPrivateUsage]  # composition identity
-    store = cast(RunnerSettingsStore, host.runners[0].stores.settings)
+    store = cast(RunnerSettingsStore, runner_get(host_runners(host)[0], RunnerStores).settings)
     assert unit._runners()[TEST_RUNNER_ID] is store  # pyright: ignore[reportPrivateUsage]  # composition identity
     assert unit._runners()[TEST_RUNNER_ID] is store  # pyright: ignore[reportPrivateUsage]  # identity on repeated reads
 

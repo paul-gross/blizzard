@@ -47,7 +47,7 @@ def seeded_host(
     assert not halted
     opened = open_host(config, ready)
     process = opened.host
-    app = build_hosted_app(process.runners[0].config, opened)
+    app = build_hosted_app(opened.runners[0].config, opened)
     try:
         yield process, app
     finally:

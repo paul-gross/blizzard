@@ -16,8 +16,11 @@ from blizzard.runner.hub.client import HubClientError
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.lifecycle.registration import Registration
 from blizzard.runner.loop.context import LoopContext
+from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
+from blizzard.runner.stores import RunnerStores
 from tests.support import composed_host
+from tests.support.composed_host import host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.loop_roots import stepper_of
@@ -44,10 +47,10 @@ def test_registration_holds_name_capacity_and_bindings_through_inflight_edit_and
     ready, halted = seed_runners(host_config, clock=SystemClock())
     assert not halted
     host = composed_host.build_host_process(host_config, ready)
-    runner = host.runners[0]
-    reader = runner.settings_reader
+    runner = host_runners(host)[0]
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
-    settings = runner.stores.settings
+    settings = runner_get(runner, RunnerStores).settings
     sent: list[tuple[str, int | None, Any]] = []
 
     class Outage:

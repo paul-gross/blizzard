@@ -19,6 +19,7 @@ from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.loop.tick import tick
 from blizzard.runner.store import schema
+from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION, RunnerAlreadyBound, RunnerUnbound
 from tests.support.config_inputs import create_runner_app, init_host
 from tests.support.host_files import declare_test_workspace, load_runner_config, with_workspace
@@ -110,21 +111,21 @@ def test_a_runner_is_bound_from_configuration_before_its_hub_answers_and_registr
     hub = FakeHub(default_runner_id="rn_other")
     hub.down = True
     with loop_graph(config, runner_id="rn_a") as graph:
-        assert graph.connections.runner_id == "rn_a"  # bound by its configured id, with the hub down
+        assert graph.get(RunnerBoundConnections).runner_id == "rn_a"  # bound by its configured id, with the hub down
         ctx = loop_context_of(graph, config, hub)
         tick(ctx)
-        assert "runner_identity" not in _owners(graph.engine)  # an unreachable hub records no identity
+        assert "runner_identity" not in _owners(graph.host.engine)  # an unreachable hub records no identity
 
         hub.down = False
         tick(ctx)  # the hub answers that the token belongs to another runner: nothing is adopted
-        assert graph.connections.runner_id == "rn_a"
-        assert "runner_identity" not in _owners(graph.engine)
+        assert graph.get(RunnerBoundConnections).runner_id == "rn_a"
+        assert "runner_identity" not in _owners(graph.host.engine)
         assert graph.identity_verdict.verdict().state is IdentityState.MISMATCHED
 
         hub.default_runner_id = "rn_a"
         hub.issued[hub.scripted_token] = "rn_a"
         tick(ctx)  # the configured runner's token: its identity row is recorded, and every row names it
 
-        owners = _owners(graph.engine)
+        owners = _owners(graph.host.engine)
         assert "runner_identity" in owners
         assert all(ids == {"rn_a"} for ids in owners.values()), owners

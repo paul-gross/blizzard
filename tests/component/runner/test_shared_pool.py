@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from blizzard.foundation.clock import FixedClock
+from blizzard.runner.composition import HostRunnerRoster
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.environments.provider import AcquiredEnvironment, WorktreeTarget
 from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
@@ -24,7 +25,8 @@ from blizzard.runner.hub.client import ClaimRequest, HubClientError, QueueEntry,
 from blizzard.runner.lifecycle.claim import ReadyQueue
 from blizzard.runner.loop.context import LoopConfig
 from blizzard.runner.loop.tick import tick
-from tests.support.composed_host import build_host_process
+from blizzard.runner.stores import HostStores, RunnerStores
+from tests.support.composed_host import build_host_process, host_get, host_runners, runner_get
 from tests.support.host_files import host_config_of
 from tests.support.runner_fakes import (
     FIXTURE_PROJECT_ID,
@@ -141,17 +143,22 @@ def test_a_halted_runners_unreleased_binding_is_excluded_from_its_siblings_pool(
         halted=(halted,),
     )
     try:
-        assert host.halted == (halted,)
-        assert [runner.runner_id for runner in host.runners] == ["r_b"]
+        assert host_get(host, HostRunnerRoster).halted == (halted,)
+        assert [runner.runner_id for runner in host_runners(host)] == ["r_b"]
         ctx_b = dataclasses.replace(
-            _runner(store_b, "r_b", workspaces, "ch_b"), stores=host.runners[0].stores, host_stores=host.host_stores
+            _runner(store_b, "r_b", workspaces, "ch_b"),
+            stores=runner_get(host_runners(host)[0], RunnerStores),
+            host_stores=host_get(host, HostStores),
         )
         assert [
-            (b.chunk_id, b.environment_id) for b in host.host_stores.runner_audit.held_workspace_bindings("ws1")
+            (b.chunk_id, b.environment_id)
+            for b in host_get(host, HostStores).runner_audit.held_workspace_bindings("ws1")
         ] == [("ch_a", "e1")]
         ReadyQueue.peeked(ctx_b, (fixture_route(),)).claim_one()
 
-        held = {b.chunk_id: b.environment_id for b in host.host_stores.runner_audit.held_workspace_bindings("ws1")}
+        held = {
+            b.chunk_id: b.environment_id for b in host_get(host, HostStores).runner_audit.held_workspace_bindings("ws1")
+        }
         assert held == {"ch_a": "e1", "ch_b": "e2"}
         assert [v for v in runner_invariant_violations(store_a) if v.invariant == "runner:unique-env-binding"] == []
     finally:

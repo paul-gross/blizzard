@@ -4,10 +4,13 @@ import sqlite3
 from pathlib import Path
 
 import pytest
+from sqlalchemy import Engine
 
+from blizzard.runner.api.app_roles import AppHubClient, ArchivedTranscriptClient, HubProxyClient
 from blizzard.runner.app import build_hosted_app_over_process
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, migrated_store_at
 from tests.support.standalone import held_host_config, hosted_app, standalone_runner
 
@@ -22,32 +25,43 @@ def test_hosted_close_respects_engine_ownership(tmp_path: Path, ownership: str) 
         hosted = hosted_app(config)
     else:
         hosted = build_hosted_app_over_process(config, graph.host, host_config=held_host_config(graph.host))
-    usage_client = graph.host.usage_http_client() if graph is not None else None
+    usage_client = graph.host_get(LazyUsageHttpClient)() if graph is not None else None
+    resolver = hosted.root.owner.resolver
+    hub_http_client = resolver.get(AppHubClient).client
+    runner_clients = [
+        client
+        for live in hosted.runners.live()
+        if live.child is not None
+        for client in (
+            live.child.resolver.get(ArchivedTranscriptClient).client,
+            live.child.resolver.get(HubProxyClient).client,
+        )
+    ]
 
     try:
         try:
-            with hosted.engine.connect() as connection:
+            with resolver.get(Engine).connect() as connection:
                 raw = connection.connection.driver_connection
                 assert isinstance(raw, sqlite3.Connection)
                 raw.execute("SELECT 1")
         finally:
             hosted.close()
         # The app's hub client is the host scope's: closed with an owned host, left open over a caller's.
-        assert hosted.hub_http_client.is_closed is (graph is None)
-        assert all(client.is_closed for client in hosted.runner_clients)
+        assert hub_http_client.is_closed is (graph is None)
+        assert all(client.is_closed for client in runner_clients)
         if graph is None:
             with pytest.raises(sqlite3.ProgrammingError, match="closed"):
                 raw.execute("SELECT 1")
         else:
             assert usage_client is not None and not usage_client.is_closed
             assert raw.execute("SELECT 1").fetchone() == (1,)
-            with graph.engine.connect() as connection:
+            with graph.host.engine.connect() as connection:
                 assert connection.exec_driver_sql("SELECT 1").scalar_one() == 1
     finally:
         if graph is not None:
             graph.close()
     if graph is not None:
-        assert hosted.hub_http_client.is_closed
+        assert hub_http_client.is_closed
         assert usage_client is not None and usage_client.is_closed
         with pytest.raises(sqlite3.ProgrammingError, match="closed"):
             raw.execute("SELECT 1")

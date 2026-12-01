@@ -16,7 +16,6 @@ import weakref
 from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
-from datetime import tzinfo
 from pathlib import Path
 from typing import Any, Protocol, cast
 
@@ -37,12 +36,11 @@ from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.platform_tracing.handle import (
-    DisabledPlatformTracing,
     IPlatformTracing,
     build_platform_tracing,
 )
 from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, ServiceAbsent, port
-from blizzard.foundation.registry.legacy import LegacyRegistry
+from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
 from blizzard.foundation.roles import collaborator, domain_model
 from blizzard.foundation.runner_start_step import RunnerStartStep
@@ -111,7 +109,6 @@ from blizzard.runner.harness.bundle import BundleSnapshot
 from blizzard.runner.harness.capability_snapshot import BinaryVersionCache, HarnessVersionCache, default_harness_id
 from blizzard.runner.harness.declaration import IVersionSelectedDeclaration
 from blizzard.runner.harness.harness_set import HarnessAssemblyInputs, HarnessAssemblyKey, HarnessSet, HarnessSets
-from blizzard.runner.harness.harness_telemetry_plan import HarnessTelemetryNames, HarnessTelemetryPlan
 from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
 from blizzard.runner.harness.internal.binary_identity import ToolBinaryIdentity
 from blizzard.runner.harness.internal.bundle_publisher import bundle_source_identity
@@ -181,7 +178,6 @@ from blizzard.runner.host_settings_reader import (
 from blizzard.runner.hosting.names import RecordedName, hosted_name
 from blizzard.runner.hosting.ports import IHostRunnerHub, IReadHostedRunnerRepository, IRunnerAdmission
 from blizzard.runner.hosting.reconcile import RunnerStartFailure, RunnerStartFailures, reconcile
-from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.roster import HostRoster, beside_the_file_of
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import IHostHubClient, ITokenIdentityReader
@@ -193,7 +189,6 @@ from blizzard.runner.hub.host_registration import (
     HostRegistrationHolder,
     ICurrentHostRegistration,
 )
-from blizzard.runner.hub.hub_version import HubVersionHolder
 from blizzard.runner.hub.identity import (
     HubRunnerBinding,
     ICurrentIdentityVerdict,
@@ -207,7 +202,6 @@ from blizzard.runner.hub.identity import (
 from blizzard.runner.hub.identity_service import RetiredRunnerWatch
 from blizzard.runner.hub.internal.http_hub import (
     HeldTokenAuth,
-    HttpHostHubClient,
     HttpHubClient,
     RunnerIdentityTransport,
 )
@@ -236,11 +230,10 @@ from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommit
 from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, TakeoverService
-from blizzard.runner.listeners import Listeners
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.operator.attachments import AttachmentService
 from blizzard.runner.operator.requeue import RequeueService
-from blizzard.runner.process.child_env import ChildEnv, IToolProfile, ToolProfileHolder
+from blizzard.runner.process.child_env import IToolProfile, ToolProfileHolder
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.public_origins import HubOrigin
@@ -285,7 +278,6 @@ from blizzard.runner.stores import (
     RunnerStores,
 )
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
-from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
 from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
@@ -297,15 +289,13 @@ from blizzard.runner.tracing.platform import (
     identity_stamp,
 )
 from blizzard.runner.tracing.received_export import (
-    DisabledReceivedTelemetryExport,
     IReceivedTelemetryExport,
     build_received_telemetry_export,
 )
-from blizzard.runner.tracing.receiver_limits import ReceiverBounds, ReceiverCounter, SpanRateLimiter
 from blizzard.runner.tracing.receiving import ReceiverTracing, ReceiverTracingInForce, TelemetryReceiver
 from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
-from blizzard.runner.tracing.sweep import LeaseTraceSweep, RejectedTracingAnnouncement
+from blizzard.runner.tracing.sweep import RejectedTracingAnnouncement
 from blizzard.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
 from blizzard.runner.transcripts.internal.http_archived_transcript_repository import HttpArchivedTranscriptRepository
 from blizzard.runner.transcripts.service import TranscriptService
@@ -346,12 +336,15 @@ def _receiver_tracing(host: HostConfig | RunnerConfig) -> ReceiverTracing:
 
 
 class HostRunnerRoster:
-    """The runners currently held by a host, read by host-scoped passes."""
+    """The runners a host currently holds, their claims, and the runners it holds halted, read by host-scoped passes
+    and the host's readiness."""
 
     def __init__(self) -> None:
         self._runners: tuple[RunnerProcess, ...] = ()
         self.lock = threading.RLock()
         self.claims: dict[str, _RunnerClaim] = {}
+        #: The runners the host declares that were left unbuilt by their own errors; the host serves without them.
+        self.halted: tuple[HaltedRunner, ...] = ()
 
     def current(self) -> tuple[RunnerProcess, ...]:
         return self._runners
@@ -359,82 +352,23 @@ class HostRunnerRoster:
     def hold(self, runners: tuple[RunnerProcess, ...]) -> None:
         self._runners = runners
 
-
-@dataclass
-class HostProcess:
-    """The per-host graph: the pieces one daemon shares across every runner it hosts, and the runners themselves.
-
-    The host reaches a runner only through :attr:`runners`; a runner reaches the host it was built over. Stop every
-    serving thread before closing; runner graphs close before the process scope and its owned resources.
-    """
-
-    engine: Engine
-    readiness: ReadinessService
-    host_stores: HostStores
-    listeners: Listeners
-    events: EventBroker | None
-    clock: IClock
-    #: What every runner on the host measures its harnesses' deadlines and delays on — a time source, holding no state.
-    monotonic_clock: IMonotonicClock
-    #: The host's local zone, with its daylight-saving rules, that the schedule lever reads the wall clock in.
-    zone: tzinfo
-    process: LinuxProcessProbe
-    #: The one launch seam every child of the host and its runners goes through.
-    children: IChildProcesses
-    #: The worker telemetry receiver over the host's limiters, tallies and export — one per host, so every reader and
-    #: writer of those counters shares them; each export names the runner it arrived under.
-    telemetry_receiver: TelemetryReceiver
-    #: The current host pass and subscriptions in force.
-    tick_in_force: HostTickInForce[SubscriptionDeclaration]
-    #: The runner half of the invariant checker over every runner on the host, one run at a time.
-    invariants: HostInvariantCheck
-    #: The one HTTP client every declared subscription's sampler shares, built on first use and closed with the host.
-    usage_http_client: LazyUsageHttpClient
-    #: Every flag the fleet declares, and the host's own resolved answer — what its ``GET /api/flags`` publishes.
-    flag_registry: FlagRegistry
-    flags: Flags
-    infrastructure: OwnedChild = field(repr=False)
-    #: Each runner's sealed hub token under the host's key — the host's one instance, which mints only on a seal.
-    hub_tokens: HubTokens
-    #: Platform spans — disabled unless a handle is supplied; every collaborator opens spans through it.
-    platform_tracing: IPlatformTracing = field(default_factory=DisabledPlatformTracing)
-    #: Where admitted metrics and logs leave — disabled unless a handle is supplied.
-    received_telemetry: IReceivedTelemetryExport = field(default_factory=DisabledReceivedTelemetryExport)
-    runner_roster: HostRunnerRoster = field(default_factory=HostRunnerRoster)
-    #: The runners the host file declares that were left unbuilt by their own errors; the host serves without them.
-    halted: tuple[HaltedRunner, ...] = ()
-    #: Who this host is at its hub; seeded from the store at boot, and handed the identity once it is first recorded.
-    host_identity: HostIdentityHolder = field(default_factory=HostIdentityHolder)
-    #: The host registration step's latest outcome — unregistered on a host with no host token.
-    host_registration: HostRegistrationHolder = field(
-        default_factory=lambda: HostRegistrationHolder.for_host(registered=False)
-    )
-    #: The host's own hub calls over that client — ``None`` on a host with no host token.
-    host_hub: IHostHubClient | None = None
-    #: The tool profile every host tool child launches under — the workspaces' ``git`` and ``winter``, credential
-    #: renewal, the selftest's scratch ``git`` — set by the host tick from its snapshot.
-    tool_profile: ToolProfileHolder = field(default_factory=lambda: ToolProfileHolder(ChildEnv(())))
-    #: Whether the host tick's registration step recorded a runner retired, so the same pass drains it.
-    retirements: RetirementNotices = field(default_factory=RetirementNotices)
-    infrastructure_transferred: bool = field(default=False, repr=False)
-    root_close: Callable[[], None] | None = field(default=None, repr=False)
-
-    def registered(self) -> bool:
-        """Whether the host holds a host token: it reports itself, and its roster with it, so its runners declare
-        no subscriptions of their own."""
-        return self.host_registration.current().registered()
-
-    @property
-    def runners(self) -> tuple[RunnerProcess, ...]:
-        return self.runner_roster.current()
-
-    @runners.setter
-    def runners(self, runners: tuple[RunnerProcess, ...]) -> None:
-        self.runner_roster.hold(runners)
-
     def halted_runners(self) -> tuple[HaltedRunner, ...]:
         """The runners halted now — read on each call, since a host's runner set changes while it runs."""
         return self.halted
+
+
+@dataclass
+class HostProcess:
+    """The host's lifecycle: the process scope it owns, the engine that scope opened, and its close bookkeeping.
+
+    Every service the host shares across its runners is resolved from :attr:`infrastructure`. Stop every serving
+    thread before closing; runner children close before the process scope and its owned resources.
+    """
+
+    engine: Engine
+    infrastructure: OwnedChild = field(repr=False)
+    infrastructure_transferred: bool = field(default=False, repr=False)
+    root_close: Callable[[], None] | None = field(default=None, repr=False)
 
     def close(self) -> None:
         if self.infrastructure_transferred:
@@ -447,109 +381,25 @@ class HostProcess:
 
 @dataclass(frozen=True)
 class RunnerProcess:
-    """One runner's own graph over a :class:`HostProcess`: its bound stores, identity and harnesses, composed in the
-    runner's child, which owns their resources and closes them."""
+    """One runner's entry in its host's roster: its id, its config, and what the host's passes read of it — its
+    hub-standing holders, and the attempt handle and event publisher an unregistered host's sampling pass records
+    through. Its child owns everything else it is composed from."""
 
-    host: HostProcess
+    #: The hub id this runner is configured with, which its stores are bound to.
+    runner_id: str
     #: The configuration this runner was built from.
     config: RunnerConfig
-    #: This runner's connections over the host's engine, bound to the runner it is.
-    connections: RunnerStoreConnections
-    stores: RunnerStores
-    #: The one host-kind write a runner holds, over ``connections``: an unregistered host's sampled attempt, whose
-    #: outbound report is this runner's row.
-    external_usage_attempts: IWriteExternalUsageAttemptRepository
-    harness_sets: HarnessSets
-    #: Whether OpenTelemetry's own variables enable lease tracing, read once for this runner.
-    trace_settings: TracingSettings
-    #: The lease-trace sweep — ``None`` unless tracing is enabled.
-    trace_sweep: LeaseTraceSweep | None
-    #: The operator's replay over the same assembly and exporter.
-    trace_replay: LeaseTraceReplay
     #: Who this runner is at its hub; seeded from the store at boot and refreshed by every registration.
     identity: RunnerIdentityHolder
     #: Whether this runner has verified its token names the configured runner — unchecked from start.
     identity_verdict: IdentityVerdictHolder
     #: Records this runner's retirement once its own token is refused as retired — the host tick's.
     retirement: RetiredRunnerWatch
-    #: The token every runner->hub client presents — taken up again from the store whenever its row's revision moves.
-    hub_token: HubTokenHolder
+    #: The one host-kind write a runner holds: an unregistered host's sampled attempt, whose outbound report is this
+    #: runner's row.
+    external_usage_attempts: IWriteExternalUsageAttemptRepository
     #: The host's broker, stamping this runner's id on every runner-scoped event; ``None`` on a host with none.
     events: IRunnerEventPublisher | None
-    #: This runner's own resolved flags: its ``runner`` flags at the host's overrides, and its ``fleet`` flags as its
-    #: hub last answered them.
-    flags: FlagsHolder
-    #: The hub's version and window, as this runner's latest registration reply answered them.
-    hub_version: HubVersionHolder
-    settings_reader: RunnerSettingsReader | None = None
-    #: The seed of this runner's settings record, built beside ``settings_reader`` over the same entry.
-    settings_seed: ISeedRunnerSettings | None = None
-    harness_key: Callable[[RunnerConfig], HarnessAssemblyKey] | None = None
-
-    @property
-    def harnesses(self) -> HarnessRegistry:
-        return self.harness_sets.current.registry
-
-    @property
-    def health(self) -> HarnessHealthCache:
-        return self.harness_sets.current.health
-
-    @property
-    def harness_telemetry(self) -> HarnessTelemetryPlan:
-        return self.harness_sets.current.telemetry
-
-    @property
-    def runner_id(self) -> str:
-        """The hub id this runner is configured with, which its stores are bound to."""
-        return self.connections.bound_runner_id()
-
-    @property
-    def engine(self) -> Engine:
-        return self.host.engine
-
-    @property
-    def clock(self) -> IClock:
-        return self.host.clock
-
-    @property
-    def process(self) -> LinuxProcessProbe:
-        return self.host.process
-
-    @property
-    def children(self) -> IChildProcesses:
-        return self.host.children
-
-    @property
-    def received_telemetry(self) -> IReceivedTelemetryExport:
-        return self.host.received_telemetry
-
-    @property
-    def telemetry_receiver(self) -> TelemetryReceiver:
-        return self.host.telemetry_receiver
-
-    @property
-    def span_limiter(self) -> SpanRateLimiter:
-        return self.host.telemetry_receiver.span_limiter
-
-    @property
-    def receiver_counter(self) -> ReceiverCounter:
-        return self.host.telemetry_receiver.span_counter
-
-    @property
-    def harness_span_counter(self) -> ReceiverCounter:
-        return self.host.telemetry_receiver.harness_span_counter
-
-    @property
-    def metric_bounds(self) -> ReceiverBounds:
-        return self.host.telemetry_receiver.metric_bounds
-
-    @property
-    def log_bounds(self) -> ReceiverBounds:
-        return self.host.telemetry_receiver.log_bounds
-
-    @property
-    def harness_telemetry_names(self) -> tuple[HarnessTelemetryNames, ...]:
-        return self.host.telemetry_receiver.telemetry_names
 
 
 @dataclass(frozen=True)
@@ -568,6 +418,13 @@ class HostReadiness(ReadinessService):
             return readiness
         detail = "; ".join(filter(None, (readiness.detail, *halted)))
         return replace(readiness, detail=detail)
+
+
+def host_readiness(readiness: ReadinessService, roster: HostRunnerRoster) -> HostReadiness:
+    """The store's readiness naming the roster's halted runners as each evaluation finds them."""
+    return HostReadiness(
+        reader=readiness.reader, expected_revision=readiness.expected_revision, halted=roster.halted_runners
+    )
 
 
 def bound_spawn_roots(config: RunnerConfig, workspaces: IWorkspaceSpawnRoots) -> tuple[str, ...]:
@@ -778,7 +635,7 @@ def build_host_process(
     trace_platform: bool = False,
     tcp_socket: socket.socket | None = None,
     monotonic_clock: IMonotonicClock | None = None,
-    extend: Callable[[LegacyRegistry], None] | None = None,
+    extend: Callable[[RecordingRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
     store_hosts: bool = False,
 ) -> HostProcess:
@@ -810,19 +667,14 @@ def build_host_process(
         reader = resolver.get(HostSettingsReader)
         in_force = resolver.get(HostSettingsInForce)
         records = resolver.get(HostRecordsReconcile | None)
-        if graph.readiness.evaluate().ready:
+        if resolver.get(ReadinessService).evaluate().ready:
             effective = in_force.take()
             # Before any runner resumes: a retired workspace's provider releases what it holds.
             if records is not None and in_force.taken is not None:
                 records.run(effective, in_force.taken)
         # Host entries read on use: each worker export is admitted under the host record's current revision.
         resolver.get(ReceiverTracingInForce).hold(reader.live(_receiver_tracing))
-        graph.halted = tuple(halted)
-        graph.readiness = HostReadiness(
-            reader=graph.readiness.reader,
-            expected_revision=graph.readiness.expected_revision,
-            halted=graph.halted_runners,
-        )
+        resolver.get(HostRunnerRoster).halted = tuple(halted)
         return graph
     except BaseException as failure:
         try:
@@ -843,7 +695,7 @@ def build_host_of_one(
     received_telemetry: IReceivedTelemetryExport | None = None,
     host_token: str = "",
     monotonic_clock: IMonotonicClock | None = None,
-    extend: Callable[[LegacyRegistry], None] | None = None,
+    extend: Callable[[RecordingRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
 ) -> HostProcess:
     """The host a standalone command builds for one runner, from that runner's ``config``, with no runner on it yet;
@@ -922,8 +774,8 @@ class IRunnerStart[W: IWiredRunner, R: IRunnerResume](Protocol):
     """The seams starting a runner reaches beyond composition: the app's wiring and registry, and the loop's resume
     hooks, scratch reconcile and drivers — injected, since composition imports neither."""
 
-    def resume(self, runner: RunnerProcess) -> R:
-        """``runner``'s restart-resume hooks."""
+    def resume(self, runner: RunnerProcess, child: OwnedChild | None) -> R:
+        """``runner``'s restart-resume hooks, resolved from ``child``."""
         ...
 
     def reconcile_scratch(self, runner_id: str) -> None:
@@ -988,19 +840,18 @@ class _RunnerClaim:
 
 
 class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
-    """The host's live runners. Every change to ``host.runners``, the app's registry and each runner's drivers and
-    clients goes through here, under one lock, so the host tick and a request never see a runner half-placed.
+    """The host's live runners. Every change to the roster's runners, the app's registry and each runner's drivers
+    and clients goes through here, under one lock, so the host tick and a request never see a runner half-placed.
 
     It alone opens and closes runner children. Bound to no parent scope, it opens none."""
 
-    def __init__(self, host: HostProcess) -> None:
-        self.host = host
+    def __init__(self, roster: HostRunnerRoster) -> None:
         self._lock = threading.RLock()
-        self._roster = host.runner_roster
+        self._roster = roster
         self._roster_lock = self._roster.lock
         self._live: dict[str, LiveRunner[W, R]] = {}
         self._parent: OwnedChild | None = None
-        self._eager: tuple[type[Any], ...] = ()
+        self._eager: tuple[Any, ...] = ()
         self._child_values = ScopeValues()
         self._closed = False
         self._closed_graphs: dict[int, weakref.ReferenceType[RunnerProcess]] = {}
@@ -1018,7 +869,7 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
         self,
         parent: OwnedChild,
         *,
-        eager: Sequence[type[Any]] = (),
+        eager: Sequence[Any] = (),
         child_values: ScopeValues | None = None,
     ) -> None:
         """Open runner children beneath the borrowed ``parent`` from now on, building ``eager`` as each opens."""
@@ -1089,7 +940,7 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
         try:
             with self._roster_lock:
                 if reservation is None:
-                    if built.id in self._roster.claims or any(r.runner_id == built.id for r in self.host.runners):
+                    if built.id in self._roster.claims or any(r.runner_id == built.id for r in self._roster.current()):
                         raise RuntimeError(f"runner {built.id}: already held by the host")
                     self._roster.claims[built.id] = claim
                 elif self._roster.claims.get(built.id) is not claim or claim.opening:
@@ -1178,7 +1029,7 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
     def live(self) -> tuple[LiveRunner[W, R], ...]:
         """Every live runner, in the host's runner order."""
         with self._lock:
-            ids = [runner.runner_id for runner in self.host.runners if runner.runner_id in self._live]
+            ids = [runner.runner_id for runner in self._roster.current() if runner.runner_id in self._live]
             return tuple(self._live[key] for key in (*ids, *(key for key in self._live if key not in ids)))
 
     def get(self, runner_id: str) -> LiveRunner[W, R] | None:
@@ -1201,15 +1052,15 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
                 if (
                     (claim is not None and (claim.owner is not self or claim.runner is not runner))
                     or (runner.runner_id in self._live)
-                    or any(held.runner_id == runner.runner_id and held is not runner for held in self.host.runners)
+                    or any(held.runner_id == runner.runner_id and held is not runner for held in self._roster.current())
                 ):
                     raise RuntimeError(f"runner {runner.runner_id}: already held by the host")
                 if claim is None:
                     self._roster.claims[runner.runner_id] = _RunnerClaim(self, runner, live.child)
                 self._live[runner.runner_id] = live
-                if all(held.runner_id != runner.runner_id for held in self.host.runners):
-                    self.host.runners = (*self.host.runners, runner)
-                self.host.halted = tuple(halted for halted in self.host.halted if halted.id != runner.runner_id)
+                if all(held.runner_id != runner.runner_id for held in self._roster.current()):
+                    self._roster.hold((*self._roster.current(), runner))
+                self._roster.halted = tuple(halted for halted in self._roster.halted if halted.id != runner.runner_id)
 
     def reserve_graph(self, runner: RunnerProcess, child: OwnedChild | None) -> None:
         """Claim a precomposed graph before any of its wiring runs."""
@@ -1225,7 +1076,7 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
                     claim.booting = True
                     return
                 raise RuntimeError(f"runner {runner.runner_id}: already held by the host")
-            if any(held.runner_id == runner.runner_id and held is not runner for held in self.host.runners):
+            if any(held.runner_id == runner.runner_id and held is not runner for held in self._roster.current()):
                 raise RuntimeError(f"runner {runner.runner_id}: already held by the host")
             self._roster.claims[runner.runner_id] = _RunnerClaim(self, runner, child, booting=True)
 
@@ -1248,7 +1099,7 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
             if not admitted:
                 raise RuntimeError("the host's runners are closed")
             with self._roster_lock:
-                held = set(self._roster.claims) | {runner.runner_id for runner in self.host.runners}
+                held = set(self._roster.claims) | {runner.runner_id for runner in self._roster.current()}
                 for runner_id in ids:
                     if runner_id in held:
                         raise RuntimeError(f"runner {runner_id}: already held by the host")
@@ -1275,7 +1126,7 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
             live = self._live.pop(runner_id, None)
             with self._roster_lock:
                 if live is not None:
-                    self.host.runners = tuple(runner for runner in self.host.runners if runner is not live.runner)
+                    self._roster.hold(tuple(runner for runner in self._roster.current() if runner is not live.runner))
                     claim = self._roster.claims.get(runner_id)
                     if claim is not None and claim.owner is self and claim.runner is live.runner:
                         del self._roster.claims[runner_id]
@@ -1367,17 +1218,17 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
 
     def halted(self) -> tuple[HaltedRunner, ...]:
         """The host's halted runners now."""
-        return self.host.halted
+        return self._roster.halted
 
     def halt(self, halted: HaltedRunner) -> None:
         """Hold ``halted`` among the host's halted runners, in place of any of its id."""
         with self._roster_lock:
-            self.host.halted = (*(held for held in self.host.halted if held.id != halted.id), halted)
+            self._roster.halted = (*(held for held in self._roster.halted if held.id != halted.id), halted)
 
     def unhalt(self, runner_id: str) -> None:
         """Stop holding ``runner_id`` among the host's halted runners."""
         with self._roster_lock:
-            self.host.halted = tuple(held for held in self.host.halted if held.id != runner_id)
+            self._roster.halted = tuple(held for held in self._roster.halted if held.id != runner_id)
 
     def stop_all(self, *, mark: bool) -> list[str]:
         """Stop every live runner's drivers, wait out its in-flight pass, then — with ``mark`` — mark its in-flight
@@ -1597,7 +1448,7 @@ def start_runner[W: IWiredRunner, R: IRunnerResume](
                 raise RuntimeError(f"runner {built.id}: the host's runners are closed")
             runner, child = runners.open_composed(built)
         try:
-            live = LiveRunner[W, R](runner, start.resume(runner), child=child)
+            live = LiveRunner[W, R](runner, start.resume(runner, child), child=child)
             run_startup_steps(live, start)
             with _start_step(built.id, "serve"):
                 runners.place(live)
@@ -1761,7 +1612,7 @@ def _build_host_graph(
     trace_platform: bool,
     host_token: str = "",
     tcp_socket: socket.socket | None = None,
-    extend: Callable[[LegacyRegistry], None] | None = None,
+    extend: Callable[[RecordingRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
 ) -> HostProcess:
     """The host's own graph, with no runner on it yet. ``config`` carries the host's keys; its credential renewal
@@ -1798,47 +1649,8 @@ def _build_host_graph(
     )
     try:
         resolver = owner.resolver
-        engine = resolver.get(Engine)
-        platform_tracing = resolver.get(IPlatformTracing)
-        received_telemetry = resolver.get(IReceivedTelemetryExport)
-        readiness = resolver.get(ReadinessService)
-        host_stores = resolver.get(HostStores)
-        usage_http_client = resolver.get(LazyUsageHttpClient)
         bindings = resolver.get(ISubscriptionBindings)
-        children = resolver.get(IChildProcesses)
-        tool_profile = resolver.get(ToolProfileHolder)
-        host_identity = resolver.get(HostIdentityHolder)
-        host_registration = resolver.get(HostRegistrationHolder)
-        host_hub = resolver.get(HttpHostHubClient | None)
-        process = resolver.get(LinuxProcessProbe)
-        host = HostProcess(
-            engine=engine,
-            readiness=readiness,
-            host_stores=host_stores,
-            listeners=resolver.get(Listeners),
-            events=resolver.get(EventBroker | None),
-            clock=clock,
-            monotonic_clock=monotonic_clock,
-            zone=resolver.get(tzinfo),
-            process=process,
-            children=children,
-            invariants=resolver.get(HostInvariantCheck),
-            hub_tokens=resolver.get(HubTokens),
-            telemetry_receiver=resolver.get(TelemetryReceiver),
-            tick_in_force=tick_in_force,
-            runner_roster=roster,
-            usage_http_client=usage_http_client,
-            flag_registry=resolver.get(FlagRegistry),
-            flags=resolver.get(Flags),
-            platform_tracing=platform_tracing,
-            received_telemetry=received_telemetry,
-            host_identity=host_identity,
-            host_registration=host_registration,
-            host_hub=host_hub,
-            tool_profile=tool_profile,
-            retirements=resolver.get(RetirementNotices),
-            infrastructure=owner,
-        )
+        host = HostProcess(engine=resolver.get(Engine), infrastructure=owner)
         tick_in_force.hold(
             HostTick(
                 registration=resolver.get(HostRegistration | None),
@@ -1850,7 +1662,7 @@ def _build_host_graph(
                     host_lane=resolver.get(IWriteHostLaneRepository),
                     clock=clock,
                     runners=roster.current,
-                    registration=host_registration,
+                    registration=resolver.get(HostRegistrationHolder),
                 ),
                 lane_drain=resolver.get(HostLaneDrain | None),
                 credential_renewal=credential_renewal_pass(
@@ -2212,44 +2024,21 @@ def runner_settings_seed(
 
 def runner_process(
     built: BuiltRunner,
-    host: HostProcess,
-    stores: RunnerChildStores,
     identity: RunnerIdentityHolder,
     identity_verdict: IdentityVerdictHolder,
     retirement: RetiredRunnerWatch,
-    hub_token: HubTokenHolder,
+    external_usage_attempts: IWriteExternalUsageAttemptRepository,
     events: IRunnerEventPublisher | None,
-    flags: FlagsHolder,
-    hub_version: HubVersionHolder,
-    harness_sets: HarnessSets,
-    harness_key: RunnerHarnessKey,
-    trace_settings: TracingSettings,
-    trace_sweep: LeaseTraceSweep | None,
-    trace_replay: LeaseTraceReplay,
-    settings_reader: RunnerSettingsReader | None,
-    settings_seed: ISeedRunnerSettings | None,
 ) -> RunnerProcess:
-    """A runner child's runner, assembled from the collaborators its child registers."""
+    """A runner child's roster entry over the holders its child registers."""
     return RunnerProcess(
-        host=host,
+        runner_id=built.id,
         config=built.config,
-        connections=stores.connections,
-        stores=stores.stores,
-        external_usage_attempts=stores.external_usage_attempts,
-        harness_sets=harness_sets,
-        trace_settings=trace_settings,
-        trace_sweep=trace_sweep,
-        trace_replay=trace_replay,
         identity=identity,
         identity_verdict=identity_verdict,
         retirement=retirement,
-        hub_token=hub_token,
+        external_usage_attempts=external_usage_attempts,
         events=events,
-        flags=flags,
-        hub_version=hub_version,
-        settings_reader=settings_reader,
-        settings_seed=settings_seed,
-        harness_key=harness_key,
     )
 
 
@@ -3094,9 +2883,9 @@ def system_hub_retry_clock() -> HubRetryClock:
     return HubRetryClock(SystemMonotonicClock())
 
 
-def served_runner_registry(host: HostProcess) -> HostRunnerRegistry:
+def served_runner_registry(roster: HostRunnerRoster) -> HostRunnerRegistry:
     """The app's live runner registry, holding the host's halted runners until each served one is placed."""
-    return HostRunnerRegistry(RunnerRegistry((), tuple(host.halted)))
+    return HostRunnerRegistry(RunnerRegistry((), roster.halted))
 
 
 def borrowed_runner_registry(borrowed: BorrowedRunners) -> HostRunnerRegistry:
@@ -3437,9 +3226,9 @@ def app_controlled_clock(clock: IClock) -> ControlledClock:
     return clock
 
 
-def host_maybe_readiness(host: HostProcess) -> ReadinessService | None:
+def host_maybe_readiness(readiness: HostReadiness) -> ReadinessService | None:
     """The host's own readiness, which names its halted runners — not the graph's :class:`ReadinessService`."""
-    return host.readiness
+    return readiness
 
 
 def borrowed_host_invariants(check: HostInvariantCheck | None) -> HostInvariantCheck:

@@ -1,7 +1,7 @@
 """The host process scope and its runner children.
 
-Infrastructure opens before the legacy host assembler. Named legacy leaves bridge the remaining runner composition;
-adopted host services depend on registered infrastructure rather than the assembled host."""
+Infrastructure opens before the host's lifecycle holder is assembled over it; every host and runner service is
+registered, and each runner child composes its roster entry as it opens."""
 
 from __future__ import annotations
 
@@ -15,14 +15,14 @@ from typing import Any, TypedDict, Unpack, cast
 from blizzard.foundation.clock import IClock, IMonotonicClock, SystemClock
 from blizzard.foundation.flags import FlagRegistry, Flags
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing
-from blizzard.foundation.registry.interface import port
+from blizzard.foundation.registry.interface import Registry, port
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
-from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, supply
 from blizzard.foundation.roles import collaborator
 from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.trace_export.exporter import ITraceExporter
+from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner import host_legacy
 from blizzard.runner import wiring as runner_wiring
 from blizzard.runner.api.app_roles import (
@@ -37,10 +37,13 @@ from blizzard.runner.auth import wiring as auth
 from blizzard.runner.auth.jti_cache import IJtiCache
 from blizzard.runner.composition import (
     HostProcess,
+    HostRunnerRoster,
     HostRunnerSet,
     IRunnerResume,
     IWiredRunner,
+    RunnerChildStores,
     RunnerCompose,
+    RunnerHarnessKey,
     RunnerProcess,
     build_host_of_one,
 )
@@ -55,38 +58,39 @@ from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.harness.registry import IHarnessKnownRegistry, IHarnessSelfTestRegistry
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_records import wiring as host_records
-from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosting import wiring as hosting
-from blizzard.runner.hosting.ports import IWriteHostedRunnerRepository
 from blizzard.runner.hub import wiring as hub
 from blizzard.runner.hub.flags import FlagsHolder
+from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.hub.host_identity import ICurrentHostIdentity
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder, ICurrentHostRegistration
+from blizzard.runner.hub.hub_version import HubVersionHolder
 from blizzard.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentityHolder
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.leases import wiring as leases
 from blizzard.runner.lifecycle import wiring as lifecycle
+from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.listeners import Listeners
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.process import wiring as process
 from blizzard.runner.process.child_env import ToolProfileHolder
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.settings import wiring as settings
+from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.status import wiring as status
 from blizzard.runner.store import host_resources
 from blizzard.runner.store.wiring import HostStoreRefs, RunnerStoreRefs, register_host_stores, register_runner_stores
 from blizzard.runner.stores import HostReadStores, HostStores
 from blizzard.runner.subscriptions import wiring as subscriptions
 from blizzard.runner.throttle import wiring as throttle
-from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
 from blizzard.runner.tracing import wiring as tracing
 from blizzard.runner.tracing.host_options import HostTracingOptions
-from blizzard.runner.tracing.internal.runner_export import RunnerTraceExportFactory
 from blizzard.runner.tracing.received_export import IReceivedTelemetryExport
 from blizzard.runner.tracing.receiving import TelemetryReceiver
+from blizzard.runner.tracing.replay import LeaseTraceReplay
 from blizzard.runner.tracing.runner_export import RunnerTraceOptions
+from blizzard.runner.tracing.sweep import LeaseTraceSweep
 from blizzard.runner.transcripts import wiring as transcripts
 from blizzard.runner.transfer import wiring as transfer
 from blizzard.runner.usage import wiring as usage
@@ -96,7 +100,7 @@ from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
 HOST_OWNER = "host"
 
 
-def register_host_store_graph(registry: LegacyRegistry) -> HostStoreRefs:
+def register_host_store_graph(registry: Registry) -> HostStoreRefs:
     """Register host stores and their concept-owned ports over registered connections, clock and process probe."""
     stores = register_host_stores(registry)
     auth.register_host_store_ports(registry, stores.jti_cache)
@@ -113,7 +117,7 @@ def register_host_store_graph(registry: LegacyRegistry) -> HostStoreRefs:
     return stores
 
 
-def register_runner_store_graph(registry: LegacyRegistry) -> RunnerStoreRefs:
+def register_runner_store_graph(registry: Registry) -> RunnerStoreRefs:
     """Register each runner child's bound stores and their concept-owned ports over registered engine, errors, clock
     and runner binding."""
     stores = register_runner_stores(registry)
@@ -146,7 +150,7 @@ def register_runner_store_graph(registry: LegacyRegistry) -> RunnerStoreRefs:
     return stores
 
 
-def register_runner_child_graph(registry: LegacyRegistry) -> None:
+def register_runner_child_graph(registry: Registry) -> None:
     """Register each runner child's hub-area holders, retirement watch, lease tracing, environment release, and lease
     and pause services over its registered stores and the collaborators its edge registers."""
     retirement = hosting.register_runner_infrastructure(registry)
@@ -159,7 +163,7 @@ def register_runner_child_graph(registry: LegacyRegistry) -> None:
 
 
 def register_host_infrastructure(
-    registry: LegacyRegistry, *, registered: bool = False, settings_in_force: bool = False, store_hosts: bool = False
+    registry: Registry, *, registered: bool = False, settings_in_force: bool = False, store_hosts: bool = False
 ) -> HostStoreRefs:
     """Register infrastructure over borrowed config, clocks and platform tracing; ``store_hosts`` registers the
     reconcile starting each runner the store comes to host, else absent."""
@@ -226,11 +230,11 @@ def open_host_infrastructure(
     tracing_options: HostTracingOptions,
     *,
     tick_in_force: HostTickInForce[SubscriptionDeclaration],
-    roster: IAttemptLaneRoster,
+    roster: HostRunnerRoster,
     host_config: HostConfig,
     settings_in_force: bool,
     store_hosts: bool,
-    extend: Callable[[LegacyRegistry], None] | None = None,
+    extend: Callable[[RecordingRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
 ) -> OwnedChild:
     """Open and eagerly acquire the host scope before assembling the legacy host.
@@ -238,7 +242,7 @@ def open_host_infrastructure(
     The caller transfers this owner to the host and closes it after all runner scopes; ``settings_in_force``
     registers the settings in force and authoring, else absent.
     """
-    registry = LegacyRegistry()
+    registry = RecordingRegistry()
     runner_wiring.register_infrastructure_contexts(registry)
     register_host_infrastructure(
         registry, registered=bool(hub_options.token), settings_in_force=settings_in_force, store_hosts=store_hosts
@@ -256,6 +260,7 @@ def open_host_infrastructure(
             supply(port(HostTracingOptions), tracing_options),
             supply(port(HostTickInForce[SubscriptionDeclaration]), tick_in_force),
             supply(port(IAttemptLaneRoster), roster),
+            supply(port(HostRunnerRoster), roster),
             *(extra_values.items if extra_values is not None else ()),
         )
     )
@@ -272,20 +277,10 @@ def open_host_infrastructure(
     return owner
 
 
-def register_host(registry: LegacyRegistry) -> None:
-    """Declare the existing borrowed-host runner graph."""
-    usage_limits = host_legacy.register_legacy_host(registry)
-    process.register_borrowed_process_probe(registry)
-    tracing.register_borrowed_runner_export(registry)
-    register_runner_store_graph(registry)
-    register_runner_child_graph(registry)
-    throttle.register(registry, usage_limits)
-
-
 class _AttachedRoots:
     """Serialize attachment and teardown of independent sets sharing a process scope."""
 
-    def __init__(self, owner: OwnedChild, reference: host_legacy.LegacyHostRef) -> None:
+    def __init__(self, owner: OwnedChild, reference: host_legacy.HostAttachments) -> None:
         self.owner = owner
         self.reference = reference
         self.sets: list[HostRunnerSet[Any, Any]] = []
@@ -389,22 +384,33 @@ class _AttachedRoots:
             raise failure
 
 
-#: Built as a runner child opens: no request builds its identity on the loop, and a bad entry fails the opening.
-RUNNER_EAGER: tuple[type[Any], ...] = (
+#: Built as a runner child opens: no request or pass builds its identity on the loop, and a bad entry fails the
+#: opening — the runner's roster entry and everything it is composed from.
+RUNNER_EAGER: tuple[Any, ...] = (
     RunnerIdentityHolder,
+    RunnerChildStores,
+    HubTokenHolder,
+    HubVersionHolder,
+    FlagsHolder,
     HarnessSets,
+    RunnerHarnessKey,
     IHarnessKnownRegistry,
     IHarnessSelfTestRegistry,
-    FlagsHolder,
+    TracingSettings,
+    LeaseTraceSweep | None,
+    LeaseTraceReplay,
+    RunnerSettingsReader | None,
+    ISeedRunnerSettings | None,
     RunnerProcess,
 )
 
 
 def _child_values(compose: RunnerCompose | None) -> ScopeValues:
-    """What each runner child is opened with beyond its :class:`BuiltRunner`: its trace export's options."""
+    """What each runner child is opened with beyond its :class:`BuiltRunner`: its compose options and its trace
+    export's options."""
     runner_compose = compose if compose is not None else RunnerCompose()
     options = RunnerTraceOptions(runner_compose.environment(), runner_compose.trace_exporter)
-    return ScopeValues((supply(port(RunnerTraceOptions), options),))
+    return ScopeValues((supply(port(RunnerCompose), runner_compose), supply(port(RunnerTraceOptions), options)))
 
 
 @collaborator
@@ -414,8 +420,8 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
 
     owner: OwnedChild
     runners: HostRunnerSet[W, R]
-    owns_owner: bool = True
-    _attached: _AttachedRoots | None = field(default=None, repr=False, compare=False)
+    owns_owner: bool
+    _attached: _AttachedRoots = field(repr=False, compare=False)
 
     @classmethod
     def attach(
@@ -425,24 +431,24 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
         host_config: HostConfig,
         *,
         compose: RunnerCompose | None = None,
-        eager: Sequence[type[Any]] = RUNNER_EAGER,
+        eager: Sequence[Any] = RUNNER_EAGER,
         owns_owner: bool = False,
     ) -> HostRoot[W, R]:
         """Attach the assembled host to the already-open process scope and bind its runner children. ``host_config``
         is the one the scope was opened with; any other is refused."""
-        reference = owner.resolver.get(host_legacy.LegacyHostRef)
-        with reference.roots_lock:
-            attached = cast("_AttachedRoots | None", reference.roots)
+        attachments = owner.resolver.get(host_legacy.HostAttachments)
+        with attachments.roots_lock:
+            attached = cast("_AttachedRoots | None", attachments.roots)
             if attached is not None and attached.closed:
                 raise RuntimeError("the host roots are closed")
             if attached is not None and owns_owner and attached.owner_claimed:
                 raise RuntimeError("the host scope already has an owning root")
             if attached is None:
-                attached = _AttachedRoots(owner, reference)
-                reference.roots = attached
+                attached = _AttachedRoots(owner, attachments)
+                attachments.roots = attached
             try:
                 return cls._attach_locked(
-                    owner, host, host_config, reference, attached, compose=compose, eager=eager, owns_owner=owns_owner
+                    owner, host, host_config, attachments, attached, compose=compose, eager=eager, owns_owner=owns_owner
                 )
             except BaseException as failure:
                 if owns_owner and not attached.sets:
@@ -459,30 +465,25 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
         owner: OwnedChild,
         host: HostProcess,
         host_config: HostConfig,
-        reference: host_legacy.LegacyHostRef,
+        attachments: host_legacy.HostAttachments,
         attached: _AttachedRoots,
         *,
         compose: RunnerCompose | None,
-        eager: Sequence[type[Any]],
+        eager: Sequence[Any],
         owns_owner: bool,
     ) -> HostRoot[W, R]:
         if owner.resolver.get(HostConfig) is not host_config:
             raise ValueError("the root's host config is not the one its host was built from")
-        # The reference lock covers both registration and shutdown.
-        already_attached = reference.host is not None
-        reference.attach(host)
+        # The attachments' lock covers both registration and shutdown.
+        already_attached = attachments.host is not None
+        attachments.attach(host)
         runners = cast(
             "HostRunnerSet[W, R]",
-            host_legacy.legacy_runner_set(host) if already_attached else owner.resolver.get(HostRunnerSet[Any, Any]),
+            HostRunnerSet(owner.resolver.get(HostRunnerRoster))
+            if already_attached
+            else owner.resolver.get(HostRunnerSet[Any, Any]),
         )
-        runner_compose = compose if compose is not None else RunnerCompose()
-        runners.bind(
-            owner,
-            eager=eager,
-            child_values=ScopeValues(
-                (supply(port(RunnerCompose), runner_compose), *_child_values(runner_compose).items)
-            ),
-        )
+        runners.bind(owner, eager=eager, child_values=_child_values(compose))
         if owns_owner:
             attached.owner_claimed = True
             host.infrastructure_transferred = True
@@ -491,101 +492,22 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
         return cls(owner, runners, owns_owner, attached)
 
     @classmethod
-    def open(
-        cls,
-        registry: LegacyRegistry,
-        host: HostProcess,
-        host_config: HostConfig,
-        *,
-        compose: RunnerCompose | None = None,
-        eager: Sequence[type[Any]] = (),
-    ) -> HostRoot[W, R]:
-        """Open the validated graph ``registry`` declares over the borrowed ``host`` and the ``host_config`` and
-        ``compose`` options its runners are composed from, and bind the runner set to open children beneath it;
-        ``eager`` are the runner types built when a child opens. ``registry`` already holds :func:`register_host`'s
-        keys."""
-        infrastructure = host.infrastructure.resolver
-        values = ScopeValues(
-            (
-                supply(port(HostProcess), host),
-                supply(port(HostConfig), host_config),
-                supply(port(RunnerCompose), compose if compose is not None else RunnerCompose()),
-                supply(port(IClock), host.clock),
-                supply(port(HostStores), host.host_stores),
-                supply(port(tzinfo), host.zone),
-                supply(port(HostRegistrationHolder), host.host_registration),
-                host_resources.borrowed_engine(host.engine),
-                supply(port(IWriteSubscriptionUsageLimitRepository), host.host_stores.usage_limits),
-                supply(port(ReadinessService), host.readiness),
-                supply(port(HubTokens), host.hub_tokens),
-                supply(port(FlagRegistry), host.flag_registry),
-                supply(port(cast("type[EventBroker | None]", EventBroker | None)), host.events),
-                supply(port(IPlatformTracing), host.platform_tracing),
-                supply(port(hosting.RetirementNotices), host.retirements),
-                supply(port(IWriteHostedRunnerRepository), host.host_stores.hosted_runners),
-                supply(port(process.IChildProcesses), host.children),
-                supply(port(LinuxProcessProbe), host.process),
-                supply(port(IMonotonicClock), host.monotonic_clock),
-                supply(port(HostWorkspaces), infrastructure.get(HostWorkspaces)),
-                supply(port(HostTickInForce[SubscriptionDeclaration]), host.tick_in_force),
-                supply(port(TelemetryReceiver), host.telemetry_receiver),
-                supply(port(ToolProfileHolder), host.tool_profile),
-                supply(port(HostSettingsReader), infrastructure.get(HostSettingsReader)),
-                supply(
-                    port(cast("type[HostSettingsInForce | None]", HostSettingsInForce | None)),
-                    infrastructure.get(HostSettingsInForce | None),
-                ),
-                supply(port(RunnerTraceExportFactory), infrastructure.get(RunnerTraceExportFactory)),
-            )
-        )
-        owner = build_container(registry, HOST_LIFETIMES, owner=HOST_OWNER, values=values)
-        try:
-            runners = cast("HostRunnerSet[W, R]", owner.resolver.get(HostRunnerSet))
-            runners.bind(owner, eager=eager, child_values=_child_values(compose))
-        except BaseException as failure:
-            try:
-                owner.close()
-            except Exception as cleanup:  # the opening failure is the one reported
-                failure.add_note(f"closing the process scope after it also failed: {cleanup!r}")
-            raise
-        return cls(owner, runners)
-
-    @classmethod
     def serving(
         cls,
         host: HostProcess,
         host_config: HostConfig,
         *,
         compose: RunnerCompose | None = None,
-        registry: LegacyRegistry | None = None,
         owns_infrastructure: bool = False,
     ) -> HostRoot[W, R]:
-        """The serving root over ``host``: ``registry``, else :func:`register_host`'s graph, each runner child
-        composing its runner as it opens, so a bad entry fails the child's opening."""
-        if registry is None:
-            return cls.attach(host.infrastructure, host, host_config, compose=compose, owns_owner=owns_infrastructure)
-        return cls.open(registry, host, host_config, compose=compose, eager=RUNNER_EAGER)
+        """The serving root over ``host``, each runner child composing its runner as it opens, so a bad entry fails
+        the child's opening."""
+        return cls.attach(host.infrastructure, host, host_config, compose=compose, owns_owner=owns_infrastructure)
 
     def close(self) -> None:
-        """Close every runner the set holds, then the process scope, attempting the second when the first fails."""
-        if self._attached is not None:
-            self._attached.close(None if self.owns_owner else self.runners)
-            return
-        if self.owns_owner and self.runners.active_on_this_thread():
-            raise RuntimeError("cannot close the host scope from an active runner operation")
-        if not self.owns_owner:
-            self.runners.close_all()
-            return
-        try:
-            self.runners.close_all()
-        except BaseException as failure:
-            try:
-                self.owner.close()
-            except BaseException as cleanup:
-                failure.add_note(f"closing the process scope after it also failed: {cleanup!r}")
-            raise
-        else:
-            self.owner.close()
+        """Close every runner the set holds, then — when this root owns it — the process scope, attempting the second
+        when the first fails."""
+        self._attached.close(None if self.owns_owner else self.runners)
 
 
 @dataclass(frozen=True)
@@ -609,7 +531,6 @@ def open_host(
     runners: Sequence[BuiltRunner] = (),
     *,
     compose: RunnerCompose | None = None,
-    registry: LegacyRegistry | None = None,
 ) -> OpenedHost:
     """:meth:`HostRoot.serving` over ``host`` and a child beneath it for each of ``runners``, composed under
     ``compose`` and held among the host's runners. The opened host owns ``host``: a failure closes what opened, then
@@ -617,14 +538,13 @@ def open_host(
     closing = contextlib.ExitStack()
     try:
         closing.callback(host.close)
-        ids = {runner.runner_id for runner in host.runners}
+        roster = host.infrastructure.resolver.get(HostRunnerRoster)
+        ids = {runner.runner_id for runner in roster.current()}
         for built in runners:
             if built.id in ids:
                 raise RuntimeError(f"runner {built.id}: already held by the host")
             ids.add(built.id)
-        root = HostRoot[Any, Any].serving(
-            host, host_config, compose=compose, registry=registry, owns_infrastructure=True
-        )
+        root = HostRoot[Any, Any].serving(host, host_config, compose=compose, owns_infrastructure=True)
         closing.callback(root.close)
         children: list[OwnedChild] = []
         composed: list[RunnerProcess] = []
@@ -634,7 +554,7 @@ def open_host(
                 closing.callback(root.runners.close_graph, runner, child)
                 children.append(child)
                 composed.append(runner)
-        host.runners = (*host.runners, *composed)
+        roster.hold((*roster.current(), *composed))
         return OpenedHost(host, root, tuple(children), tuple(composed), closing.pop_all())
     except BaseException as failure:
         try:

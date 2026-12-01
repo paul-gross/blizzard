@@ -21,7 +21,7 @@ from blizzard.runner.host_config import HaltedRunner
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.route_paths import runner_prefix
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from tests.support.composed_host import open_host
+from tests.support.composed_host import host_runners, open_host
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.runner_client import runner_client
@@ -51,7 +51,7 @@ def two_runners(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[Te
     ready, halted = seed_runners(config, clock=SystemClock())
     assert len(ready) == 2 and not halted
     opened = open_host(config, ready)
-    hosted = build_hosted_app(opened.host.runners[0].config, opened)
+    hosted = build_hosted_app(host_runners(opened.host)[0].config, opened)
     try:
         with TestClient(hosted.app) as client:
             yield client

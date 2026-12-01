@@ -24,9 +24,9 @@ from blizzard.runner.harness.adapter import WorkerPreamble
 from blizzard.runner.harness.harness_shared import build_identity_env
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.listeners import AdoptedTcp, Uds
+from blizzard.runner.listeners import AdoptedTcp, Listeners, Uds
 from blizzard.runner.process.child_env import AllowlistedEnv
-from tests.support.composed_host import build_host_process
+from tests.support.composed_host import build_host_process, host_get, host_runners
 from tests.support.host_files import host_config_of
 from tests.support.loop_roots import loop_context_of
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, FakeHub, migrated_store_at
@@ -160,12 +160,12 @@ def test_a_host_composed_on_a_bound_port_zero_derives_every_runner_url_from_the_
         built = BuiltRunner(projection.id or FIXTURE_RUNNER_ID, projection.config)
         host = build_host_process(host_config, [built], tcp_socket=sock)
         try:
-            (runner,) = host.runners
+            (runner,) = host_runners(host)
             expected = f"http://{_HOST}:{port}/runners/{runner.runner_id}"
             assert runner.config.local_api_url == expected
 
-            assert isinstance(host.listeners.tcp, AdoptedTcp)
-            sockets = host.listeners.bound()
+            assert isinstance(host_get(host, Listeners).tcp, AdoptedTcp)
+            sockets = host_get(host, Listeners).bound()
             try:
                 assert sockets[1] is sock
             finally:

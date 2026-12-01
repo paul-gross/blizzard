@@ -788,7 +788,7 @@ def test_startup_reconciliation_uses_newly_composed_set(tmp_path: Path) -> None:
     sets.select(HarnessAssemblyKey((1,)))
     marking = ResumeMarking(
         make_stores(store),
-        make_host_stores(store),
+        make_host_stores(store).daemon_liveness,
         FixedClock(_NOW),
         FakeProbe(),
         old_registry,

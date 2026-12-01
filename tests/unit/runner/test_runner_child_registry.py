@@ -1,5 +1,5 @@
-"""Each runner child registers its hub, harness, tracing and settings collaborators, in the production and the
-stand-in host graphs alike, and its runner carries the very instances the child resolves."""
+"""Each runner child registers its hub, harness, tracing and settings collaborators in the production host graph, its
+roster entry carries the very holders the child resolves, and its opening builds the rest."""
 
 import functools
 from collections.abc import Callable, Iterator
@@ -11,8 +11,7 @@ from typing import Any, cast
 import pytest
 
 from blizzard.foundation.registry.interface import Lifetime
-from blizzard.foundation.registry.internal.recording import Kind
-from blizzard.foundation.registry.legacy import LegacyRegistry
+from blizzard.foundation.registry.internal.recording import Kind, RecordingRegistry
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner import host_legacy
@@ -31,7 +30,7 @@ from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.host_config import BuiltRunner, HostConfig, RunnerEntry
 from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.host_root import HostRoot, register_host, register_host_infrastructure
+from blizzard.runner.host_root import register_host_infrastructure
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.hosting.retirement import HubNoticedRetirement
 from blizzard.runner.hub import wiring as hub_wiring
@@ -54,6 +53,7 @@ from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
 from blizzard.runner.tracing.runner_export import RunnerTraceExport
 from blizzard.runner.tracing.sweep import LeaseTraceSweep
+from blizzard.runner.usage.repository import IWriteExternalUsageAttemptRepository
 from tests.support.host_files import host_config_of
 from tests.support.served_host_root import served_host_root
 
@@ -81,7 +81,7 @@ _OWNED: dict[object, Kind] = {
     LeaseTraceReplay: Kind.FACTORY,
     RunnerSettingsReader | None: Kind.FACTORY,
     ISeedRunnerSettings | None: Kind.FACTORY,
-    RunnerProcess: Kind.LEAF,
+    RunnerProcess: Kind.FACTORY,
 }
 
 #: The ports a runner child aliases onto one of the collaborators it owns.
@@ -91,25 +91,15 @@ _ALIASES: dict[object, object] = {
 }
 
 
-def _production() -> LegacyRegistry:
-    registry = LegacyRegistry()
+def _production() -> RecordingRegistry:
+    registry = RecordingRegistry()
     runner_wiring.register_infrastructure_contexts(registry)
     register_host_infrastructure(registry)
     return registry
 
 
-def _stand_in() -> LegacyRegistry:
-    registry = LegacyRegistry()
-    register_host(registry)
-    return registry
-
-
-_GRAPHS: dict[str, Callable[[], LegacyRegistry]] = {"production": _production, "stand-in": _stand_in}
-
-
-@pytest.mark.parametrize("graph", sorted(_GRAPHS))
-def test_each_runner_collaborator_is_owned_once_at_runner_lifetime(graph: str) -> None:
-    entries = _GRAPHS[graph]().entries
+def test_each_runner_collaborator_is_owned_once_at_runner_lifetime() -> None:
+    entries = _production().entries
     owners = {
         key: [(entry.kind, entry.lifetime) for entry in entries if entry.key == key and entry.kind is not Kind.ALIAS]
         for key in _OWNED
@@ -117,9 +107,8 @@ def test_each_runner_collaborator_is_owned_once_at_runner_lifetime(graph: str) -
     assert owners == {key: [(kind, Lifetime.RUNNER)] for key, kind in _OWNED.items()}
 
 
-@pytest.mark.parametrize("graph", sorted(_GRAPHS))
-def test_each_hub_port_aliases_the_collaborator_it_names(graph: str) -> None:
-    entries = _GRAPHS[graph]().entries
+def test_each_hub_port_aliases_the_collaborator_it_names() -> None:
+    entries = _production().entries
     aliases = {
         port: [entry.target_key for entry in entries if entry.key == port and entry.kind is Kind.ALIAS]
         for port in _ALIASES
@@ -133,39 +122,46 @@ def _entry(config: RunnerConfig) -> RunnerEntry:
     return entry
 
 
-@pytest.fixture(params=sorted(_GRAPHS))
-def _child(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[tuple[RunnerProcess, OwnedChild]]:
-    with served_host_root(tmp_path) as (host, production, config):
-        built = BuiltRunner("rn_000a", config, entry=_entry(config))
-        if request.param == "production":
-            yield production.runners.open_composed(built)
-            return
-        root = HostRoot[Any, Any].serving(host, host_config_of(config), registry=_stand_in())
-        try:
-            yield root.runners.open_composed(built)
-        finally:
-            root.close()
+@pytest.fixture
+def _child(tmp_path: Path) -> Iterator[tuple[RunnerProcess, OwnedChild]]:
+    with served_host_root(tmp_path) as (_, production, config):
+        yield production.runners.open_composed(BuiltRunner("rn_000a", config, entry=_entry(config)))
 
 
-def test_the_runner_carries_the_childs_collaborators(_child: tuple[RunnerProcess, OwnedChild]) -> None:
+def test_the_runner_carries_the_childs_holders(_child: tuple[RunnerProcess, OwnedChild]) -> None:
     runner, child = _child
     resolver = child.resolver
+    assert (runner.runner_id, runner.config) == (resolver.get(BuiltRunner).id, resolver.get(BuiltRunner).config)
     assert resolver.get(ICurrentRunnerIdentity) is runner.identity
     assert runner.identity is resolver.get(RunnerIdentityHolder)
     assert runner.identity_verdict is resolver.get(IdentityVerdictHolder)
     assert runner.retirement is resolver.get(RetiredRunnerWatch)
-    assert runner.hub_token is resolver.get(HubTokenHolder)
     assert runner.events is resolver.get(IRunnerEventPublisher | None)
-    assert runner.flags is resolver.get(FlagsHolder)
-    assert runner.hub_version is resolver.get(HubVersionHolder)
-    assert runner.harness_sets is resolver.get(HarnessSets)
-    assert runner.harness_key is resolver.get(RunnerHarnessKey)
-    assert runner.trace_settings is resolver.get(TracingSettings)
-    assert runner.trace_sweep is resolver.get(LeaseTraceSweep | None)
-    assert runner.trace_replay is resolver.get(LeaseTraceReplay)
-    assert runner.settings_reader is resolver.get(RunnerSettingsReader | None)
-    assert runner.settings_reader is not None
-    assert runner.settings_seed is resolver.get(ISeedRunnerSettings | None)
+    assert runner.external_usage_attempts is resolver.get(IWriteExternalUsageAttemptRepository)
+
+
+def test_a_runner_childs_opening_builds_what_its_roster_entry_does_not_take(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    built: list[object] = []
+
+    def recording[**P, T](provider: Callable[P, T]) -> Callable[P, T]:
+        @functools.wraps(provider)
+        def provide(*args: P.args, **kwargs: P.kwargs) -> T:
+            value = provider(*args, **kwargs)
+            built.append(value)
+            return value
+
+        return provide
+
+    monkeypatch.setattr(host_legacy, "runner_settings_reader", recording(host_legacy.runner_settings_reader))
+    monkeypatch.setattr(host_legacy, "runner_hub_token", recording(host_legacy.runner_hub_token))
+    with served_host_root(tmp_path) as (_, root, config):
+        child = root.runners.open_runner(BuiltRunner("rn_000a", config, entry=_entry(config)))
+        assert child is not None
+        reader = child.resolver.get(RunnerSettingsReader | None)
+        assert reader is not None
+        assert sorted(map(id, built)) == sorted(map(id, (reader, child.resolver.get(HubTokenHolder))))
 
 
 def test_a_runner_childs_opening_builds_its_identity_and_flags_before_anything_resolves_them(

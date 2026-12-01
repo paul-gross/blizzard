@@ -25,9 +25,9 @@ from blizzard.runner.composition import HostProcess
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import HaltedRunner, HostConfig, ResolvedToken, TokenSource
 from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hub.host_identity import HostIdentity
-from blizzard.runner.hub.host_registration import HostRegistrationStatus
-from tests.support.composed_host import build_host_process
+from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder
+from blizzard.runner.hub.host_registration import HostRegistrationHolder, HostRegistrationStatus
+from tests.support.composed_host import build_host_process, host_get
 from tests.support.host_files import host_config_of
 from tests.support.runner_fakes import migrated_store_at
 
@@ -103,8 +103,10 @@ def _serve(
 
 
 def _answered(host: HostProcess) -> None:
-    host.host_identity.hold(HostIdentity(host_id=_HOST_ID, tenant_id="tn_1", registered_at=datetime.now(UTC)))
-    host.host_registration.hold(HostRegistrationStatus(state=HostRegistrationState.REGISTERED))
+    host_get(host, HostIdentityHolder).hold(
+        HostIdentity(host_id=_HOST_ID, tenant_id="tn_1", registered_at=datetime.now(UTC))
+    )
+    host_get(host, HostRegistrationHolder).hold(HostRegistrationStatus(state=HostRegistrationState.REGISTERED))
 
 
 def test_a_registered_runnerless_host_signs_in_as_its_host_id(
@@ -151,7 +153,7 @@ def test_a_runnerless_host_offers_no_sign_in_until_answered_as_itself(
     _key, jwk = keypair
     host, config, host_config = _host(tmp_path, token="host-token")
     _answered(host)
-    host.host_registration.hold(HostRegistrationStatus(state=state))
+    host_get(host, HostRegistrationHolder).hold(HostRegistrationStatus(state=state))
     with _serve(host, config, host_config, jwk, monkeypatch) as client:
         assert client.get("/api/auth/login", follow_redirects=False).status_code == 503
 
@@ -161,7 +163,7 @@ def test_a_runnerless_host_with_no_recorded_identity_offers_no_sign_in(
 ) -> None:
     _key, jwk = keypair
     host, config, host_config = _host(tmp_path, token="host-token")
-    host.host_registration.hold(HostRegistrationStatus(state=HostRegistrationState.REGISTERED))
+    host_get(host, HostRegistrationHolder).hold(HostRegistrationStatus(state=HostRegistrationState.REGISTERED))
     with _serve(host, config, host_config, jwk, monkeypatch) as client:
         assert client.get("/api/auth/login", follow_redirects=False).status_code == 503
 
