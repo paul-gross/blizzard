@@ -45,6 +45,7 @@ CLI_ROOTS: tuple[Path, ...] = (
     Path("runner/cli/store_file_roots.py"),
     Path("runner/cli/container_command.py"),
     Path("runner/cli/daemon_command.py"),
+    Path("runner/cli/local_command.py"),
     Path("runner/cli/command_base.py"),
 )
 

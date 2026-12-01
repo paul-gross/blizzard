@@ -24,6 +24,7 @@ __all__ = [
     "SAMPLED_PROVIDERS",
     "ExternalSubscriptionUsageSnapshot",
     "ExternalSubscriptionUsageWindow",
+    "ISamplerSelector",
     "ISubscriptionSampler",
     "SampleMiss",
     "SubscriptionSource",
@@ -120,6 +121,14 @@ class ISubscriptionSampler(Protocol):
         A :class:`SampleMiss` means this attempt produced nothing — a bad credential, an
         unreachable endpoint, an unparseable response — carrying its own closed-set
         reason. Never a raise: the sample is best-effort."""
+        ...
+
+
+class ISamplerSelector(Protocol):
+    """Selects the sampler a declared subscription's provider binds to."""
+
+    def select(self, declaration: SubscriptionSource) -> ISubscriptionSampler | None:
+        """The sampler ``declaration.provider`` binds to, or ``None`` when no binding is known for it."""
         ...
 
 

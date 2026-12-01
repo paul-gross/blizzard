@@ -4,16 +4,18 @@ transport, and the OpenCode 2 service transport (``bzh:dependency-injection``)."
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import click
 
 from blizzard.cli.collaborators import CliCollaborators
-from blizzard.runner.harness.binding_selection import IVersionProbe
-from blizzard.runner.harness.internal.version_probe import VersionProbe
-from blizzard.runner.harness.opencode.compatibility.loopback import ILoopbackTransport
-from blizzard.runner.harness.opencode_v2.transport import IServiceTransport
-from blizzard.runner.process.child_env import ChildEnv
-from blizzard.runner.process.child_processes import IChildProcesses
+
+if TYPE_CHECKING:
+    from blizzard.runner.harness.binding_selection import IVersionProbe
+    from blizzard.runner.harness.opencode.compatibility.loopback import ILoopbackTransport
+    from blizzard.runner.harness.opencode_v2.transport import IServiceTransport
+    from blizzard.runner.process.child_env import ChildEnv
+    from blizzard.runner.process.child_processes import IChildProcesses
 
 _PIN = "blizzard.runner.cli.children"
 
@@ -67,4 +69,6 @@ def command_children(ctx: click.Context) -> IChildProcesses:
 def command_versions(ctx: click.Context, env: ChildEnv) -> IVersionProbe:
     """The version probe a verb selects bindings through: each binary's ``--version`` run under ``env`` by the
     carrier's launcher."""
+    from blizzard.runner.harness.internal.version_probe import VersionProbe
+
     return VersionProbe(command_children(ctx), env)

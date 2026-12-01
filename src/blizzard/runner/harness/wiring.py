@@ -45,6 +45,7 @@ from blizzard.runner.harness.internal.bundle_publisher import (
     published_snapshot,
 )
 from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
+from blizzard.runner.harness.internal.version_probe import VersionProbe
 from blizzard.runner.harness.offline_compatibility import ICompatibilityCorpus
 from blizzard.runner.harness.opencode.section import OPENCODE_SECTION
 from blizzard.runner.harness.registry import (
@@ -55,7 +56,7 @@ from blizzard.runner.harness.registry import (
 )
 from blizzard.runner.harness.selftest_result import IReadSelfTestResultRepository, IWriteSelfTestResultRepository
 from blizzard.runner.harness.workspace_prompts import IReadWorkspacePromptRepository, IWriteWorkspacePromptRepository
-from blizzard.runner.process.child_env import AllowlistedEnv
+from blizzard.runner.process.child_env import AllowlistedEnv, ChildEnv
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.probe import IProcessProbe
 
@@ -166,6 +167,11 @@ def select_harness_bindings(
     See ``bzh:pluggable-seams`` for selection ownership."""
     by_id = {section.harness_id: section for section in sections}
     return select_bindings(harness_families(), by_id, versions)
+
+
+def version_probe(children: IChildProcesses, env: ChildEnv) -> IVersionProbe:
+    """Each binary's ``--version``, run under ``env`` by ``children``."""
+    return VersionProbe(children, env)
 
 
 def first_bindings() -> BindingSelection:
@@ -394,6 +400,7 @@ __all__ = [
     "published_harness_snapshot",
     "select_harness_bindings",
     "shared_inputs",
+    "version_probe",
 ]
 
 

@@ -7,10 +7,10 @@ import os
 import click
 
 from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner.cli.children import command_children, command_versions
 from blizzard.runner.cli.daemon import runner_option
 from blizzard.runner.cli.directory import load_runner
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
+from blizzard.runner.cli.local_command import LocalCommand, launcher
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.environments.factory import WorkspaceLaunch, build_workspace_provider
 from blizzard.runner.harness.bundle import HarnessBundleNotPublished, require_published
@@ -20,7 +20,9 @@ from blizzard.runner.harness.wiring import (
     published_harness_snapshot,
     select_harness_bindings,
     shared_inputs,
+    version_probe,
 )
+from blizzard.runner.process.child_processes import IChildProcesses
 
 
 @click.group("harness")
@@ -28,7 +30,7 @@ def harness_group() -> None:
     """Operator: the harness-config bundle this runtime loads."""
 
 
-@harness_group.command("status")
+@harness_group.command("status", cls=LocalCommand, areas=[launcher()], collaborators={"children": IChildProcesses})
 @click.option(
     "--dir",
     "directory",
@@ -37,8 +39,7 @@ def harness_group() -> None:
     help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
 )
 @runner_option
-@click.pass_context
-def harness_status(ctx: click.Context, directory: str, runner: str | None) -> None:
+def harness_status(directory: str, runner: str | None, children: IChildProcesses) -> None:
     """Report the bundle sources, the published snapshot, and the autonomy setting.
 
     Prints names and paths only, never file contents. Exits 1 when a bundle is configured
@@ -49,9 +50,9 @@ def harness_status(ctx: click.Context, directory: str, runner: str | None) -> No
         tracing = TracingSettings.of(os.environ)
         shared = shared_inputs(config.harness_settings(tracing))
         selection = select_harness_bindings(
-            config.harness_sections, versions=command_versions(ctx, config.worker_env(tracing).tool())
+            config.harness_sections, versions=version_probe(children, config.worker_env(tracing).tool())
         )
-        launch = WorkspaceLaunch(children=command_children(ctx), env=config.tool_env(tracing))
+        launch = WorkspaceLaunch(children=children, env=config.tool_env(tracing))
         spawn_roots = dict.fromkeys(
             build_workspace_provider(workspace.settings(config.root), launch=launch).spawn_root()
             for workspace in config.bound_workspaces

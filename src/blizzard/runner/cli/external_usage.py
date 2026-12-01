@@ -2,12 +2,11 @@ from __future__ import annotations
 
 import click
 
-from blizzard.cli.collaborators import CliCollaborators
 from blizzard.foundation.instants import iso_utc
 from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
-from blizzard.runner.subscriptions.internal.subscription_sampler_factory import select_sampler
-from blizzard.runner.subscriptions.subscription_sampler import MISS_REASON_TEXT, SampleMiss
+from blizzard.runner.cli.local_command import LocalCommand, usage_sampling
+from blizzard.runner.subscriptions.subscription_sampler import MISS_REASON_TEXT, ISamplerSelector, SampleMiss
 
 
 @click.group("external-usage")
@@ -15,7 +14,9 @@ def external_usage_group() -> None:
     """Diagnostics for the host's external-subscription usage sampling."""
 
 
-@external_usage_group.command("probe")
+@external_usage_group.command(
+    "probe", cls=LocalCommand, areas=[usage_sampling()], collaborators={"samplers": ISamplerSelector}
+)
 @click.argument("slug", required=False, default=None)
 @click.option(
     "--dir",
@@ -24,8 +25,7 @@ def external_usage_group() -> None:
     envvar=ENV_RUNNER_DIR,
     help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
 )
-@click.pass_context
-def external_usage_probe(ctx: click.Context, slug: str | None, directory: str) -> None:
+def external_usage_probe(slug: str | None, directory: str, samplers: ISamplerSelector) -> None:
     """Sample one declared subscription's rate-limit usage, by SLUG, and print it.
 
     Read-only, writes nothing. It reads the subscriptions the host declares; SLUG may be left out
@@ -38,13 +38,11 @@ def external_usage_probe(ctx: click.Context, slug: str | None, directory: str) -
     if slug not in declared:
         raise click.ClickException(f"no declared subscription with slug {slug!r} (declared: {sorted(declared)})")
     declaration = declared[slug]
-    collaborators = CliCollaborators.of(ctx)
-    with collaborators.client_factory() as client:
-        sampler = select_sampler(declaration, clock=collaborators.wall_clock, http_client=lambda: client)
-        if sampler is None:
-            click.echo(f"no sample: {declaration.provider!r} (slug {declaration.slug!r}) has no known sampler binding")
-            return
-        result = sampler.sample()
+    sampler = samplers.select(declaration)
+    if sampler is None:
+        click.echo(f"no sample: {declaration.provider!r} (slug {declaration.slug!r}) has no known sampler binding")
+        return
+    result = sampler.sample()
     if isinstance(result, SampleMiss):
         click.echo(f"no sample: {MISS_REASON_TEXT[result.reason]}")
         return

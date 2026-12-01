@@ -13,12 +13,14 @@ from blizzard.runner.cli.daemon import Door, RunnerDaemon, host_answers, runner_
 from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_LOCAL_API_URL, ENV_RUNNER_DIR
 from blizzard.runner.cli.host_records import WORKSPACE, edit_record, read_answer
+from blizzard.runner.cli.local_command import LocalCommand, packaged_prompts
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.environments.workspaces import home_workspace_id
 from blizzard.runner.harness.workspace_prompts import (
     PACKAGED,
     WORKSPACE_PROMPT_FILENAME,
+    PackagedWorkspacePrompts,
     UnknownWorkspacePromptSample,
 )
 from blizzard.runner.host_config import HostConfig, record_prompt
@@ -47,31 +49,35 @@ _PROMPT_DIR_OPTION = click.option(
 )
 
 
-def _packaged_sample(name: str) -> str:
+def _packaged_sample(name: str, packaged: PackagedWorkspacePrompts = PACKAGED) -> str:
     """The named sample's prose, as a CLI error naming the corpus when there is no such sample."""
     try:
-        return PACKAGED.text(name)
+        return packaged.text(name)
     except UnknownWorkspacePromptSample as exc:
-        packaged = ", ".join(PACKAGED.names) or "none"
-        raise click.ClickException(f"no packaged sample named {name} (packaged: {packaged})") from exc
+        names = ", ".join(packaged.names) or "none"
+        raise click.ClickException(f"no packaged sample named {name} (packaged: {names})") from exc
 
 
-@prompt_group.command("list")
-def prompt_list() -> None:
+@prompt_group.command(
+    "list", cls=LocalCommand, areas=[packaged_prompts()], collaborators={"packaged": PackagedWorkspacePrompts}
+)
+def prompt_list(packaged: PackagedWorkspacePrompts) -> None:
     """List the workspace-prompt samples shipped in this wheel."""
-    names = PACKAGED.names
+    names = packaged.names
     if not names:
         click.echo("no packaged samples")
         return
     for name in names:
-        click.echo(f"{name}\t{len(PACKAGED.text(name))} characters")
+        click.echo(f"{name}\t{len(packaged.text(name))} characters")
 
 
-@prompt_group.command("get")
+@prompt_group.command(
+    "get", cls=LocalCommand, areas=[packaged_prompts()], collaborators={"packaged": PackagedWorkspacePrompts}
+)
 @click.argument("name")
-def prompt_show(name: str) -> None:
+def prompt_show(name: str, packaged: PackagedWorkspacePrompts) -> None:
     """Print packaged sample NAME's prose to stdout."""
-    click.echo(_packaged_sample(name))
+    click.echo(_packaged_sample(name, packaged))
 
 
 @prompt_group.command("install")

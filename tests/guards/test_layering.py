@@ -1527,8 +1527,7 @@ def test_the_graph_construction_guard_judges_each_planted_module(
 
 
 # The one roster of composition roots: modules that wire adapters, and so may import any
-# package's ``internal/`` (``bzh:internal-visibility``). The last two are short-lived
-# command roots wiring adapters inline at the top of the command body.
+# package's ``internal/`` (``bzh:internal-visibility``).
 _COMPOSITION_ROOTS = frozenset(
     {
         _HUB_DIR / "app.py",
@@ -1542,9 +1541,7 @@ _COMPOSITION_ROOTS = frozenset(
         _RUNNER_DIR / "cli" / "local_root.py",
         _RUNNER_DIR / "cli" / "host_command_root.py",
         _RUNNER_DIR / "cli" / "runtime.py",
-        _RUNNER_DIR / "cli" / "external_usage.py",
         _RUNNER_COMPOSITION_FILE,
-        _RUNNER_DIR / "cli" / "opencode.py",
         _RUNNER_DIR / "cli" / "children.py",
         _SRC_DIR / "cli" / "command_root.py",
         _SRC_DIR / "cli" / "dev.py",
@@ -1933,7 +1930,10 @@ def test_adapters_are_named_only_by_the_harness_wiring_and_the_composition_roots
     ``src/blizzard/runner/harness/wiring.py`` and the composition roots import an adapter package
     (``bzh:pluggable-seams``); nothing under ``harness/`` imports ``runner/loop``."""
     violations = _adapter_isolation_violations(
-        _SRC_DIR, exempt=_COMPOSITION_ROOTS | {_RUNNER_DIR / "cli" / "opencode_drive.py"}
+        _SRC_DIR,
+        exempt=_COMPOSITION_ROOTS
+        | {_RUNNER_DIR / "cli" / name for name in ("opencode_drive.py", "opencode.py", "opencode_attend.py")}
+        | {_RUNNER_DIR / "cli" / "local_command.py"},
     )
     assert not violations, f"S — adapter isolation: {violations}"
 
