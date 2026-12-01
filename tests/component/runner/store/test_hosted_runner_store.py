@@ -3,7 +3,6 @@ admission written whole or not at all."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -13,7 +12,7 @@ import sqlalchemy as sa
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.runner.composition import build_runner_admission, build_runner_store_files
+from blizzard.runner.composition import build_runner_admission
 from blizzard.runner.hosting.model import CLI, OPERATOR, SEED, HostedRunnerOp, HostingFact, RunnerAdmission
 from blizzard.runner.hosting.names import RecordedName
 from blizzard.runner.hosting.ports import IRunnerAdmission
@@ -182,29 +181,19 @@ def test_all_hosted_never_mixes_a_roster_replaced_between_its_reads(tmp_path: Pa
     assert [runner.runner_id for runner in hosted.all_hosted()] == ["rn_in"]
 
 
-def _file_roster(url: str) -> HostRoster:
-    return build_runner_store_files(FixedClock(_AT)).host_roster(url)
-
-
 def _reader_roster(url: str) -> HostRoster:
     store = make_store(url)
     return HostRosterReader(HostHostedRunnerStore(store.connections), RunnerAudit(store.connections)).read()
 
 
-_ROSTERS = pytest.mark.parametrize("read", [_file_roster, _reader_roster], ids=["store-file", "reader"])
-
-
-@_ROSTERS
-def test_the_host_roster_reads_names_hosting_and_the_store_doors_once(
-    tmp_path: Path, read: Callable[[str], HostRoster]
-) -> None:
+def test_the_host_roster_reads_names_hosting_and_the_store_doors_once(tmp_path: Path) -> None:
     url = _url(tmp_path)
     _admission(url, "rn_added").admit(_added("rn_added", "added"), _TOKEN)
     hosted = HostHostedRunnerStore(make_store(url).connections)
     hosted.host(["rn_file"], _SEEDED)
     hosted.append_fact("rn_file", HostedRunnerOp.RETIRED, HostingFact(actor=OPERATOR, door=CLI, at=_AT))
 
-    roster = read(url)
+    roster = _reader_roster(url)
 
     assert roster.named == ("rn_added",)
     assert roster.hosted == {"rn_added", "rn_file"}
@@ -236,5 +225,4 @@ def test_the_audit_reads_recorded_names_unjudged(tmp_path: Path) -> None:
     recorded = audit.recorded_names()
 
     assert recorded == {"rn_blank": RecordedName("  ", "  "), "rn_named": RecordedName("named", "named")}
-    assert _file_roster(url).name_of("rn_blank") == "rn_blank"
     assert _reader_roster(url).name_of("rn_blank") == "rn_blank"

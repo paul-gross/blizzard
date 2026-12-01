@@ -10,25 +10,13 @@ import click
 from blizzard.cli.collaborators import CliCollaborators
 from blizzard.cli.config_inputs import packaged_flag_registry, strict_config
 from blizzard.cli.runtime import click_exception_on
-from blizzard.runner.cli.daemon import Door, daemon_holding
+from blizzard.runner.cli.daemon import Door
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
-from blizzard.runner.composition import build_runner_store_files
+from blizzard.runner.cli.host_directories import HostDirectoryCarrier
+from blizzard.runner.cli.runtime import InitCollaborators
+from blizzard.runner.cli.store_file_roots import reset_root
 from blizzard.runner.config_table import ConfigError
-from blizzard.runner.runtime import Runtime, StoreResetRefused
-
-
-def runtime_of(
-    root: Path, door: Door, *, hub_url: str | None = None, projects: tuple[str, ...] | None = None
-) -> Runtime:
-    """The host directory ``root`` administered with the CLI's probe for a pre-host daemon on its ``runner.sock``."""
-    return Runtime(
-        root,
-        hub_url=hub_url,
-        projects=projects,
-        holder=lambda sock: daemon_holding(sock, door),
-        flag_registry=packaged_flag_registry(),
-        strict=strict_config(),
-    )
+from blizzard.runner.runtime import StoreResetRefused
 
 
 @click.group("store")
@@ -53,15 +41,19 @@ def reset(ctx: click.Context, directory: str, runner: str | None) -> None:
     socket, and for a store that is not a SQLite file. DIRECTORY defaults to $BZ_RUNNER_DIR, then the cwd."""
     root = Path(directory)
     clock = CliCollaborators.of(ctx).wall_clock
-    runtime = runtime_of(root, Door.of(ctx))
-    if runner is not None:
+    carrier = HostDirectoryCarrier(
+        Door.of(ctx), packaged_flag_registry(), strict_config(), InitCollaborators.of(ctx).store_migrations
+    )
+    with reset_root(carrier, clock=clock, owner=ctx.command_path) as (directories, rows):
+        runtime = directories.of(root)
+        if runner is not None:
+            with click_exception_on(ConfigError, StoreResetRefused):
+                archived = runtime.reset_runner(runner, now=clock.now(), rows=rows)
+            click.echo(f"archived runner {runner} ({archived.runner_id}) to {archived.archive}")
+            click.echo(f"its rows are gone from the store at {root}; its outbox counters stay")
+            return
         with click_exception_on(ConfigError, StoreResetRefused):
-            archived = runtime.reset_runner(runner, now=clock.now(), rows=build_runner_store_files())
-        click.echo(f"archived runner {runner} ({archived.runner_id}) to {archived.archive}")
-        click.echo(f"its rows are gone from the store at {root}; its outbox counters stay")
-        return
-    with click_exception_on(ConfigError, StoreResetRefused):
-        aside = runtime.reset_store(now=clock.now())
+            aside = runtime.reset_store(now=clock.now())
     for path in aside.moved:
         click.echo(f"set aside {path}")
     click.echo(f"runner store at {root} is fresh" + ("" if aside.moved else " (there was none to set aside)"))

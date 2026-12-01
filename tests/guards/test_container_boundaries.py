@@ -396,6 +396,7 @@ def test_the_area_root_gate_fails_a_registration_planted_in_each_cli_root(tmp_pa
         Path("hub/cli/invariants.py"): "def build(registry):\n    registry.factory(build, lifetime=1)\n",
         Path("runner/cli/local_root.py"): "def build(registry):\n    registry.resource(open_store, lifetime=1)\n",
         Path("runner/cli/host_command_root.py"): "def build(registry):\n    registry.factory(build, lifetime=1)\n",
+        Path("runner/cli/store_file_roots.py"): "def build(registry):\n    registry.context(port(IRole), lifetime=1)\n",
         Path("runner/cli/container_command.py"): "def build(registry):\n    registry.service(Store, lifetime=1)\n",
         Path("runner/cli/daemon_command.py"): "def build(registry):\n    registry.resource(open_store, lifetime=1)\n",
         Path("runner/cli/command_base.py"): "def build(registry):\n    registry.alias(port(IRole), Store)\n",
@@ -414,4 +415,5 @@ def test_the_area_root_gate_fails_a_registration_planted_in_each_cli_root(tmp_pa
         "runner/cli/daemon_command.py:2: calls .resource(...)",
         "runner/cli/host_command_root.py:2: calls .factory(...)",
         "runner/cli/local_root.py:2: calls .resource(...)",
+        "runner/cli/store_file_roots.py:2: calls .context(...)",
     ]

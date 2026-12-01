@@ -17,10 +17,12 @@ import sqlalchemy as sa
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.utc import UtcDateTime
-from blizzard.runner.composition import build_host_read_stores, build_runner_removal, build_runner_transfer
+from blizzard.runner.composition import build_host_read_stores
 from blizzard.runner.store import schema
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
+from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.store.wiring import runner_row_removal_store, runner_transfer_store
 from blizzard.runner.transfer.rows import HostIngest, WorkspacePromptConflict
 from blizzard.tools.invariants import runner_invariants
 from tests.support.config_inputs import init_host
@@ -106,7 +108,15 @@ def _contents(engine: sa.Engine, table: str, **where: object) -> list[dict[str, 
 
 
 def _transfer(source: sa.Engine, destination: sa.Engine):
-    return build_runner_transfer(source, destination, errors=_errors(), runner_id=_MOVING, clock=_Clock())
+    return runner_transfer_store(
+        RunnerStoreConnections(source, _errors(), _MOVING),
+        RunnerStoreConnections(destination, _errors(), _MOVING),
+        _Clock(),
+    )
+
+
+def _removal(engine: sa.Engine):
+    return runner_row_removal_store(RunnerStoreConnections(engine, _errors(), _MOVING))
 
 
 class _Clock:
@@ -293,7 +303,7 @@ def test_a_removal_deletes_the_runners_rows_and_nothing_else(
     hosts = {name: _rows(here, name) for name in _HOST_TABLES}
     counters = _rows(here, "outbox_counters", runner_id=_MOVING)
 
-    build_runner_removal(here, errors=_errors(), runner_id=_MOVING).remove_runner_rows(keep_counters=keep_counters)
+    _removal(here).remove_runner_rows(keep_counters=keep_counters)
 
     for name in _RUNNER_TABLES - {"outbox_counters"}:
         assert _rows(here, name, runner_id=_MOVING) == [], name  # the fact counter goes with its facts
@@ -340,7 +350,7 @@ def test_a_removal_deletes_from_the_runner_tables_a_store_has_and_skips_those_it
     with source.begin() as conn:
         conn.execute(sa.text("DROP TABLE external_usage_samples"))
 
-    build_runner_removal(source, errors=_errors(), runner_id=_MOVING).remove_runner_rows(keep_counters=False)
+    _removal(source).remove_runner_rows(keep_counters=False)
 
     for name in _RUNNER_TABLES - {"external_usage_samples"}:
         assert _rows(source, name, runner_id=_MOVING) == [], name
@@ -371,9 +381,7 @@ def test_a_removal_with_the_host_drop_deletes_the_runners_hosting_and_token_besi
     other = _hosting_rows(source, _HERE)
     assert all(_hosting_rows(source, _MOVING).values())
 
-    build_runner_removal(source, errors=_errors(), runner_id=_MOVING).remove_runner_rows(
-        keep_counters=False, drop_host=True
-    )
+    _removal(source).remove_runner_rows(keep_counters=False, drop_host=True)
 
     assert _hosting_rows(source, _MOVING) == {name: [] for name in _HOSTING_TABLES}
     assert _hosting_rows(source, _HERE) == other
@@ -394,8 +402,6 @@ def test_a_removal_that_fails_after_the_token_delete_leaves_every_row_in_place(
     monkeypatch.setattr(HostHostedRunnerStore, "drop_removed_locked", fail)
 
     with pytest.raises(RuntimeError, match="hosting delete failed"):
-        build_runner_removal(source, errors=_errors(), runner_id=_MOVING).remove_runner_rows(
-            keep_counters=False, drop_host=True
-        )
+        _removal(source).remove_runner_rows(keep_counters=False, drop_host=True)
 
     assert _everything(source) == before

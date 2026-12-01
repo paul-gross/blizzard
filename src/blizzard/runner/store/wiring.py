@@ -12,6 +12,7 @@ from blizzard.foundation.clock import IClock
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.foundation.roles import adapter_model
 from blizzard.runner.process.probe import IProcessProbe
+from blizzard.runner.store import store_files
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.internal.ask_store import AskStore
 from blizzard.runner.store.internal.attachment_store import AttachmentStore
@@ -543,3 +544,33 @@ def runner_transfer_store(
 def runner_row_removal_store(connections: RunnerStoreConnections) -> RunnerRowRemovalStore:
     """The removal of the rows of the runner ``connections`` is bound to."""
     return RunnerRowRemovalStore(connections, HostHostedRunnerStore(connections), hub_token_store(connections))
+
+
+@dataclass(frozen=True)
+class RunnerFileReads:
+    """What a store file holds of one runner that an offline verb reads: its identity, open elicitations and takeovers,
+    held bindings and served projects."""
+
+    identity: RunnerIdentityStore
+    elicitations: ElicitationStore
+    takeover: TakeoverStore
+    environments: EnvironmentStore
+    served_projects: ServedProjectsStore
+
+
+def runner_file_reads(connections: RunnerStoreConnections) -> RunnerFileReads:
+    """The reads of the runner ``connections`` is bound to."""
+    return RunnerFileReads(
+        identity=RunnerIdentityStore(connections),
+        elicitations=ElicitationStore(connections),
+        takeover=TakeoverStore(connections),
+        environments=EnvironmentStore(connections),
+        served_projects=ServedProjectsStore(connections),
+    )
+
+
+def register_runner_store_files(registry: Registry) -> Ref[store_files.RunnerStoreFiles]:
+    """Declare a command's reach into whole store files by URL over the wall clock it borrows, answering its ``Ref`` for
+    the areas whose ports it provides."""
+    registry.context(port(IClock), lifetime=Lifetime.COMMAND)
+    return registry.factory(store_files.runner_store_files, lifetime=Lifetime.COMMAND)

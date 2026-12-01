@@ -1308,6 +1308,7 @@ _SQLALCHEMY_EXCEPTIONS: dict[Path, tuple[str, ...] | None] = {
     _RUNNER_APP_FILE: ("Engine",),
     _RUNNER_DIR / "store" / "wiring.py": ("Engine",),
     _RUNNER_DIR / "store" / "host_resources.py": ("Engine",),
+    _RUNNER_DIR / "store" / "store_files.py": ("Engine",),
     # IntegrityError only, for the replay-check catch: the collision itself IS the
     # business-logic check, so this one name stays local instead of the table-bound form.
     _RUNNER_DIR / "store" / "internal" / "host_jti_cache_store.py": ("IntegrityError",),
@@ -1542,8 +1543,6 @@ _COMPOSITION_ROOTS = frozenset(
         _RUNNER_DIR / "cli" / "host_command_root.py",
         _RUNNER_DIR / "cli" / "runtime.py",
         _RUNNER_DIR / "cli" / "external_usage.py",
-        _RUNNER_DIR / "cli" / "ingest.py",
-        _RUNNER_DIR / "cli" / "store.py",
         _RUNNER_COMPOSITION_FILE,
         _RUNNER_DIR / "cli" / "opencode.py",
         _RUNNER_DIR / "cli" / "children.py",
@@ -1590,8 +1589,7 @@ def test_only_the_composition_roots_import_the_runner_composition_module() -> No
     """`blizzard.runner.composition` is a wiring module, not a Protocol or a
     bundle seam — importing it in any form outside the composition roots means
     constructing runner stores outside their one approved wiring site
-    (``bzh:dependency-injection``). Fail-closed: no name exemptions, unlike the old
-    allowlist this replaces, which missed `build_read_stores`."""
+    (``bzh:dependency-injection``). Fail-closed: no name exemptions."""
     # The named legacy runner bridge is the one non-root allowed to name its assembler.
     violations = _runner_composition_imports(_SRC_DIR, exempt=_COMPOSITION_ROOTS | {_RUNNER_DIR / "host_legacy.py"})
     assert not violations, (
@@ -3618,6 +3616,7 @@ _RUNNER_EDGE_MODULES = frozenset(
         "listeners",
         "loop_wiring",
         "public_origins",
+        "runner_ingest",
         "runtime",
         "settings_reader",
         "wiring",

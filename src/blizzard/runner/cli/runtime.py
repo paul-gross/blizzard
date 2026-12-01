@@ -73,7 +73,6 @@ from blizzard.runner.composition import (
     StartupNote,
     build_host_process,
     build_host_read_stores,
-    build_runner_store_files,
     host_record_reads,
     run_startup_steps,
     seeded_records,
@@ -185,7 +184,6 @@ from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDi
 from blizzard.runner.process.scratch_binding import RunnerScratchLeases, ScratchSweeperFactory, bind_scratch_root
 from blizzard.runner.process.scratch_cleanup import ClosedLeaseLookup
 from blizzard.runner.runtime import (
-    IStoreLocation,
     StoreResetRefused,
     ensure_current_revision,
     migration_runner,
@@ -206,24 +204,6 @@ type InitHubClients = tuple[ITokenIdentityReader, IHubRunnerAdmin]
 
 #: The host's own hub calls, by the host token each presents.
 type HostClients = Callable[[str], IHostHubClient]
-
-
-def host_roster(config: IStoreLocation, clock: IClock) -> HostRoster:
-    """The runners ``config``'s store names and hosts, read once through an engine of its own; a store error
-    propagates."""
-    return build_runner_store_files(clock).host_roster(config.db_url)
-
-
-@dataclass(frozen=True)
-class StoreFileRoster:
-    """The roster of ``config``'s store, read through :func:`host_roster` at each read, for a verb that holds no
-    container over the store."""
-
-    config: IStoreLocation
-    clock: IClock
-
-    def read(self) -> HostRoster:
-        return host_roster(self.config, self.clock)
 
 
 @contextmanager

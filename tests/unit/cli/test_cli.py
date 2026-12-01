@@ -38,6 +38,7 @@ from blizzard.runner.store import schema as runner_schema
 from tests.support.host_files import load_runner_config
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID
 from tests.support.runner_init_fakes import init_runner
+from tests.support.uds_listener import OK_REPLY, serve_on
 
 
 @pytest.mark.parametrize(("daemon", "tree"), [("hub", HUB_MIGRATIONS_DIR), ("runner", RUNNER_MIGRATIONS_DIR)])
@@ -403,44 +404,6 @@ def test_runner_status_errors_cleanly_with_no_daemon_serving(tmp_path: Path) -> 
     assert "no runner daemon is serving" in result.output
 
 
-class _Listener:
-    """A running test listener: ``close`` releases a held connection, closes the socket, and joins the thread."""
-
-    def __init__(self, server: socket.socket, release: threading.Event, thread: threading.Thread) -> None:
-        self._server = server
-        self._release = release
-        self._thread = thread
-
-    def close(self) -> None:
-        self._release.set()
-        self._server.close()
-        self._thread.join(timeout=5)
-        assert not self._thread.is_alive()
-
-
-def _serve_on(sock_path: Path, reply: bytes | None) -> _Listener:
-    """A minimal UDS listener the liveness probe can reach. ``reply is None`` accepts the
-    connection and never answers until released — the wedged-daemon case."""
-    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    server.bind(str(sock_path))
-    server.listen(1)
-    release = threading.Event()
-
-    def _answer() -> None:
-        conn, _ = server.accept()
-        with conn:
-            conn.recv(4096)
-            if reply is not None:
-                conn.sendall(reply)
-            else:
-                release.wait()
-
-    thread = threading.Thread(target=_answer, daemon=True)
-    thread.start()
-    return _Listener(server, release, thread)
-
-
-_OK = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}"
 _UNAVAILABLE = b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 2\r\n\r\n{}"
 
 
@@ -458,7 +421,7 @@ def test_a_stale_socket_file_is_not_a_serving_daemon(tmp_path: Path) -> None:
 def test_a_daemon_answering_its_socket_is_holding_the_store(tmp_path: Path) -> None:
     root = tmp_path / "runner"
     assert init_runner().invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0
-    server = _serve_on(HostLayout(root).legacy_socket_path, _OK)
+    server = serve_on(HostLayout(root).legacy_socket_path, OK_REPLY)
 
     try:
         assert daemon_holding(HostLayout(root).legacy_socket_path, _DOOR) is not None
@@ -473,7 +436,7 @@ def test_an_ambiguous_liveness_answer_fails_closed(reply: bytes | None, expected
     ambiguity toward "nothing there" would let the verb write concurrently with it."""
     root = tmp_path / "runner"
     assert init_runner().invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0
-    server = _serve_on(HostLayout(root).legacy_socket_path, reply)
+    server = serve_on(HostLayout(root).legacy_socket_path, reply)
 
     try:
         holding = daemon_holding(HostLayout(root).legacy_socket_path, _DOOR, timeout=0.25)
@@ -606,7 +569,7 @@ def test_runner_transcript_reship_refuses_while_a_daemon_holds_the_store(tmp_pat
     root = tmp_path / "runner"
     assert init_runner().invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0
     _enable_transcript_shipping(root)
-    server = _serve_on(HostLayout(root).legacy_socket_path, _OK)
+    server = serve_on(HostLayout(root).legacy_socket_path, OK_REPLY)
 
     try:
         result = init_runner().invoke(blizzard, ["runner", "transcript", "reship", "seg_x", "--dir", str(root)])
@@ -623,7 +586,7 @@ def test_runner_transcript_backfill_refuses_while_a_daemon_holds_the_store(tmp_p
     root = tmp_path / "runner"
     assert init_runner().invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0
     _enable_transcript_shipping(root)
-    server = _serve_on(HostLayout(root).legacy_socket_path, _OK)
+    server = serve_on(HostLayout(root).legacy_socket_path, OK_REPLY)
 
     try:
         result = init_runner().invoke(blizzard, ["runner", "transcript", "backfill", "--dir", str(root)])
@@ -654,7 +617,7 @@ def test_every_store_writing_verb_refuses_a_held_directory_in_one_wording(
     layout = HostLayout(root)
     store_before = layout.store_path.read_bytes() if layout.store_path.exists() else None
     args, action = _STORE_WRITERS[verb]
-    server = _serve_on(layout.legacy_socket_path, _OK) if held_by == "socket" else None
+    server = serve_on(layout.legacy_socket_path, OK_REPLY) if held_by == "socket" else None
     lock = HostLock.acquire(layout) if held_by == "lock" else None
 
     try:

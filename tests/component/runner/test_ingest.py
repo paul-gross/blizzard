@@ -9,10 +9,8 @@ import re
 import shutil
 import tomllib
 from collections.abc import Callable
-from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
 
 import pytest
 import sqlalchemy as sa
@@ -24,29 +22,23 @@ from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.foundation.secrets.value import SecretValue
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.migrations import MigrationRunner
-from blizzard.runner.cli import ingest as ingest_cli
-from blizzard.runner.cli.daemon import Door
 from blizzard.runner.cli.runtime import InitCollaborators
-from blizzard.runner.composition import (
-    DotenvTokenFiles,
-    RunnerBoundStoreFiles,
-    build_host_stores,
-    build_runner_ingest,
-    build_stores,
-)
-from blizzard.runner.host_config import BuiltRunner, HostConfig
+from blizzard.runner.composition import build_host_stores, build_stores
+from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_file import HostFileEditor, append_workspace
 from blizzard.runner.host_layout import HostLayout, HostLock
-from blizzard.runner.hub.client import HostRefusalReason, HostRefused, HubClientError, IHostHubClient
+from blizzard.runner.hub.client import HostRefusalReason, HostRefused, HubClientError
 from blizzard.runner.hub.host_identity import HostIdentity
 from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.hub.internal.token_file import HubTokenFile
+from blizzard.runner.hub.internal.token_file import DotenvTokenFiles, HubTokenFile
 from blizzard.runner.hub.sealed_tokens import FIRST_REVISION, StoredToken
 from blizzard.runner.hub.token_file import ENV_FILENAME
 from blizzard.runner.runtime import migration_runner
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.schema import OUTBOX_LANE_OUTBOUND
+from blizzard.runner.store.store_files import RunnerBoundStoreFiles
 from blizzard.runner.transfer.ingest import RunnerIngest
+from blizzard.runner.transfer.refusals import IngestRefused
 from tests.support.baseline_floor_trees import make_tree
 from tests.support.config_inputs import STRICT, init_host, load_host_config
 from tests.support.file_runners import add_file_runner
@@ -58,9 +50,9 @@ from tests.support.runner_ingest import (
     MOVING_ID,
     RUNNER_TABLES,
     TENANT,
-    RecordingHostFiles,
     TwoHosts,
     contents,
+    ingest_through_root,
     invariant_violations,
     ok,
     rows,
@@ -243,6 +235,21 @@ def _refuse(hub: FakeInitHub, hosts: TwoHosts, said: str, *extra: str, source: P
     unchanged()
 
 
+def _refuse_held(
+    hub: FakeInitHub,
+    hosts: TwoHosts,
+    said: str,
+    holder: Callable[[Path], str | None],
+    *,
+    source: Path | None = None,
+) -> None:
+    """:func:`_refuse` through a white-box ingest root whose sockets ``holder`` probes."""
+    unchanged = _unchanged(hosts)
+    with pytest.raises(IngestRefused, match=re.escape(said)):
+        ingest_through_root(hub, hosts.here, source or hosts.there, holder=holder)
+    unchanged()
+
+
 def test_ingest_is_refused_while_this_host_runs(tmp_path: Path, fake_init_hub: FakeInitHub) -> None:
     hosts = two_hosts(tmp_path, fake_init_hub)
     with HostLock.acquire(HostLayout(hosts.here)):
@@ -262,11 +269,10 @@ def test_ingest_is_refused_while_anything_answers_on_a_socket_of_the_source(
     hosts = two_hosts(tmp_path, fake_init_hub)
     answering = hosts.there.resolve() / socket
 
-    def holding(sock: Path, _door: Door) -> str | None:
+    def holding(sock: Path) -> str | None:
         return f"a host answers at {sock}" if sock == answering else None
 
-    monkeypatch.setattr(ingest_cli, "daemon_holding", holding)
-    _refuse(fake_init_hub, hosts, f"the source is running (a host answers at {answering})")
+    _refuse_held(fake_init_hub, hosts, f"the source is running (a host answers at {answering})", holding)
 
 
 def test_ingest_is_refused_until_the_hub_holds_the_runner_under_this_host(
@@ -699,15 +705,13 @@ def test_ingest_of_a_directory_that_has_not_graduated_takes_its_runner_and_moves
     store = HostLayout(legacy).legacy_store_path
     probed: list[Path] = []
 
-    def holding(sock: Path, _door: Door) -> None:
+    def holding(sock: Path) -> None:
         probed.append(sock)
 
-    monkeypatch.setattr(ingest_cli, "daemon_holding", holding)
     untouched = store.read_bytes()
 
-    result = _ingest(fake_init_hub, hosts, source=legacy)
+    ingest_through_root(fake_init_hub, hosts.here, legacy, holder=holding)
 
-    assert result.exit_code == 0, result.output
     assert legacy.resolve() / "runner.sock" in probed and legacy.resolve() / "host.sock" not in probed
     assert not (HostLayout(legacy).data_dir / "host.lock").exists(), "a pre-host runner's directory takes no lock"
     assert not store.exists()
@@ -745,11 +749,12 @@ def test_ingest_is_refused_while_a_runner_answers_in_a_directory_that_has_not_gr
     _pre_host_directory(legacy)
     answering = legacy.resolve() / "runner.sock"
 
-    def holding(sock: Path, _door: Door) -> str | None:
+    def holding(sock: Path) -> str | None:
         return f"a runner answers at {sock}" if sock == answering else None
 
-    monkeypatch.setattr(ingest_cli, "daemon_holding", holding)
-    _refuse(fake_init_hub, hosts, f"the source is running (a runner answers at {answering})", source=legacy)
+    _refuse_held(
+        fake_init_hub, hosts, f"the source is running (a runner answers at {answering})", holding, source=legacy
+    )
 
 
 class _Interrupted(BaseException):
@@ -782,15 +787,9 @@ def test_a_rerun_after_a_kill_at_either_point_is_refused_once_the_source_ran(
 
 
 def _recording(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """The ingest CLI built over a recording of its host file operations, the ``ingest.`` crash points reached
-    journaled in the same order; the journal."""
+    """The ``ingest.`` crash points reached, journaled in order; the journal, which an ingest through
+    :func:`ingest_through_root` also records its host file operations in."""
     journal: list[str] = []
-
-    def build(host: HostConfig, hub: IHostHubClient, **kwargs: Any) -> RunnerIngest:
-        ingest = build_runner_ingest(host, hub, **kwargs)
-        return replace(ingest, files=RecordingHostFiles(ingest.files, journal))
-
-    monkeypatch.setattr(ingest_cli, "build_runner_ingest", build)
     reached = CrashPoint.reached
 
     def record(self: CrashPoint) -> None:
@@ -816,9 +815,8 @@ def test_the_copy_goes_before_the_first_crash_point_and_the_path_files_between_t
     theirs.write_text(text)
     journal = _recording(monkeypatch)
 
-    result = _ingest(fake_init_hub, hosts, "--workspace-id", _NEW_WORKSPACE)
+    ingest_through_root(fake_init_hub, hosts.here, hosts.there, journal=journal, workspace_id=_NEW_WORKSPACE)
 
-    assert result.exit_code == 0, result.output
     after_copy, after_config = (
         journal.index("ingest.after-copy.before-config"),
         journal.index("ingest.after-config.before-removal"),
@@ -839,9 +837,8 @@ def test_an_emptied_archive_is_set_aside_after_the_second_crash_point(
     [archive] = [p for p in HostLayout(hosts.here).data_dir.iterdir() if p.name.startswith("host.db.r2.")]
     journal = _recording(monkeypatch)
 
-    result = _ingest(fake_init_hub, hosts, source=archive)
+    ingest_through_root(fake_init_hub, hosts.here, archive, journal=journal)
 
-    assert result.exit_code == 0, result.output
     assert journal.index("copy_of:exit") < journal.index("ingest.after-copy.before-config")
     assert journal.index("ingest.after-config.before-removal") < journal.index("set_aside")
 

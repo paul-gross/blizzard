@@ -28,6 +28,7 @@ from blizzard.runner.hub.internal.host_infrastructure import (
 )
 from blizzard.runner.hub.internal.http_hub import HttpHostHubClient
 from blizzard.runner.hub.internal.runner_infrastructure import retired_runner_watch, runner_hub_token_source
+from blizzard.runner.hub.internal.token_file import DotenvTokenFiles
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository, IWriteOutboundRepository
 from blizzard.runner.hub.sealed_tokens import HubTokens, IReadHubTokenRepository, IWriteHubTokenRepository
 from blizzard.runner.hub.served_projects import IReadServedProjectsRepository, IWriteServedProjectsRepository
@@ -43,6 +44,11 @@ def register_host_store_ports(
     registry.alias(port(IWriteHostIdentityRepository), host_identity)
     registry.alias(port(IReadHubTokenRepository), hub_tokens)
     registry.alias(port(IWriteHubTokenRepository), hub_tokens)
+
+
+def register_token_files(registry: Registry) -> Ref[DotenvTokenFiles]:
+    """Runner tokens in host directories' ``.env`` files, for a command that moves a runner between hosts."""
+    return registry.service(DotenvTokenFiles, lifetime=Lifetime.COMMAND)
 
 
 def register_host_tokens(registry: Registry) -> None:

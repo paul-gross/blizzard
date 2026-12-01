@@ -6,10 +6,10 @@ from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
-from blizzard.runner.composition import declared_subscription, declared_workspace
 from blizzard.runner.config import HostWorkspace, SubscriptionDeclaration
 from blizzard.runner.environments.provider import WorkspaceRepo
 from blizzard.runner.host_file import host_workspace, subscription_declaration
+from blizzard.runner.runner_ingest import declared_subscription, declared_workspace
 from blizzard.runner.transfer.hosts import DeclaredSubscription, DeclaredWorkspace
 
 #: A value for each field type the host-file types hold, none of them the field's default.
