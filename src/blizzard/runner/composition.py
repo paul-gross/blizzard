@@ -16,7 +16,6 @@ import weakref
 from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
-from pathlib import Path
 from typing import Any, Protocol, cast
 
 import httpx2
@@ -43,10 +42,6 @@ from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
 from blizzard.foundation.roles import collaborator, domain_model
 from blizzard.foundation.runner_start_step import RunnerStartStep
-from blizzard.foundation.secrets.factories import secret_cipher
-from blizzard.foundation.secrets.sealing import ISecretCipher, SealedValue
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.store.migrations import MigrationRunner
 from blizzard.foundation.store.readiness import Readiness, ReadinessService
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.foundation.trace_export.settings import TracingSettings
@@ -86,8 +81,6 @@ from blizzard.runner.auth.internal.http_jwks_cache import JwksCache
 from blizzard.runner.auth.jwks_cache import IJwksCache
 from blizzard.runner.auth.tokens import IReadTokenRepository
 from blizzard.runner.config import (
-    HostWorkspace,
-    ProjectBinding,
     RunnerConfig,
     SubscriptionDeclaration,
     worker_shell_refusal,
@@ -126,32 +119,13 @@ from blizzard.runner.harness.wiring import (
     select_harness_bindings,
 )
 from blizzard.runner.host_config import (
-    GRADUATION_PROCEDURE,
-    RUNNER_PATH_KEYS,
-    UNSUFFIXED_TOKEN_VARIABLE,
     BuiltRunner,
     HaltedRunner,
     HostConfig,
     RunnerEntry,
-    read_legacy_document,
-)
-from blizzard.runner.host_file import (
-    HostFileEditor,
-    bindings_literal,
-    runner_table,
-    runner_value,
-    string_literal,
-    with_runner_values,
-)
-from blizzard.runner.host_keys import (
-    ENV_HOST_SECRET_KEY,
-    host_key_provider,
-    sealing_key_provider,
 )
 from blizzard.runner.host_layout import (
-    HOST_CONFIG_FILENAME,
     HostLayout,
-    hold_host,
 )
 from blizzard.runner.host_record_seed import HostRecordReads
 from blizzard.runner.host_records.model import HostRecordsSnapshot
@@ -176,12 +150,11 @@ from blizzard.runner.hosting.ports import (
     IRunnerAdmissions,
 )
 from blizzard.runner.hosting.reconcile import RunnerStartFailure, RunnerStartFailures, reconcile
-from blizzard.runner.hosting.roster import HostRoster, HostRosterReader
 from blizzard.runner.hosting.service import HostedRunnerService
-from blizzard.runner.hub.client import IHostHubClient, ITokenIdentityReader
+from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.hub.held_token import HubTokenHolder, ICurrentHubToken, IHubTokenSource
-from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder, ICurrentHostIdentity
+from blizzard.runner.hub.host_identity import HostIdentityHolder, ICurrentHostIdentity
 from blizzard.runner.hub.host_registration import (
     HostRegistration,
     HostRegistrationHolder,
@@ -202,17 +175,14 @@ from blizzard.runner.hub.internal.http_hub import (
     HttpHubClient,
     RunnerIdentityTransport,
 )
-from blizzard.runner.hub.internal.token_file import HubTokenFile
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
 from blizzard.runner.hub.sealed_tokens import (
     HubTokens,
     IWriteHubTokenRepository,
     RunnerHubTokenSource,
-    SealedHubToken,
     StoredToken,
     StoredTokenState,
 )
-from blizzard.runner.hub.served_projects import ServedProjectsAnswer
 from blizzard.runner.hub.verified import VerifiedHubClient
 from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.asks import AskService, IReadAskRepository
@@ -234,13 +204,6 @@ from blizzard.runner.process.child_env import IToolProfile, ToolProfileHolder
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.public_origins import HubOrigin
-from blizzard.runner.runtime import (
-    StoreResetRefused,
-    runner_store_migrations,
-    set_aside_sqlite,
-    sqlite_store_file,
-    sqlite_url,
-)
 from blizzard.runner.selftest.internal.subprocess_scratch_git import SubprocessScratchGit
 from blizzard.runner.selftest.service import SelfTestService
 from blizzard.runner.settings.authoring import HostSettingsApplication, RunnerSettingsAuthoring
@@ -259,9 +222,7 @@ from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.store.wiring import (
     build_host_stores,
     runner_admission_store,
-    runner_row_removal_store,
     runner_store_bundle,
-    runner_transfer_store,
 )
 from blizzard.runner.stores import (
     HostReadStores,
@@ -292,24 +253,6 @@ from blizzard.runner.tracing.sweep import RejectedTracingAnnouncement
 from blizzard.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
 from blizzard.runner.transcripts.internal.http_archived_transcript_repository import HttpArchivedTranscriptRepository
 from blizzard.runner.transcripts.service import TranscriptService
-from blizzard.runner.transfer.host_files import IHostFiles
-from blizzard.runner.transfer.hosts import (
-    DeclaredBinding,
-    DeclaredSubscription,
-    DeclaredWorkspace,
-    HeldRecords,
-    HostDeclarations,
-    IngestHost,
-    ISourceHosts,
-    RunnerDeclaration,
-    SourceHost,
-)
-from blizzard.runner.transfer.ingest import IHereRecords, IHostCiphers, IIngestStores, ITokenFiles, RunnerIngest
-from blizzard.runner.transfer.internal.host_files import HostFiles
-from blizzard.runner.transfer.refusals import SourceUnsupported
-from blizzard.runner.transfer.rows import HostIngest, IRunnerRowRemoval, IRunnerTransfer
-from blizzard.runner.transfer.runner_stores import HeldBinding, IRunnerBoundStores, RunnerStoreView
-from blizzard.runner.transfer.source import SQLITE_HEADER, DirectoryState, SourceKind, classify_source
 from blizzard.runner.usage.repository import (
     IReadExternalUsageRepository,
     IReadHostLaneRepository,
@@ -2096,461 +2039,9 @@ def running_host_runner_service(
     )
 
 
-def build_read_stores(engine: Engine, *, errors: RunnerStoreErrorFactory, runner_id: str | None) -> RunnerReadStores:
-    """The read-only bundle a controller-facing collaborator takes — narrows build_stores's
-    bundle over the same adapter instances, never a second one — bound to the configured ``runner_id``, or unbound
-    (reading as empty) for a runner that has none yet."""
-    return RunnerReadStores.of(build_stores(engine, errors=errors, runner_id=runner_id))
-
-
 def build_host_read_stores(engine: Engine, *, errors: RunnerStoreErrorFactory) -> HostReadStores:
     """The read-only host-store bundle a short-lived CLI verb takes."""
     return HostReadStores.of(build_host_stores(engine, errors=errors, clock=SystemClock()))
-
-
-def build_runner_transfer(
-    source: Engine, destination: Engine, *, errors: RunnerStoreErrorFactory, runner_id: str, clock: IClock
-) -> IRunnerTransfer:
-    """The copy of ``runner_id`` from the migrated ``source`` store into ``destination``: both stores' connections bound
-    to it, and the destination's host member running the host half on the copy's transaction."""
-    return runner_transfer_store(
-        RunnerStoreConnections(source, errors, runner_id),
-        RunnerStoreConnections(destination, errors, runner_id),
-        clock,
-    )
-
-
-def build_runner_removal(engine: Engine, *, errors: RunnerStoreErrorFactory, runner_id: str) -> IRunnerRowRemoval:
-    """The removal of ``runner_id``'s rows from the store ``engine`` opens, its connections bound to it."""
-    return runner_row_removal_store(RunnerStoreConnections(engine, errors, runner_id))
-
-
-@dataclass(frozen=True)
-class RunnerStoreFiles:
-    """The offline verbs' reach into store files by URL — each call opens its engines and disposes of them before it
-    returns, so a verb holds no store open between its steps."""
-
-    errors: RunnerStoreErrorFactory
-    clock: IClock
-
-    def reads_for(self, runner_id: str) -> RunnerBoundStoreFiles:
-        return RunnerBoundStoreFiles(self, runner_id)
-
-    def for_runner(self, runner_id: str) -> RunnerBoundStoreFiles:
-        return RunnerBoundStoreFiles(self, runner_id)
-
-    def named_runners(self, url: str) -> tuple[str, ...]:
-        with _engine(url) as engine:
-            return build_host_stores(engine, errors=self.errors, clock=self.clock).runner_audit.named_runners()
-
-    def host_roster(self, url: str) -> HostRoster:
-        """The store at ``url``'s runners, read once: its identity rows, hosted runners and their stored names."""
-        with _engine(url) as engine:
-            stores = build_host_stores(engine, errors=self.errors, clock=self.clock)
-            return HostRosterReader(stores.hosted_runners, stores.runner_audit).read()
-
-    def host_identity(self, url: str) -> HostIdentity | None:
-        with _engine(url) as engine:
-            return build_host_read_stores(engine, errors=self.errors).host_identity.host_identity()
-
-    def sealed_key_ids(self, url: str) -> frozenset[str]:
-        with _engine(url) as engine:
-            return build_host_read_stores(engine, errors=self.errors).hub_tokens.key_ids()
-
-    def held_bindings(self, url: str) -> tuple[HeldBinding, ...]:
-        with _engine(url) as engine:
-            named = build_host_stores(engine, errors=self.errors, clock=self.clock).runner_audit.named_runners()
-            return tuple(
-                HeldBinding(runner_id, binding)
-                for runner_id in named
-                for binding in build_read_stores(
-                    engine, errors=self.errors, runner_id=runner_id
-                ).environments.held_bindings()
-            )
-
-
-@dataclass(frozen=True)
-class RunnerBoundStoreFiles:
-    """:class:`RunnerStoreFiles` bound to one runner."""
-
-    files: RunnerStoreFiles
-    runner_id: str
-
-    def copy_runner(
-        self,
-        source_url: str,
-        destination_url: str,
-        *,
-        workspace_ids: Mapping[str, str] | None = None,
-        bound_workspaces: Sequence[str] = (),
-        ingest: HostIngest | None = None,
-        hub_token: SealedValue | None = None,
-    ) -> None:
-        with _engine(source_url) as source, _engine(destination_url) as destination:
-            build_runner_transfer(
-                source, destination, errors=self.files.errors, runner_id=self.runner_id, clock=self.files.clock
-            ).copy_runner(
-                workspace_ids=workspace_ids, bound_workspaces=bound_workspaces, ingest=ingest, hub_token=hub_token
-            )
-
-    def remove_runner_rows(self, url: str, *, keep_counters: bool, drop_host: bool = False) -> None:
-        with _engine(url) as engine:
-            build_runner_removal(engine, errors=self.files.errors, runner_id=self.runner_id).remove_runner_rows(
-                keep_counters=keep_counters, drop_host=drop_host
-            )
-
-    def runner_view(self, url: str) -> RunnerStoreView:
-        errors, clock = self.files.errors, self.files.clock
-        with _engine(url) as engine:
-            runner = build_read_stores(engine, errors=errors, runner_id=self.runner_id)
-            host = build_host_stores(engine, errors=errors, clock=clock)
-            identity = runner.identity.runner_identity()
-            return RunnerStoreView(
-                named_runners=host.runner_audit.named_runners(),
-                tenant_id=identity.tenant_id if identity is not None else None,
-                open_elicitation_lease_ids=frozenset(runner.elicitations.in_flight_elicitation_lease_ids()),
-                open_takeover_chunk_ids=frozenset(runner.takeover.open_takeover_chunk_ids()),
-                held_bindings=tuple(runner.environments.held_bindings()),
-                last_alive_at=host.daemon_liveness.last_daemon_liveness(),
-                served_projects=_served_slugs(runner.served_projects.served_projects_answer()),
-            )
-
-    def latest_host_ingest(self, url: str) -> HostIngest | None:
-        with _engine(url) as engine:
-            return build_host_read_stores(engine, errors=self.files.errors).host_ingests.latest_host_ingest(
-                self.runner_id
-            )
-
-    def sealed_hub_token(self, url: str) -> SealedHubToken | None:
-        with _engine(url) as engine:
-            return build_host_read_stores(engine, errors=self.files.errors).hub_tokens.sealed(self.runner_id)
-
-
-def _served_slugs(answer: ServedProjectsAnswer | None) -> tuple[str, ...]:
-    if answer is None:
-        return ()
-    return tuple(p.slug or p.entry for p in answer.projects if p.resolved())
-
-
-def build_runner_store_files(clock: IClock | None = None) -> RunnerStoreFiles:
-    """The store-file seams an offline verb moves a runner's rows through."""
-    return RunnerStoreFiles(RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock or SystemClock())
-
-
-@contextlib.contextmanager
-def _engine(url: str) -> Generator[Engine, None, None]:
-    engine = create_engine_from_url(url)
-    try:
-        yield engine
-    finally:
-        engine.dispose()
-
-
-_runner_bound_stores_conforms: type[IRunnerBoundStores] = RunnerBoundStoreFiles
-
-
-_ingest_stores_conforms: type[IIngestStores] = RunnerStoreFiles
-
-
-@collaborator
-@dataclass(frozen=True)
-class DotenvTokenFiles:
-    """Runner tokens in host directories' ``.env`` files."""
-
-    def held(self, root: Path, token_env: str) -> str:
-        return HubTokenFile.of(root, token_env).held()
-
-    def remove(self, root: Path, token_env: str) -> None:
-        HubTokenFile.of(root, token_env).remove()
-
-
-_token_files_conforms: type[ITokenFiles] = DotenvTokenFiles
-
-
-@collaborator
-@dataclass(frozen=True)
-class HostKeyCiphers:
-    """The ciphers under a host directory's key: read from ``environ`` first and its ``data/secret-keys/``
-    otherwise, as its service resolves it; a source's own directory key comes before ``environ``'s."""
-
-    environ: Mapping[str, str]
-
-    def cipher(self, root: Path) -> ISecretCipher | None:
-        keys = host_key_provider(self.environ, HostLayout(root), mint=False)
-        return None if keys is None else secret_cipher(keys)
-
-    def sealing_cipher(self, root: Path, *, sealed_under: frozenset[str]) -> ISecretCipher:
-        return secret_cipher(sealing_key_provider(self.environ, HostLayout(root), sealed_under=sealed_under))
-
-    def source_ciphers(self, root: Path) -> tuple[ISecretCipher, ...]:
-        layers = (
-            host_key_provider({}, HostLayout(root), mint=False),
-            host_key_provider(self.environ, HostLayout(root), mint=False)
-            if self.environ.get(ENV_HOST_SECRET_KEY)
-            else None,
-        )
-        return tuple(secret_cipher(keys) for keys in layers if keys is not None)
-
-
-_host_ciphers_conforms: type[IHostCiphers] = HostKeyCiphers
-
-
-def declared_workspace(workspace: HostWorkspace, host_root: Path) -> DeclaredWorkspace:
-    """``workspace`` as the transfer declaration of it, its root resolved against ``host_root``, the host that declared
-    it."""
-    return DeclaredWorkspace(
-        id=workspace.id,
-        root=workspace.root,
-        provider=workspace.provider,
-        envs=workspace.envs,
-        max_environments=workspace.max_environments,
-        repos=workspace.repos,
-        base_branch=workspace.base_branch,
-        prompt=workspace.prompt,
-        prompt_file=workspace.prompt_file,
-        prompt_package=workspace.prompt_package,
-        effective_root=workspace.settings(host_root).effective_workspace_root,
-    )
-
-
-def declared_subscription(subscription: SubscriptionDeclaration) -> DeclaredSubscription:
-    return DeclaredSubscription(
-        slug=subscription.slug,
-        name=subscription.name,
-        provider=subscription.provider,
-        credentials_path=subscription.credentials_path,
-        sample_interval_seconds=subscription.sample_interval_seconds,
-        usage_api_base=subscription.usage_api_base,
-    )
-
-
-def host_declarations(config: HostConfig) -> HostDeclarations:
-    """What ``config``'s host file declares, as transfer values: the one mapping a host's declarations take, for this
-    host and for a source alike."""
-    return HostDeclarations(
-        root=config.root,
-        config_path=config.config_path,
-        runners=tuple(
-            RunnerDeclaration(
-                name=entry.name,
-                id=entry.id,
-                subscription=entry.subscription,
-                bindings=tuple(DeclaredBinding(b.project, b.workspace) for b in entry.bindings),
-                errors=entry.errors,
-            )
-            for entry in config.runners
-        ),
-        workspaces=tuple(declared_workspace(workspace, config.root) for workspace in config.workspaces),
-        subscriptions=tuple(declared_subscription(subscription) for subscription in config.subscriptions),
-    )
-
-
-def ingest_host(config: HostConfig) -> IngestHost:
-    """The host ``config`` loads, as the host an ingest runs into."""
-    return IngestHost(
-        root=config.root,
-        data_dir=config.layout.data_dir,
-        runners_dir=config.layout.runners_dir,
-        db_url=config.db_url,
-        hub_url=config.hub_url,
-        holds_host_token=bool(config.host_token.value),
-        declared=host_declarations(config),
-    )
-
-
-@domain_model
-@dataclass(frozen=True)
-class _OpenSource:
-    """A source's loaded host, and the text of its host file when that is not on disk."""
-
-    config: HostConfig
-    host_text: str | None = None
-
-
-@collaborator
-@dataclass(frozen=True)
-class ConfigSourceHosts:
-    """Source hosts read through the host loader, for the host ``host``. A source it has opened is kept by path, so the
-    runner it resolves and the ``[[runner]]`` it carries are the ones its loaded configuration names."""
-
-    host: HostConfig
-    _opened: dict[Path, _OpenSource] = field(default_factory=dict[Path, _OpenSource])
-
-    def kind(self, source: Path) -> SourceKind:
-        directory = None
-        is_file = False
-        header = b""
-        if source.is_dir():
-            directory = DirectoryState(HostLayout(source).graduation().value)
-        elif source.is_file():
-            is_file = True
-            with source.open("rb") as handle:
-                header = handle.read(len(SQLITE_HEADER))
-        return classify_source(
-            str(source), directory=directory, is_file=is_file, header=header, host_config_filename=HOST_CONFIG_FILENAME
-        )
-
-    def legacy_socket(self, root: Path) -> Path:
-        return HostLayout(root).legacy_socket_path
-
-    def open_host(self, path: Path) -> SourceHost:
-        try:
-            config = HostConfig.load(path, flag_registry=self.host.flag_registry, strict=self.host.strict)
-            store = sqlite_store_file(config.db_url)
-        except (ConfigError, StoreResetRefused) as exc:
-            raise SourceUnsupported(f"cannot read the source host at {path}: {exc}") from exc
-        self._opened[path] = _OpenSource(config)
-        return SourceHost(SourceKind.HOST_DIRECTORY, path, store, host_declarations(config))
-
-    def legacy_store(self, path: Path) -> tuple[Path, str]:
-        layout = HostLayout(path)
-        store = layout.legacy_store_path
-        try:
-            legacy = read_legacy_document(layout)
-        except ConfigError as exc:
-            raise SourceUnsupported(str(exc)) from exc
-        named = legacy.get("db_url")
-        if named is not None and sqlite_url(store) != named and f"sqlite:///{store}" != named:
-            raise SourceUnsupported(
-                f"{layout.legacy_config_path} names its store at {named}, not {store}: graduation reads the "
-                f"directory's own store only, so graduate it by hand ({GRADUATION_PROCEDURE})"
-            )
-        return store, str(legacy.get("token_env", UNSUFFIXED_TOKEN_VARIABLE))
-
-    def graduate(self, path: Path, *, runner_id: str, served: tuple[str, ...]) -> SourceHost:
-        layout = HostLayout(path)
-        store, token_env = self.legacy_store(path)
-        try:
-            config = HostConfig.graduated(
-                path,
-                read_legacy_document(layout),
-                runner_id=runner_id,
-                served=served,
-                flag_registry=self.host.flag_registry,
-                strict=self.host.strict,
-            )
-        except ConfigError as exc:
-            raise SourceUnsupported(f"cannot graduate the runner file {layout.legacy_config_path}: {exc}") from exc
-        self._opened[path] = _OpenSource(config, config.to_toml())
-        return SourceHost(SourceKind.UNGRADUATED, path, store, host_declarations(config), token_env=token_env)
-
-    def runner(self, source: SourceHost | None, name: str) -> RunnerDeclaration:
-        config = self.host if source is None else self._open(source).config
-        entry = config.sole_runner(name)
-        return next(declared for declared in host_declarations(config).runners if declared.name == entry.name)
-
-    def path_keys(self, source: SourceHost, runner: str) -> Mapping[tuple[str, ...], Path]:
-        opened = self._open(source)
-        table = self._table(opened, runner)
-        found: dict[tuple[str, ...], Path] = {}
-        for path_key in RUNNER_PATH_KEYS:
-            value = runner_value(table, path_key.key, strict=self.host.strict)
-            if isinstance(value, str) and value:
-                located = Path(value).expanduser()
-                found[path_key.key] = (located if located.is_absolute() else opened.config.root / located).resolve()
-        return found
-
-    def carried(
-        self,
-        source: SourceHost,
-        runner: str,
-        *,
-        projects: tuple[DeclaredBinding, ...] | None,
-        copies: Mapping[tuple[str, ...], Path],
-    ) -> str:
-        table = self._table(self._open(source), runner)
-        values: dict[tuple[str, ...], str] = {}
-        if projects is not None:
-            values[("projects",)] = bindings_literal(tuple(ProjectBinding(b.project, b.workspace) for b in projects))
-        for key, copied in copies.items():
-            values[key] = string_literal(str(copied))
-        try:
-            return with_runner_values(table, values, strict=self.host.strict)
-        except ConfigError as exc:
-            raise SourceUnsupported(f"runner {runner}'s [[runner]] cannot be carried: {exc}") from exc
-
-    def _open(self, source: SourceHost) -> _OpenSource:
-        try:
-            return self._opened[source.path]
-        except KeyError:
-            raise LookupError(
-                f"{source.path} was not opened by this port; open it with open_host or graduate"
-            ) from None
-
-    def _table(self, opened: _OpenSource, runner: str) -> str:
-        try:
-            return runner_table(opened.config.layout, runner, strict=self.host.strict, text=opened.host_text)
-        except ConfigError as exc:
-            raise SourceUnsupported(str(exc)) from exc
-
-
-_source_hosts_conforms: type[ISourceHosts] = ConfigSourceHosts
-
-
-@collaborator
-@dataclass(frozen=True)
-class SeededHereRecords:
-    """This host's workspaces and subscriptions from its store, as they stand once its file's tables are seeded."""
-
-    host: HostConfig
-
-    def held(self) -> HeldRecords:
-        engine = create_engine_from_url(self.host.db_url)
-        try:
-            stores = build_host_read_stores(engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")))
-            records = seeded_records(self.host, stores)
-            try:
-                recorded = recorded_host_config(self.host, stores, records)
-            except ValueError as exc:
-                raise ConfigError(str(exc)) from exc
-        finally:
-            engine.dispose()
-        return HeldRecords(
-            workspaces=tuple(declared_workspace(workspace, recorded.root) for workspace in recorded.workspaces),
-            subscriptions=tuple(declared_subscription(subscription) for subscription in recorded.subscriptions),
-            retired_workspace_ids=frozenset(record.key for record in records.retired_workspaces),
-        )
-
-
-_here_records_conforms: type[IHereRecords] = SeededHereRecords
-
-
-def build_runner_ingest(
-    host: HostConfig,
-    hub: IHostHubClient,
-    *,
-    holder: Callable[[Path], str | None],
-    clock: IClock | None = None,
-    migrations: Callable[[str], MigrationRunner] = runner_store_migrations,
-    files: IHostFiles | None = None,
-    environ: Mapping[str, str] | None = None,
-) -> RunnerIngest:
-    """The ingest into the host ``host``, reaching its hub through ``hub``, probing sockets with ``holder``,
-    migrating each source copy through ``migrations``, and reading each host's key from ``environ`` — the process
-    environment by default — before its key directory."""
-    resolved = clock or SystemClock()
-    return RunnerIngest(
-        host=ingest_host(host),
-        sources=ConfigSourceHosts(host),
-        stores=build_runner_store_files(resolved),
-        host_file=HostFileEditor(strict=host.strict),
-        tokens=DotenvTokenFiles(),
-        ciphers=HostKeyCiphers(os.environ if environ is None else environ),
-        hub=hub,
-        holder=holder,
-        files=files
-        or HostFiles(
-            locate_store=sqlite_store_file,
-            not_a_store_file=StoreResetRefused,
-            url_of=sqlite_url,
-            set_aside_store=set_aside_sqlite,
-            layout_of=HostLayout,
-            hold_host=hold_host,
-        ),
-        clock=resolved,
-        migrations=migrations,
-        records=SeededHereRecords(host),
-    )
 
 
 class FirstServedIdentity:

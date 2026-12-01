@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import click
 
+from blizzard.cli.collaborators import CliCollaborators
 from blizzard.foundation.store.migrations import StoreBelowFloorError
 from blizzard.runner.cli.daemon import Door, daemon_holding
 from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.runners import DIR_OPTION
 from blizzard.runner.cli.runtime import InitCollaborators
-from blizzard.runner.composition import build_runner_ingest
+from blizzard.runner.cli.store_file_roots import ingest_root
 from blizzard.runner.config_table import ConfigError
+from blizzard.runner.runner_ingest import IngestOptions
 from blizzard.runner.transfer.ingest import IngestRequest
 from blizzard.runner.transfer.refusals import IngestRefused
 
@@ -38,13 +41,19 @@ def ingest(ctx: click.Context, source: Path, directory: str, runner: str, worksp
     config = load_host(directory)
     door = Door.of(ctx)
     collaborators = InitCollaborators.of(ctx)
-    with collaborators.host_clients(config.hub_url) as host_clients:
-        service = build_runner_ingest(
+    options = IngestOptions(
+        holder=lambda sock: daemon_holding(sock, door), migrations=collaborators.store_migrations, environ=os.environ
+    )
+    with (
+        collaborators.host_clients(config.hub_url) as host_clients,
+        ingest_root(
             config,
             host_clients(config.host_token.value),
-            holder=lambda sock: daemon_holding(sock, door),
-            migrations=collaborators.store_migrations,
-        )
+            options,
+            clock=CliCollaborators.of(ctx).wall_clock,
+            owner=ctx.command_path,
+        ) as service,
+    ):
         try:
             outcome = service.run(IngestRequest(source=source, runner=runner, workspace_id=workspace_id))
         except (IngestRefused, StoreBelowFloorError) as exc:

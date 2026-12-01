@@ -81,3 +81,15 @@ class HubTokenFile:
 
 
 _token_writer_conforms: type[ITokenWriter] = HubTokenFile
+
+
+@collaborator
+@dataclass(frozen=True)
+class DotenvTokenFiles:
+    """Runner tokens in host directories' ``.env`` files."""
+
+    def held(self, root: Path, token_env: str) -> str:
+        return HubTokenFile.of(root, token_env).held()
+
+    def remove(self, root: Path, token_env: str) -> None:
+        HubTokenFile.of(root, token_env).remove()

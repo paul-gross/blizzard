@@ -10,7 +10,7 @@ from datetime import tzinfo
 from blizzard.foundation.clock import IClock, IMonotonicClock, local_zone
 from blizzard.foundation.flags import FlagRegistry, Flags, resolve_flags, warn_held_keys, warn_ignored_flags
 from blizzard.foundation.logging import get_logger
-from blizzard.foundation.registry.interface import Lifetime, Registry, port
+from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.foundation.roles import adapter_model
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
@@ -38,17 +38,26 @@ from blizzard.runner.host_seeding import (
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosted_runner_service import stopped_host_runner_service
 from blizzard.runner.hosting.ports import IHostRunnerHub
-from blizzard.runner.hub.client import IHostReportSource
+from blizzard.runner.hub.client import IHostRecordReader, IHostReportSource
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.sealed_tokens import HubTokens, IHostTokenKeys, IReadHubTokenRepository
 from blizzard.runner.listeners import Listeners
 from blizzard.runner.loop.host_tick import HostTickInForce, register_host_tick
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.process.child_env import ToolProfileHolder
+from blizzard.runner.runner_ingest import (
+    IngestOptions,
+    SeededHereRecords,
+    host_ciphers,
+    ingest_host_files,
+    runner_ingest,
+    source_hosts,
+)
 from blizzard.runner.settings.authoring import HostSettingsValidator
 from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IWakeDrivers
 from blizzard.runner.store.runner_bound import RunnerSettingsAdapters
 from blizzard.runner.tracing.host_options import HostTracingOptions
+from blizzard.runner.transfer.ingest import ITokenFiles
 from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
 
 #: What answers a resolution of the host record in force on a host that runs no host tick and serves no settings.
@@ -210,6 +219,19 @@ def register_stopped_host_runner_service(registry: Registry) -> None:
     """The service adding and retiring a stopped host's runners, under the host's hub calls a verb borrows."""
     registry.context(port(IHostRunnerHub), lifetime=Lifetime.PROCESS)
     registry.factory(stopped_host_runner_service, lifetime=Lifetime.PROCESS)
+
+
+def register_runner_ingest(registry: Registry, tokens: Ref[ITokenFiles]) -> None:
+    """The ingest of one runner into a stopped host, over the host config, its hub calls and the ingest options a verb
+    lends, the store files and wall clock the store-file area provides, and the token files the root hands it."""
+    for key in (HostConfig, IHostRecordReader, IngestOptions):
+        registry.context(port(key), lifetime=Lifetime.COMMAND)
+    registry.factory(source_hosts, lifetime=Lifetime.COMMAND)
+    registry.factory(host_ciphers, lifetime=Lifetime.COMMAND)
+    registry.factory(ingest_host_files, lifetime=Lifetime.COMMAND)
+    registry.service(SeededHereRecords, lifetime=Lifetime.COMMAND)
+    registry.alias(port(ITokenFiles), tokens)
+    registry.factory(runner_ingest, lifetime=Lifetime.COMMAND)
 
 
 def register_host_infrastructure(registry: Registry) -> None:

@@ -1,23 +1,44 @@
 """The ingest edge resolves home and symlinks before the pure path decision."""
 
+import os
 import tomllib
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 
-from blizzard.runner.composition import build_runner_ingest
+from blizzard.foundation.clock import SystemClock
+from blizzard.runner.cli.store_file_roots import ingest_root
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.runner_ingest import IngestOptions
+from blizzard.runner.runtime import runner_store_migrations
+from blizzard.runner.transfer.ingest import RunnerIngest
 from tests.support.config_inputs import load_host_config
 from tests.support.runner_ingest import MOVING, two_hosts
 from tests.support.runner_init_fakes import FakeInitHub
 
 
+@contextmanager
+def _ingest(here: HostConfig) -> Generator[RunnerIngest]:
+    """The ingest into ``here`` from a white-box root over the verb's areas, its hub never reached."""
+    options = IngestOptions(holder=lambda _path: None, migrations=runner_store_migrations, environ=os.environ)
+    with ingest_root(
+        here,
+        FakeInitHub(),  # pyright: ignore[reportArgumentType]
+        options,
+        clock=SystemClock(),
+        owner="test ingest",
+    ) as ingest:
+        yield ingest
+
+
 def _plan(here: HostConfig, there: Path) -> tuple[str, tuple[tuple[Path, Path], ...]]:
-    ingest = build_runner_ingest(here, FakeInitHub(), holder=lambda _path: None)  # pyright: ignore[reportArgumentType]
-    source = ingest.sources.open_host(there)
-    entry = ingest.sources.runner(source, MOVING)
-    return ingest._runner_plan(source, entry, {})  # pyright: ignore[reportPrivateUsage]
+    with _ingest(here) as ingest:
+        source = ingest.sources.open_host(there)
+        entry = ingest.sources.runner(source, MOVING)
+        return ingest._runner_plan(source, entry, {})  # pyright: ignore[reportPrivateUsage]
 
 
 def test_path_preparation_expands_home_and_resolves_symlink_containment(

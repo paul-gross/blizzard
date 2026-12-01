@@ -2,8 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from blizzard.foundation.registry.interface import Ref, Registry, port
+from blizzard.runner.transfer.host_files import IHostFiles
+from blizzard.runner.transfer.ingest import IIngestStores
+from blizzard.runner.transfer.internal.host_files import HostFiles
 from blizzard.runner.transfer.rows import IReadHostIngestRepository, IWriteHostIngestRepository
+from blizzard.runner.transfer.runner_stores import IRunnerBoundStoresFactory
+
+#: The host-disk adapter of an ingest's file operations, over the store-file lookup, store URL, set-aside and host hold
+#: its edge injects.
+host_files: Callable[..., IHostFiles] = HostFiles
 
 
 def register_host_store_ports(
@@ -13,3 +23,10 @@ def register_host_store_ports(
     """Alias this area's host ports onto the adapters handed by the process root."""
     registry.alias(port(IReadHostIngestRepository), host_ingests)
     registry.alias(port(IWriteHostIngestRepository), host_ingests)
+
+
+def register_store_file_ports(registry: Registry, files: Ref[IIngestStores]) -> None:
+    """Alias the ingest's stores, and the factory a runner reset moves one runner's rows through, onto the store-file
+    reach the root hands this area."""
+    registry.alias(port(IIngestStores), files)
+    registry.alias(port(IRunnerBoundStoresFactory), files)

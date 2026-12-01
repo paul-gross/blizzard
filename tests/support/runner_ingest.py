@@ -3,9 +3,10 @@ scaffolded runner, ``there`` a second runner ``r2`` beside its own, with ``r2``'
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Generator, Mapping
 from contextlib import AbstractContextManager, contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -17,11 +18,15 @@ from blizzard.cli.main import blizzard
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.engine import create_engine_from_url
+from blizzard.runner.cli.store_file_roots import ingest_root
 from blizzard.runner.composition import build_host_stores
 from blizzard.runner.hub.host_identity import HostIdentity
+from blizzard.runner.runner_ingest import IngestOptions
+from blizzard.runner.runtime import runner_store_migrations
 from blizzard.runner.store import schema
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.transfer.host_files import IHostFiles
+from blizzard.runner.transfer.ingest import IngestOutcome, IngestRequest
 from blizzard.tools.invariants import runner_invariants
 from tests.support.config_inputs import load_host_config
 from tests.support.file_runners import add_file_runner
@@ -238,3 +243,27 @@ class RecordingHostFiles:
         self, root: Path, probe: Callable[[Path], str | None], refusal: Callable[[str], Exception]
     ) -> AbstractContextManager[None]:
         return self._recorded("hold", self.real.hold(root, probe, refusal))
+
+
+def ingest_through_root(
+    hub: FakeInitHub,
+    here: Path,
+    source: Path,
+    *,
+    holder: Callable[[Path], str | None] = lambda _sock: None,
+    journal: list[str] | None = None,
+    workspace_id: str | None = None,
+) -> IngestOutcome:
+    """Ingest ``MOVING`` from ``source`` into the host at ``here`` through a white-box ingest root over the verb's
+    areas: its sockets probed with ``holder``, and, given a ``journal``, its host file operations recorded there."""
+    config = load_host_config(here)
+    options = IngestOptions(holder=holder, migrations=runner_store_migrations, environ=os.environ)
+    with (
+        hub.host_clients(config.hub_url) as host_clients,
+        ingest_root(
+            config, host_clients(config.host_token.value), options, clock=SystemClock(), owner="test ingest"
+        ) as ingest,
+    ):
+        if journal is not None:
+            ingest = replace(ingest, files=RecordingHostFiles(ingest.files, journal))
+        return ingest.run(IngestRequest(source=source, runner=MOVING, workspace_id=workspace_id))
