@@ -16,6 +16,7 @@ from blizzard.foundation.roles import dto
 from blizzard.runner import wiring as runner_wiring
 from blizzard.runner.cli.daemon import Door
 from blizzard.runner.cli.host_command_root import borrowed, host_command_root
+from blizzard.runner.cli.recorded_host import recorded_host_of
 from blizzard.runner.cli.runners import host_refused, new_runner, problems, released
 from blizzard.runner.cli.runtime import InitCollaborators
 from blizzard.runner.cli.store_guard import StoreVerdict, resolve_runner, store_refusal, store_write_guard
@@ -92,10 +93,7 @@ def add_on_stopped_host(
         # of them unhosted; its workspaces and subscriptions seeded, so the runner is judged against their records.
         host.file_runners.host(click.echo)
         host.seed.seed()
-        try:
-            recorded = host.reads.recorded_host_config()
-        except ValueError as exc:
-            raise click.ClickException(f"host: {exc}") from exc
+        recorded = recorded_host_of(host.reads)
         workspace_ids = [workspace.id for workspace in recorded.workspaces]
         bindings, settings = new_runner(
             workspace_ids,

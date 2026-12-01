@@ -178,8 +178,8 @@ def register_host_infrastructure(
     records_reconcile: bool = False,
 ) -> HostStoreRefs:
     """Register infrastructure over borrowed config, clocks and platform tracing; ``store_hosts`` registers the
-    reconcile starting each runner the store comes to host, else absent. ``records_reconcile`` registers the
-    reconcile of the host's records on a host holding no settings in force, which registers it regardless."""
+    reconcile starting each runner the store comes to host, else absent. Settings in force always bring the reconcile
+    of the host's records; without them, only ``records_reconcile`` registers it."""
     host_resources.register(registry)
     process.register_host_infrastructure(registry)
     subscriptions.register_host_infrastructure(registry)
@@ -253,9 +253,8 @@ def open_host_infrastructure(
 ) -> OwnedChild:
     """Open and eagerly acquire the host scope before the host process is built over it.
 
-    The caller transfers this owner to the host and closes it after all runner scopes; ``settings_in_force``
-    registers the settings in force and authoring, else absent, and ``records_reconcile`` is
-    :func:`register_host_infrastructure`'s.
+    The caller transfers this owner to the host and closes it after all runner scopes. ``settings_in_force`` and
+    ``records_reconcile`` are :func:`register_host_infrastructure`'s.
     """
     registry = RecordingRegistry()
     runner_wiring.register_infrastructure_contexts(registry)
@@ -598,6 +597,8 @@ class StandaloneOptions(TypedDict, total=False):
     monotonic_clock: IMonotonicClock | None
     #: Whether the runner gets its settings reader and seed — only the verb that reads its settings.
     settings: bool
+    #: Whether the host's token keys resolve at their first use, for a verb refusing other faults ahead of a key's.
+    defer_token_keys: bool
 
 
 def open_standalone(host_config: HostConfig, built: BuiltRunner, **options: Unpack[StandaloneOptions]) -> OpenedHost:
@@ -624,6 +625,7 @@ def open_host_of_one(
         received_telemetry=options.get("received_telemetry"),
         host_token=options.get("host_token", ""),
         monotonic_clock=options.get("monotonic_clock"),
+        defer_token_keys=options.get("defer_token_keys", False),
     )
 
 

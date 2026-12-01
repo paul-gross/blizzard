@@ -51,6 +51,7 @@ from blizzard.runner.cli.children import command_children
 from blizzard.runner.cli.daemon import Door, daemon_holding
 from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
+from blizzard.runner.cli.recorded_host import recorded_host_of
 from blizzard.runner.cli.store import runtime_of
 from blizzard.runner.cli.store_guard import (
     judge_store,
@@ -70,7 +71,7 @@ from blizzard.runner.composition import (
     build_hosted_runner_seeder,
     build_runner_store_files,
     build_settings_stores,
-    recorded_host_config,
+    host_record_reads,
     run_startup_steps,
     runner_admission,
     seed_record_tables,
@@ -1119,10 +1120,7 @@ def seed_host(config: HostConfig, environ: Mapping[str, str], *, clock: IClock) 
 def recorded_host(config: HostConfig, stores: HostStores | HostReadStores) -> HostConfig:
     """``config`` with its workspaces and subscriptions the store's active records, over its stored entries — what a
     verb judges a workspace or subscription against, never the file's tables."""
-    try:
-        return recorded_host_config(config, stores)
-    except ValueError as exc:
-        raise click.ClickException(f"host: {exc}") from exc
+    return recorded_host_of(host_record_reads(config, stores))
 
 
 def seed_hosted_runners(config: HostConfig, *, clock: IClock) -> None:

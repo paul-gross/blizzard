@@ -55,13 +55,17 @@ def host_command_values(
     host_config: HostConfig, *, clock: IClock, environ: Mapping[str, str], values: Sequence[ScopeValue[Any]] = ()
 ) -> ScopeValues:
     """The borrowed values the root opens on: ``host_config`` and its own view, the carrier's wall ``clock``, the
-    process ``environ``, disabled platform tracing, and the verb's ``values``."""
+    process ``environ``, disabled platform tracing, and the verb's ``values``. The host's token keys resolve at their
+    first use, so a verb refuses a key only where it needs one."""
     return ScopeValues(
         (
             supply(port(HostConfig), host_config),
             supply(port(RunnerConfig), host_config.host_view()),
             supply(port(IClock), clock),
-            supply(port(runner_wiring.HostRuntimeOptions), runner_wiring.HostRuntimeOptions(environ)),
+            supply(
+                port(runner_wiring.HostRuntimeOptions),
+                runner_wiring.HostRuntimeOptions(environ, defer_token_keys=True),
+            ),
             supply(port(IPlatformTracing), DisabledPlatformTracing()),
             *values,
         )

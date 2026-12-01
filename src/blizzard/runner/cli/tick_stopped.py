@@ -13,6 +13,7 @@ from blizzard.cli.runtime import click_exception_on
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.cli.daemon import Door
 from blizzard.runner.cli.directory import load_host
+from blizzard.runner.cli.recorded_host import recorded_host_of
 from blizzard.runner.cli.runtime import InitCollaborators, reconcile_host_scratch
 from blizzard.runner.cli.store_guard import judged_store, resolve_runner, store_held
 from blizzard.runner.config_table import ConfigError
@@ -44,6 +45,8 @@ def tick_stopped_host(ctx: click.Context, directory: str, door: Door, runner: st
                 config,
                 clock=CliCollaborators.of(ctx).wall_clock,
                 host_token=config.host_token.value,
+                # A key the host cannot read is refused as the seed seals, behind the runner's own refusals.
+                defer_token_keys=True,
             )
         try:
             resolver = host.infrastructure.resolver
@@ -122,10 +125,7 @@ def _seeded(config: HostConfig, entry: RunnerEntry, host: _HostOfOne) -> BuiltRu
     selected ``entry``'s runner as seeded. Refused while any runner is halted, or when the entry's runner is
     retired."""
     host.seed.seed()
-    try:
-        host.reads.recorded_host_config()
-    except ValueError as exc:
-        raise click.ClickException(f"host: {exc}") from exc
+    recorded_host_of(host.reads)
     host.file_runners.host(click.echo)
     try:
         projections = host.seeder.seed(host.entries.active(), click.echo, RUNNER_SEEDED.reached)

@@ -67,6 +67,8 @@ class HostRuntimeOptions:
     environ: Mapping[str, str]
     events: EventBroker | None = None
     tcp_socket: socket.socket | None = None
+    #: Whether the host's token keys resolve at their first use rather than as the container opens.
+    defer_token_keys: bool = False
 
 
 def host_events(options: HostRuntimeOptions) -> EventBroker | None:
@@ -184,7 +186,7 @@ def register_hosted_runners(registry: Registry) -> None:
 def host_hub_token_keys(
     config: RunnerConfig, options: HostRuntimeOptions, sealed: IReadHubTokenRepository
 ) -> IHostTokenKeys:
-    return host_token_keys(options.environ, HostLayout(config.root), sealed)
+    return host_token_keys(options.environ, HostLayout(config.root), sealed, deferred=options.defer_token_keys)
 
 
 def register_host_token_keys(registry: Registry) -> None:

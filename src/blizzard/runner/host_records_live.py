@@ -27,7 +27,7 @@ from blizzard.runner.host_settings_reader import HostRecordValidation, HostSetti
 from blizzard.runner.hub.client import HostReport, HostReportedWorkspace, IHostReportSource
 from blizzard.runner.hub.client import SubscriptionDeclaration as HubSubscriptionDeclaration
 from blizzard.runner.hub.host_registration import ICurrentHostRegistration
-from blizzard.runner.loop.host_tick import HostTickInForce
+from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.stores import IRunnerAudit
@@ -252,30 +252,11 @@ class HostRecordsReconcile:
             audit=self._audit,
             locks=self._workspaces.locks,
         )
-        sampled = tuple(sampled_subscription(declaration, self._bindings) for declaration in subscriptions)
-        renewable = tuple(
-            held
-            for declaration in subscriptions
-            if (held := renewable_subscription(declaration, self._bindings)) is not None
-        )
+        sampled = [sampled_subscription(declaration, self._bindings) for declaration in subscriptions]
+        renewable = [renewable_subscription(declaration, self._bindings) for declaration in subscriptions]
         tick, _ = self._tick_in_force.snapshot()
         self._workspaces.set(registry)
-        self._tick_in_force.hold(
-            replace(
-                tick,
-                external_usage_sample=sample_pass(
-                    sampled,
-                    attempts=self._external_usage,
-                    usage_limits=self._usage_limits,
-                    host_lane=self._host_lane,
-                    clock=self._clock,
-                    runners=self._roster.current,
-                    registration=self._registration,
-                ),
-                credential_renewal=renewal_pass(renewable, self._external_usage, self._clock),
-            ),
-            tuple(subscriptions),
-        )
+        self._tick_in_force.hold(self._with_passes(tick, sampled, renewable), tuple(subscriptions))
 
     def run(self, effective: HostConfig, snapshot: HostSettingsSnapshot) -> None:
         records = snapshot.records
@@ -336,10 +317,22 @@ class HostRecordsReconcile:
             # The pass the host was composed with already serves these declarations.
             self._sampled, self._renewable, self._subscriptions_at = sampled, renewable, at
             return
-        tick = replace(
-            old_tick,
+        tick = self._with_passes(old_tick, tuple(sampled.values()), tuple(renewable.values()))
+        self._tick_in_force.hold(tick, tuple(declared.values()))
+        self._sampled, self._renewable, self._subscriptions_at = sampled, renewable, at
+        self._log.info("host subscriptions rebuilt", subscriptions=list(declared))
+
+    def _with_passes(
+        self,
+        tick: HostTick,
+        sampled: Sequence[SampledSubscription],
+        renewable: Sequence[RenewableSubscription | None],
+    ) -> HostTick:
+        """``tick`` with its sample and renewal passes built over ``sampled`` and each renewable one."""
+        return replace(
+            tick,
             external_usage_sample=sample_pass(
-                tuple(sampled.values()),
+                tuple(sampled),
                 attempts=self._external_usage,
                 usage_limits=self._usage_limits,
                 host_lane=self._host_lane,
@@ -348,12 +341,9 @@ class HostRecordsReconcile:
                 registration=self._registration,
             ),
             credential_renewal=renewal_pass(
-                tuple(r for r in renewable.values() if r is not None), self._external_usage, self._clock
+                tuple(held for held in renewable if held is not None), self._external_usage, self._clock
             ),
         )
-        self._tick_in_force.hold(tick, tuple(declared.values()))
-        self._sampled, self._renewable, self._subscriptions_at = sampled, renewable, at
-        self._log.info("host subscriptions rebuilt", subscriptions=list(declared))
 
 
 def host_records_reconcile(

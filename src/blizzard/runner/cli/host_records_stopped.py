@@ -16,6 +16,7 @@ from blizzard.foundation.settings_record.refusals import SettingsInvalid, Settin
 from blizzard.runner.api.host_records import subscription_list, workspace_view
 from blizzard.runner.cli.daemon import Door
 from blizzard.runner.cli.host_command_root import host_command_root
+from blizzard.runner.cli.recorded_host import recorded_host_of
 from blizzard.runner.cli.store_guard import store_write_guard
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
@@ -73,10 +74,7 @@ def write(
         roster = cast(IReadHostRoster, opened["roster"])
         with store_write_guard(config, action=what, door=door, roster=roster, refuse_foreign=True):
             cast(HostRecordSeed, opened["seed"]).seed()
-            try:
-                cast(HostRecordReads, opened["reads"]).recorded_host_config()
-            except ValueError as exc:
-                raise click.ClickException(f"host: {exc}") from exc
+            recorded_host_of(cast(HostRecordReads, opened["reads"]))
             service = cast(HostRecordServices, opened["services"])[kind]
             try:
                 return act(service)

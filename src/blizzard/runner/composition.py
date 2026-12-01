@@ -33,7 +33,6 @@ from blizzard.foundation.clock import (
 )
 from blizzard.foundation.flags import FlagRegistry, Flags, resolve_flags
 from blizzard.foundation.forwarded import TrustedProxies
-from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.platform_tracing.handle import (
     IPlatformTracing,
@@ -156,7 +155,7 @@ from blizzard.runner.host_layout import (
     hold_host,
 )
 from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
-from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot
+from blizzard.runner.host_records.model import HostRecordsSnapshot
 from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
@@ -687,6 +686,7 @@ def build_host_of_one(
     received_telemetry: IReceivedTelemetryExport | None = None,
     host_token: str = "",
     monotonic_clock: IMonotonicClock | None = None,
+    defer_token_keys: bool = False,
     extend: Callable[[RecordingRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
 ) -> HostProcess:
@@ -699,6 +699,7 @@ def build_host_of_one(
         settings_in_force=False,
         store_hosts=False,
         records_reconcile=True,
+        defer_token_keys=defer_token_keys,
         subscriptions=config.subscriptions,
         events=events,
         environ=environ,
@@ -1606,6 +1607,7 @@ def _build_host_graph(
     host_token: str = "",
     tcp_socket: socket.socket | None = None,
     records_reconcile: bool = False,
+    defer_token_keys: bool = False,
     extend: Callable[[RecordingRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
 ) -> HostProcess:
@@ -1628,7 +1630,7 @@ def _build_host_graph(
         config,
         clock,
         monotonic_clock,
-        HostRuntimeOptions(env, events, tcp_socket),
+        HostRuntimeOptions(env, events, tcp_socket, defer_token_keys),
         HostHubOptions(config.hub_url, host_token, roster.current),
         HostTracingOptions(
             config.tracing, env, declared_telemetry_names(), platform_tracing, received_telemetry, trace_platform
@@ -2147,11 +2149,6 @@ def seed_record_tables(config: HostConfig, stores: HostStores, *, clock: IClock)
 def seeded_records(config: HostConfig, stores: HostStores | HostReadStores) -> HostRecordsSnapshot:
     """:meth:`HostRecordReads.seeded` over ``stores``."""
     return host_record_reads(config, stores).seeded()
-
-
-def held_records(config: HostConfig, stores: HostStores | HostReadStores, kind: RecordKind) -> tuple[HostRecord, ...]:
-    """:meth:`HostRecordReads.held` over ``stores``."""
-    return host_record_reads(config, stores).held(kind)
 
 
 def recorded_host_config(

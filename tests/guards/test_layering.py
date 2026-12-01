@@ -1543,7 +1543,6 @@ _COMPOSITION_ROOTS = frozenset(
         _RUNNER_DIR / "cli" / "runtime.py",
         _RUNNER_DIR / "cli" / "external_usage.py",
         _RUNNER_DIR / "cli" / "ingest.py",
-        _RUNNER_DIR / "cli" / "tick_stopped.py",
         _RUNNER_DIR / "cli" / "store.py",
         _RUNNER_COMPOSITION_FILE,
         _RUNNER_DIR / "cli" / "opencode.py",

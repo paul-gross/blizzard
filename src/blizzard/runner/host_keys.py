@@ -9,7 +9,7 @@ the host's rows show is not the service's."""
 from __future__ import annotations
 
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from blizzard.foundation.secrets.factories import key_exists, key_provider, secret_cipher
 from blizzard.foundation.secrets.key_variables import KeyVariables
@@ -90,8 +90,38 @@ class HostTokenKeys:
 _host_token_keys_conforms: type[IHostTokenKeys] = HostTokenKeys
 
 
-def host_token_keys(environ: Mapping[str, str], layout: HostLayout, sealed: IReadHubTokenRepository) -> IHostTokenKeys:
-    """The host directory's key as its sealed tokens use it, over the rows ``sealed`` reads."""
+class DeferredHostTokenKeys:
+    """:class:`HostTokenKeys` built at the first use of a key, so a variable it refuses is refused there, by the caller
+    that needs a key, and not as the container holding it opens."""
+
+    def __init__(self, build: Callable[[], IHostTokenKeys]) -> None:
+        self._build = build
+        self._lock = threading.Lock()
+        self._built: IHostTokenKeys | None = None
+
+    def opening(self) -> ISecretCipher | None:
+        return self._keys().opening()
+
+    def sealing(self) -> ISecretCipher:
+        return self._keys().sealing()
+
+    def _keys(self) -> IHostTokenKeys:
+        with self._lock:
+            if self._built is None:
+                self._built = self._build()
+            return self._built
+
+
+_deferred_host_token_keys_conforms: type[IHostTokenKeys] = DeferredHostTokenKeys
+
+
+def host_token_keys(
+    environ: Mapping[str, str], layout: HostLayout, sealed: IReadHubTokenRepository, *, deferred: bool = False
+) -> IHostTokenKeys:
+    """The host directory's key as its sealed tokens use it, over the rows ``sealed`` reads; ``deferred`` resolves
+    nothing until a key is first used."""
+    if deferred:
+        return DeferredHostTokenKeys(lambda: HostTokenKeys(environ, layout, sealed))
     return HostTokenKeys(environ, layout, sealed)
 
 
