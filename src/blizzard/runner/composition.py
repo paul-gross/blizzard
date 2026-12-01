@@ -112,12 +112,12 @@ from blizzard.runner.harness.capability_snapshot import BinaryVersionCache, Harn
 from blizzard.runner.harness.declaration import IVersionSelectedDeclaration
 from blizzard.runner.harness.harness_set import HarnessAssemblyInputs, HarnessAssemblyKey, HarnessSet, HarnessSets
 from blizzard.runner.harness.harness_telemetry_plan import HarnessTelemetryNames, HarnessTelemetryPlan
-from blizzard.runner.harness.health_cache import HarnessHealthCache
+from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
 from blizzard.runner.harness.internal.binary_identity import ToolBinaryIdentity
 from blizzard.runner.harness.internal.bundle_publisher import bundle_source_identity
 from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
 from blizzard.runner.harness.internal.version_probe import VersionProbe
-from blizzard.runner.harness.registry import HarnessRegistry
+from blizzard.runner.harness.registry import HarnessRegistry, IHarnessKnownRegistry, IHarnessSelfTestRegistry
 from blizzard.runner.harness.wiring import (
     HarnessSections,
     HarnessSettings,
@@ -212,6 +212,7 @@ from blizzard.runner.hub.internal.http_hub import (
     RunnerIdentityTransport,
 )
 from blizzard.runner.hub.internal.token_file import HubTokenFile
+from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
 from blizzard.runner.hub.sealed_tokens import (
     HubTokens,
     IWriteHubTokenRepository,
@@ -224,8 +225,9 @@ from blizzard.runner.hub.served_projects import ServedProjectsAnswer
 from blizzard.runner.hub.verified import VerifiedHubClient
 from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.asks import AskService, IReadAskRepository
+from blizzard.runner.leases.escalations import IReadEscalationRepository
 from blizzard.runner.leases.liveness import LeaseLivenessService
-from blizzard.runner.leases.operator_requests import IReadAttachmentRepository
+from blizzard.runner.leases.operator_requests import IReadAttachmentRepository, IReadRequeueRepository
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.leases.session import LeaseSessionService
 from blizzard.runner.lifecycle.artifacts import IReadGraphArtifactRepository
@@ -285,6 +287,7 @@ from blizzard.runner.stores import (
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
+from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
 from blizzard.runner.tracing.attributes import resource_attributes
 from blizzard.runner.tracing.platform import (
@@ -3318,6 +3321,61 @@ def borrowed_runner_attachment_reads(borrowed: BorrowedRunner) -> IReadAttachmen
 
 def borrowed_maybe_ask_reads(borrowed: BorrowedRunner) -> IReadAskRepository | None:
     return borrowed.stores.asks if borrowed.stores is not None else None
+
+
+def borrowed_runner_ask_reads(borrowed: BorrowedRunner) -> IReadAskRepository:
+    return _lent(borrowed.stores, RUNNER_STORE).asks
+
+
+def borrowed_runner_requeue_reads(borrowed: BorrowedRunner) -> IReadRequeueRepository:
+    return _lent(borrowed.stores, RUNNER_STORE).requeue
+
+
+def borrowed_runner_escalation_reads(borrowed: BorrowedRunner) -> IReadEscalationRepository:
+    return _lent(borrowed.stores, RUNNER_STORE).escalations
+
+
+def borrowed_runner_outbound_reads(borrowed: BorrowedRunner) -> IReadOutboundRepository:
+    return _lent(borrowed.stores, RUNNER_STORE).outbound
+
+
+def borrowed_runner_pause(borrowed: BorrowedRunner) -> PauseService | None:
+    return borrowed.pause
+
+
+def borrowed_runner_floor_clears(borrowed: BorrowedRunner) -> RunnerFloorClearService | None:
+    return borrowed.floor_clears
+
+
+def borrowed_runner_takeover(borrowed: BorrowedRunner) -> TakeoverService:
+    return _lent(borrowed.takeover, "takeover service")
+
+
+def borrowed_runner_requeue(borrowed: BorrowedRunner) -> RequeueService:
+    return _lent(borrowed.requeue, "requeue service")
+
+
+def borrowed_runner_selftests(borrowed: BorrowedRunner) -> SelfTestService:
+    return _lent(borrowed.selftests, "selftest service")
+
+
+def borrowed_known_harnesses(borrowed: BorrowedRunner) -> IHarnessKnownRegistry:
+    """The harnesses a host-free runner child is lent; none known without them."""
+    return borrowed.harnesses if borrowed.harnesses is not None else HarnessRegistry({})
+
+
+def borrowed_self_test_harnesses(borrowed: BorrowedRunner) -> IHarnessSelfTestRegistry:
+    """The harnesses a host-free runner child is lent; none to self-test without them."""
+    return borrowed.harnesses if borrowed.harnesses is not None else HarnessRegistry({})
+
+
+def borrowed_harness_health(borrowed: BorrowedRunner) -> IReadHarnessHealth:
+    return _lent(borrowed.harness_health, "harness health cache")
+
+
+def borrowed_runner_flags(flags: Flags) -> FlagsHolder:
+    """A host-free runner child's flags: the app's own, which no hub answer moves."""
+    return FlagsHolder(flags)
 
 
 def borrowed_maybe_graph_artifacts(stores: HostReadStores | None) -> IReadGraphArtifactRepository | None:

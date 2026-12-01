@@ -264,15 +264,13 @@ def _hub_proxies(tree: ast.AST) -> set[str]:
 
 
 def _is_proxy_of(node: ast.expr, factories: set[str]) -> bool:
-    """Whether ``node`` builds a channel: ``HubProxy.of(...)``, or ``.named(...)`` on a declared ``HubProxies``."""
+    """Whether ``node`` builds a channel: ``.named(...)`` on a declared ``HubProxies``."""
     return (
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
         and isinstance(node.func.value, ast.Name)
-        and (
-            (node.func.attr == "of" and node.func.value.id == "HubProxy")
-            or (node.func.attr == "named" and node.func.value.id in factories)
-        )
+        and node.func.attr == "named"
+        and node.func.value.id in factories
     )
 
 
@@ -349,7 +347,7 @@ def test_every_hub_proxy_use_is_a_forward_the_scan_reads() -> None:
     """A module that builds a ``HubProxy`` yields a forward the scan reads, or hands the proxy on."""
     for path in sorted(_API_DIR.glob("*.py")):
         source = path.read_text()
-        if path.name == "hub_proxy.py" or ("HubProxy.of(" not in source and not _hub_proxies(ast.parse(source))):
+        if path.name == "hub_proxy.py" or not _hub_proxies(ast.parse(source)):
             continue
         assert _forwards(source, path.name)[0] or _delegates(source), f"{path.name}: the scan reads no forward"
 
@@ -376,7 +374,10 @@ def test_a_client_pointed_at_the_deprecated_alias_fails() -> None:
 
 
 def test_a_forward_pointed_at_the_deprecated_alias_fails() -> None:
-    source = 'def route(request, chunk_id):\n    return HubProxy.of(request, "w").get(f"/api/fleet/chunks/{chunk_id}/pm-items")\n'
+    source = (
+        "def route(chunk_id, proxies: FromDishka[HubProxies]):\n"
+        '    return proxies.named("w").get(f"/api/fleet/chunks/{chunk_id}/pm-items")\n'
+    )
     calls, unreadable = _forwards(source)
     assert unreadable == []
     assert any("pm-items" in p and "deprecated" in p for p in _violations(calls))
@@ -394,7 +395,9 @@ def test_a_named_channel_pointed_at_the_deprecated_alias_fails() -> None:
 
 
 def test_a_forward_to_no_operation_fails() -> None:
-    calls, _ = _forwards('HubProxy.of(request, "w").get("/api/fleet/no-such-route")')
+    calls, _ = _forwards(
+        'def route(proxies: FromDishka[HubProxies]):\n    return proxies.named("w").get("/api/fleet/no-such-route")\n'
+    )
     assert any("matches no operation" in p for p in _violations(calls))
 
 

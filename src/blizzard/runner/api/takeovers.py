@@ -6,13 +6,23 @@ lists every one still open, the stranded-takeover recovery surface."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request, status
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, status
 from fastapi.exceptions import HTTPException
 
 from blizzard.foundation.instants import iso_utc
-from blizzard.runner.api.chunk_scope import resolved_takeover_close_scope, resolved_takeover_open_scope
-from blizzard.runner.api.wiring import RunnerWiring
-from blizzard.runner.lifecycle.takeover import TakeoverEndedElsewhere, TakeoverError
+from blizzard.runner.api.chunk_scope import takeover_close_scope, takeover_open_scope
+from blizzard.runner.environments.repository import IReadEnvironmentRepository
+from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
+from blizzard.runner.leases.asks import IReadAskRepository
+from blizzard.runner.leases.operator_requests import IReadRequeueRepository
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
+from blizzard.runner.lifecycle.takeover import (
+    IReadTakeoverRepository,
+    TakeoverEndedElsewhere,
+    TakeoverError,
+    TakeoverService,
+)
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.wire.runner_status import OpenTakeoverListResponse
 from blizzard.wire.runner_status import OpenTakeoverView as OpenTakeoverViewWire
@@ -22,13 +32,31 @@ router = APIRouter(prefix="/api", tags=["runner"])
 
 
 @router.post("/chunks/{chunk_id}/takeovers", response_model=TakeoverOpenResponse, status_code=status.HTTP_201_CREATED)
-def open_takeover(chunk_id: str, request_body: TakeoverRequest, request: Request) -> TakeoverOpenResponse:
+@inject_sync
+def open_takeover(
+    chunk_id: str,
+    request_body: TakeoverRequest,
+    service: FromDishka[TakeoverService],
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    environments: FromDishka[IReadEnvironmentRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    asks: FromDishka[IReadAskRepository],
+    outbound: FromDishka[IReadOutboundRepository],
+    requeue: FromDishka[IReadRequeueRepository],
+) -> TakeoverOpenResponse:
     """Open a takeover over a parked chunk with no running attempt (``409`` otherwise).
 
     ``force`` supersedes a live worker attempt instead of refusing, consuming no retry
     and recording no escalation."""
-    service = RunnerWiring.of(request).takeover()
-    scope = resolved_takeover_open_scope(chunk_id, request)
+    scope = takeover_open_scope(
+        chunk_id,
+        lease_record=lease_record,
+        environments=environments,
+        takeover=takeover,
+        asks=asks,
+        outbound=outbound,
+        requeue=requeue,
+    )
     try:
         opened = service.open(scope, force=request_body.force)
     except TakeoverError as exc:
@@ -43,10 +71,15 @@ def open_takeover(chunk_id: str, request_body: TakeoverRequest, request: Request
 
 
 @router.patch("/chunks/{chunk_id}/takeovers/{takeover_id}", response_model=TakeoverEndResponse)
-def end_takeover(chunk_id: str, takeover_id: str, request: Request) -> TakeoverEndResponse:
+@inject_sync
+def end_takeover(
+    chunk_id: str,
+    takeover_id: str,
+    service: FromDishka[TakeoverService],
+    takeover: FromDishka[IReadTakeoverRepository],
+) -> TakeoverEndResponse:
     """Mark a takeover ended."""
-    service = RunnerWiring.of(request).takeover()
-    scope = resolved_takeover_close_scope(chunk_id, request)
+    scope = takeover_close_scope(chunk_id, takeover)
     try:
         service.close(scope, takeover_id)
     except TakeoverEndedElsewhere as exc:
@@ -55,9 +88,10 @@ def end_takeover(chunk_id: str, takeover_id: str, request: Request) -> TakeoverE
 
 
 @router.get("/takeovers", response_model=OpenTakeoverListResponse)
-def list_open_takeovers(request: Request) -> OpenTakeoverListResponse:
+@inject_sync
+def list_open_takeovers(service: FromDishka[RunnerStatusService]) -> OpenTakeoverListResponse:
     """Every takeover still open — the recovery surface for a stranded one."""
-    return open_takeover_list(RunnerWiring.of(request).status())
+    return open_takeover_list(service)
 
 
 def open_takeover_list(service: RunnerStatusService) -> OpenTakeoverListResponse:

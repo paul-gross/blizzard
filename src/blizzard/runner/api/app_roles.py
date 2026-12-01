@@ -16,6 +16,8 @@ from blizzard.foundation.roles import collaborator, dto
 from blizzard.runner.api.wiring import HostRunnerRegistry, ServedWorkspace
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
+from blizzard.runner.harness.health_cache import IReadHarnessHealth
+from blizzard.runner.harness.registry import IHarnessRegistry
 from blizzard.runner.host_config import HaltedRunner
 from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken
@@ -25,9 +27,14 @@ from blizzard.runner.leases.asks import AskService
 from blizzard.runner.leases.liveness import LeaseLivenessService
 from blizzard.runner.leases.session import LeaseSessionService
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
+from blizzard.runner.lifecycle.takeover import TakeoverService
 from blizzard.runner.operator.attachments import AttachmentService
+from blizzard.runner.operator.requeue import RequeueService
+from blizzard.runner.selftest.service import SelfTestService
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.stores import IRunnerBinding, RunnerReadStores
+from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
+from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.tracing.replay import LeaseTraceReplay
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from blizzard.runner.transcripts.service import TranscriptService
@@ -95,6 +102,13 @@ class BorrowedRunner:
     identity: ICurrentRunnerIdentity | None
     trace_status: LeaseTraceStatusReader | None
     trace_replay: LeaseTraceReplay | None
+    pause: PauseService | None
+    floor_clears: RunnerFloorClearService | None
+    takeover: TakeoverService | None
+    requeue: RequeueService | None
+    selftests: SelfTestService | None
+    harnesses: IHarnessRegistry | None
+    harness_health: IReadHarnessHealth | None
 
 
 @dto

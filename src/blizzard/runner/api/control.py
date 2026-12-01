@@ -7,16 +7,19 @@ three values are reported back rather than one ambiguous ``paused``."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter
 from pydantic import BaseModel
 
 from blizzard.foundation.declared_lever import DeclaredLever
 from blizzard.foundation.instants import iso_utc
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.api.wiring import not_wired, require_bound
 from blizzard.runner.hub.identity import IdentityVerdict
 from blizzard.runner.status.view import RunnerStatusService, ThrottleStatus
+from blizzard.runner.stores import IRunnerBinding
 from blizzard.runner.throttle.floor import FloorAnswer
 from blizzard.runner.throttle.levers import LeverAnswer
+from blizzard.runner.throttle.pause import PauseService
 from blizzard.wire.runner import UnenforceableGateView, VersionWindowView
 from blizzard.wire.runner_control import RunnerControlView
 from blizzard.wire.runner_status import (
@@ -51,16 +54,24 @@ class RunnerControlPatch(BaseModel):
     response_model=RunnerControlView,
     responses={503: {"description": "The runner's store is bound to no runner id."}},
 )
-def patch_runner(request_body: RunnerControlPatch, request: Request) -> RunnerControlView:
+@inject_sync
+def patch_runner(
+    request_body: RunnerControlPatch,
+    binding: FromDishka[IRunnerBinding | None],
+    status: FromDishka[RunnerStatusService | None],
+    pause: FromDishka[PauseService | None],
+) -> RunnerControlView:
     """Set this runner's own pause brake — it starts no new workers.
 
     Independent of the hub's brake: it works with the hub unreachable, and neither reads nor
     writes the hub's flag. Not a drain: a live worker is left running. Refused with 503 while the
     store is bound to no runner id, since the brake is a fact of the runner the store is bound to."""
-    wiring = RunnerWiring.of(request)
-    wiring.require_bound()
-    status = wiring.status()
-    wiring.pause().set_local_pause(paused=request_body.paused, by=request_body.by)
+    require_bound(binding)
+    if status is None:
+        raise not_wired("runner status service")
+    if pause is None:
+        raise not_wired("pause service")
+    pause.set_local_pause(paused=request_body.paused, by=request_body.by)
     summary = status.summary()
     return RunnerControlView(
         runner_id=summary.runner_id,
@@ -72,13 +83,14 @@ def patch_runner(request_body: RunnerControlPatch, request: Request) -> RunnerCo
 
 
 @router.get("/runner", response_model=RunnerStatusView)
-def get_runner(request: Request) -> RunnerStatusView:
+@inject_sync
+def get_runner(service: FromDishka[RunnerStatusService]) -> RunnerStatusView:
     """The runner's machine-local summary: identity, pause states, capacities, hub
     connectivity, last tick.
 
     Derived entirely from local store facts plus the injected clock — no hub call, so it
     is truthful with the hub unreachable. An unwired service answers 503."""
-    return runner_status_view(RunnerWiring.of(request).status())
+    return runner_status_view(service)
 
 
 def runner_status_view(service: RunnerStatusService) -> RunnerStatusView:

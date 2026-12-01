@@ -72,7 +72,7 @@ def discover(source: str, root: Path | None = None) -> tuple[set[Reach], list[st
     classified.update(classify_jwks_data(source))
     if root is not None:
         classified.update(classify_imported_mappings(source, root))
-        classified.update(classify_runner_wiring(source, root))
+        classified.update(classify_declared_services(source, root))
     constants: dict[str, str] = {}
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
@@ -241,37 +241,20 @@ def classify_jwks_data(source: str) -> dict[tuple[int, int], str]:
     return result
 
 
-def classify_runner_wiring(source: str, root: Path) -> dict[tuple[int, int], str]:
-    """Recognize local wired services only while their declared seam types agree."""
+def classify_declared_services(source: str, root: Path) -> dict[tuple[int, int], str]:
+    """Recognize a route's declared services only while their imported types define the method called."""
     tree = ast.parse(source)
-    if not any(
-        isinstance(n, ast.ImportFrom)
-        and n.module == "blizzard.runner.api.wiring"
-        and any(a.name == "RunnerWiring" and a.asname is None for a in n.names)
-        for n in tree.body
-    ):
-        return {}
-    wiring_path = root / "src/blizzard/runner/api/wiring.py"
-    if not wiring_path.is_file():
-        return {}
-    wiring = ast.parse(wiring_path.read_text())
-    cls = next((n for n in wiring.body if isinstance(n, ast.ClassDef) and n.name == "RunnerWiring"), None)
-    if cls is None:
-        return {}
     expected = {
-        "selftests": ("SelfTestService", "get"),
-        "stepper": ("RunnerStepper", "request"),
-        "host_stepper": ("HostPassStepper", "request"),
+        "SelfTestService": "get",
+        "RunnerStepper": "request",
+        "HostPassStepper": "request",
     }
     proven: dict[str, str] = {}
-    for accessor, (type_name, method) in expected.items():
-        definition = next((n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == accessor), None)
-        if definition is None or not isinstance(definition.returns, ast.Name) or definition.returns.id != type_name:
-            continue
+    for type_name, method in expected.items():
         imported = next(
             (
                 n
-                for n in ast.walk(wiring)
+                for n in tree.body
                 if isinstance(n, ast.ImportFrom)
                 and n.module
                 and any(a.name == type_name and a.asname is None for a in n.names)
@@ -286,35 +269,34 @@ def classify_runner_wiring(source: str, root: Path) -> dict[tuple[int, int], str
         module = ast.parse(path.read_text())
         target = next((n for n in module.body if isinstance(n, ast.ClassDef) and n.name == type_name), None)
         if target and any(isinstance(n, ast.FunctionDef) and n.name == method for n in target.body):
-            proven[accessor] = method
+            proven[type_name] = method
+    declared = {
+        **{f"FromDishka[{type_name}]": type_name for type_name in proven},
+        **{f"FromDishka[{type_name} | None]": type_name for type_name in proven},
+    }
     result: dict[tuple[int, int], str] = {}
     for function in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)):
-        writes: dict[str, int] = {}
-        for node in ast.walk(function):
-            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store | ast.Del):
-                writes[node.id] = writes.get(node.id, 0) + 1
-        local: dict[str, str] = {}
+        writes = {
+            node.id
+            for node in ast.walk(function)
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store | ast.Del)
+        }
+        services = {
+            argument.arg: declared[unparse(argument.annotation)]
+            for argument in function.args.args + function.args.kwonlyargs
+            if argument.annotation is not None
+            and unparse(argument.annotation) in declared
+            and argument.arg not in writes
+        }
         for node in ast.walk(function):
             if (
-                isinstance(node, ast.Assign)
-                and len(node.targets) == 1
-                and isinstance(node.targets[0], ast.Name)
-                and writes.get(node.targets[0].id) == 1
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and isinstance(node.func.value, ast.Name)
+                and (type_name := services.get(node.func.value.id)) is not None
+                and node.func.attr == proven[type_name]
             ):
-                local[node.targets[0].id] = unparse(node.value)
-        for node in ast.walk(function):
-            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
-                continue
-            receiver = unparse(node.func.value)
-            receiver = local.get(receiver, receiver)
-            for accessor, method in proven.items():
-                if (
-                    node.func.attr == method
-                    and receiver == f"RunnerWiring.of(request).{accessor}()"
-                    and not writes.get("request")
-                    and not writes.get("RunnerWiring")
-                ):
-                    result[(node.lineno, node.col_offset)] = f"RunnerWiring.{accessor} typed seam"
+                result[(node.lineno, node.col_offset)] = f"declared {type_name} service"
     return result
 
 
@@ -636,7 +618,7 @@ def classify_get_receivers(source: str) -> dict[tuple[int, int], str]:
 
 def hub_proxies_parameters(function: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
     """The parameters ``function`` declares a runner's ``HubProxies`` through, each naming its channels with
-    ``.named(...)`` as ``HubProxy.of(...)`` builds one."""
+    ``.named(...)``."""
     return {
         argument.arg
         for argument in function.args.args + function.args.kwonlyargs
@@ -650,7 +632,7 @@ def _function_reaches(
     reaches: set[Reach] = set()
     unresolved: list[str] = []
     proxy_names: set[str] = set()
-    builders = {"HubProxy.of", *(f"{name}.named" for name in hub_proxies_parameters(function))}
+    builders = {f"{name}.named" for name in hub_proxies_parameters(function)}
     for node in (child for statement in function.body for child in ast.walk(statement)):
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) and unparse(node.value.func) in builders:
             proxy_names.update(target.id for target in node.targets if isinstance(target, ast.Name))
@@ -1178,8 +1160,8 @@ def proxy_forwarding(runner: Path) -> tuple[set[tuple[str, str]], list[str]]:
             found, unresolved = discover(source)
             reaches.update((item.method, item.path) for item in found)
             unknown.extend(f"{path.name}:{item}" for item in unresolved)
-    # Every use of the imported class must be a direct HubProxy.of call or a
-    # type annotation. In particular, an escaped class could acquire new callers.
+    # Every use of the imported class must be a type annotation; a channel is named
+    # through a declared HubProxies. In particular, an escaped class could acquire new callers.
     for path in runner.rglob("*.py"):
         if path.name == "hub_proxy.py":
             continue
@@ -1234,19 +1216,6 @@ def proxy_forwarding(runner: Path) -> tuple[set[tuple[str, str]], list[str]]:
         for node in ast.walk(tree):
             if isinstance(node, ast.Name) and node.id in aliases:
                 parent = parents.get(id(node))
-                if isinstance(parent, ast.Attribute) and parent.value is node and parent.attr == "of":
-                    constructor = parents.get(id(parent))
-                    if not isinstance(constructor, ast.Call) or constructor.func is not parent:
-                        unknown.append(f"{path.name}:{node.lineno}: escaped proxy factory")
-                        continue
-                    owner = parents.get(id(constructor))
-                    if not permitted_use(constructor) and not (
-                        isinstance(owner, ast.Assign)
-                        and len(owner.targets) == 1
-                        and isinstance(owner.targets[0], ast.Name)
-                    ):
-                        unknown.append(f"{path.name}:{node.lineno}: escaped proxy instance")
-                    continue
                 if isinstance(parent, ast.arg) and parent.annotation is node:
                     continue
                 unknown.append(f"{path.name}:{node.lineno}: unsupported HubProxy use {unparse(node)}")
@@ -1256,29 +1225,9 @@ def proxy_forwarding(runner: Path) -> tuple[set[tuple[str, str]], list[str]]:
                 for arg in function.args.args
                 if isinstance(arg.annotation, ast.Name) and arg.annotation.id in aliases
             }
-            names.update(
-                n.targets[0].id
-                for n in ast.walk(function)
-                if isinstance(n, ast.Assign)
-                and len(n.targets) == 1
-                and isinstance(n.targets[0], ast.Name)
-                and isinstance(n.value, ast.Call)
-                and isinstance(n.value.func, ast.Attribute)
-                and isinstance(n.value.func.value, ast.Name)
-                and n.value.func.value.id in aliases
-                and n.value.func.attr == "of"
-            )
             for node in ast.walk(function):
                 if not isinstance(node, ast.Name) or node.id not in names:
                     continue
-                if isinstance(node.ctx, ast.Store):
-                    parent = parents.get(id(node))
-                    if (
-                        isinstance(parent, ast.Assign)
-                        and isinstance(parent.value, ast.Call)
-                        and unparse(parent.value.func) == "HubProxy.of"
-                    ):
-                        continue
                 if isinstance(node.ctx, ast.Load) and permitted_use(node):
                     continue
                 unknown.append(f"{path.name}:{node.lineno}: proxy instance escapes or is reassigned: {node.id}")
@@ -1307,7 +1256,7 @@ def _hub_proxies_escapes(
     permitted_use: Callable[[ast.AST], bool],
 ) -> list[str]:
     """Each use in ``function`` of a declared ``HubProxies``, or of a channel it named, other than naming a channel
-    and forwarding through it — the uses the scan reads as ``HubProxy.of``'s."""
+    and forwarding through it."""
     factories = hub_proxies_parameters(function)
 
     def named(node: ast.AST | None) -> bool:

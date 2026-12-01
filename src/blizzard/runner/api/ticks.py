@@ -2,12 +2,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Request, status
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, status
 from fastapi.responses import JSONResponse
 
 from blizzard.foundation.instants import iso_utc
-from blizzard.runner.api.wiring import RunnerWiring
-from blizzard.runner.loop.step_passes import PassResult, TickInProgress
+from blizzard.runner.api.wiring import not_wired
+from blizzard.runner.loop.step_passes import HostPassStepper, PassResult, TickInProgress
+from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.wire.tick_passes import TickPassResponse
 
 router = APIRouter(prefix="/api/ticks", tags=["ticks"])
@@ -34,16 +36,20 @@ def _in_progress() -> JSONResponse:
 
 
 @router.post("", response_model=TickPassResponse, responses=_IN_PROGRESS)
-def run_tick(request: Request) -> TickPassResponse | JSONResponse:
+@inject_sync
+def run_tick(stepper: FromDishka[RunnerStepper | None]) -> TickPassResponse | JSONResponse:
+    if stepper is None:
+        raise not_wired("runner stepper")
     try:
-        return _response(RunnerWiring.of(request).stepper().request())
+        return _response(stepper.request())
     except TickInProgress:
         return _in_progress()
 
 
 @host_router.post("", response_model=TickPassResponse, responses=_IN_PROGRESS)
-def run_host_tick(request: Request) -> TickPassResponse | JSONResponse:
+@inject_sync
+def run_host_tick(stepper: FromDishka[HostPassStepper]) -> TickPassResponse | JSONResponse:
     try:
-        return _response(RunnerWiring.of(request).host_stepper().request())
+        return _response(stepper.request())
     except TickInProgress:
         return _in_progress()
