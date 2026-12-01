@@ -6,10 +6,10 @@ read is read-only over its wiring (``bzh:controller-read-only``)."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Query, Request
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, Query
 
 from blizzard.foundation.instants import iso_utc
-from blizzard.runner.api.wiring import RunnerWiring
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.wire.runner_status import FactListResponse, FactView
@@ -22,13 +22,14 @@ MAX_FACT_LIMIT = 200
 
 
 @router.get("/facts", response_model=FactListResponse)
+@inject_sync
 def list_facts(
-    request: Request,
+    service: FromDishka[RunnerStatusService],
+    environments: FromDishka[IReadEnvironmentRepository],
     limit: int = Query(default=DEFAULT_FACT_LIMIT, ge=1, le=MAX_FACT_LIMIT),
 ) -> FactListResponse:
     """The newest ``limit`` hub-bound facts recorded by this runner, newest first."""
-    wiring = RunnerWiring.of(request)
-    return fact_list(wiring.status(), wiring.read_stores().environments, limit)
+    return fact_list(service, environments, limit)
 
 
 def fact_list(service: RunnerStatusService, environments: IReadEnvironmentRepository, limit: int) -> FactListResponse:

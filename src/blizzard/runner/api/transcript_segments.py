@@ -4,15 +4,16 @@ never calling the hub."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request, status
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, status
 from fastapi.exceptions import HTTPException
 
 from blizzard.foundation.instants import iso_utc
 from blizzard.runner.api.transcript_rendering import turn_view
-from blizzard.runner.api.wiring import RunnerWiring
 from blizzard.runner.harness.registry import UnavailableHarnessError, UnknownHarnessError
 from blizzard.runner.transcripts.home import ResolvedSegmentContent
 from blizzard.runner.transcripts.ledger import TranscriptSegmentState
+from blizzard.runner.transcripts.service import TranscriptService
 from blizzard.wire.transcript_segment import (
     TranscriptSegmentContentView,
     TranscriptSegmentIndexEntry,
@@ -52,10 +53,10 @@ def _content_view(segment_id: str, content: ResolvedSegmentContent) -> Transcrip
 
 
 @router.get("/chunks/{chunk_id}/transcripts", response_model=TranscriptSegmentIndexView)
-def list_transcript_segments(chunk_id: str, request: Request) -> TranscriptSegmentIndexView:
+@inject_sync
+def list_transcript_segments(chunk_id: str, service: FromDishka[TranscriptService]) -> TranscriptSegmentIndexView:
     """The chunk's segment index, straight off the local ledger — metadata and byte counts
     only, never turns. A chunk this runner never held a lease for returns ``[]``."""
-    service = RunnerWiring.of(request).transcripts()
     segments = service.segments_for_chunk(chunk_id)
     return TranscriptSegmentIndexView(chunk_id=chunk_id, segments=[_index_entry(row) for row in segments])
 
@@ -65,9 +66,11 @@ def list_transcript_segments(chunk_id: str, request: Request) -> TranscriptSegme
     response_model=TranscriptSegmentContentView,
     responses={503: {"description": "The recorded harness owner is unavailable."}},
 )
-def get_transcript_segment(chunk_id: str, segment_id: str, request: Request) -> TranscriptSegmentContentView:
+@inject_sync
+def get_transcript_segment(
+    chunk_id: str, segment_id: str, service: FromDishka[TranscriptService]
+) -> TranscriptSegmentContentView:
     """One segment's turns, local-only — 404 iff absent; 503 iff its owner is unavailable."""
-    service = RunnerWiring.of(request).transcripts()
     try:
         content = service.segment_content(chunk_id, segment_id)
     except (UnknownHarnessError, UnavailableHarnessError) as exc:

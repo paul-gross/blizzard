@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Query, Request
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, Query
 
 from blizzard.foundation.instants import iso_utc
-from blizzard.runner.api.wiring import RunnerWiring
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.status.view import EscalationView, RunnerStatusService
 from blizzard.wire.runner_status import EscalationClosureView, EscalationListResponse
@@ -26,8 +26,10 @@ MAX_CLOSED_ESCALATION_LIMIT = 200
 
 
 @router.get("/escalations", response_model=EscalationListResponse)
+@inject_sync
 def list_escalations(
-    request: Request,
+    service: FromDishka[RunnerStatusService],
+    environments: FromDishka[IReadEnvironmentRepository],
     state: Literal["open", "closed"] = Query(default="open"),
     limit: int = Query(default=DEFAULT_CLOSED_ESCALATION_LIMIT, ge=1, le=MAX_CLOSED_ESCALATION_LIMIT),
 ) -> EscalationListResponse:
@@ -36,9 +38,6 @@ def list_escalations(
 
     ``limit`` pages only the closed history: the open set is bounded by the chunks parked on this
     runner now, not by its history, and the dashboard renders it whole."""
-    wiring = RunnerWiring.of(request)
-    service = wiring.status()
-    environments = wiring.read_stores().environments
     if state == "closed":
         return escalation_items(service.closed_escalations(limit), environments)
     return escalation_list(service, environments)

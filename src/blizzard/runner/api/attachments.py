@@ -7,16 +7,22 @@ content the hub refuses for the format its graph owes the name (nothing is recor
 
 from __future__ import annotations
 
+from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Request, status
 from fastapi.exceptions import HTTPException
 
 from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS
-from blizzard.runner.api.lease_scope import authorized_lease, authorized_worker_lease
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.api.lease_scope import authorize_lease, authorize_worker_lease
+from blizzard.runner.api.lease_token import presented_lease_token
+from blizzard.runner.auth.tokens import IReadTokenRepository
+from blizzard.runner.leases.operator_requests import IReadAttachmentRepository
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
 from blizzard.runner.operator.attachments import (
     AttachmentEmpty,
     AttachmentFormatRefused,
     AttachmentOnClosedLease,
+    AttachmentService,
     AttachmentTooLate,
 )
 from blizzard.wire.attachments import (
@@ -34,10 +40,20 @@ router = APIRouter(prefix="/api", tags=["runner"])
     status_code=status.HTTP_200_OK,
     responses=RELAYED_REFUSALS,
 )
-def record_attachment(lease_id: str, request_body: AttachmentRequest, request: Request) -> AttachmentResponse:
+@inject_sync
+def record_attachment(
+    lease_id: str,
+    request_body: AttachmentRequest,
+    request: Request,
+    service: FromDishka[AttachmentService],
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    tokens: FromDishka[IReadTokenRepository],
+) -> AttachmentResponse:
     """Record a worker's explicit artifact for ``request_body.name`` against its lease."""
-    service = RunnerWiring.of(request).attachments()
-    worker = authorized_worker_lease(lease_id, request)
+    worker = authorize_worker_lease(
+        lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
+    )
     try:
         service.attach(worker, name=request_body.name, content=request_body.content)
     except (AttachmentEmpty, AttachmentFormatRefused) as exc:
@@ -53,10 +69,19 @@ def record_attachment(lease_id: str, request_body: AttachmentRequest, request: R
 
 
 @router.get("/leases/{lease_id}/attachments", response_model=list[StagedAttachment])
-def list_staged_attachments(lease_id: str, request: Request) -> list[StagedAttachment]:
+@inject_sync
+def list_staged_attachments(
+    lease_id: str,
+    request: Request,
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    tokens: FromDishka[IReadTokenRepository],
+    attachments: FromDishka[IReadAttachmentRepository],
+) -> list[StagedAttachment]:
     """The lease's currently staged submissions — newest content per ``name``, not yet
     published into any envelope."""
-    lease = authorized_lease(lease_id, request)
-    attachments = RunnerWiring.of(request).read_stores().attachments
+    lease = authorize_lease(
+        lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
+    )
     staged = attachments.attachments_for_lease(lease.lease_id)
     return [StagedAttachment(name=name, content=content) for name, content in sorted(staged.items())]

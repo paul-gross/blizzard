@@ -15,6 +15,7 @@ from typing import Unpack
 import httpx2
 import pytest
 from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.tokens import TokenHash
@@ -368,11 +369,15 @@ def _app_with_hub(tmp_path: Path, handler: Callable[[httpx2.Request], httpx2.Res
 
 def _stage(app: FastAPI, content: str) -> httpx2.Response:
     with runner_client(app) as client:
-        return client.post(
-            "/api/leases/lease_1/attachments",
-            json={"name": "delta", "content": content},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
-        )
+        return _post(client, content)
+
+
+def _post(client: TestClient, content: str) -> httpx2.Response:
+    return client.post(
+        "/api/leases/lease_1/attachments",
+        json={"name": "delta", "content": content},
+        headers={"X-Blizzard-Lease-Token": _TOKEN},
+    )
 
 
 def test_a_hub_refusal_is_422_with_the_refusal_and_leaves_the_prior_content(tmp_path: Path) -> None:
@@ -385,9 +390,9 @@ def test_a_hub_refusal_is_422_with_the_refusal_and_leaves_the_prior_content(tmp_
 
     app, store = _app_with_hub(tmp_path, handler)
     _seed_lease(store)
-    assert _stage(app, "good").status_code == 200
-
-    resp = _stage(app, "bad")
+    with runner_client(app) as client:
+        assert _post(client, "good").status_code == 200
+        resp = _post(client, "bad")
 
     assert resp.status_code == 422
     assert resp.json()["detail"] == _REFUSAL

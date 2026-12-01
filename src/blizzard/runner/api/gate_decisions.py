@@ -6,11 +6,12 @@ this route's failure, as it is for every forward (``bzh:hub-proxy``)."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, Depends
 
 from blizzard.runner.api.federation import require_human_api
-from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxy
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxies
+from blizzard.runner.hub.identity import ICurrentRunnerIdentity
 from blizzard.wire.decision import OpenDecisionsResponse
 
 router = APIRouter(prefix="/api", tags=["runner"])
@@ -25,13 +26,16 @@ _FORWARD_TIMEOUT_SECONDS = 3.0
     dependencies=[Depends(require_human_api)],
     responses=RELAYED_REFUSALS,
 )
-def list_gate_decisions(request: Request) -> OpenDecisionsResponse:
+@inject_sync
+def list_gate_decisions(
+    current: FromDishka[ICurrentRunnerIdentity], proxies: FromDishka[HubProxies]
+) -> OpenDecisionsResponse:
     """The unresolved decisions this runner's configuration imposed, as the hub holds them. A runner that has not
     registered has imposed none."""
-    identity = RunnerWiring.of(request).identity().current()
+    identity = current.current()
     if identity is None:
         return OpenDecisionsResponse()
-    upstream = HubProxy.of(request, "gate-decisions").get(
+    upstream = proxies.named("gate-decisions").get(
         f"/api/fleet/runners/{identity.runner_id}/decisions", timeout=_FORWARD_TIMEOUT_SECONDS
     )
     return OpenDecisionsResponse.model_validate(upstream.json())

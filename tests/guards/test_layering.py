@@ -6182,6 +6182,17 @@ _DECLARED_SERVICE_MODULES = (
     "settings.py",
     "host_settings.py",
     "workspace_prompt.py",
+    "leases.py",
+    "heartbeat.py",
+    "session_end.py",
+    "asks.py",
+    "attachments.py",
+    "facts.py",
+    "escalations.py",
+    "gate_decisions.py",
+    "git_commits.py",
+    "transcripts.py",
+    "transcript_segments.py",
 )
 #: The bridge, as ``module::qualified name``, that alone may still read ``RunnerWiring`` among them.
 _RUNNER_WIRING_EXEMPT = frozenset({"hub_proxy.py::HubProxy.of"})
