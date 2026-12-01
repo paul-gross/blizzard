@@ -263,7 +263,7 @@ def _hub_proxies(tree: ast.AST) -> set[str]:
     }
 
 
-def _is_proxy_of(node: ast.expr, factories: set[str]) -> bool:
+def _builds_channel(node: ast.expr, factories: set[str]) -> bool:
     """Whether ``node`` builds a channel: ``.named(...)`` on a declared ``HubProxies``."""
     return (
         isinstance(node, ast.Call)
@@ -278,7 +278,7 @@ def _proxy_names(tree: ast.AST) -> set[str]:
     names: set[str] = set()
     factories = _hub_proxies(tree)
     for node in ast.walk(tree):
-        if isinstance(node, ast.Assign) and _is_proxy_of(node.value, factories):
+        if isinstance(node, ast.Assign) and _builds_channel(node.value, factories):
             names |= {t.id for t in node.targets if isinstance(t, ast.Name)}
         if isinstance(node, ast.arg) and isinstance(node.annotation, ast.Name) and node.annotation.id == "HubProxy":
             names.add(node.arg)
@@ -296,7 +296,7 @@ def _forwards(source: str, filename: str = "<source>") -> tuple[list[Call], list
         if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
             continue
         receiver = node.func.value
-        if not (_is_proxy_of(receiver, factories) or (isinstance(receiver, ast.Name) and receiver.id in names)):
+        if not (_builds_channel(receiver, factories) or (isinstance(receiver, ast.Name) and receiver.id in names)):
             continue
         if node.func.attr in ("get", "post"):
             method, path_node = node.func.attr.upper(), node.args[0] if node.args else None

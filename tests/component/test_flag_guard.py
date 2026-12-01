@@ -11,12 +11,13 @@ import pytest
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.flags import FlagRegistry, Flags, FlagSide
+from blizzard.foundation.flags import FlagRegistry, Flags, FlagSide, resolve_flags
 from blizzard.hub.api.flag_guard import flag_guard as hub_flag_guard
 from blizzard.hub.config import HubConfig
 from blizzard.runner.api.flag_guard import flag_guard as runner_flag_guard
 from blizzard.runner.api.wiring import bind_runner
 from blizzard.runner.config import RunnerConfig
+from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.route_paths import RUNNER_ROUTE_PREFIX, runner_prefix
 from blizzard.wire.flags import FlagOff
 from tests.support.config_inputs import create_hub_app, create_runner_app
@@ -63,6 +64,27 @@ def _on_runner_lane(app: FastAPI, router: APIRouter) -> FastAPI:
 def _runner(flags: Flags) -> FastAPI:
     app = create_runner_app(RunnerConfig(root=Path("."), db_url="sqlite://"), flags=flags)
     return _on_runner_lane(app, _router(runner_flag_guard, "runner-thing"))
+
+
+_FLEET_REGISTRY = """
+[flag.fleet-thing]
+owner = "initiative:a-fleet-thing"
+summary = "A fleet capability"
+scope = "fleet"
+default = "off"
+"""
+
+
+def test_a_runners_guard_reads_that_runners_flags_over_the_hosts(tmp_path: Path) -> None:
+    host_flags = resolve_flags(FlagRegistry.parse(_FLEET_REGISTRY, "fixture"), "runner", {}).flags
+    app = create_runner_app(RunnerConfig(root=tmp_path, db_url="sqlite://"), flags=host_flags)
+    _on_runner_lane(app, _router(runner_flag_guard, "fleet-thing"))
+
+    with TestClient(app) as client:
+        (child,) = app.state.host_free_runners
+        assert client.get(_path(app, "/api/held")).status_code == 404
+        child.resolver.get(FlagsHolder).apply_fleet_answer({"fleet-thing": True})
+        assert client.get(_path(app, "/api/held")).status_code == 200
 
 
 def _serves_runners(app: FastAPI) -> bool:

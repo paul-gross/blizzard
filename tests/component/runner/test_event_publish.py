@@ -110,7 +110,7 @@ def _seed_lease(
 
 
 def _open_scope(store: SqlAlchemyRunnerStore, chunk_id: str = "ch_1") -> TakeoverOpenScope:
-    """The edge resolution `chunk_scope.resolved_takeover_open_scope` performs in production."""
+    """The edge resolution `chunk_scope.takeover_open_scope` performs in production."""
     return TakeoverOpenScope(
         chunk_id=chunk_id,
         open_takeover=store.open_takeover_for_chunk(chunk_id),
@@ -124,7 +124,7 @@ def _open_scope(store: SqlAlchemyRunnerStore, chunk_id: str = "ch_1") -> Takeove
 
 
 def _close_scope(store: SqlAlchemyRunnerStore, chunk_id: str = "ch_1") -> TakeoverCloseScope:
-    """The edge resolution `chunk_scope.resolved_takeover_close_scope` performs in production."""
+    """The edge resolution `chunk_scope.takeover_close_scope` performs in production."""
     return TakeoverCloseScope(chunk_id=chunk_id, open_takeover=store.open_takeover_for_chunk(chunk_id))
 
 

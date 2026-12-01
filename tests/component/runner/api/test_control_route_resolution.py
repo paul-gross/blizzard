@@ -4,6 +4,7 @@ the host does not serve refused before any service resolves."""
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Generator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,25 +19,33 @@ from blizzard.foundation.clock import FixedClock, SystemMonotonicClock
 from blizzard.runner.api.wiring import ServedRunner
 from blizzard.runner.app import runner_seams
 from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.registry import HarnessRegistry
+from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSets
+from blizzard.runner.harness.health import HarnessHealthResult
+from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
+from blizzard.runner.harness.registry import HarnessRegistry, IHarnessKnownRegistry, IHarnessSelfTestRegistry
 from blizzard.runner.host_config import HaltedRunner
+from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.route_paths import runner_prefix
 from blizzard.runner.status.view import RunnerStatusService
+from blizzard.runner.throttle.usage_limits import FloorClear
 from tests.support.child_launch import CHILDREN
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import one_workspace
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
+    FIXTURE_RUNNER_ID,
     FakeProvider,
     SqlAlchemyRunnerStore,
     make_host_stores,
     make_store,
     make_stores,
+    migrated_store_at,
     no_retry_clock,
     registered_identity,
     single_workspace,
 )
+from tests.support.standalone import standalone_child
 
 _NOW = datetime(2026, 7, 19, 12, 0, 0, tzinfo=UTC)
 _RUNNERS = ("rn_a", "rn_b")
@@ -81,9 +90,10 @@ class _NoHealth:
 
 
 class _Served:
-    def __init__(self, client: TestClient, forwarded: list[str]) -> None:
+    def __init__(self, client: TestClient, forwarded: list[str], stores: dict[str, SqlAlchemyRunnerStore]) -> None:
         self.client = client
         self.forwarded = forwarded
+        self.stores = stores
 
     def request(self, method: str, runner_id: str, path: str, **kwargs: Any) -> httpx2.Response:
         return self.client.request(method, runner_prefix(runner_id) + "/api" + path, **kwargs)
@@ -101,6 +111,7 @@ def served(tmp_path: Path) -> Generator[_Served]:
 
     clock = FixedClock(_NOW)
     seams: list[ServedRunner] = []
+    stores: dict[str, SqlAlchemyRunnerStore] = {}
     for runner_id in _RUNNERS:
         config = RunnerConfig(
             root=tmp_path,
@@ -110,7 +121,7 @@ def served(tmp_path: Path) -> Generator[_Served]:
             hub_url=f"http://{runner_id}.local",
             workspaces=one_workspace(id="ws-1"),
         )
-        store = make_store(db_url, runner_id)
+        store = stores[runner_id] = make_store(db_url, runner_id)
         seams.append(
             runner_seams(
                 config,
@@ -132,7 +143,7 @@ def served(tmp_path: Path) -> Generator[_Served]:
         clock=clock,
     )
     with TestClient(app) as client:
-        yield _Served(client, forwarded)
+        yield _Served(client, forwarded, stores)
 
 
 @pytest.mark.parametrize(("runner_id", "other"), [_RUNNERS, _RUNNERS[::-1]])
@@ -142,6 +153,8 @@ def test_one_runners_pause_and_floor_clear_are_its_own(served: _Served, runner_i
 
     assert (paused.status_code, paused.json()["runner_id"], paused.json()["local_paused"]) == (200, runner_id, True)
     assert (cleared.status_code, cleared.json()["by"]) == (200, "op")
+    assert served.stores[runner_id].latest_floor_clear() == FloorClear(_NOW, "op")
+    assert served.stores[other].latest_floor_clear() is None
     assert served.request("GET", runner_id, "/runner").json()["pause"]["local"] is True
     assert served.request("GET", other, "/runner").json()["pause"]["local"] is False
 
@@ -168,6 +181,25 @@ def test_the_host_answers_its_flags_at_the_root_beside_both_runners_own_reads(se
         assert served.request("GET", runner_id, "/harness-health").json() == {"items": []}
         assert served.request("GET", runner_id, "/takeovers").json() == {"items": []}
         assert served.request("GET", runner_id, "/selftests/nope").status_code == 404
+
+
+def test_a_runners_harness_roles_stay_the_boot_sets_while_its_health_follows_the_published_one(
+    tmp_path: Path,
+) -> None:
+    config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
+    migrated_store_at(config.db_url)
+    with standalone_child(config) as child:
+        sets = child.resolver.get(HarnessSets)
+        boot = sets.current
+        later = HarnessHealthResult.unprobed("later")
+        republished = dataclasses.replace(
+            boot, registry=HarnessRegistry({}), health=cast("HarnessHealthCache", {"later": later})
+        )
+        sets.publish(cast("HarnessAssemblyKey", object()), republished)
+
+        assert child.resolver.get(IHarnessKnownRegistry) is boot.registry
+        assert child.resolver.get(IHarnessSelfTestRegistry) is boot.registry
+        assert child.resolver.get(IReadHarnessHealth).get("later") is later
 
 
 def _not_wired(label: str) -> tuple[int, dict[str, str]]:
