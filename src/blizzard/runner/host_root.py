@@ -80,7 +80,13 @@ from blizzard.runner.settings import wiring as settings
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.status import wiring as status
 from blizzard.runner.store import host_resources
-from blizzard.runner.store.wiring import HostStoreRefs, RunnerStoreRefs, register_host_stores, register_runner_stores
+from blizzard.runner.store.wiring import (
+    HostStoreRefs,
+    RunnerStoreRefs,
+    register_host_stores,
+    register_runner_admissions,
+    register_runner_stores,
+)
 from blizzard.runner.stores import HostReadStores, HostStores
 from blizzard.runner.subscriptions import wiring as subscriptions
 from blizzard.runner.throttle import wiring as throttle
@@ -103,10 +109,11 @@ HOST_OWNER = "host"
 def register_host_store_graph(registry: Registry) -> HostStoreRefs:
     """Register host stores and their concept-owned ports over registered connections, clock and process probe."""
     stores = register_host_stores(registry)
+    admissions = register_runner_admissions(registry)
     auth.register_host_store_ports(registry, stores.jti_cache)
     harness.register_host_store_ports(registry, stores.workspace_prompt)
     host_records.register_host_store_ports(registry, stores.workspaces, stores.subscriptions)
-    hosting.register_host_store_ports(registry, stores.hosted_runners)
+    hosting.register_host_store_ports(registry, stores.hosted_runners, stores.runner_audit, admissions)
     hub.register_host_store_ports(registry, stores.host_identity, stores.hub_tokens)
     lifecycle.register_host_store_ports(registry, stores.graph_artifacts, stores.daemon_liveness)
     settings.register_host_store_ports(registry, stores.settings, stores.pass_snapshot)
@@ -163,10 +170,16 @@ def register_runner_child_graph(registry: Registry) -> None:
 
 
 def register_host_infrastructure(
-    registry: Registry, *, registered: bool = False, settings_in_force: bool = False, store_hosts: bool = False
+    registry: Registry,
+    *,
+    registered: bool = False,
+    settings_in_force: bool = False,
+    store_hosts: bool = False,
+    records_reconcile: bool = False,
 ) -> HostStoreRefs:
     """Register infrastructure over borrowed config, clocks and platform tracing; ``store_hosts`` registers the
-    reconcile starting each runner the store comes to host, else absent."""
+    reconcile starting each runner the store comes to host, else absent. Settings in force always bring the reconcile
+    of the host's records; without them, only ``records_reconcile`` registers it."""
     host_resources.register(registry)
     process.register_host_infrastructure(registry)
     subscriptions.register_host_infrastructure(registry)
@@ -186,7 +199,7 @@ def register_host_infrastructure(
         runner_wiring.register_settings_in_force(registry)
         settings.register_authoring(registry)
     else:
-        runner_wiring.register_settings_in_force_absent(registry)
+        runner_wiring.register_settings_in_force_absent(registry, records_reconcile=records_reconcile)
         settings.register_authoring_absent(registry)
     status.register_host_infrastructure(registry, stores.invariants)
     runner_wiring.register_hosted_runners(registry)
@@ -234,18 +247,23 @@ def open_host_infrastructure(
     host_config: HostConfig,
     settings_in_force: bool,
     store_hosts: bool,
+    records_reconcile: bool = False,
     extend: Callable[[RecordingRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
 ) -> OwnedChild:
     """Open and eagerly acquire the host scope before the host process is built over it.
 
-    The caller transfers this owner to the host and closes it after all runner scopes; ``settings_in_force``
-    registers the settings in force and authoring, else absent.
+    The caller transfers this owner to the host and closes it after all runner scopes. ``settings_in_force`` and
+    ``records_reconcile`` are :func:`register_host_infrastructure`'s.
     """
     registry = RecordingRegistry()
     runner_wiring.register_infrastructure_contexts(registry)
     register_host_infrastructure(
-        registry, registered=bool(hub_options.token), settings_in_force=settings_in_force, store_hosts=store_hosts
+        registry,
+        registered=bool(hub_options.token),
+        settings_in_force=settings_in_force,
+        store_hosts=store_hosts,
+        records_reconcile=records_reconcile,
     )
     if extend is not None:
         extend(registry)
@@ -579,30 +597,50 @@ class StandaloneOptions(TypedDict, total=False):
     monotonic_clock: IMonotonicClock | None
     #: Whether the runner gets its settings reader and seed — only the verb that reads its settings.
     settings: bool
+    #: Whether the host's token keys resolve at their first use, for a verb refusing other faults ahead of a key's.
+    defer_token_keys: bool
 
 
 def open_standalone(host_config: HostConfig, built: BuiltRunner, **options: Unpack[StandaloneOptions]) -> OpenedHost:
     """A host of one for ``built``, from its config, and the host root opened over it with ``built``'s child beneath
-    it, for the standalone commands that drive one runner. The runner is composed with no settings reader unless
-    ``settings`` asks for one, over the host's reader, which reads over ``host_config``."""
-    environ = options.get("environ")
-    host = build_host_of_one(
-        built.config,
+    it, for the standalone commands that drive one runner: :func:`open_host_of_one`, then
+    :func:`open_standalone_runner`."""
+    host = open_host_of_one(built.config, host_config, clock=SystemClock(), **options)
+    return open_standalone_runner(host, host_config, built, **options)
+
+
+def open_host_of_one(
+    config: RunnerConfig, host_config: HostConfig, *, clock: IClock, **options: Unpack[StandaloneOptions]
+) -> HostProcess:
+    """The host of one a standalone command opens over ``config``, its wall clock ``clock``, with no runner on it
+    yet; its settings reader reads over ``host_config``. The caller owns it until :func:`open_standalone_runner`
+    takes it."""
+    return build_host_of_one(
+        config,
         host_config,
-        clock=SystemClock(),
+        clock=clock,
         events=options.get("events"),
-        environ=environ,
+        environ=options.get("environ"),
         platform_tracing=options.get("platform_tracing"),
         received_telemetry=options.get("received_telemetry"),
         host_token=options.get("host_token", ""),
         monotonic_clock=options.get("monotonic_clock"),
+        defer_token_keys=options.get("defer_token_keys", False),
     )
+
+
+def open_standalone_runner(
+    host: HostProcess, host_config: HostConfig, built: BuiltRunner, **options: Unpack[StandaloneOptions]
+) -> OpenedHost:
+    """The host root opened over the host of one ``host`` with ``built``'s child beneath it, through its runner set.
+    The runner is composed with no settings reader unless ``settings`` asks for one, over the host's reader. The
+    opened host owns ``host``: a failure closes it."""
     selection = options.get("selection")
     compose = RunnerCompose(
         publish=frozenset({built.id}) if options.get("publish_bundle", False) else frozenset(),
         bundles={built.id: options.get("bundle")},
         selections={built.id: selection} if selection is not None else {},
-        environ=environ,
+        environ=options.get("environ"),
         trace_exporter=options.get("trace_exporter"),
         settings=options.get("settings", False),
     )

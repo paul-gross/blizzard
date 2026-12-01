@@ -17,8 +17,10 @@ from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.config_keys import host_config_registry
 from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.host_config import HostConfig
+from blizzard.runner.host_file_runners import HostedEntries, HostFileRunners
 from blizzard.runner.host_keys import host_token_keys
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
 from blizzard.runner.host_records.service import HostRecordServices
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
@@ -34,6 +36,8 @@ from blizzard.runner.host_seeding import (
     StoreHostedRunners,
 )
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
+from blizzard.runner.hosted_runner_service import stopped_host_runner_service
+from blizzard.runner.hosting.ports import IHostRunnerHub
 from blizzard.runner.hub.client import IHostReportSource
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.sealed_tokens import HubTokens, IHostTokenKeys, IReadHubTokenRepository
@@ -63,6 +67,8 @@ class HostRuntimeOptions:
     environ: Mapping[str, str]
     events: EventBroker | None = None
     tcp_socket: socket.socket | None = None
+    #: Whether the host's token keys resolve at their first use rather than as the container opens.
+    defer_token_keys: bool = False
 
 
 def host_events(options: HostRuntimeOptions) -> EventBroker | None:
@@ -116,20 +122,31 @@ def register_host_settings(registry: Registry) -> None:
     registry.alias(port(IWakeDrivers), wakes)
     registry.factory(host_config_registry, lifetime=Lifetime.PROCESS)
     registry.factory(build_host_record_services, lifetime=Lifetime.PROCESS)
+    register_host_record_seed(registry)
+    register_host_file_runners(registry)
 
 
 def register_settings_in_force(registry: Registry) -> None:
     """Declare the host record in force, which the host tick snapshots, and the reconcile of its records."""
     in_force = registry.factory(host_settings_in_force, lifetime=Lifetime.PROCESS)
     registry.optional(port(HostSettingsInForce), in_force, lifetime=Lifetime.PROCESS)
+    register_records_reconcile(registry)
+
+
+def register_records_reconcile(registry: Registry) -> None:
+    """Declare the reconcile of the host's workspaces and subscriptions against their records."""
     reconcile = registry.factory(host_records_reconcile, lifetime=Lifetime.PROCESS)
     registry.optional(port(HostRecordsReconcile), reconcile, lifetime=Lifetime.PROCESS)
 
 
-def register_settings_in_force_absent(registry: Registry) -> None:
-    """Declare the host record in force and the records reconcile absent, for a host that runs no host tick."""
+def register_settings_in_force_absent(registry: Registry, *, records_reconcile: bool = False) -> None:
+    """Declare the host record in force absent, for a host that runs no host tick, and the records reconcile absent
+    unless ``records_reconcile`` declares it."""
     registry.absent(port(HostSettingsInForce), lifetime=Lifetime.PROCESS, label=HOST_SETTINGS_IN_FORCE_ABSENT)
     registry.optional(port(HostSettingsInForce), None, lifetime=Lifetime.PROCESS)
+    if records_reconcile:
+        register_records_reconcile(registry)
+        return
     registry.absent(port(HostRecordsReconcile), lifetime=Lifetime.PROCESS, label=HOST_RECORDS_RECONCILE_ABSENT)
     registry.optional(port(HostRecordsReconcile), None, lifetime=Lifetime.PROCESS)
 
@@ -153,11 +170,15 @@ def hosted_runner_seeder(
     return HostedRunnerSeeder(config, host_settings, tokens.ready_to_seal, settings_stores)
 
 
-def register_hosted_runners(registry: Registry) -> None:
-    """Declare the seeder of a runner the store comes to host, over the host's settings reader and sealed tokens, and
-    the running host's source of such a runner."""
+def register_hosted_runner_seeder(registry: Registry) -> None:
+    """Declare the seeder of a runner the store comes to host, over the host's settings reader and sealed tokens."""
     registry.factory(hosted_runner_settings_stores, lifetime=Lifetime.PROCESS)
     registry.factory(hosted_runner_seeder, lifetime=Lifetime.PROCESS)
+
+
+def register_hosted_runners(registry: Registry) -> None:
+    """Declare the seeder of a runner the store comes to host, and the running host's source of such a runner."""
+    register_hosted_runner_seeder(registry)
     source = registry.service(StoreHostedRunners, lifetime=Lifetime.PROCESS)
     registry.alias(port(IHostedRunnerSource), source)
 
@@ -165,7 +186,30 @@ def register_hosted_runners(registry: Registry) -> None:
 def host_hub_token_keys(
     config: RunnerConfig, options: HostRuntimeOptions, sealed: IReadHubTokenRepository
 ) -> IHostTokenKeys:
-    return host_token_keys(options.environ, HostLayout(config.root), sealed)
+    return host_token_keys(options.environ, HostLayout(config.root), sealed, deferred=options.defer_token_keys)
+
+
+def register_host_token_keys(registry: Registry) -> None:
+    """The keys the host's hub tokens are sealed and opened under."""
+    registry.factory(host_hub_token_keys, lifetime=Lifetime.PROCESS)
+
+
+def register_host_record_seed(registry: Registry) -> None:
+    """The seed of the host file's tables into its records, and the reads of the records as they stand once seeded."""
+    registry.service(HostRecordReads, lifetime=Lifetime.PROCESS)
+    registry.service(HostRecordSeed, lifetime=Lifetime.PROCESS)
+
+
+def register_host_file_runners(registry: Registry) -> None:
+    """The hosting of the host file's runners, and the entries of the runners the store hosts."""
+    registry.service(HostFileRunners, lifetime=Lifetime.PROCESS)
+    registry.service(HostedEntries, lifetime=Lifetime.PROCESS)
+
+
+def register_stopped_host_runner_service(registry: Registry) -> None:
+    """The service adding and retiring a stopped host's runners, under the host's hub calls a verb borrows."""
+    registry.context(port(IHostRunnerHub), lifetime=Lifetime.PROCESS)
+    registry.factory(stopped_host_runner_service, lifetime=Lifetime.PROCESS)
 
 
 def register_host_infrastructure(registry: Registry) -> None:
@@ -175,7 +219,7 @@ def register_host_infrastructure(registry: Registry) -> None:
     registry.factory(host_tool_profile, lifetime=Lifetime.PROCESS)
     registry.factory(host_flag_registry, lifetime=Lifetime.PROCESS)
     registry.factory(host_flags, lifetime=Lifetime.PROCESS)
-    registry.factory(host_hub_token_keys, lifetime=Lifetime.PROCESS)
+    register_host_token_keys(registry)
     registry.factory(host_workspaces, lifetime=Lifetime.PROCESS)
     reports = registry.factory(host_report_source, lifetime=Lifetime.PROCESS)
     registry.alias(port(IHostReportSource), reports)
@@ -186,14 +230,19 @@ def register_config_context(registry: Registry) -> None:
     registry.context(port(RunnerConfig), lifetime=Lifetime.PROCESS)
 
 
+def register_store_host_contexts(registry: Registry) -> None:
+    """The borrowed values a root over a host's store graph opens on: the config as the host and as its own view, the
+    wall clock, and the runtime options."""
+    register_config_context(registry)
+    for key in (HostConfig, IClock, HostRuntimeOptions):
+        registry.context(port(key), lifetime=Lifetime.PROCESS)
+
+
 def register_infrastructure_contexts(registry: Registry) -> None:
     """The host scope's borrowed opening values."""
-    register_config_context(registry)
+    register_store_host_contexts(registry)
     for key in (
-        HostConfig,
-        IClock,
         IMonotonicClock,
-        HostRuntimeOptions,
         HostHubOptions,
         HostTracingOptions,
         IAttemptLaneRoster,

@@ -281,6 +281,8 @@ from blizzard.runner.harness.usage import UsageSample
 from blizzard.runner.harness.workspace_prompts import IReadWorkspacePromptRepository
 from blizzard.runner.host_records.ports import IReadHostRecordRepository
 from blizzard.runner.hosting.ports import IReadHostedRunnerRepository
+from blizzard.runner.hosting.ports import IReadRunnerNames as IReadStoredRunnerNames
+from blizzard.runner.hosting.roster import HostRosterReader, IReadHostRoster
 from blizzard.runner.hub.host_identity import HostIdentity, IReadHostIdentityRepository
 from blizzard.runner.hub.identity import IReadRunnerIdentityRepository, RunnerIdentity
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
@@ -1121,6 +1123,9 @@ RUNNER_CENSUS: dict[tuple[type, str], RunnerRecipe] = {
     (IReadHostedRunnerRepository, "retired"): lambda w: w.host_read.hosted_runners.retired(),
     (IReadHostedRunnerRepository, "facts"): lambda w: w.host_read.hosted_runners.facts("rn_x"),
     (IReadHostedRunnerRepository, "all_hosted"): lambda w: w.host_read.hosted_runners.all_hosted(),
+    (IReadStoredRunnerNames, "named_runners"): lambda w: w.host.runner_audit.named_runners(),
+    (IReadStoredRunnerNames, "recorded_names"): lambda w: w.host.runner_audit.recorded_names(),
+    (IReadHostRoster, "read"): lambda w: HostRosterReader(w.host_read.hosted_runners, w.host.runner_audit).read(),
     (IReadSubscriptionUsageLimitRepository, "latest_usage_limit_mark"): lambda w: (
         w.host_read.usage_limits.latest_usage_limit_mark(w.usage_slug)
     ),

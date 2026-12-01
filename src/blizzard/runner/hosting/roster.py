@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.hosting.model import HostedRoster, HostedRunner, hosted_beside_the_file
+from blizzard.runner.hosting.names import RecordedName, hosted_name
+from blizzard.runner.hosting.ports import IReadHostedRunnerRepository, IReadRunnerNames
 
 
 @domain_model
@@ -48,3 +51,39 @@ class HostRoster:
 def beside_the_file_of(hosted: tuple[HostedRunner, ...]) -> frozenset[str]:
     """The ids among ``hosted`` whose facts say they were hosted other than by the host file's seed or a join."""
     return frozenset(runner.runner_id for runner in hosted if hosted_beside_the_file(runner.facts))
+
+
+class IReadHostRoster(Protocol):
+    """The host's runners, read afresh at each call."""
+
+    def read(self) -> HostRoster:
+        """The roster as the store holds it now; a store error propagates."""
+        ...
+
+
+@dataclass(frozen=True)
+class HostRosterReader:
+    """The host's roster over its hosted-runner and runner-name reads, a fresh :class:`HostRoster` at each read, since
+    a seed moves hosted rows between reads."""
+
+    hosted: IReadHostedRunnerRepository
+    names: IReadRunnerNames
+
+    def read(self) -> HostRoster:
+        recorded = self.names.recorded_names()
+        return HostRoster(
+            named=self.names.named_runners(),
+            hosted=self.hosted.hosted_runner_ids(),
+            split=self.hosted.roster(),
+            names={runner_id: recorded_name(recorded, runner_id) for runner_id in recorded},
+            beside_the_file=beside_the_file_of(self.hosted.all_hosted()),
+        )
+
+
+def recorded_name(recorded: Mapping[str, RecordedName], runner_id: str) -> str:
+    """:func:`~blizzard.runner.hosting.names.hosted_name` of what ``recorded`` holds of ``runner_id``."""
+    name = recorded.get(runner_id, RecordedName())
+    return hosted_name(name.stored, name.identity_name, runner_id)
+
+
+_roster_reader_conforms: type[IReadHostRoster] = HostRosterReader

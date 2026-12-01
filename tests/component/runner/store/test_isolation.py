@@ -5,7 +5,8 @@ runner-scoped row is copied as runner B's — the same shapes, the same chunk id
 renamed. Through A's adapters:
 
 - every read in ``RUNNER_CENSUS`` answers exactly what it answered before B's rows existed — so no B row is returned,
-  the ``src/blizzard/runner/store/internal/base.py`` predicates (held bindings, open intents, pause parks, escalations) included;
+  the ``src/blizzard/runner/store/internal/base.py`` predicates (held bindings, open intents, pause parks, escalations) included
+  — bar those :data:`HOST_WIDE_READS` names, each of which spans every runner and so must answer differently;
 - every write in :data:`WRITE_CENSUS` leaves each of B's rows as it was.
 
 Coverage is held by reflection: every runner ``IWrite*`` Protocol method is in :data:`WRITE_CENSUS` or
@@ -45,12 +46,14 @@ from blizzard.runner.harness.workspace_prompts import IWriteWorkspacePromptRepos
 from blizzard.runner.host_records.ports import IWriteHostRecordRepository
 from blizzard.runner.hosting.model import RunnerAdmission
 from blizzard.runner.hosting.ports import (
+    IReadRunnerNames,
     IWriteAdmittedHosting,
     IWriteAdmittedHubToken,
     IWriteAdmittedIdentity,
     IWriteAdmittedSettings,
     IWriteHostedRunnerRepository,
 )
+from blizzard.runner.hosting.roster import IReadHostRoster
 from blizzard.runner.hub.host_identity import IWriteHostIdentityRepository
 from blizzard.runner.hub.identity import IWriteRunnerIdentityRepository, RunnerIdentity
 from blizzard.runner.hub.outbound_buffer import IWriteOutboundRepository
@@ -181,6 +184,12 @@ def world(tmp_path: Path) -> Iterator[RunnerWorld]:
         engine.dispose()
 
 
+#: The host's own reads of which runners the store holds and what each is called, over every runner's rows by design.
+HOST_WIDE_READS: frozenset[tuple[type, str]] = frozenset(
+    {(IReadRunnerNames, "named_runners"), (IReadRunnerNames, "recorded_names"), (IReadHostRoster, "read")}
+)
+
+
 def test_runner_a_reads_none_of_runner_b_rows(world: RunnerWorld) -> None:
     alone = {key: _answer(recipe(world)) for key, recipe in RUNNER_CENSUS.items()}
     _copy_as_runner_b(world.engine)
@@ -189,13 +198,12 @@ def test_runner_a_reads_none_of_runner_b_rows(world: RunnerWorld) -> None:
 
     beside_b = {key: _answer(recipe(world)) for key, recipe in RUNNER_CENSUS.items()}
 
-    changed = [
-        f"{protocol.__name__}.{method}"
-        for (protocol, method) in alone
-        if alone[(protocol, method)] != beside_b[(protocol, method)]
-    ]
-    assert not changed, (
-        f"these reads through runner A's adapters answered differently beside runner B's rows: {changed}"
+    changed = {key for key in alone if alone[key] != beside_b[key]}
+    leaked = sorted(f"{protocol.__name__}.{method}" for protocol, method in changed - HOST_WIDE_READS)
+    assert not leaked, f"these reads through runner A's adapters answered differently beside runner B's rows: {leaked}"
+    blind = sorted(f"{protocol.__name__}.{method}" for protocol, method in HOST_WIDE_READS - changed)
+    assert not blind, (
+        f"these host-wide reads answered the same beside runner B's rows, so span no other runner: {blind}"
     )
 
 

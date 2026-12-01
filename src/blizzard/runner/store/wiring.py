@@ -60,6 +60,7 @@ from blizzard.runner.store.internal.transcript_ledger_store import TranscriptLed
 from blizzard.runner.store.internal.usage_limit_store import RunnerUsageLimitStore
 from blizzard.runner.store.internal.usage_store import UsageStore
 from blizzard.runner.store.runner_bound import (
+    RunnerAdmissions,
     RunnerBoundConnections,
     RunnerLeaseRecords,
     RunnerSettingsAdapters,
@@ -336,6 +337,34 @@ def runner_settings_adapters(
     )
 
 
+def wall_clock_seeding(clock: IClock) -> SettingsSeedClock:
+    """The borrowed wall clock, under the role the settings seeded for a named runner are stamped by."""
+    return SettingsSeedClock(clock)
+
+
+def register_runner_settings_adapters(registry: Registry) -> None:
+    """Declare the identity and settings adapters of whichever runner a caller names, over the host's engine."""
+    registry.factory(runner_settings_adapters, lifetime=Lifetime.PROCESS)
+
+
+def runner_admissions(engine: Engine, errors: RunnerStoreErrorFactory, clock: IClock) -> RunnerAdmissions:
+    """The admission of whichever runner a caller names, over runner-bound connections on the host's engine."""
+    return RunnerAdmissions(
+        lambda runner_id: runner_admission_store(RunnerBoundConnections(engine, errors, runner_id), clock)
+    )
+
+
+def register_runner_admissions(registry: Registry) -> Ref[RunnerAdmissions]:
+    """Declare the admission of each runner the hub mints, over the host's engine and clock, answering its ``Ref``."""
+    return registry.factory(runner_admissions, lifetime=Lifetime.PROCESS)
+
+
+def register_wall_clock_seeding(registry: Registry) -> None:
+    """Declare the settings seeded for a named runner stamped by the borrowed wall clock, for a root that composes no
+    runner child."""
+    registry.factory(wall_clock_seeding, lifetime=Lifetime.PROCESS)
+
+
 def runner_lease_records(engine: Engine, errors: RunnerStoreErrorFactory) -> RunnerLeaseRecords:
     """The lease-record reads of whichever runner a caller names, over the borrowed engine."""
     return RunnerLeaseRecords(lambda runner_id: LeaseRecordStore(RunnerStoreConnections(engine, errors, runner_id)))
@@ -409,7 +438,7 @@ def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
     """Declare each runner's bound connections, adapters and bundle over the host's engine, errors and clock and the
     runner's binding; the connections again as the ``IRunnerBinding`` its routes check; and the per-runner settings
     adapters and lease-record reads of a caller that names its runner."""
-    registry.factory(runner_settings_adapters, lifetime=Lifetime.PROCESS)
+    register_runner_settings_adapters(registry)
     registry.factory(runner_lease_records, lifetime=Lifetime.PROCESS)
     connections = registry.factory(bound_connections, lifetime=Lifetime.RUNNER)
     registry.optional(port(IRunnerBinding), connections, lifetime=Lifetime.RUNNER)

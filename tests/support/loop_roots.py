@@ -13,6 +13,7 @@ from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.foundation.platform_tracing.tracer import IPlatformTracer
 from blizzard.foundation.registry.scopes import OwnedChild, Resolver
 from blizzard.runner.cli import runtime as cli_runtime
+from blizzard.runner.cli import tick_stopped
 from blizzard.runner.composition import HostProcess, IRunnerDrivers, RunnerHarnessKey, RunnerProcess
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.environments.workspaces import HostWorkspaces
@@ -126,4 +127,4 @@ def patch_tick(monkeypatch: pytest.MonkeyPatch, fake: Callable[[RunnerProcess], 
         remember_child(runner, child)
         fake(runner)
 
-    monkeypatch.setattr(cli_runtime, "tick_once", stood_in)
+    monkeypatch.setattr(tick_stopped, "tick_once", stood_in)

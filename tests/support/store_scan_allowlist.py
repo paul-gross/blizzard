@@ -43,7 +43,8 @@ from blizzard.hub.domain.work_items.closure import IReadCloseIntentCorpus
 from blizzard.hub.open_tenants import IReadOpenTenants
 from blizzard.hub.settings.model import IReadHubSettingsAdmin
 from blizzard.runner.host_records.ports import IReadHostRecordRepository
-from blizzard.runner.hosting.ports import IReadHostedRunnerRepository
+from blizzard.runner.hosting.ports import IReadHostedRunnerRepository, IReadRunnerNames
+from blizzard.runner.hosting.roster import IReadHostRoster
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
 from blizzard.runner.hub.sealed_tokens import IReadHubTokenRepository
 from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IReadRunnerSettings
@@ -282,6 +283,34 @@ RUNNER_ALLOWED_SCANS: list[Allowance] = [
             ("all_hosted", "hosted_runners"),
             ("all_hosted", "hosted_runner_facts"),
         )
+    ],
+    # Which runners the identity rows name, and what each is called: every runner's rows, read at once by design.
+    *[
+        MethodScopedAllowance(
+            protocol,
+            method,
+            table,
+            200,
+            "one identity row and a finite set of authored keys per runner the host ever held, a handful by lifetime",
+        )
+        for protocol, method, table in (
+            (IReadRunnerNames, "named_runners", "runner_identity"),
+            (IReadRunnerNames, "recorded_names", "runner_identity"),
+            (IReadRunnerNames, "recorded_names", "runner_setting_entries"),
+            (IReadHostRoster, "read", "runner_identity"),
+            (IReadHostRoster, "read", "runner_setting_entries"),
+        )
+    ],
+    # The roster composes the hosted-runner reads above, whole for the same reason.
+    *[
+        MethodScopedAllowance(
+            IReadHostRoster,
+            "read",
+            table,
+            200,
+            "the host holds one hosted row per runner it ever held and a handful of facts each, a handful by lifetime",
+        )
+        for table in ("hosted_runners", "hosted_runner_facts")
     ],
     # The host's subscription records — the census reads them — one row per record it ever held, read whole to list them.
     MethodScopedAllowance(

@@ -11,9 +11,11 @@ import pytest
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
+from blizzard.runner.cli.host_command_root import host_command_root
 from blizzard.runner.cli.runtime import seed_host
 from blizzard.runner.composition import host_settings_reader
 from blizzard.runner.host_config import HostConfig
+from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
 from blizzard.runner.host_records.model import HostRecord
 from blizzard.runner.host_records_live import build_host_record_services
 from blizzard.runner.host_settings_reader import HostSettingsReader
@@ -126,3 +128,25 @@ def test_a_record_write_is_judged_by_the_host_files_parse(tmp_path: Path) -> Non
     assert "max_environments" in cap.value.errors
     assert shared.value.errors
     assert [record.key for record in stores.workspaces.records()] == ["workspace-local"]
+
+
+def test_the_command_roots_record_seed_reads_the_file_unseeded_then_seeds_it_once(tmp_path: Path) -> None:
+    config, stores = _host(tmp_path, workspace='root = "/srv/a"\nprovider = "basic"', top=_SUBSCRIPTION)
+
+    with host_command_root(
+        config, clock=_CLOCK, environ={}, collaborators={"reads": HostRecordReads, "seed": HostRecordSeed}
+    ) as opened:
+        reads, seed = opened["reads"], opened["seed"]
+        assert isinstance(reads, HostRecordReads)
+        assert isinstance(seed, HostRecordSeed)
+        unseeded = reads.seeded()
+        assert stores.workspaces.records() == ()
+        assert [record.key for record in reads.held(RecordKind.WORKSPACE)] == ["workspace-local"]
+        seed.seed()
+        seed.seed()
+
+        assert [record.key for record in unseeded.workspaces] == ["workspace-local"]
+        assert [record.key for record in unseeded.subscriptions] == ["team"]
+        assert [workspace.id for workspace in reads.recorded_host_config().workspaces] == ["workspace-local"]
+    assert [record.revision for record in stores.workspaces.records()] == [1]
+    assert len(stores.settings.changes(limit=10)) == 2

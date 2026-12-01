@@ -1,30 +1,20 @@
 """``blizzard runner token set`` — replace one of the host's runners' hub token, sealed in the host store.
 
 The value is read from stdin only and never printed. A running host seals it over its socket and the runner takes it up
-within its next check cycle; a stopped host seals it in the store under the store write guard, for its next start."""
+within its next check cycle; a stopped host seals it in the store under the store write guard, for its next start
+(:mod:`blizzard.runner.cli.token_stopped`, imported only then)."""
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import click
 from pydantic import TypeAdapter
 
-from blizzard.cli.collaborators import CliCollaborators
 from blizzard.cli.host_directory import HostDirectory
 from blizzard.cli.refusal import refusal_of
-from blizzard.cli.runtime import click_exception_on
-from blizzard.foundation.secrets.value import SecretValueBlank
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.cli.daemon import Door, RunnerDaemon
-from blizzard.runner.cli.directory import load_host
+from blizzard.runner.cli.daemon import Door, RunnerDaemon, host_answers
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
-from blizzard.runner.cli.runtime import host_answers
-from blizzard.runner.cli.store_guard import resolve_runner, store_write_guard
-from blizzard.runner.composition import build_sealing_hub_tokens
-from blizzard.runner.config_table import ConfigError
-from blizzard.runner.host_keys import key_source
 from blizzard.runner.host_layout import HostLayout
 from blizzard.wire.runner_host import HostRunnerListResponse, HostRunnerView
 
@@ -64,7 +54,9 @@ def token_set(ctx: click.Context, directory: str | None, dir_option: str, runner
     if host_answers(HostLayout(Path(path)).socket_path, door):
         _set_on_running_host(path, door, runner, value)
         return
-    _set_on_stopped_host(ctx, path, door, runner, value)
+    from blizzard.runner.cli.token_stopped import set_on_stopped_host
+
+    set_on_stopped_host(ctx, path, door, runner, value)
 
 
 def _stdin_value() -> str:
@@ -101,34 +93,3 @@ def _selected(items: list[HostRunnerView], runner: str | None, where: str) -> Ho
     if chosen.runner_id is None:
         raise click.ClickException(f"{_VERB}: runner {chosen.name} has no id, so it holds no hub token to set")
     return chosen
-
-
-def _set_on_stopped_host(ctx: click.Context, directory: str, door: Door, runner: str | None, value: str) -> None:
-    config = load_host(directory)
-    clock = CliCollaborators.of(ctx).wall_clock
-    with click_exception_on(ConfigError):
-        entry = resolve_runner(config, runner, clock)
-    if entry.id is None:
-        raise click.ClickException(
-            f"runner {entry.name} has no id in {config.config_path}, so it holds no hub token to set"
-        )
-    with store_write_guard(
-        config,
-        action=f"set runner {entry.name}'s hub token",
-        door=door,
-        clock=clock,
-        refuse_foreign=True,
-    ):
-        engine = create_engine_from_url(config.db_url)
-        try:
-            with click_exception_on(ConfigError):
-                tokens = build_sealing_hub_tokens(engine, config.root, environ=os.environ, clock=clock)
-            with click_exception_on(SecretValueBlank):
-                revision = tokens.replace(entry.id, value, verdict=None)
-        finally:
-            engine.dispose()
-    click.echo(
-        f"runner {entry.name} ({entry.id}): hub token set in the host store at revision {revision}, sealed under "
-        f"{key_source(os.environ, config.layout)}; it takes effect at the host's next start, which must resolve the "
-        "same key"
-    )

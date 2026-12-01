@@ -281,3 +281,15 @@ def daemon_holding(sock: Path, door: Door, *, timeout: float = LOCAL_CLIENT_TIME
     if response.status_code != 200:
         return f"something holds {sock} and answered its health probe {response.status_code}"
     return f"a runner daemon is serving at {sock}"
+
+
+def host_answers(sock: Path, door: Door) -> bool:
+    """Whether a host answers its health probe on ``sock`` — a socket file with nothing listening, or anything that
+    does not answer cleanly, is not one."""
+    if not sock.exists():
+        return False
+    try:
+        with door.uds_client(sock) as client:
+            return client.get("/api/health").status_code == HTTPStatus.OK
+    except (ConnectError, HTTPError):
+        return False

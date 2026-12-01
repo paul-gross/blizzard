@@ -1,17 +1,23 @@
-"""``blizzard runner prompt clear`` — the workspace record's prompt settings returned to their defaults, through a
-running host or into a stopped host's store."""
+"""``blizzard runner prompt clear`` and ``install`` — the workspace record's prompt settings written through a running
+host or into a stopped host's store."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from click.testing import Result
+from pydantic import TypeAdapter
 
+from blizzard.cli.collaborators import Response
 from blizzard.cli.main import blizzard
+from blizzard.runner.cli import prompt
 from blizzard.runner.cli import runner as runner_group
+from blizzard.runner.cli.daemon import RunnerDaemon
 from blizzard.runner.harness.workspace_prompts import PACKAGED, WORKSPACE_PROMPT_FILENAME
+from blizzard.wire.runner_host import HostWorkspaceListResponse, HostWorkspaceView
 from tests.support.host_files import load_runner_config
 from tests.support.runner_cli_home import init_runner_home, serve_local_api
 from tests.support.runner_init_fakes import init_runner
@@ -97,15 +103,67 @@ def test_a_reinstall_over_the_copy_the_record_names_moves_the_record(tmp_path: P
     assert second["settings"] == first["settings"]
 
 
+def test_install_on_a_running_host_goes_through_it(tmp_path: Path) -> None:
+    root = init_runner_home(tmp_path)
+    _set_prompt(root)  # a running host has seeded its file's workspaces into records
+    workspace_id = load_runner_config(root).home_workspace.id
+    sample = PACKAGED.names[0]
+
+    with serve_local_api(root):
+        installed = _run("prompt", "install", sample, "--dir", str(root))
+        shown = _run("workspace", "get", workspace_id, "--dir", str(root))
+
+    assert installed.exit_code == 0, installed.output
+    assert "through the running host" in installed.output
+    assert f"installed sample {sample} to {root / WORKSPACE_PROMPT_FILENAME}" in installed.output
+    assert json.loads(shown.output)["settings"]["prompt_file"] == str(root / WORKSPACE_PROMPT_FILENAME)
+    assert _run("prompt", "diff", sample, "--dir", str(root)).exit_code == 0
+
+
+def test_install_on_a_running_host_addresses_a_workspace_only_its_store_holds(tmp_path: Path) -> None:
+    root = tmp_path / "runner"
+    assert init_runner().invoke(runner_group, ["init", str(root)]).exit_code == 0
+    created = _run("workspace", "create", "ws-store", f'root="{tmp_path / "ws"}"', "--dir", str(root))
+    assert created.exit_code == 0, created.output
+
+    with serve_local_api(root):
+        installed = _run("prompt", "install", PACKAGED.names[0], "--dir", str(root))
+        shown = _run("workspace", "get", "ws-store", "--dir", str(root))
+
+    assert installed.exit_code == 0, installed.output
+    assert json.loads(shown.output)["settings"]["prompt_file"] == str(root / WORKSPACE_PROMPT_FILENAME)
+
+
+def test_install_over_a_copy_on_a_running_host_is_refused_without_force(tmp_path: Path) -> None:
+    root = init_runner_home(tmp_path)
+    _set_prompt(root)
+    (root / WORKSPACE_PROMPT_FILENAME).write_text("FORKED")
+
+    with serve_local_api(root):
+        refused = _run("prompt", "install", PACKAGED.names[0], "--dir", str(root))
+
+    assert refused.exit_code == 1
+    assert "already exists — pass --force to overwrite it" in refused.output
+    assert (root / WORKSPACE_PROMPT_FILENAME).read_text() == "FORKED"
+
+
 def test_a_refused_clear_over_the_runner_url_prints_the_hosts_refusal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     served = init_runner_home(tmp_path)
-    other = tmp_path / "other"
-    assert init_runner().invoke(runner_group, ["init", str(other)]).exit_code == 0
-    created = _run("workspace", "create", "ws-elsewhere", f'root="{tmp_path / "ws"}"', "--dir", str(other))
-    assert created.exit_code == 0, created.output
-    monkeypatch.setenv("BZ_RUNNER_DIR", str(other))
+    monkeypatch.setenv("BZ_RUNNER_DIR", str(served))
+    listed = prompt.read_answer
+
+    def stale(daemon: RunnerDaemon, response: Response, adapter: TypeAdapter[Any], what: str) -> tuple[Any, Any]:
+        # The workspace listing gone stale before the write: it names a workspace the host no longer holds.
+        raw, value = listed(daemon, response, adapter, what)
+        if what == "list workspaces":
+            value = HostWorkspaceListResponse(
+                items=[HostWorkspaceView(workspace_id="ws-elsewhere", max_environments=1)]
+            )
+        return raw, value
+
+    monkeypatch.setattr(prompt, "read_answer", stale)
 
     with serve_local_api(served) as (_, url):
         local = bind_local_only(allow_base_urls=(url,))

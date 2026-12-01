@@ -1,18 +1,18 @@
 from __future__ import annotations
 
 import difflib
+from collections.abc import Callable, Sequence
 from urllib.parse import quote
 
 import click
 from pydantic import TypeAdapter
 
 from blizzard.cli.get_group import GetGroup
-from blizzard.runner.cli.daemon import Door, RunnerDaemon, runner_option
+from blizzard.foundation.host_record_kind import RecordKind
+from blizzard.runner.cli.daemon import Door, RunnerDaemon, host_answers, runner_option
 from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_LOCAL_API_URL, ENV_RUNNER_DIR
 from blizzard.runner.cli.host_records import WORKSPACE, edit_record, read_answer
-from blizzard.runner.cli.runtime import read_host_stores
-from blizzard.runner.composition import seeded_records
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.environments.workspaces import home_workspace_id
@@ -21,13 +21,16 @@ from blizzard.runner.harness.workspace_prompts import (
     WORKSPACE_PROMPT_FILENAME,
     UnknownWorkspacePromptSample,
 )
-from blizzard.runner.host_config import record_prompt
+from blizzard.runner.host_config import HostConfig, record_prompt
 from blizzard.runner.host_records.model import HostRecord
 from blizzard.runner.host_records.prompt import EffectiveWorkspacePrompt, PromptChange
-from blizzard.runner.store.errors import RunnerStoreError
-from blizzard.wire.runner_host import WorkspacePromptResponse
+from blizzard.wire.runner_host import HostWorkspaceListResponse, WorkspacePromptResponse
 
 _PROMPT = TypeAdapter(WorkspacePromptResponse)
+_WORKSPACES = TypeAdapter(HostWorkspaceListResponse)
+
+#: Where a verb reads the host's active workspace records from.
+type _WorkspaceSource = Callable[[HostConfig], Sequence[HostRecord]]
 
 
 @click.group("prompt", cls=GetGroup)
@@ -82,7 +85,7 @@ def prompt_install(ctx: click.Context, name: str, directory: str, force: bool, r
     `prompt diff` then checks for drift. A running host takes it up at its next tick, a stopped one at its next
     start; a re-install over the copy the record already names takes effect the same way."""
     text = _packaged_sample(name)
-    config, workspace = _home_record(directory, runner)
+    config, workspace = _home_record(directory, runner, _answering_host(ctx, directory, None, "prompt install"))
     destination = config.root / WORKSPACE_PROMPT_FILENAME
     if destination.exists() and not force:
         raise click.ClickException(f"{destination} already exists — pass --force to overwrite it")
@@ -109,7 +112,7 @@ def prompt_diff(name: str, directory: str, runner: str | None) -> None:
     Effective means the prompt a new worker starts with: the one the workspace's record resolves to. Exits 1 when
     they differ, so a deploy can check a forked copy for drift."""
     sample = _packaged_sample(name)
-    effective = _effective_prompt(*_home_record(directory, runner))
+    effective = _effective_prompt(*_home_record(directory, runner, _stored_workspaces))
     lines = list(
         difflib.unified_diff(
             sample.splitlines(keepends=True),
@@ -133,7 +136,7 @@ def prompt_status(directory: str, runner: str | None) -> None:
 
     Exits 1 when a setting is stated but resolves to nothing — the shape a rollback to a wheel that does not read
     the stated setting produces."""
-    effective = _effective_prompt(*_home_record(directory, runner))
+    effective = _effective_prompt(*_home_record(directory, runner, _stored_workspaces))
     click.echo(f"workspace prompt: {len(effective.prompt)} characters, from {effective.origin}")
     if effective.source != "default" and not effective.prompt.strip():
         raise click.ClickException(f"{effective.origin} is configured but the workspace prompt resolves to nothing")
@@ -154,7 +157,7 @@ def prompt_clear(ctx: click.Context, directory: str, runner_url: str | None, run
     """Return the workspace's prompt, prompt_file and prompt_package to their defaults, so it carries no standing
     prompt. Through a running host, which takes it up at its next tick, or into a stopped host's store, taken up at
     its next start."""
-    workspace_id = _home_record(directory, runner)[1].key
+    workspace_id = _home_record(directory, runner, _answering_host(ctx, directory, runner_url, "prompt clear"))[1].key
     if runner_url is not None:
         with RunnerDaemon.reach("prompt clear", directory, runner_url, Door.of(ctx)) as daemon:
             route = f"/api/host/workspaces/{quote(workspace_id, safe='')}/prompt"
@@ -165,25 +168,56 @@ def prompt_clear(ctx: click.Context, directory: str, runner_url: str | None, run
     edit_record(ctx, WORKSPACE, directory, workspace_id, PromptChange.cleared().body(), verb="prompt clear")
 
 
-def _home_record(directory: str, runner: str | None) -> tuple[RunnerConfig, HostRecord]:
+def _home_record(directory: str, runner: str | None, source: _WorkspaceSource) -> tuple[RunnerConfig, HostRecord]:
     """The runner and its home workspace's record: the first workspace its bindings name that the host holds an
-    active record of, else the host's first — judged against the store's records as they stand once the file's
-    tables are seeded, never the file's tables alone. A read-only store query, so a live daemon is no bar."""
+    active record of, else the host's first — judged against the records ``source`` reads, never the file's tables
+    alone."""
     host = load_host(directory)
     try:
         config = host.runner_config(runner=runner)
     except ConfigError as exc:
         raise click.ClickException(str(exc)) from exc
-    try:
-        with read_host_stores(host) as stores:
-            held = seeded_records(host, stores).workspaces
-    except RunnerStoreError as exc:
-        raise click.ClickException(f"could not read the runner store at {host.db_url}: {exc}") from exc
-    by_key = {record.key: record for record in held}
+    by_key = {record.key: record for record in source(host)}
     chosen = by_key.get(home_workspace_id(config.bound_workspace_ids, tuple(by_key)))
     if chosen is None:
         raise click.ClickException("the host holds no active workspace, so no workspace prompt is in force")
     return config, chosen
+
+
+def _answering_host(ctx: click.Context, directory: str, runner_url: str | None, verb: str) -> _WorkspaceSource:
+    """The workspaces of the host the verb writes through: the one at ``runner_url`` when given, else the running
+    host over its socket, read through its routes; else the stopped host's, read from its store as its next start
+    seeds them."""
+    door = Door.of(ctx)
+
+    def served(host: HostConfig) -> Sequence[HostRecord]:
+        with RunnerDaemon.reach(verb, directory, runner_url, door) as daemon:
+            response = daemon.send_to_host("get", "/api/host/workspaces")
+            _, listing = read_answer(daemon, response, _WORKSPACES, "list workspaces")
+        return [
+            HostRecord(RecordKind.WORKSPACE, view.workspace_id, view.revision or 0, view.settings)
+            for view in listing.items
+        ]
+
+    def stopped(host: HostConfig) -> Sequence[HostRecord]:
+        from blizzard.runner.cli.prompt_stopped import held_workspaces
+
+        return held_workspaces(ctx, host)
+
+    def answering(host: HostConfig) -> Sequence[HostRecord]:
+        if runner_url is not None or host_answers(host.layout.socket_path, door):
+            return served(host)
+        return stopped(host)
+
+    return answering
+
+
+def _stored_workspaces(host: HostConfig) -> Sequence[HostRecord]:
+    """The host's active workspace records as they stand once its file's tables are seeded, read from its store with
+    no write, so a live daemon is no bar."""
+    from blizzard.runner.cli.runtime import stored_workspaces
+
+    return stored_workspaces(host)
 
 
 def _effective_prompt(config: RunnerConfig, record: HostRecord) -> EffectiveWorkspacePrompt:

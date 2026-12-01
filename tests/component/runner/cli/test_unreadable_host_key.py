@@ -1,0 +1,97 @@
+"""A host whose ``BZ_HOST_SECRET_KEY`` cannot be read, with no host serving its directory: a verb refuses the key only
+where it needs one, behind its own refusals of the runner it names."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from blizzard.cli.main import blizzard
+from blizzard.runner.config_table import ConfigError
+from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
+from tests.support.runner_add_retire import (
+    _registered,  # pyright: ignore[reportPrivateUsage]
+    _run,  # pyright: ignore[reportPrivateUsage]
+)
+from tests.support.runner_init_fakes import FakeInitHub, init_runner
+
+pytestmark = pytest.mark.usefixtures("short_host_sockets")
+
+_REFUSED = f"Error: {ENV_HOST_SECRET_KEY} is not valid base64"
+
+
+def _unreadable_key(tmp_path: Path, hub: FakeInitHub, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.delenv(ENV_HOST_SECRET_KEY, raising=False)
+    root = _registered(tmp_path, hub)
+    monkeypatch.setenv(ENV_HOST_SECRET_KEY, "not base64!")
+    return root
+
+
+@pytest.mark.parametrize(
+    "verb",
+    [("tick",), ("retire",), ("token", "set")],
+    ids=["tick", "retire", "token-set"],
+)
+def test_a_runner_the_host_lacks_is_refused_ahead_of_the_key(
+    tmp_path: Path, fake_init_hub: FakeInitHub, monkeypatch: pytest.MonkeyPatch, verb: tuple[str, ...]
+) -> None:
+    root = _unreadable_key(tmp_path, fake_init_hub, monkeypatch)
+
+    result = init_runner(fake_init_hub).invoke(
+        blizzard, ["runner", *verb, "--runner", "ghost", "--dir", str(root)], input="tok\n"
+    )
+
+    assert result.exit_code == 1, result.output
+    assert "declares no runner 'ghost'" in result.output
+    assert ENV_HOST_SECRET_KEY not in result.output
+
+
+@pytest.mark.parametrize("verb", [("tick",), ("token", "set")], ids=["tick", "token-set"])
+def test_a_verb_needing_the_key_refuses_it_in_one_line(
+    tmp_path: Path, fake_init_hub: FakeInitHub, monkeypatch: pytest.MonkeyPatch, verb: tuple[str, ...]
+) -> None:
+    root = _unreadable_key(tmp_path, fake_init_hub, monkeypatch)
+
+    result = init_runner(fake_init_hub).invoke(
+        blizzard, ["runner", *verb, "--runner", "runner-local", "--dir", str(root)], input="tok\n"
+    )
+
+    assert result.exit_code == 1, result.output
+    assert _REFUSED in result.output
+
+
+def test_a_stopped_retire_needs_no_key(
+    tmp_path: Path, fake_init_hub: FakeInitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _unreadable_key(tmp_path, fake_init_hub, monkeypatch)
+
+    result = _run(fake_init_hub, "retire", "--runner", "runner-local", "--dir", str(root))
+
+    assert result.exit_code == 0, result.output
+    assert "recorded it retired in the stopped host's store" in result.output
+
+
+def test_add_refuses_the_workspace_it_is_given_ahead_of_the_key(
+    tmp_path: Path, fake_init_hub: FakeInitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _unreadable_key(tmp_path, fake_init_hub, monkeypatch)
+
+    result = _run(fake_init_hub, "add", "r2", "--project", "default", "--workspace", "nope", "--dir", str(root))
+
+    assert result.exit_code == 1, result.output
+    assert "nope" in result.output
+    assert ENV_HOST_SECRET_KEY not in result.output
+
+
+def test_add_meets_the_key_only_as_it_seals_the_new_token(
+    tmp_path: Path, fake_init_hub: FakeInitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _unreadable_key(tmp_path, fake_init_hub, monkeypatch)
+
+    result = _run(fake_init_hub, "add", "r2", "--project", "default", "--dir", str(root))
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, ConfigError)
+    assert str(result.exception) == f"{ENV_HOST_SECRET_KEY} is not valid base64"
+    assert fake_init_hub.admin.held == {"hs_init1": ["rn_init1", "rn_init2"]}

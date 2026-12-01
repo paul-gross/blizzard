@@ -12,13 +12,12 @@ from contextlib import AbstractContextManager, contextmanager
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from functools import partial
-from http import HTTPStatus
 from pathlib import Path
 from typing import Protocol
 
 import click
 
-from blizzard.cli.collaborators import CliCollaborators, ClientFactory, ConnectError, HTTPError
+from blizzard.cli.collaborators import CliCollaborators, ClientFactory
 from blizzard.cli.config_inputs import packaged_flag_registry, strict_config
 from blizzard.cli.host_directory import HostDirectory
 from blizzard.cli.runtime import (
@@ -46,18 +45,16 @@ from blizzard.foundation.store.migrations import (
     RevisionMismatchError,
     StoreBelowFloorError,
 )
-from blizzard.foundation.sweep_passes import SweepPassOutcome
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.app import HostedApp, build_hosted_app_over_process
 from blizzard.runner.cli.children import command_children
-from blizzard.runner.cli.daemon import Door, RunnerDaemon, daemon_holding, runner_option
+from blizzard.runner.cli.daemon import Door, daemon_holding
 from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
+from blizzard.runner.cli.recorded_host import recorded_host_of
 from blizzard.runner.cli.store import runtime_of
 from blizzard.runner.cli.store_guard import (
-    host_roster,
     judge_store,
-    resolve_runner,
     store_reason,
     store_write_guard,
 )
@@ -72,11 +69,13 @@ from blizzard.runner.composition import (
     build_host_read_stores,
     build_host_settings_store,
     build_hosted_runner_seeder,
+    build_runner_store_files,
     build_settings_stores,
-    recorded_host_config,
+    host_record_reads,
     run_startup_steps,
     runner_admission,
     seed_record_tables,
+    seeded_records,
     stored_hub_token,
 )
 from blizzard.runner.config import (
@@ -106,18 +105,19 @@ from blizzard.runner.host_config import (
     TokenSource,
 )
 from blizzard.runner.host_file import write_runner_id
+from blizzard.runner.host_file_runners import HostedEntries, HostFileRunners
 from blizzard.runner.host_layout import (
     DATA_DIRNAME,
     HOST_CONFIG_FILENAME,
     LEGACY_WORKER_SCRATCH_DIRNAME,
     WORKER_SCRATCH_DIRNAME,
-    HostLayout,
 )
-from blizzard.runner.host_root import OpenedHost, open_standalone
+from blizzard.runner.host_records.model import HostRecord
+from blizzard.runner.host_root import open_host_of_one
 from blizzard.runner.host_seeding import SeedRefused, source_words
 from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.hosting.model import CLI, JOIN, SEED, HostingFact
-from blizzard.runner.hosting.names import stored_name
+from blizzard.runner.hosting.model import CLI, JOIN, HostingFact
+from blizzard.runner.hosting.roster import HostRoster
 from blizzard.runner.hub.bootstrap import (
     BootstrapStop,
     BootstrapStopped,
@@ -175,13 +175,14 @@ from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.loop.periodic_pass_driver import PeriodicPassDriver
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
-from blizzard.runner.loop_wiring import PeriodicDriver, RunnerStepper, tick_once
+from blizzard.runner.loop_wiring import PeriodicDriver, RunnerStepper
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.scratch_binding_files import ScratchBindingFiles
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from blizzard.runner.process.scratch_binding import RunnerScratchLeases, ScratchSweeperFactory, bind_scratch_root
 from blizzard.runner.process.scratch_cleanup import ClosedLeaseLookup
 from blizzard.runner.runtime import (
+    IStoreLocation,
     StoreResetRefused,
     ensure_current_revision,
     migration_runner,
@@ -191,7 +192,7 @@ from blizzard.runner.runtime import (
 )
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store import MIGRATIONS_DIR
-from blizzard.runner.store.errors import RunnerStoreErrorFactory
+from blizzard.runner.store.errors import RunnerStoreError, RunnerStoreErrorFactory
 from blizzard.runner.store.runner_bound import RunnerLeaseRecords
 from blizzard.runner.store.wiring import build_host_stores
 from blizzard.runner.stores import HostReadStores, HostStores, IRunnerAudit
@@ -203,6 +204,24 @@ type InitHubClients = tuple[ITokenIdentityReader, IHubRunnerAdmin]
 
 #: The host's own hub calls, by the host token each presents.
 type HostClients = Callable[[str], IHostHubClient]
+
+
+def host_roster(config: IStoreLocation, clock: IClock) -> HostRoster:
+    """The runners ``config``'s store names and hosts, read once through an engine of its own; a store error
+    propagates."""
+    return build_runner_store_files(clock).host_roster(config.db_url)
+
+
+@dataclass(frozen=True)
+class StoreFileRoster:
+    """The roster of ``config``'s store, read through :func:`host_roster` at each read, for a verb that holds no
+    container over the store."""
+
+    config: IStoreLocation
+    clock: IClock
+
+    def read(self) -> HostRoster:
+        return host_roster(self.config, self.clock)
 
 
 @contextmanager
@@ -269,8 +288,8 @@ class InitCollaborators:
     #: The runner store's migrations at a URL.
     store_migrations: Callable[[str], MigrationRunner] = runner_store_migrations
     build_host_process: Callable[..., HostProcess] = build_host_process
-    #: Opens the host root and runner child of a verb driving one runner off any serving host.
-    open_standalone: Callable[..., OpenedHost] = open_standalone
+    #: Opens the host of one a verb driving one runner off any serving host opens before its runner's child.
+    open_host_of_one: Callable[..., HostProcess] = open_host_of_one
     publish_harness_bundle: IPublishHarnessBundle = publish_harness_bundle
     #: The bindings a runner's configured binaries choose, probed once as it starts.
     select_bindings: ISelectRunnerBindings = select_runner_bindings
@@ -1029,7 +1048,11 @@ def host(
         ]
         clock = CliCollaborators.of(ctx).wall_clock
         with store_write_guard(
-            config, action="start the host", door=Door.of(ctx), clock=clock, refuse_foreign=False
+            config,
+            action="start the host",
+            door=Door.of(ctx),
+            roster=StoreFileRoster(config, clock),
+            refuse_foreign=False,
         ) as verdict:
             config = seed_host(config, os.environ, clock=clock)
             if verdict.foreign is not None:
@@ -1094,77 +1117,35 @@ def seed_host(config: HostConfig, environ: Mapping[str, str], *, clock: IClock) 
     return effective
 
 
-def seed_host_records(config: HostConfig, *, clock: IClock) -> HostConfig:
-    """Seed the host's workspaces and subscriptions alone, for a stopped-host verb that judges them under its
-    store guard: each ``[[workspace]]`` and ``[[subscription]]`` the store holds no record of. Returns ``config``
-    with the workspaces and subscriptions the store's records then state (:func:`recorded_host`)."""
-    engine = create_engine_from_url(config.db_url)
-    try:
-        stores = build_host_stores(
-            engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock
-        )
-        seed_record_tables(config, stores, clock=clock)
-        return recorded_host(config, stores)
-    finally:
-        engine.dispose()
-
-
 def recorded_host(config: HostConfig, stores: HostStores | HostReadStores) -> HostConfig:
     """``config`` with its workspaces and subscriptions the store's active records, over its stored entries — what a
     verb judges a workspace or subscription against, never the file's tables."""
-    try:
-        return recorded_host_config(config, stores)
-    except ValueError as exc:
-        raise click.ClickException(f"host: {exc}") from exc
-
-
-def read_recorded_host(config: HostConfig) -> HostConfig:
-    """:func:`recorded_host` read from the store with no write, for a running host, which seeded at its start."""
-    with read_host_stores(config) as stores:
-        return recorded_host(config, stores)
+    return recorded_host_of(host_record_reads(config, stores))
 
 
 def seed_hosted_runners(config: HostConfig, *, clock: IClock) -> None:
-    """Seed step 4, once the store is judged the host's: every ``[[runner]]`` with an id the store neither hosts nor
-    holds retired gets its hosted row and ``added`` fact, all in one transaction, so no crash leaves a hosting store
-    with an identity row and no hosted row. A scaffold is hosted by its join. An entry naming a runner the store holds
-    retired is never started, and is warned about."""
+    """Seed step 4, once the store is judged the host's: :meth:`HostFileRunners.host` over stores of its own, each
+    warning echoed."""
     engine = create_engine_from_url(config.db_url)
     try:
         hosted = build_host_stores(
             engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock
         ).hosted_runners
-        retired = hosted.retired()
-        hosted.host(
-            [entry.id for entry in config.runners if entry.id is not None and entry.id not in retired],
-            HostingFact(actor=SEED, door=SEED, at=clock.now()),
-        )
+        HostFileRunners(config, hosted, clock).host(click.echo)
     finally:
         engine.dispose()
-    for entry in config.runners:
-        if entry.id is not None and entry.id in retired:
-            click.echo(
-                f"warning: runner {entry.name} ({entry.id}) is retired; its `[[runner]]` is no longer read — remove it"
-            )
 
 
 def hosted_entries(config: HostConfig, *, clock: IClock) -> list[RunnerEntry]:
-    """The entry of every runner the store hosts and has not retired: the ``[[runner]]`` naming it, in file order, then
-    each the file does not name, in the order it was hosted, built from its stored ``name``. Every runner's binding is
-    made from ``hosted_runners``, never from the file's ``id``."""
+    """:meth:`HostedEntries.active` over stores of its own."""
     engine = create_engine_from_url(config.db_url)
-    errors = RunnerStoreErrorFactory(get_logger("blizzard.runner.store"))
     try:
-        active = build_host_stores(engine, errors=errors, clock=clock).hosted_runners.active()
-        named = {entry.id: entry for entry in config.runners if entry.id is not None}
-        entries = [named[runner_id] for runner_id in named if runner_id in active]
-        for runner_id in active:
-            if runner_id not in named:
-                identity, settings = build_settings_stores(engine, errors=errors, runner_id=runner_id)
-                entries.append(config.hosted_entry(runner_id, stored_name(identity, settings, runner_id)))
+        stores = build_host_stores(
+            engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock
+        )
+        return HostedEntries(config, stores.hosted_runners, stores.runner_audit).active()
     finally:
         engine.dispose()
-    return entries
 
 
 def seed_runners(
@@ -1175,14 +1156,18 @@ def seed_runners(
     is projected over its stored token. Mints the host's key when it holds none. The host's workspaces and
     subscriptions are seeded first unless ``records_seeded`` — :func:`seed_host` seeded them — so each runner
     resolves against the host's records."""
-    if not records_seeded:
-        seed_host_records(config, clock=clock)
-    seed_hosted_runners(config, clock=clock)
     ready: list[BuiltRunner] = []
     halted: list[HaltedRunner] = []
-    entries = hosted_entries(config, clock=clock)
     engine = create_engine_from_url(config.db_url)
     try:
+        if not records_seeded:
+            stores = build_host_stores(
+                engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock
+            )
+            seed_record_tables(config, stores, clock=clock)
+            recorded_host(config, stores)
+        seed_hosted_runners(config, clock=clock)
+        entries = hosted_entries(config, clock=clock)
         seeder = build_hosted_runner_seeder(config, engine, environ=os.environ, clock=clock)
         try:
             projections = seeder.seed(entries, click.echo, RUNNER_SEEDED.reached)
@@ -1318,7 +1303,7 @@ def _check(ctx: click.Context, root: Path, *, host: str | None, port: int | None
     try:
         ensure_current_revision(config)
         click.echo(f"store: {config.db_url} is at the revision this build expects")
-        verdict = judge_store(config, CliCollaborators.of(ctx).wall_clock)
+        verdict = judge_store(config, StoreFileRoster(config, CliCollaborators.of(ctx).wall_clock))
         current = True
     except (RevisionMismatchError, MigrationConnectionError, StoreBelowFloorError) as exc:
         problems.append(f"store: {exc}")
@@ -1485,7 +1470,7 @@ def _serve_host(
         return None
 
     def own_scratch(runner_id: str) -> None:
-        _reconcile_host_scratch(config, [runner_id], audit=audit, lease_records=lease_records, every_named=False)
+        reconcile_host_scratch(config, [runner_id], audit=audit, lease_records=lease_records, every_named=False)
 
     # The boot's runners share the one host-wide scratch reconcile below; a runner started later reconciles its own.
     hosted.start.serving(drivers=drivers, scratch=no_scratch, said=_echo_note)
@@ -1528,7 +1513,7 @@ def _serve_host(
         # Include halted runners: their active leases also bind the host's root.
         ids = [live.runner_id for live in hosted.runners.live()]
         ids.extend(runner.id for runner in hosted.runners.halted() if runner.id is not None)
-        _reconcile_host_scratch(config, ids, audit=audit, lease_records=lease_records)
+        reconcile_host_scratch(config, ids, audit=audit, lease_records=lease_records)
 
         # Every runner's startup steps, before any driver or the host tick starts; a failing step fails the boot.
         for live in hosted.runners.live():
@@ -1635,7 +1620,7 @@ def _echo_note(note: StartupNote) -> None:
     click.echo(note.message)
 
 
-def _reconcile_host_scratch(
+def reconcile_host_scratch(
     config: RunnerConfig,
     runner_ids: list[str],
     *,
@@ -1652,102 +1637,14 @@ def _reconcile_host_scratch(
     reconcile_scratch_roots(config.root, root, repositories, scratch_factory=WorkerScratchDirs)
 
 
-@click.command("tick")
-@click.option(
-    "--dir",
-    "directory",
-    default=DEFAULT_DIR,
-    envvar=ENV_RUNNER_DIR,
-    help="Host directory (overrides $BZ_RUNNER_DIR).",
-)
-@runner_option
-@click.option(
-    "--host",
-    "host_pass",
-    is_flag=True,
-    help="Run the host-wide pass of a running host instead of a runner's; refused when no host is running.",
-)
-@click.pass_context
-def tick_cmd(ctx: click.Context, directory: str, runner: str | None, host_pass: bool) -> None:
-    """Run one pass of the host's runner against the live hub and workspace, then exit.
-
-    While a host serves the directory, the pass is stepped on that host over its socket, by the runner --runner
-    names or the host's only one; --host steps the host-wide pass instead. Exits 0 only when the pass completed.
-    With no host serving, the pass runs here: refused on a store revision mismatch, like ``host``, while another
-    process holds the directory, or while any of the host's runners is halted."""
-    if host_pass and runner is not None:
-        raise click.UsageError("--host and --runner are mutually exclusive: --host steps the host, not a runner")
-    door = Door.of(ctx)
-    if host_answers(HostLayout(Path(directory)).socket_path, door):
-        _tick_running_host(directory, door, runner, host_pass)
-        return
-    if host_pass:
-        raise click.ClickException(f"no host is serving {directory}, so there is no host pass to run")
-    config = load_host(directory)
-    with click_exception_on(ConfigError):
-        entry = resolve_runner(config, runner, CliCollaborators.of(ctx).wall_clock)
-    if entry.id is None:
-        raise click.ClickException(f"runner {entry.name} is not built, so a tick cannot drive it")
-    with store_write_guard(
-        config,
-        action="run a tick",
-        door=Door.of(ctx),
-        clock=CliCollaborators.of(ctx).wall_clock,
-        refuse_foreign=True,
-    ):
-        seeded, seed_halted = seed_runners(config, clock=CliCollaborators.of(ctx).wall_clock)
-        seed_halted += [item for item in config.projections() if isinstance(item, HaltedRunner) and item.id is None]
-        if seed_halted:
-            raise click.ClickException("\n".join(item.describe() for item in seed_halted))
-        runner_built = next((item for item in seeded if item.id == entry.id), None)
-        if runner_built is None:
-            raise click.ClickException(f"runner {entry.name} ({entry.id}) is retired, so a tick cannot drive it")
-        with click_exception_on(ConfigError):
-            opened = InitCollaborators.of(ctx).open_standalone(
-                config, runner_built, publish_bundle=True, host_token=config.host_token.value, settings=True
-            )
-        try:
-            (child,) = opened.children
-            if snapshot := child.resolver.get(HarnessSets).current.bundle:
-                click.echo(snapshot.summary())
-            host = opened.root.owner.resolver
-            _reconcile_host_scratch(
-                runner_built.config,
-                [entry.id for entry in config.runners if entry.id is not None],
-                audit=host.get(IRunnerAudit),
-                lease_records=host.get(RunnerLeaseRecords),
-            )
-            tick_once(child)
-        finally:
-            opened.close()
-    click.echo("tick complete")
-
-
-def host_answers(sock: Path, door: Door) -> bool:
-    """Whether a host answers its health probe on ``sock`` — a socket file with nothing listening, or anything that
-    does not answer cleanly, is not one."""
-    if not sock.exists():
-        return False
+def stored_workspaces(host: HostConfig) -> Sequence[HostRecord]:
+    """``host``'s active workspace records as they stand once its file's tables are seeded, read from its store with
+    no write."""
     try:
-        with door.uds_client(sock) as client:
-            return client.get("/api/health").status_code == HTTPStatus.OK
-    except (ConnectError, HTTPError):
-        return False
-
-
-def _tick_running_host(directory: str, door: Door, runner: str | None, host_pass: bool) -> None:
-    """Step one pass on the host serving ``directory``: the host-wide one, or the selected runner's. Exits 1 on any
-    outcome but ``completed``."""
-    with RunnerDaemon.reach("tick", directory, None, door, runner) as daemon:
-        response = daemon.send_to_host("post", "/api/host/ticks") if host_pass else daemon.send("post", "/api/ticks")
-    if response.status_code == HTTPStatus.CONFLICT:
-        raise click.ClickException("tick: a pass is already in progress on the host, so none was started")
-    if response.status_code != HTTPStatus.OK:
-        raise click.ClickException(f"tick: the host refused the pass ({response.status_code}): {response.text}")
-    outcome = response.json()
-    if outcome["outcome"] != SweepPassOutcome.COMPLETED:
-        raise click.ClickException(f"tick {outcome['outcome']}: {outcome.get('error') or 'no reason reported'}")
-    click.echo("tick complete")
+        with read_host_stores(host) as stores:
+            return seeded_records(host, stores).workspaces
+    except RunnerStoreError as exc:
+        raise click.ClickException(f"could not read the runner store at {host.db_url}: {exc}") from exc
 
 
 @contextmanager

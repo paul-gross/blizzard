@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.roles import adapter_model, collaborator
+from blizzard.runner.hosting.ports import IRunnerAdmission
 from blizzard.runner.hub.identity import IRunnerIdentityStore
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.settings.ports import IWriteRunnerSettings
@@ -56,3 +57,14 @@ class RunnerLeaseRecords:
 
     def of(self, runner_id: str) -> IReadChunkLeaseRepository:
         return self.build(runner_id)
+
+
+@collaborator
+@dataclass(frozen=True)
+class RunnerAdmissions:
+    """The admission of whichever runner the hub mints, bound to it, built per call over the host's engine."""
+
+    admit: Callable[[str], IRunnerAdmission]
+
+    def admission(self, runner_id: str) -> IRunnerAdmission:
+        return self.admit(runner_id)
