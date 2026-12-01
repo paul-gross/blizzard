@@ -18,14 +18,13 @@ import pytest
 import sqlalchemy as sa
 
 from blizzard.cli.main import blizzard
-from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.crash import CrashPoint
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.foundation.secrets.value import SecretValue
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.migrations import MigrationRunner
-from blizzard.runner.cli import runners as runners_cli
+from blizzard.runner.cli import ingest as ingest_cli
 from blizzard.runner.cli.daemon import Door
 from blizzard.runner.cli.runtime import InitCollaborators
 from blizzard.runner.composition import (
@@ -33,7 +32,6 @@ from blizzard.runner.composition import (
     RunnerBoundStoreFiles,
     build_host_stores,
     build_runner_ingest,
-    build_sealing_hub_tokens,
     build_stores,
     stored_hub_token,
 )
@@ -149,10 +147,8 @@ def _stored(root: Path) -> StoredToken:
 
 def _seal(root: Path, token: str) -> None:
     """The moving runner's token sealed in the store of the host at ``root``, under that host's own key."""
-    engine = _engine(root)
-    tokens = build_sealing_hub_tokens(engine, root, environ={}, clock=SystemClock())
-    assert tokens.seal_if_absent(MOVING_ID, SecretValue(token))
-    engine.dispose()
+    with host_hub_tokens(root, load_host_config(root).db_url, environ={}) as tokens:
+        assert tokens.seal_if_absent(MOVING_ID, SecretValue(token))
 
 
 def _holds_sealed(root: Path, token: str) -> None:
@@ -274,7 +270,7 @@ def test_ingest_is_refused_while_anything_answers_on_a_socket_of_the_source(
     def holding(sock: Path, _door: Door) -> str | None:
         return f"a host answers at {sock}" if sock == answering else None
 
-    monkeypatch.setattr(runners_cli, "daemon_holding", holding)
+    monkeypatch.setattr(ingest_cli, "daemon_holding", holding)
     _refuse(fake_init_hub, hosts, f"the source is running (a host answers at {answering})")
 
 
@@ -711,7 +707,7 @@ def test_ingest_of_a_directory_that_has_not_graduated_takes_its_runner_and_moves
     def holding(sock: Path, _door: Door) -> None:
         probed.append(sock)
 
-    monkeypatch.setattr(runners_cli, "daemon_holding", holding)
+    monkeypatch.setattr(ingest_cli, "daemon_holding", holding)
     untouched = store.read_bytes()
 
     result = _ingest(fake_init_hub, hosts, source=legacy)
@@ -757,7 +753,7 @@ def test_ingest_is_refused_while_a_runner_answers_in_a_directory_that_has_not_gr
     def holding(sock: Path, _door: Door) -> str | None:
         return f"a runner answers at {sock}" if sock == answering else None
 
-    monkeypatch.setattr(runners_cli, "daemon_holding", holding)
+    monkeypatch.setattr(ingest_cli, "daemon_holding", holding)
     _refuse(fake_init_hub, hosts, f"the source is running (a runner answers at {answering})", source=legacy)
 
 
@@ -799,7 +795,7 @@ def _recording(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         ingest = build_runner_ingest(host, hub, **kwargs)
         return replace(ingest, files=RecordingHostFiles(ingest.files, journal))
 
-    monkeypatch.setattr(runners_cli, "build_runner_ingest", build)
+    monkeypatch.setattr(ingest_cli, "build_runner_ingest", build)
     reached = CrashPoint.reached
 
     def record(self: CrashPoint) -> None:

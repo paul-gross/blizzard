@@ -241,6 +241,42 @@ class HostRecordsReconcile:
         self._sampled: dict[str, SampledSubscription] = {}
         self._renewable: dict[str, RenewableSubscription | None] = {}
 
+    def fill(self, workspaces: Sequence[HostWorkspace], subscriptions: Sequence[SubscriptionDeclaration]) -> None:
+        """Fill the holders first with ``workspaces``, none retired, and the passes of ``subscriptions`` alone, for a
+        host composed before its records were seeded. Unlike :meth:`run`, which keeps the last good registry, a
+        workspace or subscription that will not build raises, since nothing good is in force yet."""
+        registry = build_workspaces(
+            workspaces,
+            self._root,
+            launch=WorkspaceLaunch(children=self._children, env=self._tool_profile),
+            audit=self._audit,
+            locks=self._workspaces.locks,
+        )
+        sampled = tuple(sampled_subscription(declaration, self._bindings) for declaration in subscriptions)
+        renewable = tuple(
+            held
+            for declaration in subscriptions
+            if (held := renewable_subscription(declaration, self._bindings)) is not None
+        )
+        tick, _ = self._tick_in_force.snapshot()
+        self._workspaces.set(registry)
+        self._tick_in_force.hold(
+            replace(
+                tick,
+                external_usage_sample=sample_pass(
+                    sampled,
+                    attempts=self._external_usage,
+                    usage_limits=self._usage_limits,
+                    host_lane=self._host_lane,
+                    clock=self._clock,
+                    runners=self._roster.current,
+                    registration=self._registration,
+                ),
+                credential_renewal=renewal_pass(renewable, self._external_usage, self._clock),
+            ),
+            tuple(subscriptions),
+        )
+
     def run(self, effective: HostConfig, snapshot: HostSettingsSnapshot) -> None:
         records = snapshot.records
         if records is None:

@@ -68,6 +68,11 @@ def host_command_values(
     )
 
 
+def borrowed[T](key: type[T], value: T) -> ScopeValue[T]:
+    """``value`` borrowed as ``key``, for a verb's ``values``."""
+    return supply(port(key), value)
+
+
 @contextmanager
 def host_command_root(
     host_config: HostConfig,

@@ -102,6 +102,20 @@ def store_write_guard(
     ``refuse_foreign``, else its verdict is yielded for the caller to halt every runner with. A host holding the
     directory raises ``held``'s exception when the caller gives one, else the refusal to stop it first. ``roster`` is
     read once the store is found current."""
+    with store_held(config, action=action, door=door, held=held):
+        yield judged_store(config, roster, refuse_foreign=refuse_foreign)
+
+
+@contextmanager
+def store_held(
+    config: RunnerConfig | HostConfig,
+    *,
+    action: str,
+    door: Door,
+    held: Callable[[HostHeld], Exception] | None = None,
+) -> Generator[None, None, None]:
+    """:func:`store_write_guard`'s hold and revision check alone, for a caller that opens what reads the roster only
+    once the store is found current, then judges it through :func:`judged_store` before it writes."""
     layout = HostLayout(config.root)
     with hold_host(
         layout,
@@ -111,7 +125,12 @@ def store_write_guard(
     ):
         with click_exception_on(RevisionMismatchError, MigrationConnectionError, StoreBelowFloorError):
             ensure_current_revision(config)
-        verdict = judge_store(config, roster)
-        if refuse_foreign and (refusal := store_refusal(verdict)) is not None:
-            raise click.ClickException(refusal)
-        yield verdict
+        yield
+
+
+def judged_store(config: RunnerConfig | HostConfig, roster: IReadHostRoster, *, refuse_foreign: bool) -> StoreVerdict:
+    """:func:`judge_store`'s verdict, refused when the store is foreign and ``refuse_foreign``."""
+    verdict = judge_store(config, roster)
+    if refuse_foreign and (refusal := store_refusal(verdict)) is not None:
+        raise click.ClickException(refusal)
+    return verdict

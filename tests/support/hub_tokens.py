@@ -3,21 +3,26 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
 from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.composition import build_sealing_hub_tokens
+from blizzard.runner.cli.host_command_root import host_command_root
+from blizzard.runner.host_config import HostConfig
 from blizzard.runner.hub.sealed_tokens import HubTokens
 
 
 @contextmanager
-def host_hub_tokens(root: Path, db_url: str) -> Generator[HubTokens]:
-    """The host at ``root``'s tokens over its migrated store ``db_url``, minting its key when it holds none."""
-    engine = create_engine_from_url(db_url)
-    try:
-        yield build_sealing_hub_tokens(engine, root, environ=os.environ, clock=SystemClock())
-    finally:
-        engine.dispose()
+def host_hub_tokens(root: Path, db_url: str, *, environ: Mapping[str, str] | None = None) -> Generator[HubTokens]:
+    """The host at ``root``'s tokens over its migrated store ``db_url``, resolved from the host command root, minting
+    its key when it holds none; its key is read from ``environ``, else the process's."""
+    with host_command_root(
+        HostConfig(root=root, db_url=db_url),
+        clock=SystemClock(),
+        environ=os.environ if environ is None else environ,
+        collaborators={"tokens": HubTokens},
+    ) as opened:
+        tokens = opened["tokens"]
+        assert isinstance(tokens, HubTokens)
+        yield tokens.ready_to_seal()

@@ -1,61 +1,34 @@
-"""``blizzard runner add`` / ``retire`` / ``ingest`` — add a runner to a registered host, retire one from it, under the
-host's own credential, or take one in from another store. ``add`` and ``retire`` reach a running host through its
-routes, and write a stopped host's store directly; neither writes ``.env`` or the host file."""
+"""``blizzard runner add`` / ``retire`` — add a runner to a registered host, or retire one from it, under the host's
+own credential. Each reaches a running host through its routes, and writes a stopped host's store directly
+(:mod:`blizzard.runner.cli.runners_stopped`, imported only then); neither writes ``.env`` or the host file."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-from pathlib import Path
+from collections.abc import Collection, Mapping, Sequence
 
 import click
 from pydantic import TypeAdapter
 
-from blizzard.cli.collaborators import CliCollaborators, Response
+from blizzard.cli.collaborators import Response
 from blizzard.cli.refusal import refusal_of
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.roles import dto
 from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.store.migrations import StoreBelowFloorError
-from blizzard.runner.cli.daemon import Door, RunnerDaemon, daemon_holding
+from blizzard.runner.cli.daemon import Door, RunnerDaemon, host_answers
 from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
-from blizzard.runner.cli.runtime import (
-    InitCollaborators,
-    StoreFileRoster,
-    host_answers,
-    host_roster,
-    read_recorded_host,
-    seed_host_records,
-    seed_hosted_runners,
-)
-from blizzard.runner.cli.store_guard import (
-    StoreVerdict,
-    resolve_runner,
-    store_refusal,
-    store_write_guard,
-)
-from blizzard.runner.composition import build_hosted_runner_service, build_runner_ingest
 from blizzard.runner.config import SCAFFOLD_AGENTS, ProjectBinding
 from blizzard.runner.config_table import ConfigError
-from blizzard.runner.host_config import SCAFFOLD_SUBSCRIPTION, HostConfig
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hosting.model import CLI, OPERATOR
-from blizzard.runner.hosting.service import HostRunnerHubRefused, NewRunner, RunnerSettingsInvalid
-from blizzard.runner.hub.client import (
-    HostRefusalReason,
-    HostRefused,
-    HostRunnerRetireRefused,
-    HubClientError,
-    RunnerAddRefused,
-)
+from blizzard.runner.host_config import SCAFFOLD_SUBSCRIPTION, HostConfig, bindings_for
+from blizzard.runner.hub.client import HostRefusalReason, HostRefused
 from blizzard.runner.hub.token_file import ENV_FILENAME
-from blizzard.runner.transfer.ingest import IngestRequest
-from blizzard.runner.transfer.refusals import IngestRefused
-from blizzard.wire.runner_host import HostRunnerListResponse, HostRunnerRetiredView, HostRunnerView
+from blizzard.wire.runner_host import (
+    HostRunnerListResponse,
+    HostRunnerRetiredView,
+    HostRunnerView,
+    HostSubscriptionListResponse,
+    HostWorkspaceListResponse,
+)
 
-_DIR_OPTION = click.option(
+DIR_OPTION = click.option(
     "--dir",
     "directory",
     default=DEFAULT_DIR,
@@ -66,7 +39,7 @@ _DIR_OPTION = click.option(
 
 @click.command("add")
 @click.argument("name")
-@_DIR_OPTION
+@DIR_OPTION
 @click.option(
     "--project",
     "projects",
@@ -110,74 +83,63 @@ def add(
     token = _host_token(config)
     door = Door.of(ctx)
     if host_answers(config.layout.socket_path, door):
-        bindings, settings = _new_runner(read_recorded_host(config), projects, workspaces, agents)
-        _add_on_running_host(config, door, name, bindings, settings)
+        _add_on_running_host(config, door, name, projects, workspaces, agents)
         return
-    clock = CliCollaborators.of(ctx).wall_clock
-    hub = config.hub_url
-    with store_write_guard(
-        config, action=f"add runner {name}", door=door, roster=StoreFileRoster(config, clock), refuse_foreign=True
-    ):
-        # The file's runners hosted first, as the host's next start would, so the new runner's hosted row leaves none
-        # of them unhosted; its workspaces and subscriptions seeded, so the runner is judged against their records.
-        seed_hosted_runners(config, clock=clock)
-        recorded = seed_host_records(config, clock=clock)
-        bindings, settings = _new_runner(recorded, projects, workspaces, agents)
-        new = NewRunner.of(
-            name,
-            [(b.project, b.workspace) for b in bindings],
-            settings,
-            workspaces=[workspace.id for workspace in recorded.workspaces],
-        )
-        engine = create_engine_from_url(config.db_url)
-        try:
-            with InitCollaborators.of(ctx).host_clients(hub) as host_clients:
-                service = build_hosted_runner_service(recorded, engine, host_clients(token), clock=clock)
-                try:
-                    added = service.add(new, actor=OPERATOR, door=CLI)
-                except RunnerSettingsInvalid as exc:
-                    raise click.ClickException(f"runner {name} was not added: {_problems(exc.problems)}") from exc
-                except HostRunnerHubRefused as exc:
-                    raise click.ClickException(_host_refused(exc.refused, hub, f"add runner {name}")) from exc
-                except RunnerAddRefused as exc:
-                    raise click.ClickException(f"the hub at {hub} refused to add runner {name}: {exc.detail}") from exc
-                except HubClientError as exc:
-                    raise click.ClickException(f"cannot add runner {name} at the hub at {hub}: {exc}") from exc
-        finally:
-            engine.dispose()
-    click.echo(
-        f"added runner {name} ({added.runner_id}) at {hub} into the stopped host's store at {config.db_url}; it "
-        "starts at the host's next start"
-    )
+    from blizzard.runner.cli.runners_stopped import add_on_stopped_host
+
+    add_on_stopped_host(ctx, config, door, name, token, projects, workspaces, agents)
 
 
-def _new_runner(
-    host: HostConfig, projects: tuple[str, ...], workspaces: tuple[str, ...], agents: tuple[int, ...]
+def new_runner(
+    workspace_ids: Sequence[str],
+    subscription_slugs: Collection[str],
+    projects: tuple[str, ...],
+    workspaces: tuple[str, ...],
+    agents: tuple[int, ...],
 ) -> tuple[tuple[ProjectBinding, ...], dict[str, object]]:
-    """The new runner's bindings and first settings, judged against ``host``'s workspace and subscription records."""
+    """The new runner's bindings and first settings, judged against the host's active workspace ids and subscription
+    slugs."""
     try:
-        bindings = host.bindings_for(projects, workspaces)
+        bindings = bindings_for(workspace_ids, projects, workspaces)
     except ConfigError as exc:
         raise click.ClickException(str(exc)) from exc
     settings: dict[str, object] = {"agents": _runner_agents(projects, agents)}
-    if SCAFFOLD_SUBSCRIPTION.slug in {subscription.slug for subscription in host.subscriptions}:
+    if SCAFFOLD_SUBSCRIPTION.slug in subscription_slugs:
         settings["subscription"] = SCAFFOLD_SUBSCRIPTION.slug
     return bindings, settings
 
 
 def _add_on_running_host(
-    config: HostConfig, door: Door, name: str, bindings: tuple[ProjectBinding, ...], settings: dict[str, object]
+    config: HostConfig,
+    door: Door,
+    name: str,
+    projects: tuple[str, ...],
+    workspaces: tuple[str, ...],
+    agents: tuple[int, ...],
 ) -> None:
-    body = {
-        "name": name,
-        "projects": [{"project": b.project, "workspace": b.workspace} for b in bindings],
-        "settings": settings,
-    }
     with RunnerDaemon.reach("add", str(config.root), None, door) as daemon:
+        _, held = daemon.decode_answer(
+            daemon.get_from_host("/api/host/workspaces"), TypeAdapter(HostWorkspaceListResponse)
+        )
+        _, declared = daemon.decode_answer(
+            daemon.get_from_host("/api/host/subscriptions"), TypeAdapter(HostSubscriptionListResponse)
+        )
+        bindings, settings = new_runner(
+            [item.workspace_id for item in held.items],
+            {item.slug for item in declared.items},
+            projects,
+            workspaces,
+            agents,
+        )
+        body = {
+            "name": name,
+            "projects": [{"project": b.project, "workspace": b.workspace} for b in bindings],
+            "settings": settings,
+        }
         response = daemon.send_to_host("post", "/api/host/runners", json_body=body)
         if not response.is_success:
             raise click.ClickException(
-                f"the running host at {daemon.where} did not add runner {name}: {_refused(response)}"
+                f"the running host at {daemon.where} did not add runner {name}: {refused(response)}"
             )
         _, view = daemon.decode_answer(response, TypeAdapter(HostRunnerView))
         where = daemon.where
@@ -188,7 +150,7 @@ def _add_on_running_host(
 
 
 @click.command("retire")
-@_DIR_OPTION
+@DIR_OPTION
 @click.option(
     "--runner",
     "runner",
@@ -211,49 +173,9 @@ def retire(ctx: click.Context, directory: str, runner: str, force: bool) -> None
     if host_answers(config.layout.socket_path, door):
         _retire_on_running_host(config, door, runner, force)
         return
-    clock = CliCollaborators.of(ctx).wall_clock
-    target = _retiring(config, runner, clock)
-    hub = config.hub_url
-    with store_write_guard(
-        config,
-        action=f"retire runner {target.name}",
-        door=door,
-        roster=StoreFileRoster(config, clock),
-        refuse_foreign=False,
-    ) as verdict:
-        _hosting(config, target, verdict, clock)
-        engine = create_engine_from_url(config.db_url)
-        try:
-            with InitCollaborators.of(ctx).host_clients(hub) as host_clients:
-                service = build_hosted_runner_service(config, engine, host_clients(token), clock=clock)
-                held = service.held(target.runner_id)
-                if held is None:
-                    raise click.ClickException(f"the store does not hold runner {target.runner_id}")
-                try:
-                    retired = service.retire(held, force=force, actor=OPERATOR, door=CLI)
-                except HostRunnerHubRefused as exc:
-                    raise click.ClickException(
-                        _host_refused(exc.refused, hub, f"retire runner {target.name} ({target.runner_id})")
-                    ) from exc
-                except HostRunnerRetireRefused as exc:
-                    raise click.ClickException(
-                        f"the hub refused to retire runner {target.name} ({target.runner_id}): {exc.detail}"
-                    ) from exc
-                except HubClientError as exc:
-                    raise click.ClickException(
-                        f"cannot retire runner {target.name} at the hub at {hub}: {exc}"
-                    ) from exc
-        finally:
-            engine.dispose()
-    if retired.already:
-        click.echo(f"runner {target.name} ({target.runner_id}) is already retired in the stopped host's store")
-    else:
-        click.echo(
-            f"retired runner {target.name} ({target.runner_id}) at {hub}{_released(retired.released_chunk_ids)}, and "
-            "recorded it retired in the stopped host's store"
-        )
-    if target.configured:
-        click.echo(f"its [[runner]] in {config.config_path} is no longer read — remove it")
+    from blizzard.runner.cli.runners_stopped import retire_on_stopped_host
+
+    retire_on_stopped_host(ctx, config, door, token, runner, force)
 
 
 def _retire_on_running_host(config: HostConfig, door: Door, runner: str, force: bool) -> None:
@@ -272,7 +194,7 @@ def _retire_on_running_host(config: HostConfig, door: Door, runner: str, force: 
         )
         if not response.is_success:
             raise click.ClickException(
-                f"the running host at {daemon.where} did not retire runner {target.name}: {_refused(response)}"
+                f"the running host at {daemon.where} did not retire runner {target.name}: {refused(response)}"
             )
         _, view = daemon.decode_answer(response, TypeAdapter(HostRunnerRetiredView))
         where = daemon.where
@@ -280,101 +202,24 @@ def _retire_on_running_host(config: HostConfig, door: Door, runner: str, force: 
         click.echo(f"runner {target.name} ({target.runner_id}) is already retired on the running host at {where}")
         return
     click.echo(
-        f"retired runner {target.name} ({target.runner_id}) at {config.hub_url}{_released(view.released_chunk_ids)} "
+        f"retired runner {target.name} ({target.runner_id}) at {config.hub_url}{released(view.released_chunk_ids)} "
         f"through the running host at {where}; it drains the runner at its next tick"
     )
 
 
-def _hosting(config: HostConfig, target: _Retiring, verdict: StoreVerdict, clock: IClock) -> None:
-    """Make the stopped host's store hold ``target`` before it is retired: the file's runners hosted as the host's next
-    start would. A store judged foreign is not taken up, and refuses unless it already hosts the runner."""
-    if verdict.foreign is not None:
-        if target.runner_id in host_roster(config, clock).hosted:
-            return
-        raise click.ClickException(store_refusal(verdict) or f"the store does not hold runner {target.runner_id}")
-    seed_hosted_runners(config, clock=clock)
-
-
-def _released(chunk_ids: Sequence[str]) -> str:
+def released(chunk_ids: Sequence[str]) -> str:
     return f", releasing {', '.join(chunk_ids)}" if chunk_ids else ""
 
 
-def _problems(problems: Mapping[str, str]) -> str:
+def problems(problems: Mapping[str, str]) -> str:
     return "; ".join(f"{key}: {why}" for key, why in sorted(problems.items()))
 
 
-def _refused(response: Response) -> str:
+def refused(response: Response) -> str:
     """The host's refusal, in words: its message — naming each failing setting — and its type."""
     refusal = refusal_of(response)
     kind = f" ({refusal.type})" if refusal.type else ""
     return f"{refusal.message or 'no reason given'}{kind}"
-
-
-@dto
-@dataclass(frozen=True)
-class _Retiring:
-    """The runner ``retire`` acts on: its name and hub id, and whether the host file still configures it."""
-
-    name: str
-    runner_id: str
-    configured: bool
-
-
-def _retiring(config: HostConfig, runner: str, clock: IClock) -> _Retiring:
-    """The runner ``runner`` names: one the host file configures or the store hosts, by name or id, else one the store
-    holds retired, by id — so its retire reports it retired already."""
-    try:
-        entry = resolve_runner(config, runner, StoreFileRoster(config, clock))
-    except ConfigError as exc:
-        if HostLayout(config.root).store_path.exists() and runner in host_roster(config, clock).hosted:
-            return _Retiring(name=runner, runner_id=runner, configured=False)
-        raise click.ClickException(str(exc)) from exc
-    if entry.id is None:
-        raise click.ClickException(
-            f"runner {entry.name} has no id in {config.config_path}, so the hub holds no runner of it to retire; "
-            "remove its [[runner]] by hand"
-        )
-    return _Retiring(name=entry.name, runner_id=entry.id, configured=any(e.id == entry.id for e in config.runners))
-
-
-@click.command("ingest")
-@click.argument("source", type=click.Path(path_type=Path))
-@_DIR_OPTION
-@click.option("--runner", "runner", required=True, help="The runner to take in, by name or id.")
-@click.option(
-    "--workspace-id",
-    "workspace_id",
-    default=None,
-    help="The new id the runner's workspace takes here, when this host gives its id to another workspace.",
-)
-@click.pass_context
-def ingest(ctx: click.Context, source: Path, directory: str, runner: str, workspace_id: str | None) -> None:
-    """Move one runner from SOURCE — another host's directory, a `store reset --runner` archive, or a runner directory
-    that has not graduated — into this host:
-    its rows, its workspace, subscription and `[[runner]]` where this host lacks them, and its token; then delete its
-    rows from SOURCE, moving a source left with no runner aside. An archive's `[[runner]]` and token must already be
-    here. Refused while either host runs, or the hub does not hold the runner under this host; a re-run completes an
-    interrupted ingest."""
-    config = load_host(directory)
-    door = Door.of(ctx)
-    collaborators = InitCollaborators.of(ctx)
-    with collaborators.host_clients(config.hub_url) as host_clients:
-        service = build_runner_ingest(
-            config,
-            host_clients(config.host_token.value),
-            holder=lambda sock: daemon_holding(sock, door),
-            migrations=collaborators.store_migrations,
-        )
-        try:
-            outcome = service.run(IngestRequest(source=source, runner=runner, workspace_id=workspace_id))
-        except (IngestRefused, StoreBelowFloorError) as exc:
-            raise click.ClickException(str(exc)) from exc
-        except ConfigError as exc:
-            raise click.ClickException(f"cannot ingest runner {runner}: {exc}") from exc
-    verb = "completed the ingest of" if outcome.resumed else "ingested"
-    click.echo(f"{verb} runner {outcome.runner_name} ({outcome.runner_id}) from {source} into {config.root}")
-    for moved in outcome.set_aside:
-        click.echo(f"set aside {moved}")
 
 
 def _host_token(config: HostConfig) -> str:
@@ -400,7 +245,7 @@ def _runner_agents(projects: tuple[str, ...], agents: tuple[int, ...]) -> int:
     return sum(agents)
 
 
-def _host_refused(answer: HostRefused, hub: str, act: str) -> str:
+def host_refused(answer: HostRefused, hub: str, act: str) -> str:
     if answer.reason is HostRefusalReason.NOT_FOUND:
         return (
             f"the hub at {hub} answered not-found, so it did not {act}: the runner does not stand under this host, "

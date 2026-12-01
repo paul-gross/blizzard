@@ -46,7 +46,6 @@ from blizzard.foundation.roles import collaborator, domain_model
 from blizzard.foundation.runner_start_step import RunnerStartStep
 from blizzard.foundation.secrets.factories import secret_cipher
 from blizzard.foundation.secrets.sealing import ISecretCipher, SealedValue
-from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.migrations import MigrationRunner
 from blizzard.foundation.store.readiness import Readiness, ReadinessService
@@ -174,9 +173,15 @@ from blizzard.runner.host_settings_reader import (
     HostSettingsInForce,
     HostSettingsReader,
 )
-from blizzard.runner.hosting.ports import IHostRunnerHub, IReadHostedRunnerRepository, IRunnerAdmission
+from blizzard.runner.hosted_runner_service import hosted_runner_service
+from blizzard.runner.hosting.ports import (
+    IHostRunnerHub,
+    IReadHostedRunnerRepository,
+    IRunnerAdmission,
+    IRunnerAdmissions,
+)
 from blizzard.runner.hosting.reconcile import RunnerStartFailure, RunnerStartFailures, reconcile
-from blizzard.runner.hosting.roster import HostRoster, HostRosterReader, recorded_name
+from blizzard.runner.hosting.roster import HostRoster, HostRosterReader
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import IHostHubClient, ITokenIdentityReader
 from blizzard.runner.hub.flags import FlagsHolder
@@ -246,7 +251,7 @@ from blizzard.runner.selftest.internal.subprocess_scratch_git import SubprocessS
 from blizzard.runner.selftest.service import SelfTestService
 from blizzard.runner.settings.authoring import HostSettingsApplication, RunnerSettingsAuthoring
 from blizzard.runner.settings.ports import IWakeDrivers, IWriteHostSettings, IWriteRunnerSettings
-from blizzard.runner.settings_reader import HostApplyJudge, RunnerEntriesJudge, RunnerSettingsReader
+from blizzard.runner.settings_reader import HostApplyJudge, RunnerSettingsReader
 from blizzard.runner.status.invariants import HostInvariantCheck
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
@@ -270,7 +275,6 @@ from blizzard.runner.store.wiring import host_stores as _build_host_stores
 from blizzard.runner.stores import (
     HostReadStores,
     HostStores,
-    IRunnerAudit,
     IRunnerBinding,
     RunnerReadStores,
     RunnerStores,
@@ -475,12 +479,6 @@ def _hub_token_store(engine: Engine) -> IWriteHubTokenRepository:
     return hub_token_store(RunnerStoreConnections(engine, RunnerStoreErrorFactory(get_logger("blizzard.runner.store"))))
 
 
-def build_sealing_hub_tokens(engine: Engine, root: Path, *, environ: Mapping[str, str], clock: IClock) -> HubTokens:
-    """The host's sealed runner tokens under the key it seals under, its first generation minted when it holds none;
-    refuses as :func:`~blizzard.runner.host_keys.sealing_key_provider` does."""
-    return _sealing_hub_tokens(_hub_token_store(engine), root, environ=environ, clock=clock)
-
-
 def _sealing_hub_tokens(
     repository: IWriteHubTokenRepository, root: Path, *, environ: Mapping[str, str], clock: IClock
 ) -> HubTokens:
@@ -500,7 +498,8 @@ def build_hosted_runner_seeder(
     config: HostConfig, engine: Engine, *, environ: Mapping[str, str], clock: IClock
 ) -> HostedRunnerSeeder:
     """The seeder of a stopped-host start over ``engine``, which the caller owns: its host settings read over the
-    host's stores, its tokens sealed as :func:`build_sealing_hub_tokens` seals, the sealer built only as it seeds."""
+    host's stores, its tokens sealed under the host's key, its first generation minted when it holds none, the sealer
+    built only as it seeds."""
     stores = build_host_stores(engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock)
     return HostedRunnerSeeder(
         config,
@@ -692,13 +691,14 @@ def build_host_of_one(
     extra_values: ScopeValues | None = None,
 ) -> HostProcess:
     """The host a standalone command builds for one runner, from that runner's ``config``, with no runner on it yet;
-    its settings reader reads over ``host_config``, and it holds no settings in force. ``host_token`` is the host's own
-    credential. The other arguments are :func:`build_host_process`'s."""
+    its settings reader reads over ``host_config``, and it holds no settings in force but the reconcile of its records.
+    ``host_token`` is the host's own credential. The other arguments are :func:`build_host_process`'s."""
     return _build_host_graph(
         config,
         host_config=host_config,
         settings_in_force=False,
         store_hosts=False,
+        records_reconcile=True,
         subscriptions=config.subscriptions,
         events=events,
         environ=environ,
@@ -1605,6 +1605,7 @@ def _build_host_graph(
     trace_platform: bool,
     host_token: str = "",
     tcp_socket: socket.socket | None = None,
+    records_reconcile: bool = False,
     extend: Callable[[RecordingRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
 ) -> HostProcess:
@@ -1637,6 +1638,7 @@ def _build_host_graph(
         host_config=host_config,
         settings_in_force=settings_in_force,
         store_hosts=store_hosts,
+        records_reconcile=records_reconcile,
         extend=extend,
         extra_values=extra_values,
     )
@@ -2122,59 +2124,6 @@ def runner_admission(db_url: str, *, runner_id: str, clock: IClock) -> Generator
         engine.dispose()
 
 
-@collaborator
-@dataclass(frozen=True)
-class _RunnerAdmissions:
-    admit: Callable[[str], IRunnerAdmission]
-
-    def admission(self, runner_id: str) -> IRunnerAdmission:
-        return self.admit(runner_id)
-
-
-@dataclass(frozen=True)
-class _HostedRunnerNames:
-    """A hosted runner's ``[[runner]]`` name, else its stored one, read for every runner at once."""
-
-    host: HostConfig
-    audit: IRunnerAudit
-
-    def names_of(self, runner_ids: Sequence[str]) -> Mapping[str, str]:
-        declared = {entry.id: entry.name for entry in self.host.runners if entry.id is not None}
-        recorded = self.audit.recorded_names() if any(runner_id not in declared for runner_id in runner_ids) else {}
-        return {runner_id: declared.get(runner_id) or recorded_name(recorded, runner_id) for runner_id in runner_ids}
-
-    def declared_names(self) -> frozenset[str]:
-        return frozenset(entry.name for entry in self.host.runners)
-
-
-@collaborator
-@dataclass(frozen=True)
-class _NewRunnerSettings:
-    """A new runner's entries judged as a store-only runner's are, over the host as ``host`` reads it at the add —
-    its workspaces and subscriptions as their records state them — before its hub mints its id."""
-
-    host: Callable[[], HostConfig]
-
-    def problems(self, name: str, entries: Mapping[str, Entry]) -> Mapping[str, str]:
-        host = self.host()
-        try:
-            entry = host.hosted_entry(None, name)
-        except (ConfigError, ValueError) as exc:
-            return {"name": str(exc)}
-        return RunnerEntriesJudge(host, entry).validate(entries)
-
-
-@collaborator
-@dataclass(frozen=True)
-class _SealingTokens:
-    """Seals each added runner's token under the host's key, minting its first generation when it holds none."""
-
-    tokens: Callable[[], HubTokens]
-
-    def seal_first(self, runner_id: str, token: str) -> SealedValue:
-        return self.tokens().seal_first(runner_id, token)
-
-
 def host_settings_reader(host: HostConfig, stores: HostStores | HostReadStores) -> HostSettingsReader:
     """The reader of ``host``'s stored entries and records over ``stores``."""
     return HostSettingsReader(host, stores.settings, stores.pass_snapshot)
@@ -2212,77 +2161,28 @@ def recorded_host_config(
     return host_record_reads(config, stores).recorded_host_config(records)
 
 
-def build_hosted_runner_service(
-    host: HostConfig,
-    engine: Engine,
-    hub: IHostRunnerHub,
-    *,
-    clock: IClock,
-    environ: Mapping[str, str] | None = None,
-) -> HostedRunnerService:
-    """The service that adds and retires a stopped host's runners in the store ``engine`` opens, under the host's
-    token through ``hub``, over host stores and a token sealer of its own; a new runner is judged against ``host``,
-    resolved from the store's records."""
-    stores = build_host_stores(engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock)
-    sealer = functools.partial(
-        _sealing_hub_tokens,
-        stores.hub_tokens,
-        host.root,
-        environ=os.environ if environ is None else environ,
-        clock=clock,
-    )
-    return _hosted_runner_service(host, engine, hub, stores, sealer, clock, judged=lambda: host)
-
-
 def running_host_runner_service(
     host_config: HostConfig,
-    engine: Engine,
     stores: HostStores,
+    admissions: IRunnerAdmissions,
     tokens: HubTokens,
     clock: IClock,
     in_force: HostSettingsInForce | None,
     hub: IHostRunnerHub,
 ) -> HostedRunnerService:
     """The service that adds and retires a running host's runners, under the host's token through ``hub``, over
-    the host's own stores and sealed tokens. A host holding settings in force judges a new runner by its reader; any
-    other by ``host_config``."""
-    return _hosted_runner_service(
+    the host's own stores, registered admissions and sealed tokens. A host holding settings in force judges a new
+    runner by its reader; any other by ``host_config``."""
+    return hosted_runner_service(
         host_config,
-        engine,
-        hub,
-        stores,
-        tokens.ready_to_seal,
-        clock,
-        judged=in_force.reader.current if in_force is not None else lambda: host_config,
-    )
-
-
-def _hosted_runner_service(
-    host: HostConfig,
-    engine: Engine,
-    hub: IHostRunnerHub,
-    stores: HostStores,
-    tokens: Callable[[], HubTokens],
-    clock: IClock,
-    *,
-    judged: Callable[[], HostConfig],
-) -> HostedRunnerService:
-    errors = RunnerStoreErrorFactory(get_logger("blizzard.runner.store"))
-    return HostedRunnerService(
         hosted=stores.hosted_runners,
-        admissions=_RunnerAdmissions(functools.partial(_admission_of, engine, errors=errors, clock=clock)),
-        settings=_NewRunnerSettings(judged),
-        names=_HostedRunnerNames(host, stores.runner_audit),
-        tokens=_SealingTokens(tokens),
+        names=stores.runner_audit,
+        admissions=admissions,
+        tokens=tokens.ready_to_seal,
+        judged=in_force.reader.current if in_force is not None else lambda: host_config,
         hub=hub,
         clock=clock,
     )
-
-
-def _admission_of(
-    engine: Engine, runner_id: str, *, errors: RunnerStoreErrorFactory, clock: IClock
-) -> IRunnerAdmission:
-    return build_runner_admission(engine, errors=errors, runner_id=runner_id, clock=clock)
 
 
 def build_read_stores(engine: Engine, *, errors: RunnerStoreErrorFactory, runner_id: str | None) -> RunnerReadStores:

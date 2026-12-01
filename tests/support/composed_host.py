@@ -13,7 +13,6 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any, cast
 
 import pytest
-from sqlalchemy import Engine
 
 from blizzard.foundation.clock import IClock, IMonotonicClock
 from blizzard.foundation.registry.scopes import OwnedChild
@@ -35,7 +34,7 @@ from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import HostRoot, OpenedHost
 from blizzard.runner.host_root import open_host as open_production_host
 from blizzard.runner.host_settings_reader import HostSettingsInForce
-from blizzard.runner.hosting.ports import IHostRunnerHub
+from blizzard.runner.hosting.ports import IHostRunnerHub, IRunnerAdmissions
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.loop.periodic_pass_driver import PeriodicPassDriver
@@ -198,8 +197,8 @@ def running_host_service(host_config: HostConfig, host: HostProcess, hub: IHostR
     resolver = host.infrastructure.resolver
     return composition.running_host_runner_service(
         host_config,
-        resolver.get(Engine),
         resolver.get(HostStores),
+        resolver.get(IRunnerAdmissions),
         resolver.get(HubTokens),
         resolver.get(IClock),
         resolver.get(HostSettingsInForce | None),

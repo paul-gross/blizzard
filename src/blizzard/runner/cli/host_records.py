@@ -22,10 +22,10 @@ from blizzard.foundation.roles import collaborator
 from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.api.host_records import subscription_list, workspace_view
-from blizzard.runner.cli.daemon import Door, RunnerDaemon
+from blizzard.runner.cli.daemon import Door, RunnerDaemon, host_answers
 from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
-from blizzard.runner.cli.runtime import StoreFileRoster, host_answers, read_host_stores, seed_host_records
+from blizzard.runner.cli.runtime import StoreFileRoster, read_host_stores, seed_host_records
 from blizzard.runner.cli.store_guard import store_write_guard
 from blizzard.runner.composition import (
     held_records,

@@ -29,6 +29,7 @@ from blizzard.runner.composition import (
     HostProcess,
     HostReadiness,
     HostRunnerRoster,
+    HostRunnerSet,
     RunnerChildStores,
     RunnerProcess,
     SpawnerExecutor,
@@ -50,6 +51,9 @@ from blizzard.runner.harness.registry import HarnessRegistry
 from blizzard.runner.harness.wiring import first_bindings
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner, ResolvedToken, TokenSource
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.host_records_live import HostRecordsReconcile
+from blizzard.runner.host_root import open_host_of_one, open_standalone_runner
+from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder
 from blizzard.runner.hub.identity import IdentityVerdictHolder, RunnerIdentity, RunnerIdentityHolder
@@ -876,3 +880,53 @@ def test_a_malformed_host_key_variable_fails_the_host_build(tmp_path: Path) -> N
         composition.build_host_of_one(
             config, host_config_of(config), clock=SystemClock(), environ={"BZ_HOST_SECRET_KEY": "not-a-key"}
         )
+
+
+def test_the_host_of_one_holds_the_records_reconcile_beside_no_settings_in_force(tmp_path: Path) -> None:
+    config = _config(tmp_path)
+
+    host = open_host_of_one(config, host_config_of(config), clock=SystemClock())
+    try:
+        resolver = host.infrastructure.resolver
+        assert isinstance(resolver.get(HostRecordsReconcile | None), HostRecordsReconcile)
+        assert resolver.get(HostSettingsInForce | None) is None
+    finally:
+        host.close()
+
+
+def test_the_standalone_runner_opens_beneath_an_opened_host_of_one_and_closes_it_with_its_child(
+    tmp_path: Path,
+) -> None:
+    config = _config(tmp_path)
+    host_config = host_config_of(config)
+    host = open_host_of_one(config, host_config, clock=SystemClock())
+
+    opened = open_standalone_runner(
+        host, host_config, BuiltRunner("rn_a", dataclasses.replace(config, runner_id="rn_a"))
+    )
+    (child,) = opened.children
+    assert opened.host is host
+    opened.close()
+
+    with pytest.raises(ScopeClosed):
+        child.resolver.get(RunnerProcess)
+    with pytest.raises(ScopeClosed):
+        host.infrastructure.resolver.get(HostRunnerRoster)
+
+
+def test_a_standalone_runner_that_fails_to_open_closes_the_host_of_one_it_took(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = _config(tmp_path)
+    host_config = host_config_of(config)
+    host = open_host_of_one(config, host_config, clock=SystemClock())
+
+    def failing(*args: Any, **kwargs: Any) -> tuple[RunnerProcess, Any]:
+        raise RuntimeError("the child failed to open")
+
+    monkeypatch.setattr(HostRunnerSet, "open_composed", failing)
+
+    with pytest.raises(RuntimeError, match="the child failed to open"):
+        open_standalone_runner(host, host_config, BuiltRunner("rn_a", dataclasses.replace(config, runner_id="rn_a")))
+    with pytest.raises(ScopeClosed):
+        host.infrastructure.resolver.get(HostRunnerRoster)

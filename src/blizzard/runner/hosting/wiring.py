@@ -7,6 +7,7 @@ from blizzard.runner.hosting.ports import (
     IHostRunnerHub,
     IReadHostedRunnerRepository,
     IReadRunnerNames,
+    IRunnerAdmissions,
     IWriteHostedRunnerRepository,
 )
 from blizzard.runner.hosting.reconcile import RunnerStartFailures
@@ -18,12 +19,14 @@ def register_host_store_ports(
     registry: Registry,
     hosted_runners: Ref[IWriteHostedRunnerRepository],
     runner_names: Ref[IReadRunnerNames],
+    admissions: Ref[IRunnerAdmissions],
 ) -> None:
     """Alias this area's host ports onto the adapters handed by the process root, and declare the host's roster over
     them."""
     registry.alias(port(IReadHostedRunnerRepository), hosted_runners)
     registry.alias(port(IWriteHostedRunnerRepository), hosted_runners)
     registry.alias(port(IReadRunnerNames), runner_names)
+    registry.alias(port(IRunnerAdmissions), admissions)
     roster = registry.service(HostRosterReader, lifetime=Lifetime.PROCESS)
     registry.alias(port(IReadHostRoster), roster)
 

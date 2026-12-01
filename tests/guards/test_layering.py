@@ -1543,6 +1543,8 @@ _COMPOSITION_ROOTS = frozenset(
         _RUNNER_DIR / "cli" / "runtime.py",
         _RUNNER_DIR / "cli" / "external_usage.py",
         _RUNNER_DIR / "cli" / "runners.py",
+        _RUNNER_DIR / "cli" / "ingest.py",
+        _RUNNER_DIR / "cli" / "tick_stopped.py",
         _RUNNER_DIR / "cli" / "host_records.py",
         _RUNNER_DIR / "cli" / "prompt.py",
         _RUNNER_DIR / "cli" / "store.py",
@@ -3608,6 +3610,7 @@ _RUNNER_EDGE_MODULES = frozenset(
         "config_keys",
         "host_config",
         "host_file",
+        "host_file_runners",
         "host_keys",
         "host_layout",
         "host_legacy",
@@ -3617,6 +3620,7 @@ _RUNNER_EDGE_MODULES = frozenset(
         "host_root",
         "host_seeding",
         "host_settings_reader",
+        "hosted_runner_service",
         "listeners",
         "loop_wiring",
         "public_origins",
@@ -4305,8 +4309,6 @@ def _registered_store_acquisitions(src_root: Path) -> list[str]:
 # "<path under the blizzard package>::<enclosing qualname>", compared as a multiset.
 _RUNNER_STORE_WIRING_ALLOWED = (
     "runner/cli/host_records.py::_Host.write",
-    "runner/cli/runners.py::add",
-    "runner/cli/runners.py::retire",
     "runner/cli/runtime.py::_check",
     "runner/cli/runtime.py::_stored_token",
     "runner/cli/runtime.py::hosted_entries",
@@ -4315,7 +4317,6 @@ _RUNNER_STORE_WIRING_ALLOWED = (
     "runner/cli/runtime.py::seed_host_records",
     "runner/cli/runtime.py::seed_hosted_runners",
     "runner/cli/runtime.py::seed_runners",
-    "runner/cli/token.py::_set_on_stopped_host",
 )
 
 

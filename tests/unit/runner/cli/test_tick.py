@@ -9,14 +9,16 @@ from typing import Any, Unpack
 import pytest
 
 from blizzard.cli.main import blizzard
-from blizzard.foundation.clock import SystemClock
+from blizzard.foundation.clock import IClock, SystemClock
 from blizzard.foundation.registry.interface import ScopeClosed
+from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.cli.runtime import InitCollaborators
-from blizzard.runner.composition import HostRunnerSet, RunnerProcess
-from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.host_root import HostRoot, OpenedHost, StandaloneOptions, open_standalone
+from blizzard.runner.composition import HostProcess, HostRunnerSet, RunnerProcess
+from blizzard.runner.config import RunnerConfig
+from blizzard.runner.host_config import HostConfig
+from blizzard.runner.host_root import HostRoot, StandaloneOptions, open_host_of_one
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.settings_reader import RunnerSettingsReader
@@ -30,32 +32,43 @@ from tests.support.session_store_fakes import InMemorySessionStore
 
 
 class _RecordingOpener:
-    """The production standalone opener, keeping each host it opened to inspect after the command."""
+    """The production opener of the host of one, keeping each host it opened, and each host root served over one, to
+    inspect after the command."""
 
-    def __init__(self) -> None:
-        self.opened: list[OpenedHost] = []
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.hosts: list[HostProcess] = []
         #: Each host root an opening served, kept whether or not its runner's child opened.
         self.roots: list[HostRoot[Any, Any]] = []
-        #: Whether an opening is under way, so a fault meant for the runner's child spares the tick's seeding.
+        #: Each runner child opened beneath a served root.
+        self.children: list[OwnedChild] = []
+        #: Whether the runner's child is opening, so a fault meant for it spares the tick's seeding.
         self.opening = False
-
-    def __call__(self, host_config: HostConfig, built: BuiltRunner, **options: Unpack[StandaloneOptions]) -> OpenedHost:
         serving = HostRoot[Any, Any].serving
+        open_composed = HostRunnerSet[Any, Any].open_composed
 
         def recording(*args: Any, **kwargs: Any) -> HostRoot[Any, Any]:
             root = serving(*args, **kwargs)
             self.roots.append(root)
             return root
 
-        with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(HostRoot, "serving", recording)
+        def composing(runners: HostRunnerSet[Any, Any], *args: Any, **kwargs: Any) -> tuple[RunnerProcess, OwnedChild]:
             self.opening = True
             try:
-                opened = open_standalone(host_config, built, **options)
+                runner, child = open_composed(runners, *args, **kwargs)
             finally:
                 self.opening = False
-        self.opened.append(opened)
-        return opened
+            self.children.append(child)
+            return runner, child
+
+        monkeypatch.setattr(HostRoot, "serving", recording)
+        monkeypatch.setattr(HostRunnerSet, "open_composed", composing)
+
+    def __call__(
+        self, config: RunnerConfig, host_config: HostConfig, *, clock: IClock, **options: Unpack[StandaloneOptions]
+    ) -> HostProcess:
+        host = open_host_of_one(config, host_config, clock=clock, **options)
+        self.hosts.append(host)
+        return host
 
 
 def _tick(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, fails: str | None) -> tuple[int, _RecordingOpener]:
@@ -70,7 +83,7 @@ def _tick(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, fails: str | None)
             raise RuntimeError("the pass failed")
 
     patch_tick(monkeypatch, tick_once)
-    opener = _RecordingOpener()
+    opener = _RecordingOpener(monkeypatch)
     if fails == "reader":
         real = RunnerSettingsReader.__init__
 
@@ -80,7 +93,7 @@ def _tick(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, fails: str | None)
             real(self, *args, **kwargs)
 
         monkeypatch.setattr(RunnerSettingsReader, "__init__", reader)
-    collaborators = InitCollaborators(hub.clients, hub.host_clients, InMemorySessionStore(), open_standalone=opener)
+    collaborators = InitCollaborators(hub.clients, hub.host_clients, InMemorySessionStore(), open_host_of_one=opener)
     result = init_runner(hub).invoke(blizzard, ["runner", "tick", "--dir", str(root)], obj=collaborators)
     return result.exit_code, opener
 
@@ -93,14 +106,16 @@ def test_tick_closes_the_host_root_it_opened(
     code, opener = _tick(tmp_path, monkeypatch, fails=fails)
 
     assert code == (0 if fails is None else 1)
+    (host,) = opener.hosts
+    with pytest.raises(ScopeClosed):
+        host.infrastructure.resolver.get(HostRunnerSet)
     (root,) = opener.roots
     with pytest.raises(ScopeClosed):
         root.owner.resolver.get(HostRunnerSet)
     if fails == "reader":
-        assert opener.opened == []
+        assert opener.children == []
         return
-    (opened,) = opener.opened
-    (child,) = opened.children
+    (child,) = opener.children
     with pytest.raises(ScopeClosed):
         child.resolver.get(RunnerProcess)
 

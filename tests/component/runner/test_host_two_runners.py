@@ -23,7 +23,7 @@ from blizzard.foundation.tokens import TokenHash
 from blizzard.foundation.trace_ids import StepKey, trace_id
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.cli.runtime import (
-    _reconcile_host_scratch,  # pyright: ignore[reportPrivateUsage]
+    reconcile_host_scratch,
     reconcile_scratch_roots,
 )
 from blizzard.runner.composition import HostProcess, RunnerProcess
@@ -377,7 +377,7 @@ def test_root_change_checks_every_runners_scoped_active_leases(tmp_path: Path) -
 
 def _reconcile_scratch(host: HostProcess, config: RunnerConfig, runner_ids: list[str]) -> None:
     audit, lease_records = host_get(host, IRunnerAudit), host_get(host, RunnerLeaseRecords)
-    _reconcile_host_scratch(config, runner_ids, audit=audit, lease_records=lease_records)
+    reconcile_host_scratch(config, runner_ids, audit=audit, lease_records=lease_records)
 
 
 def test_root_change_checks_stored_runner_removed_from_config(tmp_path: Path) -> None:

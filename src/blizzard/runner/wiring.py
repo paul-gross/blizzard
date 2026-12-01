@@ -17,6 +17,7 @@ from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.config_keys import host_config_registry
 from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.host_config import HostConfig
+from blizzard.runner.host_file_runners import HostedEntries, HostFileRunners
 from blizzard.runner.host_keys import host_token_keys
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
@@ -35,6 +36,8 @@ from blizzard.runner.host_seeding import (
     StoreHostedRunners,
 )
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
+from blizzard.runner.hosted_runner_service import stopped_host_runner_service
+from blizzard.runner.hosting.ports import IHostRunnerHub
 from blizzard.runner.hub.client import IHostReportSource
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.sealed_tokens import HubTokens, IHostTokenKeys, IReadHubTokenRepository
@@ -118,20 +121,30 @@ def register_host_settings(registry: Registry) -> None:
     registry.factory(host_config_registry, lifetime=Lifetime.PROCESS)
     registry.factory(build_host_record_services, lifetime=Lifetime.PROCESS)
     register_host_record_seed(registry)
+    register_host_file_runners(registry)
 
 
 def register_settings_in_force(registry: Registry) -> None:
     """Declare the host record in force, which the host tick snapshots, and the reconcile of its records."""
     in_force = registry.factory(host_settings_in_force, lifetime=Lifetime.PROCESS)
     registry.optional(port(HostSettingsInForce), in_force, lifetime=Lifetime.PROCESS)
+    register_records_reconcile(registry)
+
+
+def register_records_reconcile(registry: Registry) -> None:
+    """Declare the reconcile of the host's workspaces and subscriptions against their records."""
     reconcile = registry.factory(host_records_reconcile, lifetime=Lifetime.PROCESS)
     registry.optional(port(HostRecordsReconcile), reconcile, lifetime=Lifetime.PROCESS)
 
 
-def register_settings_in_force_absent(registry: Registry) -> None:
-    """Declare the host record in force and the records reconcile absent, for a host that runs no host tick."""
+def register_settings_in_force_absent(registry: Registry, *, records_reconcile: bool = False) -> None:
+    """Declare the host record in force absent, for a host that runs no host tick, and the records reconcile absent
+    unless ``records_reconcile`` declares it."""
     registry.absent(port(HostSettingsInForce), lifetime=Lifetime.PROCESS, label=HOST_SETTINGS_IN_FORCE_ABSENT)
     registry.optional(port(HostSettingsInForce), None, lifetime=Lifetime.PROCESS)
+    if records_reconcile:
+        register_records_reconcile(registry)
+        return
     registry.absent(port(HostRecordsReconcile), lifetime=Lifetime.PROCESS, label=HOST_RECORDS_RECONCILE_ABSENT)
     registry.optional(port(HostRecordsReconcile), None, lifetime=Lifetime.PROCESS)
 
@@ -183,6 +196,18 @@ def register_host_record_seed(registry: Registry) -> None:
     """The seed of the host file's tables into its records, and the reads of the records as they stand once seeded."""
     registry.service(HostRecordReads, lifetime=Lifetime.PROCESS)
     registry.service(HostRecordSeed, lifetime=Lifetime.PROCESS)
+
+
+def register_host_file_runners(registry: Registry) -> None:
+    """The hosting of the host file's runners, and the entries of the runners the store hosts."""
+    registry.service(HostFileRunners, lifetime=Lifetime.PROCESS)
+    registry.service(HostedEntries, lifetime=Lifetime.PROCESS)
+
+
+def register_stopped_host_runner_service(registry: Registry) -> None:
+    """The service adding and retiring a stopped host's runners, under the host's hub calls a verb borrows."""
+    registry.context(port(IHostRunnerHub), lifetime=Lifetime.PROCESS)
+    registry.factory(stopped_host_runner_service, lifetime=Lifetime.PROCESS)
 
 
 def register_host_infrastructure(registry: Registry) -> None:

@@ -1,0 +1,118 @@
+"""The service that adds and retires a host's runners, built over the host's stores, its registered admissions and
+sealed tokens, the judge of a new runner's settings and the host's hub calls — for a running host and a stopped one
+alike."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+
+from blizzard.foundation.clock import IClock
+from blizzard.foundation.roles import collaborator
+from blizzard.foundation.secrets.sealing import SealedValue
+from blizzard.foundation.settings_record.vocabulary import Entry
+from blizzard.runner.config_table import ConfigError
+from blizzard.runner.host_config import HostConfig
+from blizzard.runner.host_settings_reader import HostSettingsReader
+from blizzard.runner.hosting.ports import (
+    IHostRunnerHub,
+    IReadRunnerNames,
+    IRunnerAdmissions,
+    IWriteHostedRunnerRepository,
+)
+from blizzard.runner.hosting.roster import recorded_name
+from blizzard.runner.hosting.service import HostedRunnerService
+from blizzard.runner.hub.sealed_tokens import HubTokens
+from blizzard.runner.settings_reader import RunnerEntriesJudge
+
+
+@dataclass(frozen=True)
+class _HostedRunnerNames:
+    """A hosted runner's ``[[runner]]`` name, else its stored one, read for every runner at once."""
+
+    host: HostConfig
+    names: IReadRunnerNames
+
+    def names_of(self, runner_ids: Sequence[str]) -> Mapping[str, str]:
+        declared = {entry.id: entry.name for entry in self.host.runners if entry.id is not None}
+        recorded = self.names.recorded_names() if any(runner_id not in declared for runner_id in runner_ids) else {}
+        return {runner_id: declared.get(runner_id) or recorded_name(recorded, runner_id) for runner_id in runner_ids}
+
+    def declared_names(self) -> frozenset[str]:
+        return frozenset(entry.name for entry in self.host.runners)
+
+
+@collaborator
+@dataclass(frozen=True)
+class _NewRunnerSettings:
+    """A new runner's entries judged as a store-only runner's are, over the host as ``host`` reads it at the add —
+    its workspaces and subscriptions as their records state them — before its hub mints its id."""
+
+    host: Callable[[], HostConfig]
+
+    def problems(self, name: str, entries: Mapping[str, Entry]) -> Mapping[str, str]:
+        host = self.host()
+        try:
+            entry = host.hosted_entry(None, name)
+        except (ConfigError, ValueError) as exc:
+            return {"name": str(exc)}
+        return RunnerEntriesJudge(host, entry).validate(entries)
+
+
+@collaborator
+@dataclass(frozen=True)
+class _SealingTokens:
+    """Seals each added runner's token under the host's key, minting its first generation when it holds none."""
+
+    tokens: Callable[[], HubTokens]
+
+    def seal_first(self, runner_id: str, token: str) -> SealedValue:
+        return self.tokens().seal_first(runner_id, token)
+
+
+def hosted_runner_service(
+    host: HostConfig,
+    *,
+    hosted: IWriteHostedRunnerRepository,
+    names: IReadRunnerNames,
+    admissions: IRunnerAdmissions,
+    tokens: Callable[[], HubTokens],
+    judged: Callable[[], HostConfig],
+    hub: IHostRunnerHub,
+    clock: IClock,
+) -> HostedRunnerService:
+    """The service adding and retiring ``host``'s runners under the host's token through ``hub``: each new runner
+    judged against the host ``judged`` reads at the add, admitted through ``admissions``, its token sealed by
+    ``tokens`` readied as it seals."""
+    return HostedRunnerService(
+        hosted=hosted,
+        admissions=admissions,
+        settings=_NewRunnerSettings(judged),
+        names=_HostedRunnerNames(host, names),
+        tokens=_SealingTokens(tokens),
+        hub=hub,
+        clock=clock,
+    )
+
+
+def stopped_host_runner_service(
+    host: HostConfig,
+    hosted: IWriteHostedRunnerRepository,
+    names: IReadRunnerNames,
+    admissions: IRunnerAdmissions,
+    tokens: HubTokens,
+    reader: HostSettingsReader,
+    hub: IHostRunnerHub,
+    clock: IClock,
+) -> HostedRunnerService:
+    """A stopped host's service, judging a new runner by the host its settings reader resolves from the records."""
+    return hosted_runner_service(
+        host,
+        hosted=hosted,
+        names=names,
+        admissions=admissions,
+        tokens=tokens.ready_to_seal,
+        judged=reader.current,
+        hub=hub,
+        clock=clock,
+    )

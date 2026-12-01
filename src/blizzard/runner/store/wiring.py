@@ -60,6 +60,7 @@ from blizzard.runner.store.internal.transcript_ledger_store import TranscriptLed
 from blizzard.runner.store.internal.usage_limit_store import RunnerUsageLimitStore
 from blizzard.runner.store.internal.usage_store import UsageStore
 from blizzard.runner.store.runner_bound import (
+    RunnerAdmissions,
     RunnerBoundConnections,
     RunnerLeaseRecords,
     RunnerSettingsAdapters,
@@ -344,6 +345,18 @@ def wall_clock_seeding(clock: IClock) -> SettingsSeedClock:
 def register_runner_settings_adapters(registry: Registry) -> None:
     """Declare the identity and settings adapters of whichever runner a caller names, over the host's engine."""
     registry.factory(runner_settings_adapters, lifetime=Lifetime.PROCESS)
+
+
+def runner_admissions(engine: Engine, errors: RunnerStoreErrorFactory, clock: IClock) -> RunnerAdmissions:
+    """The admission of whichever runner a caller names, over runner-bound connections on the host's engine."""
+    return RunnerAdmissions(
+        lambda runner_id: runner_admission_store(RunnerBoundConnections(engine, errors, runner_id), clock)
+    )
+
+
+def register_runner_admissions(registry: Registry) -> Ref[RunnerAdmissions]:
+    """Declare the admission of each runner the hub mints, over the host's engine and clock, answering its ``Ref``."""
+    return registry.factory(runner_admissions, lifetime=Lifetime.PROCESS)
 
 
 def register_wall_clock_seeding(registry: Registry) -> None:
