@@ -74,6 +74,7 @@ from blizzard.runner.composition import (
     run_startup_steps,
     runner_admission,
     seed_record_tables,
+    seeded_records,
     stored_hub_token,
 )
 from blizzard.runner.config import (
@@ -110,6 +111,7 @@ from blizzard.runner.host_layout import (
     LEGACY_WORKER_SCRATCH_DIRNAME,
     WORKER_SCRATCH_DIRNAME,
 )
+from blizzard.runner.host_records.model import HostRecord
 from blizzard.runner.host_root import open_host_of_one
 from blizzard.runner.host_seeding import SeedRefused, source_words
 from blizzard.runner.host_settings_reader import HostSettingsReader
@@ -189,7 +191,7 @@ from blizzard.runner.runtime import (
 )
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store import MIGRATIONS_DIR
-from blizzard.runner.store.errors import RunnerStoreErrorFactory
+from blizzard.runner.store.errors import RunnerStoreError, RunnerStoreErrorFactory
 from blizzard.runner.store.runner_bound import RunnerLeaseRecords
 from blizzard.runner.store.wiring import build_host_stores
 from blizzard.runner.stores import HostReadStores, HostStores, IRunnerAudit
@@ -1635,6 +1637,16 @@ def reconcile_host_scratch(
     repositories = {runner_id: lease_records.of(runner_id) for runner_id in runner_ids}
     root = config.worker_scratch_root or config.root / WORKER_SCRATCH_DIRNAME
     reconcile_scratch_roots(config.root, root, repositories, scratch_factory=WorkerScratchDirs)
+
+
+def stored_workspaces(host: HostConfig) -> Sequence[HostRecord]:
+    """``host``'s active workspace records as they stand once its file's tables are seeded, read from its store with
+    no write."""
+    try:
+        with read_host_stores(host) as stores:
+            return seeded_records(host, stores).workspaces
+    except RunnerStoreError as exc:
+        raise click.ClickException(f"could not read the runner store at {host.db_url}: {exc}") from exc
 
 
 @contextmanager

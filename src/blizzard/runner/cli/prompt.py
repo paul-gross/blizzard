@@ -215,15 +215,9 @@ def _answering_host(ctx: click.Context, directory: str, runner_url: str | None, 
 def _stored_workspaces(host: HostConfig) -> Sequence[HostRecord]:
     """The host's active workspace records as they stand once its file's tables are seeded, read from its store with
     no write, so a live daemon is no bar."""
-    from blizzard.runner.cli.runtime import read_host_stores
-    from blizzard.runner.composition import seeded_records
-    from blizzard.runner.store.errors import RunnerStoreError
+    from blizzard.runner.cli.runtime import stored_workspaces
 
-    try:
-        with read_host_stores(host) as stores:
-            return seeded_records(host, stores).workspaces
-    except RunnerStoreError as exc:
-        raise click.ClickException(f"could not read the runner store at {host.db_url}: {exc}") from exc
+    return stored_workspaces(host)
 
 
 def _effective_prompt(config: RunnerConfig, record: HostRecord) -> EffectiveWorkspacePrompt:
