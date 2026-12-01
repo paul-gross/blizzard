@@ -5,40 +5,25 @@ holding the host's directory. Neither writes the host file."""
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 import click
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from blizzard.cli.collaborators import CliCollaborators, Response
+from blizzard.cli.collaborators import Response
 from blizzard.cli.get_group import GetGroup
 from blizzard.cli.refusal import refusal_of
 from blizzard.foundation.host_record_kind import RecordKind
-from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import collaborator
-from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.api.host_records import subscription_list, workspace_view
 from blizzard.runner.cli.daemon import Door, RunnerDaemon, host_answers
 from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
-from blizzard.runner.cli.runtime import StoreFileRoster, read_host_stores, seed_host_records
-from blizzard.runner.cli.store_guard import store_write_guard
-from blizzard.runner.composition import (
-    held_records,
-    host_settings_reader,
-)
 from blizzard.runner.config_table import ConfigError, decode_host_text
 from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_records.model import HostRecord, RecordExists, RecordUnknown, key_name
-from blizzard.runner.host_records.service import HostRecordService
-from blizzard.runner.host_records_live import build_host_record_services
-from blizzard.runner.hosting.model import CLI, OPERATOR
-from blizzard.runner.store.errors import RunnerStoreErrorFactory
-from blizzard.runner.store.wiring import build_host_stores
+from blizzard.runner.host_records.model import HostRecord, key_name
 from blizzard.wire.runner_host import (
     HostSubscriptionCreateRequest,
     HostSubscriptionListResponse,
@@ -49,6 +34,9 @@ from blizzard.wire.runner_host import (
     HostWorkspacePatchRequest,
     HostWorkspaceView,
 )
+
+if TYPE_CHECKING:
+    from blizzard.runner.cli.host_records_stopped import RecordAct
 
 _DIR_OPTION = click.option(
     "--dir",
@@ -170,52 +158,16 @@ class _Host:
         self.running = host_answers(self.config.layout.socket_path, self.door)
 
     def views(self, kind: _Kind, *, retired: bool, key: str | None = None) -> list[dict[str, Any]]:
-        """The stopped host's records of ``kind`` — only ``key``'s when given, the retired ones only when
-        ``retired`` — as its routes view them once its next start seeds its file's tables; a stopped host's runners
-        spend nothing, so no subscription names a spender."""
-        with read_host_stores(self.config) as stores:
-            records = [
-                record
-                for record in held_records(self.config, stores, kind.kind)
-                if (key is None or record.key == key) and (retired or not record.retired)
-            ]
-            if kind.kind is RecordKind.WORKSPACE:
-                views: list[BaseModel] = [workspace_view(record) for record in records]
-            else:
-                views = list(subscription_list(records, stores.external_usage, {}).items)
-        return [view.model_dump(mode="json") for view in views]
+        """The stopped host's records of ``kind`` as its routes view them (:func:`host_records_stopped.views`)."""
+        from blizzard.runner.cli import host_records_stopped
 
-    def write(
-        self, kind: _Kind, what: str, act: Callable[[HostRecordService], tuple[HostRecord, HostRecord | None]]
-    ) -> tuple[HostRecord, HostRecord | None]:
-        """``act`` on the stopped host's ``kind`` service, holding its directory, the file's records seeded first as
-        its next start would; ``act`` answers the record as written and as it stood before (``None`` for a
-        create)."""
-        clock = CliCollaborators.of(self.ctx).wall_clock
-        with store_write_guard(
-            self.config,
-            action=what,
-            door=self.door,
-            roster=StoreFileRoster(self.config, clock),
-            refuse_foreign=True,
-        ):
-            seed_host_records(self.config, clock=clock)
-            engine = create_engine_from_url(self.config.db_url)
-            try:
-                stores = build_host_stores(
-                    engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock
-                )
-                reader = host_settings_reader(self.config, stores)
-                service = build_host_record_services(reader, stores.workspaces, stores.subscriptions, clock)[kind.kind]
-                try:
-                    return act(service)
-                except (RecordUnknown, RecordExists, SettingsRevisionConflict) as exc:
-                    raise click.ClickException(f"did not {what}: {exc}") from exc
-                except SettingsInvalid as exc:
-                    problems = "; ".join(f"{key}: {why}" for key, why in sorted(exc.errors.items()))
-                    raise click.ClickException(f"did not {what}: {problems}") from exc
-            finally:
-                engine.dispose()
+        return host_records_stopped.views(self.ctx, self.config, kind.kind, retired=retired, key=key)
+
+    def write(self, kind: _Kind, what: str, act: RecordAct) -> tuple[HostRecord, HostRecord | None]:
+        """``act`` on the stopped host's ``kind`` service, holding its directory."""
+        from blizzard.runner.cli import host_records_stopped
+
+        return host_records_stopped.write(self.ctx, self.config, self.door, kind.kind, what, act)
 
     def reach(self, verb: str) -> Any:
         return RunnerDaemon.reach(verb, self.directory, None, self.door)
@@ -255,13 +207,10 @@ def edit_record(
             where = daemon.where
         _report(kind, host, "edited", key, revision, wrote=revision != read, where=where)
         return
+    from blizzard.runner.cli.host_records_stopped import editing
+
     sets, cleared = request.stated()
-
-    def act(service: HostRecordService) -> tuple[HostRecord, HostRecord | None]:
-        held = service.held(key)
-        return service.edit(held, sets, cleared, if_match=held.revision, actor=OPERATOR, door=CLI), held
-
-    record, held = host.write(kind, what, act)
+    record, held = host.write(kind, what, editing(key, sets, cleared))
     _report(
         kind, host, "edited", key, record.revision, wrote=held is None or record.revision != held.revision, where=""
     )
@@ -294,8 +243,10 @@ def _record_group(kind: _Kind, name: str, metavar: str, noun: str) -> click.Grou
                 where = daemon.where
             _report(kind, host, "created", key, revision, wrote=True, where=where)
             return
+        from blizzard.runner.cli.host_records_stopped import creating
+
         sets, _ = request.stated()
-        record, _ = host.write(kind, what, lambda service: (service.create(key, sets, actor=OPERATOR, door=CLI), None))
+        record, _ = host.write(kind, what, creating(key, sets))
         _report(kind, host, "created", record.key, record.revision, wrote=True, where="")
 
     @group.command("list", help=f"List this host's {noun}s; --retired lists the retired ones too.")
@@ -361,13 +312,9 @@ def _record_group(kind: _Kind, name: str, metavar: str, noun: str) -> click.Grou
                     where = daemon.where
                 _report(kind, host, done, key, revision, wrote=revision != read, where=where)
                 return
+            from blizzard.runner.cli.host_records_stopped import lifecycle as lifecycle_act
 
-            def act(service: HostRecordService) -> tuple[HostRecord, HostRecord | None]:
-                held = service.held(key)
-                op = service.retire if verb == "retire" else service.enable
-                return op(held, actor=OPERATOR, door=CLI), held
-
-            record, held = host.write(kind, what, act)
+            record, held = host.write(kind, what, lifecycle_act(verb, key))
             wrote = held is None or record.revision != held.revision
             _report(kind, host, done, key, record.revision, wrote=wrote, where="")
 

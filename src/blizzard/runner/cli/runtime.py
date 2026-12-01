@@ -1114,21 +1114,6 @@ def seed_host(config: HostConfig, environ: Mapping[str, str], *, clock: IClock) 
     return effective
 
 
-def seed_host_records(config: HostConfig, *, clock: IClock) -> HostConfig:
-    """Seed the host's workspaces and subscriptions alone, for a stopped-host verb that judges them under its
-    store guard: each ``[[workspace]]`` and ``[[subscription]]`` the store holds no record of. Returns ``config``
-    with the workspaces and subscriptions the store's records then state (:func:`recorded_host`)."""
-    engine = create_engine_from_url(config.db_url)
-    try:
-        stores = build_host_stores(
-            engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock
-        )
-        seed_record_tables(config, stores, clock=clock)
-        return recorded_host(config, stores)
-    finally:
-        engine.dispose()
-
-
 def recorded_host(config: HostConfig, stores: HostStores | HostReadStores) -> HostConfig:
     """``config`` with its workspaces and subscriptions the store's active records, over its stored entries — what a
     verb judges a workspace or subscription against, never the file's tables."""
@@ -1136,12 +1121,6 @@ def recorded_host(config: HostConfig, stores: HostStores | HostReadStores) -> Ho
         return recorded_host_config(config, stores)
     except ValueError as exc:
         raise click.ClickException(f"host: {exc}") from exc
-
-
-def read_recorded_host(config: HostConfig) -> HostConfig:
-    """:func:`recorded_host` read from the store with no write, for a running host, which seeded at its start."""
-    with read_host_stores(config) as stores:
-        return recorded_host(config, stores)
 
 
 def seed_hosted_runners(config: HostConfig, *, clock: IClock) -> None:
