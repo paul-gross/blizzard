@@ -9,8 +9,10 @@ from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.hub.identity import RunnerIdentity
+from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from tests.support.composed_host import build_host_process
+from blizzard.runner.stores import RunnerStores
+from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.loop_roots import stepper_of
@@ -33,11 +35,11 @@ def test_live_model_policy_reaches_resolution_and_keeps_old_set(
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
-    runner = graph.runners[0]
-    reader = runner.settings_reader
+    runner = host_runners(graph)[0]
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
     stepper = stepper_of(runner)
-    settings = runner.stores.settings
+    settings = runner_get(runner, RunnerStores).settings
 
     def write(values: dict[str, object]) -> None:
         settings.write(

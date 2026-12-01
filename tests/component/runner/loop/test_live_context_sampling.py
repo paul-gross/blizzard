@@ -20,8 +20,10 @@ from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.context_sample import ContextSampleSweep
 from blizzard.runner.loop.context import LoopContext
+from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from tests.support.composed_host import build_host_process
+from blizzard.runner.stores import RunnerStores
+from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.loop_roots import stepper_of
@@ -52,10 +54,10 @@ def test_live_warning_and_cadence_apply_only_to_next_pass(tmp_path: Path, monkey
     ready, halted = seed_runners(config, clock=SystemClock())
     assert not halted
     host = build_host_process(config, ready)
-    runner = host.runners[0]
-    reader = runner.settings_reader
+    runner = host_runners(host)[0]
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
-    settings = runner.stores.settings
+    settings = runner_get(runner, RunnerStores).settings
     store.record_mint(
         new_mint(
             NewLease(
@@ -150,10 +152,10 @@ def test_live_chunk_cap_parks_at_completion_boundary(tmp_path: Path, monkeypatch
     ready, halted = seed_runners(config, clock=SystemClock())
     assert not halted
     host = build_host_process(config, ready)
-    runner = host.runners[0]
-    reader = runner.settings_reader
+    runner = host_runners(host)[0]
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
-    settings = runner.stores.settings
+    settings = runner_get(runner, RunnerStores).settings
     store.record_mint(
         new_mint(
             NewLease(

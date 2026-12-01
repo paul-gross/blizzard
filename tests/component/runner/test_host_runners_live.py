@@ -23,7 +23,7 @@ import blizzard.runner.composition as composition
 import blizzard.runner.host_seeding as host_seeding
 import blizzard.runner.loop_wiring as loop_wiring
 from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.platform_tracing.handle import SpanStamp
+from blizzard.foundation.platform_tracing.handle import IPlatformTracing, SpanStamp
 from blizzard.foundation.registry.interface import ScopeClosed
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.secrets.sealing import SealedValue
@@ -35,6 +35,8 @@ from blizzard.runner.app import HostedApp, build_hosted_app_over_process
 from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.composition import (
     HostProcess,
+    HostReadiness,
+    HostRunnerRoster,
     HostRunnerSet,
     LiveRunner,
     RunnerCompose,
@@ -42,6 +44,7 @@ from blizzard.runner.composition import (
     SpawnerExecutor,
     build_runner_admission,
 )
+from blizzard.runner.config import SubscriptionDeclaration
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import HostRoot
@@ -55,12 +58,15 @@ from blizzard.runner.hub.identity import HostStanding, RunnerIdentity
 from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.host_tick import HostTick
+from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.route_paths import runner_prefix
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
+from blizzard.runner.stores import HostStores
 from blizzard.runner.tracing.platform import identity_stamp
+from blizzard.runner.tracing.sweep import RejectedTracingAnnouncement
+from tests.support.composed_host import host_get, host_runners
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.hub_tokens import host_hub_tokens
@@ -128,7 +134,7 @@ class _World:
     registration: _Registration
 
     def runner(self, runner_id: str) -> RunnerProcess:
-        return next(runner for runner in self.host.runners if runner.runner_id == runner_id)
+        return next(runner for runner in host_runners(self.host) if runner.runner_id == runner_id)
 
     def live(self, runner_id: str) -> LiveRunner[Any, Any]:
         live = self.hosted.runners.get(runner_id)
@@ -139,8 +145,7 @@ class _World:
         return cast(Any, self.live(runner_id).wired).stepper
 
     def host_pass(self) -> None:
-        assert self.hosted.host_stepper is not None
-        assert self.hosted.host_stepper.request().outcome is SweepPassOutcome.COMPLETED
+        assert self.hosted.root.owner.resolver.get(HostPassStepper).request().outcome is SweepPassOutcome.COMPLETED
 
     def tick(self, runner_id: str) -> None:
         assert self.stepper(runner_id).request().outcome is SweepPassOutcome.COMPLETED
@@ -167,7 +172,7 @@ class _World:
 
     def retire(self, runner_id: str) -> None:
         """What a retire writes: the runner's ``retired`` fact."""
-        self.host.host_stores.hosted_runners.append_fact(
+        host_get(self.host, HostStores).hosted_runners.append_fact(
             runner_id, HostedRunnerOp.RETIRED, HostingFact(actor=OPERATOR, door=CLI, at=_NOW)
         )
 
@@ -183,7 +188,7 @@ class _World:
         return 200
 
     def sealed(self, runner_id: str) -> bool:
-        return self.host.host_stores.hub_tokens.sealed(runner_id) is not None
+        return host_get(self.host, HostStores).hub_tokens.sealed(runner_id) is not None
 
 
 def _boot(root: Path) -> tuple[HostConfig, HostProcess, HostedApp]:
@@ -214,7 +219,10 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[_World]:
     monkeypatch.setattr(loop_wiring, "tick", ticks)
     config, host, hosted = _boot(tmp_path)
     registration = _Registration()
-    host.tick_in_force.hold(HostTick(registration=cast(Any, registration)), host.tick_in_force.subscriptions())
+    host_get(host, HostTickInForce[SubscriptionDeclaration]).hold(
+        HostTick(registration=cast(Any, registration)),
+        host_get(host, HostTickInForce[SubscriptionDeclaration]).subscriptions(),
+    )
     world = _World(tmp_path, url, config, host, hosted, ticks, registration)
     try:
         yield world
@@ -225,7 +233,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[_World]:
 
 
 def test_a_foreign_reconciler_leaves_claimed_runner_routes_and_token_alone(world: _World) -> None:
-    original = world.hosted.reconcile
+    original = _reconcile(world.hosted)
     assert original is not None
     root = HostRoot[Any, Any].attach(world.host.infrastructure, world.host, world.config, eager=())
     foreign = composition.HostRunnerReconcile(
@@ -244,7 +252,7 @@ def test_a_foreign_reconciler_leaves_claimed_runner_routes_and_token_alone(world
         cast(Any, foreign)._failed(
             TEST_RUNNER_ID, composition.RunnerStartFailed(TEST_RUNNER_ID, "compose", "collision")
         )
-        assert not any(halted.id == TEST_RUNNER_ID for halted in world.host.halted)
+        assert not any(halted.id == TEST_RUNNER_ID for halted in host_get(world.host, HostRunnerRoster).halted)
         assert world.resolves(TEST_RUNNER_ID) == 200
         sealed = world.sealed(TEST_RUNNER_ID)
         world.retire(TEST_RUNNER_ID)
@@ -268,10 +276,10 @@ def test_the_hosted_app_serves_the_registered_hosted_runner_objects(
         reconcile = resolver.get(composition.HostRunnerReconcile[Any, Any] | None)
         service = resolver.get(HostedRunnerService | None)
         assert reconcile is not None and service is not None
-        assert hosted.reconcile is reconcile
-        assert hosted.app.state.start_failures is reconcile.failures is resolver.get(RunnerStartFailures)
-        assert hosted.app.state.hosted_runners is service
-        assert hosted.host_stepper is resolver.get(HostPassStepper)
+        assert hosted.root.owner is host.infrastructure
+        routes = hosted.app.state.host_resolver
+        assert routes.get(RunnerStartFailures | None) is reconcile.failures is resolver.get(RunnerStartFailures)
+        assert routes.get(HostedRunnerService | None) is service
         assert reconcile.runners is hosted.root.runners
         assert reconcile.start is hosted.start
         source = resolver.get(IHostedRunnerSource)
@@ -354,7 +362,7 @@ def test_a_runner_started_from_the_tick_imports_its_token_through_the_hosts_own_
 
     world.host_pass()
 
-    assert sealers == [world.host.hub_tokens]
+    assert sealers == [host_get(world.host, HubTokens)]
     assert sealers == [world.host.infrastructure.resolver.get(HubTokens)]
 
 
@@ -376,7 +384,7 @@ def test_a_runner_the_hub_released_is_told_so_before_its_first_tick(world: _Worl
 
     def report() -> None:
         # The host's one report falls between preparing the added runner and serving it.
-        added = next((runner for runner in world.host.runners if runner.runner_id == _ADDED), None)
+        added = next((runner for runner in host_runners(world.host) if runner.runner_id == _ADDED), None)
         if added is not None:
             seen.setdefault("served", _ADDED in world.served())
             added.identity_verdict.stand(HostStanding.NOT_HELD, reason="not held under this host")
@@ -395,35 +403,35 @@ def test_a_runner_the_hub_released_is_told_so_before_its_first_tick(world: _Worl
 def test_a_failing_start_is_retried_at_the_next_tick_while_its_neighbour_keeps_ticking(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    announce = composition.announce_rejected_tracing
+    announce = RejectedTracingAnnouncement.announce
     failing = threading.Event()
     failing.set()
 
-    def flaky(*args: Any, **kwargs: Any) -> None:
+    def flaky(self: RejectedTracingAnnouncement) -> None:
         if failing.is_set():
             raise RuntimeError("outbound store unavailable")
-        announce(*args, **kwargs)
+        announce(self)
 
-    monkeypatch.setattr(composition, "announce_rejected_tracing", flaky)
+    monkeypatch.setattr(RejectedTracingAnnouncement, "announce", flaky)
     world.add()
 
     world.host_pass()
 
-    reconcile = world.hosted.reconcile
+    reconcile = _reconcile(world.hosted)
     assert reconcile is not None
     failure = reconcile.failures.of(_ADDED)
     assert failure is not None and (failure.step, failure.error) == ("tracing", "outbound store unavailable")
     assert world.served() == {TEST_RUNNER_ID}
-    assert [runner.runner_id for runner in world.host.runners] == [TEST_RUNNER_ID]
+    assert [runner.runner_id for runner in host_runners(world.host)] == [TEST_RUNNER_ID]
     assert world.resolves(_ADDED) == 503
-    assert "failed to start at tracing" in (world.host.readiness.evaluate().detail or "")
+    assert "failed to start at tracing" in (host_get(world.host, HostReadiness).evaluate().detail or "")
     world.tick(TEST_RUNNER_ID)
 
     failing.clear()
     world.host_pass()
 
     assert reconcile.failures.of(_ADDED) is None
-    assert "is halted" not in (world.host.readiness.evaluate().detail or "")
+    assert "is halted" not in (host_get(world.host, HostReadiness).evaluate().detail or "")
     assert world.served() == {TEST_RUNNER_ID, _ADDED}
     world.tick(_ADDED)
     world.tick(TEST_RUNNER_ID)
@@ -440,7 +448,7 @@ def _unopenable_token(world: _World, monkeypatch: pytest.MonkeyPatch) -> None:
     def refused() -> None:
         raise ConfigError("the host's key file cannot be read")
 
-    monkeypatch.setattr(cast(Any, world.host.hub_tokens)._keys, "opening", refused)
+    monkeypatch.setattr(cast(Any, host_get(world.host, HubTokens))._keys, "opening", refused)
 
 
 def _refusing_sealer(world: _World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -449,7 +457,7 @@ def _refusing_sealer(world: _World, monkeypatch: pytest.MonkeyPatch) -> None:
     def refused() -> None:
         raise ConfigError("the host's key variable is malformed")
 
-    monkeypatch.setattr(cast(Any, world.host.hub_tokens)._keys, "sealing", refused)
+    monkeypatch.setattr(cast(Any, host_get(world.host, HubTokens))._keys, "sealing", refused)
 
 
 @pytest.mark.parametrize("spoil", [_bad_entry, _unopenable_token, _refusing_sealer])
@@ -460,11 +468,11 @@ def test_a_runner_its_seed_refuses_halts_while_its_neighbour_keeps_ticking(
 
     world.host_pass()
 
-    reconcile = world.hosted.reconcile
+    reconcile = _reconcile(world.hosted)
     assert reconcile is not None
     failure = reconcile.failures.of(_ADDED)
     assert failure is not None and failure.step == "seed"
-    halted = next(runner for runner in world.host.halted if runner.id == _ADDED)
+    halted = next(runner for runner in host_get(world.host, HostRunnerRoster).halted if runner.id == _ADDED)
     assert halted.errors == (f"failed to start at seed: {failure.error}",)
     assert world.served() == {TEST_RUNNER_ID}
     world.tick(TEST_RUNNER_ID)
@@ -537,7 +545,7 @@ def test_a_hub_side_retirement_stops_the_runners_threads_in_the_tick_that_notice
     def drivers(stepper: RunnerStepper) -> composition.IRunnerDrivers:
         return runner_threads(host, stepper)
 
-    world.hosted.start.serving(drivers=drivers, scratch=lambda _runner: None, said=lambda _note: None)
+    world.hosted.start.serving(drivers=drivers, scratch=lambda _runner_id: None, said=lambda _note: None)
     live = world.live(TEST_RUNNER_ID)
     assert live.wired is not None
     live.drivers = world.hosted.start.drive(live.runner, live.wired)
@@ -556,7 +564,7 @@ def test_a_hub_side_retirement_stops_the_runners_threads_in_the_tick_that_notice
 
     assert not threads.driver._thread.is_alive()
     assert world.served() == set()
-    assert host.host_stores.hosted_runners.retired() == {TEST_RUNNER_ID}
+    assert host_get(host, HostStores).hosted_runners.retired() == {TEST_RUNNER_ID}
     assert not world.sealed(TEST_RUNNER_ID)
 
 
@@ -594,7 +602,7 @@ def test_abandoning_a_start_that_failed_after_placement_closes_the_child_before_
     def refuse(stepper: RunnerStepper) -> composition.IRunnerDrivers:
         raise RuntimeError("no drivers")
 
-    world.hosted.start.serving(drivers=refuse, scratch=lambda _runner: None, said=lambda _note: None)
+    world.hosted.start.serving(drivers=refuse, scratch=lambda _runner_id: None, said=lambda _note: None)
     world.add()
     closed = _record_closes(monkeypatch)
 
@@ -629,7 +637,7 @@ def test_a_failing_abandon_keeps_the_start_failure_and_its_sibling_still_starts(
             raise RuntimeError("no drivers")
         return composition.NoDrivers()
 
-    world.hosted.start.serving(drivers=drivers, scratch=lambda _runner: None, said=lambda _note: None)
+    world.hosted.start.serving(drivers=drivers, scratch=lambda _runner_id: None, said=lambda _note: None)
     wired_type = cast(Any, runner_app)._WiredRunner
     close_wiring = wired_type.close
 
@@ -645,7 +653,7 @@ def test_a_failing_abandon_keeps_the_start_failure_and_its_sibling_still_starts(
     with structlog.testing.capture_logs() as logs:
         world.host_pass()
 
-    reconcile = world.hosted.reconcile
+    reconcile = _reconcile(world.hosted)
     assert reconcile is not None
     failure = reconcile.failures.of(_ADDED)
     assert failure is not None and (failure.step, failure.error) == ("serve", "no drivers")
@@ -717,13 +725,13 @@ def test_a_failed_start_leaves_no_open_child_and_the_next_reconcile_opens_a_new_
                 raise RuntimeError("no drivers")
             return composition.NoDrivers()
 
-        world.hosted.start.serving(drivers=drivers, scratch=lambda _runner: None, said=lambda _note: None)
+        world.hosted.start.serving(drivers=drivers, scratch=lambda _runner_id: None, said=lambda _note: None)
     opened = _record_children(monkeypatch)
     world.add()
 
     world.host_pass()
 
-    reconcile = world.hosted.reconcile
+    reconcile = _reconcile(world.hosted)
     assert reconcile is not None
     failure = reconcile.failures.of(_ADDED)
     assert failure is not None and failure.step == step
@@ -821,14 +829,14 @@ def test_a_child_closing_during_the_identity_stamp_is_stamped_from_its_entry_not
     expected = identity_stamp(world.runner(_ADDED).identity)()
     assert expected is not None
     stamps: list[Mapping[str, str] | None] = []
-    stamping = world.host.platform_tracing.stamping
+    stamping = host_get(world.host, IPlatformTracing).stamping
 
     def closing_stamping(stamp: SpanStamp) -> AbstractContextManager[None]:
         child.close()
         stamps.append(stamp())
         return stamping(stamp)
 
-    monkeypatch.setattr(world.host.platform_tracing, "stamping", closing_stamping)
+    monkeypatch.setattr(host_get(world.host, IPlatformTracing), "stamping", closing_stamping)
     mount_runner_probe(world.hosted.app, _probe_built)
     with TestClient(world.hosted.app, raise_server_exceptions=False) as client:
         response = client.get(runner_prefix(_ADDED) + PROBE_PATH)
@@ -836,3 +844,8 @@ def test_a_child_closing_during_the_identity_stamp_is_stamped_from_its_entry_not
     assert _closed(child)
     assert stamps == [expected]
     assert (response.status_code, response.json()) == (404, {"detail": f"no runner {_ADDED} on this host"})
+
+
+def _reconcile(hosted: HostedApp) -> composition.HostRunnerReconcile[Any, Any] | None:
+    """The host tick's reconcile of ``hosted``'s live runners, as its process scope resolves it."""
+    return hosted.root.owner.resolver.get(composition.HostRunnerReconcile[Any, Any] | None)

@@ -23,9 +23,11 @@ from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID
 from blizzard.runner.harness.preamble import Preamble
 from blizzard.runner.harness.registry import IHarnessRegistry
 from blizzard.runner.hub.identity import RunnerIdentity
+from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
+from blizzard.runner.stores import RunnerStores
 from tests.support.child_launch import wait_for_exit
-from tests.support.composed_host import build_host_process
+from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.loop_roots import stepper_of
@@ -82,14 +84,14 @@ def test_store_edits_reach_next_launch_and_preserve_running_owner(
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
-    runner = graph.runners[0]
-    reader = runner.settings_reader
+    runner = host_runners(graph)[0]
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
     stepper = stepper_of(runner)
     handles: list[WorkerHandle] = []
     dirs: list[Path] = []
     try:
-        settings = runner.stores.settings
+        settings = runner_get(runner, RunnerStores).settings
 
         def edit(values: dict[str, object]) -> None:
             settings.write(
@@ -182,11 +184,11 @@ def test_opencode_store_edits_reach_new_child(tmp_path: Path, monkeypatch: pytes
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
-    runner = graph.runners[0]
-    reader = runner.settings_reader
+    runner = host_runners(graph)[0]
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
     stepper = stepper_of(runner)
-    settings = runner.stores.settings
+    settings = runner_get(runner, RunnerStores).settings
 
     def launch(binary: str, config: Path, workdir: Path) -> dict[str, Any]:
         settings.write(
@@ -240,11 +242,11 @@ def test_prompt_and_transcript_root_edits_reach_session_consumers(
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
-    runner = graph.runners[0]
-    reader = runner.settings_reader
+    runner = host_runners(graph)[0]
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
     stepper = stepper_of(runner)
-    settings = runner.stores.settings
+    settings = runner_get(runner, RunnerStores).settings
 
     def edit(values: dict[str, object]) -> None:
         settings.write(
@@ -320,11 +322,11 @@ def test_live_bundle_enabled_and_auth_changes_reach_consumers(tmp_path: Path, mo
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready, selections={TEST_RUNNER_ID: first_bindings()}, publish_bundles=True)
-    runner = graph.runners[0]
-    reader = runner.settings_reader
+    runner = host_runners(graph)[0]
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
     stepper = stepper_of(runner)
-    settings = runner.stores.settings
+    settings = runner_get(runner, RunnerStores).settings
 
     def edit(values: dict[str, object]) -> None:
         settings.write(

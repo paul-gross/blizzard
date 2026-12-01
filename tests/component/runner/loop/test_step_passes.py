@@ -18,15 +18,16 @@ from blizzard.foundation.logging import get_logger
 from blizzard.foundation.sweep_passes import SweepPassOutcome
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.cli import runtime
-from blizzard.runner.config import RunnerConfig
+from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.listeners import Listeners
 from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.host_tick import HostTick
+from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.loop.step_passes import HostPassStepper, PassResult, TickInProgress
 from blizzard.runner.loop_wiring import RunnerStepper
-from tests.support.composed_host import open_host
+from tests.support.composed_host import host_get, open_host
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import host_config_of, one_workspace
 from tests.support.loop_roots import stepper_of
@@ -168,8 +169,7 @@ def test_a_requested_runner_pass_runs_one_trace_sweep_after_its_tick_when_tracin
     monkeypatch.setattr(loop_wiring, "tick", tick)
     config = _config(tmp_path)
     with loop_graph(config) as graph:
-        traced = dataclasses.replace(graph, trace_sweep=sweep)
-        stepper = stepper_of(traced, config)
+        stepper = stepper_of(graph, config, trace_sweep=cast(Any, sweep))
         sweep.sweep = lambda config=None: order.append("sweep")
         try:
             assert stepper.traces()
@@ -382,12 +382,15 @@ def test_a_stepped_host_starts_no_timer_yet_reconciles_reports_once_and_marks_at
     opened = open_host(host_config_of(config), built, settings=False)
     host = opened.host
     registration = _Registration()
-    host.tick_in_force.hold(HostTick(registration=cast(Any, registration)), host.tick_in_force.subscriptions())
+    host_get(host, HostTickInForce[SubscriptionDeclaration]).hold(
+        HostTick(registration=cast(Any, registration)),
+        host_get(host, HostTickInForce[SubscriptionDeclaration]).subscriptions(),
+    )
 
-    def no_listeners() -> list[object]:
+    def no_listeners(_listeners: Listeners) -> list[object]:
         return []
 
-    cast(Any, host).listeners = SimpleNamespace(bound=no_listeners)
+    monkeypatch.setattr(Listeners, "bound", no_listeners)
     resume = _Resume()
     seen: dict[str, object] = {}
 
@@ -406,7 +409,7 @@ def test_a_stepped_host_starts_no_timer_yet_reconciles_reports_once_and_marks_at
     (live,) = hosted.runners.live()
     live.resume = cast(Any, resume)
     try:
-        cast(Any, runtime)._serve_host(config, host, hosted, loop=loop, tick_seconds=3600.0)
+        cast(Any, runtime)._serve_host(config, hosted, loop=loop, tick_seconds=3600.0)
     finally:
         hosted.close()
         opened.close()
@@ -435,7 +438,7 @@ def test_a_requested_pass_whose_tick_and_trace_sweep_both_raise_answers_both_mes
     monkeypatch.setattr(loop_wiring, "tick", boom)
     config = _config(tmp_path)
     with loop_graph(config) as graph:
-        stepper = stepper_of(dataclasses.replace(graph, trace_sweep=cast(Any, _Failing())), config)
+        stepper = stepper_of(graph, config, trace_sweep=cast(Any, _Failing()))
         try:
             result = stepper.request()
         finally:
@@ -541,8 +544,7 @@ def test_trace_sweep_uses_its_own_snapshot_until_it_finishes(tmp_path: Path) -> 
             observed.append(tracing.batch_limit)
 
     with loop_graph(config) as graph:
-        traced = dataclasses.replace(graph, settings_reader=cast(Any, Reader()), trace_sweep=cast(Any, Sweep()))
-        stepper = stepper_of(traced, config)
+        stepper = stepper_of(graph, config, settings_reader=cast(Any, Reader()), trace_sweep=cast(Any, Sweep()))
         thread = threading.Thread(target=stepper.timed_trace_sweep)
         thread.start()
         try:

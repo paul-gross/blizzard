@@ -1,4 +1,4 @@
-import { expect, leaseProgress, runnerTest as test, stepUntil, type MockChunkSpec } from '../../fixtures';
+import { expect, leaseProgress, runnerTest as test, stepUntil, stepUntilHeld, type MockChunkSpec } from '../../fixtures';
 
 const RUNNER = 'runner-local';
 
@@ -55,4 +55,22 @@ test('a checkpoint released before the worker arrives lets it straight through',
   const chunkId = (await mockHub.seed.chunk(checkpointed(workerCheckpoint.snippet('early')))).body.chunk_id;
   await stepUntil(runnerHost, async () => (await runner.leases()).body.items.find((item) => item.chunk_id === chunkId), (found) => found?.closed_at != null, { progress: leaseProgress });
   await workerCheckpoint.reached('early');
+});
+
+test('a wait spends no stall budget while a worker is at work', async ({ mockHub, runnerHost, workerCheckpoint }) => {
+  const runner = runnerHost.runners[RUNNER]!;
+  const chunkId = (await mockHub.seed.chunk(checkpointed(workerCheckpoint.snippet('slow')))).body.chunk_id;
+  await stepUntilHeld(runnerHost, chunkId, workerCheckpoint, 'slow');
+
+  // The worker stays held, changing nothing, for several budgets' worth of passes.
+  let reads = 0;
+  const lease = async () => {
+    if (++reads === 12) workerCheckpoint.release('slow');
+    return (await runner.leases()).body.items.find((item) => item.chunk_id === chunkId);
+  };
+  await stepUntil(runnerHost, lease, (found) => found?.closed_at != null, { stallPasses: 4, progress: leaseProgress });
+});
+
+test('a wait fails once its budget of passes changes nothing with no worker at work', async ({ runnerHost }) => {
+  await expect(stepUntil(runnerHost, async () => false, (reached) => reached, { stallPasses: 3 })).rejects.toThrow('no progress within 3 passes');
 });

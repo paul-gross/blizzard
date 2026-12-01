@@ -15,9 +15,10 @@ from blizzard.foundation.secrets.value import SecretValueBlank
 from blizzard.runner.api.federation import require_superuser
 from blizzard.runner.api.host_runners import held_runner_ids
 from blizzard.runner.api.problems import problem, reject_worker_credential
-from blizzard.runner.api.wiring import HostedServices, ServedRunners, hosted_services, not_wired
+from blizzard.runner.api.wiring import ServedRunners, not_wired
 from blizzard.runner.auth.session import RunnerSession
 from blizzard.runner.hosting.ports import IReadHostedRunnerRepository
+from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.sealed_tokens import HubTokenRetired, HubTokens
 
 router = APIRouter(prefix="/api/host", tags=["host"], dependencies=[Depends(reject_worker_credential)])
@@ -49,7 +50,7 @@ def set_runner_token(
     runner_id: str,
     body: HubTokenWrite,
     _session: Annotated[RunnerSession, Depends(require_superuser)],
-    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    hosted: FromDishka[HostedRunnerService | None],
     runners: FromDishka[ServedRunners],
     stored: FromDishka[IReadHostedRunnerRepository | None],
     tokens: FromDishka[HubTokens | None],
@@ -59,7 +60,7 @@ def set_runner_token(
     start."""
     held = runners.views()
     view = next((view for served, view in held.served if served.runner_id == runner_id), None)
-    if view is None and runner_id not in held_runner_ids(held, hosted.hosted_runners, stored):
+    if view is None and runner_id not in held_runner_ids(held, hosted, stored):
         return problem(404, "runner_unknown", f"this host holds no runner {runner_id}")
     if tokens is None:
         raise not_wired("sealed hub tokens")

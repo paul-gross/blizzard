@@ -22,10 +22,11 @@ from blizzard.runner.cli.runtime import seed_host, seed_runners
 from blizzard.runner.composition import HostProcess
 from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.hub.identity import RunnerIdentity
+from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.schema import host_setting_changes, runner_setting_changes
-from tests.support.composed_host import open_host
+from tests.support.composed_host import host_runners, open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.runner_fakes import make_store
@@ -48,7 +49,7 @@ def hosted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[tuple[H
     assert not halted
     opened = open_host(config, ready)
     host = opened.host
-    app = build_hosted_app(host.runners[0].config, opened)
+    app = build_hosted_app(host_runners(host)[0].config, opened)
     try:
         yield host, app
     finally:
@@ -105,8 +106,7 @@ def test_the_host_view_lists_every_host_key_with_its_source_and_in_force(
         }
         # The host tick's own snapshot puts a revision in force, not the write.
         assert view["in_force"] == {"revision": None, "since": None, "failed": None}
-        assert app.host_stepper is not None
-        app.host_stepper.request()
+        app.root.owner.resolver.get(HostPassStepper).request()
         in_force = client.get(_ROUTE).json()["in_force"]
         assert in_force["revision"] == view["revision"]
         assert in_force["since"]

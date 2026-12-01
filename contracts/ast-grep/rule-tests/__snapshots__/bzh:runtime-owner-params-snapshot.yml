@@ -1,0 +1,79 @@
+id: bzh:runtime-owner-params
+snapshots:
+  ? |
+    @dataclass
+    class Wired:
+        runner: RunnerProcess
+  : labels:
+    - source: 'runner: RunnerProcess'
+      style: primary
+      start: 28
+      end: 49
+    - source: RunnerProcess
+      style: secondary
+      start: 36
+      end: 49
+    - source: RunnerProcess
+      style: secondary
+      start: 36
+      end: 49
+  ? |
+    def drive(runners: Sequence[RunnerProcess]) -> None: ...
+  : labels:
+    - source: 'runners: Sequence[RunnerProcess]'
+      style: primary
+      start: 10
+      end: 42
+    - source: RunnerProcess
+      style: secondary
+      start: 28
+      end: 41
+    - source: Sequence[RunnerProcess]
+      style: secondary
+      start: 19
+      end: 42
+  ? |
+    def serve(host: HostProcess) -> None: ...
+  : labels:
+    - source: 'host: HostProcess'
+      style: primary
+      start: 10
+      end: 27
+    - source: HostProcess
+      style: secondary
+      start: 16
+      end: 27
+    - source: HostProcess
+      style: secondary
+      start: 16
+      end: 27
+  ? |
+    def start(runner: RunnerProcess | None = None) -> None: ...
+  : labels:
+    - source: 'runner: RunnerProcess | None = None'
+      style: primary
+      start: 10
+      end: 45
+    - source: RunnerProcess
+      style: secondary
+      start: 18
+      end: 31
+    - source: RunnerProcess | None
+      style: secondary
+      start: 18
+      end: 38
+  ? |
+    def wire(host: "HostProcess") -> None: ...
+  : labels:
+    - source: 'host: "HostProcess"'
+      style: primary
+      start: 9
+      end: 28
+    - source: '"HostProcess"'
+      style: secondary
+      start: 15
+      end: 28
+    - source: '"HostProcess"'
+      style: secondary
+      start: 15
+      end: 28

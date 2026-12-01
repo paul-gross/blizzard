@@ -38,13 +38,6 @@ def register_process_probe(registry: Registry) -> None:
     registry.alias(port(IProcessProbe), probe)
 
 
-def register_borrowed_process_probe(registry: Registry) -> None:
-    """Declare the ``/proc`` probe a borrowed host lends, supplied with the process scope."""
-    from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
-
-    registry.context(port(LinuxProcessProbe), lifetime=Lifetime.PROCESS)
-
-
 def register_host_infrastructure(registry: Registry) -> None:
     register_process_probe(registry)
     launch = registry.service(SubprocessChildProcesses, lifetime=Lifetime.PROCESS)

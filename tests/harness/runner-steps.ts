@@ -19,7 +19,7 @@ export const SPAWN_HOLD = 'spawn';
 
 /** How long a `stepUntil` wait may go without progress, and which part of its read is progress. */
 export interface StepWait<T> {
-  /** Consecutive passes that may observe no progress before the wait fails; default `STALL_PASSES`. */
+  /** Consecutive passes with no worker at work that may observe no progress before the wait fails; default `STALL_PASSES`. */
   stallPasses?: number;
   /**
    * The part of the read state whose change is progress; default the whole state. A read carrying a field that moves
@@ -29,11 +29,21 @@ export interface StepWait<T> {
   progress?: (state: T) => unknown;
 }
 
+/** Whether a worker of the host is spawning or running: it moves in its own process, at its own speed, not by passes. */
+async function workerAtWork(host: RunnerHost): Promise<boolean> {
+  for (const runner of Object.values(host.runners)) {
+    const { items } = (await runner.leases()).body;
+    if (items.some((lease) => lease.closed_at === null && (lease.state === 'spawning' || lease.state === 'running'))) return true;
+  }
+  return false;
+}
+
 /**
  * Steps the host's sole runner until `reached` holds, failing only after `stallPasses` consecutive passes in which the
- * `progress` of the read state did not change, with the last state it saw. A chunk advances at its workers' own speed,
- * so the passes it needs grow with how loaded the machine is; a read that shows each step of the way resets the count,
- * while one that changes only once `reached` holds, such as a bare status, is no better than a total count.
+ * `progress` of the read state did not change and no worker was at work, with the last state it saw. A worker shows no
+ * progress until it is done and takes longer on a loaded machine, so no count of passes bounds it: while one is at work
+ * the wait ends only with the test's timeout. A read that shows each step of the way resets the count, while one that
+ * changes only once `reached` holds, such as a bare status, is no better than a total count.
  */
 export async function stepUntil<T>(host: RunnerHost, read: () => Promise<T>, reached: (state: T) => boolean, wait: StepWait<NoInfer<T>> = {}): Promise<T> {
   const { stallPasses = STALL_PASSES, progress = (state: T) => state } = wait;
@@ -44,7 +54,7 @@ export async function stepUntil<T>(host: RunnerHost, read: () => Promise<T>, rea
     expect((await host.step()).outcome).toBe('completed');
     state = await read();
     const now = JSON.stringify(progress(state));
-    stalled = now === seen ? stalled + 1 : 0;
+    stalled = now !== seen || (await workerAtWork(host)) ? 0 : stalled + 1;
     seen = now;
   }
   return state;

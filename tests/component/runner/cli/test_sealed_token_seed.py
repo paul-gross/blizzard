@@ -14,9 +14,10 @@ from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.hub.sealed_tokens import StoredToken, StoredTokenState
 from blizzard.runner.lifecycle.identity_check import IdentityCheck, TickScope, tick_scope
-from tests.support.composed_host import build_host_process
+from tests.support.composed_host import build_host_process, host_runners, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.hub_tokens import host_hub_tokens
 from tests.support.loop_roots import stepper_of
@@ -97,8 +98,8 @@ def test_a_renamed_runner_keeps_presenting_its_sealed_token(tmp_path: Path, monk
     assert built["rn_dot"].config.name == "r-renamed"
     graph = build_host_process(renamed, list(built.values()))
     try:
-        runner = next(runner for runner in graph.runners if runner.config.runner_id == "rn_dot")
-        assert runner.hub_token.auth_headers() == {"Authorization": "Bearer tok-dot"}
+        runner = next(runner for runner in host_runners(graph) if runner.config.runner_id == "rn_dot")
+        assert runner_get(runner, HubTokenHolder).auth_headers() == {"Authorization": "Bearer tok-dot"}
     finally:
         graph.close()
 
@@ -126,8 +127,8 @@ def test_a_lost_key_leaves_each_runner_built_and_refusing_with_the_token_set_rem
         assert f"`blizzard runner token set --runner {name}`" in out
     graph = build_host_process(config, list(built.values()))
     try:
-        runner = graph.runners[0]
-        assert runner.hub_token.auth_headers() == {}
+        runner = host_runners(graph)[0]
+        assert runner_get(runner, HubTokenHolder).auth_headers() == {}
         stepper = stepper_of(runner)
         try:
             ctx = stepper._context()  # pyright: ignore[reportPrivateUsage]

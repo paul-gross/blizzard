@@ -17,10 +17,9 @@ import blizzard.runner.app as runner_app
 import blizzard.runner.composition as composition
 from blizzard.foundation.registry.interface import Lifetime, ScopeClosed
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues
 from blizzard.runner.composition import (
-    HostProcess,
+    HostRunnerRoster,
     HostRunnerSet,
     IRunnerStart,
     LiveRunner,
@@ -29,11 +28,11 @@ from blizzard.runner.composition import (
     drain_runner,
     start_runner,
 )
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_root import HostRoot, open_host, register_host
+from blizzard.runner.events.broker import EventBroker
+from blizzard.runner.harness.harness_set import HarnessSets
+from blizzard.runner.host_root import open_host
 from blizzard.runner.hub.sealed_tokens import IWriteHubTokenRepository
 from tests.support.host_runner_graph import (
-    Borrowed,
     FakeResume,
     FakeRunner,
     FakeWiring,
@@ -81,7 +80,7 @@ class _Start:
     def __init__(self, journal: Journal) -> None:
         self.journal = journal
 
-    def resume(self, runner: RunnerProcess) -> FakeResume:
+    def resume(self, runner: RunnerProcess, child: OwnedChild | None) -> FakeResume:
         return FakeResume()
 
     def withdraw(self, runner_id: str) -> None:
@@ -89,7 +88,7 @@ class _Start:
 
 
 class _RefusingResume(_Start):
-    def resume(self, runner: RunnerProcess) -> NoReturn:
+    def resume(self, runner: RunnerProcess, child: OwnedChild | None) -> NoReturn:
         raise ValueError("no resume")
 
 
@@ -109,9 +108,20 @@ class _Drivers:
         self.journal.note(f"drivers:{self.runner_id}")
 
 
+#: How a roster entry's event publisher is built, before any test stands in for it.
+_PUBLISHER_OVER = composition.RunnerEventPublisher.over
+
+
 def _compose_with(monkeypatch: pytest.MonkeyPatch, composing: Callable[[str], object]) -> None:
-    """Call ``composing`` with each runner's id as its child composes it."""
-    no_harnesses(monkeypatch, lambda runner_id, _assembly: composing(runner_id))
+    """Call ``composing`` with each runner's id as its child composes its roster entry — as the entry's event
+    publisher is built — each child composing no harness."""
+    no_harnesses(monkeypatch)
+
+    def composed(broker: EventBroker | None, runner_id: str) -> composition.RunnerEventPublisher | None:
+        composing(runner_id)
+        return _PUBLISHER_OVER(broker, runner_id)
+
+    monkeypatch.setattr(composition.RunnerEventPublisher, "over", composed)
 
 
 def _no_startup_steps(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -193,7 +203,7 @@ def test_concurrent_drains_do_not_remove_a_replacement(monkeypatch: pytest.Monke
     first.join(5)
     second.join(5)
     assert sorted(results) == [False, True]
-    assert rig.host.runners == (replacement,)
+    assert rig.roster.current() == (replacement,)
     assert dropped == ["rn_1"]
     rig.root.close()
 
@@ -219,7 +229,7 @@ def test_an_open_after_close_all_is_refused() -> None:
 
 
 def test_a_set_bound_to_no_parent_scope_opens_no_child() -> None:
-    runners = HostRunnerSet[FakeWiring, FakeResume](cast("HostProcess", Borrowed(Journal())))
+    runners = HostRunnerSet[FakeWiring, FakeResume](HostRunnerRoster())
 
     assert runners.open_runner(built_runner("rn_1")) is None
 
@@ -229,13 +239,9 @@ def test_duplicate_boot_batch_is_rejected_before_composition(monkeypatch: pytest
     composed: list[str] = []
     _compose_with(monkeypatch, lambda runner_id: composed.append(runner_id))
     with pytest.raises(RuntimeError, match="already held"):
-        open_host(
-            cast("HostProcess", rig.host),
-            cast("HostConfig", object()),
-            (built_runner("rn_1"), built_runner("rn_1")),
-        )
+        open_host(rig.host, rig.host_config, (built_runner("rn_1"), built_runner("rn_1")))
     assert composed == []
-    assert rig.journal.entries == ["close:borrowed-host"]
+    assert rig.journal.entries == []
     rig.root.close()
 
 
@@ -246,33 +252,24 @@ def test_hosted_app_rejects_duplicate_boot_batch_before_opening(monkeypatch: pyt
     with pytest.raises(RuntimeError, match="already held"):
         cast(Any, runner_app)._wire_hosted_app(
             None,
-            rig.host,
             rig.root,
             opened=(),
             opened_host=None,
-            host_config=None,
             boot=(built_runner("rn_1"), built_runner("rn_1")),
         )
     assert composed == []
-    assert rig.host.runners == ()
+    assert rig.roster.current() == ()
     rig.root.close()
 
 
 def test_boot_batch_rejects_foreign_unplaced_reservation_before_composition(monkeypatch: pytest.MonkeyPatch) -> None:
-    rig = host_rig()
+    rig = host_rig(owns=False)
     no_harnesses(monkeypatch)
     existing, child = rig.root.runners.open_composed(built_runner("rn_2"))
     composed: list[str] = []
     _compose_with(monkeypatch, lambda runner_id: composed.append(runner_id))
-    registry = LegacyRegistry()
-    register_host(registry)
     with pytest.raises(RuntimeError, match=r"rn_2.*already held"):
-        open_host(
-            cast("HostProcess", rig.host),
-            cast("HostConfig", object()),
-            (built_runner("rn_1"), built_runner("rn_2")),
-            registry=registry,
-        )
+        open_host(rig.host, rig.host_config, (built_runner("rn_1"), built_runner("rn_2")))
     assert composed == []
     rig.root.runners.close_graph(existing, child)
     rig.root.close()
@@ -281,9 +278,7 @@ def test_boot_batch_rejects_foreign_unplaced_reservation_before_composition(monk
 @pytest.mark.parametrize("reverse", [False, True])
 def test_attached_sets_refuse_duplicate_roster_ids_and_release_on_close(reverse: bool) -> None:
     rig = host_rig()
-    registry = LegacyRegistry()
-    register_host(registry)
-    other = HostRoot[FakeWiring, FakeResume].open(registry, cast("HostProcess", rig.host), cast("HostConfig", object()))
+    other = rig.attach()
     first, second = (other, rig.root) if reverse else (rig.root, other)
     runner = cast("RunnerProcess", FakeRunner("rn_1"))
     first.runners.place(LiveRunner(runner, FakeResume()))
@@ -294,12 +289,12 @@ def test_attached_sets_refuse_duplicate_roster_ids_and_release_on_close(reverse:
         second.runners.place(LiveRunner(competing, FakeResume(), child=child))
     second.runners.close_graph(competing, child)
     assert second.runners.remove("rn_1") is None
-    assert rig.host.runners == (runner,)
+    assert rig.roster.current() == (runner,)
     if reverse:
         other.close()
     else:
         first.runners.close_all()
-    assert rig.host.runners == ()
+    assert rig.roster.current() == ()
     second.runners.place(LiveRunner(cast("RunnerProcess", FakeRunner("rn_1")), FakeResume()))
     rig.root.close()
     other.close()
@@ -307,9 +302,7 @@ def test_attached_sets_refuse_duplicate_roster_ids_and_release_on_close(reverse:
 
 def test_attached_sets_atomically_place_competing_ids_and_keep_different_ids() -> None:
     rig = host_rig()
-    registry = LegacyRegistry()
-    register_host(registry)
-    other = HostRoot[FakeWiring, FakeResume].open(registry, cast("HostProcess", rig.host), cast("HostConfig", object()))
+    other = rig.attach()
     barrier = threading.Barrier(2)
 
     def place(runners: HostRunnerSet[FakeWiring, FakeResume]) -> bool:
@@ -325,25 +318,23 @@ def test_attached_sets_atomically_place_competing_ids_and_keep_different_ids() -
         outcomes = list(pool.map(place, (rig.root.runners, other.runners)))
     assert sorted(outcomes) == [False, True]
     other.runners.place(LiveRunner(cast("RunnerProcess", FakeRunner("rn_2")), FakeResume()))
-    assert {runner.runner_id for runner in rig.host.runners} == {"rn_1", "rn_2"}
+    assert {runner.runner_id for runner in rig.roster.current()} == {"rn_1", "rn_2"}
     other.close()
     rig.root.close()
 
 
 def test_duplicate_start_closes_only_its_graph_and_cannot_withdraw_the_owner(monkeypatch: pytest.MonkeyPatch) -> None:
     rig = host_rig()
-    registry = LegacyRegistry()
-    register_host(registry)
-    other = HostRoot[FakeWiring, FakeResume].open(registry, cast("HostProcess", rig.host), cast("HostConfig", object()))
+    other = rig.attach()
     rig.place("rn_1")
-    original = rig.host.runners[0]
+    original = rig.roster.current()[0]
     no_harnesses(monkeypatch)
     _no_startup_steps(monkeypatch)
     start = _Start(rig.journal)
     with pytest.raises(RunnerStartFailed, match="already held"):
         start_runner(built_runner("rn_1"), _seams(start), other.runners)
     other.runners.abandon("rn_1", _seams(start))
-    assert rig.host.runners == (original,)
+    assert rig.roster.current() == (original,)
     assert rig.journal.of("rn_1") == []
     other.close()
     rig.root.close()
@@ -351,9 +342,7 @@ def test_duplicate_start_closes_only_its_graph_and_cannot_withdraw_the_owner(mon
 
 def test_opening_reserves_id_before_composition_and_releases_after_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     rig = host_rig()
-    registry = LegacyRegistry()
-    register_host(registry)
-    other = HostRoot[FakeWiring, FakeResume].open(registry, cast("HostProcess", rig.host), cast("HostConfig", object()))
+    other = rig.attach()
     entered, release = threading.Event(), threading.Event()
 
     def fail_after_wait() -> None:
@@ -372,7 +361,7 @@ def test_opening_reserves_id_before_composition_and_releases_after_failure(monke
             release.set()
         with pytest.raises(ValueError, match="composition failed"):
             opening.result()
-    no_harnesses(monkeypatch)
+    _compose_with(monkeypatch, lambda _runner_id: None)
     graph, child = other.runners.open_composed(built_runner("rn_1"))
     other.runners.close_graph(graph, child)
     other.close()
@@ -381,9 +370,7 @@ def test_opening_reserves_id_before_composition_and_releases_after_failure(monke
 
 def test_shutdown_retains_id_until_wiring_finishes() -> None:
     rig = host_rig()
-    registry = LegacyRegistry()
-    register_host(registry)
-    other = HostRoot[FakeWiring, FakeResume].open(registry, cast("HostProcess", rig.host), cast("HostConfig", object()))
+    other = rig.attach()
     entered, release = threading.Event(), threading.Event()
 
     class BlockingWiring(FakeWiring):
@@ -424,7 +411,7 @@ def test_boot_claim_is_exclusive_until_failed_wiring_cleanup_finishes() -> None:
             assert resume_wiring.wait(5)
             return Wiring(runner.runner_id, rig.journal)
 
-        def resume(self, runner: RunnerProcess) -> NoReturn:
+        def resume(self, runner: RunnerProcess, child: OwnedChild | None) -> NoReturn:
             raise ValueError("resume failed")
 
     start = cast(Any, Start())
@@ -588,7 +575,7 @@ def test_a_cleanup_failure_does_not_mask_the_start_failure(monkeypatch: pytest.M
 
 
 def test_failed_starts_do_not_retain_closed_runners(monkeypatch: pytest.MonkeyPatch) -> None:
-    rig = host_rig()
+    rig = host_rig(eager=(RunnerResource, HarnessSets))
     references: list[weakref.ReferenceType[object]] = []
 
     no_harnesses(monkeypatch, lambda _runner_id, assembly: references.append(weakref.ref(assembly)))
@@ -686,7 +673,7 @@ def test_shutdown_waits_for_startup_before_closing_graph(monkeypatch: pytest.Mon
     entered, release, shutting_down = threading.Event(), threading.Event(), threading.Event()
 
     class SlowStart(_Start):
-        def resume(self, runner: RunnerProcess) -> FakeResume:
+        def resume(self, runner: RunnerProcess, child: OwnedChild | None) -> FakeResume:
             entered.set()
             assert release.wait(5)
             return FakeResume()

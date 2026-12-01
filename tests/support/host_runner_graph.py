@@ -1,4 +1,5 @@
-"""A test-owned runner graph over the real host root, and the fake runners, wiring and resume hooks that close in it."""
+"""A journalled area added to the production host of one through its infrastructure's extend hook, the root attached
+to it, and the fake runners, wiring and resume hooks that close in it."""
 
 from __future__ import annotations
 
@@ -12,13 +13,10 @@ from typing import Any, cast
 import pytest
 
 import blizzard.runner.composition as composition
-from blizzard.foundation.flags import FlagRegistry
-from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing, IPlatformTracing
+from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.registry.interface import Lifetime
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.foundation.store.readiness import Readiness
 from blizzard.runner.composition import (
     HostProcess,
     HostRunnerRoster,
@@ -26,14 +24,12 @@ from blizzard.runner.composition import (
     LiveRunner,
     RunnerCompose,
     RunnerProcess,
+    build_host_of_one,
 )
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSet
-from blizzard.runner.host_config import BuiltRunner, HaltedRunner, HostConfig
-from blizzard.runner.host_root import HostRoot, register_host
-from blizzard.runner.hosting.retirement import RetirementNotices
-from blizzard.runner.tracing.internal.runner_export import RunnerTraceExportFactory
-from blizzard.runner.tracing.runner_export import RunnerTraceExport, RunnerTraceOptions
+from blizzard.runner.host_config import BuiltRunner, HostConfig
+from blizzard.runner.host_root import HostRoot
 
 
 @dataclass
@@ -58,11 +54,11 @@ class HostResource:
 class RunnerService:
     """A runner-lifetime service; its constructions are noted."""
 
-    def __init__(self, built: BuiltRunner, shared: HostResource, host: HostProcess, journal: Journal) -> None:
+    def __init__(self, built: BuiltRunner, shared: HostResource, roster: HostRunnerRoster, journal: Journal) -> None:
         journal.note(f"built:{built.id}")
         self.built = built
         self.shared = shared
-        self.host = host
+        self.roster = roster
 
 
 class RunnerResource:
@@ -81,33 +77,6 @@ def _open_runner_resource(built: BuiltRunner, journal: Journal) -> Iterator[Runn
         yield RunnerResource()
     finally:
         journal.note(f"child:{built.id}")
-
-
-class _UnreadyStore:
-    """A store whose readiness never seeds a runner's identity."""
-
-    def evaluate(self) -> Readiness:
-        return Readiness(ready=False, store_reachable=False, store_revision=None, expected_revision=None)
-
-
-class _NoHubTokens:
-    """Sealed hub tokens holding no runner's row."""
-
-    def revision(self, runner_id: str) -> int | None:
-        return None
-
-
-class _NoTraceExports:
-    """A trace export factory whose runners export nothing."""
-
-    def build(self, options: RunnerTraceOptions) -> RunnerTraceExport:
-        return RunnerTraceExport(None)
-
-
-def _lent(dependency_type: object) -> object:
-    """What the borrowed host's own scope lends a stand-in graph: trace exports that export nothing, and nothing
-    else a journalled runner reads."""
-    return _NoTraceExports() if dependency_type is RunnerTraceExportFactory else object()
 
 
 class _NoHarnesses:
@@ -138,50 +107,6 @@ def no_harnesses(
             super().__init__(built, compose, **inputs)
 
     monkeypatch.setattr(composition, "RunnerHarnessAssembly", _Composing)
-
-
-@dataclass
-class Borrowed:
-    """The host the root borrows: only what the runner set reads and writes, and a close it must never call."""
-
-    journal: Journal
-    runners: tuple[RunnerProcess, ...] = ()
-    halted: tuple[HaltedRunner, ...] = ()
-    runner_roster: HostRunnerRoster = field(default_factory=HostRunnerRoster)
-
-    @property
-    def clock(self) -> object:
-        return object()
-
-    @property
-    def engine(self) -> object:
-        return object()
-
-    @property
-    def host_stores(self) -> object:
-        from types import SimpleNamespace
-
-        return SimpleNamespace(usage_limits=object(), hosted_runners=object())
-
-    readiness: object = field(default_factory=lambda: _UnreadyStore())
-    hub_tokens: object = field(default_factory=lambda: _NoHubTokens())
-    flag_registry: FlagRegistry = field(default_factory=FlagRegistry)
-    events: None = None
-    platform_tracing: IPlatformTracing = field(default_factory=DisabledPlatformTracing)
-    retirements: RetirementNotices = field(default_factory=RetirementNotices)
-    children: object = field(default_factory=object)
-    process: object = field(default_factory=object)
-    monotonic_clock: object = field(default_factory=object)
-    zone: object = field(default_factory=object)
-    host_registration: object = field(default_factory=object)
-    tick_in_force: object = field(default_factory=object)
-    telemetry_receiver: object = field(default_factory=object)
-    tool_profile: object = field(default_factory=object)
-    #: The host scope a stand-in graph reads its lent workspaces, settings in force and trace export factory from.
-    infrastructure: object = field(default_factory=lambda: SimpleNamespace(resolver=SimpleNamespace(get=_lent)))
-
-    def close(self) -> None:
-        self.journal.note("close:borrowed-host")
 
 
 @dataclass
@@ -218,8 +143,19 @@ class FakeResume:
 @dataclass
 class Rig:
     journal: Journal
-    host: Borrowed
+    host: HostProcess
+    host_config: HostConfig
     root: HostRoot[FakeWiring, FakeResume]
+
+    @property
+    def roster(self) -> HostRunnerRoster:
+        """The host's roster, which every root attached to its process scope shares."""
+        return self.host.infrastructure.resolver.get(HostRunnerRoster)
+
+    def attach(self) -> HostRoot[FakeWiring, FakeResume]:
+        """Another root attached to the host's process scope, with a runner set of its own, as production attaches
+        one; closing it closes only its own runners."""
+        return HostRoot[FakeWiring, FakeResume].attach(self.host.infrastructure, self.host, self.host_config, eager=())
 
     def open(self, runner_id: str) -> OwnedChild:
         child = self.root.runners.open_runner(built_runner(runner_id))
@@ -237,31 +173,38 @@ class Rig:
 
 def built_runner(runner_id: str) -> BuiltRunner:
     """``runner_id`` over the config fields its hub collaborators read."""
-    config = SimpleNamespace(name=runner_id, root=Path("host"), hub_token="", hub_url="http://hub.invalid", flags={})
+    config = SimpleNamespace(name=runner_id, root=_RIG_ROOT, hub_token="", hub_url="http://hub.invalid", flags={})
     return BuiltRunner(runner_id, cast("RunnerConfig", config))
+
+
+#: Where every rig's host of one stands: its store is in memory, so nothing is written beneath it.
+_RIG_ROOT = Path("host")
 
 
 def host_rig(
     *,
-    eager: tuple[type[Any], ...] = (RunnerResource,),
+    eager: tuple[Any, ...] = (RunnerResource,),
     extra: Callable[[RecordingRegistry], None] | None = None,
+    owns: bool = True,
 ) -> Rig:
-    """The host root over a journalled graph; ``extra`` adds registrations before the build."""
+    """The production host of one over an in-memory store, its infrastructure extended with a journalled area, and a
+    root attached to it as production attaches one — owning the process scope unless ``owns`` is false — whose
+    runner children build ``eager`` as each opens; ``extra`` adds registrations before the build."""
     journal = Journal()
-    registry = LegacyRegistry()
-    register_host(registry)
 
     def provide_journal() -> Journal:
         return journal
 
-    registry.factory(provide_journal, lifetime=Lifetime.PROCESS)
-    registry.resource(_open_host_resource, lifetime=Lifetime.PROCESS)
-    registry.service(RunnerService, lifetime=Lifetime.RUNNER)
-    registry.resource(_open_runner_resource, lifetime=Lifetime.RUNNER)
-    if extra is not None:
-        extra(registry)
-    host = Borrowed(journal)
-    root = HostRoot[FakeWiring, FakeResume].open(
-        registry, cast("HostProcess", host), cast("HostConfig", object()), eager=eager
-    )
-    return Rig(journal, host, root)
+    def extend(registry: RecordingRegistry) -> None:
+        registry.factory(provide_journal, lifetime=Lifetime.PROCESS)
+        registry.resource(_open_host_resource, lifetime=Lifetime.PROCESS)
+        registry.service(RunnerService, lifetime=Lifetime.RUNNER)
+        registry.resource(_open_runner_resource, lifetime=Lifetime.RUNNER)
+        if extra is not None:
+            extra(registry)
+
+    config = RunnerConfig(root=_RIG_ROOT, db_url="sqlite://")
+    host_config = HostConfig(root=_RIG_ROOT, db_url=config.db_url)
+    host = build_host_of_one(config, host_config, clock=SystemClock(), extend=extend)
+    root = HostRoot[FakeWiring, FakeResume].attach(host.infrastructure, host, host_config, eager=eager, owns_owner=owns)
+    return Rig(journal, host, host_config, root)

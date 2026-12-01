@@ -5,6 +5,7 @@ absent store or service refused by its own name, in order."""
 from __future__ import annotations
 
 from collections.abc import Generator
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -279,7 +280,8 @@ def stores_only(tmp_path: Path) -> Generator[TestClient]:
         children=CHILDREN,
         runner_stores=make_stores(store),
     )
-    served.seams.asks = served.seams.lease_liveness = served.seams.lease_sessions = None
+    assert served.lent is not None
+    served = replace(served, lent=replace(served.lent, asks=None, lease_liveness=None, lease_sessions=None))
     with runner_client(create_runner_app(config, runners=(served,))) as client:
         yield client
 

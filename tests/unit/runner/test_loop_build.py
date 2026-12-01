@@ -25,13 +25,13 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 import blizzard.runner.app as runner_app
 import blizzard.runner.composition as composition
 import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.foundation.clock import FixedClock, ManualMonotonicClock, SystemMonotonicClock
+from blizzard.foundation.clock import FixedClock, IClock, ManualMonotonicClock, SystemMonotonicClock
 from blizzard.foundation.credential_renewal import RenewalResult
-from blizzard.foundation.platform_tracing.handle import build_platform_tracing
+from blizzard.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.foundation.trace_spans import FinishedSpan
-from blizzard.runner.app import build_hosted_app, build_hosted_app_over_process
+from blizzard.runner.app import HostedApp, build_hosted_app, build_hosted_app_over_process
 from blizzard.runner.composition import (
     HostProcess,
     HostRunnerSet,
@@ -47,12 +47,14 @@ from blizzard.runner.config import (
 )
 from blizzard.runner.environments.internal.basic_provider import BasicWorkspaceProvider
 from blizzard.runner.environments.provider import WorkspaceRepo
+from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.harness.adapter import AcquiredEnvironment, WorkerHandle, WorkerPreamble
 from blizzard.runner.harness.autonomy import Autonomy
 from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
 from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSets
+from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.opencode.adapter import OpenCodeAdapter
 from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID, OpenCodeSection
@@ -64,24 +66,29 @@ from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.host_root import HostRoot
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
+from blizzard.runner.leases.asks import AskService
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.shutdown_drain import SHUTDOWN_DRAIN_DEADLINE
 from blizzard.runner.loop.context import LoopContext
+from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.tick import tick
 from blizzard.runner.loop_wiring import LoopContextFactory, PeriodicDriver, ResumeMarking
-from blizzard.runner.stores import RunnerReadStores
+from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
+from blizzard.runner.stores import HostStores, RunnerReadStores, RunnerStores
 from blizzard.runner.subscriptions.credential_renewer import RenewalOutcome
 from blizzard.runner.subscriptions.internal.anthropic_subscription_sampler import AnthropicSubscriptionSampler
 from blizzard.runner.subscriptions.internal.openai_credential_renewer import OpenAICredentialRenewer
 from blizzard.runner.subscriptions.internal.openai_subscription_sampler import OpenAISubscriptionSampler
 from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, PROVIDER_OPENAI
+from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.tracing.bounded_export import BoundedTraceExporter
 from blizzard.runner.tracing.config import RunnerTracingConfig
 from blizzard.runner.tracing.internal import runner_tracing
 from blizzard.runner.tracing.runner_export import RunnerTraceExport
 from blizzard.runner.transcripts.transcript_pump import TranscriptPump
 from tests.support import composed_host
+from tests.support.composed_host import host_get, host_runners
 from tests.support.config_inputs import create_runner_app
 from tests.support.harness_sections import sections
 from tests.support.host_files import (
@@ -92,8 +99,8 @@ from tests.support.host_files import (
     write_minimal_host,
 )
 from tests.support.host_runner_graph import FakeResume, FakeRunner, FakeWiring, Journal
-from tests.support.loop_roots import loop_context_of, stepper_of, workspaces_of
-from tests.support.runner_client import runner_client, runner_seams
+from tests.support.loop_roots import loop_context_of, stepper_of
+from tests.support.runner_client import runner_client, runner_service
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -234,7 +241,7 @@ def test_loop_wiring_threads_a_declarations_credentials_path_and_cadence_into_it
         assert isinstance(ctx.harnesses.lifecycle(CLAUDE_CODE_HARNESS_ID), ClaudeCodeAdapter)
         assert [s.slug for s in ctx.subscriptions] == ["anthropic"]
         assert ctx.subscriptions[0].sample_interval_seconds == 123
-        sampling = graph.host.tick_in_force.current().external_usage_sample
+        sampling = graph.host_get(HostTickInForce[SubscriptionDeclaration]).current().external_usage_sample
         assert sampling is not None
         (sampled,) = sampling.subscriptions
         assert sampled.sample_interval_seconds == 123
@@ -271,14 +278,14 @@ def test_the_hosts_declared_subscriptions_share_one_host_owned_http_client(tmp_p
     )
 
     with loop_graph(config) as graph:
-        sampling = graph.host.tick_in_force.current().external_usage_sample
+        sampling = graph.host_get(HostTickInForce[SubscriptionDeclaration]).current().external_usage_sample
         assert sampling is not None
         assert [s.slug for s in sampling.subscriptions] == ["anthropic", "codex"]
         first_sampler, second_sampler = (s.sampler for s in sampling.subscriptions)
         assert isinstance(first_sampler, AnthropicSubscriptionSampler)
         assert isinstance(second_sampler, OpenAISubscriptionSampler)
-        assert first_sampler.http_client is graph.host.usage_http_client
-        assert second_sampler.http_client is graph.host.usage_http_client
+        assert first_sampler.http_client is graph.host_get(LazyUsageHttpClient)
+        assert second_sampler.http_client is graph.host_get(LazyUsageHttpClient)
 
 
 def test_a_tick_with_an_openai_subscription_never_invokes_a_renewer(
@@ -316,9 +323,11 @@ def test_a_tick_with_an_openai_subscription_never_invokes_a_renewer(
         ctx = loop_context_of(graph, config, FakeHub())
         tick(ctx)
         assert (
-            graph.host.host_stores.external_usage.last_external_usage_attempt_at("codex") is None
+            graph.host_get(HostStores).external_usage.last_external_usage_attempt_at("codex") is None
         )  # sampling is the host's
-        assert graph.host.tick_in_force.current().credential_renewal is not None  # composed for `runner host` alone
+        assert (
+            graph.host_get(HostTickInForce[SubscriptionDeclaration]).current().credential_renewal is not None
+        )  # composed for `runner host` alone
 
     assert calls == []
 
@@ -332,7 +341,7 @@ def test_no_renewal_pass_is_composed_when_no_provider_binds_a_renewer(tmp_path: 
     )
 
     with loop_graph(config) as graph:
-        assert graph.host.tick_in_force.current().credential_renewal is None
+        assert graph.host_get(HostTickInForce[SubscriptionDeclaration]).current().credential_renewal is None
 
 
 def test_the_hosts_usage_http_client_is_not_built_merely_by_composing_the_host(tmp_path: Path) -> None:
@@ -347,8 +356,8 @@ def test_the_hosts_usage_http_client_is_not_built_merely_by_composing_the_host(t
     )
 
     with loop_graph(config) as graph:
-        assert isinstance(graph.host.usage_http_client, LazyUsageHttpClient)
-        assert graph.host.usage_http_client.built_client is None
+        assert isinstance(graph.host_get(LazyUsageHttpClient), LazyUsageHttpClient)
+        assert graph.host_get(LazyUsageHttpClient).built_client is None
 
 
 def test_the_hosts_usage_http_client_owner_closes_a_client_it_actually_built(tmp_path: Path) -> None:
@@ -361,10 +370,10 @@ def test_the_hosts_usage_http_client_owner_closes_a_client_it_actually_built(tmp
     )
 
     with loop_graph(config) as graph:
-        client = graph.host.usage_http_client()
+        client = graph.host_get(LazyUsageHttpClient)()
         assert not client.is_closed
 
-        graph.host.usage_http_client.close()
+        graph.host_get(LazyUsageHttpClient).close()
 
         assert client.is_closed
 
@@ -404,7 +413,7 @@ def test_process_graph_delivers_the_published_snapshot_to_the_claude_code_adapte
 
     graph = standalone_runner(config, bundle=snapshot, runner_id=FIXTURE_RUNNER_ID)
     try:
-        adapter = graph.harnesses.lifecycle(CLAUDE_CODE_HARNESS_ID)
+        adapter = graph.get(HarnessSets).current.registry.lifecycle(CLAUDE_CODE_HARNESS_ID)
         assert isinstance(adapter, ClaudeCodeAdapter)
         argv = adapter.settings_args()
     finally:
@@ -446,7 +455,7 @@ def test_hosted_app_threads_the_worker_settings_path_and_permission_mode(tmp_pat
 
     app = hosted_app(load_runner_config(tmp_path)).app
 
-    harness = runner_seams(app).harnesses.lifecycle(CLAUDE_CODE_HARNESS_ID)
+    harness = runner_service(app, HarnessSets).current.registry.lifecycle(CLAUDE_CODE_HARNESS_ID)
     assert isinstance(harness, ClaudeCodeAdapter)
     assert harness.settings_path == settings
     assert " --permission-mode acceptEdits" in harness.resume_command("/w", "s-1", attended=True)
@@ -500,7 +509,7 @@ def test_context_health_is_the_graphs_own_cache(tmp_path: Path) -> None:
 
     with loop_graph(config) as graph:
         ctx = loop_context_of(graph, config, FakeHub())
-        assert ctx.harness_health is graph.health
+        assert ctx.harness_health is graph.get(HarnessSets).current.health
 
 
 def test_hosted_app_threads_the_broker_into_create_apps_seam_list(tmp_path: Path) -> None:
@@ -514,6 +523,13 @@ def test_hosted_app_threads_the_broker_into_create_apps_seam_list(tmp_path: Path
     assert app.state.host_resolver.get(EventBroker | None) is broker
 
 
+def _first_health(hosted: HostedApp) -> HarnessHealthCache:
+    """The harness health of the first runner ``hosted`` serves, as its child holds it."""
+    child = hosted.runners.live()[0].child
+    assert child is not None
+    return child.resolver.get(HarnessSets).current.health
+
+
 def test_hosted_app_reads_health_from_its_initial_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The served read seam initially delegates to the exposed boot cache."""
     write_minimal_host(tmp_path)
@@ -522,8 +538,8 @@ def test_hosted_app_reads_health_from_its_initial_cache(tmp_path: Path, monkeypa
 
     try:
         result = Mock()
-        monkeypatch.setattr(hosted.harness_health, "get", Mock(return_value=result))
-        assert runner_seams(hosted.app).harness_health.get(CLAUDE_CODE_HARNESS_ID) is result
+        monkeypatch.setattr(_first_health(hosted), "get", Mock(return_value=result))
+        assert runner_service(hosted.app, IReadHarnessHealth).get(CLAUDE_CODE_HARNESS_ID) is result
     finally:
         hosted.close()
 
@@ -560,7 +576,6 @@ def test_tick_once_over_a_supplied_graph_traces_through_it_and_leaves_it_open(
         hub_url="http://hub.test:8421",
     )
     opened = open_standalone_of(config, runner_id=FIXTURE_RUNNER_ID)
-    (runner,) = opened.runners
     (child,) = opened.children
     ticked: list[object] = []
     instrumented: list[httpx2.Client | httpx2.AsyncClient] = []
@@ -569,11 +584,11 @@ def test_tick_once_over_a_supplied_graph_traces_through_it_and_leaves_it_open(
         ticked.append(ctx.tracer)
 
     monkeypatch.setattr(loop_wiring, "tick", recording_tick)
-    monkeypatch.setattr(runner.host.platform_tracing, "instrument_client", instrumented.append)
+    monkeypatch.setattr(host_get(opened.host, IPlatformTracing), "instrument_client", instrumented.append)
     try:
         loop_wiring.tick_once(child)
         loop_wiring.tick_once(child)
-        assert ticked == [runner.host.platform_tracing.tracer] * 2
+        assert ticked == [host_get(opened.host, IPlatformTracing).tracer] * 2
         # The child's one stepper serves both ticks, so its context and hub client are reused.
         assert len(instrumented) == 1
         for client in instrumented:
@@ -602,7 +617,7 @@ def test_periodic_driver_instruments_its_own_hub_client_before_ticking(
         ticked.set()
 
     monkeypatch.setattr(loop_wiring, "tick", signalling_tick)
-    monkeypatch.setattr(graph.host.platform_tracing, "instrument_client", instrumented.append)
+    monkeypatch.setattr(graph.host_get(IPlatformTracing), "instrument_client", instrumented.append)
     stepper = stepper_of(graph, config)
     try:
         driver = PeriodicDriver(stepper, interval=lambda: 30.0, clock=SystemMonotonicClock())
@@ -668,18 +683,22 @@ def test_hosted_graph_shares_process_scoped_dependencies_with_loop_and_recovery(
     hosted = build_hosted_app(config, opened)
     try:
         (child,) = opened.children
-        ctx = child.resolver.get(LoopContextFactory).build(config, FakeHub(), harness_set=graph.harness_sets.current)
-        assert ctx.workspaces is workspaces_of(graph)
-        assert runner_seams(hosted.app).harnesses is ctx.harnesses is graph.harnesses
-        assert ctx.harness_health is graph.health is hosted.harness_health
-        assert hosted.app.state.host_resolver.get(EventBroker | None) is graph.host.events
+        sets = child.resolver.get(HarnessSets)
+        ctx = child.resolver.get(LoopContextFactory).build(config, FakeHub(), harness_set=sets.current)
+        assert ctx.workspaces is child.resolver.get(HostWorkspaces)
+        assert runner_service(hosted.app, HarnessSets).current.registry is ctx.harnesses is sets.current.registry
+        assert ctx.harness_health is sets.current.health is _first_health(hosted)
+        events = opened.host.infrastructure.resolver.get(EventBroker | None)
+        assert events is not None
+        assert hosted.app.state.host_resolver.get(EventBroker | None) is events
         assert ctx.events is graph.events
-        assert runner_seams(hosted.app).events is graph.events
-        assert runner_seams(hosted.app).asks._events is graph.events
-        assert runner_seams(hosted.app).pause._events is graph.events
-        assert hosted.app.state.clock is ctx.clock is hosted.resume.clock is graph.clock
-        assert hosted.resume.process is ctx.process is graph.process
-        assert ctx.stores is graph.stores
+        asks: Any = runner_service(hosted.app, AskService)
+        pause: Any = runner_service(hosted.app, PauseService)
+        assert asks._events is graph.events
+        assert pause._events is graph.events
+        assert hosted.app.state.clock is ctx.clock is hosted.resume.clock is host_get(opened.host, IClock)
+        assert hosted.resume.process is ctx.process is host_get(opened.host, LinuxProcessProbe)
+        assert ctx.stores is child.resolver.get(RunnerStores)
     finally:
         hosted.close()
 
@@ -687,18 +706,19 @@ def test_hosted_graph_shares_process_scoped_dependencies_with_loop_and_recovery(
 def test_hosted_health_reads_the_current_harness_set(tmp_path: Path) -> None:
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     opened = open_standalone_of(config)
-    (graph,) = opened.runners
     hosted = build_hosted_app(config, opened)
     try:
-        served_health = runner_seams(hosted.app).harness_health
-        original = graph.harness_sets.current
-        first, second = (Mock(spec=type(graph.health)) for _ in range(2))
+        served_health = runner_service(hosted.app, IReadHarnessHealth)
+        (child,) = opened.children
+        sets = child.resolver.get(HarnessSets)
+        original = sets.current
+        first, second = (Mock(spec=type(original.health)) for _ in range(2))
         for cache, version in ((first, "first"), (second, "second")):
             cache.get.return_value = version
             cache.displayed_version.return_value = version
             cache.admitted_range.return_value = version
         for cache, version in ((first, "first"), (second, "second")):
-            graph.harness_sets.publish(HarnessAssemblyKey((version,)), replace(original, health=cache))
+            sets.publish(HarnessAssemblyKey((version,)), replace(original, health=cache))
             assert served_health.get(CLAUDE_CODE_HARNESS_ID) == version
             assert served_health.displayed_version(CLAUDE_CODE_HARNESS_ID) == version
             assert served_health.admitted_range(CLAUDE_CODE_HARNESS_ID) == version
@@ -706,16 +726,28 @@ def test_hosted_health_reads_the_current_harness_set(tmp_path: Path) -> None:
         hosted.close()
 
 
-def test_a_store_free_create_app_derives_its_publisher_from_the_broker_and_served_id(tmp_path: Path) -> None:
+def test_a_store_free_create_app_derives_its_publisher_from_the_broker_and_served_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     broker = EventBroker()
-    with_broker = create_runner_app(config, events=broker)
-    without_broker = create_runner_app(config)
-    publisher = runner_seams(with_broker).events
+    seen: list[object] = []
+    real = runner_app.runner_seams
+
+    def recording(*args: object, **kwargs: object) -> object:
+        seen.append(kwargs["events"])
+        return real(*args, **kwargs)  # pyright: ignore[reportArgumentType]  # a pass-through wrapper forwards the seam's own arguments untouched
+
+    monkeypatch.setattr(runner_app, "runner_seams", recording)
+    create_runner_app(config, events=broker)
+    create_runner_app(config)
+
+    publisher: Any
+    publisher, absent = seen
     assert publisher is not None
     assert publisher._runner_id == config.served_id()
     assert publisher._broker is broker
-    assert runner_seams(without_broker).events is None
+    assert absent is None
 
 
 def _identity_client(child: OwnedChild) -> httpx2.Client:
@@ -1016,7 +1048,7 @@ def test_independent_roots_update_shared_roster_without_lost_runners(tmp_path: P
         futures = (pool.submit(place, first, "a"), pool.submit(place, second, "b"))
         for future in futures:
             future.result(timeout=5)
-    assert len(host.runners) == 201
+    assert len(host_runners(host)) == 201
     opened.close()
 
 
@@ -1114,9 +1146,9 @@ def test_attached_roots_cannot_claim_the_same_runner_id(tmp_path: Path, reverse:
     with pytest.raises(RuntimeError, match="already held"):
         loser.runners.place(LiveRunner(graph, cast(Any, object())))
     loser.close()
-    assert graph in host.runners
+    assert graph in host_runners(host)
     winner.close()
-    assert graph not in host.runners
+    assert graph not in host_runners(host)
     opened.close()
 
 
@@ -1131,7 +1163,7 @@ def test_hosted_close_delegates_owned_host_cleanup(tmp_path: Path, monkeypatch: 
 
     monkeypatch.setattr(HostProcess, "close", close_host)
     opened = open_standalone_of(config)
-    usage_client = opened.host.usage_http_client()
+    usage_client = host_get(opened.host, LazyUsageHttpClient)()
     hosted = build_hosted_app(config, opened)
     hosted.close()
     assert closed == ["host"]
@@ -1230,7 +1262,9 @@ def test_resume_marking_on_shutdown_marks_via_its_injected_clock(tmp_path: Path)
     """No real process and no wall clock: the marking hook is driven entirely off a
     virtual clock and a scripted probe, both supplied as constructor dependencies."""
     store = _seeded_running_lease_store(tmp_path)
-    marking = ResumeMarking(make_stores(store), make_host_stores(store), FixedClock(_NOW), FakeProbe(), _NO_HARNESSES)
+    marking = ResumeMarking(
+        make_stores(store), make_host_stores(store).daemon_liveness, FixedClock(_NOW), FakeProbe(), _NO_HARNESSES
+    )
 
     marked = marking.on_shutdown()
 
@@ -1257,7 +1291,9 @@ def test_resume_marking_on_shutdown_drains_the_marked_leases_recorded_group(tmp_
         sleeps.append(seconds)
         probe.groups_alive.discard(100)  # the worker exits on the SIGINT this drain just sent
 
-    marking = ResumeMarking(make_stores(store), make_host_stores(store), FixedClock(_NOW), probe, _NO_HARNESSES, sleep)
+    marking = ResumeMarking(
+        make_stores(store), make_host_stores(store).daemon_liveness, FixedClock(_NOW), probe, _NO_HARNESSES, sleep
+    )
 
     marked = marking.on_shutdown()
 
@@ -1284,7 +1320,7 @@ def test_resume_marking_on_shutdown_orphans_a_survivor_through_its_harness_owner
     )
     marking = ResumeMarking(
         make_stores(store),
-        make_host_stores(store),
+        make_host_stores(store).daemon_liveness,
         clock,
         probe,
         HarnessRegistry({CLAUDE_CODE_HARNESS_ID: HarnessBinding(adapter=harness)}),
@@ -1324,7 +1360,7 @@ def test_resume_marking_drain_orphans_an_unretained_lease_through_the_current_se
     sets.select(HarnessAssemblyKey((2,)))
     marking = ResumeMarking(
         make_stores(store),
-        make_host_stores(store),
+        make_host_stores(store).daemon_liveness,
         clock,
         probe,
         boot_registry,
@@ -1341,7 +1377,11 @@ def test_resume_marking_on_startup_marks_via_its_injected_clock_and_probe(tmp_pa
     store = _seeded_running_lease_store(tmp_path)
     store.record_heartbeat(lease_id="lease_1", beat_at=_NOW)  # was actively working when killed
     marking = ResumeMarking(
-        make_stores(store), make_host_stores(store), FixedClock(_NOW), FakeProbe(alive=set()), _NO_HARNESSES
+        make_stores(store),
+        make_host_stores(store).daemon_liveness,
+        FixedClock(_NOW),
+        FakeProbe(alive=set()),
+        _NO_HARNESSES,
     )  # the pid is dead
 
     marked = marking.on_startup()
@@ -1424,7 +1464,7 @@ def _harness_telemetry_env(
     )
     graph = standalone_runner(config, environ=environ, platform_tracing=handle, runner_id=FIXTURE_RUNNER_ID)
     try:
-        adapter = graph.harnesses.lifecycle(CLAUDE_CODE_HARNESS_ID)
+        adapter = graph.get(HarnessSets).current.registry.lifecycle(CLAUDE_CODE_HARNESS_ID)
         assert isinstance(adapter, ClaudeCodeAdapter)
         preamble = WorkerPreamble(
             environments=[AcquiredEnvironment(environment_id="e1", workdir="/ws/e1")],
@@ -1648,7 +1688,7 @@ def test_stepper_failed_rebuild_closes_candidate_and_preserves_current(
             candidates.append(candidate)
             raise RuntimeError("instrumentation failed")
 
-        monkeypatch.setattr(graph.host.platform_tracing, "instrument_client", fail_instrument)
+        monkeypatch.setattr(graph.host_get(IPlatformTracing), "instrument_client", fail_instrument)
         timeout[0] = 10.0
         with pytest.raises(RuntimeError, match="instrumentation failed"):
             stepper._context()  # pyright: ignore[reportPrivateUsage]
@@ -1741,7 +1781,7 @@ def test_stepper_failed_context_wiring_closes_candidate_and_can_retry(
     with loop_graph(config) as graph:
         stepper = stepper_of(graph, config)
         clients: list[httpx2.Client | httpx2.AsyncClient] = []
-        monkeypatch.setattr(graph.host.platform_tracing, "instrument_client", clients.append)
+        monkeypatch.setattr(graph.host_get(IPlatformTracing), "instrument_client", clients.append)
         real_build = LoopContextFactory.build
         with monkeypatch.context() as patch:
             patch.setattr(LoopContextFactory, "build", _failing(real_build, "wiring failed"))

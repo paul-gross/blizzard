@@ -6,18 +6,23 @@ over a host, for the tests that start one more runner on it."""
 from __future__ import annotations
 
 import dataclasses
+import functools
+import inspect
 import weakref
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, cast
 
+import pytest
 from sqlalchemy import Engine
 
-from blizzard.foundation.clock import IClock
+from blizzard.foundation.clock import IClock, IMonotonicClock
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.trace_export.exporter import ITraceExporter
-from blizzard.runner import composition
+from blizzard.runner import composition, host_legacy
+from blizzard.runner.cli.runtime import host_tick_driver
 from blizzard.runner.composition import (
     HostProcess,
+    HostRunnerRoster,
     IRunnerStart,
     RunnerCompose,
     RunnerProcess,
@@ -33,9 +38,32 @@ from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.hosting.ports import IHostRunnerHub
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.sealed_tokens import HubTokens
+from blizzard.runner.loop.periodic_pass_driver import PeriodicPassDriver
+from blizzard.runner.loop.step_passes import HostPassStepper
+from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.settings.authoring import HostSettingsApplication
 from blizzard.runner.stores import HostStores
 from tests.support.host_runner_graph import FakeResume, FakeWiring
+
+
+def host_runners(host: HostProcess) -> tuple[RunnerProcess, ...]:
+    """The runners ``host``'s roster holds now."""
+    return host.infrastructure.resolver.get(HostRunnerRoster).current()
+
+
+def hold_runners(host: HostProcess, runners: tuple[RunnerProcess, ...]) -> None:
+    """Hold ``runners`` as ``host``'s roster's runners."""
+    host.infrastructure.resolver.get(HostRunnerRoster).hold(runners)
+
+
+def host_get[T](host: HostProcess, key: type[T]) -> T:
+    """``key`` as ``host``'s process scope resolves it."""
+    return host.infrastructure.resolver.get(key)
+
+
+def runner_get[T](runner: RunnerProcess, key: type[T]) -> T:
+    """``key`` as the child ``runner`` was composed in resolves it."""
+    return runner_child(runner).resolver.get(key)
 
 
 def settings_application(host: composition.HostProcess) -> HostSettingsApplication | None:
@@ -66,7 +94,7 @@ def build_host_process(
         for built in runners:
             runner, child = root.runners.open_composed(built)
             _remember_child(runner, child)
-            process.runners = (*process.runners, runner)
+            hold_runners(process, (*host_runners(process), runner))
     except BaseException:
         process.close()
         raise
@@ -77,6 +105,11 @@ def build_host_process(
 _CHILDREN: dict[int, OwnedChild] = {}
 
 
+def remember_child(runner: RunnerProcess, child: OwnedChild | None) -> None:
+    """Record ``child`` as the one ``runner`` was composed in, for :func:`runner_child`."""
+    _remember_child(runner, child)
+
+
 def _remember_child(runner: RunnerProcess, child: OwnedChild | None) -> None:
     assert child is not None, f"runner {runner.runner_id} was composed in no child"
     _CHILDREN[id(runner)] = child
@@ -84,7 +117,7 @@ def _remember_child(runner: RunnerProcess, child: OwnedChild | None) -> None:
 
 
 def runner_child(runner: RunnerProcess) -> OwnedChild:
-    """The child ``runner`` was composed in by :func:`build_host_process` or :func:`start_on`."""
+    """The child ``runner`` was composed in by :func:`build_host_process`, :func:`open_host` or :func:`start_on`."""
     return _CHILDREN[id(runner)]
 
 
@@ -107,7 +140,10 @@ def open_host(
     compose = dataclasses.replace(
         _compose(runners, bundles, selections, publish_bundles, environ, trace_exporter), settings=settings
     )
-    return open_production_host(process, host, runners, compose=compose)
+    opened = open_production_host(process, host, runners, compose=compose)
+    for runner, child in zip(opened.runners, opened.children, strict=True):
+        _remember_child(runner, child)
+    return opened
 
 
 def _compose(
@@ -130,10 +166,10 @@ def _compose(
 class _QuietStart:
     """The start seams a runner started on a served-app-free host reaches: no resume work, no scratch, nothing said."""
 
-    def resume(self, runner: RunnerProcess) -> FakeResume:
+    def resume(self, runner: RunnerProcess, child: OwnedChild | None) -> FakeResume:
         return FakeResume()
 
-    def reconcile_scratch(self, runner: RunnerProcess) -> None:
+    def reconcile_scratch(self, runner_id: str) -> None:
         return None
 
     def announce(self, note: StartupNote) -> None:
@@ -168,4 +204,32 @@ def running_host_service(host_config: HostConfig, host: HostProcess, hub: IHostR
         resolver.get(IClock),
         resolver.get(HostSettingsInForce | None),
         hub,
+    )
+
+
+def hosted_runners_asking(monkeypatch: pytest.MonkeyPatch, hub: IHostRunnerHub) -> None:
+    """Hosts opened from here on register their runner service over ``hub`` in place of their own hub client: the
+    production factory, handed the stand-in as the container builds the service."""
+    build = host_legacy.running_host_runner_service
+    signature = inspect.signature(build)
+
+    @functools.wraps(build)
+    def over_stand_in(*args: Any, **kwargs: Any) -> HostedRunnerService:
+        bound = signature.bind(*args, **kwargs)
+        bound.arguments["hub"] = hub
+        return build(*bound.args, **bound.kwargs)
+
+    monkeypatch.setattr(host_legacy, "running_host_runner_service", over_stand_in)
+
+
+def host_tick_of(
+    host: HostProcess, *, interval: Callable[[], float], stepper: HostPassStepper | None = None
+) -> PeriodicPassDriver:
+    """The host tick thread over ``host``'s scope, driving ``stepper``, else the host's own registered pass."""
+    resolver = host.infrastructure.resolver
+    return host_tick_driver(
+        stepper or resolver.get(HostPassStepper),
+        interval=interval,
+        wakes=resolver.get(WakeSignals),
+        clock=resolver.get(IMonotonicClock),
     )

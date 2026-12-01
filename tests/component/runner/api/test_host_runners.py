@@ -38,7 +38,7 @@ from blizzard.runner.hub.client import (
     RunnerAddRefused,
 )
 from blizzard.runner.hub.sealed_tokens import StoredToken
-from tests.support.composed_host import open_host, running_host_service
+from tests.support.composed_host import hosted_runners_asking, open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.hub_tokens import host_hub_tokens
 from tests.support.runner_fakes import migrated_store_at, runner_store_errors
@@ -69,27 +69,28 @@ class _Hub:
         return RetiredHostRunner(runner_id=runner_id, released_chunk_ids=("ch_1",) if force else ())
 
 
-def _host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HostConfig:
+def _host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, registered: bool = True) -> HostConfig:
     monkeypatch.delenv(ENV_HOST_SECRET_KEY, raising=False)
     monkeypatch.setenv("BZ_HUB_TOKEN_R_ONE", "tok-one")
     db_url = f"sqlite:///{tmp_path / 'host.db'}"
     migrated_store_at(db_url)
     HostLayout(tmp_path).config_path.write_text(
-        f'db_url = "{db_url}"\nhub_url = "http://127.0.0.1:9"\nhost_token = "tok-host"\n\n'
-        '[[workspace]]\nid = "workspace-local"\n\n'
+        f'db_url = "{db_url}"\nhub_url = "http://127.0.0.1:9"\n'
+        + ('host_token = "tok-host"\n' if registered else "")
+        + '\n[[workspace]]\nid = "workspace-local"\n\n'
         f'[[runner]]\nid = "{_RUNNER}"\nname = "r-one"\nprojects = []\n'
     )
     return load_host_config(tmp_path)
 
 
 @contextmanager
-def _served(config: HostConfig, hub: _Hub, *, registered: bool = True) -> Generator[TestClient]:
+def _served(config: HostConfig, hub: _Hub) -> Generator[TestClient]:
     ready, halted = seed_runners(config, clock=SystemClock())
-    opened = open_host(config, ready, halted=halted, store_hosts=True)
-    graph = opened.host
-    hosted = build_hosted_app(ready[0].config, host=opened, host_config=config)
+    with pytest.MonkeyPatch.context() as patched:
+        hosted_runners_asking(patched, hub)
+        opened = open_host(config, ready, halted=halted, store_hosts=True)
+    hosted = build_hosted_app(ready[0].config, host=opened)
     hosted.app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: False)
-    hosted.app.state.hosted_runners = running_host_service(config, graph, hub) if registered else None
     try:
         with TestClient(hosted.app) as client:
             yield client
@@ -174,8 +175,8 @@ def test_an_add_binds_a_workspace_the_host_took_up_live_and_refuses_a_retired_on
 
 
 def test_an_unregistered_host_refuses_an_add(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    config = _host(tmp_path, monkeypatch)
-    with _served(config, _Hub(), registered=False) as client:
+    config = _host(tmp_path, monkeypatch, registered=False)
+    with _served(config, _Hub()) as client:
         status, problem = _add(client)
         retire = client.post(f"/api/host/runners/{_RUNNER}/retire", json={})
 
@@ -262,9 +263,8 @@ def test_a_failed_start_is_listed_with_its_step_and_error(tmp_path: Path, monkey
     config = _host(tmp_path, monkeypatch)
     with _served(config, _Hub()) as client:
         app = cast(FastAPI, client.app)
-        failures = RunnerStartFailures()
+        failures = app.state.host_resolver.get(RunnerStartFailures)
         failures.hold("rn_broken", RunnerStartFailure("worker_shell", "no shell"))
-        app.state.start_failures = failures
         app.state.runners.halt(HaltedRunner("broken", "rn_broken", ("failed to start at worker_shell: no shell",)))
 
         items = {item["name"]: item for item in client.get("/api/host/runners").json()["items"]}

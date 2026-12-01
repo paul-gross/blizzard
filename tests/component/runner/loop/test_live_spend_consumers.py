@@ -18,11 +18,13 @@ from blizzard.runner.harness.usage import UsageSample
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.lifecycle.spend_ceiling import SpendCeilingCheck
 from blizzard.runner.loop.context import LoopContext
+from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
+from blizzard.runner.stores import RunnerStores
 from blizzard.runner.throttle.gate import ThrottleGate
 from blizzard.runner.throttle.pause import USAGE_LIMIT_PARK_CAUSE, PausePark
 from blizzard.runner.throttle.release import releases_between_steps, releases_usage_limited
-from tests.support.composed_host import build_host_process, open_host
+from tests.support.composed_host import build_host_process, host_runners, open_host, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.loop_roots import stepper_of
@@ -43,10 +45,10 @@ def test_live_budget_agrees_with_host_and_runner_status(tmp_path: Path, monkeypa
     opened = open_host(config, ready)
     host = opened.host
     hosted = build_hosted_app(config.host_view(), opened)
-    runner = host.runners[0]
-    reader = runner.settings_reader
+    runner = host_runners(host)[0]
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
-    settings = runner.stores.settings
+    settings = runner_get(runner, RunnerStores).settings
     record_usage(
         store,
         lease_id="lease",
@@ -103,10 +105,10 @@ def test_status_retains_pass_gate_through_pending_and_failed_rebuild(
     opened = open_host(config, ready)
     host = opened.host
     hosted = build_hosted_app(config.host_view(), opened)
-    runner = host.runners[0]
-    reader = runner.settings_reader
+    runner = host_runners(host)[0]
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
-    settings = runner.stores.settings
+    settings = runner_get(runner, RunnerStores).settings
     record_usage(
         store,
         lease_id="lease",
@@ -173,10 +175,10 @@ def test_live_spend_windows_reach_ceiling_and_budget_consumers(tmp_path: Path, m
     ready, halted = seed_runners(config, clock=SystemClock())
     assert not halted
     host = build_host_process(config, ready)
-    runner = host.runners[0]
-    reader = runner.settings_reader
+    runner = host_runners(host)[0]
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
-    settings = runner.stores.settings
+    settings = runner_get(runner, RunnerStores).settings
     record_usage(
         store,
         lease_id="lease_old",
@@ -240,10 +242,10 @@ def test_live_schedule_changes_gate_answer_on_next_pass(tmp_path: Path, monkeypa
     ready, halted = seed_runners(config, clock=SystemClock())
     assert not halted
     host = build_host_process(config, ready)
-    runner = host.runners[0]
-    reader = runner.settings_reader
+    runner = host_runners(host)[0]
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
-    settings = runner.stores.settings
+    settings = runner_get(runner, RunnerStores).settings
     answers: list[bool] = []
 
     def run(ctx: LoopContext) -> None:
@@ -289,10 +291,10 @@ def test_live_throttle_levers_and_release_policies_change_at_pass_boundary(
     ready, halted = seed_runners(config, clock=SystemClock())
     assert not halted
     host = build_host_process(config, ready)
-    runner = host.runners[0]
-    reader = runner.settings_reader
+    runner = host_runners(host)[0]
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
-    settings = runner.stores.settings
+    settings = runner_get(runner, RunnerStores).settings
     observations: list[tuple[tuple[tuple[str, bool], ...], bool, bool]] = []
     park = PausePark("lease", "chunk", datetime.now(UTC), None, USAGE_LIMIT_PARK_CAUSE)
 

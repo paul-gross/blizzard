@@ -26,17 +26,17 @@ import uvicorn
 from blizzard.foundation.clock import SystemMonotonicClock
 from blizzard.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED
 from blizzard.runner.app import build_hosted_app
-from blizzard.runner.cli.runtime import host_tick_driver
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_root import OpenedHost
 from blizzard.runner.hub.sealed_tokens import StoredToken
 from blizzard.runner.loop_wiring import PeriodicDriver
+from blizzard.runner.stores import HostStores, RunnerStores
 from blizzard.runner.subscriptions.internal import subscription_bindings
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 from blizzard.runner.throttle.floor import FLOOR_UNCONFIRMED_GRACE
-from tests.support.composed_host import open_host
+from tests.support.composed_host import host_get, host_runners, host_tick_of, open_host, runner_get
 from tests.support.config_inputs import init_host
 from tests.support.host_files import host_config_of
 from tests.support.loop_roots import stepper_of
@@ -139,16 +139,16 @@ def main() -> None:
         now = datetime.now(UTC).replace(microsecond=0)
         mark = usage_limit_mark(now, resets_in=timedelta(hours=2))
         assert mark.resets_at is not None
-        for runner in host.runners:
-            runner.stores.pause.record_local_pause(
+        for runner in host_runners(host):
+            runner_get(runner, RunnerStores).pause.record_local_pause(
                 paused=True,
                 at=now,
                 by="display-test",
                 report_kind=RUNNER_LOCALLY_PAUSED,
                 report_payload=json.dumps({"by": "display-test"}),
             )
-        host.runners[0].stores.usage_limits.record_usage_limit_mark(mark)
-        host.host_stores.usage_limits.record_usage_limit_mark(subscription.slug, mark)
+        runner_get(host_runners(host)[0], RunnerStores).usage_limits.record_usage_limit_mark(mark)
+        host_get(host, HostStores).usage_limits.record_usage_limit_mark(subscription.slug, mark)
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             sock.bind(("127.0.0.1", args.port))
@@ -181,11 +181,11 @@ def main() -> None:
                     return ticks
 
                 check("before")
-                steppers = [stepper_of(r) for r in host.runners]
+                steppers = [stepper_of(r) for r in host_runners(host)]
                 drivers = [
                     PeriodicDriver(stepper, interval=lambda: 8, clock=SystemMonotonicClock()) for stepper in steppers
                 ]
-                host_driver = host_tick_driver(host, interval=lambda: 8)
+                host_driver = host_tick_of(host, interval=lambda: 8)
                 started: list[PeriodicDriver] = []
                 host_started = False
                 try:
@@ -196,11 +196,13 @@ def main() -> None:
                     host_started = True
                     deadline = time.monotonic() + 60
                     while time.monotonic() < deadline:
-                        attempt = host.host_stores.external_usage.latest_external_usage_attempt(subscription.slug)
+                        attempt = host_get(host, HostStores).external_usage.latest_external_usage_attempt(
+                            subscription.slug
+                        )
                         ready = all(
                             client.get(f"/runners/{rid}/api/runner").json()["last_tick_at"] is not None
                             and runner.identity.current() is not None
-                            for (rid, _), runner in zip(identities, host.runners, strict=True)
+                            for (rid, _), runner in zip(identities, host_runners(host), strict=True)
                         )
                         if ready and attempt is not None and not attempt.ok:
                             break

@@ -157,7 +157,7 @@ def _hosted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[TestCl
     _record(make_store(db_url, runner_id="rn_other"), "ch_1", "lease_other_runner")
     ready, halted = seed_runners(config, clock=SystemClock())
     opened = open_host(config, ready, halted=halted, store_hosts=True)
-    hosted = build_hosted_app(ready[0].config, host=opened, host_config=config)
+    hosted = build_hosted_app(ready[0].config, host=opened)
     try:
         with TestClient(hosted.app) as client:
             yield client

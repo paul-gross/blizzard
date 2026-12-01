@@ -1,0 +1,34 @@
+id: bzh:runner-retired-locators
+snapshots:
+  ? |
+    def bind(services: HostedServices) -> None: ...
+  : labels:
+    - source: HostedServices
+      style: primary
+      start: 19
+      end: 33
+  ? |
+    from blizzard.runner.api.wiring import RunnerWiring
+  : labels:
+    - source: RunnerWiring
+      style: primary
+      start: 39
+      end: 51
+  ? |
+    reads = served.seams.get(IRunnerReads)
+  : labels:
+    - source: served.seams
+      style: primary
+      start: 8
+      end: 20
+    - source: seams
+      style: secondary
+      start: 15
+      end: 20
+  ? |
+    wiring = RunnerWiring.of(request.app)
+  : labels:
+    - source: RunnerWiring
+      style: primary
+      start: 9
+      end: 21

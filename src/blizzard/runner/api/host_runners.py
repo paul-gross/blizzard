@@ -18,10 +18,11 @@ from blizzard.runner.api.control import throttle_view
 from blizzard.runner.api.federation import require_superuser
 from blizzard.runner.api.problems import problem, reject_worker_credential
 from blizzard.runner.api.settings import settings_problem
-from blizzard.runner.api.wiring import HostedServices, ServedRunners, hosted_services
+from blizzard.runner.api.wiring import ServedRunners
 from blizzard.runner.auth.session import RunnerSession
 from blizzard.runner.hosting.model import API
 from blizzard.runner.hosting.ports import IReadHostedRunnerRepository
+from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.service import (
     HostedRunnerService,
     HostRunnerHubRefused,
@@ -51,7 +52,8 @@ _SETTINGS_PROBLEM = {"application/problem+json": {"schema": {"$ref": "#/componen
 @router.get("/runners", response_model=HostRunnerListResponse)
 @inject_sync
 def list_runners(
-    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    failures: FromDishka[RunnerStartFailures | None],
+    hosted: FromDishka[HostedRunnerService | None],
     runners: FromDishka[ServedRunners],
     stored: FromDishka[IReadHostedRunnerRepository | None],
 ) -> HostRunnerListResponse:
@@ -61,7 +63,6 @@ def list_runners(
     the host — is halted too, naming why."""
     held = runners.views()
     items = [_served_view(served, view) for served, view in held.served]
-    failures = hosted.start_failures
     for halted in held.halted:
         failure = failures.of(halted.id) if failures is not None and halted.id is not None else None
         items.append(
@@ -80,7 +81,7 @@ def list_runners(
         listed = {item.runner_id for item in items}
         items.extend(
             HostRunnerView(runner_id=runner_id, name=name, state="starting")
-            for runner_id, name in _active(hosted.hosted_runners, stored)
+            for runner_id, name in _active(hosted, stored)
             if runner_id not in listed
         )
     return HostRunnerListResponse(items=items)
@@ -160,12 +161,11 @@ def _served_view(served: ServedRunnerName, view: ServedRunnerView) -> HostRunner
 def add_runner(
     body: HostRunnerAddRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    service: FromDishka[HostedRunnerService | None],
     workspaces: FromDishka[HostServedWorkspaces],
 ) -> HostRunnerView | JSONResponse:
     """Add a runner to this host: its settings judged as a write of them is, then minted at the hub under the host's
     token and written to the store in one transaction. The host starts it at its next tick."""
-    service = hosted.hosted_runners
     if service is None:
         return problem(409, "host_unregistered", "this host holds no host token, so it cannot add runners at its hub")
     new = NewRunner.of(
@@ -207,13 +207,12 @@ def retire_runner(
     runner_id: str,
     body: HostRunnerRetireRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    service: FromDishka[HostedRunnerService | None],
     runners: FromDishka[ServedRunners],
     stored: FromDishka[IReadHostedRunnerRepository | None],
 ) -> HostRunnerRetiredView | JSONResponse:
     """Retire one of this host's runners at its hub — with ``force``, releasing the chunks it holds — then record it
     retired; the host drains it at its next tick. Retirement is final: a retired runner's retire writes nothing."""
-    service = hosted.hosted_runners
     if service is None:
         if runner_id not in held_runner_ids(runners.views(), service, stored):
             return problem(404, "runner_unknown", f"this host holds no runner {runner_id}")

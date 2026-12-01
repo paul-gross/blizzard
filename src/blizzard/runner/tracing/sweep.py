@@ -71,6 +71,18 @@ def announce_rejected_tracing(settings: TracingSettings, outbound: IWriteOutboun
     outbound.enqueue_outbound(kind=EVENT_RECORDED, chunk_id=None, lease_id=None, payload=payload, created_at=at)
 
 
+class RejectedTracingAnnouncement:
+    """One runner's rejected-tracing announcement: its tracing settings, its outbound buffer and the clock that stamps
+    the event, so a runner's start announces a rejected setting without holding any of them."""
+
+    def __init__(self, settings: TracingSettings, outbound: IWriteOutboundRepository, clock: IClock) -> None:
+        self._settings, self._outbound, self._clock = settings, outbound, clock
+
+    def announce(self) -> None:
+        """Buffer the runner's ``trace-config-rejected`` when its setting was rejected."""
+        announce_rejected_tracing(self._settings, self._outbound, self._clock.now())
+
+
 def cursor_after(keys: Sequence[LeaseCursorKey], span_count: int, at: datetime) -> LeaseTraceCheckpoint:
     """The checkpoint a told window leaves: past its last lease, with the spans it told. A
     window of leases never minted to completion tells nothing, yet still advances the cursor."""

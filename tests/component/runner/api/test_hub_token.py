@@ -34,7 +34,8 @@ from blizzard.runner.hub.client import TokenIdentity, TokenRefusal
 from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.hub.sealed_tokens import HubTokens, StoredToken
 from blizzard.runner.lifecycle.identity_check import IdentityCheck
-from tests.support.composed_host import build_host_process, open_host
+from blizzard.runner.stores import HostStores
+from tests.support.composed_host import build_host_process, host_get, host_runners, open_host, runner_get
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.hub_tokens import host_hub_tokens
 from tests.support.loop_roots import stepper_of
@@ -87,7 +88,7 @@ def _served(config: HostConfig) -> Generator[tuple[TestClient, RunnerProcess]]:
     hosted.app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: False)
     try:
         with TestClient(hosted.app) as client:
-            yield client, graph.runners[0]
+            yield client, host_runners(graph)[0]
     finally:
         hosted.close()
         opened.close()
@@ -97,7 +98,9 @@ def _check(runner: RunnerProcess, refusal: RunnerTokenRefusalReason = RunnerToke
     stepper = stepper_of(runner)
     try:
         ctx = stepper._context()  # pyright: ignore[reportPrivateUsage]
-        hub = _PresentedTokenHub(runner.hub_token, {_OLD: runner.runner_id, _NEW: runner.runner_id}, refusal)
+        hub = _PresentedTokenHub(
+            runner_get(runner, HubTokenHolder), {_OLD: runner.runner_id, _NEW: runner.runner_id}, refusal
+        )
         IdentityCheck(dataclasses.replace(ctx, token_identity=hub)).run()
     finally:
         stepper.close()
@@ -122,7 +125,7 @@ def test_a_replaced_token_is_taken_up_at_the_next_identity_check(
         _check(runner)
 
         assert runner.identity_verdict.verdict().state is IdentityState.MATCHED
-        assert runner.hub_token.auth_headers() == {"Authorization": f"Bearer {_NEW}"}
+        assert runner_get(runner, HubTokenHolder).auth_headers() == {"Authorization": f"Bearer {_NEW}"}
     with host_hub_tokens(config.root, config.db_url) as tokens:
         assert tokens.stored(_RUNNER) == StoredToken.opened(_NEW, 2)
 
@@ -211,18 +214,18 @@ def test_one_resolved_instance_serves_the_host_the_route_and_every_runner(
     hosted = build_hosted_app(ready[0].config, host=opened)
     try:
         tokens = opened.root.owner.resolver.get(HubTokens)
-        assert tokens is graph.hub_tokens
+        assert tokens is host_get(graph, HubTokens)
         assert opened.root.owner.resolver.get(cast("type[HubTokens | None]", HubTokens | None)) is tokens
-        assert len(graph.runners) == 2
-        for runner in graph.runners:
+        assert len(host_runners(graph)) == 2
+        for runner in host_runners(graph):
             _check(runner)
-            assert runner.hub_token.auth_headers() == {"Authorization": f"Bearer {_OLD}"}
+            assert runner_get(runner, HubTokenHolder).auth_headers() == {"Authorization": f"Bearer {_OLD}"}
 
-        for runner in graph.runners:
+        for runner in host_runners(graph):
             tokens.replace(runner.runner_id, _NEW, verdict=None)
-        for runner in graph.runners:
+        for runner in host_runners(graph):
             _check(runner)
-            assert runner.hub_token.auth_headers() == {"Authorization": f"Bearer {_NEW}"}
+            assert runner_get(runner, HubTokenHolder).auth_headers() == {"Authorization": f"Bearer {_NEW}"}
     finally:
         hosted.close()
         opened.close()
@@ -234,7 +237,7 @@ def test_a_host_built_with_no_key_mints_only_on_its_first_seal(tmp_path: Path, m
     # Back to a host that holds no key and no row: a graph built without seeding.
     keys_dir = HostLayout(tmp_path).secret_keys_dir
     seeded = build_host_process(config)
-    seeded.host_stores.hub_tokens.drop(_RUNNER)
+    host_get(seeded, HostStores).hub_tokens.drop(_RUNNER)
     seeded.close()
     shutil.rmtree(keys_dir)
     unseeded = [dataclasses.replace(built, token=StoredToken.absent()) for built in ready]
@@ -244,9 +247,9 @@ def test_a_host_built_with_no_key_mints_only_on_its_first_seal(tmp_path: Path, m
     hosted.app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: False)
     try:
         with TestClient(hosted.app) as client:
-            runner = opened.host.runners[0]
+            runner = host_runners(opened.host)[0]
             _check(runner)
-            assert opened.host.hub_tokens.stored(_RUNNER) == StoredToken.absent()
+            assert host_get(opened.host, HubTokens).stored(_RUNNER) == StoredToken.absent()
             assert not keys_dir.exists()
 
             assert _put(client, _RUNNER, _NEW) == 204
@@ -254,7 +257,7 @@ def test_a_host_built_with_no_key_mints_only_on_its_first_seal(tmp_path: Path, m
             _check(runner)
 
             assert runner.identity_verdict.verdict().state is IdentityState.MATCHED
-            assert runner.hub_token.auth_headers() == {"Authorization": f"Bearer {_NEW}"}
+            assert runner_get(runner, HubTokenHolder).auth_headers() == {"Authorization": f"Bearer {_NEW}"}
     finally:
         hosted.close()
         opened.close()

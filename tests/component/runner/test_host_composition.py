@@ -25,8 +25,14 @@ from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
 from blizzard.foundation.registry.interface import ScopeClosed
 from blizzard.runner import host_records_live
 from blizzard.runner.app import build_hosted_app_over_process
-from blizzard.runner.cli.runtime import host_tick_driver
-from blizzard.runner.composition import HostProcess, RunnerProcess, SpawnerExecutor
+from blizzard.runner.composition import (
+    HostProcess,
+    HostReadiness,
+    HostRunnerRoster,
+    RunnerChildStores,
+    RunnerProcess,
+    SpawnerExecutor,
+)
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.events.broker import EventBroker
@@ -45,20 +51,28 @@ from blizzard.runner.harness.wiring import first_bindings
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner, ResolvedToken, TokenSource
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hub.held_token import HubTokenHolder
-from blizzard.runner.hub.host_identity import HostIdentity
+from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder
 from blizzard.runner.hub.identity import IdentityVerdictHolder, RunnerIdentity, RunnerIdentityHolder
 from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.host_tick import HostTick
+from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.loop_wiring import PeriodicDriver
 from blizzard.runner.node_steps.envelope import EnvelopeNode
 from blizzard.runner.store.schema import host_outbound_buffer
-from blizzard.runner.stores import RunnerStores
+from blizzard.runner.stores import HostStores, RunnerStores
 from blizzard.runner.subscriptions.internal import subscription_bindings
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, ExternalSubscriptionUsageSnapshot
 from blizzard.runner.usage.credential_renewal import CredentialRenewalPass
-from tests.support.composed_host import build_host_process, runner_child
+from tests.support.composed_host import (
+    build_host_process,
+    hold_runners,
+    host_get,
+    host_runners,
+    host_tick_of,
+    runner_child,
+    runner_get,
+)
 from tests.support.harness_bundle import bundle as harness_bundle
 from tests.support.harness_bundle import runtime as harness_runtime
 from tests.support.host_files import host_config_of
@@ -102,7 +116,7 @@ def test_restart_recovers_disabled_session_without_advertising_it(
     host = _host(config, "rn_a")
     now = datetime.now(UTC)
     try:
-        stores = host.runners[0].stores
+        stores = runner_get(host_runners(host)[0], RunnerStores)
         lease = NewLease("lease_a", "ch_a", "gr_a", "nd_a", "build", 1, 2, now)
         stores.lease_record.record_mint(new_mint(lease, harness_id="opencode"))
         stores.liveness.record_spawn(
@@ -119,10 +133,10 @@ def test_restart_recovers_disabled_session_without_advertising_it(
     section = OpenCodeSection(binary=str(binary), enabled=False)
     config = dataclasses.replace(config, harness_sections=config.harness_sections.replaced(section))
     host = _host(config, "rn_a")
-    stepper = stepper_of(dataclasses.replace(host.runners[0], settings_reader=None), config)
+    stepper = stepper_of(host_runners(host)[0], config, settings_reader=None)
     try:
         ctx = stepper._context()  # pyright: ignore[reportPrivateUsage]
-        sets = host.runners[0].harness_sets
+        sets = runner_get(host_runners(host)[0], HarnessSets)
         assert "opencode" not in sets.current.registry.known_harnesses
         node = EnvelopeNode(
             "n", "build", Executor.RUNNER, SessionMode.FRESH, JudgedBy.WORKER, session_harnesses=["opencode"]
@@ -152,19 +166,19 @@ def test_production_set_reuses_last_key_and_rebuilds_for_changed_inputs(
     monkeypatch.setattr(HarnessSets, "select", capture)
     host = _host(_config(tmp_path), "rn_a")
     try:
-        runner = host.runners[0]
+        runner = host_runners(host)[0]
         key = keys[0]
-        initial = runner.harness_sets.current
-        assert runner.harness_sets.select(key) is initial
+        initial = runner_get(runner, HarnessSets).current
+        assert runner_get(runner, HarnessSets).select(key) is initial
         inputs = cast(HarnessAssemblyInputs, key.values[0])
         changed = dataclasses.replace(key, values=(dataclasses.replace(inputs, telemetry_enabled=True),))
-        replacement = runner.harness_sets.select(changed)
+        replacement = runner_get(runner, HarnessSets).select(changed)
         assert replacement is not initial
         assert replacement.registry is not initial.registry
         assert replacement.health is not initial.health
-        assert runner.harnesses is replacement.registry
-        assert runner.health is replacement.health
-        assert runner.harness_sets.select(changed) is replacement
+        assert runner_get(runner, HarnessSets).current.registry is replacement.registry
+        assert runner_get(runner, HarnessSets).current.health is replacement.health
+        assert runner_get(runner, HarnessSets).select(changed) is replacement
     finally:
         host.close()
 
@@ -184,9 +198,9 @@ def test_stepper_rebinds_all_harness_consumers_without_replacing_hub_client(
     host = _host(config, "rn_a")
     # An externally selected set is the source of truth for graphs without a
     # live settings reader; reader-backed graphs instead select from the record.
-    stepper = stepper_of(dataclasses.replace(host.runners[0], settings_reader=None), config)
+    stepper = stepper_of(host_runners(host)[0], config, settings_reader=None)
     try:
-        sets = host.runners[0].harness_sets
+        sets = runner_get(host_runners(host)[0], HarnessSets)
         original = stepper._context()  # pyright: ignore[reportPrivateUsage]
         client = stepper._client  # pyright: ignore[reportPrivateUsage]
         held = sets.retain("existing")
@@ -226,7 +240,7 @@ def test_replacement_with_unchanged_bundle_keeps_snapshot_path(tmp_path: Path, m
     built = BuiltRunner("rn_a", dataclasses.replace(config, runner_id="rn_a"))
     host = build_host_process(host_config_of(config), [built], publish_bundles=True)
     try:
-        sets = host.runners[0].harness_sets
+        sets = runner_get(host_runners(host)[0], HarnessSets)
         original = sets.current
         assert original.bundle is not None
         inputs = cast(HarnessAssemblyInputs, keys[0].values[0])
@@ -270,7 +284,7 @@ def test_production_selection_health_and_capabilities_share_binary_evidence(
     monkeypatch.setattr(HarnessSets, "select", capture)
     host = _host(config, "rn_a")
     try:
-        sets = host.runners[0].harness_sets
+        sets = runner_get(host_runners(host)[0], HarnessSets)
         initial = sets.current
         inputs = cast(HarnessAssemblyInputs, keys[0].values[0])
         assert calls.read_text().splitlines() == ["x"]
@@ -346,7 +360,7 @@ def test_worker_config_change_rebuilds_and_republishes_bundle(tmp_path: Path, mo
         host_config_of(config), [built], selections={"rn_a": first_bindings()}, publish_bundles=True
     )
     try:
-        sets = host.runners[0].harness_sets
+        sets = runner_get(host_runners(host)[0], HarnessSets)
         original = sets.current
         assert original.bundle is not None
         inputs = cast(HarnessAssemblyInputs, keys[0].values[0])
@@ -401,10 +415,10 @@ def _reachable_runner_owned(root: object) -> list[str]:
 def test_no_runner_owned_object_is_reachable_from_the_host_except_through_its_runners(tmp_path: Path) -> None:
     host = _host(_config(tmp_path), "rn_a")
     try:
-        assert len(host.runners) == 1
+        assert len(host_runners(host)) == 1
         assert _reachable_runner_owned(host) == []
         # The walk is not vacuous: the runner's own graph holds every type it forbids elsewhere.
-        assert _reachable_runner_owned(host.runners[0]) != []
+        assert _reachable_runner_owned(host_runners(host)[0]) != []
     finally:
         host.close()
 
@@ -429,24 +443,26 @@ def test_one_runners_blocked_tick_delays_neither_the_other_runner_nor_the_host_t
 ) -> None:
     config = _config(tmp_path)
     host = _host(config, "rn_a", "rn_b")
-    blocked, free = host.runners
+    blocked, free = host_runners(host)
     release = threading.Event()
     entered = threading.Event()
-    ticks: dict[int, int] = {id(blocked.stores): 0, id(free.stores): 0}
+    ticks: dict[int, int] = {id(runner_get(blocked, RunnerStores)): 0, id(runner_get(free, RunnerStores)): 0}
 
     def tick(ctx: LoopContext) -> None:
         owner = id(ctx.stores)
         ticks[owner] += 1
-        if owner == id(blocked.stores):
+        if owner == id(runner_get(blocked, RunnerStores)):
             entered.set()
             release.wait(timeout=30)
 
     monkeypatch.setattr(loop_wiring, "tick", tick)
     renewal: Any = _CountingRenewal()
-    host.tick_in_force.hold(HostTick(credential_renewal=renewal), host.tick_in_force.subscriptions())
+    host_get(host, HostTickInForce[SubscriptionDeclaration]).hold(
+        HostTick(credential_renewal=renewal), host_get(host, HostTickInForce[SubscriptionDeclaration]).subscriptions()
+    )
     steppers = [stepper_of(runner, config) for runner in (blocked, free)]
     drivers = [PeriodicDriver(stepper, interval=lambda: 0.01, clock=SystemMonotonicClock()) for stepper in steppers]
-    host_tick = host_tick_driver(host, interval=lambda: 0.01)
+    host_tick = host_tick_of(host, interval=lambda: 0.01)
     assert not isinstance(renewal, CredentialRenewalPass)  # a counting double stands in for the renewal pass
     try:
         for driver in drivers:
@@ -454,12 +470,12 @@ def test_one_runners_blocked_tick_delays_neither_the_other_runner_nor_the_host_t
         host_tick.start()
         assert host_tick.thread.name == "blizzard-host-tick"
         assert entered.wait(timeout=10), "the blocking runner's tick never ran"
-        free_before, host_before = ticks[id(free.stores)], renewal.passes
+        free_before, host_before = ticks[id(runner_get(free, RunnerStores))], renewal.passes
         _wait_until(
-            lambda: ticks[id(free.stores)] >= free_before + 3 and renewal.passes >= host_before + 3,
+            lambda: ticks[id(runner_get(free, RunnerStores))] >= free_before + 3 and renewal.passes >= host_before + 3,
             "the free runner's tick and the host tick to advance while the other runner's tick is blocked",
         )
-        assert ticks[id(blocked.stores)] == 1
+        assert ticks[id(runner_get(blocked, RunnerStores))] == 1
     finally:
         release.set()
         host_tick.stop()
@@ -474,9 +490,11 @@ def test_each_built_runner_is_bound_to_its_configured_id_and_a_halted_one_is_kep
     halted = HaltedRunner("r-broken", "rn_c", ("names subscription 'x', which the host does not declare",))
     host = _host(_config(tmp_path), "rn_a", "rn_b", halted=(halted,))
     try:
-        assert [runner.runner_id for runner in host.runners] == ["rn_a", "rn_b"]
-        assert [runner.connections.runner_id for runner in host.runners] == ["rn_a", "rn_b"]
-        assert host.halted == (halted,)
+        assert [runner.runner_id for runner in host_runners(host)] == ["rn_a", "rn_b"]
+        assert [
+            runner_get(runner, RunnerChildStores).connections.bound_runner_id() for runner in host_runners(host)
+        ] == ["rn_a", "rn_b"]
+        assert host_get(host, HostRunnerRoster).halted == (halted,)
     finally:
         host.close()
 
@@ -485,7 +503,7 @@ def test_the_readiness_names_each_halted_runner_and_keeps_meaning_the_stores(tmp
     halted = HaltedRunner("r-broken", "rn_c", ("has no hub token",))
     host = _host(_config(tmp_path), "rn_a", halted=(halted,))
     try:
-        readiness = host.readiness.evaluate()
+        readiness = host_get(host, HostReadiness).evaluate()
         assert readiness.ready is True
         assert halted.describe() in readiness.detail
         assert "r-broken" in readiness.detail and "rn_c" in readiness.detail and "has no hub token" in readiness.detail
@@ -524,7 +542,7 @@ def _sampling_config(tmp_path: Path) -> RunnerConfig:
 def _register(runner: RunnerProcess) -> None:
     """``runner`` as registered: its identity row recorded, and the holder answering it."""
     identity = RunnerIdentity(runner.runner_id, "runner-local", _SAMPLED_AT)
-    runner.stores.identity.record_runner_identity(identity)
+    runner_get(runner, RunnerStores).identity.record_runner_identity(identity)
     runner.identity.hold(identity)
 
 
@@ -547,11 +565,11 @@ def test_two_runners_spending_one_subscription_share_one_sample_per_cadence(
     samplers = _fake_samplers(monkeypatch)
     host = _host(_sampling_config(tmp_path), "rn_a", "rn_b")
     try:
-        _register(host.runners[0])
+        _register(host_runners(host)[0])
         for _ in range(4):
-            host.tick_in_force.current().run()
+            host_get(host, HostTickInForce[SubscriptionDeclaration]).current().run()
         assert samplers["anthropic"].sample_calls == 1
-        assert host.host_stores.external_usage.latest_external_usage_attempt("anthropic") is not None
+        assert host_get(host, HostStores).external_usage.latest_external_usage_attempt("anthropic") is not None
     finally:
         host.close()
 
@@ -560,10 +578,10 @@ def test_a_subscription_no_runner_spends_is_still_sampled(tmp_path: Path, monkey
     samplers = _fake_samplers(monkeypatch)
     host = _host(_sampling_config(tmp_path), "rn_a")
     try:
-        _register(host.runners[0])
-        host.tick_in_force.current().run()
+        _register(host_runners(host)[0])
+        host_get(host, HostTickInForce[SubscriptionDeclaration]).current().run()
         assert samplers["spare"].sample_calls == 1
-        assert host.host_stores.external_usage.latest_external_usage_attempt("spare") is not None
+        assert host_get(host, HostStores).external_usage.latest_external_usage_attempt("spare") is not None
     finally:
         host.close()
 
@@ -580,10 +598,10 @@ def test_an_unregistered_hosts_sample_reaches_its_runners_outbound_buffer_and_is
         events=events,
     )
     try:
-        _register(host.runners[0])
-        host.tick_in_force.current().run()
-        runner = host.runners[0]
-        pending = runner.stores.outbound.pending_outbound()
+        _register(host_runners(host)[0])
+        host_get(host, HostTickInForce[SubscriptionDeclaration]).current().run()
+        runner = host_runners(host)[0]
+        pending = runner_get(runner, RunnerStores).outbound.pending_outbound()
         assert [fact.kind for fact in pending] == [_SAMPLED_KIND, _SAMPLED_KIND]
         assert {json.loads(fact.payload)["slug"] for fact in pending} == {"anthropic", "spare"}
         assert all(fact.chunk_id is None and fact.lease_id is None for fact in pending)
@@ -607,20 +625,20 @@ def test_host_report_reads_the_holder_and_current_runner_roster(
 ) -> None:
     _fake_samplers(monkeypatch)
     host = _registered_host(_sampling_config(tmp_path))
-    runners = host.runners
+    runners = host_runners(host)
     try:
-        holder = host.tick_in_force
+        holder = host_get(host, HostTickInForce[SubscriptionDeclaration])
         tick = holder.current()
         registration = tick.registration
         assert registration is not None
         assert [item.slug for item in registration.report().subscriptions] == ["anthropic", "spare"]
-        assert tuple(registration.runners()) == host.runners
+        assert tuple(registration.runners()) == host_runners(host)
         holder.hold(tick, ())
         assert registration.report().subscriptions == ()
-        host.runners = ()
+        hold_runners(host, ())
         assert tuple(registration.runners()) == ()
     finally:
-        host.runners = runners
+        hold_runners(host, runners)
         host.close()
 
 
@@ -630,14 +648,16 @@ def test_a_host_identity_row_without_a_host_token_leaves_the_host_unregistered(
     _fake_samplers(monkeypatch)
     config = _sampling_config(tmp_path)
     first = _host(config, "rn_a")
-    first.host_stores.host_identity.record_host_identity(HostIdentity("hs_1", "tn_1", _SAMPLED_AT))
+    host_get(first, HostStores).host_identity.record_host_identity(HostIdentity("hs_1", "tn_1", _SAMPLED_AT))
     first.close()
     host = _host(config, "rn_a")
     try:
-        assert host.host_identity.current() == HostIdentity("hs_1", "tn_1", _SAMPLED_AT)
-        _register(host.runners[0])
-        host.tick_in_force.current().run()
-        assert [fact.kind for fact in host.runners[0].stores.outbound.pending_outbound()] == [_SAMPLED_KIND] * 2
+        assert host_get(host, HostIdentityHolder).current() == HostIdentity("hs_1", "tn_1", _SAMPLED_AT)
+        _register(host_runners(host)[0])
+        host_get(host, HostTickInForce[SubscriptionDeclaration]).current().run()
+        assert [fact.kind for fact in runner_get(host_runners(host)[0], RunnerStores).outbound.pending_outbound()] == [
+            _SAMPLED_KIND
+        ] * 2
         with host.engine.connect() as conn:
             assert conn.execute(select(func.count()).select_from(host_outbound_buffer)).scalar_one() == 0
     finally:
@@ -651,16 +671,16 @@ def test_a_registered_hosts_sample_reaches_its_own_outbound_lane_and_no_runners(
     # Registered means holding a host token: the lane is the host's own before its hub has ever answered.
     host = _registered_host(_sampling_config(tmp_path))
     try:
-        assert host.host_identity.current() is None
-        host.tick_in_force.current().run()
-        assert host.runners[0].stores.outbound.pending_outbound() == []
+        assert host_get(host, HostIdentityHolder).current() is None
+        host_get(host, HostTickInForce[SubscriptionDeclaration]).current().run()
+        assert runner_get(host_runners(host)[0], RunnerStores).outbound.pending_outbound() == []
         with host.engine.connect() as conn:
             lane = conn.execute(select(host_outbound_buffer).order_by(host_outbound_buffer.c.seq)).all()
         assert [row.kind for row in lane] == [_SAMPLED_KIND, _SAMPLED_KIND]
         assert [json.loads(row.payload)["slug"] for row in lane] == ["anthropic", "spare"]
         assert all(row.acked_at is None for row in lane)
         # The attempt is the host's own: its cadence anchor holds the same either way.
-        assert host.host_stores.external_usage.last_external_usage_attempt_at("anthropic") is not None
+        assert host_get(host, HostStores).external_usage.last_external_usage_attempt_at("anthropic") is not None
     finally:
         host.close()
 
@@ -672,10 +692,12 @@ def test_an_unregistered_hosts_sample_is_recorded_under_the_first_runner_that_ha
     config = _sampling_config(tmp_path)
     host = _host(config, "rn_a", "rn_b")
     try:
-        _register(host.runners[1])
-        host.tick_in_force.current().run()
-        assert host.runners[0].stores.outbound.pending_outbound() == []
-        assert [fact.kind for fact in host.runners[1].stores.outbound.pending_outbound()] == [_SAMPLED_KIND] * 2
+        _register(host_runners(host)[1])
+        host_get(host, HostTickInForce[SubscriptionDeclaration]).current().run()
+        assert runner_get(host_runners(host)[0], RunnerStores).outbound.pending_outbound() == []
+        assert [fact.kind for fact in runner_get(host_runners(host)[1], RunnerStores).outbound.pending_outbound()] == [
+            _SAMPLED_KIND
+        ] * 2
     finally:
         host.close()
 
@@ -687,15 +709,17 @@ def test_an_unregistered_hosts_sample_is_not_recorded_while_no_runner_has_regist
     samplers = _fake_samplers(monkeypatch)
     host = _host(_sampling_config(tmp_path), "rn_a")
     try:
-        host.tick_in_force.current().run()
-        runner = host.runners[0]
-        assert runner.stores.outbound.pending_outbound() == []
-        assert host.host_stores.external_usage.latest_external_usage_attempt("anthropic") is None
+        host_get(host, HostTickInForce[SubscriptionDeclaration]).current().run()
+        runner = host_runners(host)[0]
+        assert runner_get(runner, RunnerStores).outbound.pending_outbound() == []
+        assert host_get(host, HostStores).external_usage.latest_external_usage_attempt("anthropic") is None
 
         _register(runner)
-        host.tick_in_force.current().run()
+        host_get(host, HostTickInForce[SubscriptionDeclaration]).current().run()
 
-        assert [fact.kind for fact in runner.stores.outbound.pending_outbound()] == [_SAMPLED_KIND] * 2
+        assert [fact.kind for fact in runner_get(runner, RunnerStores).outbound.pending_outbound()] == [
+            _SAMPLED_KIND
+        ] * 2
         assert samplers["anthropic"].sample_calls == 2
     finally:
         host.close()
@@ -725,7 +749,7 @@ def test_a_hosts_close_shuts_every_runners_executor_down_waiting_before_it_dispo
     config = _config(tmp_path)
     host = _host(config, "rn_a", "rn_b")
     order: list[str] = []
-    for runner in host.runners:
+    for runner in host_runners(host):
         executor = runner_child(runner).resolver.get(SpawnerExecutor)
         shutdown = executor.shutdown
         waited: list[bool] = []
@@ -783,7 +807,7 @@ def test_the_boot_composes_each_runner_as_its_child_opens_and_closes_child_then_
 ) -> None:
     config = _config(tmp_path)
     host = composition.build_host_process(host_config_of(config))
-    assert host.runners == ()
+    assert host_runners(host) == ()
     hosted = build_hosted_app_over_process(
         config,
         host,
@@ -792,7 +816,7 @@ def test_the_boot_composes_each_runner_as_its_child_opens_and_closes_child_then_
     )
     try:
         live = hosted.runners.live()
-        assert [runner.runner_id for runner in host.runners] == ["rn_a", "rn_b"]
+        assert [runner.runner_id for runner in host_runners(host)] == ["rn_a", "rn_b"]
         clients: list[httpx2.Client] = []
         for runner in live:
             assert runner.child is not None and runner.child.owner == runner.runner_id

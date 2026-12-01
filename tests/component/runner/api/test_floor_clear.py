@@ -18,9 +18,11 @@ from blizzard.runner import composition
 from blizzard.runner.app import HostedApp, build_hosted_app_over_process
 from blizzard.runner.composition import HostProcess
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
+from blizzard.runner.stores import HostStores
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 from blizzard.runner.throttle.floor_clear import SubscriptionFloorClearService
 from blizzard.runner.throttle.usage_limits import FloorClear
+from tests.support.composed_host import host_get
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import host_config_of
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_host_stores, make_store, make_stores
@@ -69,13 +71,13 @@ def test_a_subscription_clear_records_who_cleared_it(tmp_path: Path) -> None:
 
         assert resp.status_code == 200, resp.text
         assert resp.json() == {"slug": "team-plan", "cleared_at": "2026-10-22T12:00:00+00:00", "by": "alice"}
-        assert host.host_stores.usage_limits.latest_floor_clear("team-plan") == FloorClear(_NOW, "alice")
+        assert host_get(host, HostStores).usage_limits.latest_floor_clear("team-plan") == FloorClear(_NOW, "alice")
 
 
 def test_served_host_graph_uses_its_injected_clock(tmp_path: Path) -> None:
     with _served_host(tmp_path) as (_client, hosted, host):
-        assert host.clock.now() == _NOW
-        assert hosted.root.owner.resolver.get(IClock) is host.clock
+        assert host_get(host, IClock).now() == _NOW
+        assert hosted.root.owner.resolver.get(IClock) is host_get(host, IClock)
 
 
 def test_a_subscription_clear_defaults_its_author_to_the_operator(tmp_path: Path) -> None:
@@ -91,7 +93,7 @@ def test_an_undeclared_subscription_is_not_found(tmp_path: Path) -> None:
         resp = client.post("/api/host/subscriptions/nobody/floor/clear", json={})
 
         assert resp.status_code == 404, resp.text
-        assert host.host_stores.usage_limits.latest_floor_clear("nobody") is None
+        assert host_get(host, HostStores).usage_limits.latest_floor_clear("nobody") is None
 
 
 def test_the_subscription_clear_is_the_host_graphs_one_service_across_requests(

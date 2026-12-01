@@ -233,8 +233,8 @@ _RUNNER_PROCESS = textwrap.dedent(
     root = Path(sys.argv[1])
     graph = standalone_runner(RunnerConfig(root=root, db_url=f"sqlite:///{root / 'host.db'}"), runner_id="rn_a")
     try:
-        schema.metadata.create_all(graph.engine, tables=[schema.leases])
-        with graph.engine.connect() as conn:
+        schema.metadata.create_all(graph.host.engine, tables=[schema.leases])
+        with graph.host.engine.connect() as conn:
             conn.execute(sa.select(schema.leases))
     except UnscopedRunnerStatement:
         print("refused")

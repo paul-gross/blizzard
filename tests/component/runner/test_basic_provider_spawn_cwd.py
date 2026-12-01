@@ -18,9 +18,10 @@ from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.spawn_cwd import SpawnCwd
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.leases.model import NewLease
+from blizzard.runner.transcripts.service import TranscriptService
 from tests.support.host_files import TEST_WORKSPACE_ID, one_workspace
 from tests.support.loop_roots import loop_context_of
-from tests.support.runner_client import runner_client, runner_seams
+from tests.support.runner_client import runner_client, runner_service
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, FakeHub, make_store, migrated_store_at
 from tests.support.runner_mint import new_mint
 from tests.support.standalone import open_standalone_of
@@ -93,6 +94,6 @@ def test_basic_takeover_escalation_and_transcript_resolve_to_the_environment_wor
         (escalation,) = escalations.json()["items"]
         assert escalation["resume_command"].startswith(f"cd {workdir} && ")
 
-        assert runner_seams(hosted.app).transcripts.spawn_cwd("ch_1") == workdir
+        assert runner_service(hosted.app, TranscriptService).spawn_cwd("ch_1") == workdir
     finally:
         hosted.close()

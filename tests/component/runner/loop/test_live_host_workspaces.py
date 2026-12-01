@@ -18,14 +18,14 @@ from fastapi.testclient import TestClient
 import blizzard.runner.composition as composition
 import blizzard.runner.host_pass as host_pass
 import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.foundation.clock import SystemClock
+from blizzard.foundation.clock import IClock, SystemClock
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.foundation.sweep_passes import SweepPassOutcome
 from blizzard.runner import host_records_live
 from blizzard.runner.app import HostedApp
 from blizzard.runner.composition import HostProcess
-from blizzard.runner.config import ProjectBinding
+from blizzard.runner.config import ProjectBinding, SubscriptionDeclaration
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.environments.factory import HeldIds, WorkspaceLaunch, WorkspaceSettings
 from blizzard.runner.environments.provider import AcquiredEnvironment, IWorkspaceProvider
@@ -33,11 +33,17 @@ from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.host_records.service import HostRecordService
 from blizzard.runner.host_records_live import HostRecordsReconcile, build_host_record_services
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
+from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hub.client import HostReport, IHostReportSource
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.loop.context import LoopContext
+from blizzard.runner.loop.host_tick import HostTickInForce
+from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
+from blizzard.runner.settings_reader import RunnerSettingsReader
+from blizzard.runner.stores import HostStores, RunnerStores
 from blizzard.runner.throttle.gate import ThrottleGate
+from tests.support.composed_host import host_get, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_WORKSPACE_ID
 from tests.support.loop_roots import workspaces_of
@@ -71,7 +77,7 @@ class _Host:
 
     def records(self, kind: RecordKind) -> HostRecordService:
         reader = self.process.infrastructure.resolver.get(HostSettingsReader)
-        stores = self.process.host_stores
+        stores = host_get(self.process, HostStores)
         return build_host_record_services(reader, stores.workspaces, stores.subscriptions, SystemClock())[kind]
 
     @property
@@ -82,7 +88,7 @@ class _Host:
         return self.process.infrastructure.resolver.get(IHostReportSource).report()
 
     def tick(self) -> None:
-        stepper = self.app.host_stepper
+        stepper = self.app.root.owner.resolver.get(HostPassStepper)
         assert stepper is not None
         assert stepper.request().outcome is SweepPassOutcome.COMPLETED
 
@@ -161,8 +167,8 @@ def test_an_unmoved_workspace_keeps_its_provider_across_a_rebuild(host: _Host, t
 
 
 def test_a_held_environment_is_released_through_the_rebuilt_provider(host: _Host, tmp_path: Path) -> None:
-    runner = host.process.runners[0]
-    release = EnvironmentRelease(runner.stores.environments, SystemClock(), workspaces_of(runner))
+    runner = host_runners(host.process)[0]
+    release = EnvironmentRelease(runner_get(runner, RunnerStores).environments, SystemClock(), workspaces_of(runner))
     _edit(host.records(RecordKind.WORKSPACE), _HOME, root=str(tmp_path / "moved"))
     host.tick()
     release.release_binding("chunk-1", _HOME, [AcquiredEnvironment(environment_id="e1", workdir="/x")])
@@ -187,7 +193,7 @@ def test_every_reader_sees_a_created_workspace_at_the_next_tick(host: _Host, tmp
     assert ctx.free_environments.has_free_environment("ws-b")
     assert ctx.workspaces.environment_workdirs()["ws-b"] == {"e1": f"{root}/e1"}
     # The spawn-root health probes run over the bound workspaces' roots, read through the same holder.
-    reader = host.process.runners[0].settings_reader
+    reader = runner_child(host_runners(host.process)[0]).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
     rebound = dataclasses.replace(reader.snapshot_pair()[1], bindings=(ProjectBinding("q", "ws-b"),))
     assert composition.bound_spawn_roots(rebound, host.workspaces) == (root,)
@@ -234,8 +240,8 @@ def test_a_failed_workspace_rebuild_keeps_the_workspaces_in_force_and_retries(
 
 def test_a_host_with_no_subscriptions_samples_nothing(host: _Host) -> None:
     host.tick()
-    tick = host.process.tick_in_force.current()
-    assert host.process.tick_in_force.subscriptions() == ()
+    tick = host_get(host.process, HostTickInForce[SubscriptionDeclaration]).current()
+    assert host_get(host.process, HostTickInForce[SubscriptionDeclaration]).subscriptions() == ()
     assert tick.external_usage_sample is None and tick.credential_renewal is None
 
 
@@ -254,11 +260,11 @@ def test_a_workspace_retired_on_a_running_host_is_retired_before_its_runners_are
 
     resolver = host.process.infrastructure.resolver
     stepper = host_pass.host_pass_stepper(
-        host.process.tick_in_force,
-        clock=host.process.clock,
+        host_get(host.process, HostTickInForce[SubscriptionDeclaration]),
+        clock=host_get(host.process, IClock),
         settings=resolver.get(HostSettingsInForce),
         records=resolver.get(HostRecordsReconcile),
-        retirements=host.process.retirements,
+        retirements=host_get(host.process, RetirementNotices),
         reconcile=observe,
     )
     assert stepper.request().outcome is SweepPassOutcome.COMPLETED
@@ -278,7 +284,7 @@ def test_a_workspace_retired_before_boot_is_retired_before_any_runner_opens(
     booted = composition.build_host_process(load_host_config(tmp_path))
     try:
         workspaces = booted.infrastructure.resolver.get(HostWorkspaces)
-        assert booted.runners == ()
+        assert host_runners(booted) == ()
         assert workspaces.acquisition_provider("ws-b") is None
         assert workspaces.provider("ws-b") is not None
     finally:
@@ -289,19 +295,23 @@ def test_a_retired_workspace_refuses_its_runners_next_write_while_the_other_bind
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, providers: _Providers
 ) -> None:
     for host in _host(tmp_path, monkeypatch, providers, top=f'[[workspace]]\nid = "ws-b"\nroot = "{tmp_path / "b"}"'):
-        runner = host.process.runners[0]
-        reader = runner.settings_reader
+        runner = host_runners(host.process)[0]
+        reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
         assert reader is not None
-        authoring = RunnerSettingsAuthoring(reader, runner.stores.settings, HOST_REGISTRY)
+        authoring = RunnerSettingsAuthoring(reader, runner_get(runner, RunnerStores).settings, HOST_REGISTRY)
         both = [{"project": "p", "workspace": _HOME}, {"project": "q", "workspace": "ws-b"}]
         authoring.edit(
-            {"projects": both}, frozenset(), if_match=runner.stores.settings.snapshot().revision, door="api", actor="t"
+            {"projects": both},
+            frozenset(),
+            if_match=runner_get(runner, RunnerStores).settings.snapshot().revision,
+            door="api",
+            actor="t",
         )
 
         # A chunk holds ws-b's one environment before the retirement.
         host.tick()
         b_root = str(tmp_path / "b")
-        runner.stores.environments.record_binding(
+        runner_get(runner, RunnerStores).environments.record_binding(
             chunk_id="chunk-b",
             environment_id="e1",
             workdir=f"{b_root}/e1",
@@ -315,7 +325,11 @@ def test_a_retired_workspace_refuses_its_runners_next_write_while_the_other_bind
 
         with pytest.raises(SettingsInvalid) as refused:
             authoring.edit(
-                {"agents": 2}, frozenset(), if_match=runner.stores.settings.snapshot().revision, door="api", actor="t"
+                {"agents": 2},
+                frozenset(),
+                if_match=runner_get(runner, RunnerStores).settings.snapshot().revision,
+                door="api",
+                actor="t",
             )
         assert "ws-b" in str(refused.value.errors)
         ctx = host.context()
@@ -327,17 +341,21 @@ def test_a_retired_workspace_refuses_its_runners_next_write_while_the_other_bind
         assert held_b is not None and isinstance(held_b, FakeProvider) and held_b.spawn_root() == b_root
         ctx.env_release.release_binding("chunk-b", "ws-b", [AcquiredEnvironment(environment_id="e1", workdir="/x")])
         assert held_b.released == ["e1"]
-        assert [b.chunk_id for b in runner.stores.environments.held_bindings()] == []
+        assert [b.chunk_id for b in runner_get(runner, RunnerStores).environments.held_bindings()] == []
 
         fixed = [{"project": "p", "workspace": _HOME}]
         authoring.edit(
-            {"projects": fixed}, frozenset(), if_match=runner.stores.settings.snapshot().revision, door="api", actor="t"
+            {"projects": fixed},
+            frozenset(),
+            if_match=runner_get(runner, RunnerStores).settings.snapshot().revision,
+            door="api",
+            actor="t",
         )
 
 
 def test_an_edit_to_a_retired_workspace_rebuilds_the_provider_it_releases_through(host: _Host, tmp_path: Path) -> None:
-    runner = host.process.runners[0]
-    release = EnvironmentRelease(runner.stores.environments, SystemClock(), workspaces_of(runner))
+    runner = host_runners(host.process)[0]
+    release = EnvironmentRelease(runner_get(runner, RunnerStores).environments, SystemClock(), workspaces_of(runner))
     service = host.records(RecordKind.WORKSPACE)
     service.create("ws-b", {"root": str(tmp_path / "b")}, actor="test", door="api")
     host.tick()
@@ -365,9 +383,11 @@ def test_a_retired_subscription_leaves_its_runner_unthrottled_by_it_and_declarin
         assert ctx.config.subscription == "team" and [s.slug for s in ctx.subscriptions] == ["team"]
         # Unsampled, its pace says no.
         assert not ThrottleGate(ctx).verdict().admits_claim
-        assert host.process.tick_in_force.current().external_usage_sample is not None
+        assert (
+            host_get(host.process, HostTickInForce[SubscriptionDeclaration]).current().external_usage_sample is not None
+        )
         sampled_at = datetime.now(UTC)
-        host.process.runners[0].external_usage_attempts.record_external_usage_attempt(
+        host_runners(host.process)[0].external_usage_attempts.record_external_usage_attempt(
             slug="team", sampled_at=sampled_at, payload=None, report_kind="", report_payload=""
         )
 
@@ -378,28 +398,30 @@ def test_a_retired_subscription_leaves_its_runner_unthrottled_by_it_and_declarin
         assert ctx.config.subscription is None and ctx.subscriptions == ()
         # No subscription's usage throttles it: its pace is not asked.
         assert ThrottleGate(ctx).verdict().levers == ()
-        assert host.process.tick_in_force.subscriptions() == ()
-        assert host.process.tick_in_force.current().external_usage_sample is None
+        assert host_get(host.process, HostTickInForce[SubscriptionDeclaration]).subscriptions() == ()
+        assert host_get(host.process, HostTickInForce[SubscriptionDeclaration]).current().external_usage_sample is None
         assert TestClient(host.app.app).get("/api/host/subscriptions").json()["items"] == []
         report = host.report()
         assert report.subscriptions == ()
         # Its samples stay.
-        assert host.process.host_stores.external_usage.last_external_usage_attempt_at("team") == sampled_at
+        assert host_get(host.process, HostStores).external_usage.last_external_usage_attempt_at("team") == sampled_at
 
         host.records(RecordKind.SUBSCRIPTION).enable(
             host.records(RecordKind.SUBSCRIPTION).held("team"), actor="test", door="api"
         )
         host.tick()
         assert host.context().config.subscription == "team"
-        assert host.process.tick_in_force.current().external_usage_sample is not None
+        assert (
+            host_get(host.process, HostTickInForce[SubscriptionDeclaration]).current().external_usage_sample is not None
+        )
 
 
 def test_failed_subscription_pass_rebuild_keeps_old_state_and_retries(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, providers: _Providers
 ) -> None:
     for host in _host(tmp_path, monkeypatch, providers, top=_SUBSCRIPTION):
-        old_tick = host.process.tick_in_force.current()
-        old_subscriptions = host.process.tick_in_force.subscriptions()
+        old_tick = host_get(host.process, HostTickInForce[SubscriptionDeclaration]).current()
+        old_subscriptions = host_get(host.process, HostTickInForce[SubscriptionDeclaration]).subscriptions()
         _retire(host.records(RecordKind.SUBSCRIPTION), "team")
 
         def fail(*args: object, **kwargs: object) -> None:
@@ -408,9 +430,9 @@ def test_failed_subscription_pass_rebuild_keeps_old_state_and_retries(
         with monkeypatch.context() as patch:
             patch.setattr(host_records_live, "sample_pass", fail)
             host.tick()
-        assert host.process.tick_in_force.current() is old_tick
-        assert host.process.tick_in_force.subscriptions() == old_subscriptions
+        assert host_get(host.process, HostTickInForce[SubscriptionDeclaration]).current() is old_tick
+        assert host_get(host.process, HostTickInForce[SubscriptionDeclaration]).subscriptions() == old_subscriptions
 
         host.tick()
-        assert host.process.tick_in_force.subscriptions() == ()
-        assert host.process.tick_in_force.current().external_usage_sample is None
+        assert host_get(host.process, HostTickInForce[SubscriptionDeclaration]).subscriptions() == ()
+        assert host_get(host.process, HostTickInForce[SubscriptionDeclaration]).current().external_usage_sample is None

@@ -35,9 +35,11 @@ from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.routing import RoutingConflict
 from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.loop.steps import Fill
+from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from tests.support.composed_host import build_host_process
+from blizzard.runner.stores import RunnerStores
+from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.loop_roots import stepper_of
@@ -202,16 +204,16 @@ def test_live_capacity_reduction_keeps_existing_holds_and_resumes_claiming(
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
-    runner = graph.runners[0]
+    runner = host_runners(graph)[0]
     stepper = stepper_of(runner)
-    reader = runner.settings_reader
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
     hub = _Hub(default_runner_id=TEST_RUNNER_ID)
     hub.queue = [_entry("ch_new", "pr_b")]
     _hold_open_lease(store, "ch_running", workspace_id="ws_a", project_id="pr_a")
     try:
         old = stepper._context()  # pyright: ignore[reportPrivateUsage]
-        settings = runner.stores.settings
+        settings = runner_get(runner, RunnerStores).settings
         settings.write(
             Change("edit", sets={"agents": 1}),
             if_match=settings.snapshot().revision,
@@ -253,8 +255,8 @@ def test_live_budget_edit_gates_claims_at_the_next_snapshot(tmp_path: Path, monk
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
-    runner = graph.runners[0]
-    reader = runner.settings_reader
+    runner = host_runners(graph)[0]
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
     stepper = stepper_of(runner)
     hub = _Hub(default_runner_id=TEST_RUNNER_ID)
@@ -271,7 +273,7 @@ def test_live_budget_edit_gates_claims_at_the_next_snapshot(tmp_path: Path, monk
     )
     try:
         before = stepper._context()  # pyright: ignore[reportPrivateUsage]
-        settings = runner.stores.settings
+        settings = runner_get(runner, RunnerStores).settings
         settings.write(
             Change("edit", sets={"throttle.budget.usd": 5, "throttle.budget.window_hours": 12}),
             if_match=settings.snapshot().revision,
@@ -310,10 +312,10 @@ def test_stepper_live_budget_and_queue_policy_survive_hub_outage(
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
-    runner = graph.runners[0]
-    reader = runner.settings_reader
+    runner = host_runners(graph)[0]
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
-    settings = runner.stores.settings
+    settings = runner_get(runner, RunnerStores).settings
 
     class Hub(_Hub):
         offline = False

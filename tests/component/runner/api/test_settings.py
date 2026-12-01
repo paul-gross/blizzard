@@ -22,7 +22,8 @@ from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
-from tests.support.composed_host import build_host_process
+from blizzard.runner.stores import RunnerStores
+from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, UnresolvableSettings, write_minimal_host
 from tests.support.loop_roots import stepper_of
@@ -56,9 +57,11 @@ def test_first_registration_seeds_settings_for_http_without_another_tick(
     ready, halted = seed_runners(host, clock=SystemClock())
     assert len(ready) == 2 and not halted
     graph = build_host_process(host, ready)
-    runner = graph.runners[0]
+    runner = host_runners(graph)[0]
     stepper = stepper_of(runner)
-    app = create_runner_app(runner.config, settings_reader=runner.settings_reader, stepper=stepper)
+    app = create_runner_app(
+        runner.config, settings_reader=runner_child(runner).resolver.get(RunnerSettingsReader | None), stepper=stepper
+    )
     hub = FakeHub(default_runner_id=TEST_RUNNER_ID)
 
     def register(ctx: loop_wiring.LoopContext) -> None:
@@ -78,7 +81,7 @@ def test_first_registration_seeds_settings_for_http_without_another_tick(
             assert preview_agents["written_at"] is None
             assert preview_agents["written_by"] is None
             assert RunnerIdentityStore(base.connections).runner_identity() is None
-            assert runner.stores.settings.snapshot().entries == {}
+            assert runner_get(runner, RunnerStores).settings.snapshot().entries == {}
             unresolvable = UnresolvableSettings(monkeypatch)
             unresolvable.hold()
             unavailable = client.get("/api/settings")
@@ -86,17 +89,17 @@ def test_first_registration_seeds_settings_for_http_without_another_tick(
             assert unavailable.json()["revision"] == preview["revision"]
             assert unavailable.json()["settings"] == []
             assert unavailable.json()["settings_error"]
-            assert runner.stores.settings.snapshot().entries == {}
+            assert runner_get(runner, RunnerStores).settings.snapshot().entries == {}
             unresolvable.release()
             stepper.request()
             assert RunnerIdentityStore(base.connections).runner_identity() is not None
-            assert runner.stores.settings.snapshot().entries["agents"] == Entry(3)
+            assert runner_get(runner, RunnerStores).settings.snapshot().entries["agents"] == Entry(3)
             response = client.get("/api/settings")
             assert response.status_code == 200, response.text
             rows = {row["key"]: row for row in response.json()["settings"]}
             assert rows["agents"]["value"] == 3
-            assert runner.stores.settings.snapshot().entries["agents"] == Entry(3)
-            assert runner.stores.settings.snapshot().entries["projects"] == Entry([])
+            assert runner_get(runner, RunnerStores).settings.snapshot().entries["agents"] == Entry(3)
+            assert runner_get(runner, RunnerStores).settings.snapshot().entries["projects"] == Entry([])
     finally:
         stepper.close()
         graph.close()
@@ -116,7 +119,7 @@ def test_reading_an_identified_unseeded_record_writes_nothing_and_an_edit_needs_
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
-    stepper = stepper_of(graph.runners[0])
+    stepper = stepper_of(host_runners(graph)[0])
     app = create_runner_app(
         host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
         settings_reader=reader,
@@ -172,7 +175,7 @@ def test_settings_writes_are_revision_conditioned_and_history_is_paged(
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
-    stepper = stepper_of(graph.runners[0])
+    stepper = stepper_of(host_runners(graph)[0])
     app = create_runner_app(
         host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
         settings_reader=reader,
@@ -365,7 +368,7 @@ def test_settings_human_roles_and_worker_credential(
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
-    stepper = stepper_of(graph.runners[0])
+    stepper = stepper_of(host_runners(graph)[0])
     app = create_runner_app(
         host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
         runner_stores=make_stores(base),
@@ -443,7 +446,7 @@ def test_legacy_entry_projects_provenance_and_can_be_unset(
     ready, halted = seed_runners(host, clock=SystemClock())
     assert not halted
     graph = build_host_process(host, ready)
-    stepper = stepper_of(graph.runners[0])
+    stepper = stepper_of(host_runners(graph)[0])
     app = create_runner_app(
         host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
         settings_reader=reader,

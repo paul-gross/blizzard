@@ -30,9 +30,9 @@ from blizzard.runner.host_config import BuiltRunner, HaltedRunner
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.hub.served_projects import ServedProject
 from blizzard.runner.leases.model import NewLease
-from blizzard.runner.listeners import Uds
+from blizzard.runner.listeners import Listeners, Uds
 from blizzard.runner.subscriptions.credential_renewer import RenewalOutcome
-from tests.support.composed_host import open_host
+from tests.support.composed_host import host_get, open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import load_runner_config
 from tests.support.runner_cli_home import (
@@ -547,7 +547,7 @@ def _serve_host_of_halted_runners(root: Path) -> Generator[Path]:
     opened = open_host(config, built, halted=halted)
     host = opened.host
     hosted = build_hosted_app(config.host_view(), opened)
-    sockets = host.listeners.bound()
+    sockets = host_get(host, Listeners).bound()
     server = uvicorn.Server(uvicorn.Config(hosted.app, log_level="warning"))
     thread = threading.Thread(target=lambda: server.run(sockets=sockets), daemon=True)
     thread.start()

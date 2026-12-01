@@ -58,7 +58,7 @@ def _serving(root: Path) -> Generator[HostConfig]:
     assert not halted
     opened = open_host(config, ready, store_hosts=True)
     served = replace(ready[0].config, port=0)
-    hosted = build_hosted_app(served, host=opened, host_config=config)
+    hosted = build_hosted_app(served, host=opened)
     sockets = Listeners.of(served).bound()
     server = uvicorn.Server(uvicorn.Config(hosted.app, log_level="warning"))
     thread = threading.Thread(target=lambda: server.run(sockets=sockets), daemon=True)

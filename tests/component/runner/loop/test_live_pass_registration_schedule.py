@@ -16,9 +16,11 @@ from blizzard.runner.hub.client import HubClientError
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.lifecycle.registration import Registration
 from blizzard.runner.loop.context import LoopContext
+from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
+from blizzard.runner.stores import RunnerStores
 from blizzard.runner.throttle.gate import ThrottleGate
-from tests.support.composed_host import build_host_process
+from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.loop_roots import stepper_of
@@ -47,10 +49,10 @@ provider = "other"
     ready, halted = seed_runners(config, clock=SystemClock())
     assert not halted
     host = build_host_process(config, ready)
-    runner = host.runners[0]
-    reader = runner.settings_reader
+    runner = host_runners(host)[0]
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
-    settings = runner.stores.settings
+    settings = runner_get(runner, RunnerStores).settings
     sent: list[tuple[Any, Any, bool]] = []
 
     class Hub:

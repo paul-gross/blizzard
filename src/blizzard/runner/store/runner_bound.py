@@ -1,9 +1,8 @@
 """The store package's own types for registering runner-bound stores: a runner's bound connections and binding, and
 what a caller that names its runner builds settings stores through.
 
-A registration resolves by annotation, and the host owns :class:`~blizzard.runner.store.scoped.RunnerStoreConnections`
-and the external-usage adapter for the whole process, so a runner's bound instance of either needs a role of its own.
-:class:`RunnerSettingsAdapters` is process-lifetime, serving any runner it is asked for."""
+A registration resolves by annotation and the host owns these adapters for the process, so a runner's bound instance
+needs a role of its own. :class:`RunnerSettingsAdapters` and :class:`RunnerLeaseRecords` serve any runner asked."""
 
 from __future__ import annotations
 
@@ -13,6 +12,7 @@ from dataclasses import dataclass
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.roles import adapter_model, collaborator
 from blizzard.runner.hub.identity import IRunnerIdentityStore
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.settings.ports import IWriteRunnerSettings
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
@@ -44,4 +44,15 @@ class RunnerSettingsAdapters:
     build: Callable[[str], tuple[IRunnerIdentityStore, IWriteRunnerSettings]]
 
     def stores(self, runner_id: str) -> tuple[IRunnerIdentityStore, IWriteRunnerSettings]:
+        return self.build(runner_id)
+
+
+@collaborator
+@dataclass(frozen=True)
+class RunnerLeaseRecords:
+    """The lease-record reads bound to whichever runner a caller names, built per call over the host's engine."""
+
+    build: Callable[[str], IReadChunkLeaseRepository]
+
+    def of(self, runner_id: str) -> IReadChunkLeaseRepository:
         return self.build(runner_id)
