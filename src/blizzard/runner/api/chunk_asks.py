@@ -8,21 +8,36 @@ questions to worker rows is this route's own."""
 
 from __future__ import annotations
 
+from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Request
 
-from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxy
-from blizzard.runner.api.lease_scope import authorized_lease
+from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxies
+from blizzard.runner.api.lease_scope import authorize_lease
+from blizzard.runner.api.lease_token import presented_lease_token
+from blizzard.runner.auth.tokens import IReadTokenRepository
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
 from blizzard.wire.chunk_asks import ChunkAsksSource, ChunkAskView
 
 router = APIRouter(prefix="/api", tags=["runner"])
 
 
 @router.get("/leases/{lease_id}/asks", response_model=list[ChunkAskView], responses=RELAYED_REFUSALS)
-def get_chunk_asks(lease_id: str, request: Request) -> list[ChunkAskView]:
+@inject_sync
+def get_chunk_asks(
+    lease_id: str,
+    request: Request,
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    tokens: FromDishka[IReadTokenRepository],
+    proxies: FromDishka[HubProxies],
+) -> list[ChunkAskView]:
     """Every question asked on the worker's own chunk, oldest-first — open, answered, and
     restart-superseded alike."""
-    lease = authorized_lease(lease_id, request)
-    upstream = HubProxy.of(request, "asks").get(f"/api/fleet/chunks/{lease.chunk_id}", chunk_id=lease.chunk_id)
+    lease = authorize_lease(
+        lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
+    )
+    upstream = proxies.named("asks").get(f"/api/fleet/chunks/{lease.chunk_id}", chunk_id=lease.chunk_id)
     return rows(ChunkAsksSource.model_validate(upstream.json()))
 
 

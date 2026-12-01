@@ -6,11 +6,14 @@ harmless; an identifier naming no such lease is refused with ``404``."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter
 from pydantic import BaseModel
 
-from blizzard.runner.api.lease_scope import resolved_lease
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.api.lease_scope import read_lease
+from blizzard.runner.api.wiring import not_wired
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
+from blizzard.runner.leases.session import LeaseSessionService
 
 router = APIRouter(prefix="/api", tags=["runner"])
 
@@ -23,8 +26,15 @@ class SessionEndResponse(BaseModel):
 
 
 @router.post("/leases/{lease_id}/session-end", response_model=SessionEndResponse)
-def session_end(lease_id: str, request: Request) -> SessionEndResponse:
+@inject_sync
+def session_end(
+    lease_id: str,
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    sessions: FromDishka[LeaseSessionService | None],
+) -> SessionEndResponse:
     """Record a lease's session-end, stamped with the injected clock."""
-    lease = resolved_lease(lease_id, request)
-    RunnerWiring.of(request).lease_sessions().record_session_end(lease)
+    lease = read_lease(lease_id, lease_record)
+    if sessions is None:
+        raise not_wired("lease session service")
+    sessions.record_session_end(lease)
     return SessionEndResponse(recorded=True, lease_id=lease_id)

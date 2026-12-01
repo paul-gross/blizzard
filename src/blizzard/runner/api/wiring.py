@@ -36,25 +36,19 @@ from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken
 from blizzard.runner.hub.identity import ICurrentRunnerIdentity, IIdentityOnContact
-from blizzard.runner.leases.activity import LocalLeaseService
-from blizzard.runner.leases.asks import AskService
-from blizzard.runner.leases.liveness import LeaseLivenessService
-from blizzard.runner.leases.session import LeaseSessionService
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.leases.worker_lease import WorkerLease
-from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
-from blizzard.runner.lifecycle.takeover import TakeoverService
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, TakeoverService
 from blizzard.runner.loop.step_passes import HostPassStepper
-from blizzard.runner.operator.attachments import AttachmentService
 from blizzard.runner.operator.requeue import RequeueService
 from blizzard.runner.selftest.service import SelfTestService
 from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.stores import HostReadStores, IRunnerBinding, RunnerReadStores
+from blizzard.runner.stores import IRunnerBinding, RunnerReadStores
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
 from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.tracing.receiving import TelemetryReceiver
 from blizzard.runner.tracing.replay import LeaseTraceReplay
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
-from blizzard.runner.transcripts.service import TranscriptService
 
 if TYPE_CHECKING:
     # `src/blizzard/runner/api/federation.py` and `src/blizzard/runner/api/app_roles.py` import this module; it names
@@ -303,26 +297,10 @@ class RunnerWiring:
         stores = self.maybe_read_stores()
         return stores if stores is not None else self._refuse(RUNNER_STORE)
 
-    def host_read_stores(self) -> HostReadStores:
-        stores = self.maybe_host_read_stores()
-        return stores if stores is not None else self._refuse(RUNNER_STORE)
-
     def worker_lease_standing(self, lease_id: str) -> WorkerLease:
-        """The lease a worker verb may act against, and whether it resolved to the active lease or — when the ordinary
-        active lease is gone — to the closed reference lease an open takeover names. An open takeover is a second,
-        independent source of worker-verb authorization, not a re-mint: the resolved record's id, node and epoch are
-        unchanged from whatever they already were."""
+        """:func:`standing_worker_lease` over this runner's read stores."""
         stores = self.read_stores()
-        active = stores.lease_record.active_lease(lease_id)
-        if active is not None:
-            return WorkerLease(lease=active, active=True)
-        reference = stores.takeover.lease_for_open_takeover(lease_id)
-        if reference is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"no active lease or open takeover for lease {lease_id}",
-            )
-        return WorkerLease(lease=reference, active=False)
+        return standing_worker_lease(lease_id, stores.lease_record, stores.takeover)
 
     def stepper(self) -> RunnerStepper:
         stepper: RunnerStepper | None = self._seam("stepper")
@@ -353,14 +331,6 @@ class RunnerWiring:
         identity: ICurrentRunnerIdentity | None = self._seam("identity")
         return identity if identity is not None else self._refuse("runner identity")
 
-    def leases(self) -> LocalLeaseService:
-        service: LocalLeaseService | None = self._seam("leases")
-        return service if service is not None else self._refuse("lease service")
-
-    def transcripts(self) -> TranscriptService:
-        service: TranscriptService | None = self._seam("transcripts")
-        return service if service is not None else self._refuse("transcript service")
-
     def takeover(self) -> TakeoverService:
         service: TakeoverService | None = self._seam("takeover")
         return service if service is not None else self._refuse("takeover service")
@@ -368,14 +338,6 @@ class RunnerWiring:
     def requeue(self) -> RequeueService:
         service: RequeueService | None = self._seam("requeue")
         return service if service is not None else self._refuse("requeue service")
-
-    def attachments(self) -> AttachmentService:
-        service: AttachmentService | None = self._seam("attachments")
-        return service if service is not None else self._refuse("attachment service")
-
-    def git_commits(self) -> GitCommitDeclarationService:
-        service: GitCommitDeclarationService | None = self._seam("git_commit_declarations")
-        return service if service is not None else self._refuse("git-commit declaration service")
 
     def selftests(self) -> SelfTestService:
         service: SelfTestService | None = self._seam("selftests")
@@ -391,10 +353,6 @@ class RunnerWiring:
         cache: IReadHarnessHealth | None = self._seam("harness_health")
         return cache if cache is not None else self._refuse("harness health cache")
 
-    def asks(self) -> AskService:
-        service: AskService | None = self._seam("asks")
-        return service if service is not None else self._refuse("ask service")
-
     def pause(self) -> PauseService:
         service: PauseService | None = self._seam("pause")
         return service if service is not None else self._refuse("pause service")
@@ -403,14 +361,6 @@ class RunnerWiring:
         """The bound runner's own floor clear."""
         service: RunnerFloorClearService | None = self._seam("runner_floor_clears")
         return service if service is not None else self._refuse("runner floor-clear service")
-
-    def lease_liveness(self) -> LeaseLivenessService:
-        service: LeaseLivenessService | None = self._seam("lease_liveness")
-        return service if service is not None else self._refuse("lease liveness service")
-
-    def lease_sessions(self) -> LeaseSessionService:
-        service: LeaseSessionService | None = self._seam("lease_sessions")
-        return service if service is not None else self._refuse("lease session service")
 
     def maybe_event_broker(self) -> EventBroker | None:
         """The SSE broker the stream route reads; ``None`` when no stream is wired — never refused."""
@@ -435,9 +385,6 @@ class RunnerWiring:
     def maybe_read_stores(self) -> RunnerReadStores | None:
         return self._seam("runner_read_stores")
 
-    def maybe_host_read_stores(self) -> HostReadStores | None:
-        return self._seam("host_read_stores")
-
     def host_resolver(self) -> Resolver:
         """The host's process scope a host-root route resolves its services through — the host root's, else the
         host-free graph's."""
@@ -452,6 +399,25 @@ class RunnerWiring:
     @staticmethod
     def _refuse(what: str) -> NoReturn:
         raise not_wired(what)
+
+
+def standing_worker_lease(
+    lease_id: str, lease_record: IReadChunkLeaseRepository, takeover: IReadTakeoverRepository
+) -> WorkerLease:
+    """The lease a worker verb may act against, and whether it resolved to the active lease or — when the ordinary
+    active lease is gone — to the closed reference lease an open takeover names. An open takeover is a second,
+    independent source of worker-verb authorization, not a re-mint: the resolved record's id, node and epoch are
+    unchanged from whatever they already were. Raises the unknown-lease ``404`` when neither holds."""
+    active = lease_record.active_lease(lease_id)
+    if active is not None:
+        return WorkerLease(lease=active, active=True)
+    reference = takeover.lease_for_open_takeover(lease_id)
+    if reference is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"no active lease or open takeover for lease {lease_id}",
+        )
+    return WorkerLease(lease=reference, active=False)
 
 
 def require_bound(binding: IRunnerBinding | None) -> None:

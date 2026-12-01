@@ -8,12 +8,17 @@ from __future__ import annotations
 
 from typing import TypedDict
 
-from fastapi import APIRouter, Request
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter
 
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.leases import LeaseDisplayStatus, LeaseLiveness
-from blizzard.runner.api.wiring import RunnerWiring
-from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD, ClosedLeaseActivity, LeaseActivity
+from blizzard.runner.leases.activity import (
+    HEARTBEAT_STALENESS_THRESHOLD,
+    ClosedLeaseActivity,
+    LeaseActivity,
+    LocalLeaseService,
+)
 from blizzard.wire.git_commits import LeaseGitCommitView
 from blizzard.wire.lease import LeaseListResponse, LeaseView
 
@@ -102,11 +107,11 @@ def _view(activity: LeaseActivity | ClosedLeaseActivity) -> LeaseView:
 
 
 @router.get("/leases", response_model=LeaseListResponse)
-def list_leases(request: Request, chunk_id: str | None = None) -> LeaseListResponse:
+@inject_sync
+def list_leases(service: FromDishka[LocalLeaseService], chunk_id: str | None = None) -> LeaseListResponse:
     """Active leases, then recently-closed ones, derived at read time.
 
     With ``chunk_id``, every lease of that chunk instead — open and closed, oldest mint first,
     uncapped: one chunk's node-steps and retries bound it."""
-    service = RunnerWiring.of(request).leases()
     activities = service.list_recent() if chunk_id is None else service.list_for_chunk(chunk_id)
     return LeaseListResponse(items=[_view(activity) for activity in activities])

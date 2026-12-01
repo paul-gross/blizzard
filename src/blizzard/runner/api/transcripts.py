@@ -7,13 +7,14 @@ could only 404 a ``spawning`` lease, collapsing "agent is starting up" into "not
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request, status
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, status
 from fastapi.exceptions import HTTPException
 
 from blizzard.runner.api.transcript_rendering import turn_view
-from blizzard.runner.api.wiring import RunnerWiring
 from blizzard.runner.harness.registry import UnavailableHarnessError, UnknownHarnessError
 from blizzard.runner.transcripts.home import ResolvedTranscript
+from blizzard.runner.transcripts.service import TranscriptService
 from blizzard.wire.transcript import TranscriptResponse
 
 router = APIRouter(prefix="/api", tags=["runner"])
@@ -38,9 +39,9 @@ def _view(lease_id: str, resolved: ResolvedTranscript) -> TranscriptResponse:
     response_model=TranscriptResponse,
     responses={503: {"description": "The recorded harness owner is unavailable."}},
 )
-def get_transcript(lease_id: str, request: Request) -> TranscriptResponse:
+@inject_sync
+def get_transcript(lease_id: str, service: FromDishka[TranscriptService]) -> TranscriptResponse:
     """The lease's resolved transcript — 404 iff absent; 503 iff its owner is unavailable."""
-    service = RunnerWiring.of(request).transcripts()
     try:
         resolved = service.for_lease(lease_id)
     except (UnknownHarnessError, UnavailableHarnessError) as exc:

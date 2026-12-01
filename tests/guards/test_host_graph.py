@@ -78,9 +78,10 @@ from blizzard.runner.hub.host_registration import HostRegistrationHolder
 from blizzard.runner.hub.identity import ICurrentIdentityVerdict, IIdentityOnContact
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.leases.activity import LocalLeaseService
-from blizzard.runner.leases.asks import AskService
+from blizzard.runner.leases.asks import AskService, IReadAskRepository
 from blizzard.runner.leases.liveness import LeaseLivenessService
 from blizzard.runner.leases.session import LeaseSessionService
+from blizzard.runner.lifecycle.artifacts import IReadGraphArtifactRepository
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
@@ -233,6 +234,10 @@ _RUNNER_APP_EDGES: dict[object, Kind] = {
     RunnerStatusService | None: Kind.FACTORY,
     IReadEnvironmentRepository | None: Kind.FACTORY,
     ServedRunnerView: Kind.FACTORY,
+    AskService | None: Kind.FACTORY,
+    LeaseLivenessService | None: Kind.FACTORY,
+    LeaseSessionService | None: Kind.FACTORY,
+    IReadAskRepository | None: Kind.FACTORY,
 }
 
 
@@ -248,6 +253,7 @@ _HOST_APP_EDGES: dict[object, Kind] = {
     IReadHostSubscriptionRecords | None: Kind.FACTORY,
     IReadExternalUsageRepository | None: Kind.FACTORY,
     IReadHostedRunnerRepository | None: Kind.FACTORY,
+    IReadGraphArtifactRepository | None: Kind.FACTORY,
 }
 
 

@@ -6,11 +6,14 @@ only writer of that file, read-only over its wiring (``bzh:controller-read-only`
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter
 from pydantic import BaseModel
 
-from blizzard.runner.api.lease_scope import resolved_lease
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.api.lease_scope import read_lease
+from blizzard.runner.api.wiring import not_wired
+from blizzard.runner.leases.liveness import LeaseLivenessService
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
 
 router = APIRouter(prefix="/api", tags=["runner"])
 
@@ -29,8 +32,15 @@ class HeartbeatResponse(BaseModel):
 
 
 @router.post("/heartbeat", response_model=HeartbeatResponse)
-def heartbeat(request_body: HeartbeatRequest, request: Request) -> HeartbeatResponse:
+@inject_sync
+def heartbeat(
+    request_body: HeartbeatRequest,
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    liveness: FromDishka[LeaseLivenessService | None],
+) -> HeartbeatResponse:
     """Record a lease heartbeat, stamped with the injected clock."""
-    lease = resolved_lease(request_body.lease_id, request)
-    RunnerWiring.of(request).lease_liveness().record_heartbeat(lease)
+    lease = read_lease(request_body.lease_id, lease_record)
+    if liveness is None:
+        raise not_wired("lease liveness service")
+    liveness.record_heartbeat(lease)
     return HeartbeatResponse(recorded=True, lease_id=request_body.lease_id)

@@ -234,6 +234,30 @@ def test_a_named_channel_is_read_as_a_proxy_and_its_escape_is_visible(tmp_path: 
         assert any(found in item for item in unknown), unsafe
 
 
+def test_a_channel_handed_to_a_typed_helper_is_read_and_to_any_other_callee_is_an_escape(tmp_path: Path) -> None:
+    api = tmp_path / "api"
+    api.mkdir()
+    runner = repo_root() / "src/blizzard/runner"
+    (api / "hub_proxy.py").write_text((runner / "api/hub_proxy.py").read_text())
+    caller = api / "caller.py"
+    prefix = (
+        "from blizzard.runner.api.hub_proxy import HubProxies, HubProxy\n"
+        'def typed(chunk, hub: HubProxy):\n return hub.get("/api/fleet/chunks")\n'
+        "def untyped(chunk, hub):\n return None\n"
+        "def endpoint(proxies: FromDishka[HubProxies]):\n"
+    )
+    for handed in (' typed(1, proxies.named("x"))\n', ' proxy = proxies.named("x")\n typed(1, proxy)\n'):
+        caller.write_text(prefix + handed)
+        reaches, unknown = proxy_forwarding(tmp_path)
+        assert ("GET", "/api/fleet/chunks") in reaches
+        assert not unknown, handed
+
+    for unsafe in (' untyped(1, proxies.named("x"))\n', ' typed(proxies.named("x"), 1)\n'):
+        caller.write_text(prefix + unsafe)
+        _, unknown = proxy_forwarding(tmp_path)
+        assert any("escaped proxy instance" in item for item in unknown), unsafe
+
+
 def test_planted_explicit_producer_is_missing_coverage() -> None:
     found = producers('def handler():\n raise HTTPException(status_code=409, detail="no")\n')
     assert len(missing_coverage(found, set())) == 1

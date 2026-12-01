@@ -550,7 +550,6 @@ def create_app(
     app.state.subscriptions = declared_subscriptions
     # The host-scoped stores, narrowed for controllers the way each runner's are.
     host_read_stores = HostReadStores.of(host_stores) if host_stores is not None else None
-    app.state.host_read_stores = host_read_stores
     # The SSE broker; `None` when no stream is wired.
     app.state.event_broker = events
     # Set on shutdown by `_lifespan`; the stream route's live wait races it.
@@ -709,6 +708,14 @@ def _open_host_free_runner(host_free: OwnedChild, registry: HostRunnerRegistry, 
                         identity_verdict=getattr(served.seams, "identity_verdict", None),
                         status=getattr(served.seams, "runner_status", None),
                         environments=stores.environments if stores is not None else None,
+                        leases=getattr(served.seams, "leases", None),
+                        transcripts=getattr(served.seams, "transcripts", None),
+                        attachments=getattr(served.seams, "attachments", None),
+                        git_commit_declarations=getattr(served.seams, "git_commit_declarations", None),
+                        asks=getattr(served.seams, "asks", None),
+                        lease_liveness=getattr(served.seams, "lease_liveness", None),
+                        lease_sessions=getattr(served.seams, "lease_sessions", None),
+                        identity=getattr(served.seams, "identity", None),
                     ),
                 ),
             )

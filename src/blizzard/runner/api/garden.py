@@ -7,10 +7,15 @@ from __future__ import annotations
 
 from typing import Annotated
 
+from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Query, Request
 
-from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxy
-from blizzard.runner.api.lease_scope import authorized_lease
+from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxies
+from blizzard.runner.api.lease_scope import authorize_lease
+from blizzard.runner.api.lease_token import presented_lease_token
+from blizzard.runner.auth.tokens import IReadTokenRepository
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
 from blizzard.wire.finding import FindingView
 from blizzard.wire.garden_proposal import GardenProposalsPageView, GardenProposalView
 
@@ -18,25 +23,44 @@ router = APIRouter(prefix="/api", tags=["runner"])
 
 
 @router.get("/leases/{lease_id}/garden/findings", response_model=list[FindingView], responses=RELAYED_REFUSALS)
-def list_garden_findings(lease_id: str, request: Request) -> list[FindingView]:
+@inject_sync
+def list_garden_findings(
+    lease_id: str,
+    request: Request,
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    tokens: FromDishka[IReadTokenRepository],
+    proxies: FromDishka[HubProxies],
+) -> list[FindingView]:
     """Forward this lease's chunk's finding-bucket read to the hub; its refusals pass through verbatim."""
-    lease = authorized_lease(lease_id, request)
-    upstream = HubProxy.of(request, "garden").get(
+    lease = authorize_lease(
+        lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
+    )
+    upstream = proxies.named("garden").get(
         f"/api/fleet/chunks/{lease.chunk_id}/garden/findings", chunk_id=lease.chunk_id
     )
     return [FindingView.model_validate(item) for item in upstream.json()]
 
 
 @router.get("/leases/{lease_id}/garden/proposals", response_model=list[GardenProposalView], responses=RELAYED_REFUSALS)
+@inject_sync
 def list_garden_proposals(
-    lease_id: str, request: Request, state: Annotated[str, Query()] = "open"
+    lease_id: str,
+    request: Request,
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    tokens: FromDishka[IReadTokenRepository],
+    proxies: FromDishka[HubProxies],
+    state: Annotated[str, Query()] = "open",
 ) -> list[GardenProposalView]:
     """Forward this lease's chunk's garden-proposals read to the hub, ``state`` unvalidated;
     its refusals pass through verbatim. Answers the whole docket, not a page: the worker's reconcile
     step compares what it found against every proposal in ``state``, so a window would change what it
     dedups against. Each hub request is bounded by its page; the whole read is that consumer's need."""
-    lease = authorized_lease(lease_id, request)
-    hub = HubProxy.of(request, "garden")
+    lease = authorize_lease(
+        lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
+    )
+    hub = proxies.named("garden")
     proposals: list[GardenProposalView] = []
     cursor: str | None = None
     while True:

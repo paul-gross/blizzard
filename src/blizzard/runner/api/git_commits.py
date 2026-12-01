@@ -7,17 +7,23 @@ standing refuses. A declaration against an open takeover's closed reference leas
 
 from __future__ import annotations
 
+from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Request, status
 from fastapi.exceptions import HTTPException
 
 from blizzard.runner.api.chunk_scope import resolved_git_commit_scope
-from blizzard.runner.api.lease_scope import authorized_worker_lease
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.api.lease_scope import authorize_worker_lease
+from blizzard.runner.api.lease_token import presented_lease_token
+from blizzard.runner.auth.tokens import IReadTokenRepository
+from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.leases.git_commit_declaration import (
     GitCommitDeclarationOnClosedLease,
     GitCommitDeclarationTooLate,
     GitCommitDeclarationUnknownRepo,
 )
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
+from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
 from blizzard.wire.git_commits import GitCommitDeclarationRequest, GitCommitDeclarationResponse
 
 router = APIRouter(prefix="/api", tags=["runner"])
@@ -29,14 +35,23 @@ router = APIRouter(prefix="/api", tags=["runner"])
     response_model_exclude_none=True,
     status_code=status.HTTP_200_OK,
 )
+@inject_sync
 def record_git_commit_declaration(
-    lease_id: str, request_body: GitCommitDeclarationRequest, request: Request
+    lease_id: str,
+    request_body: GitCommitDeclarationRequest,
+    request: Request,
+    service: FromDishka[GitCommitDeclarationService],
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    tokens: FromDishka[IReadTokenRepository],
+    environments: FromDishka[IReadEnvironmentRepository],
 ) -> GitCommitDeclarationResponse:
     """Record a worker's explicit git-commit declaration for ``request_body.repo`` against
     its lease."""
-    service = RunnerWiring.of(request).git_commits()
-    worker = authorized_worker_lease(lease_id, request)
-    scope = resolved_git_commit_scope(worker, request)
+    worker = authorize_worker_lease(
+        lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
+    )
+    scope = resolved_git_commit_scope(worker, environments)
     try:
         declared = service.declare(
             scope,
