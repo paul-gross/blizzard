@@ -15,7 +15,6 @@ from blizzard.cli.collaborators import CliCollaborators
 from blizzard.foundation.clock import SystemClock
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.cli.runtime import seed_host, seed_runners
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
@@ -25,6 +24,7 @@ from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from tests.support.composed_host import build_host_process, host_runners, open_host
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.host_seed import seed_host, seed_runners
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import make_store
 

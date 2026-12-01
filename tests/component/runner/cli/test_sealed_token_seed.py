@@ -10,7 +10,6 @@ import pytest
 
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.runner_identity_state import IdentityState
-from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
 from blizzard.runner.host_layout import HostLayout
@@ -19,6 +18,7 @@ from blizzard.runner.hub.sealed_tokens import StoredToken, StoredTokenState
 from blizzard.runner.lifecycle.identity_check import IdentityCheck, TickScope, tick_scope
 from tests.support.composed_host import build_host_process, host_runners, runner_get
 from tests.support.config_inputs import load_host_config
+from tests.support.host_seed import seed_runners
 from tests.support.hub_tokens import host_hub_tokens
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import migrated_store_at

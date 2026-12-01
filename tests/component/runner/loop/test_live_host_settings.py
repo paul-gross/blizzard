@@ -17,11 +17,7 @@ from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.foundation.sweep_passes import SweepPassOutcome
 from blizzard.foundation.trace_export.config import TracingConfig
 from blizzard.runner.app import build_hosted_app
-from blizzard.runner.cli.runtime import (
-    seed_host,
-    seed_runners,
-    tick_interval,
-)
+from blizzard.runner.cli.runtime import tick_interval
 from blizzard.runner.composition import HostProcess
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.host_config import BuiltRunner, HostConfig
@@ -53,6 +49,7 @@ from tests.support.composed_host import (
 )
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.host_seed import seed_host, seed_runners
 from tests.support.loop_roots import runner_threads, stepper_of
 from tests.support.runner_fakes import make_store
 from tests.support.straddle import read_straddling

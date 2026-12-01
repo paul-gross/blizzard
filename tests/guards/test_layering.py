@@ -4302,13 +4302,8 @@ def _registered_store_acquisitions(src_root: Path) -> list[str]:
 # that no longer opens an engine fails the check until its entry is deleted. Keys are
 # "<path under the blizzard package>::<enclosing qualname>", compared as a multiset.
 _RUNNER_STORE_WIRING_ALLOWED = (
-    "runner/cli/runtime.py::_check",
     "runner/cli/runtime.py::_stored_token",
-    "runner/cli/runtime.py::hosted_entries",
     "runner/cli/runtime.py::read_host_stores",
-    "runner/cli/runtime.py::seed_host",
-    "runner/cli/runtime.py::seed_hosted_runners",
-    "runner/cli/runtime.py::seed_runners",
 )
 
 

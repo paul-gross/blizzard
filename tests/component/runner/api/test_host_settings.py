@@ -18,7 +18,6 @@ from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.api.settings import SettingsProblem
 from blizzard.runner.app import HostedApp, build_hosted_app
 from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
-from blizzard.runner.cli.runtime import seed_host, seed_runners
 from blizzard.runner.composition import HostProcess
 from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.hub.identity import RunnerIdentity
@@ -29,6 +28,7 @@ from blizzard.runner.store.schema import host_setting_changes, runner_setting_ch
 from tests.support.composed_host import host_runners, open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.host_seed import seed_host, seed_runners
 from tests.support.runner_fakes import make_store
 
 _ROUTE = "/api/host/settings"

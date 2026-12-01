@@ -21,7 +21,6 @@ from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.composition import build_host_stores, build_runner_admission, build_settings_stores
 from blizzard.runner.config import ProjectBinding
 from blizzard.runner.host_config import runner_toml, scaffold_runner
@@ -34,6 +33,7 @@ from blizzard.runner.hub.token_file import ENV_FILENAME
 from blizzard.runner.runtime import sqlite_store_file
 from tests.support.config_inputs import STRICT, load_host_config
 from tests.support.host_files import TEST_WORKSPACE_ID, load_runner_config
+from tests.support.host_seed import seed_runners
 from tests.support.runner_fakes import runner_store_errors
 from tests.support.runner_init_fakes import FakeInitHub, FakeTokenIdentityReader, init_runner
 from tests.support.session_store_fakes import InMemorySessionStore

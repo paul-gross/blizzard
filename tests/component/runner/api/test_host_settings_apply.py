@@ -16,7 +16,6 @@ from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.foundation.toml_emit import toml_document
 from blizzard.runner.api.settings import SettingsProblem
 from blizzard.runner.app import HostedApp, build_hosted_app
-from blizzard.runner.cli.runtime import seed_host, seed_runners
 from blizzard.runner.composition import HostProcess
 from blizzard.runner.config_table import decode_host_text
 from blizzard.runner.hub.identity import RunnerIdentity
@@ -31,6 +30,7 @@ from blizzard.runner.stores import HostStores, RunnerStores
 from tests.support.composed_host import host_get, host_runners, open_host, runner_get, settings_application
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, TEST_WORKSPACE_ID, write_minimal_host
+from tests.support.host_seed import seed_host, seed_runners
 from tests.support.runner_fakes import make_store
 
 _APPLY = "/api/host/settings/apply"

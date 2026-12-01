@@ -17,7 +17,6 @@ from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.registry.interface import ServiceAbsent
 from blizzard.foundation.usage_kind import UsageKind
 from blizzard.runner.app import build_hosted_app
-from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.usage import UsageSample
 from blizzard.runner.host_config import HaltedRunner
@@ -28,6 +27,7 @@ from blizzard.runner.usage.repository import InvocationCost, IReadUsageRepositor
 from tests.support.composed_host import open_host
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_free_runner import store_less_host_free
+from tests.support.host_seed import seed_runners
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
     SqlAlchemyRunnerStore,

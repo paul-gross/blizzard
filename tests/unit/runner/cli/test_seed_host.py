@@ -9,7 +9,6 @@ import pytest
 
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.runner.cli.runtime import seed_host
 from blizzard.runner.config import DEFAULT_TICK_SECONDS
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.host_config import HostConfig
@@ -18,6 +17,7 @@ from blizzard.runner.settings.authoring import HostSettingsAuthoring
 from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
 from tests.support.config_inputs import FLAG_REGISTRY, STRICT
 from tests.support.host_files import write_minimal_host
+from tests.support.host_seed import seed_host
 from tests.support.runner_fakes import make_store
 
 

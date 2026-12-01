@@ -32,7 +32,6 @@ from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.foundation.sweep_passes import SweepPassOutcome
 from blizzard.runner.api.wiring import ServedRunners
 from blizzard.runner.app import HostedApp, build_hosted_app_over_process
-from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.composition import (
     HostProcess,
     HostReadiness,
@@ -69,6 +68,7 @@ from blizzard.runner.tracing.sweep import RejectedTracingAnnouncement
 from tests.support.composed_host import host_get, host_runners
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.host_seed import seed_runners
 from tests.support.hub_tokens import host_hub_tokens
 from tests.support.loop_roots import runner_threads
 from tests.support.runner_fakes import make_store, migrated_store_at, runner_store_errors

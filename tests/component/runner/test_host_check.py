@@ -14,7 +14,6 @@ from blizzard.cli.main import blizzard
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
 from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.host_layout import HostLayout, migrate_remedy
 from blizzard.runner.hub.client import HubClientError, TokenIdentity, TokenRefusal
 from blizzard.runner.runtime import migration_runner, sqlite_store_file
@@ -22,6 +21,7 @@ from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from tests.support.config_inputs import host_runtime_of, load_host_config, selector_over
 from tests.support.host_files import load_runner_config
+from tests.support.host_seed import seed_runners
 from tests.support.runner_fakes import make_store
 from tests.support.runner_init_fakes import FakeInitHub, FakeTokenIdentityReader, InitRunner, init_runner
 
@@ -291,13 +291,13 @@ def test_a_host_start_refuses_a_missing_worker_shell_naming_the_runner(tmp_path:
 
     import click
 
-    from blizzard.runner.cli.runtime import start
+    from blizzard.runner.cli.runtime import serve_seeded
 
     built = SimpleNamespace(
         id="rn_1", config=SimpleNamespace(name="alpha", worker_shell=str(tmp_path / "no-such-shell"))
     )
     with pytest.raises(click.ClickException) as refused:
-        start(cast(Any, None), cast(Any, [built]), [], cast(Any, None))
+        serve_seeded(cast(Any, None), cast(Any, None), cast(Any, [built]), [], listening_file=None)
     assert "runner alpha" in refused.value.message
     assert "no-such-shell" in refused.value.message
     assert "does not exist" in refused.value.message

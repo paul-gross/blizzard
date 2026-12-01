@@ -20,7 +20,7 @@ from click.testing import Result
 from blizzard.cli.main import blizzard
 from blizzard.foundation.clock import SystemClock
 from blizzard.runner.app import build_hosted_app
-from blizzard.runner.cli.runtime import read_host_stores, seed_runners
+from blizzard.runner.cli.runtime import read_host_stores
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hub.token_file import ENV_FILENAME
@@ -28,6 +28,7 @@ from blizzard.runner.listeners import Listeners, Uds
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 from tests.support.composed_host import open_host
 from tests.support.config_inputs import load_host_config
+from tests.support.host_seed import seed_runners
 from tests.support.runner_add_retire import (
     _registered,  # pyright: ignore[reportPrivateUsage]
     _run,  # pyright: ignore[reportPrivateUsage]

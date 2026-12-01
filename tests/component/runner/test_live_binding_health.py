@@ -9,7 +9,6 @@ import pytest
 import blizzard.runner.composition as composition
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.settings_reader import RunnerSettingsReader
@@ -19,6 +18,7 @@ from tests.support import composed_host
 from tests.support.composed_host import host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.host_seed import seed_runners
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import make_store
 
