@@ -88,6 +88,7 @@ from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.internal.http_hub_auth_mode import HttpHubAuthMode
 from blizzard.runner.auth.internal.http_jwks_cache import JwksCache
 from blizzard.runner.auth.jwks_cache import IJwksCache
+from blizzard.runner.auth.tokens import IReadTokenRepository
 from blizzard.runner.config import (
     HostWorkspace,
     ProjectBinding,
@@ -222,11 +223,17 @@ from blizzard.runner.hub.sealed_tokens import (
 from blizzard.runner.hub.served_projects import ServedProjectsAnswer
 from blizzard.runner.hub.verified import VerifiedHubClient
 from blizzard.runner.leases.activity import LocalLeaseService
+from blizzard.runner.leases.asks import AskService, IReadAskRepository
+from blizzard.runner.leases.liveness import LeaseLivenessService
+from blizzard.runner.leases.operator_requests import IReadAttachmentRepository
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
+from blizzard.runner.leases.session import LeaseSessionService
+from blizzard.runner.lifecycle.artifacts import IReadGraphArtifactRepository
 from blizzard.runner.lifecycle.identity_check import ProxyIdentityCheck
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
 from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
-from blizzard.runner.lifecycle.takeover import TakeoverService
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, TakeoverService
 from blizzard.runner.listeners import Listeners
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.operator.attachments import AttachmentService
@@ -3235,6 +3242,98 @@ def borrowed_runner_status(borrowed: BorrowedRunner) -> RunnerStatusService | No
 
 def borrowed_environments(borrowed: BorrowedRunner) -> IReadEnvironmentRepository | None:
     return borrowed.environments
+
+
+def _lent[T](service: T | None, what: str) -> T:
+    """A service a host-free runner child is lent; absent as ``what`` without it."""
+    if service is None:
+        raise ServiceAbsent(what)
+    return service
+
+
+def borrowed_runner_leases(borrowed: BorrowedRunner) -> LocalLeaseService:
+    return _lent(borrowed.leases, "lease service")
+
+
+def borrowed_runner_transcripts(borrowed: BorrowedRunner) -> TranscriptService:
+    return _lent(borrowed.transcripts, "transcript service")
+
+
+def borrowed_runner_attachments(borrowed: BorrowedRunner) -> AttachmentService:
+    return _lent(borrowed.attachments, "attachment service")
+
+
+def borrowed_runner_git_commits(borrowed: BorrowedRunner) -> GitCommitDeclarationService:
+    return _lent(borrowed.git_commit_declarations, "git-commit declaration service")
+
+
+def borrowed_runner_asks(borrowed: BorrowedRunner) -> AskService | None:
+    return borrowed.asks
+
+
+def borrowed_runner_lease_liveness(borrowed: BorrowedRunner) -> LeaseLivenessService | None:
+    return borrowed.lease_liveness
+
+
+def borrowed_runner_lease_sessions(borrowed: BorrowedRunner) -> LeaseSessionService | None:
+    return borrowed.lease_sessions
+
+
+def borrowed_runner_identity(borrowed: BorrowedRunner) -> ICurrentRunnerIdentity:
+    """The served runner's own identity, never the app's."""
+    return _lent(borrowed.identity, "runner identity")
+
+
+def borrowed_required_runner_status(borrowed: BorrowedRunner) -> RunnerStatusService:
+    return _lent(borrowed.status, "runner status service")
+
+
+def borrowed_required_environments(borrowed: BorrowedRunner) -> IReadEnvironmentRepository:
+    return _lent(borrowed.environments, RUNNER_STORE)
+
+
+def borrowed_runner_tokens(borrowed: BorrowedRunner) -> IReadTokenRepository:
+    return _lent(borrowed.stores, RUNNER_STORE).tokens
+
+
+def borrowed_runner_lease_record(borrowed: BorrowedRunner) -> IReadChunkLeaseRepository:
+    return _lent(borrowed.stores, RUNNER_STORE).lease_record
+
+
+def borrowed_runner_takeover_reads(borrowed: BorrowedRunner) -> IReadTakeoverRepository:
+    return _lent(borrowed.stores, RUNNER_STORE).takeover
+
+
+def borrowed_runner_attachment_reads(borrowed: BorrowedRunner) -> IReadAttachmentRepository:
+    return _lent(borrowed.stores, RUNNER_STORE).attachments
+
+
+def borrowed_maybe_ask_reads(borrowed: BorrowedRunner) -> IReadAskRepository | None:
+    return borrowed.stores.asks if borrowed.stores is not None else None
+
+
+def borrowed_maybe_graph_artifacts(stores: HostReadStores | None) -> IReadGraphArtifactRepository | None:
+    return stores.graph_artifacts if stores is not None else None
+
+
+def served_asks(asks: AskService) -> AskService | None:
+    return asks
+
+
+def served_lease_liveness(liveness: LeaseLivenessService) -> LeaseLivenessService | None:
+    return liveness
+
+
+def served_lease_sessions(sessions: LeaseSessionService) -> LeaseSessionService | None:
+    return sessions
+
+
+def served_ask_reads(asks: IReadAskRepository) -> IReadAskRepository | None:
+    return asks
+
+
+def served_graph_artifacts(graph_artifacts: IReadGraphArtifactRepository) -> IReadGraphArtifactRepository | None:
+    return graph_artifacts
 
 
 def served_identity_verdict(verdict: IdentityVerdictHolder) -> ICurrentIdentityVerdict | None:

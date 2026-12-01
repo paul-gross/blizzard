@@ -19,9 +19,16 @@ from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.host_config import HaltedRunner
 from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken
-from blizzard.runner.hub.identity import ICurrentIdentityVerdict, IIdentityOnContact
+from blizzard.runner.hub.identity import ICurrentIdentityVerdict, ICurrentRunnerIdentity, IIdentityOnContact
+from blizzard.runner.leases.activity import LocalLeaseService
+from blizzard.runner.leases.asks import AskService
+from blizzard.runner.leases.liveness import LeaseLivenessService
+from blizzard.runner.leases.session import LeaseSessionService
+from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
+from blizzard.runner.operator.attachments import AttachmentService
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.stores import IRunnerBinding, RunnerReadStores
+from blizzard.runner.transcripts.service import TranscriptService
 
 if TYPE_CHECKING:
     from blizzard.runner.loop_wiring import RunnerStepper
@@ -76,6 +83,14 @@ class BorrowedRunner:
     identity_verdict: ICurrentIdentityVerdict | None
     status: RunnerStatusService | None
     environments: IReadEnvironmentRepository | None
+    leases: LocalLeaseService | None
+    transcripts: TranscriptService | None
+    attachments: AttachmentService | None
+    git_commit_declarations: GitCommitDeclarationService | None
+    asks: AskService | None
+    lease_liveness: LeaseLivenessService | None
+    lease_sessions: LeaseSessionService | None
+    identity: ICurrentRunnerIdentity | None
 
 
 @dto

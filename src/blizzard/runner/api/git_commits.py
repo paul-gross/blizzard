@@ -36,7 +36,7 @@ def record_git_commit_declaration(
     its lease."""
     service = RunnerWiring.of(request).git_commits()
     worker = authorized_worker_lease(lease_id, request)
-    scope = resolved_git_commit_scope(worker, request)
+    scope = resolved_git_commit_scope(worker, RunnerWiring.of(request).read_stores().environments)
     try:
         declared = service.declare(
             scope,

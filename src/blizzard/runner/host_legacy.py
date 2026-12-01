@@ -42,18 +42,34 @@ from blizzard.runner.composition import (
     borrowed_hub_token,
     borrowed_identity_check,
     borrowed_identity_verdict,
+    borrowed_maybe_ask_reads,
     borrowed_maybe_external_usage,
+    borrowed_maybe_graph_artifacts,
     borrowed_maybe_hosted_runners,
     borrowed_maybe_lane,
     borrowed_maybe_runner_config,
     borrowed_maybe_subscription_records,
     borrowed_maybe_workspace_records,
+    borrowed_required_environments,
+    borrowed_required_runner_status,
+    borrowed_runner_asks,
+    borrowed_runner_attachment_reads,
+    borrowed_runner_attachments,
     borrowed_runner_binding,
     borrowed_runner_config,
+    borrowed_runner_git_commits,
+    borrowed_runner_identity,
+    borrowed_runner_lease_liveness,
+    borrowed_runner_lease_record,
+    borrowed_runner_lease_sessions,
+    borrowed_runner_leases,
     borrowed_runner_registry,
     borrowed_runner_settings_authoring,
     borrowed_runner_settings_reader,
     borrowed_runner_status,
+    borrowed_runner_takeover_reads,
+    borrowed_runner_tokens,
+    borrowed_runner_transcripts,
     borrowed_runner_usage,
     borrowed_sign_in,
     borrowed_subscription_records,
@@ -107,9 +123,14 @@ from blizzard.runner.composition import (
     runner_trace_status,
     runner_transcripts,
     running_host_runner_service,
+    served_ask_reads,
+    served_asks,
     served_environments,
+    served_graph_artifacts,
     served_hub_proxy_client,
     served_identity_verdict,
+    served_lease_liveness,
+    served_lease_sessions,
     served_runner_registry,
     served_runner_status,
     served_runner_view,
@@ -267,6 +288,7 @@ def register_host_app(registry: Registry) -> None:
     registry.factory(host_maybe_subscription_records, lifetime=Lifetime.PROCESS)
     registry.factory(host_maybe_external_usage, lifetime=Lifetime.PROCESS)
     registry.factory(host_maybe_hosted_runners, lifetime=Lifetime.PROCESS)
+    registry.factory(served_graph_artifacts, lifetime=Lifetime.PROCESS)
     register_app_edges(registry)
     config = registry.factory(runner_own_config, lifetime=Lifetime.RUNNER)
     registry.optional(port(ServedRunnerConfig), config, lifetime=Lifetime.RUNNER)
@@ -280,6 +302,10 @@ def register_host_app(registry: Registry) -> None:
     registry.factory(served_identity_verdict, lifetime=Lifetime.RUNNER)
     registry.factory(served_runner_status, lifetime=Lifetime.RUNNER)
     registry.factory(served_environments, lifetime=Lifetime.RUNNER)
+    registry.factory(served_asks, lifetime=Lifetime.RUNNER)
+    registry.factory(served_lease_liveness, lifetime=Lifetime.RUNNER)
+    registry.factory(served_lease_sessions, lifetime=Lifetime.RUNNER)
+    registry.factory(served_ask_reads, lifetime=Lifetime.RUNNER)
     register_runner_app_edges(registry)
 
 
@@ -333,6 +359,7 @@ def register_borrowed_app(registry: Registry) -> None:
     registry.factory(borrowed_maybe_subscription_records, lifetime=Lifetime.PROCESS)
     registry.factory(borrowed_maybe_external_usage, lifetime=Lifetime.PROCESS)
     registry.factory(borrowed_maybe_hosted_runners, lifetime=Lifetime.PROCESS)
+    registry.factory(borrowed_maybe_graph_artifacts, lifetime=Lifetime.PROCESS)
     register_app_edges(registry)
     registry.context(port(BorrowedRunner), lifetime=Lifetime.RUNNER)
     registry.factory(borrowed_runner_usage, lifetime=Lifetime.RUNNER)
@@ -350,6 +377,21 @@ def register_borrowed_app(registry: Registry) -> None:
     registry.factory(borrowed_identity_verdict, lifetime=Lifetime.RUNNER)
     registry.factory(borrowed_runner_status, lifetime=Lifetime.RUNNER)
     registry.factory(borrowed_environments, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_leases, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_transcripts, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_attachments, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_git_commits, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_asks, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_lease_liveness, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_lease_sessions, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_identity, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_required_runner_status, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_required_environments, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_tokens, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_lease_record, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_takeover_reads, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_attachment_reads, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_maybe_ask_reads, lifetime=Lifetime.RUNNER)
     register_runner_app_edges(registry)
 
 

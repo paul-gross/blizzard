@@ -39,10 +39,11 @@ from blizzard.runner.hub.identity import ICurrentRunnerIdentity, IIdentityOnCont
 from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.asks import AskService
 from blizzard.runner.leases.liveness import LeaseLivenessService
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.leases.session import LeaseSessionService
 from blizzard.runner.leases.worker_lease import WorkerLease
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
-from blizzard.runner.lifecycle.takeover import TakeoverService
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, TakeoverService
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.operator.attachments import AttachmentService
 from blizzard.runner.operator.requeue import RequeueService
@@ -308,21 +309,9 @@ class RunnerWiring:
         return stores if stores is not None else self._refuse(RUNNER_STORE)
 
     def worker_lease_standing(self, lease_id: str) -> WorkerLease:
-        """The lease a worker verb may act against, and whether it resolved to the active lease or — when the ordinary
-        active lease is gone — to the closed reference lease an open takeover names. An open takeover is a second,
-        independent source of worker-verb authorization, not a re-mint: the resolved record's id, node and epoch are
-        unchanged from whatever they already were."""
+        """:func:`standing_worker_lease` over this runner's read stores."""
         stores = self.read_stores()
-        active = stores.lease_record.active_lease(lease_id)
-        if active is not None:
-            return WorkerLease(lease=active, active=True)
-        reference = stores.takeover.lease_for_open_takeover(lease_id)
-        if reference is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"no active lease or open takeover for lease {lease_id}",
-            )
-        return WorkerLease(lease=reference, active=False)
+        return standing_worker_lease(lease_id, stores.lease_record, stores.takeover)
 
     def stepper(self) -> RunnerStepper:
         stepper: RunnerStepper | None = self._seam("stepper")
@@ -452,6 +441,25 @@ class RunnerWiring:
     @staticmethod
     def _refuse(what: str) -> NoReturn:
         raise not_wired(what)
+
+
+def standing_worker_lease(
+    lease_id: str, lease_record: IReadChunkLeaseRepository, takeover: IReadTakeoverRepository
+) -> WorkerLease:
+    """The lease a worker verb may act against, and whether it resolved to the active lease or — when the ordinary
+    active lease is gone — to the closed reference lease an open takeover names. An open takeover is a second,
+    independent source of worker-verb authorization, not a re-mint: the resolved record's id, node and epoch are
+    unchanged from whatever they already were. Raises the unknown-lease ``404`` when neither holds."""
+    active = lease_record.active_lease(lease_id)
+    if active is not None:
+        return WorkerLease(lease=active, active=True)
+    reference = takeover.lease_for_open_takeover(lease_id)
+    if reference is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"no active lease or open takeover for lease {lease_id}",
+        )
+    return WorkerLease(lease=reference, active=False)
 
 
 def require_bound(binding: IRunnerBinding | None) -> None:
