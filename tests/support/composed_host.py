@@ -169,3 +169,14 @@ def running_host_service(host_config: HostConfig, host: HostProcess, hub: IHostR
         resolver.get(HostSettingsInForce | None),
         hub,
     )
+
+
+def hosted_runners_asking(host: HostProcess, hub: IHostRunnerHub) -> HostedRunnerService:
+    """The registered host's runner service — which its host-runner routes resolve from the host scope — asking
+    ``hub`` in place of the host's own hub client from here on. The service is the host scope's one instance, so
+    every route reads the stand-in."""
+    service = host.infrastructure.resolver.get(HostedRunnerService | None)
+    assert service is not None, "the host holds no host token, so it registers no runner service"
+    # A test root's stand-in for the hub the registration built the service over; the service is otherwise as built.
+    object.__setattr__(service, "hub", hub)
+    return service

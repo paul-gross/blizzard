@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
@@ -513,7 +514,7 @@ def test_the_selftest_canary_env_withholds_otel_passthrough_under_the_graphs_tra
     config, _store, stores = _runner(tmp_path, "rn_a", "r-claude", bindings=())
     config = dataclasses.replace(config, worker_env_passthrough=("OTEL_CANARY_PROBE",))
 
-    seams = runner_seams(
+    served = runner_seams(
         config,
         clock=FixedClock(_NOW),
         process=LinuxProcessProbe(),
@@ -523,4 +524,6 @@ def test_the_selftest_canary_env_withholds_otel_passthrough_under_the_graphs_tra
         tracing=TracingSettings.of({"OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:4318"}),
     )
 
-    assert "OTEL_CANARY_PROBE" not in seams.seams.selftests._scratch_git._env.variables
+    assert served.lent is not None
+    selftests: Any = served.lent.selftests
+    assert "OTEL_CANARY_PROBE" not in selftests._scratch_git._env.variables

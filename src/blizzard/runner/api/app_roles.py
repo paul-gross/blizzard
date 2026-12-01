@@ -1,6 +1,6 @@
 """The runner app's roles over shared types: each a key of its own, so none registers under ``httpx2.Client``,
 ``bytes`` or ``IMonotonicClock``; and what an app built without a host root lends its graph — its live runner registry,
-and what each served runner's seams hold; the view a host read takes of each served runner; and the host's served
+and what each served runner carries; the view a host read takes of each served runner; and the host's served
 workspaces and declared subscriptions, each read at each call."""
 
 from __future__ import annotations
@@ -76,8 +76,8 @@ class BorrowedRunners:
 
 @dataclass(frozen=True)
 class BorrowedRunner:
-    """What an app built without a host root lends one served runner's child from that runner's seams, each field
-    ``None`` when its seams hold none — the child resolves its services over these, never the seams themselves."""
+    """What an app built without a host root lends one served runner's child, each field ``None`` when the app was
+    handed none — the child resolves its services over these, and the served runner carries them."""
 
     stores: RunnerReadStores | None
     binding: IRunnerBinding | None
@@ -134,7 +134,7 @@ class ServedRunnerView:
 @dto
 @dataclass(frozen=True)
 class ServedRunnerName:
-    """A served runner as a host read names it — its id and name, never its child or seams."""
+    """A served runner as a host read names it — its id and name, never its child or what it lends."""
 
     runner_id: str
     name: str

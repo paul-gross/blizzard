@@ -50,7 +50,7 @@ from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop_wiring import LoopContextFactory
 from blizzard.runner.store.schema import hosted_runner_facts, hosted_runners, lease_spawns
 from tests.support.child_launch import wait_for_exit
-from tests.support.composed_host import build_host_process, open_host, running_host_service
+from tests.support.composed_host import build_host_process, hosted_runners_asking, open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import UnresolvableSettings
 from tests.support.hub_tokens import host_hub_tokens
@@ -766,11 +766,10 @@ def _serving(root: Path, hub: FakeInitHub) -> Generator[HostConfig]:
     ready, halted = seed_runners(config, clock=SystemClock())
     assert not halted
     opened = open_host(config, ready, store_hosts=True)
-    graph = opened.host
     served = replace(ready[0].config, port=0)
-    hosted = build_hosted_app(served, opened, host_config=config)
+    hosted = build_hosted_app(served, opened)
     with hub.host_clients(config.hub_url) as host_clients:
-        hosted.app.state.hosted_runners = running_host_service(config, graph, host_clients(config.host_token.value))
+        hosted_runners_asking(opened.host, host_clients(config.host_token.value))
         sockets = Listeners.of(served).bound()
         server = uvicorn.Server(uvicorn.Config(hosted.app, log_level="warning"))
         thread = threading.Thread(target=lambda: server.run(sockets=sockets), daemon=True)

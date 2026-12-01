@@ -34,6 +34,7 @@ from blizzard.runner.host_root import OpenedHost
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
+from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.tracing.attributes import RUNNER_ID
 from blizzard.runner.tracing.config import RunnerTracingConfig
 from blizzard.runner.tracing.platform import (
@@ -182,7 +183,9 @@ def test_every_runners_graph_reads_the_hosts_one_host_stores(tmp_path: Path) -> 
             assert ctx.host_stores is host.host_stores
         assert [resume.host_stores for resume in hosted.resumes] == [host.host_stores] * len(_RUNNERS)
         for served in hosted.app.state.runners.served:
-            assert served.seams.runner_status._daemon_liveness is host.host_stores.daemon_liveness
+            assert served.child is not None
+            status = served.child.resolver.get(RunnerStatusService)
+            assert status._daemon_liveness is host.host_stores.daemon_liveness
     finally:
         hosted.close()
         opened.close()

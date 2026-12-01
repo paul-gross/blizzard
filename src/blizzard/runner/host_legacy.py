@@ -235,6 +235,11 @@ def runner_reconcile(
     return HostRunnerReconcile(roster, tokens, tick_in_force, runners, source, failures)
 
 
+def reconciled_start_failures(reconcile: HostRunnerReconcile[Any, Any] | None) -> RunnerStartFailures | None:
+    """The runners whose latest start failed — ``None`` on a host whose tick starts no runner."""
+    return reconcile.failures if reconcile is not None else None
+
+
 def registered_host_pass_stepper(
     tick_in_force: HostTickInForce[SubscriptionDeclaration],
     clock: IClock,
@@ -283,6 +288,7 @@ def register_hosted_runners(registry: LegacyRegistry, *, store_hosts: bool, regi
     else:
         registry.absent(port(HostedRunnerService), lifetime=Lifetime.PROCESS, label=HOSTED_RUNNER_SERVICE_ABSENT)
         registry.optional(port(HostedRunnerService), None, lifetime=Lifetime.PROCESS)
+    registry.factory(reconciled_start_failures, lifetime=Lifetime.PROCESS)
     registry.factory(registered_host_pass_stepper, lifetime=Lifetime.PROCESS)
 
 
@@ -392,6 +398,8 @@ def register_borrowed_app(registry: Registry) -> None:
     registry.factory(borrowed_maybe_subscription_records, lifetime=Lifetime.PROCESS)
     registry.factory(borrowed_maybe_external_usage, lifetime=Lifetime.PROCESS)
     registry.factory(borrowed_maybe_hosted_runners, lifetime=Lifetime.PROCESS)
+    registry.optional(port(HostedRunnerService), None, lifetime=Lifetime.PROCESS)
+    registry.optional(port(RunnerStartFailures), None, lifetime=Lifetime.PROCESS)
     registry.factory(borrowed_maybe_graph_artifacts, lifetime=Lifetime.PROCESS)
     register_app_edges(registry)
     registry.context(port(BorrowedRunner), lifetime=Lifetime.RUNNER)

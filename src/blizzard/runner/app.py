@@ -22,7 +22,6 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import HTTPException, RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from sqlalchemy import Engine
-from starlette.datastructures import State
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from blizzard import __version__
@@ -145,10 +144,7 @@ from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
 from blizzard.runner.harness.registry import HarnessRegistry, IHarnessRegistry
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner, HostConfig
-from blizzard.runner.host_records.service import HostRecordServices
 from blizzard.runner.host_root import HostRoot, OpenedHost, open_host_free
-from blizzard.runner.host_settings_reader import HostSettingsInForce
-from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken
 from blizzard.runner.hub.host_identity import ICurrentHostIdentity
@@ -331,69 +327,66 @@ def runner_seams(
     tracing: TracingSettings | None = None,
     tool_profile: IToolProfile | None = None,
 ) -> ServedRunner:
-    """One runner's seams, served under :attr:`RunnerConfig.served_id()`. Every store-backed seam is optional, so a
-    store-free runner is possible; its routes then answer 503. ``selftests`` is always wired. ``identity_check`` gates
-    the hub proxy, which forwards only once it verifies — asking ``token_identity`` — that the token names the
-    configured runner; absent either, the proxy forwards ungated. ``hub_token`` is the token the proxy presents;
-    absent, the proxy presents ``config``'s. ``binding`` is the store's runner binding; should it name no runner, the
-    routes that write runner-scoped rows answer 503. ``identity`` is the runner's own holder, which every platform
-    span its requests open is stamped from. ``tool_profile`` is the host's tool profile in force, which the selftest's
-    scratch ``git`` launches under; absent, it is ``config``'s."""
-    runner_id = config.served_id()
-    seams = State()
-    seams.config = config
-    seams.identity = identity
-    seams.stepper = stepper
-    # Lent to the runner's child on an app built without a host root; the settings routes resolve them there.
-    seams.settings_reader = settings_reader
-    seams.settings_authoring = settings_authoring
-    seams.identity_verdict = identity_verdict
-    seams.identity_check = identity_check
-    seams.token_identity = token_identity
-    seams.hub_token = hub_token
-    seams.binding = binding
-    seams.harnesses = harnesses if harnesses is not None else HarnessRegistry({})
-    # The controller-facing narrowing of `runner_stores`; the write bundle itself is never stashed.
-    seams.runner_read_stores = RunnerReadStores.of(runner_stores) if runner_stores is not None else None
-    # The runner's publish seam, stamping its id on every runner-scoped event.
-    seams.events = events
-    seams.leases = leases
-    seams.transcripts = transcripts
-    seams.runner_status = runner_status
-    seams.trace_status = trace_status
-    seams.trace_replay = trace_replay
-    seams.takeover = takeover
-    seams.requeue = requeue
-    seams.attachments = attachments
-    seams.git_commit_declarations = git_commit_declarations
-    # Each single-concept over its own write seam and the clock, derived from `runner_stores` when not handed in.
-    seams.asks = asks or (ask_service(runner_stores.asks, clock, events) if runner_stores else None)
-    seams.pause = pause or (pause_service(runner_stores.pause, clock, events) if runner_stores else None)
-    seams.runner_floor_clears = runner_floor_clears or (
-        floor_clear_service(runner_stores, config, clock) if runner_stores else None
+    """One runner an app built without a host root serves under :attr:`RunnerConfig.served_id()`, carrying what it
+    lends that runner's child. Every store-backed collaborator is optional, so a store-free runner is possible; its
+    routes then answer 503. ``selftests`` is always wired. ``identity_check`` gates the hub proxy, which forwards only
+    once it verifies — asking ``token_identity`` — that the token names the configured runner; absent either, the
+    proxy forwards ungated. ``hub_token`` is the token the proxy presents; absent, the proxy presents ``config``'s.
+    ``binding`` is the store's runner binding; should it name no runner, the routes that write runner-scoped rows
+    answer 503. ``identity`` is the runner's own holder, which every platform span its requests open is stamped from.
+    ``tool_profile`` is the host's tool profile in force, which the selftest's scratch ``git`` launches under; absent,
+    it is ``config``'s."""
+    read_stores = RunnerReadStores.of(runner_stores) if runner_stores is not None else None
+    lent = BorrowedRunner(
+        stores=read_stores,
+        binding=binding,
+        # The settings routes resolve these from the runner's child.
+        settings_reader=settings_reader,
+        settings_authoring=settings_authoring,
+        stepper=stepper,
+        config=config,
+        # This default must **not** reach the network — pinned by
+        # tests/unit/runner/test_pin_misc.py::test_the_default_hub_client_never_reaches_the_configured_hub_url
+        hub_proxy_client=hub_proxy_client or hermetic_hub_proxy_client(),
+        identity_check=identity_check,
+        token_identity=token_identity,
+        hub_token=hub_token,
+        identity_verdict=identity_verdict,
+        status=runner_status,
+        environments=read_stores.environments if read_stores is not None else None,
+        leases=leases,
+        transcripts=transcripts,
+        attachments=attachments,
+        git_commit_declarations=git_commit_declarations,
+        # Each single-concept over its own write seam and the clock, derived from `runner_stores` when not handed in.
+        asks=asks or (ask_service(runner_stores.asks, clock, events) if runner_stores else None),
+        lease_liveness=lease_liveness
+        or (LeaseLivenessService(runner_stores.liveness, clock) if runner_stores else None),
+        lease_sessions=lease_sessions or (LeaseSessionService(runner_stores.session, clock) if runner_stores else None),
+        identity=identity,
+        trace_status=trace_status,
+        trace_replay=trace_replay,
+        pause=pause or (pause_service(runner_stores.pause, clock, events) if runner_stores else None),
+        floor_clears=runner_floor_clears
+        or (floor_clear_service(runner_stores, config, clock) if runner_stores else None),
+        takeover=takeover,
+        requeue=requeue,
+        # The adapter-drift canary: wired unconditionally regardless of `runner_stores` —
+        # only `results` needs one, and stays `None` (no durable outcome) without it.
+        selftests=selftests
+        or selftest_service(
+            children,
+            process,
+            clock,
+            monotonic_clock,
+            tool_profile or config.tool_env(tracing or TracingSettings.of(os.environ)),
+            runner_stores,
+        ),
+        harnesses=harnesses if harnesses is not None else HarnessRegistry({}),
+        # The runner's own health diagnostics; absent, the route and dashboard refuse.
+        harness_health=harness_health,
     )
-    seams.lease_liveness = lease_liveness or (
-        LeaseLivenessService(runner_stores.liveness, clock) if runner_stores else None
-    )
-    seams.lease_sessions = lease_sessions or (
-        LeaseSessionService(runner_stores.session, clock) if runner_stores else None
-    )
-    # The adapter-drift canary: wired unconditionally regardless of `runner_stores` —
-    # only `results` needs one, and stays `None` (no durable outcome) without it.
-    seams.selftests = selftests or selftest_service(
-        children,
-        process,
-        clock,
-        monotonic_clock,
-        tool_profile or config.tool_env(tracing or TracingSettings.of(os.environ)),
-        runner_stores,
-    )
-    # The runner's own health diagnostics; absent, the route and dashboard refuse.
-    seams.harness_health = harness_health
-    # This default must **not** reach the network — pinned by
-    # tests/unit/runner/test_pin_misc.py::test_the_default_hub_client_never_reaches_the_configured_hub_url
-    seams.hub_proxy_client = hub_proxy_client or hermetic_hub_proxy_client()
-    return ServedRunner(runner_id, config.name, seams, identity=identity)
+    return ServedRunner(config.served_id(), config.name, lent, identity=identity)
 
 
 def create_app(
@@ -451,7 +444,7 @@ def create_app(
     flags: Flags,
 ) -> FastAPI:
     """The host's app: its own routes at the root, and each of ``runners`` under its id, or a host of one from the
-    seams :func:`runner_seams` passes; ``halted`` are the runners it holds unbuilt. A collaborator left absent
+    collaborators :func:`runner_seams` lends; ``halted`` are the runners it holds unbuilt. A collaborator left absent
     answers its routes 503 — a store-free build reports ``ready=false``. Host routes resolve through
     ``host_resolver``, the host root's process scope, which then supplies the runners and every host-free collaborator
     instead, else through a host-free graph closed with the app."""
@@ -681,51 +674,13 @@ def create_app(
 
 
 def _open_host_free_runner(host_free: OwnedChild, registry: HostRunnerRegistry, served: ServedRunner) -> OwnedChild:
-    """``served``'s child beneath the host-free graph, lent what its seams hold, and served in its place."""
-    stores: RunnerReadStores | None = getattr(served.seams, "runner_read_stores", None)
+    """``served``'s child beneath the host-free graph, lent what ``served`` carries, and served in its place."""
+    assert served.lent is not None
     child = open_child(
         host_free,
         lifetime=Lifetime.RUNNER,
         owner=served.runner_id,
-        values=ScopeValues(
-            (
-                supply(
-                    port(BorrowedRunner),
-                    BorrowedRunner(
-                        stores=stores,
-                        binding=getattr(served.seams, "binding", None),
-                        settings_reader=getattr(served.seams, "settings_reader", None),
-                        settings_authoring=getattr(served.seams, "settings_authoring", None),
-                        stepper=getattr(served.seams, "stepper", None),
-                        config=getattr(served.seams, "config", None),
-                        hub_proxy_client=getattr(served.seams, "hub_proxy_client", None),
-                        identity_check=getattr(served.seams, "identity_check", None),
-                        token_identity=getattr(served.seams, "token_identity", None),
-                        hub_token=getattr(served.seams, "hub_token", None),
-                        identity_verdict=getattr(served.seams, "identity_verdict", None),
-                        status=getattr(served.seams, "runner_status", None),
-                        environments=stores.environments if stores is not None else None,
-                        leases=getattr(served.seams, "leases", None),
-                        transcripts=getattr(served.seams, "transcripts", None),
-                        attachments=getattr(served.seams, "attachments", None),
-                        git_commit_declarations=getattr(served.seams, "git_commit_declarations", None),
-                        asks=getattr(served.seams, "asks", None),
-                        lease_liveness=getattr(served.seams, "lease_liveness", None),
-                        lease_sessions=getattr(served.seams, "lease_sessions", None),
-                        identity=getattr(served.seams, "identity", None),
-                        trace_status=getattr(served.seams, "trace_status", None),
-                        trace_replay=getattr(served.seams, "trace_replay", None),
-                        pause=getattr(served.seams, "pause", None),
-                        floor_clears=getattr(served.seams, "runner_floor_clears", None),
-                        takeover=getattr(served.seams, "takeover", None),
-                        requeue=getattr(served.seams, "requeue", None),
-                        selftests=getattr(served.seams, "selftests", None),
-                        harnesses=getattr(served.seams, "harnesses", None),
-                        harness_health=getattr(served.seams, "harness_health", None),
-                    ),
-                ),
-            )
-        ),
+        values=ScopeValues((supply(port(BorrowedRunner), served.lent),)),
     )
     registry.serve(replace(served, child=child))
     return child
@@ -765,7 +720,7 @@ def _served_identity(scope: Scope) -> ICurrentRunnerIdentity | None:
 
 @dataclass(frozen=True)
 class _WiredRunner:
-    """One hosted runner's served seams, its stepper, its harness health, and the hub clients its child owns."""
+    """One hosted runner's served entry, its stepper, its harness health, and the hub clients its child owns."""
 
     served: ServedRunner
     stepper: RunnerStepper
@@ -912,8 +867,6 @@ _runner_start_conforms: type[IRunnerStart[_WiredRunner, ResumeMarking]] = AppRun
 def build_hosted_app(
     config: RunnerConfig,
     host: OpenedHost,
-    *,
-    host_config: HostConfig | None = None,
 ) -> HostedApp:
     """The served app over an opened ``host``, the host's own keys in ``config``: it serves from the host's root and
     each runner child opened beneath it, and closing the app closes ``host``. On a host whose store hosts its runners,
@@ -926,7 +879,6 @@ def build_hosted_app(
             cast("HostRoot[_WiredRunner, ResumeMarking]", host.root),
             opened=tuple(zip(host.runners, host.children, strict=True)),
             opened_host=host,
-            host_config=host_config,
             boot=(),
         )
         startup.pop_all()  # HostedApp.close releases the opened host.
@@ -954,7 +906,6 @@ def build_hosted_app_over_process(
             root,
             opened=(),
             opened_host=None,
-            host_config=host_config,
             boot=boot,
         )
         startup.pop_all()  # HostedApp.close releases the root.
@@ -968,11 +919,10 @@ def _wire_hosted_app(
     *,
     opened: Sequence[tuple[RunnerProcess, OwnedChild]],
     opened_host: OpenedHost | None,
-    host_config: HostConfig | None,
     boot: Sequence[BuiltRunner],
 ) -> HostedApp:
     """One app over ``host``, whether it serves runners or none: each runner's routes mount under its own id, over its
-    own seams and its own authenticated hub clients; an app over no runner is the runnerless host. Each of ``opened``
+    own child and its own authenticated hub clients; an app over no runner is the runnerless host. Each of ``opened``
     is a runner whose child already opened beneath ``root``; each of ``boot`` opens its child there."""
     runners = root.runners
     resolver = host.infrastructure.resolver
@@ -990,7 +940,6 @@ def _wire_hosted_app(
     )
     if reconcile is not None:
         reconcile.bind(start, runners)
-    settings_in_force = resolver.get(HostSettingsInForce | None)
     host_stepper = resolver.get(HostPassStepper)
     app = create_app(
         config,
@@ -1002,12 +951,6 @@ def _wire_hosted_app(
         host_resolver=root.owner.resolver,
         flags=host.flags,
     )
-    app.state.start_failures = reconcile.failures if reconcile is not None else None
-    # The host's workspace and subscription writes, judged by the reader its passes resolve through.
-    app.state.host_records = (
-        resolver.get(HostRecordServices) if settings_in_force is not None or host_config is not None else None
-    )
-    app.state.hosted_runners = resolver.get(HostedRunnerService | None) if host_config is not None else None
     live = runners.live()
     first = live[0].wired if live else None
     return HostedApp(
@@ -1049,51 +992,16 @@ def _serve_at_boot(
 
 
 def _wire_runner(config: RunnerConfig, host: HostProcess, graph: RunnerProcess, child: OwnedChild) -> _WiredRunner:
-    """``graph``'s seams, served under its id, over the services its child holds, its own authenticated hub clients
-    among them."""
+    """``graph`` served under its id, its routes resolving from its child, which holds its own authenticated hub
+    clients."""
     resolver = child.resolver
     # Entered before the stepper, so the child's reverse-order close quiesces the stepper first.
     archived_transcript_client = resolver.get(ArchivedTranscriptClient).client
     hub_proxy_client = resolver.get(HubProxyClient).client
     stepper = resolver.get(RunnerStepper)
-    clock = host.clock
-    served = runner_seams(
-        replace(config, runner_id=graph.runner_id),
-        clock=clock,
-        monotonic_clock=host.monotonic_clock,
-        process=host.process,
-        children=graph.children,
-        tracing=graph.trace_settings,
-        tool_profile=host.tool_profile,
-        events=graph.events,
-        binding=graph.connections,
-        identity_verdict=graph.identity_verdict,
-        identity_check=resolver.get(IIdentityOnContact),
-        token_identity=resolver.get(ITokenIdentityReader),
-        hub_token=resolver.get(ICurrentHubToken),
-        harnesses=graph.harnesses,
-        runner_stores=graph.stores,
-        leases=resolver.get(LocalLeaseService),
-        transcripts=resolver.get(TranscriptService),
-        runner_status=resolver.get(RunnerStatusService),
-        trace_status=resolver.get(LeaseTraceStatusReader),
-        trace_replay=graph.trace_replay,
-        takeover=resolver.get(TakeoverService),
-        requeue=resolver.get(RequeueService),
-        attachments=resolver.get(AttachmentService),
-        git_commit_declarations=resolver.get(GitCommitDeclarationService),
-        asks=resolver.get(AskService),
-        pause=resolver.get(PauseService),
-        runner_floor_clears=resolver.get(RunnerFloorClearService),
-        lease_liveness=resolver.get(LeaseLivenessService),
-        lease_sessions=resolver.get(LeaseSessionService),
-        selftests=resolver.get(SelfTestService),
-        harness_health=resolver.get(IReadHarnessHealth),
-        hub_proxy_client=hub_proxy_client,
-        identity=graph.identity,
-        stepper=stepper,
+    served = ServedRunner(
+        graph.runner_id, config.name, None, child=child, built=resolver.get(BuiltRunner), identity=graph.identity
     )
-    served = replace(served, child=child, built=resolver.get(BuiltRunner))
     return _WiredRunner(served, stepper, graph.health, (archived_transcript_client, hub_proxy_client))
 
 

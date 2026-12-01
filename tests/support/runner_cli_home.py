@@ -25,12 +25,12 @@ from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.cli import runner as runner_group
 from blizzard.runner.cli.daemon import RunnerDaemon
-from blizzard.runner.hub.identity import RunnerIdentity
+from blizzard.runner.hub.identity import IdentityVerdictHolder, RunnerIdentity
 from blizzard.runner.listeners import Listeners, Uds
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import declare_test_workspace, load_runner_config
-from tests.support.runner_client import runner_seams
+from tests.support.runner_client import runner_service
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, runner_store_errors
 from tests.support.runner_init_fakes import init_runner
 from tests.support.standalone import open_standalone_of
@@ -103,16 +103,16 @@ def serve_local_api(
 ) -> Generator[tuple[Path, str]]:
     config = load_runner_config(root, port=0)
     host_config = load_host_config(root)
-    app = build_hosted_app(config, open_standalone_of(config, host_config=host_config), host_config=host_config).app
+    app = build_hosted_app(config, open_standalone_of(config, host_config=host_config)).app
     if refusing is not None:  # (store runner, token runner): the verdict the loop's check would hold
-        runner_seams(app).identity_verdict.record(
+        runner_service(app, IdentityVerdictHolder).record(
             IdentityState.MISMATCHED,
             store_runner_id=refusing[0],
             token_runner_id=refusing[1],
             checked_at=datetime(2026, 7, 16, 12, 0, tzinfo=UTC),
         )
     if version_refused is not None:
-        runner_seams(app).identity_verdict.refuse_version(version_refused)
+        runner_service(app, IdentityVerdictHolder).refuse_version(version_refused)
     if not trace_status:
         _withhold_trace_status(app)  # `GET /api/traces/status` then refuses with a 503
     sockets = Listeners.of(config).bound()

@@ -11,7 +11,8 @@ from fastapi.routing import APIRoute, APIRouter
 from fastapi.testclient import TestClient
 from starlette.routing import BaseRoute
 
-from blizzard.runner.api.wiring import RunnerRegistry
+from blizzard.runner.api.app_roles import BorrowedRunner
+from blizzard.runner.api.wiring import RunnerRegistry, ServedRunner
 from blizzard.runner.route_paths import runner_prefix
 
 
@@ -42,11 +43,25 @@ def runner_client(app: FastAPI, **kwargs: Any) -> TestClient:
     return TestClient(app, base_url=runner_base_url(app, kwargs.pop("base_url", "http://testserver")), **kwargs)
 
 
-def runner_seams(app: FastAPI) -> Any:
-    """The seams of the one runner ``app`` serves — where a test reads or swaps a runner-scoped collaborator."""
+def _sole_runner(app: FastAPI) -> ServedRunner:
     registry: RunnerRegistry = app.state.runners
     (runner,) = registry.served
-    return runner.seams
+    return runner
+
+
+def runner_lent(app: FastAPI) -> BorrowedRunner:
+    """What an app built without a host root lends the one runner it serves — where a test reads a runner-scoped
+    collaborator such an app was handed."""
+    lent = _sole_runner(app).lent
+    assert lent is not None, "a hosted app's runner lends nothing; resolve from its child"
+    return lent
+
+
+def runner_service[T](app: FastAPI, service: type[T]) -> T:
+    """``service`` as the one runner ``app`` serves resolves it, from that runner's child."""
+    child = _sole_runner(app).child
+    assert child is not None, "the runner is not served yet"
+    return child.resolver.get(service)
 
 
 def live_api_routes(app: FastAPI) -> list[tuple[str, APIRoute]]:

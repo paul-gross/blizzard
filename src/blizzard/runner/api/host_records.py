@@ -22,7 +22,7 @@ from blizzard.runner.api.app_roles import HostDeclaredSubscriptions, HostServedW
 from blizzard.runner.api.federation import require_superuser
 from blizzard.runner.api.problems import problem, reject_worker_credential
 from blizzard.runner.api.settings import settings_problem
-from blizzard.runner.api.wiring import RUNNER_STORE, HostedServices, ServedRunners, hosted_services, not_wired
+from blizzard.runner.api.wiring import RUNNER_STORE, ServedRunners, not_wired
 from blizzard.runner.auth.session import RunnerSession
 from blizzard.runner.config import DEFAULT_MAX_ENVIRONMENTS, SubscriptionDeclaration
 from blizzard.runner.host_records.model import HostRecord, RecordExists, RecordUnknown
@@ -31,7 +31,7 @@ from blizzard.runner.host_records.ports import (
     IReadHostSubscriptionRecords,
     IReadHostWorkspaceRecords,
 )
-from blizzard.runner.host_records.service import HostRecordService
+from blizzard.runner.host_records.service import HostRecordService, HostRecordServices
 from blizzard.runner.hosting.model import API
 from blizzard.runner.subscriptions.subscription_sampler import ExternalSubscriptionUsageWindow
 from blizzard.runner.usage.repository import IReadExternalUsageRepository
@@ -173,26 +173,28 @@ def get_workspace(
 
 
 @writes.post("/workspaces", response_model=HostWorkspaceView, responses=_CREATE)
+@inject_sync
 def create_workspace(
     body: HostWorkspaceCreateRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    records: FromDishka[HostRecordServices],
 ) -> HostWorkspaceView | JSONResponse:
     """Create a workspace record at revision 1, judged as the host file's ``[[workspace]]`` is at boot."""
     sets, _ = body.stated()
     return record_write(
         lambda service: service.create(body.id, sets, actor=session.username, door=API),
-        hosted.records(RecordKind.WORKSPACE),
+        records[RecordKind.WORKSPACE],
         workspace_view,
     )
 
 
 @writes.patch("/workspaces/{workspace_id}", response_model=HostWorkspaceView, responses=_EDIT)
+@inject_sync
 def edit_workspace(
     workspace_id: str,
     body: HostWorkspacePatchRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    records: FromDishka[HostRecordServices],
     if_match: Annotated[str | None, Header()] = None,
 ) -> HostWorkspaceView | JSONResponse:
     """Sparse-merge ``body`` into the workspace at its ``If-Match`` revision; a retired one stays retired."""
@@ -206,35 +208,37 @@ def edit_workspace(
             actor=session.username,
             door=API,
         ),
-        hosted.records(RecordKind.WORKSPACE),
+        records[RecordKind.WORKSPACE],
         workspace_view,
     )
 
 
 @writes.post("/workspaces/{workspace_id}/retire", response_model=HostWorkspaceView, responses=_LIFECYCLE)
+@inject_sync
 def retire_workspace(
     workspace_id: str,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    records: FromDishka[HostRecordServices],
 ) -> HostWorkspaceView | JSONResponse:
     """Retire the workspace; of a retired one, writes nothing."""
     return record_write(
         lambda service: service.retire(service.held(workspace_id), actor=session.username, door=API),
-        hosted.records(RecordKind.WORKSPACE),
+        records[RecordKind.WORKSPACE],
         workspace_view,
     )
 
 
 @writes.post("/workspaces/{workspace_id}/enable", response_model=HostWorkspaceView, responses=_LIFECYCLE)
+@inject_sync
 def enable_workspace(
     workspace_id: str,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    records: FromDishka[HostRecordServices],
 ) -> HostWorkspaceView | JSONResponse:
     """Reverse the workspace's retirement; of an enabled one, writes nothing."""
     return record_write(
         lambda service: service.enable(service.held(workspace_id), actor=session.username, door=API),
-        hosted.records(RecordKind.WORKSPACE),
+        records[RecordKind.WORKSPACE],
         workspace_view,
     )
 
@@ -294,7 +298,7 @@ def _subscription_view(
 def create_subscription(
     body: HostSubscriptionCreateRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    records: FromDishka[HostRecordServices],
     usage: FromDishka[IReadExternalUsageRepository | None],
     runners: FromDishka[ServedRunners],
 ) -> HostSubscriptionView | JSONResponse:
@@ -302,7 +306,7 @@ def create_subscription(
     sets, _ = body.stated()
     return record_write(
         lambda service: service.create(body.slug, sets, actor=session.username, door=API),
-        hosted.records(RecordKind.SUBSCRIPTION),
+        records[RecordKind.SUBSCRIPTION],
         lambda record: _subscription_view(usage, runners, record),
     )
 
@@ -313,7 +317,7 @@ def edit_subscription(
     slug: str,
     body: HostSubscriptionPatchRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    records: FromDishka[HostRecordServices],
     usage: FromDishka[IReadExternalUsageRepository | None],
     runners: FromDishka[ServedRunners],
     if_match: Annotated[str | None, Header()] = None,
@@ -324,7 +328,7 @@ def edit_subscription(
         lambda service: service.edit(
             service.held(slug), sets, unsets, if_match=_revision(if_match), actor=session.username, door=API
         ),
-        hosted.records(RecordKind.SUBSCRIPTION),
+        records[RecordKind.SUBSCRIPTION],
         lambda record: _subscription_view(usage, runners, record),
     )
 
@@ -334,14 +338,14 @@ def edit_subscription(
 def retire_subscription(
     slug: str,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    records: FromDishka[HostRecordServices],
     usage: FromDishka[IReadExternalUsageRepository | None],
     runners: FromDishka[ServedRunners],
 ) -> HostSubscriptionView | JSONResponse:
     """Retire the subscription; of a retired one, writes nothing. Its samples and usage-limit marks stay."""
     return record_write(
         lambda service: service.retire(service.held(slug), actor=session.username, door=API),
-        hosted.records(RecordKind.SUBSCRIPTION),
+        records[RecordKind.SUBSCRIPTION],
         lambda record: _subscription_view(usage, runners, record),
     )
 
@@ -351,14 +355,14 @@ def retire_subscription(
 def enable_subscription(
     slug: str,
     session: Annotated[RunnerSession, Depends(require_superuser)],
-    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    records: FromDishka[HostRecordServices],
     usage: FromDishka[IReadExternalUsageRepository | None],
     runners: FromDishka[ServedRunners],
 ) -> HostSubscriptionView | JSONResponse:
     """Reverse the subscription's retirement; of an enabled one, writes nothing."""
     return record_write(
         lambda service: service.enable(service.held(slug), actor=session.username, door=API),
-        hosted.records(RecordKind.SUBSCRIPTION),
+        records[RecordKind.SUBSCRIPTION],
         lambda record: _subscription_view(usage, runners, record),
     )
 

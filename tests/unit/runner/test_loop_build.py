@@ -53,6 +53,7 @@ from blizzard.runner.harness.autonomy import Autonomy
 from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
 from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSets
+from blizzard.runner.harness.health_cache import IReadHarnessHealth
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.opencode.adapter import OpenCodeAdapter
 from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID, OpenCodeSection
@@ -64,6 +65,7 @@ from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.host_root import HostRoot
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
+from blizzard.runner.leases.asks import AskService
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.shutdown_drain import SHUTDOWN_DRAIN_DEADLINE
 from blizzard.runner.loop.context import LoopContext
@@ -76,6 +78,7 @@ from blizzard.runner.subscriptions.internal.openai_credential_renewer import Ope
 from blizzard.runner.subscriptions.internal.openai_subscription_sampler import OpenAISubscriptionSampler
 from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, PROVIDER_OPENAI
+from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.tracing.bounded_export import BoundedTraceExporter
 from blizzard.runner.tracing.config import RunnerTracingConfig
 from blizzard.runner.tracing.internal import runner_tracing
@@ -93,7 +96,7 @@ from tests.support.host_files import (
 )
 from tests.support.host_runner_graph import FakeResume, FakeRunner, FakeWiring, Journal
 from tests.support.loop_roots import loop_context_of, stepper_of, workspaces_of
-from tests.support.runner_client import runner_client, runner_seams
+from tests.support.runner_client import runner_client, runner_service
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -446,7 +449,7 @@ def test_hosted_app_threads_the_worker_settings_path_and_permission_mode(tmp_pat
 
     app = hosted_app(load_runner_config(tmp_path)).app
 
-    harness = runner_seams(app).harnesses.lifecycle(CLAUDE_CODE_HARNESS_ID)
+    harness = runner_service(app, HarnessSets).current.registry.lifecycle(CLAUDE_CODE_HARNESS_ID)
     assert isinstance(harness, ClaudeCodeAdapter)
     assert harness.settings_path == settings
     assert " --permission-mode acceptEdits" in harness.resume_command("/w", "s-1", attended=True)
@@ -523,7 +526,7 @@ def test_hosted_app_reads_health_from_its_initial_cache(tmp_path: Path, monkeypa
     try:
         result = Mock()
         monkeypatch.setattr(hosted.harness_health, "get", Mock(return_value=result))
-        assert runner_seams(hosted.app).harness_health.get(CLAUDE_CODE_HARNESS_ID) is result
+        assert runner_service(hosted.app, IReadHarnessHealth).get(CLAUDE_CODE_HARNESS_ID) is result
     finally:
         hosted.close()
 
@@ -670,13 +673,14 @@ def test_hosted_graph_shares_process_scoped_dependencies_with_loop_and_recovery(
         (child,) = opened.children
         ctx = child.resolver.get(LoopContextFactory).build(config, FakeHub(), harness_set=graph.harness_sets.current)
         assert ctx.workspaces is workspaces_of(graph)
-        assert runner_seams(hosted.app).harnesses is ctx.harnesses is graph.harnesses
+        assert runner_service(hosted.app, HarnessSets).current.registry is ctx.harnesses is graph.harnesses
         assert ctx.harness_health is graph.health is hosted.harness_health
         assert hosted.app.state.host_resolver.get(EventBroker | None) is graph.host.events
         assert ctx.events is graph.events
-        assert runner_seams(hosted.app).events is graph.events
-        assert runner_seams(hosted.app).asks._events is graph.events
-        assert runner_seams(hosted.app).pause._events is graph.events
+        asks: Any = runner_service(hosted.app, AskService)
+        pause: Any = runner_service(hosted.app, PauseService)
+        assert asks._events is graph.events
+        assert pause._events is graph.events
         assert hosted.app.state.clock is ctx.clock is hosted.resume.clock is graph.clock
         assert hosted.resume.process is ctx.process is graph.process
         assert ctx.stores is graph.stores
@@ -690,7 +694,7 @@ def test_hosted_health_reads_the_current_harness_set(tmp_path: Path) -> None:
     (graph,) = opened.runners
     hosted = build_hosted_app(config, opened)
     try:
-        served_health = runner_seams(hosted.app).harness_health
+        served_health = runner_service(hosted.app, IReadHarnessHealth)
         original = graph.harness_sets.current
         first, second = (Mock(spec=type(graph.health)) for _ in range(2))
         for cache, version in ((first, "first"), (second, "second")):
@@ -706,16 +710,28 @@ def test_hosted_health_reads_the_current_harness_set(tmp_path: Path) -> None:
         hosted.close()
 
 
-def test_a_store_free_create_app_derives_its_publisher_from_the_broker_and_served_id(tmp_path: Path) -> None:
+def test_a_store_free_create_app_derives_its_publisher_from_the_broker_and_served_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     broker = EventBroker()
-    with_broker = create_runner_app(config, events=broker)
-    without_broker = create_runner_app(config)
-    publisher = runner_seams(with_broker).events
+    seen: list[object] = []
+    real = runner_app.runner_seams
+
+    def recording(*args: object, **kwargs: object) -> object:
+        seen.append(kwargs["events"])
+        return real(*args, **kwargs)  # pyright: ignore[reportArgumentType]  # a pass-through wrapper forwards the seam's own arguments untouched
+
+    monkeypatch.setattr(runner_app, "runner_seams", recording)
+    create_runner_app(config, events=broker)
+    create_runner_app(config)
+
+    publisher: Any
+    publisher, absent = seen
     assert publisher is not None
     assert publisher._runner_id == config.served_id()
     assert publisher._broker is broker
-    assert runner_seams(without_broker).events is None
+    assert absent is None
 
 
 def _identity_client(child: OwnedChild) -> httpx2.Client:

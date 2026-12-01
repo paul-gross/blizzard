@@ -270,8 +270,9 @@ def test_the_hosted_app_serves_the_registered_hosted_runner_objects(
         service = resolver.get(HostedRunnerService | None)
         assert reconcile is not None and service is not None
         assert hosted.reconcile is reconcile
-        assert hosted.app.state.start_failures is reconcile.failures is resolver.get(RunnerStartFailures)
-        assert hosted.app.state.hosted_runners is service
+        routes = hosted.app.state.host_resolver
+        assert routes.get(RunnerStartFailures | None) is reconcile.failures is resolver.get(RunnerStartFailures)
+        assert routes.get(HostedRunnerService | None) is service
         assert hosted.host_stepper is resolver.get(HostPassStepper)
         assert reconcile.runners is hosted.root.runners
         assert reconcile.start is hosted.start

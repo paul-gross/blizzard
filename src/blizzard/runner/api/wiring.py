@@ -13,18 +13,13 @@ from typing import TYPE_CHECKING, Annotated, Protocol
 
 from fastapi import Path, Request, status
 from fastapi.exceptions import HTTPException
-from starlette.datastructures import State
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.forwarded import TrustedProxies
-from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.registry.scopes import OwnedChild, Resolver
 from blizzard.foundation.roles import collaborator, dto
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner
-from blizzard.runner.host_records.service import HostRecordService, HostRecordServices
-from blizzard.runner.hosting.reconcile import RunnerStartFailures
-from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.identity import ICurrentRunnerIdentity
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.leases.worker_lease import WorkerLease
@@ -34,7 +29,7 @@ from blizzard.runner.stores import IRunnerBinding
 if TYPE_CHECKING:
     # `src/blizzard/runner/api/federation.py` and `src/blizzard/runner/api/app_roles.py` import this module; it names
     # their types only.
-    from blizzard.runner.api.app_roles import ServedRunnerViews
+    from blizzard.runner.api.app_roles import BorrowedRunner, ServedRunnerViews
     from blizzard.runner.api.federation import FederationSettings
 
 #: The label a request needing the runner's store is refused with on an app built without it.
@@ -46,13 +41,13 @@ RESOLVER_STATE = "dishka_container"
 
 @dataclass(frozen=True)
 class ServedRunner:
-    """One runner the host serves: its hub-minted id, its name, the seams its routes resolve, and — once served — the
-    child its routes resolve their services from, with the runner and identity holder captured as that child
-    opened."""
+    """One runner the host serves: its hub-minted id, its name, and — once served — the child its routes resolve
+    their services from, with the runner and identity holder captured as that child opened; a host-free app's runner
+    carries what it lends its child instead."""
 
     runner_id: str
     name: str
-    seams: State
+    lent: BorrowedRunner | None
     child: OwnedChild | None = None
     #: The runner its child was opened for; ``None`` on an app built without a host root.
     built: BuiltRunner | None = None
@@ -159,7 +154,7 @@ class ServedWorkspace:
 def bind_runner(request: Request, runner_id: Annotated[str, Path(description="The runner's hub-minted id.")]) -> None:
     """The dependency every runner-owned router mounts behind: binds the runner ``runner_id`` names, so the request
     resolves its services from that runner's child."""
-    served = RunnerWiring.of(request).runners().resolve(runner_id)
+    served = served_registry(request).resolve(runner_id)
     if served.child is not None:
         setattr(request.state, RESOLVER_STATE, served.child.resolver)
 
@@ -195,60 +190,23 @@ def sign_in_set(request: Request) -> SignInSet:
     )
 
 
-@dataclass(frozen=True)
-class HostedServices:
-    """What the app holds over its host config, under that config's gates: each runner whose latest start failed —
-    ``None`` on a host whose tick starts no runner —, what writes the host's records — ``None`` on an app built
-    without the host's store —, and what adds and retires the host's runners — ``None`` on a host holding no host
-    token."""
-
-    start_failures: RunnerStartFailures | None
-    host_records: HostRecordServices | None
-    hosted_runners: HostedRunnerService | None
-
-    def records(self, kind: RecordKind) -> HostRecordService:
-        """What writes the host's ``kind`` records; refused ``503`` on an app built without the host's store."""
-        if self.host_records is None:
-            raise not_wired("host records")
-        return self.host_records[kind]
-
-
-def hosted_services(request: Request) -> HostedServices:
-    """The host-config services the app was built with, read at each request."""
-    state = request.app.state
-    return HostedServices(
-        getattr(state, "start_failures", None),
-        getattr(state, "host_records", None),
-        getattr(state, "hosted_runners", None),
-    )
-
-
 def shutdown_signal(request: Request) -> asyncio.Event | None:
     """The event ``_lifespan`` sets on shutdown, read at each request; ``None`` where the app was built without one."""
     return getattr(request.app.state, "shutdown", None)
 
 
-@dataclass(frozen=True)
-class RunnerWiring:
-    """The app's view of its runners, and of the scope a host route resolves through."""
+def served_registry(request: Request) -> RunnerRegistry:
+    """Every runner the app's host holds, served or halted, as it holds them now."""
+    registry: HostRunnerRegistry | RunnerRegistry | None = getattr(request.app.state, "runners", None)
+    if isinstance(registry, HostRunnerRegistry):
+        return registry.current()
+    return registry if registry is not None else RunnerRegistry()
 
-    state: State
 
-    @classmethod
-    def of(cls, request: Request) -> RunnerWiring:
-        return cls(request.app.state)
-
-    def runners(self) -> RunnerRegistry:
-        """Every runner the host holds, served or halted, as it holds them now."""
-        registry: HostRunnerRegistry | RunnerRegistry | None = getattr(self.state, "runners", None)
-        if isinstance(registry, HostRunnerRegistry):
-            return registry.current()
-        return registry if registry is not None else RunnerRegistry()
-
-    def host_resolver(self) -> Resolver:
-        """The host's process scope a host-root route resolves its services through — the host root's, else the
-        host-free graph's."""
-        return self.state.host_resolver
+def host_resolver(request: Request) -> Resolver:
+    """The host's process scope a host-root route resolves its services through — the host root's, else the
+    host-free graph's."""
+    return request.app.state.host_resolver
 
 
 def standing_worker_lease(

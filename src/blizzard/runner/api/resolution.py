@@ -11,12 +11,12 @@ from fastapi.exception_handlers import http_exception_handler
 from starlette.responses import Response
 
 from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, ServiceAbsent
-from blizzard.runner.api.wiring import RESOLVER_STATE, RunnerWiring, not_wired, unknown_runner
+from blizzard.runner.api.wiring import RESOLVER_STATE, host_resolver, not_wired, unknown_runner
 
 
 async def host_request(request: Request) -> None:
     """A host-root lane dependency: the request resolves through the host's process scope."""
-    setattr(request.state, RESOLVER_STATE, RunnerWiring.of(request).host_resolver())
+    setattr(request.state, RESOLVER_STATE, host_resolver(request))
 
 
 async def refuse_absent_service(request: Request, exc: Exception) -> Response:

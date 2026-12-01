@@ -250,7 +250,6 @@ def test_hosted_app_rejects_duplicate_boot_batch_before_opening(monkeypatch: pyt
             rig.root,
             opened=(),
             opened_host=None,
-            host_config=None,
             boot=(built_runner("rn_1"), built_runner("rn_1")),
         )
     assert composed == []

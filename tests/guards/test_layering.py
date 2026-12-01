@@ -4561,8 +4561,9 @@ def _is_attribute(node: ast.expr, name: str) -> bool:
 
 
 def test_only_the_runner_wiring_reads_app_state_under_runner_api() -> None:
-    """bzh:dependency-injection: a runner route resolves what it needs through ``RunnerWiring``, which
-    refuses an unwired seam with a named 503, rather than reading ``app.state`` itself."""
+    """bzh:dependency-injection: a runner route resolves what it needs from the container, and only the read
+    functions in ``src/blizzard/runner/api/wiring.py`` read the lifecycle holders on ``app.state``; no other runner
+    API module reads it."""
     reads = [
         f"{path.relative_to(_REPO_ROOT)}:{node.lineno}"
         for path in sorted((_RUNNER_DIR / "api").glob("*.py"))
@@ -4572,7 +4573,7 @@ def test_only_the_runner_wiring_reads_app_state_under_runner_api() -> None:
         and node.attr == "state"
         and ((isinstance(node.value, ast.Name) and node.value.id == "app") or _is_attribute(node.value, "app"))
     ]
-    assert not reads, f"read app.state outside RunnerWiring: {reads}"
+    assert not reads, f"read app.state outside runner/api/wiring.py: {reads}"
 
 
 def _loaded_after_importing(module: str) -> set[str]:
@@ -6162,97 +6163,6 @@ def runner_invariants(engine):
     return {replacement}(engine)
 """
     assert _offline_runner_checker_breaches(source)
-
-
-#: The runner API modules that take their services from the container, under ``runner/api/``.
-_DECLARED_SERVICE_MODULES = (
-    "fleet_summary.py",
-    "chunk_detail.py",
-    "work_items.py",
-    "hub_proxy.py",
-    "federation.py",
-    "health.py",
-    "readiness.py",
-    "clock.py",
-    "invariants.py",
-    "host.py",
-    "host_records.py",
-    "host_runners.py",
-    "hub_token.py",
-    "settings.py",
-    "host_settings.py",
-    "workspace_prompt.py",
-    "leases.py",
-    "heartbeat.py",
-    "session_end.py",
-    "asks.py",
-    "attachments.py",
-    "facts.py",
-    "escalations.py",
-    "gate_decisions.py",
-    "git_commits.py",
-    "transcripts.py",
-    "transcript_segments.py",
-    "artifacts.py",
-    "analytics.py",
-    "chunk_asks.py",
-    "chunk_notes.py",
-    "finding.py",
-    "garden.py",
-    "history.py",
-    "scope.py",
-    "lease_scope.py",
-    "chunk_scope.py",
-    "traces.py",
-    "otlp_receiver.py",
-    "events.py",
-    "usage.py",
-    "control.py",
-    "floor.py",
-    "takeovers.py",
-    "requeues.py",
-    "selftests.py",
-    "ticks.py",
-    "flags.py",
-    "flag_guard.py",
-    "harness_health.py",
-    "dashboard.py",
-)
-
-
-def _runner_wiring_names(api_dir: Path, modules: Iterable[str]) -> list[str]:
-    """Each place one of ``modules`` imports or names ``RunnerWiring``."""
-    found: list[str] = []
-    for name in modules:
-        for node in ast.walk(ast.parse((api_dir / name).read_text(), filename=name)):
-            if isinstance(node, ast.ImportFrom) and any(alias.name == "RunnerWiring" for alias in node.names):
-                found.append(f"{name}:{node.lineno} imports RunnerWiring")
-            elif (isinstance(node, ast.Name) and node.id == "RunnerWiring") or (
-                isinstance(node, ast.Attribute) and node.attr == "RunnerWiring"
-            ):
-                found.append(f"{name}:{node.lineno} names RunnerWiring")
-    return found
-
-
-def test_no_module_that_declares_its_services_names_runner_wiring() -> None:
-    """``bzh:dependency-injection``: a runner API module migrated onto declared services reads none of them through
-    ``RunnerWiring``."""
-    assert _runner_wiring_names(_RUNNER_DIR / "api", _DECLARED_SERVICE_MODULES) == []
-
-
-def test_the_runner_wiring_check_fails_a_planted_reader(tmp_path: Path) -> None:
-    (tmp_path / "planted.py").write_text(
-        "from blizzard.runner.api.wiring import RunnerWiring\n"
-        "def route(request):\n"
-        "    return RunnerWiring.of(request)\n"
-        "def qualified(request):\n"
-        "    return wiring.RunnerWiring.of(request)\n"
-    )
-    assert sorted(_runner_wiring_names(tmp_path, ("planted.py",))) == [
-        "planted.py:1 imports RunnerWiring",
-        "planted.py:3 names RunnerWiring",
-        "planted.py:5 names RunnerWiring",
-    ]
 
 
 def _hub_proxy_of_names(root: Path) -> list[str]:
