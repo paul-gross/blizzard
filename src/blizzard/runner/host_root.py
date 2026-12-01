@@ -280,13 +280,13 @@ def open_host_infrastructure(
 class _AttachedRoots:
     """Serialize attachment and teardown of independent sets sharing a process scope."""
 
-    def __init__(self, owner: OwnedChild, reference: host_legacy.HostAttachments) -> None:
+    def __init__(self, owner: OwnedChild, attachments: host_legacy.HostAttachments) -> None:
         self.owner = owner
-        self.reference = reference
+        self.attachments = attachments
         self.sets: list[HostRunnerSet[Any, Any]] = []
         self.closed = False
         self.owner_claimed = False
-        self.condition = threading.Condition(reference.roots_lock)
+        self.condition = threading.Condition(attachments.roots_lock)
         self.closing: dict[int, int] = {}
         self.closing_sets: dict[int, HostRunnerSet[Any, Any]] = {}
         self.owner_closing: int | None = None
@@ -384,8 +384,7 @@ class _AttachedRoots:
             raise failure
 
 
-#: Built as a runner child opens: no request or pass builds its identity on the loop, and a bad entry fails the
-#: opening — the runner's roster entry and everything it is composed from.
+#: Built as a runner child opens, the roster entry's parts among them, so a bad entry fails the opening.
 RUNNER_EAGER: tuple[Any, ...] = (
     RunnerIdentityHolder,
     RunnerChildStores,

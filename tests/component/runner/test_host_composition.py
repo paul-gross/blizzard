@@ -25,7 +25,6 @@ from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
 from blizzard.foundation.registry.interface import ScopeClosed
 from blizzard.runner import host_records_live
 from blizzard.runner.app import build_hosted_app_over_process
-from blizzard.runner.cli.runtime import host_tick_driver
 from blizzard.runner.composition import (
     HostProcess,
     HostReadiness,
@@ -70,6 +69,7 @@ from tests.support.composed_host import (
     hold_runners,
     host_get,
     host_runners,
+    host_tick_of,
     runner_child,
     runner_get,
 )
@@ -462,7 +462,7 @@ def test_one_runners_blocked_tick_delays_neither_the_other_runner_nor_the_host_t
     )
     steppers = [stepper_of(runner, config) for runner in (blocked, free)]
     drivers = [PeriodicDriver(stepper, interval=lambda: 0.01, clock=SystemMonotonicClock()) for stepper in steppers]
-    host_tick = host_tick_driver(host.infrastructure.resolver, interval=lambda: 0.01)
+    host_tick = host_tick_of(host, interval=lambda: 0.01)
     assert not isinstance(renewal, CredentialRenewalPass)  # a counting double stands in for the renewal pass
     try:
         for driver in drivers:

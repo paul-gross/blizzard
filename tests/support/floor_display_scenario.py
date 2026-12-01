@@ -26,7 +26,6 @@ import uvicorn
 from blizzard.foundation.clock import SystemMonotonicClock
 from blizzard.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED
 from blizzard.runner.app import build_hosted_app
-from blizzard.runner.cli.runtime import host_tick_driver
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.host_config import BuiltRunner
@@ -37,7 +36,7 @@ from blizzard.runner.stores import HostStores, RunnerStores
 from blizzard.runner.subscriptions.internal import subscription_bindings
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 from blizzard.runner.throttle.floor import FLOOR_UNCONFIRMED_GRACE
-from tests.support.composed_host import host_get, host_runners, open_host, runner_get
+from tests.support.composed_host import host_get, host_runners, host_tick_of, open_host, runner_get
 from tests.support.config_inputs import init_host
 from tests.support.host_files import host_config_of
 from tests.support.loop_roots import stepper_of
@@ -186,7 +185,7 @@ def main() -> None:
                 drivers = [
                     PeriodicDriver(stepper, interval=lambda: 8, clock=SystemMonotonicClock()) for stepper in steppers
                 ]
-                host_driver = host_tick_driver(host.infrastructure.resolver, interval=lambda: 8)
+                host_driver = host_tick_of(host, interval=lambda: 8)
                 started: list[PeriodicDriver] = []
                 host_started = False
                 try:

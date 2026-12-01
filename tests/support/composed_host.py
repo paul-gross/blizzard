@@ -6,16 +6,20 @@ over a host, for the tests that start one more runner on it."""
 from __future__ import annotations
 
 import dataclasses
+import functools
+import inspect
 import weakref
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, cast
 
+import pytest
 from sqlalchemy import Engine
 
-from blizzard.foundation.clock import IClock
+from blizzard.foundation.clock import IClock, IMonotonicClock
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.trace_export.exporter import ITraceExporter
-from blizzard.runner import composition
+from blizzard.runner import composition, host_legacy
+from blizzard.runner.cli.runtime import host_tick_driver
 from blizzard.runner.composition import (
     HostProcess,
     HostRunnerRoster,
@@ -34,6 +38,9 @@ from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.hosting.ports import IHostRunnerHub
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.sealed_tokens import HubTokens
+from blizzard.runner.loop.periodic_pass_driver import PeriodicPassDriver
+from blizzard.runner.loop.step_passes import HostPassStepper
+from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.settings.authoring import HostSettingsApplication
 from blizzard.runner.stores import HostStores
 from tests.support.host_runner_graph import FakeResume, FakeWiring
@@ -200,12 +207,29 @@ def running_host_service(host_config: HostConfig, host: HostProcess, hub: IHostR
     )
 
 
-def hosted_runners_asking(host: HostProcess, hub: IHostRunnerHub) -> HostedRunnerService:
-    """The registered host's runner service — which its host-runner routes resolve from the host scope — asking
-    ``hub`` in place of the host's own hub client from here on. The service is the host scope's one instance, so
-    every route reads the stand-in."""
-    service = host.infrastructure.resolver.get(HostedRunnerService | None)
-    assert service is not None, "the host holds no host token, so it registers no runner service"
-    # A test root's stand-in for the hub the registration built the service over; the service is otherwise as built.
-    object.__setattr__(service, "hub", hub)
-    return service
+def hosted_runners_asking(monkeypatch: pytest.MonkeyPatch, hub: IHostRunnerHub) -> None:
+    """Hosts opened from here on register their runner service over ``hub`` in place of their own hub client: the
+    production factory, handed the stand-in as the container builds the service."""
+    build = host_legacy.running_host_runner_service
+    signature = inspect.signature(build)
+
+    @functools.wraps(build)
+    def over_stand_in(*args: Any, **kwargs: Any) -> HostedRunnerService:
+        bound = signature.bind(*args, **kwargs)
+        bound.arguments["hub"] = hub
+        return build(*bound.args, **bound.kwargs)
+
+    monkeypatch.setattr(host_legacy, "running_host_runner_service", over_stand_in)
+
+
+def host_tick_of(
+    host: HostProcess, *, interval: Callable[[], float], stepper: HostPassStepper | None = None
+) -> PeriodicPassDriver:
+    """The host tick thread over ``host``'s scope, driving ``stepper``, else the host's own registered pass."""
+    resolver = host.infrastructure.resolver
+    return host_tick_driver(
+        stepper or resolver.get(HostPassStepper),
+        interval=interval,
+        wakes=resolver.get(WakeSignals),
+        clock=resolver.get(IMonotonicClock),
+    )

@@ -776,11 +776,12 @@ def _serving(root: Path, hub: FakeInitHub) -> Generator[HostConfig]:
     config = load_host_config(root)
     ready, halted = seed_runners(config, clock=SystemClock())
     assert not halted
-    opened = open_host(config, ready, store_hosts=True)
-    served = replace(ready[0].config, port=0)
-    hosted = build_hosted_app(served, opened)
     with hub.host_clients(config.hub_url) as host_clients:
-        hosted_runners_asking(opened.host, host_clients(config.host_token.value))
+        with pytest.MonkeyPatch.context() as patched:
+            hosted_runners_asking(patched, host_clients(config.host_token.value))
+            opened = open_host(config, ready, store_hosts=True)
+        served = replace(ready[0].config, port=0)
+        hosted = build_hosted_app(served, opened)
         sockets = Listeners.of(served).bound()
         server = uvicorn.Server(uvicorn.Config(hosted.app, log_level="warning"))
         thread = threading.Thread(target=lambda: server.run(sockets=sockets), daemon=True)

@@ -165,8 +165,7 @@ _VALUES = ScopeValues(
     )
 )
 
-#: Every shape the host graph registers in: whether the host holds a host token, serves its settings in force, and
-#: starts the runners its store hosts.
+#: Every host graph shape: a host token or none, settings in force or not, store-hosted runners or not.
 _SHAPES = pytest.mark.parametrize(
     ("registered", "settings_in_force", "store_hosts"),
     [

@@ -272,7 +272,7 @@ _SINGLE_SIDE_KERNEL_ALLOWLIST: dict[str, str] = {
         "only the hub reaches it until the host rotates the key its runners' tokens are sealed under"
     ),
     "blizzard.foundation.registry.legacy": (
-        "the leaf-and-bag vocabulary for legacy-built state; only the runner host's root declares through it"
+        "the leaf-and-bag vocabulary for legacy-built state; no production module declares through it, only guard plants"
     ),
 }
 

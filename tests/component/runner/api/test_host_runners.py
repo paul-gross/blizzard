@@ -86,11 +86,11 @@ def _host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, registered: bool =
 @contextmanager
 def _served(config: HostConfig, hub: _Hub) -> Generator[TestClient]:
     ready, halted = seed_runners(config, clock=SystemClock())
-    opened = open_host(config, ready, halted=halted, store_hosts=True)
+    with pytest.MonkeyPatch.context() as patched:
+        hosted_runners_asking(patched, hub)
+        opened = open_host(config, ready, halted=halted, store_hosts=True)
     hosted = build_hosted_app(ready[0].config, host=opened)
     hosted.app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: False)
-    if config.host_token.value:
-        hosted_runners_asking(opened.host, hub)
     try:
         with TestClient(hosted.app) as client:
             yield client

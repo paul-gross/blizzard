@@ -1,18 +1,23 @@
 """A hosted wrapper releases only the host it constructs itself."""
 
+import functools
 import sqlite3
 from pathlib import Path
+from types import ModuleType
+from typing import NoReturn
 
 import pytest
 from sqlalchemy import Engine
 
 from blizzard.runner.api.app_roles import AppHubClient, ArchivedTranscriptClient, HubProxyClient
-from blizzard.runner.app import build_hosted_app_over_process
+from blizzard.runner.app import build_hosted_app, build_hosted_app_over_process
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.leases import wiring as leases_wiring
 from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
+from blizzard.runner.throttle import wiring as throttle_wiring
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, migrated_store_at
-from tests.support.standalone import held_host_config, hosted_app, standalone_runner
+from tests.support.standalone import held_host_config, hosted_app, open_standalone_of, standalone_runner
 
 
 @pytest.mark.parametrize("ownership", ["owned", "host"])
@@ -65,3 +70,24 @@ def test_hosted_close_respects_engine_ownership(tmp_path: Path, ownership: str) 
         assert usage_client is not None and usage_client.is_closed
         with pytest.raises(sqlite3.ProgrammingError, match="closed"):
             raw.execute("SELECT 1")
+
+
+@pytest.mark.parametrize(
+    ("wiring", "factory"), [(leases_wiring, "ask_service"), (throttle_wiring, "pause_service")], ids=["asks", "pause"]
+)
+def test_a_route_service_that_fails_to_build_fails_the_runners_wiring(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, wiring: ModuleType, factory: str
+) -> None:
+    config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
+    config.data_dir.mkdir(parents=True, exist_ok=True)
+    migrated_store_at(config.db_url)
+
+    @functools.wraps(getattr(wiring, factory))
+    def unbuildable(*args: object, **kwargs: object) -> NoReturn:
+        raise ValueError("bad entry")
+
+    monkeypatch.setattr(wiring, factory, unbuildable)
+    opened = open_standalone_of(config)  # The child opens: nothing before wiring builds a route service.
+
+    with pytest.raises(ValueError, match="bad entry"):
+        build_hosted_app(config, opened)

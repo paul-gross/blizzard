@@ -1,10 +1,8 @@
 """The store package's own types for registering runner-bound stores: a runner's bound connections and binding, and
 what a caller that names its runner builds settings stores through.
 
-A registration resolves by annotation, and the host owns :class:`~blizzard.runner.store.scoped.RunnerStoreConnections`
-and the external-usage adapter for the whole process, so a runner's bound instance of either needs a role of its own.
-:class:`RunnerSettingsAdapters` and :class:`RunnerLeaseRecords` are process-lifetime, serving any runner they are asked
-for."""
+A registration resolves by annotation and the host owns these adapters for the process, so a runner's bound instance
+needs a role of its own. :class:`RunnerSettingsAdapters` and :class:`RunnerLeaseRecords` serve any runner asked."""
 
 from __future__ import annotations
 

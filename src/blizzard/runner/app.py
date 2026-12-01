@@ -327,15 +327,10 @@ def runner_seams(
     tracing: TracingSettings | None = None,
     tool_profile: IToolProfile | None = None,
 ) -> ServedRunner:
-    """One runner an app built without a host root serves under :attr:`RunnerConfig.served_id()`, carrying what it
-    lends that runner's child. Every store-backed collaborator is optional, so a store-free runner is possible; its
-    routes then answer 503. ``selftests`` is always wired. ``identity_check`` gates the hub proxy, which forwards only
-    once it verifies — asking ``token_identity`` — that the token names the configured runner; absent either, the
-    proxy forwards ungated. ``hub_token`` is the token the proxy presents; absent, the proxy presents ``config``'s.
-    ``binding`` is the store's runner binding; should it name no runner, the routes that write runner-scoped rows
-    answer 503. ``identity`` is the runner's own holder, which every platform span its requests open is stamped from.
-    ``tool_profile`` is the host's tool profile in force, which the selftest's scratch ``git`` launches under; absent,
-    it is ``config``'s."""
+    """One runner an app built without a host root serves under :attr:`RunnerConfig.served_id()`, lending its child
+    each collaborator handed here; a route over an absent one answers ``503``. ``identity_check`` and
+    ``token_identity`` gate the hub proxy, which forwards ungated absent either. ``hub_token`` and ``tool_profile``
+    default to ``config``'s."""
     read_stores = RunnerReadStores.of(runner_stores) if runner_stores is not None else None
     lent = BorrowedRunner(
         stores=read_stores,
@@ -809,7 +804,7 @@ class AppRunnerStart:
         self.drivers, self.scratch, self.said = drivers, scratch, said
 
     def resume(self, runner: RunnerProcess, child: OwnedChild | None) -> ResumeMarking:
-        return _runner_child(runner, child, "its resume hooks").resolver.get(ResumeMarking)
+        return _runner_child(runner, child, "its resume hooks need").resolver.get(ResumeMarking)
 
     def reconcile_scratch(self, runner_id: str) -> None:
         self.scratch(runner_id)
@@ -818,7 +813,7 @@ class AppRunnerStart:
         self.said(note)
 
     def wire(self, runner: RunnerProcess, child: OwnedChild | None) -> _WiredRunner:
-        return _wire_runner(runner, _runner_child(runner, child, "wiring"))
+        return _wire_runner(runner, _runner_child(runner, child, "wiring needs"))
 
     def serve(self, runner: RunnerProcess, wired: _WiredRunner) -> None:
         self.registry.serve(wired.served)
@@ -840,7 +835,7 @@ _runner_start_conforms: type[IRunnerStart[_WiredRunner, ResumeMarking]] = AppRun
 
 def _runner_child(runner: RunnerProcess, child: OwnedChild | None, what: str) -> OwnedChild:
     if child is None:
-        raise RuntimeError(f"runner {runner.runner_id}: {what} need the runner's child")
+        raise RuntimeError(f"runner {runner.runner_id}: {what} the runner's child")
     return child
 
 
@@ -948,8 +943,7 @@ def _serve_at_boot(
         start.serve(graph, wired)
 
 
-#: The services a served runner's routes are served over, built as it is wired: a bad entry fails its start, not its
-#: first request.
+#: A served runner's route services, built as it is wired so a bad entry fails its start, not a request.
 _SERVED: tuple[Any, ...] = (
     IIdentityOnContact,
     ITokenIdentityReader,

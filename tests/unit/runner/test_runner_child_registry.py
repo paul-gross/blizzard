@@ -159,9 +159,10 @@ def test_a_runner_childs_opening_builds_what_its_roster_entry_does_not_take(
     with served_host_root(tmp_path) as (_, root, config):
         child = root.runners.open_runner(BuiltRunner("rn_000a", config, entry=_entry(config)))
         assert child is not None
+        built_by_opening = tuple(built)
         reader = child.resolver.get(RunnerSettingsReader | None)
         assert reader is not None
-        assert sorted(map(id, built)) == sorted(map(id, (reader, child.resolver.get(HubTokenHolder))))
+        assert sorted(map(id, built_by_opening)) == sorted(map(id, (reader, child.resolver.get(HubTokenHolder))))
 
 
 def test_a_runner_childs_opening_builds_its_identity_and_flags_before_anything_resolves_them(

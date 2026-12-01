@@ -35,7 +35,8 @@ from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.stores import HostStores, RunnerStores
+from blizzard.runner.store.runner_bound import RunnerLeaseRecords
+from blizzard.runner.stores import HostStores, IRunnerAudit, RunnerStores
 from blizzard.runner.tracing.attributes import RUNNER_ID
 from blizzard.runner.tracing.config import RunnerTracingConfig
 from blizzard.runner.tracing.platform import (
@@ -374,17 +375,22 @@ def test_root_change_checks_every_runners_scoped_active_leases(tmp_path: Path) -
         host.close()
 
 
+def _reconcile_scratch(host: HostProcess, config: RunnerConfig, runner_ids: list[str]) -> None:
+    audit, lease_records = host_get(host, IRunnerAudit), host_get(host, RunnerLeaseRecords)
+    _reconcile_host_scratch(config, runner_ids, audit=audit, lease_records=lease_records)
+
+
 def test_root_change_checks_stored_runner_removed_from_config(tmp_path: Path) -> None:
     host = _host(tmp_path, _Exports())
     try:
         first, removed = host_runners(host)
         old, new = tmp_path / "old", tmp_path / "new"
         old_config = dataclasses.replace(first.config, worker_scratch_root=old)
-        _reconcile_host_scratch(old_config, host.infrastructure.resolver, [first.runner_id])
+        _reconcile_scratch(host, old_config, [first.runner_id])
         _register_with_a_lease(removed)
         new_config = dataclasses.replace(first.config, worker_scratch_root=new)
         with pytest.raises(RuntimeError, match="drain leases"):
-            _reconcile_host_scratch(new_config, host.infrastructure.resolver, [first.runner_id])
+            _reconcile_scratch(host, new_config, [first.runner_id])
         runner_get(removed, RunnerStores).lease_record.record_closure(
             lease_id=f"lease_{removed.runner_id}",
             chunk_id=f"ch_{removed.runner_id}",
@@ -392,7 +398,7 @@ def test_root_change_checks_stored_runner_removed_from_config(tmp_path: Path) ->
             reason="done",
             closed_at=REGISTERED_AT,
         )
-        _reconcile_host_scratch(new_config, host.infrastructure.resolver, [first.runner_id])
+        _reconcile_scratch(host, new_config, [first.runner_id])
     finally:
         host.close()
 

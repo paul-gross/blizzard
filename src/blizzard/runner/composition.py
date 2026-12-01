@@ -359,11 +359,8 @@ class HostRunnerRoster:
 
 @dataclass
 class HostProcess:
-    """The host's lifecycle: the process scope it owns, the engine that scope opened, and its close bookkeeping.
-
-    Every service the host shares across its runners is resolved from :attr:`infrastructure`. Stop every serving
-    thread before closing; runner children close before the process scope and its owned resources.
-    """
+    """The host's lifecycle: the process scope it owns, that scope's engine, and its close bookkeeping. Stop every
+    serving thread before closing; runner children close before the process scope."""
 
     engine: Engine
     infrastructure: OwnedChild = field(repr=False)
@@ -381,9 +378,8 @@ class HostProcess:
 
 @dataclass(frozen=True)
 class RunnerProcess:
-    """One runner's entry in its host's roster: its id, its config, and what the host's passes read of it — its
-    hub-standing holders, and the attempt handle and event publisher an unregistered host's sampling pass records
-    through. Its child owns everything else it is composed from."""
+    """One runner's entry in its host's roster: its id, its config, and what the host's passes read of it. Its child
+    owns everything else it is composed from."""
 
     #: The hub id this runner is configured with, which its stores are bound to.
     runner_id: str
@@ -395,8 +391,7 @@ class RunnerProcess:
     identity_verdict: IdentityVerdictHolder
     #: Records this runner's retirement once its own token is refused as retired — the host tick's.
     retirement: RetiredRunnerWatch
-    #: The one host-kind write a runner holds: an unregistered host's sampled attempt, whose outbound report is this
-    #: runner's row.
+    #: An unregistered host's sampled attempt, whose outbound report is this runner's row.
     external_usage_attempts: IWriteExternalUsageAttemptRepository
     #: The host's broker, stamping this runner's id on every runner-scoped event; ``None`` on a host with none.
     events: IRunnerEventPublisher | None

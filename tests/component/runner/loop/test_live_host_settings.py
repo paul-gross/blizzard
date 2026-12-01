@@ -18,7 +18,6 @@ from blizzard.foundation.sweep_passes import SweepPassOutcome
 from blizzard.foundation.trace_export.config import TracingConfig
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.cli.runtime import (
-    host_tick_driver,
     seed_host,
     seed_runners,
     tick_interval,
@@ -45,6 +44,7 @@ from tests.support.composed_host import (
     build_host_process,
     host_get,
     host_runners,
+    host_tick_of,
     open_host,
     runner_child,
     runner_get,
@@ -309,9 +309,7 @@ def test_a_tick_seconds_write_from_an_hour_to_a_second_takes_hold_without_waitin
             host_passes.release()
 
     threads = runner_threads(host, hosted.steppers[0])
-    host_driver = host_tick_driver(
-        host.infrastructure.resolver, interval=tick_interval(held.reader), stepper=cast(Any, _CountedHostPass())
-    )
+    host_driver = host_tick_of(host, interval=tick_interval(held.reader), stepper=cast(Any, _CountedHostPass()))
     threads.start()
     host_driver.start()
     try:
@@ -443,11 +441,7 @@ def test_a_committed_interval_write_wakes_every_driver(
     try:
         # Built, never started: the runner's tick, its trace sweep and the host tick, each on its own signal.
         runner_threads(host, stepper)
-        host_tick_driver(
-            host.infrastructure.resolver,
-            interval=tick_interval(host.infrastructure.resolver.get(HostSettingsReader)),
-            stepper=None,
-        )
+        host_tick_of(host, interval=tick_interval(host.infrastructure.resolver.get(HostSettingsReader)))
         assert len(signals) == 3 and not any(signal.event.is_set() for signal in signals)
         if door == "authoring":
             host.infrastructure.resolver.get(HostSettingsAuthoring).edit(
