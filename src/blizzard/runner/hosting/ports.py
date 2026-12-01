@@ -16,6 +16,7 @@ from blizzard.runner.hosting.model import (
     HostingFact,
     RunnerAdmission,
 )
+from blizzard.runner.hosting.names import RecordedName
 from blizzard.runner.hub.client import HostRefused, IHostRunnerAdder, RetiredHostRunner
 from blizzard.runner.hub.identity import RunnerIdentity
 
@@ -46,6 +47,18 @@ class IReadHostedRunnerRepository(Protocol):
     def all_hosted(self) -> tuple[HostedRunner, ...]:
         """Every hosted runner holding a fact, in the order it was first hosted, each with its facts oldest first — the
         whole set in one read."""
+        ...
+
+
+class IReadRunnerNames(Protocol):
+    """Which runners the store's identity rows name, and what it records of each one's name."""
+
+    def named_runners(self) -> tuple[str, ...]:
+        """The ids of the runners the store's identity rows name, oldest first."""
+        ...
+
+    def recorded_names(self) -> dict[str, RecordedName]:
+        """Each runner's recorded name, by id, read in one pass."""
         ...
 
 

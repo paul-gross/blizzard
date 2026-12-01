@@ -25,7 +25,7 @@ from blizzard.runner.api.host_records import subscription_list, workspace_view
 from blizzard.runner.cli.daemon import Door, RunnerDaemon
 from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
-from blizzard.runner.cli.runtime import host_answers, read_host_stores, seed_host_records
+from blizzard.runner.cli.runtime import StoreFileRoster, host_answers, read_host_stores, seed_host_records
 from blizzard.runner.cli.store_guard import store_write_guard
 from blizzard.runner.composition import (
     held_records,
@@ -192,7 +192,13 @@ class _Host:
         its next start would; ``act`` answers the record as written and as it stood before (``None`` for a
         create)."""
         clock = CliCollaborators.of(self.ctx).wall_clock
-        with store_write_guard(self.config, action=what, door=self.door, clock=clock, refuse_foreign=True):
+        with store_write_guard(
+            self.config,
+            action=what,
+            door=self.door,
+            roster=StoreFileRoster(self.config, clock),
+            refuse_foreign=True,
+        ):
             seed_host_records(self.config, clock=clock)
             engine = create_engine_from_url(self.config.db_url)
             try:

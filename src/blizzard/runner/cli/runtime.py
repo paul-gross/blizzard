@@ -55,7 +55,6 @@ from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
 from blizzard.runner.cli.store import runtime_of
 from blizzard.runner.cli.store_guard import (
-    host_roster,
     judge_store,
     resolve_runner,
     store_reason,
@@ -72,6 +71,7 @@ from blizzard.runner.composition import (
     build_host_read_stores,
     build_host_settings_store,
     build_hosted_runner_seeder,
+    build_runner_store_files,
     build_settings_stores,
     recorded_host_config,
     run_startup_steps,
@@ -118,6 +118,7 @@ from blizzard.runner.host_seeding import SeedRefused, source_words
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.hosting.model import CLI, JOIN, SEED, HostingFact
 from blizzard.runner.hosting.names import stored_name
+from blizzard.runner.hosting.roster import HostRoster
 from blizzard.runner.hub.bootstrap import (
     BootstrapStop,
     BootstrapStopped,
@@ -182,6 +183,7 @@ from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDi
 from blizzard.runner.process.scratch_binding import RunnerScratchLeases, ScratchSweeperFactory, bind_scratch_root
 from blizzard.runner.process.scratch_cleanup import ClosedLeaseLookup
 from blizzard.runner.runtime import (
+    IStoreLocation,
     StoreResetRefused,
     ensure_current_revision,
     migration_runner,
@@ -203,6 +205,24 @@ type InitHubClients = tuple[ITokenIdentityReader, IHubRunnerAdmin]
 
 #: The host's own hub calls, by the host token each presents.
 type HostClients = Callable[[str], IHostHubClient]
+
+
+def host_roster(config: IStoreLocation, clock: IClock) -> HostRoster:
+    """The runners ``config``'s store names and hosts, read once through an engine of its own; a store error
+    propagates."""
+    return build_runner_store_files(clock).host_roster(config.db_url)
+
+
+@dataclass(frozen=True)
+class StoreFileRoster:
+    """The roster of ``config``'s store, read through :func:`host_roster` at each read, for a verb that holds no
+    container over the store."""
+
+    config: IStoreLocation
+    clock: IClock
+
+    def read(self) -> HostRoster:
+        return host_roster(self.config, self.clock)
 
 
 @contextmanager
@@ -1029,7 +1049,11 @@ def host(
         ]
         clock = CliCollaborators.of(ctx).wall_clock
         with store_write_guard(
-            config, action="start the host", door=Door.of(ctx), clock=clock, refuse_foreign=False
+            config,
+            action="start the host",
+            door=Door.of(ctx),
+            roster=StoreFileRoster(config, clock),
+            refuse_foreign=False,
         ) as verdict:
             config = seed_host(config, os.environ, clock=clock)
             if verdict.foreign is not None:
@@ -1318,7 +1342,7 @@ def _check(ctx: click.Context, root: Path, *, host: str | None, port: int | None
     try:
         ensure_current_revision(config)
         click.echo(f"store: {config.db_url} is at the revision this build expects")
-        verdict = judge_store(config, CliCollaborators.of(ctx).wall_clock)
+        verdict = judge_store(config, StoreFileRoster(config, CliCollaborators.of(ctx).wall_clock))
         current = True
     except (RevisionMismatchError, MigrationConnectionError, StoreBelowFloorError) as exc:
         problems.append(f"store: {exc}")
@@ -1685,14 +1709,14 @@ def tick_cmd(ctx: click.Context, directory: str, runner: str | None, host_pass: 
         raise click.ClickException(f"no host is serving {directory}, so there is no host pass to run")
     config = load_host(directory)
     with click_exception_on(ConfigError):
-        entry = resolve_runner(config, runner, CliCollaborators.of(ctx).wall_clock)
+        entry = resolve_runner(config, runner, StoreFileRoster(config, CliCollaborators.of(ctx).wall_clock))
     if entry.id is None:
         raise click.ClickException(f"runner {entry.name} is not built, so a tick cannot drive it")
     with store_write_guard(
         config,
         action="run a tick",
         door=Door.of(ctx),
-        clock=CliCollaborators.of(ctx).wall_clock,
+        roster=StoreFileRoster(config, CliCollaborators.of(ctx).wall_clock),
         refuse_foreign=True,
     ):
         seeded, seed_halted = seed_runners(config, clock=CliCollaborators.of(ctx).wall_clock)

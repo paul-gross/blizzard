@@ -106,7 +106,7 @@ def register_host_store_graph(registry: Registry) -> HostStoreRefs:
     auth.register_host_store_ports(registry, stores.jti_cache)
     harness.register_host_store_ports(registry, stores.workspace_prompt)
     host_records.register_host_store_ports(registry, stores.workspaces, stores.subscriptions)
-    hosting.register_host_store_ports(registry, stores.hosted_runners)
+    hosting.register_host_store_ports(registry, stores.hosted_runners, stores.runner_audit)
     hub.register_host_store_ports(registry, stores.host_identity, stores.hub_tokens)
     lifecycle.register_host_store_ports(registry, stores.graph_artifacts, stores.daemon_liveness)
     settings.register_host_store_ports(registry, stores.settings, stores.pass_snapshot)

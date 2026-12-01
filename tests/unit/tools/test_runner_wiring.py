@@ -71,7 +71,7 @@ def test_registered_roles_resolve_to_bundle_instances_without_owning_engine() ->
     usage.register_host_store_ports(registry, refs.external_usage, refs.host_lane)
     hub.register_host_store_ports(registry, refs.host_identity, refs.hub_tokens)
     transfer.register_host_store_ports(registry, refs.host_ingests)
-    hosting.register_host_store_ports(registry, refs.hosted_runners)
+    hosting.register_host_store_ports(registry, refs.hosted_runners, refs.runner_audit)
     throttle.register_host_store_ports(registry, refs.usage_limits)
     settings.register_host_store_ports(registry, refs.settings, refs.pass_snapshot)
     host_records.register_host_store_ports(registry, refs.workspaces, refs.subscriptions)

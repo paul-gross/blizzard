@@ -156,9 +156,9 @@ from blizzard.runner.host_layout import (
     HostLayout,
     hold_host,
 )
-from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, key_name
+from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
+from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot
 from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
-from blizzard.runner.host_records.prompt import PromptChange
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
     build_host_record_services,
@@ -173,12 +173,10 @@ from blizzard.runner.host_seeding import (
 from blizzard.runner.host_settings_reader import (
     HostSettingsInForce,
     HostSettingsReader,
-    HostSettingsSnapshot,
 )
-from blizzard.runner.hosting.names import RecordedName, hosted_name
 from blizzard.runner.hosting.ports import IHostRunnerHub, IReadHostedRunnerRepository, IRunnerAdmission
 from blizzard.runner.hosting.reconcile import RunnerStartFailure, RunnerStartFailures, reconcile
-from blizzard.runner.hosting.roster import HostRoster, beside_the_file_of
+from blizzard.runner.hosting.roster import HostRoster, HostRosterReader, recorded_name
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import IHostHubClient, ITokenIdentityReader
 from blizzard.runner.hub.flags import FlagsHolder
@@ -2133,12 +2131,6 @@ class _RunnerAdmissions:
         return self.admit(runner_id)
 
 
-def _recorded_name(recorded: Mapping[str, RecordedName], runner_id: str) -> str:
-    """:func:`hosted_name` of what ``recorded`` holds of ``runner_id``."""
-    name = recorded.get(runner_id, RecordedName())
-    return hosted_name(name.stored, name.identity_name, runner_id)
-
-
 @dataclass(frozen=True)
 class _HostedRunnerNames:
     """A hosted runner's ``[[runner]]`` name, else its stored one, read for every runner at once."""
@@ -2149,7 +2141,7 @@ class _HostedRunnerNames:
     def names_of(self, runner_ids: Sequence[str]) -> Mapping[str, str]:
         declared = {entry.id: entry.name for entry in self.host.runners if entry.id is not None}
         recorded = self.audit.recorded_names() if any(runner_id not in declared for runner_id in runner_ids) else {}
-        return {runner_id: declared.get(runner_id) or _recorded_name(recorded, runner_id) for runner_id in runner_ids}
+        return {runner_id: declared.get(runner_id) or recorded_name(recorded, runner_id) for runner_id in runner_ids}
 
     def declared_names(self) -> frozenset[str]:
         return frozenset(entry.name for entry in self.host.runners)
@@ -2188,89 +2180,36 @@ def host_settings_reader(host: HostConfig, stores: HostStores | HostReadStores) 
     return HostSettingsReader(host, stores.settings, stores.pass_snapshot)
 
 
-def _file_records(config: HostConfig, stores: HostStores | HostReadStores) -> tuple[HostRecord, ...]:
-    """Each ``[[workspace]]`` and ``[[subscription]]`` table as the record a seed makes of it, whole from its table,
-    the first of a key only. A deprecated ``workspace_prompt`` override for a workspace is its ``prompt``, with
-    ``prompt_file`` and ``prompt_package`` at their defaults, since the override already won over every file
-    prompt."""
-    authored = config.authored
-    if authored is None:
-        return ()
-    records: dict[tuple[RecordKind, str], HostRecord] = {}
-    for kind in (RecordKind.WORKSPACE, RecordKind.SUBSCRIPTION):
-        tables = cast(object, authored.get(str(kind), []))
-        for table in cast(list[object], tables) if isinstance(tables, list) else []:
-            if not isinstance(table, dict):
-                continue
-            entry = cast(dict[str, object], table)
-            if not isinstance(key := entry.get(key_name(kind)), str) or (kind, key.strip()) in records:
-                continue
-            settings = {name: value for name, value in entry.items() if name != key_name(kind)}
-            if kind is RecordKind.WORKSPACE:
-                override = stores.workspace_prompt.workspace_prompt_override(key.strip())
-                if override is not None:
-                    settings = PromptChange.stating("prompt", override).applied_to(settings)
-            records[kind, key.strip()] = HostRecord(kind, key.strip(), 0, settings)
-    return tuple(records.values())
+def host_record_reads(config: HostConfig, stores: HostStores | HostReadStores) -> HostRecordReads:
+    """The reads of ``config``'s records over ``stores``."""
+    return HostRecordReads(
+        config, stores.workspaces, stores.subscriptions, stores.workspace_prompt, host_settings_reader(config, stores)
+    )
 
 
 def seed_record_tables(config: HostConfig, stores: HostStores, *, clock: IClock) -> None:
-    """Seed steps 2-3: each ``[[workspace]]`` and ``[[subscription]]`` table with no record becomes one
-    (:func:`_file_records`), each its own write under the seed's door and actor; a record the store holds, retired
-    or not, is never touched."""
-    services = build_host_record_services(
-        host_settings_reader(config, stores), stores.workspaces, stores.subscriptions, clock
-    )
-    for record in _file_records(config, stores):
-        services[record.kind].seed(record.key, record.settings)
+    """Seed steps 2-3: :meth:`HostRecordSeed.seed` over ``stores``."""
+    reads = host_record_reads(config, stores)
+    HostRecordSeed(
+        reads, build_host_record_services(reads.reader, stores.workspaces, stores.subscriptions, clock)
+    ).seed()
 
 
 def seeded_records(config: HostConfig, stores: HostStores | HostReadStores) -> HostRecordsSnapshot:
-    """The host's records as they stand once its file's tables are seeded (:func:`seed_record_tables`), read with no
-    write: for a verb that judges against them and must leave the store as it found it when it refuses."""
-    workspaces = stores.workspaces.records(retired=True)
-    subscriptions = stores.subscriptions.records()
-    held = {(record.kind, record.key) for record in workspaces} | {
-        (RecordKind.SUBSCRIPTION, record.key) for record in stores.subscriptions.records(retired=True)
-    }
-    unseeded = [record for record in _file_records(config, stores) if (record.kind, record.key) not in held]
-
-    def ordered(records: Sequence[HostRecord]) -> tuple[HostRecord, ...]:
-        return tuple(sorted(records, key=lambda record: record.key))
-
-    return HostRecordsSnapshot(
-        workspaces=ordered(
-            [r for r in workspaces if not r.retired] + [r for r in unseeded if r.kind is RecordKind.WORKSPACE]
-        ),
-        subscriptions=ordered([*subscriptions, *(r for r in unseeded if r.kind is RecordKind.SUBSCRIPTION)]),
-        retired_workspaces=tuple(r for r in workspaces if r.retired),
-    )
+    """:meth:`HostRecordReads.seeded` over ``stores``."""
+    return host_record_reads(config, stores).seeded()
 
 
 def held_records(config: HostConfig, stores: HostStores | HostReadStores, kind: RecordKind) -> tuple[HostRecord, ...]:
-    """Every record of ``kind`` the host holds, retired ones included, once its file's tables are seeded — each one
-    the store holds none of at the revision its seed writes — read with no write, so a stopped host's reads show what
-    its next start serves."""
-    held = stores.records_of(kind).records(retired=True)
-    keys = {record.key for record in held}
-    unseeded = [
-        replace(record, revision=1)
-        for record in _file_records(config, stores)
-        if record.kind is kind and record.key not in keys
-    ]
-    return tuple(sorted((*held, *unseeded), key=lambda record: record.key))
+    """:meth:`HostRecordReads.held` over ``stores``."""
+    return host_record_reads(config, stores).held(kind)
 
 
 def recorded_host_config(
     config: HostConfig, stores: HostStores | HostReadStores, records: HostRecordsSnapshot | None = None
 ) -> HostConfig:
-    """``config`` with its workspaces and subscriptions the store's active records — or ``records`` — over its stored
-    entries; raises :class:`ValueError` when they do not resolve."""
-    reader = HostSettingsReader(config, stores.settings, stores.pass_snapshot)
-    if records is None:
-        return reader.current()
-    held = stores.settings.snapshot()
-    return reader.resolve(HostSettingsSnapshot(held.revision, held.entries, records))
+    """:meth:`HostRecordReads.recorded_host_config` over ``stores``."""
+    return host_record_reads(config, stores).recorded_host_config(records)
 
 
 def build_hosted_runner_service(
@@ -2397,15 +2336,7 @@ class RunnerStoreFiles:
         """The store at ``url``'s runners, read once: its identity rows, hosted runners and their stored names."""
         with _engine(url) as engine:
             stores = build_host_stores(engine, errors=self.errors, clock=self.clock)
-            hosted = stores.hosted_runners
-            recorded = stores.runner_audit.recorded_names()
-            return HostRoster(
-                named=stores.runner_audit.named_runners(),
-                hosted=hosted.hosted_runner_ids(),
-                split=hosted.roster(),
-                names={runner_id: _recorded_name(recorded, runner_id) for runner_id in recorded},
-                beside_the_file=beside_the_file_of(hosted.all_hosted()),
-            )
+            return HostRosterReader(stores.hosted_runners, stores.runner_audit).read()
 
     def host_identity(self, url: str) -> HostIdentity | None:
         with _engine(url) as engine:

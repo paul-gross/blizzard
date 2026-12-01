@@ -19,6 +19,7 @@ from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_keys import host_token_keys
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
 from blizzard.runner.host_records.service import HostRecordServices
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
@@ -116,6 +117,7 @@ def register_host_settings(registry: Registry) -> None:
     registry.alias(port(IWakeDrivers), wakes)
     registry.factory(host_config_registry, lifetime=Lifetime.PROCESS)
     registry.factory(build_host_record_services, lifetime=Lifetime.PROCESS)
+    register_host_record_seed(registry)
 
 
 def register_settings_in_force(registry: Registry) -> None:
@@ -153,11 +155,15 @@ def hosted_runner_seeder(
     return HostedRunnerSeeder(config, host_settings, tokens.ready_to_seal, settings_stores)
 
 
-def register_hosted_runners(registry: Registry) -> None:
-    """Declare the seeder of a runner the store comes to host, over the host's settings reader and sealed tokens, and
-    the running host's source of such a runner."""
+def register_hosted_runner_seeder(registry: Registry) -> None:
+    """Declare the seeder of a runner the store comes to host, over the host's settings reader and sealed tokens."""
     registry.factory(hosted_runner_settings_stores, lifetime=Lifetime.PROCESS)
     registry.factory(hosted_runner_seeder, lifetime=Lifetime.PROCESS)
+
+
+def register_hosted_runners(registry: Registry) -> None:
+    """Declare the seeder of a runner the store comes to host, and the running host's source of such a runner."""
+    register_hosted_runner_seeder(registry)
     source = registry.service(StoreHostedRunners, lifetime=Lifetime.PROCESS)
     registry.alias(port(IHostedRunnerSource), source)
 
@@ -168,6 +174,17 @@ def host_hub_token_keys(
     return host_token_keys(options.environ, HostLayout(config.root), sealed)
 
 
+def register_host_token_keys(registry: Registry) -> None:
+    """The keys the host's hub tokens are sealed and opened under."""
+    registry.factory(host_hub_token_keys, lifetime=Lifetime.PROCESS)
+
+
+def register_host_record_seed(registry: Registry) -> None:
+    """The seed of the host file's tables into its records, and the reads of the records as they stand once seeded."""
+    registry.service(HostRecordReads, lifetime=Lifetime.PROCESS)
+    registry.service(HostRecordSeed, lifetime=Lifetime.PROCESS)
+
+
 def register_host_infrastructure(registry: Registry) -> None:
     registry.factory(host_events, lifetime=Lifetime.PROCESS)
     registry.factory(host_zone, lifetime=Lifetime.PROCESS)
@@ -175,7 +192,7 @@ def register_host_infrastructure(registry: Registry) -> None:
     registry.factory(host_tool_profile, lifetime=Lifetime.PROCESS)
     registry.factory(host_flag_registry, lifetime=Lifetime.PROCESS)
     registry.factory(host_flags, lifetime=Lifetime.PROCESS)
-    registry.factory(host_hub_token_keys, lifetime=Lifetime.PROCESS)
+    register_host_token_keys(registry)
     registry.factory(host_workspaces, lifetime=Lifetime.PROCESS)
     reports = registry.factory(host_report_source, lifetime=Lifetime.PROCESS)
     registry.alias(port(IHostReportSource), reports)
@@ -186,14 +203,19 @@ def register_config_context(registry: Registry) -> None:
     registry.context(port(RunnerConfig), lifetime=Lifetime.PROCESS)
 
 
+def register_store_host_contexts(registry: Registry) -> None:
+    """The borrowed values a root over a host's store graph opens on: the config as the host and as its own view, the
+    wall clock, and the runtime options."""
+    register_config_context(registry)
+    for key in (HostConfig, IClock, HostRuntimeOptions):
+        registry.context(port(key), lifetime=Lifetime.PROCESS)
+
+
 def register_infrastructure_contexts(registry: Registry) -> None:
     """The host scope's borrowed opening values."""
-    register_config_context(registry)
+    register_store_host_contexts(registry)
     for key in (
-        HostConfig,
-        IClock,
         IMonotonicClock,
-        HostRuntimeOptions,
         HostHubOptions,
         HostTracingOptions,
         IAttemptLaneRoster,

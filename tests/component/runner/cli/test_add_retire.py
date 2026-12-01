@@ -27,11 +27,11 @@ from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.app import build_hosted_app
+from blizzard.runner.cli.host_command_root import host_command_root
 from blizzard.runner.cli.runtime import seed_runners
-from blizzard.runner.cli.store_guard import host_roster, resolve_runner
+from blizzard.runner.cli.store_guard import resolve_runner
 from blizzard.runner.composition import (
     RunnerProcess,
-    RunnerStoreFiles,
     build_host_stores,
     build_settings_stores,
 )
@@ -41,7 +41,7 @@ from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_layout import HostLayout, HostLock
 from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.hosting.roster import HostRoster
+from blizzard.runner.hosting.roster import HostRoster, HostRosterReader, IReadHostRoster
 from blizzard.runner.hub.client import ClaimRequest, HostRunnerRetireRefused, QueueEntry, RouteClaimOutcome
 from blizzard.runner.hub.host_registration import HostRegistrationHolder
 from blizzard.runner.hub.sealed_tokens import StoredToken
@@ -364,7 +364,12 @@ def _retired(root: Path) -> frozenset[str]:
 
 
 def _row_ids(root: Path) -> tuple[str, ...]:
-    return host_roster(load_host_config(root), SystemClock()).named
+    with host_command_root(
+        load_host_config(root), clock=SystemClock(), environ={}, collaborators={"roster": IReadHostRoster}
+    ) as opened:
+        roster = opened["roster"]
+        assert isinstance(roster, HostRosterReader)
+        return roster.read().named
 
 
 def _files(root: Path) -> tuple[bytes, bytes]:
@@ -589,15 +594,20 @@ def test_an_unreadable_store_resolves_the_declared_runner_and_keeps_the_config_r
 ) -> None:
     root = _registered(tmp_path, fake_init_hub)
 
-    def unreadable(self: RunnerStoreFiles, url: str) -> HostRoster:
+    def unreadable(self: HostRosterReader) -> HostRoster:
         raise OperationalError("select", {}, RuntimeError("file is not a database"))
 
-    monkeypatch.setattr(RunnerStoreFiles, "host_roster", unreadable)
+    monkeypatch.setattr(HostRosterReader, "read", unreadable)
     config = load_host_config(root)
 
-    assert resolve_runner(config, "runner-local", SystemClock()).name == "runner-local"
-    with pytest.raises(ConfigError, match="declares no runner 'ghost'"):
-        resolve_runner(config, "ghost", SystemClock())
+    with host_command_root(
+        config, clock=SystemClock(), environ={}, collaborators={"roster": IReadHostRoster}
+    ) as opened:
+        roster = opened["roster"]
+        assert isinstance(roster, HostRosterReader)
+        assert resolve_runner(config, "runner-local", roster).name == "runner-local"
+        with pytest.raises(ConfigError, match="declares no runner 'ghost'"):
+            resolve_runner(config, "ghost", roster)
 
 
 def test_add_under_a_host_holding_the_directory_without_answering_is_refused(

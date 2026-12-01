@@ -23,14 +23,15 @@ from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
 from blizzard.runner.cli.runtime import (
     InitCollaborators,
+    StoreFileRoster,
     host_answers,
+    host_roster,
     read_recorded_host,
     seed_host_records,
     seed_hosted_runners,
 )
 from blizzard.runner.cli.store_guard import (
     StoreVerdict,
-    host_roster,
     resolve_runner,
     store_refusal,
     store_write_guard,
@@ -114,7 +115,9 @@ def add(
         return
     clock = CliCollaborators.of(ctx).wall_clock
     hub = config.hub_url
-    with store_write_guard(config, action=f"add runner {name}", door=door, clock=clock, refuse_foreign=True):
+    with store_write_guard(
+        config, action=f"add runner {name}", door=door, roster=StoreFileRoster(config, clock), refuse_foreign=True
+    ):
         # The file's runners hosted first, as the host's next start would, so the new runner's hosted row leaves none
         # of them unhosted; its workspaces and subscriptions seeded, so the runner is judged against their records.
         seed_hosted_runners(config, clock=clock)
@@ -212,7 +215,11 @@ def retire(ctx: click.Context, directory: str, runner: str, force: bool) -> None
     target = _retiring(config, runner, clock)
     hub = config.hub_url
     with store_write_guard(
-        config, action=f"retire runner {target.name}", door=door, clock=clock, refuse_foreign=False
+        config,
+        action=f"retire runner {target.name}",
+        door=door,
+        roster=StoreFileRoster(config, clock),
+        refuse_foreign=False,
     ) as verdict:
         _hosting(config, target, verdict, clock)
         engine = create_engine_from_url(config.db_url)
@@ -317,7 +324,7 @@ def _retiring(config: HostConfig, runner: str, clock: IClock) -> _Retiring:
     """The runner ``runner`` names: one the host file configures or the store hosts, by name or id, else one the store
     holds retired, by id — so its retire reports it retired already."""
     try:
-        entry = resolve_runner(config, runner, clock)
+        entry = resolve_runner(config, runner, StoreFileRoster(config, clock))
     except ConfigError as exc:
         if HostLayout(config.root).store_path.exists() and runner in host_roster(config, clock).hosted:
             return _Retiring(name=runner, runner_id=runner, configured=False)

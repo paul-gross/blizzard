@@ -18,6 +18,7 @@ from blizzard.runner.cli.children import command_versions
 from blizzard.runner.cli.daemon import Door, runner_option
 from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
+from blizzard.runner.cli.runtime import StoreFileRoster
 from blizzard.runner.cli.store_guard import resolve_runner, store_write_guard
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.config_table import ConfigError
@@ -38,7 +39,7 @@ def _transcript_config(
     runner child over."""
     host = load_host(directory)
     with click_exception_on(ConfigError):
-        entry = resolve_runner(host, runner, clock)
+        entry = resolve_runner(host, runner, StoreFileRoster(host, clock))
         if (errors := host.runner_problems(entry)) or entry.own is None:
             raise HostConfigError(tuple(f"runner {entry.name}: {error}" for error in errors))
     config = host.config_for_runner(entry, entry.own, host.token_for(entry).value)
@@ -53,7 +54,7 @@ def _transcript_config(
         config,
         action=action,
         door=door,
-        clock=clock,
+        roster=StoreFileRoster(config, clock),
         refuse_foreign=True,
     ):
         yield host, BuiltRunner(config.runner_id, config, entry=entry)

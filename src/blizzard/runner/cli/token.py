@@ -20,7 +20,7 @@ from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.cli.daemon import Door, RunnerDaemon
 from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
-from blizzard.runner.cli.runtime import host_answers
+from blizzard.runner.cli.runtime import StoreFileRoster, host_answers
 from blizzard.runner.cli.store_guard import resolve_runner, store_write_guard
 from blizzard.runner.composition import build_sealing_hub_tokens
 from blizzard.runner.config_table import ConfigError
@@ -107,7 +107,7 @@ def _set_on_stopped_host(ctx: click.Context, directory: str, door: Door, runner:
     config = load_host(directory)
     clock = CliCollaborators.of(ctx).wall_clock
     with click_exception_on(ConfigError):
-        entry = resolve_runner(config, runner, clock)
+        entry = resolve_runner(config, runner, StoreFileRoster(config, clock))
     if entry.id is None:
         raise click.ClickException(
             f"runner {entry.name} has no id in {config.config_path}, so it holds no hub token to set"
@@ -116,7 +116,7 @@ def _set_on_stopped_host(ctx: click.Context, directory: str, door: Door, runner:
         config,
         action=f"set runner {entry.name}'s hub token",
         door=door,
-        clock=clock,
+        roster=StoreFileRoster(config, clock),
         refuse_foreign=True,
     ):
         engine = create_engine_from_url(config.db_url)
