@@ -125,15 +125,15 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
     `$X.seams`. A function merely named for seams, such as `runner_seams(...)`, is unmatched.
   - No exemption stands.
 
-- **`bzh:runtime-owner-params`** (`rules/runtime-owner-params.yml`) — no consumer takes a runtime lifecycle owner as
-  a parameter or holds one as a field. The rule's prose home is `bzh:dependency-injection` in
+- **`bzh:runtime-owner-params`** (`rules/runtime-owner-params.yml`) — no consumer takes a runtime lifecycle owner as a
+  parameter or holds one as a field. The rule's prose home is `bzh:dependency-injection` in
   `blizzard-context:/architecture/clean-architecture.md`; this file states none of that prose, only what the rule
   mechanically checks.
   - Scoped to `src/blizzard/**/*.py`, ignoring the lifecycle roots: `runner/composition.py`, `runner/host_root.py`,
     `runner/host_legacy.py`, `runner/app.py` and `runner/cli/runtime.py`.
   - Matches a typed parameter (with or without a default) or an annotated assignment (a dataclass field, a class or
-    module attribute) whose annotation names `HostProcess` or `RunnerProcess` anywhere — bare, in a union or a
-    generic, or inside a string annotation. Naming either outside an annotation, such as `resolver.get(HostProcess)`, is
+    module attribute) whose annotation names `HostProcess` or `RunnerProcess` anywhere — bare, in a union or a generic,
+    or inside a string annotation. Naming either outside an annotation, such as `resolver.get(HostProcess)`, is
     unmatched, and typed driver state such as `LoopContext` passes.
   - No exemption stands.
 
