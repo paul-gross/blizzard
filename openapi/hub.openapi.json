@@ -16701,6 +16701,9 @@
       },
       "HubSettingRow": {
         "properties": {
+          "default": {
+            "title": "Default"
+          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -16758,6 +16761,7 @@
         "required": [
           "key",
           "value",
+          "default",
           "source",
           "lifetime",
           "revision",

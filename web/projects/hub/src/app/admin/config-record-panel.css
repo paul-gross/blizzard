@@ -1,28 +1,38 @@
 :host {
   display: block;
   min-width: 0;
+  /* The header's and body's inline padding, which the Revisions list bleeds back out of. */
+  --record-pad-x: 12px;
 }
 .record {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   min-width: 0;
 }
 .hdr {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+  padding: 10px var(--record-pad-x);
+  border-bottom: 1px solid var(--line);
+}
+.body {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   min-width: 0;
+  padding: 8px var(--record-pad-x) 14px;
+}
+.grow {
+  flex: 1;
 }
 .name {
   margin: 0;
   font-size: var(--fs-lg);
   font-weight: 600;
   overflow-wrap: anywhere;
-}
-.section {
-  margin-top: 8px;
 }
 .dim {
   color: var(--label);
@@ -39,25 +49,32 @@
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
+/* Linked records read as their type's card (`cards/`). */
 .links {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 2px 0 4px;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: var(--fs-sm);
 }
-.links li {
-  display: flex;
-  gap: 8px;
-}
-.links a {
-  color: var(--cyan);
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.tabbed {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+app-config-revisions {
+  --revisions-bleed: var(--record-pad-x);
 }

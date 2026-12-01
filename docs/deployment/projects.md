@@ -274,14 +274,15 @@ picker of All projects and each project; choosing one opens the same view under 
 lensed URL naming a project by id or by a former slug is rewritten to the current slug. One naming no project of the
 tenant opens the same view on All, with a notice.
 
-| View                                     | On one project                                                               | On All                     |
-| ---------------------------------------- | ---------------------------------------------------------------------------- | -------------------------- |
-| Board, and the header's counts           | The project's chunks, in the tenant's order                                  | Every chunk                |
-| Events                                   | Events of the project's chunks, and of runners that serve it                 | Every event                |
-| Gardening                                | The project's scopes, routines, runs, findings and proposals                 | One card per project       |
-| Admin → Projects                         | That project                                                                 | Every project              |
-| Admin → Work sources, Repositories       | The records the project links                                                | Every record of the tenant |
-| Admin → Changes                          | The project's changes and the tenant-wide ones                               | Every change               |
-| Graphs, Admin → Members, Admin → Secrets | Unchanged: these are the tenant's, and the page says the lens does not apply | —                          |
+| View                               | On one project                                                               | On All                     |
+| ---------------------------------- | ---------------------------------------------------------------------------- | -------------------------- |
+| Board, and the header's counts     | The project's chunks, in the tenant's order                                  | Every chunk                |
+| Events                             | Events of the project's chunks, and of runners that serve it                 | Every event                |
+| Gardening                          | The project's scopes, routines, runs, findings and proposals                 | One card per project       |
+| Admin → Projects                   | That project                                                                 | Every project              |
+| Admin → Work sources, Repositories | The records the project links                                                | Every record of the tenant |
+| Admin → Changes                    | The project's changes and the tenant-wide ones                               | Every change               |
+| Graphs, Admin → Secrets            | Unchanged: these are the tenant's, and the page says the lens does not apply | —                          |
+| Admin → Members                    | Unchanged: members are the tenant's                                          | —                          |
 
 A tenant with one project opens Gardening straight on its garden, with no doorway.

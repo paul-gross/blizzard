@@ -32,7 +32,6 @@
       [repositoryError]="repositoryError()"
       [landingOrder]="landingOrder()"
       (edit)="onEdit()"
-      (color)="onColorOpen()"
       (tabChange)="onTab($event)"
       (link)="onLinkOpen($event)"
       (unlink)="onUnlink($event)"
@@ -40,23 +39,6 @@
       (editBranch)="onBranchOpen($event)"
     />
 
-    @if (colorOpen()) {
-      <fleet-kit-dialog [open]="true" [ariaLabel]="'Color of ' + p.name" testid="admin-projects-color-dialog" (closed)="onColorClose()">
-        <h2 fleetKitDialogHeader>Color of {{ p.name }}</h2>
-        <app-project-color-picker
-          [colors]="palette"
-          [current]="p.color"
-          [disabled]="projectService.editPending()"
-          (choose)="onColor($event)"
-        />
-        <div fleetKitDialogFooter class="color-footer">
-          <fleet-kit-error-line class="color-error" [message]="colorError()" testid="admin-projects-color-error" />
-          <fleet-kit-button size="cta" [disabled]="projectService.editPending()" testid="admin-projects-color-close" (click)="onColorClose()">
-            Close
-          </fleet-kit-button>
-        </div>
-      </fleet-kit-dialog>
-    }
     @if (linkOpen() === 'source' && key() === linkOpeningKey()) {
       <app-project-link-dialog
         [heading]="'Link a work source to ' + p.name"
@@ -96,7 +78,6 @@
     [fields]="fields"
     [form]="editForm"
     [baseline]="editBaseline()?.draft ?? null"
-    [hint]="slugHint"
     submitLabel="Save"
     testidPrefix="admin-projects-edit"
     (closed)="editOpen.set(false)"

@@ -9,7 +9,7 @@
 >
   <fleet-kit-panel kit-master-detail-list class="list-pane" label="Projects" data-testid="admin-projects-list-panel">
     @if (canCreate()) {
-      <fleet-kit-button fleetKitPanelHeader variant="primary" testid="admin-projects-new" (click)="onNew()"
+      <fleet-kit-button fleetKitPanelHeader variant="primary" size="compact" testid="admin-projects-new" (click)="onNew()"
         >+ New project</fleet-kit-button
       >
     }
@@ -25,7 +25,6 @@
     mode="create"
     [fields]="fields"
     [form]="createForm"
-    [hint]="slugHint"
     submitLabel="Create"
     testidPrefix="admin-projects-create"
     (closed)="createOpen.set(false)"

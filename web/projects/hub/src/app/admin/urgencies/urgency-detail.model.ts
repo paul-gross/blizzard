@@ -74,3 +74,13 @@ export function urgencyLifecycleVars(
   if (moving && !destinations.some((u) => u.id === destination)) return null;
   return { key: record.id, revision: snapshot?.revision ?? record.revision, retired, ...(moving ? { moveTo: destination } : {}) };
 }
+
+/** The default urgency's id: the newest in-flight default change, else the settings' default. */
+export function effectiveDefaultId(pending: readonly { readonly key: string }[], settingsDefault: string | null | undefined): string | null {
+  return pending.at(-1)?.key ?? settingsDefault ?? null;
+}
+
+/** Whether "Make default" shows: an editor off mobile, on a live urgency that is not already the default. */
+export function canMakeDefault(mode: ViewportMode, canEdit: boolean, urgency: Urgency | undefined, defaultId: string | null): boolean {
+  return mode !== 'mobile' && canEdit && !!urgency && !urgency.retired && defaultId !== urgency.id;
+}

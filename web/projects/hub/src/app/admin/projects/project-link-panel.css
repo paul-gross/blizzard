@@ -2,11 +2,18 @@
   display: block;
   min-width: 0;
 }
-.body {
-  padding: 4px 10px 6px;
+.top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.top fleet-kit-button {
+  flex-shrink: 0;
 }
 .explainer {
-  margin: 4px 0 8px;
+  flex: 1;
+  margin: 0;
   color: var(--label);
   font-size: var(--fs-sm);
 }
@@ -16,68 +23,44 @@
 .rows {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 2px 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
+/* Each row is its record's typed card (`cards/`); the row itself only carries the drag. */
 .row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line);
   min-width: 0;
-}
-.name {
-  color: var(--text);
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.detail {
-  flex: 1;
-  color: var(--label);
-  font-size: var(--fs-sm);
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.branch {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text);
-  font-size: var(--fs-sm);
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.branch-name {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.branch fleet-kit-badge {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-.right {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-}
-.rev {
-  color: var(--label);
-  font-size: var(--fs-label);
 }
 .section {
   margin-top: 10px;
 }
+/* A landing order is a ranked list, and the CDK sorts a drop list along one axis. */
 .drop {
-  min-height: 32px;
+  min-height: 48px;
+}
+.ranked-empty {
+  padding: 12px 10px;
+  border: 1px dashed var(--line);
+  color: var(--label);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+/* A drag over the empty landing order shows the drop placeholder in place of the hint. */
+.cdk-drop-list-receiving .ranked-empty,
+.drop:has(.cdk-drag-placeholder) .ranked-empty {
+  display: none;
 }
 .armed {
   cursor: grab;
 }
-@media (max-width: 600px) {
-  .name,
-  .detail {
-    flex: 1 0 100%;
-  }
+.reorder-grip {
+  flex-shrink: 0;
+  padding: 2px;
+}
+.armed.cdk-drag-preview {
+  box-shadow: 0 6px 18px var(--overlay-40);
+}
+.armed.cdk-drag-placeholder {
+  opacity: 0.35;
 }

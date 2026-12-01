@@ -13,7 +13,7 @@ import type { BoardLaneMove, BoardReorderList, BoardReposition } from '../board-
 import { resolveDrop } from '../board-shell/board-drop.model';
 import { NodeStrip } from '../node-strip/node-strip';
 import { showsNodeStrip } from '../node-strip/node-strip.model';
-import { ReorderGrip } from '../reorder-grip/reorder-grip';
+import { ReorderGrip } from '../../core/reorder-grip/reorder-grip';
 import { BoardListRowSkeleton } from './board-list-row-skeleton';
 
 /** One row of the list: a chunk's card and the board lane it sits in. */

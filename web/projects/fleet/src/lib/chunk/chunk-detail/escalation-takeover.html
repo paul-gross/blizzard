@@ -16,7 +16,7 @@
 @if (hasWrapped() || hasCommand()) {
   <div class="takeover">
     <code class="cmd" data-testid="takeover-command">{{ primaryCommand() }}</code>
-    <fleet-kit-button testid="copy-takeover" (click)="copyTakeover(primaryCommand())">
+    <fleet-kit-button size="compact" testid="copy-takeover" (click)="copyTakeover(primaryCommand())">
       {{ copied() ? 'Copied' : 'Copy' }}
     </fleet-kit-button>
   </div>

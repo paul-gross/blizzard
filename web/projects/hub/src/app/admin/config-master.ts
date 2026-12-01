@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { KitButton, type KitAsyncStateValue, KitMasterDetail } from 'fleet/kit';
+import { KitButton, type KitAsyncStateValue, KitMasterDetail, KitPanel, KitPanelHeader } from 'fleet/kit';
 import { KitChips } from 'fleet/kit/chips';
 
 import { LIFECYCLE_FILTER_OPTIONS } from './config-filter.model';
@@ -15,7 +15,7 @@ import { ConfigRecordList, type ConfigRowVm } from './config-record-list';
 @Component({
   selector: 'app-config-master',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfigRecordList, KitButton, KitChips, KitMasterDetail],
+  imports: [ConfigRecordList, KitButton, KitChips, KitMasterDetail, KitPanel, KitPanelHeader],
   templateUrl: './config-master.html',
   styleUrl: './config-master.css',
 })

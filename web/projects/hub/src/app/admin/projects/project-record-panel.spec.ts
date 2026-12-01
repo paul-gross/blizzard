@@ -1,9 +1,11 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import type { Project } from '../../core/project.domain';
+import { workSourceCard } from '../cards/record-cards.model';
 
-import { ProjectRecordPanel, type ProjectTab, type ProjectUnlinkEvent } from './project-record-panel';
-import { projectTabs } from './project-overview.model';
+import { ProjectRecordPanel, type ProjectUnlinkEvent } from './project-record-panel';
+import { type ProjectTab, projectTabs } from './project-overview.model';
 import type { ProjectLinkRowVm } from './projects.model';
 
 const PROJECT: Project = {
@@ -15,13 +17,20 @@ const PROJECT: Project = {
   revision: 3,
   created_at: '2026-10-01T00:00:00Z',
 };
-const JIRA: ProjectLinkRowVm = { key: 'wsrc_j', name: 'jira', detail: 'jira · acme', builtIn: false, revision: 2, branch: null };
+const JIRA: ProjectLinkRowVm = {
+  key: 'wsrc_j',
+  name: 'jira',
+  builtIn: false,
+  revision: 2,
+  branch: null,
+  card: workSourceCard('jira', ['/admin', 'work-sources', 'wsrc_j'], undefined),
+};
 
 describe('ProjectRecordPanel', () => {
   async function mount(tab: ProjectTab = 'overview', canEdit = true) {
     await TestBed.configureTestingModule({
       imports: [ProjectRecordPanel],
-      providers: [provideZonelessChangeDetection()],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
     }).compileComponents();
     const fixture = TestBed.createComponent(ProjectRecordPanel);
     const set = (name: string, value: unknown) => fixture.componentRef.setInput(name, value);
@@ -42,37 +51,48 @@ describe('ProjectRecordPanel', () => {
 
   const byTestid = (el: HTMLElement, testid: string) => el.querySelector<HTMLElement>(`[data-testid="${testid}"]`);
 
-  it('renders the record header and the overview cards from plain inputs', async () => {
+  it('renders the record header and the overview from plain inputs', async () => {
     const { el } = await mount();
     expect(byTestid(el, 'admin-projects-detail')?.textContent).toContain('Blizzard');
     expect(byTestid(el, 'admin-projects-description')?.textContent).toContain('The platform');
-    expect(byTestid(el, 'admin-projects-draws')?.textContent).toContain('jira');
-    expect(byTestid(el, 'admin-projects-lands')?.textContent).toContain('No repository is linked');
     expect(byTestid(el, 'admin-projects-served-by')?.textContent).toContain('No runner serves this project.');
     expect(byTestid(el, 'admin-projects-color')?.textContent).toContain('teal');
+    expect(byTestid(el, 'admin-projects-draws')).toBeNull();
+    expect(byTestid(el, 'admin-projects-lands')).toBeNull();
   });
 
-  it('re-emits edit, color, tab, link and unlink', async () => {
-    const { fixture, el, set } = await mount('sources');
+  it('sets the description off the name with a middle dot, and drops the dot with no description', async () => {
+    const { fixture, el, set } = await mount();
+    expect(el.querySelector('.desc-sep')?.textContent).toBe('·');
+    set('project', { ...PROJECT, description: '' });
+    await fixture.whenStable();
+    expect(el.querySelector('.desc-sep')).toBeNull();
+    expect(byTestid(el, 'admin-projects-description')).toBeNull();
+  });
+
+  it('re-emits edit, tab, link and unlink', async () => {
+    const { fixture, el } = await mount('sources');
     const seen: unknown[] = [];
     const panel = fixture.componentInstance;
     panel.edit.subscribe(() => seen.push('edit'));
-    panel.color.subscribe(() => seen.push('color'));
     panel.tabChange.subscribe((tab) => seen.push(`tab:${tab}`));
     panel.link.subscribe((kind) => seen.push(`link:${kind}`));
     panel.unlink.subscribe((event: ProjectUnlinkEvent) => seen.push(`unlink:${event.kind}:${event.row.key}`));
 
     byTestid(el, 'admin-projects-edit')!.click();
-    byTestid(el, 'admin-projects-color-open')!.click();
     byTestid(el, 'admin-projects-sources-link')!.click();
     byTestid(el, 'admin-projects-sources-unlink-jira')!.click();
     byTestid(el, 'admin-projects-tab-repositories')!.click();
     await fixture.whenStable();
-    set('tab', 'overview');
-    await fixture.whenStable();
-    byTestid(el, 'admin-projects-draws-open')!.click();
 
-    expect(seen).toEqual(['edit', 'color', 'link:source', 'unlink:source:wsrc_j', 'tab:repositories', 'tab:sources']);
+    expect(seen).toEqual(['edit', 'link:source', 'unlink:source:wsrc_j', 'tab:repositories']);
+  });
+
+  it('renders linked sources as cards whose name links to the work source', async () => {
+    const { el } = await mount('sources');
+    expect(byTestid(el, 'admin-projects-sources-card-jira')).not.toBeNull();
+    expect(byTestid(el, 'admin-projects-sources-name-jira')?.getAttribute('href')).toBe('/admin/work-sources/wsrc_j');
+    expect(el.querySelector('[data-testid="admin-projects-sources"] .explainer')).toBeNull();
   });
 
   it('disables the unlink of every row in the pending set', async () => {

@@ -1,3 +1,19 @@
+<ng-template #linkList let-group>
+  @if (group.links.length > 0) {
+    <ul class="links" [attr.data-testid]="testidPrefix() + '-links'">
+      @for (link of group.links; track link.kind + link.name) {
+        <li [attr.data-testid]="testidPrefix() + '-link-' + link.kind.replaceAll(' ', '-') + '-' + link.name">
+          <app-linked-record-card
+            [card]="link.card"
+            [testid]="testidPrefix() + '-link-card-' + link.kind.replaceAll(' ', '-') + '-' + link.name"
+          />
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="note" [attr.data-testid]="testidPrefix() + '-links-empty'">{{ group.emptyText }}</p>
+  }
+</ng-template>
 <ng-template #revisionFact>
   r{{ vm()?.revision }}
   @if (lastChange(); as last) {
@@ -22,78 +38,101 @@
         @for (badge of record.badges; track badge.label) {
           <fleet-kit-badge [tone]="badge.tone" variant="soft">{{ badge.label }}</fleet-kit-badge>
         }
-      </header>
-      <fleet-kit-fact-list [rows]="factRows()" [testid]="testidPrefix() + '-facts'" />
-      @if (record.note; as note) {
-        <p class="note">{{ note }}</p>
-      }
-      @if (cliCommand(); as command) {
-        <p class="cli" [attr.data-testid]="testidPrefix() + '-cli'">
-          Change it with <code>{{ command }}</code>
-        </p>
-      }
-      @if (actions(); as write) {
+        <span class="grow"></span>
         <div class="actions" [attr.data-testid]="testidPrefix() + '-actions'">
-          @if (write.edit) {
-            <fleet-kit-button [disabled]="busy()" [testid]="testidPrefix() + '-edit'" (click)="edit.emit()">
-              Edit
-            </fleet-kit-button>
-          }
-          @if (write.replace) {
-            <fleet-kit-button [disabled]="busy()" [testid]="testidPrefix() + '-replace'" (click)="replace.emit()">
-              Replace value
-            </fleet-kit-button>
-          }
-          @if (write.lifecycle === 'retire') {
-            <fleet-kit-button
-              variant="danger"
-              [disabled]="busy() || write.retireBlocked !== null"
-              [testid]="testidPrefix() + '-retire'"
-              (click)="lifecycle.emit('retire')"
-            >
-              Retire
-            </fleet-kit-button>
-          } @else {
-            <fleet-kit-button
-              [disabled]="busy()"
-              [testid]="testidPrefix() + '-enable'"
-              (click)="lifecycle.emit('enable')"
-            >
-              Enable
-            </fleet-kit-button>
+          <ng-content select="[recordHeaderActions]" />
+          @if (record.locked; as locked) {
+            <span [title]="locked.reason">
+              <fleet-kit-button [disabled]="true" [testid]="testidPrefix() + '-edit'">Edit</fleet-kit-button>
+            </span>
+            <span [title]="locked.reason">
+              <fleet-kit-button variant="danger" [disabled]="true" [testid]="testidPrefix() + '-retire'">Retire</fleet-kit-button>
+            </span>
+          } @else if (actions(); as write) {
+            @if (write.edit) {
+              <fleet-kit-button [disabled]="busy()" [testid]="testidPrefix() + '-edit'" (click)="edit.emit()">
+                Edit
+              </fleet-kit-button>
+            }
+            @if (write.replace) {
+              <fleet-kit-button [disabled]="busy()" [testid]="testidPrefix() + '-replace'" (click)="replace.emit()">
+                Replace value
+              </fleet-kit-button>
+            }
+            @if (write.lifecycle === 'retire') {
+              <fleet-kit-button
+                variant="danger"
+                [disabled]="busy() || write.retireBlocked !== null"
+                [testid]="testidPrefix() + '-retire'"
+                (click)="lifecycle.emit('retire')"
+              >
+                Retire
+              </fleet-kit-button>
+            } @else {
+              <fleet-kit-button
+                [disabled]="busy()"
+                [testid]="testidPrefix() + '-enable'"
+                (click)="lifecycle.emit('enable')"
+              >
+                Enable
+              </fleet-kit-button>
+            }
           }
         </div>
-        @if (write.retireBlocked; as blocked) {
-          <p class="note" [attr.data-testid]="testidPrefix() + '-retire-blocked'">{{ blocked }}</p>
-        }
-        @if (actionError(); as failure) {
-          <fleet-kit-error-line [message]="failure" [testid]="testidPrefix() + '-action-error'" />
-        }
-      }
-      <ng-content />
-      @if (record.links; as group) {
-        <fleet-kit-section-head class="section" [label]="group.heading" [level]="3" />
-        @if (group.links.length > 0) {
-          <ul class="links" [attr.data-testid]="testidPrefix() + '-links'">
-            @for (link of group.links; track link.kind + link.name) {
-              <li>
-                <span class="dim">{{ link.kind }}</span>
-                @if (link.route; as route) {
-                  <a [routerLink]="route | appLink">{{ link.name }}</a>
-                } @else {
-                  <span>{{ link.name }}</span>
-                }
-              </li>
+      </header>
+      <div class="tabbed" fleetKitTabGroup>
+        <fleet-kit-tabs variant="sub" [options]="tabs()" [active]="tab()" (activeChange)="onChooseTab($event)" />
+        <div class="body">
+          <div [fleetKitTabPanel]="'overview'">
+            <ng-template fleetKitTabContent>
+              <div class="stack"><ng-container [ngTemplateOutlet]="overview" /></div>
+            </ng-template>
+          </div>
+          @if (record.locked; as locked) {
+            @for (proseTab of locked.tabs; track proseTab.id) {
+              <div [fleetKitTabPanel]="proseTab.id">
+                <ng-template fleetKitTabContent>
+                  <p class="note" [attr.data-testid]="testidPrefix() + '-' + proseTab.id + '-prose'">{{ proseTab.prose }}</p>
+                </ng-template>
+              </div>
             }
-          </ul>
-        } @else {
-          <p class="note" [attr.data-testid]="testidPrefix() + '-links-empty'">{{ group.emptyText }}</p>
+          } @else {
+            @for (linkTab of linkTabs(); track linkTab.id) {
+              <div [fleetKitTabPanel]="linkTab.id">
+                <ng-template fleetKitTabContent>
+                  <ng-container [ngTemplateOutlet]="linkList" [ngTemplateOutletContext]="{ $implicit: linkTab }" />
+                </ng-template>
+              </div>
+            }
+            @if (record.hasHistory) {
+              <div [fleetKitTabPanel]="'revisions'">
+                <ng-template fleetKitTabContent>
+                  <app-config-revisions [rows]="revisions()" [state]="revisionsState()" [testidPrefix]="testidPrefix()" />
+                </ng-template>
+              </div>
+            }
+          }
+        </div>
+      </div>
+      <ng-template #overview>
+        <fleet-kit-fact-list [rows]="factRows()" [testid]="testidPrefix() + '-facts'" />
+        @if (record.note; as note) {
+          <p class="note">{{ note }}</p>
         }
-      }
-      @if (record.hasHistory) {
-        <fleet-kit-section-head label="Revisions" [level]="3" class="section" />
-        <app-config-revisions [rows]="revisions()" [state]="revisionsState()" [testidPrefix]="testidPrefix()" />
-      }
+        @if (cliCommand(); as command) {
+          <p class="cli" [attr.data-testid]="testidPrefix() + '-cli'">
+            Change it with <code>{{ command }}</code>
+          </p>
+        }
+        @if (actions(); as write) {
+          @if (write.retireBlocked; as blocked) {
+            <p class="note" [attr.data-testid]="testidPrefix() + '-retire-blocked'">{{ blocked }}</p>
+          }
+          @if (actionError(); as failure) {
+            <fleet-kit-error-line [message]="failure" [testid]="testidPrefix() + '-action-error'" />
+          }
+        }
+      </ng-template>
     </article>
   }
 </fleet-kit-async-state>

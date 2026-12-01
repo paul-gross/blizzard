@@ -2,13 +2,3 @@
   display: block;
   min-width: 0;
 }
-.color-footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.color-error {
-  flex: 1;
-  min-width: 0;
-}

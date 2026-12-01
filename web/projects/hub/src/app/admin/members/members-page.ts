@@ -15,7 +15,6 @@ import {
   injectRevokeMemberMutation,
 } from './members.mutations';
 import { memberChangeErrorText, pendingMemberIds, revokePrompt } from './members-page.model';
-import { LensNote } from '../../core/lens-note';
 
 /**
  * The `/admin/members` route — the members of the tenant the board acts in. A container composing the presentational
@@ -27,7 +26,7 @@ import { LensNote } from '../../core/lens-note';
 @Component({
   selector: 'app-members-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MembersTable, KitConfirmDialog, KitErrorLine, LensNote],
+  imports: [MembersTable, KitConfirmDialog, KitErrorLine],
   templateUrl: './members-page.html',
   styleUrl: './members-page.css',
 })

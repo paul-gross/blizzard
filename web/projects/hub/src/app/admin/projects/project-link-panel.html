@@ -1,15 +1,16 @@
-<fleet-kit-panel
-  [label]="heading()"
-  [count]="countShown() ? rows().length : null"
-  [attr.data-testid]="testid()"
->
-  @if (canEdit()) {
-    <fleet-kit-button fleetKitPanelHeader variant="primary" [testid]="testid() + '-link'" (click)="link.emit()">
-      {{ linkLabel() }}
-    </fleet-kit-button>
+<div class="link-panel" [attr.data-testid]="testid()">
+  @if (explainer() || canEdit()) {
+    <div class="top">
+      @if (explainer()) {
+        <p class="explainer" [attr.data-testid]="testid() + '-explainer'">{{ explainer() }}</p>
+      }
+      @if (canEdit()) {
+        <fleet-kit-button variant="primary" size="compact" [testid]="testid() + '-link'" (click)="link.emit()">
+          {{ linkLabel() }}
+        </fleet-kit-button>
+      }
+    </div>
   }
-  <div class="body">
-    <p class="explainer">{{ explainer() }}</p>
     <fleet-kit-error-line class="error" [message]="error()" [testid]="testid() + '-error'" />
     <fleet-kit-async-state
       [state]="state()"
@@ -32,6 +33,12 @@
               [attr.data-testid]="testid() + '-' + section.key"
               (cdkDropListDropped)="dropped(section.key, $event)"
             >
+              @if (section.key === 'ranked' && order.ranked.length === 0) {
+                <li class="ranked-empty" [attr.data-testid]="testid() + '-ranked-empty'">
+                  No landing order yet — repositories land in any order. Drag a repository here to declare its dependency
+                  or deployment order.
+                </li>
+              }
               @for (row of order[section.key]; track row.key) {
                 <li
                   class="row armed"
@@ -40,15 +47,20 @@
                   [cdkDragDisabled]="pendingRepositionKeys().has(row.key)"
                   [attr.data-testid]="testid() + '-row-' + row.name"
                 >
-                  <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
+                  <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row, ranked: section.key === 'ranked', grip: true }" />
                 </li>
               }
             </ul>
           } @else {
             <ul class="rows" [attr.data-testid]="testid() + '-' + section.key">
+              @if (section.key === 'ranked' && order.ranked.length === 0) {
+                <li class="ranked-empty" [attr.data-testid]="testid() + '-ranked-empty'">
+                  No landing order yet — repositories land in any order.
+                </li>
+              }
               @for (row of order[section.key]; track row.key) {
                 <li class="row" [attr.data-testid]="testid() + '-row-' + row.name">
-                  <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
+                  <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row, ranked: section.key === 'ranked', grip: false }" />
                 </li>
               }
             </ul>
@@ -58,48 +70,66 @@
         <ul class="rows" [attr.data-testid]="testid() + '-rows'">
           @for (row of rows(); track row.name) {
             <li class="row" [attr.data-testid]="testid() + '-row-' + row.name">
-              <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
+              <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row, ranked: false, grip: false }" />
             </li>
           }
         </ul>
       }
     </fleet-kit-async-state>
-  </div>
-</fleet-kit-panel>
+</div>
 
-<ng-template #rowBody let-row>
-  <span class="name">{{ row.name }}</span>
-  <span class="detail">{{ row.detail }}</span>
-  @if (row.branch; as branch) {
-    <span class="branch" [attr.data-testid]="testid() + '-branch-' + row.name">
-      <span class="branch-name">{{ branch.name }}</span>
-      <fleet-kit-badge [tone]="branchMarkerTone(branch.marker)" variant="soft">
-        {{ branch.marker }}
-      </fleet-kit-badge>
-    </span>
+<ng-template #rowBody let-row let-ranked="ranked" let-grip="grip">
+  @let card = row.card;
+  @if (card.type === 'repository') {
+    <app-repository-card
+      [card]="card"
+      [accent]="ranked ? 'ranked' : 'default'"
+      [testid]="testid() + '-card-' + row.name"
+      [nameTestid]="testid() + '-name-' + row.name"
+      [branchTestid]="testid() + '-branch-' + row.name"
+    >
+      <ng-container ngProjectAs="[recordCardLead]"><ng-container *ngTemplateOutlet="lead; context: { $implicit: row, grip }" /></ng-container>
+      <ng-container ngProjectAs="[recordCardActions]"><ng-container *ngTemplateOutlet="actions; context: { $implicit: row }" /></ng-container>
+    </app-repository-card>
+  } @else {
+    <app-work-source-card
+      [card]="card"
+      [accent]="ranked ? 'ranked' : 'default'"
+      [testid]="testid() + '-card-' + row.name"
+      [nameTestid]="testid() + '-name-' + row.name"
+    >
+      <ng-container ngProjectAs="[recordCardLead]"><ng-container *ngTemplateOutlet="lead; context: { $implicit: row, grip }" /></ng-container>
+      <ng-container ngProjectAs="[recordCardActions]"><ng-container *ngTemplateOutlet="actions; context: { $implicit: row }" /></ng-container>
+    </app-work-source-card>
   }
-  <span class="right">
-    @if (row.builtIn) {
-      <fleet-kit-badge [tone]="builtInTone" variant="soft">built-in</fleet-kit-badge>
-    } @else {
-      @if (row.revision !== null) {
-        <span class="rev">r{{ row.revision }}</span>
-      }
-      @if (canEdit() && row.branch) {
-        <fleet-kit-button [testid]="testid() + '-edit-branch-' + row.name" (click)="editBranch.emit(row)">
-          Branch
-        </fleet-kit-button>
-      }
-      @if (canEdit()) {
-        <fleet-kit-button
-          variant="danger"
-          [disabled]="pendingKeys().has(row.key)"
-          [testid]="testid() + '-unlink-' + row.name"
-          (click)="unlink.emit(row)"
-        >
-          Unlink
-        </fleet-kit-button>
-      }
-    }
-  </span>
+</ng-template>
+
+<ng-template #lead let-row let-grip="grip">
+  @if (grip) {
+    <app-reorder-grip class="reorder-grip" [attr.data-testid]="testid() + '-grip-' + row.name" />
+  }
+</ng-template>
+
+<ng-template #actions let-row>
+  @if (!row.builtIn && canEdit() && row.branch) {
+    <fleet-kit-button
+      size="compact"
+      [testid]="testid() + '-edit-branch-' + row.name"
+      [ariaLabel]="'Edit branch of ' + row.name"
+      (click)="editBranch.emit(row)"
+    >
+      Edit
+    </fleet-kit-button>
+  }
+  @if (!row.builtIn && canEdit()) {
+    <fleet-kit-button
+      variant="danger"
+      size="compact"
+      [disabled]="pendingKeys().has(row.key)"
+      [testid]="testid() + '-unlink-' + row.name"
+      (click)="unlink.emit(row)"
+    >
+      Unlink
+    </fleet-kit-button>
+  }
 </ng-template>

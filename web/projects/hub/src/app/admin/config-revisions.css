@@ -1,6 +1,8 @@
 :host {
   display: block;
   container-type: inline-size;
+  /* A parent sets --revisions-bleed to its own inline padding so row dividers run edge to edge. */
+  margin-inline: calc(-1 * var(--revisions-bleed, 0px));
 }
 .revs {
   list-style: none;
@@ -9,23 +11,23 @@
   font-size: var(--fs-sm);
 }
 .rev-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  padding: 4px 0;
+  display: grid;
+  grid-template-columns: 5ch minmax(0, 1fr);
+  column-gap: 8px;
+  padding: 4px var(--revisions-bleed, 0px);
   border-bottom: 1px solid var(--line);
   min-width: 0;
 }
 .r {
   color: var(--label);
-  flex: none;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
 }
-.what {
-  flex: 1;
+.rev-body {
   min-width: 0;
-  overflow-wrap: anywhere;
 }
 .fields {
+  flex: 1;
   color: var(--label);
 }
 .who {
@@ -37,4 +39,57 @@
   .who {
     flex-basis: 100%;
   }
+}
+.rich .rev-row {
+  padding: 6px var(--revisions-bleed, 0px);
+}
+.rev-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.op {
+  font-weight: 600;
+}
+.rich .who {
+  flex: 1;
+}
+.apply {
+  font-family: var(--mono);
+}
+.changes {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  font-family: var(--mono);
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 2px;
+}
+.change {
+  display: contents;
+}
+.val {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.field {
+  color: var(--label);
+}
+.old {
+  color: var(--red);
+  text-decoration: line-through;
+  overflow-wrap: anywhere;
+}
+.arrow {
+  color: var(--label-dim);
+}
+.new {
+  color: var(--green);
+  overflow-wrap: anywhere;
+}
+.nodiff {
+  color: var(--label-dim);
 }

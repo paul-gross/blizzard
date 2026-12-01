@@ -16,6 +16,7 @@ import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
 import { detailCliCommand } from '../config-cli.model';
 import { lastChange, revisionRows } from '../config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
+import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
 import { ConfigRecordPanel } from '../config-record-panel';
 import { CredentialCheck } from '../credentials/credential-check';
 import { credentialCheckTarget } from '../credentials/credentials.model';
@@ -41,6 +42,7 @@ import { injectForgeChoicesQuery, injectForgeHonourQuery } from '../forges/forge
   templateUrl: './repository-detail.html',
 })
 export class RepositoryDetail {
+  protected readonly catalogues = injectRecordCardCatalogues(['forges', 'credentials']);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly lens = inject(ProjectLens);

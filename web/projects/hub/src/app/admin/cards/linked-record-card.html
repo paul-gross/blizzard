@@ -1,0 +1,25 @@
+@let vm = card();
+@switch (vm.type) {
+  @case ('repository') {
+    <app-repository-card [card]="vm" [accent]="accent()" [testid]="testid()" [nameTestid]="nameTestid()" />
+  }
+  @case ('work_source') {
+    <app-work-source-card [card]="vm" [accent]="accent()" [testid]="testid()" [nameTestid]="nameTestid()" />
+  }
+  @case ('forge') {
+    <app-forge-card [card]="vm" [accent]="accent()" [testid]="testid()" [nameTestid]="nameTestid()" />
+  }
+  @case ('credential') {
+    <app-credential-card [card]="vm" [accent]="accent()" [testid]="testid()" [nameTestid]="nameTestid()" />
+  }
+  @case ('secret') {
+    <app-secret-card [card]="vm" [accent]="accent()" [testid]="testid()" [nameTestid]="nameTestid()" />
+  }
+  @default {
+    <app-record-card [name]="vm.name" [route]="vm.route" [accent]="accent()" [testid]="testid()" [nameTestid]="nameTestid()">
+      @if (vm.detail) {
+        <span class="detail">{{ vm.detail }}</span>
+      }
+    </app-record-card>
+  }
+}

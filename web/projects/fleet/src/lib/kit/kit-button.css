@@ -7,13 +7,12 @@
   border: 1px solid var(--line);
   color: var(--text);
   cursor: pointer;
-  /* Tunable by a consumer through the same override-custom-property idiom
-     `--kit-panel-bg` and `--kit-dialog-width` use, for a surface whose buttons want
-     more room than the hairline default without earning a named `size` of their own.
-     Both defaults are the values every button had before the hooks existed, so an
-     untouched consumer is unchanged, and `cta` below still wins outright. */
-  padding: var(--kit-button-pad, 2px 7px);
-  font-size: var(--kit-button-fs, var(--fs-xs));
+  /* The board's standard action size. Tunable by a consumer through the same
+     override-custom-property idiom `--kit-panel-bg` and `--kit-dialog-width` use, for
+     a surface whose buttons want a size between the named ones; `compact`, `cta`, and
+     `icon` below win over the hooks outright. */
+  padding: var(--kit-button-pad, 10px 14px);
+  font-size: var(--kit-button-fs, var(--fs-sm));
   /* A consumer's hook for a button that fills its slot — a phone-width action row. */
   width: var(--kit-button-width, auto);
 }
@@ -23,8 +22,13 @@
 .act.danger {
   color: var(--red);
 }
-/* `cta` — a genuine call-to-action, larger than the default hairline chrome
-   every other surface uses. `default`+`cta` stays outlined, just bigger;
+/* `compact` — the hairline chrome for a dense context: a table row, a chip row,
+   a button inline with text. */
+.act.compact {
+  padding: 2px 7px;
+  font-size: var(--fs-xs);
+}
+/* `cta` — a genuine call-to-action, larger than the standard size. `default`+`cta` stays outlined, just bigger;
    `primary`+`cta` additionally fills with the cyan-tinted `--tint-selected`
    wash behind a full-strength `--cyan` border so it reads as the affirmative
    action rather than one more outlined button. */

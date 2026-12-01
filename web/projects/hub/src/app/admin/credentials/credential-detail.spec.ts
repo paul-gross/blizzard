@@ -106,8 +106,15 @@ describe('CredentialDetail', () => {
   it('shows the authority as a read-only fact, the referrers as links, and the revisions', async () => {
     const { harness, el } = await open('/admin/credentials/cred_g');
     expect(testid(el, 'admin-credential-facts')?.textContent).toContain('secret/gh-token');
-    const links = Array.from(testid(el, 'admin-credential-links')!.querySelectorAll('a')).map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
-    expect(links).toEqual([['core', '/admin/repositories/repo_c'], ['issues', '/admin/work-sources/wsrc_j']]);
+    const links = async (tab: string) => {
+      testid(el, `admin-credential-tab-${tab}`)!.click();
+      await settle(harness.fixture);
+      return Array.from(testid(el, 'admin-credential-links')!.querySelectorAll('a')).map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
+    };
+    expect(await links('linked-repository')).toEqual([['core', '/admin/repositories/repo_c']]);
+    expect(await links('linked-work-source')).toEqual([['issues', '/admin/work-sources/wsrc_j']]);
+    testid(el, 'admin-credential-tab-revisions')!.click();
+    await settle(harness.fixture);
     expect(testid(el, 'admin-credential-revisions')?.textContent).toContain('r2');
 
     testid(el, 'admin-credential-edit')!.click();

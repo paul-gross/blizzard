@@ -11,14 +11,13 @@ import { ConfigMaster } from './config-master';
 import { ConfigFieldTreeDialog } from './config-field-tree-dialog';
 import type { RevisionRowVm } from './config-history.model';
 import { ConfigRecordPanel, type ConfigRecordVm } from './config-record-panel';
-import type { HubSettingDraft } from './hub-settings/hub-settings.domain';
-import { hubSettingRules } from './hub-settings/hub-settings.form';
-import { HUB_SETTING_FIELD_VIEWS } from './hub-settings/hub-settings.model';
 import { SECRET_CREATE_FIELD_VIEWS } from './secrets/secrets.model';
 import { secretCreateRules } from './secrets/secret.form';
 import type { SecretCreateDraft } from './secrets/secret.domain';
 import { UrgenciesList } from './urgencies/urgencies-list';
 import { UrgencyDetailView } from './urgencies/urgency-detail-view';
+import { EMPTY_URGENCY_DRAFT, type UrgencyDraft } from './urgencies/urgency.domain';
+import { urgencyCreateRules } from './urgencies/urgency.form';
 import { urgencyRecordVm } from './urgencies/urgency-detail.model';
 
 /**
@@ -44,8 +43,7 @@ const VM: ConfigRecordVm = {
   revision: 3,
   note: null,
   links: {
-    heading: 'Referred to by',
-    links: [{ kind: 'repository', name: LONG_NAME, route: ['/admin', 'repositories', LONG_NAME] }],
+    links: [{ kind: 'repository', recordKind: 'repository', key: LONG_NAME, name: LONG_NAME, route: ['/admin', 'repositories', LONG_NAME] }],
     emptyText: 'Nothing refers to this secret.',
   },
   hasHistory: false,
@@ -76,8 +74,10 @@ async function mountUrgenciesList() {
   fixture.componentRef.setInput('canEdit', false);
   fixture.componentRef.setInput('mobile', true);
   fixture.componentRef.setInput('pending', false);
-  fixture.componentRef.setInput('settingsReady', true);
-  fixture.componentRef.setInput('defaultOptions', []);
+  fixture.componentRef.setInput(
+    'createForm',
+    form(signal<UrgencyDraft>({ ...EMPTY_URGENCY_DRAFT }), urgencyCreateRules, { injector: TestBed.inject(Injector) }),
+  );
   fixture.componentRef.setInput('lifecycle', 'active');
   fixture.componentRef.setInput('state', 'ready');
   fixture.componentRef.setInput('rows', [URGENCY, { ...URGENCY, id: 'u2', emoji: null, slug: 'unmarked' }]);
@@ -188,26 +188,6 @@ async function mountSecretForm() {
   return fixture;
 }
 
-async function mountSettingForm() {
-  await TestBed.configureTestingModule({
-    imports: [ConfigFieldTreeDialog], providers: [provideZonelessChangeDetection()],
-  }).compileComponents();
-  const fixture = TestBed.createComponent(ConfigFieldTreeDialog<HubSettingDraft>);
-  const baseline: HubSettingDraft = { value: '60', useDefault: true };
-  const draft = form(signal<HubSettingDraft>({ ...baseline }), hubSettingRules(() => 60), {
-    injector: TestBed.inject(Injector),
-  });
-  fixture.componentRef.setInput('heading', 'Edit egress.sweep_seconds');
-  fixture.componentRef.setInput('mode', 'edit');
-  fixture.componentRef.setInput('form', draft);
-  fixture.componentRef.setInput('baseline', baseline);
-  fixture.componentRef.setInput('fields', HUB_SETTING_FIELD_VIEWS);
-  fixture.componentRef.setInput('submitLabel', 'Save');
-  fixture.componentRef.setInput('testidPrefix', 'hub-setting-edit');
-  await fixture.whenStable();
-  return fixture;
-}
-
 async function sweep(
   width: number,
   body: (root: HTMLElement) => Promise<void> | void,
@@ -235,6 +215,12 @@ async function sweep(
   expect(pageErrors, `page errors fired during the sweep: ${pageErrors.join('; ')}`).toEqual([]);
 }
 
+async function chooseTab(root: HTMLElement, testid: string): Promise<void> {
+  root.querySelector<HTMLElement>(`[data-testid="${testid}"]`)!.click();
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 const has = (root: HTMLElement, id: string) => root.querySelector(`[data-testid="${id}"]`) !== null;
 
 function expectNoOverflow(root: HTMLElement, id: string, width: number) {
@@ -247,20 +233,19 @@ function expectNoOverflow(root: HTMLElement, id: string, width: number) {
 }
 
 describe('admin config surfaces shell sweep (web:shell-sweep)', () => {
-  it.each([390, 320])('urgency list at %ipx: marks, labels and CLI guidance without write controls or overflow', async (width) => {
+  it.each([390, 320])('urgency list at %ipx: swatches, names and CLI guidance without write controls or overflow', async (width) => {
     await sweep(width, (root) => {
       expect(has(root, 'admin-urgencies-new')).toBe(false);
-      expect(has(root, 'admin-urgencies-default')).toBe(false);
-      expect(root.querySelector('.drag-handle')).toBeNull();
+      expect(root.querySelector('[data-testid^="admin-urgencies-grip-"]')).toBeNull();
       const hints = root.querySelector<HTMLElement>('[data-testid="admin-urgencies-cli"]')!;
       for (const command of ['urgency create', 'settings edit --default-urgency', 'urgency position']) {
         expect(hints.textContent).toContain(`blizzard hub ${command}`);
       }
-      const rows = root.querySelectorAll<HTMLElement>('.urgency-item');
+      const rows = root.querySelectorAll<HTMLElement>('.urgency-row');
       expect(rows.length).toBe(2);
-      expect(rows[0].textContent).toContain('🔥');
-      expect(rows[0].textContent).toContain(LONG_NAME);
-      expect(rows[1].querySelector('.pill .name')?.textContent).toContain(LONG_NAME);
+      expect(has(root, `admin-urgencies-swatch-${LONG_NAME}`)).toBe(true);
+      expect(rows[0].querySelector('.title')?.textContent).toContain(LONG_NAME);
+      expect(rows[1].querySelector('.slug')?.textContent).toContain('unmarked');
       for (const el of [root, hints, ...rows]) {
         expect(el.scrollWidth, `${el.tagName}.${el.className} overflows at ${width}px`).toBeLessThanOrEqual(el.clientWidth);
       }
@@ -316,20 +301,6 @@ describe('admin config surfaces shell sweep (web:shell-sweep)', () => {
     }, mountSecretForm);
   });
 
-  it.each([390, 320])('hub setting edit at %ipx: the value and the Default chip are reachable without overflow', async (width) => {
-    await sweep(width, () => {
-      const value = document.querySelector<HTMLElement>('[data-testid="hub-setting-edit-field-value"]')!;
-      const chip = document.querySelector<HTMLButtonElement>('[data-testid="hub-setting-edit-field-useDefault"] fleet-kit-chip button')!;
-      for (const el of [value, chip]) {
-        const box = el.getBoundingClientRect();
-        expect(box.width).toBeGreaterThan(0);
-        expect(box.left).toBeGreaterThanOrEqual(0);
-        expect(box.right).toBeLessThanOrEqual(width);
-      }
-      expect(chip.getAttribute('aria-pressed')).toBe('true');
-      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
-    }, mountSettingForm);
-  });
   it('desktop: the detail carries its write controls and no CLI command, with no overflow', async () => {
     await sweep(
       1280,
@@ -365,19 +336,21 @@ describe('admin config surfaces shell sweep (web:shell-sweep)', () => {
   });
 
   it.each([390, 320])('phone at %ipx: revisions stay readable and detail links remain usable', async (width) => {
-    await sweep(width, (root) => {
+    await sweep(width, async (root) => {
+      await chooseTab(root, 'sec-tab-revisions');
       const rows = root.querySelectorAll<HTMLElement>('.rev-row');
       expect(rows.length).toBe(3);
       rows.forEach((row, index) => {
-        const description = row.querySelector<HTMLElement>('.what')!;
+        const op = row.querySelector<HTMLElement>('.op')!;
         const actor = row.querySelector<HTMLElement>('.who')!;
-        expect(description.textContent).toContain(REVISIONS[index].op);
-        expect(description.getBoundingClientRect().width).toBeGreaterThan(150);
-        expect(actor.getBoundingClientRect().top).toBeGreaterThan(description.getBoundingClientRect().top);
+        expect(op.textContent).toContain(REVISIONS[index].op);
+        expect(row.querySelector<HTMLElement>('.rev-body')!.getBoundingClientRect().width).toBeGreaterThan(150);
+        expect(actor.getBoundingClientRect().width).toBeGreaterThan(100);
         expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
       });
       expectNoOverflow(root, 'sec-detail', width);
       expectNoOverflow(root, 'sec-revisions', width);
+      await chooseTab(root, 'sec-tab-linked-repository');
       const link = root.querySelector<HTMLAnchorElement>('[data-testid="sec-links"] a')!;
       expect(link.getAttribute('href')).toContain('/admin/repositories/');
       expect(link.getBoundingClientRect().width).toBeGreaterThan(0);

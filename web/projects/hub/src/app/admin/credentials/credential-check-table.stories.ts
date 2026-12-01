@@ -86,6 +86,21 @@ export const NoUseReached: Story = {
     })),
   },
 };
+export const Incomplete: Story = {
+  args: {
+    vm: credentialCheckVm(check({ uses: [repo('core', [op('access', 'proven')], false), repo('docs', [op('access', 'proven')])] })),
+  },
+};
+export const PartlySupported: Story = {
+  args: {
+    vm: credentialCheckVm(check({
+      uses: [repo('core', [op('access', 'proven'), op('checks.rerun', 'unsupported', 'The binding does not offer this capability.')])],
+    })),
+  },
+};
+export const AllPassed: Story = {
+  args: { vm: credentialCheckVm(check({ uses: [repo('core', [op('access', 'proven')]), repo('docs', [op('access', 'proven')])] })) },
+};
 export const VariantContradicted: Story = { args: { vm: credentialCheckVm(check({ variant: 'fine-grained', variantContradicted: true })) } };
 export const NoUses: Story = { args: { vm: credentialCheckVm(check({ uses: [] })) } };
 export const PhoneSmall: Story = { ...EachOutcome, globals: { viewport: { value: 'phone-sm', isRotated: false } } };

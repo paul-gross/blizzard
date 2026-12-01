@@ -10,9 +10,8 @@ import {
   injectPendingMutationVariables,
   restingAsyncState,
 } from 'fleet/core';
-import { createRefusalState, refusalLine, submitForm, type EditBaseline } from 'fleet/forms';
-import { type KitAsyncStateValue, KitAsyncState, KitButton, KitErrorLine } from 'fleet/kit';
-import { KitDialog } from 'fleet/kit/dialog';
+import { createRefusalState, submitForm, type EditBaseline } from 'fleet/forms';
+import { type KitAsyncStateValue, KitAsyncState } from 'fleet/kit';
 import { type KitTabOption } from 'fleet/kit/tabs';
 import { ViewportService } from 'fleet/viewport';
 import { map } from 'rxjs';
@@ -25,10 +24,11 @@ import { injectProjectRunnersQuery } from '../../core/runners.query';
 import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
 import { lastChange, revisionRows } from '../config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
+import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
 import { injectProjectRepositoriesQuery } from '../repositories/repositories.query';
 import { injectProjectWorkSourcesQuery } from '../work-sources/work-sources.query';
 import { lensFollowsRename, projectDraft, type ProjectDraft } from './project.domain';
-import { PROJECT_FIELDS } from './project-fields';
+import { PROJECT_EDIT_FIELDS } from './project-fields';
 import { projectLinkChoices, projectLinkDraft } from './project-link.domain';
 import { injectProjectLinkFormFactory } from './project-link-state';
 import { injectProjectLinkService } from './project-link.service';
@@ -37,8 +37,6 @@ import { injectProjectBranchService } from './project-branch.service';
 import { branchDialogSchema } from './project-branch.form';
 import { projectEditSchema } from './project.form';
 import { injectProjectService } from './project.service';
-import { ProjectColorPicker } from './project-color-picker';
-import { PROJECT_COLORS } from '../../core/project-color.translate';
 import type { LandingPosition } from './project-landing-order.domain';
 import {
   foldLandingPositions,
@@ -48,7 +46,7 @@ import {
 } from './project-landing-order.model';
 import { ProjectBranchDialog } from './project-branch-dialog';
 import { ProjectLinkDialog } from './project-link-dialog';
-import { ProjectRecordPanel, type ProjectTab, type ProjectUnlinkEvent } from './project-record-panel';
+import { ProjectRecordPanel, type ProjectUnlinkEvent } from './project-record-panel';
 import {
   injectLandingPositionMutation,
   injectProjectLinkMutation,
@@ -66,11 +64,10 @@ import {
   repositoryChoices,
   repositoryLinkFor,
   repositoryLinkRows,
-  SLUG_HINT,
   sourceChoices,
   sourceLinkRows,
 } from './projects.model';
-import { linkCount, parseProjectTab, projectTabs, servedByLines } from './project-overview.model';
+import { linkCount, parseProjectTab, type ProjectTab, projectTabs, servedByLines } from './project-overview.model';
 import {
   injectProjectChunkCountsQuery,
   injectProjectQuery,
@@ -84,11 +81,7 @@ import {
   imports: [
     ConfigFieldTreeDialog,
     KitAsyncState,
-    KitButton,
-    KitDialog,
-    KitErrorLine,
     ProjectBranchDialog,
-    ProjectColorPicker,
     ProjectLinkDialog,
     ProjectRecordPanel,
   ],
@@ -113,6 +106,7 @@ export class ProjectDetail {
   private readonly repositoryLinksQuery = injectProjectRepositoryLinksQuery(() => this.projectId());
   private readonly sourcesQuery = injectProjectWorkSourcesQuery(() => true);
   private readonly repositoriesQuery = injectProjectRepositoriesQuery(() => true);
+  private readonly cardCatalogues = injectRecordCardCatalogues(['repositories', 'workSources']);
   private readonly runnersQuery = injectProjectRunnersQuery();
   private readonly historyQuery = injectConfigHistoryQuery('project', () => this.projectId());
   private readonly now = injectNowSignal();
@@ -132,10 +126,10 @@ export class ProjectDetail {
   );
 
   protected readonly sourceRows = computed(() =>
-    sourceLinkRows(this.sourceLinksQuery.data() ?? [], this.sourcesQuery.data() ?? []),
+    sourceLinkRows(this.sourceLinksQuery.data() ?? [], this.cardCatalogues().workSources),
   );
   protected readonly repositoryRows = computed(() =>
-    repositoryLinkRows(this.repositoryLinksQuery.data() ?? [], this.repositoriesQuery.data() ?? []),
+    repositoryLinkRows(this.repositoryLinksQuery.data() ?? [], this.repositoriesQuery.data() ?? [], this.cardCatalogues().repositories),
   );
   private readonly pendingPositions = injectPendingMutationVariables<LandingPositionVars>(landingPositionMutationKey);
   protected readonly landingOrder = computed(() =>
@@ -207,8 +201,7 @@ export class ProjectDetail {
   private readonly branchBaseline = signal<ProjectBranchBaseline | null>(null);
   protected readonly branchRow = signal<ProjectLinkRowVm | null>(null);
   protected readonly branchProjectName = signal('');
-  protected readonly fields = PROJECT_FIELDS;
-  protected readonly slugHint = SLUG_HINT;
+  protected readonly fields = PROJECT_EDIT_FIELDS;
   private readonly editDraft = signal<ProjectDraft>(projectDraft(null));
   private readonly editRefusal = createRefusalState<ProjectDraft>();
   protected readonly editForm = form(this.editDraft, (p) => {
@@ -216,9 +209,6 @@ export class ProjectDetail {
     apply(p, this.editRefusal.schema);
   });
   protected readonly editBaseline = signal<EditBaseline<ProjectDraft> | null>(null);
-  protected readonly palette: readonly string[] = PROJECT_COLORS;
-  protected readonly colorOpen = signal(false);
-  protected readonly colorError = signal<string | null>(null);
   protected readonly editOpen = signal(false);
 
   protected readonly linkOpen = signal<ProjectLinkKind | null>(null);
@@ -279,25 +269,6 @@ export class ProjectDetail {
     this.editRefusal.clear();
     this.editForm().reset({ ...draft });
     this.editOpen.set(true);
-  }
-
-  protected onColorOpen(): void {
-    this.colorError.set(null);
-    this.colorOpen.set(true);
-  }
-
-  protected onColorClose(): void {
-    if (this.projectService.editPending()) return;
-    this.colorOpen.set(false);
-  }
-
-  protected async onColor(color: string): Promise<void> {
-    const project = this.project();
-    if (!project || color === project.color || !this.canEdit()) return;
-    this.colorError.set(null);
-    const outcome = await this.projectService.color(project.project_id, project.revision, color);
-    if (outcome.ok) this.colorOpen.set(false);
-    else this.colorError.set(refusalLine(outcome, 'Save failed.'));
   }
 
   protected async onSave(): Promise<void> {

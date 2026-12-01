@@ -1,3 +1,4 @@
+import { formatDiffValue } from './config-field-diff.model';
 import type { ConfigChange } from './config-history.domain';
 
 /** Who made a change, as a person reads it: the hub's name for the acting member, else the actor as recorded (the hub
@@ -24,7 +25,23 @@ export interface RevisionRowVm {
   readonly fields: string;
   readonly at: string;
   readonly actor: string;
+  /** The recorded actor id, shown on hover when a display name stands in for it. */
+  readonly actorId?: string;
   readonly door: string;
+  readonly applyId?: string | null;
+  /** True for a revision that brought the record into being — its diff reads as initial values. */
+  readonly created?: boolean;
+  /** Each field this revision changed, values as text (labels preferred). The hub never logs a secret's value,
+   * so a secret replace arrives with no field rows. Absent when the caller builds
+   * rows without the change's diff — the list then shows only the header line. */
+  readonly changes?: readonly RevisionFieldVm[];
+}
+
+/** One field a revision changed. */
+export interface RevisionFieldVm {
+  readonly field: string;
+  readonly old: string;
+  readonly new: string;
 }
 
 /** A record's newest change, or `null` before the history resolves or when it is
@@ -46,7 +63,15 @@ export function revisionRows(history: readonly ConfigChange[] | undefined): read
       : field.field).join(', '),
     at: change.recorded_at,
     actor: changeActor(change),
+    actorId: change.actor,
     door: change.door,
+    applyId: change.apply_id,
+    created: change.op === 'create',
+    changes: change.diff.map((field) => ({
+      field: field.field,
+      old: formatDiffValue(field.old_label ?? field.old),
+      new: formatDiffValue(field.new_label ?? field.new),
+    })),
   }));
 }
 

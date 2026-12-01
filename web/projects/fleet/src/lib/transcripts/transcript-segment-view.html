@@ -11,7 +11,7 @@
   </fleet-kit-badge>
 }
 @if (continuedFrom(); as prev) {
-  <fleet-kit-button testid="transcript-continued-from" (click)="pickSegment.emit(prev.segment_id)">
+  <fleet-kit-button size="compact" testid="transcript-continued-from" (click)="pickSegment.emit(prev.segment_id)">
     ← Continued from segment {{ prev.spawn_generation }}
   </fleet-kit-button>
 }
@@ -25,7 +25,7 @@
 }
 <fleet-transcript-viewer [turns]="cappedTurns()" (openStandalone)="openStandalone.emit($event)" />
 @if (continuesIn(); as next) {
-  <fleet-kit-button testid="transcript-continues-in" (click)="pickSegment.emit(next.segment_id)">
+  <fleet-kit-button size="compact" testid="transcript-continues-in" (click)="pickSegment.emit(next.segment_id)">
     Continues in segment {{ next.spawn_generation }} →
   </fleet-kit-button>
 }

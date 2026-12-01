@@ -1,6 +1,8 @@
 :host {
   display: block;
   min-width: 0;
+  /* The header's and body's inline padding, which the Revisions list bleeds back out of. */
+  --record-pad-x: 12px;
 }
 .record {
   display: flex;
@@ -13,7 +15,7 @@
   align-items: center;
   gap: 8px 10px;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 10px var(--record-pad-x);
   border-bottom: 1px solid var(--line);
 }
 .body {
@@ -21,7 +23,7 @@
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  padding: 8px 12px 14px;
+  padding: 8px var(--record-pad-x) 14px;
 }
 .name {
   margin: 0;
@@ -41,6 +43,10 @@
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
+.desc-sep {
+  color: var(--label-dim);
+  font-size: var(--fs-sm);
+}
 .desc {
   color: var(--label);
   font-size: var(--fs-sm);
@@ -48,8 +54,8 @@
   min-width: 0;
 }
 .cards {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 8px;
 }
 .section {
@@ -66,4 +72,8 @@
 .fact-swatch {
   margin-right: 6px;
   vertical-align: middle;
+}
+
+app-config-revisions {
+  --revisions-bleed: var(--record-pad-x);
 }

@@ -1,4 +1,109 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+fleet-kit-panel {
+  flex: 1;
+  min-height: 0;
+}
+.tabbed {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.body {
+  padding: 8px 24px 0;
+}
+.page {
+  max-width: 760px;
+  padding-bottom: 24px;
+}
+.lede {
+  margin: 12px 0 0;
+  line-height: 1.55;
+  color: var(--text);
+}
+.lede strong {
+  display: block;
+  margin-top: 6px;
+  color: var(--amber);
+  font-weight: normal;
+}
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 14px 0 4px;
+  font-size: var(--fs-sm);
+}
+.toc a {
+  color: var(--cyan);
+  text-decoration: none;
+}
+.toc a:hover {
+  text-decoration: underline;
+}
+.group {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 8px;
+}
+.group-title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  color: var(--snow);
+  font-weight: 600;
+}
+.group-intro {
+  margin: 6px 0 4px;
+  line-height: 1.55;
+  color: var(--label);
+}
+.group app-hub-setting-field + app-hub-setting-field {
+  border-top: 1px dashed var(--line);
+}
+
+/* Pinned to the bottom of the panel's scroller; bright only while there is something to save. */
+.savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 0 -24px;
+  padding: 10px 24px;
+  border-top: 1px solid var(--bezel);
+  background: var(--panel-deep);
+  transition: border-color 120ms;
+}
+.savebar:not(.active) .savebar-inner {
+  opacity: 0.6;
+}
+.savebar.active {
+  opacity: 1;
+  border-top-color: var(--cyan-dim);
+  box-shadow: 0 -6px 16px var(--overlay-40);
+}
+.savebar-inner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 760px;
+}
+.savebar-state {
+  flex: 1;
+  min-width: 0;
+}
+.dim {
+  color: var(--label);
+}
+.bad {
+  color: var(--red);
+}
+
 /* Stacked history entries: the panel carries no outer margin of its own. */
 app-change-entry-panel {
+  display: block;
   margin-block: 12px;
 }

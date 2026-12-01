@@ -1,0 +1,62 @@
+/* Cards match the board's: square, hairline border, a 3px left accent. Grey by default; a ranked card carries
+   cyan, the reorder tone of its grip. */
+:host {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 9px;
+  border: 1px solid var(--line);
+  border-left: var(--card-accent-width) solid var(--label-dim);
+  background: var(--panel-deep);
+  min-width: 0;
+}
+:host(.ranked) {
+  border-left-color: var(--cyan);
+}
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+/* Sized to its text so only the name itself is the link, not the row's empty width. */
+.name {
+  flex: 0 1 auto;
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  line-height: 24px;
+}
+a.name {
+  text-decoration: none;
+}
+a.name:hover,
+a.name:focus-visible {
+  text-decoration: underline;
+}
+/* What a typed card sets beside its name, e.g. "· built-in". */
+.aside {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  flex-shrink: 0;
+}
+.actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.aside:empty,
+.actions:empty {
+  display: none;
+}

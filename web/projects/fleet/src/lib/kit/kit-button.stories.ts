@@ -8,7 +8,7 @@ const meta: Meta<KitButton> = {
   args: { variant: 'default', size: 'default', disabled: false, ariaLabel: null, title: null, testid: null },
   argTypes: {
     variant: { control: 'inline-radio', options: ['default', 'primary', 'danger'] },
-    size: { control: 'inline-radio', options: ['default', 'cta', 'icon'] },
+    size: { control: 'inline-radio', options: ['default', 'compact', 'cta', 'icon'] },
   },
   render: (args) => ({
     props: args,
@@ -22,6 +22,7 @@ type Story = StoryObj<KitButton>;
 export const Default: Story = {};
 export const Primary: Story = { args: { variant: 'primary' } };
 export const Danger: Story = { args: { variant: 'danger' } };
+export const Compact: Story = { args: { size: 'compact' } };
 export const CallToAction: Story = { args: { variant: 'primary', size: 'cta' } };
 export const Disabled: Story = { args: { disabled: true } };
 export const Icon: Story = {

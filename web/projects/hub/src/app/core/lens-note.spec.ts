@@ -46,7 +46,7 @@ describe('LensNote', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  for (const surface of ['Graphs', 'Members', 'Secrets']) {
+  for (const surface of ['Graphs', 'Secrets']) {
     it(`tells ${surface} that the lens does not narrow it`, async () => {
       const el = await mount(WINTER, surface);
       expect(el.querySelector('[data-testid="lens-note"]')!.textContent).toBe(

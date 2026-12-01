@@ -1,19 +1,5 @@
-// The hub settings domain: what an edit of one setting holds. No wire and no Angular.
+// The hub settings domain: the settings read and its revision history. No wire and no Angular.
 import type { Open } from 'fleet/core';
-import type { EditBaseline } from 'fleet/forms';
-
-/** What the edit dialog holds: the value as typed, and whether the key takes its default instead. */
-export interface HubSettingDraft {
-  value: string;
-  useDefault: boolean;
-}
-
-/** What an edit of one setting starts from: the key as `id`, the settings revision it was read at, the draft, and the
- * key's value at that same read, which stands in for its type when the typed text is read. */
-export interface HubSettingBaseline extends EditBaseline<HubSettingDraft> {
-  readonly current: unknown;
-}
-
 import type { ConfigFieldChange } from '../config-history.domain';
 
 export type HubSettingLifetime = Open<'pass' | 'session' | 'boot' | 'immutable'>;
@@ -24,6 +10,8 @@ export type HubSettingsDoor = Open<'seed' | 'cli' | 'page' | 'api' | 'apply'>;
 export interface HubSettingRow {
   readonly key: string;
   readonly value: unknown;
+  /** The value the key holds when no entry overrides it; `undefined` when the hub names none. */
+  readonly default: unknown;
   readonly lifetime: HubSettingLifetime;
   readonly source: HubSettingSource;
   readonly revision: number | null;

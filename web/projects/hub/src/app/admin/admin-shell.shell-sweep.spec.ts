@@ -236,8 +236,7 @@ describe('Admin → Urgencies shell sweep', () => {
   it.each([320, 390])('renders real list and detail read-only without overflow at %ipx', async (width) => {
     const { harness, root } = await openUrgencies(width);
     expect(root.querySelector('[data-testid="admin-urgencies-new"]')).toBeNull();
-    expect(root.querySelector('[data-testid="admin-urgencies-default"]')).toBeNull();
-    expect(root.querySelector('.drag-handle')).toBeNull();
+    expect(root.querySelector('[data-testid^="admin-urgencies-grip-"]')).toBeNull();
     const listHints = root.querySelector<HTMLElement>('[data-testid="admin-urgencies-cli"]')!;
     expect(listHints.textContent).toContain('urgency create <slug>');
     expect(listHints.textContent).toContain('settings edit --default-urgency <slug>');
@@ -275,8 +274,7 @@ describe('Admin → Urgencies shell sweep', () => {
   it('shows desktop list, detail and write controls', async () => {
     const { harness, root } = await openUrgencies(1280);
     expect(root.querySelector('[data-testid="admin-urgencies-new"]')).not.toBeNull();
-    expect(root.querySelector('[data-testid="admin-urgencies-default"]')).not.toBeNull();
-    expect(root.querySelectorAll('.drag-handle')).toHaveLength(2);
+    expect(root.querySelectorAll('[data-testid^="admin-urgencies-grip-"]')).toHaveLength(2);
     expect(root.querySelector('[data-testid="admin-urgencies-cli"]')).toBeNull();
     await TestBed.inject(Router).navigateByUrl('/admin/urgencies/urg_test');
     for (let i = 0; i < 10; i++) {

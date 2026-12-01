@@ -2,8 +2,9 @@ import type { LandingRepository } from './project-landing-order.domain';
 
 import { foldLandingPositions, pendingRepositionKeys, landingSections, type LandingSections, type LandingPositionVars, resolveLandingDrop } from './project-landing-order.model';
 import type { ProjectLinkRowVm } from './projects.model';
+import { repositoryCard } from '../cards/record-cards.model';
 
-const row = (key: string, name: string): ProjectLinkRowVm => ({ key, name, detail: '', builtIn: false, revision: 1, branch: null });
+const row = (key: string, name: string): ProjectLinkRowVm => ({ key, name, builtIn: false, revision: 1, branch: null, card: repositoryCard(name, null, undefined) });
 const link = (repository_id: string, position: number | null): LandingRepository => ({ repository_id, position });
 
 const A = row('repo_a', 'alpha');

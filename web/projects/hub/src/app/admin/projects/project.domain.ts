@@ -5,14 +5,16 @@ export interface ProjectDraft {
   slug: string;
   name: string;
   description: string;
+  /** A palette name or `#rrggbb`; edited only on an existing project, empty for a create. */
+  color: string;
 }
 
 export function projectDraft(project: Project | null): ProjectDraft {
-  return { slug: project?.slug ?? '', name: project?.name ?? '', description: project?.description ?? '' };
+  return { slug: project?.slug ?? '', name: project?.name ?? '', description: project?.description ?? '', color: project?.color ?? '' };
 }
 
 export function normalizedProjectDraft(draft: ProjectDraft): ProjectDraft {
-  return { slug: draft.slug.trim(), name: draft.name.trim(), description: draft.description.trim() };
+  return { slug: draft.slug.trim(), name: draft.name.trim(), description: draft.description.trim(), color: draft.color };
 }
 
 export function projectSlugError(value: string): string | null {

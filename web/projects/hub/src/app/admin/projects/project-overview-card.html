@@ -1,7 +1,4 @@
 <fleet-kit-panel [label]="heading()" [attr.data-testid]="testid()">
-  @if (opens()) {
-    <fleet-kit-button fleetKitPanelHeader variant="primary" [testid]="testid() + '-open'" (click)="open.emit()">open</fleet-kit-button>
-  }
   <fleet-kit-async-state
     [state]="state()"
     placement="inline"

@@ -1,66 +1,73 @@
-import type { HubSettingRow } from './hub-settings.domain';
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
-import { apply, form } from '@angular/forms/signals';
 import { asyncState } from 'fleet/core';
-import { createRefusalState, submitForm } from 'fleet/forms';
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
-import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
-import type { HubSettingBaseline, HubSettingDraft } from './hub-settings.domain';
-import { hubSettingRules } from './hub-settings.form';
-import { changeEntriesOf, changesOf, HUB_SETTING_FIELD_VIEWS, revisionsOf } from './hub-settings.model';
+import { editBaseOf, groupsOf, hasUnsaved, withDraft, saveOf, withoutError, type SettingDraft } from './hub-settings-draft.model';
+import { changeEntriesOf, changesOf, revisionsOf } from './hub-settings.model';
 import { injectHubSettingsHistoryQuery, injectHubSettingsQuery } from './hub-settings.query';
-import { injectHubSettingsService } from './hub-settings.service';
-import { toHubSettingBaseline } from './hub-settings.translate';
+import { injectHubSettingsWriter } from './hub-settings.service';
+import type { HubSettings } from './hub-settings.domain';
 import { HubSettingsView } from './hub-settings-view';
 
 @Component({ selector: 'app-hub-settings-page', changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfigFieldTreeDialog, HubSettingsView], templateUrl: './hub-settings-page.html' })
+  imports: [HubSettingsView], templateUrl: './hub-settings-page.html', styleUrl: './hub-settings-page.css',
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' } })
 export class HubSettingsPage {
   protected readonly me = injectMeQuery();
   protected readonly allowed = computed(() => hasPermission(this.me.data(), 'settings:admin'));
   protected readonly settings = injectHubSettingsQuery(() => this.allowed());
   protected readonly history = injectHubSettingsHistoryQuery(() => this.allowed());
-  private readonly service = injectHubSettingsService();
+  protected readonly writer = injectHubSettingsWriter();
   protected readonly changes = computed(() => changesOf(this.history.data()?.pages));
   protected readonly revisions = computed(() => revisionsOf(this.changes()));
   protected readonly entries = computed(() => changeEntriesOf(this.changes()));
   protected readonly historyState = computed(() => asyncState(this.history, this.revisions().length === 0));
   protected readonly state = computed(() => asyncState(this.settings, (this.settings.data()?.settings.length ?? 0) === 0));
-  protected readonly busy = computed(() => this.service.pending() || this.settings.isFetching());
 
-  protected readonly fields = HUB_SETTING_FIELD_VIEWS;
-  /** What the edit started from — `null` while no edit is under way. */
-  protected readonly baseline = signal<HubSettingBaseline | null>(null);
-  private readonly draft = signal<HubSettingDraft>({ value: '', useDefault: false });
-  private readonly refusal = createRefusalState<HubSettingDraft>();
-  protected readonly editForm = form(this.draft, (path) => {
-    apply(path, this.refusal.schema);
-    apply(path, hubSettingRules(() => this.baseline()?.current));
-  });
+  /** Drafts for the keys the operator changed. With none, every key follows the live read; while any remains, every key
+   * is laid out from the read captured at the first one. */
+  private readonly drafts = signal<Readonly<Record<string, SettingDraft>>>({});
+  /** The unit each number key was last shown in, kept even when its draft is dropped. */
+  private readonly units = signal<Readonly<Record<string, number>>>({});
+  /** The settings read the first draft started from; held while any draft remains, so a refetch
+   * neither moves the values drafts compare against nor the revision a save is checked at. */
+  private readonly captured = signal<HubSettings | null>(null);
+  private readonly base = computed(() => editBaseOf(this.captured(), this.settings.data()));
+  protected readonly fieldErrors = signal<Readonly<Record<string, string>>>({});
+  protected readonly formError = signal<string | null>(null);
+  protected readonly groups = computed(() => groupsOf(this.base()?.settings ?? [], this.drafts(), this.units()));
+  private readonly dirty = computed(() => hasUnsaved(this.groups()));
 
-  /** Captures the baseline — key, revision and value from one read — and a working draft apart from it. */
-  protected onEdit(row: HubSettingRow): void {
-    const revision = this.settings.data()?.revision;
-    if (this.busy() || revision === undefined) return;
-    const baseline = toHubSettingBaseline(revision, row);
-    this.refusal.clear();
-    this.baseline.set(baseline);
-    this.editForm().reset({ ...baseline.draft });
+  protected onDraft(key: string, draft: SettingDraft): void {
+    const next = withDraft({ base: this.base() ?? null, drafts: this.drafts(), units: this.units() }, key, draft);
+    this.units.set(next.units);
+    this.drafts.set(next.drafts);
+    this.captured.set(next.captured);
+    if (this.fieldErrors()[key] !== undefined) this.fieldErrors.update((errors) => withoutError(errors, key));
+    this.formError.set(null);
   }
 
-  /** Sends the draft against the captured baseline; the dialog closes only once the save has settled. */
+  protected onDiscard(): void {
+    this.drafts.set({});
+    this.units.set({});
+    this.captured.set(null);
+    this.fieldErrors.set({});
+    this.formError.set(null);
+  }
+
+  /** Sends every changed key as one write at the revision the page read; the hub applies all of it or none. */
   protected async onSave(): Promise<void> {
-    const baseline = this.baseline();
-    if (baseline === null) return;
-    const isCurrent = () => this.baseline() === baseline;
-    const saved = await submitForm(this.editForm, (draft) => this.service.edit(baseline, draft), {
-      refusalState: this.refusal,
-      isCurrent,
-    });
-    if (saved && isCurrent()) this.baseline.set(null);
+    const save = saveOf(this.base()?.revision, this.groups());
+    if (save === null || this.writer.pending()) return;
+    const outcome = await this.writer.write(save);
+    if (outcome.ok) {
+      this.onDiscard();
+    } else {
+      this.fieldErrors.set(outcome.fields);
+      this.formError.set(outcome.form);
+    }
   }
 
-  protected onCancel(): void {
-    this.baseline.set(null);
+  protected onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.dirty()) event.preventDefault();
   }
 }

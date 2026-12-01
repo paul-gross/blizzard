@@ -17,8 +17,9 @@ blizzard hub admin settings changes --all
 `set` takes a TOML value: quote a string as a TOML string inside shell quotes, for example
 `blizzard hub admin settings set egress.datasets '["steps", "invocations"]'`. `unset` returns a key to its declared
 default; it does not return authority to the file. The listing shows each live key's effective value, source (`entry` or
-`default`) and lifetime. `--json` also exposes the settings revision and write provenance. Invalid values and unknown or
-non-live keys are refused. Writes validate the resulting configuration together, and a no-op records no change.
+`default`) and lifetime. `--json` also exposes the settings revision, each key's declared `default`, and write
+provenance; a hub older than this field omits `default`. Invalid values and unknown or non-live keys are refused. Writes
+validate the resulting configuration together, and a no-op records no change.
 
 The supported live keys are the `pass` lifetime keys in the
 [hub configuration contract](../../contracts/config/hub.json). A request or sweep pass reads a consistent settings
@@ -26,6 +27,16 @@ snapshot; a change takes effect on subsequent work, not midway through a pass. O
 settings are not exposed by this interface: edit the file, environment or flags as appropriate and restart the hub to
 apply them. Session keys are not exposed either. For live keys, the file seeds an absent entry, not an override of an
 existing one; see [upgrade](../upgrade.md#hub-settings-boundary) for migration and rollback.
+
+## On the board
+
+**Admin → Hub settings** shows the same keys as one page, grouped by purpose, with a control for each setting's type: a
+switch, a set of choices, a number with its unit, or text. Each setting says whether it uses the default or a custom
+value, and what the default is — "Custom value — the default is Warn." — with who last wrote it and at which revision.
+**Reset to default** unsets the key, as `unset` does: it returns to the declared default, not to a file value. Changes
+stay unsaved until **Save changes**, which writes them together as one revision against the revision the page read; if
+another administrator saved first, nothing is written and the page says so. **Discard** drops them. The **Revisions**
+tab lists the change log.
 
 ## Documents and history
 
@@ -45,9 +56,11 @@ separate from the tenant configuration log; it records changes, their actor, doo
 its apply id.
 
 Over HTTP a hub administrator uses `GET` and `PATCH /api/admin/settings`, `GET /api/admin/settings/changes`,
-`POST /api/admin/settings/apply` and `GET /api/admin/settings/export`. PATCH accepts `set` and `unset` and requires an
-`If-Match` revision; missing or stale revisions are refused. `?dry_run=true` previews an apply. Apply selects YAML,
-JSON, or TOML by `Content-Type` (`application/yaml`, `application/json`, or `application/toml`); unsupported types are
-refused. TOML cannot represent null; use JSON or YAML for it. Quote dates and times as strings: TOML date/time values
-are not configuration values. TOML export is limited to values TOML can represent; use `--json` for values such as null.
-The CLI reads the current revision before a set or unset. Runner credentials cannot use these routes.
+`POST /api/admin/settings/apply` and `GET /api/admin/settings/export`. `GET` and `PATCH` both answer with the settings
+rows; each carries the key's `value`, its declared `default` (absent from older hubs), `source`, `lifetime` and write
+provenance. PATCH accepts `set` and `unset` and requires an `If-Match` revision; missing or stale revisions are refused.
+`?dry_run=true` previews an apply. Apply selects YAML, JSON, or TOML by `Content-Type` (`application/yaml`,
+`application/json`, or `application/toml`); unsupported types are refused. TOML cannot represent null; use JSON or YAML
+for it. Quote dates and times as strings: TOML date/time values are not configuration values. TOML export is limited to
+values TOML can represent; use `--json` for values such as null. The CLI reads the current revision before a set or
+unset. Runner credentials cannot use these routes.

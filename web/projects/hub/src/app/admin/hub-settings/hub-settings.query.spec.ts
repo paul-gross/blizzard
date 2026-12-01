@@ -18,7 +18,7 @@ describe('hub settings queries', () => {
     const change = { id: 9, revision: 4, op: 'edit' as const, door: 'api' as const, actor: 'operator', recorded_at: '2026-01-01', apply_id: null,
       diff: [{ field: 'sweep', old: 60, new: 75, old_label: null, new_label: null }] };
     stub = stubHubClient({
-      'GET /api/admin/settings': () => ({ revision: 4, settings: [{ key: 'sweep', value: 75, lifetime: 'pass', source: 'entry', revision: 4, written_at: null, written_by: null }] }),
+      'GET /api/admin/settings': () => ({ revision: 4, settings: [{ key: 'sweep', value: 75, default: 60, lifetime: 'pass', source: 'entry', revision: 4, written_at: null, written_by: null }] }),
       'GET /api/admin/settings/changes': (request) => request.search.includes('before=9')
         ? { changes: [{ ...change, id: 3 }], next_before: null } : { changes: [change], next_before: 9 },
     });

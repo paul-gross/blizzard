@@ -1,8 +1,8 @@
 import { type InfiniteData, injectInfiniteQuery } from '@tanstack/angular-query-experimental';
 
 import { type ConfigChangesPage, listChangesApiConfigChangesGet } from 'fleet/hub-api';
-import type { ConfigChangePage } from '../config-history.domain';
-import { toConfigChangePage } from '../config-history.translate';
+import type { ConfigChangePage, ConfigRecordKind } from '../config-history.domain';
+import { toConfigChangePage, toWireRecordKind } from '../config-history.translate';
 import { hubConfigChangesKey, lensedKey } from '../../core/query-keys';
 import { injectProjectFilter } from '../../core/project-filter';
 
@@ -15,18 +15,20 @@ const CHANGES_PAGE = 50;
  * `next_before`, and a page with none is the last. Under a project lens it sends
  * `?project=`, which keeps that project's changes and the tenant-wide ones beside them
  * (a source, a repository, a secret). The list and the selected entry read the one cache
- * entry the lens keys. Freshness: `hubConfigKey` (`web/projects/hub/src/app/core/query-keys.ts`).
+ * entry the lens (and the optional record-kind filter, sent as `?record_kind=`) keys. Freshness: `hubConfigKey` (`web/projects/hub/src/app/core/query-keys.ts`).
  */
-export function injectConfigChangesQuery() {
+export function injectConfigChangesQuery(kind: () => ConfigRecordKind | null = () => null) {
   const filter = injectProjectFilter();
   return injectInfiniteQuery(() => {
     const project = filter();
+    const recordKind = kind();
     return {
-      queryKey: lensedKey(hubConfigChangesKey, project),
+      queryKey: [...lensedKey(hubConfigChangesKey, project), { kind: recordKind }],
       initialPageParam: undefined as number | undefined,
       queryFn: async ({ pageParam }: { pageParam: number | undefined }): Promise<ConfigChangesPage> => {
         const { data, error } = await listChangesApiConfigChangesGet({
-          query: { before: pageParam, limit: CHANGES_PAGE, ...(project === null ? {} : { project }) },
+          query: { before: pageParam, limit: CHANGES_PAGE, ...(project === null ? {} : { project }),
+            ...(recordKind === null ? {} : { record_kind: toWireRecordKind(recordKind) }) },
           throwOnError: false,
         });
         if (error) throw error;

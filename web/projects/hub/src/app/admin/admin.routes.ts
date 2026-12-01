@@ -76,8 +76,8 @@ export const ADMIN_ROUTES: Routes = [
         path: 'changes',
         loadComponent: () => import('./changes/changes-page').then((m) => m.ChangesPage),
         children: [
-          { path: '', loadComponent: () => import('./changes/change-detail').then((m) => m.ChangeDetail) },
-          { path: ':key', loadComponent: () => import('./changes/change-detail').then((m) => m.ChangeDetail) },
+          { path: '', children: [] },
+          { path: ':key', children: [] },
         ],
       },
     ],

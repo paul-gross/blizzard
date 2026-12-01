@@ -17,7 +17,7 @@
           @if (esc.wrapped_takeover_command; as wrapped) {
             <span class="resume-line">
               <code data-testid="detail-takeover-command">{{ wrapped }}</code>
-              <fleet-kit-button testid="copy-takeover" (click)="copy(wrapped)">{{ copied() ? 'Copied' : 'Copy' }}</fleet-kit-button>
+              <fleet-kit-button size="compact" testid="copy-takeover" (click)="copy(wrapped)">{{ copied() ? 'Copied' : 'Copy' }}</fleet-kit-button>
             </span>
             <details class="resume-fallback" data-testid="detail-resume-fallback">
               <summary>Unwrapped fallback</summary>
@@ -39,7 +39,7 @@
             </fleet-kit-badge>
           }
           <span class="resume-line resume-requeue">
-            <fleet-kit-button testid="requeue-chunk" [disabled]="requeuePending()" (click)="confirmingRequeue.set(true)">Requeue</fleet-kit-button>
+            <fleet-kit-button size="compact" testid="requeue-chunk" [disabled]="requeuePending()" (click)="confirmingRequeue.set(true)">Requeue</fleet-kit-button>
             @if (requeued()) {
               <span class="requeued-notice" data-testid="requeued-notice" role="status">Requeued — a fresh attempt spawns at its current node.</span>
             }

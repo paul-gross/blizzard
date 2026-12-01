@@ -22,7 +22,7 @@ import { injectLensedProject } from './lensed-project';
 export class LensNote {
   private readonly project = injectLensedProject();
 
-  /** What the view shows, as the sentence's subject — "Graphs", "Members", "Secrets". */
+  /** What the view shows, as the sentence's subject — "Graphs", "Secrets". */
   readonly surface = input.required<string>();
 
   protected readonly text = computed(() =>

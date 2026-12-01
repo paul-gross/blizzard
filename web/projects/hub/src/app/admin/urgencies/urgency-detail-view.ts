@@ -33,6 +33,9 @@ export class UrgencyDetailView {
   readonly retireSnapshot = input<{ key: string; revision: number; openChunks: number } | null>(null);
   readonly destination = input('');
   readonly destinationOptions = input.required<readonly { value: string; label: string }[]>();
+  readonly canMakeDefault = input(false);
+  readonly defaultBusy = input(false);
+  readonly makeDefault = output<void>();
   readonly edit = output<void>();
   readonly lifecycle = output<'retire' | 'enable'>();
   readonly save = output<void>();

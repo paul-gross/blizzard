@@ -1,7 +1,7 @@
 import { parseProjectTab } from './project-overview.model';
 
 describe('parseProjectTab', () => {
-  it.each(['overview', 'sources', 'repositories'])('names the %s tab', (tab) => {
+  it.each(['overview', 'sources', 'repositories', 'revisions'])('names the %s tab', (tab) => {
     expect(parseProjectTab(tab)).toBe(tab);
   });
 

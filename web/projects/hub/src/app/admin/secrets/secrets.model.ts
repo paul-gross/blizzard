@@ -45,7 +45,6 @@ export function secretRecordVm(secret: Secret | undefined): ConfigRecordVm | nul
     revision: secret.revision,
     note: null,
     links: {
-      heading: 'Referred to by',
       links: secretReferenceRefs(secret).map(recordLink),
       emptyText: 'Nothing refers to this secret.',
     },

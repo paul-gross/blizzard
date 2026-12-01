@@ -216,7 +216,9 @@ be retired.
 acting with it need. It checks every enabled repository and work source naming the credential, or only those given by
 `--repo` and `--source`, each by id or slug and repeatable. Over HTTP it is `POST /api/credentials/{credential}/checks`,
 its body naming `repositories` and `work_sources`, and it needs the `config:edit` permission. The board's credential,
-repository and work-source details each carry a Check action posting the same request.
+repository and work-source details each carry a **Check credential** action posting the same request and opening its
+answer in a dialog. On the built-in hub source the action is disabled, its reason shown on hover, since that source
+names no credential.
 
 ```bash
 blizzard hub credential check gh-token --repo blizzard

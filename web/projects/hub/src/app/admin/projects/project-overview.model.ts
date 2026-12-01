@@ -2,12 +2,12 @@ import type { KitTabOption } from 'fleet/kit/tabs';
 import type { ProjectRunner } from '../../core/runners.domain';
 import type { ProjectChunkCounts, ProjectRepositoryLink, ProjectSourceLink } from './project-read.domain';
 
-/** The project page's tabs: what it is and who serves it, then each kind of link it holds. */
-export type ProjectTab = 'overview' | 'sources' | 'repositories';
+/** The project page's tabs: what it is and who serves it, each kind of link it holds, then its revision history. */
+export type ProjectTab = 'overview' | 'sources' | 'repositories' | 'revisions';
 
 /** The tab a string names, or `null` for one that is no tab. */
 export function parseProjectTab(value: string): ProjectTab | null {
-  return value === 'overview' || value === 'sources' || value === 'repositories' ? value : null;
+  return value === 'overview' || value === 'sources' || value === 'repositories' || value === 'revisions' ? value : null;
 }
 
 /** A project page's tabs, each kind of link counted once its read answers (`null` until then). */
@@ -21,6 +21,7 @@ export function projectTabs(sourceCount: number | null, repositoryCount: number 
       count: repositoryCount,
       testid: 'admin-projects-tab-repositories',
     },
+    { value: 'revisions', label: 'Revisions', testid: 'admin-projects-tab-revisions' },
   ];
 }
 
@@ -36,7 +37,7 @@ export function queueText(counts: ProjectChunkCounts): string {
   return counts.done_since === null || counts.done_since === undefined ? queue : `${queue} · ${counts.done_since} done today`;
 }
 
-/** One line of an overview card: a linked record or a serving runner, and what it is. */
+/** One line of an overview card: a serving runner, and what it is. */
 export interface OverviewLineVm {
   readonly name: string;
   readonly detail: string;

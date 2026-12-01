@@ -15,6 +15,7 @@ import { detailCliCommand } from '../config-cli.model';
 import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
 import { lastChange, revisionRows } from '../config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
+import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
 import { ConfigRecordPanel } from '../config-record-panel';
 import { EMPTY_FORGE_DRAFT, type ForgeDraft } from '../../forge/forge.domain';
 import { forgeEditRules } from '../../forge/forge.form';
@@ -29,6 +30,7 @@ import { injectForgeRecordQuery } from './forges.query';
   imports: [ConfigFieldTreeDialog, ConfigRecordPanel], templateUrl: './forge-detail.html',
 })
 export class ForgeDetailPage {
+  protected readonly catalogues = injectRecordCardCatalogues(['repositories', 'workSources']);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly lens = inject(ProjectLens);

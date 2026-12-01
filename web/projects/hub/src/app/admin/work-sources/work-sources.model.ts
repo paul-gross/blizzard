@@ -41,7 +41,7 @@ export function workSourceRows(sources: readonly WorkSource[], filter: Lifecycle
     title: workSourceSlug(source),
     sub: [
       source.name === workSourceSlug(source) ? null : source.name,
-      source.provider, source.locator, source.annotate ? 'annotates' : null].filter(
+      source.provider, source.locator].filter(
       (fact): fact is string => !!fact,
     ),
     badges: workSourceBadges(source),
@@ -60,9 +60,29 @@ export function workSourceRecordVm(source: WorkSource | undefined): ConfigRecord
       badges: workSourceBadges(source),
       facts: [],
       revision: null,
-      note: "The hub's own work source — always present, and not configurable.",
+      note: "The hub's own work source — chunks minted on the hub itself. Built-in · linked to every project, always present, and not configurable.",
       links: null,
       hasHistory: false,
+      locked: {
+        reason: "The built-in hub source can't be changed.",
+        tabs: [
+          {
+            id: 'linked-forge',
+            label: 'Linked forge',
+            prose: 'The hub source has no forge — it reads work from the hub itself, not from a code host.',
+          },
+          {
+            id: 'linked-credential',
+            label: 'Linked credential',
+            prose: 'The hub source needs no credential — nothing it reads leaves the hub.',
+          },
+          {
+            id: 'revisions',
+            label: 'Revisions',
+            prose: "The hub source can't be modified, so it has no revisions.",
+          },
+        ],
+      },
     };
   }
   return {
@@ -80,9 +100,11 @@ export function workSourceRecordVm(source: WorkSource | undefined): ConfigRecord
     revision: source.revision,
     note: source.retired ? 'Retired — no new items ingest from it.' : null,
     links: {
-       heading: 'Related records',
-       links: [recordLink(workSourceForgeRef(source)), ...credentialLinks(source.credentialId, source.credentialSlug)],
-       emptyText: 'No related records.',
+      links: [
+        { ...recordLink(workSourceForgeRef(source)), detail: source.forgeName !== source.forgeSlug ? source.forgeName : null },
+        ...credentialLinks(source.credentialId, source.credentialSlug),
+      ],
+      emptyText: 'No related records.',
     },
     hasHistory: true,
   };

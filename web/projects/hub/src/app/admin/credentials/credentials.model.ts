@@ -65,7 +65,6 @@ export function credentialRecordVm(credential: CredentialDocument | undefined): 
     ],
     note: credential.retired ? 'Retired — no record may newly name it.' : null,
     links: {
-      heading: 'Used by',
       links: credential.referrers.map((ref) => recordLink({ kind: ref.kind, key: ref.key, label: ref.label })),
       emptyText: 'No repositories or work sources use this credential.',
     },
@@ -86,6 +85,8 @@ export interface CheckOperationVm {
   readonly operation: string;
   readonly outcome: string;
   readonly tone: Tone;
+  /** What about the operation needs attention — a refusal, or a capability the credential lacks — or `null`. */
+  readonly attention: 'refused' | 'unsupported' | null;
   readonly detail: string | null;
   /** The forge's sanitized refusing answer — its status, call, and words — or `null`. */
   readonly diagnostic: string | null;
@@ -150,6 +151,7 @@ function checkOperationVm(result: CredentialCheckOperation): CheckOperationVm {
     operation: result.operation,
     outcome: openWord(result.outcome),
     tone: checkOutcomeTone(result.outcome),
+    attention: result.outcome === 'refused' || result.outcome === 'unsupported' ? result.outcome : null,
     detail: result.detail,
     diagnostic: diagnostic && `${diagnostic.status} ${diagnostic.endpoint}: ${diagnostic.message}`,
   };
@@ -257,4 +259,92 @@ export function credentialEditChanges(baseline: CredentialEditBaseline | null, d
     }
   }
   return changes;
+}
+
+/** The check dialog's title, naming the checked record when there is one. */
+export function checkHeading(name: string): string {
+  return name ? `Credential check — ${name}` : 'Credential check';
+}
+
+/** The one-line verdict a check's answer leads with. */
+export interface CheckVerdictVm {
+  readonly label: string;
+  readonly tone: Tone;
+  readonly summary: string;
+}
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+/** Whether the check left `use` unproven — never wholly answered, or answered with no operation at all, which proves
+ * nothing however the check marks it reached. */
+function unanswered(use: CheckUseVm): boolean {
+  return !use.reached || use.operations.length === 0;
+}
+
+function mintRefused(check: CredentialCheckVm): boolean {
+  return check.mint?.attention === 'refused';
+}
+
+/** A check's verdict: unreached, nothing to check, refused, incomplete, partly supported, or passed — first match wins. */
+export function checkVerdict(check: CredentialCheckVm): CheckVerdictVm {
+  if (check.unreachedReason) {
+    return { label: 'Unreached', tone: 'stale', summary: 'The forge did not answer building the credential’s authorization, so no use was checked.' };
+  }
+  const ops: CheckOperationVm[] = [...(check.mint ? [check.mint] : []), ...check.uses.flatMap((use) => use.operations)];
+  if (ops.length === 0 && check.uses.length === 0) {
+    return { label: 'Nothing to check', tone: 'idle', summary: check.emptyText };
+  }
+  const uses = plural(check.uses.length, 'use');
+  if (mintRefused(check) && check.uses.every((use) => use.operations.length === 0)) {
+    return { label: 'Refused', tone: 'needs', summary: check.uses.length > 0 ? 'Token mint refused — no use could be checked.' : 'Token mint refused.' };
+  }
+  const refused = ops.filter((op) => op.attention === 'refused').length;
+  if (refused > 0) {
+    return { label: 'Refused', tone: 'needs', summary: `${refused} of ${plural(ops.length, 'operation')} refused across ${uses}.` };
+  }
+  const unreached = check.uses.filter(unanswered).length;
+  if (unreached > 0) {
+    return { label: 'Incomplete', tone: 'stale', summary: `${unreached} of ${uses} not wholly answered.` };
+  }
+  const unsupported = ops.filter((op) => op.attention === 'unsupported').length;
+  if (unsupported > 0) {
+    return { label: 'Partly supported', tone: 'waiting', summary: `${unsupported} of ${plural(ops.length, 'operation')} unsupported by this credential.` };
+  }
+  return { label: 'Passed', tone: 'done', summary: `No refusal across ${plural(ops.length, 'operation')} on ${uses}.` };
+}
+
+/** A check's uses split three ways — those with something to say, those that passed, those never reached — with each
+ * folded group's one-line summary. */
+export interface CheckUseGroupsVm {
+  readonly shown: readonly CheckUseVm[];
+  readonly passed: readonly CheckUseVm[];
+  readonly passedSummary: string;
+  readonly unreached: readonly CheckUseVm[];
+  readonly unreachedSummary: string;
+}
+
+export function checkUseGroups(check: CredentialCheckVm): CheckUseGroupsVm {
+  const shown: CheckUseVm[] = [];
+  const passed: CheckUseVm[] = [];
+  const unreached: CheckUseVm[] = [];
+  for (const use of check.uses) {
+    if (use.operations.length === 0) unreached.push(use);
+    else if (!unanswered(use) && use.operations.every((op) => op.attention === null)) passed.push(use);
+    else shown.push(use);
+  }
+  const why = check.unreachedReason
+    ? 'the forge did not answer building the credential’s authorization.'
+    : mintRefused(check)
+      ? 'the token mint was refused, so nothing past it could be tried.'
+      : 'the check ended before reaching them.';
+  const allPassed = passed.length === check.uses.length && check.uses.length > 1;
+  return {
+    shown,
+    passed,
+    passedSummary: `${allPassed ? `All ${check.uses.length} uses` : plural(passed.length, 'use')} passed`,
+    unreached,
+    unreachedSummary: `${plural(unreached.length, 'use')} not checked — ${why}`,
+  };
 }

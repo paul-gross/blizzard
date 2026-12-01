@@ -14,6 +14,7 @@ import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
 import { detailCliCommand } from '../config-cli.model';
 import { historyRecordKey, lastChange, revisionRows } from '../config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
+import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
 import { ConfigRecordPanel } from '../config-record-panel';
 import { EMPTY_SECRET_REPLACE_DRAFT, type SecretReplaceDraft } from './secret.domain';
 import { secretReplaceRules } from './secret.form';
@@ -36,6 +37,7 @@ import { injectSecretQuery } from './secrets.query';
   templateUrl: './secret-detail.html',
 })
 export class SecretDetail {
+  protected readonly catalogues = injectRecordCardCatalogues(['credentials', 'forges', 'repositories', 'workSources']);
   private readonly route = inject(ActivatedRoute);
   private readonly viewport = inject(ViewportService);
 

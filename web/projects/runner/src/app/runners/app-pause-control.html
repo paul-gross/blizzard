@@ -3,6 +3,7 @@
     <fleet-kit-badge tone="waiting" variant="pill" data-testid="hub-paused-badge">Paused by hub</fleet-kit-badge>
   }
   <fleet-kit-button
+    [size]="compact() ? 'compact' : 'default'"
     [variant]="localPaused() ? 'danger' : 'default'"
     [disabled]="pending()"
     [ariaLabel]="(localPaused() ? 'Resume' : 'Pause') + ' this runner'"

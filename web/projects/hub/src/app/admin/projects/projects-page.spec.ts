@@ -149,7 +149,6 @@ describe('ProjectsPage', () => {
     el.querySelector<HTMLElement>('[data-testid="admin-projects-new"]')!.click();
     await settle(harness.fixture);
     const dialog = document.querySelector('[data-testid="admin-projects-create-dialog"]')!;
-    expect(dialog.querySelector('[data-testid="admin-projects-create-hint"]')!.textContent).toContain('former slug');
     for (const [key, value] of [
       ['slug', 'nova'],
       ['description', 'A new body of work'],

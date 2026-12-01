@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, viewChild, type TemplateRef } from '@angular/core';
 import { FleetWhen } from 'fleet/core';
-import { type KitAsyncStateValue, KitButton, type KitFact, KitFactList, KitSectionHead, KitSwatch } from 'fleet/kit';
+import { type KitAsyncStateValue, KitButton, type KitFact, KitFactList, KitSwatch } from 'fleet/kit';
 import { type KitTabOption, KitTabContent, KitTabGroup, KitTabPanel, KitTabs } from 'fleet/kit/tabs';
 
 import type { Project } from '../../core/project.domain';
@@ -16,8 +16,6 @@ import type { OverviewLineVm, ProjectTab } from './project-overview.model';
 import type { ProjectLinkKind } from './projects.mutations';
 import type { ProjectLinkRowVm } from './projects.model';
 
-export type { ProjectTab };
-
 /** An Unlink asked for on one row of one kind's panel. */
 export interface ProjectUnlinkEvent {
   readonly kind: ProjectLinkKind;
@@ -25,15 +23,15 @@ export interface ProjectUnlinkEvent {
 }
 
 /**
- * The selected project's record — its header (swatch, name, description, Color and Edit), the tab strip, and the
- * Overview, Linked sources and Linked repositories bodies. Presentational: the project, its reads' view models and
- * states, the pending unlinks, the landing order and the panels' failures in; edit, color, tab, link, unlink,
+ * The selected project's record — its header (swatch, name, description and Edit), the tab strip, and the
+ * Overview, Linked sources, Linked repositories and Revisions bodies. Presentational: the project, its reads' view models and
+ * states, the pending unlinks, the landing order and the panels' failures in; edit, tab, link, unlink,
  * reposition and a repository link's branch edit out.
  */
 @Component({
   selector: 'app-project-record-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfigRevisions, FleetWhen, KitButton, KitFactList, KitSectionHead, KitSwatch, KitTabContent, KitTabGroup, KitTabPanel, KitTabs, ProjectLinkPanel, ProjectOverviewCard],
+  imports: [ConfigRevisions, FleetWhen, KitButton, KitFactList, KitSwatch, KitTabContent, KitTabGroup, KitTabPanel, KitTabs, ProjectLinkPanel, ProjectOverviewCard],
   templateUrl: './project-record-panel.html',
   styleUrl: './project-record-panel.css',
 })
@@ -70,7 +68,6 @@ export class ProjectRecordPanel {
   readonly landingOrder = input<LandingSections | null>(null);
 
   readonly edit = output<void>();
-  readonly color = output<void>();
   readonly tabChange = output<string>();
   readonly link = output<ProjectLinkKind>();
   readonly unlink = output<ProjectUnlinkEvent>();

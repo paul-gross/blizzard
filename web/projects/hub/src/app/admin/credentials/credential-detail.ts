@@ -20,6 +20,7 @@ import { injectCredentialService } from './credential.service';
 import { type CredentialEditBaseline, toEditBaseline } from './credential.translate';
 import { lastChange, revisionRows } from '../config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
+import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
 import { ConfigRecordPanel } from '../config-record-panel';
 import { CredentialCheck } from './credential-check';
 import { credentialCheckTarget, credentialRecordVm, credentialEditChanges, credentialSettingsUnavailable } from './credentials.model';
@@ -37,6 +38,7 @@ import { injectCredentialQuery, injectCredentialsQuery } from './credentials.que
   imports: [CredentialForm, ConfigRecordPanel, CredentialCheck], templateUrl: './credential-detail.html',
 })
 export class CredentialDetail {
+  protected readonly catalogues = injectRecordCardCatalogues(['repositories', 'workSources', 'forges']);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly lens = inject(ProjectLens);

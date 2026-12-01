@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { form } from '@angular/forms/signals';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { asyncState, errorMessage, restingAsyncState } from 'fleet/core';
+import { asyncState, errorMessage, injectPendingMutationVariables, restingAsyncState } from 'fleet/core';
 import { submitForm, type EditBaseline } from 'fleet/forms';
 import { ViewportService } from 'fleet/viewport';
 import { map } from 'rxjs';
@@ -15,12 +15,12 @@ import { injectUrgencyService } from './urgency.service';
 import { lastChange, revisionRows } from '../config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
 import { urgencyOptions } from './urgencies.model';
-import { injectUrgencyLifecycleMutation } from './urgencies.mutations';
+import { injectDefaultUrgencyMutation, injectUrgencyLifecycleMutation, urgencyDefaultMutationKey } from './urgencies.mutations';
 import {
-  defaultDestination, retireSnapshot, urgencyActions, urgencyCliCommand, urgencyDestinations, urgencyImageError, urgencyImageUrl,
+  canMakeDefault, defaultDestination, effectiveDefaultId, retireSnapshot, urgencyActions, urgencyCliCommand, urgencyDestinations, urgencyImageError, urgencyImageUrl,
   urgencyLifecycleVars, urgencyRecordVm, type UrgencyRetireSnapshot,
 } from './urgency-detail.model';
-import { injectDomainUrgencyQuery } from './urgencies.query';
+import { injectDomainUrgencyQuery, injectSettingsQuery } from './urgencies.query';
 import { injectUrgencyIconDataUrlState } from '../../core/urgency-icon.query';
 import { urgencyIconRef } from '../../core/urgencies.model';
 import { UrgencyDetailView } from './urgency-detail-view';
@@ -40,6 +40,13 @@ export class UrgencyDetail {
   private readonly editDraft = signal<UrgencyDraft>({ ...EMPTY_URGENCY_DRAFT });
   protected readonly editForm = form(this.editDraft, urgencyEditRules);
   private readonly lifecycleMutation = injectUrgencyLifecycleMutation();
+  private readonly settings = injectSettingsQuery();
+  private readonly defaultMutation = injectDefaultUrgencyMutation();
+  private readonly pendingDefaults = injectPendingMutationVariables<{ key: string; revision: number }>(urgencyDefaultMutationKey);
+  private readonly defaultKey = computed(() => effectiveDefaultId(this.pendingDefaults(), this.settings.data()?.defaultId));
+  protected readonly canMakeDefault = computed(() =>
+    canMakeDefault(this.viewport.mode(), hasPermission(this.me.data(), 'config:edit'), this.query.data(), this.defaultKey()));
+  protected readonly defaultBusy = computed(() => this.pendingDefaults().length > 0 || !this.settings.data());
   protected readonly editOpen = signal(false);
   protected readonly editRevision = signal<EditBaseline<UrgencyDraft> | null>(null);
   protected readonly retireOpen = signal(false);
@@ -63,6 +70,12 @@ export class UrgencyDetail {
   protected readonly record = computed(() => this.query.data());
   protected readonly mobile = computed(() => this.viewport.mode() === 'mobile');
   protected readonly cli = computed(() => urgencyCliCommand(this.viewport.mode(), this.query.data()));
+  protected onMakeDefault(): void {
+    const record = this.query.data(); const settings = this.settings.data();
+    if (!this.canMakeDefault() || this.defaultBusy() || !record || !settings) return;
+    this.actionError.set(null);
+    this.defaultMutation.mutate({ key: record.id, revision: settings.revision }, { onError: (e) => this.actionError.set(errorMessage(e, 'Default change failed.')) });
+  }
   protected onEdit(): void {
     const record = this.query.data(); const shown = this.shown();
     if (!record || !shown || !this.actions()?.edit) return;

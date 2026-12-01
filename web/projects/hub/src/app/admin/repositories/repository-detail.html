@@ -1,4 +1,4 @@
-<app-config-record-panel
+<app-config-record-panel [catalogues]="catalogues()"
   [vm]="vm()"
   [state]="state()"
   [lastChange]="lastChange()"
@@ -13,9 +13,7 @@
   emptyText="Pick a repository."
   testidPrefix="admin-repository"
 >
-  @if (check(); as target) {
-    <app-credential-check [target]="target" />
-  }
+  <app-credential-check recordHeaderActions [target]="check()" [name]="vm()?.name ?? ''" />
 </app-config-record-panel>
 @if (editBaseline(); as base) {
   <app-config-field-tree-dialog

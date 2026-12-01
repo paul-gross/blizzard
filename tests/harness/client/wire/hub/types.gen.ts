@@ -10021,6 +10021,10 @@ export type HubEventView = {
  */
 export type HubSettingRow = {
     /**
+     * Default
+     */
+    default: unknown;
+    /**
      * Key
      */
     key: string;

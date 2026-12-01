@@ -15,9 +15,10 @@ import { ChangeDetectionStrategy, Component, ElementRef, input, viewChild } from
 })
 export class KitButton {
   readonly variant = input<'default' | 'primary' | 'danger'>('default');
-  /** `default` is the compact action chrome; `cta` is the larger, more emphatic
-   * call-to-action treatment; `icon` is a fixed 30px square for a lone glyph. */
-  readonly size = input<'default' | 'cta' | 'icon'>('default');
+  /** `default` is the board's standard action size; `compact` is the hairline chrome
+   * for dense rows; `cta` is the larger, more emphatic call-to-action treatment;
+   * `icon` is a fixed 30px square for a lone glyph. */
+  readonly size = input<'default' | 'compact' | 'cta' | 'icon'>('default');
   /** The native `type`; `submit` makes it a form's submit button. */
   readonly type = input<'button' | 'submit'>('button');
   readonly disabled = input(false);

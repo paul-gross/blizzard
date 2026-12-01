@@ -1,0 +1,13 @@
+<ng-content select="[recordCardLead]" />
+<div class="main">
+  <div class="head">
+    @if (route(); as commands) {
+      <a class="name" [routerLink]="commands | appLink" [attr.data-testid]="nameTestid()">{{ name() }}</a>
+    } @else {
+      <span class="name" [attr.data-testid]="nameTestid()">{{ name() }}</span>
+    }
+    <span class="aside"><ng-content select="[recordCardTitleAside]" /></span>
+    <span class="actions"><ng-content select="[recordCardActions]" /></span>
+  </div>
+  <ng-content />
+</div>

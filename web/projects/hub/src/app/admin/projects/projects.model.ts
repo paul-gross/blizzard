@@ -5,15 +5,15 @@ import { servingProjectRunners, type ProjectRunner } from '../../core/runners.do
 import type { ConfigChange } from '../config-history.domain';
 import type { ProjectRepository } from '../repositories/repositories.domain';
 import type { ProjectWorkSource } from '../work-sources/work-sources.domain';
+import type { WorkSource } from '../work-sources/work-source.domain';
+import type { Repository } from '../repositories/repository.domain';
+import { recordRoute } from '../config-links.model';
+import { repositoryCard, type RepositoryCardVm, workSourceCard, type WorkSourceCardVm } from '../cards/record-cards.model';
 import type { ProjectLinkKind, ProjectLinkVars } from './projects.mutations';
 import type { ProjectFigures, ProjectRepositoryLink, ProjectSourceLink } from './project-read.domain';
 
 const workSourceKey = (source: ProjectWorkSource): string => source.work_source_id ?? source.name;
 const workSourceSlug = (source: ProjectWorkSource): string => source.slug ?? source.name;
-
-/** What the slug field means, under the form. */
-export const SLUG_HINT =
-  'Lowercase letters, digits and single hyphens. A former slug keeps opening this project until another project takes it.';
 
 /** Resolve the selected lens against the settled project read. */
 export function projectIdForSlug(projects: readonly Project[] | undefined, slug: string | null): string | null {
@@ -118,13 +118,13 @@ export interface ProjectLinkRowVm {
   readonly key: string;
   /** What the row shows: the linked record's current slug. */
   readonly name: string;
-  /** What the linked record is, in a few words. */
-  readonly detail: string;
   /** Whether the link is the built-in source's, which every project has and none unlinks. */
   readonly builtIn: boolean;
   readonly revision: number | null;
   /** The branch a repository link lands into; a source link has none. */
   readonly branch: LinkBranchVm | null;
+  /** The linked record as its type's card, with the link's own context (a repository link's effective branch). */
+  readonly card: RepositoryCardVm | WorkSourceCardVm;
 }
 
 /** A repository link's effective branch: its own override, else the repository's `base_branch` it inherits. */
@@ -157,7 +157,7 @@ export function linkedKeys(links: readonly (ProjectSourceLink | ProjectRepositor
   return new Set(links.filter((link) => link.linked).map(linkKey));
 }
 
-/** A source as its link row describes it. */
+/** A source as a link choice describes it. */
 export function sourceDetail(source: ProjectWorkSource | undefined): string {
   if (!source) return '';
   const name = source.name === workSourceSlug(source) ? null : source.name;
@@ -167,30 +167,24 @@ export function sourceDetail(source: ProjectWorkSource | undefined): string {
 /** A repository as a link choice describes it, with the branch a new link inherits. */
 export function repositoryDetail(repository: ProjectRepository | undefined): string {
   if (!repository) return '';
-  return `${repositoryIdentity(repository)} · ${repository.base_branch}`;
-}
-
-/** A repository as its link row describes it; the row shows the link's own effective branch beside it. */
-export function repositoryIdentity(repository: ProjectRepository | undefined): string {
-  if (!repository) return '';
-  return `${repository.name} · ${repository.owner}/${repository.repo}`;
+  return `${repository.name} · ${repository.owner}/${repository.repo} · ${repository.base_branch}`;
 }
 
 /** The source links in force, built-in first, then by slug. */
 export function sourceLinkRows(
   links: readonly ProjectSourceLink[],
-  sources: readonly ProjectWorkSource[],
+  records: readonly WorkSource[] = [],
 ): readonly ProjectLinkRowVm[] {
-  const byKey = new Map(sources.map((source) => [workSourceKey(source), source]));
+  const recordByKey = new Map(records.map((source) => [source.id ?? source.name, source]));
   return links
     .filter((link) => link.linked)
     .map((link) => ({
       key: link.name,
       name: link.slug ?? link.name,
-      detail: link.built_in ? 'built-in · linked to every project' : sourceDetail(byKey.get(link.name)),
       builtIn: link.built_in === true,
       revision: link.revision ?? null,
       branch: null,
+      card: workSourceCard(link.slug ?? link.name, recordRoute('work_source', link.name), recordByKey.get(link.name), link.built_in === true),
     }))
     .sort((a, b) => Number(b.builtIn) - Number(a.builtIn) || a.name.localeCompare(b.name));
 }
@@ -204,17 +198,22 @@ export function repositoryLinkFor(links: readonly ProjectRepositoryLink[] | unde
 export function repositoryLinkRows(
   links: readonly ProjectRepositoryLink[],
   repositories: readonly ProjectRepository[],
+  records: readonly Repository[] = [],
 ): readonly ProjectLinkRowVm[] {
   const byId = new Map(repositories.map((repository) => [repository.repository_id, repository]));
+  const recordById = new Map(records.map((repository) => [repository.id, repository]));
   return links
     .filter((link) => link.linked)
     .map((link) => ({
       key: link.repository_id,
       name: link.slug,
-      detail: repositoryIdentity(byId.get(link.repository_id)),
       builtIn: false,
       revision: link.revision,
       branch: linkBranch(link, byId.get(link.repository_id)),
+      card: repositoryCard(link.slug, recordRoute('repository', link.repository_id), recordById.get(link.repository_id), {
+        name: link.effective_base_branch,
+        marker: link.base_branch === null ? 'inherited' : 'override',
+      }),
     }));
 }
 

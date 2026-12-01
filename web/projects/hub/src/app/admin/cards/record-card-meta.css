@@ -1,0 +1,38 @@
+/* The fact line under a typed record card's name — shared by every typed card. */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: var(--fs-sm);
+  color: var(--label);
+  min-width: 0;
+}
+.meta:empty {
+  display: none;
+}
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.value {
+  color: var(--text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.meta-label {
+  color: var(--label-dim);
+  font-size: var(--fs-label);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+fleet-kit-badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.title-sep {
+  color: var(--label-dim);
+}

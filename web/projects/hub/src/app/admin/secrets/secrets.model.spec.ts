@@ -61,10 +61,9 @@ describe('secretRecordVm', () => {
   it('shows no value, and links every referring record', () => {
     const vm = secretRecordVm(USED)!;
     expect(vm.facts.find((f) => f.label === 'Value')?.value).toContain('never shown');
-    expect(vm.links?.heading).toBe('Referred to by');
     expect(vm.links?.links).toEqual([
-      { kind: 'work source', name: 'blizzard', route: ['/admin', 'work-sources', 'blizzard'] },
-      { kind: 'repository', name: 'blizzard', route: ['/admin', 'repositories', 'blizzard'] },
+      { kind: 'work source', recordKind: 'work_source', key: 'blizzard', name: 'blizzard', route: ['/admin', 'work-sources', 'blizzard'] },
+      { kind: 'repository', recordKind: 'repository', key: 'blizzard', name: 'blizzard', route: ['/admin', 'repositories', 'blizzard'] },
     ]);
   });
 

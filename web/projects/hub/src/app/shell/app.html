@@ -81,7 +81,7 @@
         @if (lensNotice(); as notice) {
           <div class="lens-notice" role="status" data-testid="lens-notice">
             <span>{{ notice }}</span>
-            <fleet-kit-button testid="lens-notice-dismiss" (click)="dismissLensNotice()">Dismiss</fleet-kit-button>
+            <fleet-kit-button size="compact" testid="lens-notice-dismiss" (click)="dismissLensNotice()">Dismiss</fleet-kit-button>
           </div>
         }
         @if (!routeActive()) {

@@ -44,11 +44,8 @@
 .grow {
   flex: 1;
 }
-/* Pause/Resume, sized to the chunk detail header's action targets as the host's verbs are. */
 .toggle-slot {
   display: contents;
-  --kit-button-pad: 10px 14px;
-  --kit-button-fs: var(--fs-sm);
 }
 .dsep {
   color: var(--label-dim);

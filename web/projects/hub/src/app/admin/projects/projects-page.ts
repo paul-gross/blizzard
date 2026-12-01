@@ -20,7 +20,6 @@ import {
   listedProjects,
   projectIdForSlug,
   projectRows,
-  SLUG_HINT,
   servedProjectIds,
 } from './projects.model';
 import { createdProjectLens, projectToOpen } from './project-open.model';
@@ -72,7 +71,6 @@ export class ProjectsPage {
     apply(p, projectCreateSchema);
     apply(p, this.createRefusal.schema);
   });
-  protected readonly slugHint = SLUG_HINT;
   protected readonly createOpen = signal(false);
 
   /** New is a write: a desktop with `config:edit` only. */

@@ -14,6 +14,6 @@
   <input type="file" accept="image/png,image/webp" [disabled]="disabled()" [attr.data-testid]="testid() + '-image'" (change)="onFile($event)" />
 </label>
 @if (value() || error()) {
-  <fleet-kit-button [disabled]="disabled()" [testid]="testid() + '-clear'" (click)="onText('')">Clear mark</fleet-kit-button>
+  <fleet-kit-button size="compact" [disabled]="disabled()" [testid]="testid() + '-clear'" (click)="onText('')">Clear mark</fleet-kit-button>
 }
 <fleet-kit-error-line [message]="error()" />

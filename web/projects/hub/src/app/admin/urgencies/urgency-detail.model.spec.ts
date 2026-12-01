@@ -1,7 +1,7 @@
 import type { Urgency } from 'fleet/core';
 import { toDraft as urgencyFormValues } from './urgency.translate';
 import {
-  defaultDestination, retireSnapshot, urgencyActions, urgencyCliCommand, urgencyDestinations, urgencyLifecycleVars, urgencyRecordVm,
+  canMakeDefault, defaultDestination, effectiveDefaultId, retireSnapshot, urgencyActions, urgencyCliCommand, urgencyDestinations, urgencyLifecycleVars, urgencyRecordVm,
 } from './urgency-detail.model';
 
 const urgency: Urgency = {
@@ -86,5 +86,22 @@ describe('urgency lifecycle', () => {
 
   it('retires without a move when nothing is open', () => {
     expect(urgencyLifecycleVars({ ...urgency, openChunks: 0 }, null, true, 'x', [])).toEqual({ key: 'u', revision: 2, retired: true });
+  });
+});
+
+describe('urgency default action', () => {
+  it('follows the newest pending default change over the settings default', () => {
+    expect(effectiveDefaultId([], 'a')).toBe('a');
+    expect(effectiveDefaultId([{ key: 'b' }, { key: 'c' }], 'a')).toBe('c');
+    expect(effectiveDefaultId([], undefined)).toBeNull();
+  });
+
+  it('offers Make default to an editor off mobile on a live, non-default urgency', () => {
+    expect(canMakeDefault('desktop', true, urgency, 'other')).toBe(true);
+    expect(canMakeDefault('desktop', true, urgency, 'u')).toBe(false);
+    expect(canMakeDefault('desktop', true, { ...urgency, retired: true }, 'other')).toBe(false);
+    expect(canMakeDefault('desktop', false, urgency, 'other')).toBe(false);
+    expect(canMakeDefault('mobile', true, urgency, 'other')).toBe(false);
+    expect(canMakeDefault('desktop', true, undefined, 'other')).toBe(false);
   });
 });
