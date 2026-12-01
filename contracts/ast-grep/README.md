@@ -125,6 +125,18 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
     `$X.seams`. A function merely named for seams, such as `runner_seams(...)`, is unmatched.
   - No exemption stands.
 
+- **`bzh:runner-cli-retired-entrypoints`** (`rules/runner-cli-retired-entrypoints.yml`) — no runner CLI module calls or
+  imports a retired CLI-edge store-factory entrypoint. The rule's prose home is `bzh:dependency-injection` in
+  `blizzard-context:/architecture/clean-architecture.md`; this file states none of that prose, only what the rule
+  mechanically checks.
+  - Scoped to `src/blizzard/runner/cli/**/*.py`, with no ignores.
+  - Matches a call, bare or through an attribute, and a `from … import` (aliased or not) of `read_stores`,
+    `read_host_stores`, `build_read_stores`, `build_host_read_stores`, `build_settings_stores`,
+    `build_host_settings_store`, `runner_admission`, `stored_hub_token`, `build_runner_transfer`,
+    `build_runner_removal`, `build_runner_store_files`, `build_runner_ingest` or `seeded_records`. A bare identifier,
+    such as a `read_stores` local, and a longer name, such as `runner_admission_store(...)`, are unmatched.
+  - No exemption stands.
+
 - **`bzh:runtime-owner-params`** (`rules/runtime-owner-params.yml`) — no consumer takes a runtime lifecycle owner as a
   parameter or holds one as a field. The rule's prose home is `bzh:dependency-injection` in
   `blizzard-context:/architecture/clean-architecture.md`; this file states none of that prose, only what the rule

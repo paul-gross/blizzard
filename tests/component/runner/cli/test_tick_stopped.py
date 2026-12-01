@@ -21,7 +21,7 @@ from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner import host_root
 from blizzard.runner.cli import host_command_root
-from blizzard.runner.composition import RunnerProcess, build_host_stores
+from blizzard.runner.composition import RunnerProcess
 from blizzard.runner.config import SubscriptionDeclaration
 from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.host_layout import HostLayout
@@ -30,6 +30,7 @@ from blizzard.runner.hub.client import HostRefusalReason, HostRefused
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.store.schema import hosted_runner_facts, hosted_runners
+from blizzard.runner.store.wiring import build_host_stores
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 from tests.support.composed_host import runner_get
 from tests.support.config_inputs import load_host_config

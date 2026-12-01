@@ -29,10 +29,7 @@ from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.cli.host_command_root import host_command_root
 from blizzard.runner.cli.store_guard import resolve_runner
-from blizzard.runner.composition import (
-    RunnerProcess,
-    build_host_stores,
-)
+from blizzard.runner.composition import RunnerProcess
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
 from blizzard.runner.harness.adapter import WorkerHandle
@@ -49,6 +46,7 @@ from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop_wiring import LoopContextFactory
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.schema import hosted_runner_facts, hosted_runners, lease_spawns
+from blizzard.runner.store.wiring import build_host_stores
 from blizzard.runner.stores import HostStores, RunnerStores
 from tests.support.child_launch import wait_for_exit
 from tests.support.composed_host import (

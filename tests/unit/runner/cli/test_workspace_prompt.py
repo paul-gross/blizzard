@@ -14,11 +14,10 @@ from click.testing import CliRunner, Result
 
 from blizzard.cli.main import blizzard
 from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.cli.runtime import read_host_stores
 from blizzard.runner.harness.workspace_prompts import WORKSPACE_PROMPT_FILENAME
 from blizzard.runner.host_records.model import HostRecord
 from tests.support.host_files import declare_test_workspace, load_runner_config
-from tests.support.runner_fakes import SqlAlchemyRunnerStore, runner_store_errors
+from tests.support.runner_fakes import SqlAlchemyRunnerStore, opened_host_stores, runner_store_errors
 from tests.support.runner_init_fakes import init_runner
 
 
@@ -145,7 +144,7 @@ def test_clear_returns_the_records_prompt_settings_to_their_defaults(tmp_path: P
 
 def _record(root: Path) -> HostRecord:
     config = load_runner_config(root)
-    with read_host_stores(config) as stores:
+    with opened_host_stores(config.db_url) as stores:
         record = stores.workspaces.record(config.home_workspace.id)
     assert record is not None
     return record

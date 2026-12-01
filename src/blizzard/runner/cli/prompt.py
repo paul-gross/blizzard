@@ -106,13 +106,14 @@ def prompt_install(ctx: click.Context, name: str, directory: str, force: bool, r
 @click.argument("name")
 @_PROMPT_DIR_OPTION
 @runner_option
-def prompt_diff(name: str, directory: str, runner: str | None) -> None:
+@click.pass_context
+def prompt_diff(ctx: click.Context, name: str, directory: str, runner: str | None) -> None:
     """Diff this runtime's effective workspace prompt against packaged sample NAME.
 
     Effective means the prompt a new worker starts with: the one the workspace's record resolves to. Exits 1 when
     they differ, so a deploy can check a forked copy for drift."""
     sample = _packaged_sample(name)
-    effective = _effective_prompt(*_home_record(directory, runner, _stored_workspaces))
+    effective = _effective_prompt(*_home_record(directory, runner, _stored_workspaces(ctx)))
     lines = list(
         difflib.unified_diff(
             sample.splitlines(keepends=True),
@@ -131,12 +132,13 @@ def prompt_diff(name: str, directory: str, runner: str | None) -> None:
 @prompt_group.command("status")
 @_PROMPT_DIR_OPTION
 @runner_option
-def prompt_status(directory: str, runner: str | None) -> None:
+@click.pass_context
+def prompt_status(ctx: click.Context, directory: str, runner: str | None) -> None:
     """Report which setting of the workspace's record the effective workspace prompt comes from, and how large it is.
 
     Exits 1 when a setting is stated but resolves to nothing — the shape a rollback to a wheel that does not read
     the stated setting produces."""
-    effective = _effective_prompt(*_home_record(directory, runner, _stored_workspaces))
+    effective = _effective_prompt(*_home_record(directory, runner, _stored_workspaces(ctx)))
     click.echo(f"workspace prompt: {len(effective.prompt)} characters, from {effective.origin}")
     if effective.source != "default" and not effective.prompt.strip():
         raise click.ClickException(f"{effective.origin} is configured but the workspace prompt resolves to nothing")
@@ -212,12 +214,16 @@ def _answering_host(ctx: click.Context, directory: str, runner_url: str | None, 
     return answering
 
 
-def _stored_workspaces(host: HostConfig) -> Sequence[HostRecord]:
-    """The host's active workspace records as they stand once its file's tables are seeded, read from its store with
-    no write, so a live daemon is no bar."""
-    from blizzard.runner.cli.runtime import stored_workspaces
+def _stored_workspaces(ctx: click.Context) -> _WorkspaceSource:
+    """The host's active workspace records as they stand once its file's tables are seeded, read through the host
+    command root over its store with no write, so a live daemon is no bar."""
 
-    return stored_workspaces(host)
+    def stored(host: HostConfig) -> Sequence[HostRecord]:
+        from blizzard.runner.cli.prompt_stopped import held_workspaces
+
+        return held_workspaces(ctx, host)
+
+    return stored
 
 
 def _effective_prompt(config: RunnerConfig, record: HostRecord) -> EffectiveWorkspacePrompt:

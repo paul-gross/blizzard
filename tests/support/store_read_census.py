@@ -268,7 +268,7 @@ from blizzard.hub.store.transactions import HubTransactions
 from blizzard.hub.tenancy import TenantId
 from blizzard.hub.work_sources.source import IWorkSourceRegistry
 from blizzard.runner.auth.tokens import IReadTokenRepository
-from blizzard.runner.composition import build_host_stores, build_stores
+from blizzard.runner.composition import build_stores
 from blizzard.runner.environments.provider import WorktreeTarget
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
@@ -310,6 +310,7 @@ from blizzard.runner.lifecycle.judgement.checks import ExecutedCheck, IReadCheck
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
 from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IReadRunnerSettings
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
+from blizzard.runner.store.wiring import build_host_stores
 from blizzard.runner.stores import HostReadStores, HostStores, RunnerReadStores, RunnerStores
 from blizzard.runner.throttle.pause import IReadPauseRepository
 from blizzard.runner.throttle.usage_limits import (

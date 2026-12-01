@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+
+id: bzh:runner-cli-retired-entrypoints
+language: Python
+severity: error
+message: >-
+  A runner CLI verb resolves its stores and services through a command root, never through a retired CLI-edge
+  store-factory entrypoint (bzh:dependency-injection). Resolve the collaborator from the verb's command root instead.
+files:
+  - src/blizzard/runner/cli/**/*.py
+rule:
+  any:
+    - kind: call
+      has:
+        field: function
+        any:
+          - kind: identifier
+            regex: "^(read_stores|read_host_stores|build_read_stores|build_host_read_stores|build_settings_stores|build_host_settings_store|runner_admission|stored_hub_token|build_runner_transfer|build_runner_removal|build_runner_store_files|build_runner_ingest|seeded_records)$"
+          - kind: attribute
+            has:
+              field: attribute
+              regex: "^(read_stores|read_host_stores|build_read_stores|build_host_read_stores|build_settings_stores|build_host_settings_store|runner_admission|stored_hub_token|build_runner_transfer|build_runner_removal|build_runner_store_files|build_runner_ingest|seeded_records)$"
+    - kind: dotted_name
+      regex: "^(read_stores|read_host_stores|build_read_stores|build_host_read_stores|build_settings_stores|build_host_settings_store|runner_admission|stored_hub_token|build_runner_transfer|build_runner_removal|build_runner_store_files|build_runner_ingest|seeded_records)$"
+      inside:
+        any:
+          - kind: import_from_statement
+          - kind: aliased_import
+            inside:
+              kind: import_from_statement
