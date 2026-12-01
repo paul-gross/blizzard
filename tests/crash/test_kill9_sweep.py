@@ -35,7 +35,7 @@ from blizzard.hub.domain.tenancy.teardown import DRAIN_BATCH_ROWS
 from blizzard.hub.store import schema as hub_schema
 from blizzard.hub.store.scoped import is_tenant_owned
 from blizzard.hub.tenancy import TenantId
-from blizzard.runner.composition import build_host_stores, stored_hub_token
+from blizzard.runner.composition import build_host_stores
 from blizzard.runner.environments.internal.basic_provider import BasicWorkspaceProvider
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
@@ -101,7 +101,7 @@ from tests.support.crash_points import discover_crash_points
 from tests.support.file_runners import add_file_runner
 from tests.support.fleet_world import BUILD_BRANCH, world_repos
 from tests.support.host_files import TEST_WORKSPACE_ID, declare_test_workspace, load_runner_config, with_runner
-from tests.support.hub_tokens import host_hub_tokens
+from tests.support.hub_tokens import host_hub_tokens, opened_hub_token
 from tests.support.offline_invariants import offline_violations
 from tests.support.opencode2_store import seed_store
 from tests.support.otlp_sink import OtlpSink, otlp_sink
@@ -4431,11 +4431,7 @@ def _ingest_world(hub: httpx2.Client, hub_url: str, here: Path, there: Path) -> 
 def _sealed_token(root: Path, moving_id: str) -> str | None:
     """The moving runner's token the host at ``root`` holds sealed, opened under that host's own key, or ``None``."""
     config = load_host_config(root)
-    engine = create_engine_from_url(config.db_url)
-    try:
-        stored = stored_hub_token(engine, config.root, moving_id, environ=os.environ)
-    finally:
-        engine.dispose()
+    stored = opened_hub_token(config.root, config.db_url, moving_id, environ=os.environ)
     assert stored.state is not StoredTokenState.UNREADABLE, f"{root.name}'s token row does not open"
     return stored.value if stored.state is StoredTokenState.OPENED else None
 

@@ -21,7 +21,7 @@ from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner import host_root
 from blizzard.runner.cli import host_command_root
-from blizzard.runner.composition import RunnerProcess, build_host_stores, build_settings_stores
+from blizzard.runner.composition import RunnerProcess, build_host_stores
 from blizzard.runner.config import SubscriptionDeclaration
 from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.host_layout import HostLayout
@@ -40,6 +40,7 @@ from tests.support.runner_add_retire import (
 )
 from tests.support.runner_fakes import runner_store_errors
 from tests.support.runner_init_fakes import FakeHostHubClient, FakeInitHub
+from tests.support.runner_settings_store import runner_settings_store
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 
@@ -80,9 +81,7 @@ def _carrier_clock(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _runner_settings(root: Path, runner_id: str, sets: dict[str, object]) -> None:
-    engine = create_engine_from_url(load_host_config(root).db_url)
-    try:
-        _, settings = build_settings_stores(engine, errors=runner_store_errors(), runner_id=runner_id)
+    with runner_settings_store(root, runner_id) as settings:
         settings.write(
             Change("edit", sets=sets),
             if_match=settings.snapshot().revision,
@@ -90,8 +89,6 @@ def _runner_settings(root: Path, runner_id: str, sets: dict[str, object]) -> Non
             door="api",
             actor="test",
         )
-    finally:
-        engine.dispose()
 
 
 def _unhosted(root: Path) -> None:

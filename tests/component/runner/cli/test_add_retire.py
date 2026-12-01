@@ -32,7 +32,6 @@ from blizzard.runner.cli.store_guard import resolve_runner
 from blizzard.runner.composition import (
     RunnerProcess,
     build_host_stores,
-    build_settings_stores,
 )
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
@@ -85,6 +84,7 @@ from tests.support.runner_fakes import (
     runner_store_errors,
 )
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
+from tests.support.runner_settings_store import runner_settings_store
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 
@@ -386,12 +386,8 @@ def _facts(root: Path, runner_id: str) -> list[tuple[str, str, str]]:
 
 
 def _entries(root: Path, runner_id: str) -> dict[str, object]:
-    engine = create_engine_from_url(load_host_config(root).db_url)
-    try:
-        _, settings = build_settings_stores(engine, errors=runner_store_errors(), runner_id=runner_id)
+    with runner_settings_store(root, runner_id) as settings:
         return {key: entry.value for key, entry in settings.snapshot().entries.items()}
-    finally:
-        engine.dispose()
 
 
 def _stored_token(root: Path, runner_id: str) -> StoredToken:

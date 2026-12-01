@@ -21,7 +21,7 @@ from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.composition import build_host_stores, build_runner_admission, build_settings_stores
+from blizzard.runner.composition import build_host_stores, build_runner_admission
 from blizzard.runner.config import ProjectBinding
 from blizzard.runner.host_config import runner_toml, scaffold_runner
 from blizzard.runner.host_file import append_runner
@@ -36,6 +36,7 @@ from tests.support.host_files import TEST_WORKSPACE_ID, load_runner_config
 from tests.support.host_seed import seed_runners
 from tests.support.runner_fakes import runner_store_errors
 from tests.support.runner_init_fakes import FakeInitHub, FakeTokenIdentityReader, init_runner
+from tests.support.runner_settings_store import runner_settings_store
 from tests.support.session_store_fakes import InMemorySessionStore
 
 _HUB = "http://hub.test:8421"
@@ -73,9 +74,7 @@ def test_init_leaves_the_settings_record_unwritten_so_a_later_file_edit_is_what_
 ) -> None:
     root = tmp_path / "host"
     assert _init(fake_init_hub, root).exit_code == 0
-    engine = create_engine_from_url(load_host_config(root).db_url)
-    try:
-        _, settings = build_settings_stores(engine, errors=runner_store_errors(), runner_id="rn_init1")
+    with runner_settings_store(root, "rn_init1") as settings:
         assert settings.snapshot().revision == 0
         assert settings.changes(limit=1) == ()
 
@@ -87,8 +86,6 @@ def test_init_leaves_the_settings_record_unwritten_so_a_later_file_edit_is_what_
 
         assert not halted
         assert settings.snapshot().entries["agents"] == Entry(7)
-    finally:
-        engine.dispose()
 
 
 def test_a_kept_runner_gets_its_id_and_identity_row_from_the_hubs_answer(
