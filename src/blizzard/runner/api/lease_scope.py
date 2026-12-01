@@ -1,7 +1,6 @@
 """Shared lease-scoped authorization for the worker-facing routes.
 
-Each rule is a function over the values and read ports it reads, which a route calls in its body, so its own request
-validation answers first."""
+Each rule is a function over the values and read ports it reads."""
 
 from __future__ import annotations
 
