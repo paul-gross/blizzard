@@ -14,7 +14,7 @@ from typing import Any
 
 from blizzard.foundation.clock import IClock, IMonotonicClock
 from blizzard.foundation.config_keys import ConfigView
-from blizzard.foundation.registry.interface import Ref, Registry, port
+from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.harness.adapter import EverySpawnRootProbe, IHarnessHealthProbe
@@ -34,7 +34,10 @@ from blizzard.runner.harness.declaration import (
     IVersionSelectedDeclaration,
     SharedHarnessInputs,
 )
+from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.harness.harness_telemetry_plan import HarnessTelemetryNames, HarnessTelemetryPlan
+from blizzard.runner.harness.health import HarnessHealthResult
+from blizzard.runner.harness.health_cache import IReadHarnessHealth
 from blizzard.runner.harness.internal.bundle_publisher import (
     inspect_bundle,
     load_published_bundle,
@@ -44,7 +47,12 @@ from blizzard.runner.harness.internal.bundle_publisher import (
 from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
 from blizzard.runner.harness.offline_compatibility import ICompatibilityCorpus
 from blizzard.runner.harness.opencode.section import OPENCODE_SECTION
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
+from blizzard.runner.harness.registry import (
+    HarnessBinding,
+    HarnessRegistry,
+    IHarnessKnownRegistry,
+    IHarnessSelfTestRegistry,
+)
 from blizzard.runner.harness.selftest_result import IReadSelfTestResultRepository, IWriteSelfTestResultRepository
 from blizzard.runner.harness.workspace_prompts import IReadWorkspacePromptRepository, IWriteWorkspacePromptRepository
 from blizzard.runner.process.child_env import AllowlistedEnv
@@ -405,3 +413,41 @@ def register_runner_store_ports(
     """Alias this area's runner ports onto the runner's adapters handed by the process root."""
     registry.alias(port(IReadSelfTestResultRepository), selftest_results)
     registry.alias(port(IWriteSelfTestResultRepository), selftest_results)
+
+
+class _CurrentHarnessHealth:
+    """Read the health of the published harness set, not the boot-time set."""
+
+    def __init__(self, sets: HarnessSets) -> None:
+        self._sets = sets
+
+    def get(self, harness_id: str) -> HarnessHealthResult | None:
+        return self._sets.current.health.get(harness_id)
+
+    def displayed_version(self, harness_id: str) -> str | None:
+        return self._sets.current.health.displayed_version(harness_id)
+
+    def admitted_range(self, harness_id: str) -> str | None:
+        return self._sets.current.health.admitted_range(harness_id)
+
+
+def known_harnesses(sets: HarnessSets) -> IHarnessKnownRegistry:
+    """The harnesses a runner knows: its boot-selected set's registry, taken as its child opens."""
+    return sets.current.registry
+
+
+def self_test_harnesses(sets: HarnessSets) -> IHarnessSelfTestRegistry:
+    """The harnesses a runner self-tests: its boot-selected set's registry, taken as its child opens."""
+    return sets.current.registry
+
+
+def current_harness_health(sets: HarnessSets) -> IReadHarnessHealth:
+    return _CurrentHarnessHealth(sets)
+
+
+def register_runner_services(registry: Registry) -> None:
+    """Each runner child's harness roles over its registered harness sets: the known and self-test registries, a
+    snapshot of the boot-selected set's, and the health of the set published now."""
+    registry.factory(known_harnesses, lifetime=Lifetime.RUNNER)
+    registry.factory(self_test_harnesses, lifetime=Lifetime.RUNNER)
+    registry.factory(current_harness_health, lifetime=Lifetime.RUNNER)

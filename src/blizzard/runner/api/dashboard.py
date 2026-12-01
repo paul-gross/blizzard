@@ -7,7 +7,8 @@ pass-through, so it alone degrades to ``None`` on a hub outage or an unwired run
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter
 from fastapi.exceptions import HTTPException
 
 from blizzard.runner.api.asks import ask_list
@@ -16,10 +17,13 @@ from blizzard.runner.api.escalations import escalation_list
 from blizzard.runner.api.facts import DEFAULT_FACT_LIMIT, fact_list
 from blizzard.runner.api.fleet_summary import fleet_summary
 from blizzard.runner.api.harness_health import harness_health_list
-from blizzard.runner.api.hub_proxy import HubProxy
+from blizzard.runner.api.hub_proxy import HubProxies, HubProxy
 from blizzard.runner.api.takeovers import open_takeover_list
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.environments.repository import IReadEnvironmentRepository
+from blizzard.runner.harness.health_cache import IReadHarnessHealth
+from blizzard.runner.harness.registry import IHarnessKnownRegistry
 from blizzard.runner.leases.asks import IReadAskRepository
+from blizzard.runner.status.view import RunnerStatusService
 from blizzard.wire.fleet import FleetSummaryView
 from blizzard.wire.runner_status import DashboardView
 
@@ -31,30 +35,36 @@ DASHBOARD_HUB_TIMEOUT = 3.0
 
 
 @router.get("/dashboard", response_model=DashboardView)
-def get_dashboard(request: Request) -> DashboardView:
+@inject_sync
+def get_dashboard(
+    service: FromDishka[RunnerStatusService],
+    asks: FromDishka[IReadAskRepository],
+    environments: FromDishka[IReadEnvironmentRepository],
+    harnesses: FromDishka[IHarnessKnownRegistry],
+    health: FromDishka[IReadHarnessHealth],
+    hubs: FromDishka[HubProxies],
+) -> DashboardView:
     """The panel's seven reads composed into one — the six local sections always
     populate; ``fleet_summary`` is ``None`` on a hub outage or an unwired runner."""
-    wiring = RunnerWiring.of(request)
-    service = wiring.status()
-    stores = wiring.read_stores()
-    asks: IReadAskRepository = stores.asks
+    try:
+        proxy = hubs.named("dashboard")
+    except HTTPException:
+        # Unwired to a hub — the same shape an unenrolled runner already reports.
+        fleet = None
+    else:
+        fleet = _maybe_fleet_summary(proxy)
     return DashboardView(
         runner=runner_status_view(service),
-        asks=ask_list(asks, stores.environments),
-        escalations=escalation_list(service, stores.environments),
+        asks=ask_list(asks, environments),
+        escalations=escalation_list(service, environments),
         takeovers=open_takeover_list(service),
-        facts=fact_list(service, stores.environments, DEFAULT_FACT_LIMIT),
-        harness_health=harness_health_list(wiring.harnesses(), wiring.harness_health()),
-        fleet_summary=_maybe_fleet_summary(request),
+        facts=fact_list(service, environments, DEFAULT_FACT_LIMIT),
+        harness_health=harness_health_list(harnesses, health),
+        fleet_summary=fleet,
     )
 
 
-def _maybe_fleet_summary(request: Request) -> FleetSummaryView | None:
-    try:
-        proxy = HubProxy.of(request, "dashboard")
-    except HTTPException:
-        # Unwired to a hub — the same shape an unenrolled runner already reports.
-        return None
+def _maybe_fleet_summary(proxy: HubProxy) -> FleetSummaryView | None:
     try:
         # A hub outage is tolerated degradation, so its log line drops below the default severity.
         return fleet_summary(proxy, timeout=DASHBOARD_HUB_TIMEOUT, severity="warning")

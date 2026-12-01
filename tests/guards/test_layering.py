@@ -6207,99 +6207,78 @@ _DECLARED_SERVICE_MODULES = (
     "otlp_receiver.py",
     "events.py",
     "usage.py",
+    "control.py",
+    "floor.py",
+    "takeovers.py",
+    "requeues.py",
+    "selftests.py",
+    "ticks.py",
+    "flags.py",
+    "flag_guard.py",
+    "harness_health.py",
+    "dashboard.py",
 )
-#: Bridges, as ``module::qualified name``, kept for unmigrated route families: they alone may read ``RunnerWiring``.
-_RUNNER_WIRING_EXEMPT = frozenset(
-    {
-        "hub_proxy.py::HubProxy.of",
-        "chunk_scope.py::resolved_requeue_scope",
-        "chunk_scope.py::resolved_takeover_open_scope",
-        "chunk_scope.py::resolved_takeover_close_scope",
-    }
-)
 
 
-#: Each bridge as a caller names it.
-_BRIDGE_NAMES = frozenset(each.partition("::")[2] for each in _RUNNER_WIRING_EXEMPT)
-
-
-def _bridge_named(node: ast.AST) -> str | None:
-    """The bridge ``node`` names, bare, module-qualified, or as ``Class.method``; ``None`` when it names none."""
-    if isinstance(node, ast.Name):
-        return node.id if node.id in _BRIDGE_NAMES else None
-    if isinstance(node, ast.Attribute):
-        if isinstance(node.value, ast.Name) and f"{node.value.id}.{node.attr}" in _BRIDGE_NAMES:
-            return f"{node.value.id}.{node.attr}"
-        return node.attr if node.attr in _BRIDGE_NAMES else None
-    return None
-
-
-def _runner_wiring_names(api_dir: Path, modules: Iterable[str], exempt: frozenset[str]) -> list[str]:
-    """Each place one of ``modules`` names ``RunnerWiring`` or a bridge that reads it, outside ``exempt``; a module with
-    an exempt function may import ``RunnerWiring`` for it."""
+def _runner_wiring_names(api_dir: Path, modules: Iterable[str]) -> list[str]:
+    """Each place one of ``modules`` imports or names ``RunnerWiring``."""
     found: list[str] = []
     for name in modules:
-        tree = ast.parse((api_dir / name).read_text(), filename=name)
-        holds_exemption = any(each.startswith(f"{name}::") for each in exempt)
-
-        def walk(node: ast.AST, scope: str, name: str = name, holds_exemption: bool = holds_exemption) -> None:
-            if isinstance(node, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
-                scope = f"{scope}.{node.name}" if scope else node.name
-                if f"{name}::{scope}" in exempt:
-                    return
+        for node in ast.walk(ast.parse((api_dir / name).read_text(), filename=name)):
             if isinstance(node, ast.ImportFrom) and any(alias.name == "RunnerWiring" for alias in node.names):
-                if not holds_exemption:
-                    found.append(f"{name}:{node.lineno} imports RunnerWiring")
+                found.append(f"{name}:{node.lineno} imports RunnerWiring")
             elif (isinstance(node, ast.Name) and node.id == "RunnerWiring") or (
                 isinstance(node, ast.Attribute) and node.attr == "RunnerWiring"
             ):
                 found.append(f"{name}:{node.lineno} names RunnerWiring")
-            elif isinstance(node, ast.Name | ast.Attribute) and (bridge := _bridge_named(node)) is not None:
-                found.append(f"{name}:{node.lineno} names {bridge}")
-            for child in ast.iter_child_nodes(node):
-                walk(child, scope)
-
-        walk(tree, "")
     return found
 
 
 def test_no_module_that_declares_its_services_names_runner_wiring() -> None:
     """``bzh:dependency-injection``: a runner API module migrated onto declared services reads none of them through
-    ``RunnerWiring`` or a bridge over it, bar the bridge's own definition."""
-    assert _runner_wiring_names(_RUNNER_DIR / "api", _DECLARED_SERVICE_MODULES, _RUNNER_WIRING_EXEMPT) == []
+    ``RunnerWiring``."""
+    assert _runner_wiring_names(_RUNNER_DIR / "api", _DECLARED_SERVICE_MODULES) == []
 
 
 def test_the_runner_wiring_check_fails_a_planted_reader(tmp_path: Path) -> None:
     (tmp_path / "planted.py").write_text(
         "from blizzard.runner.api.wiring import RunnerWiring\n"
-        "class Channel:\n"
-        "    def of(self, request):\n"
-        "        return RunnerWiring.of(request)\n"
         "def route(request):\n"
-        "    return RunnerWiring.of(request).config()\n"
-        "def migrated(request):\n"
-        "    return HubProxy.of(request, 'reads')\n"
-        "def hooked(chunk_id, request):\n"
-        "    return resolved_takeover_open_scope(chunk_id, request)\n"
-        "def scoped(chunk_id, request):\n"
-        "    return chunk_scope.resolved_requeue_scope(chunk_id, request)\n"
-        "def gated(scope=Depends(resolved_takeover_close_scope)):\n"
-        "    return scope\n"
+        "    return RunnerWiring.of(request)\n"
+        "def qualified(request):\n"
+        "    return wiring.RunnerWiring.of(request)\n"
     )
-    bridges = [
-        "planted.py:10 names resolved_takeover_open_scope",
-        "planted.py:12 names resolved_requeue_scope",
-        "planted.py:13 names resolved_takeover_close_scope",
-    ]
-    assert _runner_wiring_names(tmp_path, ("planted.py",), frozenset()) == [
+    assert sorted(_runner_wiring_names(tmp_path, ("planted.py",))) == [
         "planted.py:1 imports RunnerWiring",
-        "planted.py:4 names RunnerWiring",
-        "planted.py:6 names RunnerWiring",
-        "planted.py:8 names HubProxy.of",
-        *bridges,
+        "planted.py:3 names RunnerWiring",
+        "planted.py:5 names RunnerWiring",
     ]
-    assert _runner_wiring_names(tmp_path, ("planted.py",), frozenset({"planted.py::Channel.of"})) == [
-        "planted.py:6 names RunnerWiring",
-        "planted.py:8 names HubProxy.of",
-        *bridges,
-    ]
+
+
+def _hub_proxy_of_names(root: Path) -> list[str]:
+    """Each place a module under ``root`` names ``HubProxy.of``."""
+    found: list[str] = []
+    for path in sorted(root.rglob("*.py")):
+        tree = ast.parse(path.read_text(), filename=str(path))
+        found.extend(
+            f"{path.relative_to(root)}:{node.lineno} names HubProxy.of"
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Attribute)
+            and node.attr == "of"
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "HubProxy"
+        )
+    return found
+
+
+def test_no_runner_module_names_hub_proxy_of() -> None:
+    """``bzh:dependency-injection``: a runner route names its hub channel through its declared ``HubProxies``."""
+    assert _hub_proxy_of_names(_RUNNER_DIR) == []
+
+
+def test_the_hub_proxy_of_check_fails_a_planted_caller(tmp_path: Path) -> None:
+    (tmp_path / "api").mkdir()
+    (tmp_path / "api" / "planted.py").write_text(
+        "def route(request, proxies):\n    proxies.named('reads')\n    return HubProxy.of(request, 'reads')\n"
+    )
+    assert _hub_proxy_of_names(tmp_path) == ["api/planted.py:3 names HubProxy.of"]

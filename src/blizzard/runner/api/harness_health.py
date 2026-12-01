@@ -7,12 +7,12 @@ own cache (``bzh:controller-read-only``), triggering no fresh probe of its own."
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter
 
-from blizzard.runner.api.wiring import RunnerWiring
 from blizzard.runner.harness.health import reported_health
 from blizzard.runner.harness.health_cache import IReadHarnessHealth
-from blizzard.runner.harness.registry import IHarnessRegistry
+from blizzard.runner.harness.registry import IHarnessKnownRegistry
 from blizzard.wire.runner_status import HarnessHealthListResponse
 from blizzard.wire.runner_status import HarnessHealthView as HarnessHealthViewWire
 
@@ -20,13 +20,15 @@ router = APIRouter(prefix="/api", tags=["runner"])
 
 
 @router.get("/harness-health", response_model=HarnessHealthListResponse)
-def list_harness_health(request: Request) -> HarnessHealthListResponse:
+@inject_sync
+def list_harness_health(
+    harnesses: FromDishka[IHarnessKnownRegistry], health: FromDishka[IReadHarnessHealth]
+) -> HarnessHealthListResponse:
     """Every configured harness binding's own computed health."""
-    wiring = RunnerWiring.of(request)
-    return harness_health_list(wiring.harnesses(), wiring.harness_health())
+    return harness_health_list(harnesses, health)
 
 
-def harness_health_list(harnesses: IHarnessRegistry, health: IReadHarnessHealth) -> HarnessHealthListResponse:
+def harness_health_list(harnesses: IHarnessKnownRegistry, health: IReadHarnessHealth) -> HarnessHealthListResponse:
     items: list[HarnessHealthViewWire] = []
     for harness_id in harnesses.known_harnesses:
         result = reported_health(harness_id, health.get(harness_id))

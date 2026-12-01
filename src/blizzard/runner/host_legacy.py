@@ -8,7 +8,7 @@ from datetime import tzinfo
 from typing import Any, cast
 
 from blizzard.foundation.clock import IClock, IMonotonicClock
-from blizzard.foundation.flags import FlagRegistry
+from blizzard.foundation.flags import FlagRegistry, Flags
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.foundation.registry.legacy import LegacyRegistry
@@ -35,6 +35,7 @@ from blizzard.runner.composition import (
     app_trusted_proxies,
     borrowed_environments,
     borrowed_external_usage,
+    borrowed_harness_health,
     borrowed_host_identity,
     borrowed_host_invariants,
     borrowed_host_registration,
@@ -42,6 +43,7 @@ from blizzard.runner.composition import (
     borrowed_hub_token,
     borrowed_identity_check,
     borrowed_identity_verdict,
+    borrowed_known_harnesses,
     borrowed_maybe_ask_reads,
     borrowed_maybe_external_usage,
     borrowed_maybe_graph_artifacts,
@@ -52,27 +54,38 @@ from blizzard.runner.composition import (
     borrowed_maybe_workspace_records,
     borrowed_required_environments,
     borrowed_required_runner_status,
+    borrowed_runner_ask_reads,
     borrowed_runner_asks,
     borrowed_runner_attachment_reads,
     borrowed_runner_attachments,
     borrowed_runner_binding,
     borrowed_runner_config,
+    borrowed_runner_escalation_reads,
+    borrowed_runner_flags,
+    borrowed_runner_floor_clears,
     borrowed_runner_git_commits,
     borrowed_runner_identity,
     borrowed_runner_lease_liveness,
     borrowed_runner_lease_record,
     borrowed_runner_lease_sessions,
     borrowed_runner_leases,
+    borrowed_runner_outbound_reads,
+    borrowed_runner_pause,
     borrowed_runner_registry,
+    borrowed_runner_requeue,
+    borrowed_runner_requeue_reads,
+    borrowed_runner_selftests,
     borrowed_runner_settings_authoring,
     borrowed_runner_settings_reader,
     borrowed_runner_status,
+    borrowed_runner_takeover,
     borrowed_runner_takeover_reads,
     borrowed_runner_tokens,
     borrowed_runner_trace_replay,
     borrowed_runner_trace_status,
     borrowed_runner_transcripts,
     borrowed_runner_usage,
+    borrowed_self_test_harnesses,
     borrowed_sign_in,
     borrowed_subscription_records,
     borrowed_telemetry_receiver,
@@ -175,6 +188,7 @@ from blizzard.runner.status.invariants import HostInvariantCheck
 from blizzard.runner.store import host_resources
 from blizzard.runner.store.runner_bound import RunnerStoreBinding
 from blizzard.runner.stores import HostReadStores, HostStores
+from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
 from blizzard.runner.tracing.receiving import TelemetryReceiver
 
@@ -237,6 +251,18 @@ def registered_host_pass_stepper(
         retirements=retirements,
         reconcile=reconcile.run if reconcile is not None else None,
     )
+
+
+#: What answers a resolution of the host pass stepper on an app built without one.
+HOST_STEPPER_ABSENT = "host stepper"
+
+
+def register_borrowed_host_stepper(registry: Registry, *, handed: bool) -> None:
+    """Declare the host pass stepper an app built without a host root is handed, else absent."""
+    if handed:
+        registry.context(port(HostPassStepper), lifetime=Lifetime.PROCESS)
+    else:
+        registry.absent(port(HostPassStepper), lifetime=Lifetime.PROCESS, label=HOST_STEPPER_ABSENT)
 
 
 def register_hosted_runners(registry: LegacyRegistry, *, store_hosts: bool, registered: bool) -> None:
@@ -328,6 +354,7 @@ def register_borrowed_app(registry: Registry) -> None:
     opens for each runner it serves over that runner's lent seams; a read it is handed none of resolves ``None``."""
     registry.context(port(RunnerConfig), lifetime=Lifetime.PROCESS)
     registry.context(port(IClock), lifetime=Lifetime.PROCESS)
+    registry.context(port(Flags), lifetime=Lifetime.PROCESS)
     registry.context(port(BorrowedRunners), lifetime=Lifetime.PROCESS)
     registry.factory(borrowed_runner_registry, lifetime=Lifetime.PROCESS)
     registry.factory(served_runners, lifetime=Lifetime.PROCESS)
@@ -400,6 +427,19 @@ def register_borrowed_app(registry: Registry) -> None:
     registry.factory(borrowed_maybe_ask_reads, lifetime=Lifetime.RUNNER)
     registry.factory(borrowed_runner_trace_status, lifetime=Lifetime.RUNNER)
     registry.factory(borrowed_runner_trace_replay, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_ask_reads, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_requeue_reads, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_escalation_reads, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_outbound_reads, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_pause, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_floor_clears, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_takeover, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_requeue, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_selftests, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_known_harnesses, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_self_test_harnesses, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_harness_health, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_flags, lifetime=Lifetime.RUNNER)
     register_runner_app_edges(registry)
 
 
@@ -458,7 +498,8 @@ def register_runner_route_edges(registry: Registry) -> None:
     registry.factory(runner_trace_status, lifetime=Lifetime.RUNNER)
     registry.factory(runner_settings_authoring, lifetime=Lifetime.RUNNER)
     registry.factory(runner_apply_target, lifetime=Lifetime.RUNNER)
-    registry.factory(runner_floor_clears, lifetime=Lifetime.RUNNER)
+    floor_clears = registry.factory(runner_floor_clears, lifetime=Lifetime.RUNNER)
+    registry.optional(port(RunnerFloorClearService), floor_clears, lifetime=Lifetime.RUNNER)
     registry.factory(runner_selftests, lifetime=Lifetime.RUNNER)
 
 

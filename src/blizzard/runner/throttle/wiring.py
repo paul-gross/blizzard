@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.runner.throttle.floor_clear import IRecordSubscriptionFloorClear, SubscriptionFloorClearService
-from blizzard.runner.throttle.pause import IReadPauseRepository, IWritePauseRepository, pause_service
+from blizzard.runner.throttle.pause import IReadPauseRepository, IWritePauseRepository, PauseService, pause_service
 from blizzard.runner.throttle.usage_limits import (
     IReadRunnerUsageLimitRepository,
     IReadSubscriptionUsageLimitRepository,
@@ -33,8 +33,10 @@ def register_absent(registry: Registry) -> None:
 
 
 def register_runner_services(registry: Registry) -> None:
-    """Each runner child's pause service, over its registered pause port."""
-    registry.factory(pause_service, lifetime=Lifetime.RUNNER)
+    """Each runner child's pause service, over its registered pause port, and again as the ``PauseService | None`` a
+    route refuses itself."""
+    pause = registry.factory(pause_service, lifetime=Lifetime.RUNNER)
+    registry.optional(port(PauseService), pause, lifetime=Lifetime.RUNNER)
 
 
 def register_host_store_ports(

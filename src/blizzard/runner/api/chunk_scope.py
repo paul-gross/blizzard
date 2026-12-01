@@ -2,14 +2,10 @@
 
 The runner holds no chunk entity (``bzh:facts-not-status``), so each resolver mints a typed
 scope of the facts one chunk-keyed operation reads, from the read ports it is handed
-(``bzh:dependency-injection``). The ``Request``-taking forms are bridges for the routes still
-resolved through :class:`RunnerWiring`."""
+(``bzh:dependency-injection``)."""
 
 from __future__ import annotations
 
-from fastapi import Request
-
-from blizzard.runner.api.wiring import RunnerWiring
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
 from blizzard.runner.leases.asks import IReadAskRepository
@@ -75,34 +71,3 @@ def takeover_open_scope(
 def takeover_close_scope(chunk_id: str, takeover: IReadTakeoverRepository) -> TakeoverCloseScope:
     """The :class:`TakeoverCloseScope` for ``chunk_id``."""
     return TakeoverCloseScope(chunk_id=chunk_id, open_takeover=takeover.open_takeover_for_chunk(chunk_id))
-
-
-def resolved_requeue_scope(chunk_id: str, request: Request) -> RequeueScope:
-    """:func:`requeue_scope` over the request's runner."""
-    stores = RunnerWiring.of(request).read_stores()
-    return requeue_scope(
-        chunk_id,
-        takeover=stores.takeover,
-        escalations=stores.escalations,
-        environments=stores.environments,
-        requeue=stores.requeue,
-    )
-
-
-def resolved_takeover_open_scope(chunk_id: str, request: Request) -> TakeoverOpenScope:
-    """:func:`takeover_open_scope` over the request's runner."""
-    stores = RunnerWiring.of(request).read_stores()
-    return takeover_open_scope(
-        chunk_id,
-        lease_record=stores.lease_record,
-        environments=stores.environments,
-        takeover=stores.takeover,
-        asks=stores.asks,
-        outbound=stores.outbound,
-        requeue=stores.requeue,
-    )
-
-
-def resolved_takeover_close_scope(chunk_id: str, request: Request) -> TakeoverCloseScope:
-    """:func:`takeover_close_scope` over the request's runner."""
-    return takeover_close_scope(chunk_id, RunnerWiring.of(request).read_stores().takeover)

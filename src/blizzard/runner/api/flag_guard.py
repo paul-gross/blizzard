@@ -1,4 +1,5 @@
-"""The host's route guard: one declaration holds a route behind a flag (``bzh:flag-hides-behavior``).
+"""The runner's route guard: one declaration holds a ``/runners/{id}`` route behind that runner's flag
+(``bzh:flag-hides-behavior``).
 
 ``@router.get("/x", **flag_guard("name"))`` adds the dependency that raises while the flag is off and the ``404`` the
 route's OpenAPI entry declares; the app's one handler serves it as a :class:`~blizzard.wire.flags.FlagOff`."""
@@ -8,21 +9,24 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import Depends, Request, status
 from fastapi.responses import JSONResponse
 
 from blizzard.foundation.flags import FlagOffError
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.wire.flags import FlagOff, FlagOffResponse
 
 
 def flag_guard(
     name: str, *, dependencies: Sequence[Any] = (), responses: Mapping[int | str, Any] | None = None
 ) -> dict[str, Any]:
-    """The route keyword arguments that hold a route behind the runner flag ``name``, after the route's own ones."""
+    """The route keyword arguments that hold a ``/runners/{id}`` route behind its runner's flag ``name``, after the
+    route's own ones."""
 
-    def hold(request: Request) -> None:
-        RunnerWiring.of(request).flags().require_on(name)
+    @inject_sync
+    def hold(flags: FromDishka[FlagsHolder]) -> None:
+        flags.current().require_on(name)
 
     return {
         "dependencies": [*dependencies, Depends(hold)],

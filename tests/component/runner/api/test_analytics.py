@@ -17,6 +17,7 @@ from fastapi import FastAPI
 
 from blizzard.foundation.tokens import TokenHash
 from blizzard.runner.api.analytics import ANALYTICS_HUB_TIMEOUT
+from blizzard.runner.api.app_roles import HubRetryClock
 from blizzard.runner.api.hub_proxy import HUB_TIMEOUT
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.leases.model import NewLease
@@ -251,7 +252,7 @@ def test_a_scan_that_runs_the_whole_attempt_is_not_retried(tmp_path: Path, suffi
     forward makes one attempt and answers 502."""
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
-    clock = app.state.hub_retry_clock
+    clock = app.state.host_resolver.get(HubRetryClock).clock
     attempts = 0
 
     def handler(request: httpx2.Request) -> httpx2.Response:

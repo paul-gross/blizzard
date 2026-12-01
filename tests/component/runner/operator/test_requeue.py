@@ -60,7 +60,7 @@ def _service(store: SqlAlchemyRunnerStore, *, clock: FixedClock | None = None) -
 
 
 def _scope(store: SqlAlchemyRunnerStore, chunk_id: str = "ch_1") -> RequeueScope:
-    """The edge resolution `chunk_scope.resolved_requeue_scope` performs in production."""
+    """The edge resolution `chunk_scope.requeue_scope` performs in production."""
     return RequeueScope(
         chunk_id=chunk_id,
         open_takeover=store.open_takeover_for_chunk(chunk_id),

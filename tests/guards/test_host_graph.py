@@ -19,7 +19,7 @@ from sqlalchemy import Engine
 
 from blizzard.cli.config_inputs import packaged_flag_registry
 from blizzard.foundation.clock import ENV_CLOCK, ENV_CLOCK_FENCE, ControlledClock, IClock, IMonotonicClock
-from blizzard.foundation.flags import FlagRegistry, resolve_flags
+from blizzard.foundation.flags import FlagRegistry, Flags, resolve_flags
 from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.foundation.registry.interface import Lifetime, Registry, ServiceAbsent, port
@@ -61,6 +61,8 @@ from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.environments.workspaces import HostWorkspaces, WorkspaceRegistry
 from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.harness.harness_set import HarnessSets
+from blizzard.runner.harness.health_cache import IReadHarnessHealth
+from blizzard.runner.harness.registry import IHarnessKnownRegistry, IHarnessSelfTestRegistry
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
 from blizzard.runner.host_records_live import HostRecordsReconcile, HostReportSource
@@ -72,14 +74,18 @@ from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import ITokenIdentityReader
+from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.hub.held_token import ICurrentHubToken
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.host_registration import HostRegistrationHolder
 from blizzard.runner.hub.identity import ICurrentIdentityVerdict, IIdentityOnContact
+from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.asks import AskService, IReadAskRepository
+from blizzard.runner.leases.escalations import IReadEscalationRepository
 from blizzard.runner.leases.liveness import LeaseLivenessService
+from blizzard.runner.leases.operator_requests import IReadRequeueRepository
 from blizzard.runner.leases.session import LeaseSessionService
 from blizzard.runner.lifecycle.artifacts import IReadGraphArtifactRepository
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
@@ -215,6 +221,11 @@ _RUNNER_LIFETIME: dict[object, Kind] = {
     LeaseLivenessService: Kind.SERVICE,
     LeaseSessionService: Kind.SERVICE,
     SelfTestService: Kind.FACTORY,
+    PauseService | None: Kind.OPTIONAL,
+    RunnerFloorClearService | None: Kind.OPTIONAL,
+    IHarnessKnownRegistry: Kind.FACTORY,
+    IHarnessSelfTestRegistry: Kind.FACTORY,
+    IReadHarnessHealth: Kind.FACTORY,
 }
 
 
@@ -629,6 +640,49 @@ def test_a_store_less_host_free_runner_holds_its_hub_channels_and_refuses_its_ow
     with pytest.raises(ServiceAbsent) as refused:
         _host_free.runner.resolver.get(ServedRunnerConfig)
     assert refused.value.label == "runner store"
+
+
+def test_a_store_less_host_free_runner_lends_its_flags_and_refuses_its_runner_services(
+    _host_free: _Served,
+) -> None:
+    runner = _host_free.runner.resolver
+    assert runner.get(FlagsHolder).current() is _host_free.process.resolver.get(Flags)
+    for optional in (PauseService, RunnerFloorClearService):
+        assert runner.get(cast("type[Any]", optional | None)) is None
+    refused: dict[object, str] = {}
+    for key in (
+        TakeoverService,
+        RequeueService,
+        SelfTestService,
+        IHarnessKnownRegistry,
+        IHarnessSelfTestRegistry,
+        IReadHarnessHealth,
+        IReadAskRepository,
+        IReadRequeueRepository,
+        IReadEscalationRepository,
+        IReadOutboundRepository,
+    ):
+        with pytest.raises(ServiceAbsent) as absent:
+            runner.get(key)
+        refused[key] = absent.value.label
+    assert refused == {
+        TakeoverService: "takeover service",
+        RequeueService: "requeue service",
+        SelfTestService: "selftest service",
+        IHarnessKnownRegistry: "harness registry",
+        IHarnessSelfTestRegistry: "harness registry",
+        IReadHarnessHealth: "harness health cache",
+        IReadAskRepository: "runner store",
+        IReadRequeueRepository: "runner store",
+        IReadEscalationRepository: "runner store",
+        IReadOutboundRepository: "runner store",
+    }
+
+
+def test_the_host_free_graph_without_a_host_stepper_refuses_it_by_name(_host_free: _Served) -> None:
+    with pytest.raises(ServiceAbsent) as refused:
+        _host_free.process.resolver.get(HostPassStepper)
+    assert refused.value.label == "host stepper"
 
 
 def test_the_host_free_gate_fails_an_area_that_declares_nothing_absent(

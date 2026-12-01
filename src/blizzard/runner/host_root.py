@@ -52,6 +52,7 @@ from blizzard.runner.harness import wiring as harness
 from blizzard.runner.harness.binding_selection import BindingSelection
 from blizzard.runner.harness.bundle import BundleSnapshot
 from blizzard.runner.harness.harness_set import HarnessSets
+from blizzard.runner.harness.registry import IHarnessKnownRegistry, IHarnessSelfTestRegistry
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_records import wiring as host_records
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
@@ -68,6 +69,7 @@ from blizzard.runner.leases import wiring as leases
 from blizzard.runner.lifecycle import wiring as lifecycle
 from blizzard.runner.listeners import Listeners
 from blizzard.runner.loop.host_tick import HostTickInForce
+from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.process import wiring as process
 from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
@@ -153,6 +155,7 @@ def register_runner_child_graph(registry: LegacyRegistry) -> None:
     lifecycle.register_runner_release(registry)
     leases.register_runner_services(registry)
     throttle.register_runner_services(registry)
+    harness.register_runner_services(registry)
 
 
 def register_host_infrastructure(
@@ -387,7 +390,14 @@ class _AttachedRoots:
 
 
 #: Built as a runner child opens: no request builds its identity on the loop, and a bad entry fails the opening.
-RUNNER_EAGER: tuple[type[Any], ...] = (RunnerIdentityHolder, HarnessSets, FlagsHolder, RunnerProcess)
+RUNNER_EAGER: tuple[type[Any], ...] = (
+    RunnerIdentityHolder,
+    HarnessSets,
+    IHarnessKnownRegistry,
+    IHarnessSelfTestRegistry,
+    FlagsHolder,
+    RunnerProcess,
+)
 
 
 def _child_values(compose: RunnerCompose | None) -> ScopeValues:
@@ -699,11 +709,14 @@ def open_host_free(
     host_stores: HostReadStores | None,
     events: EventBroker | None,
     telemetry_receiver: TelemetryReceiver | None,
+    flags: Flags,
+    host_stepper: HostPassStepper | None,
 ) -> OwnedChild:
     """The graph an app built without a host root serves from: its app services over the values it is handed, and
     each host service it is not handed declared absent."""
     registry = RecordingRegistry()
     host_legacy.register_borrowed_app(registry)
+    host_legacy.register_borrowed_host_stepper(registry, handed=host_stepper is not None)
     auth.register_borrowed_jti_cache(registry)
     throttle.register_absent(registry)
     settings.register_authoring_none(registry)
@@ -731,6 +744,8 @@ def open_host_free(
             supply(port(cast("type[HostReadStores | None]", HostReadStores | None)), host_stores),
             supply(port(cast("type[EventBroker | None]", EventBroker | None)), events),
             supply(port(cast("type[TelemetryReceiver | None]", TelemetryReceiver | None)), telemetry_receiver),
+            supply(port(Flags), flags),
+            *((supply(port(HostPassStepper), host_stepper),) if host_stepper is not None else ()),
         )
     )
     return build_container(registry, HOST_LIFETIMES, owner=HOST_OWNER, values=values)

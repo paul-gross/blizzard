@@ -18,7 +18,7 @@ from blizzard.foundation.clock import IMonotonicClock
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.untyped import as_table
-from blizzard.runner.api.wiring import RunnerWiring, not_wired
+from blizzard.runner.api.wiring import not_wired
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.hub.client import HubClientError, ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken
@@ -162,21 +162,6 @@ class HubProxy:
     identity: IIdentityOnContact | None = None
     #: Where the identity check asks the hub which runner the token belongs to.
     token_identity: ITokenIdentityReader | None = None
-
-    @classmethod
-    def of(cls, request: Request, what: str) -> HubProxy:
-        """This runner's channel to the hub, or ``503`` when it is wired to none — built where
-        the forward happens, so a lease-scoped route authorizes before reaching here."""
-        wiring = RunnerWiring.of(request)
-        config = wiring_to_hub(wiring.maybe_config())
-        return HubProxies(
-            config,
-            wiring.hub_proxy_client(),
-            wiring.hub_retry_clock(),
-            wiring.maybe_hub_token(),
-            wiring.maybe_identity_check(),
-            wiring.maybe_token_identity(),
-        ).named(what)
 
     def get(
         self,

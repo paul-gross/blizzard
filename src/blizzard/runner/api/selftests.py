@@ -7,13 +7,16 @@ configured harnesses, exactly as a real misconfiguration would."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request, status
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, status
 from fastapi.exceptions import HTTPException
 from pydantic import BaseModel
 
-from blizzard.runner.api.wiring import RunnerWiring
-from blizzard.runner.harness.registry import UnavailableHarnessError, UnknownHarnessError
+from blizzard.runner.api.wiring import require_bound
+from blizzard.runner.harness.registry import IHarnessSelfTestRegistry, UnavailableHarnessError, UnknownHarnessError
 from blizzard.runner.selftest.model import SelfTestRun
+from blizzard.runner.selftest.service import SelfTestService
+from blizzard.runner.stores import IRunnerBinding
 from blizzard.wire.runner_selftest import SelfTestCheckView, SelfTestView
 
 router = APIRouter(prefix="/api", tags=["runner"])
@@ -47,12 +50,16 @@ def _view(run: SelfTestRun) -> SelfTestView:
         }
     },
 )
-def start_selftest(request_body: SelfTestStartRequest, request: Request) -> SelfTestView:
+@inject_sync
+def start_selftest(
+    request_body: SelfTestStartRequest,
+    service: FromDishka[SelfTestService],
+    harnesses: FromDishka[IHarnessSelfTestRegistry],
+    binding: FromDishka[IRunnerBinding | None],
+) -> SelfTestView:
     """Mint a selftest run against ``harness`` and begin it off the request thread."""
-    wiring = RunnerWiring.of(request)
-    service = wiring.selftests()
     try:
-        adapter = wiring.harnesses().self_test(request_body.harness)
+        adapter = harnesses.self_test(request_body.harness)
     except UnknownHarnessError as exc:
         known = ", ".join(exc.known) or "(none configured)"
         raise HTTPException(
@@ -61,14 +68,14 @@ def start_selftest(request_body: SelfTestStartRequest, request: Request) -> Self
         ) from exc
     except UnavailableHarnessError as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
-    wiring.require_bound()
+    require_bound(binding)
     return _view(service.start(request_body.harness, adapter))
 
 
 @router.get("/selftests/{selftest_id}", response_model=SelfTestView)
-def get_selftest(selftest_id: str, request: Request) -> SelfTestView:
+@inject_sync
+def get_selftest(selftest_id: str, service: FromDishka[SelfTestService]) -> SelfTestView:
     """Read back a selftest run's current state."""
-    service = RunnerWiring.of(request).selftests()
     run = service.get(selftest_id)
     if run is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"no selftest run {selftest_id}")

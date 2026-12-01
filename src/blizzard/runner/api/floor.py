@@ -10,13 +10,15 @@ from __future__ import annotations
 from typing import Any
 
 from dishka.integrations.fastapi import FromDishka, inject_sync
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 
 from blizzard.foundation.instants import iso_utc
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.api.app_roles import HostDeclaredSubscriptions
+from blizzard.runner.api.wiring import not_wired, require_bound
+from blizzard.runner.stores import IRunnerBinding
 from blizzard.runner.throttle.floor import RunnerFloorClearRefused
-from blizzard.runner.throttle.floor_clear import SubscriptionFloorClearService
+from blizzard.runner.throttle.floor_clear import RunnerFloorClearService, SubscriptionFloorClearService
 from blizzard.runner.throttle.usage_limits import FloorClear
 from blizzard.wire.base import WireModel
 
@@ -51,27 +53,33 @@ _RUNNER_RESPONSES: dict[int | str, dict[str, Any]] = {
 def clear_subscription_floor(
     slug: str,
     request_body: FloorClearRequest,
-    request: Request,
     clears: FromDishka[SubscriptionFloorClearService],
+    subscriptions: FromDishka[HostDeclaredSubscriptions],
 ) -> FloorClearView:
     """Open a subscription's usage-limit floor now, for every runner spending it.
 
     A held start goes ahead on its next ask; a limit reported after the clear holds the floor again."""
-    if all(declared.slug != slug for declared in RunnerWiring.of(request).subscriptions()):
+    if all(declared.slug != slug for declared in subscriptions.current()):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"no subscription {slug} on this host")
     return _view(slug, clears.clear(slug, by=request_body.by))
 
 
 @runner_router.post("/floor/clear", response_model=FloorClearView, responses=_RUNNER_RESPONSES)
-def clear_runner_floor(request_body: FloorClearRequest, request: Request) -> FloorClearView:
+@inject_sync
+def clear_runner_floor(
+    request_body: FloorClearRequest,
+    binding: FromDishka[IRunnerBinding | None],
+    clears: FromDishka[RunnerFloorClearService | None],
+) -> FloorClearView:
     """Open this runner's own usage-limit floor now — only for a runner spending no subscription.
 
     A runner spending one is refused with ``409`` naming it, since its floor is that subscription's and opens for
     every runner spending it."""
-    wiring = RunnerWiring.of(request)
-    wiring.require_bound()
+    require_bound(binding)
+    if clears is None:
+        raise not_wired("runner floor-clear service")
     try:
-        clear = wiring.runner_floor_clears().clear(by=request_body.by)
+        clear = clears.clear(by=request_body.by)
     except RunnerFloorClearRefused as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

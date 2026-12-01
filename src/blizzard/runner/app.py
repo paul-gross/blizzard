@@ -46,7 +46,6 @@ from blizzard.runner.api.app_roles import (
     HostDeclaredSubscriptions,
     HostServedWorkspaces,
     HubProxyClient,
-    HubRetryClock,
     SessionSecret,
 )
 from blizzard.runner.api.artifacts import router as artifacts_router
@@ -143,7 +142,6 @@ from blizzard.runner.config import HostWorkspace, RunnerConfig, SubscriptionDecl
 from blizzard.runner.environments.workspaces import IWorkspaces
 from blizzard.runner.events.broker import EventBroker, RunnerEventPublisher
 from blizzard.runner.events.publisher import IRunnerEventPublisher
-from blizzard.runner.harness.health import HarnessHealthResult
 from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
 from blizzard.runner.harness.registry import HarnessRegistry, IHarnessRegistry
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner, HostConfig
@@ -475,6 +473,7 @@ def create_app(
                 host_invariants,
                 events,
                 telemetry_receiver,
+                host_stepper,
             )
         )
     ):
@@ -541,15 +540,11 @@ def create_app(
         else DISABLED_TELEMETRY,
     )
     app.add_exception_handler(SuperuserRequired, superuser_required_response)
-    app.state.config = config
-    app.state.host_stepper = host_stepper
-    app.state.flags = flags
     declared_subscriptions = (
         subscriptions
         if callable(subscriptions)
         else functools.partial(tuple, subscriptions if subscriptions is not None else config.subscriptions)
     )
-    app.state.subscriptions = declared_subscriptions
     # The host-scoped stores, narrowed for controllers the way each runner's are.
     host_read_stores = HostReadStores.of(host_stores) if host_stores is not None else None
     # Set on shutdown by `_lifespan`; the stream route's live wait races it.
@@ -593,6 +588,8 @@ def create_app(
             # The SSE broker, `None` when no stream is wired, and the one telemetry receiver every runner shares.
             events=events,
             telemetry_receiver=telemetry_receiver,
+            flags=flags,
+            host_stepper=host_stepper,
         )
         if host_resolver is None
         else None
@@ -613,7 +610,6 @@ def create_app(
     if federation is not None:
         app.state.federation = federation
     app.state.hub_auth_mode = resolver.get(IHubAuthMode)
-    app.state.hub_retry_clock = resolver.get(HubRetryClock).clock
     app.state.trusted_proxies = resolver.get(TrustedProxies)
     app.state.session_secret = resolver.get(SessionSecret).value
 
@@ -719,6 +715,13 @@ def _open_host_free_runner(host_free: OwnedChild, registry: HostRunnerRegistry, 
                         identity=getattr(served.seams, "identity", None),
                         trace_status=getattr(served.seams, "trace_status", None),
                         trace_replay=getattr(served.seams, "trace_replay", None),
+                        pause=getattr(served.seams, "pause", None),
+                        floor_clears=getattr(served.seams, "runner_floor_clears", None),
+                        takeover=getattr(served.seams, "takeover", None),
+                        requeue=getattr(served.seams, "requeue", None),
+                        selftests=getattr(served.seams, "selftests", None),
+                        harnesses=getattr(served.seams, "harnesses", None),
+                        harness_health=getattr(served.seams, "harness_health", None),
                     ),
                 ),
             )
@@ -996,7 +999,6 @@ def _wire_hosted_app(
         host_stores=host.host_stores,
         clock=host.clock,
         process=host.process,
-        host_stepper=host_stepper,
         host_resolver=root.owner.resolver,
         flags=host.flags,
     )
@@ -1046,22 +1048,6 @@ def _serve_at_boot(
         start.serve(graph, wired)
 
 
-class _CurrentHarnessHealth:
-    """Read the health of the published harness set, not the boot-time set."""
-
-    def __init__(self, graph: RunnerProcess) -> None:
-        self._graph = graph
-
-    def get(self, harness_id: str) -> HarnessHealthResult | None:
-        return self._graph.health.get(harness_id)
-
-    def displayed_version(self, harness_id: str) -> str | None:
-        return self._graph.health.displayed_version(harness_id)
-
-    def admitted_range(self, harness_id: str) -> str | None:
-        return self._graph.health.admitted_range(harness_id)
-
-
 def _wire_runner(config: RunnerConfig, host: HostProcess, graph: RunnerProcess, child: OwnedChild) -> _WiredRunner:
     """``graph``'s seams, served under its id, over the services its child holds, its own authenticated hub clients
     among them."""
@@ -1102,7 +1088,7 @@ def _wire_runner(config: RunnerConfig, host: HostProcess, graph: RunnerProcess, 
         lease_liveness=resolver.get(LeaseLivenessService),
         lease_sessions=resolver.get(LeaseSessionService),
         selftests=resolver.get(SelfTestService),
-        harness_health=_CurrentHarnessHealth(graph),
+        harness_health=resolver.get(IReadHarnessHealth),
         hub_proxy_client=hub_proxy_client,
         identity=graph.identity,
         stepper=stepper,

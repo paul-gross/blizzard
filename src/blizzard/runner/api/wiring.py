@@ -1,57 +1,41 @@
-"""Resolving what the composition root wired onto ``app.state`` and each runner's seams (``bzh:dependency-injection``).
+"""Resolving what the composition root wired onto ``app.state`` and each served runner (``bzh:dependency-injection``).
 
-Every seam is optional, so a route asks for what it needs and is refused with a ``503`` naming it, never served on
-nothing. No accessor here resolves a write-capable store or bundle (``bzh:controller-read-only``):
-:meth:`RunnerWiring.read_stores` is the one many-concept read, and every mutation resolves its own single-concept
-service instead."""
+A route takes its services from the container; what stays here is what the app holds beside it, the runner a request is
+bound to, and the refusals and lease rule routes share."""
 
 from __future__ import annotations
 
 import asyncio
 import threading
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Annotated, Any, NoReturn, Protocol
+from typing import TYPE_CHECKING, Annotated, Protocol
 
-import httpx2
 from fastapi import Path, Request, status
 from fastapi.exceptions import HTTPException
 from starlette.datastructures import State
 
-from blizzard.foundation.clock import IClock, IMonotonicClock
-from blizzard.foundation.flags import Flags
+from blizzard.foundation.clock import IClock
 from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.registry.scopes import OwnedChild, Resolver
 from blizzard.foundation.roles import collaborator, dto
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
-from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
-from blizzard.runner.harness.health_cache import IReadHarnessHealth
-from blizzard.runner.harness.registry import IHarnessRegistry
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner
 from blizzard.runner.host_records.service import HostRecordService, HostRecordServices
 from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.service import HostedRunnerService
-from blizzard.runner.hub.client import ITokenIdentityReader
-from blizzard.runner.hub.held_token import ICurrentHubToken
-from blizzard.runner.hub.identity import ICurrentRunnerIdentity, IIdentityOnContact
+from blizzard.runner.hub.identity import ICurrentRunnerIdentity
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.leases.worker_lease import WorkerLease
-from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, TakeoverService
-from blizzard.runner.loop.step_passes import HostPassStepper
-from blizzard.runner.operator.requeue import RequeueService
-from blizzard.runner.selftest.service import SelfTestService
-from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.stores import IRunnerBinding, RunnerReadStores
-from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
-from blizzard.runner.throttle.pause import PauseService
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
+from blizzard.runner.stores import IRunnerBinding
 
 if TYPE_CHECKING:
     # `src/blizzard/runner/api/federation.py` and `src/blizzard/runner/api/app_roles.py` import this module; it names
     # their types only.
     from blizzard.runner.api.app_roles import ServedRunnerViews
     from blizzard.runner.api.federation import FederationSettings
-    from blizzard.runner.loop_wiring import RunnerStepper
 
 #: The label a request needing the runner's store is refused with on an app built without it.
 RUNNER_STORE = "runner store"
@@ -173,11 +157,9 @@ class ServedWorkspace:
 
 
 def bind_runner(request: Request, runner_id: Annotated[str, Path(description="The runner's hub-minted id.")]) -> None:
-    """The dependency every runner-owned router mounts behind: binds the runner ``runner_id`` names, so
-    :meth:`RunnerWiring.of` resolves that runner's seams and the request resolves its services from that runner's
-    child."""
+    """The dependency every runner-owned router mounts behind: binds the runner ``runner_id`` names, so the request
+    resolves its services from that runner's child."""
     served = RunnerWiring.of(request).runners().resolve(runner_id)
-    request.state.runner = served.seams
     if served.child is not None:
         setattr(request.state, RESOLVER_STATE, served.child.resolver)
 
@@ -248,22 +230,13 @@ def shutdown_signal(request: Request) -> asyncio.Event | None:
 
 @dataclass(frozen=True)
 class RunnerWiring:
-    """One route's view of the wired runner — each accessor resolves its seam or refuses,
-    bar the ``maybe_`` ones, for the reads that degrade instead."""
+    """The app's view of its runners, and of the scope a host route resolves through."""
 
     state: State
-    #: The seams :func:`bind_runner` bound for the request's runner; ``None`` on a host route, which reads the host's.
-    runner: State | None = None
 
     @classmethod
     def of(cls, request: Request) -> RunnerWiring:
-        return cls(request.app.state, getattr(request.state, "runner", None))
-
-    def _seam(self, name: str) -> Any:
-        """``name`` from the bound runner's seams when it carries one, else from the host's."""
-        if self.runner is not None and hasattr(self.runner, name):
-            return getattr(self.runner, name)
-        return getattr(self.state, name, None)
+        return cls(request.app.state)
 
     def runners(self) -> RunnerRegistry:
         """Every runner the host holds, served or halted, as it holds them now."""
@@ -272,104 +245,10 @@ class RunnerWiring:
             return registry.current()
         return registry if registry is not None else RunnerRegistry()
 
-    def flags(self) -> Flags:
-        """The host's resolved flags."""
-        flags: Flags | None = self._seam("flags")
-        return flags if flags is not None else self._refuse("flags")
-
-    def subscriptions(self) -> tuple[SubscriptionDeclaration, ...]:
-        """The subscriptions the host declares."""
-        declared: Callable[[], Sequence[SubscriptionDeclaration]] | None = self._seam("subscriptions")
-        return tuple(declared()) if declared is not None else ()
-
-    def config(self) -> RunnerConfig:
-        config = self.maybe_config()
-        return config if config is not None else self._refuse(RUNNER_STORE)
-
-    def hub_proxy_client(self) -> httpx2.Client:
-        client: httpx2.Client | None = self._seam("hub_proxy_client")
-        return client if client is not None else self._refuse("hub proxy client")
-
-    def hub_retry_clock(self) -> IMonotonicClock:
-        clock: IMonotonicClock | None = self._seam("hub_retry_clock")
-        return clock if clock is not None else self._refuse("hub proxy retry clock")
-
-    def read_stores(self) -> RunnerReadStores:
-        stores = self.maybe_read_stores()
-        return stores if stores is not None else self._refuse(RUNNER_STORE)
-
-    def stepper(self) -> RunnerStepper:
-        stepper: RunnerStepper | None = self._seam("stepper")
-        return stepper if stepper is not None else self._refuse("runner stepper")
-
-    def host_stepper(self) -> HostPassStepper:
-        stepper: HostPassStepper | None = self._seam("host_stepper")
-        return stepper if stepper is not None else self._refuse("host stepper")
-
-    def status(self) -> RunnerStatusService:
-        service: RunnerStatusService | None = self._seam("runner_status")
-        return service if service is not None else self._refuse("runner status service")
-
-    def takeover(self) -> TakeoverService:
-        service: TakeoverService | None = self._seam("takeover")
-        return service if service is not None else self._refuse("takeover service")
-
-    def requeue(self) -> RequeueService:
-        service: RequeueService | None = self._seam("requeue")
-        return service if service is not None else self._refuse("requeue service")
-
-    def selftests(self) -> SelfTestService:
-        service: SelfTestService | None = self._seam("selftests")
-        return service if service is not None else self._refuse("selftest service")
-
-    def harnesses(self) -> IHarnessRegistry:
-        registry: IHarnessRegistry | None = self._seam("harnesses")
-        return registry if registry is not None else self._refuse("harness registry")
-
-    def harness_health(self) -> IReadHarnessHealth:
-        """The runner's own health cache, read-only; refuses like every other
-        unwired collaborator when the caller wired none."""
-        cache: IReadHarnessHealth | None = self._seam("harness_health")
-        return cache if cache is not None else self._refuse("harness health cache")
-
-    def pause(self) -> PauseService:
-        service: PauseService | None = self._seam("pause")
-        return service if service is not None else self._refuse("pause service")
-
-    def runner_floor_clears(self) -> RunnerFloorClearService:
-        """The bound runner's own floor clear."""
-        service: RunnerFloorClearService | None = self._seam("runner_floor_clears")
-        return service if service is not None else self._refuse("runner floor-clear service")
-
-    def maybe_identity_check(self) -> IIdentityOnContact | None:
-        return self._seam("identity_check")
-
-    def maybe_token_identity(self) -> ITokenIdentityReader | None:
-        return self._seam("token_identity")
-
-    def maybe_hub_token(self) -> ICurrentHubToken | None:
-        return self._seam("hub_token")
-
-    def maybe_config(self) -> RunnerConfig | None:
-        return self._seam("config")
-
-    def maybe_read_stores(self) -> RunnerReadStores | None:
-        return self._seam("runner_read_stores")
-
     def host_resolver(self) -> Resolver:
         """The host's process scope a host-root route resolves its services through — the host root's, else the
         host-free graph's."""
         return self.state.host_resolver
-
-    def require_bound(self) -> None:
-        """Refuse with a ``503`` when the store is bound to no runner. The host binds each store to its configured
-        id before it serves, so this only guards an app wired with a binding that was never bound; an app wired
-        without a binding checks nothing."""
-        require_bound(self._seam("binding"))
-
-    @staticmethod
-    def _refuse(what: str) -> NoReturn:
-        raise not_wired(what)
 
 
 def standing_worker_lease(

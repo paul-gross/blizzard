@@ -181,8 +181,8 @@ def test_proxy_transport_trace_and_changed_forwarding(tmp_path: Path) -> None:
     _, unknown = proxy_forwarding(tmp_path)
     assert any("unsupported HubProxy use" in item for item in unknown)
     (api / "escape.py").write_text(
-        "from blizzard.runner.api.hub_proxy import HubProxy\n"
-        'def endpoint(request):\n proxy = HubProxy.of(request, "test")\n other(proxy)\n'
+        "from blizzard.runner.api.hub_proxy import HubProxies\n"
+        'def endpoint(proxies: FromDishka[HubProxies]):\n proxy = proxies.named("test")\n other(proxy)\n'
     )
     _, unknown = proxy_forwarding(tmp_path)
     assert any("proxy instance escapes" in item for item in unknown)
@@ -195,8 +195,8 @@ def test_proxy_hub_url_read_does_not_allow_config_or_client_escape(tmp_path: Pat
     (api / "hub_proxy.py").write_text((runner / "api/hub_proxy.py").read_text())
     caller = api / "caller.py"
     prefix = (
-        "from blizzard.runner.api.hub_proxy import HubProxy\n"
-        'def endpoint(request):\n proxy = HubProxy.of(request, "test")\n'
+        "from blizzard.runner.api.hub_proxy import HubProxies\n"
+        'def endpoint(proxies: FromDishka[HubProxies]):\n proxy = proxies.named("test")\n'
     )
     caller.write_text(prefix + ' url = proxy.config.hub_url\n return proxy.get("/api/fleet/chunks")\n')
     reaches, unknown = proxy_forwarding(tmp_path)
@@ -481,8 +481,8 @@ def test_real_boundary_rejects_new_http_adapter_and_escaped_transport(tmp_path: 
 
 def test_renamed_proxy_and_client_receivers_and_unknown_receiver_are_visible() -> None:
     source = """
-def call(self, req, unknown):
-    channel = HubProxy.of(req, "planted")
+def call(self, proxies: FromDishka[HubProxies], unknown):
+    channel = proxies.named("planted")
     channel.get("/api/proxied")
     self.client.request("POST", "/api/direct")
     unknown.get("/api/unknown")
@@ -551,14 +551,17 @@ def test_harness_health_port_requires_its_imported_type() -> None:
     assert any("health.get" in item for item in unknown)
 
 
-def test_wired_services_require_the_recognized_receiver() -> None:
+def test_declared_services_require_their_recognized_type() -> None:
     root = repo_root()
     for filename, original, changed in [
-        ("selftests.py", "service = RunnerWiring.of(request).selftests()", "service = unknown()"),
-        ("ticks.py", "RunnerWiring.of(request).stepper().request()", "other.stepper().request()"),
-        ("ticks.py", "RunnerWiring.of(request).host_stepper().request()", "other.host_stepper().request()"),
+        ("selftests.py", "service: FromDishka[SelfTestService]) ->", "service: FromDishka[object]) ->"),
+        ("ticks.py", "stepper: FromDishka[RunnerStepper | None]", "stepper: FromDishka[object]"),
+        ("ticks.py", "stepper: FromDishka[HostPassStepper]", "stepper: FromDishka[object]"),
     ]:
         source = (root / "src/blizzard/runner/api" / filename).read_text()
+        assert original in source
+        _, unknown = discover(source, root)
+        assert not any("unknown receiver" in item for item in unknown)
         _, unknown = discover(source.replace(original, changed), root)
         assert any("unknown receiver" in item for item in unknown)
 

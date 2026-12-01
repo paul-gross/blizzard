@@ -16,14 +16,13 @@ import httpx2
 import pytest
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
-from starlette.datastructures import State
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from blizzard.auth_core import Role
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.runner.api.federation import FederationSettings, HumanLane
-from blizzard.runner.api.wiring import RunnerWiring, SignInSet
+from blizzard.runner.api.wiring import SignInSet
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
 from blizzard.runner.config import RunnerConfig
@@ -290,29 +289,6 @@ def test_an_absent_expired_or_foreign_session_cookie_is_refused_401(cookie: str 
     with pytest.raises(HTTPException) as refused:
         _lane(cookie).demand_api()
     assert refused.value.status_code == 401
-
-
-def test_the_flags_seam_resolves_when_wired_and_refuses_503_naming_itself_when_not() -> None:
-    wired = State()
-    wired.flags = sentinel = object()
-    assert RunnerWiring(wired).flags() is sentinel
-    with pytest.raises(HTTPException) as refused:
-        RunnerWiring(State()).flags()
-    assert (refused.value.status_code, refused.value.detail) == (
-        503,
-        "flags not wired — start via `blizzard runner host`",
-    )
-
-
-def test_an_app_with_no_flags_wired_answers_its_flags_route_503() -> None:
-    config = RunnerConfig(root=Path("/tmp/runner-gating-guard"), db_url="sqlite://", hub_url="http://hub.example")
-    app = create_runner_app(config, hub_http_client=_oauth_hub_client())
-    del app.state.flags
-    refused = TestClient(app).get("/api/flags")
-    assert (refused.status_code, refused.json()["detail"]) == (
-        503,
-        "flags not wired — start via `blizzard runner host`",
-    )
 
 
 # --- The fenced clock routes ---------------------------------------------------------------
