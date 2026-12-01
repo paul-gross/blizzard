@@ -137,8 +137,8 @@ def test_each_command_graph_composes_what_its_verb_resolves(selected: _Selected)
 
 
 def test_only_the_ingest_root_composes_the_ingest_area() -> None:
-    """The ingest area is named by ``runner/cli/store_file_roots.py`` alone, beside its declaring
-    ``runner/wiring.py``, and composed only into the ingest's areas."""
+    """The ingest area is named by ``src/blizzard/runner/cli/store_file_roots.py`` alone, beside its declaring
+    ``src/blizzard/runner/wiring.py``, and composed only into the ingest's areas."""
     source = Path(runner_package.__file__).parent.parent
     naming = sorted(
         path.relative_to(source).as_posix()
