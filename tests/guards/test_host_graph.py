@@ -62,7 +62,7 @@ from blizzard.runner.environments.workspaces import HostWorkspaces, WorkspaceReg
 from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.harness.health_cache import IReadHarnessHealth
-from blizzard.runner.harness.registry import HarnessRegistry, IHarnessKnownRegistry, IHarnessSelfTestRegistry
+from blizzard.runner.harness.registry import IHarnessKnownRegistry, IHarnessSelfTestRegistry
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
 from blizzard.runner.host_records_live import HostRecordsReconcile, HostReportSource
@@ -642,13 +642,11 @@ def test_a_store_less_host_free_runner_holds_its_hub_channels_and_refuses_its_ow
     assert refused.value.label == "runner store"
 
 
-def test_a_store_less_host_free_runner_lends_its_flags_and_harness_fallbacks_and_refuses_its_runner_services(
+def test_a_store_less_host_free_runner_lends_its_flags_and_refuses_its_runner_services(
     _host_free: _Served,
 ) -> None:
     runner = _host_free.runner.resolver
     assert runner.get(FlagsHolder).current() is _host_free.process.resolver.get(Flags)
-    for role in (IHarnessKnownRegistry, IHarnessSelfTestRegistry):
-        assert isinstance(runner.get(role), HarnessRegistry)
     for optional in (PauseService, RunnerFloorClearService):
         assert runner.get(cast("type[Any]", optional | None)) is None
     refused: dict[object, str] = {}
@@ -656,6 +654,8 @@ def test_a_store_less_host_free_runner_lends_its_flags_and_harness_fallbacks_and
         TakeoverService,
         RequeueService,
         SelfTestService,
+        IHarnessKnownRegistry,
+        IHarnessSelfTestRegistry,
         IReadHarnessHealth,
         IReadAskRepository,
         IReadRequeueRepository,
@@ -669,6 +669,8 @@ def test_a_store_less_host_free_runner_lends_its_flags_and_harness_fallbacks_and
         TakeoverService: "takeover service",
         RequeueService: "requeue service",
         SelfTestService: "selftest service",
+        IHarnessKnownRegistry: "harness registry",
+        IHarnessSelfTestRegistry: "harness registry",
         IReadHarnessHealth: "harness health cache",
         IReadAskRepository: "runner store",
         IReadRequeueRepository: "runner store",

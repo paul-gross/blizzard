@@ -3360,13 +3360,11 @@ def borrowed_runner_selftests(borrowed: BorrowedRunner) -> SelfTestService:
 
 
 def borrowed_known_harnesses(borrowed: BorrowedRunner) -> IHarnessKnownRegistry:
-    """The harnesses a host-free runner child is lent; none known without them."""
-    return borrowed.harnesses if borrowed.harnesses is not None else HarnessRegistry({})
+    return _lent(borrowed.harnesses, "harness registry")
 
 
 def borrowed_self_test_harnesses(borrowed: BorrowedRunner) -> IHarnessSelfTestRegistry:
-    """The harnesses a host-free runner child is lent; none to self-test without them."""
-    return borrowed.harnesses if borrowed.harnesses is not None else HarnessRegistry({})
+    return _lent(borrowed.harnesses, "harness registry")
 
 
 def borrowed_harness_health(borrowed: BorrowedRunner) -> IReadHarnessHealth:
