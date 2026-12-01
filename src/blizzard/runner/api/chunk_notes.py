@@ -5,20 +5,35 @@ facts to note rows is this route's own."""
 
 from __future__ import annotations
 
+from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Request
 
-from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxy
-from blizzard.runner.api.lease_scope import authorized_lease
+from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxies
+from blizzard.runner.api.lease_scope import authorize_lease
+from blizzard.runner.api.lease_token import presented_lease_token
+from blizzard.runner.auth.tokens import IReadTokenRepository
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
 from blizzard.wire.chunk_asks import ChunkNotesSource, ChunkNoteView
 
 router = APIRouter(prefix="/api", tags=["runner"])
 
 
 @router.get("/leases/{lease_id}/notes", response_model=list[ChunkNoteView], responses=RELAYED_REFUSALS)
-def get_chunk_notes(lease_id: str, request: Request) -> list[ChunkNoteView]:
+@inject_sync
+def get_chunk_notes(
+    lease_id: str,
+    request: Request,
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    tokens: FromDishka[IReadTokenRepository],
+    proxies: FromDishka[HubProxies],
+) -> list[ChunkNoteView]:
     """Every note a person left on the worker's own chunk, oldest-first; a fact without one has no row."""
-    lease = authorized_lease(lease_id, request)
-    upstream = HubProxy.of(request, "notes").get(f"/api/fleet/chunks/{lease.chunk_id}", chunk_id=lease.chunk_id)
+    lease = authorize_lease(
+        lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
+    )
+    upstream = proxies.named("notes").get(f"/api/fleet/chunks/{lease.chunk_id}", chunk_id=lease.chunk_id)
     return _rows(ChunkNotesSource.model_validate(upstream.json()))
 
 

@@ -6,17 +6,19 @@ Authorization resolves before any source is consulted."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from urllib.parse import quote
 
+from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Request, status
 from fastapi.exceptions import HTTPException
 
 from blizzard.foundation.artifacts import ArtifactKind, ArtifactScope
-from blizzard.foundation.roles import collaborator
-from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxy, UpstreamRefusal
-from blizzard.runner.api.lease_scope import authorized_lease
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxies, HubProxy, UpstreamRefusal
+from blizzard.runner.api.lease_scope import authorize_lease
+from blizzard.runner.api.lease_token import presented_lease_token
+from blizzard.runner.api.wiring import RUNNER_STORE, not_wired
+from blizzard.runner.auth.tokens import IReadTokenRepository
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.lifecycle.artifacts import (
     ArtifactAmbiguous,
     ArtifactEpochNotHeld,
@@ -27,6 +29,7 @@ from blizzard.runner.lifecycle.artifacts import (
     refuse_epochs_outside_node,
     series_newest_first,
 )
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
 from blizzard.wire.chunk import ArtifactView
 from blizzard.wire.chunk_artifacts import ChunkArtifactsSource
 from blizzard.wire.envelope import EnvelopeArtifact, WorkerArtifact
@@ -49,35 +52,35 @@ def _node_row(artifact: EnvelopeArtifact | ArtifactView) -> WorkerArtifact:
     )
 
 
-def _graph_rows(graph_id: str, request: Request) -> list[WorkerArtifact]:
+def _graph_rows(graph_id: str, graph_artifacts: IReadGraphArtifactRepository | None) -> list[WorkerArtifact]:
     """This lease's pinned mint's graph-scoped declarations, store-read only — never the hub."""
-    graph_artifacts: IReadGraphArtifactRepository = RunnerWiring.of(request).host_read_stores().graph_artifacts
+    if graph_artifacts is None:
+        raise not_wired(RUNNER_STORE)
     return [
         WorkerArtifact(scope=ArtifactScope.GRAPH, name=r.name, kind=r.kind, content=r.content)
         for r in graph_artifacts.graph_artifacts_for_graph(graph_id)
     ]
 
 
-def _graph_hit(graph_id: str, name: str, request: Request) -> WorkerArtifact | None:
-    return next((row for row in _graph_rows(graph_id, request) if row.name == name), None)
+def _graph_hit(graph_id: str, name: str, graph_artifacts: IReadGraphArtifactRepository | None) -> WorkerArtifact | None:
+    return next((row for row in _graph_rows(graph_id, graph_artifacts) if row.name == name), None)
 
 
-def _system_rows(request: Request) -> list[WorkerArtifact]:
+def _system_rows(hub: HubProxy) -> list[WorkerArtifact]:
     """The published system-artifact set (``ArtifactScope.SYSTEM``) — a hub-proxied forward
     on every call, never a runner-local answer (``bzh:system-scope-reads-live``)."""
-    upstream = HubProxy.of(request, "artifacts").get("/api/fleet/system-artifacts")
+    upstream = hub.get("/api/fleet/system-artifacts")
     return [
         WorkerArtifact(scope=ArtifactScope.SYSTEM, name=item["name"], kind=ArtifactKind.ASSET, content=item["content"])
         for item in upstream.json()
     ]
 
 
-def _system_hit(name: str, request: Request) -> WorkerArtifact | None:
+def _system_hit(name: str, hub: HubProxy) -> WorkerArtifact | None:
     """One system artifact by name, or ``None`` on a genuine miss — any other upstream
     failure (unreachable, non-404 status) propagates rather than reading as "not found"."""
-    proxy = HubProxy.of(request, "artifacts")
     try:
-        upstream = proxy.get(f"/api/fleet/system-artifacts/{quote(name, safe='/')}")
+        upstream = hub.get(f"/api/fleet/system-artifacts/{quote(name, safe='/')}")
     except UpstreamRefusal as exc:
         # A hub before problem details answers the miss with no ``type``; any other typed 404 is not a miss.
         if exc.problem_type in (SYSTEM_ARTIFACT_NOT_FOUND, None) and exc.status_code == status.HTTP_404_NOT_FOUND:
@@ -93,62 +96,70 @@ def _system_hit(name: str, request: Request) -> WorkerArtifact | None:
     )
 
 
-@collaborator
-@dataclass(frozen=True)
-class NodeArtifacts:
-    """One chunk's node-scope artifacts, read through the layered forward to the hub."""
-
-    items: list[WorkerArtifact]
-
-    @classmethod
-    def newest(cls, chunk_id: str, request: Request) -> NodeArtifacts:
-        """The newest entry of each series, as the chunk's envelope carries them."""
-        upstream = HubProxy.of(request, "artifacts").get(f"/api/fleet/chunks/{chunk_id}/artifacts", chunk_id=chunk_id)
-        return cls([_node_row(EnvelopeArtifact.model_validate(a)) for a in upstream.json()])
-
-    @classmethod
-    def every_epoch(cls, chunk_id: str, request: Request) -> NodeArtifacts:
-        """Every entry of each series, from the hub's chunk detail."""
-        upstream = HubProxy.of(request, "artifacts").get(f"/api/fleet/chunks/{chunk_id}", chunk_id=chunk_id)
+def _node_series(chunk_id: str, hub: HubProxy, *, every_epoch: bool) -> list[WorkerArtifact]:
+    """One chunk's node-scope artifacts, read through the layered forward to the hub: the newest entry of each series,
+    as the chunk's envelope carries them, or — ``every_epoch`` — every entry, from the hub's chunk detail."""
+    if every_epoch:
+        upstream = hub.get(f"/api/fleet/chunks/{chunk_id}", chunk_id=chunk_id)
         source = ChunkArtifactsSource.model_validate(upstream.json())
-        return cls([_node_row(a) for a in series_newest_first(source.artifacts)])
+        return [_node_row(a) for a in series_newest_first(source.artifacts)]
+    upstream = hub.get(f"/api/fleet/chunks/{chunk_id}/artifacts", chunk_id=chunk_id)
+    return [_node_row(EnvelopeArtifact.model_validate(a)) for a in upstream.json()]
 
-    def named(self, name: str, *, node: str | None) -> list[WorkerArtifact]:
-        matches = [a for a in self.items if a.name == name]
-        return matches if node is None else [a for a in matches if a.node_name == node]
+
+def _named(rows: list[WorkerArtifact], name: str, *, node: str | None) -> list[WorkerArtifact]:
+    matches = [a for a in rows if a.name == name]
+    return matches if node is None else [a for a in matches if a.node_name == node]
 
 
 @router.get("/leases/{lease_id}/artifacts", response_model=list[WorkerArtifact], responses=RELAYED_REFUSALS)
+@inject_sync
 def list_artifacts(
-    lease_id: str, request: Request, scope: ArtifactScope | None = None, all_epochs: bool = False
+    lease_id: str,
+    request: Request,
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    tokens: FromDishka[IReadTokenRepository],
+    graph_artifacts: FromDishka[IReadGraphArtifactRepository | None],
+    proxies: FromDishka[HubProxies],
+    scope: ArtifactScope | None = None,
+    all_epochs: bool = False,
 ) -> list[WorkerArtifact]:
     """The worker's own artifacts — every node-step input resolved latest-by-epoch, the graph
     mint's own baked-in declarations, and blizzard's published system-artifact set, all
     kind-discriminated. ``scope`` narrows to one; omitted, all three are read. ``scope=graph``
     never reaches the hub; ``scope=system`` always does. ``all_epochs`` includes each node-scope
     series' superseded epochs, newest first; with ``scope=graph``/``scope=system`` it is ``400``."""
-    lease = authorized_lease(lease_id, request)
+    lease = authorize_lease(
+        lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
+    )
     if all_epochs:
         try:
             refuse_epochs_outside_node(scope)
         except ArtifactReadContradiction as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     if scope is ArtifactScope.GRAPH:
-        return _graph_rows(lease.graph_id, request)
+        return _graph_rows(lease.graph_id, graph_artifacts)
     if scope is ArtifactScope.SYSTEM:
-        return _system_rows(request)
-    read_series = NodeArtifacts.every_epoch if all_epochs else NodeArtifacts.newest
-    node_rows = read_series(lease.chunk_id, request).items
+        return _system_rows(proxies.named("artifacts"))
+    hub = proxies.named("artifacts")
+    node_rows = _node_series(lease.chunk_id, hub, every_epoch=all_epochs)
     if scope is ArtifactScope.NODE:
         return node_rows
-    return node_rows + _graph_rows(lease.graph_id, request) + _system_rows(request)
+    return node_rows + _graph_rows(lease.graph_id, graph_artifacts) + _system_rows(hub)
 
 
 @router.get("/leases/{lease_id}/artifacts/{name:path}", response_model=WorkerArtifact, responses=RELAYED_REFUSALS)
+@inject_sync
 def get_artifact(
     lease_id: str,
     name: str,
     request: Request,
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    tokens: FromDishka[IReadTokenRepository],
+    graph_artifacts: FromDishka[IReadGraphArtifactRepository | None],
+    proxies: FromDishka[HubProxies],
     node: str | None = None,
     scope: ArtifactScope | None = None,
     epoch: int | None = None,
@@ -157,7 +168,9 @@ def get_artifact(
     ``scope`` and ``node``. ``404`` when nothing matches, naming the held epochs when the series
     lacks ``epoch``; ``400`` for ``node`` or ``epoch`` with a graph or system scope; ``409`` for a
     name colliding across scopes, naming them."""
-    lease = authorized_lease(lease_id, request)
+    lease = authorize_lease(
+        lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
+    )
     read = ArtifactRead(name=name, graph_id=lease.graph_id, node=node, scope=scope, epoch=epoch)
     try:
         read.validate()
@@ -165,11 +178,11 @@ def get_artifact(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     candidates: list[WorkerArtifact] = []
     if read.searches_node():
-        read_series = NodeArtifacts.newest if epoch is None else NodeArtifacts.every_epoch
-        candidates += read_series(lease.chunk_id, request).named(name, node=node)
-    if read.searches_graph() and (graph_hit := _graph_hit(lease.graph_id, name, request)) is not None:
+        series = _node_series(lease.chunk_id, proxies.named("artifacts"), every_epoch=epoch is not None)
+        candidates += _named(series, name, node=node)
+    if read.searches_graph() and (graph_hit := _graph_hit(lease.graph_id, name, graph_artifacts)) is not None:
         candidates.append(graph_hit)
-    if read.searches_system() and (system_hit := _system_hit(name, request)) is not None:
+    if read.searches_system() and (system_hit := _system_hit(name, proxies.named("artifacts"))) is not None:
         candidates.append(system_hit)
     try:
         return read.resolve(candidates)

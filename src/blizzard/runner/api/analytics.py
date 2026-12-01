@@ -7,10 +7,16 @@ from __future__ import annotations
 
 from typing import Annotated
 
+from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Query, Request
 
-from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxy
-from blizzard.runner.api.lease_scope import authorized_lease
+from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxies, HubProxy
+from blizzard.runner.api.lease_scope import authorize_lease
+from blizzard.runner.api.lease_token import presented_lease_token
+from blizzard.runner.auth.tokens import IReadTokenRepository
+from blizzard.runner.leases.model import Lease
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
 from blizzard.wire.analytics import AnalyticsCountsResponse, AnalyticsSpendResponse
 
 router = APIRouter(prefix="/api", tags=["runner"])
@@ -31,19 +37,18 @@ def _window_params(since: str | None, until: str | None, by_name: bool = False) 
 
 
 def _counts(
-    lease_id: str,
-    request: Request,
+    lease: Lease,
+    hub: HubProxy,
     suffix: str,
     since: str | None,
     until: str | None,
     by_name: bool = False,
     limit: int | None = None,
 ) -> AnalyticsCountsResponse:
-    lease = authorized_lease(lease_id, request)
     params = _window_params(since, until, by_name)
     if limit is not None:
         params["limit"] = str(limit)
-    upstream = HubProxy.of(request, "analytics").get(
+    upstream = hub.get(
         f"/api/fleet/chunks/{lease.chunk_id}/analytics/counts/{suffix}",
         params=params,
         chunk_id=lease.chunk_id,
@@ -53,10 +58,9 @@ def _counts(
 
 
 def _spend(
-    lease_id: str, request: Request, suffix: str, since: str | None, until: str | None, by_name: bool = False
+    lease: Lease, hub: HubProxy, suffix: str, since: str | None, until: str | None, by_name: bool = False
 ) -> AnalyticsSpendResponse:
-    lease = authorized_lease(lease_id, request)
-    upstream = HubProxy.of(request, "analytics").get(
+    upstream = hub.get(
         f"/api/fleet/chunks/{lease.chunk_id}/analytics/spend/{suffix}",
         params=_window_params(since, until, by_name),
         chunk_id=lease.chunk_id,
@@ -68,28 +72,44 @@ def _spend(
 @router.get(
     "/leases/{lease_id}/analytics/counts/files", response_model=AnalyticsCountsResponse, responses=RELAYED_REFUSALS
 )
+@inject_sync
 def get_analytics_counts_files(
     lease_id: str,
     request: Request,
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    tokens: FromDishka[IReadTokenRepository],
+    proxies: FromDishka[HubProxies],
     since: Annotated[str | None, Query()] = None,
     until: Annotated[str | None, Query()] = None,
     limit: Annotated[int | None, Query(ge=1)] = None,
 ) -> AnalyticsCountsResponse:
     """Forward this lease's chunk's counts-by-file read to the hub over the window."""
-    return _counts(lease_id, request, "files", since, until, limit=limit)
+    lease = authorize_lease(
+        lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
+    )
+    return _counts(lease, proxies.named("analytics"), "files", since, until, limit=limit)
 
 
 @router.get(
     "/leases/{lease_id}/analytics/counts/skills", response_model=AnalyticsCountsResponse, responses=RELAYED_REFUSALS
 )
+@inject_sync
 def get_analytics_counts_skills(
     lease_id: str,
     request: Request,
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    tokens: FromDishka[IReadTokenRepository],
+    proxies: FromDishka[HubProxies],
     since: Annotated[str | None, Query()] = None,
     until: Annotated[str | None, Query()] = None,
 ) -> AnalyticsCountsResponse:
     """Forward this lease's chunk's counts-by-skill read to the hub over the window."""
-    return _counts(lease_id, request, "skills", since, until)
+    lease = authorize_lease(
+        lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
+    )
+    return _counts(lease, proxies.named("analytics"), "skills", since, until)
 
 
 @router.get(
@@ -97,53 +117,85 @@ def get_analytics_counts_skills(
     response_model=AnalyticsCountsResponse,
     responses=RELAYED_REFUSALS,
 )
+@inject_sync
 def get_analytics_counts_agent_types(
     lease_id: str,
     request: Request,
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    tokens: FromDishka[IReadTokenRepository],
+    proxies: FromDishka[HubProxies],
     since: Annotated[str | None, Query()] = None,
     until: Annotated[str | None, Query()] = None,
 ) -> AnalyticsCountsResponse:
     """Forward this lease's chunk's counts-by-agent-type read to the hub over the window."""
-    return _counts(lease_id, request, "agent-types", since, until)
+    lease = authorize_lease(
+        lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
+    )
+    return _counts(lease, proxies.named("analytics"), "agent-types", since, until)
 
 
 @router.get(
     "/leases/{lease_id}/analytics/counts/nodes", response_model=AnalyticsCountsResponse, responses=RELAYED_REFUSALS
 )
+@inject_sync
 def get_analytics_counts_nodes(
     lease_id: str,
     request: Request,
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    tokens: FromDishka[IReadTokenRepository],
+    proxies: FromDishka[HubProxies],
     since: Annotated[str | None, Query()] = None,
     until: Annotated[str | None, Query()] = None,
     by_name: Annotated[bool, Query()] = False,
 ) -> AnalyticsCountsResponse:
     """Forward this lease's chunk's counts-by-node read to the hub over the window."""
-    return _counts(lease_id, request, "nodes", since, until, by_name)
+    lease = authorize_lease(
+        lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
+    )
+    return _counts(lease, proxies.named("analytics"), "nodes", since, until, by_name)
 
 
 @router.get(
     "/leases/{lease_id}/analytics/spend/nodes", response_model=AnalyticsSpendResponse, responses=RELAYED_REFUSALS
 )
+@inject_sync
 def get_analytics_spend_nodes(
     lease_id: str,
     request: Request,
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    tokens: FromDishka[IReadTokenRepository],
+    proxies: FromDishka[HubProxies],
     since: Annotated[str | None, Query()] = None,
     until: Annotated[str | None, Query()] = None,
     by_name: Annotated[bool, Query()] = False,
 ) -> AnalyticsSpendResponse:
     """Forward this lease's chunk's spend-by-node read to the hub over the window."""
-    return _spend(lease_id, request, "nodes", since, until, by_name)
+    lease = authorize_lease(
+        lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
+    )
+    return _spend(lease, proxies.named("analytics"), "nodes", since, until, by_name)
 
 
 @router.get(
     "/leases/{lease_id}/analytics/spend/graphs", response_model=AnalyticsSpendResponse, responses=RELAYED_REFUSALS
 )
+@inject_sync
 def get_analytics_spend_graphs(
     lease_id: str,
     request: Request,
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    tokens: FromDishka[IReadTokenRepository],
+    proxies: FromDishka[HubProxies],
     since: Annotated[str | None, Query()] = None,
     until: Annotated[str | None, Query()] = None,
     by_name: Annotated[bool, Query()] = False,
 ) -> AnalyticsSpendResponse:
     """Forward this lease's chunk's spend-by-graph read to the hub over the window."""
-    return _spend(lease_id, request, "graphs", since, until, by_name)
+    lease = authorize_lease(
+        lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
+    )
+    return _spend(lease, proxies.named("analytics"), "graphs", since, until, by_name)

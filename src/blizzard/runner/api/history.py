@@ -10,11 +10,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Request
 
 from blizzard.foundation.roles import dto
-from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxy
-from blizzard.runner.api.lease_scope import authorized_lease
+from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxies
+from blizzard.runner.api.lease_scope import authorize_lease
+from blizzard.runner.api.lease_token import presented_lease_token
+from blizzard.runner.auth.tokens import IReadTokenRepository
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
 from blizzard.wire.chunk import BounceView, MigrationView, RequeueView, ResolutionView, RestartView, TransitionView
 from blizzard.wire.history import ChunkHistoryView, HistoryRowView
 
@@ -22,12 +27,22 @@ router = APIRouter(prefix="/api", tags=["runner"])
 
 
 @router.get("/leases/{lease_id}/history", response_model=list[HistoryRowView], responses=RELAYED_REFUSALS)
-def get_history(lease_id: str, request: Request) -> list[HistoryRowView]:
+@inject_sync
+def get_history(
+    lease_id: str,
+    request: Request,
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    tokens: FromDishka[IReadTokenRepository],
+    proxies: FromDishka[HubProxies],
+) -> list[HistoryRowView]:
     """The worker's own chunk's timeline — transitions, migrations, bounces, gate resolutions,
     requeues, and restarts merged
     oldest-first into one kind-discriminated read. Excludes the in-flight node-step."""
-    lease = authorized_lease(lease_id, request)
-    upstream = HubProxy.of(request, "history").get(f"/api/fleet/chunks/{lease.chunk_id}", chunk_id=lease.chunk_id)
+    lease = authorize_lease(
+        lease_id, presented_lease_token(request), lease_record=lease_record, takeover=takeover, tokens=tokens
+    )
+    upstream = proxies.named("history").get(f"/api/fleet/chunks/{lease.chunk_id}", chunk_id=lease.chunk_id)
     return rows(ChunkHistoryView.model_validate(upstream.json()))
 
 

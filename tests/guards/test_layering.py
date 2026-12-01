@@ -6193,9 +6193,29 @@ _DECLARED_SERVICE_MODULES = (
     "git_commits.py",
     "transcripts.py",
     "transcript_segments.py",
+    "artifacts.py",
+    "analytics.py",
+    "chunk_asks.py",
+    "chunk_notes.py",
+    "finding.py",
+    "garden.py",
+    "history.py",
+    "scope.py",
+    "lease_scope.py",
+    "chunk_scope.py",
 )
-#: The bridge, as ``module::qualified name``, that alone may still read ``RunnerWiring`` among them.
-_RUNNER_WIRING_EXEMPT = frozenset({"hub_proxy.py::HubProxy.of"})
+#: The bridges, as ``module::qualified name``, that alone may still read ``RunnerWiring`` among them, each kept for a
+#: route family not yet migrated.
+_RUNNER_WIRING_EXEMPT = frozenset(
+    {
+        "hub_proxy.py::HubProxy.of",
+        "lease_scope.py::lease_for_presented_token",
+        "lease_scope.py::resolved_lease",
+        "chunk_scope.py::resolved_requeue_scope",
+        "chunk_scope.py::resolved_takeover_open_scope",
+        "chunk_scope.py::resolved_takeover_close_scope",
+    }
+)
 
 
 def _runner_wiring_names(api_dir: Path, modules: Iterable[str], exempt: frozenset[str]) -> list[str]:
@@ -6235,7 +6255,7 @@ def _runner_wiring_names(api_dir: Path, modules: Iterable[str], exempt: frozense
 
 def test_no_module_that_declares_its_services_names_runner_wiring() -> None:
     """``bzh:dependency-injection``: a runner API module migrated onto declared services reads none of them through
-    ``RunnerWiring``, bar the hub channel bridge its unmigrated callers still build through."""
+    ``RunnerWiring``, bar the bridges its unmigrated callers still resolve through."""
     assert _runner_wiring_names(_RUNNER_DIR / "api", _DECLARED_SERVICE_MODULES, _RUNNER_WIRING_EXEMPT) == []
 
 

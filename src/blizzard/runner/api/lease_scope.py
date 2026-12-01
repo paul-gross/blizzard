@@ -66,23 +66,6 @@ def read_lease(lease_id: str, lease_record: IReadChunkLeaseRepository) -> Lease:
     return lease
 
 
-def authorized_lease(lease_id: str, request: Request) -> Lease:
-    """:func:`authorize_lease` over the request's runner."""
-    return authorized_worker_lease(lease_id, request).lease
-
-
-def authorized_worker_lease(lease_id: str, request: Request) -> WorkerLease:
-    """:func:`authorize_worker_lease` over the request's runner."""
-    stores = RunnerWiring.of(request).read_stores()
-    return authorize_worker_lease(
-        lease_id,
-        presented_lease_token(request),
-        lease_record=stores.lease_record,
-        takeover=stores.takeover,
-        tokens=stores.tokens,
-    )
-
-
 def lease_for_presented_token(request: Request) -> Lease:
     """The lease the presented token alone authorizes — the active lease, or an open takeover's
     reference lease — for the routes whose path names no lease (the OTLP receivers). A missing

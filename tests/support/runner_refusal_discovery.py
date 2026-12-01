@@ -1209,6 +1209,8 @@ def proxy_forwarding(runner: Path) -> tuple[set[tuple[str, str]], list[str]]:
             node: ast.AST, parents: dict[int, ast.AST] = parents, path: Path = path, tree: ast.Module = tree
         ) -> bool:
             parent = parents.get(id(node))
+            if _handed_to_a_typed_helper(node, parent, tree):
+                return True
             if isinstance(parent, ast.Attribute) and parent.value is node and parent.attr == "config":
                 hub_url = parents.get(id(parent))
                 return (
@@ -1282,6 +1284,21 @@ def proxy_forwarding(runner: Path) -> tuple[set[tuple[str, str]], list[str]]:
                 unknown.append(f"{path.name}:{node.lineno}: proxy instance escapes or is reassigned: {node.id}")
             unknown.extend(f"{path.name}:{item}" for item in _hub_proxies_escapes(function, parents, permitted_use))
     return reaches, sorted(unknown)
+
+
+def _handed_to_a_typed_helper(node: ast.AST, parent: ast.AST | None, tree: ast.Module) -> bool:
+    """Whether ``node`` is a positional argument of a same-module function whose parameter there is typed
+    ``HubProxy``, whose own forwards and uses the scan reads."""
+    if not (isinstance(node, ast.expr) and isinstance(parent, ast.Call) and isinstance(parent.func, ast.Name)):
+        return False
+    if node not in parent.args:
+        return False
+    helpers = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == parent.func.id]
+    index = parent.args.index(node)
+    if len(helpers) != 1 or index >= len(helpers[0].args.args):
+        return False
+    annotation = helpers[0].args.args[index].annotation
+    return annotation is not None and unparse(annotation) == "HubProxy"
 
 
 def _hub_proxies_escapes(
