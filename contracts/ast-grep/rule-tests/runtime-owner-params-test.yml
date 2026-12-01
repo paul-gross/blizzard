@@ -1,0 +1,26 @@
+id: bzh:runtime-owner-params
+valid:
+  # Typed driver state names its own collaborators, not the owner.
+  - |
+    def run_pass(ctx: LoopContext) -> None: ...
+  # A narrow capability as a field.
+  - |
+    @dataclass(frozen=True)
+    class Marking:
+        liveness: IDaemonLiveness
+  # Naming the owner outside a parameter or field, such as a resolver key.
+  - |
+    process = resolver.get(HostProcess)
+invalid:
+  - |
+    def serve(host: HostProcess) -> None: ...
+  - |
+    def start(runner: RunnerProcess | None = None) -> None: ...
+  - |
+    def drive(runners: Sequence[RunnerProcess]) -> None: ...
+  - |
+    def wire(host: "HostProcess") -> None: ...
+  - |
+    @dataclass
+    class Wired:
+        runner: RunnerProcess

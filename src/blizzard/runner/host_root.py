@@ -237,7 +237,7 @@ def open_host_infrastructure(
     extend: Callable[[RecordingRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
 ) -> OwnedChild:
-    """Open and eagerly acquire the host scope before assembling the legacy host.
+    """Open and eagerly acquire the host scope before the host process is built over it.
 
     The caller transfers this owner to the host and closes it after all runner scopes; ``settings_in_force``
     registers the settings in force and authoring, else absent.

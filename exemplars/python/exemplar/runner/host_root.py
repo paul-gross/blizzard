@@ -1,6 +1,7 @@
 """Stand-ins for the runner host's infrastructure and serving roots, with the disk area added."""
 
-# exemplar: bzh:dependency-injection — production adds the area's registration to its host infrastructure.
+# exemplar: bzh:dependency-injection — a stand-in adds its area through the host infrastructure's ``extend`` hook and
+# attaches the way production does; it registers nothing over the host process.
 
 from __future__ import annotations
 
@@ -49,6 +50,7 @@ def open_infrastructure(
 
 
 def open_serving(host_config: HostConfig) -> OpenedHost:
-    """Open the host with the disk area and transfer its infrastructure to the serving root."""
+    """Build the host process with the disk area in its infrastructure, then open it as production does, the serving
+    root owning that infrastructure."""
     host = build_host_process(host_config, extend=disk.register)
     return open_host(host, host_config)

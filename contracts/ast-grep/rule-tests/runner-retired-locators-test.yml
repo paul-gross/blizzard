@@ -1,0 +1,20 @@
+id: bzh:runner-retired-locators
+valid:
+  # A route resolving its service through the container.
+  - |
+    def host_runners(service: Annotated[IHostedRunnerService | None, Inject()]) -> RunnersView: ...
+  # Building a host-free runner's lending record by its builder.
+  - |
+    borrowed = runner_seams(config, clock=clock, flags=flags)
+  # A served entry's child, read by name.
+  - |
+    child = served.child
+invalid:
+  - |
+    from blizzard.runner.api.wiring import RunnerWiring
+  - |
+    wiring = RunnerWiring.of(request.app)
+  - |
+    def bind(services: HostedServices) -> None: ...
+  - |
+    reads = served.seams.get(IRunnerReads)

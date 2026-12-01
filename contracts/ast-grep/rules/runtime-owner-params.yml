@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+
+id: bzh:runtime-owner-params
+language: Python
+severity: error
+message: >-
+  HostProcess and RunnerProcess are lifecycle owners, held only by the host and runner roots; a consumer that takes one
+  reads services through it (bzh:dependency-injection). Declare the narrow capability the code reads as its own
+  parameter or field instead.
+files:
+  - src/blizzard/**/*.py
+ignores:
+  - src/blizzard/runner/composition.py
+  - src/blizzard/runner/host_root.py
+  - src/blizzard/runner/host_legacy.py
+  - src/blizzard/runner/app.py
+  - src/blizzard/runner/cli/runtime.py
+utils:
+  names-owner:
+    any:
+      - kind: identifier
+        regex: "^(HostProcess|RunnerProcess)$"
+      - kind: string
+        regex: "\\b(HostProcess|RunnerProcess)\\b"
+rule:
+  any:
+    - kind: typed_parameter
+    - kind: typed_default_parameter
+    - kind: assignment
+  has:
+    field: type
+    any:
+      - matches: names-owner
+      - has:
+          stopBy: end
+          matches: names-owner
