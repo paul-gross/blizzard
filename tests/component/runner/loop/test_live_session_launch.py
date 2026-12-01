@@ -14,7 +14,6 @@ import pytest
 
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.environments.provider import AcquiredEnvironment
 from blizzard.runner.harness.adapter import WorkerHandle, WorkerPreamble
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
@@ -30,6 +29,7 @@ from tests.support.child_launch import wait_for_exit
 from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.host_seed import seed_runners
 from tests.support.loop_roots import stepper_of
 from tests.support.opencode_adapter import preamble as opencode_preamble
 from tests.support.opencode_binary import worker_binary

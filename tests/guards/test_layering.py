@@ -4301,15 +4301,7 @@ def _registered_store_acquisitions(src_root: Path) -> list[str]:
 # composition's readers, and open an engine of their own only at the sites below. The list may only shrink: a site
 # that no longer opens an engine fails the check until its entry is deleted. Keys are
 # "<path under the blizzard package>::<enclosing qualname>", compared as a multiset.
-_RUNNER_STORE_WIRING_ALLOWED = (
-    "runner/cli/runtime.py::_check",
-    "runner/cli/runtime.py::_stored_token",
-    "runner/cli/runtime.py::hosted_entries",
-    "runner/cli/runtime.py::read_host_stores",
-    "runner/cli/runtime.py::seed_host",
-    "runner/cli/runtime.py::seed_hosted_runners",
-    "runner/cli/runtime.py::seed_runners",
-)
+_RUNNER_STORE_WIRING_ALLOWED = ("runner/cli/runtime.py::read_host_stores",)
 
 
 def _engine_opens_in(node: ast.AST, scope: tuple[str, ...], bindings: Mapping[str, str]) -> list[str]:

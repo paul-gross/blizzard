@@ -705,7 +705,9 @@ def test_hub_host_refuses_a_db_url_copied_from_elsewhere(tmp_path: Path) -> None
     assert "serving blizzard-hub" not in result.output
 
 
-def test_runner_host_without_a_token_names_both_ways_to_get_one(tmp_path: Path) -> None:
+def test_runner_host_without_a_token_names_both_ways_to_get_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A runner the hub already lists takes an enroll, not a second add under a fresh id, so the
     no-token warning names both."""
     runner = init_runner()
@@ -713,14 +715,19 @@ def test_runner_host_without_a_token_names_both_ways_to_get_one(tmp_path: Path) 
     assert runner.invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0
     (root / ".env").unlink()
 
+    def build(*args: Any, **kwargs: Any) -> runner_composition.HostProcess:
+        return runner_composition.build_host_process(*args, **kwargs)
+
     def stop(*_args: object, **_kwargs: object) -> None:
         raise RuntimeError("stop before serving")
 
+    # The hosted root seeds the runners, then the app composes over them: stopped there, after the seed.
+    monkeypatch.setattr(runner_runtime, "build_hosted_app_over_process", stop)
     result = runner.invoke(
         blizzard,
         ["runner", "host", "--dir", str(root), "--port", "0"],
         obj=replace(
-            InitCollaborators(runner.hub.clients, runner.hub.host_clients, runner.sessions), build_host_process=stop
+            InitCollaborators(runner.hub.clients, runner.hub.host_clients, runner.sessions), build_host_process=build
         ),
     )
 

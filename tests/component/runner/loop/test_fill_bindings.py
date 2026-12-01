@@ -21,7 +21,6 @@ import blizzard.runner.loop_wiring as loop_wiring
 from blizzard.foundation.clock import FixedClock, SystemClock
 from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.foundation.sweep_passes import SweepPassOutcome
-from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.environments.provider import AcquiredEnvironment, WorkspaceAcquisitionError, WorktreeTarget
 from blizzard.runner.environments.workspaces import IWorkspaces, WorkspaceEntry, WorkspaceRegistry
 from blizzard.runner.harness.adapter import WorkerHandle
@@ -42,6 +41,7 @@ from blizzard.runner.stores import RunnerStores
 from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.host_seed import seed_runners
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,

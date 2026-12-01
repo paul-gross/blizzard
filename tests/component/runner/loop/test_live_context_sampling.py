@@ -12,7 +12,6 @@ from blizzard.foundation.clock import FixedClock, SystemClock
 from blizzard.foundation.fact_kinds import EVENT_RECORDED
 from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.foundation.sweep_passes import SweepPassOutcome
-from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
@@ -26,6 +25,7 @@ from blizzard.runner.stores import RunnerStores
 from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from tests.support.host_seed import seed_runners
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import (
     FakeHarness,

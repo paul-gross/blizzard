@@ -33,7 +33,6 @@ from blizzard.runner.composition import (
     build_host_stores,
     build_runner_ingest,
     build_stores,
-    stored_hub_token,
 )
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_file import HostFileEditor, append_workspace
@@ -51,7 +50,7 @@ from blizzard.runner.transfer.ingest import RunnerIngest
 from tests.support.baseline_floor_trees import make_tree
 from tests.support.config_inputs import STRICT, init_host, load_host_config
 from tests.support.file_runners import add_file_runner
-from tests.support.hub_tokens import host_hub_tokens
+from tests.support.hub_tokens import host_hub_tokens, opened_hub_token
 from tests.support.runner_ingest import (
     HERE_HOST,
     HUB,
@@ -138,11 +137,7 @@ def _renamed(table: str, held: list[dict[str, object]]) -> list[dict[str, object
 
 def _stored(root: Path) -> StoredToken:
     """The moving runner's stored-token outcome on the host at ``root``, under that host's own key."""
-    engine = _engine(root)
-    try:
-        return stored_hub_token(engine, root, MOVING_ID, environ={})
-    finally:
-        engine.dispose()
+    return opened_hub_token(root, load_host_config(root).db_url, MOVING_ID, environ={})
 
 
 def _seal(root: Path, token: str) -> None:

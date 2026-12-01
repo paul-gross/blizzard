@@ -146,7 +146,6 @@ from blizzard.runner.host_file import (
 from blizzard.runner.host_keys import (
     ENV_HOST_SECRET_KEY,
     host_key_provider,
-    host_token_keys,
     sealing_key_provider,
 )
 from blizzard.runner.host_layout import (
@@ -154,19 +153,16 @@ from blizzard.runner.host_layout import (
     HostLayout,
     hold_host,
 )
-from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
+from blizzard.runner.host_record_seed import HostRecordReads
 from blizzard.runner.host_records.model import HostRecordsSnapshot
 from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
-    build_host_record_services,
     credential_renewal_pass,
     external_usage_sample_pass,
 )
 from blizzard.runner.host_seeding import (
-    HostedRunnerSeeder,
     IHostedRunnerSource,
-    RunnerSettingsStoreFactory,
 )
 from blizzard.runner.host_settings_reader import (
     HostSettingsInForce,
@@ -197,7 +193,6 @@ from blizzard.runner.hub.identity import (
     ICurrentRunnerIdentity,
     IdentityVerdictHolder,
     IIdentityOnContact,
-    IRunnerIdentityStore,
     RunnerIdentity,
     RunnerIdentityHolder,
 )
@@ -249,7 +244,7 @@ from blizzard.runner.runtime import (
 from blizzard.runner.selftest.internal.subprocess_scratch_git import SubprocessScratchGit
 from blizzard.runner.selftest.service import SelfTestService
 from blizzard.runner.settings.authoring import HostSettingsApplication, RunnerSettingsAuthoring
-from blizzard.runner.settings.ports import IWakeDrivers, IWriteHostSettings, IWriteRunnerSettings
+from blizzard.runner.settings.ports import IWakeDrivers, IWriteRunnerSettings
 from blizzard.runner.settings_reader import HostApplyJudge, RunnerSettingsReader
 from blizzard.runner.status.invariants import HostInvariantCheck
 from blizzard.runner.status.view import RunnerStatusService
@@ -263,14 +258,11 @@ from blizzard.runner.store.runner_guard import install_runner_guard
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.store.wiring import (
     build_host_stores,
-    hub_token_store,
     runner_admission_store,
     runner_row_removal_store,
     runner_store_bundle,
     runner_transfer_store,
-    settings_adapters,
 )
-from blizzard.runner.store.wiring import host_stores as _build_host_stores
 from blizzard.runner.stores import (
     HostReadStores,
     HostStores,
@@ -472,48 +464,6 @@ def held_hub_token(
     held = HubTokenHolder(config.hub_token, source=source)
     held.refresh()
     return held
-
-
-def _hub_token_store(engine: Engine) -> IWriteHubTokenRepository:
-    return hub_token_store(RunnerStoreConnections(engine, RunnerStoreErrorFactory(get_logger("blizzard.runner.store"))))
-
-
-def _sealing_hub_tokens(
-    repository: IWriteHubTokenRepository, root: Path, *, environ: Mapping[str, str], clock: IClock
-) -> HubTokens:
-    return HubTokens(repository, host_token_keys(environ, HostLayout(root), repository), clock).ready_to_seal()
-
-
-def runner_settings_store_factory(engine: Engine) -> RunnerSettingsStoreFactory:
-    """The runner-bound identity and settings stores over ``engine``, built per runner as
-    :func:`build_settings_stores` builds them."""
-    errors = RunnerStoreErrorFactory(get_logger("blizzard.runner.store"))
-    return RunnerSettingsStoreFactory(
-        lambda runner_id: build_settings_stores(engine, errors=errors, runner_id=runner_id)
-    )
-
-
-def build_hosted_runner_seeder(
-    config: HostConfig, engine: Engine, *, environ: Mapping[str, str], clock: IClock
-) -> HostedRunnerSeeder:
-    """The seeder of a stopped-host start over ``engine``, which the caller owns: its host settings read over the
-    host's stores, its tokens sealed under the host's key, its first generation minted when it holds none, the sealer
-    built only as it seeds."""
-    stores = build_host_stores(engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock)
-    return HostedRunnerSeeder(
-        config,
-        HostSettingsReader(config, stores.settings, stores.pass_snapshot),
-        functools.partial(_sealing_hub_tokens, stores.hub_tokens, config.root, environ=environ, clock=clock),
-        runner_settings_store_factory(engine),
-    )
-
-
-def stored_hub_token(engine: Engine, root: Path, runner_id: str, *, environ: Mapping[str, str]) -> StoredToken:
-    """``runner_id``'s stored-token outcome, read without minting the host's key: a row with no key to open it is
-    unreadable. A malformed key variable raises :class:`ConfigError`."""
-    store = _hub_token_store(engine)
-    cipher = host_token_keys(environ, HostLayout(root), store).opening()
-    return StoredToken.of(store.sealed(runner_id), cipher)
 
 
 @dataclass(frozen=True)
@@ -2084,18 +2034,6 @@ def build_host_settings_application(
     return HostSettingsApplication(unit, HostApplyJudge(reader, entries), HOST_REGISTRY, clock, drivers=drivers)
 
 
-def build_settings_stores(
-    engine: Engine, *, errors: RunnerStoreErrorFactory, runner_id: str
-) -> tuple[IRunnerIdentityStore, IWriteRunnerSettings]:
-    """Construct the runner-bound identity and settings adapters for the CLI edge."""
-    return settings_adapters(RunnerStoreConnections(engine, errors, runner_id), SystemClock())
-
-
-def build_host_settings_store(engine: Engine, *, errors: RunnerStoreErrorFactory) -> IWriteHostSettings:
-    """Construct the host's settings adapter for the CLI edge — the seed at a host's start."""
-    return _build_host_stores(RunnerStoreConnections(engine, errors), SystemClock()).settings
-
-
 def build_stores(engine: Engine, *, errors: RunnerStoreErrorFactory, runner_id: str | None) -> RunnerStores:
     """Construct and wire every extracted concept-store adapter over a migrated engine, bound to ``runner_id`` (or
     unbound, ``None``)."""
@@ -2110,22 +2048,6 @@ def build_runner_admission(
     return runner_admission_store(RunnerStoreConnections(engine, errors, runner_id), clock)
 
 
-@contextlib.contextmanager
-def runner_admission(db_url: str, *, runner_id: str, clock: IClock) -> Generator[IRunnerAdmission, None, None]:
-    """:func:`build_runner_admission` over its own engine, for ``runner init``'s join on a stopped host; disposes the
-    engine on exit."""
-    engine = create_engine_from_url(db_url)
-    try:
-        yield build_runner_admission(
-            engine,
-            errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")),
-            runner_id=runner_id,
-            clock=clock,
-        )
-    finally:
-        engine.dispose()
-
-
 def host_settings_reader(host: HostConfig, stores: HostStores | HostReadStores) -> HostSettingsReader:
     """The reader of ``host``'s stored entries and records over ``stores``."""
     return HostSettingsReader(host, stores.settings, stores.pass_snapshot)
@@ -2136,14 +2058,6 @@ def host_record_reads(config: HostConfig, stores: HostStores | HostReadStores) -
     return HostRecordReads(
         config, stores.workspaces, stores.subscriptions, stores.workspace_prompt, host_settings_reader(config, stores)
     )
-
-
-def seed_record_tables(config: HostConfig, stores: HostStores, *, clock: IClock) -> None:
-    """Seed steps 2-3: :meth:`HostRecordSeed.seed` over ``stores``."""
-    reads = host_record_reads(config, stores)
-    HostRecordSeed(
-        reads, build_host_record_services(reads.reader, stores.workspaces, stores.subscriptions, clock)
-    ).seed()
 
 
 def seeded_records(config: HostConfig, stores: HostStores | HostReadStores) -> HostRecordsSnapshot:

@@ -10,7 +10,7 @@ from pathlib import Path
 from blizzard.foundation.clock import SystemClock
 from blizzard.runner.cli.host_command_root import host_command_root
 from blizzard.runner.host_config import HostConfig
-from blizzard.runner.hub.sealed_tokens import HubTokens
+from blizzard.runner.hub.sealed_tokens import HubTokens, StoredToken
 
 
 @contextmanager
@@ -26,3 +26,14 @@ def host_hub_tokens(root: Path, db_url: str, *, environ: Mapping[str, str] | Non
         tokens = opened["tokens"]
         assert isinstance(tokens, HubTokens)
         yield tokens.ready_to_seal()
+
+
+def opened_hub_token(root: Path, db_url: str, runner_id: str, *, environ: Mapping[str, str]) -> StoredToken:
+    """``runner_id``'s stored-token outcome on the host at ``root``, read without minting the host's key: a row with
+    no key to open it is unreadable."""
+    with host_command_root(
+        HostConfig(root=root, db_url=db_url), clock=SystemClock(), environ=environ, collaborators={"tokens": HubTokens}
+    ) as opened:
+        tokens = opened["tokens"]
+        assert isinstance(tokens, HubTokens)
+        return tokens.stored(runner_id)

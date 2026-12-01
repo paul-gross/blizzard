@@ -28,12 +28,10 @@ from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.cli.host_command_root import host_command_root
-from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.cli.store_guard import resolve_runner
 from blizzard.runner.composition import (
     RunnerProcess,
     build_host_stores,
-    build_settings_stores,
 )
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
@@ -64,6 +62,7 @@ from tests.support.composed_host import (
 )
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import UnresolvableSettings
+from tests.support.host_seed import seed_runners
 from tests.support.hub_tokens import host_hub_tokens
 from tests.support.loop_roots import patch_tick, stepper_of
 from tests.support.runner_add_retire import (
@@ -85,6 +84,7 @@ from tests.support.runner_fakes import (
     runner_store_errors,
 )
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
+from tests.support.runner_settings_store import runner_settings_store
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 
@@ -386,12 +386,8 @@ def _facts(root: Path, runner_id: str) -> list[tuple[str, str, str]]:
 
 
 def _entries(root: Path, runner_id: str) -> dict[str, object]:
-    engine = create_engine_from_url(load_host_config(root).db_url)
-    try:
-        _, settings = build_settings_stores(engine, errors=runner_store_errors(), runner_id=runner_id)
+    with runner_settings_store(root, runner_id) as settings:
         return {key: entry.value for key, entry in settings.snapshot().entries.items()}
-    finally:
-        engine.dispose()
 
 
 def _stored_token(root: Path, runner_id: str) -> StoredToken:

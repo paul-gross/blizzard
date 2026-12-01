@@ -8,15 +8,16 @@ import signal
 import socket
 import types
 from collections.abc import Callable, Generator, Mapping, Sequence
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager, ExitStack, contextmanager
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, cast
 
 import click
 
+from blizzard.cli import command_root
 from blizzard.cli.collaborators import CliCollaborators, ClientFactory
 from blizzard.cli.config_inputs import packaged_flag_registry, strict_config
 from blizzard.cli.host_directory import HostDirectory
@@ -34,6 +35,7 @@ from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.operator_sessions import IReadSessionStore
 from blizzard.foundation.operator_sessions.internal.session_file import SessionFile
+from blizzard.foundation.registry.scopes import ScopeValues, supply
 from blizzard.foundation.roles import dto
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE, hub_token_variable
@@ -47,19 +49,23 @@ from blizzard.foundation.store.migrations import (
 )
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.app import HostedApp, build_hosted_app_over_process
+from blizzard.runner.cli import runtime_wiring
 from blizzard.runner.cli.children import command_children
 from blizzard.runner.cli.daemon import Door, daemon_holding
 from blizzard.runner.cli.directory import load_host
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
+from blizzard.runner.cli.host_command_root import host_command_root
+from blizzard.runner.cli.host_directories import HostDirectories, HostDirectoryCarrier
 from blizzard.runner.cli.recorded_host import recorded_host_of
-from blizzard.runner.cli.store import runtime_of
 from blizzard.runner.cli.store_guard import (
     judge_store,
+    judged_store,
+    store_held,
     store_reason,
-    store_write_guard,
 )
 from blizzard.runner.composition import (
     HostProcess,
+    HostRunnerRoster,
     IRunnerDrivers,
     NoDrivers,
     RunnerCompose,
@@ -67,16 +73,10 @@ from blizzard.runner.composition import (
     StartupNote,
     build_host_process,
     build_host_read_stores,
-    build_host_settings_store,
-    build_hosted_runner_seeder,
     build_runner_store_files,
-    build_settings_stores,
     host_record_reads,
     run_startup_steps,
-    runner_admission,
-    seed_record_tables,
     seeded_records,
-    stored_hub_token,
 )
 from blizzard.runner.config import (
     DEFAULT_RUNNER_NAME,
@@ -112,12 +112,13 @@ from blizzard.runner.host_layout import (
     LEGACY_WORKER_SCRATCH_DIRNAME,
     WORKER_SCRATCH_DIRNAME,
 )
+from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
 from blizzard.runner.host_records.model import HostRecord
 from blizzard.runner.host_root import open_host_of_one
-from blizzard.runner.host_seeding import SeedRefused, source_words
+from blizzard.runner.host_seeding import HostedRunnerSeeder, RunnerSettingsStoreFactory, SeedRefused, source_words
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.hosting.model import CLI, JOIN, HostingFact
-from blizzard.runner.hosting.roster import HostRoster
+from blizzard.runner.hosting.roster import HostRoster, IReadHostRoster
 from blizzard.runner.hub.bootstrap import (
     BootstrapStop,
     BootstrapStopped,
@@ -157,6 +158,8 @@ from blizzard.runner.hub.identity import judged
 from blizzard.runner.hub.internal.http_hub import HttpHostHubClient, HttpHubClient, HttpHubRunnerAdmin
 from blizzard.runner.hub.internal.token_file import HubTokenFile
 from blizzard.runner.hub.sealed_tokens import (
+    HubTokens,
+    IHostTokenKeys,
     StoredToken,
     StoredTokenState,
     token_set_command,
@@ -193,8 +196,7 @@ from blizzard.runner.runtime import (
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store import MIGRATIONS_DIR
 from blizzard.runner.store.errors import RunnerStoreError, RunnerStoreErrorFactory
-from blizzard.runner.store.runner_bound import RunnerLeaseRecords
-from blizzard.runner.store.wiring import build_host_stores
+from blizzard.runner.store.runner_bound import RunnerAdmissions, RunnerLeaseRecords
 from blizzard.runner.stores import HostReadStores, HostStores, IRunnerAudit
 
 #: Bounds each of ``init``'s hub calls, so an unresponsive hub fails the command instead of hanging it.
@@ -362,33 +364,62 @@ def init(
     named = projects or None
     door = Door.of(ctx)
     clock = CliCollaborators.of(ctx).wall_clock
+    collaborators = InitCollaborators.of(ctx)
+    with host_directories(ctx, door, collaborators.store_migrations) as directories:
+        _init(ctx, directories, Path(directory), hub_url, allow_readd, tenant_id, named, clock, collaborators)
+
+
+@contextmanager
+def host_directories(
+    ctx: click.Context, door: Door, migrations: Callable[[str], MigrationRunner]
+) -> Generator[HostDirectories]:
+    """The registered host-directory administration, resolved over ``door``, the packaged flag registry, the strict
+    mode in force and ``migrations``; its scope closes when the block ends."""
+    carrier = HostDirectoryCarrier(door, packaged_flag_registry(), strict_config(), migrations)
+    with command_root.command_scope(
+        (runtime_wiring.register,),
+        owner=ctx.command_path,
+        values=ScopeValues((supply(runtime_wiring.CARRIER, carrier),)),
+        collaborators={"directories": HostDirectories},
+    ) as resolved:
+        yield cast(HostDirectories, resolved["directories"])
+
+
+def _init(
+    ctx: click.Context,
+    directories: HostDirectories,
+    directory: Path,
+    hub_url: str | None,
+    allow_readd: bool,
+    tenant_id: str | None,
+    named: tuple[str, ...] | None,
+    clock: IClock,
+    collaborators: InitCollaborators,
+) -> None:
     initialized: list[HostConfig] = []
 
     def initialize(root: Path) -> HostConfig:
-        runtime = runtime_of(root, door, hub_url=hub_url, projects=named)
+        runtime = directories.of(root, hub_url=hub_url, projects=named)
         if allow_readd and (aside := runtime.set_aside_pre_host_store(now=clock.now())) is not None:
             for path in aside.moved:
                 click.echo(f"set the pre-host store aside as {path}")
-        initialized.append(
-            runtime.init(partial(InitCollaborators.of(ctx).select_bindings, children=command_children(ctx)))
-        )
+        initialized.append(runtime.init(partial(collaborators.select_bindings, children=command_children(ctx))))
         return initialized[0]
 
     run_init(
-        Path(directory),
+        directory,
         "runner",
         init_environment=initialize,
         migration_runner=migration_runner,
         config_error=ConfigError,
     )
     (config,) = initialized
-    collaborators = InitCollaborators.of(ctx)
     rerun = _Rerun(config.root, tenant_id=tenant_id, allow_readd=allow_readd, projects=named)
-    store = _RuntimeStore(config, door, clock)
+    store = _RuntimeStore(config, directories, clock)
     for entry in config.runners:
         _refuse_tokenless(config, entry, store, rerun)
     with collaborators.host_clients(config.hub_url) as host_clients:
-        host = register_host(config, collaborators, host_clients, store, rerun)
+        host = register_host(config, collaborators, host_clients, store, rerun, clock)
         for entry in config.runners:
             _join_runner(config, entry, collaborators, HostJoin(host, host_clients(host.token)), store, rerun, clock)
 
@@ -407,6 +438,7 @@ def register_host(
     host_clients: HostClients,
     store: IStoreSetAside,
     rerun: _Rerun,
+    clock: IClock,
 ) -> JoinedHost:
     """Keep the host the held host token names, or add one named after the first ``[[runner]]`` and write its
     token; any stop exits non-zero with no host added."""
@@ -416,7 +448,7 @@ def register_host(
     hub = config.hub_url
     name = config.runners[0].name if config.runners else DEFAULT_RUNNER_NAME
     with collaborators.join_with(hub, "") as (_identity, admin):
-        adopt = () if held is not None else _adoptable(config, collaborators, rerun)
+        adopt = () if held is not None else _adoptable(config, collaborators, rerun, clock)
         try:
             host = HostBootstrap(host_clients, admin, token_file, store).join(
                 name, held=held, allow_readd=rerun.allow_readd, tenant_id=rerun.tenant_id, adopt=adopt
@@ -446,12 +478,12 @@ def register_host(
     return host
 
 
-def _adoptable(config: HostConfig, collaborators: InitCollaborators, rerun: _Rerun) -> tuple[str, ...]:
+def _adoptable(config: HostConfig, collaborators: InitCollaborators, rerun: _Rerun, clock: IClock) -> tuple[str, ...]:
     """The runners a new host adopts as it is added: each whose held token the hub knows, in the tenant named if
     one is. A token the hub refuses, or a read that fails, adopts nothing — the runner's own join reports it."""
     adopt: list[str] = []
     for entry in config.runners:
-        token = held_runner_token(config, entry)
+        token = held_runner_token(config, entry, clock)
         if not token.value:
             continue
         try:
@@ -544,7 +576,7 @@ def _host_add_refused(exc: HostAddRefused, name: str, hub: str, rerun: _Rerun) -
 def _refuse_tokenless(config: HostConfig, entry: RunnerEntry, store: _RuntimeStore, rerun: _Rerun) -> None:
     """Stop before reaching the hub when ``entry`` holds no token and init would add another runner in place of
     the one it may not replace."""
-    token = held_runner_token(config, entry)
+    token = held_runner_token(config, entry, store.clock)
     held = _held(token)
     try:
         refuse_tokenless(
@@ -569,7 +601,7 @@ def _join_runner(
 ) -> None:
     """Join ``entry``'s runner to the hub under the host, then write its id into the host file and its identity
     row into the store."""
-    token = held_runner_token(config, entry)
+    token = held_runner_token(config, entry, clock)
     with collaborators.join_with(config.hub_url, token.value) as (identity, _admin):
         joined = _join_hub(
             config,
@@ -590,7 +622,8 @@ def _join_runner(
             write_runner_id(config.layout, entry.name, joined.runner_id, strict=config.strict)
     # The identity row and its hosting land together, so a scaffold joined on a hosting store is never judged stray.
     now = clock.now()
-    with runner_admission(config.db_url, runner_id=joined.runner_id, clock=clock) as admission:
+    with _store_root(config, clock, {"admissions": RunnerAdmissions}) as opened:
+        admission = cast(RunnerAdmissions, opened["admissions"]).admission(joined.runner_id)
         admission.record_joined(joined.identity_at(now), HostingFact(actor=JOIN, door=CLI, at=now))
 
 
@@ -599,7 +632,7 @@ def _refuse_unsettled(config: HostConfig, entry: RunnerEntry, joined: JoinedRunn
     written. The configured id is not counted as ours: a store naming a stale one under a re-add is foreign too."""
     siblings = tuple(other.id for other in config.runners if other.name != entry.name and other.id is not None)
     # The joined runner counts among the file's ids: its join writes its hosting with its row.
-    roster = host_roster(config, clock)
+    roster = _stored_roster(config, clock)
     verdict = host_store_verdict(roster.named, roster.hosted, (joined.runner_id, *siblings))
     if verdict is None:
         return
@@ -663,9 +696,9 @@ class _RuntimeStore:
     """The host's own store, as ``init`` sees it while the host is down. It is set aside at most once per init:
     the host added again and each runner added again share the one fresh store."""
 
-    def __init__(self, config: HostConfig, door: Door, clock: IClock) -> None:
+    def __init__(self, config: HostConfig, directories: HostDirectories, clock: IClock) -> None:
         self.config = config
-        self.door = door
+        self.directories = directories
         self.clock = clock
         self._set_aside = False
 
@@ -676,7 +709,7 @@ class _RuntimeStore:
         siblings = {e.id for e in self.config.runners if sibling_of is not None and e.name != sibling_of.name}
         # A runner the store hosts beside the file, or holds retired, is the host's own as a sibling's is: a scaffold
         # joins beside an API-added runner.
-        roster = host_roster(self.config, self.clock)
+        roster = _stored_roster(self.config, self.clock)
         siblings |= roster.through_a_door() if sibling_of is not None else frozenset()
         named = [runner_id for runner_id in roster.named if runner_id not in siblings]
         return named[0] if named else None
@@ -687,7 +720,7 @@ class _RuntimeStore:
     def set_aside(self) -> None:
         if self._set_aside:
             return
-        aside = runtime_of(self.config.root, self.door).reset_store(now=self.clock.now())
+        aside = self.directories.of(self.config.root).reset_store(now=self.clock.now())
         self._set_aside = True
         for path in aside.moved:
             click.echo(f"set the old store aside as {path}")
@@ -973,19 +1006,20 @@ def migrate_cmd(ctx: click.Context, directory: str, down: str | None, head: bool
     `data/runner.db` and no `data/host.db` adopts that store first. Adoption and --down hold the directory and are
     refused while a host is running; a plain upgrade is refused only while a pre-host daemon answers."""
     door = Door.of(ctx)
+    with host_directories(ctx, door, InitCollaborators.of(ctx).store_migrations) as directories:
 
-    def migrate(root: Path, down: str | None) -> None:
-        runtime_of(root, door).migrate(down=down)
+        def migrate(root: Path, down: str | None) -> None:
+            directories.of(root).migrate(down=down)
 
-    run_migrate(
-        Path(directory),
-        down,
-        head=head,
-        knows=knows,
-        script_location=MIGRATIONS_DIR,
-        migrate=migrate,
-        config_error=ConfigError,
-    )
+        run_migrate(
+            Path(directory),
+            down,
+            head=head,
+            knows=knows,
+            script_location=MIGRATIONS_DIR,
+            migrate=migrate,
+            config_error=ConfigError,
+        )
 
 
 @click.command()
@@ -1047,14 +1081,18 @@ def host(
             if isinstance(projection, HaltedRunner) and projection.id is None
         ]
         clock = CliCollaborators.of(ctx).wall_clock
-        with store_write_guard(
-            config,
-            action="start the host",
-            door=Door.of(ctx),
-            roster=StoreFileRoster(config, clock),
-            refuse_foreign=False,
-        ) as verdict:
-            config = seed_host(config, os.environ, clock=clock)
+        with store_held(config, action="start the host", door=Door.of(ctx)):
+            with host_command_root(
+                config, clock=clock, environ=os.environ, collaborators=_SEED_ROOT_COLLABORATORS
+            ) as opened:
+                verdict = judged_store(config, cast(IReadHostRoster, opened["roster"]), refuse_foreign=False)
+                config = seed_host(
+                    config,
+                    os.environ,
+                    stores=cast(HostStores, opened["stores"]),
+                    reader=cast(HostSettingsReader, opened["reader"]),
+                    seed=cast(HostRecordSeed, opened["seed"]),
+                )
             if verdict.foreign is not None:
                 # A store that is not the host's is left untouched: every runner the file names halts with the reason.
                 halted += [
@@ -1062,13 +1100,8 @@ def host(
                     for entry in entries
                     if entry.id is not None
                 ]
-                seeded: list[BuiltRunner] = []
-            else:
-                seeded, seed_halted = seed_runners(config, clock=clock, records_seeded=True)
-                halted += seed_halted
             start(
                 config,
-                seeded,
                 halted,
                 InitCollaborators.of(ctx),
                 tcp_socket=sock,
@@ -1077,41 +1110,50 @@ def host(
             )
 
 
-def seed_host(config: HostConfig, environ: Mapping[str, str], *, clock: IClock) -> HostConfig:
-    """Seed the host's record from its file, in one write, then its workspaces and subscriptions,
-    after the store guard has passed and before any runner is built; returns the host configuration the record and
-    records resolve to. A key the store holds an entry for, an unset
-    included, is never touched. ``tick_seconds`` falls through to the deprecated variable where neither the store nor
-    the file states one. A file with no ``[tools]`` seeds the profile its runners agree on, while it is not empty."""
-    engine = create_engine_from_url(config.db_url)
+#: What the host start's seed root yields: the roster it judges the store through, and the seed of the host's
+#: settings and records.
+_SEED_ROOT_COLLABORATORS: Mapping[str, type[object]] = {
+    "roster": IReadHostRoster,
+    "stores": HostStores,
+    "reader": HostSettingsReader,
+    "seed": HostRecordSeed,
+}
+
+
+def seed_host(
+    config: HostConfig,
+    environ: Mapping[str, str],
+    *,
+    stores: HostStores,
+    reader: HostSettingsReader,
+    seed: HostRecordSeed,
+) -> HostConfig:
+    """Seed the host's record from its file, in one write, through ``stores`` and ``reader``, then its workspaces and
+    subscriptions through ``seed``, after the store guard has passed and before any runner is built; returns the host
+    configuration the record and records resolve to. A key the store holds an entry for, an unset included, is never
+    touched. ``tick_seconds`` falls through to the deprecated variable where neither the store nor the file states
+    one. A file with no ``[tools]`` seeds the profile its runners agree on, while it is not empty."""
+    store = stores.settings
+    held = store.snapshot().entries
+    tools = tuple(key for key in reader.keys if key.startswith("tools."))
+    if config.tool_profile_conflict is not None and not any(key in held for key in tools):
+        raise click.ClickException(f"host: {config.tool_profile_conflict}")
     try:
-        stores = build_host_stores(
-            engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock
-        )
-        store = stores.settings
-        reader = HostSettingsReader(config, store, stores.pass_snapshot)
-        held = store.snapshot().entries
-        tools = tuple(key for key in reader.keys if key.startswith("tools."))
-        if config.tool_profile_conflict is not None and not any(key in held for key in tools):
-            raise click.ClickException(f"host: {config.tool_profile_conflict}")
-        try:
-            tick = resolve_tick_seconds(stored=held.get("tick_seconds"), stated=config.tick_seconds, environ=environ)
-        except ValueError as exc:
-            raise click.ClickException(f"host: {ENV_TICK_SECONDS} is not a number of seconds: {exc}") from exc
-        source = deepcopy(dict(config.authored or {}))
-        if tick.seed is not None:
-            source["tick_seconds"] = tick.seed
-        profile = (config.tool_path_prepend, config.tool_env_passthrough)
-        if "tools" not in source and config.tool_profile_conflict is None and any(profile):
-            source["tools"] = {"path_prepend": list(profile[0]), "env_passthrough": list(profile[1])}
-        try:
-            store.seed(ConfigView.unchecked(source), tuple(reader.keys), validate=reader.validate)
-            seed_record_tables(config, stores, clock=clock)
-            _, effective = reader.snapshot()
-        except (SettingsInvalid, ValueError) as exc:
-            raise click.ClickException(f"host: {exc}") from exc
-    finally:
-        engine.dispose()
+        tick = resolve_tick_seconds(stored=held.get("tick_seconds"), stated=config.tick_seconds, environ=environ)
+    except ValueError as exc:
+        raise click.ClickException(f"host: {ENV_TICK_SECONDS} is not a number of seconds: {exc}") from exc
+    source = deepcopy(dict(config.authored or {}))
+    if tick.seed is not None:
+        source["tick_seconds"] = tick.seed
+    profile = (config.tool_path_prepend, config.tool_env_passthrough)
+    if "tools" not in source and config.tool_profile_conflict is None and any(profile):
+        source["tools"] = {"path_prepend": list(profile[0]), "env_passthrough": list(profile[1])}
+    try:
+        store.seed(ConfigView.unchecked(source), tuple(reader.keys), validate=reader.validate)
+        seed.seed()
+        _, effective = reader.snapshot()
+    except (SettingsInvalid, ValueError) as exc:
+        raise click.ClickException(f"host: {exc}") from exc
     if tick.warning is not None:
         click.echo(f"warning: {tick.warning}")
     return effective
@@ -1123,58 +1165,30 @@ def recorded_host(config: HostConfig, stores: HostStores | HostReadStores) -> Ho
     return recorded_host_of(host_record_reads(config, stores))
 
 
-def seed_hosted_runners(config: HostConfig, *, clock: IClock) -> None:
-    """Seed step 4, once the store is judged the host's: :meth:`HostFileRunners.host` over stores of its own, each
-    warning echoed."""
-    engine = create_engine_from_url(config.db_url)
-    try:
-        hosted = build_host_stores(
-            engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock
-        ).hosted_runners
-        HostFileRunners(config, hosted, clock).host(click.echo)
-    finally:
-        engine.dispose()
-
-
-def hosted_entries(config: HostConfig, *, clock: IClock) -> list[RunnerEntry]:
-    """:meth:`HostedEntries.active` over stores of its own."""
-    engine = create_engine_from_url(config.db_url)
-    try:
-        stores = build_host_stores(
-            engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock
-        )
-        return HostedEntries(config, stores.hosted_runners, stores.runner_audit).active()
-    finally:
-        engine.dispose()
-
-
 def seed_runners(
-    config: HostConfig, *, clock: IClock, records_seeded: bool = False
+    *,
+    seed: HostRecordSeed,
+    reads: HostRecordReads,
+    file_runners: HostFileRunners,
+    entries: HostedEntries,
+    seeder: HostedRunnerSeeder,
+    records_seeded: bool = False,
 ) -> tuple[list[BuiltRunner], list[HaltedRunner]]:
-    """Host the file's runners, then seed and resolve the store's active hosted ones, after the store guard has
-    passed: each runner's token is imported into the store first, then its settings are seeded, then it
-    is projected over its stored token. Mints the host's key when it holds none. The host's workspaces and
-    subscriptions are seeded first unless ``records_seeded`` — :func:`seed_host` seeded them — so each runner
-    resolves against the host's records."""
+    """Host the file's runners through ``file_runners``, then seed and resolve the store's active hosted ones through
+    ``seeder``, after the store guard has passed: each runner's token is imported into the store first, then its
+    settings are seeded, then it is projected over its stored token. Mints the host's key when it holds none. The
+    host's workspaces and subscriptions are seeded first through ``seed`` unless ``records_seeded`` —
+    :func:`seed_host` seeded them — so each runner resolves against the host's records."""
+    if not records_seeded:
+        seed.seed()
+        recorded_host_of(reads)
+    file_runners.host(click.echo)
+    try:
+        projections = seeder.seed(entries.active(), click.echo, RUNNER_SEEDED.reached)
+    except SeedRefused as exc:
+        raise click.ClickException(exc.message) from exc
     ready: list[BuiltRunner] = []
     halted: list[HaltedRunner] = []
-    engine = create_engine_from_url(config.db_url)
-    try:
-        if not records_seeded:
-            stores = build_host_stores(
-                engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), clock=clock
-            )
-            seed_record_tables(config, stores, clock=clock)
-            recorded_host(config, stores)
-        seed_hosted_runners(config, clock=clock)
-        entries = hosted_entries(config, clock=clock)
-        seeder = build_hosted_runner_seeder(config, engine, environ=os.environ, clock=clock)
-        try:
-            projections = seeder.seed(entries, click.echo, RUNNER_SEEDED.reached)
-        except SeedRefused as exc:
-            raise click.ClickException(exc.message) from exc
-    finally:
-        engine.dispose()
     for projection in projections:
         if isinstance(projection, HaltedRunner):
             halted.append(projection)
@@ -1183,11 +1197,11 @@ def seed_runners(
     return ready, halted
 
 
-def held_runner_token(config: HostConfig, entry: RunnerEntry) -> ResolvedToken:
+def held_runner_token(config: HostConfig, entry: RunnerEntry, clock: IClock) -> ResolvedToken:
     """The token ``entry``'s runner holds: its stored row's, else what its deprecated sources hold. A row that does
     not open stops the verb, naming the remedy, rather than reading as no token. Never mints the host's key."""
     if entry.id is not None:
-        stored = _stored_token(config, entry.id)
+        stored = _stored_token(config, entry.id, clock)
         if stored.state is StoredTokenState.OPENED:
             return ResolvedToken(stored.value, TokenSource.STORE)
         if stored.state is StoredTokenState.UNREADABLE:
@@ -1198,19 +1212,33 @@ def held_runner_token(config: HostConfig, entry: RunnerEntry) -> ResolvedToken:
     return config.token_for(entry)
 
 
-def _stored_token(config: HostConfig, runner_id: str) -> StoredToken:
-    """``runner_id``'s stored-token outcome, read without minting the host's key."""
-    engine = create_engine_from_url(config.db_url)
-    try:
-        with click_exception_on(ConfigError):
-            return stored_hub_token(engine, config.root, runner_id, environ=os.environ)
-    finally:
-        engine.dispose()
+def _stored_token(config: HostConfig, runner_id: str, clock: IClock) -> StoredToken:
+    """``runner_id``'s stored-token outcome, read through a root over the store as it stands, without minting the
+    host's key. A malformed key variable refuses even where no row is stored."""
+    with (
+        _store_root(config, clock, {"keys": IHostTokenKeys, "tokens": HubTokens}) as opened,
+        click_exception_on(ConfigError),
+    ):
+        cast(IHostTokenKeys, opened["keys"]).opening()
+        return cast(HubTokens, opened["tokens"]).stored(runner_id)
+
+
+def _stored_roster(config: HostConfig, clock: IClock) -> HostRoster:
+    """The runners of ``config``'s store as it stands, read through a root that closes before the store can move."""
+    with _store_root(config, clock, {"roster": IReadHostRoster}) as opened:
+        return cast(IReadHostRoster, opened["roster"]).read()
+
+
+def _store_root(
+    config: HostConfig, clock: IClock, collaborators: Mapping[str, type[object]]
+) -> AbstractContextManager[dict[str, object]]:
+    """One ``init`` store read or write: a host command root over the store as it now stands. ``init`` moves the
+    store between its reads, so no root outlives the block it serves."""
+    return host_command_root(config, clock=clock, environ=os.environ, collaborators=collaborators)
 
 
 def start(
     config: HostConfig,
-    runners: Sequence[BuiltRunner],
     halted: Sequence[HaltedRunner],
     collaborators: InitCollaborators,
     *,
@@ -1218,10 +1246,53 @@ def start(
     listening_file: Path | None = None,
     store_is_hosts: bool = False,
 ) -> None:
-    """Start the host over its built runners, reporting each halted one; returns when the host has stopped.
+    """Start the host over its seeded record, reporting each halted runner; returns when the host has stopped.
     ``tcp_socket`` is the TCP listener already bound at ``config``'s port; ``listening_file`` receives the local
-    API's URL once the host is serving. With ``store_is_hosts``, the host's tick starts each runner the store comes to
-    host and drains each it comes to hold retired."""
+    API's URL once the host is serving. With ``store_is_hosts``, the hosted root seeds the runners the store hosts
+    before the app composes over them, and the host's tick starts each runner the store comes to host and drains
+    each it comes to hold retired."""
+    # One broker for the process: `host` is the one composer building both the
+    # served app and the ticked loops, so every writer and the stream route share it.
+    broker = EventBroker()
+    with click_exception_on(ConfigError):
+        process = collaborators.build_host_process(
+            config,
+            halted=halted,
+            events=broker,
+            trace_platform=True,
+            tcp_socket=tcp_socket,
+            store_hosts=store_is_hosts,
+        )
+    try:
+        runners: list[BuiltRunner] = []
+        if store_is_hosts:
+            resolver = process.infrastructure.resolver
+            runners, seed_halted = seed_runners(
+                seed=resolver.get(HostRecordSeed),
+                reads=resolver.get(HostRecordReads),
+                file_runners=resolver.get(HostFileRunners),
+                entries=resolver.get(HostedEntries),
+                seeder=resolver.get(HostedRunnerSeeder),
+                records_seeded=True,
+            )
+            roster = resolver.get(HostRunnerRoster)
+            roster.halted = (*roster.halted, *seed_halted)
+            halted = [*halted, *seed_halted]
+        serve_seeded(config, process, runners, halted, listening_file=listening_file)
+    finally:
+        process.close()
+
+
+def serve_seeded(
+    config: HostConfig,
+    process: HostProcess,
+    runners: Sequence[BuiltRunner],
+    halted: Sequence[HaltedRunner],
+    *,
+    listening_file: Path | None,
+) -> None:
+    """Report each halted runner, refuse a built one whose worker shell is missing, compose the app over ``process``
+    and its built ``runners``, and serve until stopped."""
     for runner in halted:
         click.echo(f"warning: {runner.describe()}")
     for built in runners:
@@ -1237,42 +1308,27 @@ def start(
                 f"warning: runner {built.config.name}: [worker] env_passthrough OTEL_* names are dropped while "
                 f"tracing is on: {names}"
             )
-    # One broker for the process: `host` is the one composer building both the
-    # served app and the ticked loops, so every writer and the stream route share it.
-    broker = EventBroker()
+    # The app is built over the host's own keys, never a runner's.
+    shared = config.host_view()
+    # A runner's bad entry, or a configured-but-missing prompt file, raises while the app composes and wires its
+    # runners, before any socket binds. The boot publishes each runner's harness bundle; a later start does not.
     with click_exception_on(ConfigError):
-        process = collaborators.build_host_process(
-            config,
-            halted=halted,
-            events=broker,
-            trace_platform=True,
-            tcp_socket=tcp_socket,
-            store_hosts=store_is_hosts,
+        hosted = build_hosted_app_over_process(
+            shared,
+            process,
+            host_config=config,
+            boot=runners,
+            compose=RunnerCompose(publish=frozenset(built.id for built in runners)),
         )
+    for live in hosted.runners.live():
+        if live.child is not None and (snapshot := live.child.resolver.get(HarnessSets).current.bundle):
+            click.echo(snapshot.summary())
+    # The host's record resolved into ``config`` at its seed: its entry, else the file's, else the default.
+    tick_seconds = config.tick_seconds if config.tick_seconds is not None else DEFAULT_TICK_SECONDS
     try:
-        # The app is built over the host's own keys, never a runner's.
-        shared = config.host_view()
-        # A runner's bad entry, or a configured-but-missing prompt file, raises while the app composes and wires its
-        # runners, before any socket binds. The boot publishes each runner's harness bundle; a later start does not.
-        with click_exception_on(ConfigError):
-            hosted = build_hosted_app_over_process(
-                shared,
-                process,
-                host_config=config,
-                boot=runners,
-                compose=RunnerCompose(publish=frozenset(built.id for built in runners)),
-            )
-        for live in hosted.runners.live():
-            if live.child is not None and (snapshot := live.child.resolver.get(HarnessSets).current.bundle):
-                click.echo(snapshot.summary())
-        # The host's record resolved into ``config`` at its seed: its entry, else the file's, else the default.
-        tick_seconds = config.tick_seconds if config.tick_seconds is not None else DEFAULT_TICK_SECONDS
-        try:
-            _serve_host(shared, hosted, loop=config.loop, tick_seconds=tick_seconds, listening_file=listening_file)
-        finally:
-            hosted.close()
+        _serve_host(shared, hosted, loop=config.loop, tick_seconds=tick_seconds, listening_file=listening_file)
     finally:
-        process.close()
+        hosted.close()
 
 
 def _check(ctx: click.Context, root: Path, *, host: str | None, port: int | None, loop: LoopMode | None) -> None:
@@ -1303,42 +1359,52 @@ def _check(ctx: click.Context, root: Path, *, host: str | None, port: int | None
     try:
         ensure_current_revision(config)
         click.echo(f"store: {config.db_url} is at the revision this build expects")
-        verdict = judge_store(config, StoreFileRoster(config, CliCollaborators.of(ctx).wall_clock))
         current = True
     except (RevisionMismatchError, MigrationConnectionError, StoreBelowFloorError) as exc:
         problems.append(f"store: {exc}")
-        verdict = None
         current = False
     collaborators = InitCollaborators.of(ctx)
-    engine = create_engine_from_url(config.db_url) if current else None
-    try:
+    with ExitStack() as stack:
+        reads = (
+            _CheckReads.of(
+                stack.enter_context(
+                    host_command_root(
+                        config,
+                        clock=CliCollaborators.of(ctx).wall_clock,
+                        environ=os.environ,
+                        collaborators=_CHECK_ROOT_COLLABORATORS,
+                    )
+                )
+            )
+            if current
+            else None
+        )
+        verdict = judge_store(config, reads.roster) if reads is not None else None
         # The runners' disagreeing tool profiles are refused only while the store holds no host profile of its own.
         if config.tool_profile_conflict is not None:
             stored_keys: Sequence[str] = ()
-            if engine is not None:
-                errors = RunnerStoreErrorFactory(get_logger("blizzard.runner.store"))
-                stored_keys = tuple(build_host_settings_store(engine, errors=errors).snapshot().entries)
+            if reads is not None:
+                stored_keys = tuple(reads.host_settings.store.snapshot().entries)
             if not any(key.startswith("tools.") for key in stored_keys):
                 problems.append(f"host: {config.tool_profile_conflict}")
         for entry in config.runners:
             sealed = False
-            if entry.id is not None and current:
+            if entry.id is not None and reads is not None:
                 problem = store_reason(verdict, entry.id) if verdict is not None else None
                 if problem:
                     problems.append(f"runner {entry.name} ({entry.id}): {problem}")
                     continue
-                assert engine is not None
-                _, settings = build_settings_stores(
-                    engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")), runner_id=entry.id
-                )
+                _, settings = reads.settings_stores.stores(entry.id)
                 try:
-                    resolved = RunnerSettingsReader(config, entry, settings).preview_seed()
+                    resolved = RunnerSettingsReader(
+                        config, entry, settings, host_settings=reads.host_settings
+                    ).preview_seed()
                 except (SettingsInvalid, ValueError) as exc:
                     problems.append(HaltedRunner(entry.name, entry.id, (str(exc),)).describe())
                     continue
                 # A preview: the row when there is one, otherwise what the seed would import — nothing is written.
                 with click_exception_on(ConfigError):
-                    stored = stored_hub_token(engine, config.root, entry.id, environ=os.environ)
+                    stored = reads.tokens.stored(entry.id)
                 sealed = stored.state is not StoredTokenState.ABSENT
                 if not sealed:
                     stored = config.token_for(entry).importing()
@@ -1360,12 +1426,38 @@ def _check(ctx: click.Context, root: Path, *, host: str | None, port: int | None
                 click.echo(f"runner {projection.config.name} ({projection.id}): its token ({where}) resolves to its id")
             else:
                 problems.append(f"runner {projection.config.name} ({projection.id}): {problem}")
-    finally:
-        if engine is not None:
-            engine.dispose()
     if problems:
         raise click.ClickException("\n".join(problems))
     click.echo("host ok")
+
+
+#: What ``host --check`` reads through its root over a current store.
+_CHECK_ROOT_COLLABORATORS: Mapping[str, type[object]] = {
+    "roster": IReadHostRoster,
+    "host_settings": HostSettingsReader,
+    "settings_stores": RunnerSettingsStoreFactory,
+    "tokens": HubTokens,
+}
+
+
+@dataclass(frozen=True)
+class _CheckReads:
+    """The reads ``host --check`` makes through its root: the roster, the host's settings, each runner's settings
+    stores and the stored tokens — none of them writing, none minting the host's key."""
+
+    roster: IReadHostRoster
+    host_settings: HostSettingsReader
+    settings_stores: RunnerSettingsStoreFactory
+    tokens: HubTokens
+
+    @classmethod
+    def of(cls, opened: Mapping[str, object]) -> _CheckReads:
+        return cls(
+            roster=cast(IReadHostRoster, opened["roster"]),
+            host_settings=cast(HostSettingsReader, opened["host_settings"]),
+            settings_stores=cast(RunnerSettingsStoreFactory, opened["settings_stores"]),
+            tokens=cast(HubTokens, opened["tokens"]),
+        )
 
 
 def _resolve_token(collaborators: InitCollaborators, hub_url: str, built: BuiltRunner) -> str | None:

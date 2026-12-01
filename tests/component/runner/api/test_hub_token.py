@@ -24,7 +24,6 @@ from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
-from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.composition import RunnerProcess
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import HostConfig
@@ -37,6 +36,7 @@ from blizzard.runner.lifecycle.identity_check import IdentityCheck
 from blizzard.runner.stores import HostStores
 from tests.support.composed_host import build_host_process, host_get, host_runners, open_host, runner_get
 from tests.support.config_inputs import create_runner_app, load_host_config
+from tests.support.host_seed import seed_runners
 from tests.support.hub_tokens import host_hub_tokens
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import migrated_store_at

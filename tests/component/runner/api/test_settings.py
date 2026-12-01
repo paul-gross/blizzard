@@ -13,7 +13,6 @@ from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.tokens import TokenHash
 from blizzard.runner.api.settings import SettingsProblem
 from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
-from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.harness.claude_code.section import ClaudeCodeSection
 from blizzard.runner.hub.identity import RunnerIdentity
@@ -26,6 +25,7 @@ from blizzard.runner.stores import RunnerStores
 from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, UnresolvableSettings, write_minimal_host
+from tests.support.host_seed import seed_runners
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import make_store, make_stores
