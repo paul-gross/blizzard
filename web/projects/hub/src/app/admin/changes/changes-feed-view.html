@@ -1,0 +1,95 @@
+<section class="body" aria-label="Changes" data-testid="admin-changes">
+  <div class="filters" data-testid="admin-changes-filters">
+    <fleet-kit-select ariaLabel="Kind" testid="changes-kind-filter" [options]="kindOptions()" [selectedValue]="selected().kind" (choose)="choose.emit({ field: 'kind', value: $event })" />
+    <fleet-kit-select ariaLabel="Actor" testid="changes-actor-filter" [options]="filterOptions().actor" [selectedValue]="selected().actor" (choose)="choose.emit({ field: 'actor', value: $event })" />
+    <fleet-kit-select ariaLabel="Door" testid="changes-door-filter" [options]="filterOptions().door" [selectedValue]="selected().door" (choose)="choose.emit({ field: 'door', value: $event })" />
+    <fleet-kit-select ariaLabel="Operation" testid="changes-op-filter" [options]="filterOptions().op" [selectedValue]="selected().op" (choose)="choose.emit({ field: 'op', value: $event })" />
+  </div>
+  <fleet-kit-async-state [state]="state()" placement="inline" loadingText="Loading changes…" errorText="Failed to load the change log."
+    [emptyText]="emptyText()" emptyTestid="admin-changes-empty" errorTestid="admin-changes-error">
+    <div class="rows" data-testid="admin-changes-rows">
+      @if (deepLinkMissing()) {
+        <div class="notice" data-testid="admin-changes-deeplink-missing">Change {{ selectedKey() }} isn't among the {{ loaded() }} most recent changes{{ selected().kind ? ' of this kind' : '' }}.</div>
+      }
+      @if (days().length === 0) {
+        <p class="empty" data-testid="admin-changes-empty">{{ emptyText() }}</p>
+      }
+      @for (day of days(); track day.day) {
+        <section class="day">
+          <h3 class="day-head">{{ day.label }}</h3>
+          @for (c of day.changes; track c.id) {
+            <article class="ch" [class.target]="isTarget(c)" [attr.data-keys]="c.keys.join(' ')" data-testid="admin-change">
+              <span class="icon" [style.color]="c.color" [attr.title]="c.op" aria-hidden="true">
+                @switch (c.icon) {
+                  @case ('create') { <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg> }
+                  @case ('edit') { <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4"/></svg> }
+                  @case ('retire') { <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg> }
+                  @default { <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12v.2"/></svg> }
+                }
+              </span>
+              <div class="content">
+                <div class="headline">
+                  <span class="what">
+                    @if (c.sentence; as s) {
+                      <span class="sentence">{{ s }}</span>
+                    } @else {
+                      <span class="kind">{{ c.kindLabel }}</span>
+                      @if (c.route; as route) {
+                        <a class="name" [routerLink]="route | appLink" [attr.title]="c.name">{{ c.name }}</a>
+                      } @else {
+                        <span class="name plain" [attr.title]="c.name">{{ c.name }}</span>
+                      }
+                      <b class="op">{{ c.op }}</b>
+                    }
+                  </span>
+                  <fleet-when class="time" [iso]="c.at" [relative]="true" />
+                </div>
+                <div class="who">
+                  by <span [attr.title]="c.actor !== c.actorId ? c.actorId : null">{{ c.actor }}</span> via <span class="door">{{ c.door }}</span>
+                  @if (c.applyId) { <span class="apply"> · apply {{ c.applyId }}</span> }
+                </div>
+                @if (c.fields.length > 0) {
+                  <ul class="fields">
+                    @for (f of visibleFields(c); track f.field) {
+                      <li class="field-row">
+                        <span class="field">{{ f.field }}</span>
+                        <span class="val">
+                          @if (c.created) {
+                            <span class="new">{{ f.new }}</span>
+                          } @else {
+                            <span class="old">{{ f.old }}</span> <span class="arrow" aria-hidden="true">→</span> <span class="new">{{ f.new }}</span>
+                          }
+                        </span>
+                      </li>
+                    }
+                  </ul>
+                  @if (folds(c)) {
+                    <!-- eslint-disable-next-line no-restricted-syntax -- A text disclosure under the diff, not an action: the kit button's bordered chrome would outweigh the fields it unfolds. -->
+                    <button type="button" class="more" (click)="expand.emit(c.id)">+{{ c.fields.length - foldAt + 1 }} more</button>
+                  }
+                } @else if (c.note) {
+                  <div class="note">{{ c.note }}</div>
+                }
+              </div>
+            </article>
+          }
+        </section>
+      }
+      @if (loadingMore()) { <div class="loading-older" data-testid="admin-changes-loading-older">Loading older changes…</div> }
+      @if (hasMore()) { <div #sentinel class="sentinel" aria-hidden="true"></div> }
+      <div class="foot" data-testid="admin-changes-foot">
+        @if (clientFiltered() && hasMore()) {
+          <span>Filtering the {{ loaded() }} most recent — scroll or Load older to search further</span>
+        } @else if (clientFiltered()) {
+          <span>{{ shown() }} of {{ loaded() }} changes match</span>
+        } @else {
+          <span>Showing {{ loaded() }} of {{ total() ?? loaded() }} changes</span>
+        }
+        @if (hasMore()) {
+          <!-- eslint-disable-next-line no-restricted-syntax -- A text link closing the footer's count line, the fallback for the scroll-driven paging: the kit button's bordered chrome would outweigh the line it ends. -->
+          <button type="button" class="more" data-testid="admin-changes-load-older" [disabled]="loadingMore()" (click)="loadOlder.emit()">Load older</button>
+        }
+      </div>
+    </div>
+  </fleet-kit-async-state>
+</section>

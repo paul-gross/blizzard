@@ -1,18 +1,4 @@
-<app-config-master
-  paneId="admin-changes"
-  listCaption="Changes, newest first"
-  [rows]="rows()"
-  [state]="state()"
-  emptyText="No configuration changes recorded."
-  [selectedKey]="selectedKey()"
-  [drilldown]="mobile()"
-  backLabel="Changes"
-  testidPrefix="admin-changes"
-  [hasOlder]="hasOlder()"
-  [olderPending]="olderPending()"
-  (pick)="onPick($event)"
-  (back)="onBack()"
-  (older)="onOlder()"
->
-  <router-outlet />
-</app-config-master>
+<app-changes-feed-view [days]="days()" [state]="state()" [emptyText]="emptyText()" [kindOptions]="kindOptions" [filterOptions]="filterOptions()"
+  [selected]="selection()" [selectedKey]="selectedKey()" [deepLinkMissing]="deepLinkMissing()" [expanded]="expanded()" [loaded]="loaded()"
+  [shown]="shown()" [total]="total()" [clientFiltered]="clientFiltered()" [hasMore]="hasMore()" [loadingMore]="loadingMore()"
+  (choose)="onChoose($event)" (loadOlder)="loadOlder()" (expand)="expand($event)" />

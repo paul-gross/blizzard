@@ -1,0 +1,15 @@
+<app-record-card [name]="card().name" [route]="card().route" [accent]="accent()" [testid]="testid()" [nameTestid]="nameTestid()">
+  <ng-container ngProjectAs="[recordCardLead]"><ng-content select="[recordCardLead]" /></ng-container>
+  <ng-container ngProjectAs="[recordCardActions]"><ng-content select="[recordCardActions]" /></ng-container>
+  <div class="meta">
+    @if (card().kind; as kind) {
+      <span class="item value">{{ kind }}</span>
+    }
+    @if (card().host; as host) {
+      <span class="item"><span class="meta-label">host</span> <span class="value">{{ host }}</span></span>
+    }
+    @if (card().retired) {
+      <fleet-kit-badge [tone]="retiredTone" variant="soft">retired</fleet-kit-badge>
+    }
+  </div>
+</app-record-card>

@@ -4,14 +4,15 @@ import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-exper
 import { configChangesPage, configChangeView, settle, type RequestClientStub, stubHubClient } from 'fleet/testing';
 
 import { injectConfigChangesQuery } from './changes.query';
-import { changeEntries } from './changes.model';
+import type { ConfigRecordKind } from '../config-history.domain';
 import { changesOfPages } from '../config-history.model';
 import { HUB_PROJECT_FILTER } from '../../core/project-filter';
 import { hubConfigChangesKey, lensedKey } from '../../core/query-keys';
 
 @Component({ selector: 'app-test-changes-query-host', changeDetection: ChangeDetectionStrategy.OnPush, template: '' })
 class ChangesQueryHost {
-  readonly changes = injectConfigChangesQuery();
+  readonly kind = signal<ConfigRecordKind | null>(null);
+  readonly changes = injectConfigChangesQuery(() => this.kind());
 }
 
 describe('change log query', () => {
@@ -56,9 +57,6 @@ describe('change log query', () => {
     expect(query.data()?.pages.map((page) => [page.total, page.next_before])).toEqual([[3, 9], [3, null]]);
     const changes = changesOfPages(query.data()?.pages);
     expect(changes.map((change) => [change.id, change.revision])).toEqual([[9, 4], [8, 3], [4, 2]]);
-    expect(changeEntries(changes).map((entry) => [entry.key, entry.actor, entry.changes.map((change) => change.id)])).toEqual([
-      ['apply-apl_1', 'Alice', [9, 4]], ['8', 'system', [8]],
-    ]);
     expect(query.data()?.pageParams).toEqual([undefined, 9]);
     expect(query.hasNextPage()).toBe(false);
   });
@@ -99,11 +97,37 @@ describe('change log query', () => {
       { limit: '50' }, { limit: '50', before: '9' },
       { limit: '50', project: 'alpha' }, { limit: '50', before: '30', project: 'alpha' },
     ]);
-    expect(client.getQueryData(lensedKey(hubConfigChangesKey, null))).toEqual(expect.objectContaining({ pageParams: [undefined, 9] }));
-    expect(client.getQueryData(lensedKey(hubConfigChangesKey, 'alpha'))).toEqual(expect.objectContaining({ pageParams: [undefined, 30] }));
+    expect(client.getQueryData([...lensedKey(hubConfigChangesKey, null), { kind: null }])).toEqual(expect.objectContaining({ pageParams: [undefined, 9] }));
+    expect(client.getQueryData([...lensedKey(hubConfigChangesKey, 'alpha'), { kind: null }])).toEqual(expect.objectContaining({ pageParams: [undefined, 30] }));
     project.set(null);
     await settle(fixture);
     expect(query.data()?.pageParams).toEqual([undefined, 9]);
     expect(query.data()?.pages.map((page) => page.changes[0].id)).toEqual([9, 4]);
+  });
+
+  it('sends the record-kind filter as record_kind and keys each kind apart', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    stub = stubHubClient({
+      'GET /api/config/changes': (request) => configChangesPage({
+        changes: [configChangeView({ id: new URLSearchParams(request.search).has('record_kind') ? 7 : 9 })],
+        next_before: null,
+        total: 1,
+      }),
+    });
+    TestBed.configureTestingModule({
+      imports: [ChangesQueryHost],
+      providers: [provideZonelessChangeDetection(), provideTanStackQuery(client)],
+    });
+    const fixture = TestBed.createComponent(ChangesQueryHost);
+    await settle(fixture);
+    fixture.componentInstance.kind.set('urgency');
+    await settle(fixture);
+
+    const query = fixture.componentInstance.changes;
+    expect(query.data()?.pages[0].changes[0].id).toBe(7);
+    expect(stub.forRoute('/api/config/changes', 'GET').map((request) => Object.fromEntries(new URLSearchParams(request.search)))).toEqual([
+      { limit: '50' }, { limit: '50', record_kind: 'urgency' },
+    ]);
+    expect(client.getQueryData([...lensedKey(hubConfigChangesKey, null), { kind: 'urgency' }])).toEqual(expect.objectContaining({ pageParams: [undefined] }));
   });
 });

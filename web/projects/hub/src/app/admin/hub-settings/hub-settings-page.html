@@ -1,18 +1,5 @@
 <app-hub-settings-view [allowed]="allowed()" [identityPending]="me.isPending()" [state]="state()"
-  [rows]="settings.data()?.settings ?? []" [busy]="busy()"
+  [groups]="groups()" [saving]="writer.pending()" [fieldErrors]="fieldErrors()" [formError]="formError()"
   [revisions]="revisions()" [historyState]="historyState()" [entries]="entries()"
   [hasNext]="history.hasNextPage()" [loadingNext]="history.isFetchingNextPage()"
-  (edit)="onEdit($event)" (loadMore)="history.fetchNextPage()" />
-@if (allowed() && baseline(); as before) {
-  <app-config-field-tree-dialog
-    [heading]="'Edit ' + before.id"
-    mode="edit"
-    [form]="editForm"
-    [baseline]="before.draft"
-    [fields]="fields"
-    submitLabel="Save"
-    testidPrefix="hub-setting-edit"
-    (closed)="onCancel()"
-    (save)="onSave()"
-  />
-}
+  (draftChange)="onDraft($event.key, $event.draft)" (save)="onSave()" (discard)="onDiscard()" (loadMore)="history.fetchNextPage()" />

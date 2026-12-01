@@ -46,12 +46,13 @@ header line of `chunk get` show its slug.
 
 ## On the board
 
-**Admin → Urgencies** at `/admin/urgencies` lists the tenant's urgencies in order, with their marks, open-chunk counts
-and default; a filter includes retired records. With `config:edit`, create and edit a name, color and emoji or image
-mark, drag live rows to reorder them, and choose the default. The slug is fixed after creation. The detail offers retire
-or enable; retiring an urgency with open work asks where to move it and also requires `chunk:control`, and the default
-must first be changed. Detail also shows its change history. On a phone the administration screen is read-only and shows
-CLI commands for these actions.
+**Admin → Urgencies** at `/admin/urgencies` lists the tenant's urgencies in order, each with its color, name and slug,
+the default marked `[default]` and a retired record `[retired]`; a filter includes retired records. With `config:edit`,
+create and edit a name, color and emoji or image mark, and drag live rows to reorder them. The slug is fixed after
+creation. The detail offers **Make default** on a live urgency that is not the default, and retire or enable; retiring
+an urgency with open work asks where to move it and also requires `chunk:control`, and the default must first be
+changed. Detail also shows its change history on a Revisions tab. On a phone the administration screen is read-only and
+shows CLI commands for these actions.
 
 The [board](./board.md#urgency-on-the-board) highlights unfinished, nondefault work and names the urgency read-only in
 chunk details. Change a chunk's urgency through `chunk set --urgency`; Board cards, details and action menus do not edit

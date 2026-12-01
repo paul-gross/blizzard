@@ -34,7 +34,7 @@
                       <span class="src"><fleet-when [iso]="at" />@if (row.writtenBy; as by) { · {{ by }}}</span>
                     }
                     @if (row.editable) {
-                      <fleet-kit-button [disabled]="editDisabled()" [testid]="p + '-edit-' + row.key" [ariaLabel]="'Edit ' + row.key" (click)="edit.emit(row.key)">Edit</fleet-kit-button>
+                      <fleet-kit-button size="compact" [disabled]="editDisabled()" [testid]="p + '-edit-' + row.key" [ariaLabel]="'Edit ' + row.key" (click)="edit.emit(row.key)">Edit</fleet-kit-button>
                     }
                   </span>
                 </li>

@@ -7,7 +7,7 @@
           @if (row.run; as run) {
             <fleet-kit-badge variant="pill" [tone]="tone(run.status)" data-testid="selftest-status">{{ statusLabel(run.status) }}</fleet-kit-badge>
           }
-          <fleet-kit-button [testid]="'run-selftest-' + row.harness" [disabled]="row.busy" (click)="runSelftest.emit(row.harness)">Run selftest</fleet-kit-button>
+          <fleet-kit-button size="compact" [testid]="'run-selftest-' + row.harness" [disabled]="row.busy" (click)="runSelftest.emit(row.harness)">Run selftest</fleet-kit-button>
         </span>
         @if (row.run; as run) {
           @if (phase(run) === 'settled') {

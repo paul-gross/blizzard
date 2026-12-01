@@ -20,9 +20,9 @@ import { ProjectDetail } from './project-detail';
 
 /**
  * The project overview's real-render proof (`web:shell-sweep`) of what it shows before and
- * after its reads answer: no project picked, the queue and revisions while their reads are
- * in flight (no `0`, no empty copy), and a project with no revisions — each without
- * horizontal overflow. Run via `npm run shell-sweep` (`web/scripts/shell-sweep.js`).
+ * after its reads answer: no project picked, the queue and the Revisions tab while their reads
+ * are in flight (no `0`, no empty copy), a project with no revisions, and the color picker in
+ * the Edit dialog — each without horizontal overflow. Run via `npm run shell-sweep` (`web/scripts/shell-sweep.js`).
  */
 const PROJECT: Project = {
   project_id: 'proj_b',
@@ -82,7 +82,6 @@ describe('ProjectDetail overview shell sweep', () => {
       // A read held in flight keeps the fixture from ever going stable, so wait for the page itself instead.
       void harness.navigateByUrl(url);
       await expect.poll(() => root.querySelector('[data-testid="admin-projects-detail"]'), { timeout: 5000 }).not.toBeNull();
-      await expect.poll(() => root.textContent, { timeout: 5000 }).toContain('Loading revisions…');
     }
     return { harness, root };
   }
@@ -112,31 +111,33 @@ describe('ProjectDetail overview shell sweep', () => {
       const { harness, root } = await open(width, '/admin/projects/proj_b', false);
       expect(find(root, 'admin-projects-detail')).not.toBeNull();
       expect(find(root, 'admin-projects-queue')).toBeNull();
-      expect(find(root, 'admin-projects-revisions-empty')).toBeNull();
-      expect(root.textContent).toContain('Loading revisions…');
       expect(root.textContent).not.toContain('0 done today');
+      find(root, 'admin-projects-tab-revisions')!.click();
+      await expect.poll(() => root.textContent, { timeout: 5000 }).toContain('Loading revisions…');
+      expect(find(root, 'admin-projects-revisions-empty')).toBeNull();
       noHorizontalOverflow(root, width);
       harness.fixture.destroy();
       root.remove();
     });
 
-    it(`states the color beside the name and in its fact, and wraps the picker's twelve chips and Custom inside the dialog at ${width}px`, async () => {
+    it(`states the color beside the name and in its fact, and wraps the picker's twelve chips and Custom inside the Edit dialog at ${width}px`, async () => {
       const { harness, root } = await open(width, '/admin/projects/proj_b', true);
       expect(find(root, 'admin-projects-color')?.textContent).toContain('teal');
       const header = root.querySelector<HTMLElement>('.name-swatch')!.getBoundingClientRect();
       const name = root.querySelector<HTMLElement>('.name')!.getBoundingClientRect();
       expect(header.right, 'the swatch overlaps the name').toBeLessThanOrEqual(name.left + 0.5);
 
-      // Writes are a desktop affair: the Color control is absent on mobile.
+      expect(find(root, 'admin-projects-color-open')).toBeNull();
+      // Writes are a desktop affair: the Edit control is absent on mobile.
       if (width < 768) {
-        expect(find(root, 'admin-projects-color-open')).toBeNull();
+        expect(find(root, 'admin-projects-edit')).toBeNull();
         harness.fixture.destroy();
         root.remove();
         return;
       }
-      find(root, 'admin-projects-color-open')!.click();
+      find(root, 'admin-projects-edit')!.click();
       await settle(harness.fixture);
-      const dialog = document.querySelector<HTMLElement>('[data-testid="admin-projects-color-dialog"]')!;
+      const dialog = document.querySelector<HTMLElement>('[data-testid="admin-projects-edit-dialog"]')!;
       const chips = [...dialog.querySelectorAll<HTMLElement>('[data-testid="project-color-picker"] fleet-kit-chip[role="option"]')];
       expect(chips).toHaveLength(13);
       const panel = dialog.getBoundingClientRect();
@@ -152,11 +153,13 @@ describe('ProjectDetail overview shell sweep', () => {
 
     it(`says so when the project has no revisions, once read, at ${width}px`, async () => {
       const { harness, root } = await open(width, '/admin/projects/proj_b', true);
+      expect(find(root, 'admin-projects-queue')?.textContent).toContain('0 ready · 0 running · 0 done today');
+      expect(find(root, 'admin-projects-created')?.textContent).toMatch(/ago/);
+      find(root, 'admin-projects-tab-revisions')!.click();
+      await settle(harness.fixture);
       const empty = find(root, 'admin-projects-revisions-empty')!;
       expect(empty.textContent).toContain('No revisions recorded.');
       expect(empty.getBoundingClientRect().height).toBeGreaterThan(0);
-      expect(find(root, 'admin-projects-queue')?.textContent).toContain('0 ready · 0 running · 0 done today');
-      expect(find(root, 'admin-projects-created')?.textContent).toMatch(/ago/);
       const tabs = root.querySelector<HTMLElement>('[role="tablist"]')!;
       expect(getComputedStyle(tabs).height).toBe('30px');
       noHorizontalOverflow(root, width);

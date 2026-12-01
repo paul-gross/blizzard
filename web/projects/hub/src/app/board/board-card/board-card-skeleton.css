@@ -11,7 +11,7 @@
   min-height: 77px;
   padding: 4px 6px;
   border: 1px solid var(--line);
-  border-left: 3px solid var(--line);
+  border-left: var(--card-accent-width) solid var(--line);
   background: var(--surface-resting);
 }
 .ref {

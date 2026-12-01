@@ -53,7 +53,6 @@ export function forgeRecordVm(forge: ForgeRecord | undefined): ConfigRecordVm | 
     ],
     note: forge.retired ? 'Retired — unavailable for new records.' : null,
     links: {
-      heading: 'Used by',
       links: [
         ...forge.repositories.map((ref) => recordLink({ ...ref, kind: 'repository' })),
         ...forge.workSources.map((ref) => recordLink({ ...ref, kind: 'work_source' })),

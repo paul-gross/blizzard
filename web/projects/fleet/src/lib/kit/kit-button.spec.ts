@@ -21,7 +21,7 @@ import { KitButton } from './kit-button';
 })
 class TestHost {
   readonly variant = signal<'default' | 'primary' | 'danger'>('default');
-  readonly size = signal<'default' | 'cta' | 'icon'>('default');
+  readonly size = signal<'default' | 'compact' | 'cta' | 'icon'>('default');
   readonly disabled = signal(false);
   clicks = 0;
 }
@@ -77,13 +77,24 @@ describe('KitButton', () => {
     expect(el.querySelector<HTMLButtonElement>('[data-testid="act"]')?.disabled).toBe(true);
   });
 
-  it('renders the default size with no cta class — byte-for-byte the original chrome', async () => {
+  it('renders the default (standard) size with no size class', async () => {
     const fixture = TestBed.createComponent(TestHost);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
     const button = el.querySelector('[data-testid="act"]');
     expect(button?.className).toBe('act');
+  });
+
+  it('applies the compact class when size is compact', async () => {
+    const fixture = TestBed.createComponent(TestHost);
+    fixture.componentInstance.size.set('compact');
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const button = el.querySelector('[data-testid="act"]');
+    expect(button?.classList.contains('compact')).toBe(true);
+    expect(button?.classList.contains('cta')).toBe(false);
   });
 
   it('applies the cta class when size is cta', async () => {

@@ -1,0 +1,27 @@
+<app-record-card [name]="card().name" [route]="card().route" [accent]="accent()" [testid]="testid()" [nameTestid]="nameTestid()">
+  <ng-container ngProjectAs="[recordCardLead]"><ng-content select="[recordCardLead]" /></ng-container>
+  <ng-container ngProjectAs="[recordCardActions]"><ng-content select="[recordCardActions]" /></ng-container>
+  @if (card().builtIn) {
+    <ng-container ngProjectAs="[recordCardTitleAside]">
+      <span class="title-sep" aria-hidden="true">·</span>
+      <fleet-kit-badge [tone]="builtInTone" variant="soft">built-in</fleet-kit-badge>
+    </ng-container>
+  }
+  <div class="meta">
+    @if (card().builtIn) {
+      <span class="item">linked to every project</span>
+    }
+    @if (card().provider || card().locator) {
+      <span class="item value">{{ card().provider }}{{ card().provider && card().locator ? ' · ' : '' }}{{ card().locator }}</span>
+    }
+    @if (card().forge; as forge) {
+      <span class="item"><span class="meta-label">forge</span> <span class="value">{{ forge }}</span></span>
+    }
+    @for (flag of card().flags; track flag) {
+      <fleet-kit-badge tone="idle" variant="soft">{{ flag }}</fleet-kit-badge>
+    }
+    @if (card().retired) {
+      <fleet-kit-badge [tone]="retiredTone" variant="soft">retired</fleet-kit-badge>
+    }
+  </div>
+</app-record-card>

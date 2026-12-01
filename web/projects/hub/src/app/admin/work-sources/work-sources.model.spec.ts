@@ -46,7 +46,7 @@ describe('workSourceRows', () => {
     expect(rows[0]).toEqual({
       key: 'wsrc_w',
       title: 'winter',
-      sub: ['github', 'paul-gross/winter', 'annotates'],
+      sub: ['github', 'paul-gross/winter'],
       badges: [],
       revision: 2,
       retired: false,
@@ -75,8 +75,8 @@ describe('workSourceRecordVm', () => {
     expect(vm.facts.find((f) => f.label === 'Annotates')?.value).toBe('yes');
     expect(vm.revision).toBe(2);
     expect(vm.links?.links).toEqual([
-      { kind: 'forge', name: 'github', route: ['/admin', 'forges', 'frg_github'] },
-      { kind: 'credential', name: 'gh-winter', route: ['/admin', 'credentials', 'cred_w'] },
+      { kind: 'forge', recordKind: 'forge', key: 'frg_github', name: 'github', route: ['/admin', 'forges', 'frg_github'], detail: 'GitHub' },
+      { kind: 'credential', recordKind: 'credential', key: 'cred_w', name: 'gh-winter', route: ['/admin', 'credentials', 'cred_w'] },
     ]);
     expect(vm.hasHistory).toBe(true);
     expect(vm.note).toBeNull();
@@ -105,6 +105,17 @@ describe('workSourceRecordVm', () => {
     expect(vm.revision).toBeNull();
     expect(vm.links).toBeNull();
     expect(vm.hasHistory).toBe(false);
+  });
+
+  it('locks the built-in source with a reason and prose in place of its forge, credential, and revisions', () => {
+    const locked = workSourceRecordVm(HUB)!.locked;
+    expect(locked?.reason).toBe("The built-in hub source can't be changed.");
+    expect(locked?.tabs.map((tab) => [tab.id, tab.label])).toEqual([
+      ['linked-forge', 'Linked forge'],
+      ['linked-credential', 'Linked credential'],
+      ['revisions', 'Revisions'],
+    ]);
+    expect(workSourceRecordVm(WINTER)!.locked).toBeUndefined();
   });
 });
 

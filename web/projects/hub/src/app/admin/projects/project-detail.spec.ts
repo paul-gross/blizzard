@@ -187,15 +187,14 @@ describe('ProjectDetail', () => {
     await settle(harness.fixture);
   }
 
-  it('overviews the project: its facts, where work comes from and lands, and what it lacks', async () => {
+  it('overviews the project: its facts, who serves it, and what it lacks', async () => {
     const { el } = await open('/admin/projects/proj_b');
     expect(text(el, 'admin-projects-detail')).toContain('Blizzard');
     expect(text(el, 'admin-projects-description')).toContain('The platform');
     expect(text(el, 'admin-projects-former-slugs')).toContain('default');
     expect(text(el, 'admin-projects-queue')).toContain('2 ready · 1 running · 4 done today');
-    expect(text(el, 'admin-projects-draws')).toContain('jira');
-    expect(text(el, 'admin-projects-draws')).toContain('jira · acme.atlassian.net');
-    expect(text(el, 'admin-projects-lands')).toContain('No repository is linked');
+    expect(el.querySelector('[data-testid="admin-projects-draws"]')).toBeNull();
+    expect(el.querySelector('[data-testid="admin-projects-lands"]')).toBeNull();
     expect(text(el, 'admin-projects-served-by')).toContain('No runner serves this project.');
     expect(text(el, 'admin-projects-callout')).toContain('no repository and no runner');
     expect(text(el, 'admin-projects-callout')).toContain('Its 2 ready chunks wait in the queue');
@@ -204,8 +203,9 @@ describe('ProjectDetail', () => {
   });
 
   it("names who made each revision by the hub's name for them", async () => {
-    const { el } = await open('/admin/projects/proj_b');
+    const { harness, el } = await open('/admin/projects/proj_b');
     expect(text(el, 'admin-projects-last-change')).toContain('by Ada Lovelace via board');
+    await click(harness, el, 'admin-projects-tab-revisions');
     expect(text(el, 'admin-projects-revisions')).toContain('Ada Lovelace via board');
     expect(text(el, 'admin-projects-revisions')).not.toContain('ada via');
     expect(stub.forRoute('/api/members')).toHaveLength(0);
@@ -221,12 +221,12 @@ describe('ProjectDetail', () => {
     expect(search.get('done_since')).toBe(midnight);
   });
 
-  it('opens the Linked sources tab from its overview card, where the links are edited', async () => {
+  it('lists the linked sources as cards on their tab, where the links are edited', async () => {
     const { harness, el } = await open('/admin/projects/proj_b');
     expect(el.querySelector('[data-testid="admin-projects-sources-rows"]')).toBeNull();
-    await click(harness, el, 'admin-projects-draws-open');
-    expect(text(el, 'admin-projects-sources-rows')).toContain('hub');
-    expect(text(el, 'admin-projects-sources-rows')).toContain('jira · acme.atlassian.net');
+    await click(harness, el, 'admin-projects-tab-sources');
+    expect(text(el, 'admin-projects-sources-card-hub')).toContain('built-in');
+    expect(text(el, 'admin-projects-sources-card-jira')).toContain('jira · acme.atlassian.net');
     expect(el.querySelector('[data-testid="admin-projects-sources-unlink-hub"]')).toBeNull();
     expect(el.querySelector('[data-testid="admin-projects-sources-unlink-jira"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="admin-projects-served-by-open"]')).toBeNull();
@@ -326,13 +326,22 @@ describe('ProjectDetail', () => {
     expect(document.activeElement).toBe(input);
   });
 
-  it('states the color and saves a picked one by id at the shown revision', async () => {
+  /** Open the Edit dialog, pick a palette color in it, and save. */
+  async function saveColor(harness: RouterTestingHarness, el: HTMLElement, pick: () => Promise<void>) {
+    await click(harness, el, 'admin-projects-edit');
+    await pick();
+    document.querySelector<HTMLElement>('[data-testid="kit-form-save"]')!.click();
+    await settle(harness.fixture);
+  }
+
+  it('states the color, and saves one picked in the Edit dialog by id at the shown revision', async () => {
     const { harness, el } = await open('/admin/projects/proj_b');
     expect(text(el, 'admin-projects-color')).toContain('teal');
-    el.querySelector<HTMLElement>('[data-testid="admin-projects-color-open"]')!.click();
-    await settle(harness.fixture);
-    document.querySelector<HTMLElement>('[data-testid="project-color-pink"]')!.click();
-    await settle(harness.fixture);
+    expect(el.querySelector('[data-testid="admin-projects-color-open"]')).toBeNull();
+    await saveColor(harness, el, async () => {
+      document.querySelector<HTMLElement>('[data-testid="project-color-pink"]')!.click();
+      await settle(harness.fixture);
+    });
 
     const patch = stub.forRoute('/api/projects/proj_b', 'PATCH');
     expect(patch).toHaveLength(1);
@@ -342,48 +351,31 @@ describe('ProjectDetail', () => {
 
   it('saves a committed custom hex as the color', async () => {
     const { harness, el } = await open('/admin/projects/proj_b');
-    el.querySelector<HTMLElement>('[data-testid="admin-projects-color-open"]')!.click();
-    await settle(harness.fixture);
-    document.querySelector<HTMLElement>('[data-testid="project-color-custom"]')!.click();
-    await settle(harness.fixture);
-    const field = document.querySelector<HTMLInputElement>('[data-testid="project-color-custom-input"]')!;
-    field.value = '#FF8800';
-    field.dispatchEvent(new Event('input'));
-    await settle(harness.fixture);
+    await saveColor(harness, el, async () => {
+      document.querySelector<HTMLElement>('[data-testid="project-color-custom"]')!.click();
+      await settle(harness.fixture);
+      const field = document.querySelector<HTMLInputElement>('[data-testid="project-color-custom-input"]')!;
+      field.value = '#FF8800';
+      field.dispatchEvent(new Event('input'));
+      await settle(harness.fixture);
+    });
 
     const patch = stub.forRoute('/api/projects/proj_b', 'PATCH');
     expect(patch).toHaveLength(1);
     expect(patch[0].body).toEqual({ color: '#ff8800' });
-    expect(patch[0].headers['if-match']).toBe('3');
   });
 
-  it("shows the hub's refusal of a color in the dialog", async () => {
+  it("shows the hub's refusal of a color in the Edit dialog", async () => {
     const refusal = stubError(422, {
       detail: [{ loc: ['body', 'color'], msg: 'must be one of red, or a #rrggbb hex color', type: 'value_error' }],
     });
     const { harness, el } = await open('/admin/projects/proj_b', [], { 'PATCH /api/projects/{project}': () => refusal });
-    el.querySelector<HTMLElement>('[data-testid="admin-projects-color-open"]')!.click();
-    await settle(harness.fixture);
-    document.querySelector<HTMLElement>('[data-testid="project-color-pink"]')!.click();
-    await settle(harness.fixture);
-    expect(document.querySelector('[data-testid="admin-projects-color-error"]')?.textContent).toContain('#rrggbb');
-  });
-
-  it('shows only the first field message of a color refusal that names two fields', async () => {
-    const refusal = stubError(422, {
-      detail: [
-        { loc: ['body', 'name'], msg: 'first refused field', type: 'value_error' },
-        { loc: ['body', 'slug'], msg: 'second refused field', type: 'value_error' },
-      ],
+    await saveColor(harness, el, async () => {
+      document.querySelector<HTMLElement>('[data-testid="project-color-pink"]')!.click();
+      await settle(harness.fixture);
     });
-    const { harness, el } = await open('/admin/projects/proj_b', [], { 'PATCH /api/projects/{project}': () => refusal });
-    el.querySelector<HTMLElement>('[data-testid="admin-projects-color-open"]')!.click();
-    await settle(harness.fixture);
-    document.querySelector<HTMLElement>('[data-testid="project-color-pink"]')!.click();
-    await settle(harness.fixture);
-    const line = document.querySelector('[data-testid="admin-projects-color-error"]')?.textContent;
-    expect(line).toContain('first refused field');
-    expect(line).not.toContain('second refused field');
+    expect(document.querySelector('[data-testid="admin-projects-edit-field-slug"]')).not.toBeNull();
+    expect(document.body.textContent).toContain('#rrggbb');
   });
 
   it('links a source the project does not link yet, and unlinks one at its revision', async () => {
@@ -532,9 +524,7 @@ describe('ProjectDetail', () => {
       },
       true,
     );
-    for (const card of ['admin-projects-draws', 'admin-projects-lands', 'admin-projects-served-by']) {
-      expect(text(el, card)).toContain('Loading…');
-    }
+    expect(text(el, 'admin-projects-served-by')).toContain('Loading…');
     expect(el.textContent).not.toContain('No work source is linked.');
     expect(el.textContent).not.toContain('No runner serves this project.');
     expect(el.textContent).not.toContain('No repository is linked');
@@ -623,7 +613,7 @@ describe('ProjectDetail', () => {
       await click(harness, el, 'admin-projects-tab-repositories');
       expect(text(el, 'admin-projects-repositories-branch-core')).toContain('main');
       expect(text(el, 'admin-projects-repositories-branch-core')).toContain('inherited');
-      expect(text(el, 'admin-projects-repositories-row-core')).toContain('Core · acme/core');
+      expect(text(el, 'admin-projects-repositories-card-core')).toContain('acme/core');
 
       await click(harness, el, 'admin-projects-repositories-edit-branch-core');
       expect(document.querySelector('[data-testid="admin-projects-branch-inherit"]')).toBeNull();

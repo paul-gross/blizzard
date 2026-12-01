@@ -1,7 +1,7 @@
 import { lensFollowsRename, projectDraftErrors } from './project.domain';
 
 describe('project draft rules', () => {
-  const valid = { slug: 'a-b', name: '', description: '' };
+  const valid = { slug: 'a-b', name: '', description: '', color: '' };
   it('allows blank names only on create', () => {
     expect(projectDraftErrors(valid, true)).toEqual({});
     expect(projectDraftErrors(valid, false)).toHaveProperty('name');

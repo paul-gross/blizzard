@@ -108,7 +108,7 @@ describe('admin lists under the project lens', () => {
   it('narrows Work sources to the links in force under a lens', async () => {
     const el = await open('/work-sources', WINTER);
     expect(rowKeys(el, 'admin-work-sources').sort()).toEqual(['hub', 'jira']);
-    expect(el.textContent).toContain('linked by Winter');
+    expect(el.textContent).not.toContain('linked by Winter');
   });
 
   it('says a lensed project links no repository rather than that the tenant has none', async () => {

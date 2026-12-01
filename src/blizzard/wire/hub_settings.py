@@ -50,6 +50,8 @@ SETTINGS_EXPORT_ADAPTER: TypeAdapter[SettingsExportDocument] = TypeAdapter(Setti
 class HubSettingRow(WireModel):
     key: str
     value: object
+    #: The value the key holds when no entry overrides it; absent from a hub that predates it.
+    default: object = None
     source: Annotated[HubSettingSource | Unrecognized, OPEN]
     lifetime: Annotated[Lifetime | Unrecognized, OPEN]
     revision: int | None = None

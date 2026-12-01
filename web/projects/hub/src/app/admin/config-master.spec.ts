@@ -24,6 +24,8 @@ const ROWS: readonly ConfigRowVm[] = [
       backLabel="Things"
       testidPrefix="t"
       [hasOlder]="hasOlder()"
+      [canCreate]="canCreate()"
+      (create)="creates = creates + 1"
       (filterChange)="chosen.push($event)"
       (older)="olderClicks = olderClicks + 1"
     >
@@ -36,9 +38,11 @@ class TestHost {
   readonly selectedKey = signal<string | null>(null);
   readonly drilldown = signal(false);
   readonly hasOlder = signal(false);
+  readonly canCreate = signal(false);
   readonly rows = ROWS;
   readonly chosen: string[] = [];
   olderClicks = 0;
+  creates = 0;
 }
 
 describe('ConfigMaster', () => {
@@ -87,5 +91,25 @@ describe('ConfigMaster', () => {
     expect(el.querySelector('.kmd-detail')?.classList.contains('kmd-pane--hidden')).toBe(false);
     expect(el.querySelector('[data-testid="t-projected"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="t-back"]')).not.toBeNull();
+  });
+
+  it('heads the list panel with its caption as a labelled region', async () => {
+    const el = (await mount()).nativeElement as HTMLElement;
+    const panel = el.querySelector('[data-testid="t-list-panel"]')!;
+    expect(panel.getAttribute('role')).toBe('region');
+    expect(panel.getAttribute('aria-label')).toBe('Things');
+    expect(panel.textContent).toContain('Things');
+  });
+
+  it('offers + New in the list panel header only to a creator', async () => {
+    const fixture = await mount();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="t-new"]')).toBeNull();
+    fixture.componentInstance.canCreate.set(true);
+    await fixture.whenStable();
+    const button = el.querySelector<HTMLElement>('[data-testid="t-list-panel"] .p-hdr [data-testid="t-new"]')!;
+    expect(button.textContent?.trim()).toBe('+ New');
+    button.click();
+    expect(fixture.componentInstance.creates).toBe(1);
   });
 });

@@ -48,8 +48,6 @@ fleet-kit-panel {
   color: var(--label);
 }
 .cp-actions {
-  --kit-button-pad: 10px 14px;
-  --kit-button-fs: var(--fs-sm);
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;

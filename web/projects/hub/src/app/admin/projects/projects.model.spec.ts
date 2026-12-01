@@ -2,7 +2,6 @@ import type { Project } from '../../core/project.domain';
 import type { ProjectRunner } from '../../core/runners.domain';
 import type { ConfigChange, ConfigFieldChange } from '../config-history.domain';
 import type { ProjectRepository } from '../repositories/repositories.domain';
-import type { ProjectWorkSource } from '../work-sources/work-sources.domain';
 import type { ProjectChunkCounts, ProjectRepositoryLink, ProjectSourceLink } from './project-read.domain';
 
 import {
@@ -150,6 +149,7 @@ describe('projects model', () => {
       ['Overview', null],
       ['Linked sources', 2],
       ['Linked repositories', null],
+      ['Revisions', null],
     ]);
   });
 
@@ -175,28 +175,16 @@ describe('projects model', () => {
   });
 
   it('lists the links in force — the built-in source first — and drops unlinked ones', () => {
-    const sources = [
-      {
-        work_source_id: 'wsrc_j',
-        slug: 'jira',
-        name: 'Acme Jira',
-        provider: 'jira',
-        locator: 'acme.atlassian.net',
-        retired: false,
-        built_in: false,
-      },
-    ] satisfies ProjectWorkSource[];
     const rows = sourceLinkRows(
       [
         sourceLink({ name: 'wsrc_o', slug: 'old', linked: false, revision: 2 }),
         sourceLink({ name: 'wsrc_j', slug: 'jira', linked: true, revision: 1 }),
         sourceLink({ name: 'hub', slug: 'hub', linked: true, built_in: true }),
       ],
-      sources,
     );
-    expect(rows.map((row) => [row.key, row.name, row.builtIn, row.detail])).toEqual([
-      ['hub', 'hub', true, 'built-in · linked to every project'],
-      ['wsrc_j', 'jira', false, 'Acme Jira · jira · acme.atlassian.net'],
+    expect(rows.map((row) => [row.key, row.name, row.builtIn, row.card.type, row.card.route])).toEqual([
+      ['hub', 'hub', true, 'work_source', ['/admin', 'work-sources', 'hub']],
+      ['wsrc_j', 'jira', false, 'work_source', ['/admin', 'work-sources', 'wsrc_j']],
     ]);
     const repositories = [
       { repository_id: 'repo_b', slug: 'blizzard', name: 'Blizzard', owner: 'acme', repo: 'blizzard', base_branch: 'main', retired: false },
@@ -210,10 +198,18 @@ describe('projects model', () => {
       {
         key: 'repo_b',
         name: 'blizzard',
-        detail: 'Blizzard · acme/blizzard',
         builtIn: false,
         revision: 3,
         branch: { name: 'main', marker: 'inherited', override: null, inherits: 'main' },
+        card: {
+          type: 'repository',
+          name: 'blizzard',
+          route: ['/admin', 'repositories', 'repo_b'],
+          retired: false,
+          locator: null,
+          forge: null,
+          branch: { name: 'main', marker: 'inherited' },
+        },
       },
     ]);
   });

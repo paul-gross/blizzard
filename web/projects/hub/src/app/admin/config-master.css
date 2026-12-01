@@ -10,12 +10,12 @@
 .older {
   padding: 6px 8px;
 }
-.detail-pane {
-  min-width: 0;
-  padding: 8px 12px;
+.split {
+  --kit-master-detail-gap: 6px;
+  --kit-master-detail-divider: none;
 }
-
-.new {
-  display: flex;
-  padding-bottom: 8px;
+.list-pane,
+.detail-pane {
+  flex: 1;
+  min-width: 0;
 }

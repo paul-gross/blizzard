@@ -53,12 +53,37 @@ describe('CredentialCheckTable', () => {
     expect(rows[4].textContent).toContain('403 GET /repos/{owner}/{repo}/commits/{ref}/check-runs: Resource not accessible');
   });
 
-  it('marks an unreached use and heads each use with its kind and slug', () => {
-    const el = render(CHECK);
+  it('heads a use with its kind and slug, and marks one the check did not wholly answer', () => {
+    const el = render({
+      ...CHECK,
+      uses: [CHECK.uses[0], { kind: 'work_source', id: 'wsrc_i', slug: 'issues', reached: false, operations: [op('issues.read', 'proven')] }],
+    });
     const uses = all(el, 'credential-check-use');
     expect(uses.map((use) => use.textContent)).toEqual([expect.stringContaining('repository core'), expect.stringContaining('work source issues')]);
     expect(uses[0].querySelector('[data-testid="credential-check-unreached"]')).toBeNull();
     expect(uses[1].querySelector('[data-testid="credential-check-unreached"]')).not.toBeNull();
+  });
+
+  it('folds a use with no operations into the not-checked group, never the passed one', () => {
+    const el = render(CHECK);
+    expect(all(el, 'credential-check-use')).toHaveLength(1);
+    expect(all(el, 'credential-check-passed-group')).toHaveLength(0);
+    const group = all(el, 'credential-check-unreached-group')[0];
+    expect(group.querySelector('summary')?.textContent).toBe('1 use not checked — the check ended before reaching them.');
+    expect(group.querySelector('[data-use="work_source:wsrc_i"]')?.textContent).toBe('work source issues');
+  });
+
+  it('folds uses with nothing to say into the passed group', () => {
+    const quiet = (slug: string) => ({ kind: 'repository' as const, id: `repo_${slug}`, slug, reached: true, operations: [op('access', 'proven')] });
+    const el = render({ ...CHECK, uses: [quiet('core'), quiet('web')] });
+    expect(all(el, 'credential-check-use')).toHaveLength(0);
+    expect(all(el, 'credential-check-passed-group')[0].querySelector('summary')?.textContent).toContain('All 2 uses passed');
+  });
+
+  it('leads with the verdict', () => {
+    const verdict = all(render(CHECK), 'credential-check-verdict')[0];
+    expect(verdict.dataset['verdict']).toBe('Refused');
+    expect(verdict.textContent).toContain('1 of 5 operations refused across 2 uses.');
   });
 
   it('says why no use was reached, and says nothing when one was', () => {

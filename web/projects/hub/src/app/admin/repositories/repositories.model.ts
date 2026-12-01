@@ -127,8 +127,11 @@ export function repositoryRows(repositories: readonly Repository[], filter: Life
 function forgeLink(repository: Repository): ConfigLinkVm {
   return {
     kind: recordKindLabel('forge'),
+    recordKind: 'forge',
+    key: repository.forge.id,
     name: repository.forge.slug,
     route: recordRoute('forge', repository.forge.id),
+    detail: repository.forge.name && repository.forge.name !== repository.forge.slug ? repository.forge.name : null,
   };
 }
 
@@ -153,7 +156,6 @@ export function repositoryRecordVm(repository: Repository | undefined): ConfigRe
     revision: repository.revision,
     note: repository.retired ? 'Retired — nothing new lands in it.' : null,
     links: {
-      heading: 'Related records',
       links: [forgeLink(repository), ...credentialLinks(repository.credential?.id, repository.credential?.slug)],
       emptyText: 'No related records.',
     },

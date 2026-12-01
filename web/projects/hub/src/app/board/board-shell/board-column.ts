@@ -10,7 +10,7 @@ import { type BoardCard, boardCardView } from '../board-card/board-card-view.mod
 import { BoardCardSkeleton } from '../board-card/board-card-skeleton';
 import { NodeStrip } from '../node-strip/node-strip';
 import { showsNodeStrip } from '../node-strip/node-strip.model';
-import { ReorderGrip } from '../reorder-grip/reorder-grip';
+import { ReorderGrip } from '../../core/reorder-grip/reorder-grip';
 import { resolveDrop } from './board-drop.model';
 
 /**

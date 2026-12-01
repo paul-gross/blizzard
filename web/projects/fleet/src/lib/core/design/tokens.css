@@ -73,6 +73,13 @@
   --master-list-col: 320px;
 
   /*
+   * The width of a card's left accent edge — the status or kind stripe a board
+   * card, a list row, and a linked record card all carry. One value so every
+   * card-shaped surface reads as the same family.
+   */
+  --card-accent-width: 3px;
+
+  /*
    * Overlay opacities — the discrete black washes used for panel
    * headers, table heads, pressed/inset surfaces, and the engraved-label text
    * shadow. Named by their opacity so a component picks the wash by value

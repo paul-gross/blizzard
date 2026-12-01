@@ -34,8 +34,12 @@ most 200 rows a page. Pass the response's `next_before` as `before` to read the 
 select, whatever `before`. Each row's `actor_name` is the actor's display name, or their username, and is null when the
 actor is not a user. Reading needs the `fleet:view` permission.
 
-The board's Admin page has a Changes tab that reads the same log, newest first, with each entry's author by name, door,
-and fields, and the log's total as the tab's count. An older page loads on request.
+The board's Admin page has a Changes tab that reads the same log as a feed, newest first, under day headings, and shows
+the log's total as the tab's count. Each change names its record, operation, author by name and door, and lists each
+field as old → new; a long list folds behind "+N more". Kind, Actor, Door and Operation filter the feed: Kind filters on
+the hub, while Actor, Door and Operation filter only the changes already loaded, and the footer says so. Older changes
+load as you scroll, with "Load older" as a fallback. A link to one change pages back to it and highlights it; the feed
+notes a change that is not among those it loaded.
 
 ## Operations
 

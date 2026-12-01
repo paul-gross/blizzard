@@ -9,7 +9,7 @@ describe('project service', () => {
     const stub = stubHubClient({});
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient())] });
     const service = TestBed.runInInjectionContext(injectProjectService);
-    const draft = { slug: 'BAD', name: '', description: '' };
+    const draft = { slug: 'BAD', name: '', description: '', color: '' };
     expect((await service.create(draft, vi.fn())).ok).toBe(false);
     expect((await service.edit({ id: 'p', revision: 1, draft }, draft, vi.fn())).ok).toBe(false);
     expect(stub.forRoute('/api/projects', 'POST')).toHaveLength(0);
@@ -24,7 +24,7 @@ describe('project service', () => {
     vi.spyOn(client, 'invalidateQueries').mockReturnValue(invalidation);
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(client)] });
     const service = TestBed.runInInjectionContext(injectProjectService);
-    const draft = { slug: 'alpha', name: 'Alpha', description: 'old' };
+    const draft = { slug: 'alpha', name: 'Alpha', description: 'old', color: '' };
     const success = vi.fn();
     const saving = service.edit({ id: 'p', revision: 4, draft }, { ...draft, description: '' }, success);
     await vi.waitFor(() => expect(stub.forRoute('/api/projects/p', 'PATCH')).toHaveLength(1));

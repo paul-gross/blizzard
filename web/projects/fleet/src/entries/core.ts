@@ -49,5 +49,5 @@ export { parseSettingText, settingValueText } from '../lib/core/setting-value.do
 export type { Urgency, UrgencyReference } from '../lib/core/urgency/urgency.domain';
 export { injectChunkUrlSelection } from '../lib/core/url-selection/url-selection';
 export { FleetWhen } from '../lib/core/when-display/fleet-when';
-export { ageMs, formatAbsolute, formatAge, formatClockTime, formatHeldFor, formatLocalClockWithDay, formatSeenAgo, formatSeenTag, formatWhen, formatWhenParts, type LocalClockWithDay } from '../lib/core/when';
+export { ageMs, formatAbsolute, formatAge, formatClockTime, formatHeldFor, formatLocalClockWithDay, formatSeenAgo, formatSeenTag, formatWhen, formatWhenParts, localDay, localDayStart, type LocalClockWithDay } from '../lib/core/when';
 export { zoneOptions } from '../lib/core/zones/zones';

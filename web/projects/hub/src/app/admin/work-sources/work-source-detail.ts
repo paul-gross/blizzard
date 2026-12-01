@@ -16,6 +16,7 @@ import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
 import { detailCliCommand } from '../config-cli.model';
 import { lastChange, revisionRows } from '../config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
+import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
 import { ConfigRecordPanel } from '../config-record-panel';
 import { CredentialCheck } from '../credentials/credential-check';
 import { EMPTY_WORK_SOURCE_DRAFT, type WorkSourceDraft } from './work-source.domain';
@@ -42,6 +43,7 @@ import { injectForgeListQuery } from '../forges/forges.query';
   templateUrl: './work-source-detail.html',
 })
 export class WorkSourceDetail {
+  protected readonly catalogues = injectRecordCardCatalogues(['forges', 'credentials']);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly lens = inject(ProjectLens);

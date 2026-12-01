@@ -5,8 +5,8 @@ import { fromProjectView } from '../../core/project.translate';
 import { normalizedProjectDraft, type ProjectDraft } from './project.domain';
 
 export function toProjectCreate(draft: ProjectDraft): ProjectCreateRequest {
-  const value = normalizedProjectDraft(draft);
-  return { ...value, name: value.name || value.slug };
+  const { slug, name, description } = normalizedProjectDraft(draft);
+  return { slug, name: name || slug, description };
 }
 
 export function toProjectPatch(before: ProjectDraft, after: ProjectDraft): ProjectPatchRequest {
@@ -15,11 +15,8 @@ export function toProjectPatch(before: ProjectDraft, after: ProjectDraft): Proje
   if (value.slug !== before.slug) body.slug = value.slug;
   if (value.name !== before.name) body.name = value.name;
   if (value.description !== before.description) body.description = value.description;
+  if (value.color !== before.color) body.color = value.color;
   return body;
-}
-
-export function toProjectColorPatch(color: string): ProjectPatchRequest {
-  return { color };
 }
 
 export const savedProject = (wire: ProjectView) => fromProjectView(wire);

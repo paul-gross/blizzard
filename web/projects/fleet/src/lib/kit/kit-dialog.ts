@@ -64,7 +64,28 @@ export class KitDialog {
    * (discard, confirm-then-discard, or refuse) and flips {@link open} itself. */
   readonly closed = output<void>();
 
+  /** Whether a click on the scrim outside the panel also asks to close — for a read-only, informational dialog
+   * with no input to lose. Off by default, so a stray click never discards a form. */
+  readonly dismissOnScrim = input(false);
+
   protected onEscape(): void {
     this.closed.emit();
+  }
+
+  /** Whether the current press began on the scrim itself, not inside the panel. */
+  private pressStartedOnScrim = false;
+
+  protected onScrimPointerDown(event: PointerEvent): void {
+    this.pressStartedOnScrim = event.target === event.currentTarget;
+  }
+
+  /** Only a press that both starts and ends on the scrim dismisses: a text selection dragged out of the panel
+   * ends on the scrim too, and must not close it. */
+  protected onScrimClick(event: MouseEvent): void {
+    const outside = this.pressStartedOnScrim && event.target === event.currentTarget;
+    this.pressStartedOnScrim = false;
+    if (this.dismissOnScrim() && outside) {
+      this.closed.emit();
+    }
   }
 }

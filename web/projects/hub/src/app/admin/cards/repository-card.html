@@ -1,0 +1,24 @@
+<app-record-card [name]="card().name" [route]="card().route" [accent]="accent()" [testid]="testid()" [nameTestid]="nameTestid()">
+  <ng-container ngProjectAs="[recordCardLead]"><ng-content select="[recordCardLead]" /></ng-container>
+  <ng-container ngProjectAs="[recordCardActions]"><ng-content select="[recordCardActions]" /></ng-container>
+  <div class="meta">
+    @if (card().locator; as locator) {
+      <span class="item value">{{ locator }}</span>
+    }
+    @if (card().forge; as forge) {
+      <span class="item"><span class="meta-label">forge</span> <span class="value">{{ forge }}</span></span>
+    }
+    @if (card().branch; as branch) {
+      <span class="item" [attr.data-testid]="branchTestid()">
+        <span class="meta-label">branch</span>
+        <span class="value">{{ branch.name }}</span>
+        @if (branch.marker !== 'base') {
+          <fleet-kit-badge [tone]="branchMarkerTone(branch.marker)" variant="soft">{{ branch.marker }}</fleet-kit-badge>
+        }
+      </span>
+    }
+    @if (card().retired) {
+      <fleet-kit-badge [tone]="retiredTone" variant="soft">retired</fleet-kit-badge>
+    }
+  </div>
+</app-record-card>

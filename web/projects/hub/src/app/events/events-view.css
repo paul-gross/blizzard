@@ -4,6 +4,9 @@
 .filters fleet-kit-select { min-width: 0; width: 100%; }
 .rows { display: grid; align-content: start; gap: 4px; overflow-y: auto; min-height: 0; flex: 1; }
 .ev { position: relative; font-size: var(--fs-sm); background: var(--surface-resting); }
+/* An off-screen card skips style, layout and paint (as board-list rows do); it holds the measured 58px of a card
+   until first rendered, then — through `auto` — its own remembered height, so the scrollbar settles. */
+.ev { content-visibility: auto; contain-intrinsic-size: none auto 58px; }
 .ev:hover, .ev:active { background: var(--surface-hover); }
 .hit { position: absolute; inset: 0; z-index: 0; }
 .hit:focus-visible { outline: 1px solid var(--cyan); outline-offset: -2px; }

@@ -24,7 +24,7 @@ describe('HubSettingsPage', () => {
   });
 
   const change = (id: number) => ({ id, revision: id, op: 'edit' as const, door: 'api' as const, actor: 'pgross', recorded_at: '2026-01-02T00:00:00Z',
-    apply_id: null, diff: [{ field: 'alpha', old: 60, new: 75, old_label: null, new_label: null }] });
+    apply_id: null, diff: [{ field: 'produces_mode', old: 'warn', new: 'enforce', old_label: null, new_label: null }] });
 
   async function mountAuthorized(
     patch: NonNullable<Parameters<typeof stubHubClient>[0]['PATCH /api/admin/settings']>,
@@ -32,9 +32,12 @@ describe('HubSettingsPage', () => {
   ) {
     const permissions = [...OPERATOR_ME_RESPONSE.permissions, 'settings:admin' as const];
     const me = { ...OPERATOR_ME_RESPONSE, permissions, tenants: OPERATOR_ME_RESPONSE.tenants.map((t) => ({ ...t, permissions })) };
+    const rows = () => [
+      { key: 'produces_mode', value: 'warn', default: 'warn', lifetime: 'pass' as const, source: 'default' as const, revision: null, written_at: null, written_by: null },
+      { key: 'route_token_mode', value: 'enforce', default: 'warn', lifetime: 'pass' as const, source: 'entry' as const, revision: 1, written_at: null, written_by: 'seed' },
+      { key: 'action_pass_seconds', value: revision === 9 ? 600 : 300, default: 300, lifetime: 'pass' as const, source: 'default' as const, revision: null, written_at: null, written_by: null },
+    ];
     let revision = 7;
-    const rows = () => ['alpha', 'beta', 'gamma'].map((key) => ({ key, value: 60, lifetime: 'pass' as const,
-      source: key === 'gamma' ? ('default' as const) : ('entry' as const), revision: 7, written_at: null, written_by: null }));
     stub = stubHubClient({ 'GET /api/me': () => me, 'GET /api/admin/settings': () => ({ revision, settings: rows() }),
       'GET /api/admin/settings/changes': () => ({ changes, next_before: null }), 'PATCH /api/admin/settings': patch });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -52,88 +55,127 @@ describe('HubSettingsPage', () => {
   }
 
   const written = () => stub.forRoute('/api/admin/settings', 'PATCH');
-  const byId = <E extends HTMLElement>(id: string) => document.querySelector<E>(`[data-testid="${id}"]`)!;
-  const input = () =>
-    document.querySelector<HTMLInputElement>('[data-testid="hub-setting-edit-field-value"] input, input[data-testid="hub-setting-edit-field-value"]')!;
-  const chip = () => byId('hub-setting-edit-field-useDefault').querySelector<HTMLButtonElement>('fleet-kit-chip button')!;
-  const save = () => byId<HTMLButtonElement>('kit-form-save');
-  const title = () => byId('hub-setting-edit-dialog-title')?.textContent?.trim();
-  const type = (text: string) => {
-    input().value = text;
-    input().dispatchEvent(new Event('input'));
+  const byId = <E extends HTMLElement>(id: string) => document.querySelector<E>(`[data-testid="${id}"]`);
+  const text = (id: string) => byId(id)?.textContent?.replace(/\s+/g, ' ').trim();
+  const typeSeconds = (value: string) => {
+    const input = byId<HTMLInputElement>('hub-setting-action_pass_seconds-input')!;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
   };
-
-  function button(el: HTMLElement, text: string): HTMLButtonElement {
-    return [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
+  /** Edits one key, resets another, and types into a third. */
+  async function editThree(fixture: { detectChanges(): void }, seconds = '10') {
+    byId<HTMLInputElement>('hub-setting-produces_mode-input-enforce')!.click();
+    byId<HTMLButtonElement>('hub-setting-route_token_mode-reset')!.click();
+    typeSeconds(seconds);
+    await settle(fixture as never);
   }
 
-  it('unsets with the captured revision through the default choice, and closes', async () => {
-    const { fixture, el } = await mountAuthorized(() => ({ revision: 8, settings: [] }));
-    button(el, 'Edit alpha').click(); await settle(fixture);
-    chip().click(); await settle(fixture);
-    save().click(); await settle(fixture);
-    expect(written()[0].body).toEqual({ unset: ['alpha'] });
-    expect(written()[0].headers['if-match']).toBe('7');
-    expect(title()).toBeUndefined();
+  it('lays the settings out with their status', async () => {
+    await mountAuthorized(() => ({ revision: 8, settings: [] }));
+    expect(text('hub-setting-produces_mode-status')).toBe('Default');
+    expect(text('hub-setting-route_token_mode-status')).toBe('Custom');
+    expect(text('hub-setting-route_token_mode-source')).toContain('Custom value — the default is Warn.');
+    expect(text('hub-settings-unsaved')).toBe('No unsaved changes');
+    expect(byId<HTMLButtonElement>('hub-settings-save')!.disabled).toBe(true);
   });
 
-  it('rejects invalid JSON without a write and retains the editor on a conflict', async () => {
-    const { fixture, el } = await mountAuthorized(() => stubError(409, { detail: 'conflict' }));
-    button(el, 'Edit alpha').click(); await settle(fixture);
-    type('no'); await settle(fixture);
-    save().click(); await settle(fixture);
-    expect(el.textContent).toContain('Enter a valid JSON value.');
+  it('sends every change in one PATCH at the read revision, then clears the drafts', async () => {
+    const { fixture } = await mountAuthorized(() => ({ revision: 8, settings: [] }));
+    await editThree(fixture);
+    expect(text('hub-settings-unsaved')).toBe('3 unsaved changes');
+    byId<HTMLButtonElement>('hub-settings-save')!.click();
+    await settle(fixture);
+    expect(written()).toHaveLength(1);
+    expect(written()[0].body).toEqual({ set: { produces_mode: 'enforce', action_pass_seconds: 600 }, unset: ['route_token_mode'] });
+    expect(written()[0].headers['if-match']).toBe('7');
+    expect(text('hub-settings-unsaved')).toBe('No unsaved changes');
+  });
+
+  it('discards every draft without a write', async () => {
+    const { fixture } = await mountAuthorized(() => ({ revision: 8, settings: [] }));
+    await editThree(fixture);
+    byId<HTMLButtonElement>('hub-settings-discard')!.click();
+    await settle(fixture);
+    expect(text('hub-settings-unsaved')).toBe('No unsaved changes');
+    expect(text('hub-setting-route_token_mode-status')).toBe('Custom');
     expect(written()).toHaveLength(0);
-    type('75'); await settle(fixture);
-    save().click(); await settle(fixture);
-    expect(byId('kit-form-line').textContent).toContain('conflict');
-    expect(title()).toBe('Edit alpha');
-    expect(input().value).toBe('75');
   });
 
-  it('prevents switching or cancelling while a write is pending', async () => {
-    let release!: (value: { revision: number; settings: [] }) => void;
-    const response = new Promise<{ revision: number; settings: [] }>((resolve) => { release = resolve; });
-    const { fixture, el } = await mountAuthorized(() => response);
-    button(el, 'Edit alpha').click(); await settle(fixture);
-    type('75'); await settle(fixture);
-    save().click();
-    await vi.waitFor(() => { fixture.detectChanges(); expect(button(el, 'Edit beta').disabled).toBe(true); });
-    expect(byId<HTMLButtonElement>('kit-form-cancel').disabled).toBe(true);
-    button(el, 'Edit beta').click();
-    fixture.detectChanges();
-    expect(title()).toBe('Edit alpha');
-    release({ revision: 8, settings: [] }); await settle(fixture);
+  it('holds the save while a change does not parse', async () => {
+    const { fixture } = await mountAuthorized(() => ({ revision: 8, settings: [] }));
+    typeSeconds('x');
+    await settle(fixture);
+    expect(text('hub-settings-unsaved')).toContain('1 to fix');
+    expect(byId<HTMLButtonElement>('hub-settings-save')!.disabled).toBe(true);
   });
 
-  it('opens a key at its default with Default chosen, and sets a stated value', async () => {
-    const { fixture, el } = await mountAuthorized(() => ({ revision: 8, settings: [] }));
-    button(el, 'Edit gamma').click(); await settle(fixture);
-    expect(chip().getAttribute('aria-pressed')).toBe('true');
-    expect(input().disabled).toBe(true);
-    expect(save().disabled).toBe(true);
-    chip().click(); await settle(fixture);
-    type('75'); await settle(fixture);
-    save().click(); await settle(fixture);
-    expect(written()[0].body).toEqual({ set: { gamma: 75 } });
+  it("shows the hub's settings-invalid refusal on the save bar and keeps the drafts", async () => {
+    const message = 'action_pass_seconds must be at most 86400';
+    const { fixture } = await mountAuthorized(() => stubError(422, { type: 'urn:blizzard:problem:settings-invalid', status: 422,
+      detail: `config: ${message}`, errors: { config: message } }));
+    await editThree(fixture);
+    byId<HTMLButtonElement>('hub-settings-save')!.click();
+    await settle(fixture);
+    expect(text('hub-settings-save-error')).toContain(message);
+    typeSeconds('11');
+    await settle(fixture);
+    expect(text('hub-settings-unsaved')).toBe('3 unsaved changes');
   });
 
-  it('keeps the captured revision across a refetch', async () => {
-    const { fixture, el, refetchAt } = await mountAuthorized(() => ({ revision: 9, settings: [] }));
-    button(el, 'Edit alpha').click(); await settle(fixture);
-    type('75'); await settle(fixture);
-    await refetchAt(8);
-    expect(input().value).toBe('75');
-    save().click(); await settle(fixture);
+  it('switches a unit through the picker without a draft, keeping the unit shown', async () => {
+    const { fixture } = await mountAuthorized(() => ({ revision: 8, settings: [] }));
+    byId<HTMLButtonElement>('hub-setting-action_pass_seconds-input-unit')!.click();
+    await settle(fixture);
+    byId<HTMLElement>('hub-setting-action_pass_seconds-input-unit-1')!.click();
+    await settle(fixture);
+    expect(byId<HTMLInputElement>('hub-setting-action_pass_seconds-input')!.value).toBe('300');
+    expect(text('hub-settings-unsaved')).toBe('No unsaved changes');
+    expect(text('hub-setting-action_pass_seconds-status')).toBe('Default');
+    expect(byId<HTMLButtonElement>('hub-settings-save')!.disabled).toBe(true);
+  });
+
+  it('lets go of the read once an edit is reverted, so a refetch shows and saves against the new one', async () => {
+    const { fixture, refetchAt } = await mountAuthorized(() => ({ revision: 10, settings: [] }));
+    typeSeconds('10');
+    await settle(fixture);
+    typeSeconds('5');
+    await settle(fixture);
+    expect(text('hub-settings-unsaved')).toBe('No unsaved changes');
+    await refetchAt(9);
+    expect(byId<HTMLInputElement>('hub-setting-action_pass_seconds-input')!.value).toBe('10');
+    byId<HTMLInputElement>('hub-setting-produces_mode-input-enforce')!.click();
+    await settle(fixture);
+    byId<HTMLButtonElement>('hub-settings-save')!.click();
+    await settle(fixture);
+    expect(written()[0].headers['if-match']).toBe('9');
+    expect(written()[0].body).toEqual({ set: { produces_mode: 'enforce' }, unset: [] });
+  });
+
+  it('saves at the revision the drafts started from, even after a refetch', async () => {
+    const { fixture, refetchAt } = await mountAuthorized(() => stubError(409, { type: 'urn:blizzard:problem:revision-conflict', status: 409, detail: 'conflict' }));
+    await editThree(fixture);
+    await refetchAt(9);
+    byId<HTMLButtonElement>('hub-settings-save')!.click();
+    await settle(fixture);
     expect(written()[0].headers['if-match']).toBe('7');
+    expect(text('hub-settings-save-error')).toContain('Someone else changed the settings');
   });
 
-  it('renders each history change as a change-entry panel', async () => {
-    const { el } = await mountAuthorized(() => ({ revision: 8, settings: [] }), [change(2), change(1)]);
-    const panels = el.querySelectorAll('app-change-entry-panel');
-    expect(panels).toHaveLength(2);
-    expect(panels[0].querySelector('[data-testid="admin-change-who"]')?.textContent).toContain('pgross via api');
-    expect(panels[0].querySelector('[data-testid="admin-change-row-2"] app-config-field-diff')).not.toBeNull();
-    expect(el.querySelector('article h3:not(.tag)')).toBeNull();
+  it('answers a 409 on the save bar and keeps the drafts', async () => {
+    const { fixture } = await mountAuthorized(() => stubError(409, { type: 'urn:blizzard:problem:revision-conflict', status: 409, detail: 'conflict' }));
+    await editThree(fixture);
+    byId<HTMLButtonElement>('hub-settings-save')!.click();
+    await settle(fixture);
+    expect(text('hub-settings-save-error')).toContain('Someone else changed the settings');
+    expect(written()).toHaveLength(1);
+    expect(text('hub-setting-produces_mode-status')).toBe('Unsaved');
+  });
+
+  it('renders each history change as a change-entry panel on the Revisions tab', async () => {
+    const { fixture, el } = await mountAuthorized(() => ({ revision: 8, settings: [] }), [change(2), change(1)]);
+    byId('hub-settings-tab-revisions')!.click();
+    await settle(fixture);
+    expect(el.querySelectorAll('app-change-entry-panel')).toHaveLength(2);
+    expect(el.textContent).toContain('Revision 2 · edit');
   });
 });

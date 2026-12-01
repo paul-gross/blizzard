@@ -58,6 +58,37 @@ export function formatWhenParts(iso: string, now: Date): { day: string; time: st
   return { day: `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`, time };
 }
 
+/** The local calendar day an instant falls on, as {@link localDay} returns it. */
+export interface LocalDay {
+  /** The local date as `yyyy-mm-dd` — a stable key to bucket instants by day. */
+  key: string;
+  /** `Today`, `Yesterday`, else the short weekday and date (`Wed, Nov 25`), with the year when it is not `now`'s. */
+  label: string;
+}
+
+/** The local day `iso` falls on, labelled against `now` — the day heading a feed groups its entries under.
+ * `null` for an unparseable input. `now` is the caller's clock reading (see {@link formatWhen}). */
+export function localDay(iso: string, now: Date): LocalDay | null {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const pad = (n: number): string => `${n}`.padStart(2, '0');
+  const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const daysAgo = localDaysAgo(d, now);
+  if (daysAgo === 0) return { key, label: 'Today' };
+  if (daysAgo === 1) return { key, label: 'Yesterday' };
+  const label = d.toLocaleDateString(undefined, {
+    weekday: 'short', month: 'short', day: 'numeric', ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  });
+  return { key, label };
+}
+
+/** The local midnight starting the day `atMs` falls in — a clock reading that changes once a day, for a display
+ * whose day labels must roll over at midnight without recomputing every tick. */
+export function localDayStart(atMs: number): number {
+  const d = new Date(atMs);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
 /** Plain-language distance between an instant and `now`, past or future —
  * `just now` inside a minute either way, then `5 minutes ago` / `in 5 minutes`,
  * hours, `yesterday` / `tomorrow`, days, weeks, months, years. Each unit is the

@@ -26,11 +26,8 @@ test('urgency created and reordered in admin changes ready work and retirement m
   expect(created.emoji).toBe('🔥');
 
   // Drag the actual handle above the default row, exercising CDK's pointer interaction and the position write.
-  const rows = page.locator('.urgency-item');
-  const source = rows.filter({ hasText: 'expedite' });
-  const target = rows.filter({ hasText: standard.slug });
-  const from = (await source.locator('.drag-handle').boundingBox())!;
-  const to = (await target.boundingBox())!;
+  const from = (await page.getByTestId('admin-urgencies-grip-expedite').boundingBox())!;
+  const to = (await page.getByTestId(`admin-urgencies-row-${standard.slug}`).boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 - 12, { steps: 4 });

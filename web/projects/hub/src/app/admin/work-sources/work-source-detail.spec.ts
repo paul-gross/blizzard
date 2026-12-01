@@ -130,6 +130,14 @@ describe('WorkSourceDetail', () => {
     expect(router.url).toBe('/admin/work-sources/hub');
   });
 
+  it('shows the built-in source locked: Edit, Retire, and Check disabled', async () => {
+    const { harness } = await open('/admin/work-sources/hub');
+    const el = harness.routeNativeElement as HTMLElement;
+    for (const id of ['admin-work-source-edit', 'admin-work-source-retire', 'credential-check-run']) {
+      expect(el.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)?.disabled).toBe(true);
+    }
+  });
+
   it('shows the slug as its title and the display name as a fact', async () => {
     const { harness } = await open('/admin/work-sources/wsrc_j');
     const text = (harness.routeNativeElement as HTMLElement).textContent ?? '';

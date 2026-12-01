@@ -17,11 +17,11 @@
     <fleet-kit-swatch class="name-swatch" [color]="project().color" />
     <h2 class="name">{{ project().name }}</h2>
     @if (project().description) {
+      <span class="desc-sep" aria-hidden="true">·</span>
       <span class="desc" data-testid="admin-projects-description">{{ project().description }}</span>
     }
     <span class="grow"></span>
     @if (canEdit()) {
-      <fleet-kit-button testid="admin-projects-color-open" (click)="color.emit()">Color</fleet-kit-button>
       <fleet-kit-button testid="admin-projects-edit" (click)="edit.emit()">Edit</fleet-kit-button>
     }
   </header>
@@ -37,24 +37,6 @@
 
         <div class="cards">
           <app-project-overview-card
-            heading="Draws work from"
-            [lines]="sourceRows()"
-            [state]="sourcesState()"
-            none="No work source is linked."
-            testid="admin-projects-draws"
-            [opens]="true"
-            (open)="tabChange.emit('sources')"
-          />
-          <app-project-overview-card
-            heading="May land in"
-            [lines]="repositoryRows()"
-            [state]="repositoriesState()"
-            none="No repository is linked, so nothing this project does can land."
-            testid="admin-projects-lands"
-            [opens]="true"
-            (open)="tabChange.emit('repositories')"
-          />
-          <app-project-overview-card
             heading="Served by"
             [lines]="servedLines()"
             [state]="servedState()"
@@ -63,15 +45,11 @@
           />
         </div>
 
-        <fleet-kit-section-head label="Revisions" [level]="3" class="section" />
-        <app-config-revisions [rows]="revisions()" [state]="revisionsState()" [relative]="true" testidPrefix="admin-projects" />
       </ng-template>
     </div>
     <div [fleetKitTabPanel]="'sources'">
       <ng-template fleetKitTabContent>
         <app-project-link-panel
-          heading="Linked"
-          explainer="Work sources belong to the tenant and are shared. Unlinking stops new ingest into this project from that source; nothing already ingested moves."
           [rows]="sourceRows()"
           [state]="sourcesState()"
           emptyText="No work source is linked."
@@ -88,7 +66,6 @@
     <div [fleetKitTabPanel]="'repositories'">
       <ng-template fleetKitTabContent>
         <app-project-link-panel
-          heading="Linked"
           explainer="Repositories belong to the tenant. A chunk of this project may land only in the repositories linked here. Unlinking stops landings from the next step; nothing already landed moves."
           [rows]="repositoryRows()"
           [state]="repositoriesState()"
@@ -105,6 +82,11 @@
           (reposition)="reposition.emit($event)"
           (editBranch)="editBranch.emit($event)"
         />
+      </ng-template>
+    </div>
+    <div [fleetKitTabPanel]="'revisions'">
+      <ng-template fleetKitTabContent>
+        <app-config-revisions [rows]="revisions()" [state]="revisionsState()" [relative]="true" testidPrefix="admin-projects" />
       </ng-template>
     </div>
   </div>

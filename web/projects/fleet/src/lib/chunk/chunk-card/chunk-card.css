@@ -1,7 +1,7 @@
 .card {
   box-sizing: border-box;
   border: 1px solid var(--line);
-  border-left: 3px solid var(--edge);
+  border-left: var(--card-accent-width) solid var(--edge);
   --bg-resting: var(--surface-resting);
   --bg-hover: var(--surface-hover);
   --bg-selected: var(--surface-selected);

@@ -167,7 +167,7 @@ describe('RepositoryDetail', () => {
     for (const hours of ['4.5', '0', '99999999999999999999']) {
       await type(harness, 'admin-repository-edit-field-parkTimeoutHours', hours);
       await save(harness);
-      expect(document.querySelector('fleet-kit-dialog')!.textContent).toContain(PARK_TIMEOUT_MESSAGE);
+      expect(testid(document, 'admin-repository-edit-dialog')!.textContent).toContain(PARK_TIMEOUT_MESSAGE);
     }
     expect(stub.forRoute('/api/repositories/repo_c', 'PATCH')).toHaveLength(0);
   });

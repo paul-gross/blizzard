@@ -9,7 +9,10 @@ import {
   removedCreateSettings,
   withSyncedSettings,
   checkFailure,
+  checkHeading,
   checkOutcomeTone,
+  checkUseGroups,
+  checkVerdict,
   credentialCheckTarget,
   isCheckFor,
   shownCheckVm,
@@ -51,8 +54,8 @@ describe('credential detail', () => {
     expect(facts).toContainEqual(['Authority', 'secret/gh-token']);
     expect(facts).toContainEqual(['variant', 'classic']);
     expect(vm.links?.links).toEqual([
-      { kind: 'repository', name: 'core', route: ['/admin', 'repositories', 'repo_c'] },
-      { kind: 'work source', name: 'issues', route: ['/admin', 'work-sources', 'wsrc_j'] },
+      { kind: 'repository', recordKind: 'repository', key: 'repo_c', name: 'core', route: ['/admin', 'repositories', 'repo_c'] },
+      { kind: 'work source', recordKind: 'work_source', key: 'wsrc_j', name: 'issues', route: ['/admin', 'work-sources', 'wsrc_j'] },
     ]);
     expect(credentialRecordVm(undefined)).toBeNull();
   });
@@ -94,10 +97,10 @@ describe('credential picker', () => {
       const vm = credentialCheckVm(check);
       expect(vm.identity).toBe('github.app-installation');
       expect(vm.variantWarning).toBeNull();
-      expect(vm.mint).toEqual({ operation: 'mint', outcome: 'refused', tone: 'needs', detail: 'The installation is suspended.', diagnostic: null });
+      expect(vm.mint).toEqual({ operation: 'mint', outcome: 'refused', tone: 'needs', attention: 'refused', detail: 'The installation is suspended.', diagnostic: null });
       expect(vm.uses).toEqual([{
         key: 'work_source:wsrc_i', heading: 'work source issues', reached: false,
-        operations: [{ operation: 'issues.read', outcome: 'refused', tone: 'needs', detail: null, diagnostic: '404 GET /repos/{owner}/{repo}/issues: Not Found' }],
+        operations: [{ operation: 'issues.read', outcome: 'refused', tone: 'needs', attention: 'refused', detail: null, diagnostic: '404 GET /repos/{owner}/{repo}/issues: Not Found' }],
       }]);
       expect(vm.notEvaluated).toBe(check.notEvaluated);
       expect(vm.unreachedReason).toBeNull();
@@ -114,6 +117,13 @@ describe('credential picker', () => {
       const vm = credentialCheckVm({ ...check, binding: 'github.token', variant: 'classic', variantContradicted: true });
       expect(vm.identity).toBe('github.token · classic');
       expect(vm.variantWarning).toContain('disagrees');
+    });
+
+    it('flags only a refusal or an unsupported capability for attention', () => {
+      const attention = (['proven', 'granted', 'unproven', 'refused', 'unsupported'] as const).map(
+        (outcome) => credentialCheckVm({ ...check, mint: { operation: 'mint', outcome, detail: null, diagnostic: null } }).mint?.attention,
+      );
+      expect(attention).toEqual([null, null, null, 'refused', 'unsupported']);
     });
 
     it('gives each outcome its own tone', () => {
@@ -196,5 +206,64 @@ describe('credential create choices', () => {
     ]);
     expect(withSyncedSettings(draft, bindings).binding).toBe('token');
     expect(withSyncedSettings({ ...draft, settings: [] }, []).settings).toEqual([]);
+  });
+});
+
+describe('credential check verdict and groups', () => {
+  type Outcome = CredentialCheck['uses'][number]['operations'][number]['outcome'];
+  const op = (outcome: Outcome) => ({ operation: `op.${outcome}`, outcome, detail: null, diagnostic: null });
+  const use = (slug: string, outcomes: readonly Outcome[], reached = true): CredentialCheck['uses'][number] => ({
+    kind: 'repository', id: `repo_${slug}`, slug, reached, operations: outcomes.map(op),
+  });
+  const vm = (overrides: Partial<CredentialCheck>) => credentialCheckVm({
+    credential: 'gh-main', binding: 'github.token', variant: null, variantContradicted: false, grantedPermissions: null,
+    mint: null, notEvaluated: '', unreachedReason: null, uses: [], ...overrides,
+  });
+  const verdict = (overrides: Partial<CredentialCheck>) => checkVerdict(vm(overrides));
+
+  it('names the record in the dialog heading when there is one', () => {
+    expect(checkHeading('core')).toBe('Credential check — core');
+    expect(checkHeading('')).toBe('Credential check');
+  });
+
+  it('reads each verdict, the first that applies winning', () => {
+    expect(verdict({ unreachedReason: 'timeout', uses: [use('core', [])] }).label).toBe('Unreached');
+    expect(verdict({}).label).toBe('Nothing to check');
+    expect(verdict({ mint: op('refused'), uses: [use('core', [])] })).toMatchObject({
+      label: 'Refused', summary: 'Token mint refused — no use could be checked.',
+    });
+    expect(verdict({ uses: [use('core', ['proven', 'refused']), use('web', ['unsupported'])] })).toEqual({
+      label: 'Refused', tone: 'needs', summary: '1 of 3 operations refused across 2 uses.',
+    });
+    expect(verdict({ uses: [use('core', ['proven'], false), use('web', ['unsupported'])] })).toMatchObject({
+      label: 'Incomplete', summary: '1 of 2 uses not wholly answered.',
+    });
+    expect(verdict({ uses: [use('core', ['proven', 'unsupported'])] })).toMatchObject({
+      label: 'Partly supported', summary: '1 of 2 operations unsupported by this credential.',
+    });
+    expect(verdict({ uses: [use('core', ['proven', 'granted', 'unproven'])] })).toEqual({
+      label: 'Passed', tone: 'done', summary: 'No refusal across 3 operations on 1 use.',
+    });
+  });
+
+  it('never counts a use with no operations as passed, even one marked reached — in the groups or the verdict', () => {
+    const check = vm({ uses: [use('core', ['proven']), use('web', [], true)] });
+    expect(checkVerdict(check)).toMatchObject({ label: 'Incomplete', summary: '1 of 2 uses not wholly answered.' });
+    const groups = checkUseGroups(check);
+    expect(groups.passed.map((u) => u.key)).toEqual(['repository:repo_core']);
+    expect(groups.unreached.map((u) => u.key)).toEqual(['repository:repo_web']);
+    expect(groups.passedSummary).toBe('1 use passed');
+    expect(groups.unreachedSummary).toBe('1 use not checked — the check ended before reaching them.');
+  });
+
+  it('shows a use with something to say, and says all passed only for several', () => {
+    const shown = checkUseGroups(vm({ uses: [use('core', ['refused']), use('web', ['proven'], false)] }));
+    expect(shown.shown.map((u) => u.key)).toEqual(['repository:repo_core', 'repository:repo_web']);
+    expect(checkUseGroups(vm({ uses: [use('a', ['proven']), use('b', ['proven'])] })).passedSummary).toBe('All 2 uses passed');
+  });
+
+  it('says why uses were not checked', () => {
+    expect(checkUseGroups(vm({ unreachedReason: 'timeout', uses: [use('a', [], false)] })).unreachedSummary).toContain('the forge did not answer');
+    expect(checkUseGroups(vm({ mint: op('refused'), uses: [use('a', [], false)] })).unreachedSummary).toContain('the token mint was refused');
   });
 });

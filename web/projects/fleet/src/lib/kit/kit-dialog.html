@@ -2,7 +2,7 @@
   <!-- The scrim is never a focus target: its Escape listener catches the keydown bubbling up
        from whichever control inside the trapped panel holds focus (kit-dialog.ts says why). -->
   <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -->
-  <div class="scrim" (keydown.escape)="onEscape()">
+  <div class="scrim" (keydown.escape)="onEscape()" (pointerdown)="onScrimPointerDown($event)" (click)="onScrimClick($event)">
     <div
       class="panel"
       role="dialog"

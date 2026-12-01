@@ -20,13 +20,14 @@ describe('CredentialCheck', () => {
     stub?.restore();
   });
 
-  async function mount(scope?: CredentialCheckScope) {
+  async function mount(scope?: CredentialCheckScope | null, locked: string | null = null) {
     stub = stubHubClient({ 'POST /api/credentials/{credential}/checks': () => answer() as never });
     TestBed.configureTestingModule({
       providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { mutations: { retry: false } } }))],
     });
     const fixture = TestBed.createComponent(CredentialCheck);
-    fixture.componentRef.setInput('target', { credentialId: 'cred_g', scope: scope ?? {} });
+    fixture.componentRef.setInput('target', scope === null ? null : { credentialId: 'cred_g', scope: scope ?? {} });
+    fixture.componentRef.setInput('locked', locked);
     await settle(fixture);
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
@@ -54,6 +55,7 @@ describe('CredentialCheck', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     fixture.detectChanges();
     expect(button(el).disabled).toBe(true);
+    expect(testid(el, 'credential-check-pending')).not.toBeNull();
     release();
     await settle(fixture);
     expect(button(el).disabled).toBe(false);
@@ -73,6 +75,27 @@ describe('CredentialCheck', () => {
     button(el).click();
     await settle(fixture);
     fixture.componentRef.setInput('target', { credentialId: 'cred_b', scope: {} });
+    await settle(fixture);
+    expect(testid(el, 'credential-check')).toBeNull();
+  });
+
+  it('renders nothing without a target', async () => {
+    const { el } = await mount(null);
+    expect(button(el)).toBeNull();
+    expect(el.textContent?.trim()).toBe('');
+  });
+
+  it('shows a locked check as a disabled button carrying the reason', async () => {
+    const { el } = await mount(null, "The built-in hub source can't be changed.");
+    expect(button(el).disabled).toBe(true);
+    expect(button(el).closest('[title]')?.getAttribute('title')).toBe("The built-in hub source can't be changed.");
+  });
+
+  it('closes the dialog from its Close button', async () => {
+    const { fixture, el } = await mount();
+    button(el).click();
+    await settle(fixture);
+    testid(el, 'credential-check-close')!.click();
     await settle(fixture);
     expect(testid(el, 'credential-check')).toBeNull();
   });

@@ -30,10 +30,6 @@ export function overlayUrgencies(records: readonly Urgency[], moves: readonly Ur
   return selected ? rows.map((row) => ({ ...row, default: row.id === selected })) : rows;
 }
 
-export function liveUrgencies(records: readonly Urgency[]): readonly Urgency[] {
-  return records.filter((record) => !record.retired);
-}
-
 export function urgencyOptions(records: readonly Urgency[]): readonly KitChipOption[] {
   return buildUrgencyOptions(records, { key: 'id', retired: 'include' });
 }

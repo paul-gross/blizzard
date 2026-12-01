@@ -1,5 +1,5 @@
 import type { Urgency } from 'fleet/core';
-import { liveUrgencies, overlayUrgencies, urgencyOptions, visibleUrgencies } from './urgencies.model';
+import { overlayUrgencies, urgencyOptions, visibleUrgencies } from './urgencies.model';
 
 const first = { id: 'first', retired: false } as Urgency;
 const second = { id: 'second', retired: false } as Urgency;
@@ -37,14 +37,13 @@ describe('urgency writes', () => {
 });
 
 describe('urgency choices', () => {
-  it('keeps live records in order and derives their labels', () => {
+  it('derives labelled options in order', () => {
     const a = { ...first, name: 'First' };
     const b = { ...second, name: 'Second' };
-    expect(liveUrgencies([b, retired, a])).toEqual([b, a]);
-    expect(urgencyOptions(liveUrgencies([b, retired, a]))).toEqual([
+    expect(urgencyOptions([b, a])).toEqual([
       { value: 'second', label: 'Second' }, { value: 'first', label: 'First' },
     ]);
-    expect(liveUrgencies([])).toEqual([]);
+    expect(urgencyOptions([])).toEqual([]);
   });
 });
 

@@ -89,6 +89,7 @@ def _view(store: IReadHubSettingsAdmin, footing: HubSettingsFooting) -> HubSetti
             HubSettingRow(
                 key=key.path,
                 value=thaw(entry.value if source == "entry" and entry else key.default),
+                default=thaw(key.default),
                 source="entry" if source == "entry" else "default",
                 lifetime=Lifetime.PASS,
                 revision=metadata[0] if metadata else None,

@@ -14,7 +14,7 @@ export interface LensLinks {
   readonly pending: Signal<boolean>;
   /** Whether reading the lensed project's links failed. */
   readonly failed: Signal<boolean>;
-  /** The list's caption: `base` on All, and which project narrows it under a lens. */
+  /** The list's caption: `base` alone — the lens itself shows which project narrows it. */
   caption(base: string): string;
   /** What an empty list says: `fallback` on All, and that the project links none of `noun` under a lens. */
   emptyText(fallback: string, noun: string): string;
@@ -36,7 +36,7 @@ export function injectLensLinks(kind: ProjectLinkKind): LensLinks {
     names,
     pending: computed(() => lens.lensed() && query.status() === 'pending'),
     failed: computed(() => lens.lensed() && query.status() === 'error'),
-    caption: (base) => (lens.lensed() ? `${base} · linked by ${lensName()}` : base),
+    caption: (base) => base,
     emptyText: (fallback, noun) =>
       !lens.lensed() || (names()?.size ?? 0) > 0 ? fallback : `${lensName()} links no ${noun}.`,
   };

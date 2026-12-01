@@ -22,7 +22,7 @@
               <span class="key">{{ record.key }}</span>
               <span class="meta">
                 <fleet-kit-badge [tone]="record.state.tone" variant="soft" [attr.data-testid]="p + '-' + record.key + '-state'">{{ record.state.label }}</fleet-kit-badge>
-                <fleet-kit-button [testid]="p + '-' + record.key + '-open'" [ariaLabel]="(open ? 'Close ' : 'Open ') + record.key" (click)="openToggled.emit(record.key)">{{ open ? 'Close' : 'Open' }}</fleet-kit-button>
+                <fleet-kit-button size="compact" [testid]="p + '-' + record.key + '-open'" [ariaLabel]="(open ? 'Close ' : 'Open ') + record.key" (click)="openToggled.emit(record.key)">{{ open ? 'Close' : 'Open' }}</fleet-kit-button>
               </span>
             </div>
             @if (open) {

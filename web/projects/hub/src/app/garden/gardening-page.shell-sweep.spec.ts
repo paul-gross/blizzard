@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, RouterOutlet, provideRouter } from '@angular/router';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
 import { gardenProjectView, gardenProposalView, settle, stubHubClient } from 'fleet/testing';
-import { commands, page } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 
 import { ProjectLens, provideProjectLens } from '../core/project-lens';
 import { gardeningDoorwayGuard } from './garden-lens.guard';
@@ -104,6 +104,8 @@ describe('gardening page sub-strip shell sweep (web:shell-sweep)', () => {
       expect(style.color).toBe(token('--cyan'));
       expect(style.backgroundColor).toBe(token('--overlay-30', 'backgroundColor'));
       expect(style.boxShadow).toContain(token('--cyan-dim'));
+      // The idle colour is the resting one: move the pointer off the strip so a tab under it does not read hovered.
+      await userEvent.unhover(strip);
       const idle = getComputedStyle(root.querySelector<HTMLElement>('[data-testid="gardening-tab-scopes"]')!);
       expect(idle.color).toBe(token('--label'));
 

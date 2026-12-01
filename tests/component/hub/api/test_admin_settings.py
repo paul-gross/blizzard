@@ -141,6 +141,7 @@ def test_read_write_history_apply_and_round_trip(tmp_path: Path) -> None:
     assert changed.status_code == 200, changed.text
     row = next(r for r in changed.json()["settings"] if r["key"] == "action_pass_seconds")
     assert (row["value"], row["source"], row["revision"], row["written_by"]) == (5, "entry", 1, "operator")
+    assert row["default"] == 300
     assert client.patch(path, headers={"If-Match": "0"}, json={"unset": ["action_pass_seconds"]}).status_code == 409
     boot = client.patch(path, headers={"If-Match": "1"}, json={"set": {"host": "x"}})
     assert boot.status_code == 422 and boot.json()["code"] == "setting_not_live"
@@ -273,7 +274,11 @@ def test_transcript_caps_show_effective_defaults_and_overrides(tmp_path: Path) -
     rows = {r["key"]: r for r in client.get(path).json()["settings"]}
     for name in ("record_max_bytes", "chunk_budget_max_bytes", "runner_daily_rate_max_bytes"):
         row = rows[f"transcripts.{name}"]
-        assert (row["value"], row["source"]) == (getattr(defaults, name), "default")
+        assert (row["value"], row["source"], row["default"]) == (
+            getattr(defaults, name),
+            "default",
+            getattr(defaults, name),
+        )
     response = client.post(path + "/apply", json={"transcripts": {"record_max_bytes": 1024}})
     diff = response.json()["outcomes"][0]["diff"][0]
     assert (diff["old"], diff["new"]) == (defaults.record_max_bytes, 1024)

@@ -121,6 +121,41 @@ describe('KitTabs sub-strip variant shell sweep', () => {
   }
 });
 
+describe('KitTabs hover shell sweep', () => {
+  it('lifts an inactive tab under the pointer to the hover surface and leaves the active tab its own fill', async () => {
+    await page.viewport(1280, 800);
+    await loadDesignTokens();
+    await TestBed.configureTestingModule({
+      imports: [TwoTierHost],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TwoTierHost);
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+
+    try {
+      for (const testid of ['top', 'sub']) {
+        const strip = root.querySelector<HTMLElement>(`[data-testid="${testid}"] [role="tablist"]`)!;
+        const active = strip.querySelector<HTMLElement>('.tab.active')!;
+        const inactive = strip.querySelector<HTMLElement>('.tab:not(.active)')!;
+        const activeBefore = getComputedStyle(active).backgroundColor;
+
+        await userEvent.hover(inactive);
+        expect(getComputedStyle(inactive).backgroundColor).toBe(tokenColor('--surface-hover'));
+        expect(getComputedStyle(inactive).color).toBe(tokenColor('--text'));
+
+        await userEvent.hover(active);
+        expect(getComputedStyle(active).backgroundColor).toBe(activeBefore);
+        await userEvent.unhover(active);
+      }
+    } finally {
+      fixture.destroy();
+      root.remove();
+    }
+  });
+});
+
 describe('KitTabs keyboard model shell sweep', () => {
   async function mount(): Promise<{ fixture: ReturnType<typeof TestBed.createComponent<KeyboardHost>>; root: HTMLElement }> {
     await page.viewport(1280, 800);

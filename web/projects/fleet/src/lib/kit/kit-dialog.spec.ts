@@ -6,7 +6,7 @@ import { KitDialog } from './kit-dialog';
 @Component({
   imports: [KitDialog],
   template: `
-    <fleet-kit-dialog [open]="isOpen" ariaLabel="Test dialog" testid="test-dialog" (closed)="closes += 1">
+    <fleet-kit-dialog [open]="isOpen" [dismissOnScrim]="dismissOnScrim" ariaLabel="Test dialog" testid="test-dialog" (closed)="closes += 1">
       <span fleetKitDialogHeader data-testid="header-content">Header</span>
       <p data-testid="body-content">Body content</p>
       <button fleetKitDialogFooter data-testid="footer-content" type="button">Footer</button>
@@ -15,6 +15,7 @@ import { KitDialog } from './kit-dialog';
 })
 class Host {
   isOpen = false;
+  dismissOnScrim = false;
   closes = 0;
 }
 
@@ -88,5 +89,47 @@ describe('KitDialog', () => {
     expect(fixture.componentInstance.closes).toBe(1);
     expect(fixture.componentInstance.isOpen).toBe(true);
     expect(el.querySelector('[data-testid="test-dialog"]')).not.toBeNull();
+  });
+
+  describe('with dismissOnScrim', () => {
+    /** A press that goes down on `down` and whose click lands on `click` — a browser fires the click on the
+     * nearest common ancestor of where the press started and ended. */
+    function press(down: HTMLElement, click: HTMLElement): void {
+      down.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+      click.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    }
+
+    async function mountOpen() {
+      const fixture = TestBed.createComponent(Host);
+      fixture.componentInstance.isOpen = true;
+      fixture.componentInstance.dismissOnScrim = true;
+      await fixture.whenStable();
+      const el = fixture.nativeElement as HTMLElement;
+      return { fixture, scrim: el.querySelector<HTMLElement>('.scrim')!, body: el.querySelector<HTMLElement>('[data-testid="body-content"]')! };
+    }
+
+    it('emits closed for a press that starts and ends on the scrim', async () => {
+      const { fixture, scrim } = await mountOpen();
+      press(scrim, scrim);
+      expect(fixture.componentInstance.closes).toBe(1);
+    });
+
+    it('stays open for a click inside the panel', async () => {
+      const { fixture, body } = await mountOpen();
+      press(body, body);
+      expect(fixture.componentInstance.closes).toBe(0);
+    });
+
+    it('stays open for a press that starts inside the panel and is dragged out onto the scrim', async () => {
+      const { fixture, scrim, body } = await mountOpen();
+      press(body, scrim);
+      expect(fixture.componentInstance.closes).toBe(0);
+    });
+
+    it('still emits closed on Escape', async () => {
+      const { fixture, scrim } = await mountOpen();
+      scrim.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(fixture.componentInstance.closes).toBe(1);
+    });
   });
 });

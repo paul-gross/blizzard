@@ -258,3 +258,69 @@ describe('UrgencyDetail image mark', () => {
     expect(body).toEqual({ emoji: null, icon: null });
   });
 });
+
+describe('UrgencyDetail make default', () => {
+  let stub: RequestClientStub;
+  afterEach(() => { stub?.restore(); localStorage.clear(); });
+  const other = { ...urgency, urgency_id: 'd', slug: 'now', name: 'Now', default: true };
+  const saved = { default_urgency: { urgency_id: 'u', slug: 'soon' }, revision: 9, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' };
+  async function open(record: typeof urgency, refuse = false, held?: Promise<typeof saved>) {
+    stub = stubHubClient({
+      'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
+      'GET /api/urgencies': () => ({ urgencies: [other, record] }),
+      'GET /api/urgencies/{key}': () => record,
+      'GET /api/config/changes': () => configChangesPage(),
+      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'd', slug: 'now' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
+      'PATCH /api/settings': () => held ?? (refuse ? stubError(409, { detail: 'default refused' }) : saved),
+    });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })), provideRouter([{ path: 'admin/urgencies/:key', component: UrgencyDetail }])] });
+    TestBed.inject(ViewportService).setOverride('desktop');
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(`/admin/urgencies/${record.urgency_id}`);
+    await settle(harness.fixture);
+    return harness;
+  }
+  const button = (harness: RouterTestingHarness) =>
+    (harness.routeNativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="admin-urgencies-default"] button, button[data-testid="admin-urgencies-default"]');
+
+  it('is offered in the header only on a live urgency that is not the default', async () => {
+    let harness = await open(urgency);
+    expect(harness.routeNativeElement?.querySelector('[data-testid="admin-urgency-actions"] [data-testid="admin-urgencies-default"]')).not.toBeNull();
+    stub.restore(); TestBed.resetTestingModule();
+    harness = await open({ ...other });
+    expect(harness.routeNativeElement?.querySelector('[data-testid="admin-urgencies-default"]')).toBeNull();
+    stub.restore(); TestBed.resetTestingModule();
+    harness = await open({ ...urgency, retired: true });
+    expect(harness.routeNativeElement?.querySelector('[data-testid="admin-urgencies-default"]')).toBeNull();
+  });
+
+  it('sends the settings revision and hides as soon as the change is pending', async () => {
+    let release!: (value: typeof saved) => void;
+    const held = new Promise<typeof saved>((resolve) => { release = resolve; });
+    const harness = await open(urgency, false, held);
+    button(harness)!.click();
+    await vi.waitFor(() => { harness.fixture.detectChanges(); expect(stub.forRoute('/api/settings', 'PATCH')).toHaveLength(1); });
+    expect(stub.forRoute('/api/settings', 'PATCH')[0]).toMatchObject({ headers: { 'if-match': '8' }, body: { default_urgency: 'u' } });
+    expect(harness.routeNativeElement?.querySelector('[data-testid="admin-urgencies-default"]')).toBeNull();
+    release(saved);
+    await settle(harness.fixture);
+    expect(stub.forRoute('/api/settings', 'PATCH')).toHaveLength(1);
+  });
+
+  it('displays a refusal and offers the action again', async () => {
+    const harness = await open(urgency, true);
+    button(harness)!.click();
+    await settle(harness.fixture);
+    expect(harness.routeNativeElement?.textContent).toContain('default refused');
+    expect(button(harness)?.disabled).toBe(false);
+  });
+
+  it('keeps revisions off the overview, under their own tab', async () => {
+    const harness = await open(urgency);
+    const root = harness.routeNativeElement as HTMLElement;
+    expect(root.querySelector('app-config-revisions')).toBeNull();
+    root.querySelector<HTMLElement>('[data-testid="admin-urgency-tab-revisions"]')!.click();
+    await settle(harness.fixture);
+    expect(root.querySelector('app-config-revisions')).not.toBeNull();
+  });
+});

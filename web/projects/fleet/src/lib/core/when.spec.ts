@@ -14,6 +14,8 @@ import {
   formatWhen,
   formatWhenParts,
   ageMs,
+  localDay,
+  localDayStart,
 } from './when';
 
 // A fixed local "now" — mid-afternoon so same-day boundaries sit inside one date.
@@ -320,5 +322,33 @@ describe('formatWhenParts', () => {
 
   it('returns both parts empty for an unparseable input', () => {
     expect(formatWhenParts('not-a-date', NOW)).toEqual({ day: '', time: '' });
+  });
+});
+
+describe('localDay', () => {
+  it('keys an instant by its local date and labels today and yesterday', () => {
+    expect(localDay(new Date(2026, 6, 18, 0, 0).toISOString(), NOW)).toEqual({ key: '2026-07-18', label: 'Today' });
+    expect(localDay(new Date(2026, 6, 17, 23, 59).toISOString(), NOW)).toEqual({ key: '2026-07-17', label: 'Yesterday' });
+  });
+
+  it('reads yesterday across a month boundary', () => {
+    expect(localDay(new Date(2026, 1, 28, 9).toISOString(), new Date(2026, 2, 1, 9))?.label).toBe('Yesterday');
+  });
+
+  it('labels an older day by its date, adding the year only outside now\'s year', () => {
+    const older = localDay(new Date(2026, 6, 10, 9).toISOString(), NOW)!;
+    expect(older.key).toBe('2026-07-10');
+    expect(older.label).not.toContain('2026');
+    expect(localDay(new Date(2025, 11, 31, 9).toISOString(), NOW)!.label).toContain('2025');
+  });
+
+  it('is null for an unparseable input', () => {
+    expect(localDay('not a date', NOW)).toBeNull();
+  });
+});
+
+describe('localDayStart', () => {
+  it('is the local midnight of the instant\'s day', () => {
+    expect(localDayStart(new Date(2026, 6, 18, 15, 30).getTime())).toBe(new Date(2026, 6, 18).getTime());
   });
 });

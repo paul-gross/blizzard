@@ -114,7 +114,7 @@
     } @else {
     <div class="seg-body" data-testid="transcript-segment-body">
       @if (standaloneSidechain(); as sidechain) {
-       <fleet-kit-button
+       <fleet-kit-button size="compact"
          testid="transcript-sidechain-back"
          (click)="pickSidechain.emit(null)"
       >

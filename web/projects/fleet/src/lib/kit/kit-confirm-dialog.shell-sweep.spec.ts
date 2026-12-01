@@ -42,7 +42,7 @@ describe('KitConfirmDialog shell sweep (web:shell-sweep)', () => {
       expect(footer.contains(cancel)).toBe(true);
       expect(footer.contains(confirm)).toBe(true);
       expect(cancel.getBoundingClientRect().top).toBeCloseTo(confirm.getBoundingClientRect().top, 0);
-      // Standard-size actions, not the hairline KitButton default: 10px 14px at --fs-sm.
+      // The KitButton default, the board's standard action size: 10px 14px at --fs-sm.
       for (const button of [cancel, confirm]) {
         const style = getComputedStyle(button);
         expect([style.paddingTop, style.paddingRight]).toEqual(['10px', '14px']);

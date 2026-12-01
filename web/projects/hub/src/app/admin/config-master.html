@@ -1,19 +1,29 @@
 <fleet-kit-master-detail
+  class="split"
   [paneId]="paneId()"
-  [listCaption]="listCaption()"
   [drilldown]="drilldown()"
   [hasSelection]="selectedKey() !== null"
   [backLabel]="backLabel()"
   [testidPrefix]="testidPrefix()"
   (back)="back.emit()"
 >
-  <div kit-master-detail-list class="list-pane">
+  <fleet-kit-panel
+    kit-master-detail-list
+    class="list-pane"
+    role="region"
+    [label]="listCaption()"
+    [attr.aria-label]="listCaption()"
+    [attr.data-testid]="testidPrefix() + '-list-panel'"
+  >
     @if (canCreate()) {
-      <div class="new">
-        <fleet-kit-button variant="primary" [testid]="testidPrefix() + '-new'" (click)="create.emit()">
-          {{ newLabel() }}
-        </fleet-kit-button>
-      </div>
+      <fleet-kit-button
+        fleetKitPanelHeader
+        variant="primary"
+        size="compact"
+        [testid]="testidPrefix() + '-new'"
+        (click)="create.emit()"
+        >+ {{ newLabel() }}</fleet-kit-button
+      >
     }
     @if (filter(); as current) {
       <div class="filters" [attr.data-testid]="testidPrefix() + '-filters'">
@@ -36,8 +46,8 @@
         </fleet-kit-button>
       </div>
     }
-  </div>
-  <div kit-master-detail-detail class="detail-pane">
+  </fleet-kit-panel>
+  <fleet-kit-panel kit-master-detail-detail class="detail-pane">
     <ng-content />
-  </div>
+  </fleet-kit-panel>
 </fleet-kit-master-detail>

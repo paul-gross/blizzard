@@ -1,0 +1,6 @@
+<!-- eslint-disable-next-line no-restricted-syntax -- A role="switch" toggle with a sliding track: the kit button's bordered chrome and the kit checkbox's box are not a switch. -->
+<button type="button" role="switch" class="sw" [attr.aria-checked]="checked()" [attr.aria-label]="ariaLabel()"
+  [attr.data-testid]="testid()" [disabled]="disabled()" (click)="checked.set(!checked())">
+  <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+  <span class="word">{{ checked() ? on() : off() }}</span>
+</button>

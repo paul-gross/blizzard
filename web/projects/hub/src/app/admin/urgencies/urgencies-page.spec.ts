@@ -13,28 +13,38 @@ class TestUrgency {}
 
 const first = { urgency_id: 'u1', slug: 'first', name: 'First', color: 'red', emoji: null, icon: null, retired: false, default: true, revision: 3, open_chunks: 0, place: 0, created_at: '2026-01-01T00:00:00Z', created_by: 'u' };
 const second = { ...first, urgency_id: 'u2', slug: 'second', name: 'Second', default: false, place: 1 };
-describe('UrgenciesPage default', () => {
+describe('UrgenciesPage', () => {
   let stub: RequestClientStub;
   afterEach(() => { stub?.restore(); localStorage.clear(); });
-  it('sends the settings revision and displays a refusal', async () => {
+  it('lists each urgency with its swatch, name, tags and slug, and a reorder grip only while reordering is open', async () => {
+    const retired = { ...second, urgency_id: 'u3', slug: 'old', name: 'Old', retired: true, open_chunks: 4, place: 2 };
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
-      'GET /api/urgencies': () => ({ urgencies: [first, second] }),
+      'GET /api/urgencies': () => ({ urgencies: [first, { ...second, open_chunks: 5 }, retired] }),
       'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
-      'PATCH /api/settings': () => stubError(409, { detail: 'default refused' }),
     });
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })), provideRouter([{ path: 'admin/urgencies', component: UrgenciesPage }])] });
     TestBed.inject(ViewportService).setOverride('desktop');
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/admin/urgencies');
-    await settle(harness.fixture);
-    (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="admin-urgencies-default"]')!.click();
-    await settle(harness.fixture);
-    document.querySelector<HTMLElement>('[role="option"][title="Second"]')!.click();
-    await settle(harness.fixture);
-    expect(stub.forRoute('/api/settings', 'PATCH')[0]).toMatchObject({ headers: { 'if-match': '8' }, body: { default_urgency: 'u2' } });
-    expect(harness.routeNativeElement?.textContent).toContain('default refused');
+    await harness.navigateByUrl('/admin/urgencies'); await settle(harness.fixture);
+    const root = harness.routeNativeElement as HTMLElement;
+    const panel = root.querySelector<HTMLElement>('[data-testid="admin-urgencies-list-panel"]')!;
+    expect(panel.textContent).toContain('Urgencies');
+    expect(panel.querySelector('[data-testid="admin-urgencies-new"]')?.textContent).toContain('+ New urgency');
+    const row = (slug: string) => root.querySelector<HTMLElement>(`[data-testid="admin-urgencies-row-${slug}"]`);
+    expect(row('first')!.querySelector('[data-testid="admin-urgencies-swatch-first"]')).not.toBeNull();
+    expect(row('first')!.querySelector('.title')!.textContent!.trim()).toBe('First');
+    expect(row('first')!.querySelector('.tags')!.textContent!.trim()).toBe('[default]');
+    expect(row('first')!.querySelector('.slug')!.textContent!.trim()).toBe('first');
+    expect(row('second')!.textContent).not.toContain('open');
+    expect(row('old')).toBeNull();
+    expect(row('first')!.querySelector('[data-testid="admin-urgencies-grip-first"]')).not.toBeNull();
+
+    await harness.navigateByUrl('/admin/urgencies?status=all'); await settle(harness.fixture);
+    expect(row('old')!.querySelector('.tags')!.textContent!.trim()).toBe('[retired]');
+    expect(root.querySelector('[data-testid^="admin-urgencies-grip-"]')).toBeNull();
   });
+
   it('validates the typed create and maps a refused slug without closing the dialog', async () => {
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
