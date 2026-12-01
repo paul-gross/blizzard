@@ -19,7 +19,6 @@ from fastapi.exceptions import HTTPException
 from starlette.datastructures import State
 
 from blizzard.foundation.clock import IClock, IMonotonicClock
-from blizzard.foundation.events.broker import EventBroker
 from blizzard.foundation.flags import Flags
 from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.host_record_kind import RecordKind
@@ -46,9 +45,6 @@ from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.stores import IRunnerBinding, RunnerReadStores
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
 from blizzard.runner.throttle.pause import PauseService
-from blizzard.runner.tracing.receiving import TelemetryReceiver
-from blizzard.runner.tracing.replay import LeaseTraceReplay
-from blizzard.runner.tracing.status import LeaseTraceStatusReader
 
 if TYPE_CHECKING:
     # `src/blizzard/runner/api/federation.py` and `src/blizzard/runner/api/app_roles.py` import this module; it names
@@ -245,10 +241,15 @@ def hosted_services(request: Request) -> HostedServices:
     )
 
 
+def shutdown_signal(request: Request) -> asyncio.Event | None:
+    """The event ``_lifespan`` sets on shutdown, read at each request; ``None`` where the app was built without one."""
+    return getattr(request.app.state, "shutdown", None)
+
+
 @dataclass(frozen=True)
 class RunnerWiring:
     """One route's view of the wired runner — each accessor resolves its seam or refuses,
-    bar the ``maybe_`` pair, for the two reads that degrade instead."""
+    bar the ``maybe_`` ones, for the reads that degrade instead."""
 
     state: State
     #: The seams :func:`bind_runner` bound for the request's runner; ``None`` on a host route, which reads the host's.
@@ -297,11 +298,6 @@ class RunnerWiring:
         stores = self.maybe_read_stores()
         return stores if stores is not None else self._refuse(RUNNER_STORE)
 
-    def worker_lease_standing(self, lease_id: str) -> WorkerLease:
-        """:func:`standing_worker_lease` over this runner's read stores."""
-        stores = self.read_stores()
-        return standing_worker_lease(lease_id, stores.lease_record, stores.takeover)
-
     def stepper(self) -> RunnerStepper:
         stepper: RunnerStepper | None = self._seam("stepper")
         return stepper if stepper is not None else self._refuse("runner stepper")
@@ -313,23 +309,6 @@ class RunnerWiring:
     def status(self) -> RunnerStatusService:
         service: RunnerStatusService | None = self._seam("runner_status")
         return service if service is not None else self._refuse("runner status service")
-
-    def trace_status(self) -> LeaseTraceStatusReader:
-        reader: LeaseTraceStatusReader | None = self._seam("trace_status")
-        return reader if reader is not None else self._refuse("trace status reader")
-
-    def trace_replay(self) -> LeaseTraceReplay:
-        replay: LeaseTraceReplay | None = self._seam("trace_replay")
-        return replay if replay is not None else self._refuse("trace replay")
-
-    def telemetry_receiver(self) -> TelemetryReceiver:
-        receiver: TelemetryReceiver | None = self._seam("telemetry_receiver")
-        return receiver if receiver is not None else self._refuse("telemetry receiver")
-
-    def identity(self) -> ICurrentRunnerIdentity:
-        """Who the bound runner is at its hub — what a worker export under its prefix is stamped as."""
-        identity: ICurrentRunnerIdentity | None = self._seam("identity")
-        return identity if identity is not None else self._refuse("runner identity")
 
     def takeover(self) -> TakeoverService:
         service: TakeoverService | None = self._seam("takeover")
@@ -361,14 +340,6 @@ class RunnerWiring:
         """The bound runner's own floor clear."""
         service: RunnerFloorClearService | None = self._seam("runner_floor_clears")
         return service if service is not None else self._refuse("runner floor-clear service")
-
-    def maybe_event_broker(self) -> EventBroker | None:
-        """The SSE broker the stream route reads; ``None`` when no stream is wired — never refused."""
-        return self._seam("event_broker")
-
-    def maybe_shutdown(self) -> asyncio.Event | None:
-        """The event ``_lifespan`` sets on shutdown; ``None`` where the app was built without one."""
-        return self._seam("shutdown")
 
     def maybe_identity_check(self) -> IIdentityOnContact | None:
         return self._seam("identity_check")

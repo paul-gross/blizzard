@@ -3284,6 +3284,14 @@ def borrowed_runner_identity(borrowed: BorrowedRunner) -> ICurrentRunnerIdentity
     return _lent(borrowed.identity, "runner identity")
 
 
+def borrowed_runner_trace_status(borrowed: BorrowedRunner) -> LeaseTraceStatusReader:
+    return _lent(borrowed.trace_status, "trace status reader")
+
+
+def borrowed_runner_trace_replay(borrowed: BorrowedRunner) -> LeaseTraceReplay:
+    return _lent(borrowed.trace_replay, "trace replay")
+
+
 def borrowed_required_runner_status(borrowed: BorrowedRunner) -> RunnerStatusService:
     return _lent(borrowed.status, "runner status service")
 
@@ -3380,6 +3388,11 @@ def borrowed_host_invariants(check: HostInvariantCheck | None) -> HostInvariantC
     if check is None:
         raise ServiceAbsent(HOST_INVARIANTS_ABSENT)
     return check
+
+
+def borrowed_telemetry_receiver(receiver: TelemetryReceiver | None) -> TelemetryReceiver:
+    """The worker telemetry receiver an app built without a host root is handed; absent without one."""
+    return _lent(receiver, "telemetry receiver")
 
 
 def borrowed_host_identity(identity: ICurrentHostIdentity | None) -> ICurrentHostIdentity:

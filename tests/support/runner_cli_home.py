@@ -6,20 +6,28 @@ import threading
 import time
 from collections.abc import Generator
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
 
 import httpx2
 import pytest
 import uvicorn
+from fastapi import FastAPI
 
+from blizzard.foundation.registry.interface import ServiceAbsent
+from blizzard.foundation.registry.scopes import OwnedChild, Resolver
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.store.engine import create_engine_from_url
+from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.cli import runner as runner_group
 from blizzard.runner.cli.daemon import RunnerDaemon
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.listeners import Listeners, Uds
+from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import declare_test_workspace, load_runner_config
 from tests.support.runner_client import runner_seams
@@ -65,6 +73,26 @@ def init_runner_home(tmp_path: Path) -> Path:
     return root
 
 
+class _NoTraceStatus:
+    """A runner child's resolver without its trace status reader, every other service the child's own."""
+
+    def __init__(self, resolver: Resolver) -> None:
+        self._resolver = resolver
+
+    def get(self, dependency_type: Any, component: str | None = "") -> Any:
+        if dependency_type is LeaseTraceStatusReader:
+            raise ServiceAbsent("trace status reader")
+        return self._resolver.get(dependency_type, component)
+
+
+def _withhold_trace_status(app: FastAPI) -> None:
+    registry: HostRunnerRegistry = app.state.runners
+    (served,) = registry.served
+    assert served.child is not None
+    child = cast("OwnedChild", SimpleNamespace(resolver=_NoTraceStatus(served.child.resolver)))
+    registry.serve(replace(served, child=child))
+
+
 @contextmanager
 def serve_local_api(
     root: Path,
@@ -86,7 +114,7 @@ def serve_local_api(
     if version_refused is not None:
         runner_seams(app).identity_verdict.refuse_version(version_refused)
     if not trace_status:
-        runner_seams(app).trace_status = None  # `GET /api/traces/status` then refuses with a 503
+        _withhold_trace_status(app)  # `GET /api/traces/status` then refuses with a 503
     sockets = Listeners.of(config).bound()
     tcp_url = f"http://{sockets[1].getsockname()[0]}:{sockets[1].getsockname()[1]}"
     server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))

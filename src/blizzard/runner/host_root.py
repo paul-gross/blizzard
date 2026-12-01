@@ -697,6 +697,8 @@ def open_host_free(
     declared_subscriptions: HostDeclaredSubscriptions,
     hub_tokens: HubTokens | None,
     host_stores: HostReadStores | None,
+    events: EventBroker | None,
+    telemetry_receiver: TelemetryReceiver | None,
 ) -> OwnedChild:
     """The graph an app built without a host root serves from: its app services over the values it is handed, and
     each host service it is not handed declared absent."""
@@ -727,6 +729,8 @@ def open_host_free(
             supply(port(HostDeclaredSubscriptions), declared_subscriptions),
             supply(port(cast("type[HubTokens | None]", HubTokens | None)), hub_tokens),
             supply(port(cast("type[HostReadStores | None]", HostReadStores | None)), host_stores),
+            supply(port(cast("type[EventBroker | None]", EventBroker | None)), events),
+            supply(port(cast("type[TelemetryReceiver | None]", TelemetryReceiver | None)), telemetry_receiver),
         )
     )
     return build_container(registry, HOST_LIFETIMES, owner=HOST_OWNER, values=values)

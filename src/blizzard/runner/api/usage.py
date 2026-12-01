@@ -1,26 +1,33 @@
 """The lease usage read — ``GET /api/leases/{lease_id}/usage``.
 
 The usage facts one lease recorded, oldest first, each an invocation's own figures. **404**
-means no lease with this id, ever; a closed lease stays readable. Read-only over its wiring
+means no lease with this id, ever; a closed lease stays readable. Read-only over its stores
 (``bzh:controller-read-only``)."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter
 
 from blizzard.foundation.instants import iso_utc
-from blizzard.runner.api.lease_scope import resolved_lease
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.api.lease_scope import read_lease
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
+from blizzard.runner.usage.repository import IReadUsageRepository
 from blizzard.wire.runner_status import LeaseUsageResponse, UsageFactView
 
 router = APIRouter(prefix="/api", tags=["runner"])
 
 
 @router.get("/leases/{lease_id}/usage", response_model=LeaseUsageResponse)
-def get_lease_usage(lease_id: str, request: Request) -> LeaseUsageResponse:
+@inject_sync
+def get_lease_usage(
+    lease_id: str,
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    usage: FromDishka[IReadUsageRepository],
+) -> LeaseUsageResponse:
     """The usage facts ``lease_id`` recorded — 404 iff no such lease."""
-    lease = resolved_lease(lease_id, request)
-    facts = RunnerWiring.of(request).read_stores().usage.lease_usage_facts(lease.lease_id)
+    lease = read_lease(lease_id, lease_record)
+    facts = usage.lease_usage_facts(lease.lease_id)
     return LeaseUsageResponse(
         lease_id=lease.lease_id,
         items=[

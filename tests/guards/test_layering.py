@@ -6203,13 +6203,15 @@ _DECLARED_SERVICE_MODULES = (
     "scope.py",
     "lease_scope.py",
     "chunk_scope.py",
+    "traces.py",
+    "otlp_receiver.py",
+    "events.py",
+    "usage.py",
 )
 #: Bridges, as ``module::qualified name``, kept for unmigrated route families: they alone may read ``RunnerWiring``.
 _RUNNER_WIRING_EXEMPT = frozenset(
     {
         "hub_proxy.py::HubProxy.of",
-        "lease_scope.py::lease_for_presented_token",
-        "lease_scope.py::resolved_lease",
         "chunk_scope.py::resolved_requeue_scope",
         "chunk_scope.py::resolved_takeover_open_scope",
         "chunk_scope.py::resolved_takeover_close_scope",
@@ -6277,17 +6279,17 @@ def test_the_runner_wiring_check_fails_a_planted_reader(tmp_path: Path) -> None:
         "    return RunnerWiring.of(request).config()\n"
         "def migrated(request):\n"
         "    return HubProxy.of(request, 'reads')\n"
-        "def hooked(lease_id, request):\n"
-        "    return resolved_lease(lease_id, request)\n"
+        "def hooked(chunk_id, request):\n"
+        "    return resolved_takeover_open_scope(chunk_id, request)\n"
         "def scoped(chunk_id, request):\n"
         "    return chunk_scope.resolved_requeue_scope(chunk_id, request)\n"
-        "def gated(lease=Depends(lease_for_presented_token)):\n"
-        "    return lease\n"
+        "def gated(scope=Depends(resolved_takeover_close_scope)):\n"
+        "    return scope\n"
     )
     bridges = [
-        "planted.py:10 names resolved_lease",
+        "planted.py:10 names resolved_takeover_open_scope",
         "planted.py:12 names resolved_requeue_scope",
-        "planted.py:13 names lease_for_presented_token",
+        "planted.py:13 names resolved_takeover_close_scope",
     ]
     assert _runner_wiring_names(tmp_path, ("planted.py",), frozenset()) == [
         "planted.py:1 imports RunnerWiring",

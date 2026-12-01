@@ -1,19 +1,19 @@
 """The runner SSE endpoint — ``GET /api/events/stream`` serves a live ``text/event-stream``,
 mirroring the hub's own ``tests/component/hub/api/test_events_stream.py``. It is an
 infinite live fan-out, unreadable through Starlette's buffering ``TestClient``, so these
-tests call the route handler directly; the shared machinery itself is covered generically
+tests call the route handler directly over a stand-in resolver; the shared machinery itself is covered generically
 in ``tests/unit/foundation/events/test_events.py``."""
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncGenerator, Callable
-from types import SimpleNamespace
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from typing import cast
 from urllib.parse import urlencode
 
 import pytest
 from fastapi import HTTPException
-from starlette.datastructures import State
+from fastapi.responses import StreamingResponse
 from starlette.requests import Request
 from starlette.types import Message, Scope
 
@@ -25,6 +25,22 @@ from blizzard.runner.events.broker import EventBroker as RunnerEventBroker
 from tests.support.config_inputs import export_runner_app
 
 
+class _Resolver:
+    """The request's resolver, holding the one service the stream takes."""
+
+    def __init__(self, broker: EventBroker | None) -> None:
+        self.broker = broker
+
+    def get(self, _dependency: object, component: str | None = "") -> EventBroker | None:
+        return self.broker
+
+
+async def _stream(request: Request) -> StreamingResponse:
+    """The route over ``request``, its broker resolved as the app resolves it and no shutdown signal."""
+    handler = cast("Callable[..., Awaitable[StreamingResponse]]", events_stream)
+    return await handler(request=request, shutdown=None)
+
+
 def _request(
     broker: EventBroker | None,
     *,
@@ -32,10 +48,8 @@ def _request(
     query: dict[str, str] | None = None,
     headers: dict[str, str] | None = None,
 ) -> Request:
-    """A real request over ``broker`` as ``app.state.event_broker``; ``connected`` keeps ``receive`` pending (the
-    client stays), otherwise ``receive`` reports a disconnect."""
-    state = State()
-    state.event_broker = broker
+    """A real request whose resolver holds ``broker``; ``connected`` keeps ``receive`` pending (the client stays),
+    otherwise ``receive`` reports a disconnect."""
     never = asyncio.Event()
 
     async def receive() -> Message:
@@ -48,8 +62,7 @@ def _request(
         "type": "http",
         "method": "GET",
         "path": "/api/events/stream",
-        "app": SimpleNamespace(state=state),
-        "state": {},
+        "state": {"dishka_container": _Resolver(broker)},
         "headers": [(k.encode(), v.encode()) for k, v in (headers or {}).items()],
         "query_string": urlencode(query or {}).encode(),
     }
@@ -57,7 +70,7 @@ def _request(
 
 
 async def test_stream_endpoint_returns_an_sse_response() -> None:
-    response = await events_stream(_request(EventBroker()))
+    response = await _stream(_request(EventBroker()))
     assert response.status_code == 200
     assert response.media_type == "text/event-stream"
     # The stream's first bytes are the reserved comment line.
@@ -70,9 +83,9 @@ async def test_stream_endpoint_returns_an_sse_response() -> None:
 
 async def test_stream_endpoint_degrades_cleanly_with_no_broker() -> None:
     """Every composer with no stream to feed (``blizzard runner
-    tick``, the store-free/export app) leaves ``app.state.event_broker`` absent — the route
+    tick``, the store-free/export app) resolves no broker — the route
     still opens cleanly rather than 500ing."""
-    response = await events_stream(_request(None))
+    response = await _stream(_request(None))
     assert response.status_code == 200
     frames = [chunk async for chunk in response.body_iterator]
     assert frames == [RESERVED_COMMENT.encode()]
@@ -93,7 +106,7 @@ async def test_stream_endpoint_binds_the_default_keepalive_cadence(monkeypatch: 
         return _capturing_stream
 
     monkeypatch.setattr("blizzard.runner.api.events.Stream", _capturing(Stream))
-    await events_stream(_request(EventBroker()))
+    await _stream(_request(EventBroker()))
     assert bound["keepalive_seconds"] == DEFAULT_KEEPALIVE_SECONDS
 
 
@@ -110,7 +123,7 @@ async def test_stream_endpoint_refuses_an_unknown_from_and_a_from_latest_with_a_
     for query in ({"from": "earliest"}, {"from": "latest", "last_event_id": "1"}):
         request = _request(EventBroker(), query=query)
         with pytest.raises(HTTPException) as exc_info:
-            await events_stream(request)
+            await _stream(request)
         assert exc_info.value.status_code == 422
 
 
@@ -123,7 +136,7 @@ async def test_stream_endpoint_from_latest_joins_after_the_ring_but_resumes_a_he
         request = _request(
             broker, query={"from": "latest"}, headers={} if header is None else {"last-event-id": header}
         )
-        response = await events_stream(request)
+        response = await _stream(request)
         return [c.encode() if isinstance(c, str) else bytes(c) async for c in response.body_iterator]
 
     assert await first_frames(None) == [RESERVED_COMMENT.encode()]
@@ -143,7 +156,7 @@ async def test_runner_stream_resumes_live_after_a_restart_reset_the_broker_ids()
     second = RunnerEventBroker()
     request = _request(second, connected=True, headers={"last-event-id": str(stale_cursor)})
 
-    response = await events_stream(request)
+    response = await _stream(request)
     frames = aiter(response.body_iterator)
     await anext(frames)
     live_id = second.publish_lease_changed("ls_2", "ch_2", cause="created", runner_id="rn_1")
@@ -166,7 +179,7 @@ async def test_runner_stream_replays_a_restarted_brokers_buffered_tail_past_a_st
     assert second.latest_id() < stale_cursor
     request = _request(second, headers={"last-event-id": str(stale_cursor)})
 
-    response = await events_stream(request)
+    response = await _stream(request)
     body = b"".join([c.encode() if isinstance(c, str) else bytes(c) async for c in response.body_iterator])
 
     assert body.count(b"event: lease-changed") == 2

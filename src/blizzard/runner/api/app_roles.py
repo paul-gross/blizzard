@@ -28,6 +28,8 @@ from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommit
 from blizzard.runner.operator.attachments import AttachmentService
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.stores import IRunnerBinding, RunnerReadStores
+from blizzard.runner.tracing.replay import LeaseTraceReplay
+from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from blizzard.runner.transcripts.service import TranscriptService
 
 if TYPE_CHECKING:
@@ -91,6 +93,8 @@ class BorrowedRunner:
     lease_liveness: LeaseLivenessService | None
     lease_sessions: LeaseSessionService | None
     identity: ICurrentRunnerIdentity | None
+    trace_status: LeaseTraceStatusReader | None
+    trace_replay: LeaseTraceReplay | None
 
 
 @dto
