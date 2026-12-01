@@ -1,17 +1,26 @@
 """The runner app's roles over shared types: each a key of its own, so none registers under ``httpx2.Client``,
 ``bytes`` or ``IMonotonicClock``; and what an app built without a host root lends its graph — its live runner registry,
-and each served runner's lent collaborators."""
+and what each served runner's seams hold; the view a host read takes of each served runner; and the host's served
+workspaces and declared subscriptions, each read at each call."""
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import httpx2
 
 from blizzard.foundation.clock import IMonotonicClock
-from blizzard.foundation.roles import dto
-from blizzard.runner.api.wiring import HostRunnerRegistry
+from blizzard.foundation.roles import collaborator, dto
+from blizzard.runner.api.wiring import HostRunnerRegistry, ServedWorkspace
+from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
+from blizzard.runner.environments.repository import IReadEnvironmentRepository
+from blizzard.runner.host_config import HaltedRunner
+from blizzard.runner.hub.client import ITokenIdentityReader
+from blizzard.runner.hub.held_token import ICurrentHubToken
+from blizzard.runner.hub.identity import ICurrentIdentityVerdict, IIdentityOnContact
+from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.stores import IRunnerBinding, RunnerReadStores
 
 if TYPE_CHECKING:
@@ -51,14 +60,84 @@ class BorrowedRunners:
 
 @dataclass(frozen=True)
 class BorrowedRunner:
-    """One served runner's stores, binding, settings services and stepper an app built without a host root lends
-    that runner's child; each ``None`` when its seams hold none."""
+    """What an app built without a host root lends one served runner's child from that runner's seams, each field
+    ``None`` when its seams hold none — the child resolves its services over these, never the seams themselves."""
 
     stores: RunnerReadStores | None
     binding: IRunnerBinding | None
     settings_reader: RunnerSettingsReader | None
     settings_authoring: RunnerSettingsAuthoring | None
     stepper: RunnerStepper | None
+    config: RunnerConfig | None
+    hub_proxy_client: httpx2.Client | None
+    identity_check: IIdentityOnContact | None
+    token_identity: ITokenIdentityReader | None
+    hub_token: ICurrentHubToken | None
+    identity_verdict: ICurrentIdentityVerdict | None
+    status: RunnerStatusService | None
+    environments: IReadEnvironmentRepository | None
+
+
+@dto
+@dataclass(frozen=True)
+class ServedRunnerConfig:
+    """A runner's own configuration, under the id its stores are bound to — keyed apart from the host's
+    ``RunnerConfig``, which a runner child never resolves for its per-runner data."""
+
+    config: RunnerConfig
+
+
+@dataclass(frozen=True)
+class ServedRunnerView:
+    """What a host read takes of one served runner: its own config, and its identity verdict, status service and
+    environments' reads, each ``None`` on a runner built without it."""
+
+    config: RunnerConfig
+    verdict: ICurrentIdentityVerdict | None
+    status: RunnerStatusService | None
+    environments: IReadEnvironmentRepository | None
+
+
+@dto
+@dataclass(frozen=True)
+class ServedRunnerName:
+    """A served runner as a host read names it — its id and name, never its child or seams."""
+
+    runner_id: str
+    name: str
+
+
+@dto
+@dataclass(frozen=True)
+class ServedRunnerViews:
+    """The host's runners from one read of its registry: each served runner beside its view, and those it holds
+    halted."""
+
+    served: tuple[tuple[ServedRunnerName, ServedRunnerView], ...]
+    halted: tuple[HaltedRunner, ...]
+
+
+@collaborator
+@dataclass(frozen=True)
+class HostServedWorkspaces:
+    """The workspaces the host serves, read at each call, so one the host tick creates or retires is served from the
+    next tick."""
+
+    read: Callable[[], tuple[ServedWorkspace, ...]]
+
+    def current(self) -> tuple[ServedWorkspace, ...]:
+        return self.read()
+
+
+@collaborator
+@dataclass(frozen=True)
+class HostDeclaredSubscriptions:
+    """The subscriptions the host declares, read at each call."""
+
+    read: Callable[[], Sequence[SubscriptionDeclaration]]
+
+    def current(self) -> tuple[SubscriptionDeclaration, ...]:
+        return tuple(self.read())
 
 
 @dataclass(frozen=True)

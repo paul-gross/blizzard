@@ -6,16 +6,26 @@ hub outage surfaces as a distinct error rather than empty counts, and an unwired
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 
 import httpx2
 from fastapi.testclient import TestClient
 from structlog.testing import capture_logs
 
+from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
+from blizzard.runner.api.hub_proxy import HubProxies
+from blizzard.runner.app import runner_seams
 from blizzard.runner.config import RunnerConfig
+from blizzard.runner.host_config import BuiltRunner, HaltedRunner
+from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
+from blizzard.runner.route_paths import runner_prefix
+from tests.support.child_launch import CHILDREN
+from tests.support.composed_host import open_host
 from tests.support.config_inputs import create_runner_app
-from tests.support.runner_client import runner_client
-from tests.support.runner_fakes import no_retry_clock
+from tests.support.host_files import host_config_of
+from tests.support.runner_client import runner_client, sole_runner_id
+from tests.support.runner_fakes import make_store, no_retry_clock
 
 _HUB_URL = "http://hub.local:8421"
 _COUNTS: dict[str, object] = {"ready": 4, "running": 3, "waiting": 2, "needs": 1}
@@ -135,3 +145,88 @@ def test_proxy_503_when_the_runner_is_not_wired_to_a_hub(tmp_path: Path) -> None
 
     assert resp.status_code == 503
     assert attempted is False
+
+
+_UNWIRED = {"detail": "runner not wired to a hub — start via `blizzard runner host`"}
+
+
+def test_proxy_503_names_the_unwired_hub_on_a_store_less_app(tmp_path: Path) -> None:
+    response = _runner_app(tmp_path, hub_url=None).get("/api/fleet-summary")
+
+    assert (response.status_code, response.json()) == (503, _UNWIRED)
+
+
+def test_an_unknown_halted_or_drained_runner_answers_as_on_any_runner_route(tmp_path: Path) -> None:
+    halted = HaltedRunner("broken", "rn_broken", ("failed to start at worker_shell: no shell",))
+    app = create_runner_app(
+        RunnerConfig(root=tmp_path, db_url="sqlite://", hub_url=_HUB_URL),
+        halted=(halted,),
+        hub_retry_clock=no_retry_clock(),
+    )
+    runner_id = sole_runner_id(app)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        unknown = client.get("/runners/nope/api/fleet-summary")
+        stopped = client.get("/runners/rn_broken/api/fleet-summary")
+        (child,) = app.state.host_free_runners
+        child.close()
+        drained = client.get(runner_prefix(runner_id) + "/api/fleet-summary")
+
+    assert (unknown.status_code, unknown.json()) == (404, {"detail": "no runner nope on this host"})
+    assert (stopped.status_code, stopped.json()) == (503, {"detail": halted.describe()})
+    assert (drained.status_code, drained.json()) == (404, {"detail": f"no runner {runner_id} on this host"})
+
+
+def test_each_of_two_runners_forwards_to_its_own_hub(tmp_path: Path) -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(str(request.url))
+        return httpx2.Response(200, json=_COUNTS)
+
+    seams = tuple(
+        runner_seams(
+            RunnerConfig(root=tmp_path, db_url="sqlite://", runner_id=runner_id, hub_url=hub_url),
+            clock=SystemClock(),
+            monotonic_clock=SystemMonotonicClock(),
+            process=LinuxProcessProbe(),
+            children=CHILDREN,
+            hub_proxy_client=httpx2.Client(transport=httpx2.MockTransport(handler)),
+        )
+        for runner_id, hub_url in (("rn_a", "http://hub-a.local"), ("rn_b", "http://hub-b.local"))
+    )
+    app = create_runner_app(
+        RunnerConfig(root=tmp_path, db_url="sqlite://", hub_url=_HUB_URL),
+        runners=seams,
+        hub_retry_clock=no_retry_clock(),
+    )
+    with TestClient(app) as client:
+        for runner_id in ("rn_b", "rn_a"):
+            assert client.get(runner_prefix(runner_id) + "/api/fleet-summary").json() == _COUNTS
+
+    assert seen == ["http://hub-b.local/api/fleet/summary", "http://hub-a.local/api/fleet/summary"]
+
+
+def test_each_runner_a_host_root_serves_forwards_to_its_own_hub(tmp_path: Path) -> None:
+    config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}")
+    make_store(config.db_url)
+    built = tuple(
+        BuiltRunner(runner_id, dataclasses.replace(config, runner_id=runner_id, hub_url=hub_url))
+        for runner_id, hub_url in (("rn_a", "http://hub-a.local"), ("rn_b", "http://hub-b.local"))
+    )
+    opened = open_host(host_config_of(config), built)
+    try:
+        channels = {
+            runner_id: child.resolver.get(HubProxies).named("fleet-summary")
+            for runner_id, child in zip(("rn_a", "rn_b"), opened.children, strict=True)
+        }
+    finally:
+        opened.close()
+
+    assert {runner_id: channel.config.hub_url for runner_id, channel in channels.items()} == {
+        "rn_a": "http://hub-a.local",
+        "rn_b": "http://hub-b.local",
+    }
+    assert {runner_id: str(channel.client.base_url) for runner_id, channel in channels.items()} == {
+        "rn_a": "http://hub-a.local",
+        "rn_b": "http://hub-b.local",
+    }

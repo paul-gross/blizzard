@@ -1,13 +1,14 @@
 """The runner-local chunk-detail pass-through proxy — read, pause, resume.
 
-Read-only over its wiring (``bzh:controller-read-only``): all three routes forward to the
-hub URL the composition root resolved onto ``app.state.config``."""
+Read-only over its services (``bzh:controller-read-only``): all three routes forward to the
+hub URL of the runner they are served under."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request, status
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, status
 
-from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxy
+from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxies
 from blizzard.runner.api.work_ref_links import hub_work_ref_url
 from blizzard.wire.chunk import ChunkDetail, ChunkSummary
 
@@ -15,10 +16,11 @@ router = APIRouter(prefix="/api", tags=["runner"])
 
 
 @router.get("/chunks/{chunk_id}", response_model=ChunkDetail, responses=RELAYED_REFUSALS)
-def get_chunk(chunk_id: str, request: Request) -> ChunkDetail:
+@inject_sync
+def get_chunk(chunk_id: str, proxies: FromDishka[HubProxies]) -> ChunkDetail:
     """Forward a chunk's detail read to the hub — the whole aggregate, including
     transition history, artifacts, and the open escalation."""
-    proxy = HubProxy.of(request, "chunk-detail")
+    proxy = proxies.named("chunk-detail")
     upstream = proxy.get(f"/api/fleet/chunks/{chunk_id}")
     detail = ChunkDetail.model_validate(upstream.json())
     for ref in detail.work_refs:
@@ -32,9 +34,10 @@ def get_chunk(chunk_id: str, request: Request) -> ChunkDetail:
     status_code=status.HTTP_202_ACCEPTED,
     responses=RELAYED_REFUSALS,
 )
-def pause_chunk(chunk_id: str, request: Request) -> ChunkSummary:
+@inject_sync
+def pause_chunk(chunk_id: str, proxies: FromDishka[HubProxies]) -> ChunkSummary:
     """Forward a chunk pause to the hub. ``409`` when the chunk is not in a pausable state."""
-    upstream = HubProxy.of(request, "chunk-detail").post(f"/api/fleet/chunks/{chunk_id}/pause")
+    upstream = proxies.named("chunk-detail").post(f"/api/fleet/chunks/{chunk_id}/pause")
     return ChunkSummary.model_validate(upstream.json())
 
 
@@ -44,7 +47,8 @@ def pause_chunk(chunk_id: str, request: Request) -> ChunkSummary:
     status_code=status.HTTP_202_ACCEPTED,
     responses=RELAYED_REFUSALS,
 )
-def resume_chunk(chunk_id: str, request: Request) -> ChunkSummary:
+@inject_sync
+def resume_chunk(chunk_id: str, proxies: FromDishka[HubProxies]) -> ChunkSummary:
     """Forward a chunk resume to the hub."""
-    upstream = HubProxy.of(request, "chunk-detail").post(f"/api/fleet/chunks/{chunk_id}/resume")
+    upstream = proxies.named("chunk-detail").post(f"/api/fleet/chunks/{chunk_id}/resume")
     return ChunkSummary.model_validate(upstream.json())

@@ -221,3 +221,12 @@ def test_a_host_check_while_another_runs_answers_409(tmp_path: Path) -> None:
 
     assert (refused.status_code, refused.json()) == (409, {"code": "invariants_in_progress"})
     assert client.get(_HOST_ROUTE).status_code == 200
+
+
+def test_the_host_route_refuses_503_on_an_app_handed_no_check(tmp_path: Path) -> None:
+    refused = TestClient(create_runner_app(_runner_config(tmp_path))).get(_HOST_ROUTE)
+
+    assert (refused.status_code, refused.json()["detail"]) == (
+        503,
+        "host invariant check not wired — start via `blizzard runner host`",
+    )

@@ -1,23 +1,25 @@
 """The runner-local fleet-summary pass-through proxy — ``GET /api/fleet-summary``.
 
 The hub API allows no cross-origin browser read, so this route forwards the read on
-``config.hub_url``. Read-only over its wiring (``bzh:controller-read-only``),
-carrying ``config.hub_token`` as a bearer — no header at all when unenrolled."""
+the runner's own ``hub_url``. Read-only over its services (``bzh:controller-read-only``),
+carrying the runner's hub token as a bearer — no header at all when unenrolled."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter
 
-from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxy
+from blizzard.runner.api.hub_proxy import RELAYED_REFUSALS, HubProxies, HubProxy
 from blizzard.wire.fleet import FleetSummaryView
 
 router = APIRouter(prefix="/api", tags=["runner"])
 
 
 @router.get("/fleet-summary", response_model=FleetSummaryView, responses=RELAYED_REFUSALS)
-def get_fleet_summary(request: Request) -> FleetSummaryView:
+@inject_sync
+def get_fleet_summary(proxies: FromDishka[HubProxies]) -> FleetSummaryView:
     """Forward the fleet-summary read to the hub — the layered pass-through."""
-    return fleet_summary(HubProxy.of(request, "fleet-summary"))
+    return fleet_summary(proxies.named("fleet-summary"))
 
 
 def fleet_summary(proxy: HubProxy, *, timeout: float | None = None, severity: str = "error") -> FleetSummaryView:

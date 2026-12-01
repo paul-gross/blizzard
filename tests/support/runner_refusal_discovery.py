@@ -12,6 +12,7 @@ import inspect
 import itertools
 import re
 import textwrap
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -633,18 +634,25 @@ def classify_get_receivers(source: str) -> dict[tuple[int, int], str]:
     return result
 
 
+def hub_proxies_parameters(function: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
+    """The parameters ``function`` declares a runner's ``HubProxies`` through, each naming its channels with
+    ``.named(...)`` as ``HubProxy.of(...)`` builds one."""
+    return {
+        argument.arg
+        for argument in function.args.args + function.args.kwonlyargs
+        if argument.annotation is not None and unparse(argument.annotation) in ("HubProxies", "FromDishka[HubProxies]")
+    }
+
+
 def _function_reaches(
     function: ast.FunctionDef | ast.AsyncFunctionDef, names: dict[str, str], classified: dict[tuple[int, int], str]
 ) -> tuple[set[Reach], list[str]]:
     reaches: set[Reach] = set()
     unresolved: list[str] = []
     proxy_names: set[str] = set()
+    builders = {"HubProxy.of", *(f"{name}.named" for name in hub_proxies_parameters(function))}
     for node in (child for statement in function.body for child in ast.walk(statement)):
-        if (
-            isinstance(node, ast.Assign)
-            and isinstance(node.value, ast.Call)
-            and unparse(node.value.func) == "HubProxy.of"
-        ):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) and unparse(node.value.func) in builders:
             proxy_names.update(target.id for target in node.targets if isinstance(target, ast.Name))
     for argument in function.args.args + function.args.kwonlyargs:
         if argument.annotation is not None and unparse(argument.annotation) == "HubProxy":
@@ -671,7 +679,7 @@ def _function_reaches(
             method = {"_get": "GET", "_post": "POST"}.get(attr)
         elif attr in ("get", "post", "put", "patch", "delete", "request") and (
             receiver in ("self._client", "self.client", "self._http")
-            or "HubProxy.of(" in receiver
+            or any(f"{builder}(" in receiver for builder in builders)
             or receiver in proxy_names
         ):
             method = None if attr == "request" else attr.upper()
@@ -1166,7 +1174,7 @@ def proxy_forwarding(runner: Path) -> tuple[set[tuple[str, str]], list[str]]:
         if path.name == "hub_proxy.py":
             continue
         source = path.read_text()
-        if "HubProxy" in source:
+        if "HubProxy" in source or "HubProxies" in source:
             found, unresolved = discover(source)
             reaches.update((item.method, item.path) for item in found)
             unknown.extend(f"{path.name}:{item}" for item in unresolved)
@@ -1272,7 +1280,56 @@ def proxy_forwarding(runner: Path) -> tuple[set[tuple[str, str]], list[str]]:
                 if isinstance(node.ctx, ast.Load) and permitted_use(node):
                     continue
                 unknown.append(f"{path.name}:{node.lineno}: proxy instance escapes or is reassigned: {node.id}")
+            unknown.extend(f"{path.name}:{item}" for item in _hub_proxies_escapes(function, parents, permitted_use))
     return reaches, sorted(unknown)
+
+
+def _hub_proxies_escapes(
+    function: ast.FunctionDef | ast.AsyncFunctionDef,
+    parents: dict[int, ast.AST],
+    permitted_use: Callable[[ast.AST], bool],
+) -> list[str]:
+    """Each use in ``function`` of a declared ``HubProxies``, or of a channel it named, other than naming a channel
+    and forwarding through it — the uses the scan reads as ``HubProxy.of``'s."""
+    factories = hub_proxies_parameters(function)
+
+    def named(node: ast.AST | None) -> bool:
+        return (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "named"
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id in factories
+        )
+
+    built = {
+        n.targets[0].id
+        for n in ast.walk(function)
+        if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name) and named(n.value)
+    }
+    unknown: list[str] = []
+    for node in ast.walk(function):
+        if not isinstance(node, ast.Name):
+            continue
+        parent = parents.get(id(node))
+        if node.id in factories:
+            call = parents.get(id(parent)) if isinstance(parent, ast.Attribute) else None
+            if isinstance(call, ast.Call) and call.func is parent and named(call):
+                owner = parents.get(id(call))
+                if permitted_use(call) or (
+                    isinstance(owner, ast.Assign) and len(owner.targets) == 1 and isinstance(owner.targets[0], ast.Name)
+                ):
+                    continue
+                unknown.append(f"{node.lineno}: escaped proxy instance")
+                continue
+            unknown.append(f"{node.lineno}: hub proxies escape: {node.id}")
+        elif node.id in built:
+            if isinstance(node.ctx, ast.Store) and isinstance(parent, ast.Assign) and named(parent.value):
+                continue
+            if isinstance(node.ctx, ast.Load) and permitted_use(node):
+                continue
+            unknown.append(f"{node.lineno}: proxy instance escapes or is reassigned: {node.id}")
+    return unknown
 
 
 def jwks_wiring(runner: Path) -> tuple[set[str], bool]:

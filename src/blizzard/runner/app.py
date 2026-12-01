@@ -43,6 +43,8 @@ from blizzard.runner.api.app_roles import (
     AppHubClient,
     ArchivedTranscriptClient,
     BorrowedRunner,
+    HostDeclaredSubscriptions,
+    HostServedWorkspaces,
     HubProxyClient,
     HubRetryClock,
     SessionSecret,
@@ -120,7 +122,6 @@ from blizzard.runner.api.work_items import router as work_items_router
 from blizzard.runner.api.workspace_prompt import router as workspace_prompt_router
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.jti_cache import IJtiCache
-from blizzard.runner.auth.jwks_cache import IJwksCache
 from blizzard.runner.composition import (
     HostProcess,
     HostRunnerReconcile,
@@ -139,7 +140,7 @@ from blizzard.runner.composition import (
     selftest_service,
 )
 from blizzard.runner.config import HostWorkspace, RunnerConfig, SubscriptionDeclaration
-from blizzard.runner.environments.workspaces import HostWorkspaces, IWorkspaceEntries, IWorkspaces
+from blizzard.runner.environments.workspaces import IWorkspaces
 from blizzard.runner.events.broker import EventBroker, RunnerEventPublisher
 from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness.health import HarnessHealthResult
@@ -152,20 +153,18 @@ from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken
-from blizzard.runner.hub.host_identity import HostIdentityHolder, ICurrentHostIdentity
-from blizzard.runner.hub.host_registration import HostRegistrationHolder, ICurrentHostRegistration
+from blizzard.runner.hub.host_identity import ICurrentHostIdentity
+from blizzard.runner.hub.host_registration import ICurrentHostRegistration
 from blizzard.runner.hub.identity import (
     ICurrentIdentityVerdict,
     ICurrentRunnerIdentity,
     IIdentityOnContact,
 )
-from blizzard.runner.hub.internal.http_hub import HttpHubClient
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.asks import AskService, ask_service
 from blizzard.runner.leases.liveness import LeaseLivenessService
 from blizzard.runner.leases.session import LeaseSessionService
-from blizzard.runner.lifecycle.identity_check import ProxyIdentityCheck
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
 from blizzard.runner.lifecycle.takeover import TakeoverService
 from blizzard.runner.loop.step_passes import HostPassStepper
@@ -176,7 +175,6 @@ from blizzard.runner.process.child_env import IToolProfile
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
-from blizzard.runner.public_origins import HubOrigin
 from blizzard.runner.route_paths import RUNNER_ROUTE_PREFIX, RUNNERS_SEGMENT, is_api_path
 from blizzard.runner.selftest.service import SelfTestService
 from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
@@ -408,7 +406,6 @@ def create_app(
     workspaces: Sequence[ServedWorkspace] | None = None,
     subscriptions: Sequence[SubscriptionDeclaration] | Callable[[], Sequence[SubscriptionDeclaration]] | None = None,
     readiness: ReadinessService | None = None,
-    workspace_registry: IWorkspaces | None = None,
     harnesses: IHarnessRegistry | None = None,
     runner_stores: RunnerStores | None = None,
     host_stores: HostStores | None = None,
@@ -458,14 +455,28 @@ def create_app(
     """The host's app: its own routes at the root, and each of ``runners`` under its id, or a host of one from the
     seams :func:`runner_seams` passes; ``halted`` are the runners it holds unbuilt. A collaborator left absent
     answers its routes 503 — a store-free build reports ``ready=false``. Host routes resolve through
-    ``host_resolver``, the host root's process scope, which then supplies the runners and hub collaborators instead,
-    else through a host-free graph closed with the app."""
+    ``host_resolver``, the host root's process scope, which then supplies the runners and every host-free collaborator
+    instead, else through a host-free graph closed with the app."""
     if host_resolver is not None and (
-        runners or halted or any(each is not None for each in (hub_http_client, hub_retry_clock, jti_cache, identity))
-    ):
-        raise TypeError(
-            "an app over a host root takes its runners, hub client, retry clock, jti cache and identity from it"
+        runners
+        or halted
+        or workspaces is not None
+        or any(
+            each is not None
+            for each in (
+                hub_http_client,
+                hub_retry_clock,
+                jti_cache,
+                identity,
+                readiness,
+                hub_tokens,
+                host_registration,
+                host_identity,
+                host_invariants,
+            )
         )
+    ):
+        raise TypeError("an app over a host root takes its runners and host-free collaborators from it")
     log = get_logger("blizzard.runner")
     clock = clock or SystemClock()
     process = process or LinuxProcessProbe()
@@ -511,16 +522,12 @@ def create_app(
             ),
         )
     served_workspaces: Callable[[], tuple[ServedWorkspace, ...]]
-    if workspace_registry is not None and workspaces is None:
-        # Read at each request, so a workspace the host tick creates or retires is served from the next tick.
-        served_workspaces = functools.partial(_served_workspaces, workspace_registry)
-    else:
-        fixed = (
-            tuple(workspaces)
-            if workspaces is not None
-            else tuple(_served_workspace(workspace, None) for workspace in config.workspaces)
-        )
-        served_workspaces = functools.partial(tuple, fixed)
+    fixed = (
+        tuple(workspaces)
+        if workspaces is not None
+        else tuple(_served_workspace(workspace, None) for workspace in config.workspaces)
+    )
+    served_workspaces = functools.partial(tuple, fixed)
 
     # No framework exporters: tests/component/test_apps.py::test_an_otlp_endpoint_installs_no_framework_exporters.
     app = FastAPI(
@@ -534,25 +541,16 @@ def create_app(
     app.add_exception_handler(SuperuserRequired, superuser_required_response)
     app.state.config = config
     app.state.host_stepper = host_stepper
-    # The runner half of the invariant checker; absent, `GET /api/host/invariants` answers 503.
-    app.state.host_invariants = host_invariants
     app.state.flags = flags
-    app.state.workspaces = served_workspaces
-    app.state.subscriptions = (
+    declared_subscriptions = (
         subscriptions
         if callable(subscriptions)
         else functools.partial(tuple, subscriptions if subscriptions is not None else config.subscriptions)
     )
-    app.state.readiness = readiness
-    # The host's workspace registry; `None` on the store-free app.
-    app.state.workspace_registry = workspace_registry
+    app.state.subscriptions = declared_subscriptions
     # The host-scoped stores, narrowed for controllers the way each runner's are.
-    app.state.host_read_stores = HostReadStores.of(host_stores) if host_stores is not None else None
-    # Each runner's sealed hub token, which the host's token route replaces; `None` on an app built without a host.
-    app.state.hub_tokens = hub_tokens
-    # Where the host stands with its hub, as its registration step last found it.
-    app.state.host_registration = host_registration or HostRegistrationHolder.for_host(registered=False)
-    app.state.host_identity = host_identity or HostIdentityHolder()
+    host_read_stores = HostReadStores.of(host_stores) if host_stores is not None else None
+    app.state.host_read_stores = host_read_stores
     # The SSE broker; `None` when no stream is wired.
     app.state.event_broker = events
     # Set on shutdown by `_lifespan`; the stream route's live wait races it.
@@ -569,6 +567,10 @@ def create_app(
         open_host_free(
             config,
             served_runners,
+            clock=clock,
+            readiness=readiness,
+            # The runner half of the invariant checker; absent, `GET /api/host/invariants` answers 503.
+            host_invariants=host_invariants,
             # This default must **not** reach the network — pinned by
             # tests/unit/runner/test_pin_misc.py::test_the_default_hub_client_never_reaches_the_configured_hub_url
             hub_client=AppHubClient(
@@ -585,6 +587,12 @@ def create_app(
             identity=identity,
             host_registration=host_registration,
             host_identity=host_identity,
+            served_workspaces=HostServedWorkspaces(served_workspaces),
+            declared_subscriptions=HostDeclaredSubscriptions(declared_subscriptions),
+            # Each runner's sealed hub token, which the host's token route replaces; `None` on an app built without a
+            # host.
+            hub_tokens=hub_tokens,
+            host_stores=host_read_stores,
         )
         if host_resolver is None
         else None
@@ -600,14 +608,12 @@ def create_app(
     assert resolver is not None
     app.state.host_resolver = resolver
     app.state.runners = resolver.get(HostRunnerRegistry)
-    app.state.hub_origin = resolver.get(HubOrigin)
+    # The sign-in set the human lane's gates read at each request (`sign_in_set`).
     federation = resolver.get(FederationSettings | None)
     if federation is not None:
         app.state.federation = federation
     app.state.hub_auth_mode = resolver.get(IHubAuthMode)
-    app.state.jwks_cache = resolver.get(IJwksCache)
     app.state.hub_retry_clock = resolver.get(HubRetryClock).clock
-    app.state.jti_cache = resolver.get(IJtiCache | None)
     app.state.trusted_proxies = resolver.get(TrustedProxies)
     app.state.session_secret = resolver.get(SessionSecret).value
 
@@ -672,12 +678,15 @@ def create_app(
         app, (*RUNNER_SCHEMA_COMPONENTS.models, SettingsProblem, RunnerProblem), RUNNER_SCHEMA_COMPONENTS.enums
     )
 
-    log.info("runner app created", db_url=config.db_url, readiness_wired=readiness is not None)
+    log.info(
+        "runner app created", db_url=config.db_url, readiness_wired=resolver.get(ReadinessService | None) is not None
+    )
     return app
 
 
 def _open_host_free_runner(host_free: OwnedChild, registry: HostRunnerRegistry, served: ServedRunner) -> OwnedChild:
-    """``served``'s child beneath the host-free graph, lent its seams' stores and binding, and served in its place."""
+    """``served``'s child beneath the host-free graph, lent what its seams hold, and served in its place."""
+    stores: RunnerReadStores | None = getattr(served.seams, "runner_read_stores", None)
     child = open_child(
         host_free,
         lifetime=Lifetime.RUNNER,
@@ -687,11 +696,19 @@ def _open_host_free_runner(host_free: OwnedChild, registry: HostRunnerRegistry, 
                 supply(
                     port(BorrowedRunner),
                     BorrowedRunner(
-                        stores=getattr(served.seams, "runner_read_stores", None),
+                        stores=stores,
                         binding=getattr(served.seams, "binding", None),
                         settings_reader=getattr(served.seams, "settings_reader", None),
                         settings_authoring=getattr(served.seams, "settings_authoring", None),
                         stepper=getattr(served.seams, "stepper", None),
+                        config=getattr(served.seams, "config", None),
+                        hub_proxy_client=getattr(served.seams, "hub_proxy_client", None),
+                        identity_check=getattr(served.seams, "identity_check", None),
+                        token_identity=getattr(served.seams, "token_identity", None),
+                        hub_token=getattr(served.seams, "hub_token", None),
+                        identity_verdict=getattr(served.seams, "identity_verdict", None),
+                        status=getattr(served.seams, "runner_status", None),
+                        environments=stores.environments if stores is not None else None,
                     ),
                 ),
             )
@@ -966,18 +983,12 @@ def _wire_hosted_app(
         config,
         subscriptions=host.tick_in_force.subscriptions,
         platform_tracing=host.platform_tracing,
-        readiness=host.readiness,
-        workspace_registry=resolver.get(HostWorkspaces),
         host_stores=host.host_stores,
-        hub_tokens=host.hub_tokens,
-        host_registration=host.host_registration,
-        host_identity=host.host_identity,
         telemetry_receiver=host.telemetry_receiver,
         events=host.events,
         clock=host.clock,
         process=host.process,
         host_stepper=host_stepper,
-        host_invariants=host.invariants,
         host_resolver=root.owner.resolver,
         flags=host.flags,
     )
@@ -1063,10 +1074,9 @@ def _wire_runner(config: RunnerConfig, host: HostProcess, graph: RunnerProcess, 
         events=graph.events,
         binding=graph.connections,
         identity_verdict=graph.identity_verdict,
-        # The proxy's forward is a first contact with the hub: it asks which runner its token names.
-        identity_check=ProxyIdentityCheck(graph.runner_id, graph.identity_verdict, clock),
-        token_identity=HttpHubClient(hub_proxy_client),
-        hub_token=graph.hub_token,
+        identity_check=resolver.get(IIdentityOnContact),
+        token_identity=resolver.get(ITokenIdentityReader),
+        hub_token=resolver.get(ICurrentHubToken),
         harnesses=graph.harnesses,
         runner_stores=graph.stores,
         leases=resolver.get(LocalLeaseService),
@@ -1091,18 +1101,6 @@ def _wire_runner(config: RunnerConfig, host: HostProcess, graph: RunnerProcess, 
     )
     served = replace(served, child=child, built=resolver.get(BuiltRunner))
     return _WiredRunner(served, stepper, graph.health, (archived_transcript_client, hub_proxy_client))
-
-
-def _served_workspaces(registry: IWorkspaceEntries) -> tuple[ServedWorkspace, ...]:
-    """The host's active workspaces as its registry holds them now, each over its provider's pool."""
-    return tuple(
-        ServedWorkspace(
-            workspace_id=entry.workspace_id,
-            env_pool=entry.provider.pool(),
-            max_environments=entry.max_environments,
-        )
-        for entry in registry.entries()
-    )
 
 
 def _served_workspace(workspace: HostWorkspace, registry: IWorkspaces | None) -> ServedWorkspace:

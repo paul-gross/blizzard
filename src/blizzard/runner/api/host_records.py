@@ -10,20 +10,27 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, Request
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, Depends, Header
 from fastapi.responses import JSONResponse
 
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
 from blizzard.foundation.subscription_miss import SampleMissReason
+from blizzard.runner.api.app_roles import HostDeclaredSubscriptions, HostServedWorkspaces, ServedRunnerViews
 from blizzard.runner.api.federation import require_superuser
 from blizzard.runner.api.problems import problem, reject_worker_credential
 from blizzard.runner.api.settings import settings_problem
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.api.wiring import RUNNER_STORE, HostedServices, ServedRunners, hosted_services, not_wired
 from blizzard.runner.auth.session import RunnerSession
 from blizzard.runner.config import DEFAULT_MAX_ENVIRONMENTS, SubscriptionDeclaration
 from blizzard.runner.host_records.model import HostRecord, RecordExists, RecordUnknown
+from blizzard.runner.host_records.ports import (
+    IReadHostRecordRepository,
+    IReadHostSubscriptionRecords,
+    IReadHostWorkspaceRecords,
+)
 from blizzard.runner.host_records.service import HostRecordService
 from blizzard.runner.hosting.model import API
 from blizzard.runner.subscriptions.subscription_sampler import ExternalSubscriptionUsageWindow
@@ -81,22 +88,20 @@ def workspace_view(record: HostRecord) -> HostWorkspaceView:
     )
 
 
-def _listed(wiring: RunnerWiring, kind: RecordKind, *, retired: bool) -> tuple[HostRecord, ...] | None:
-    """The host's ``kind`` records, the retired ones too when ``retired``, read at once; ``None`` for a host whose
-    store holds none of the kind, retired or not, so it lists what it serves — one built without the host's store,
-    or never seeded."""
-    stores = wiring.maybe_host_read_stores()
-    if stores is None:
+def _listed(repository: IReadHostRecordRepository | None, *, retired: bool) -> tuple[HostRecord, ...] | None:
+    """The host's records of ``repository``'s kind, the retired ones too when ``retired``, read at once; ``None`` for
+    a host whose store holds none of the kind, retired or not, so it lists what it serves — one built without the
+    host's store, or never seeded."""
+    if repository is None:
         return None
-    every = stores.records_of(kind).records(retired=True)
+    every = repository.records(retired=True)
     if not every:
         return None
     return every if retired else tuple(record for record in every if not record.retired)
 
 
-def _record(wiring: RunnerWiring, kind: RecordKind, key: str) -> HostRecord | JSONResponse:
-    stores = wiring.host_read_stores()
-    record = stores.records_of(kind).record(key)
+def _record(repository: IReadHostRecordRepository, kind: RecordKind, key: str) -> HostRecord | JSONResponse:
+    record = repository.record(key)
     if record is None:
         return _unknown(RecordUnknown(kind, key))
     return record
@@ -138,49 +143,56 @@ def record_write[V](
 
 
 @router.get("/workspaces", response_model=HostWorkspaceListResponse)
-def list_workspaces(request: Request, retired: bool = False) -> HostWorkspaceListResponse:
+@inject_sync
+def list_workspaces(
+    repository: FromDishka[IReadHostWorkspaceRecords | None],
+    workspaces: FromDishka[HostServedWorkspaces],
+    retired: bool = False,
+) -> HostWorkspaceListResponse:
     """Every workspace the host holds, each with its record's revision, state and settings; ``?retired=true`` lists
     the retired ones beside the active."""
-    wiring = RunnerWiring.of(request)
-    records = _listed(wiring, RecordKind.WORKSPACE, retired=retired)
+    records = _listed(repository, retired=retired)
     if records is None:
         return HostWorkspaceListResponse(
             items=[
                 HostWorkspaceView(workspace_id=w.workspace_id, max_environments=w.max_environments)
-                for w in wiring.workspaces()
+                for w in workspaces.current()
             ]
         )
     return HostWorkspaceListResponse(items=[workspace_view(r) for r in records])
 
 
 @router.get("/workspaces/{workspace_id}", response_model=HostWorkspaceView, responses=_UNKNOWN)
-def get_workspace(request: Request, workspace_id: str) -> HostWorkspaceView | JSONResponse:
+@inject_sync
+def get_workspace(
+    workspace_id: str, repository: FromDishka[IReadHostWorkspaceRecords]
+) -> HostWorkspaceView | JSONResponse:
     """One workspace record, retired or not."""
-    record = _record(RunnerWiring.of(request), RecordKind.WORKSPACE, workspace_id)
+    record = _record(repository, RecordKind.WORKSPACE, workspace_id)
     return record if isinstance(record, JSONResponse) else workspace_view(record)
 
 
 @writes.post("/workspaces", response_model=HostWorkspaceView, responses=_CREATE)
 def create_workspace(
-    request: Request,
     body: HostWorkspaceCreateRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
+    hosted: Annotated[HostedServices, Depends(hosted_services)],
 ) -> HostWorkspaceView | JSONResponse:
     """Create a workspace record at revision 1, judged as the host file's ``[[workspace]]`` is at boot."""
     sets, _ = body.stated()
     return record_write(
         lambda service: service.create(body.id, sets, actor=session.username, door=API),
-        RunnerWiring.of(request).host_records(RecordKind.WORKSPACE),
+        hosted.records(RecordKind.WORKSPACE),
         workspace_view,
     )
 
 
 @writes.patch("/workspaces/{workspace_id}", response_model=HostWorkspaceView, responses=_EDIT)
 def edit_workspace(
-    request: Request,
     workspace_id: str,
     body: HostWorkspacePatchRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
+    hosted: Annotated[HostedServices, Depends(hosted_services)],
     if_match: Annotated[str | None, Header()] = None,
 ) -> HostWorkspaceView | JSONResponse:
     """Sparse-merge ``body`` into the workspace at its ``If-Match`` revision; a retired one stays retired."""
@@ -194,31 +206,35 @@ def edit_workspace(
             actor=session.username,
             door=API,
         ),
-        RunnerWiring.of(request).host_records(RecordKind.WORKSPACE),
+        hosted.records(RecordKind.WORKSPACE),
         workspace_view,
     )
 
 
 @writes.post("/workspaces/{workspace_id}/retire", response_model=HostWorkspaceView, responses=_LIFECYCLE)
 def retire_workspace(
-    request: Request, workspace_id: str, session: Annotated[RunnerSession, Depends(require_superuser)]
+    workspace_id: str,
+    session: Annotated[RunnerSession, Depends(require_superuser)],
+    hosted: Annotated[HostedServices, Depends(hosted_services)],
 ) -> HostWorkspaceView | JSONResponse:
     """Retire the workspace; of a retired one, writes nothing."""
     return record_write(
         lambda service: service.retire(service.held(workspace_id), actor=session.username, door=API),
-        RunnerWiring.of(request).host_records(RecordKind.WORKSPACE),
+        hosted.records(RecordKind.WORKSPACE),
         workspace_view,
     )
 
 
 @writes.post("/workspaces/{workspace_id}/enable", response_model=HostWorkspaceView, responses=_LIFECYCLE)
 def enable_workspace(
-    request: Request, workspace_id: str, session: Annotated[RunnerSession, Depends(require_superuser)]
+    workspace_id: str,
+    session: Annotated[RunnerSession, Depends(require_superuser)],
+    hosted: Annotated[HostedServices, Depends(hosted_services)],
 ) -> HostWorkspaceView | JSONResponse:
     """Reverse the workspace's retirement; of an enabled one, writes nothing."""
     return record_write(
         lambda service: service.enable(service.held(workspace_id), actor=session.username, door=API),
-        RunnerWiring.of(request).host_records(RecordKind.WORKSPACE),
+        hosted.records(RecordKind.WORKSPACE),
         workspace_view,
     )
 
@@ -226,96 +242,124 @@ def enable_workspace(
 # --- Subscriptions ----------------------------------------------------------
 
 
-def _spenders(wiring: RunnerWiring) -> dict[str, list[str]]:
+def _spenders(held: ServedRunnerViews) -> dict[str, list[str]]:
     spenders: dict[str, list[str]] = {}
-    for served in wiring.runners().served:
-        for declaration in wiring.for_runner(served).config().resolved_subscriptions():
+    for served, view in held.served:
+        for declaration in view.config.resolved_subscriptions():
             spenders.setdefault(declaration.slug, []).append(served.runner_id)
     return spenders
 
 
 @router.get("/subscriptions", response_model=HostSubscriptionListResponse)
-def list_subscriptions(request: Request, retired: bool = False) -> HostSubscriptionListResponse:
+@inject_sync
+def list_subscriptions(
+    repository: FromDishka[IReadHostSubscriptionRecords | None],
+    declared: FromDishka[HostDeclaredSubscriptions],
+    usage: FromDishka[IReadExternalUsageRepository],
+    runners: FromDishka[ServedRunners],
+    retired: bool = False,
+) -> HostSubscriptionListResponse:
     """Every subscription the host holds, each with its own newest sampling attempt and credential renewal, the
     runners that spend it, and its record's revision, state and settings; ``?retired=true`` lists the retired ones
     beside the active."""
-    wiring = RunnerWiring.of(request)
-    records = _listed(wiring, RecordKind.SUBSCRIPTION, retired=retired)
-    listed: Sequence[SubscriptionDeclaration | HostRecord] = records if records is not None else wiring.subscriptions()
-    return subscription_list(listed, wiring.host_read_stores().external_usage, _spenders(wiring))
+    records = _listed(repository, retired=retired)
+    listed: Sequence[SubscriptionDeclaration | HostRecord] = records if records is not None else declared.current()
+    return subscription_list(listed, usage, _spenders(runners.views()))
 
 
 @router.get("/subscriptions/{slug}", response_model=HostSubscriptionView, responses=_UNKNOWN)
-def get_subscription(request: Request, slug: str) -> HostSubscriptionView | JSONResponse:
+@inject_sync
+def get_subscription(
+    slug: str,
+    repository: FromDishka[IReadHostSubscriptionRecords],
+    usage: FromDishka[IReadExternalUsageRepository],
+    runners: FromDishka[ServedRunners],
+) -> HostSubscriptionView | JSONResponse:
     """One subscription record, retired or not, with its diagnostics."""
-    wiring = RunnerWiring.of(request)
-    record = _record(wiring, RecordKind.SUBSCRIPTION, slug)
-    return record if isinstance(record, JSONResponse) else _subscription_view(wiring, record)
+    record = _record(repository, RecordKind.SUBSCRIPTION, slug)
+    return record if isinstance(record, JSONResponse) else _subscription_view(usage, runners, record)
 
 
-def _subscription_view(wiring: RunnerWiring, record: HostRecord) -> HostSubscriptionView:
-    return subscription_list([record], wiring.host_read_stores().external_usage, _spenders(wiring)).items[0]
+def _subscription_view(
+    usage: IReadExternalUsageRepository | None, runners: ServedRunners, record: HostRecord
+) -> HostSubscriptionView:
+    """``record`` with its diagnostics; refused on an app built without the host's store."""
+    if usage is None:
+        raise not_wired(RUNNER_STORE)
+    return subscription_list([record], usage, _spenders(runners.views())).items[0]
 
 
 @writes.post("/subscriptions", response_model=HostSubscriptionView, responses=_CREATE)
+@inject_sync
 def create_subscription(
-    request: Request,
     body: HostSubscriptionCreateRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
+    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    usage: FromDishka[IReadExternalUsageRepository | None],
+    runners: FromDishka[ServedRunners],
 ) -> HostSubscriptionView | JSONResponse:
     """Create a subscription record at revision 1, judged as the host file's ``[[subscription]]`` is at boot."""
-    wiring = RunnerWiring.of(request)
     sets, _ = body.stated()
     return record_write(
         lambda service: service.create(body.slug, sets, actor=session.username, door=API),
-        wiring.host_records(RecordKind.SUBSCRIPTION),
-        lambda record: _subscription_view(wiring, record),
+        hosted.records(RecordKind.SUBSCRIPTION),
+        lambda record: _subscription_view(usage, runners, record),
     )
 
 
 @writes.patch("/subscriptions/{slug}", response_model=HostSubscriptionView, responses=_EDIT)
+@inject_sync
 def edit_subscription(
-    request: Request,
     slug: str,
     body: HostSubscriptionPatchRequest,
     session: Annotated[RunnerSession, Depends(require_superuser)],
+    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    usage: FromDishka[IReadExternalUsageRepository | None],
+    runners: FromDishka[ServedRunners],
     if_match: Annotated[str | None, Header()] = None,
 ) -> HostSubscriptionView | JSONResponse:
     """Sparse-merge ``body`` into the subscription at its ``If-Match`` revision; a retired one stays retired."""
-    wiring = RunnerWiring.of(request)
     sets, unsets = body.stated()
     return record_write(
         lambda service: service.edit(
             service.held(slug), sets, unsets, if_match=_revision(if_match), actor=session.username, door=API
         ),
-        wiring.host_records(RecordKind.SUBSCRIPTION),
-        lambda record: _subscription_view(wiring, record),
+        hosted.records(RecordKind.SUBSCRIPTION),
+        lambda record: _subscription_view(usage, runners, record),
     )
 
 
 @writes.post("/subscriptions/{slug}/retire", response_model=HostSubscriptionView, responses=_LIFECYCLE)
+@inject_sync
 def retire_subscription(
-    request: Request, slug: str, session: Annotated[RunnerSession, Depends(require_superuser)]
+    slug: str,
+    session: Annotated[RunnerSession, Depends(require_superuser)],
+    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    usage: FromDishka[IReadExternalUsageRepository | None],
+    runners: FromDishka[ServedRunners],
 ) -> HostSubscriptionView | JSONResponse:
     """Retire the subscription; of a retired one, writes nothing. Its samples and usage-limit marks stay."""
-    wiring = RunnerWiring.of(request)
     return record_write(
         lambda service: service.retire(service.held(slug), actor=session.username, door=API),
-        wiring.host_records(RecordKind.SUBSCRIPTION),
-        lambda record: _subscription_view(wiring, record),
+        hosted.records(RecordKind.SUBSCRIPTION),
+        lambda record: _subscription_view(usage, runners, record),
     )
 
 
 @writes.post("/subscriptions/{slug}/enable", response_model=HostSubscriptionView, responses=_LIFECYCLE)
+@inject_sync
 def enable_subscription(
-    request: Request, slug: str, session: Annotated[RunnerSession, Depends(require_superuser)]
+    slug: str,
+    session: Annotated[RunnerSession, Depends(require_superuser)],
+    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    usage: FromDishka[IReadExternalUsageRepository | None],
+    runners: FromDishka[ServedRunners],
 ) -> HostSubscriptionView | JSONResponse:
     """Reverse the subscription's retirement; of an enabled one, writes nothing."""
-    wiring = RunnerWiring.of(request)
     return record_write(
         lambda service: service.enable(service.held(slug), actor=session.username, door=API),
-        wiring.host_records(RecordKind.SUBSCRIPTION),
-        lambda record: _subscription_view(wiring, record),
+        hosted.records(RecordKind.SUBSCRIPTION),
+        lambda record: _subscription_view(usage, runners, record),
     )
 
 

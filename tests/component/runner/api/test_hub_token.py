@@ -26,6 +26,7 @@ from blizzard.runner.app import build_hosted_app
 from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
 from blizzard.runner.cli.runtime import seed_runners
 from blizzard.runner.composition import RunnerProcess
+from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
 from blizzard.runner.host_layout import HostLayout
@@ -34,7 +35,7 @@ from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.hub.sealed_tokens import HubTokens, StoredToken
 from blizzard.runner.lifecycle.identity_check import IdentityCheck
 from tests.support.composed_host import build_host_process, open_host
-from tests.support.config_inputs import load_host_config
+from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.hub_tokens import host_hub_tokens
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import migrated_store_at
@@ -211,7 +212,7 @@ def test_one_resolved_instance_serves_the_host_the_route_and_every_runner(
     try:
         tokens = opened.root.owner.resolver.get(HubTokens)
         assert tokens is graph.hub_tokens
-        assert hosted.app.state.hub_tokens is tokens
+        assert opened.root.owner.resolver.get(cast("type[HubTokens | None]", HubTokens | None)) is tokens
         assert len(graph.runners) == 2
         for runner in graph.runners:
             _check(runner)
@@ -257,3 +258,33 @@ def test_a_host_built_with_no_key_mints_only_on_its_first_seal(tmp_path: Path, m
     finally:
         hosted.close()
         opened.close()
+
+
+def _host_free(tmp_path: Path, **handed: object) -> TestClient:
+    """A client over an app built without a host root, serving ``_RUNNER`` and handed ``handed``, its human lane
+    ungated."""
+    db_url = f"sqlite:///{tmp_path / 'host.db'}"
+    app = create_runner_app(RunnerConfig(root=tmp_path, db_url=db_url, runner_id=_RUNNER), **handed)
+    app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: False)
+    return TestClient(app)
+
+
+def test_an_app_handed_no_tokens_finds_an_unknown_runner_then_refuses_its_own(tmp_path: Path) -> None:
+    client = _host_free(tmp_path)
+
+    unknown = client.put("/api/host/runners/rn_nobody/token", json={"token": _NEW})
+    assert (unknown.status_code, unknown.json()["code"]) == (404, "runner_unknown")
+    served = client.put(f"/api/host/runners/{_RUNNER}/token", json={"token": _NEW})
+    assert (served.status_code, served.json()["detail"]) == (
+        503,
+        "sealed hub tokens not wired — start via `blizzard runner host`",
+    )
+
+
+def test_an_app_handed_tokens_seals_its_served_runners_token(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(ENV_HOST_SECRET_KEY, raising=False)
+    db_url = f"sqlite:///{tmp_path / 'host.db'}"
+    migrated_store_at(db_url)
+    with host_hub_tokens(tmp_path, db_url) as tokens:
+        assert _put(_host_free(tmp_path, hub_tokens=tokens), _RUNNER, _NEW) == 204
+        assert tokens.stored(_RUNNER) == StoredToken.opened(_NEW, 1)

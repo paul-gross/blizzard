@@ -25,6 +25,7 @@ from sqlalchemy import Engine
 
 from blizzard import __version__
 from blizzard.foundation.clock import (
+    ControlledClock,
     IClock,
     IMonotonicClock,
     SystemClock,
@@ -58,8 +59,14 @@ from blizzard.runner.api.app_roles import (
     ArchivedTranscriptClient,
     BorrowedRunner,
     BorrowedRunners,
+    HostDeclaredSubscriptions,
+    HostServedWorkspaces,
     HubProxyClient,
     HubRetryClock,
+    ServedRunnerConfig,
+    ServedRunnerName,
+    ServedRunnerView,
+    ServedRunnerViews,
     SessionSecret,
 )
 from blizzard.runner.api.federation import (
@@ -68,7 +75,15 @@ from blizzard.runner.api.federation import (
     ISignInClient,
     RunnerSignInClient,
 )
-from blizzard.runner.api.wiring import RUNNER_STORE, HostRunnerRegistry, RunnerRegistry, ServedRunners
+from blizzard.runner.api.hub_proxy import HubProxies
+from blizzard.runner.api.wiring import (
+    RUNNER_STORE,
+    HostRunnerRegistry,
+    RunnerRegistry,
+    ServedRunner,
+    ServedRunners,
+    ServedWorkspace,
+)
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.internal.http_hub_auth_mode import HttpHubAuthMode
 from blizzard.runner.auth.internal.http_jwks_cache import JwksCache
@@ -82,8 +97,10 @@ from blizzard.runner.config import (
 )
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.config_table import ConfigError
+from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.environments.workspaces import (
     HostWorkspaces,
+    IWorkspaceEntries,
     IWorkspaceSpawnRoots,
 )
 from blizzard.runner.events.broker import EventBroker, RunnerEventPublisher
@@ -142,6 +159,7 @@ from blizzard.runner.host_layout import (
     hold_host,
 )
 from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, key_name
+from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
 from blizzard.runner.host_records.prompt import PromptChange
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
@@ -165,9 +183,9 @@ from blizzard.runner.hosting.reconcile import RunnerStartFailure, RunnerStartFai
 from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.roster import HostRoster, beside_the_file_of
 from blizzard.runner.hosting.service import HostedRunnerService
-from blizzard.runner.hub.client import IHostHubClient
+from blizzard.runner.hub.client import IHostHubClient, ITokenIdentityReader
 from blizzard.runner.hub.flags import FlagsHolder
-from blizzard.runner.hub.held_token import HubTokenHolder, IHubTokenSource
+from blizzard.runner.hub.held_token import HubTokenHolder, ICurrentHubToken, IHubTokenSource
 from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder, ICurrentHostIdentity
 from blizzard.runner.hub.host_registration import (
     HostRegistration,
@@ -177,8 +195,10 @@ from blizzard.runner.hub.host_registration import (
 from blizzard.runner.hub.hub_version import HubVersionHolder
 from blizzard.runner.hub.identity import (
     HubRunnerBinding,
+    ICurrentIdentityVerdict,
     ICurrentRunnerIdentity,
     IdentityVerdictHolder,
+    IIdentityOnContact,
     IRunnerIdentityStore,
     RunnerIdentity,
     RunnerIdentityHolder,
@@ -202,6 +222,7 @@ from blizzard.runner.hub.sealed_tokens import (
 from blizzard.runner.hub.served_projects import ServedProjectsAnswer
 from blizzard.runner.hub.verified import VerifiedHubClient
 from blizzard.runner.leases.activity import LocalLeaseService
+from blizzard.runner.lifecycle.identity_check import ProxyIdentityCheck
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
 from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
@@ -227,6 +248,7 @@ from blizzard.runner.settings.authoring import HostSettingsApplication, RunnerSe
 from blizzard.runner.settings.ports import IWakeDrivers, IWriteHostSettings, IWriteRunnerSettings
 from blizzard.runner.settings_reader import HostApplyJudge, RunnerEntriesJudge, RunnerSettingsReader
 from blizzard.runner.status.invariants import HostInvariantCheck
+from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
 from blizzard.runner.store.internal.host_settings_apply_store import HostSettingsApplyStore
@@ -296,6 +318,8 @@ from blizzard.runner.transfer.rows import HostIngest, IRunnerRowRemoval, IRunner
 from blizzard.runner.transfer.runner_stores import HeldBinding, IRunnerBoundStores, RunnerStoreView
 from blizzard.runner.transfer.source import SQLITE_HEADER, DirectoryState, SourceKind, classify_source
 from blizzard.runner.usage.repository import (
+    IReadExternalUsageRepository,
+    IReadHostLaneRepository,
     IReadUsageRepository,
     IWriteExternalUsageAttemptRepository,
     IWriteExternalUsageRepository,
@@ -3011,16 +3035,30 @@ class RegistryServedRunners:
         self._registry = registry
 
     def each[T](self, service: type[T]) -> Iterator[tuple[str, T]]:
-        for served in self._registry.current().served:
-            if served.child is None:
-                continue
-            try:
-                resolved = served.child.resolver.get(service)
-            except ScopeClosed as closed:
-                if closed.lifetime is not Lifetime.RUNNER:
-                    raise
-                continue
+        for served, resolved in _each_served(self._registry.current(), service):
             yield served.runner_id, resolved
+
+    def views(self) -> ServedRunnerViews:
+        current = self._registry.current()
+        served = tuple(
+            (ServedRunnerName(each.runner_id, each.name), view)
+            for each, view in _each_served(current, ServedRunnerView)
+        )
+        return ServedRunnerViews(served, current.halted)
+
+
+def _each_served[T](registry: RunnerRegistry, service: type[T]) -> Iterator[tuple[ServedRunner, T]]:
+    """Each runner ``registry`` serves beside its ``service``, leaving out a runner whose child is closing."""
+    for served in registry.served:
+        if served.child is None:
+            continue
+        try:
+            resolved = served.child.resolver.get(service)
+        except ScopeClosed as closed:
+            if closed.lifetime is not Lifetime.RUNNER:
+                raise
+            continue
+        yield served, resolved
 
 
 _served_runners_conforms: type[ServedRunners] = RegistryServedRunners
@@ -3136,6 +3174,233 @@ def app_session_secret(config: RunnerConfig) -> SessionSecret:
 def served_runner_config(built: BuiltRunner) -> RunnerConfig:
     """``built``'s configuration under the id its stores are bound to."""
     return replace(built.config, runner_id=built.id)
+
+
+def runner_own_config(built: BuiltRunner) -> ServedRunnerConfig:
+    return ServedRunnerConfig(served_runner_config(built))
+
+
+def proxy_identity_check(built: BuiltRunner, verdict: IdentityVerdictHolder, clock: IClock) -> IIdentityOnContact:
+    """The identity check a runner's hub forward runs: a first contact with the hub, it asks which runner its token
+    names."""
+    return ProxyIdentityCheck(built.id, verdict, clock)
+
+
+def proxy_token_identity(client: HubProxyClient) -> ITokenIdentityReader:
+    return HttpHubClient(client.client)
+
+
+def runner_current_hub_token(token: HubTokenHolder) -> ICurrentHubToken:
+    return token
+
+
+def served_hub_proxy_client(client: HubProxyClient) -> HubProxyClient | None:
+    return client
+
+
+def borrowed_runner_config(borrowed: BorrowedRunner) -> ServedRunnerConfig:
+    """The config a host-free runner child is lent; absent as the runner store without one."""
+    if borrowed.config is None:
+        raise ServiceAbsent(RUNNER_STORE)
+    return ServedRunnerConfig(borrowed.config)
+
+
+def borrowed_maybe_runner_config(borrowed: BorrowedRunner) -> ServedRunnerConfig | None:
+    return ServedRunnerConfig(borrowed.config) if borrowed.config is not None else None
+
+
+def borrowed_hub_proxy_client(borrowed: BorrowedRunner) -> HubProxyClient | None:
+    return HubProxyClient(borrowed.hub_proxy_client) if borrowed.hub_proxy_client is not None else None
+
+
+def borrowed_identity_check(borrowed: BorrowedRunner) -> IIdentityOnContact | None:
+    return borrowed.identity_check
+
+
+def borrowed_token_identity(borrowed: BorrowedRunner) -> ITokenIdentityReader | None:
+    return borrowed.token_identity
+
+
+def borrowed_hub_token(borrowed: BorrowedRunner) -> ICurrentHubToken | None:
+    return borrowed.hub_token
+
+
+def borrowed_identity_verdict(borrowed: BorrowedRunner) -> ICurrentIdentityVerdict | None:
+    return borrowed.identity_verdict
+
+
+def borrowed_runner_status(borrowed: BorrowedRunner) -> RunnerStatusService | None:
+    return borrowed.status
+
+
+def borrowed_environments(borrowed: BorrowedRunner) -> IReadEnvironmentRepository | None:
+    return borrowed.environments
+
+
+def served_identity_verdict(verdict: IdentityVerdictHolder) -> ICurrentIdentityVerdict | None:
+    return verdict
+
+
+def served_runner_status(status: RunnerStatusService) -> RunnerStatusService | None:
+    return status
+
+
+def served_environments(environments: IReadEnvironmentRepository) -> IReadEnvironmentRepository | None:
+    return environments
+
+
+def served_runner_view(
+    config: ServedRunnerConfig,
+    verdict: ICurrentIdentityVerdict | None,
+    status: RunnerStatusService | None,
+    environments: IReadEnvironmentRepository | None,
+) -> ServedRunnerView:
+    return ServedRunnerView(config.config, verdict, status, environments)
+
+
+#: What answers a resolution of the controlled clock on a host running any other.
+CONTROLLED_CLOCK_ABSENT = "controlled clock"
+#: What answers a resolution of the invariant check on an app handed none.
+HOST_INVARIANTS_ABSENT = "host invariant check"
+
+
+def app_controlled_clock(clock: IClock) -> ControlledClock:
+    """The app's clock, narrowed to the controllable one; absent on a host running any other."""
+    if not isinstance(clock, ControlledClock):
+        raise ServiceAbsent(CONTROLLED_CLOCK_ABSENT)
+    return clock
+
+
+def host_maybe_readiness(host: HostProcess) -> ReadinessService | None:
+    """The host's own readiness, which names its halted runners — not the graph's :class:`ReadinessService`."""
+    return host.readiness
+
+
+def borrowed_host_invariants(check: HostInvariantCheck | None) -> HostInvariantCheck:
+    """The invariant check an app built without a host root is handed; absent without one."""
+    if check is None:
+        raise ServiceAbsent(HOST_INVARIANTS_ABSENT)
+    return check
+
+
+def borrowed_host_identity(identity: ICurrentHostIdentity | None) -> ICurrentHostIdentity:
+    """The host identity an app built without a host root is handed, else one holding none."""
+    return identity if identity is not None else HostIdentityHolder()
+
+
+def borrowed_host_registration(registration: ICurrentHostRegistration | None) -> ICurrentHostRegistration:
+    """The host registration an app built without a host root is handed, else one standing unregistered."""
+    return registration if registration is not None else HostRegistrationHolder.for_host(registered=False)
+
+
+def served_workspaces_of(registry: IWorkspaceEntries) -> tuple[ServedWorkspace, ...]:
+    """The host's active workspaces as its registry holds them now, each over its provider's pool."""
+    return tuple(
+        ServedWorkspace(
+            workspace_id=entry.workspace_id,
+            env_pool=entry.provider.pool(),
+            max_environments=entry.max_environments,
+        )
+        for entry in registry.entries()
+    )
+
+
+def host_served_workspaces(workspaces: HostWorkspaces) -> HostServedWorkspaces:
+    """The workspaces the host's registry in force serves, read at each call."""
+    return HostServedWorkspaces(functools.partial(served_workspaces_of, workspaces))
+
+
+def host_declared_subscriptions(tick_in_force: HostTickInForce[SubscriptionDeclaration]) -> HostDeclaredSubscriptions:
+    """The subscriptions the host tick holds in force, read at each call."""
+    return HostDeclaredSubscriptions(tick_in_force.subscriptions)
+
+
+def host_maybe_hub_tokens(tokens: HubTokens) -> HubTokens | None:
+    return tokens
+
+
+def host_maybe_lane(lane: IReadHostLaneRepository) -> IReadHostLaneRepository | None:
+    return lane
+
+
+def host_maybe_workspace_records(records: IReadHostWorkspaceRecords) -> IReadHostWorkspaceRecords | None:
+    return records
+
+
+def host_maybe_subscription_records(records: IReadHostSubscriptionRecords) -> IReadHostSubscriptionRecords | None:
+    return records
+
+
+def host_maybe_external_usage(usage: IReadExternalUsageRepository) -> IReadExternalUsageRepository | None:
+    return usage
+
+
+def host_maybe_hosted_runners(hosted: IReadHostedRunnerRepository) -> IReadHostedRunnerRepository | None:
+    return hosted
+
+
+def _host_read_stores(stores: HostReadStores | None) -> HostReadStores:
+    if stores is None:
+        raise ServiceAbsent(RUNNER_STORE)
+    return stores
+
+
+def borrowed_workspace_records(stores: HostReadStores | None) -> IReadHostWorkspaceRecords:
+    """The workspace records of the host stores an app built without a host root is handed; absent as the runner
+    store without them."""
+    return _host_read_stores(stores).workspaces
+
+
+def borrowed_subscription_records(stores: HostReadStores | None) -> IReadHostSubscriptionRecords:
+    """The subscription records of the host stores an app built without a host root is handed; absent as the runner
+    store without them."""
+    return _host_read_stores(stores).subscriptions
+
+
+def borrowed_external_usage(stores: HostReadStores | None) -> IReadExternalUsageRepository:
+    """The external-usage reads of the host stores an app built without a host root is handed; absent as the runner
+    store without them."""
+    return _host_read_stores(stores).external_usage
+
+
+def borrowed_maybe_lane(stores: HostReadStores | None) -> IReadHostLaneRepository | None:
+    return stores.host_lane if stores is not None else None
+
+
+def borrowed_maybe_workspace_records(stores: HostReadStores | None) -> IReadHostWorkspaceRecords | None:
+    return stores.workspaces if stores is not None else None
+
+
+def borrowed_maybe_subscription_records(stores: HostReadStores | None) -> IReadHostSubscriptionRecords | None:
+    return stores.subscriptions if stores is not None else None
+
+
+def borrowed_maybe_external_usage(stores: HostReadStores | None) -> IReadExternalUsageRepository | None:
+    return stores.external_usage if stores is not None else None
+
+
+def borrowed_maybe_hosted_runners(stores: HostReadStores | None) -> IReadHostedRunnerRepository | None:
+    return stores.hosted_runners if stores is not None else None
+
+
+def hub_proxies(
+    config: ServedRunnerConfig | None,
+    client: HubProxyClient | None,
+    clock: HubRetryClock,
+    token: ICurrentHubToken | None,
+    identity: IIdentityOnContact | None,
+    token_identity: ITokenIdentityReader | None,
+) -> HubProxies:
+    """A runner's forward channels to the hub; a lacked hub or proxy client refuses when a route names its channel,
+    not here."""
+    return HubProxies(
+        config.config if config is not None else None,
+        client.client if client is not None else None,
+        clock.clock,
+        token,
+        identity,
+        token_identity,
+    )
 
 
 def _runner_hub_client(built: BuiltRunner, token: HubTokenHolder, tracing: IPlatformTracing) -> httpx2.Client:

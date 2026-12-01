@@ -7,6 +7,11 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from blizzard.foundation.store.readiness import ReadinessService
+from blizzard.foundation.store.status import StoreStatus
+from blizzard.runner.config import RunnerConfig
+from blizzard.runner.host_config import HaltedRunner
+from tests.support.config_inputs import create_runner_app
 from tests.support.daemons import Daemon
 
 
@@ -51,3 +56,35 @@ def test_ready_probe_false_when_store_free(daemon: Daemon) -> None:
     if daemon.name == "runner":
         expected["runners"] = [{"name": "runner-local", "runner_id": "runner-local", "state": "serving"}]
     assert response.json() == expected
+
+
+class _AtRevision:
+    def __init__(self, revision: str) -> None:
+        self._revision = revision
+
+    def read_status(self) -> StoreStatus:
+        return StoreStatus(reachable=True, revision=self._revision)
+
+
+def _store_free_config(tmp_path: Path) -> RunnerConfig:
+    return RunnerConfig(root=tmp_path, db_url="sqlite://", name="runner-local")
+
+
+def test_a_store_free_app_lists_its_halted_runners_beside_the_one_it_serves(tmp_path: Path) -> None:
+    halted = HaltedRunner(name="broken", id="rn_broken", errors=("no subscription",))
+    app = create_runner_app(_store_free_config(tmp_path), halted=(halted,))
+    with TestClient(app) as client:
+        body = client.get("/api/ready").json()
+    assert (body["ready"], body["detail"]) == (False, "readiness service not wired (store-free app)")
+    assert body["runners"] == [
+        {"name": "runner-local", "runner_id": "runner-local", "state": "serving"},
+        {"name": "broken", "runner_id": "rn_broken", "state": "halted"},
+    ]
+
+
+def test_an_app_built_without_a_host_root_answers_with_the_readiness_it_is_handed(tmp_path: Path) -> None:
+    readiness = ReadinessService(_AtRevision("head"), expected_revision="head")
+    app = create_runner_app(_store_free_config(tmp_path), readiness=readiness)
+    with TestClient(app) as client:
+        body = client.get("/api/ready").json()
+    assert (body["ready"], body["store_reachable"], body["store_revision"]) == (True, True, "head")

@@ -6162,3 +6162,90 @@ def runner_invariants(engine):
     return {replacement}(engine)
 """
     assert _offline_runner_checker_breaches(source)
+
+
+#: The runner API modules that take their services from the container, under ``runner/api/``.
+_DECLARED_SERVICE_MODULES = (
+    "fleet_summary.py",
+    "chunk_detail.py",
+    "work_items.py",
+    "hub_proxy.py",
+    "federation.py",
+    "health.py",
+    "readiness.py",
+    "clock.py",
+    "invariants.py",
+    "host.py",
+    "host_records.py",
+    "host_runners.py",
+    "hub_token.py",
+    "settings.py",
+    "host_settings.py",
+    "workspace_prompt.py",
+)
+#: The bridge, as ``module::qualified name``, that alone may still read ``RunnerWiring`` among them.
+_RUNNER_WIRING_EXEMPT = frozenset({"hub_proxy.py::HubProxy.of"})
+
+
+def _runner_wiring_names(api_dir: Path, modules: Iterable[str], exempt: frozenset[str]) -> list[str]:
+    """Each place one of ``modules`` names ``RunnerWiring`` or calls the ``HubProxy.of`` bridge that reads it, outside
+    ``exempt``; a module with an exempt function may import the name for it."""
+    found: list[str] = []
+    for name in modules:
+        tree = ast.parse((api_dir / name).read_text(), filename=name)
+        holds_exemption = any(each.startswith(f"{name}::") for each in exempt)
+
+        def walk(node: ast.AST, scope: str, name: str = name, holds_exemption: bool = holds_exemption) -> None:
+            if isinstance(node, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+                scope = f"{scope}.{node.name}" if scope else node.name
+                if f"{name}::{scope}" in exempt:
+                    return
+            if isinstance(node, ast.ImportFrom) and any(alias.name == "RunnerWiring" for alias in node.names):
+                if not holds_exemption:
+                    found.append(f"{name}:{node.lineno} imports RunnerWiring")
+            elif (isinstance(node, ast.Name) and node.id == "RunnerWiring") or (
+                isinstance(node, ast.Attribute) and node.attr == "RunnerWiring"
+            ):
+                found.append(f"{name}:{node.lineno} names RunnerWiring")
+            elif (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "of"
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "HubProxy"
+            ):
+                found.append(f"{name}:{node.lineno} calls HubProxy.of")
+            for child in ast.iter_child_nodes(node):
+                walk(child, scope)
+
+        walk(tree, "")
+    return found
+
+
+def test_no_module_that_declares_its_services_names_runner_wiring() -> None:
+    """``bzh:dependency-injection``: a runner API module migrated onto declared services reads none of them through
+    ``RunnerWiring``, bar the hub channel bridge its unmigrated callers still build through."""
+    assert _runner_wiring_names(_RUNNER_DIR / "api", _DECLARED_SERVICE_MODULES, _RUNNER_WIRING_EXEMPT) == []
+
+
+def test_the_runner_wiring_check_fails_a_planted_reader(tmp_path: Path) -> None:
+    (tmp_path / "planted.py").write_text(
+        "from blizzard.runner.api.wiring import RunnerWiring\n"
+        "class Channel:\n"
+        "    def of(self, request):\n"
+        "        return RunnerWiring.of(request)\n"
+        "def route(request):\n"
+        "    return RunnerWiring.of(request).config()\n"
+        "def migrated(request):\n"
+        "    return HubProxy.of(request, 'reads')\n"
+    )
+    assert _runner_wiring_names(tmp_path, ("planted.py",), frozenset()) == [
+        "planted.py:1 imports RunnerWiring",
+        "planted.py:4 names RunnerWiring",
+        "planted.py:6 names RunnerWiring",
+        "planted.py:8 calls HubProxy.of",
+    ]
+    assert _runner_wiring_names(tmp_path, ("planted.py",), frozenset({"planted.py::Channel.of"})) == [
+        "planted.py:6 names RunnerWiring",
+        "planted.py:8 calls HubProxy.of",
+    ]

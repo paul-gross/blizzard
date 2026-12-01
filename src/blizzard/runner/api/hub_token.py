@@ -7,16 +7,18 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, SecretStr
 
 from blizzard.foundation.secrets.value import SecretValueBlank
 from blizzard.runner.api.federation import require_superuser
 from blizzard.runner.api.host_runners import held_runner_ids
 from blizzard.runner.api.problems import problem, reject_worker_credential
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.api.wiring import HostedServices, ServedRunners, hosted_services, not_wired
 from blizzard.runner.auth.session import RunnerSession
-from blizzard.runner.hub.sealed_tokens import HubTokenRetired
+from blizzard.runner.hosting.ports import IReadHostedRunnerRepository
+from blizzard.runner.hub.sealed_tokens import HubTokenRetired, HubTokens
 
 router = APIRouter(prefix="/api/host", tags=["host"], dependencies=[Depends(reject_worker_credential)])
 
@@ -34,6 +36,7 @@ _HUB_TOKEN_PROBLEM = {"application/problem+json": {"schema": {"$ref": "#/compone
     "/runners/{runner_id}/token",
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
+    response_model=None,
     responses={
         403: {"description": "Superuser required"},
         404: {"description": "No runner of this host has the id", "content": _HUB_TOKEN_PROBLEM},
@@ -41,23 +44,28 @@ _HUB_TOKEN_PROBLEM = {"application/problem+json": {"schema": {"$ref": "#/compone
         422: {"description": "A blank token", "content": _HUB_TOKEN_PROBLEM},
     },
 )
+@inject_sync
 def set_runner_token(
-    request: Request,
     runner_id: str,
     body: HubTokenWrite,
     _session: Annotated[RunnerSession, Depends(require_superuser)],
+    hosted: Annotated[HostedServices, Depends(hosted_services)],
+    runners: FromDishka[ServedRunners],
+    stored: FromDishka[IReadHostedRunnerRepository | None],
+    tokens: FromDishka[HubTokens | None],
 ) -> Response:
     """Seal ``token`` as the runner's hub token at its row's next revision. Any runner the host holds counts —
     served, halted, or hosted in its store and not started yet — so a halted runner's token can be set for its next
     start."""
-    wiring = RunnerWiring.of(request)
-    registry = wiring.runners()
-    served = next((runner for runner in registry.served if runner.runner_id == runner_id), None)
-    if served is None and runner_id not in held_runner_ids(wiring):
+    held = runners.views()
+    view = next((view for served, view in held.served if served.runner_id == runner_id), None)
+    if view is None and runner_id not in held_runner_ids(held, hosted.hosted_runners, stored):
         return problem(404, "runner_unknown", f"this host holds no runner {runner_id}")
-    verdict = wiring.for_runner(served).maybe_identity_verdict() if served is not None else None
+    if tokens is None:
+        raise not_wired("sealed hub tokens")
+    verdict = view.verdict if view is not None else None
     try:
-        wiring.hub_tokens().replace(runner_id, body.token.get_secret_value(), verdict=verdict)
+        tokens.replace(runner_id, body.token.get_secret_value(), verdict=verdict)
     except SecretValueBlank as exc:
         return problem(422, "token_blank", str(exc))
     except HubTokenRetired as exc:

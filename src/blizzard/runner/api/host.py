@@ -2,19 +2,24 @@
 ``src/blizzard/runner/api/host_runners.py``'s, ``/workspaces`` and ``/subscriptions``
 ``src/blizzard/runner/api/host_records.py``'s.
 
-Each composes the registered runners' own bound seams, stamping each runner's id; none reads across runners
-(``bzh:runner-scoped-store``). Read-only over their wiring (``bzh:controller-read-only``)."""
+Each composes the served runners' own views, stamping each runner's id; none reads across runners
+(``bzh:runner-scoped-store``). Read-only over their services (``bzh:controller-read-only``)."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
-from fastapi import APIRouter, Request
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter
 
 from blizzard.foundation.instants import iso_utc
-from blizzard.runner.api.wiring import RunnerWiring, ServedWorkspace
+from blizzard.runner.api.app_roles import HostServedWorkspaces
+from blizzard.runner.api.wiring import RUNNER_STORE, ServedRunners, ServedWorkspace, not_wired
 from blizzard.runner.environments.repository import EnvBinding
 from blizzard.runner.environments.workspaces import held_workspace_id
+from blizzard.runner.hub.host_identity import ICurrentHostIdentity
+from blizzard.runner.hub.host_registration import ICurrentHostRegistration
+from blizzard.runner.usage.repository import IReadHostLaneRepository
 from blizzard.wire.runner_host import (
     HostEnvironmentListResponse,
     HostEnvironmentView,
@@ -26,13 +31,16 @@ router = APIRouter(prefix="/api/host", tags=["host"])
 
 
 @router.get("/registration", response_model=HostRegistrationView)
-def host_registration(request: Request) -> HostRegistrationView:
+@inject_sync
+def host_registration(
+    registration: FromDishka[ICurrentHostRegistration],
+    host_identity: FromDishka[ICurrentHostIdentity],
+    lane: FromDishka[IReadHostLaneRepository | None],
+) -> HostRegistrationView:
     """Where the host stands with its hub: unregistered, or — holding a host token — what its latest report found,
     with the identity its first answered report recorded and the facts waiting on its own lane."""
-    wiring = RunnerWiring.of(request)
-    status = wiring.host_registration().current()
-    identity = wiring.host_identity().current()
-    stores = wiring.maybe_host_read_stores()
+    status = registration.current()
+    identity = host_identity.current()
     return HostRegistrationView(
         state=status.state,
         host_id=identity.host_id if identity is not None else None,
@@ -41,22 +49,26 @@ def host_registration(request: Request) -> HostRegistrationView:
         answered_at=iso_utc(status.answered_at) if status.answered_at is not None else None,
         held_runner_ids=list(status.held_runner_ids),
         detail=status.detail,
-        buffered_facts=stores.host_lane.host_buffered_count() if stores is not None else 0,
+        buffered_facts=lane.host_buffered_count() if lane is not None else 0,
     )
 
 
 @router.get("/environments", response_model=HostEnvironmentListResponse)
-def list_environments(request: Request) -> HostEnvironmentListResponse:
+@inject_sync
+def list_environments(
+    runners: FromDishka[ServedRunners], served_workspaces: FromDishka[HostServedWorkspaces]
+) -> HostEnvironmentListResponse:
     """Every workspace's environments, held or free; a held one names its runner and its chunk's project."""
-    wiring = RunnerWiring.of(request)
-    declared = tuple(workspace.workspace_id for workspace in wiring.workspaces())
+    workspaces = served_workspaces.current()
+    declared = tuple(workspace.workspace_id for workspace in workspaces)
     held: list[tuple[str, str, EnvBinding]] = []
-    for served in wiring.runners().served:
-        runner = wiring.for_runner(served)
-        bound = runner.config().bound_workspace_ids
+    for served, view in runners.views().served:
+        if view.environments is None:
+            raise not_wired(RUNNER_STORE)
+        bound = view.config.bound_workspace_ids
         held.extend(
             (served.runner_id, held_workspace_id(binding.workspace_id, bound, declared), binding)
-            for binding in runner.read_stores().environments.held_bindings()
+            for binding in view.environments.held_bindings()
         )
     return HostEnvironmentListResponse(
         workspaces=[
@@ -66,7 +78,7 @@ def list_environments(request: Request) -> HostEnvironmentListResponse:
                     workspace, [(rid, b) for rid, wid, b in held if wid == workspace.workspace_id]
                 ),
             )
-            for workspace in wiring.workspaces()
+            for workspace in workspaces
         ]
     )
 
