@@ -473,6 +473,8 @@ def create_app(
                 host_registration,
                 host_identity,
                 host_invariants,
+                events,
+                telemetry_receiver,
             )
         )
     ):
@@ -550,15 +552,11 @@ def create_app(
     app.state.subscriptions = declared_subscriptions
     # The host-scoped stores, narrowed for controllers the way each runner's are.
     host_read_stores = HostReadStores.of(host_stores) if host_stores is not None else None
-    # The SSE broker; `None` when no stream is wired.
-    app.state.event_broker = events
     # Set on shutdown by `_lifespan`; the stream route's live wait races it.
     app.state.shutdown = asyncio.Event()
     # Unconditional: a stateless wrapper over the wall clock (``bzh:injected-clock``),
     # needed whether or not a store is wired.
     app.state.clock = clock
-    # The worker telemetry receiver, built once by the composition root and shared by every runner.
-    app.state.telemetry_receiver = telemetry_receiver
     # The host-free graph this app owns, else `None` beside the host root's borrowed resolver.
     runners = runners or ()
     served_runners = HostRunnerRegistry(RunnerRegistry(tuple(runners), tuple(halted)))
@@ -592,6 +590,9 @@ def create_app(
             # host.
             hub_tokens=hub_tokens,
             host_stores=host_read_stores,
+            # The SSE broker, `None` when no stream is wired, and the one telemetry receiver every runner shares.
+            events=events,
+            telemetry_receiver=telemetry_receiver,
         )
         if host_resolver is None
         else None
@@ -716,6 +717,8 @@ def _open_host_free_runner(host_free: OwnedChild, registry: HostRunnerRegistry, 
                         lease_liveness=getattr(served.seams, "lease_liveness", None),
                         lease_sessions=getattr(served.seams, "lease_sessions", None),
                         identity=getattr(served.seams, "identity", None),
+                        trace_status=getattr(served.seams, "trace_status", None),
+                        trace_replay=getattr(served.seams, "trace_replay", None),
                     ),
                 ),
             )
@@ -991,8 +994,6 @@ def _wire_hosted_app(
         subscriptions=host.tick_in_force.subscriptions,
         platform_tracing=host.platform_tracing,
         host_stores=host.host_stores,
-        telemetry_receiver=host.telemetry_receiver,
-        events=host.events,
         clock=host.clock,
         process=host.process,
         host_stepper=host_stepper,

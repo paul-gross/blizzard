@@ -797,16 +797,16 @@ def test_a_non_404_lease_failure_propagates_and_an_unknown_hash_is_403(
 ) -> None:
     from fastapi import HTTPException
 
-    from blizzard.runner.api.wiring import RunnerWiring
+    from blizzard.runner.api import lease_scope
 
     handle = _handle(InMemorySpanExporter())
     with runner_client(_app(tmp_path, handle, []), raise_server_exceptions=False) as client:
         assert _post_json(client, _export(_own_trace()), {"X-Blizzard-Lease-Token": "unknown"}).status_code == 403
 
-        def failing(self: RunnerWiring, lease_id: str) -> WorkerLease:
+        def failing(*_args: object) -> WorkerLease:
             raise HTTPException(status_code=503, detail="down")
 
-        monkeypatch.setattr(RunnerWiring, "worker_lease_standing", failing)
+        monkeypatch.setattr(lease_scope, "standing_worker_lease", failing)
         assert _post_json(client, _export(_own_trace())).status_code == 503
 
 

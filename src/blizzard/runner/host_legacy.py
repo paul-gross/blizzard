@@ -69,10 +69,13 @@ from blizzard.runner.composition import (
     borrowed_runner_status,
     borrowed_runner_takeover_reads,
     borrowed_runner_tokens,
+    borrowed_runner_trace_replay,
+    borrowed_runner_trace_status,
     borrowed_runner_transcripts,
     borrowed_runner_usage,
     borrowed_sign_in,
     borrowed_subscription_records,
+    borrowed_telemetry_receiver,
     borrowed_token_identity,
     borrowed_workspace_records,
     build_host_settings_application,
@@ -347,6 +350,9 @@ def register_borrowed_app(registry: Registry) -> None:
     )
     registry.factory(borrowed_host_invariants, lifetime=Lifetime.PROCESS)
     registry.factory(borrowed_host_registration, lifetime=Lifetime.PROCESS)
+    registry.context(port(cast("type[EventBroker | None]", EventBroker | None)), lifetime=Lifetime.PROCESS)
+    registry.context(port(cast("type[TelemetryReceiver | None]", TelemetryReceiver | None)), lifetime=Lifetime.PROCESS)
+    registry.factory(borrowed_telemetry_receiver, lifetime=Lifetime.PROCESS)
     registry.context(port(HostServedWorkspaces), lifetime=Lifetime.PROCESS)
     registry.context(port(HostDeclaredSubscriptions), lifetime=Lifetime.PROCESS)
     registry.context(port(cast("type[HubTokens | None]", HubTokens | None)), lifetime=Lifetime.PROCESS)
@@ -392,6 +398,8 @@ def register_borrowed_app(registry: Registry) -> None:
     registry.factory(borrowed_runner_takeover_reads, lifetime=Lifetime.RUNNER)
     registry.factory(borrowed_runner_attachment_reads, lifetime=Lifetime.RUNNER)
     registry.factory(borrowed_maybe_ask_reads, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_trace_status, lifetime=Lifetime.RUNNER)
+    registry.factory(borrowed_runner_trace_replay, lifetime=Lifetime.RUNNER)
     register_runner_app_edges(registry)
 
 

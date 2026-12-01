@@ -9,8 +9,11 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 
 from blizzard.foundation.platform_tracing.received import (
@@ -24,62 +27,85 @@ from blizzard.foundation.platform_tracing.received import (
     rejected_data_points,
     rejected_log_records,
 )
-from blizzard.runner.api.lease_scope import lease_for_presented_token
-from blizzard.runner.api.wiring import RunnerWiring
+from blizzard.runner.api.lease_scope import lease_for_presented_token, presented_worker_token
+from blizzard.runner.auth.tokens import IReadTokenRepository
+from blizzard.runner.hub.identity import ICurrentRunnerIdentity
 from blizzard.runner.leases.model import Lease
+from blizzard.runner.leases.record import IReadChunkLeaseRepository
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
 from blizzard.runner.tracing.receiver import MAX_BODY_BYTES
-from blizzard.runner.tracing.receiving import RateExceeded, ReceiverOff
+from blizzard.runner.tracing.receiving import RateExceeded, ReceiverOff, TelemetryReceiver
 
 router = APIRouter(include_in_schema=False)
 
 _ENCODINGS = (JSON_CONTENT_TYPE, PROTOBUF_CONTENT_TYPE)
 
 
+@inject_sync
+def _authorized_lease(
+    token: Annotated[str, Depends(presented_worker_token)],
+    lease_record: FromDishka[IReadChunkLeaseRepository],
+    takeover: FromDishka[IReadTakeoverRepository],
+    tokens: FromDishka[IReadTokenRepository],
+) -> Lease:
+    return lease_for_presented_token(token, lease_record=lease_record, takeover=takeover, tokens=tokens)
+
+
+@dataclass(frozen=True)
+class _Export:
+    """One authorized worker export: its lease, the host's receiver, and the runner it arrived under."""
+
+    lease: Lease
+    receiver: TelemetryReceiver
+    sender: ICurrentRunnerIdentity
+
+
+@inject_sync
+def _authorized_export(
+    lease: Annotated[Lease, Depends(_authorized_lease)],
+    receiver: FromDishka[TelemetryReceiver],
+    sender: FromDishka[ICurrentRunnerIdentity],
+) -> _Export:
+    """Resolved off the event loop, after the lease check, so an unauthorized caller meets its ``403`` first."""
+    return _Export(lease, receiver, sender)
+
+
+_Authorized = Annotated[_Export, Depends(_authorized_export)]
+
+
 @router.post("/v1/traces")
-async def receive_traces(request: Request) -> Response:
+async def receive_traces(request: Request, export: _Authorized) -> Response:
     """Receive one OTLP trace export. 403 for a missing, unknown or closed-lease token; 404 while platform
     tracing is off or before the runner's first registration; 415 for any encoding but identity and any body
     but OTLP JSON or protobuf; 413 past the size cap; 400 for a malformed body; 429 when the spans kept exceed
     the lease's span rate. Otherwise 200, naming the spans refused."""
-    wiring = RunnerWiring.of(request)
-    lease = await run_in_threadpool(lease_for_presented_token, request)
-    receiver = wiring.telemetry_receiver()
-    sender = wiring.identity()
-    _on(lambda: receiver.require_traces(sender))
+    _on(lambda: export.receiver.require_traces(export.sender))
     content_type, body = await _checked_body(request)
     spans = await _decoded(decode_otlp, body, content_type)
-    dropped = await _received(functools.partial(receiver.receive_spans, sender), lease, spans)
+    dropped = await _received(functools.partial(export.receiver.receive_spans, export.sender), export.lease, spans)
     return Response(content=encode_export_response(dropped, content_type), media_type=content_type)
 
 
 @router.post("/v1/metrics")
-async def receive_metrics(request: Request) -> Response:
+async def receive_metrics(request: Request, export: _Authorized) -> Response:
     """Receive one OTLP metrics export, refused as :func:`receive_traces` refuses — except it is 404 unless
     platform tracing and ``harness_telemetry`` are both on, and the rate counts data points.
     Otherwise 200, naming the data points refused."""
-    wiring = RunnerWiring.of(request)
-    lease = await run_in_threadpool(lease_for_presented_token, request)
-    receiver = wiring.telemetry_receiver()
-    sender = wiring.identity()
-    _on(lambda: receiver.require_harness_telemetry(sender))
+    _on(lambda: export.receiver.require_harness_telemetry(export.sender))
     content_type, body = await _checked_body(request)
     decoded = await _decoded(decode_metrics, body, content_type)
-    dropped = await _received(functools.partial(receiver.receive_metrics, sender), lease, decoded)
+    dropped = await _received(functools.partial(export.receiver.receive_metrics, export.sender), export.lease, decoded)
     return Response(content=rejected_data_points(dropped, content_type), media_type=content_type)
 
 
 @router.post("/v1/logs")
-async def receive_logs(request: Request) -> Response:
+async def receive_logs(request: Request, export: _Authorized) -> Response:
     """Receive one OTLP logs export, refused as :func:`receive_metrics` refuses, the rate counting log records.
     Otherwise 200, naming the log records refused."""
-    wiring = RunnerWiring.of(request)
-    lease = await run_in_threadpool(lease_for_presented_token, request)
-    receiver = wiring.telemetry_receiver()
-    sender = wiring.identity()
-    _on(lambda: receiver.require_harness_telemetry(sender))
+    _on(lambda: export.receiver.require_harness_telemetry(export.sender))
     content_type, body = await _checked_body(request)
     records = await _decoded(decode_logs, body, content_type)
-    dropped = await _received(functools.partial(receiver.receive_logs, sender), lease, records)
+    dropped = await _received(functools.partial(export.receiver.receive_logs, export.sender), export.lease, records)
     return Response(content=rejected_log_records(dropped, content_type), media_type=content_type)
 
 

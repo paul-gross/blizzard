@@ -4,13 +4,14 @@ Reached with local operator auth, like the pause brake; a worker's lease token i
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Request, status
+from dishka.integrations.fastapi import FromDishka, inject_sync
+from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import JSONResponse
 
 from blizzard.foundation.instants import as_utc, iso_utc
-from blizzard.runner.api.wiring import RunnerWiring
 from blizzard.runner.harness.telemetry_signals import TelemetrySignal
-from blizzard.runner.tracing.replay import ReplayUnavailable, ReplayWindowRefused
+from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayUnavailable, ReplayWindowRefused
+from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from blizzard.wire.runner_traces import (
     HarnessSignalStatus,
     HarnessTelemetryStatus,
@@ -24,10 +25,11 @@ router = APIRouter(prefix="/api/traces", tags=["traces"])
 
 
 @router.get("/status", response_model=RunnerTraceStatusResponse)
-def trace_status(request: Request) -> RunnerTraceStatusResponse:
+@inject_sync
+def trace_status(reader: FromDishka[LeaseTraceStatusReader]) -> RunnerTraceStatusResponse:
     """Tracing on or off, the redacted endpoint, the cursor and its lag, the last export and the last error,
     and the bindings' combined harness-telemetry plan with each signal's receiver counts."""
-    read = RunnerWiring.of(request).trace_status().read()
+    read = reader.read()
     harness = read.harness_telemetry
     return RunnerTraceStatusResponse(
         state=read.state,
@@ -69,14 +71,15 @@ def trace_status(request: Request) -> RunnerTraceStatusResponse:
     response_model=RunnerTraceReplayResponse,
     responses={status.HTTP_502_BAD_GATEWAY: {"model": RunnerTraceReplayFailure}},
 )
-def trace_replay(body: TraceReplayRequest, request: Request) -> RunnerTraceReplayResponse | JSONResponse:
+@inject_sync
+def trace_replay(
+    body: TraceReplayRequest, replayer: FromDishka[LeaseTraceReplay]
+) -> RunnerTraceReplayResponse | JSONResponse:
     """Tell every lease closed in ``[since, until)`` again, inside the request, without moving the live cursor.
     A bad window is 422; a replay that must export while tracing is off, or any replay before the runner's first
     registration, is 409; and an exporter that refuses is 502 with the counts it accepted before."""
     try:
-        result = (
-            RunnerWiring.of(request).trace_replay().replay(as_utc(body.since), as_utc(body.until), dry_run=body.dry_run)
-        )
+        result = replayer.replay(as_utc(body.since), as_utc(body.until), dry_run=body.dry_run)
     except ReplayWindowRefused as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     except ReplayUnavailable as exc:

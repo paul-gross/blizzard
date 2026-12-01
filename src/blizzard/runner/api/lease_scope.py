@@ -1,7 +1,7 @@
 """Shared lease-scoped authorization for the worker-facing routes.
 
-Each rule is a function over the read ports it reads, which a route calls in its body, so its own request validation
-answers first. The ``Request``-taking forms are bridges for the routes still resolved through :class:`RunnerWiring`."""
+Each rule is a function over the values and read ports it reads, which a route calls in its body, so its own request
+validation answers first."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from fastapi.exceptions import HTTPException
 from blizzard.foundation.platform_tracing.attributes import annotate_caller
 from blizzard.foundation.tokens import TokenHash
 from blizzard.runner.api.lease_token import presented_lease_token
-from blizzard.runner.api.wiring import RunnerWiring, standing_worker_lease
+from blizzard.runner.api.wiring import standing_worker_lease
 from blizzard.runner.auth.tokens import IReadTokenRepository
 from blizzard.runner.leases.lease_auth import LeaseToken, LeaseTokenRejected
 from blizzard.runner.leases.model import Lease
@@ -64,32 +64,40 @@ def read_lease(lease_id: str, lease_record: IReadChunkLeaseRepository) -> Lease:
     return lease
 
 
-def lease_for_presented_token(request: Request) -> Lease:
-    """The lease the presented token alone authorizes — the active lease, or an open takeover's
-    reference lease — for the routes whose path names no lease (the OTLP receivers). A missing
-    token, an unknown hash and a hash naming a closed lease are one ``403`` that never says
-    whether a lease exists; a wiring failure such as the store-free ``503`` still propagates."""
-    wiring = RunnerWiring.of(request)
-    refused = HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail=str(LeaseTokenRejected("presented token does not authorize a lease")),
-    )
+def presented_worker_token(request: Request) -> str:
+    """The lease token ``request`` presents, for the routes whose path names no lease (the OTLP receivers); a missing
+    one is :func:`lease_for_presented_token`'s ``403``, answered before any store is resolved."""
     token = presented_lease_token(request)
     if token is None:
-        raise refused
-    lease_id = wiring.read_stores().tokens.lease_for_token_hash(TokenHash(token).hex)
+        raise _unauthorized_token()
+    return token
+
+
+def lease_for_presented_token(
+    token: str,
+    *,
+    lease_record: IReadChunkLeaseRepository,
+    takeover: IReadTakeoverRepository,
+    tokens: IReadTokenRepository,
+) -> Lease:
+    """The lease ``token`` alone authorizes — the active lease, or an open takeover's reference lease. An unknown
+    hash and a hash naming a closed lease are one ``403``, the same a missing token gets, which never says whether a
+    lease exists."""
+    lease_id = tokens.lease_for_token_hash(TokenHash(token).hex)
     if lease_id is None:
-        raise refused
+        raise _unauthorized_token()
     try:
-        worker = wiring.worker_lease_standing(lease_id)
+        worker = standing_worker_lease(lease_id, lease_record, takeover)
     except HTTPException as exc:
         if exc.status_code == status.HTTP_404_NOT_FOUND:
-            raise refused from exc
+            raise _unauthorized_token() from exc
         raise
     annotate_caller("worker")
     return worker.lease
 
 
-def resolved_lease(lease_id: str, request: Request) -> Lease:
-    """:func:`read_lease` over the request's runner."""
-    return read_lease(lease_id, RunnerWiring.of(request).read_stores().lease_record)
+def _unauthorized_token() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail=str(LeaseTokenRejected("presented token does not authorize a lease")),
+    )

@@ -504,14 +504,14 @@ def test_context_health_is_the_graphs_own_cache(tmp_path: Path) -> None:
 
 
 def test_hosted_app_threads_the_broker_into_create_apps_seam_list(tmp_path: Path) -> None:
-    """The ``host`` verb's broker reaches ``app.state.event_broker`` — the
-    seam the stream route (``src/blizzard/runner/api/events.py``) reads off the served app."""
+    """The ``host`` verb's broker reaches the served app's host scope, which the stream route
+    (``src/blizzard/runner/api/events.py``) resolves it from."""
     write_minimal_host(tmp_path)
     broker = EventBroker()
 
     app = hosted_app(load_runner_config(tmp_path), events=broker).app
 
-    assert app.state.event_broker is broker
+    assert app.state.host_resolver.get(EventBroker | None) is broker
 
 
 def test_hosted_app_reads_health_from_its_initial_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -672,7 +672,7 @@ def test_hosted_graph_shares_process_scoped_dependencies_with_loop_and_recovery(
         assert ctx.workspaces is workspaces_of(graph)
         assert runner_seams(hosted.app).harnesses is ctx.harnesses is graph.harnesses
         assert ctx.harness_health is graph.health is hosted.harness_health
-        assert hosted.app.state.event_broker is graph.host.events
+        assert hosted.app.state.host_resolver.get(EventBroker | None) is graph.host.events
         assert ctx.events is graph.events
         assert runner_seams(hosted.app).events is graph.events
         assert runner_seams(hosted.app).asks._events is graph.events
@@ -1198,7 +1198,7 @@ def test_hosted_app_defaults_to_no_broker(tmp_path: Path) -> None:
 
     app = hosted_app(load_runner_config(tmp_path)).app
 
-    assert app.state.event_broker is None
+    assert app.state.host_resolver.get(EventBroker | None) is None
 
 
 def test_create_app_for_export_stays_broker_less(tmp_path: Path) -> None:
@@ -1208,7 +1208,7 @@ def test_create_app_for_export_stays_broker_less(tmp_path: Path) -> None:
 
     app = create_runner_app(config)
 
-    assert app.state.event_broker is None
+    assert app.state.host_resolver.get(EventBroker | None) is None
 
 
 def test_the_stepper_resolves_the_start_prompt_eagerly_at_construction(tmp_path: Path) -> None:
