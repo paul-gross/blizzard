@@ -54,12 +54,10 @@ def authorize_lease(
 
 
 def read_lease(lease_id: str, lease_record: IReadChunkLeaseRepository) -> Lease:
-    """Resolve ``lease_id`` to its lease regardless of closure — the two hook-fired routes
-    that must keep tolerating a replayed or already-closed lease (session-end, heartbeat).
+    """Resolve ``lease_id`` to its lease regardless of closure, so a replayed or already-closed one is tolerated.
 
-    Distinct from :func:`authorize_lease`: no token check, and it spans every lease this
-    runner ever minted rather than only the active one. Raises the unknown-lease ``404``
-    for an identifier naming no such lease. This resolves identity, it does not authorize."""
+    Distinct from :func:`authorize_lease`: no token check, over every lease this runner ever minted. Raises the
+    unknown-lease ``404``. This resolves identity, it does not authorize."""
     lease = lease_record.lease(lease_id)
     if lease is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"no lease {lease_id}")

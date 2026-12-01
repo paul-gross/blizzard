@@ -550,7 +550,6 @@ def create_app(
     app.state.subscriptions = declared_subscriptions
     # The host-scoped stores, narrowed for controllers the way each runner's are.
     host_read_stores = HostReadStores.of(host_stores) if host_stores is not None else None
-    app.state.host_read_stores = host_read_stores
     # The SSE broker; `None` when no stream is wired.
     app.state.event_broker = events
     # Set on shutdown by `_lifespan`; the stream route's live wait races it.

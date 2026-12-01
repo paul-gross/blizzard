@@ -1,5 +1,6 @@
 """The lease and transcript routes over their declared services: two runners on one app kept apart while sharing the
-host's records, each runner stamping its own identity, and request validation answering before authorization."""
+host's records, each runner stamping its own identity, request validation answering before authorization, and each
+absent store or service refused by its own name, in order."""
 
 from __future__ import annotations
 
@@ -32,6 +33,7 @@ from blizzard.runner.transcripts.repository import Transcript
 from blizzard.runner.transcripts.service import TranscriptService
 from tests.support.child_launch import CHILDREN
 from tests.support.config_inputs import create_runner_app
+from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
     FakeArtifactChecker,
     FakeProvider,
@@ -222,3 +224,102 @@ def test_an_invalid_and_unauthorized_request_is_answered_422(
 
     assert send("rn_a", path, headers={"X-Blizzard-Lease-Token": "wrong"}, **kwargs).status_code == 422
     assert served.forwarded == []
+
+
+def _not_wired(label: str) -> tuple[int, dict[str, str]]:
+    return 503, {"detail": f"{label} not wired — start via `blizzard runner host`"}
+
+
+_WRONG = {"X-Blizzard-Lease-Token": "wrong"}
+_ASK = {"question": "which?"}
+_ATTACHMENT = {"name": "n", "content": "c"}
+_COMMIT = {"repo": "acme/widget", "branch": "b", "commit": "a" * 40}
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body", "label"),
+    [
+        ("GET", "/leases", None, "lease service"),
+        ("GET", "/leases/lease_1/transcript", None, "transcript service"),
+        ("GET", "/chunks/ch_1/transcripts", None, "transcript service"),
+        ("GET", "/chunks/ch_1/transcripts/seg_1", None, "transcript service"),
+        ("POST", "/leases/lease_1/attachments", _ATTACHMENT, "attachment service"),
+        ("POST", "/leases/lease_1/git-commits", _COMMIT, "git-commit declaration service"),
+        ("GET", "/leases/lease_1/attachments", None, "runner store"),
+        ("POST", "/heartbeat", {"lease_id": "lease_1"}, "runner store"),
+        ("POST", "/leases/lease_1/session-end", None, "runner store"),
+        ("POST", "/leases/lease_1/asks", _ASK, "runner store"),
+        ("GET", "/asks", None, "runner store"),
+        ("GET", "/facts", None, "runner status service"),
+        ("GET", "/escalations", None, "runner status service"),
+        ("GET", "/gate-decisions", None, "runner identity"),
+    ],
+)
+def test_a_runner_with_nothing_wired_refuses_each_route_by_name(
+    tmp_path: Path, method: str, path: str, body: dict[str, str] | None, label: str
+) -> None:
+    with runner_client(create_runner_app(RunnerConfig(root=tmp_path, db_url="sqlite://"))) as client:
+        response = client.request(method, "/api" + path, json=body, headers=_WRONG)
+
+    assert (response.status_code, response.json()) == _not_wired(label)
+
+
+@pytest.fixture
+def stores_only(tmp_path: Path) -> Generator[TestClient]:
+    """A runner holding its stores and one lease, but none of the services over them."""
+    db_url = f"sqlite:///{tmp_path / 'runner.db'}"
+    store = make_store(db_url, "rn_a")
+    _mint(store, "rn_a")
+    config = RunnerConfig(root=tmp_path, db_url=db_url, runner_id="rn_a")
+    served = runner_seams(
+        config,
+        clock=FixedClock(_NOW),
+        monotonic_clock=SystemMonotonicClock(),
+        process=LinuxProcessProbe(),
+        children=CHILDREN,
+        runner_stores=make_stores(store),
+    )
+    served.seams.asks = served.seams.lease_liveness = served.seams.lease_sessions = None
+    with runner_client(create_runner_app(config, runners=(served,))) as client:
+        yield client
+
+
+@pytest.mark.parametrize(
+    ("path", "body", "label"),
+    [
+        ("/heartbeat", {"lease_id": "lease_rn_a"}, "lease liveness service"),
+        ("/leases/lease_rn_a/session-end", None, "lease session service"),
+        ("/leases/lease_rn_a/asks", _ASK, "ask service"),
+    ],
+)
+def test_a_service_taken_after_the_lease_check_is_refused_by_name_after_it(
+    stores_only: TestClient, path: str, body: dict[str, str] | None, label: str
+) -> None:
+    unknown = stores_only.post(
+        "/api" + path.replace("lease_rn_a", "lease_ghost"),
+        json={"lease_id": "lease_ghost"} if path == "/heartbeat" else body,
+        headers=_token("rn_a"),
+    )
+    authorized = stores_only.post("/api" + path, json=body, headers=_token("rn_a"))
+
+    assert unknown.status_code == 404
+    assert (authorized.status_code, authorized.json()) == _not_wired(label)
+
+
+def test_a_bad_token_is_refused_ahead_of_the_ask_service(stores_only: TestClient) -> None:
+    assert stores_only.post("/api/leases/lease_rn_a/asks", json=_ASK, headers=_WRONG).status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("path", "body", "label"),
+    [
+        ("/leases/lease_ghost/attachments", _ATTACHMENT, "attachment service"),
+        ("/leases/lease_ghost/git-commits", _COMMIT, "git-commit declaration service"),
+    ],
+)
+def test_a_service_taken_ahead_of_the_lease_check_is_refused_by_name_before_it(
+    stores_only: TestClient, path: str, body: dict[str, str], label: str
+) -> None:
+    response = stores_only.post("/api" + path, json=body, headers=_WRONG)
+
+    assert (response.status_code, response.json()) == _not_wired(label)

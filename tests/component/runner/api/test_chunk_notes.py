@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx2
+import pytest
 
 from blizzard.foundation.tokens import TokenHash
 from blizzard.runner.config import RunnerConfig
@@ -110,7 +111,14 @@ def _hub_detail(tmp_path: Path, notes: tuple[str | None, str | None, str | None]
     return chunk_id, detail.json()
 
 
-def _runner_serving(tmp_path: Path, chunk_id: str, detail: dict[str, object]):
+def _runner_serving(
+    tmp_path: Path,
+    chunk_id: str,
+    detail: dict[str, object],
+    *,
+    hub_url: str = _HUB_URL,
+    forwarded: list[str] | None = None,
+):
     """A runner whose hub forward answers ``detail`` verbatim, with an open lease on ``chunk_id``."""
     tmp_path.mkdir(exist_ok=True)
     db_url = f"sqlite:///{tmp_path / 'runner.db'}"
@@ -118,10 +126,12 @@ def _runner_serving(tmp_path: Path, chunk_id: str, detail: dict[str, object]):
 
     def handler(request: httpx2.Request) -> httpx2.Response:
         assert request.url.path == f"/api/fleet/chunks/{chunk_id}"
+        if forwarded is not None:
+            forwarded.append(str(request.url))
         return httpx2.Response(200, json=detail)
 
     app = create_runner_app(
-        RunnerConfig(root=tmp_path, db_url=db_url, hub_url=_HUB_URL),
+        RunnerConfig(root=tmp_path, db_url=db_url, hub_url=hub_url),
         runner_stores=make_stores(store),
         host_stores=make_host_stores(store),
         hub_proxy_client=httpx2.Client(transport=httpx2.MockTransport(handler)),
@@ -195,3 +205,33 @@ def test_without_notes_chunk_notes_is_empty_and_chunk_asks_is_unchanged(tmp_path
     assert asks.status_code == 200, asks.text
     assert [r["question_id"] for r in asks.json()] == ["q_1"]
     assert asks.content == bare_asks.content
+
+
+@pytest.mark.parametrize(
+    ("lease_id", "headers", "status_code"),
+    [
+        ("lease_ghost", _HEADERS, 404),
+        ("lease_1", {}, 403),
+        ("lease_1", {"X-Blizzard-Lease-Token": "nope"}, 403),
+    ],
+    ids=["unknown-lease", "no-token", "wrong-token"],
+)
+def test_chunk_notes_refuses_before_the_hub_is_contacted(
+    tmp_path: Path, lease_id: str, headers: dict[str, str], status_code: int
+) -> None:
+    forwarded: list[str] = []
+
+    with runner_client(_runner_serving(tmp_path, "ch_1", {}, forwarded=forwarded)) as client:
+        resp = client.get(f"/api/leases/{lease_id}/notes", headers=headers)
+
+    assert resp.status_code == status_code, resp.text
+    assert forwarded == []
+
+
+def test_chunk_notes_on_an_unwired_hub_answers_503_only_after_authorization(tmp_path: Path) -> None:
+    with runner_client(_runner_serving(tmp_path, "ch_1", {}, hub_url="")) as client:
+        authed = client.get("/api/leases/lease_1/notes", headers=_HEADERS)
+        unauthed = client.get("/api/leases/lease_1/notes", headers={"X-Blizzard-Lease-Token": "nope"})
+
+    assert (authed.status_code, authed.json()["detail"].split(" — ")[0]) == (503, "runner not wired to a hub")
+    assert unauthed.status_code == 403
