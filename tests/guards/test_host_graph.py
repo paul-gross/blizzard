@@ -17,16 +17,15 @@ from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import FastAPI
 
 from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.foundation.clock import ENV_CLOCK, ENV_CLOCK_FENCE, ControlledClock, IClock, IMonotonicClock
+from blizzard.foundation.clock import ENV_CLOCK, ENV_CLOCK_FENCE, ControlledClock, IClock
 from blizzard.foundation.flags import Flags, resolve_flags
 from blizzard.foundation.forwarded import TrustedProxies
-from blizzard.foundation.registry.interface import Lifetime, Registry, ServiceAbsent, port
+from blizzard.foundation.registry.interface import Lifetime, Registry, ServiceAbsent
 from blizzard.foundation.registry.internal.recording import Kind, RecordingRegistry
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES
-from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, supply
+from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner import wiring as runner_wiring
 from blizzard.runner.api.app_roles import (
     AppHubClient,
     ArchivedTranscriptClient,
@@ -46,7 +45,6 @@ from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.jti_cache import IJtiCache
 from blizzard.runner.auth.jwks_cache import IJwksCache
 from blizzard.runner.composition import (
-    HostProcess,
     HostReadiness,
     HostRunnerReconcile,
     HostRunnerRoster,
@@ -56,7 +54,7 @@ from blizzard.runner.composition import (
     RunnerProcess,
     SpawnerExecutor,
 )
-from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
+from blizzard.runner.config import RunnerConfig
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.environments.workspaces import HostWorkspaces, WorkspaceRegistry
 from blizzard.runner.harness.harness_set import HarnessSets
@@ -65,7 +63,7 @@ from blizzard.runner.harness.registry import IHarnessKnownRegistry, IHarnessSelf
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
 from blizzard.runner.host_records_live import HostRecordsReconcile, HostReportSource
-from blizzard.runner.host_root import HOST_EAGER, register_host_infrastructure
+from blizzard.runner.host_root import HOST_EAGER
 from blizzard.runner.host_seeding import HostedRunnerSeeder, StoreHostedRunners
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosting.ports import IReadHostedRunnerRepository
@@ -74,7 +72,6 @@ from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.hub.held_token import ICurrentHubToken
-from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.identity import ICurrentIdentityVerdict, IIdentityOnContact
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
 from blizzard.runner.hub.sealed_tokens import HubTokens
@@ -89,7 +86,7 @@ from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.lifecycle.takeover import TakeoverService
-from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
+from blizzard.runner.loop.host_tick import HostTick
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.loop_wiring import LoopContextFactory, ResumeMarking, RunnerStepper
@@ -111,7 +108,6 @@ from blizzard.runner.throttle.floor_clear import (
     SubscriptionFloorClearService,
 )
 from blizzard.runner.throttle.pause import PauseService
-from blizzard.runner.tracing.host_options import HostTracingOptions
 from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
 from blizzard.runner.tracing.runner_export import RunnerTraceExport, RunnerTraceOptions
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
@@ -120,23 +116,24 @@ from blizzard.runner.transcripts.service import TranscriptService
 from blizzard.runner.usage.credential_renewal import CredentialRenewalPass, RenewableSubscription
 from blizzard.runner.usage.external_usage_sample import (
     ExternalUsageSamplePass,
-    IAttemptLaneRoster,
     SampledSubscription,
 )
 from blizzard.runner.usage.repository import IReadExternalUsageRepository, IReadHostLaneRepository, IReadUsageRepository
 from tests.support.composed_host import open_host
 from tests.support.container_guards import (
     alias_identity_violations,
+    bag_dependency_violations,
     default_factory_violations,
     duplicate_owners,
     graph_builds,
-    lifecycle_owner_takers,
     lifetime_violations,
     role_key_violations,
     unbound_connection_takers,
+    unclassified_parameters,
 )
 from tests.support.host_files import host_config_of
 from tests.support.host_free_runner import store_less_host_free
+from tests.support.recorded_graphs import HOST_VALUES, host_graph
 from tests.support.route_resolution import (
     RouteDependency,
     non_eager_async_dependencies,
@@ -145,33 +142,6 @@ from tests.support.route_resolution import (
     unresolved_runner_app_dependencies,
 )
 from tests.support.runner_fakes import make_store
-
-#: The context values the host infrastructure opens with; validation reads only their keys.
-_VALUES = ScopeValues(
-    (
-        supply(port(RunnerConfig), object()),
-        supply(port(HostConfig), object()),
-        supply(port(IClock), object()),
-        supply(port(IMonotonicClock), object()),
-        supply(port(runner_wiring.HostRuntimeOptions), object()),
-        supply(port(HostHubOptions), object()),
-        supply(port(HostTracingOptions), object()),
-        supply(port(HostTickInForce[SubscriptionDeclaration]), object()),
-        supply(port(IAttemptLaneRoster), object()),
-        supply(port(HostRunnerRoster), object()),
-    )
-)
-
-#: Every host graph shape: a host token or none, settings in force or not, store-hosted runners or not.
-_SHAPES = pytest.mark.parametrize(
-    ("registered", "settings_in_force", "store_hosts"),
-    [
-        (registered, settings_in_force, store_hosts)
-        for registered in (False, True)
-        for settings_in_force in (False, True)
-        for store_hosts in (False, True)
-    ],
-)
 
 #: The collaborators each runner child owns at runner lifetime, by the kind of their registration.
 _RUNNER_LIFETIME: dict[object, Kind] = {
@@ -280,12 +250,7 @@ def _runner_lifetime_inventory(registry: RecordingRegistry) -> dict[object, list
 
 def _host(*, registered: bool = False, settings_in_force: bool = False, store_hosts: bool = False) -> RecordingRegistry:
     """The production host graph in one shape, recorded in a registry a planted violation can add to."""
-    registry = RecordingRegistry()
-    runner_wiring.register_infrastructure_contexts(registry)
-    register_host_infrastructure(
-        registry, registered=registered, settings_in_force=settings_in_force, store_hosts=store_hosts
-    )
-    return registry
+    return host_graph(registered=registered, settings_in_force=settings_in_force, store_hosts=store_hosts)
 
 
 class _Unregistered:
@@ -315,37 +280,6 @@ def _second_usage_limit_store(clock: IClock) -> SubscriptionUsageLimitStore:
     raise NotImplementedError
 
 
-def _takes_the_host(host: HostProcess) -> HarnessSets:
-    raise NotImplementedError
-
-
-def _takes_a_runner(runner: RunnerProcess) -> PauseService:
-    raise NotImplementedError
-
-
-@_SHAPES
-def test_no_provider_in_any_host_graph_shape_takes_a_lifecycle_owner(
-    registered: bool, settings_in_force: bool, store_hosts: bool
-) -> None:
-    registry = _host(registered=registered, settings_in_force=settings_in_force, store_hosts=store_hosts)
-    for owner in (HostProcess, RunnerProcess):
-        for lifetime in (Lifetime.PROCESS, Lifetime.RUNNER):
-            assert lifecycle_owner_takers(registry, owner, lifetime) == []
-
-
-@pytest.mark.parametrize("lifetime", [Lifetime.PROCESS, Lifetime.RUNNER])
-def test_the_lifecycle_owner_gate_fails_a_planted_provider_taking_one(lifetime: Lifetime) -> None:
-    registry = _host()
-    registry.factory(_takes_the_host, lifetime=lifetime)
-    registry.factory(_takes_a_runner, lifetime=lifetime)
-    assert lifecycle_owner_takers(registry, HostProcess, lifetime) == [
-        "_takes_the_host parameter 'host' takes HostProcess"
-    ]
-    assert lifecycle_owner_takers(registry, RunnerProcess, lifetime) == [
-        "_takes_a_runner parameter 'runner' takes RunnerProcess"
-    ]
-
-
 @pytest.mark.parametrize("store_hosts", [False, True])
 @pytest.mark.parametrize("settings_in_force", [False, True])
 @pytest.mark.parametrize("registered", [False, True])
@@ -353,7 +287,7 @@ def test_production_host_graph_inventory_and_validation(
     registered: bool, settings_in_force: bool, store_hosts: bool
 ) -> None:
     registry = _host(registered=registered, settings_in_force=settings_in_force, store_hosts=store_hosts)
-    assert graph_builds(registry, HOST_LIFETIMES, _VALUES) == []
+    assert graph_builds(registry, HOST_LIFETIMES, HOST_VALUES) == []
     assert duplicate_owners(registry) == []
     assert lifetime_violations(registry, HOST_LIFETIMES) == []
     assert role_key_violations(registry) == []
@@ -410,7 +344,7 @@ def test_production_host_graph_inventory_and_validation(
 def test_the_host_graph_gate_fails_a_planted_unresolvable_dependency() -> None:
     registry = _host()
     registry.service(_NeedsUnregistered, lifetime=Lifetime.PROCESS)
-    assert len(graph_builds(registry, HOST_LIFETIMES, _VALUES)) == 1
+    assert len(graph_builds(registry, HOST_LIFETIMES, HOST_VALUES)) == 1
 
 
 def test_the_host_graph_gate_fails_a_planted_second_owner_and_role_key() -> None:
@@ -448,6 +382,17 @@ def test_the_host_graph_gate_fails_a_planted_runner_adapter_over_the_unbound_con
 @pytest.fixture(scope="module")
 def _host_routes() -> list[RouteDependency]:
     return route_dependencies(create_app_for_export(packaged_flag_registry()))
+
+
+def test_no_host_route_takes_a_bag_a_locator_or_a_lifecycle_owner(_host_routes: list[RouteDependency]) -> None:
+    assert bag_dependency_violations((each.route, each.dependency) for each in _host_routes) == []
+
+
+def test_every_host_routes_container_dependency_is_a_host_key_or_classified(
+    _host_routes: list[RouteDependency],
+) -> None:
+    registry = _host(registered=True, settings_in_force=True, store_hosts=True)
+    assert unclassified_parameters(registry, ((each.route, each.dependency) for each in _host_routes)) == []
 
 
 #: The runner the walked host root serves.

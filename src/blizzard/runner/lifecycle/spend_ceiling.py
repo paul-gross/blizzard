@@ -8,8 +8,7 @@ from typing import Protocol
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.logging import get_logger
-from blizzard.runner.events.publisher import IRunnerEventPublisher
-from blizzard.runner.throttle.pause import IWritePauseRepository, PauseService, spend_ceiling_reason
+from blizzard.runner.throttle.pause import IReadPauseRepository, spend_ceiling_reason
 from blizzard.runner.usage.repository import IReadUsageRepository
 
 _log = get_logger("blizzard.runner.loop")
@@ -26,9 +25,13 @@ class SpendCeilingConfig(Protocol):
 
 class SpendCeilingStores(Protocol):
     @property
-    def pause(self) -> IWritePauseRepository: ...
+    def pause(self) -> IReadPauseRepository: ...
     @property
     def usage(self) -> IReadUsageRepository: ...
+
+
+class IEngagePause(Protocol):
+    def engage(self, *, by: str, reason: str) -> None: ...
 
 
 class SpendCeilingContext(Protocol):
@@ -39,7 +42,7 @@ class SpendCeilingContext(Protocol):
     @property
     def clock(self) -> IClock: ...
     @property
-    def events(self) -> IRunnerEventPublisher | None: ...
+    def pause(self) -> IEngagePause: ...
 
 
 @dataclass(frozen=True)
@@ -71,4 +74,4 @@ class SpendCeilingCheck:
             cost_partial=totals.cost_partial,
             estimated_cost_usd=totals.estimated_cost_usd,
         )
-        PauseService(ctx.stores.pause, ctx.clock, events=ctx.events).engage(by="runner-ceiling", reason=reason)
+        ctx.pause.engage(by="runner-ceiling", reason=reason)

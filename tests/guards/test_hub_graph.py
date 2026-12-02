@@ -108,13 +108,16 @@ from blizzard.hub.work_sources.source import IWorkSourceRegistry
 from tests.support.config_inputs import VERSION_WINDOW
 from tests.support.container_guards import (
     alias_identity_violations,
+    bag_dependency_violations,
     default_factory_violations,
     duplicate_owners,
     graph_builds,
     lifetime_violations,
     role_key_violations,
     typed_accessor_violations,
+    unclassified_parameters,
 )
+from tests.support.recorded_graphs import HUB_SHAPE_SWITCHES, HUB_SHAPES
 from tests.support.route_resolution import RouteDependency, route_dependencies, unresolved_route_dependencies
 from tests.support.scaffolding import InMemoryTraceExporter, hub_migration_prototype
 
@@ -161,27 +164,10 @@ def _second_memberships(connections: HubStoreConnections) -> MembershipRepositor
     return MembershipRepository(connections)
 
 
-#: Every hub graph shape the root registers.
 _EVERY_GRAPH = pytest.mark.parametrize(
     ("store_backed", "settings", "versions", "exports", "controlled"),
-    [
-        (True, True, True, False, False),
-        (True, True, True, True, False),
-        (True, False, True, False, False),
-        (True, True, False, False, False),
-        (True, True, True, False, True),
-        (False, False, False, False, False),
-        (False, False, False, False, True),
-    ],
-    ids=[
-        "store-backed",
-        "store-backed-exporting",
-        "store-backed-settings-less",
-        "store-backed-windowless",
-        "store-backed-controlled-clock",
-        "store-free",
-        "store-free-controlled-clock",
-    ],
+    list(HUB_SHAPE_SWITCHES.values()),
+    ids=list(HUB_SHAPE_SWITCHES),
 )
 
 
@@ -253,6 +239,17 @@ def test_the_hub_graph_gate_fails_a_planted_off_path_lifetime_and_default() -> N
 @pytest.fixture(scope="module")
 def _hub_routes() -> list[RouteDependency]:
     return route_dependencies(create_app_for_export(packaged_flag_registry()))
+
+
+def test_no_route_takes_a_bag_a_locator_or_a_lifecycle_owner(_hub_routes: list[RouteDependency]) -> None:
+    assert bag_dependency_violations((each.route, each.dependency) for each in _hub_routes) == []
+
+
+def test_every_routes_container_dependency_is_a_store_backed_key_or_classified(
+    _hub_routes: list[RouteDependency],
+) -> None:
+    store_backed = HUB_SHAPES[0].record()
+    assert unclassified_parameters(store_backed, ((each.route, each.dependency) for each in _hub_routes)) == []
 
 
 @pytest.fixture(params=[False, True], ids=["exports-off", "exports-on"])

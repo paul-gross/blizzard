@@ -47,3 +47,12 @@ def register_runner_store_ports(
     registry.alias(port(IWriteGitCommitDeclarationRepository), git_commit_declarations)
     registry.alias(port(IReadTakeoverRepository), takeover)
     registry.alias(port(IWriteTakeoverRepository), takeover)
+
+
+def served_graph_artifacts(graph_artifacts: IReadGraphArtifactRepository) -> IReadGraphArtifactRepository | None:
+    return graph_artifacts
+
+
+def register_served(registry: Registry) -> None:
+    """The host's graph artifacts as the served app reads them."""
+    registry.factory(served_graph_artifacts, lifetime=Lifetime.PROCESS)

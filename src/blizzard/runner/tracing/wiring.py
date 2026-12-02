@@ -1,6 +1,6 @@
 """The host telemetry area's registrations."""
 
-from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
+from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, ServiceAbsent, port
 from blizzard.runner.tracing.bounded_export import BoundedTraceExporters
 from blizzard.runner.tracing.internal.host_infrastructure import (
     HarnessSpanCounter as HarnessSpanCounter,
@@ -31,6 +31,7 @@ from blizzard.runner.tracing.internal.runner_tracing import (
     lease_trace_sweep,
     rejected_tracing_announcement,
 )
+from blizzard.runner.tracing.receiving import TelemetryReceiver
 from blizzard.runner.tracing.repository import IReadLeaseTraces, IWriteLeaseTraces
 from blizzard.runner.tracing.runner_export import RunnerTraceOptions
 
@@ -71,3 +72,15 @@ def register_runner_store_ports(
     """Alias this area's runner ports onto the runner's adapters handed by the process root."""
     registry.alias(port(IReadLeaseTraces), lease_traces)
     registry.alias(port(IWriteLeaseTraces), lease_traces)
+
+
+def borrowed_telemetry_receiver(receiver: TelemetryReceiver | None) -> TelemetryReceiver:
+    """The worker telemetry receiver an app built without a host root is handed; absent without one."""
+    if receiver is None:
+        raise ServiceAbsent("telemetry receiver")
+    return receiver
+
+
+def register_borrowed(registry: Registry) -> None:
+    """The worker telemetry receiver an app built without a host root is handed, absent without one."""
+    registry.factory(borrowed_telemetry_receiver, lifetime=Lifetime.PROCESS)

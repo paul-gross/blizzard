@@ -3,7 +3,7 @@
 The edge half: load and inline each packaged ``graph.yaml`` and hand it with the stored definition to the
 domain, which decides whether to mint or hold. Per-graph isolated and additive: nothing re-pins a chunk.
 Every open tenant reconciles through its own stores (:func:`reconcile_open_tenants`); a new tenant is
-minted the set on its creation's transaction (:func:`packaged_minter`)."""
+minted the set on its creation's transaction, by the mint its wiring registers."""
 
 from __future__ import annotations
 
@@ -14,14 +14,12 @@ from pathlib import Path
 
 from structlog.contextvars import bound_contextvars
 
-from blizzard.foundation.clock import IClock
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.documents.codec import ConfigDecodeError, IConfigCodec
-from blizzard.hub.domain.graph.actions import HubActionCatalogue
 from blizzard.hub.domain.graph.authoring import GraphMintService, UnreadableDefinitionHeld, reconciliation_basis
 from blizzard.hub.domain.graph.legacy_run import translated
-from blizzard.hub.domain.graph.model import GraphDoc, GraphParseError, IReadGraphRepository, IWriteGraphRepository
+from blizzard.hub.domain.graph.model import GraphDoc, GraphParseError, IReadGraphRepository
 from blizzard.hub.domain.graph.validation import GraphValidationError
 from blizzard.hub.graphs import PACKAGED, GraphFile
 from blizzard.hub.tenancy import TenantClosed, TenantId, UnknownTenant
@@ -161,16 +159,3 @@ class GraphReconciliations:
     def __call__(self, tenant: TenantId) -> GraphReconciliation:
         assert self._open is not None  # bound by the process root before the process is handed out
         return self._open(tenant)
-
-
-def packaged_minter(
-    clock: IClock, yaml: IConfigCodec, catalogue: HubActionCatalogue
-) -> Callable[[IWriteGraphRepository], list[GraphSyncOutcome]]:
-    """Reconciles the packaged set into the graphs it is handed — a new tenant's, on its creation's transaction."""
-
-    def mint(graphs: IWriteGraphRepository) -> list[GraphSyncOutcome]:
-        return GraphReconciliation(
-            GraphMintService(graphs=graphs, clock=clock, catalogue=catalogue), graphs, yaml
-        ).outcomes()
-
-    return mint

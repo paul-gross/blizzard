@@ -33,6 +33,7 @@ from tests.support.container_guards import (
     role_key_violations,
     typed_accessor_violations,
 )
+from tests.support.recorded_graphs import hub_client_verbs, walk
 
 type Check = Callable[[RecordingRegistry], list[str]]
 
@@ -138,16 +139,9 @@ def test_the_status_graph_passes_each_check_and_fails_its_planted_violation(
 _HOSTED_START = "host"
 
 
-def _walk(group: click.Group, prefix: str = "") -> Iterator[tuple[str, click.Command]]:
-    context = click.Context(group)
-    for name in group.list_commands(context):
-        command = group.get_command(context, name)
-        assert command is not None
-        path = f"{prefix}{name}"
-        if isinstance(command, click.Group):
-            yield from _walk(command, f"{path} ")
-        else:
-            yield path, command
+def _walk(group: click.Group) -> Iterator[tuple[str, click.Command]]:
+    for path, command in walk(group):
+        yield " ".join(path), command
 
 
 def _outside_the_root(commands: Iterable[tuple[str, click.Command]]) -> list[str]:
@@ -156,7 +150,7 @@ def _outside_the_root(commands: Iterable[tuple[str, click.Command]]) -> list[str
 
 
 def _client_verbs() -> list[tuple[str, HubCommand]]:
-    return [(path, command) for path, command in _walk(hub) if isinstance(command, HubCommand)]
+    return hub_client_verbs()
 
 
 def test_every_hub_command_is_a_client_verb_a_local_verb_or_the_hosted_start() -> None:

@@ -170,6 +170,18 @@ def register_runner_child_graph(registry: Registry) -> None:
     harness.register_runner_services(registry)
 
 
+def register_served_areas(registry: Registry) -> None:
+    """Register each area's keys the served app reads over the host's, ``None`` where a host lacks them."""
+    hub.register_served(registry)
+    status.register_served(registry)
+    usage.register_served(registry)
+    host_records.register_served(registry)
+    hosting.register_served(registry)
+    lifecycle.register_served(registry)
+    environments.register_served(registry)
+    leases.register_served(registry)
+
+
 def register_host_infrastructure(
     registry: Registry,
     *,
@@ -206,6 +218,7 @@ def register_host_infrastructure(
     runner_wiring.register_hosted_runners(registry)
     edge_wiring.register_hosted_runners(registry, store_hosts=store_hosts, registered=registered)
     edge_wiring.register_host_app(registry)
+    register_served_areas(registry)
     edge_wiring.register_host_settings_application(registry, settings_in_force=settings_in_force)
     return stores
 
@@ -649,6 +662,21 @@ def open_standalone_runner(
     return open_host(host, host_config, (built,), compose=compose)
 
 
+def host_free_registered(*, handed_stepper: bool) -> RecordingRegistry:
+    """What the graph an app built without a host root declares, recorded and not yet built."""
+    registry = RecordingRegistry()
+    edge_wiring.register_borrowed_app(registry)
+    hub.register_borrowed(registry)
+    status.register_borrowed(registry)
+    tracing.register_borrowed(registry)
+    edge_wiring.register_borrowed_host_stepper(registry, handed=handed_stepper)
+    auth.register_borrowed_jti_cache(registry)
+    throttle.register_absent(registry)
+    settings.register_authoring_none(registry)
+    runner_wiring.register_host_settings_absent(registry)
+    return registry
+
+
 def open_host_free(
     config: RunnerConfig,
     runners: HostRunnerRegistry,
@@ -673,13 +701,7 @@ def open_host_free(
 ) -> OwnedChild:
     """The graph an app built without a host root serves from: its app services over the values it is handed, and
     each host service it is not handed declared absent."""
-    registry = RecordingRegistry()
-    edge_wiring.register_borrowed_app(registry)
-    edge_wiring.register_borrowed_host_stepper(registry, handed=host_stepper is not None)
-    auth.register_borrowed_jti_cache(registry)
-    throttle.register_absent(registry)
-    settings.register_authoring_none(registry)
-    runner_wiring.register_host_settings_absent(registry)
+    registry = host_free_registered(handed_stepper=host_stepper is not None)
     values = ScopeValues(
         (
             supply(port(RunnerConfig), config),

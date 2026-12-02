@@ -29,7 +29,7 @@ from blizzard.foundation.clock import (
     SystemMonotonicClock,
     resolve_clock,
 )
-from blizzard.foundation.flags import FlagRegistry, Flags, resolve_flags
+from blizzard.foundation.flags import FlagRegistry, resolve_flags
 from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.platform_tracing.handle import (
@@ -152,7 +152,7 @@ from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.hub.held_token import HubTokenHolder, ICurrentHubToken, IHubTokenSource
-from blizzard.runner.hub.host_identity import HostIdentityHolder, ICurrentHostIdentity
+from blizzard.runner.hub.host_identity import ICurrentHostIdentity
 from blizzard.runner.hub.host_registration import (
     HostRegistration,
     HostRegistrationHolder,
@@ -219,7 +219,6 @@ from blizzard.runner.selftest.service import SelfTestService
 from blizzard.runner.settings.authoring import HostSettingsApplication, RunnerSettingsAuthoring
 from blizzard.runner.settings.ports import IWakeDrivers, IWriteRunnerSettings
 from blizzard.runner.settings_reader import HostApplyJudge, RunnerSettingsReader
-from blizzard.runner.status.invariants import HostInvariantCheck
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
 from blizzard.runner.store.internal.host_settings_apply_store import HostSettingsApplyStore
@@ -376,11 +375,6 @@ def held_hub_token(
     held = HubTokenHolder(config.hub_token, source=source)
     held.refresh()
     return held
-
-
-def settings_seed_clock() -> SettingsSeedClock:
-    """The system clock, under the role the settings seeded for a named runner are stamped by."""
-    return SettingsSeedClock(SystemClock())
 
 
 def runner_hub_binding(built: BuiltRunner) -> HubRunnerBinding:
@@ -2149,10 +2143,6 @@ def proxy_token_identity(client: HubProxyClient) -> ITokenIdentityReader:
     return HttpHubClient(client.client)
 
 
-def runner_current_hub_token(token: HubTokenHolder) -> ICurrentHubToken:
-    return token
-
-
 def served_hub_proxy_client(client: HubProxyClient) -> HubProxyClient | None:
     return client
 
@@ -2320,45 +2310,8 @@ def borrowed_harness_health(borrowed: BorrowedRunner) -> IReadHarnessHealth:
     return _lent(borrowed.harness_health, "harness health cache")
 
 
-def borrowed_runner_flags(flags: Flags) -> FlagsHolder:
-    """A host-free runner child's flags: the app's own, which no hub answer moves."""
-    return FlagsHolder(flags)
-
-
 def borrowed_maybe_graph_artifacts(stores: HostReadStores | None) -> IReadGraphArtifactRepository | None:
     return stores.graph_artifacts if stores is not None else None
-
-
-def served_asks(asks: AskService) -> AskService | None:
-    return asks
-
-
-def served_lease_liveness(liveness: LeaseLivenessService) -> LeaseLivenessService | None:
-    return liveness
-
-
-def served_lease_sessions(sessions: LeaseSessionService) -> LeaseSessionService | None:
-    return sessions
-
-
-def served_ask_reads(asks: IReadAskRepository) -> IReadAskRepository | None:
-    return asks
-
-
-def served_graph_artifacts(graph_artifacts: IReadGraphArtifactRepository) -> IReadGraphArtifactRepository | None:
-    return graph_artifacts
-
-
-def served_identity_verdict(verdict: IdentityVerdictHolder) -> ICurrentIdentityVerdict | None:
-    return verdict
-
-
-def served_runner_status(status: RunnerStatusService) -> RunnerStatusService | None:
-    return status
-
-
-def served_environments(environments: IReadEnvironmentRepository) -> IReadEnvironmentRepository | None:
-    return environments
 
 
 def served_runner_view(
@@ -2372,8 +2325,11 @@ def served_runner_view(
 
 #: What answers a resolution of the controlled clock on a host running any other.
 CONTROLLED_CLOCK_ABSENT = "controlled clock"
-#: What answers a resolution of the invariant check on an app handed none.
-HOST_INVARIANTS_ABSENT = "host invariant check"
+
+
+def settings_seed_clock() -> SettingsSeedClock:
+    """The system clock, under the role the settings seeded for a named runner are stamped by."""
+    return SettingsSeedClock(SystemClock())
 
 
 def app_controlled_clock(clock: IClock) -> ControlledClock:
@@ -2386,28 +2342,6 @@ def app_controlled_clock(clock: IClock) -> ControlledClock:
 def host_maybe_readiness(readiness: HostReadiness) -> ReadinessService | None:
     """The host's own readiness, which names its halted runners — not the graph's :class:`ReadinessService`."""
     return readiness
-
-
-def borrowed_host_invariants(check: HostInvariantCheck | None) -> HostInvariantCheck:
-    """The invariant check an app built without a host root is handed; absent without one."""
-    if check is None:
-        raise ServiceAbsent(HOST_INVARIANTS_ABSENT)
-    return check
-
-
-def borrowed_telemetry_receiver(receiver: TelemetryReceiver | None) -> TelemetryReceiver:
-    """The worker telemetry receiver an app built without a host root is handed; absent without one."""
-    return _lent(receiver, "telemetry receiver")
-
-
-def borrowed_host_identity(identity: ICurrentHostIdentity | None) -> ICurrentHostIdentity:
-    """The host identity an app built without a host root is handed, else one holding none."""
-    return identity if identity is not None else HostIdentityHolder()
-
-
-def borrowed_host_registration(registration: ICurrentHostRegistration | None) -> ICurrentHostRegistration:
-    """The host registration an app built without a host root is handed, else one standing unregistered."""
-    return registration if registration is not None else HostRegistrationHolder.for_host(registered=False)
 
 
 def served_workspaces_of(registry: IWorkspaceEntries) -> tuple[ServedWorkspace, ...]:
@@ -2430,30 +2364,6 @@ def host_served_workspaces(workspaces: HostWorkspaces) -> HostServedWorkspaces:
 def host_declared_subscriptions(tick_in_force: HostTickInForce[SubscriptionDeclaration]) -> HostDeclaredSubscriptions:
     """The subscriptions the host tick holds in force, read at each call."""
     return HostDeclaredSubscriptions(tick_in_force.subscriptions)
-
-
-def host_maybe_hub_tokens(tokens: HubTokens) -> HubTokens | None:
-    return tokens
-
-
-def host_maybe_lane(lane: IReadHostLaneRepository) -> IReadHostLaneRepository | None:
-    return lane
-
-
-def host_maybe_workspace_records(records: IReadHostWorkspaceRecords) -> IReadHostWorkspaceRecords | None:
-    return records
-
-
-def host_maybe_subscription_records(records: IReadHostSubscriptionRecords) -> IReadHostSubscriptionRecords | None:
-    return records
-
-
-def host_maybe_external_usage(usage: IReadExternalUsageRepository) -> IReadExternalUsageRepository | None:
-    return usage
-
-
-def host_maybe_hosted_runners(hosted: IReadHostedRunnerRepository) -> IReadHostedRunnerRepository | None:
-    return hosted
 
 
 def _host_read_stores(stores: HostReadStores | None) -> HostReadStores:

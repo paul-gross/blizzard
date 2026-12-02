@@ -34,9 +34,6 @@ from blizzard.runner.composition import (
     borrowed_environments,
     borrowed_external_usage,
     borrowed_harness_health,
-    borrowed_host_identity,
-    borrowed_host_invariants,
-    borrowed_host_registration,
     borrowed_hub_proxy_client,
     borrowed_hub_token,
     borrowed_identity_check,
@@ -59,7 +56,6 @@ from blizzard.runner.composition import (
     borrowed_runner_binding,
     borrowed_runner_config,
     borrowed_runner_escalation_reads,
-    borrowed_runner_flags,
     borrowed_runner_floor_clears,
     borrowed_runner_git_commits,
     borrowed_runner_identity,
@@ -86,19 +82,12 @@ from blizzard.runner.composition import (
     borrowed_self_test_harnesses,
     borrowed_sign_in,
     borrowed_subscription_records,
-    borrowed_telemetry_receiver,
     borrowed_token_identity,
     borrowed_workspace_records,
     build_host_settings_application,
     federation_settings,
     host_declared_subscriptions,
-    host_maybe_external_usage,
-    host_maybe_hosted_runners,
-    host_maybe_hub_tokens,
-    host_maybe_lane,
     host_maybe_readiness,
-    host_maybe_subscription_records,
-    host_maybe_workspace_records,
     host_readiness,
     host_served_workspaces,
     host_sign_in,
@@ -113,7 +102,6 @@ from blizzard.runner.composition import (
     proxy_token_identity,
     runner_apply_target,
     runner_attachments,
-    runner_current_hub_token,
     runner_events,
     runner_flags,
     runner_floor_clears,
@@ -137,16 +125,8 @@ from blizzard.runner.composition import (
     runner_trace_status,
     runner_transcripts,
     running_host_runner_service,
-    served_ask_reads,
-    served_asks,
-    served_environments,
-    served_graph_artifacts,
     served_hub_proxy_client,
-    served_identity_verdict,
-    served_lease_liveness,
-    served_lease_sessions,
     served_runner_registry,
-    served_runner_status,
     served_runner_view,
     served_runners,
     settings_seed_clock,
@@ -164,7 +144,6 @@ from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import ITokenIdentityReader
-from blizzard.runner.hub.held_token import ICurrentHubToken
 from blizzard.runner.hub.host_identity import ICurrentHostIdentity
 from blizzard.runner.hub.host_registration import ICurrentHostRegistration
 from blizzard.runner.hub.identity import ICurrentRunnerIdentity, IIdentityOnContact
@@ -291,13 +270,6 @@ def register_host_app(registry: Registry) -> None:
     registry.factory(host_maybe_readiness, lifetime=Lifetime.PROCESS)
     registry.factory(host_served_workspaces, lifetime=Lifetime.PROCESS)
     registry.factory(host_declared_subscriptions, lifetime=Lifetime.PROCESS)
-    registry.factory(host_maybe_hub_tokens, lifetime=Lifetime.PROCESS)
-    registry.factory(host_maybe_lane, lifetime=Lifetime.PROCESS)
-    registry.factory(host_maybe_workspace_records, lifetime=Lifetime.PROCESS)
-    registry.factory(host_maybe_subscription_records, lifetime=Lifetime.PROCESS)
-    registry.factory(host_maybe_external_usage, lifetime=Lifetime.PROCESS)
-    registry.factory(host_maybe_hosted_runners, lifetime=Lifetime.PROCESS)
-    registry.factory(served_graph_artifacts, lifetime=Lifetime.PROCESS)
     register_app_edges(registry)
     config = registry.factory(runner_own_config, lifetime=Lifetime.RUNNER)
     registry.optional(port(ServedRunnerConfig), config, lifetime=Lifetime.RUNNER)
@@ -306,15 +278,6 @@ def register_host_app(registry: Registry) -> None:
     registry.optional(port(IIdentityOnContact), identity, lifetime=Lifetime.RUNNER)
     token_identity = registry.factory(proxy_token_identity, lifetime=Lifetime.RUNNER)
     registry.optional(port(ITokenIdentityReader), token_identity, lifetime=Lifetime.RUNNER)
-    token = registry.factory(runner_current_hub_token, lifetime=Lifetime.RUNNER)
-    registry.optional(port(ICurrentHubToken), token, lifetime=Lifetime.RUNNER)
-    registry.factory(served_identity_verdict, lifetime=Lifetime.RUNNER)
-    registry.factory(served_runner_status, lifetime=Lifetime.RUNNER)
-    registry.factory(served_environments, lifetime=Lifetime.RUNNER)
-    registry.factory(served_asks, lifetime=Lifetime.RUNNER)
-    registry.factory(served_lease_liveness, lifetime=Lifetime.RUNNER)
-    registry.factory(served_lease_sessions, lifetime=Lifetime.RUNNER)
-    registry.factory(served_ask_reads, lifetime=Lifetime.RUNNER)
     register_runner_app_edges(registry)
 
 
@@ -350,16 +313,12 @@ def register_borrowed_app(registry: Registry) -> None:
         port(cast("type[ICurrentHostIdentity | None]", ICurrentHostIdentity | None)), lifetime=Lifetime.PROCESS
     )
     registry.factory(borrowed_sign_in, lifetime=Lifetime.PROCESS)
-    registry.factory(borrowed_host_identity, lifetime=Lifetime.PROCESS)
     registry.context(port(cast("type[ReadinessService | None]", ReadinessService | None)), lifetime=Lifetime.PROCESS)
     registry.context(
         port(cast("type[HostInvariantCheck | None]", HostInvariantCheck | None)), lifetime=Lifetime.PROCESS
     )
-    registry.factory(borrowed_host_invariants, lifetime=Lifetime.PROCESS)
-    registry.factory(borrowed_host_registration, lifetime=Lifetime.PROCESS)
     registry.context(port(cast("type[EventBroker | None]", EventBroker | None)), lifetime=Lifetime.PROCESS)
     registry.context(port(cast("type[TelemetryReceiver | None]", TelemetryReceiver | None)), lifetime=Lifetime.PROCESS)
-    registry.factory(borrowed_telemetry_receiver, lifetime=Lifetime.PROCESS)
     registry.context(port(HostServedWorkspaces), lifetime=Lifetime.PROCESS)
     registry.context(port(HostDeclaredSubscriptions), lifetime=Lifetime.PROCESS)
     registry.context(port(cast("type[HubTokens | None]", HubTokens | None)), lifetime=Lifetime.PROCESS)
@@ -421,7 +380,6 @@ def register_borrowed_app(registry: Registry) -> None:
     registry.factory(borrowed_known_harnesses, lifetime=Lifetime.RUNNER)
     registry.factory(borrowed_self_test_harnesses, lifetime=Lifetime.RUNNER)
     registry.factory(borrowed_harness_health, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_flags, lifetime=Lifetime.RUNNER)
     register_runner_app_edges(registry)
 
 

@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-import click
 import pytest
 
 from blizzard.cli import command_root
@@ -13,7 +12,6 @@ from blizzard.foundation.registry.interface import Lifetime, port
 from blizzard.foundation.registry.internal.recording import OWNING, Kind, RecordingRegistry
 from blizzard.foundation.registry.internal.translation import COMMAND_LIFETIMES
 from blizzard.foundation.registry.scopes import Resolver, ScopeValues
-from blizzard.runner.cli import runner
 from blizzard.runner.cli.command_base import SelectedCommand
 from tests.support.container_guards import (
     alias_identity_violations,
@@ -24,6 +22,7 @@ from tests.support.container_guards import (
     role_key_violations,
     typed_accessor_violations,
 )
+from tests.support.recorded_graphs import worker_commands
 
 _PATHS = [
     ("heartbeat",),
@@ -50,35 +49,15 @@ _PATHS = [
 ]
 
 
-def _container_paths(command: click.Command, path: tuple[str, ...] = ()) -> set[tuple[str, ...]]:
-    if isinstance(command, SelectedCommand):
-        return {path}
-    if not isinstance(command, click.Group):
-        return set()
-    ctx = click.Context(command)
-    found: set[tuple[str, ...]] = set()
-    for name in command.list_commands(ctx):
-        child = command.get_command(ctx, name)
-        assert child is not None, (*path, name)
-        found |= _container_paths(child, (*path, child.name or name))
-    return found
+_COMMANDS = dict(worker_commands())
 
 
 def test_the_guarded_paths_are_every_container_wired_runner_command() -> None:
-    assert _container_paths(runner) == set(_PATHS)
+    assert set(_COMMANDS) == set(_PATHS)
 
 
 def _command(path: tuple[str, ...]) -> SelectedCommand:
-    command: click.Command = runner
-    ctx = click.Context(command)
-    for name in path:
-        assert isinstance(command, click.Group), path
-        found = command.get_command(ctx, name)
-        assert found is not None, path
-        command = found
-        ctx = click.Context(command, parent=ctx, info_name=name)
-    assert isinstance(command, SelectedCommand), path
-    return command
+    return _COMMANDS[path]
 
 
 class _Role:

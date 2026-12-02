@@ -35,7 +35,7 @@ from blizzard.hub.domain.tenancy.administration import (
     TenantNameRefused,
 )
 from blizzard.hub.domain.urgency.model import Urgency
-from blizzard.hub.graph_sync import packaged_minter
+from blizzard.hub.graph_sync.wiring import packaged_minter
 from blizzard.hub.graphs import PACKAGED, GraphFile
 from blizzard.hub.open_tenants import OpenTenants
 from blizzard.hub.store import schema

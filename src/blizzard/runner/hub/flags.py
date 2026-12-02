@@ -24,3 +24,8 @@ class FlagsHolder:
     def apply_fleet_answer(self, answer: Mapping[str, bool]) -> None:
         """Read the ``fleet`` flags as ``answer`` says from now on, over the boot resolution."""
         self._flags = self._boot.with_fleet_answer(answer)
+
+
+def borrowed_runner_flags(flags: Flags) -> FlagsHolder:
+    """A host-free runner child's flags: the app's own, which no hub answer moves."""
+    return FlagsHolder(flags)
