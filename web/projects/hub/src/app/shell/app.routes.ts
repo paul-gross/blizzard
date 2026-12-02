@@ -91,7 +91,7 @@ export const VIEW_ROUTES: Routes = [
   },
   // The gardening tab and the admin surface — each subtree is its folder's own route file.
   { path: 'gardening', loadChildren: () => import('../garden/gardening.routes').then((m) => m.GARDENING_ROUTES) },
-  { path: 'admin', loadChildren: () => import('../admin/admin.routes').then((m) => m.ADMIN_ROUTES) },
+  { path: 'admin', loadChildren: () => import('../setup/setup.routes').then((m) => m.SETUP_ROUTES) },
 ];
 
 /**

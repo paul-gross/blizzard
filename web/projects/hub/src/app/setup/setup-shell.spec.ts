@@ -21,7 +21,7 @@ import {
 } from 'fleet/testing';
 
 import { ProjectLens, lensLink } from '../core/project-lens';
-import { AdminShell } from './admin-shell';
+import { SetupShell } from './setup-shell';
 
 const PROJECTS = {
   projects: [
@@ -54,7 +54,7 @@ function lensOn(slug: string | null) {
   };
 }
 
-describe('AdminShell', () => {
+describe('SetupShell', () => {
   let stub: RequestClientStub;
   afterEach(() => stub?.restore());
 
@@ -93,7 +93,7 @@ describe('AdminShell', () => {
       providers: [
         provideZonelessChangeDetection(),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
-        provideRouter([{ path: 'admin', component: AdminShell }]),
+        provideRouter([{ path: 'admin', component: SetupShell }]),
         { provide: ProjectLens, useValue: lensOn(slug) },
       ],
     });

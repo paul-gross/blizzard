@@ -1,4 +1,4 @@
-import { changesTotal, linkedTabCount, liveUrgencyCount, tabCount } from './admin-shell.model';
+import { changesTotal, linkedTabCount, liveUrgencyCount, tabCount } from './setup-shell.model';
 
 describe('tabCount', () => {
   it('counts every record, or only those the lensed project links', () => {

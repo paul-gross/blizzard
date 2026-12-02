@@ -5,7 +5,7 @@ import { KitTab, KitTabStrip } from 'fleet/kit';
 import { hasPermission, injectMeQuery } from '../core/auth/me.query';
 import { injectDomainUrgenciesQuery } from '../core/urgencies.query';
 import { injectProjectDomainsQuery } from '../core/projects.query';
-import { changesTotal, linkedTabCount, liveUrgencyCount, tabCount } from './admin-shell.model';
+import { changesTotal, linkedTabCount, liveUrgencyCount, tabCount } from './setup-shell.model';
 import { injectConfigChangesQuery } from './changes/changes.query';
 import { injectCredentialsQuery } from './credentials/credentials.query';
 import { injectForgeListQuery } from './forges/forges.query';
@@ -18,7 +18,7 @@ import { workSourceKey } from './work-sources/work-sources.model';
 
 /**
  * The `/admin` route — its own second strip over the hub's administration surfaces,
- * each a child route (`admin.routes.ts`) so a tab is a deep link: Members (the members
+ * each a child route (`setup.routes.ts`) so a tab is a deep link: Members (the members
  * of the tenant the board acts in), its projects, then one surface per configured
  * noun — work sources, repositories, forges, credentials, secrets — and the change log across all of them. Members
  * stays in the strip at every width. Each tab counts what it holds — under a project lens, Work
@@ -27,13 +27,13 @@ import { workSourceKey } from './work-sources/work-sources.model';
  * own `total`, read off the log's first page (the cache entry the Changes tab reads).
  */
 @Component({
-  selector: 'app-admin-shell',
+  selector: 'app-setup-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [KitTab, KitTabStrip, RouterLink, RouterLinkActive, RouterOutlet],
-  templateUrl: './admin-shell.html',
-  styleUrl: './admin-shell.css',
+  templateUrl: './setup-shell.html',
+  styleUrl: './setup-shell.css',
 })
-export class AdminShell {
+export class SetupShell {
   private readonly meQuery = injectMeQuery();
   protected readonly canManageSettings = computed(() => hasPermission(this.meQuery.data(), 'settings:admin'));
   private readonly membersQuery = injectMembersQuery(() => hasPermission(this.meQuery.data(), 'user:manage'));
