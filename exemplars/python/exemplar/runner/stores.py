@@ -1,8 +1,7 @@
 """The runner's wired concept stores."""
 
-# exemplar: bzh:narrow-seams — a cut-down stand-in for ``runner/stores.py``; a real durable fact also owes its
-# adapter under ``runner/store/internal/`` and a crash posture in ``crash-correctness/runner.md``. The bundle is typed
-# driver context: only the loop driver's providers take it.
+# exemplar: bzh:narrow-seams — a cut-down stand-in for ``runner/stores.py``; a real durable fact also owes its adapter
+# under ``runner/store/internal/`` and a crash posture. The bundle is typed driver context: only the loop driver takes it.
 
 from __future__ import annotations
 
