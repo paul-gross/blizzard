@@ -116,27 +116,27 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
     `asyncio.create_subprocess_*`, `os.spawn*`, `os.system` and `os.fork` are not matched — a floor, not a proof.
   - No exemption stands.
 
-- **`bzh:retired-locators`** (`rules/retired-locators.yml`) — no code names a retired services bag, request-time
-  locator or legacy registration. The rule's prose home is `bzh:dependency-injection` in
+- **`bzh:retired-locators`** (`rules/retired-locators.yml`) — no code names a retired services bag, request-time locator
+  or legacy registration. The rule's prose home is `bzh:dependency-injection` in
   `blizzard-context:/architecture/clean-architecture.md`; this file states none of that prose, only what the rule
   mechanically checks.
   - Scoped to `src/blizzard/**/*.py`, with no ignores.
   - Matches any identifier naming a hub services bag (`TenantServices`, `HubServices`, `TenantStores`, `HubCore`,
-    `TenantCache`, `ServedTenant`, `TenantServing`, `IOpenTenantServices`, `TenantServicesOpener`,
-    `TenantServiceParts`, `Services`, `Hub`, `hub_services`, `tenant_services`, `ChunkReadStores`), `RunnerWiring`,
-    `HostedServices` or `LegacyRegistry` (an import, a type, a call, an attribute, a definition); any attribute read
-    `$X.seams`; and any `$X.leaf(...)` or `$X.bag(...)` registration. A function merely named for seams, such as
-    `runner_seams(...)`, is unmatched; typed loop contexts and lifecycle owners are not bags.
+    `TenantCache`, `ServedTenant`, `TenantServing`, `IOpenTenantServices`, `TenantServicesOpener`, `TenantServiceParts`,
+    `Services`, `Hub`, `hub_services`, `tenant_services`, `ChunkReadStores`), `RunnerWiring`, `HostedServices` or
+    `LegacyRegistry` (an import, a type, a call, an attribute, a definition); any attribute read `$X.seams`; and any
+    `$X.leaf(...)` or `$X.bag(...)` registration. A function merely named for seams, such as `runner_seams(...)`, is
+    unmatched; typed loop contexts and lifecycle owners are not bags.
   - No exemption stands.
 
-- **`bzh:registry-child-open-confined`** (`rules/registry-child-open-confined.yml`) — no code opens a child scope on
-  its owner directly; the `open_child` function is the one door. The rule's prose home is `bzh:dependency-injection` in
+- **`bzh:registry-child-open-confined`** (`rules/registry-child-open-confined.yml`) — no code opens a child scope on its
+  owner directly; the `open_child` function is the one door. The rule's prose home is `bzh:dependency-injection` in
   `blizzard-context:/architecture/clean-architecture.md`; this file states none of that prose, only what the rule
   mechanically checks.
   - Scoped to `src/blizzard/**/*.py` and `tests/**/*.py`.
   - Matches any method call `$X.open_child(...)`; the bare function call `open_child(parent, ...)` is unmatched.
-  - Ignores `src/blizzard/foundation/registry/**` and `tests/unit/foundation/registry/**` — the registry package and
-    its own unit tests. No other exemption stands.
+  - Ignores `src/blizzard/foundation/registry/**` and `tests/unit/foundation/registry/**` — the registry package and its
+    own unit tests. No other exemption stands.
 
 - **`bzh:runner-cli-retired-entrypoints`** (`rules/runner-cli-retired-entrypoints.yml`) — no runner CLI module calls or
   imports a retired CLI-edge store-factory entrypoint. The rule's prose home is `bzh:dependency-injection` in

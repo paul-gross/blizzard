@@ -1,7 +1,8 @@
 """Stand-ins for the runner host's infrastructure and serving roots, with the disk area added."""
 
 # exemplar: bzh:dependency-injection — a stand-in adds its area through the host infrastructure's ``extend`` hook and
-# attaches the way production does; it registers nothing over the host process.
+# attaches the way production does; it registers nothing over the host process. The area's own wiring registers its
+# services, and the edge registrar ``runner/edge_wiring.py`` stays the one root that registers.
 
 from __future__ import annotations
 
