@@ -61,6 +61,7 @@ Bodies = FromDishka[IReadGraphBodies]
 Minting = FromDishka[GraphMintService]
 Lifecycle = FromDishka[GraphLifecycleService]
 Codec = FromDishka[IConfigCodec]
+Reconciliation = FromDishka[GraphReconciliation]
 
 
 def _node_view(node: Node) -> GraphNodeView:
@@ -179,14 +180,14 @@ def mint_graph(request: GraphMintRequest, codec: Codec, minting: Minting, bodies
     deprecated=True,
 )
 @inject_sync
-def sync_graphs(minting: Minting, graphs: Graphs, codec: Codec) -> GraphSyncResponse:
+def sync_graphs(reconciliation: Reconciliation) -> GraphSyncResponse:
     """Reconcile the packaged graph set against the request's tenant, minting only what changed — superseded by
     ``POST /api/admin/graphs/sync``, which reconciles every open tenant.
 
     Idempotent, so it is safe to run unconditionally. Registered above
     ``/graphs/{graph_id}`` so ``sync`` is not matched as a graph id. Always ``200``: a
     graph that fails to load is a ``failed`` report row, and ``ok`` carries the verdict."""
-    outcomes = GraphReconciliation(minting, graphs, codec).outcomes()
+    outcomes = reconciliation.outcomes()
     return GraphSyncResponse(
         ok=all(o.status is not GraphSyncStatus.FAILED for o in outcomes),
         entries=[

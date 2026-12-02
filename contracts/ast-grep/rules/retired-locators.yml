@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+
+id: bzh:retired-locators
+language: Python
+severity: error
+message: >-
+  A route or provider declares what it needs and the container resolves it; no services bag, request-time locator or
+  legacy registration stands in between (bzh:dependency-injection). Declare the narrow service instead of naming a hub
+  services bag, RunnerWiring, HostedServices or LegacyRegistry, reading a served runner's seams, or registering a
+  `.leaf(`/`.bag(`.
+files:
+  - src/blizzard/**/*.py
+rule:
+  any:
+    - kind: identifier
+      regex: "^(TenantServices|HubServices|TenantStores|HubCore|TenantCache|ServedTenant|TenantServing|IOpenTenantServices|TenantServicesOpener|TenantServiceParts|Services|Hub|hub_services|tenant_services|ChunkReadStores|RunnerWiring|HostedServices|LegacyRegistry)$"
+    - kind: attribute
+      has:
+        field: attribute
+        regex: "^seams$"
+    - pattern: $X.leaf($$$)
+    - pattern: $X.bag($$$)

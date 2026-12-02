@@ -44,3 +44,12 @@ def register_host_infrastructure(registry: Registry) -> None:
 def register_runner_infrastructure(registry: Registry) -> Ref[HubNoticedRetirement]:
     """Each runner's record of its retirement the hub noticed, answering its ``Ref``."""
     return registry.factory(hub_noticed_retirement, lifetime=Lifetime.RUNNER)
+
+
+def host_maybe_hosted_runners(hosted: IReadHostedRunnerRepository) -> IReadHostedRunnerRepository | None:
+    return hosted
+
+
+def register_served(registry: Registry) -> None:
+    """The host's hosted runners as the served app reads them."""
+    registry.factory(host_maybe_hosted_runners, lifetime=Lifetime.PROCESS)

@@ -17,13 +17,9 @@ from blizzard.foundation.clock import IClock
 from blizzard.foundation.registry.interface import Lifetime, port
 from blizzard.foundation.registry.internal.recording import OWNING, Kind, RecordingRegistry
 from blizzard.foundation.registry.internal.translation import COMMAND_LIFETIMES
-from blizzard.foundation.registry.scopes import ScopeValues, supply
-from blizzard.runner.cli import runtime_wiring
+from blizzard.foundation.registry.scopes import ScopeValues
 from blizzard.runner.cli.host_directories import HostDirectories
 from blizzard.runner.cli.store_file_roots import INGEST_AREAS, RESET_AREAS
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.hub.client import IHostRecordReader
-from blizzard.runner.runner_ingest import IngestOptions
 from blizzard.runner.transfer.ingest import IIngestStores, RunnerIngest
 from blizzard.runner.transfer.runner_stores import IRunnerBoundStoresFactory
 from tests.support.container_guards import (
@@ -31,47 +27,30 @@ from tests.support.container_guards import (
     default_factory_violations,
     duplicate_owners,
     graph_builds,
-    legacy_registrations,
     lifetime_violations,
     role_key_violations,
     typed_accessor_violations,
 )
+from tests.support.recorded_graphs import STORE_FILE_GRAPHS
 
 
 @dataclass(frozen=True)
 class _Selected:
-    """One verb's command graph: its areas, the values it opens with, and what the verb resolves from it."""
+    """One verb's command graph: how it is recorded, the values it opens with, and what the verb resolves from it."""
 
     name: str
-    areas: tuple[command_root.Area, ...]
+    graph: Callable[[], RecordingRegistry]
     values: ScopeValues
     composed: tuple[object, ...]
 
-    def graph(self) -> RecordingRegistry:
-        return command_root.registered(self.areas)
 
+#: What each verb resolves from its graph, by the enumerated graph's name.
+_RESOLVES: dict[str, tuple[object, ...]] = {
+    "store-reset": (HostDirectories, IRunnerBoundStoresFactory),
+    "ingest": (RunnerIngest, IIngestStores),
+}
 
-_GRAPHS = [
-    _Selected(
-        "store-reset",
-        RESET_AREAS,
-        ScopeValues((supply(runtime_wiring.CARRIER, object()), supply(port(IClock), object()))),
-        (HostDirectories, IRunnerBoundStoresFactory),
-    ),
-    _Selected(
-        "ingest",
-        INGEST_AREAS,
-        ScopeValues(
-            (
-                supply(port(HostConfig), object()),
-                supply(port(IHostRecordReader), object()),
-                supply(port(IngestOptions), object()),
-                supply(port(IClock), object()),
-            )
-        ),
-        (RunnerIngest, IIngestStores),
-    ),
-]
+_GRAPHS = [_Selected(graph.name, graph.record, graph.values, _RESOLVES[graph.name]) for graph in STORE_FILE_GRAPHS]
 
 _EACH_GRAPH = pytest.mark.parametrize("selected", _GRAPHS, ids=lambda selected: selected.name)
 
@@ -125,7 +104,6 @@ def test_each_command_graph_keeps_the_registration_rules(selected: _Selected) ->
         role_key_violations,
         default_factory_violations,
         typed_accessor_violations,
-        legacy_registrations,
     )
     assert [problem for rule in rules for problem in rule(graph)] == []
 

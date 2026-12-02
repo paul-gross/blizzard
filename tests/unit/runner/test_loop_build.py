@@ -25,7 +25,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 import blizzard.runner.app as runner_app
 import blizzard.runner.composition as composition
 import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.foundation.clock import FixedClock, IClock, ManualMonotonicClock, SystemMonotonicClock
+from blizzard.foundation.clock import FixedClock, IClock, ManualMonotonicClock, SystemClock, SystemMonotonicClock
 from blizzard.foundation.credential_renewal import RenewalResult
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
 from blizzard.foundation.registry.scopes import OwnedChild
@@ -1055,7 +1055,7 @@ def test_independent_roots_update_shared_roster_without_lost_runners(tmp_path: P
 def test_host_close_closes_borrowed_root_and_unplaced_runner(tmp_path: Path) -> None:
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     standalone = standalone_of(config)
-    host = composition.build_host_of_one(config, standalone.host_config, clock=composition.SystemClock())
+    host = composition.build_host_of_one(config, standalone.host_config, clock=SystemClock())
     root = HostRoot[Any, Any].attach(host.infrastructure, host, standalone.host_config)
     _, child = root.runners.open_composed(standalone.built)
     client = _identity_client(child)

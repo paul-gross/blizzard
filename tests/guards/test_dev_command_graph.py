@@ -21,18 +21,16 @@ from blizzard.foundation.registry.internal.translation import (
     ProcessLifetimes,
 )
 from blizzard.foundation.registry.scopes import ScopeValues
-from blizzard.hub.cli import invariants as hub_half
-from blizzard.runner.cli import local_root as runner_root
 from tests.support.container_guards import (
     alias_identity_violations,
     default_factory_violations,
     duplicate_owners,
     graph_builds,
-    legacy_registrations,
     lifetime_violations,
     role_key_violations,
     typed_accessor_violations,
 )
+from tests.support.recorded_graphs import DEV_CLIENT_AREAS, DEV_GRAPHS, RecordedGraph
 from tests.support.worker_http import bind_transport
 
 
@@ -62,6 +60,10 @@ def _client_areas(monkeypatch: pytest.MonkeyPatch) -> list[command_root.Area]:
     return composed
 
 
+def _graph(name: str) -> RecordedGraph:
+    return next(graph for graph in DEV_GRAPHS if graph.name == name)
+
+
 def _checks(lifetimes: ProcessLifetimes) -> list[Callable[[RecordingRegistry], list[str]]]:
     return [
         lambda registry: graph_builds(registry, lifetimes, ScopeValues()),
@@ -71,18 +73,17 @@ def _checks(lifetimes: ProcessLifetimes) -> list[Callable[[RecordingRegistry], l
         role_key_violations,
         default_factory_violations,
         typed_accessor_violations,
-        legacy_registrations,
     ]
 
 
 def _assert_clean_and_fails_a_plant(
-    areas: Sequence[command_root.Area], lifetimes: ProcessLifetimes, root: Lifetime
+    record: Callable[[], RecordingRegistry], lifetimes: ProcessLifetimes, root: Lifetime
 ) -> None:
     def problems(registry: RecordingRegistry) -> list[str]:
         return [problem for check in _checks(lifetimes) for problem in check(registry)]
 
-    assert problems(command_root.registered(areas)) == []
-    planted = command_root.registered(areas)
+    assert problems(record()) == []
+    planted = record()
     planted.service(_Needs, lifetime=root)
     assert problems(planted) != []
 
@@ -90,13 +91,13 @@ def _assert_clean_and_fails_a_plant(
 def test_the_client_graph_is_valid_on_the_command_lifetime(monkeypatch: pytest.MonkeyPatch) -> None:
     areas = _client_areas(monkeypatch)
 
-    assert len(areas) == 3
-    _assert_clean_and_fails_a_plant(areas, COMMAND_LIFETIMES, Lifetime.COMMAND)
+    assert tuple(areas) == DEV_CLIENT_AREAS
+    _assert_clean_and_fails_a_plant(_graph("dev-client").record, COMMAND_LIFETIMES, Lifetime.COMMAND)
 
 
 def test_the_offline_hub_graph_is_valid_on_the_hub_translation() -> None:
-    _assert_clean_and_fails_a_plant((hub_half.invariant_area,), HUB_LIFETIMES, Lifetime.PROCESS)
+    _assert_clean_and_fails_a_plant(_graph("dev-offline-hub").record, HUB_LIFETIMES, Lifetime.PROCESS)
 
 
 def test_the_offline_runner_graph_is_valid_on_the_host_translation() -> None:
-    _assert_clean_and_fails_a_plant(runner_root.AREAS, HOST_LIFETIMES, Lifetime.PROCESS)
+    _assert_clean_and_fails_a_plant(_graph("dev-offline-runner").record, HOST_LIFETIMES, Lifetime.PROCESS)

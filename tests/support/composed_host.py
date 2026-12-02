@@ -17,7 +17,7 @@ import pytest
 from blizzard.foundation.clock import IClock, IMonotonicClock
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.trace_export.exporter import ITraceExporter
-from blizzard.runner import composition, host_legacy
+from blizzard.runner import composition, edge_wiring
 from blizzard.runner.cli.runtime import host_tick_driver
 from blizzard.runner.composition import (
     HostProcess,
@@ -34,14 +34,18 @@ from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import HostRoot, OpenedHost
 from blizzard.runner.host_root import open_host as open_production_host
 from blizzard.runner.host_settings_reader import HostSettingsInForce
-from blizzard.runner.hosting.ports import IHostRunnerHub, IRunnerAdmissions
+from blizzard.runner.hosting.ports import (
+    IHostRunnerHub,
+    IReadRunnerNames,
+    IRunnerAdmissions,
+    IWriteHostedRunnerRepository,
+)
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.loop.periodic_pass_driver import PeriodicPassDriver
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.settings.authoring import HostSettingsApplication
-from blizzard.runner.stores import HostStores
 from tests.support.host_runner_graph import FakeResume, FakeWiring
 
 
@@ -197,7 +201,8 @@ def running_host_service(host_config: HostConfig, host: HostProcess, hub: IHostR
     resolver = host.infrastructure.resolver
     return composition.running_host_runner_service(
         host_config,
-        resolver.get(HostStores),
+        resolver.get(IWriteHostedRunnerRepository),
+        resolver.get(IReadRunnerNames),
         resolver.get(IRunnerAdmissions),
         resolver.get(HubTokens),
         resolver.get(IClock),
@@ -209,7 +214,7 @@ def running_host_service(host_config: HostConfig, host: HostProcess, hub: IHostR
 def hosted_runners_asking(monkeypatch: pytest.MonkeyPatch, hub: IHostRunnerHub) -> None:
     """Hosts opened from here on register their runner service over ``hub`` in place of their own hub client: the
     production factory, handed the stand-in as the container builds the service."""
-    build = host_legacy.running_host_runner_service
+    build = edge_wiring.running_host_runner_service
     signature = inspect.signature(build)
 
     @functools.wraps(build)
@@ -218,7 +223,7 @@ def hosted_runners_asking(monkeypatch: pytest.MonkeyPatch, hub: IHostRunnerHub) 
         bound.arguments["hub"] = hub
         return build(*bound.args, **bound.kwargs)
 
-    monkeypatch.setattr(host_legacy, "running_host_runner_service", over_stand_in)
+    monkeypatch.setattr(edge_wiring, "running_host_runner_service", over_stand_in)
 
 
 def host_tick_of(

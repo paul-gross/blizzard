@@ -8,8 +8,8 @@ import pytest
 from blizzard.foundation.clock import IClock, IMonotonicClock, SystemClock, SystemMonotonicClock
 from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing, IPlatformTracing
 from blizzard.foundation.registry.interface import Lifetime, ServiceAbsent, port
+from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
-from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, supply
 from blizzard.runner.composition import (
     HostRunnerRoster,
@@ -56,7 +56,7 @@ from tests.support.host_runner_graph import FakeResume, FakeWiring, built_runner
 def test_infrastructure_graph_builds_and_shares_host_store_ports(
     tmp_path: Path, registered: bool, settings_in_force: bool
 ) -> None:
-    registry = LegacyRegistry()
+    registry = RecordingRegistry()
     for key in (
         RunnerConfig,
         HostConfig,

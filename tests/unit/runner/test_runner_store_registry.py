@@ -9,7 +9,7 @@ import pytest
 
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.runner.auth.tokens import IReadTokenRepository, IWriteTokenRepository
-from blizzard.runner.composition import RunnerChildStores, RunnerProcess
+from blizzard.runner.composition import RunnerProcess
 from blizzard.runner.environments.repository import IReadEnvironmentRepository, IWriteEnvironmentRepository
 from blizzard.runner.harness.selftest_result import IReadSelfTestResultRepository, IWriteSelfTestResultRepository
 from blizzard.runner.host_config import BuiltRunner
@@ -103,7 +103,6 @@ def test_every_bundle_field_has_its_ports_listed() -> None:
 def test_every_runner_port_is_the_bundles_own_object(_child: tuple[RunnerProcess, OwnedChild]) -> None:
     _, child = _child
     stores = child.resolver.get(RunnerStores)
-    assert child.resolver.get(RunnerChildStores).stores is stores
     strays = [
         f"{port.__name__} is not stores.{name}"
         for name, ports in _PORTS.items()
@@ -117,5 +116,5 @@ def test_the_runner_holds_the_childs_connections_and_usage_attempts(
     _child: tuple[RunnerProcess, OwnedChild],
 ) -> None:
     runner, child = _child
-    assert child.resolver.get(RunnerChildStores).connections is child.resolver.get(RunnerBoundConnections)
+    assert child.resolver.get(RunnerBoundConnections).bound_runner_id() == runner.runner_id
     assert runner.external_usage_attempts is child.resolver.get(IWriteExternalUsageAttemptRepository)

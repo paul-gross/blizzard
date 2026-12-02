@@ -1,7 +1,7 @@
 """The loop's context factory: a runner's long-lived seams, joined to each pass's config as one ``LoopContext``."""
 
-# exemplar: bzh:dependency-injection, bzh:narrow-seams — cut down from ``runner/loop_wiring.py``, whose factory and
-# stepper register from ``register_runner_edges`` and whose ``build`` takes more of each pass's values.
+# exemplar: bzh:dependency-injection, bzh:narrow-seams — cut down from ``runner/loop_wiring.py``, registered by
+# ``runner/edge_wiring.py``; only the loop driver's providers take the ``RunnerStores`` bundle (typed ``LoopContext``).
 
 from __future__ import annotations
 

@@ -21,7 +21,6 @@ from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.composition import build_runner_admission
 from blizzard.runner.config import ProjectBinding
 from blizzard.runner.host_config import runner_toml, scaffold_runner
 from blizzard.runner.host_file import append_runner
@@ -31,7 +30,8 @@ from blizzard.runner.hub.client import TokenIdentity
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.hub.token_file import ENV_FILENAME
 from blizzard.runner.runtime import sqlite_store_file
-from blizzard.runner.store.wiring import build_host_stores
+from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.store.wiring import build_host_stores, runner_admission_store
 from tests.support.config_inputs import STRICT, load_host_config
 from tests.support.host_files import TEST_WORKSPACE_ID, load_runner_config
 from tests.support.host_seed import seed_runners
@@ -451,7 +451,7 @@ def test_a_scaffold_joins_beside_a_runner_the_store_hosts_through_the_api(
     engine = create_engine_from_url(load_host_config(root).db_url)
     try:
         now = datetime.now(UTC)
-        build_runner_admission(engine, errors=runner_store_errors(), runner_id="rn_api", clock=SystemClock()).admit(
+        runner_admission_store(RunnerStoreConnections(engine, runner_store_errors(), "rn_api"), SystemClock()).admit(
             RunnerAdmission(
                 identity=RunnerIdentity("rn_api", "night-1", now),
                 entries={"name": Entry("night-1"), "projects": Entry([])},

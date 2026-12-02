@@ -9,11 +9,13 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
+from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.composition import build_stores
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.store import schema as runner
+from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.store.wiring import runner_store_bundle
 from blizzard.runner.stores import RunnerStores
 from blizzard.tools.invariants import runner_invariants
 from tests.support.config_inputs import init_host
@@ -58,7 +60,10 @@ def test_two_runner_threads_writing_one_store_hold_every_outbox_invariant(tmp_pa
                     )
                 )
         bound = {
-            runner_id: build_stores(engine, errors=runner_store_errors(), runner_id=runner_id) for runner_id in _RUNNERS
+            runner_id: runner_store_bundle(
+                RunnerStoreConnections(engine, runner_store_errors(), runner_id), SystemClock()
+            )
+            for runner_id in _RUNNERS
         }
         segments = {
             runner_id: stores.transcript_ledger.open_transcript_segment(

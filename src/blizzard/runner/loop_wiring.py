@@ -23,10 +23,11 @@ from blizzard.foundation.platform_tracing.tracer import IPlatformTracer, NoopPla
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.api.app_roles import BorrowedRunner
-from blizzard.runner.composition import RunnerChildStores, RunnerHarnessKey, served_runner_config
+from blizzard.runner.composition import RunnerHarnessKey, served_runner_config
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.internal.git import SubprocessEnvGit
 from blizzard.runner.environments.internal.subprocess_worktree_git import WORKTREE_GIT_TIMEOUT, SubprocessWorktreeGit
+from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness.capability_snapshot import default_harness_id
@@ -53,10 +54,18 @@ from blizzard.runner.hub.host_registration import HostRegistrationHolder
 from blizzard.runner.hub.hub_version import HubVersionHolder
 from blizzard.runner.hub.identity import ICurrentRunnerIdentity, IdentityVerdictHolder, RunnerIdentityHolder
 from blizzard.runner.hub.internal.http_hub import HeldTokenAuth, HttpHubClient
+from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
+from blizzard.runner.hub.served_projects import IReadServedProjectsRepository
 from blizzard.runner.hub.verified import VerifiedHubClient
+from blizzard.runner.leases.asks import IReadAskRepository
+from blizzard.runner.leases.elicitation import IWriteElicitationRepository
+from blizzard.runner.leases.escalations import IReadEscalationRepository
 from blizzard.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
 from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository
-from blizzard.runner.leases.record import IReadLeaseRecordRepository
+from blizzard.runner.leases.overload import IReadOverloadRepository
+from blizzard.runner.leases.record import IReadChunkLeaseRepository, IReadLeaseRecordRepository
+from blizzard.runner.leases.resume_intent import IWriteLeaseResumeIntentRepository
+from blizzard.runner.leases.session import IReadLeaseSessionRepository
 from blizzard.runner.lifecycle.daemon_liveness import IReadDaemonLivenessRepository
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
 from blizzard.runner.lifecycle.identity_check import IdentityCheck
@@ -64,11 +73,11 @@ from blizzard.runner.lifecycle.judgement.internal.elicitation_files import Elici
 from blizzard.runner.lifecycle.judgement.internal.subprocess_check_runner import SubprocessCheckRunner
 from blizzard.runner.lifecycle.orphan import orphan_session
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
-from blizzard.runner.lifecycle.resume_intents import ResumeIntents
+from blizzard.runner.lifecycle.resume_intents import ResumeIntents, ResumeIntentStores
 from blizzard.runner.lifecycle.session import HarnessSelector, SessionResolver
-from blizzard.runner.lifecycle.session_reconcile import SessionReconcile
+from blizzard.runner.lifecycle.session_reconcile import SessionReconcile, SessionReconcileStores
 from blizzard.runner.lifecycle.shutdown_drain import ShutdownDrain
-from blizzard.runner.lifecycle.takeover import TakeoverRecovery
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, IWriteTakeoverRepository, TakeoverRecovery
 from blizzard.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription, lease_transcript_source
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.retention_floor import RetentionPasses
@@ -81,8 +90,11 @@ from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDi
 from blizzard.runner.process.probe import IProcessProbe
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.stores import HostStores, RunnerReadStores, RunnerStores
+from blizzard.runner.store.runner_bound import RunnerBoundConnections
+from blizzard.runner.stores import HostStores, RunnerStores
 from blizzard.runner.throttle.gate import GateReadConfig, GateReadContext, ThrottleGate
+from blizzard.runner.throttle.pause import IReadPauseRepository
+from blizzard.runner.throttle.usage_limits import IReadRunnerUsageLimitRepository, IReadSubscriptionUsageLimitRepository
 from blizzard.runner.tracing.platform import identity_stamp
 from blizzard.runner.tracing.sweep import LeaseTraceSweep
 from blizzard.runner.transcripts.transcript_backfill import (
@@ -92,6 +104,7 @@ from blizzard.runner.transcripts.transcript_backfill import (
 )
 from blizzard.runner.transcripts.transcript_pump import TranscriptPump
 from blizzard.runner.usage.recorder import UsageRecorder, UsageRecorderHarnesses
+from blizzard.runner.usage.repository import IReadExternalUsageRepository, IReadUsageRepository
 
 _log = get_logger("blizzard.runner.loop")
 
@@ -293,7 +306,8 @@ class LoopContextFactory:
 
 
 def loop_context_factory(
-    child: RunnerChildStores,
+    stores: RunnerStores,
+    connections: RunnerBoundConnections,
     host_stores: HostStores,
     clock: IClock,
     process: LinuxProcessProbe,
@@ -315,9 +329,9 @@ def loop_context_factory(
 ) -> LoopContextFactory:
     """A runner child's loop-context factory over its host's registrations and its own."""
     return LoopContextFactory(
-        stores=child.stores,
+        stores=stores,
         host_stores=host_stores,
-        runner_id=child.connections.bound_runner_id(),
+        runner_id=connections.bound_runner_id(),
         workspaces=workspaces,
         clock=clock,
         process=process,
@@ -343,7 +357,8 @@ def open_runner_stepper(
     clock: IClock,
     monotonic_clock: IMonotonicClock,
     platform_tracing: IPlatformTracing,
-    child: RunnerChildStores,
+    lease_records: IReadChunkLeaseRepository,
+    liveness: IReadLeaseLivenessRepository,
     settings_reader: RunnerSettingsReader | None,
     harness_key: RunnerHarnessKey,
     harness_sets: HarnessSets,
@@ -358,8 +373,8 @@ def open_runner_stepper(
         settings_reader=settings_reader,
         harness_key=harness_key,
         harness_sets=harness_sets,
-        lease_records=child.stores.lease_record,
-        liveness=child.stores.liveness,
+        lease_records=lease_records,
+        liveness=liveness,
         hub_token=hub_token,
         platform_tracing=platform_tracing,
         tracer=_runner_tracer(platform_tracing, identity),
@@ -446,10 +461,33 @@ class UsageRegistryLookup:
         return self.owners.owner(lease_id, generation, judge=judge).registry
 
 
+class ResumeMarkingStores(ResumeIntentStores, SessionReconcileStores, Protocol):
+    """The runner stores the restart-resume hooks read and write: the resume marks, the drain's leases, and the
+    takeovers and elicitations a crash interrupted."""
+
+    @property
+    def takeover(self) -> IWriteTakeoverRepository: ...
+    @property
+    def elicitations(self) -> IWriteElicitationRepository: ...
+
+
+@dataclass(frozen=True)
+class _ResumeMarkingPorts:
+    lease_record: IReadChunkLeaseRepository
+    asks: IReadAskRepository
+    outbound: IReadOutboundRepository
+    elicitations: IWriteElicitationRepository
+    overload: IReadOverloadRepository
+    liveness: IReadLeaseLivenessRepository
+    takeover: IWriteTakeoverRepository
+    session: IReadLeaseSessionRepository
+    resume_intent: IWriteLeaseResumeIntentRepository
+
+
 @dataclass(frozen=True)
 class _OrphanScope:
     harnesses: IHarnessRegistry
-    stores: RunnerStores
+    stores: ResumeMarkingStores
     invocation_harnesses: HarnessSets | None = None
 
     def harnesses_for_lease(self, lease_id: str) -> IHarnessRegistry:
@@ -468,7 +506,7 @@ class ResumeMarking:
 
     Store-only — no hub, no workspace provider."""
 
-    stores: RunnerStores
+    stores: ResumeMarkingStores
     #: The host daemon's last beat, which a crash-orphaned session's staleness is measured against.
     daemon_liveness: IReadDaemonLivenessRepository
     clock: IClock
@@ -525,7 +563,15 @@ class ResumeMarking:
 
 
 def resume_marking(
-    stores: RunnerStores,
+    lease_record: IReadChunkLeaseRepository,
+    asks: IReadAskRepository,
+    outbound: IReadOutboundRepository,
+    elicitations: IWriteElicitationRepository,
+    overload: IReadOverloadRepository,
+    liveness: IReadLeaseLivenessRepository,
+    takeover: IWriteTakeoverRepository,
+    session: IReadLeaseSessionRepository,
+    resume_intent: IWriteLeaseResumeIntentRepository,
     daemon_liveness: IReadDaemonLivenessRepository,
     clock: IClock,
     process: IProcessProbe,
@@ -533,6 +579,9 @@ def resume_marking(
 ) -> ResumeMarking:
     """A runner child's restart-resume hooks over its stores and harness sets, its current set's owners the ones a
     shutdown-drained survivor is orphaned through."""
+    stores = _ResumeMarkingPorts(
+        lease_record, asks, outbound, elicitations, overload, liveness, takeover, session, resume_intent
+    )
     return ResumeMarking(
         stores, daemon_liveness, clock, process, harness_sets.current.registry, invocation_harnesses=harness_sets
     )
@@ -928,10 +977,33 @@ class PeriodicDriver:
         _log.info("reconciliation loop stopped", runner_name=name)
 
 
+@dataclass(frozen=True)
+class _GatePorts:
+    usage_limits: IReadRunnerUsageLimitRepository
+    usage: IReadUsageRepository
+
+
+@dataclass(frozen=True)
+class _GateHostPorts:
+    external_usage: IReadExternalUsageRepository
+    usage_limits: IReadSubscriptionUsageLimitRepository
+
+
 def runner_status_service(
     clock: IClock,
-    stores: RunnerStores,
-    host_stores: HostStores,
+    pause: IReadPauseRepository,
+    lease_record: IReadChunkLeaseRepository,
+    outbound: IReadOutboundRepository,
+    environments: IReadEnvironmentRepository,
+    asks: IReadAskRepository,
+    takeover: IReadTakeoverRepository,
+    escalations: IReadEscalationRepository,
+    served_projects: IReadServedProjectsRepository,
+    usage_limits: IReadRunnerUsageLimitRepository,
+    usage: IReadUsageRepository,
+    daemon_liveness: IReadDaemonLivenessRepository,
+    external_usage: IReadExternalUsageRepository,
+    subscription_usage_limits: IReadSubscriptionUsageLimitRepository,
     identity: RunnerIdentityHolder,
     verdict: IdentityVerdictHolder,
     hub_version: HubVersionHolder,
@@ -944,7 +1016,6 @@ def runner_status_service(
 ) -> RunnerStatusService:
     """The runner's status, its throttle and capacity read through its stepper's settings in force."""
     config = served_runner_config(built)
-    read_stores = RunnerReadStores.of(stores)
     subscriptions = config.resolved_subscriptions()
     initial_gate_config = GateReadConfig(
         subscription=subscriptions[0].slug if subscriptions else None,
@@ -955,18 +1026,18 @@ def runner_status_service(
     harnesses = harness_sets.current.registry
     return RunnerStatusService(
         clock,
-        pause=read_stores.pause,
-        daemon_liveness=host_stores.daemon_liveness,
-        lease_record=read_stores.lease_record,
-        outbound=read_stores.outbound,
-        environments=read_stores.environments,
-        asks=read_stores.asks,
-        takeover=read_stores.takeover,
-        escalations=read_stores.escalations,
+        pause=pause,
+        daemon_liveness=daemon_liveness,
+        lease_record=lease_record,
+        outbound=outbound,
+        environments=environments,
+        asks=asks,
+        takeover=takeover,
+        escalations=escalations,
         identity=identity,
         identity_verdict=verdict,
         hub_version=hub_version,
-        served_projects=read_stores.served_projects,
+        served_projects=served_projects,
         projects=config.projects,
         runner_name=config.name,
         # The runner's own workspace, as such, read on use: the first its bindings name that the host serves now.
@@ -980,8 +1051,8 @@ def runner_status_service(
         runner_dir=str(config.root),
         throttle_gate=ThrottleGate(
             GateReadContext(
-                stores=read_stores,
-                host_stores=host_stores,
+                stores=_GatePorts(usage_limits, usage),
+                host_stores=_GateHostPorts(external_usage, subscription_usage_limits),
                 config=initial_gate_config,
                 clock=clock,
                 subscriptions=tick_in_force.subscriptions(),

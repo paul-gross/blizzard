@@ -18,7 +18,7 @@ from sqlalchemy import Engine
 
 from blizzard.auth_core import Role
 from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.clock import FixedClock
+from blizzard.foundation.clock import FixedClock, SystemClock
 from blizzard.foundation.event_log import EventLogSeverity
 from blizzard.foundation.garden_proposals import GardenProposalOrigin
 from blizzard.foundation.logging import get_logger
@@ -268,7 +268,6 @@ from blizzard.hub.store.transactions import HubTransactions
 from blizzard.hub.tenancy import TenantId
 from blizzard.hub.work_sources.source import IWorkSourceRegistry
 from blizzard.runner.auth.tokens import IReadTokenRepository
-from blizzard.runner.composition import build_stores
 from blizzard.runner.environments.provider import WorktreeTarget
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
@@ -310,7 +309,8 @@ from blizzard.runner.lifecycle.judgement.checks import ExecutedCheck, IReadCheck
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
 from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IReadRunnerSettings
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
-from blizzard.runner.store.wiring import build_host_stores
+from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.store.wiring import build_host_stores, runner_store_bundle
 from blizzard.runner.stores import HostReadStores, HostStores, RunnerReadStores, RunnerStores
 from blizzard.runner.throttle.pause import IReadPauseRepository
 from blizzard.runner.throttle.usage_limits import (
@@ -420,9 +420,11 @@ def _usage_limit_mark(lease_id: str, generation: int, at: datetime) -> UsageLimi
 def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorld:
     """Seed a migrated-to-head runner store through its own write Protocols, so every
     read method in :data:`RUNNER_CENSUS` reaches real, non-empty behavior — the store
-    bundle comes from :func:`~blizzard.runner.composition.build_stores`, the production
+    bundle comes from :func:`~blizzard.runner.store.wiring.runner_store_bundle`, the production
     wiring, never a hand-rolled adapter or ``tests/support/runner_fakes.py``'s flat fake."""
-    stores = build_stores(engine, errors=RunnerStoreErrorFactory(get_logger("test")), runner_id=runner_id)
+    stores = runner_store_bundle(
+        RunnerStoreConnections(engine, RunnerStoreErrorFactory(get_logger("test")), runner_id), SystemClock()
+    )
     host = build_host_stores(
         engine, errors=RunnerStoreErrorFactory(get_logger("test")), clock=FixedClock(_BASE), runner_id=runner_id
     )
@@ -1207,7 +1209,7 @@ RUNNER_CENSUS: dict[tuple[type, str], RunnerRecipe] = {
 #: Runner ``IRead*`` methods with no SQL behind them at all, each reasoned below.
 _HARNESS_HEALTH_EXEMPTION = (
     "blizzard.runner.harness.health_cache.HarnessHealthCache implements this over an in-memory "
-    "per-harness result table — no SQL, and not part of blizzard.runner.composition.build_stores's "
+    "per-harness result table — no SQL, and not part of blizzard.runner.store.wiring.runner_store_bundle's "
     "bundle."
 )
 
@@ -1218,14 +1220,14 @@ RUNNER_EXEMPTIONS: dict[tuple[type, str], str] = {
     (IReadArchivedTranscriptRepository, "read_turns"): (
         "blizzard.runner.transcripts.internal.http_archived_transcript_repository."
         "HttpArchivedTranscriptRepository implements this over httpx2 against the hub's "
-        "HTTP API — no SQL, and not part of blizzard.runner.composition.build_stores's "
+        "HTTP API — no SQL, and not part of blizzard.runner.store.wiring.runner_store_bundle's "
         "bundle."
     ),
     (IReadTranscriptRepository, "read_turns"): (
         "blizzard.runner.transcripts.internal.projected_transcript_repository."
         "ProjectedTranscriptRepository implements this over IHarnessTranscriptSource, a "
         "filesystem read of the harness's own session directory — no SQL, and not part of "
-        "blizzard.runner.composition.build_stores's bundle."
+        "blizzard.runner.store.wiring.runner_store_bundle's bundle."
     ),
 }
 

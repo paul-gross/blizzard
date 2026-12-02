@@ -1,0 +1,83 @@
+id: bzh:retired-locators
+snapshots:
+  ? |
+    class HubCore: ...
+  : labels:
+    - source: HubCore
+      style: primary
+      start: 6
+      end: 13
+  ? |
+    def bind(services: HostedServices) -> None: ...
+  : labels:
+    - source: HostedServices
+      style: primary
+      start: 19
+      end: 33
+  ? |
+    def planted(hub: Hub) -> composition.TenantServices: ...
+  : labels:
+    - source: Hub
+      style: primary
+      start: 17
+      end: 20
+  ? |
+    def route(services: Services) -> None: ...
+  : labels:
+    - source: Services
+      style: primary
+      start: 20
+      end: 28
+  ? |
+    from blizzard.hub.composition import hub_services
+  : labels:
+    - source: hub_services
+      style: primary
+      start: 37
+      end: 49
+  ? |
+    from blizzard.runner.api.wiring import RunnerWiring
+  : labels:
+    - source: RunnerWiring
+      style: primary
+      start: 39
+      end: 51
+  ? |
+    reads = served.seams.get(IRunnerReads)
+  : labels:
+    - source: served.seams
+      style: primary
+      start: 8
+      end: 20
+    - source: seams
+      style: secondary
+      start: 15
+      end: 20
+  ? |
+    registry = LegacyRegistry()
+  : labels:
+    - source: LegacyRegistry
+      style: primary
+      start: 11
+      end: 25
+  ? |
+    registry.bag(TenantServices, build_services)
+  : labels:
+    - source: registry.bag(TenantServices, build_services)
+      style: primary
+      start: 0
+      end: 44
+  ? |
+    registry.leaf(TaskReads, build_task_reads)
+  : labels:
+    - source: registry.leaf(TaskReads, build_task_reads)
+      style: primary
+      start: 0
+      end: 42
+  ? |
+    wiring = RunnerWiring.of(request.app)
+  : labels:
+    - source: RunnerWiring
+      style: primary
+      start: 9
+      end: 21

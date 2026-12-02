@@ -14,7 +14,7 @@ from blizzard.foundation.registry.interface import Lifetime
 from blizzard.foundation.registry.internal.recording import Kind, RecordingRegistry
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner import host_legacy
+from blizzard.runner import edge_wiring
 from blizzard.runner import wiring as runner_wiring
 from blizzard.runner.composition import (
     RunnerCompose,
@@ -154,8 +154,8 @@ def test_a_runner_childs_opening_builds_what_its_roster_entry_does_not_take(
 
         return provide
 
-    monkeypatch.setattr(host_legacy, "runner_settings_reader", recording(host_legacy.runner_settings_reader))
-    monkeypatch.setattr(host_legacy, "runner_hub_token", recording(host_legacy.runner_hub_token))
+    monkeypatch.setattr(edge_wiring, "runner_settings_reader", recording(edge_wiring.runner_settings_reader))
+    monkeypatch.setattr(edge_wiring, "runner_hub_token", recording(edge_wiring.runner_hub_token))
     with served_host_root(tmp_path) as (_, root, config):
         child = root.runners.open_runner(BuiltRunner("rn_000a", config, entry=_entry(config)))
         assert child is not None
@@ -180,7 +180,7 @@ def test_a_runner_childs_opening_builds_its_identity_and_flags_before_anything_r
         return provide
 
     monkeypatch.setattr(hub_wiring, "seeded_runner_identity", recording("identity", hub_wiring.seeded_runner_identity))
-    monkeypatch.setattr(host_legacy, "runner_flags", recording("flags", host_legacy.runner_flags))
+    monkeypatch.setattr(edge_wiring, "runner_flags", recording("flags", edge_wiring.runner_flags))
     with served_host_root(tmp_path) as (_, root, config):
         child = root.runners.open_runner(BuiltRunner("rn_000a", config))
         assert child is not None

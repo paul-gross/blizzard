@@ -14,7 +14,6 @@ from blizzard.cli import command_root
 from blizzard.foundation.registry.interface import Lifetime, port
 from blizzard.foundation.registry.internal.recording import OWNING, Kind, RecordingRegistry
 from blizzard.foundation.registry.internal.translation import COMMAND_LIFETIMES, HUB_LIFETIMES
-from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import Resolver, ScopeValues
 from blizzard.hub import process_root
 from blizzard.hub.cli import hub
@@ -30,11 +29,11 @@ from tests.support.container_guards import (
     default_factory_violations,
     duplicate_owners,
     graph_builds,
-    legacy_registrations,
     lifetime_violations,
     role_key_violations,
     typed_accessor_violations,
 )
+from tests.support.recorded_graphs import hub_client_verbs, walk
 
 type Check = Callable[[RecordingRegistry], list[str]]
 
@@ -68,14 +67,6 @@ class _Defaulted:
 class _TakesResolver:
     def __init__(self, resolver: Resolver) -> None:
         self.resolver = resolver
-
-
-class _LegacyState:
-    pass
-
-
-def _legacy_state() -> _LegacyState:
-    return _LegacyState()
 
 
 def _second_context(cli: CliContext) -> CliContext:
@@ -144,29 +135,13 @@ def test_the_status_graph_passes_each_check_and_fails_its_planted_violation(
     assert check(planted) != []
 
 
-def test_the_status_graph_declares_no_legacy_registration() -> None:
-    assert legacy_registrations(_graph()) == []
-    planted = LegacyRegistry()
-    for register in _status().areas():
-        register(planted)
-    planted.leaf(_legacy_state, lifetime=Lifetime.COMMAND)
-    assert legacy_registrations(planted) == ["_LegacyState is a legacy leaf"]
-
-
 #: The one hub verb that builds no command container: it starts the hosted hub, whose root the app owns.
 _HOSTED_START = "host"
 
 
-def _walk(group: click.Group, prefix: str = "") -> Iterator[tuple[str, click.Command]]:
-    context = click.Context(group)
-    for name in group.list_commands(context):
-        command = group.get_command(context, name)
-        assert command is not None
-        path = f"{prefix}{name}"
-        if isinstance(command, click.Group):
-            yield from _walk(command, f"{path} ")
-        else:
-            yield path, command
+def _walk(group: click.Group) -> Iterator[tuple[str, click.Command]]:
+    for path, command in walk(group):
+        yield " ".join(path), command
 
 
 def _outside_the_root(commands: Iterable[tuple[str, click.Command]]) -> list[str]:
@@ -175,7 +150,7 @@ def _outside_the_root(commands: Iterable[tuple[str, click.Command]]) -> list[str
 
 
 def _client_verbs() -> list[tuple[str, HubCommand]]:
-    return [(path, command) for path, command in _walk(hub) if isinstance(command, HubCommand)]
+    return hub_client_verbs()
 
 
 def test_every_hub_command_is_a_client_verb_a_local_verb_or_the_hosted_start() -> None:

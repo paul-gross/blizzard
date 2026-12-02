@@ -12,7 +12,6 @@ files:
 ignores:
   - src/blizzard/runner/composition.py
   - src/blizzard/runner/host_root.py
-  - src/blizzard/runner/host_legacy.py
   - src/blizzard/runner/app.py
   - src/blizzard/runner/cli/runtime.py
 utils:

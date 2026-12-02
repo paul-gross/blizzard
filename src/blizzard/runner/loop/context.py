@@ -54,6 +54,7 @@ from blizzard.runner.loop.retention_floor import RetentionPasses
 from blizzard.runner.process.probe import IProcessProbe
 from blizzard.runner.process.worker_scratch import IWorkerScratchDirs
 from blizzard.runner.stores import HostStores, RunnerStores
+from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.throttle.release import ReleaseRefusals
 from blizzard.runner.throttle.settings import ThrottleSettings
 from blizzard.runner.usage.recorder import UsageRecorder
@@ -263,6 +264,11 @@ class LoopContext:
     def free_environments(self) -> IWorkspaceFreeEnvironment:
         """The free-environment hint FILL reads before it peeks."""
         return FreeEnvironments(self.workspaces, self.host_stores.runner_audit)
+
+    @property
+    def pause(self) -> PauseService:
+        """The local pause brake over this runner's pause store, publishing what it engages."""
+        return PauseService(self.stores.pause, self.clock, events=self.events)
 
     def capability_snapshot(self) -> tuple[HarnessCapability, ...]:
         """This runner's capabilities as the registration push and the matched fleet peek

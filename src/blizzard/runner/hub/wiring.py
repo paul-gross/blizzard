@@ -1,19 +1,24 @@
-"""The hub area's aliases onto the host store adapters it is handed."""
+"""The hub area's aliases onto the host store adapters it is handed, and the keys the served app reads over them."""
 
 from __future__ import annotations
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.runner.hub.client import IHostFactPusher
+from blizzard.runner.hub.flags import borrowed_runner_flags
+from blizzard.runner.hub.held_token import HubTokenHolder, ICurrentHubToken
 from blizzard.runner.hub.host_identity import (
+    HostIdentityHolder,
     ICurrentHostIdentity,
     IReadHostIdentityRepository,
     IWriteHostIdentityRepository,
     seeded_host_identity,
 )
-from blizzard.runner.hub.host_registration import HostRegistration, ICurrentHostRegistration
+from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder, ICurrentHostRegistration
 from blizzard.runner.hub.hub_version import HubVersionHolder
 from blizzard.runner.hub.identity import (
+    ICurrentIdentityVerdict,
     ICurrentRunnerIdentity,
+    IdentityVerdictHolder,
     IReadRunnerIdentityRepository,
     IRecordRunnerRetired,
     IRunnerIdentityStore,
@@ -102,3 +107,42 @@ def register_runner_infrastructure(registry: Registry, retirement: Ref[IRecordRu
     registry.alias(port(ICurrentRunnerIdentity), identity)
     registry.alias(port(IRecordRunnerRetired), retirement)
     registry.factory(retired_runner_watch, lifetime=Lifetime.RUNNER)
+
+
+def host_maybe_hub_tokens(tokens: HubTokens) -> HubTokens | None:
+    return tokens
+
+
+def runner_current_hub_token(token: HubTokenHolder) -> ICurrentHubToken:
+    return token
+
+
+def served_identity_verdict(verdict: IdentityVerdictHolder) -> ICurrentIdentityVerdict | None:
+    return verdict
+
+
+def borrowed_host_identity(identity: ICurrentHostIdentity | None) -> ICurrentHostIdentity:
+    """The host identity an app built without a host root is handed, else one holding none."""
+    return identity if identity is not None else HostIdentityHolder()
+
+
+def borrowed_host_registration(registration: ICurrentHostRegistration | None) -> ICurrentHostRegistration:
+    """The host registration an app built without a host root is handed, else one standing unregistered."""
+    return registration if registration is not None else HostRegistrationHolder.for_host(registered=False)
+
+
+def register_served(registry: Registry) -> None:
+    """The hub area's keys the served app reads over the host's: its tokens, ``None`` on a host without them, and each
+    runner child's held token and identity verdict."""
+    registry.factory(host_maybe_hub_tokens, lifetime=Lifetime.PROCESS)
+    token = registry.factory(runner_current_hub_token, lifetime=Lifetime.RUNNER)
+    registry.optional(port(ICurrentHubToken), token, lifetime=Lifetime.RUNNER)
+    registry.factory(served_identity_verdict, lifetime=Lifetime.RUNNER)
+
+
+def register_borrowed(registry: Registry) -> None:
+    """The hub area's keys an app built without a host root serves over what it is handed: the host's identity and
+    registration, standing unregistered without them, and each runner child's flags."""
+    registry.factory(borrowed_host_identity, lifetime=Lifetime.PROCESS)
+    registry.factory(borrowed_host_registration, lifetime=Lifetime.PROCESS)
+    registry.factory(borrowed_runner_flags, lifetime=Lifetime.RUNNER)

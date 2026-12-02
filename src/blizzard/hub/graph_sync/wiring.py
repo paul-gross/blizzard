@@ -3,6 +3,7 @@ reconciliation, and the reconciliation accessor the root supplies. The store-fre
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, cast
 
 from blizzard.foundation.clock import IClock
@@ -10,10 +11,24 @@ from blizzard.foundation.registry.interface import Lifetime, Registry, port
 from blizzard.hub.documents.codec import IConfigCodec
 from blizzard.hub.domain.graph.actions import HubActionCatalogue
 from blizzard.hub.domain.graph.authoring import GraphMintService
-from blizzard.hub.domain.graph.model import IReadGraphRepository
+from blizzard.hub.domain.graph.model import IReadGraphRepository, IWriteGraphRepository
 from blizzard.hub.domain.tenancy.administration import PackagedGraphMint
-from blizzard.hub.graph_sync import GraphReconciliation, GraphReconciliations, packaged_minter
+from blizzard.hub.graph_sync import GraphReconciliation, GraphReconciliations, GraphSyncOutcome
 from blizzard.hub.tenancy import STORE_UNAVAILABLE
+
+
+def packaged_minter(
+    clock: IClock, yaml: IConfigCodec, catalogue: HubActionCatalogue
+) -> Callable[[IWriteGraphRepository], list[GraphSyncOutcome]]:
+    """Reconciles the packaged set into the graphs it is handed — a new tenant's, on its creation's transaction, so
+    its mint is built over those graphs rather than resolved over a tenant's."""
+
+    def mint(graphs: IWriteGraphRepository) -> list[GraphSyncOutcome]:
+        return GraphReconciliation(
+            GraphMintService(graphs=graphs, clock=clock, catalogue=catalogue), graphs, yaml
+        ).outcomes()
+
+    return mint
 
 
 def packaged_graph_mint(clock: IClock, yaml: IConfigCodec, catalogue: HubActionCatalogue) -> PackagedGraphMint:
