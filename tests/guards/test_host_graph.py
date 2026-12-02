@@ -23,7 +23,6 @@ from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.registry.interface import Lifetime, Registry, ServiceAbsent, port
 from blizzard.foundation.registry.internal.recording import Kind, RecordingRegistry
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES
-from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, supply
 from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.trace_export.settings import TracingSettings
@@ -112,7 +111,6 @@ from blizzard.runner.throttle.floor_clear import (
     SubscriptionFloorClearService,
 )
 from blizzard.runner.throttle.pause import PauseService
-from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
 from blizzard.runner.tracing.host_options import HostTracingOptions
 from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
 from blizzard.runner.tracing.runner_export import RunnerTraceExport, RunnerTraceOptions
@@ -132,8 +130,7 @@ from tests.support.container_guards import (
     default_factory_violations,
     duplicate_owners,
     graph_builds,
-    legacy_bag_takers,
-    legacy_registrations,
+    lifecycle_owner_takers,
     lifetime_violations,
     role_key_violations,
     unbound_connection_takers,
@@ -281,9 +278,9 @@ def _runner_lifetime_inventory(registry: RecordingRegistry) -> dict[object, list
     }
 
 
-def _host(*, registered: bool = False, settings_in_force: bool = False, store_hosts: bool = False) -> LegacyRegistry:
-    """The production host graph in one shape, recorded in a registry a planted violation can add a legacy leaf to."""
-    registry = LegacyRegistry()
+def _host(*, registered: bool = False, settings_in_force: bool = False, store_hosts: bool = False) -> RecordingRegistry:
+    """The production host graph in one shape, recorded in a registry a planted violation can add to."""
+    registry = RecordingRegistry()
     runner_wiring.register_infrastructure_contexts(registry)
     register_host_infrastructure(
         registry, registered=registered, settings_in_force=settings_in_force, store_hosts=store_hosts
@@ -314,30 +311,8 @@ def _second_floor_clear(clears: IRecordSubscriptionFloorClear) -> SubscriptionFl
     raise NotImplementedError
 
 
-def _second_usage_limits(clock: IClock) -> IWriteSubscriptionUsageLimitRepository:
-    raise NotImplementedError
-
-
 def _second_usage_limit_store(clock: IClock) -> SubscriptionUsageLimitStore:
     raise NotImplementedError
-
-
-@_SHAPES
-def test_no_host_graph_shape_registers_a_legacy_leaf_or_bag(
-    registered: bool, settings_in_force: bool, store_hosts: bool
-) -> None:
-    registry = _host(registered=registered, settings_in_force=settings_in_force, store_hosts=store_hosts)
-    assert legacy_registrations(registry) == []
-
-
-def test_the_legacy_registration_gate_fails_a_planted_leaf_and_bag() -> None:
-    registry = _host()
-    registry.leaf(_second_floor_clear, lifetime=Lifetime.PROCESS)
-    registry.bag(_second_usage_limits, lifetime=Lifetime.RUNNER)
-    assert legacy_registrations(registry) == [
-        "SubscriptionFloorClearService is a legacy leaf",
-        "IWriteSubscriptionUsageLimitRepository is a legacy bag",
-    ]
 
 
 def _takes_the_host(host: HostProcess) -> HarnessSets:
@@ -355,7 +330,7 @@ def test_no_provider_in_any_host_graph_shape_takes_a_lifecycle_owner(
     registry = _host(registered=registered, settings_in_force=settings_in_force, store_hosts=store_hosts)
     for owner in (HostProcess, RunnerProcess):
         for lifetime in (Lifetime.PROCESS, Lifetime.RUNNER):
-            assert legacy_bag_takers(registry, owner, lifetime) == []
+            assert lifecycle_owner_takers(registry, owner, lifetime) == []
 
 
 @pytest.mark.parametrize("lifetime", [Lifetime.PROCESS, Lifetime.RUNNER])
@@ -363,8 +338,10 @@ def test_the_lifecycle_owner_gate_fails_a_planted_provider_taking_one(lifetime: 
     registry = _host()
     registry.factory(_takes_the_host, lifetime=lifetime)
     registry.factory(_takes_a_runner, lifetime=lifetime)
-    assert legacy_bag_takers(registry, HostProcess, lifetime) == ["_takes_the_host parameter 'host' takes HostProcess"]
-    assert legacy_bag_takers(registry, RunnerProcess, lifetime) == [
+    assert lifecycle_owner_takers(registry, HostProcess, lifetime) == [
+        "_takes_the_host parameter 'host' takes HostProcess"
+    ]
+    assert lifecycle_owner_takers(registry, RunnerProcess, lifetime) == [
         "_takes_a_runner parameter 'runner' takes RunnerProcess"
     ]
 

@@ -31,7 +31,6 @@ from tests.support.container_guards import (
     default_factory_violations,
     duplicate_owners,
     graph_builds,
-    legacy_registrations,
     lifetime_violations,
     role_key_violations,
     typed_accessor_violations,
@@ -125,7 +124,6 @@ def test_each_command_graph_keeps_the_registration_rules(selected: _Selected) ->
         role_key_violations,
         default_factory_violations,
         typed_accessor_violations,
-        legacy_registrations,
     )
     assert [problem for rule in rules for problem in rule(graph)] == []
 

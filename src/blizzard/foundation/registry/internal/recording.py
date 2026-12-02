@@ -31,12 +31,10 @@ class Kind(Enum):
     ABSENT = "absent"
     OPTIONAL = "optional"
     VALUE = "value"
-    LEAF = "leaf"
-    BAG = "bag"
 
 
 #: The kinds that own an instance, so an alias or an override may target them.
-OWNING = frozenset({Kind.SERVICE, Kind.FACTORY, Kind.RESOURCE, Kind.CONTEXT, Kind.LEAF, Kind.BAG})
+OWNING = frozenset({Kind.SERVICE, Kind.FACTORY, Kind.RESOURCE, Kind.CONTEXT})
 
 
 @domain_model

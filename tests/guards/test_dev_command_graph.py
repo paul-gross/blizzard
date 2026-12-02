@@ -28,7 +28,6 @@ from tests.support.container_guards import (
     default_factory_violations,
     duplicate_owners,
     graph_builds,
-    legacy_registrations,
     lifetime_violations,
     role_key_violations,
     typed_accessor_violations,
@@ -71,7 +70,6 @@ def _checks(lifetimes: ProcessLifetimes) -> list[Callable[[RecordingRegistry], l
         role_key_violations,
         default_factory_violations,
         typed_accessor_violations,
-        legacy_registrations,
     ]
 
 

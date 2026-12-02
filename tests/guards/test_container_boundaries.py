@@ -371,13 +371,13 @@ def test_the_area_root_gate_fails_a_registration_planted_in_each_root(tmp_path: 
     planted = {
         Path("hub/process_root.py"): "def register_hub(registry):\n    registry.service(Store, lifetime=1)\n",
         Path("hub/app.py"): "def build(registry, ref):\n    registry.alias(port(IRole), ref)\n",
-        Path("hub/composition.py"): "def build(registry):\n    registry.leaf(build_core, lifetime=1)\n",
+        Path("hub/composition.py"): "def build(registry):\n    registry.factory(build_core, lifetime=1)\n",
     }
     assert set(planted) == set(HUB_ROOTS)
     root = _plant(tmp_path, {str(relative): text for relative, text in planted.items()})
     assert root_registration_violations(root) == [
         "hub/app.py:2: calls .alias(...)",
-        "hub/composition.py:2: calls .leaf(...)",
+        "hub/composition.py:2: calls .factory(...)",
         "hub/process_root.py:2: calls .service(...)",
     ]
 

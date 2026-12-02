@@ -22,7 +22,6 @@ from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing,
 from blizzard.foundation.registry.interface import Lifetime, ServiceAbsent, port
 from blizzard.foundation.registry.internal.recording import Kind, RecordingRegistry
 from blizzard.foundation.registry.internal.translation import HUB_LIFETIMES, build_container
-from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import OwnedChild, Resolver, ScopeValues, supply
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.readiness import ReadinessService
@@ -96,7 +95,7 @@ from blizzard.hub.graph_sync import GraphReconciliations
 from blizzard.hub.graphs import PACKAGED as GRAPHS_PACKAGED
 from blizzard.hub.graphs import PackagedGraphs
 from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.process_root import HubProcess, register_hub, registered
+from blizzard.hub.process_root import HubProcess, registered
 from blizzard.hub.scopes.environ import HubEnviron
 from blizzard.hub.settings.footing import HubSettingsFooting
 from blizzard.hub.settings.graph import HubSettingsGraph
@@ -112,7 +111,6 @@ from tests.support.container_guards import (
     default_factory_violations,
     duplicate_owners,
     graph_builds,
-    legacy_registrations,
     lifetime_violations,
     role_key_violations,
     typed_accessor_violations,
@@ -208,7 +206,7 @@ def test_the_hub_graph_builds_and_keeps_every_registration_rule(
 
 
 @_EVERY_GRAPH
-def test_the_hub_graph_declares_no_legacy_registration_and_no_generic_resolver_parameter(
+def test_the_hub_graph_declares_no_generic_resolver_parameter(
     store_backed: bool, settings: bool, versions: bool, exports: bool, controlled: bool
 ) -> None:
     registry = _hub(
@@ -219,7 +217,6 @@ def test_the_hub_graph_declares_no_legacy_registration_and_no_generic_resolver_p
         egress_export=exports,
         controlled_clock=controlled,
     )
-    assert legacy_registrations(registry) == []
     assert typed_accessor_violations(registry) == []
 
 
@@ -486,23 +483,6 @@ def test_the_every_route_walk_finds_a_container_dependency_on_a_planted_route() 
         RouteDependency("GET /planted/tenant", tenant=True, dependency=HubConfig),
         RouteDependency("GET /planted/tenant", tenant=True, dependency=MachineCredentials),
     ]
-
-
-def test_the_legacy_gate_fails_a_planted_leaf_and_bag() -> None:
-    registry = LegacyRegistry()
-    register_hub(registry, store_backed=True)
-    assert legacy_registrations(registry) == []
-    registry.leaf(_planted_leaf, lifetime=Lifetime.PROCESS)
-    registry.bag(_planted_bag, lifetime=Lifetime.TENANT)
-    assert legacy_registrations(registry) == ["_Defaulted is a legacy leaf", "_Unregistered is a legacy bag"]
-
-
-def _planted_leaf(reads: HubScopedReads) -> _Defaulted:
-    return _Defaulted(reads)
-
-
-def _planted_bag(leaf: _Defaulted) -> _Unregistered:
-    return _Unregistered()
 
 
 class _ReachesTheProcess:

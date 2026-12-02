@@ -242,7 +242,7 @@ def test_system_clock_is_constructed_only_at_a_composition_root() -> None:
 #: no other module — a composition root included — may.
 _CLOCK_REGISTRATION_ROOT = _HUB_DIR / "scopes" / "wiring.py"
 _PRODUCTION_CLOCKS = frozenset({"SystemClock", "SystemMonotonicClock"})
-_REGISTERING_METHODS = frozenset({"service", "factory", "resource", "leaf", "bag"})
+_REGISTERING_METHODS = frozenset({"service", "factory", "resource"})
 
 
 def _clock_registration_lines(path: Path) -> list[int]:

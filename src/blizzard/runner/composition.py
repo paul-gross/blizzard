@@ -21,7 +21,6 @@ from typing import Any, Protocol, cast
 import httpx2
 from sqlalchemy import Engine
 
-from blizzard import __version__
 from blizzard.foundation.clock import (
     ControlledClock,
     IClock,
@@ -35,7 +34,6 @@ from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.platform_tracing.handle import (
     IPlatformTracing,
-    build_platform_tracing,
 )
 from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, ServiceAbsent, port
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
@@ -232,16 +230,8 @@ from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
 from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
-from blizzard.runner.tracing.attributes import resource_attributes
-from blizzard.runner.tracing.platform import (
-    PLATFORM_INSTRUMENTATION_SCOPE,
-    PLATFORM_INSTRUMENTATION_SCOPE_VERSION,
-    host_stamp,
-    identity_stamp,
-)
 from blizzard.runner.tracing.received_export import (
     IReceivedTelemetryExport,
-    build_received_telemetry_export,
 )
 from blizzard.runner.tracing.receiving import ReceiverTracing, ReceiverTracingInForce, TelemetryReceiver
 from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
@@ -363,35 +353,6 @@ def bound_spawn_roots(config: RunnerConfig, workspaces: IWorkspaceSpawnRoots) ->
 
 #: How long the runner's shutdown waits for buffered platform spans to leave.
 PLATFORM_TRACING_SHUTDOWN_SECONDS = 3.0
-
-
-def build_runner_platform_tracing(
-    config: RunnerConfig, environ: Mapping[str, str] | None = None, *, identity: ICurrentRunnerIdentity | None = None
-) -> IPlatformTracing:
-    """The handle ``[tracing]`` and the OTLP environment decide. With ``identity``, every span it records carries
-    the id and name ``identity`` answers as it starts, and none is exported before that runner's first
-    registration; without, a span carries the runner stamp of what opened it or of its parent — a runner's tick
-    tracer, a request under a runner's prefix — and one with neither, the host's own, carries no runner identity."""
-    env = os.environ if environ is None else environ
-    return build_platform_tracing(
-        config.tracing,
-        env,
-        resource=resource_attributes(env, __version__),
-        scope=PLATFORM_INSTRUMENTATION_SCOPE,
-        scope_version=PLATFORM_INSTRUMENTATION_SCOPE_VERSION,
-        stamp=identity_stamp(identity) if identity is not None else host_stamp(),
-    )
-
-
-def build_runner_received_telemetry(
-    config: RunnerConfig, monotonic_clock: IMonotonicClock, environ: Mapping[str, str] | None = None
-) -> IReceivedTelemetryExport:
-    """The handle Claude Code's received metrics and logs leave through: off unless ``[tracing]
-    harness_telemetry`` and platform tracing are both on."""
-    env = os.environ if environ is None else environ
-    return build_received_telemetry_export(
-        config.tracing, env, resource=resource_attributes(env, __version__), monotonic_clock=monotonic_clock
-    )
 
 
 def held_hub_token(

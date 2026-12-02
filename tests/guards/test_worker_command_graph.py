@@ -12,7 +12,6 @@ from blizzard.cli import command_root
 from blizzard.foundation.registry.interface import Lifetime, port
 from blizzard.foundation.registry.internal.recording import OWNING, Kind, RecordingRegistry
 from blizzard.foundation.registry.internal.translation import COMMAND_LIFETIMES
-from blizzard.foundation.registry.legacy import LegacyRegistry
 from blizzard.foundation.registry.scopes import Resolver, ScopeValues
 from blizzard.runner.cli import runner
 from blizzard.runner.cli.command_base import SelectedCommand
@@ -21,7 +20,6 @@ from tests.support.container_guards import (
     default_factory_violations,
     duplicate_owners,
     graph_builds,
-    legacy_registrations,
     lifetime_violations,
     role_key_violations,
     typed_accessor_violations,
@@ -106,14 +104,6 @@ class _TakesResolver:
         self.resolver = resolver
 
 
-class _Legacy:
-    pass
-
-
-def _legacy() -> _Legacy:
-    return _Legacy()
-
-
 def _missing(registry: RecordingRegistry) -> None:
     registry.service(_Needs, lifetime=Lifetime.COMMAND)
 
@@ -173,11 +163,10 @@ def test_every_runner_graph_passes_each_guard_and_rejects_its_planted_fault(
 
 
 @pytest.mark.parametrize("path", _PATHS, ids=lambda path: " ".join(path))
-def test_every_runner_collaborator_is_registered_without_legacy(path: tuple[str, ...]) -> None:
+def test_every_runner_collaborator_is_registered(path: tuple[str, ...]) -> None:
     command = _command(path)
     graph = command_root.registered(command.areas())
     keys = {entry.key for entry in graph.entries if entry.kind in OWNING or entry.kind is Kind.ALIAS}
-    assert not legacy_registrations(graph)
 
     def unregistered(collaborators: list[type[object]]) -> list[type[object]]:
         return [collaborator for collaborator in collaborators if collaborator not in keys]
@@ -185,8 +174,3 @@ def test_every_runner_collaborator_is_registered_without_legacy(path: tuple[str,
     declared = list(command.collaborators.values())
     assert unregistered(declared) == []
     assert unregistered([*declared, _Missing]) == [_Missing]
-    planted = LegacyRegistry()
-    for register in command.areas():
-        register(planted)
-    planted.leaf(_legacy, lifetime=Lifetime.COMMAND)
-    assert legacy_registrations(planted) == ["_Legacy is a legacy leaf"]

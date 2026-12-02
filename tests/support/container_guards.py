@@ -65,10 +65,8 @@ PROCESS_ROOTS: frozenset[Path] = frozenset(
 #: themselves.
 HUB_ROOTS: tuple[Path, ...] = (Path("hub/process_root.py"), Path("hub/app.py"), Path("hub/composition.py"))
 
-#: The ``Registry`` verbs that declare a registration, and the legacy vocabulary's two.
-REGISTRATION_VERBS = frozenset(
-    {"service", "factory", "resource", "context", "alias", "absent", "optional", "leaf", "bag"}
-)
+#: The ``Registry`` verbs that declare a registration.
+REGISTRATION_VERBS = frozenset({"service", "factory", "resource", "context", "alias", "absent", "optional"})
 
 #: The names that reach a hub services bag: the tenant and hub-level bags, the stores and core they were built from,
 #: the request bridge's dependencies, and the chunk read bundle. No module under ``src/blizzard`` names one.
@@ -97,7 +95,7 @@ BAG_NAMES = frozenset(
 RESOLVER_TYPES: frozenset[type] = frozenset({Resolver, HubProcess, TenantContainers, OwnedChild})
 
 #: The registration kinds whose source the container calls with resolved parameters.
-_CONSTRUCTED = (Kind.SERVICE, Kind.FACTORY, Kind.RESOURCE, Kind.LEAF, Kind.BAG)
+_CONSTRUCTED = (Kind.SERVICE, Kind.FACTORY, Kind.RESOURCE)
 
 
 def graph_builds(registry: RecordingRegistry, lifetimes: ProcessLifetimes, values: ScopeValues) -> list[str]:
@@ -244,7 +242,6 @@ def wiring_boundary_violations(source_root: Path, *, roots: frozenset[Path] = PR
                         "blizzard.foundation.clock",
                         "blizzard.foundation.flags",
                         "blizzard.foundation.logging",
-                        "blizzard.foundation.registry.legacy",
                         "blizzard.foundation.roles",
                         "blizzard.foundation.trace_export.settings",
                     }
@@ -329,24 +326,15 @@ def unbound_connection_takers(registry: RecordingRegistry) -> list[str]:
     ]
 
 
-def legacy_registrations(registry: RecordingRegistry) -> list[str]:
-    """Each legacy leaf or bag ``registry`` declares."""
-    return [
-        f"{_name(entry.key)} is a legacy {entry.kind.value}"
-        for entry in registry.entries
-        if entry.kind in (Kind.LEAF, Kind.BAG)
-    ]
-
-
-def legacy_bag_takers(registry: RecordingRegistry, bag: type, lifetime: Lifetime) -> list[str]:
-    """Each provider or service ``registry`` declares at ``lifetime``, legacy leaves aside, that takes ``bag``."""
+def lifecycle_owner_takers(registry: RecordingRegistry, owner: type, lifetime: Lifetime) -> list[str]:
+    """Each provider or service ``registry`` declares at ``lifetime`` that takes the lifecycle owner ``owner``."""
     problems: list[str] = []
     for entry in registry.entries:
-        if entry.kind not in _CONSTRUCTED or entry.kind is Kind.LEAF or entry.lifetime is not lifetime:
+        if entry.kind not in _CONSTRUCTED or entry.lifetime is not lifetime:
             continue
         for name, parameter in inspect.signature(entry.source, eval_str=True).parameters.items():
-            if bag in _types_in(parameter.annotation):
-                problems.append(f"{_name(entry.source)} parameter {name!r} takes {_name(bag)}")
+            if owner in _types_in(parameter.annotation):
+                problems.append(f"{_name(entry.source)} parameter {name!r} takes {_name(owner)}")
     return problems
 
 

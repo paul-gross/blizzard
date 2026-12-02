@@ -45,7 +45,6 @@ from tests.support.container_guards import (
     default_factory_violations,
     duplicate_owners,
     graph_builds,
-    legacy_registrations,
     lifetime_violations,
     role_key_violations,
     typed_accessor_violations,
@@ -189,7 +188,6 @@ def test_each_selected_graph_keeps_the_registration_rules(selected: _Selected) -
     assert role_key_violations(graph) == []
     assert default_factory_violations(graph) == []
     assert typed_accessor_violations(graph) == []
-    assert legacy_registrations(graph) == []
 
 
 @_EACH_GRAPH
