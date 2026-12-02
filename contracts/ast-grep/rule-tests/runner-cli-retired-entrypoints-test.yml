@@ -1,0 +1,34 @@
+id: bzh:runner-cli-retired-entrypoints
+valid:
+  # A function whose name only starts with a retired one.
+  - |
+    admission = runner_admission_store(connections, clock)
+  # A local named for a retired entrypoint, read and assigned but never called.
+  - |
+    read_stores = RunnerReadStores.of(stores)
+    workspaces = read_stores.workspaces
+  # A verb reading through its command root.
+  - |
+    with host_command_root(host, clock=clock, environ=environ, collaborators={"reads": HostRecordReads}) as opened:
+        records = opened["reads"].seeded()
+invalid:
+  - |
+    from blizzard.runner.cli.runtime import read_host_stores
+  - |
+    from blizzard.runner.composition import build_host_read_stores as build
+  - |
+    from blizzard.runner.composition import (
+        host_command,
+        seeded_records,
+    )
+  - |
+    with read_host_stores(config) as stores:
+        pass
+  - |
+    stores = composition.build_read_stores(engine, errors=errors)
+  - |
+    token = stored_hub_token(root, runner_id)
+  - |
+    admission = runner_admission(engine, runner_id=runner_id)
+  - |
+    transfer = build_runner_transfer(here, source)

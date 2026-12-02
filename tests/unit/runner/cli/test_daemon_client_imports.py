@@ -45,12 +45,18 @@ _FORBIDDEN = (
     "blizzard.runner.cli.runtime",
 )
 
+#: The local command family and the areas only its verbs compose, and the host command root.
+_LOCAL_ONLY = (
+    "blizzard.runner.cli.local_command",
+    "blizzard.runner.subscriptions.wiring",
+    "blizzard.runner.harness.opencode.compatibility.wiring",
+    "blizzard.runner.cli.host_command_root",
+)
+
 _AREAS = {"blizzard.cli.wiring", "blizzard.runner.cli.daemon_wiring"}
-#: What ``takeover`` loads beyond a daemon client: process wiring, and the runner carrier's and launcher's adapters.
+#: What ``takeover`` loads beyond a daemon client: process wiring, and the launcher's adapter.
 _TAKEOVER_WIRING = {"blizzard.runner.process.wiring"}
 _TAKEOVER_ADAPTERS = {
-    "blizzard.runner.harness.internal",
-    "blizzard.runner.harness.internal.version_probe",
     "blizzard.runner.process.internal",
     "blizzard.runner.process.internal.subprocess_child_processes",
 }
@@ -95,6 +101,7 @@ def test_a_daemon_client_verb_loads_no_daemon_stack_and_no_other_areas_wiring(ve
 
     assert len(builds) == 1, builds
     assert within(loaded, _FORBIDDEN) == []
+    assert within(loaded, _LOCAL_ONLY) == []
     takeover = verb[0] == "takeover"
     assert _wiring_modules(loaded) - _AREAS - (_TAKEOVER_WIRING if takeover else set()) == set()
     assert _adapters(loaded) == (_TAKEOVER_ADAPTERS if takeover else set())

@@ -1,10 +1,13 @@
-"""The host's one shared subscription-sampling HTTP client."""
+"""The subscription samplers' HTTP clients: the host's one shared client, and a probing command's own."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import Protocol
+
 import httpx2
 
-__all__ = ["LazyUsageHttpClient"]
+__all__ = ["IUsageClientFactory", "LazyUsageHttpClient", "OwnedUsageClient", "UsageClientSource"]
 
 
 class LazyUsageHttpClient:
@@ -28,3 +31,27 @@ class LazyUsageHttpClient:
     def close(self) -> None:
         if self._client is not None:
             self._client.close()
+
+
+@dataclass(frozen=True)
+class OwnedUsageClient:
+    """One command's sampling client, in the zero-arg provider shape every sampler's ``http_client`` expects. Its
+    owner closes it."""
+
+    client: httpx2.Client
+
+    def __call__(self) -> httpx2.Client:
+        return self.client
+
+
+class IUsageClientFactory(Protocol):
+    """Builds one HTTP client."""
+
+    def __call__(self) -> httpx2.Client: ...
+
+
+@dataclass(frozen=True)
+class UsageClientSource:
+    """Builds the HTTP client a probing command owns and closes with its container."""
+
+    open: IUsageClientFactory

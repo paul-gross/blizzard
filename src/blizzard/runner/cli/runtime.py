@@ -40,7 +40,6 @@ from blizzard.foundation.roles import dto
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE, hub_token_variable
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
-from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.migrations import (
     MigrationConnectionError,
     MigrationRunner,
@@ -72,10 +71,7 @@ from blizzard.runner.composition import (
     RunnerStartFailed,
     StartupNote,
     build_host_process,
-    build_host_read_stores,
-    host_record_reads,
     run_startup_steps,
-    seeded_records,
 )
 from blizzard.runner.config import (
     DEFAULT_RUNNER_NAME,
@@ -112,7 +108,6 @@ from blizzard.runner.host_layout import (
     WORKER_SCRATCH_DIRNAME,
 )
 from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
-from blizzard.runner.host_records.model import HostRecord
 from blizzard.runner.host_root import open_host_of_one
 from blizzard.runner.host_seeding import HostedRunnerSeeder, RunnerSettingsStoreFactory, SeedRefused, source_words
 from blizzard.runner.host_settings_reader import HostSettingsReader
@@ -193,9 +188,8 @@ from blizzard.runner.runtime import (
 )
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store import MIGRATIONS_DIR
-from blizzard.runner.store.errors import RunnerStoreError, RunnerStoreErrorFactory
 from blizzard.runner.store.runner_bound import RunnerAdmissions, RunnerLeaseRecords
-from blizzard.runner.stores import HostReadStores, HostStores, IRunnerAudit
+from blizzard.runner.stores import HostStores, IRunnerAudit
 
 #: Bounds each of ``init``'s hub calls, so an unresponsive hub fails the command instead of hanging it.
 _INIT_HUB_TIMEOUT_SECONDS = 15.0
@@ -1139,12 +1133,6 @@ def seed_host(
     return effective
 
 
-def recorded_host(config: HostConfig, stores: HostStores | HostReadStores) -> HostConfig:
-    """``config`` with its workspaces and subscriptions the store's active records, over its stored entries — what a
-    verb judges a workspace or subscription against, never the file's tables."""
-    return recorded_host_of(host_record_reads(config, stores))
-
-
 def seed_runners(
     *,
     seed: HostRecordSeed,
@@ -1707,24 +1695,3 @@ def reconcile_host_scratch(
     repositories = {runner_id: lease_records.of(runner_id) for runner_id in runner_ids}
     root = config.worker_scratch_root or config.root / WORKER_SCRATCH_DIRNAME
     reconcile_scratch_roots(config.root, root, repositories, scratch_factory=WorkerScratchDirs)
-
-
-def stored_workspaces(host: HostConfig) -> Sequence[HostRecord]:
-    """``host``'s active workspace records as they stand once its file's tables are seeded, read from its store with
-    no write."""
-    try:
-        with read_host_stores(host) as stores:
-            return seeded_records(host, stores).workspaces
-    except RunnerStoreError as exc:
-        raise click.ClickException(f"could not read the runner store at {host.db_url}: {exc}") from exc
-
-
-@contextmanager
-def read_host_stores(config: RunnerConfig | HostConfig) -> Generator[HostReadStores, None, None]:
-    """The read-only host stores for a short-lived CLI verb reading a host table, over an engine of its own that is
-    disposed on exit."""
-    engine = create_engine_from_url(config.db_url)
-    try:
-        yield build_host_read_stores(engine, errors=RunnerStoreErrorFactory(get_logger("blizzard.runner.store")))
-    finally:
-        engine.dispose()

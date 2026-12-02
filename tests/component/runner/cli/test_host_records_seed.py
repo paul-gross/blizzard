@@ -12,7 +12,6 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.runner.cli.host_command_root import host_command_root
-from blizzard.runner.composition import host_settings_reader
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
 from blizzard.runner.host_records.model import HostRecord
@@ -96,7 +95,10 @@ def test_the_reader_resolves_workspaces_from_records_and_its_version_moves_with_
     seed_host(config, {}, clock=_CLOCK)
     reader = HostSettingsReader(config, stores.settings, stores.pass_snapshot)
     service = build_host_record_services(
-        host_settings_reader(config, stores), stores.workspaces, stores.subscriptions, _CLOCK
+        HostSettingsReader(config, stores.settings, stores.pass_snapshot),
+        stores.workspaces,
+        stores.subscriptions,
+        _CLOCK,
     )[RecordKind.WORKSPACE]
     before = reader.snapshot_record()
 
@@ -114,7 +116,10 @@ def test_a_record_write_is_judged_by_the_host_files_parse(tmp_path: Path) -> Non
     config, stores = _host(tmp_path, workspace='root = "/srv/a"\nprovider = "basic"')
     seed_host(config, {}, clock=_CLOCK)
     service = build_host_record_services(
-        host_settings_reader(config, stores), stores.workspaces, stores.subscriptions, _CLOCK
+        HostSettingsReader(config, stores.settings, stores.pass_snapshot),
+        stores.workspaces,
+        stores.subscriptions,
+        _CLOCK,
     )[RecordKind.WORKSPACE]
 
     with pytest.raises(SettingsInvalid) as provider:

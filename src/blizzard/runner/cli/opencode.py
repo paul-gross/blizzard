@@ -1,4 +1,5 @@
-"""Runner-owned OpenCode commands: compatibility diagnostics, the OpenCode 2 turn driver, and OpenCode 2 takeover."""
+"""``blizzard runner opencode compatibility``: admitted-version compatibility diagnostics, for either OpenCode major
+version."""
 
 from __future__ import annotations
 
@@ -11,13 +12,14 @@ from pathlib import Path
 import click
 
 from blizzard.foundation.clock import IMonotonicClock
-from blizzard.runner.cli.children import RunnerCliCollaborators
+from blizzard.runner.cli.local_command import LocalCommand, launcher, loopback, service
 from blizzard.runner.harness.admission import version_admitted
 from blizzard.runner.harness.compatibility import CompatibilityContractError
 from blizzard.runner.harness.opencode.compatibility.attach import LoopbackAttachProxyFactory
 from blizzard.runner.harness.opencode.compatibility.compaction import SubprocessOpenCodeCompactor
 from blizzard.runner.harness.opencode.compatibility.diagnostic import run_opencode_compatibility
 from blizzard.runner.harness.opencode.compatibility.evidence import OpenCodeEvidence, OpenCodeEvidenceError
+from blizzard.runner.harness.opencode.compatibility.loopback import ILoopbackTransport
 from blizzard.runner.harness.opencode.compatibility.probe import (
     ADMITTED_OPENCODE_RANGE,
     ADMITTED_OPENCODE_RANGE_DISPLAY,
@@ -29,13 +31,6 @@ from blizzard.runner.harness.opencode.compatibility.process import SubprocessOpe
 from blizzard.runner.harness.opencode.compatibility.scratch_git import SubprocessOpenCodeScratchGit
 from blizzard.runner.harness.opencode.paths import resolve_opencode_auth_path
 from blizzard.runner.harness.opencode.version import normalize_opencode_version
-from blizzard.runner.harness.opencode_v2.attend import (
-    DEFAULT_OPENCODE_BINARY,
-    AttendError,
-    SessionHandover,
-    attended_argv,
-    parse_model_option,
-)
 from blizzard.runner.harness.opencode_v2.client import ModelReference
 from blizzard.runner.harness.opencode_v2.compatibility.corpus import (
     CorpusError,
@@ -47,12 +42,7 @@ from blizzard.runner.harness.opencode_v2.compatibility.proof import OpenCodeTwoP
 from blizzard.runner.harness.opencode_v2.compatibility.rows import classify_row
 from blizzard.runner.harness.opencode_v2.compatibility.store_migration import StoreMigrationProbe
 from blizzard.runner.harness.opencode_v2.compatibility.subprocess_host import SubprocessProofHost
-from blizzard.runner.harness.opencode_v2.driver import (
-    BIND_FAULTS,
-    DriverCore,
-    ServiceIdentityError,
-    ServiceNotRegisteredError,
-)
+from blizzard.runner.harness.opencode_v2.driver import DriverCore, ServiceIdentityError, ServiceNotRegisteredError
 from blizzard.runner.harness.opencode_v2.registration import (
     RegistrationError,
     ServiceRegistration,
@@ -69,13 +59,17 @@ from blizzard.runner.process.child_env import AllowlistedEnv, ChildEnv
 from blizzard.runner.process.child_processes import IChildProcesses
 
 
-@click.group("opencode")
-def opencode_group() -> None:
-    """OpenCode's admitted-version compatibility diagnostics, for either major version, the OpenCode 2 turn driver, and
-    OpenCode 2 takeover."""
-
-
-@opencode_group.command("compatibility")
+@click.command(
+    "compatibility",
+    cls=LocalCommand,
+    areas=[launcher(), service(), loopback()],
+    collaborators={
+        "children": IChildProcesses,
+        "service_transport": IServiceTransport,
+        "loopback_transport": ILoopbackTransport,
+        "monotonic_clock": IMonotonicClock,
+    },
+)
 @click.option(
     "--binary",
     "binary",
@@ -111,9 +105,7 @@ def opencode_group() -> None:
     "opencode1_model",
     help="OpenCode 2 only: the provider/model OpenCode 1 seeds that store with.",
 )
-@click.pass_context
 def opencode_compatibility(
-    ctx: click.Context,
     binary: Path,
     model: str,
     variant: str,
@@ -121,6 +113,10 @@ def opencode_compatibility(
     live_provider: bool,
     opencode1_binary: Path | None,
     opencode1_model: str | None,
+    children: IChildProcesses,
+    service_transport: IServiceTransport,
+    loopback_transport: ILoopbackTransport,
+    monotonic_clock: IMonotonicClock,
 ) -> None:
     """Prove an admitted OpenCode version in a disposable git repository and retain sanitized evidence.
 
@@ -129,16 +125,14 @@ def opencode_compatibility(
     provider, _, model_id = model.partition("/")
     if not provider or not model_id:
         raise click.BadParameter("expected provider/model", param_hint="--model")
-    carrier = RunnerCliCollaborators.of(ctx)
-    children = carrier.children
     tool_env = AllowlistedEnv.of(_OPENCODE_DIRECTORY_VARIABLES).tool()
     raw = _isolated_version(children, binary)
     v1_version, v2_version = normalize_opencode_version(raw), normalize_opencode_v2_version(raw)
     if v2_version is not None and version_admitted(v2_version, ADMITTED_OPENCODE_V2_RANGE):
         _opencode_two_compatibility(
             children,
-            carrier.service,
-            carrier.monotonic_clock,
+            service_transport,
+            monotonic_clock,
             tool_env,
             binary,
             ModelReference(provider, model_id, variant),
@@ -158,7 +152,7 @@ def opencode_compatibility(
         raise click.exceptions.Exit(1)
     try:
         process = SubprocessOpenCodeProcess(children)
-        transport = carrier.loopback
+        transport = loopback_transport
         probe = OpenCodeCompatibilityProbe(
             binary=str(binary),
             model=model,
@@ -282,59 +276,4 @@ def _registration(path: Path | None, passwords: set[str]) -> ServiceRegistration
     return registration
 
 
-def _model_reference(ctx: click.Context, param: click.Parameter, value: str | None) -> ModelReference | None:
-    del ctx, param
-    if value is None:
-        return None
-    try:
-        return parse_model_option(value)
-    except ValueError as exc:
-        raise click.BadParameter(str(exc)) from exc
-
-
-@opencode_group.command("attend")
-@click.argument("session_id")
-@click.option(
-    "--model",
-    "model",
-    callback=_model_reference,
-    help="The lease's model as provider/model[#variant]; the session is switched to it when it runs another.",
-)
-@click.option(
-    "--opencode",
-    "binary",
-    default=DEFAULT_OPENCODE_BINARY,
-    show_default=True,
-    help="The OpenCode 2 executable that opens the session.",
-)
-@click.pass_context
-def opencode_attend(ctx: click.Context, session_id: str, model: ModelReference | None, binary: str) -> None:
-    """Take over a fleet OpenCode 2 session in the operator's own OpenCode.
-
-    Interrupts the session's tree, best effort, replaces its rules with the attended set, switches it to --model when
-    it runs another, then runs the --opencode executable on it. Refuses a session no blizzard runner minted. The
-    runner's takeover composes this; a later driven resume re-applies the unattended rules and the lease's agent."""
-    carrier = RunnerCliCollaborators.of(ctx)
-    path = registration_path(os.environ)
-    try:
-        core = DriverCore(
-            lambda: read_registration(path) if path is not None else None,
-            carrier.service,
-            monotonic_clock=carrier.monotonic_clock,
-        )
-    except BIND_FAULTS as exc:
-        raise click.ClickException(f"no OpenCode service holds the session: {exc}") from exc
-    try:
-        SessionHandover(core, warn=partial(click.echo, err=True), monotonic_clock=carrier.monotonic_clock).prepare(
-            session_id, model
-        )
-    except AttendError as exc:
-        raise click.ClickException(str(exc)) from exc
-    argv = attended_argv(binary, session_id)
-    try:
-        os.execvp(argv[0], argv)
-    except OSError as exc:
-        raise click.ClickException(f"cannot run `{binary}`: {exc}") from exc
-
-
-__all__ = ["opencode_attend", "opencode_compatibility", "opencode_group"]
+__all__ = ["opencode_compatibility"]

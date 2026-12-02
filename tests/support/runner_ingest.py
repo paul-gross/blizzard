@@ -19,12 +19,12 @@ from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.cli.store_file_roots import ingest_root
-from blizzard.runner.composition import build_host_stores
 from blizzard.runner.hub.host_identity import HostIdentity
 from blizzard.runner.runner_ingest import IngestOptions
 from blizzard.runner.runtime import runner_store_migrations
 from blizzard.runner.store import schema
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
+from blizzard.runner.store.wiring import build_host_stores
 from blizzard.runner.transfer.host_files import IHostFiles
 from blizzard.runner.transfer.ingest import IngestOutcome, IngestRequest
 from blizzard.tools.invariants import runner_invariants

@@ -6,12 +6,11 @@ import json
 import os
 import subprocess
 import sys
-from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.support.loaded_modules import loaded_after_running
+from tests.support.loaded_modules import within
 
 _WORKERS = [
     ["heartbeat"],
@@ -47,11 +46,6 @@ _WORKERS = [
     ["opencode", "drive", "--request", "/nonexistent-blizzard-test-request"],
 ]
 
-#: Operator verbs outside the container cutover, which build no command graph.
-_EXCLUDED = [
-    ["harness", "status", "--dir", "/nonexistent-blizzard-test-runner"],
-]
-
 #: Daemon-client verbs, which build their own graph without a worker registration.
 _DAEMON_CLIENTS = [
     ["settings", "get", "--dir", "/nonexistent-blizzard-test-runner"],
@@ -67,6 +61,15 @@ _FORBIDDEN = (
     "blizzard.runner.cli.runtime",
     "blizzard.runner.cli.daemon",
     "blizzard.runner.environments.internal",
+)
+
+
+#: The local command family and the areas only its verbs compose, and the host command root.
+_LOCAL_ONLY = (
+    "blizzard.runner.cli.local_command",
+    "blizzard.runner.subscriptions.wiring",
+    "blizzard.runner.harness.opencode.compatibility.wiring",
+    "blizzard.runner.cli.host_command_root",
 )
 
 
@@ -115,6 +118,7 @@ def test_worker_invocation_constructs_its_graph_without_daemon_imports(arguments
         "output"
     ], result
     assert not _forbidden(result["modules"]), result
+    assert within(set(result["modules"]), _LOCAL_ONLY) == [], result
     wiring = {m for m in result["modules"] if m.startswith("blizzard.") and m.endswith(".wiring")}
     allowed = {"blizzard.cli.wiring", "blizzard.runner.cli.wiring"}
     if arguments[:2] == ["opencode", "drive"]:
@@ -127,59 +131,12 @@ def test_worker_invocation_constructs_its_graph_without_daemon_imports(arguments
         assert "blizzard.runner.cli.opencode" not in result["modules"], result
 
 
-@pytest.mark.parametrize("arguments", _EXCLUDED, ids=lambda args: " ".join(args[:2]))
-def test_excluded_operator_leaf_does_not_construct_worker_graph(arguments: list[str]) -> None:
-    result = _invoke(arguments)
-    assert result["builds"] == [], result
-    loaded = loaded_after_running(["runner", *arguments])
-    assert "blizzard.cli.command_root" not in loaded
-    assert "blizzard.runner.cli.wiring" not in loaded
-
-
 @pytest.mark.parametrize("arguments", _DAEMON_CLIENTS, ids=lambda args: " ".join(args[:2]))
 def test_daemon_client_leaf_builds_its_graph_without_worker_registrations(arguments: list[str]) -> None:
     result = _invoke(arguments)
     assert result["builds"], result
     assert "blizzard.runner.cli.wiring" not in result["modules"], result
-
-
-@pytest.mark.parametrize("leaf", ["attend", "compatibility"])
-def test_excluded_opencode_leaf_executes_without_loading_or_building_drive(leaf: str, tmp_path: Path) -> None:
-    state = tmp_path / "state"
-    state.mkdir()
-    environ = {"HOME": str(tmp_path), "XDG_STATE_HOME": str(state)}
-    marker = tmp_path / "version-called"
-    if leaf == "attend":
-        arguments = ["opencode", "attend", "ses_test"]
-        expected = "no OpenCode service holds the session"
-    else:
-        binary = tmp_path / "opencode"
-        binary.write_text(f"#!/bin/sh\nprintf called > '{marker}'\necho 999.0.0\n")
-        binary.chmod(0o755)
-        arguments = [
-            "opencode",
-            "compatibility",
-            "--binary",
-            str(binary),
-            "--model",
-            "test/model",
-            "--variant",
-            "test",
-            "--evidence-dir",
-            str(tmp_path / "evidence"),
-            "--live-provider",
-        ]
-        expected = "outside every admitted range"
-
-    result = _invoke(arguments, environ=environ)
-    assert result["exit_code"] == 1, result
-    assert expected in result["output"], result
-    assert result["builds"] == [], result
-    assert "blizzard.runner.cli.opencode_drive" not in result["modules"], result
-    assert "blizzard.runner.cli.wiring" not in result["modules"], result
-    assert "blizzard.runner.harness.opencode_v2.wiring" not in result["modules"], result
-    if leaf == "compatibility":
-        assert marker.read_text() == "called"
+    assert within(set(result["modules"]), _LOCAL_ONLY) == [], result
 
 
 def test_import_boundary_catches_a_planted_daemon_import() -> None:

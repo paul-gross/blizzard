@@ -22,10 +22,10 @@ from sqlalchemy import Connection, select
 
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.composition import build_host_stores
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.route_paths import runner_prefix
 from blizzard.runner.store import schema as runner_schema
+from blizzard.runner.store.wiring import build_host_stores
 from tests.support.fleet_world import REPO_NAME, basic_workspace, scripted_build
 from tests.support.harness_sections import claude_code, opencode, sections
 from tests.support.host_files import (

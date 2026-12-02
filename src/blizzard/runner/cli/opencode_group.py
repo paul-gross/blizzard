@@ -10,7 +10,7 @@ from blizzard.cli.lazy_group import LazyGroup
     cls=LazyGroup,
     lazy={
         "drive": "blizzard.runner.cli.opencode_drive:opencode_drive",
-        "attend": "blizzard.runner.cli.opencode:opencode_attend",
+        "attend": "blizzard.runner.cli.opencode_attend:opencode_attend",
         "compatibility": "blizzard.runner.cli.opencode:opencode_compatibility",
     },
 )

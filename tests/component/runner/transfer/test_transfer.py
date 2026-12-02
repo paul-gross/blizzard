@@ -17,10 +17,10 @@ import sqlalchemy as sa
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.utc import UtcDateTime
-from blizzard.runner.composition import build_host_read_stores
 from blizzard.runner.store import schema
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
+from blizzard.runner.store.internal.host_ingest_store import HostIngestStore
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.store.wiring import runner_row_removal_store, runner_transfer_store
 from blizzard.runner.transfer.rows import HostIngest, WorkspacePromptConflict
@@ -288,7 +288,7 @@ def test_a_copy_records_the_ingest_it_was_given(stores: tuple[sa.Engine, sa.Engi
 
     _transfer(source, here).copy_runner(ingest=ingest)
 
-    read = build_host_read_stores(here, errors=_errors()).host_ingests
+    read = HostIngestStore(RunnerStoreConnections(here, _errors()))
     assert read.latest_host_ingest(_MOVING) == ingest
     assert read.latest_host_ingest(_HERE) is None
 

@@ -23,7 +23,7 @@ from blizzard.foundation.secrets.value import SecretValue
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.migrations import MigrationRunner
 from blizzard.runner.cli.runtime import InitCollaborators
-from blizzard.runner.composition import build_host_stores, build_stores
+from blizzard.runner.composition import build_stores
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_file import HostFileEditor, append_workspace
 from blizzard.runner.host_layout import HostLayout, HostLock
@@ -37,6 +37,7 @@ from blizzard.runner.runtime import migration_runner
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.schema import OUTBOX_LANE_OUTBOUND
 from blizzard.runner.store.store_files import RunnerBoundStoreFiles
+from blizzard.runner.store.wiring import build_host_stores
 from blizzard.runner.transfer.ingest import RunnerIngest
 from blizzard.runner.transfer.refusals import IngestRefused
 from tests.support.baseline_floor_trees import make_tree

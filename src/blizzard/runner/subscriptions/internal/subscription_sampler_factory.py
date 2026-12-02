@@ -19,6 +19,7 @@ from blizzard.runner.subscriptions.internal.openai_subscription_sampler import (
     DEFAULT_USAGE_API_BASE as OPENAI_USAGE_API_BASE,
 )
 from blizzard.runner.subscriptions.internal.openai_subscription_sampler import OpenAISubscriptionSampler
+from blizzard.runner.subscriptions.internal.usage_http_client import OwnedUsageClient
 from blizzard.runner.subscriptions.subscription_sampler import (
     PROVIDER_ANTHROPIC,
     PROVIDER_OPENAI,
@@ -49,3 +50,14 @@ def select_sampler(
             usage_api_base=declaration.usage_api_base or OPENAI_USAGE_API_BASE,
         )
     return None
+
+
+class SamplerSelector:
+    """Selects each declaration's sampler over one wall clock and one HTTP client the command owns."""
+
+    def __init__(self, clock: IClock, http_client: OwnedUsageClient) -> None:
+        self._clock = clock
+        self._http_client = http_client
+
+    def select(self, declaration: SubscriptionSource) -> ISubscriptionSampler | None:
+        return select_sampler(declaration, clock=self._clock, http_client=self._http_client)

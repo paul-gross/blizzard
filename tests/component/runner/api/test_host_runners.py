@@ -22,7 +22,6 @@ from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
-from blizzard.runner.composition import build_host_stores
 from blizzard.runner.host_config import HaltedRunner, HostConfig
 from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
 from blizzard.runner.host_layout import HostLayout
@@ -37,6 +36,7 @@ from blizzard.runner.hub.client import (
     RunnerAddRefused,
 )
 from blizzard.runner.hub.sealed_tokens import StoredToken
+from blizzard.runner.store.wiring import build_host_stores
 from tests.support.composed_host import hosted_runners_asking, open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_seed import seed_runners

@@ -35,7 +35,6 @@ from blizzard.hub.domain.tenancy.teardown import DRAIN_BATCH_ROWS
 from blizzard.hub.store import schema as hub_schema
 from blizzard.hub.store.scoped import is_tenant_owned
 from blizzard.hub.tenancy import TenantId
-from blizzard.runner.composition import build_host_stores
 from blizzard.runner.environments.internal.basic_provider import BasicWorkspaceProvider
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
@@ -49,6 +48,7 @@ from blizzard.runner.hub.token_file import assigned_token
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.store import schema as runner_schema
+from blizzard.runner.store.wiring import build_host_stores
 from blizzard.runner.throttle.settings import HoldOrRelease, ThrottleSettings, UtilizationSettings
 from tests.crash.flow_graph import landing_graph_yaml
 from tests.crash.opencode2 import Service, await_path, await_true, commit_and_declare, ingest, judge, once, script

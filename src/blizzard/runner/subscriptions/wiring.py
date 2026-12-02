@@ -1,11 +1,14 @@
-"""Host-lifetime subscription infrastructure."""
+"""Subscription sampling: the host's infrastructure, and a probing command's selector."""
 
 from collections.abc import Iterator
 
 from blizzard.foundation.registry.interface import Lifetime, Registry, port
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.subscriptions.internal.subscription_bindings import subscription_bindings
-from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
+from blizzard.runner.subscriptions.internal.subscription_sampler_factory import SamplerSelector
+from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient, OwnedUsageClient
+from blizzard.runner.subscriptions.internal.usage_http_client import UsageClientSource as UsageClientSource
+from blizzard.runner.subscriptions.subscription_sampler import ISamplerSelector
 
 
 def open_usage_http_client() -> Iterator[LazyUsageHttpClient]:
@@ -21,3 +24,19 @@ def register_host_infrastructure(registry: Registry) -> None:
     registry.resource(open_usage_http_client, lifetime=Lifetime.PROCESS)
     bindings = registry.factory(subscription_bindings, lifetime=Lifetime.PROCESS)
     registry.alias(port(ISubscriptionBindings), bindings)
+
+
+USAGE_CLIENT_SOURCE = port(UsageClientSource)
+
+
+def open_command_usage_client(source: UsageClientSource) -> Iterator[OwnedUsageClient]:
+    with source.open() as client:
+        yield OwnedUsageClient(client)
+
+
+def register_command(registry: Registry) -> None:
+    """A probing command's sampler selector, over the borrowed wall clock and a client the command owns."""
+    registry.context(USAGE_CLIENT_SOURCE, lifetime=Lifetime.COMMAND)
+    registry.resource(open_command_usage_client, lifetime=Lifetime.COMMAND)
+    selector = registry.service(SamplerSelector, lifetime=Lifetime.COMMAND)
+    registry.alias(port(ISamplerSelector), selector)

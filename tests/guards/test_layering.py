@@ -1527,8 +1527,7 @@ def test_the_graph_construction_guard_judges_each_planted_module(
 
 
 # The one roster of composition roots: modules that wire adapters, and so may import any
-# package's ``internal/`` (``bzh:internal-visibility``). The last two are short-lived
-# command roots wiring adapters inline at the top of the command body.
+# package's ``internal/`` (``bzh:internal-visibility``).
 _COMPOSITION_ROOTS = frozenset(
     {
         _HUB_DIR / "app.py",
@@ -1542,9 +1541,7 @@ _COMPOSITION_ROOTS = frozenset(
         _RUNNER_DIR / "cli" / "local_root.py",
         _RUNNER_DIR / "cli" / "host_command_root.py",
         _RUNNER_DIR / "cli" / "runtime.py",
-        _RUNNER_DIR / "cli" / "external_usage.py",
         _RUNNER_COMPOSITION_FILE,
-        _RUNNER_DIR / "cli" / "opencode.py",
         _RUNNER_DIR / "cli" / "children.py",
         _SRC_DIR / "cli" / "command_root.py",
         _SRC_DIR / "cli" / "dev.py",
@@ -1933,7 +1930,10 @@ def test_adapters_are_named_only_by_the_harness_wiring_and_the_composition_roots
     ``src/blizzard/runner/harness/wiring.py`` and the composition roots import an adapter package
     (``bzh:pluggable-seams``); nothing under ``harness/`` imports ``runner/loop``."""
     violations = _adapter_isolation_violations(
-        _SRC_DIR, exempt=_COMPOSITION_ROOTS | {_RUNNER_DIR / "cli" / "opencode_drive.py"}
+        _SRC_DIR,
+        exempt=_COMPOSITION_ROOTS
+        | {_RUNNER_DIR / "cli" / name for name in ("opencode_drive.py", "opencode.py", "opencode_attend.py")}
+        | {_RUNNER_DIR / "cli" / "local_command.py"},
     )
     assert not violations, f"S — adapter isolation: {violations}"
 
@@ -4296,11 +4296,10 @@ def _registered_store_acquisitions(src_root: Path) -> list[str]:
     return breaches
 
 
-# The runner half of the gate: the stopped-host CLI and the runner's runtime module read the store through the
-# composition's readers, and open an engine of their own only at the sites below. The list may only shrink: a site
-# that no longer opens an engine fails the check until its entry is deleted. Keys are
+# The runner half of the gate: the stopped-host CLI and the runner's runtime module read the store through a command
+# root's registered stores and open no engine of their own, so the allowlist is empty. Keys are
 # "<path under the blizzard package>::<enclosing qualname>", compared as a multiset.
-_RUNNER_STORE_WIRING_ALLOWED = ("runner/cli/runtime.py::read_host_stores",)
+_RUNNER_STORE_WIRING_ALLOWED: tuple[str, ...] = ()
 
 
 def _engine_opens_in(node: ast.AST, scope: tuple[str, ...], bindings: Mapping[str, str]) -> list[str]:

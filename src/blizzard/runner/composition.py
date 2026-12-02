@@ -127,8 +127,6 @@ from blizzard.runner.host_config import (
 from blizzard.runner.host_layout import (
     HostLayout,
 )
-from blizzard.runner.host_record_seed import HostRecordReads
-from blizzard.runner.host_records.model import HostRecordsSnapshot
 from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
@@ -220,7 +218,6 @@ from blizzard.runner.store.runner_bound import RunnerBoundConnections, SettingsS
 from blizzard.runner.store.runner_guard import install_runner_guard
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.store.wiring import (
-    build_host_stores,
     runner_admission_store,
     runner_store_bundle,
 )
@@ -1991,30 +1988,6 @@ def build_runner_admission(
     return runner_admission_store(RunnerStoreConnections(engine, errors, runner_id), clock)
 
 
-def host_settings_reader(host: HostConfig, stores: HostStores | HostReadStores) -> HostSettingsReader:
-    """The reader of ``host``'s stored entries and records over ``stores``."""
-    return HostSettingsReader(host, stores.settings, stores.pass_snapshot)
-
-
-def host_record_reads(config: HostConfig, stores: HostStores | HostReadStores) -> HostRecordReads:
-    """The reads of ``config``'s records over ``stores``."""
-    return HostRecordReads(
-        config, stores.workspaces, stores.subscriptions, stores.workspace_prompt, host_settings_reader(config, stores)
-    )
-
-
-def seeded_records(config: HostConfig, stores: HostStores | HostReadStores) -> HostRecordsSnapshot:
-    """:meth:`HostRecordReads.seeded` over ``stores``."""
-    return host_record_reads(config, stores).seeded()
-
-
-def recorded_host_config(
-    config: HostConfig, stores: HostStores | HostReadStores, records: HostRecordsSnapshot | None = None
-) -> HostConfig:
-    """:meth:`HostRecordReads.recorded_host_config` over ``stores``."""
-    return host_record_reads(config, stores).recorded_host_config(records)
-
-
 def running_host_runner_service(
     host_config: HostConfig,
     stores: HostStores,
@@ -2037,11 +2010,6 @@ def running_host_runner_service(
         hub=hub,
         clock=clock,
     )
-
-
-def build_host_read_stores(engine: Engine, *, errors: RunnerStoreErrorFactory) -> HostReadStores:
-    """The read-only host-store bundle a short-lived CLI verb takes."""
-    return HostReadStores.of(build_host_stores(engine, errors=errors, clock=SystemClock()))
 
 
 class FirstServedIdentity:

@@ -1,7 +1,8 @@
 """``blizzard runner workspace`` and ``subscription`` over a registered host directory: each verb through a running
 host's routes, or into a stopped host's store holding its directory, saying which; a create the host file would refuse
 at boot refused with nothing written; an idempotent retire and enable saying nothing was written; and neither the host
-file nor ``.env`` written."""
+file nor ``.env`` written. ``runner prompt status`` and ``diff`` answer alike on a stopped and a running host,
+refuse an unknown runner before reaching the store, and name a store they cannot read."""
 
 from __future__ import annotations
 
@@ -20,7 +21,6 @@ from click.testing import Result
 from blizzard.cli.main import blizzard
 from blizzard.foundation.clock import SystemClock
 from blizzard.runner.app import build_hosted_app
-from blizzard.runner.cli.runtime import read_host_stores
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hub.token_file import ENV_FILENAME
@@ -34,6 +34,7 @@ from tests.support.runner_add_retire import (
     _run,  # pyright: ignore[reportPrivateUsage]
 )
 from tests.support.runner_cli_home import _await_socket  # pyright: ignore[reportPrivateUsage]
+from tests.support.runner_fakes import opened_host_stores
 from tests.support.runner_init_fakes import FakeInitHub
 from tests.support.worker_http import bind_transport
 
@@ -46,7 +47,7 @@ def _files(root: Path) -> tuple[bytes, bytes]:
 
 def _changes(root: Path, kind: str, key: str) -> list[tuple[int, str, str]]:
     config = load_host_config(root)
-    with read_host_stores(config) as stores:
+    with opened_host_stores(config.db_url) as stores:
         rows = stores.settings.changes(limit=50, before=None, record_kind=kind, record_key=key)
     return [(row.revision, row.op, row.door) for row in rows]
 
@@ -263,3 +264,53 @@ def test_an_accepted_write_naming_no_revision_says_it_was_accepted(
 
     assert result.exit_code == 1, result.output
     assert "accepted the request to" in result.output and "named no revision" in result.output
+
+
+def test_the_prompt_reads_answer_alike_on_a_stopped_and_a_running_host(
+    tmp_path: Path, fake_init_hub: FakeInitHub
+) -> None:
+    root = _registered(tmp_path, fake_init_hub)
+    where = ("--dir", str(root))
+    stopped = [_run(fake_init_hub, "prompt", *verb, *where) for verb in (("status",), ("diff", "winter"))]
+
+    with _serving(root):
+        served = [_run(fake_init_hub, "prompt", *verb, *where) for verb in (("status",), ("diff", "winter"))]
+
+    assert [(result.exit_code, result.output) for result in served] == [
+        (result.exit_code, result.output) for result in stopped
+    ]
+    assert stopped[0].exit_code == 0, stopped[0].output
+    assert "workspace prompt:" in stopped[0].output
+
+
+@pytest.mark.parametrize("verb", [("status",), ("diff", "winter")])
+def test_a_prompt_read_naming_an_unknown_runner_refuses_before_any_store_opens(
+    tmp_path: Path, fake_init_hub: FakeInitHub, verb: tuple[str, ...]
+) -> None:
+    root = _registered(tmp_path, fake_init_hub)
+    # A store no engine can open: reaching it would refuse with the store's error instead of the binding's.
+    store = Path(load_host_config(root).db_url.removeprefix("sqlite:///"))
+    store.unlink()
+    store.mkdir()
+
+    refused = _run(fake_init_hub, "prompt", *verb, "--dir", str(root), "--runner", "no-such-runner")
+
+    assert refused.exit_code == 1, refused.output
+    assert "no-such-runner" in refused.output
+    assert "could not read the runner store" not in refused.output
+
+
+@pytest.mark.parametrize("verb", [("status",), ("diff", "winter")])
+def test_a_prompt_read_over_an_unreadable_store_says_so(
+    tmp_path: Path, fake_init_hub: FakeInitHub, verb: tuple[str, ...]
+) -> None:
+    root = _registered(tmp_path, fake_init_hub)
+    config = load_host_config(root)
+    store = Path(config.db_url.removeprefix("sqlite:///"))
+    store.unlink()
+    store.mkdir()
+
+    refused = _run(fake_init_hub, "prompt", *verb, "--dir", str(root))
+
+    assert refused.exit_code == 1, refused.output
+    assert f"could not read the runner store at {config.db_url}" in refused.output

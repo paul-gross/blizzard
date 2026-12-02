@@ -406,6 +406,16 @@ def make_host_stores(store: SqlAlchemyRunnerStore, clock: IClock | None = None) 
     )
 
 
+@contextmanager
+def opened_host_stores(db_url: str) -> Generator[HostStores]:
+    """The host stores over the store at ``db_url``, on an engine of their own that is disposed on exit."""
+    engine = create_engine_from_url(db_url)
+    try:
+        yield make_host_stores(SqlAlchemyRunnerStore(engine, runner_store_errors()))
+    finally:
+        engine.dispose()
+
+
 def make_stores(store: SqlAlchemyRunnerStore) -> RunnerStores:
     """The :class:`RunnerStores` bundle over one flat store — every field the same object,
     since :class:`SqlAlchemyRunnerStore` structurally satisfies every concept Protocol."""

@@ -1,0 +1,106 @@
+id: bzh:runner-cli-retired-entrypoints
+snapshots:
+  ? |
+    admission = runner_admission(engine, runner_id=runner_id)
+  : labels:
+    - source: runner_admission(engine, runner_id=runner_id)
+      style: primary
+      start: 12
+      end: 57
+    - source: runner_admission
+      style: secondary
+      start: 12
+      end: 28
+  ? |
+    from blizzard.runner.cli.runtime import read_host_stores
+  : labels:
+    - source: read_host_stores
+      style: primary
+      start: 40
+      end: 56
+    - source: from blizzard.runner.cli.runtime import read_host_stores
+      style: secondary
+      start: 0
+      end: 56
+  ? |
+    from blizzard.runner.composition import (
+        host_command,
+        seeded_records,
+    )
+  : labels:
+    - source: seeded_records
+      style: primary
+      start: 64
+      end: 78
+    - source: |-
+        from blizzard.runner.composition import (
+            host_command,
+            seeded_records,
+        )
+      style: secondary
+      start: 0
+      end: 81
+  ? |
+    from blizzard.runner.composition import build_host_read_stores as build
+  : labels:
+    - source: build_host_read_stores
+      style: primary
+      start: 40
+      end: 62
+    - source: from blizzard.runner.composition import build_host_read_stores as build
+      style: secondary
+      start: 0
+      end: 71
+    - source: build_host_read_stores as build
+      style: secondary
+      start: 40
+      end: 71
+  ? |
+    stores = composition.build_read_stores(engine, errors=errors)
+  : labels:
+    - source: composition.build_read_stores(engine, errors=errors)
+      style: primary
+      start: 9
+      end: 61
+    - source: build_read_stores
+      style: secondary
+      start: 21
+      end: 38
+    - source: composition.build_read_stores
+      style: secondary
+      start: 9
+      end: 38
+  ? |
+    token = stored_hub_token(root, runner_id)
+  : labels:
+    - source: stored_hub_token(root, runner_id)
+      style: primary
+      start: 8
+      end: 41
+    - source: stored_hub_token
+      style: secondary
+      start: 8
+      end: 24
+  ? |
+    transfer = build_runner_transfer(here, source)
+  : labels:
+    - source: build_runner_transfer(here, source)
+      style: primary
+      start: 11
+      end: 46
+    - source: build_runner_transfer
+      style: secondary
+      start: 11
+      end: 32
+  ? |
+    with read_host_stores(config) as stores:
+        pass
+  : labels:
+    - source: read_host_stores(config)
+      style: primary
+      start: 5
+      end: 29
+    - source: read_host_stores
+      style: secondary
+      start: 5
+      end: 21
