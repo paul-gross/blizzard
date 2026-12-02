@@ -85,7 +85,9 @@ describe('the lens in a board URL', () => {
   it('keeps the view and its tab across a lens change, and drops the record', () => {
     expect(viewOf('/p/blizzard/board/chunk/chk_1?tab=general')).toBe('/board');
     expect(viewOf('/gardening/scopes/web-ui?q=x')).toBe('/gardening/scopes');
-    expect(viewOf('/admin/work-sources/github')).toBe('/admin/work-sources');
+    expect(viewOf('/setup/work-sources/github')).toBe('/setup/work-sources');
+    expect(viewOf('/p/blizzard/settings/members?q=x')).toBe('/settings/members');
+    expect(viewOf('/admin/work-sources/github')).toBe('/admin');
     expect(viewOf('/p/blizzard')).toBe('/board');
   });
 });
@@ -149,10 +151,12 @@ describe('ProjectLens', () => {
     expect(router.url).toBe('/p/b/board?layout=list');
     await lens.switchTo(null, '/gardening/findings/f1');
     expect(router.url).toBe('/gardening/findings');
-    await lens.switchTo('a', '/admin/members/m1?q=1');
-    expect(router.url).toBe('/p/a/admin/members');
-    await lens.switchTo('b', null);
-    expect(router.url).toBe('/p/b/admin/members');
+    await lens.switchTo('a', '/setup/projects/p1?q=1');
+    expect(router.url).toBe('/p/a/setup/projects');
+    await lens.switchTo('b', '/settings/members?q=1');
+    expect(router.url).toBe('/p/b/settings/members');
+    await lens.switchTo(null, null);
+    expect(router.url).toBe('/settings/members');
   });
 
   it.each(['board', 'list', 'tracks'])('keeps the %s layout across All and project lens switches', async (layout) => {

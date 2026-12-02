@@ -50,13 +50,13 @@ describe('RepositoriesPage create', () => {
         provideZonelessChangeDetection(),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
         provideRouter([
-          { path: 'admin/repositories', component: RepositoriesPage, children: [{ path: '', children: [] }, { path: ':key', children: [] }] },
+          { path: 'setup/repositories', component: RepositoriesPage, children: [{ path: '', children: [] }, { path: ':key', children: [] }] },
         ]),
       ],
     });
     TestBed.inject(ViewportService).setOverride('desktop');
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/admin/repositories');
+    await harness.navigateByUrl('/setup/repositories');
     await settle(harness.fixture);
     q(harness.routeNativeElement as HTMLElement, 'admin-repositories-new')!.click();
     await settle(harness.fixture);
@@ -139,7 +139,7 @@ describe('RepositoriesPage create', () => {
       credential: 'cred_g',
       allow_no_ci: false,
     });
-    expect(TestBed.inject(Router).url).toBe('/admin/repositories/core');
+    expect(TestBed.inject(Router).url).toBe('/setup/repositories/core');
     expect(document.querySelector('fleet-kit-dialog')).toBeNull();
   });
 

@@ -67,7 +67,7 @@ Urgency is read-only on cards, in chunk details and in their action menus. Creat
 through the CLI; the Board has no hub-item creation control. The board still displays ready work in rank order, not
 claim order.
 
-The tenant's urgency set and default are managed under **Admin → Urgencies**. Garden proposal accept, routine run, the
+The tenant's urgency set and default are managed under **Setup → Urgencies**. Garden proposal accept, routine run, the
 routine edit dialog and the cadence chore edit dialog also offer urgency choices. Their defaults and how urgency affects
 a runner's next claim are described in [urgencies.md](./urgencies.md#on-the-board).
 
@@ -220,12 +220,27 @@ A host's URL is a navigation hint, not a reachability verdict. Fleet selects the
 hostname matches the browser's hostname, ignoring port, without contacting candidate URLs. With no match, it shows a
 dash. Mobile runner cards open their details; Pause and Resume remain separate controls.
 
+## Who sees Setup and Settings
+
+Every signed-in user sees Settings and its Account tab. The other Settings tabs and the Setup entry follow the caller's
+permissions in the selected tenant:
+
+- **Settings → Members** needs `user:manage` and a configured login; under `auth.mode = "none"` there are no members to
+  manage, so the tab is hidden.
+- **Settings → Hub settings** needs `settings:admin`.
+- **Setup** appears in the sidebar and the phone menu when either of those holds.
+
+`config:edit` alone does not show the Setup entry, although the Setup pages still load at their `/setup/…` address and
+offer their writes to a `config:edit` holder on a desktop.
+
 ## On a phone
 
-On a phone the hub's tabs sit at the foot of the screen as Board, Delivery, Fleet, Gardening and Events; on a desktop
-the header orders them Board, Delivery, Fleet, Graphs, Gardening, Events and Admin. The title bar names the project lens
-— tapping it opens a picker listing All projects and each project — and today's spend. The mobile board counts and lists
-the server-selected done chunks, including the newest floor as well as those inside the window
-([observability.md](./observability.md#list-pagination)), each with when it finished and how long ago. The mobile
-Delivery tab lists the chunks delivering and those delivered in the last 48 hours as cards, and tapping one opens that
-chunk's delivery on a screen of its own.
+On a phone the hub's tabs sit at the foot of the screen as Board, Delivery, Fleet, Gardening and Events; on a desktop a
+sidebar lists Board, Delivery, Fleet, Graphs, Gardening, Events and Setup, with Settings pinned at its foot, and holds
+the tenant and project switchers; Ctrl+[ collapses it to a rail. The title bar names the project lens — tapping it opens
+a picker listing All projects and each project — and today's spend. Its menu opens Settings, on the Account tab, and,
+for a user [allowed into it](#who-sees-setup-and-settings), Setup, and, for a member of more than one tenant, Switch
+tenant. The mobile board counts and lists the server-selected done chunks, including the newest floor as well as those
+inside the window ([observability.md](./observability.md#list-pagination)), each with when it finished and how long ago.
+The mobile Delivery tab lists the chunks delivering and those delivered in the last 48 hours as cards, and tapping one
+opens that chunk's delivery on a screen of its own.

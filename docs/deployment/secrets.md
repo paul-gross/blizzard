@@ -32,12 +32,12 @@ Every create, replace, retire, and enable is also recorded in the [change log](.
 Writes need the `config:edit` permission, held by a tenant's `admin`; reads need `fleet:view`. A secret belongs to the
 tenant the call acts in ([tenants.md](./tenants.md#naming-the-tenant-a-call-acts-in)).
 
-The board's Admin page lists secrets with the records that use each one. On a desktop, a user with `config:edit` can
-create a secret, replace its value, retire it, and enable it there; Retire is unavailable while a record uses the
-secret. The value is typed or pasted into a field that keeps its line breaks, as a private key's need, and hides what it
-holds — Chromium-based browsers and Safari draw each character as a dot, and others, such as Firefox, blur it — and is
-sent as entered; it is never shown again, and no page of the board displays it. On a phone the page is read-only and
-names the `blizzard hub secret set` command.
+The board's Setup page ([who sees Setup](./board.md#who-sees-setup-and-settings)) lists secrets with the records that
+use each one. On a desktop, a user with `config:edit` can create a secret, replace its value, retire it, and enable it
+there; Retire is unavailable while a record uses the secret. The value is typed or pasted into a field that keeps its
+line breaks, as a private key's need, and hides what it holds — Chromium-based browsers and Safari draw each character
+as a dot, and others, such as Firefox, blur it — and is sent as entered; it is never shown again, and no page of the
+board displays it. On a phone the page is read-only and names the `blizzard hub secret set` command.
 
 Over HTTP, `POST /api/secrets` creates and `PUT /api/secrets/{name}/value` replaces. A replace carrying an `If-Match`
 header answers 409, naming the current revision, when that revision has moved.

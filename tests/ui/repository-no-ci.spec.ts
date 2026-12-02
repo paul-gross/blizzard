@@ -5,7 +5,7 @@ test.use({ isolation: 'fresh-tenant' });
 test('repository no-CI setting is editable on desktop and readable on a phone', async ({ repository, api, page, wideViewport, narrowViewport }) => {
   const repo = await repository();
   await page.setViewportSize(wideViewport);
-  await page.goto(`/admin/repositories/${repo.name}`);
+  await page.goto(`/setup/repositories/${repo.name}`);
   const facts = page.getByTestId('admin-repository-facts');
   await expect(facts).toContainText('Allow no CI');
   await expect(facts).toContainText('No');

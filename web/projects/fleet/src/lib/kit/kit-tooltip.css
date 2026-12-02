@@ -2,7 +2,7 @@
   display: block;
   max-width: 240px;
   padding: 6px 10px;
-  background: var(--panel);
+  background: var(--raised);
   border: 1px solid var(--bezel);
   box-shadow: 0 8px 20px var(--overlay-40);
   color: var(--text);

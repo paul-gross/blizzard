@@ -1,0 +1,58 @@
+<fleet-kit-async-state
+  [state]="state()"
+  placement="inline"
+  loadingText="Loading revisions…"
+  errorText="Failed to load revisions."
+  emptyText="No revisions recorded."
+  [emptyTestid]="testidPrefix() + '-revisions-empty'"
+  [errorTestid]="testidPrefix() + '-revisions-error'"
+>
+  <ul class="revs" [class.rich]="!compact()" [attr.data-testid]="testidPrefix() + '-revisions'">
+    @for (row of rows(); track row.id) {
+      <li
+        class="rev-row"
+        [attr.aria-label]="'Revision ' + row.revision"
+        [attr.data-testid]="testidPrefix() + '-revision-' + row.revision"
+      >
+        <span class="r" [attr.data-testid]="testidPrefix() + '-revision-' + row.revision + '-number'">r{{ row.revision }}</span>
+        <div class="rev-body">
+        <div class="rev-head">
+          <span class="op" [attr.data-testid]="testidPrefix() + '-revision-' + row.revision + '-op'">{{ row.op }}</span>
+          @if (compact() && row.fields) {
+            <span class="fields">{{ row.fields }}</span>
+          }
+          <span class="who">
+            <fleet-when [iso]="row.at" [relative]="relative()" /> ·
+            <span [attr.title]="row.actorId && row.actor !== row.actorId ? row.actorId : null">{{ row.actor }}</span> via {{ row.door }}
+            @if (!compact() && row.applyId) {
+              · <span class="apply">apply {{ row.applyId }}</span>
+            }
+          </span>
+        </div>
+        @if (!compact() && row.changes; as changes) {
+          @if (changes.length > 0) {
+            <ul class="changes">
+              @for (c of changes; track c.field) {
+                <li class="change">
+                  <span class="field">{{ c.field }}</span>
+                  <span class="val">
+                    @if (row.created) {
+                      <span class="new">{{ c.new }}</span>
+                    } @else {
+                      <span class="old">{{ c.old }}</span>
+                      <span class="arrow" aria-hidden="true">→</span>
+                      <span class="new">{{ c.new }}</span>
+                    }
+                  </span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="nodiff">{{ row.created ? 'created' : 'changed — values not shown' }}</div>
+          }
+        }
+        </div>
+      </li>
+    }
+  </ul>
+</fleet-kit-async-state>

@@ -46,7 +46,7 @@ header line of `chunk get` show its slug.
 
 ## On the board
 
-**Admin → Urgencies** at `/admin/urgencies` lists the tenant's urgencies in order, each with its color, name and slug,
+**Setup → Urgencies** at `/setup/urgencies` lists the tenant's urgencies in order, each with its color, name and slug,
 the default marked `[default]` and a retired record `[retired]`; a filter includes retired records. With `config:edit`,
 create and edit a name, color and emoji or image mark, and drag live rows to reorder them. The slug is fixed after
 creation. The detail offers **Make default** on a live urgency that is not the default, and retire or enable; retiring

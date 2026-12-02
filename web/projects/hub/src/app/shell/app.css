@@ -1,4 +1,11 @@
 :host {
+  /* The shell's geometry, inherited by the live sidebar and the boot skeleton alike. */
+  --side-nav-width: 216px;
+  --side-nav-rail-width: 56px;
+  --shell-bar-height: 48px;
+  /* The hub's frame is flat: the shared mobile titlebar and tab bar opt in here, the runner keeps their gradient. */
+  --frame-bg: var(--chrome);
+  --frame-line: var(--chrome-line);
   display: block;
   height: 100%;
 }
@@ -19,12 +26,14 @@ router-outlet {
   height: 48px;
   padding: 0 14px;
   overflow: hidden;
-  border-bottom: 1px solid var(--bezel);
-  background: linear-gradient(180deg, var(--header-hi), var(--header-lo));
+  border-bottom: 1px solid var(--chrome-line);
+  background: var(--chrome);
   font-family: var(--mono);
 }
 .boot-header-mobile {
-  height: 43px;
+  /* Sized as the live mobile titlebar (fleet mobile-titlebar.css) is: its padding around a 24px row, and its border. */
+  height: auto;
+  padding: 10px 16px;
 }
 .boot-brand {
   flex: none;
@@ -62,18 +71,39 @@ router-outlet {
   height: 24px;
   border-radius: 50%;
 }
-.boot-header-mobile .boot-stat {
-  display: none;
+/* Desktop boot mirrors the live sidebar shell: `SideNav` (side-nav.css) on
+   the left, the `bar` board header (board-header.css) atop the content. */
+.boot-side {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--side-nav-width);
+  height: 100%;
+  border-right: 1px solid var(--bezel);
+  background: var(--chrome);
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+}
+.boot-side.collapsed {
+  width: var(--side-nav-rail-width);
+}
+.boot-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: var(--shell-bar-height);
+  padding: 0 14px;
+  border-bottom: 1px solid var(--bezel);
+  background: var(--chrome);
 }
 .boot-content {
   flex: 1;
+  background: var(--bg);
   min-height: 0;
 }
 .boot-tab {
   cursor: default;
-}
-.boot-tab.active:not(.bottom) {
-  box-shadow: inset 0 2px 0 var(--amber);
 }
 /* The mobile titlebar's box while its @defer block loads — matches the fleet
    `MobileTitlebar`'s rendered height so the routed content does not jump
@@ -100,4 +130,8 @@ router-outlet {
 .lens-notice span {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* The mobile bottom bar holds the column's foot whether or not a routed page has landed above it yet. */
+app-mobile-tab-bar {
+  margin-top: auto;
 }

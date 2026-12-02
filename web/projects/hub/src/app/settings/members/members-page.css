@@ -1,0 +1,13 @@
+/* A flex column, so the list takes the bounded height left under the error line and scrolls inside it. */
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  padding: 6px;
+}
+.change-error {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+}

@@ -32,7 +32,7 @@ import { forgeOptions } from '../forges/forges.model';
 import { injectForgeListQuery } from '../forges/forges.query';
 
 /**
- * `/admin/work-sources` — the work source list beside a `<router-outlet>` holding the
+ * `/setup/work-sources` — the work source list beside a `<router-outlet>` holding the
  * source the URL names (`work-source-detail.ts`). The filter rides the query string
  * and the selection the child route. A container over the presentational
  * {@link ConfigMaster}.
@@ -80,13 +80,13 @@ export class WorkSourcesPage {
   }
 
   protected onPick(key: string): void {
-    void this.router.navigate(this.lens.link(['/admin', 'work-sources', key]), {
+    void this.router.navigate(this.lens.link(['/setup', 'work-sources', key]), {
       queryParamsHandling: 'preserve',
     });
   }
 
   protected onBack(): void {
-    void this.router.navigate(this.lens.link(['/admin', 'work-sources']), {
+    void this.router.navigate(this.lens.link(['/setup', 'work-sources']), {
       queryParamsHandling: 'preserve',
     });
   }
@@ -120,7 +120,7 @@ export class WorkSourcesPage {
     const slug = this.createDraft().slug.trim();
     if (await submitForm(this.createForm, (draft) => this.workSourceService.create(draft))) {
       this.createOpen.set(false);
-      void this.router.navigate(this.lens.link(['/admin', 'work-sources', slug]), {
+      void this.router.navigate(this.lens.link(['/setup', 'work-sources', slug]), {
         queryParamsHandling: 'preserve',
       });
     }

@@ -106,7 +106,7 @@ describe('WorkSourceDetail', () => {
       providers: [
         provideZonelessChangeDetection(),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
-        provideRouter([{ path: 'admin/work-sources/:key', component: WorkSourceDetail }]),
+        provideRouter([{ path: 'setup/work-sources/:key', component: WorkSourceDetail }]),
       ],
     });
     const harness = await RouterTestingHarness.create();
@@ -116,22 +116,22 @@ describe('WorkSourceDetail', () => {
   }
 
   it('opens a work source named by its slug and rewrites the URL to its id', async () => {
-    const { router } = await open('/admin/work-sources/jira');
-    expect(router.url).toBe('/admin/work-sources/wsrc_j');
+    const { router } = await open('/setup/work-sources/jira');
+    expect(router.url).toBe('/setup/work-sources/wsrc_j');
   });
 
   it('opens a work source named by a former slug and rewrites the URL to its id', async () => {
-    const { router } = await open('/admin/work-sources/tracker');
-    expect(router.url).toBe('/admin/work-sources/wsrc_j');
+    const { router } = await open('/setup/work-sources/tracker');
+    expect(router.url).toBe('/setup/work-sources/wsrc_j');
   });
 
   it('leaves the built-in source at its own key', async () => {
-    const { router } = await open('/admin/work-sources/hub');
-    expect(router.url).toBe('/admin/work-sources/hub');
+    const { router } = await open('/setup/work-sources/hub');
+    expect(router.url).toBe('/setup/work-sources/hub');
   });
 
   it('shows the built-in source locked: Edit, Retire, and Check disabled', async () => {
-    const { harness } = await open('/admin/work-sources/hub');
+    const { harness } = await open('/setup/work-sources/hub');
     const el = harness.routeNativeElement as HTMLElement;
     for (const id of ['admin-work-source-edit', 'admin-work-source-retire', 'credential-check-run']) {
       expect(el.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)?.disabled).toBe(true);
@@ -139,14 +139,14 @@ describe('WorkSourceDetail', () => {
   });
 
   it('shows the slug as its title and the display name as a fact', async () => {
-    const { harness } = await open('/admin/work-sources/wsrc_j');
+    const { harness } = await open('/setup/work-sources/wsrc_j');
     const text = (harness.routeNativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('jira');
     expect(text).toContain('Acme Jira');
   });
 
   it('edits by id at the shown revision, sending only the slug it changed', async () => {
-    const { harness } = await open('/admin/work-sources/wsrc_j');
+    const { harness } = await open('/setup/work-sources/wsrc_j');
     (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="admin-work-source-edit"]')!.click();
     await settle(harness.fixture);
     const input = document.querySelector<HTMLInputElement>('[data-testid="admin-work-source-edit-field-slug"]')!;
@@ -164,7 +164,7 @@ describe('WorkSourceDetail', () => {
 
   it('keeps the typed draft and the baseline revision through a stale save, sends once, and shows the conflict', async () => {
     patch = () => stubError(409, { type: 'urn:blizzard:problem:revision-conflict', detail: 'the work source changed since it was read' });
-    const { harness } = await open('/admin/work-sources/wsrc_j');
+    const { harness } = await open('/setup/work-sources/wsrc_j');
     (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="admin-work-source-edit"]')!.click();
     await settle(harness.fixture);
     const field = () => document.querySelector<HTMLInputElement>('[data-testid="admin-work-source-edit-field-name"]')!;
@@ -187,14 +187,14 @@ describe('WorkSourceDetail', () => {
   });
 
   it('keys the history read by the id', async () => {
-    await open('/admin/work-sources/wsrc_j');
+    await open('/setup/work-sources/wsrc_j');
     const reads = stub.forRoute('/api/config/changes', 'GET');
     expect(reads[0].search).toContain('record_kind=work_source');
     expect(reads[0].search).toContain('record_key=wsrc_j');
   });
 
   it('offers only credentials of the source\'s forge, clears the pick on a forge change, and sends the credential', async () => {
-    const { harness } = await open('/admin/work-sources/wsrc_j');
+    const { harness } = await open('/setup/work-sources/wsrc_j');
     const testid = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
     const options = () => Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'));
     (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="admin-work-source-edit"]')!.click();
@@ -223,14 +223,14 @@ describe('WorkSourceDetail', () => {
 
   it('checks the source\'s credential against this source alone', async () => {
     current = { ...JIRA, credential_id: 'cred_g', credential_slug: 'gh-main', credential_name: 'gh-main' };
-    const { harness } = await open('/admin/work-sources/wsrc_j');
+    const { harness } = await open('/setup/work-sources/wsrc_j');
     (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="credential-check-run"]')!.click();
     await settle(harness.fixture);
     expect(stub.forRoute('/api/credentials/cred_g/checks', 'POST').map((request) => request.body)).toEqual([{ work_sources: ['wsrc_j'] }]);
   });
 
   it('offers no Check action for a source naming no credential', async () => {
-    const { harness } = await open('/admin/work-sources/wsrc_j');
+    const { harness } = await open('/setup/work-sources/wsrc_j');
     expect((harness.routeNativeElement as HTMLElement).querySelector('[data-testid="admin-work-source-detail"]')).not.toBeNull();
     expect((harness.routeNativeElement as HTMLElement).querySelector('[data-testid="credential-check-run"]')).toBeNull();
   });

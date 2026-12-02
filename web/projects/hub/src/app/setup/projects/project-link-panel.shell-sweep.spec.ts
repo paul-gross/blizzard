@@ -8,7 +8,7 @@ import type { ProjectLinkRowVm } from './projects.model';
 
 /** A repository link whose name, locator and branch are all long unbroken runs. */
 function linkRow(name: string, branch: string): ProjectLinkRowVm {
-  const card = repositoryCard(name, ['/admin', 'repositories', 'repo'], undefined, { name: branch, marker: 'override' });
+  const card = repositoryCard(name, ['/setup', 'repositories', 'repo'], undefined, { name: branch, marker: 'override' });
   return {
     key: 'repo',
     name,

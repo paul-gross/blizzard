@@ -1,4 +1,4 @@
-import type { ConfigFieldChange } from '../config-history.domain';
+import type { ConfigFieldChange } from '../../core/config-history/config-history.domain';
 
 /** One change inside an entry's detail. */
 export interface ChangeRowVm {

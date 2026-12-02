@@ -6,7 +6,7 @@ const GITHUB = forge();
 const GITLAB = forge({ id: 'frg_2', slug: 'gitlab', kind: 'gitlab', name: 'GitLab' });
 const RETIRED = forge({ id: 'frg_3', slug: 'old', retired: true });
 
-describe('forge admin models', () => {
+describe('forge Setup models', () => {
   it('filters lifecycle and shows slug, name and kind', () => {
     const rows = [forge(), forge({ id: 'frg_3', slug: 'old', retired: true })];
     expect(forgeRows(rows, 'active')).toMatchObject([
@@ -34,8 +34,8 @@ describe('forge admin models', () => {
     }))!;
     expect(vm.facts.find((fact) => fact.label === 'Web origin')?.value).toBe('https://github.com');
     expect(vm.links?.links).toEqual([
-      { kind: 'repository', recordKind: 'repository', key: 'repo_1', name: 'blizzard', route: ['/admin', 'repositories', 'repo_1'] },
-      { kind: 'work source', recordKind: 'work_source', key: 'wsrc_1', name: 'issues', route: ['/admin', 'work-sources', 'wsrc_1'] },
+      { kind: 'repository', recordKind: 'repository', key: 'repo_1', name: 'blizzard', route: ['/setup', 'repositories', 'repo_1'] },
+      { kind: 'work source', recordKind: 'work_source', key: 'wsrc_1', name: 'issues', route: ['/setup', 'work-sources', 'wsrc_1'] },
     ]);
   });
 

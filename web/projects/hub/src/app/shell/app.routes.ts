@@ -1,7 +1,8 @@
-import type { Route, Routes, UrlSegment } from '@angular/router';
+import { inject } from '@angular/core';
+import { PRIMARY_OUTLET, Router, type RedirectFunction, type Route, type Routes, type UrlSegment } from '@angular/router';
 import { matchesMobileViewport } from 'fleet/shell';
 import { enterInvitedTenant } from '../core/auth/invite-accepted';
-import { LENSED_ROUTE_PATH, LENS_PICKER_PATH } from '../core/project-lens';
+import { LENSED_ROUTE_PATH, LENS_PICKER_PATH, lensSegmentOf, lensedUrl, unlensedUrl } from '../core/project-lens';
 import { projectLensGuard } from './project-lens.guard';
 
 /** Matches `graphs` and `graphs/:graphId` as a single route, with `graphId` as a positional param when present. */
@@ -9,6 +10,28 @@ function graphsMatcher(segments: UrlSegment[]): ReturnType<NonNullable<Route['ma
   if (segments.length === 0 || segments.length > 2 || segments[0].path !== 'graphs') return null;
   return segments.length === 2 ? { consumed: segments, posParams: { graphId: segments[1] } } : { consumed: segments };
 }
+
+/** The Settings views' former paths under `/admin`, by their `/settings` page. */
+const LEGACY_SETTINGS: Readonly<Record<string, string>> = { members: 'members', users: 'members', 'hub-settings': 'hub' };
+
+/**
+ * Redirects a legacy `/admin/**` URL: the former Settings paths to their `/settings` page, everything else to the same
+ * path under `/setup`. The target is built from the URL's segments past the project lens's own, so a lens on a project
+ * whose slug is `admin` or `setup` is kept as it is; the lens and the query string carry over.
+ */
+const fromLegacyAdmin: RedirectFunction = () => {
+  const router = inject(Router);
+  const url = router.serializeUrl(router.currentNavigation()?.extractedUrl ?? router.parseUrl(router.url));
+  const unlensed = router.parseUrl(unlensedUrl(url));
+  const [, page, ...rest] = (unlensed.root.children[PRIMARY_OUTLET]?.segments ?? []).map((segment) => segment.path);
+  const settings = page === undefined ? undefined : LEGACY_SETTINGS[page];
+  const target = settings !== undefined ? ['settings', settings] : ['setup', ...(page === undefined ? [] : [page]), ...rest];
+  const tree = router.createUrlTree(['/', ...target], {
+    queryParams: unlensed.queryParams,
+    fragment: unlensed.fragment ?? undefined,
+  });
+  return router.parseUrl(lensedUrl(router.serializeUrl(tree), lensSegmentOf(url)));
+};
 
 /**
  * The board's views, mounted twice by {@link routes}: at the root, the lens on All, and under `p/:projectSlug`, the
@@ -89,9 +112,14 @@ export const VIEW_ROUTES: Routes = [
     loadComponent: () => import('../runners/fleet-page').then((m) => m.FleetPage),
     children: [{ path: ':id', children: [] }],
   },
-  // The gardening tab and the admin surface — each subtree is its folder's own route file.
+  // The gardening tab — its subtree is its folder's own route file.
   { path: 'gardening', loadChildren: () => import('../garden/gardening.routes').then((m) => m.GARDENING_ROUTES) },
-  { path: 'admin', loadChildren: () => import('../setup/setup.routes').then((m) => m.SETUP_ROUTES) },
+  // The Settings group — account, hub settings, members — under one root.
+  { path: 'settings', loadChildren: () => import('../settings/settings.routes').then((m) => m.SETTINGS_ROUTES) },
+  // The Setup group — projects and the configured nouns — under `/setup`.
+  { path: 'setup', loadChildren: () => import('../setup/setup.routes').then((m) => m.SETUP_ROUTES) },
+  // `/admin/**`, the Setup group's former root, lands on `/setup/**` — or `/settings` for its former Settings pages.
+  { path: 'admin', children: [{ path: '**', redirectTo: fromLegacyAdmin }] },
 ];
 
 /**

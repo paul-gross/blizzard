@@ -23,7 +23,7 @@ const JIRA: ProjectLinkRowVm = {
   builtIn: false,
   revision: 2,
   branch: null,
-  card: workSourceCard('jira', ['/admin', 'work-sources', 'wsrc_j'], undefined),
+  card: workSourceCard('jira', ['/setup', 'work-sources', 'wsrc_j'], undefined),
 };
 
 describe('ProjectRecordPanel', () => {
@@ -91,7 +91,7 @@ describe('ProjectRecordPanel', () => {
   it('renders linked sources as cards whose name links to the work source', async () => {
     const { el } = await mount('sources');
     expect(byTestid(el, 'admin-projects-sources-card-jira')).not.toBeNull();
-    expect(byTestid(el, 'admin-projects-sources-name-jira')?.getAttribute('href')).toBe('/admin/work-sources/wsrc_j');
+    expect(byTestid(el, 'admin-projects-sources-name-jira')?.getAttribute('href')).toBe('/setup/work-sources/wsrc_j');
     expect(el.querySelector('[data-testid="admin-projects-sources"] .explainer')).toBeNull();
   });
 

@@ -1,0 +1,91 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  max-width: var(--settings-column);
+}
+/* The list's own scroller: the shell's main area clips, so members past the fold scroll here. */
+.members-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-base);
+  color: var(--text);
+}
+/* Stacked like the Events cards: a resting surface per card, the page background showing in the gaps. */
+.card {
+  padding: 10px;
+  min-width: 0;
+  background: var(--surface-resting);
+}
+.card:hover {
+  background: var(--surface-hover);
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.username {
+  color: var(--snow);
+  overflow-wrap: anywhere;
+}
+.hub-admin {
+  white-space: nowrap;
+}
+.you {
+  color: var(--label);
+  font-size: var(--fs-sm);
+}
+.right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.role {
+  color: var(--label);
+  font-size: var(--fs-sm);
+}
+.role-select {
+  max-width: min(200px, calc(100vw - 48px));
+}
+.sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 4px;
+  color: var(--label);
+  font-size: var(--fs-sm);
+  min-width: 0;
+}
+.sub > span {
+  overflow-wrap: anywhere;
+}
+.identities {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.dim {
+  color: var(--label-dim);
+}

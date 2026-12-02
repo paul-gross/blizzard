@@ -35,3 +35,13 @@ export const HeaderAndContent: Story = {
     </fleet-app-shell>`,
   }),
 };
+
+/** A full-height sidebar left of the header, nav, content and tab bar — the hub's desktop layout. */
+export const WithSidebar: Story = {
+  render: () => ({
+    template: `<fleet-app-shell [sidebar]="true" style="height: 100vh">
+      <nav shell-sidebar style="width: 200px; padding: 8px; border-right: 1px solid var(--line)">sidebar</nav>
+      ${slots}
+    </fleet-app-shell>`,
+  }),
+};

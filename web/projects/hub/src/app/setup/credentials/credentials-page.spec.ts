@@ -58,7 +58,7 @@ describe('CredentialsPage', () => {
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
         provideRouter([
           {
-            path: 'admin/credentials',
+            path: 'setup/credentials',
             component: CredentialsPage,
             children: [
               { path: '', component: CredentialDetail },
@@ -100,7 +100,7 @@ describe('CredentialsPage', () => {
   }
 
   it('lists each credential with its forge, binding, and how many records name it', async () => {
-    const { el } = await open('/admin/credentials');
+    const { el } = await open('/setup/credentials');
     const row = testid(el, 'admin-credentials-row-cred_g')!;
     expect(row.textContent).toContain('gh-main');
     expect(row.textContent).toContain('github.token');
@@ -108,7 +108,7 @@ describe('CredentialsPage', () => {
   });
 
   it('offers only the bindings the hub allows on the picked forge', async () => {
-    const { harness, el } = await open('/admin/credentials');
+    const { harness, el } = await open('/setup/credentials');
     testid(el, 'admin-credentials-new')!.click();
     await settle(harness.fixture);
 
@@ -126,7 +126,7 @@ describe('CredentialsPage', () => {
   });
 
   it('creates a credential from the form, then opens it', async () => {
-    const { harness, el, router } = await open('/admin/credentials');
+    const { harness, el, router } = await open('/setup/credentials');
     testid(el, 'admin-credentials-new')!.click();
     await settle(harness.fixture);
     await type(harness, 'slug', 'gh-ci');
@@ -140,13 +140,13 @@ describe('CredentialsPage', () => {
     expect(stub.forRoute('/api/credentials', 'POST')[0].body).toEqual({
       slug: 'gh-ci', forge: 'frg_g', binding: 'github.token', secret: 'gh-ci-token', settings: { variant: 'fine-grained' },
     });
-    expect(router.url).toBe('/admin/credentials/cred_n');
+    expect(router.url).toBe('/setup/credentials/cred_n');
   });
 
   it('reconciles delayed and refreshed settings without losing the create draft', async () => {
     let resolve!: (value: typeof LIST) => void;
     const pending = new Promise<typeof LIST>((done) => { resolve = done; });
-    const { harness, el } = await open('/admin/credentials', () => pending);
+    const { harness, el } = await open('/setup/credentials', () => pending);
     testid(el, 'admin-credentials-new')!.click();
     await settle(harness.fixture);
     await type(harness, 'slug', 'in-progress');
@@ -173,7 +173,7 @@ describe('CredentialsPage', () => {
   });
 
   it('blocks removed entered settings, preserves them across schema loss and binding switches, and submits them if restored', async () => {
-    const { harness, el } = await open('/admin/credentials');
+    const { harness, el } = await open('/setup/credentials');
     testid(el, 'admin-credentials-new')!.click();
     await settle(harness.fixture);
     await type(harness, 'slug', 'gh-ci');
@@ -211,7 +211,7 @@ describe('CredentialsPage', () => {
   });
 
   it('allows creation after the user clears a removed setting', async () => {
-    const { harness, el } = await open('/admin/credentials');
+    const { harness, el } = await open('/setup/credentials');
     testid(el, 'admin-credentials-new')!.click();
     await settle(harness.fixture);
     await type(harness, 'slug', 'gh-ci');

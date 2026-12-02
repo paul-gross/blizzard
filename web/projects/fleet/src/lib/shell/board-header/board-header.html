@@ -1,10 +1,12 @@
-<header class="mc-header" data-testid="board-header">
+<header class="mc-header" [class.bar]="variant() === 'bar'" data-testid="board-header">
+  @if (variant() !== 'bar') {
   <div class="brand">
     <fleet-brand-mark [size]="30" />
     <div class="brand-text">
       blizzard<small [attr.title]="tagline()" data-testid="board-header-tagline">{{ tagline() }}</small>
     </div>
   </div>
+  }
   <div class="stats" data-testid="board-header-stats">
     @for (cell of cells(); track cell.key) {
       <div class="cell" [attr.data-stat]="cell.key">

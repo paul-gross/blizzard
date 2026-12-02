@@ -46,11 +46,11 @@ describe('WorkSourcesPage create', () => {
       providers: [
         provideZonelessChangeDetection(),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
-        provideRouter([{ path: 'admin/work-sources', component: WorkSourcesPage, children: [{ path: ':key', children: [] }] }]),
+        provideRouter([{ path: 'setup/work-sources', component: WorkSourcesPage, children: [{ path: ':key', children: [] }] }]),
       ],
     });
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/admin/work-sources');
+    await harness.navigateByUrl('/setup/work-sources');
     await settle(harness.fixture);
     const root = harness.routeNativeElement as HTMLElement;
     const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
@@ -139,7 +139,7 @@ describe('WorkSourcesPage create', () => {
       forge: 'frg_github',
       annotate: false,
     });
-    expect(router.url).toBe('/admin/work-sources/winter');
+    expect(router.url).toBe('/setup/work-sources/winter');
   });
 
   it('shows a taken slug on Slug and focuses it, keeping the form open', async () => {
@@ -154,7 +154,7 @@ describe('WorkSourcesPage create', () => {
     await submit();
 
     expect(q('admin-work-sources-create-dialog')!.textContent).toContain('slug already taken');
-    expect(router.url).toBe('/admin/work-sources');
+    expect(router.url).toBe('/setup/work-sources');
     const slug = q('admin-work-sources-create-field-slug')!;
     expect(document.activeElement === slug || slug.contains(document.activeElement)).toBe(true);
   });

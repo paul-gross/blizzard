@@ -3,7 +3,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import type { ConfigActionsVm } from './config-actions.model';
-import type { RevisionRowVm } from './config-history.model';
+import type { RevisionRowVm } from '../core/config-history/config-history.model';
 import { ConfigRecordPanel, type ConfigRecordVm } from './config-record-panel';
 
 const SECRET: ConfigRecordVm = {
@@ -14,9 +14,9 @@ const SECRET: ConfigRecordVm = {
   note: null,
   links: {
     links: [
-      { kind: 'repository', recordKind: 'repository', key: 'blizzard', name: 'blizzard', route: ['/admin', 'repositories', 'blizzard'] },
-      { kind: 'repository', recordKind: 'repository', key: 'web', name: 'web', route: ['/admin', 'repositories', 'web'] },
-      { kind: 'work source', recordKind: 'work_source', key: 'jira', name: 'jira', route: ['/admin', 'work-sources', 'jira'] },
+      { kind: 'repository', recordKind: 'repository', key: 'blizzard', name: 'blizzard', route: ['/setup', 'repositories', 'blizzard'] },
+      { kind: 'repository', recordKind: 'repository', key: 'web', name: 'web', route: ['/setup', 'repositories', 'web'] },
+      { kind: 'work source', recordKind: 'work_source', key: 'jira', name: 'jira', route: ['/setup', 'work-sources', 'jira'] },
     ],
     emptyText: 'Nothing refers to this secret.',
   },
@@ -111,7 +111,7 @@ describe('ConfigRecordPanel', () => {
     await choose(el, 'sec-tab-linked-repository');
     const link = el.querySelector<HTMLAnchorElement>('[data-testid="sec-links"] a');
     expect(link?.textContent).toBe('blizzard');
-    expect(link?.getAttribute('href')).toBe('/admin/repositories/blizzard');
+    expect(link?.getAttribute('href')).toBe('/setup/repositories/blizzard');
     expect(el.querySelector('[data-testid="sec-link-card-repository-web"]')).not.toBeNull();
   });
 

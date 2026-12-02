@@ -23,7 +23,7 @@ import { UrgenciesPage } from './urgencies/urgencies-page';
 import { UrgencyDetail } from './urgencies/urgency-detail';
 
 /**
- * Admin → Projects' real-render proof (`web:shell-sweep`): the admin shell's strip is the
+ * Setup → Projects' real-render proof (`web:shell-sweep`): the Setup shell's strip is the
  * shorter, cyan-active sub strip with its counts in `--snow` — Changes counted by the change
  * log's `total` — and the projects list and the opened project sit in two panels with the
  * mockup's 6px gap. On All a desktop opens the first project; a phone stays on the list.
@@ -60,7 +60,7 @@ function lensOnAll() {
   };
 }
 
-describe('Admin → Projects shell sweep', () => {
+describe('Setup → Projects shell sweep', () => {
   let stub: RequestClientStub;
 
   async function open(width: number) {
@@ -86,7 +86,7 @@ describe('Admin → Projects shell sweep', () => {
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
         provideRouter([
           {
-            path: 'admin',
+            path: 'setup',
             component: SetupShell,
             children: [
               {
@@ -109,7 +109,7 @@ describe('Admin → Projects shell sweep', () => {
     root.style.flexDirection = 'column';
     root.style.height = '800px';
     document.body.appendChild(root);
-    await harness.navigateByUrl('/admin/projects');
+    await harness.navigateByUrl('/setup/projects');
     await settle(harness.fixture);
     await settle(harness.fixture);
     return { harness, root, router: TestBed.inject(Router) };
@@ -122,9 +122,9 @@ describe('Admin → Projects shell sweep', () => {
   });
 
   function strip(root: HTMLElement) {
-    const nav = root.querySelector<HTMLElement>('[data-testid="admin-subnav"]')!;
-    const active = nav.querySelector<HTMLElement>('[data-testid="admin-tab-projects"]')!;
-    const changes = nav.querySelector<HTMLElement>('[data-testid="admin-tab-changes"] .cnt');
+    const nav = root.querySelector<HTMLElement>('[data-testid="setup-subnav"]')!;
+    const active = nav.querySelector<HTMLElement>('[data-testid="setup-tab-projects"]')!;
+    const changes = nav.querySelector<HTMLElement>('[data-testid="setup-tab-changes"] .cnt');
     return { nav, active, changes };
   }
 
@@ -134,7 +134,7 @@ describe('Admin → Projects shell sweep', () => {
 
   it('lays list and project out as two panels and opens the first project at 1280px', async () => {
     const { harness, root, router } = await open(1280);
-    expect(router.url).toBe('/admin/projects/proj_b');
+    expect(router.url).toBe('/setup/projects/proj_b');
 
     const { nav, active, changes } = strip(root);
     expect(getComputedStyle(nav).height).toBe('30px');
@@ -161,7 +161,7 @@ describe('Admin → Projects shell sweep', () => {
 
   it('stays on the list in its own panel at 390px', async () => {
     const { harness, root, router } = await open(390);
-    expect(router.url).toBe('/admin/projects');
+    expect(router.url).toBe('/setup/projects');
 
     const { nav, changes } = strip(root);
     expect(getComputedStyle(nav).height).toBe('30px');
@@ -178,7 +178,7 @@ describe('Admin → Projects shell sweep', () => {
   });
 });
 
-describe('Admin → Urgencies shell sweep', () => {
+describe('Setup → Urgencies shell sweep', () => {
   let stub: RequestClientStub;
   const slug = 'a-very-long-urgency-slug-for-testing-phone-layout-without-horizontal-overflow';
   const urgency = {
@@ -208,7 +208,7 @@ describe('Admin → Urgencies shell sweep', () => {
       providers: [
         provideZonelessChangeDetection(),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
-        provideRouter([{ path: 'admin', component: SetupShell, children: [
+        provideRouter([{ path: 'setup', component: SetupShell, children: [
           { path: 'urgencies', component: UrgenciesPage, children: [
             { path: '', component: UrgencyDetail }, { path: ':key', component: UrgencyDetail },
           ] },
@@ -220,7 +220,7 @@ describe('Admin → Urgencies shell sweep', () => {
     const root = harness.fixture.nativeElement as HTMLElement;
     root.style.cssText = 'display:flex;flex-direction:column;height:800px;min-width:0';
     document.body.appendChild(root);
-    await harness.navigateByUrl('/admin/urgencies');
+    await harness.navigateByUrl('/setup/urgencies');
     await settle(harness.fixture);
     await settle(harness.fixture);
     return { harness, root };
@@ -243,7 +243,7 @@ describe('Admin → Urgencies shell sweep', () => {
     expect(listHints.textContent).toContain('urgency position <slug> --first');
     fits(listHints);
     fits(root.querySelector<HTMLElement>('.kmd-list')!);
-    await TestBed.inject(Router).navigateByUrl('/admin/urgencies/urg_test');
+    await TestBed.inject(Router).navigateByUrl('/setup/urgencies/urg_test');
     for (let i = 0; i < 10; i++) {
       harness.fixture.detectChanges();
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -260,7 +260,7 @@ describe('Admin → Urgencies shell sweep', () => {
   });
   it.each([320, 390])('offers the enable CLI example for a retired urgency at %ipx', async (width) => {
     const { harness, root } = await openUrgencies(width);
-    await TestBed.inject(Router).navigateByUrl('/admin/urgencies/urg_retired');
+    await TestBed.inject(Router).navigateByUrl('/setup/urgencies/urg_retired');
     for (let i = 0; i < 100 && !root.querySelector('[data-testid="admin-urgency-cli-actions"]')?.textContent?.includes('urgency enable'); i++) {
       harness.fixture.detectChanges();
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -276,7 +276,7 @@ describe('Admin → Urgencies shell sweep', () => {
     expect(root.querySelector('[data-testid="admin-urgencies-new"]')).not.toBeNull();
     expect(root.querySelectorAll('[data-testid^="admin-urgencies-grip-"]')).toHaveLength(2);
     expect(root.querySelector('[data-testid="admin-urgencies-cli"]')).toBeNull();
-    await TestBed.inject(Router).navigateByUrl('/admin/urgencies/urg_test');
+    await TestBed.inject(Router).navigateByUrl('/setup/urgencies/urg_test');
     for (let i = 0; i < 10; i++) {
       harness.fixture.detectChanges();
       await new Promise((resolve) => setTimeout(resolve, 10));

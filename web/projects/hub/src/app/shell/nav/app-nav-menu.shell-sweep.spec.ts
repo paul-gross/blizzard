@@ -22,28 +22,38 @@ import { AppNavMenu } from './app-nav-menu';
  * file and the runner shell's counterpart
  * (`runner/src/app/shell/nav/app-nav.shell-sweep.spec.ts`).
  *
- * The hub shell projects only {@link AppNavMenu} into `BoardHeader`'s
- * `[header-trailing]` slot — no username — but its tagline names the tenant the
- * board is in, and a tenant's name is any length. The fixture carries a long one,
- * so the sweep proves the brand truncates it rather than let it carry the menu
- * off-viewport.
+ * The fixture mounts the hub's real header — `BoardHeader`'s `bar` variant, with
+ * {@link AppNavMenu} in its `[header-trailing]` slot — in a content column beside a
+ * sidebar-wide spacer, as `App` lays it out, reading the sidebar width from `App`'s own
+ * `--side-nav-width` token. Across the content column's widths the bar sheds its own
+ * tiers in order ({@link BAR_TIERS}, `board-header.css`'s `.bar` container queries):
+ * yesterday's spend, then the lane stats, then today's spend. The default variant's
+ * 1149/699px tiers are scoped to `:not(.bar)`, the runner's header, so they are not
+ * this sweep's to straddle. The bar names no tenant — a long tenant name shows in the
+ * sidebar's tenant switcher, which `side-nav.shell-sweep.spec.ts` sweeps.
  */
 @Component({
   selector: 'app-test-hub-shell',
   imports: [BoardHeader, AppNavMenu],
+  // The shell's real geometry tokens, from `App`'s own stylesheet.
+  styleUrl: '../app.css',
   template: `
+    <div style="display: flex">
+      <div style="flex: none; width: var(--side-nav-width)"></div>
+      <div style="flex: 1; min-width: 0">
     <fleet-board-header
-      [tagline]="tagline"
+      variant="bar"
       [counts]="counts"
       [spendToday]="spendToday"
       [spendYesterday]="spendYesterday"
     >
       <app-nav-menu header-trailing />
     </fleet-board-header>
+      </div>
+    </div>
   `,
 })
 class TestHubShell {
-  readonly tagline = 'Northwind Interplanetary Logistics and Freight Forwarding, Research Division';
   // A busy fleet across every lane plus both spend cells — the header's own
   // widest natural content, so a narrowing sweep tests the tightest fit it
   // ever actually renders rather than an emptier, easier-to-fit board.
@@ -78,9 +88,17 @@ class TestHubShell {
   };
 }
 
-// 1400 down to 320 — spans a wide monitor to the narrowest common phone,
-// straddling every breakpoint BoardHeader declares (1150px, 700px).
-const WIDTHS = [1400, 1366, 1280, 1150, 1149, 1100, 1000, 900, 800, 768, 700, 699, 640, 600, 480, 390, 320];
+/**
+ * The `bar` variant's collapse tiers, as content-column widths — each cell is hidden at a column of
+ * this width or less. Mirrors `board-header.css`'s `@container board-header` rules scoped to `.bar`.
+ */
+const BAR_TIERS = { spendYesterday: 866, stats: 758, spend: 221 } as const;
+
+// A wide monitor down to the narrowest common phone, plus the viewport pair straddling each bar
+// tier once the sidebar takes its share of the row.
+const WIDTHS = [1400, 1366, 1280, 1100, 1000, 900, 800, 768, 700, 640, 600, 480, 390, 320];
+const straddling = (sidebar: number) =>
+  Object.values(BAR_TIERS).flatMap((tier) => [sidebar + tier + 1, sidebar + tier]);
 
 describe('hub shell sweep (web:shell-sweep, issue #163/#171)', () => {
   it('keeps the profile menu on-screen, hit-testable, and overflow-free at every width', async () => {
@@ -105,7 +123,9 @@ describe('hub shell sweep (web:shell-sweep, issue #163/#171)', () => {
         root.querySelector('[data-testid="spend-yesterday-value"]')?.textContent?.trim(),
         'the partial-cost header cell renders its trailing + marker',
       ).toBe('~$56.89+');
-      for (const width of WIDTHS) {
+      const sidebar = parseFloat(getComputedStyle(root).getPropertyValue('--side-nav-width'));
+      expect(sidebar, 'the --side-nav-width token resolves').toBeGreaterThan(0);
+      for (const width of [...WIDTHS, ...straddling(sidebar)]) {
         await page.viewport(width, 800);
         await new Promise((resolve) => requestAnimationFrame(resolve));
 
@@ -133,6 +153,21 @@ describe('hub shell sweep (web:shell-sweep, issue #163/#171)', () => {
           header.scrollWidth,
           `${label}: the header overflows horizontally (${header.scrollWidth} > ${window.innerWidth})`,
         ).toBeLessThanOrEqual(window.innerWidth);
+
+        const column = header.getBoundingClientRect().width;
+        const shown = (selector: string) => {
+          const el = header.querySelector<HTMLElement>(selector);
+          return el !== null && getComputedStyle(el).display !== 'none';
+        };
+        expect(shown('.spend-yesterday'), `${label}: yesterday's spend at a ${column}px column`).toBe(
+          column > BAR_TIERS.spendYesterday,
+        );
+        expect(shown('[data-testid="board-header-stats"]'), `${label}: the lane stats at a ${column}px column`).toBe(
+          column > BAR_TIERS.stats,
+        );
+        expect(shown('[data-testid="spend-today"]'), `${label}: today's spend at a ${column}px column`).toBe(
+          column > BAR_TIERS.spend,
+        );
       }
     } finally {
       stub.restore();

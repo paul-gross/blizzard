@@ -1,0 +1,13 @@
+<nav fleetKitTabStrip variant="sub" class="subnav" data-testid="settings-subnav">
+  @for (section of sections(); track section.key) {
+    <a
+      fleetKitTab
+      variant="sub"
+      [count]="section.key === membersKey ? membersCount() : null"
+      [routerLink]="section.path | appLink"
+      routerLinkActive="active"
+      [attr.data-testid]="'settings-tab-' + section.key"
+      >{{ section.label }}</a
+    >
+  }
+</nav>

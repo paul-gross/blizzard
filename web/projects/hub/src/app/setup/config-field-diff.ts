@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import type { ConfigFieldChange } from './config-history.domain';
+import type { ConfigFieldChange } from '../core/config-history/config-history.domain';
 
-import { fieldDiffRows } from './config-field-diff.model';
+import { fieldDiffRows } from '../core/config-history/config-field-diff.model';
 
 /**
  * A field diff — one `field  old → new` row per generated `ConfigFieldChange`.

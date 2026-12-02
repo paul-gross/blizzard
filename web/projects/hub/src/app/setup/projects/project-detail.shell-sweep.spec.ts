@@ -66,8 +66,8 @@ describe('ProjectDetail overview shell sweep', () => {
         provideZonelessChangeDetection(),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
         provideRouter([
-          { path: 'admin/projects', component: ProjectDetail },
-          { path: 'admin/projects/:key', component: ProjectDetail },
+          { path: 'setup/projects', component: ProjectDetail },
+          { path: 'setup/projects/:key', component: ProjectDetail },
         ]),
         { provide: ProjectLens, useValue: lensOnAll() },
       ],
@@ -99,7 +99,7 @@ describe('ProjectDetail overview shell sweep', () => {
 
   for (const width of [1280, 390]) {
     it(`asks for a pick when no project is open at ${width}px`, async () => {
-      const { harness, root } = await open(width, '/admin/projects', true);
+      const { harness, root } = await open(width, '/setup/projects', true);
       expect(find(root, 'admin-projects-detail-empty')?.textContent).toContain('Pick a project');
       expect(find(root, 'admin-projects-detail')).toBeNull();
       noHorizontalOverflow(root, width);
@@ -108,7 +108,7 @@ describe('ProjectDetail overview shell sweep', () => {
     });
 
     it(`shows no queue and no empty revisions while their reads are in flight at ${width}px`, async () => {
-      const { harness, root } = await open(width, '/admin/projects/proj_b', false);
+      const { harness, root } = await open(width, '/setup/projects/proj_b', false);
       expect(find(root, 'admin-projects-detail')).not.toBeNull();
       expect(find(root, 'admin-projects-queue')).toBeNull();
       expect(root.textContent).not.toContain('0 done today');
@@ -121,7 +121,7 @@ describe('ProjectDetail overview shell sweep', () => {
     });
 
     it(`states the color beside the name and in its fact, and wraps the picker's twelve chips and Custom inside the Edit dialog at ${width}px`, async () => {
-      const { harness, root } = await open(width, '/admin/projects/proj_b', true);
+      const { harness, root } = await open(width, '/setup/projects/proj_b', true);
       expect(find(root, 'admin-projects-color')?.textContent).toContain('teal');
       const header = root.querySelector<HTMLElement>('.name-swatch')!.getBoundingClientRect();
       const name = root.querySelector<HTMLElement>('.name')!.getBoundingClientRect();
@@ -152,7 +152,7 @@ describe('ProjectDetail overview shell sweep', () => {
     });
 
     it(`says so when the project has no revisions, once read, at ${width}px`, async () => {
-      const { harness, root } = await open(width, '/admin/projects/proj_b', true);
+      const { harness, root } = await open(width, '/setup/projects/proj_b', true);
       expect(find(root, 'admin-projects-queue')?.textContent).toContain('0 ready · 0 running · 0 done today');
       expect(find(root, 'admin-projects-created')?.textContent).toMatch(/ago/);
       find(root, 'admin-projects-tab-revisions')!.click();

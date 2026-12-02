@@ -1,0 +1,15 @@
+:host {
+  /* The Settings views' reading column: each caps its content at this width. */
+  --settings-column: 960px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+/* No padding of its own: each view pads itself, so a full-bleed view needs no negative margins. */
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}

@@ -85,14 +85,15 @@ keep the other cursor values when advancing one. Timestamps are UTC.
 Attempts belong to one intent: supply its `sequence` as `attempt_intent_id` to page that intent's attempts. If omitted,
 the diagnostic selects the first intent on the current intent page. Keep the selected intent id when advancing attempts.
 
-The board's Admin page lists work sources, with each record's revision, last change, and history. On a desktop, a user
-with `config:edit` can also create, edit, retire, and enable them there; an edit shows the fields that will change
-before it saves. On a phone the page is read-only and names the `blizzard hub source` command that makes the change. The
-built-in `hub` source is listed and cannot be changed. The form picks a matching enabled forge instead of editing its
-API and web origins, and a [configuration document](./config-documents.md) names it with `forge`. It picks the
-credential the source acts with from that forge's enabled credentials, in place of a token secret; changing the forge
-clears the pick. The form checks fields as you type and marks the required ones. A save made after someone else changed
-the source is refused, and the form keeps what you typed.
+The board's Setup page ([who sees Setup](./board.md#who-sees-setup-and-settings)) lists work sources, with each record's
+revision, last change, and history. On a desktop, a user with `config:edit` can also create, edit, retire, and enable
+them there; an edit shows the fields that will change before it saves. On a phone the page is read-only and names the
+`blizzard hub source` command that makes the change. The built-in `hub` source is listed and cannot be changed. The form
+picks a matching enabled forge instead of editing its API and web origins, and a
+[configuration document](./config-documents.md) names it with `forge`. It picks the credential the source acts with from
+that forge's enabled credentials, in place of a token secret; changing the forge clears the pick. The form checks fields
+as you type and marks the required ones. A save made after someone else changed the source is refused, and the form
+keeps what you typed.
 
 ## Naming a work source
 

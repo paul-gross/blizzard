@@ -13,7 +13,7 @@ import { ProjectLens } from '../../core/project-lens';
 import { type ConfigFailure, configActions, failureFor } from '../config-actions.model';
 import { detailCliCommand } from '../config-cli.model';
 import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
-import { lastChange, revisionRows } from '../config-history.model';
+import { lastChange, revisionRows } from '../../core/config-history/config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
 import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
 import { ConfigRecordPanel } from '../config-record-panel';
@@ -67,7 +67,7 @@ export class ForgeDetailPage {
     effect(() => {
       const forge = this.forgeQuery.data();
       if (forge && this.key() !== null && this.key() !== forge.id) {
-        void this.router.navigate(this.lens.link(['/admin', 'forges', forge.id]), { replaceUrl: true, queryParamsHandling: 'preserve' });
+        void this.router.navigate(this.lens.link(['/setup', 'forges', forge.id]), { replaceUrl: true, queryParamsHandling: 'preserve' });
       }
     });
   }

@@ -1,10 +1,5 @@
-import type { ConfigChangePage } from './config-history.domain';
-
-/** How many records an admin tab holds, `null` while its read has not answered (or is not the actor's to make). */
-export function tabCount(records: readonly unknown[] | undefined): number | null {
-  if (!Array.isArray(records)) return null;
-  return records.length;
-}
+import type { ConfigChangePage } from '../core/config-history/config-history.domain';
+import { tabCount } from '../core/tab-count';
 
 /** Count records selected by the same keys as their lensed list. */
 export function linkedTabCount<T>(

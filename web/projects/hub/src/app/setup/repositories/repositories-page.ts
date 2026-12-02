@@ -30,7 +30,7 @@ import { injectCredentialChoicesQuery } from '../credentials/credentials.query';
 import { injectForgeChoicesQuery, injectForgeHonourQuery } from '../forges/forges.query';
 
 /**
- * `/admin/repositories` — the repository list beside a `<router-outlet>` holding the
+ * `/setup/repositories` — the repository list beside a `<router-outlet>` holding the
  * record the URL names (`repository-detail.ts`). The filter rides the query string
  * and the selection the child route. A container over the presentational
  * {@link ConfigMaster}.
@@ -78,13 +78,13 @@ export class RepositoriesPage {
   }
 
   protected onPick(key: string): void {
-    void this.router.navigate(this.lens.link(['/admin', 'repositories', key]), {
+    void this.router.navigate(this.lens.link(['/setup', 'repositories', key]), {
       queryParamsHandling: 'preserve',
     });
   }
 
   protected onBack(): void {
-    void this.router.navigate(this.lens.link(['/admin', 'repositories']), {
+    void this.router.navigate(this.lens.link(['/setup', 'repositories']), {
       queryParamsHandling: 'preserve',
     });
   }
@@ -120,7 +120,7 @@ export class RepositoriesPage {
     const slug = this.createForm.slug().value().trim();
     if (!(await submitForm(this.createForm, (draft) => this.service.create(draft)))) return;
     this.createOpen.set(false);
-    void this.router.navigate(this.lens.link(['/admin', 'repositories', slug]), {
+    void this.router.navigate(this.lens.link(['/setup', 'repositories', slug]), {
       queryParamsHandling: 'preserve',
     });
   }

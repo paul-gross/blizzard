@@ -16,8 +16,8 @@ describe('design tokens', () => {
 
   it('carries the mission-control palette verbatim', () => {
     const expected: Record<string, string> = {
-      '--bg': '#060a12',
-      '--panel': '#0b1120',
+      '--bg': '#020407',
+      '--panel': '#050911',
       '--bezel': '#1d2b44',
       '--amber': '#f2b25c',
       '--amber-hi': '#ffcf8a',

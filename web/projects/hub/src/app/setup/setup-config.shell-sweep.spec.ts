@@ -9,7 +9,7 @@ import type { Urgency } from 'fleet/core';
 import type { ConfigActionsVm } from './config-actions.model';
 import { ConfigMaster } from './config-master';
 import { ConfigFieldTreeDialog } from './config-field-tree-dialog';
-import type { RevisionRowVm } from './config-history.model';
+import type { RevisionRowVm } from '../core/config-history/config-history.model';
 import { ConfigRecordPanel, type ConfigRecordVm } from './config-record-panel';
 import { SECRET_CREATE_FIELD_VIEWS } from './secrets/secrets.model';
 import { secretCreateRules } from './secrets/secret.form';
@@ -21,7 +21,7 @@ import { urgencyCreateRules } from './urgencies/urgency.form';
 import { urgencyRecordVm } from './urgencies/urgency-detail.model';
 
 /**
- * The Admin config surfaces' real-render proof (the tooled half of
+ * The Setup config surfaces' real-render proof (the tooled half of
  * `blizzard-context:/verification/blizzard.md`'s `web:shell-sweep` method): a desktop
  * detail carries its write controls, a phone's carries none and names the CLI command
  * instead, and neither overflows horizontally — a real CSS layout claim jsdom cannot
@@ -43,7 +43,7 @@ const VM: ConfigRecordVm = {
   revision: 3,
   note: null,
   links: {
-    links: [{ kind: 'repository', recordKind: 'repository', key: LONG_NAME, name: LONG_NAME, route: ['/admin', 'repositories', LONG_NAME] }],
+    links: [{ kind: 'repository', recordKind: 'repository', key: LONG_NAME, name: LONG_NAME, route: ['/setup', 'repositories', LONG_NAME] }],
     emptyText: 'Nothing refers to this secret.',
   },
   hasHistory: false,
@@ -232,7 +232,7 @@ function expectNoOverflow(root: HTMLElement, id: string, width: number) {
   ).toBeLessThanOrEqual(el.clientWidth);
 }
 
-describe('admin config surfaces shell sweep (web:shell-sweep)', () => {
+describe('Setup config surfaces shell sweep (web:shell-sweep)', () => {
   it.each([390, 320])('urgency list at %ipx: swatches, names and CLI guidance without write controls or overflow', async (width) => {
     await sweep(width, (root) => {
       expect(has(root, 'admin-urgencies-new')).toBe(false);
@@ -352,7 +352,7 @@ describe('admin config surfaces shell sweep (web:shell-sweep)', () => {
       expectNoOverflow(root, 'sec-revisions', width);
       await chooseTab(root, 'sec-tab-linked-repository');
       const link = root.querySelector<HTMLAnchorElement>('[data-testid="sec-links"] a')!;
-      expect(link.getAttribute('href')).toContain('/admin/repositories/');
+      expect(link.getAttribute('href')).toContain('/setup/repositories/');
       expect(link.getBoundingClientRect().width).toBeGreaterThan(0);
     }, () => mountPanel(false));
   });

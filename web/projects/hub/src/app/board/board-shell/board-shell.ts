@@ -11,7 +11,7 @@ import {
   domainChunkLane,
   domainUnknownLane,
 } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitPanel, KitPanelHeader } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitPanel } from 'fleet/kit';
 import { KitTabContent, KitTabGroup, KitTabPanel, KitTabs, type KitTabOption } from 'fleet/kit/tabs';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
@@ -47,7 +47,7 @@ const LAYOUT_TABS: readonly KitTabOption[] = [
 @Component({
   selector: 'app-board-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BoardColumn, BoardList, KitPanel, KitPanelHeader, KitAsyncState, KitTabContent, KitTabGroup, KitTabPanel, KitTabs],
+  imports: [BoardColumn, BoardList, KitPanel, KitAsyncState, KitTabContent, KitTabGroup, KitTabPanel, KitTabs],
   templateUrl: './board-shell.html',
   styleUrl: './board-shell.css',
 })

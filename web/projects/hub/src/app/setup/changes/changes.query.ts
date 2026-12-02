@@ -1,7 +1,7 @@
 import { type InfiniteData, injectInfiniteQuery } from '@tanstack/angular-query-experimental';
 
 import { type ConfigChangesPage, listChangesApiConfigChangesGet } from 'fleet/hub-api';
-import type { ConfigChangePage, ConfigRecordKind } from '../config-history.domain';
+import type { ConfigChangePage, ConfigRecordKind } from '../../core/config-history/config-history.domain';
 import { toConfigChangePage, toWireRecordKind } from '../config-history.translate';
 import { hubConfigChangesKey, lensedKey } from '../../core/query-keys';
 import { injectProjectFilter } from '../../core/project-filter';

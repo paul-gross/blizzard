@@ -14,6 +14,10 @@
 </fleet-mobile-titlebar>
 <ng-template #shellMenu>
   <fleet-kit-menu-panel testid="mobile-titlebar-menu-panel">
+    <fleet-kit-menu-item testid="mobile-titlebar-settings" (triggered)="open('/settings/account')">Settings</fleet-kit-menu-item>
+    @if (access().setup) {
+      <fleet-kit-menu-item testid="mobile-titlebar-setup" (triggered)="open(setupRoute)">Setup</fleet-kit-menu-item>
+    }
     @if (tenants.switchable()) {
       <fleet-kit-menu-item testid="mobile-titlebar-tenant" submenu [cdkMenuTriggerFor]="tenantMenu">
         Switch tenant

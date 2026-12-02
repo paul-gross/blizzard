@@ -1,0 +1,21 @@
+:host {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  height: calc(var(--shell-bar-height) + 1px); /* level with the header: its content plus its 1px bottom border */
+  padding: 0 13px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--bezel);
+  white-space: nowrap;
+}
+.mark {
+  flex: none;
+}
+.text {
+  color: var(--amber-hi);
+  font-size: var(--fs-md);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}

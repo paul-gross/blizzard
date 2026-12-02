@@ -1,0 +1,75 @@
+<section class="members-list" [attr.aria-label]="label()" data-testid="members-list">
+  <fleet-kit-async-state
+    [state]="state()"
+    placement="inline"
+    loadingText="Loading members…"
+    loadingTestid="members-page-loading"
+    errorText="Failed to load members."
+    errorTestid="members-page-error"
+    emptyText="No members yet."
+    emptyTestid="members-list-empty"
+  >
+    <ul class="cards" role="list">
+      @for (member of members(); track member.userId) {
+        <li class="card" data-testid="members-list-row" [attr.data-user-id]="member.userId">
+          <div class="top">
+            <span class="title" data-testid="members-list-username">
+              <span class="username">{{ member.username }}</span>
+              @if (member.hubAdmin) {
+                <fleet-kit-badge class="hub-admin" tone="idle" variant="pill" data-testid="members-list-hub-admin" title="Hub administrator">hub admin</fleet-kit-badge>
+              }
+              @if (isSelf(member)) {
+                <span class="you">(you)</span>
+              }
+            </span>
+            <span class="right">
+              @if (canChangeRole(member)) {
+                <fleet-kit-select
+                  class="role-select"
+                  [attr.title]="openWord(member.role)"
+                  [wrapOptions]="true"
+                  [ariaLabel]="'Role for ' + member.username"
+                  testid="members-list-role-select"
+                  [options]="roleOptions(member)"
+                  [selectedValue]="openWord(member.role)"
+                  [disabled]="isPending(member)"
+                  (choose)="onRoleChange(member, $event)"
+                />
+              } @else {
+                <span class="role" data-testid="members-list-role-static">{{ openWord(member.role) }}</span>
+              }
+              @if (canRevoke(member)) {
+                <fleet-kit-button
+                  variant="danger"
+                  size="compact"
+                  testid="members-list-revoke"
+                  [ariaLabel]="'Revoke ' + member.username"
+                  [disabled]="isPending(member)"
+                  (click)="revoke.emit(member)"
+                >
+                  Revoke
+                </fleet-kit-button>
+              }
+            </span>
+          </div>
+          <div class="sub">
+            @if (member.displayName !== member.username) {
+              <span data-testid="members-list-display-name">{{ member.displayName }}</span>
+            }
+            @if (member.email !== null) {
+              <span data-testid="members-list-email">{{ member.email }}</span>
+            }
+            <span class="identities" data-testid="members-list-identities">
+              @for (identity of member.identities; track $index) {
+                <fleet-kit-badge variant="soft" tone="idle">{{ identity.providerName }}</fleet-kit-badge>
+              } @empty {
+                <span class="dim">no identities</span>
+              }
+            </span>
+            <span>joined <fleet-when data-testid="members-list-created-at" [iso]="member.createdAt" /></span>
+          </div>
+        </li>
+      }
+    </ul>
+  </fleet-kit-async-state>
+</section>

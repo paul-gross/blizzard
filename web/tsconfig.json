@@ -22,7 +22,6 @@
       "fleet/kit/chips": ["./projects/fleet/src/entries/kit/chips.ts"],
       "fleet/kit/combobox": ["./projects/fleet/src/entries/kit/combobox.ts"],
       "fleet/kit/dialog": ["./projects/fleet/src/entries/kit/dialog.ts"],
-      "fleet/kit/grid": ["./projects/fleet/src/entries/kit/grid.ts"],
       "fleet/kit/menu": ["./projects/fleet/src/entries/kit/menu.ts"],
       "fleet/kit/select": ["./projects/fleet/src/entries/kit/select.ts"],
       "fleet/kit/select-list": ["./projects/fleet/src/entries/kit/select-list.ts"],

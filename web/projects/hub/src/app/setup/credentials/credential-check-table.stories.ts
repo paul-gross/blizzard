@@ -37,7 +37,7 @@ const refusedRead: CredentialCheckOperation = {
 };
 
 const meta: Meta<CredentialCheckTable> = {
-  title: 'Hub admin/Credential check table',
+  title: 'Hub setup/Credential check table',
   component: CredentialCheckTable,
   args: { vm: credentialCheckVm(check()) },
 };

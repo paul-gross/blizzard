@@ -47,10 +47,10 @@ export class ForgesPage {
     this.filters.patch({ [LIFECYCLE_FILTER_PARAM]: lifecycleFilterParam(value) });
   }
   protected onPick(key: string): void {
-    void this.router.navigate(this.lens.link(['/admin', 'forges', key]), { queryParamsHandling: 'preserve' });
+    void this.router.navigate(this.lens.link(['/setup', 'forges', key]), { queryParamsHandling: 'preserve' });
   }
   protected onBack(): void {
-    void this.router.navigate(this.lens.link(['/admin', 'forges']), { queryParamsHandling: 'preserve' });
+    void this.router.navigate(this.lens.link(['/setup', 'forges']), { queryParamsHandling: 'preserve' });
   }
   protected onNew(): void {
     this.createForm().reset({ ...EMPTY_FORGE_DRAFT });
@@ -61,7 +61,7 @@ export class ForgesPage {
     const slug = this.createDraft().slug.trim();
     if (await submitForm(this.createForm, (draft) => this.forgeService.create(draft))) {
       this.createOpen.set(false);
-      void this.router.navigate(this.lens.link(['/admin', 'forges', slug]), { queryParamsHandling: 'preserve' });
+      void this.router.navigate(this.lens.link(['/setup', 'forges', slug]), { queryParamsHandling: 'preserve' });
     }
   }
 }

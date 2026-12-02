@@ -26,11 +26,11 @@ describe('SecretsPage create', () => {
       providers: [
         provideZonelessChangeDetection(),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
-        provideRouter([{ path: 'admin/secrets', component: SecretsPage, children: [{ path: ':key', children: [] }] }]),
+        provideRouter([{ path: 'setup/secrets', component: SecretsPage, children: [{ path: ':key', children: [] }] }]),
       ],
     });
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/admin/secrets');
+    await harness.navigateByUrl('/setup/secrets');
     await settle(harness.fixture);
     const root = harness.routeNativeElement as HTMLElement;
     const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
@@ -72,7 +72,7 @@ describe('SecretsPage create', () => {
     expect(posts).toHaveLength(1);
     expect(posts[0].body).toEqual({ name: 'tok', value: 'line1\nline2\n' });
     expect(posts[0].headers['if-match']).toBeUndefined();
-    expect(router.url).toBe('/admin/secrets/tok');
+    expect(router.url).toBe('/setup/secrets/tok');
   });
 
   it('shows a taken name on Name, keeps the typed value, and keeps the form open', async () => {
@@ -86,6 +86,6 @@ describe('SecretsPage create', () => {
 
     expect(q('admin-secrets-create-dialog')!.textContent).toContain('name already taken');
     expect((q('admin-secrets-create-field-value') as HTMLTextAreaElement).value).toBe('hunter2');
-    expect(router.url).toBe('/admin/secrets');
+    expect(router.url).toBe('/setup/secrets');
   });
 });

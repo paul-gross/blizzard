@@ -1,0 +1,57 @@
+<ng-template #content>
+  @if (mark() === 'initial') {
+    <span class="initial">{{ initial() }}</span>
+  } @else {
+    <span class="dot">
+      @if (current()?.color; as color) {
+        <fleet-kit-swatch [color]="color" />
+      } @else {
+        <span class="all-dot"></span>
+      }
+    </span>
+  }
+  @if (!compact()) {
+    <span class="name">{{ currentLabel() }}</span>
+  }
+</ng-template>
+
+@if (locked()) {
+  <div class="box" role="group" [attr.aria-label]="label() + ': ' + currentLabel()" [attr.title]="currentLabel()" [attr.data-testid]="testid() + '-current'">
+    <ng-container [ngTemplateOutlet]="content" />
+  </div>
+} @else {
+  <!-- eslint-disable-next-line no-restricted-syntax -- A sidebar switcher's trigger, drawn as the sidebar's own bordered box that shrinks to a mark in the rail: the kit button's chrome would break the stacked tenant and project boxes. -->
+  <button
+    #trigger
+    type="button"
+    class="box trigger"
+    aria-haspopup="listbox"
+    [attr.aria-expanded]="open()"
+    [attr.aria-label]="label() + ': ' + currentLabel()"
+    [attr.title]="currentLabel()"
+    [attr.data-testid]="testid()"
+    (click)="toggle()"
+  >
+    <ng-container [ngTemplateOutlet]="content" />
+    @if (!compact()) {
+      <svg class="chev" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><polyline points="4,6 8,10 12,6" /></svg>
+    }
+  </button>
+  @defer (on interaction(trigger); prefetch on idle) {
+    <app-nav-switcher-panel
+      [origin]="trigger"
+      [open]="open()"
+      [options]="options()"
+      [current]="current()"
+      [compact]="compact()"
+      [filterable]="filterable()"
+      [label]="label()"
+      [heading]="heading()"
+      [mark]="mark()"
+      [testid]="testid() + '-panel'"
+      [optionTestid]="optionTestid()"
+      (choose)="pick($event)"
+      (dismiss)="close($event)"
+    />
+  }
+}

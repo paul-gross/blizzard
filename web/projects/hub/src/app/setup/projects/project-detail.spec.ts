@@ -162,7 +162,7 @@ describe('ProjectDetail', () => {
         provideZonelessChangeDetection(),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
         provideRouter([
-          { path: 'admin/projects/:key', component: ProjectDetail },
+          { path: 'setup/projects/:key', component: ProjectDetail },
           { path: 'p/:projectSlug/gardening', children: [] },
         ]),
         { provide: ProjectLens, useValue: lensOn(null) },
@@ -188,7 +188,7 @@ describe('ProjectDetail', () => {
   }
 
   it('overviews the project: its facts, who serves it, and what it lacks', async () => {
-    const { el } = await open('/admin/projects/proj_b');
+    const { el } = await open('/setup/projects/proj_b');
     expect(text(el, 'admin-projects-detail')).toContain('Blizzard');
     expect(text(el, 'admin-projects-description')).toContain('The platform');
     expect(text(el, 'admin-projects-former-slugs')).toContain('default');
@@ -203,7 +203,7 @@ describe('ProjectDetail', () => {
   });
 
   it("names who made each revision by the hub's name for them", async () => {
-    const { harness, el } = await open('/admin/projects/proj_b');
+    const { harness, el } = await open('/setup/projects/proj_b');
     expect(text(el, 'admin-projects-last-change')).toContain('by Ada Lovelace via board');
     await click(harness, el, 'admin-projects-tab-revisions');
     expect(text(el, 'admin-projects-revisions')).toContain('Ada Lovelace via board');
@@ -212,7 +212,7 @@ describe('ProjectDetail', () => {
   });
 
   it("asks for today's done from the browser's local midnight", async () => {
-    await open('/admin/projects/proj_b');
+    await open('/setup/projects/proj_b');
     const now = new Date();
     const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
     const reads = stub.forRoute('/api/chunk-counts');
@@ -222,7 +222,7 @@ describe('ProjectDetail', () => {
   });
 
   it('lists the linked sources as cards on their tab, where the links are edited', async () => {
-    const { harness, el } = await open('/admin/projects/proj_b');
+    const { harness, el } = await open('/setup/projects/proj_b');
     expect(el.querySelector('[data-testid="admin-projects-sources-rows"]')).toBeNull();
     await click(harness, el, 'admin-projects-tab-sources');
     expect(text(el, 'admin-projects-sources-card-hub')).toContain('built-in');
@@ -244,19 +244,19 @@ describe('ProjectDetail', () => {
       online: true,
       projects: [{ entry: 'blizzard', project_id: 'proj_b', claimable: true, color: null, name: null, slug: null }],
     });
-    const { el } = await open('/admin/projects/proj_b', [serving]);
+    const { el } = await open('/setup/projects/proj_b', [serving]);
     expect(text(el, 'admin-projects-served-by')).toContain('desk');
     expect(text(el, 'admin-projects-served-by')).toContain('online');
     expect(text(el, 'admin-projects-callout')).not.toContain('runner');
   });
 
   it('opens a project named by a former slug and rewrites the URL to its id', async () => {
-    const { router } = await open('/admin/projects/default');
-    expect(router.url).toBe('/admin/projects/proj_b');
+    const { router } = await open('/setup/projects/default');
+    expect(router.url).toBe('/setup/projects/proj_b');
   });
 
   it('changes the slug by id at the shown revision, showing the slug it leaves', async () => {
-    const { harness, el } = await open('/admin/projects/proj_b');
+    const { harness, el } = await open('/setup/projects/proj_b');
     el.querySelector<HTMLElement>('[data-testid="admin-projects-edit"]')!.click();
     await settle(harness.fixture);
     const input = document.querySelector<HTMLInputElement>('[data-testid="admin-projects-edit-field-slug"]')!;
@@ -276,7 +276,7 @@ describe('ProjectDetail', () => {
   });
 
   it('keeps the opening revision and draft through a refresh and stale refusal', async () => {
-    const { harness, el } = await open('/admin/projects/proj_b', [], {
+    const { harness, el } = await open('/setup/projects/proj_b', [], {
       'PATCH /api/projects/{project}': () => stubError(409, { detail: 'stale revision' }),
     });
     await click(harness, el, 'admin-projects-edit');
@@ -296,7 +296,7 @@ describe('ProjectDetail', () => {
   });
 
   it('focuses an invalid slug without sending a patch', async () => {
-    const { harness, el } = await open('/admin/projects/proj_b');
+    const { harness, el } = await open('/setup/projects/proj_b');
     await click(harness, el, 'admin-projects-edit');
     const input = document.querySelector<HTMLInputElement>('[data-testid="admin-projects-edit-field-slug"]')!;
     input.value = 'Bad slug';
@@ -312,7 +312,7 @@ describe('ProjectDetail', () => {
     const refusal = stubError(422, {
       detail: [{ loc: ['body', 'slug'], msg: 'Slug is unavailable', type: 'value_error' }],
     });
-    const { harness, el } = await open('/admin/projects/proj_b', [], {
+    const { harness, el } = await open('/setup/projects/proj_b', [], {
       'PATCH /api/projects/{project}': () => refusal,
     });
     await click(harness, el, 'admin-projects-edit');
@@ -335,7 +335,7 @@ describe('ProjectDetail', () => {
   }
 
   it('states the color, and saves one picked in the Edit dialog by id at the shown revision', async () => {
-    const { harness, el } = await open('/admin/projects/proj_b');
+    const { harness, el } = await open('/setup/projects/proj_b');
     expect(text(el, 'admin-projects-color')).toContain('teal');
     expect(el.querySelector('[data-testid="admin-projects-color-open"]')).toBeNull();
     await saveColor(harness, el, async () => {
@@ -350,7 +350,7 @@ describe('ProjectDetail', () => {
   });
 
   it('saves a committed custom hex as the color', async () => {
-    const { harness, el } = await open('/admin/projects/proj_b');
+    const { harness, el } = await open('/setup/projects/proj_b');
     await saveColor(harness, el, async () => {
       document.querySelector<HTMLElement>('[data-testid="project-color-custom"]')!.click();
       await settle(harness.fixture);
@@ -369,7 +369,7 @@ describe('ProjectDetail', () => {
     const refusal = stubError(422, {
       detail: [{ loc: ['body', 'color'], msg: 'must be one of red, or a #rrggbb hex color', type: 'value_error' }],
     });
-    const { harness, el } = await open('/admin/projects/proj_b', [], { 'PATCH /api/projects/{project}': () => refusal });
+    const { harness, el } = await open('/setup/projects/proj_b', [], { 'PATCH /api/projects/{project}': () => refusal });
     await saveColor(harness, el, async () => {
       document.querySelector<HTMLElement>('[data-testid="project-color-pink"]')!.click();
       await settle(harness.fixture);
@@ -379,7 +379,7 @@ describe('ProjectDetail', () => {
   });
 
   it('links a source the project does not link yet, and unlinks one at its revision', async () => {
-    const { harness, el } = await open('/admin/projects/proj_b');
+    const { harness, el } = await open('/setup/projects/proj_b');
     await click(harness, el, 'admin-projects-tab-sources');
     el.querySelector<HTMLElement>('[data-testid="admin-projects-sources-link"]')!.click();
     await settle(harness.fixture);
@@ -399,7 +399,7 @@ describe('ProjectDetail', () => {
   });
 
   it('offers no write when every eligible source is linked', async () => {
-    const { harness, el } = await open('/admin/projects/proj_b', [], {
+    const { harness, el } = await open('/setup/projects/proj_b', [], {
       'GET /api/projects/{project}/source-links': () => ({
         source_links: [...SOURCE_LINKS.source_links, sourceLinkView({ project_id: 'proj_b', name: 'wsrc_g', linked: true })],
       }),
@@ -417,7 +417,7 @@ describe('ProjectDetail', () => {
   it('selects the first choice when the catalogue arrives after opening', async () => {
     let release!: (value: typeof SOURCES) => void;
     const delayed = new Promise<typeof SOURCES>((resolve) => { release = resolve; });
-    const { harness, el } = await open('/admin/projects/proj_b', [], { 'GET /api/work-sources': () => delayed }, true);
+    const { harness, el } = await open('/setup/projects/proj_b', [], { 'GET /api/work-sources': () => delayed }, true);
     await pump(harness.fixture);
     el.querySelector<HTMLElement>('[data-testid="admin-projects-tab-sources"]')?.click();
     await pump(harness.fixture);
@@ -431,13 +431,13 @@ describe('ProjectDetail', () => {
   });
 
   it('closes an open link dialog when the route changes to another project', async () => {
-    const { harness, el, router } = await open('/admin/projects/proj_b', [], {
+    const { harness, el, router } = await open('/setup/projects/proj_b', [], {
       'GET /api/projects/{project}': (_request, { project }) => project === 'proj_b' ? BLIZZARD : { ...BLIZZARD, project_id: 'proj_other', name: 'Other' },
     });
     await click(harness, el, 'admin-projects-tab-sources');
     await click(harness, el, 'admin-projects-sources-link');
     expect(document.querySelector('[data-testid="admin-projects-link-source-dialog"]')).not.toBeNull();
-    await router.navigateByUrl('/admin/projects/proj_other');
+    await router.navigateByUrl('/setup/projects/proj_other');
     await settle(harness.fixture);
     expect(document.querySelector('[data-testid="admin-projects-link-source-dialog"]')).toBeNull();
   });
@@ -445,7 +445,7 @@ describe('ProjectDetail', () => {
   it.each([false, true])('keeps a newly opened link dialog after an earlier link succeeds (return to original: %s)', async (returnToOriginal) => {
     let release!: (value: ReturnType<typeof sourceLinkView>) => void;
     const delayed = new Promise<ReturnType<typeof sourceLinkView>>((resolve) => { release = resolve; });
-    const { harness, el, router } = await open('/admin/projects/proj_b', [], {
+    const { harness, el, router } = await open('/setup/projects/proj_b', [], {
       'GET /api/projects/{project}': (_request, { project }) => project === 'proj_b' ? BLIZZARD : { ...BLIZZARD, project_id: 'proj_other', name: 'Other' },
       'PUT /api/projects/{project}/source-links/{source}': () => delayed,
     });
@@ -454,10 +454,10 @@ describe('ProjectDetail', () => {
     document.querySelector<HTMLElement>('[data-testid="admin-projects-link-source-save"]')!.click();
     await pump(harness.fixture);
     expect(document.querySelector<HTMLButtonElement>('[data-testid="admin-projects-link-source-save"]')!.disabled).toBe(true);
-    await router.navigateByUrl('/admin/projects/proj_other');
+    await router.navigateByUrl('/setup/projects/proj_other');
     await pump(harness.fixture);
     if (returnToOriginal) {
-      await router.navigateByUrl('/admin/projects/proj_b');
+      await router.navigateByUrl('/setup/projects/proj_b');
       await pump(harness.fixture);
     }
     el.querySelector<HTMLElement>('[data-testid="admin-projects-tab-sources"]')!.click();
@@ -484,7 +484,7 @@ describe('ProjectDetail', () => {
   it.each([false, true])('discards a delayed link refusal after navigation and reopening (return to original: %s)', async (returnToOriginal) => {
     let release!: (value: StubHttpError<number, StubDetailBody>) => void;
     const delayed = new Promise<StubHttpError<number, StubDetailBody>>((resolve) => { release = resolve; });
-    const { harness, el, router } = await open('/admin/projects/proj_b', [], {
+    const { harness, el, router } = await open('/setup/projects/proj_b', [], {
       'GET /api/projects/{project}': (_request, { project }) => project === 'proj_b' ? BLIZZARD : { ...BLIZZARD, project_id: 'proj_other', name: 'Other' },
       'PUT /api/projects/{project}/source-links/{source}': () => delayed,
     });
@@ -492,10 +492,10 @@ describe('ProjectDetail', () => {
     await click(harness, el, 'admin-projects-sources-link');
     document.querySelector<HTMLElement>('[data-testid="admin-projects-link-source-save"]')!.click();
     await pump(harness.fixture);
-    await router.navigateByUrl('/admin/projects/proj_other');
+    await router.navigateByUrl('/setup/projects/proj_other');
     await pump(harness.fixture);
     if (returnToOriginal) {
-      await router.navigateByUrl('/admin/projects/proj_b');
+      await router.navigateByUrl('/setup/projects/proj_b');
       await pump(harness.fixture);
     }
     el.querySelector<HTMLElement>('[data-testid="admin-projects-tab-sources"]')!.click();
@@ -515,7 +515,7 @@ describe('ProjectDetail', () => {
   it('shows loading, not the empty copy, while the link and runner reads are pending', async () => {
     const never = new Promise<never>(() => undefined);
     const { el } = await open(
-      '/admin/projects/proj_b',
+      '/setup/projects/proj_b',
       [],
       {
         'GET /api/projects/{project}/source-links': () => never,
@@ -538,7 +538,7 @@ describe('ProjectDetail', () => {
         sourceLinkView({ project_id: 'proj_b', name: 'wsrc_g', slug: 'gh', linked: true, revision: 5 }),
       ],
     };
-    const { harness, el } = await open('/admin/projects/proj_b', [], {
+    const { harness, el } = await open('/setup/projects/proj_b', [], {
       'GET /api/projects/{project}/source-links': () => links,
       'POST /api/projects/{project}/source-links/{source}/retire': (_request, { source }) =>
         new Promise<ReturnType<typeof sourceLinkView> | StubHttpError<number, StubDetailBody>>((resolve) => {
@@ -609,7 +609,7 @@ describe('ProjectDetail', () => {
     }
 
     it('shows the effective branch, marked inherited, and saves an override that renders on the refresh', async () => {
-      const { harness, el } = await open('/admin/projects/proj_b', [], linkRoutes());
+      const { harness, el } = await open('/setup/projects/proj_b', [], linkRoutes());
       await click(harness, el, 'admin-projects-tab-repositories');
       expect(text(el, 'admin-projects-repositories-branch-core')).toContain('main');
       expect(text(el, 'admin-projects-repositories-branch-core')).toContain('inherited');
@@ -632,7 +632,7 @@ describe('ProjectDetail', () => {
     });
 
     it('clears an override with Inherit, so the row inherits the repository branch again', async () => {
-      const { harness, el } = await open('/admin/projects/proj_b', [], linkRoutes());
+      const { harness, el } = await open('/setup/projects/proj_b', [], linkRoutes());
       await openBranchDialog(harness, el);
       type('rust-rewrite');
       await settle(harness.fixture);
@@ -657,7 +657,7 @@ describe('ProjectDetail', () => {
       const refusal = stubError(422, {
         detail: [{ loc: ['body', 'base_branch'], msg: 'is not a valid git branch name', type: 'value_error' }],
       });
-      const { harness, el } = await open('/admin/projects/proj_b', [], {
+      const { harness, el } = await open('/setup/projects/proj_b', [], {
         ...linkRoutes(),
         'PATCH /api/projects/{project}/repository-links/{repository}': () => refusal,
       });
@@ -672,7 +672,7 @@ describe('ProjectDetail', () => {
     });
 
     it('allows explicit inheritance after a branch refusal', async () => {
-      const { harness, el } = await open('/admin/projects/proj_b', [], {
+      const { harness, el } = await open('/setup/projects/proj_b', [], {
         ...linkRoutes(),
         'GET /api/projects/{project}/repository-links': () => ({ repository_links: [{ ...CORE_LINK, base_branch: 'old' }] }),
         'PATCH /api/projects/{project}/repository-links/{repository}': (request) =>
@@ -694,7 +694,7 @@ describe('ProjectDetail', () => {
     });
 
     it('rejects an invalid branch locally and focuses it', async () => {
-      const { harness, el } = await open('/admin/projects/proj_b', [], linkRoutes());
+      const { harness, el } = await open('/setup/projects/proj_b', [], linkRoutes());
       await openBranchDialog(harness, el);
       type('bad..name');
       await settle(harness.fixture);
@@ -705,7 +705,7 @@ describe('ProjectDetail', () => {
     });
 
     it('retains the opening link revision and draft after refresh and conflict', async () => {
-      const { harness, el } = await open('/admin/projects/proj_b', [], {
+      const { harness, el } = await open('/setup/projects/proj_b', [], {
         ...linkRoutes(),
         'PATCH /api/projects/{project}/repository-links/{repository}': () => stubError(409, { detail: 'stale revision' }),
       });
@@ -724,14 +724,14 @@ describe('ProjectDetail', () => {
     });
 
     it('saves the opening branch identity and revision after the route changes', async () => {
-      const { harness, el, router } = await open('/admin/projects/proj_b', [], {
+      const { harness, el, router } = await open('/setup/projects/proj_b', [], {
         ...linkRoutes(),
         'GET /api/projects/{project}': (_request, { project }) => project === 'proj_b' ? BLIZZARD : { ...BLIZZARD, project_id: 'proj_other', name: 'Other' },
       });
       await click(harness, el, 'admin-projects-tab-repositories');
       await click(harness, el, 'admin-projects-repositories-edit-branch-core');
       type('my-branch');
-      await router.navigateByUrl('/admin/projects/proj_other');
+      await router.navigateByUrl('/setup/projects/proj_other');
       await settle(harness.fixture);
       expect(document.querySelector('[data-testid="admin-projects-branch-dialog"]')?.textContent).toContain('core in Blizzard');
       expect(document.querySelector<HTMLInputElement>('[data-testid="admin-projects-branch-input"]')!.value).toBe('my-branch');
@@ -745,7 +745,7 @@ describe('ProjectDetail', () => {
     });
 
     it('shows a viewer without config:edit the branch but no edit control', async () => {
-      const { harness, el } = await open('/admin/projects/proj_b', [], {
+      const { harness, el } = await open('/setup/projects/proj_b', [], {
         ...linkRoutes(),
         'GET /api/me': () => OPERATOR_ME_RESPONSE,
       });

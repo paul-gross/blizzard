@@ -12,7 +12,7 @@ import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { type ConfigFailure, configActions, failureFor } from '../config-actions.model';
 import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
 import { detailCliCommand } from '../config-cli.model';
-import { historyRecordKey, lastChange, revisionRows } from '../config-history.model';
+import { historyRecordKey, lastChange, revisionRows } from '../../core/config-history/config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
 import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
 import { ConfigRecordPanel } from '../config-record-panel';
@@ -25,7 +25,7 @@ import { injectSecretLifecycleMutation } from './secrets.mutations';
 import { injectSecretQuery } from './secrets.query';
 
 /**
- * The selected secret's detail — the right-hand child of `/admin/secrets`,
+ * The selected secret's detail — the right-hand child of `/setup/secrets`,
  * mounted by both its bare child (nothing selected) and `:key`. A container: it reads
  * the record and its change history and forwards plain view models to the
  * presentational {@link ConfigRecordPanel}.

@@ -72,6 +72,10 @@ export class BoardHeader {
   /** A short connection/health status shown in the header (e.g. `ok`, `offline`). */
   readonly connection = input('—');
 
+  /** `bar` is the top bar beside a sidebar that carries the brand: it drops the brand block, takes the flat `--chrome`
+   * fill, and collapses on its own tiers, since without the brand its floor sits far narrower. */
+  readonly variant = input<'default' | 'bar'>('default');
+
   /** The connection cell's label — `Hub` for the hub board, `Runner` for the
    * runner's local panel. */
   readonly connectionLabel = input('Hub');

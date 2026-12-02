@@ -7,7 +7,7 @@ import type { ConfigActionsVm } from '../config-actions.model';
 import type { FieldTree } from '@angular/forms/signals';
 import type { UrgencyDraft } from './urgency.domain';
 import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
-import type { LastChangeVm, RevisionRowVm } from '../config-history.model';
+import type { LastChangeVm, RevisionRowVm } from '../../core/config-history/config-history.model';
 import { ConfigRecordPanel, type ConfigRecordVm } from '../config-record-panel';
 import { URGENCY_FIELDS } from './urgency.form';
 

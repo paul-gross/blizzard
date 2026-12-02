@@ -9,3 +9,19 @@
   min-height: 0;
   overflow: hidden;
 }
+/* Without a sidebar the column wrapper vanishes from layout, so the slots
+   stack exactly as the shell's own flex column. */
+.main {
+  display: contents;
+}
+.shell.with-sidebar {
+  flex-direction: row;
+}
+.shell.with-sidebar .main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}

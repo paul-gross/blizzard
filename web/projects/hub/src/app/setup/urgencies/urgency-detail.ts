@@ -12,7 +12,7 @@ import { EMPTY_URGENCY_DRAFT, type UrgencyDraft } from './urgency.domain';
 import { urgencyEditRules } from './urgency.form';
 import { toDraft, toEditBaseline, URGENCY_RECORD_KIND } from './urgency.translate';
 import { injectUrgencyService } from './urgency.service';
-import { lastChange, revisionRows } from '../config-history.model';
+import { lastChange, revisionRows } from '../../core/config-history/config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
 import { urgencyOptions } from './urgencies.model';
 import { injectDefaultUrgencyMutation, injectUrgencyLifecycleMutation, urgencyDefaultMutationKey } from './urgencies.mutations';

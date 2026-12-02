@@ -30,7 +30,7 @@ const UNLENSED_ROOTS: ReadonlySet<string> = new Set([
 ]);
 
 /** Views whose second segment is a tab of the view, kept when the lens changes. */
-const TABBED_VIEWS: ReadonlySet<string> = new Set(['gardening', 'admin']);
+const TABBED_VIEWS: ReadonlySet<string> = new Set(['gardening', 'setup', 'settings']);
 
 /** The view the board opens on when a URL names none. */
 const DEFAULT_VIEW = 'board';

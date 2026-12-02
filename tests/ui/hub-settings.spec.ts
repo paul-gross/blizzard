@@ -4,8 +4,8 @@ test.use({ isolation: 'fresh-hub' });
 
 test('hub operator edits a sweep interval', async ({ page, api, wideViewport }) => {
   await page.setViewportSize(wideViewport);
-  await page.goto('/admin/hub-settings');
-  await expect(page.getByTestId('admin-tab-hub-settings')).toBeVisible();
+  await page.goto('/settings/hub');
+  await expect(page.getByTestId('settings-tab-hub-settings')).toBeVisible();
   const field = 'hub-setting-egress.sweep_seconds';
   // Type the interval in seconds, whichever unit the page first shows it in.
   await page.getByTestId(`${field}-input-unit`).click();
@@ -20,5 +20,8 @@ test('hub operator edits a sweep interval', async ({ page, api, wideViewport }) 
   const read = await api.get('/api/admin/settings');
   expect(read.body.settings.find((row: { key: string }) => row.key === 'egress.sweep_seconds').value).toBe(75);
   await page.getByTestId('hub-settings-tab-revisions').click();
-  await expect(page.getByRole('heading', { name: `Revision ${read.body.revision} · edit` })).toBeVisible();
+  const row = page.getByTestId(`hub-settings-revision-${read.body.revision}`);
+  await expect(row).toHaveAccessibleName(`Revision ${read.body.revision}`);
+  await expect(page.getByTestId(`hub-settings-revision-${read.body.revision}-number`)).toHaveText(`r${read.body.revision}`);
+  await expect(page.getByTestId(`hub-settings-revision-${read.body.revision}-op`)).toHaveText('edit');
 });

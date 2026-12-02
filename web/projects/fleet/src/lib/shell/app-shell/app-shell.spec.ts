@@ -85,14 +85,63 @@ describe('AppShell', () => {
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
-    const shell = el.querySelector('.shell')!;
-    // Only the two projected nodes should exist as children of `.shell` — a
+    const column = el.querySelector('.shell > .main')!;
+    // Only the two projected nodes should exist as children of the column — a
     // slot with nothing projected into it must not leave any wrapper element
     // of its own behind (e.g. a `<div>` AppShell wraps each `ng-content` in),
     // not just an absent `data-testid`.
-    expect(Array.from(shell.children).map((node) => node.getAttribute('data-testid'))).toEqual([
+    expect(Array.from(column.children).map((node) => node.getAttribute('data-testid'))).toEqual([
       'slot-header',
       'slot-content',
     ]);
+  });
+
+  it('lays the column out as the shell itself without a sidebar, so the slots stack as before', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ScrambledHost],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ScrambledHost);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const shell = el.querySelector<HTMLElement>('.shell')!;
+    expect(shell.classList.contains('with-sidebar')).toBe(false);
+    expect(getComputedStyle(shell).flexDirection).toBe('column');
+    expect(getComputedStyle(el.querySelector<HTMLElement>('.shell > .main')!).display).toBe('contents');
+  });
+
+  it('runs the sidebar slot full height left of the header-and-content column when sidebar is on', async () => {
+    @Component({
+      selector: 'fleet-app-shell-sidebar-host',
+      imports: [AppShell],
+      template: `
+        <fleet-app-shell [sidebar]="true">
+          <div data-testid="slot-content">content</div>
+          <div shell-header data-testid="slot-header">header</div>
+          <nav shell-sidebar data-testid="slot-sidebar">sidebar</nav>
+        </fleet-app-shell>
+      `,
+    })
+    class SidebarHost {}
+
+    await TestBed.configureTestingModule({
+      imports: [SidebarHost],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(SidebarHost);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const shell = el.querySelector<HTMLElement>('.shell')!;
+    expect(Array.from(shell.children).map((node) => node.getAttribute('data-testid') ?? node.className)).toEqual([
+      'slot-sidebar',
+      'main',
+    ]);
+    const column = shell.querySelector<HTMLElement>('.main')!;
+    expect(Array.from(column.children).map((node) => node.getAttribute('data-testid'))).toEqual(['slot-header', 'slot-content']);
+    expect(getComputedStyle(shell).flexDirection).toBe('row');
+    expect(getComputedStyle(column).display).toBe('flex');
+    expect(getComputedStyle(column).flexDirection).toBe('column');
   });
 });

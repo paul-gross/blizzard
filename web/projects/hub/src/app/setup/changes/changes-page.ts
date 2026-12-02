@@ -5,8 +5,8 @@ import { type KitAsyncStateValue } from 'fleet/kit';
 import { injectChildRouteParam } from '../../core/route-state';
 import { injectDomainUrgenciesQuery } from '../../core/urgencies.query';
 import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
-import type { ConfigRecordKind } from '../config-history.domain';
-import { changesOfPages } from '../config-history.model';
+import type { ConfigRecordKind } from '../../core/config-history/config-history.domain';
+import { changesOfPages } from '../../core/config-history/config-history.model';
 import { ChangesFeedView } from './changes-feed-view';
 import {
   deepLinkStep, feedChanges, feedDays, feedEmptyText, feedFilterOptions, type FeedFilterChoice, type FeedSelection, filterFeed,
@@ -17,9 +17,9 @@ import { injectConfigChangesQuery } from './changes.query';
 const NO_SELECTION: FeedSelection = { kind: '', actor: '', door: '', op: '' };
 
 /**
- * `/admin/changes` — every config change as an events-style feed, newest first, grouped by day,
+ * `/setup/changes` — every config change as an events-style feed, newest first, grouped by day,
  * a page at a time — older pages load as the feed's end scrolls into view. Kind (and the project
- * lens) filter on the hub; actor, door, and op filter the pages loaded so far. `/admin/changes/:key`
+ * lens) filter on the hub; actor, door, and op filter the pages loaded so far. `/setup/changes/:key`
  * pages back until it finds the change (or apply) the key names, then scrolls to and highlights it.
  */
 @Component({

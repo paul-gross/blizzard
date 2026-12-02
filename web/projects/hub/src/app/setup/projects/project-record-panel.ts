@@ -4,8 +4,8 @@ import { type KitAsyncStateValue, KitButton, type KitFact, KitFactList, KitSwatc
 import { type KitTabOption, KitTabContent, KitTabGroup, KitTabPanel, KitTabs } from 'fleet/kit/tabs';
 
 import type { Project } from '../../core/project.domain';
-import { type LastChangeVm, type RevisionRowVm } from '../config-history.model';
-import { ConfigRevisions } from '../config-revisions';
+import { type LastChangeVm, type RevisionRowVm } from '../../core/config-history/config-history.model';
+import { ConfigRevisions } from '../../core/config-history/config-revisions';
 import type { LandingPosition } from './project-landing-order.domain';
 import type { ProjectChunkCounts } from './project-read.domain';
 import type { LandingSections } from './project-landing-order.model';

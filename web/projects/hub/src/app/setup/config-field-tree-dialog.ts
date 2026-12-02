@@ -4,7 +4,7 @@ import { KitCheckbox, KitField, KitForm, KitNumberInput, KitSectionHead, KitText
 import { KitOrDefault } from 'fleet/kit/chips';
 import { KitDialog } from 'fleet/kit/dialog';
 import { KitSelect } from 'fleet/kit/select';
-import type { ConfigFieldChange } from './config-history.domain';
+import type { ConfigFieldChange } from '../core/config-history/config-history.domain';
 
 import { ConfigFieldDiff } from './config-field-diff';
 import {

@@ -54,7 +54,7 @@
   width: min(var(--kit-dialog-width, 560px), 100%);
   max-height: 90vh;
   min-height: var(--kit-dialog-min-height, 180px);
-  background: var(--kit-panel-bg, linear-gradient(180deg, var(--panel) 0%, var(--panel-deep) 100%));
+  background: var(--kit-panel-bg, linear-gradient(180deg, var(--raised) 0%, var(--raised-deep) 100%));
   border: 1px solid var(--bezel);
   box-shadow: 0 16px 48px var(--overlay-40);
 }

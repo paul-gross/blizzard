@@ -7,7 +7,7 @@ import {
   type WorkSourceSummary,
 } from 'fleet/hub-api';
 
-import type { ConfigRecordRef } from '../config-history.domain';
+import type { ConfigRecordRef } from '../../core/config-history/config-history.domain';
 import type { WorkSource, WorkSourceDraft } from './work-source.domain';
 
 /** A served work source as the domain holds it. */

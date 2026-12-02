@@ -54,8 +54,8 @@ describe('credential detail', () => {
     expect(facts).toContainEqual(['Authority', 'secret/gh-token']);
     expect(facts).toContainEqual(['variant', 'classic']);
     expect(vm.links?.links).toEqual([
-      { kind: 'repository', recordKind: 'repository', key: 'repo_c', name: 'core', route: ['/admin', 'repositories', 'repo_c'] },
-      { kind: 'work source', recordKind: 'work_source', key: 'wsrc_j', name: 'issues', route: ['/admin', 'work-sources', 'wsrc_j'] },
+      { kind: 'repository', recordKind: 'repository', key: 'repo_c', name: 'core', route: ['/setup', 'repositories', 'repo_c'] },
+      { kind: 'work source', recordKind: 'work_source', key: 'wsrc_j', name: 'issues', route: ['/setup', 'work-sources', 'wsrc_j'] },
     ]);
     expect(credentialRecordVm(undefined)).toBeNull();
   });

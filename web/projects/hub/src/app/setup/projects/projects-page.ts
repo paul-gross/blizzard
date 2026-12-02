@@ -28,9 +28,9 @@ import { injectProjectFigures } from './projects.query';
 import { ProjectsTable } from './projects-table';
 
 /**
- * `/admin/projects` — the tenant's projects beside a `<router-outlet>` holding the project the
- * URL names by id (`project-detail.ts`), list and detail each a panel. On All it lists every project
- * and, on desktop, opens the first; under a project lens it lists that one project and opens it. Each row tells how the project is wired — its linked
+ * `/setup/projects` — the tenant's projects beside a `<router-outlet>` holding the project the
+ * URL names by id (`project-detail.ts`), list and detail each a panel. It lists every project in the tenant whatever
+ * the lens; on desktop the lens only picks which project a bare tab opens — the lensed one, else the first. Each row tells how the project is wired — its linked
  * sources and repositories and its queue — and what it still needs, a runner among them.
  */
 @Component({
@@ -51,13 +51,13 @@ export class ProjectsPage {
 
   protected readonly selectedKey = injectChildRouteParam('key');
   private readonly lensId = computed(() => projectIdForSlug(this.projectsQuery.data(), this.lens.slug()));
-  private readonly listed = computed(() => listedProjects(this.projectsQuery.data(), this.lensId()));
+  private readonly listed = computed(() => listedProjects(this.projectsQuery.data()));
   private readonly figures = injectProjectFigures(() => this.listed());
   private readonly servedIds = computed(() =>
     servedProjectIds(this.projectsQuery.data() ?? [], this.runnersQuery.data()),
   );
   protected readonly rows = computed(() =>
-    projectRows(this.listed(), this.figures(), this.servedIds(), this.lensId()),
+    projectRows(this.listed(), this.figures(), this.servedIds()),
   );
   protected readonly state = computed<KitAsyncStateValue>(() =>
     asyncState(this.projectsQuery, this.rows().length === 0),
@@ -77,7 +77,7 @@ export class ProjectsPage {
   protected readonly canCreate = computed(() => !this.mobile() && hasPermission(this.meQuery.data(), 'config:edit'));
 
   constructor() {
-    // A bare Projects tab opens a project rather than an empty detail: the lensed one, else on desktop the first.
+    // On desktop a bare Projects tab opens a project rather than an empty detail; a phone stays on the list.
     effect(() => {
       const open = projectToOpen({
         selected: this.selectedKey(),
@@ -87,17 +87,17 @@ export class ProjectsPage {
         mobile: this.mobile(),
       });
       if (open !== null) {
-        void this.router.navigate(this.lens.link(['/admin', 'projects', open]), { replaceUrl: true });
+        void this.router.navigate(this.lens.link(['/setup', 'projects', open]), { replaceUrl: true });
       }
     });
   }
 
   protected onPick(key: string): void {
-    void this.router.navigate(this.lens.link(['/admin', 'projects', key]));
+    void this.router.navigate(this.lens.link(['/setup', 'projects', key]));
   }
 
   protected onBack(): void {
-    void this.router.navigate(this.lens.link(['/admin', 'projects']));
+    void this.router.navigate(this.lens.link(['/setup', 'projects']));
   }
 
   protected onNew(): void {
@@ -110,7 +110,7 @@ export class ProjectsPage {
     await submitForm(this.createForm, (draft) =>
       this.projectService.create(draft, (project) => {
         this.createOpen.set(false);
-        const commands = lensLink(['/admin', 'projects', project.project_id], createdProjectLens(this.lens.lensed(), project.slug));
+        const commands = lensLink(['/setup', 'projects', project.project_id], createdProjectLens(this.lens.lensed(), project.slug));
         void this.router.navigate(commands);
       }),
       { refusalState: this.createRefusal },

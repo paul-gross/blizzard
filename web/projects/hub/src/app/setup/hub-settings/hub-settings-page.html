@@ -1,5 +1,0 @@
-<app-hub-settings-view [allowed]="allowed()" [identityPending]="me.isPending()" [state]="state()"
-  [groups]="groups()" [saving]="writer.pending()" [fieldErrors]="fieldErrors()" [formError]="formError()"
-  [revisions]="revisions()" [historyState]="historyState()" [entries]="entries()"
-  [hasNext]="history.hasNextPage()" [loadingNext]="history.isFetchingNextPage()"
-  (draftChange)="onDraft($event.key, $event.draft)" (save)="onSave()" (discard)="onDiscard()" (loadMore)="history.fetchNextPage()" />

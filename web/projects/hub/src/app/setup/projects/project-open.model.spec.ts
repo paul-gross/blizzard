@@ -23,8 +23,12 @@ describe('projectToOpen', () => {
     expect(projectToOpen({ ...base, selected: 'proj_w' })).toBeNull();
   });
 
-  it('opens the lensed project under a lens, on a phone too', () => {
-    expect(projectToOpen({ ...base, lensId: 'proj_w', mobile: true })).toBe('proj_w');
+  it('opens the lensed project under a lens on desktop', () => {
+    expect(projectToOpen({ ...base, lensId: 'proj_w' })).toBe('proj_w');
+  });
+
+  it('stays on the list under a lens on a phone', () => {
+    expect(projectToOpen({ ...base, lensId: 'proj_w', mobile: true })).toBeNull();
   });
 });
 

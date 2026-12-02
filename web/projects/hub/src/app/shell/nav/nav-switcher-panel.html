@@ -1,0 +1,58 @@
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin()"
+  [cdkConnectedOverlayOpen]="open()"
+  [cdkConnectedOverlayPositions]="positions()"
+  (attach)="onAttach()"
+  (overlayKeydown)="onOverlayKey($event)"
+  (overlayOutsideClick)="dismiss.emit(false)"
+  (detach)="open() && dismiss.emit(false)"
+>
+  <div class="pop" [attr.data-testid]="testid()">
+    @if (heading(); as text) {
+      <div class="head">{{ text }}</div>
+    }
+    @if (filterable()) {
+      <fleet-kit-text-input
+        class="filter"
+        [placeholder]="'Find ' + noun() + '…'"
+        [ariaLabel]="'Filter ' + noun() + 's'"
+        [value]="query()"
+        (valueChange)="query.set($event)"
+        (keydown)="onFilterKey($event)"
+      />
+    }
+    <div
+      #list
+      class="list"
+      fleetKitSelectList
+      selectionMode="explicit"
+      [softDisabled]="false"
+      [wrap]="false"
+      focusMode="activedescendant"
+      [ariaLabel]="label()"
+      [value]="current()"
+      (valueChange)="choose.emit($event.id)"
+    >
+      @for (option of filtered(); track option.id) {
+        <fleet-kit-select-row bare class="opt" [value]="option" [label]="option.label" [testid]="testidOf(optionTestid(), option)">
+          @if (mark() === 'swatch') {
+            <span class="dot">
+              @if (option.color; as color) {
+                <fleet-kit-swatch [color]="color" />
+              } @else {
+                <span class="all-dot"></span>
+              }
+            </span>
+          }
+          <span class="name" [attr.title]="option.label">{{ option.label }}</span>
+          @if (option === current()) {
+            <svg class="check" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><polyline points="3,8.5 6.5,12 13,4.5" /></svg>
+          }
+        </fleet-kit-select-row>
+      } @empty {
+        <div class="empty">No match</div>
+      }
+    </div>
+  </div>
+</ng-template>

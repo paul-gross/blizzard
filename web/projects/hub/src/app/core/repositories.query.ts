@@ -4,7 +4,7 @@ import { listRepositoriesApiRepositoriesGet, type RepositorySummary } from 'flee
 import { hubConfigListKey } from './query-keys';
 
 /** `GET /api/repositories` — the tenant's live repositories, which the Delivery page joins a flow onto to name the
- * forge-side repository a chunk's change is on. Shares the admin list's key, so one read serves both. Freshness:
+ * forge-side repository a chunk's change is on. Shares the Setup list's key, so one read serves both. Freshness:
  * `hubConfigKey` (`web/projects/hub/src/app/core/query-keys.ts`). */
 export function laneRepositoriesQueryOptions() {
   return {

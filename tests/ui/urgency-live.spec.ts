@@ -1,9 +1,9 @@
 import { expect, stepUntil, test } from '../harness/fixtures';
 
-// The board and admin operate on a tenant and runner host owned by this test, never a seeded or live fleet.
+// The board and Setup operate on a tenant and runner host owned by this test, never a seeded or live fleet.
 test.use({ isolation: 'fresh-tenant' });
 
-test('urgency created and reordered in admin changes ready work and retirement moves it', async ({ api, issue, runnerHost, page, wideViewport }) => {
+test('urgency created and reordered in Setup changes ready work and retirement moves it', async ({ api, issue, runnerHost, page, wideViewport }) => {
   test.setTimeout(180000);
   const runnerId = runnerHost.runners['runner-local']!.id;
   // Register before there is work, so stepping the host cannot claim either chunk.
@@ -13,7 +13,7 @@ test('urgency created and reordered in admin changes ready work and retirement m
   for (const id of [first, urgent]) expect((await api.post(`/api/chunks/${id}/promote`)).status).toBe(202);
 
   await page.setViewportSize(wideViewport);
-  await page.goto('/admin/urgencies');
+  await page.goto('/setup/urgencies');
   await page.getByTestId('admin-urgencies-new').click();
   await page.getByTestId('admin-urgencies-create-field-slug').fill('expedite');
   await page.getByTestId('admin-urgencies-create-field-name').fill('Expedite');
@@ -59,8 +59,8 @@ test('urgency created and reordered in admin changes ready work and retirement m
   const next = async () => (await api.get(`/api/runners/${runnerId}/next-claim`)).body.next?.chunk_id;
   await expect.poll(next).toBe(urgent);
 
-  // Retiring through admin transfers the still-ready work to the default urgency.
-  await page.goto(`/admin/urgencies/${created.urgency_id}`);
+  // Retiring through Setup transfers the still-ready work to the default urgency.
+  await page.goto(`/setup/urgencies/${created.urgency_id}`);
   await page.getByTestId('admin-urgency-retire').click();
   const retireDialog = page.getByRole('dialog', { name: 'Retire urgency' });
   await expect(retireDialog).toContainText('1 open chunk will be affected.');

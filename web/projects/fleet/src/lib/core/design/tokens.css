@@ -8,12 +8,12 @@
  * every component, piercing view encapsulation the way CSS custom properties do.
  */
 :root {
-  --bg: #060a12;
-  --ground: #080d17;
-  --panel: #0b1120;
-  --panel-deep: #080d19;
-  --panel-hover: #121b30;
-  --panel-hi: #1a2748;
+  --bg: #020407;
+  --ground: #03060c;
+  --panel: #050911;
+  --panel-deep: #03070e;
+  --panel-hover: #0b1222;
+  --panel-hi: #131d36;
   --bezel: #1d2b44;
   --bezel-hi: #27395c;
   --line: #131d30;
@@ -45,10 +45,22 @@
   --text: #b8c6d8;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
-  /* The titlebar's brushed-metal gradient, named here so the header resolves it
-   * like every other color instead of re-typing hex. */
+  /* The titlebar's brushed-metal gradient — the runner's frame, and the
+   * mobile titlebar and tab bar's default unless an app sets `--frame-bg` —
+   * plus the tab strip's fills. */
   --header-hi: #0d1526;
   --header-lo: #080d18;
+
+  /* The hub's flat app frame — its top bar, sidebar, and (through
+   * `--frame-bg` / `--frame-line`) mobile titlebar and tab bar — a step
+   * lighter than the content surfaces it encloses. */
+  --chrome: #0b1120;
+  --chrome-line: var(--bezel);
+
+  /* Floating surfaces — dialogs, menus, popovers, select/combobox panels,
+   * tooltips — lifted above the content ladder so they read as on top. */
+  --raised: #0e1628;
+  --raised-deep: var(--chrome);
 
   /*
    * The type scale. A 9px engraved label and an 11px body read as unusably
