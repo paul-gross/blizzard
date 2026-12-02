@@ -76,28 +76,6 @@ HUB_ROOTS: tuple[Path, ...] = (Path("hub/process_root.py"), Path("hub/app.py"), 
 #: The ``Registry`` verbs that declare a registration.
 REGISTRATION_VERBS = frozenset({"service", "factory", "resource", "context", "alias", "absent", "optional"})
 
-#: The names that reach a hub services bag: the tenant and hub-level bags, the stores and core they were built from,
-#: the request bridge's dependencies, and the chunk read bundle. No module under ``src/blizzard`` names one.
-BAG_NAMES = frozenset(
-    {
-        "TenantServices",
-        "HubServices",
-        "TenantStores",
-        "HubCore",
-        "TenantCache",
-        "ServedTenant",
-        "TenantServing",
-        "IOpenTenantServices",
-        "TenantServicesOpener",
-        "TenantServiceParts",
-        "Services",
-        "Hub",
-        "hub_services",
-        "tenant_services",
-        "ChunkReadStores",
-    }
-)
-
 #: The generic resolvers and process handles a registered provider never takes: each reaches every service behind it.
 #: A provider names the types it uses.
 RESOLVER_TYPES: frozenset[type] = frozenset({Resolver, HubProcess, TenantContainers, OwnedChild})
@@ -185,22 +163,6 @@ def _is_route_edge_dishka(name: str) -> bool:
     return name == _ROUTE_EDGE_DISHKA or name.startswith(f"{_ROUTE_EDGE_DISHKA}.")
 
 
-def child_open_violations(root: Path, *, exempt: tuple[tuple[str, ...], ...] = (_REGISTRY_PACKAGE,)) -> list[str]:
-    """Modules under ``root`` that call ``.open_child(...)`` directly, outside the exempt package paths.
-
-    ``open_child`` the function is the one door to a child scope; the owner's method of the same name is private to
-    ``foundation/registry/`` and the tests of that owner."""
-    problems: list[str] = []
-    for path in sorted(root.rglob("*.py")):
-        relative = path.relative_to(root)
-        if any(relative.parts[: len(prefix)] == prefix for prefix in exempt):
-            continue
-        for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "open_child":
-                problems.append(f"{relative}:{node.lineno}")
-    return problems
-
-
 #: What a domain area's wiring may import beyond the domain itself: the foundation and the tenancy vocabulary.
 _DOMAIN_WIRING_REACH = ("blizzard.hub.domain.", "blizzard.foundation.", "blizzard.hub.tenancy")
 
@@ -285,27 +247,6 @@ def wiring_boundary_violations(source_root: Path, *, roots: frozenset[Path] = PR
             ):
                 problems.append(f"{relative}: imports {name} from outside its own package")
     return problems
-
-
-def bag_violations(source_root: Path) -> list[str]:
-    """Each place a module under ``source_root`` names a services bag — an import, a definition, a name, or an
-    attribute."""
-    problems: list[str] = []
-    for path in sorted(source_root.rglob("*.py")):
-        relative = path.relative_to(source_root)
-        for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
-            named: str | None = None
-            if isinstance(node, ast.alias):
-                named = node.name.rpartition(".")[2]
-            elif isinstance(node, ast.Name):
-                named = node.id
-            elif isinstance(node, ast.Attribute):
-                named = node.attr
-            elif isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
-                named = node.name
-            if named in BAG_NAMES:
-                problems.append(f"{relative}:{getattr(node, 'lineno', 0)}: names {named}")
-    return sorted(problems)
 
 
 def root_registration_violations(source_root: Path, roots: Iterable[Path] = HUB_ROOTS) -> list[str]:

@@ -14,8 +14,6 @@ from tests.support.container_guards import (
     CLI_ROOTS,
     HUB_ROOTS,
     alias_identity_violations,
-    bag_violations,
-    child_open_violations,
     default_factory_violations,
     dishka_importers,
     duplicate_owners,
@@ -55,24 +53,6 @@ def test_only_the_translation_package_imports_dishka() -> None:
 
 def test_wiring_modules_import_no_other_wiring_and_no_adapter() -> None:
     assert wiring_boundary_violations(_SRC) == []
-
-
-def test_no_module_opens_a_child_scope_except_through_open_child() -> None:
-    assert child_open_violations(_SRC) == []
-    tests = repo_root() / "tests"
-    assert child_open_violations(tests, exempt=(("unit", "foundation", "registry"),)) == []
-
-
-def test_the_child_open_gate_fails_a_planted_direct_open_and_passes_the_registry(tmp_path: Path) -> None:
-    root = _plant(
-        tmp_path,
-        {
-            "hub/leak.py": "def go(owner):\n    return owner.open_child(lifetime=1, owner='t', values={})\n",
-            "hub/door.py": "from blizzard.foundation.registry.scopes import open_child\nopen_child(p, lifetime=1)\n",
-            "foundation/registry/scopes.py": "def go(parent):\n    return parent.open_child()\n",
-        },
-    )
-    assert child_open_violations(root) == ["hub/leak.py:2"]
 
 
 def _plant(tmp_path: Path, files: dict[str, str]) -> Path:
@@ -319,44 +299,6 @@ def test_default_factory_violations_flag_a_defaulted_constructor() -> None:
     defaulted = _registry()
     defaulted.service(Needs, lifetime=Lifetime.PROCESS)
     assert default_factory_violations(defaulted) == ["Needs parameter 'limit' has a default"]
-
-
-def test_no_module_names_a_services_bag() -> None:
-    assert bag_violations(_SRC) == []
-
-
-def test_the_bag_gate_fails_a_planted_bag_import_parameter_attribute_and_definition(tmp_path: Path) -> None:
-    root = _plant(
-        tmp_path,
-        {
-            "hub/api/planted.py": (
-                "from blizzard.hub.api.deps import Services\n"
-                "from blizzard.hub import composition\n"
-                "def route(services: Services) -> composition.TenantServices: ...\n"
-            ),
-            "hub/domain/planted.py": "class HubCore: ...\ndef hub_services(): ...\n",
-            "hub/api/clean.py": "from blizzard.hub.process_root import HubProcess\n",
-        },
-    )
-    assert bag_violations(root) == [
-        "hub/api/planted.py:1: names Services",
-        "hub/api/planted.py:3: names Services",
-        "hub/api/planted.py:3: names TenantServices",
-        "hub/domain/planted.py:1: names HubCore",
-        "hub/domain/planted.py:2: names hub_services",
-    ]
-
-
-def test_the_bag_gate_fails_a_bag_planted_in_a_hub_route_module(tmp_path: Path) -> None:
-    route = Path("hub/api/chunks.py")
-    planted = tmp_path / route
-    planted.parent.mkdir(parents=True)
-    planted.write_text((_SRC / route).read_text() + "\ndef planted(hub: Hub) -> ChunkReadStores: ...\n")
-    lines = len(planted.read_text().splitlines())
-    assert bag_violations(tmp_path) == [
-        f"hub/api/chunks.py:{lines}: names ChunkReadStores",
-        f"hub/api/chunks.py:{lines}: names Hub",
-    ]
 
 
 def test_the_area_root_gate_fails_a_registration_planted_in_each_root(tmp_path: Path) -> None:

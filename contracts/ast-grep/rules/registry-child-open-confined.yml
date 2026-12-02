@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+
+id: bzh:registry-child-open-confined
+language: Python
+severity: error
+message: >-
+  The `open_child` function is the one door to a child scope (bzh:dependency-injection); the owner's method of the same
+  name is private to foundation/registry/ and its own unit tests. Call `open_child(parent, ...)` instead.
+files:
+  - src/blizzard/**/*.py
+  - tests/**/*.py
+ignores:
+  - src/blizzard/foundation/registry/**
+  - tests/unit/foundation/registry/**
+rule:
+  pattern: $X.open_child($$$)

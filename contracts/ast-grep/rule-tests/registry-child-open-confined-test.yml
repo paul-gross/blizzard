@@ -1,0 +1,14 @@
+id: bzh:registry-child-open-confined
+valid:
+  # The function door to a child scope.
+  - |
+    child = open_child(parent, lifetime=Lifetime.REQUEST, owner=tenant, values=values)
+  # A lifecycle owner closed by its root.
+  - |
+    await process.close()
+invalid:
+  # A raw child opening on the owner.
+  - |
+    child = owner.open_child(lifetime=1, owner="t", values={})
+  - |
+    return self._container.open_child()
