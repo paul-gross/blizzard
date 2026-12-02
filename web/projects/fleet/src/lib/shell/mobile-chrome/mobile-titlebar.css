@@ -7,8 +7,8 @@
   align-items: center;
   gap: 10px;
   padding: 10px 16px;
-  background: linear-gradient(180deg, var(--header-hi), var(--header-lo));
-  border-bottom: 1px solid var(--bezel);
+  background: var(--frame-bg, linear-gradient(180deg, var(--header-hi), var(--header-lo)));
+  border-bottom: 1px solid var(--frame-line, var(--bezel));
   font-family: var(--mono);
 }
 /* Everything but the caption and the detail holds its size, so only those two give way. */

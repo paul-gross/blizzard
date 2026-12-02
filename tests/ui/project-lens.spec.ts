@@ -21,18 +21,32 @@ test('test_project_lens_deep_links_resolve_in_the_browser', async ({ api, page, 
   expect(moved.body.slug).toBe(currentSlug);
 
   await page.setViewportSize(wideViewport);
+  const switcher = page.getByTestId('project-switcher');
+  const panel = page.getByTestId('project-switcher-panel');
+  // The sidebar's project switcher names the lens on its trigger and marks it selected in its panel.
+  const expectLens = async (label: string, optionTestid: string) => {
+    await expect(switcher).toHaveAttribute('aria-label', `Project: ${label}`);
+    await switcher.click();
+    await expect(panel.getByTestId(optionTestid)).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(switcher).toBeFocused();
+  };
 
   // A deep link under the default project's lens opens the board there.
   await page.goto('/p/default/board');
   await expect(page.getByTestId('board-shell')).toBeVisible();
   await expect(page).toHaveURL(/\/p\/default\/board$/);
-  await expect(page.getByTestId('project-lens-default').locator('..')).toHaveAttribute('aria-selected', 'true');
+  await expect(switcher).toHaveAttribute('aria-label', /^Project: /);
+  await switcher.click();
+  await expect(panel.getByTestId('project-lens-default')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
 
   // A slug the project has left is replaced by its current slug.
   await page.goto(`/p/${formerSlug}/board`);
   await expect(page).toHaveURL(new RegExp(`/p/${currentSlug}/board$`));
   await expect(page.getByTestId('board-shell')).toBeVisible();
-  await expect(page.getByTestId(`project-lens-${currentSlug}`).locator('..')).toHaveAttribute('aria-selected', 'true');
+  await expectLens('Glacier', `project-lens-${currentSlug}`);
 
   // So is the project's id.
   await page.goto(`/p/${project.project_id}/board`);
@@ -43,31 +57,25 @@ test('test_project_lens_deep_links_resolve_in_the_browser', async ({ api, page, 
   await expect(page).toHaveURL(/\/board$/);
   await expect(page).not.toHaveURL(/\/p\//);
   await expect(page.getByTestId('lens-notice')).toBeVisible();
-  await expect(page.getByTestId('project-lens-all').locator('..')).toHaveAttribute('aria-selected', 'true');
+  await expectLens('All projects', 'project-lens-all');
 
-  // The projected choices form one tab stop. Moving focus also changes the route-backed selection.
-  const lens = page.getByRole('listbox', { name: 'Project lens' });
-  const all = lens.getByRole('option', { name: 'All', exact: true });
-  const options = lens.getByRole('option');
-  await expect(lens).not.toHaveAttribute('aria-multiselectable', 'true');
-  await all.focus();
-  await expect(all).toBeFocused();
-  await page.keyboard.press('ArrowRight');
-  const next = options.nth(1);
-  await expect(next).toBeFocused();
-  await expect(next).toHaveAttribute('aria-selected', 'true');
-  await expect(all).toHaveAttribute('aria-selected', 'false');
-  await expect(page).toHaveURL(/\/p\//);
-  await page.keyboard.press('Tab');
-  await expect(next).not.toBeFocused();
-  await expect(lens.locator(':focus')).toHaveCount(0);
-  await page.keyboard.press('Shift+Tab');
-  await expect(next).toBeFocused();
-  await page.keyboard.press('ArrowLeft');
-  await expect(all).toBeFocused();
-  await expect(all).toHaveAttribute('aria-selected', 'true');
+  // The switcher's filter takes focus on open; typing narrows the choices and Enter picks the first match.
+  await switcher.click();
+  const filter = panel.getByRole('textbox', { name: 'Filter projects' });
+  await expect(filter).toBeFocused();
+  await filter.fill('Glacier');
+  await expect(panel.getByRole('option')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/p/${currentSlug}/board$`));
+  await expect(panel).toHaveCount(0);
+  await expect(switcher).toBeFocused();
+
+  // Picking All from the panel drops the lens.
+  await switcher.click();
+  await panel.getByTestId('project-lens-all').click();
   await expect(page).toHaveURL(/\/board$/);
   await expect(page).not.toHaveURL(/\/p\//);
+  await expect(switcher).toHaveAttribute('aria-label', 'Project: All projects');
 });
 
 test('test_a_lensed_drag_lands_between_its_visible_neighbours_past_a_hidden_chunk', async ({ api, forge, issue, repository, project, page, wideViewport }) => {

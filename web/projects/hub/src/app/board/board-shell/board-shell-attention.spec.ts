@@ -75,10 +75,13 @@ describe('BoardShell human attention', () => {
     expect(el.querySelector('[data-testid="board-list"]')).toBeNull();
   });
 
-  it('keeps the layout controls without restoring the removed board heading', async () => {
+  it('leads with the layout tabs and gives the panel no header', async () => {
     const fixture = await render();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('.hdr')?.textContent).not.toContain('Chunk board');
+    const shell = el.querySelector<HTMLElement>('[data-testid="board-shell"]')!;
+    expect(shell.firstElementChild?.classList.contains('layout-tabs')).toBe(true);
+    expect(shell.querySelector('fleet-kit-panel .hdr')).toBeNull();
+    expect(el.textContent).not.toContain('Chunk board');
     for (const layout of ['board', 'list', 'tracks'])
       expect(el.querySelector(`[data-testid="board-layout-${layout}"]`)).not.toBeNull();
   });

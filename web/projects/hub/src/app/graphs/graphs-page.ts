@@ -5,7 +5,6 @@ import { GraphDetail } from './graph-detail';
 import { GraphExplorer } from './graph-explorer';
 import { map } from 'rxjs';
 import { ProjectLens } from '../core/project-lens';
-import { LensNote } from '../core/lens-note';
 
 /**
  * The `/graphs` route — the graph explorer: a
@@ -18,7 +17,7 @@ import { LensNote } from '../core/lens-note';
 @Component({
   selector: 'app-graphs-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GraphExplorer, GraphDetail, LensNote],
+  imports: [GraphExplorer, GraphDetail],
   templateUrl: './graphs-page.html',
   styleUrl: './graphs-page.css',
 })

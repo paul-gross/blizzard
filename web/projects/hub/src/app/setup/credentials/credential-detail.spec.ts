@@ -87,7 +87,7 @@ describe('CredentialDetail', () => {
       providers: [
         provideZonelessChangeDetection(),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
-        provideRouter([{ path: 'admin/credentials/:key', component: CredentialDetail }]),
+        provideRouter([{ path: 'setup/credentials/:key', component: CredentialDetail }]),
       ],
     });
     const harness = await RouterTestingHarness.create();
@@ -99,20 +99,20 @@ describe('CredentialDetail', () => {
   const testid = (root: ParentNode, id: string) => root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 
   it('opens a credential named by its slug and rewrites the URL to its id', async () => {
-    const { router } = await open('/admin/credentials/gh-main');
-    expect(router.url).toBe('/admin/credentials/cred_g');
+    const { router } = await open('/setup/credentials/gh-main');
+    expect(router.url).toBe('/setup/credentials/cred_g');
   });
 
   it('shows the authority as a read-only fact, the referrers as links, and the revisions', async () => {
-    const { harness, el } = await open('/admin/credentials/cred_g');
+    const { harness, el } = await open('/setup/credentials/cred_g');
     expect(testid(el, 'admin-credential-facts')?.textContent).toContain('secret/gh-token');
     const links = async (tab: string) => {
       testid(el, `admin-credential-tab-${tab}`)!.click();
       await settle(harness.fixture);
       return Array.from(testid(el, 'admin-credential-links')!.querySelectorAll('a')).map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
     };
-    expect(await links('linked-repository')).toEqual([['core', '/admin/repositories/repo_c']]);
-    expect(await links('linked-work-source')).toEqual([['issues', '/admin/work-sources/wsrc_j']]);
+    expect(await links('linked-repository')).toEqual([['core', '/setup/repositories/repo_c']]);
+    expect(await links('linked-work-source')).toEqual([['issues', '/setup/work-sources/wsrc_j']]);
     testid(el, 'admin-credential-tab-revisions')!.click();
     await settle(harness.fixture);
     expect(testid(el, 'admin-credential-revisions')?.textContent).toContain('r2');
@@ -126,7 +126,7 @@ describe('CredentialDetail', () => {
 
   it('edits the variant by id at the shown revision, sending the whole settings', async () => {
     record = { ...IN_USE, settings: { variant: 'classic', future: { enabled: true } } };
-    const { harness, el } = await open('/admin/credentials/cred_g');
+    const { harness, el } = await open('/setup/credentials/cred_g');
     testid(el, 'admin-credential-edit')!.click();
     await settle(harness.fixture);
     testid(document, 'admin-credential-edit-setting-github.token-variant')!.click();
@@ -145,7 +145,7 @@ describe('CredentialDetail', () => {
   it('sends cleared numeric settings alongside a scalar edit', async () => {
     bindings = APP_BINDINGS;
     record = { ...IN_USE, binding: 'github.app-installation', settings: { app_id: 12, installation_id: 34, future: true } };
-    const { harness, el } = await open('/admin/credentials/cred_g');
+    const { harness, el } = await open('/setup/credentials/cred_g');
     testid(el, 'admin-credential-edit')!.click();
     await settle(harness.fixture);
     for (const key of ['app_id', 'installation_id']) {
@@ -165,7 +165,7 @@ describe('CredentialDetail', () => {
   });
 
   it('keeps its captured revision and draft across a refreshed record', async () => {
-    const { harness, el } = await open('/admin/credentials/cred_g');
+    const { harness, el } = await open('/setup/credentials/cred_g');
     testid(el, 'admin-credential-edit')!.click();
     await settle(harness.fixture);
     const input = document.querySelector<HTMLInputElement>('[data-testid="admin-credential-edit-field-name"]')!;
@@ -186,7 +186,7 @@ describe('CredentialDetail', () => {
 
   it('retains a stale draft without retry and captures the new revision on restart', async () => {
     conflict = true;
-    const { harness, el } = await open('/admin/credentials/cred_g');
+    const { harness, el } = await open('/setup/credentials/cred_g');
     testid(el, 'admin-credential-edit')!.click();
     await settle(harness.fixture);
     const field = () => document.querySelector<HTMLInputElement>('[data-testid="admin-credential-edit-field-name"]')!;
@@ -220,7 +220,7 @@ describe('CredentialDetail', () => {
   });
 
   it('hides edit controls on mobile', async () => {
-    const { harness, el } = await open('/admin/credentials/cred_g');
+    const { harness, el } = await open('/setup/credentials/cred_g');
     TestBed.inject(ViewportService).setOverride('mobile');
     await settle(harness.fixture);
     expect(testid(el, 'admin-credential-edit')).toBeNull();
@@ -228,7 +228,7 @@ describe('CredentialDetail', () => {
   });
 
   it('surfaces the credential_in_use refusal when retiring a credential records still name', async () => {
-    const { harness, el } = await open('/admin/credentials/cred_g');
+    const { harness, el } = await open('/setup/credentials/cred_g');
     testid(el, 'admin-credential-retire')!.click();
     await settle(harness.fixture);
     expect(stub.forRoute('/api/credentials/cred_g/retire', 'POST')).toHaveLength(1);
@@ -237,7 +237,7 @@ describe('CredentialDetail', () => {
 
   it('retires an unused credential and enables a retired one', async () => {
     record = credentialDocument({ revision: 3 });
-    const first = await open('/admin/credentials/cred_g');
+    const first = await open('/setup/credentials/cred_g');
     testid(first.el, 'admin-credential-retire')!.click();
     await settle(first.harness.fixture);
     expect(stub.forRoute('/api/credentials/cred_g/retire', 'POST')[0].headers['if-match']).toBe('3');
@@ -246,21 +246,21 @@ describe('CredentialDetail', () => {
     TestBed.resetTestingModule();
 
     record = credentialDocument({ retired: true, revision: 4 });
-    const second = await open('/admin/credentials/cred_g');
+    const second = await open('/setup/credentials/cred_g');
     testid(second.el, 'admin-credential-enable')!.click();
     await settle(second.harness.fixture);
     expect(stub.forRoute('/api/credentials/cred_g/enable', 'POST')[0].headers['if-match']).toBe('4');
   });
 
   it('keys the history read by the id', async () => {
-    await open('/admin/credentials/cred_g');
+    await open('/setup/credentials/cred_g');
     const reads = stub.forRoute('/api/config/changes', 'GET');
     expect(reads[0].search).toContain('record_kind=credential');
     expect(reads[0].search).toContain('record_key=cred_g');
   });
 
   it('checks the credential against every record acting with it', async () => {
-    const { harness, el } = await open('/admin/credentials/cred_g');
+    const { harness, el } = await open('/setup/credentials/cred_g');
     testid(el, 'credential-check-run')!.click();
     await settle(harness.fixture);
     expect(stub.forRoute('/api/credentials/cred_g/checks', 'POST').map((request) => request.body)).toEqual([{}]);
@@ -269,7 +269,7 @@ describe('CredentialDetail', () => {
 
   it('withholds the Check action from a viewer who cannot edit config', async () => {
     me = OPERATOR_ME_RESPONSE;
-    const { el } = await open('/admin/credentials/cred_g');
+    const { el } = await open('/setup/credentials/cred_g');
     expect(testid(el, 'admin-credential-detail')).not.toBeNull();
     expect(testid(el, 'credential-check-run')).toBeNull();
     expect(testid(el, 'admin-credential-edit')).toBeNull();

@@ -1,10 +1,10 @@
 import type { ViewportMode } from 'fleet/viewport';
 
-/** The record kinds the admin surfaces own — the ones a detail here shows a command for. */
-export type AdminRecordKind = 'work_source' | 'repository' | 'forge' | 'credential' | 'secret';
+/** The record kinds the Setup surfaces own — the ones a detail here shows a command for. */
+export type SetupRecordKind = 'work_source' | 'repository' | 'forge' | 'credential' | 'secret';
 
-/** The CLI verb that changes a record of each admin kind (`contracts/cli/hub.json`). */
-const CLI_CHANGE_PATH: Record<AdminRecordKind, string> = {
+/** The CLI verb that changes a record of each such kind (`contracts/cli/hub.json`). */
+const CLI_CHANGE_PATH: Record<SetupRecordKind, string> = {
   work_source: 'blizzard hub source edit',
   repository: 'blizzard hub repo edit',
   forge: 'blizzard hub forge edit',
@@ -14,7 +14,7 @@ const CLI_CHANGE_PATH: Record<AdminRecordKind, string> = {
 
 /** The command that changes the record `kind` + `name` names — `name` is what the verb takes: a
  * repository's, work source's or credential's slug, a secret's name. */
-export function cliChangeCommand(kind: AdminRecordKind, name: string): string {
+export function cliChangeCommand(kind: SetupRecordKind, name: string): string {
   return `${CLI_CHANGE_PATH[kind]} ${name}`;
 }
 
@@ -25,7 +25,7 @@ export function cliChangeCommand(kind: AdminRecordKind, name: string): string {
  */
 export function detailCliCommand(
   mode: ViewportMode,
-  kind: AdminRecordKind,
+  kind: SetupRecordKind,
   record: { readonly name: string; readonly built_in?: boolean } | string | null | undefined,
 ): string | null {
   if (mode !== 'mobile' || !record) return null;

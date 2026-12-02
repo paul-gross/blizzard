@@ -1,15 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AppLink } from 'fleet/shell';
 import { KitTab, KitTabStrip } from 'fleet/kit';
 
-import { hasPermission, injectMeQuery } from '../core/auth/me.query';
+import { SETUP_SECTIONS, type SetupSectionKey } from '../core/sections.model';
 import { injectDomainUrgenciesQuery } from '../core/urgencies.query';
 import { injectProjectDomainsQuery } from '../core/projects.query';
-import { changesTotal, linkedTabCount, liveUrgencyCount, tabCount } from './setup-shell.model';
+import { tabCount } from '../core/tab-count';
+import { changesTotal, linkedTabCount, liveUrgencyCount } from './setup-shell.model';
 import { injectConfigChangesQuery } from './changes/changes.query';
 import { injectCredentialsQuery } from './credentials/credentials.query';
 import { injectForgeListQuery } from './forges/forges.query';
-import { injectMembersQuery } from './members/members.query';
 import { injectLensLinks } from './projects/lens-links';
 import { injectRepositoriesQuery } from './repositories/repositories.query';
 import { injectSecretsQuery } from './secrets/secrets.query';
@@ -17,26 +18,19 @@ import { injectWorkSourcesQuery } from './work-sources/work-sources.query';
 import { workSourceKey } from './work-sources/work-sources.model';
 
 /**
- * The `/admin` route — its own second strip over the hub's administration surfaces,
- * each a child route (`setup.routes.ts`) so a tab is a deep link: Members (the members
- * of the tenant the board acts in), its projects, then one surface per configured
- * noun — work sources, repositories, forges, credentials, secrets — and the change log across all of them. Members
- * stays in the strip at every width. Each tab counts what it holds — under a project lens, Work
- * sources and Repositories count what that project links — once its read answers; Members only
- * for an actor who may read them. Changes counts every change the lens selects, the change log's
- * own `total`, read off the log's first page (the cache entry the Changes tab reads).
+ * The Setup group's tab row over its child routes, one tab per {@link SETUP_SECTIONS} entry so each is a deep link. Each
+ * tab counts what it holds once its read answers; under a project lens, Work sources and Repositories count what that
+ * project links. Changes counts every change the lens selects — the change log's own `total`, read off its first page
+ * (the cache entry the Changes tab reads).
  */
 @Component({
   selector: 'app-setup-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitTab, KitTabStrip, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [AppLink, KitTab, KitTabStrip, RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './setup-shell.html',
   styleUrl: './setup-shell.css',
 })
 export class SetupShell {
-  private readonly meQuery = injectMeQuery();
-  protected readonly canManageSettings = computed(() => hasPermission(this.meQuery.data(), 'settings:admin'));
-  private readonly membersQuery = injectMembersQuery(() => hasPermission(this.meQuery.data(), 'user:manage'));
   private readonly projectsQuery = injectProjectDomainsQuery();
   private readonly urgenciesQuery = injectDomainUrgenciesQuery();
   private readonly sourcesQuery = injectWorkSourcesQuery(() => false);
@@ -48,11 +42,13 @@ export class SetupShell {
   private readonly repositoryLinks = injectLensLinks('repository');
   private readonly changesQuery = injectConfigChangesQuery();
 
-  protected readonly counts = computed(() => ({
-    members: tabCount(this.membersQuery.data()),
+  protected readonly sections = SETUP_SECTIONS;
+
+  /** Each tab's count, keyed by its section key; `null` while the read has not answered. */
+  protected readonly counts = computed<Readonly<Record<SetupSectionKey, number | null>>>(() => ({
     projects: tabCount(this.projectsQuery.data()),
     urgencies: liveUrgencyCount(this.urgenciesQuery.data()),
-    sources: linkedTabCount(this.sourcesQuery.data(), workSourceKey, this.sourceLinks.names()),
+    'work-sources': linkedTabCount(this.sourcesQuery.data(), workSourceKey, this.sourceLinks.names()),
     repositories: linkedTabCount(this.repositoriesQuery.data(), (repository) => repository.repository_id, this.repositoryLinks.names()),
     forges: tabCount(this.forgesQuery.data()),
     credentials: tabCount(this.credentialsQuery.data()?.credentials),

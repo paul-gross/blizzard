@@ -1,4 +1,4 @@
-import { type BrowserConnection, browserConnectionLabel, errorMessage } from 'fleet/shell';
+import { type BrowserConnection, browserConnectionLabel } from 'fleet/shell';
 
 import type { Membership, Session, TenantResolution } from '../core/auth/session.domain';
 import { viewOf } from '../core/project-lens';
@@ -34,19 +34,9 @@ export function tenancyOf(
   return me === null ? null : resolve(me.tenants);
 }
 
-/** The selected tenant's name, empty while none is selected. */
-export function selectedTenantName(tenancy: TenantResolution | null): string {
-  return tenancy?.kind === 'selected' ? tenancy.tenant.name : '';
-}
-
 /** The header's connection label: the shared verdict's, except that `ok` renders the health read's reported status,
  * raw, falling back to `ok` when it names none. */
 export function connectionLabel(connection: BrowserConnection, healthStatus: string | undefined): string {
   if (connection === 'ok' && healthStatus !== undefined) return healthStatus;
   return browserConnectionLabel(connection);
-}
-
-/** The logout failure as the shell renders it, `null` while there is none. */
-export function logoutErrorText(error: unknown): string | null {
-  return error === null || error === undefined ? null : errorMessage(error, 'Log out failed');
 }

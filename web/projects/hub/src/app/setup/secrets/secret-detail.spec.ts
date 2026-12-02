@@ -41,11 +41,11 @@ describe('SecretDetail', () => {
       providers: [
         provideZonelessChangeDetection(),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
-        provideRouter([{ path: 'admin/secrets/:key', component: SecretDetail }]),
+        provideRouter([{ path: 'setup/secrets/:key', component: SecretDetail }]),
       ],
     });
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/admin/secrets/tok');
+    await harness.navigateByUrl('/setup/secrets/tok');
     await settle(harness.fixture);
     const root = harness.routeNativeElement as HTMLElement;
     const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);

@@ -24,10 +24,9 @@ import { injectSecretService } from './secret.service';
 import { SECRET_CREATE_FIELD_VIEWS, secretRows } from './secrets.model';
 import { injectSecretsQuery } from './secrets.query';
 import { ProjectLens } from '../../core/project-lens';
-import { LensNote } from '../../core/lens-note';
 
 /**
- * `/admin/secrets` — the secret list beside a `<router-outlet>` holding the
+ * `/setup/secrets` — the secret list beside a `<router-outlet>` holding the
  * record the URL names (`secret-detail.ts`). The filter rides the query string
  * and the selection the child route. A container over the presentational
  * {@link ConfigMaster}.
@@ -35,7 +34,7 @@ import { LensNote } from '../../core/lens-note';
 @Component({
   selector: 'app-secrets-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfigFieldTreeDialog, ConfigMaster, LensNote, RouterOutlet],
+  imports: [ConfigFieldTreeDialog, ConfigMaster, RouterOutlet],
   templateUrl: './secrets-page.html',
   styleUrl: '../config-page-host.css',
 })
@@ -66,13 +65,13 @@ export class SecretsPage {
   }
 
   protected onPick(key: string): void {
-    void this.router.navigate(this.lens.link(['/admin', 'secrets', key]), {
+    void this.router.navigate(this.lens.link(['/setup', 'secrets', key]), {
       queryParamsHandling: 'preserve',
     });
   }
 
   protected onBack(): void {
-    void this.router.navigate(this.lens.link(['/admin', 'secrets']), {
+    void this.router.navigate(this.lens.link(['/setup', 'secrets']), {
       queryParamsHandling: 'preserve',
     });
   }
@@ -98,7 +97,7 @@ export class SecretsPage {
     const name = this.createDraft().name.trim();
     if (await submitForm(this.createForm, (draft) => this.secretService.create(draft))) {
       this.createOpen.set(false);
-      void this.router.navigate(this.lens.link(['/admin', 'secrets', name]), {
+      void this.router.navigate(this.lens.link(['/setup', 'secrets', name]), {
         queryParamsHandling: 'preserve',
       });
     }

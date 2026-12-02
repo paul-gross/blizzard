@@ -23,10 +23,10 @@ describe('UrgenciesPage', () => {
       'GET /api/urgencies': () => ({ urgencies: [first, { ...second, open_chunks: 5 }, retired] }),
       'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
     });
-    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })), provideRouter([{ path: 'admin/urgencies', component: UrgenciesPage }])] });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage }])] });
     TestBed.inject(ViewportService).setOverride('desktop');
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/admin/urgencies'); await settle(harness.fixture);
+    await harness.navigateByUrl('/setup/urgencies'); await settle(harness.fixture);
     const root = harness.routeNativeElement as HTMLElement;
     const panel = root.querySelector<HTMLElement>('[data-testid="admin-urgencies-list-panel"]')!;
     expect(panel.textContent).toContain('Urgencies');
@@ -40,7 +40,7 @@ describe('UrgenciesPage', () => {
     expect(row('old')).toBeNull();
     expect(row('first')!.querySelector('[data-testid="admin-urgencies-grip-first"]')).not.toBeNull();
 
-    await harness.navigateByUrl('/admin/urgencies?status=all'); await settle(harness.fixture);
+    await harness.navigateByUrl('/setup/urgencies?status=all'); await settle(harness.fixture);
     expect(row('old')!.querySelector('.tags')!.textContent!.trim()).toBe('[retired]');
     expect(root.querySelector('[data-testid^="admin-urgencies-grip-"]')).toBeNull();
   });
@@ -52,10 +52,10 @@ describe('UrgenciesPage', () => {
       'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
       'POST /api/urgencies': () => stubError(422, { detail: [{ loc: ['body', 'slug'], msg: 'already taken', type: 'value_error' }] }),
     });
-    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })), provideRouter([{ path: 'admin/urgencies', component: UrgenciesPage }])] });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage }])] });
     TestBed.inject(ViewportService).setOverride('desktop');
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/admin/urgencies'); await settle(harness.fixture);
+    await harness.navigateByUrl('/setup/urgencies'); await settle(harness.fixture);
     (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="admin-urgencies-new"]')!.click();
     await settle(harness.fixture);
     const save = document.querySelector<HTMLButtonElement>('[data-testid="kit-form-save"]')!;
@@ -80,10 +80,10 @@ describe('UrgenciesPage', () => {
       'POST /api/urgencies': () => created,
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(client), provideRouter([{ path: 'admin/urgencies', component: UrgenciesPage, children: [{ path: ':key', component: TestUrgency }] }])] });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(client), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage, children: [{ path: ':key', component: TestUrgency }] }])] });
     TestBed.inject(ViewportService).setOverride('desktop');
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/admin/urgencies'); await settle(harness.fixture);
+    await harness.navigateByUrl('/setup/urgencies'); await settle(harness.fixture);
     (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="admin-urgencies-new"]')!.click(); await settle(harness.fixture);
     for (const [field, value] of [['slug', 'new-slug'], ['name', 'New urgency']]) {
       const input = document.querySelector<HTMLInputElement>(`[data-testid="admin-urgencies-create-field-${field}"]`)!;
@@ -95,10 +95,10 @@ describe('UrgenciesPage', () => {
     const invalidate = vi.spyOn(client, 'invalidateQueries').mockReturnValue(refreshed);
     document.querySelector<HTMLElement>('[data-testid="kit-form-save"]')!.click();
     await vi.waitFor(() => expect(invalidate).toHaveBeenCalled());
-    expect(TestBed.inject(Router).url).toBe('/admin/urgencies');
+    expect(TestBed.inject(Router).url).toBe('/setup/urgencies');
     expect(document.querySelector('[data-testid="admin-urgencies-create-dialog"]')).not.toBeNull();
     release();
-    await vi.waitFor(async () => { await settle(harness.fixture); expect(TestBed.inject(Router).url).toBe('/admin/urgencies/new-id'); });
+    await vi.waitFor(async () => { await settle(harness.fixture); expect(TestBed.inject(Router).url).toBe('/setup/urgencies/new-id'); });
     expect(document.querySelector('[data-testid="admin-urgencies-create-dialog"]')).toBeNull();
   });
 
@@ -109,10 +109,10 @@ describe('UrgenciesPage', () => {
       'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
       'POST /api/urgencies': () => first,
     });
-    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })), provideRouter([{ path: 'admin/urgencies', component: UrgenciesPage, children: [{ path: ':key', component: TestUrgency }] }])] });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage, children: [{ path: ':key', component: TestUrgency }] }])] });
     TestBed.inject(ViewportService).setOverride('desktop');
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/admin/urgencies'); await settle(harness.fixture);
+    await harness.navigateByUrl('/setup/urgencies'); await settle(harness.fixture);
     (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="admin-urgencies-new"]')!.click(); await settle(harness.fixture);
     const slug = document.querySelector<HTMLInputElement>('[data-testid="admin-urgencies-create-field-slug"]')!;
     const name = document.querySelector<HTMLInputElement>('[data-testid="admin-urgencies-create-field-name"]')!;
@@ -141,10 +141,10 @@ describe('UrgenciesPage', () => {
       'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
       'POST /api/urgencies': () => first,
     });
-    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })), provideRouter([{ path: 'admin/urgencies', component: UrgenciesPage, children: [{ path: ':key', component: TestUrgency }] }])] });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage, children: [{ path: ':key', component: TestUrgency }] }])] });
     TestBed.inject(ViewportService).setOverride('desktop');
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/admin/urgencies'); await settle(harness.fixture);
+    await harness.navigateByUrl('/setup/urgencies'); await settle(harness.fixture);
     (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="admin-urgencies-new"]')!.click(); await settle(harness.fixture);
     for (const [field, value] of [['slug', 'soon'], ['name', 'Soon']]) {
       const input = document.querySelector<HTMLInputElement>(`[data-testid="admin-urgencies-create-field-${field}"]`)!;

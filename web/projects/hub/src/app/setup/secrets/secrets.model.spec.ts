@@ -62,8 +62,8 @@ describe('secretRecordVm', () => {
     const vm = secretRecordVm(USED)!;
     expect(vm.facts.find((f) => f.label === 'Value')?.value).toContain('never shown');
     expect(vm.links?.links).toEqual([
-      { kind: 'work source', recordKind: 'work_source', key: 'blizzard', name: 'blizzard', route: ['/admin', 'work-sources', 'blizzard'] },
-      { kind: 'repository', recordKind: 'repository', key: 'blizzard', name: 'blizzard', route: ['/admin', 'repositories', 'blizzard'] },
+      { kind: 'work source', recordKind: 'work_source', key: 'blizzard', name: 'blizzard', route: ['/setup', 'work-sources', 'blizzard'] },
+      { kind: 'repository', recordKind: 'repository', key: 'blizzard', name: 'blizzard', route: ['/setup', 'repositories', 'blizzard'] },
     ]);
   });
 

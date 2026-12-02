@@ -4,7 +4,7 @@ import { SettingDialogHost, SourceDialogHost, TimeoutDialogHost, UrgencyDialogHo
 import { ProjectedDialogHost } from './config-field-tree-dialog.projected.story-host';
 
 const meta: Meta = {
-  title: 'Hub admin/Config field-tree dialog',
+  title: 'Hub setup/Config field-tree dialog',
   decorators: [moduleMetadata({ imports: [SettingDialogHost, SourceDialogHost, TimeoutDialogHost, UrgencyDialogHost, ProjectedDialogHost] })],
   parameters: { layout: 'fullscreen' },
 };

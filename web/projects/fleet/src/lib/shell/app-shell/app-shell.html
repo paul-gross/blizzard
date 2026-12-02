@@ -1,6 +1,9 @@
-<div class="shell">
-  <ng-content select="[shell-header]" />
-  <ng-content select="[shell-nav]" />
-  <ng-content />
-  <ng-content select="[shell-tab-bar]" />
+<div class="shell" [class.with-sidebar]="sidebar()">
+  <ng-content select="[shell-sidebar]" />
+  <div class="main">
+    <ng-content select="[shell-header]" />
+    <ng-content select="[shell-nav]" />
+    <ng-content />
+    <ng-content select="[shell-tab-bar]" />
+  </div>
 </div>

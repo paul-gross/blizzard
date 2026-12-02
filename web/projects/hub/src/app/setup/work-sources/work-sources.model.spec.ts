@@ -75,8 +75,8 @@ describe('workSourceRecordVm', () => {
     expect(vm.facts.find((f) => f.label === 'Annotates')?.value).toBe('yes');
     expect(vm.revision).toBe(2);
     expect(vm.links?.links).toEqual([
-      { kind: 'forge', recordKind: 'forge', key: 'frg_github', name: 'github', route: ['/admin', 'forges', 'frg_github'], detail: 'GitHub' },
-      { kind: 'credential', recordKind: 'credential', key: 'cred_w', name: 'gh-winter', route: ['/admin', 'credentials', 'cred_w'] },
+      { kind: 'forge', recordKind: 'forge', key: 'frg_github', name: 'github', route: ['/setup', 'forges', 'frg_github'], detail: 'GitHub' },
+      { kind: 'credential', recordKind: 'credential', key: 'cred_w', name: 'gh-winter', route: ['/setup', 'credentials', 'cred_w'] },
     ]);
     expect(vm.hasHistory).toBe(true);
     expect(vm.note).toBeNull();

@@ -1,0 +1,89 @@
+<nav class="side" data-testid="side-nav" aria-label="Main">
+  <app-side-nav-brand [collapsed]="collapsed()" />
+
+  <div class="switcher">
+    <app-nav-switcher
+      label="Tenant"
+      heading="Tenants"
+      mark="initial"
+      testid="tenant-switcher"
+      optionTestid="tenant-option-"
+      [options]="tenantOptions()"
+      [currentId]="tenantId()"
+      [locked]="tenantOptions().length < 2"
+      [compact]="collapsed()"
+      (choose)="onTenant($event)"
+    />
+    <app-nav-switcher
+      label="Project"
+      testid="project-switcher"
+      optionTestid="project-lens-"
+      [filterable]="true"
+      [options]="lensOptions()"
+      [currentId]="lensCurrent()"
+      [compact]="collapsed()"
+      (choose)="lensChoose.emit($event)"
+    />
+  </div>
+
+  <div class="scroll">
+    @for (entry of entries; track entry.key) {
+      <ng-container *ngTemplateOutlet="entryTpl; context: { $implicit: entry }" />
+    }
+    @if (access().setup) {
+      <ng-container *ngTemplateOutlet="entryTpl; context: { $implicit: setup }" />
+    }
+  </div>
+
+  <div class="foot">
+    <ng-container *ngTemplateOutlet="entryTpl; context: { $implicit: settings() }" />
+    <!-- eslint-disable-next-line no-restricted-syntax -- The sidebar's collapse control, drawn as one of its own rows so it lines up with the entries above it in both widths: the kit button's chrome would break the row. -->
+    <button
+      type="button"
+      class="item toggle"
+      data-testid="side-nav-toggle"
+      aria-keyshortcuts="Control+["
+      [attr.aria-label]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+      [attr.aria-expanded]="!collapsed()"
+      (click)="toggle()"
+    >
+      <span class="icon">
+        <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true">
+          <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+          <line x1="6" y1="2.5" x2="6" y2="13.5" />
+          @if (collapsed()) { <polyline points="9,6 11,8 9,10" /> } @else { <polyline points="11,6 9,8 11,10" /> }
+        </svg>
+      </span>
+      <span class="label" aria-hidden="true">{{ collapsed() ? 'Expand' : 'Collapse' }}</span>
+    </button>
+  </div>
+</nav>
+
+<ng-template #entryTpl let-entry>
+  <a
+    class="item"
+    [routerLink]="entry.route | appLink"
+    [attr.aria-current]="isActive(entry) ? 'page' : null"
+    [class.active]="isActive(entry)"
+    [attr.data-testid]="'nav-' + entry.key"
+  >
+    <span class="icon">
+      <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path [attr.d]="entry.icon" /></svg>
+    </span>
+    <span class="label">{{ entry.label }}</span>
+  </a>
+  @if (isActive(entry) && !collapsed() && entry.subs?.length && (!entry.lensedSubs || lensCurrent() !== null)) {
+    <div class="subs">
+      @for (sub of entry.subs; track sub.route) {
+        <a
+          class="sub"
+          [routerLink]="sub.route | appLink"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          [attr.data-testid]="'nav-' + entry.key + '-' + sub.key"
+          >{{ sub.label }}</a
+        >
+      }
+    </div>
+  }
+</ng-template>

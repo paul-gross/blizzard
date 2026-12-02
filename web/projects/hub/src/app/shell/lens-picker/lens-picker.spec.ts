@@ -96,11 +96,11 @@ describe('LensPicker', () => {
         expect(TestBed.inject(Router).url).toBe('/p/zeta/gardening/findings');
       });
 
-      it('keeps an admin tab across a choice of All', async () => {
-        const { harness, choice } = await open(at('/admin/members/m1'));
+      it('keeps a settings tab across a choice of All', async () => {
+        const { harness, choice } = await open(at('/settings/members/m1'));
         choice('all')!.click();
         await settle(harness.fixture);
-        expect(TestBed.inject(Router).url).toBe('/admin/members');
+        expect(TestBed.inject(Router).url).toBe('/settings/members');
       });
 
       it('keeps Tracks but closes the record on a choice of Glacier, even when already selected', async () => {

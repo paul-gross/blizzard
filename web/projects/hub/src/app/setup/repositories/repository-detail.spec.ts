@@ -82,7 +82,7 @@ describe('RepositoryDetail', () => {
       providers: [
         provideZonelessChangeDetection(),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
-        provideRouter([{ path: 'admin/repositories/:key', component: RepositoryDetail }]),
+        provideRouter([{ path: 'setup/repositories/:key', component: RepositoryDetail }]),
       ],
     });
     const harness = await RouterTestingHarness.create();
@@ -92,19 +92,19 @@ describe('RepositoryDetail', () => {
   }
 
   it('opens a repository named by a former slug and rewrites the URL to its id', async () => {
-    const { router } = await open('/admin/repositories/blizzard');
-    expect(router.url).toBe('/admin/repositories/repo_c');
+    const { router } = await open('/setup/repositories/blizzard');
+    expect(router.url).toBe('/setup/repositories/repo_c');
   });
 
   it('shows the slug as its title and the display name as a fact', async () => {
-    const { harness } = await open('/admin/repositories/repo_c');
+    const { harness } = await open('/setup/repositories/repo_c');
     const text = (harness.routeNativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('core');
     expect(text).toContain('Core');
   });
 
   it('edits by id at the shown revision, sending only the slug it changed', async () => {
-    const { harness } = await open('/admin/repositories/repo_c');
+    const { harness } = await open('/setup/repositories/repo_c');
     (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="admin-repository-edit"]')!.click();
     await settle(harness.fixture);
     const input = document.querySelector<HTMLInputElement>('[data-testid="admin-repository-edit-field-slug"]')!;
@@ -121,7 +121,7 @@ describe('RepositoryDetail', () => {
   });
 
   it('shows the landing policy, and the park timeout for a parking repository', async () => {
-    const { harness } = await open('/admin/repositories/repo_c');
+    const { harness } = await open('/setup/repositories/repo_c');
     const text = (harness.routeNativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('merge on checks');
     expect(text).not.toContain('Park timeout');
@@ -149,7 +149,7 @@ describe('RepositoryDetail', () => {
 
   it('sends the default park timeout choice as null', async () => {
     record = { ...CORE, landing_policy: 'park', park_timeout_hours: 6 };
-    const { harness } = await open('/admin/repositories/repo_c');
+    const { harness } = await open('/setup/repositories/repo_c');
     expect(root(harness).textContent).toContain('6 h');
     await startEdit(harness);
     testid(document, 'kit-or-default-chip')!.click();
@@ -162,7 +162,7 @@ describe('RepositoryDetail', () => {
 
   it('marks stated hours that are not whole hours from 1 and sends nothing', async () => {
     record = { ...CORE, landing_policy: 'park', park_timeout_hours: 6 };
-    const { harness } = await open('/admin/repositories/repo_c');
+    const { harness } = await open('/setup/repositories/repo_c');
     await startEdit(harness);
     for (const hours of ['4.5', '0', '99999999999999999999']) {
       await type(harness, 'admin-repository-edit-field-parkTimeoutHours', hours);
@@ -180,7 +180,7 @@ describe('RepositoryDetail', () => {
         instance: '/',
         detail: 'The repository changed since it was read.',
       });
-    const { harness } = await open('/admin/repositories/repo_c');
+    const { harness } = await open('/setup/repositories/repo_c');
     await startEdit(harness);
     await type(harness, 'admin-repository-edit-field-name', 'Core two');
     await save(harness);
@@ -191,7 +191,7 @@ describe('RepositoryDetail', () => {
   });
 
   it('saves against the revision the edit opened at, even after the read refreshes', async () => {
-    const { harness } = await open('/admin/repositories/repo_c');
+    const { harness } = await open('/setup/repositories/repo_c');
     await startEdit(harness);
     record = { ...CORE, revision: 8 };
     await TestBed.inject(QueryClient).refetchQueries();
@@ -207,7 +207,7 @@ describe('RepositoryDetail', () => {
 
   it('marks the credential required, and refuses a save without one on its field', async () => {
     record = { ...CORE, credential_id: null, credential_slug: null, credential_name: null };
-    const { harness } = await open('/admin/repositories/repo_c');
+    const { harness } = await open('/setup/repositories/repo_c');
     await startEdit(harness);
     const credential = [...document.querySelectorAll('fleet-kit-field')].find((f) => f.textContent?.includes('Credential'))!;
     expect(credential.querySelector('.req')).not.toBeNull();
@@ -218,7 +218,7 @@ describe('RepositoryDetail', () => {
   });
 
   it('keys the history read by the id', async () => {
-    await open('/admin/repositories/repo_c');
+    await open('/setup/repositories/repo_c');
     const reads = stub.forRoute('/api/config/changes', 'GET');
     expect(reads[0].search).toContain('record_kind=repository');
     expect(reads[0].search).toContain('record_key=repo_c');
@@ -235,7 +235,7 @@ describe('RepositoryDetail', () => {
   }
 
   it('offers only enabled credentials of the repository\'s forge, and sends the one picked', async () => {
-    const { harness } = await open('/admin/repositories/repo_c');
+    const { harness } = await open('/setup/repositories/repo_c');
     testid(harness.routeNativeElement as HTMLElement, 'admin-repository-edit')!.click();
     await settle(harness.fixture);
     testid(document, 'admin-repository-edit-field-credential')!.click();
@@ -250,7 +250,7 @@ describe('RepositoryDetail', () => {
   });
 
   it('clears the credential when the forge changes, offering only the new forge\'s', async () => {
-    const { harness } = await open('/admin/repositories/repo_c');
+    const { harness } = await open('/setup/repositories/repo_c');
     testid(harness.routeNativeElement as HTMLElement, 'admin-repository-edit')!.click();
     await settle(harness.fixture);
     await choose(harness, 'forge', 'Lab');
@@ -267,7 +267,7 @@ describe('RepositoryDetail', () => {
   });
 
   it('checks the repository\'s credential against this repository alone', async () => {
-    const { harness } = await open('/admin/repositories/repo_c');
+    const { harness } = await open('/setup/repositories/repo_c');
     testid(harness.routeNativeElement as HTMLElement, 'credential-check-run')!.click();
     await settle(harness.fixture);
     expect(stub.forRoute('/api/credentials/cred_g/checks', 'POST').map((request) => request.body)).toEqual([{ repositories: ['repo_c'] }]);
@@ -275,7 +275,7 @@ describe('RepositoryDetail', () => {
 
   it('offers no Check action for a repository naming no credential', async () => {
     record = { ...CORE, credential_id: null, credential_slug: null, credential_name: null };
-    const { harness } = await open('/admin/repositories/repo_c');
+    const { harness } = await open('/setup/repositories/repo_c');
     expect(testid(harness.routeNativeElement as HTMLElement, 'admin-repository-detail')).not.toBeNull();
     expect(testid(harness.routeNativeElement as HTMLElement, 'credential-check-run')).toBeNull();
   });

@@ -2,7 +2,7 @@ import type { KitAsyncStateValue, Tone } from 'fleet/kit';
 
 import type { Project } from '../../core/project.domain';
 import { servingProjectRunners, type ProjectRunner } from '../../core/runners.domain';
-import type { ConfigChange } from '../config-history.domain';
+import type { ConfigChange } from '../../core/config-history/config-history.domain';
 import type { ProjectRepository } from '../repositories/repositories.domain';
 import type { ProjectWorkSource } from '../work-sources/work-sources.domain';
 import type { WorkSource } from '../work-sources/work-source.domain';
@@ -20,9 +20,9 @@ export function projectIdForSlug(projects: readonly Project[] | undefined, slug:
   return projects?.find((project) => project.slug === slug)?.project_id ?? null;
 }
 
-/** The projects a list shows: every one on All, only the lensed one under a lens. */
-export function listedProjects(projects: readonly Project[] | undefined, lensId: string | null): readonly Project[] {
-  return (projects ?? []).filter((project) => lensId === null || project.project_id === lensId);
+/** The projects a list shows: every project in the tenant. */
+export function listedProjects(projects: readonly Project[] | undefined): readonly Project[] {
+  return projects ?? [];
 }
 
 /** One row of the projects list. The key is the project's id: nothing holds a slug as a key. */
@@ -55,16 +55,14 @@ export function needsText(missing: readonly string[]): string {
   return `needs a ${missing.join(', a ')}`;
 }
 
-/** The projects list, by display name; under a lens, only the lensed project. A project is judged wired or wanting
+/** The projects list, by display name. A project is judged wired or wanting
  * only once its links and the runners are read. */
 export function projectRows(
   projects: readonly Project[],
   figures: ReadonlyMap<string, ProjectFigures>,
   servedIds: ReadonlySet<string> | null,
-  lensId: string | null,
 ): readonly ProjectRowVm[] {
-  return projects
-    .filter((project) => lensId === null || project.project_id === lensId)
+  return [...projects]
     .sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug))
     .map((project) => {
       const own = figures.get(project.project_id);

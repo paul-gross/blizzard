@@ -22,10 +22,10 @@ import {
 import { type KitTabOption, KitTabContent, KitTabGroup, KitTabPanel, KitTabs } from 'fleet/kit/tabs';
 
 import type { ConfigActionsVm } from './config-actions.model';
-import type { LastChangeVm, RevisionRowVm } from './config-history.model';
+import type { LastChangeVm, RevisionRowVm } from '../core/config-history/config-history.model';
 import { linkTabs, recordTabs } from './config-links.model';
 import type { ConfigBadgeVm } from './config-record-list';
-import { ConfigRevisions } from './config-revisions';
+import { ConfigRevisions } from '../core/config-history/config-revisions';
 import { LinkedRecordCard } from './cards/linked-record-card';
 import type { RecordCardCatalogues } from './cards/record-cards.model';
 

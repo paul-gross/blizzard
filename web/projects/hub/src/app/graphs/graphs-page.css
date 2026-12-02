@@ -4,9 +4,6 @@
   flex: 1;
   min-height: 0;
 }
-app-lens-note:not(:empty) {
-  padding: 6px 6px 0;
-}
 .layout {
   flex: 1;
   min-height: 0;

@@ -6,7 +6,6 @@ import {
   computed,
   effect,
   inject,
-  signal,
   untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -26,13 +25,12 @@ import {
   KitTabStrip,
 } from 'fleet/shell';
 import { ProjectLens } from '../core/project-lens';
-import { DESKTOP_TABS, MOBILE_TABS } from './nav/navigation.model';
+import { MOBILE_TABS } from './nav/navigation.model';
 import { NoAccess } from '../core/auth/no-access';
 import { TenantContext } from '../core/auth/tenant-context';
 import { TenantPicker } from '../core/auth/tenant-picker';
 import { injectMeQuery } from '../core/auth/me.query';
-import { hasPermission } from '../core/auth/session.domain';
-import { injectAuthProvidersQuery } from '../core/auth/providers.query';
+import { injectNavAccess } from '../core/auth/nav-access';
 import { injectHubChunkCountsQuery } from '../board/chunks/chunk-counts.query';
 import { injectHubFleetSpendDomainQuery } from '../board/fleet-spend/fleet-spend.query';
 import { injectHubHealthQuery } from '../board/health/health.query';
@@ -42,7 +40,9 @@ import { isPublicUrl, redirectToLogin } from '../core/auth/auth-redirect';
 import { readDemoConfig } from '../demo/demo-config';
 import { startOfLocalDayIso, startOfPreviousLocalDayIso } from '../core/local-day';
 import { injectProjectDomainsQuery } from '../core/projects.query';
-import { AppNav } from './nav/app-nav';
+import { SideNav } from './nav/side-nav';
+import { SideNavBrand } from './nav/side-nav-brand';
+import { SideNavState } from './nav/side-nav-state';
 import { AppNavMenu } from './nav/app-nav-menu';
 import { MobileTabBar } from './nav/mobile-tab-bar';
 import { MobileTitlebar } from './nav/mobile-titlebar';
@@ -51,28 +51,22 @@ import {
   type AuthState,
   authState,
   connectionLabel,
-  logoutErrorText,
-  selectedTenantName,
   tenancyOf,
   shellUrl,
   shellView,
 } from './app.model';
+import { logoutErrorText } from '../core/auth/logout.model';
 import { HubLiveUpdates } from '../core/live/hub-live-updates';
 
 /**
- * The hub app shell — the titlebar, the top nav (or their mobile shell
- * counterparts), and the routed content.
+ * The hub app shell — the desktop sidebar and header bar (or their mobile counterparts) around the routed content.
  *
- * The window is a full-width titlebar ({@link BoardHeader} — the brand, the live
- * fleet counts, the hub connection, and the profile menu ({@link AppNavMenu})
- * projected into its `[header-trailing]` slot) over a tab strip
- * ({@link AppNav}), with the active route rendered below via
- * `<router-outlet>` — desktop mode. In mobile mode
- * (`ViewportService.mode`) both are replaced by {@link MobileTitlebar}, and a
- * persistent {@link MobileTabBar} renders below the routed content (mock screen C,
- * `../docs/designs/mobile/core-flows.html`) — the fork happens once, here, at the
- * app root. Slot ordering is owned by the shared
- * {@link AppShell} (`fleet`).
+ * Desktop: {@link SideNav} runs full height on the left (brand, tenant and project switchers, route entries), and a
+ * {@link BoardHeader} bar (the live fleet counts, the hub connection, and the profile menu, {@link AppNavMenu},
+ * projected into its `[header-trailing]` slot) sits atop the routed content. In mobile mode (`ViewportService.mode`)
+ * both are replaced by {@link MobileTitlebar}, and a persistent {@link MobileTabBar} renders below the routed content
+ * (mock screen C, `../docs/designs/mobile/core-flows.html`) — the fork happens once, here, at the app root. Slot
+ * ordering is owned by the shared {@link AppShell} (`fleet`).
  *
  * The {@link HubLiveUpdates} spine and the TanStack `QueryClient` are scoped to
  * this root component, never to a routed page.
@@ -100,7 +94,7 @@ import { HubLiveUpdates } from '../core/live/hub-live-updates';
  * - **`ready`** (a tenant selected — the only membership, or the remembered one)
  *   renders the shell. Inside it a tenant is always selected: every call names it,
  *   and `injectMeQuery` hands every permission check that membership's role and
- *   permissions. The header carries the tenant's name.
+ *   permissions. The sidebar's tenant switcher carries the tenant's name.
  *
  * The SSE spine, and the header's own tenant-scoped reads, only start once the
  * board has entered the selected tenant (a call before it would name no tenant,
@@ -114,7 +108,8 @@ import { HubLiveUpdates } from '../core/live/hub-live-updates';
   imports: [
     AppShell,
     BoardHeader,
-    AppNav,
+    SideNav,
+    SideNavBrand,
     AppNavMenu,
     KitButton,
     MobileTitlebar,
@@ -136,7 +131,6 @@ export class App {
   private readonly router = inject(Router);
   private readonly meQuery = injectMeQuery();
   private readonly logoutMutation = injectLogoutMutation();
-  private readonly providersQuery = injectAuthProvidersQuery();
   private readonly injector = inject(Injector);
   private readonly tenant = inject(TenantContext);
   private readonly lens = inject(ProjectLens);
@@ -209,8 +203,8 @@ export class App {
   /** The identity's memberships — what the tenant picker offers. */
   protected readonly memberships = computed(() => this.me()?.tenants ?? []);
 
-  /** The selected tenant's name, for the header; empty outside `ready`. */
-  protected readonly tenantName = computed(() => selectedTenantName(this.tenancy()));
+  /** The tenant the board has entered — the sidebar switcher's current choice. */
+  protected readonly tenantId = this.tenant.current;
 
   /** The router's current URL as a signal — read only to decide whether a public
    * page's bare `<router-outlet>` is safe to render yet (see the template). Router
@@ -236,29 +230,14 @@ export class App {
 
   /** The static boot tabs follow the same unlensed view as the real route tabs. */
   protected readonly bootView = computed(() => shellView(this.bootUrl()));
-  protected readonly desktopTabs = DESKTOP_TABS;
+  /** The sidebar's rail state, so the boot sidebar opens at the live sidebar's width. */
+  protected readonly bootSideCollapsed = inject(SideNavState).collapsed;
   protected readonly mobileTabs = MOBILE_TABS;
 
-  /** Hold the content's space until the ready shell's routed component has mounted. */
-  protected readonly routeActive = signal(false);
-
-  /** Whether a login mechanism is even configured — `GET /api/auth/providers`
-   * answers `[]` outright under `auth.mode = "none"` (the hub's own answer, never
-   * re-derived here; `/api/me`'s shape carries no `mode` field to read instead). */
-  private readonly authEnabled = computed(() => (this.providersQuery.data()?.length ?? 0) > 0);
-
-  /** Gates the `Admin` nav entry — `user:manage` in the selected tenant, held by an
-   * `admin` member (never `contributor`). Also requires {@link authEnabled}: under `auth.mode = "none"`
-   * the implicit operator carries every permission including this one, but there
-   * are no real users for an admin page to administer — the nav stays hidden
-   * exactly as it always has. */
-  protected readonly canManageUsers = computed(() => (hasPermission(this.me(), 'user:manage') && this.authEnabled()) || hasPermission(this.me(), 'settings:admin'));
+  /** Which configuration surfaces the sidebar offers — the one rule the Settings tab row gates on too. */
+  protected readonly access = injectNavAccess();
 
   constructor() {
-    effect(() => {
-      if (this.authState() !== 'ready') this.routeActive.set(false);
-    });
-
     // Enter the tenant the memberships settle on — the only one, or the one this tab
     // or browser remembered — so every call names it and the choice is remembered.
     effect(() => {
@@ -325,6 +304,11 @@ export class App {
   /** Enters the tenant the picker chose; the shell renders in it. */
   protected onChooseTenant(tenant: string): void {
     this.tenant.enter(tenant);
+  }
+
+  /** Re-enters the board in the tenant the sidebar's switcher chose. */
+  protected onSwitchTenant(tenant: string): void {
+    if (tenant !== this.tenant.current()) this.tenant.switchTo(tenant);
   }
 
   protected onLogout(): void {

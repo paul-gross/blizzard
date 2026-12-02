@@ -14,12 +14,12 @@ const ENTRY: ChangeEntryVm = {
     {
       id: 8,
       title: 'repository winter · edit',
-      route: ['/admin', 'repositories', 'winter'],
+      route: ['/setup', 'repositories', 'winter'],
       diff: [{ field: 'base_branch', old: 'master', new: 'main', old_label: null, new_label: null }],
       revisionStep: null,
     },
-    { id: 7, title: 'secret gh · replace', route: ['/admin', 'secrets', 'gh'], diff: [], revisionStep: 'r1 → r2' },
-    { id: 6, title: 'secret gh · create', route: ['/admin', 'secrets', 'gh'], diff: [], revisionStep: null },
+    { id: 7, title: 'secret gh · replace', route: ['/setup', 'secrets', 'gh'], diff: [], revisionStep: 'r1 → r2' },
+    { id: 6, title: 'secret gh · create', route: ['/setup', 'secrets', 'gh'], diff: [], revisionStep: null },
   ],
 };
 
@@ -37,7 +37,7 @@ describe('ChangeEntryPanel', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="admin-change-who"]')?.textContent).toContain('pgross via cli');
     const edit = el.querySelector('[data-testid="admin-change-row-8"]')!;
-    expect(edit.querySelector('a')?.getAttribute('href')).toBe('/admin/repositories/winter');
+    expect(edit.querySelector('a')?.getAttribute('href')).toBe('/setup/repositories/winter');
     expect(Array.from(edit.querySelectorAll('.diff-row span')).map((span) => span.textContent?.trim())).toEqual([
       'base_branch',
       'master',

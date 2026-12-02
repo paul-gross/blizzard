@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
-import type { ConfigChange } from '../config-history.domain';
+import type { ConfigChange } from '../../core/config-history/config-history.domain';
 import { ChangesFeedView } from './changes-feed-view';
 import { feedChange, feedDays, feedFilterOptions, type FeedFilterChoice, KIND_OPTIONS } from './changes-feed.model';
 

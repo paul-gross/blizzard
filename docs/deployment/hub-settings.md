@@ -30,13 +30,13 @@ existing one; see [upgrade](../upgrade.md#hub-settings-boundary) for migration a
 
 ## On the board
 
-**Admin → Hub settings** shows the same keys as one page, grouped by purpose, with a control for each setting's type: a
-switch, a set of choices, a number with its unit, or text. Each setting says whether it uses the default or a custom
-value, and what the default is — "Custom value — the default is Warn." — with who last wrote it and at which revision.
-**Reset to default** unsets the key, as `unset` does: it returns to the declared default, not to a file value. Changes
-stay unsaved until **Save changes**, which writes them together as one revision against the revision the page read; if
-another administrator saved first, nothing is written and the page says so. **Discard** drops them. The **Revisions**
-tab lists the change log.
+**Settings → Hub settings**, at `/settings/hub` and listed only for a caller holding `settings:admin`, shows the same
+keys as one page, grouped by purpose, with a control for each setting's type: a switch, a set of choices, a number with
+its unit, or text. Each setting says whether it uses the default or a custom value, and what the default is — "Custom
+value. The default is Warn." — with who last wrote it and at which revision. **Reset to default** unsets the key, as
+`unset` does: it returns to the declared default, not to a file value. Changes stay unsaved until **Save changes**,
+which writes them together as one revision against the revision the page read; if another administrator saved first,
+nothing is written and the page says so. **Discard** drops them. The **Revisions** tab lists the change log.
 
 ## Documents and history
 

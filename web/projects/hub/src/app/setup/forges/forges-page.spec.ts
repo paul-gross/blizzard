@@ -34,14 +34,14 @@ describe('ForgesPage create', () => {
       providers: [
         provideZonelessChangeDetection(),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })),
-        provideRouter([{ path: 'admin/forges', component: ForgesPage, children: [{ path: ':key', component: StubDetail }] }]),
+        provideRouter([{ path: 'setup/forges', component: ForgesPage, children: [{ path: ':key', component: StubDetail }] }]),
         { provide: HUB_PROJECT_FILTER, useValue: signal('acme').asReadonly() },
       ],
     }).compileComponents();
     TestBed.inject(ViewportService).setOverride('desktop');
     const fixture = TestBed.createComponent(TestForgesHost);
     document.body.appendChild(fixture.nativeElement);
-    await TestBed.inject(Router).navigateByUrl('/admin/forges');
+    await TestBed.inject(Router).navigateByUrl('/setup/forges');
     await settle(fixture, 12);
     const q = <E extends HTMLElement>(id: string) => document.querySelector<E>(`[data-testid="${id}"]`);
     const click = async (id: string) => {
@@ -84,7 +84,7 @@ describe('ForgesPage create', () => {
     expect(stub.forRoute('/api/forges', 'POST')[0].body).toEqual({
       slug: 'ghe', kind: 'github', api_base: 'https://ghe.example.test/api/v3',
     });
-    expect(router.url).toBe('/admin/forges/ghe');
+    expect(router.url).toBe('/setup/forges/ghe');
     expect(q('admin-forges-create-dialog')).toBeNull();
   });
 

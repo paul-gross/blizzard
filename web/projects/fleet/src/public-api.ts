@@ -17,7 +17,6 @@ export * from './entries/kit';
 export * from './entries/kit/chips';
 export * from './entries/kit/combobox';
 export * from './entries/kit/dialog';
-export * from './entries/kit/grid';
 export * from './entries/kit/menu';
 export * from './entries/kit/select';
 export * from './entries/kit/select-list';

@@ -1,5 +1,5 @@
 import { RecordKind, type ConfigChangesPage, type ConfigChangeView } from 'fleet/hub-api';
-import type { ConfigChange, ConfigChangePage, ConfigRecordKind } from './config-history.domain';
+import type { ConfigChange, ConfigChangePage, ConfigRecordKind } from '../core/config-history/config-history.domain';
 
 export function toConfigChange(change: ConfigChangeView): ConfigChange {
   const { id, revision, actor, actor_name, apply_id, door, op, recorded_at, record_kind, record_key, record_label } = change;

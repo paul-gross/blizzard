@@ -14,7 +14,7 @@ import { injectRepositoryLifecycleMutation } from './repositories.mutations';
 import { type ConfigFailure, configActions, failureFor } from '../config-actions.model';
 import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
 import { detailCliCommand } from '../config-cli.model';
-import { lastChange, revisionRows } from '../config-history.model';
+import { lastChange, revisionRows } from '../../core/config-history/config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
 import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
 import { ConfigRecordPanel } from '../config-record-panel';
@@ -30,7 +30,7 @@ import { injectCredentialChoicesQuery } from '../credentials/credentials.query';
 import { injectForgeChoicesQuery, injectForgeHonourQuery } from '../forges/forges.query';
 
 /**
- * The selected repository's detail — the right-hand child of `/admin/repositories`,
+ * The selected repository's detail — the right-hand child of `/setup/repositories`,
  * mounted by both its bare child (nothing selected) and `:key`. A container: it reads
  * the record and its change history and forwards plain view models to the
  * presentational {@link ConfigRecordPanel}.
@@ -113,7 +113,7 @@ export class RepositoryDetail {
       const repository = this.repositoryQuery.data();
       const key = this.key();
       if (repository && key !== null && key !== repository.id) {
-        void this.router.navigate(this.lens.link(['/admin', 'repositories', repository.id]), {
+        void this.router.navigate(this.lens.link(['/setup', 'repositories', repository.id]), {
           replaceUrl: true,
           queryParamsHandling: 'preserve',
         });

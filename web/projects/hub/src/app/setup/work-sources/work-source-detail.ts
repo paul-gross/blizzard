@@ -14,7 +14,7 @@ import { injectWorkSourceLifecycleMutation } from './work-sources.mutations';
 import { type ConfigFailure, failureFor } from '../config-actions.model';
 import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
 import { detailCliCommand } from '../config-cli.model';
-import { lastChange, revisionRows } from '../config-history.model';
+import { lastChange, revisionRows } from '../../core/config-history/config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
 import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
 import { ConfigRecordPanel } from '../config-record-panel';
@@ -31,7 +31,7 @@ import { forgeOptions } from '../forges/forges.model';
 import { injectForgeListQuery } from '../forges/forges.query';
 
 /**
- * The selected work source's detail — the right-hand child of `/admin/work-sources`,
+ * The selected work source's detail — the right-hand child of `/setup/work-sources`,
  * mounted by both its bare child (nothing selected) and `:key`. A container: it reads
  * the source and its change history and forwards plain view models to the
  * presentational {@link ConfigRecordPanel}.
@@ -110,7 +110,7 @@ export class WorkSourceDetail {
       const key = this.key();
       const id = source?.id;
       if (id && key !== null && key !== id) {
-        void this.router.navigate(this.lens.link(['/admin', 'work-sources', id]), {
+        void this.router.navigate(this.lens.link(['/setup', 'work-sources', id]), {
           replaceUrl: true,
           queryParamsHandling: 'preserve',
         });

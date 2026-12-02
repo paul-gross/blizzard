@@ -7,7 +7,7 @@ import type { InAppLink } from 'fleet/shell';
 import {
   configChangesPage,
   credentialSummary,
-  memberView,
+  forgeDetail,
   OPERATOR_ME_RESPONSE,
   projectView,
   type RequestClientStub,
@@ -21,6 +21,7 @@ import {
 } from 'fleet/testing';
 
 import { ProjectLens, lensLink } from '../core/project-lens';
+import { SETUP_SECTIONS } from '../core/sections.model';
 import { SetupShell } from './setup-shell';
 
 const PROJECTS = {
@@ -45,6 +46,7 @@ const REPOSITORIES = {
   ],
 };
 const SECRETS = [secretView({ name: 'gh-token' })];
+const URGENCY = { urgency_id: 'u_standard', name: 'Standard', slug: 'standard', default: true, retired: false, color: 'gray', emoji: null, icon: null, created_at: '2026-01-01T00:00:00Z', created_by: 'operator', open_chunks: 0, place: 1, revision: 1 };
 
 function lensOn(slug: string | null) {
   return {
@@ -64,11 +66,14 @@ describe('SetupShell', () => {
         const tenants = OPERATOR_ME_RESPONSE.tenants.map((tenant) => ({ ...tenant, permissions }));
         return { ...OPERATOR_ME_RESPONSE, permissions, tenants };
       },
-      'GET /api/members': () => [memberView({ user_id: 'u1' }), memberView({ user_id: 'u2' }), memberView({ user_id: 'u3' })],
       'GET /api/projects': () => PROJECTS,
       'GET /api/work-sources': () => SOURCES,
       'GET /api/repositories': () => REPOSITORIES,
       'GET /api/secrets': () => SECRETS,
+      'GET /api/forges': () => ({ forges: [forgeDetail()] }),
+      'GET /api/urgencies': () => ({
+        urgencies: [URGENCY, { ...URGENCY, urgency_id: 'u_high', slug: 'high' }, { ...URGENCY, urgency_id: 'u_retired', slug: 'retired', retired: true }],
+      }),
       'GET /api/credentials': () => ({ credentials: [credentialSummary(), credentialSummary({ credential_id: 'cred_b' })], bindings: [], forge_bindings: [] }),
       'GET /api/config/changes': () => configChangesPage({ total: slug === null ? 42 : 7 }),
       'GET /api/projects/{project}/source-links': () => ({
@@ -93,31 +98,42 @@ describe('SetupShell', () => {
       providers: [
         provideZonelessChangeDetection(),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
-        provideRouter([{ path: 'admin', component: SetupShell }]),
+        provideRouter([{ path: 'setup', component: SetupShell }]),
         { provide: ProjectLens, useValue: lensOn(slug) },
       ],
     });
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/admin');
+    await harness.navigateByUrl('/setup');
     await settle(harness.fixture);
     return harness.routeNativeElement as HTMLElement;
   }
 
   const count = (el: HTMLElement, tab: string) =>
-    el.querySelector(`[data-testid="admin-tab-${tab}"] .cnt`)?.textContent?.trim() ?? null;
+    el.querySelector(`[data-testid="setup-tab-${tab}"] .cnt`)?.textContent?.trim() ?? null;
 
-  it('counts what each tab holds, Changes by the log\'s total', async () => {
+  it('renders one tab per Setup section, in order, and no Settings sections', async () => {
     const el = await open(null, [...OPERATOR_ME_RESPONSE.permissions, 'user:manage']);
-    expect(count(el, 'members')).toBe('3');
+    const tabs = [...el.querySelectorAll<HTMLElement>('[data-testid="setup-subnav"] [data-testid^="setup-tab-"]')];
+    expect(tabs.map((tab) => tab.dataset['testid'])).toEqual(SETUP_SECTIONS.map((section) => `setup-tab-${section.key}`));
+    expect(tabs.map((tab) => tab.textContent?.replace(/\d+/g, '').trim())).toEqual(SETUP_SECTIONS.map((section) => section.label));
+    expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual(SETUP_SECTIONS.map((section) => section.path));
+    expect(el.querySelector('[data-testid="setup-tab-members"]')).toBeNull();
+    expect(el.querySelector('[data-testid="setup-tab-hub-settings"]')).toBeNull();
+  });
+
+  it('counts what each tab holds, live urgencies only and Changes by the log\'s total', async () => {
+    const el = await open(null, [...OPERATOR_ME_RESPONSE.permissions, 'user:manage']);
     expect(count(el, 'projects')).toBe('2');
     expect(count(el, 'work-sources')).toBe('4');
     expect(count(el, 'repositories')).toBe('3');
+    expect(count(el, 'forges')).toBe('1');
     expect(count(el, 'credentials')).toBe('2');
     expect(count(el, 'secrets')).toBe('1');
+    expect(count(el, 'urgencies')).toBe('2');
     expect(count(el, 'changes')).toBe('42');
   });
 
-  it("counts what the lensed project links, and no members for an actor who may not read them", async () => {
+  it('counts what the lensed project links', async () => {
     const el = await open(
       'winter',
       OPERATOR_ME_RESPONSE.permissions.filter((permission) => permission !== 'user:manage'),
@@ -127,8 +143,6 @@ describe('SetupShell', () => {
     expect(new URLSearchParams(stub.forRoute('/api/work-sources')[0].search).get('include_retired')).toBe('false');
     expect(new URLSearchParams(stub.forRoute('/api/repositories')[0].search).get('include_retired')).toBe('false');
     expect(count(el, 'projects')).toBe('2');
-    expect(count(el, 'members')).toBeNull();
-    expect(stub.forRoute('/api/members')).toHaveLength(0);
     expect(count(el, 'changes')).toBe('7');
   });
 });

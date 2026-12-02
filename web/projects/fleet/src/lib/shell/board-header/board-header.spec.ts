@@ -5,6 +5,7 @@ import { hiddenAtContainerWidth } from 'fleet/testing';
 import { LANES, type LaneCounts, type KnownLaneStatus } from '../../core/chunk-lanes';
 import { STATUS_LANE } from '../../core/chunk-lanes';
 import { BoardHeader } from './board-header';
+import { headerSpend } from './board-header.builders';
 
 interface TestChunk { readonly status: KnownLaneStatus; readonly terminal: boolean }
 const chunk = (_id: string, status: KnownLaneStatus): TestChunk => ({
@@ -416,6 +417,50 @@ describe('BoardHeader', () => {
       // deciding for itself whether it gives way (`app-panel-layout.ts`).
       expect(getComputedStyle(trailing).minWidth).toBe('0px');
       expect(getComputedStyle(trailing).flexShrink).toBe('1');
+    });
+  });
+
+  describe('the bar variant', () => {
+    const at = (el: HTMLElement, selector: string, width: number) =>
+      hiddenAtContainerWidth(el.querySelector(selector)!, { containerName: 'board-header', width });
+
+    const renderBar = async () => {
+      const fixture = TestBed.createComponent(BoardHeader);
+      fixture.componentRef.setInput('variant', 'bar');
+      fixture.componentRef.setInput('counts', tally([chunk('ch_1', 'ready')]));
+      fixture.componentRef.setInput('spendToday', headerSpend({ cost_usd: 3.5 }));
+      fixture.componentRef.setInput('spendYesterday', headerSpend({ cost_usd: 1.25 }));
+      await fixture.whenStable();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('drops the brand block, keeping the stats, spend, connection and menu slot', async () => {
+      const el = await renderBar();
+      expect(el.querySelector('.brand')).toBeNull();
+      expect(el.querySelector('fleet-brand-mark')).toBeNull();
+      expect(el.querySelector('[data-testid="board-header-tagline"]')).toBeNull();
+      expect(el.querySelector('[data-testid="board-header-stats"]')).not.toBeNull();
+      expect(el.querySelector('[data-testid="conn"]')).not.toBeNull();
+      expect(el.querySelector('.trailing')).not.toBeNull();
+    });
+
+    it("keeps the default tiers off: at the default's narrow width everything a bar still has room for stays", async () => {
+      const el = await renderBar();
+      // 1000px and 680px are inside the default's mid and narrow tiers; the bar keeps its stat strip and spend there.
+      expect(at(el, '[data-testid="board-header-stats"]', 1000)).toBe(false);
+      expect(at(el, '[data-testid="spend-yesterday"]', 1000)).toBe(false);
+      expect(at(el, '[data-testid="spend-today"]', 680)).toBe(false);
+    });
+
+    it('collapses on its own tiers: yesterday, then the stat strip, then today — never the connection or menu', async () => {
+      const el = await renderBar();
+      expect(at(el, '[data-testid="spend-yesterday"]', 860)).toBe(true);
+      expect(at(el, '[data-testid="board-header-stats"]', 860)).toBe(false);
+      expect(at(el, '[data-testid="board-header-stats"]', 750)).toBe(true);
+      expect(at(el, '[data-testid="spend-today"]', 750)).toBe(false);
+      expect(at(el, '[data-testid="spend-today"]', 200)).toBe(true);
+      expect(at(el, '[data-testid="conn"]', 200)).toBe(false);
+      expect(at(el, '.trailing', 200)).toBe(false);
     });
   });
 

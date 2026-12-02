@@ -10,7 +10,7 @@ import type { RecordCardCatalogues } from './record-cards.model';
 export type RecordCardCatalogueKind = 'repositories' | 'workSources' | 'forges' | 'credentials' | 'secrets';
 
 /**
- * The record lists a page's link cards resolve against — each the shared list read its own admin page
+ * The record lists a page's link cards resolve against — each the shared list read its own Setup page
  * holds (retired records included, so a retired link still resolves), injected only for the `kinds` named.
  * Call from an injection context.
  */

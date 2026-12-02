@@ -2,7 +2,7 @@
 import { type EditBaseline, type RefusalMap } from 'fleet/forms';
 import { type SecretCreateRequestWritable, type SecretView } from 'fleet/hub-api';
 
-import type { ConfigRecordRef } from '../config-history.domain';
+import type { ConfigRecordRef } from '../../core/config-history/config-history.domain';
 import type { Secret, SecretCreateDraft, SecretReplaceDraft } from './secret.domain';
 import { EMPTY_SECRET_REPLACE_DRAFT } from './secret.domain';
 

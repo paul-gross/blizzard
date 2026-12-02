@@ -37,7 +37,7 @@ const WINTER: Project = {
  * The tenant lists a project lens narrows: under a lens Work sources and Repositories show
  * the records the project links, and Changes asks the hub for the project's changes.
  */
-describe('admin lists under the project lens', () => {
+describe('Setup lists under the project lens', () => {
   let stub: RequestClientStub;
   afterEach(() => stub?.restore());
 

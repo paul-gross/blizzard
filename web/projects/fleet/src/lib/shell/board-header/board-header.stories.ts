@@ -57,3 +57,16 @@ export const RunnerStats: Story = {
     ],
   },
 };
+/** The top bar beside a sidebar that carries the brand: no brand block, the flat chrome fill. */
+export const Bar: Story = {
+  args: { variant: 'bar' },
+};
+/** The bar in a narrow column: the stat strip and yesterday's spend have yielded; today, the connection and the menu
+ * slot remain. */
+export const BarNarrow: Story = {
+  args: { variant: 'bar' },
+  render: (args) => ({
+    props: args,
+    template: `<div style="width: 420px"><fleet-board-header [variant]="variant" [connection]="connection" [connectionLabel]="connectionLabel" [overridden]="overridden" [tagline]="tagline" [counts]="counts" [spendToday]="spendToday" [spendYesterday]="spendYesterday" [stats]="stats" /></div>`,
+  }),
+};

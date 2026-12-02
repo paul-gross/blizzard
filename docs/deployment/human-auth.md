@@ -77,9 +77,10 @@ guest reads the tenant's fleet and mutates nothing; reading a chunk's stored tra
 `transcript:read`, held at contributor and above, since a transcript carries everything a worker saw.
 
 A tenant's admin changes its members' roles with `blizzard hub member grant <user_id> <role>`
-(`PUT /api/members/{user_id}`, gated on `user:manage`), or on the board's Admin → Members page. Nobody changes their own
-role, and the tenant's last admin keeps theirs. Above every tenant, a hub administrator holds the four hub-level
-permissions ([tenants.md](./tenants.md#hub-administrators)).
+(`PUT /api/members/{user_id}`, gated on `user:manage`), or on the board's Settings → Members page, listed only for a
+caller holding `user:manage` on a hub with a login configured. Nobody changes their own role, and the tenant's last
+admin keeps theirs. Above every tenant, a hub administrator holds the four hub-level permissions
+([tenants.md](./tenants.md#hub-administrators)).
 
 `[auth].superuser` names one email as the bootstrap identity, ensured at every hub boot: the first sign-in whose
 provider vouches for that exact address, as the account's primary or another verified address, claims it and becomes a

@@ -8,7 +8,7 @@ import { hubClient } from 'fleet/hub-api';
 import { EVENT_SOURCE_FACTORY, type EventSourceFactory, type FleetEventSource } from 'fleet/sse';
 import { ViewportService } from 'fleet/viewport';
 import { provideAuthInterceptor } from '../core/auth/auth.interceptor';
-import { LAST_TENANT_KEY, TAB_TENANT_KEY, TenantContext } from '../core/auth/tenant-context';
+import { LAST_TENANT_KEY, PAGE_RELOAD, TAB_TENANT_KEY, TenantContext } from '../core/auth/tenant-context';
 import { provideTenantInterceptor } from '../core/auth/tenant.interceptor';
 import { OPERATOR_ME_RESPONSE, flagsResponse, meResponse, meTenant, providerSummary, type RequestClientStub, settle, stubError, stubHubClient } from 'fleet/testing';
 import { vi } from 'vitest';
@@ -139,19 +139,15 @@ describe('hub App', () => {
 
   afterEach(() => authStub.restore());
 
-  it('renders the titlebar and nav, and redirects the empty path to /board', async () => {
+  it('renders the header bar and the sidebar, and redirects the empty path to /board', async () => {
     const fixture = TestBed.createComponent(App);
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/');
     await settle(fixture);
     const el = fixture.nativeElement as HTMLElement;
 
-    const header = el.querySelector('[data-testid="board-header"]');
-    const nav = el.querySelector('[data-testid="app-nav"]');
-    expect(header).toBeTruthy();
-    expect(nav).toBeTruthy();
-    // Header precedes nav.
-    expect(Boolean(header!.compareDocumentPosition(nav!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(el.querySelector('fleet-board-header [data-testid="board-header"]')).toBeTruthy();
+    expect(el.querySelector('app-side-nav[shell-sidebar] [data-testid="side-nav"]')).toBeTruthy();
 
     expect(router.url).toBe('/board');
     expect(el.querySelector('[data-testid="board-shell"]')).toBeTruthy();
@@ -171,7 +167,7 @@ describe('hub App', () => {
     expect(el.querySelector('[data-testid="board-shell"]')).toBeNull();
   });
 
-  it('marks the active route on the nav tabs (routerLinkActive)', async () => {
+  it('marks the active route on the sidebar entries', async () => {
     const fixture = TestBed.createComponent(App);
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/');
@@ -182,7 +178,9 @@ describe('hub App', () => {
     const graphsTab = () => el.querySelector('[data-testid="nav-graphs"]');
 
     expect(boardTab()?.classList.contains('active')).toBe(true);
+    expect(boardTab()?.getAttribute('aria-current')).toBe('page');
     expect(graphsTab()?.classList.contains('active')).toBe(false);
+    expect(graphsTab()?.hasAttribute('aria-current')).toBe(false);
 
     await router.navigateByUrl('/graphs');
     await settle(fixture);
@@ -348,7 +346,7 @@ describe('hub App', () => {
   describe('the mobile shell fork (ViewportService)', () => {
     afterEach(() => localStorage.removeItem('blizzard.viewport.override'));
 
-    it('desktop mode renders the board-header/nav pair and no mobile chrome', async () => {
+    it('desktop mode renders the header bar and the sidebar, and no mobile chrome', async () => {
       TestBed.inject(ViewportService).setOverride('desktop');
       const fixture = TestBed.createComponent(App);
       const router = TestBed.inject(Router);
@@ -357,7 +355,7 @@ describe('hub App', () => {
       const el = fixture.nativeElement as HTMLElement;
 
       expect(el.querySelector('[data-testid="board-header"]')).not.toBeNull();
-      expect(el.querySelector('[data-testid="app-nav"]')).not.toBeNull();
+      expect(el.querySelector('[data-testid="side-nav"]')).not.toBeNull();
       expect(el.querySelector('[data-testid="mobile-titlebar"]')).toBeNull();
       expect(el.querySelector('[data-testid="mobile-tab-bar"]')).toBeNull();
     });
@@ -373,12 +371,12 @@ describe('hub App', () => {
       expect(el.querySelector('[data-testid="mobile-titlebar"]')).not.toBeNull();
       expect(el.querySelector('[data-testid="mobile-tab-bar"]')).not.toBeNull();
       expect(el.querySelector('[data-testid="board-header"]')).toBeNull();
-      expect(el.querySelector('[data-testid="app-nav"]')).toBeNull();
+      expect(el.querySelector('[data-testid="side-nav"]')).toBeNull();
 
       // The titlebar is @defer-loaded, and a @defer block does not carry its root's
       // slot attribute through projection — it must still land in the shell's header
       // slot (first in the column), not fall through to the default content slot.
-      const shell = el.querySelector('fleet-app-shell .shell');
+      const shell = el.querySelector('fleet-app-shell .main');
       expect(shell?.firstElementChild?.tagName.toLowerCase()).toBe('app-mobile-titlebar');
     });
   });
@@ -386,22 +384,44 @@ describe('hub App', () => {
   describe('the project lens selectors', () => {
     afterEach(() => localStorage.removeItem('blizzard.viewport.override'));
 
-    it('feeds the desktop chips from one projects read and switches the lens on a choice', async () => {
+    it('feeds the sidebar project switcher from one projects read and switches the lens on a choice', async () => {
       TestBed.inject(ViewportService).setOverride('desktop');
       const fixture = TestBed.createComponent(App);
       const router = TestBed.inject(Router);
       await router.navigateByUrl('/p/blizzard/board');
       await settle(fixture);
       const el = fixture.nativeElement as HTMLElement;
-      const chip = (slug: string) => el.querySelector<HTMLElement>(`[data-testid="project-lens-${slug}"]`);
+      el.querySelector<HTMLElement>('[data-testid="project-switcher"]')!.click();
+      await settle(fixture);
+      // The switcher's panel is a CDK overlay on `document.body`.
+      const chip = (slug: string) => document.body.querySelector<HTMLElement>(`[data-testid="project-lens-${slug}"]`);
 
-      expect(chip('all')?.closest('[role=option]')?.getAttribute('aria-selected')).toBe('false');
-      expect(chip('blizzard')?.closest('[role=option]')?.getAttribute('aria-selected')).toBe('true');
+      expect(chip('all')?.getAttribute('aria-selected')).toBe('false');
+      expect(chip('blizzard')?.getAttribute('aria-selected')).toBe('true');
       expect(authStub.forRoute('/api/projects', 'GET')).toHaveLength(1);
 
       chip('zeta')!.click();
       await settle(fixture);
       expect(router.url).toBe('/p/zeta/board');
+    });
+
+    it('reflects the lens on a lensed Settings page, and clears it there to the same tab', async () => {
+      TestBed.inject(ViewportService).setOverride('desktop');
+      const fixture = TestBed.createComponent(App);
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/p/blizzard/settings/members');
+      await settle(fixture);
+      const el = fixture.nativeElement as HTMLElement;
+      el.querySelector<HTMLElement>('[data-testid="project-switcher"]')!.click();
+      await settle(fixture);
+      const chip = (slug: string) => document.body.querySelector<HTMLElement>(`[data-testid="project-lens-${slug}"]`);
+
+      expect(chip('blizzard')?.getAttribute('aria-selected')).toBe('true');
+      expect(chip('all')?.getAttribute('aria-selected')).toBe('false');
+
+      chip('all')!.click();
+      await settle(fixture);
+      expect(router.url).toBe('/settings/members');
     });
 
     it('names the lensed project in the mobile titlebar from the same read, and opens the lens picker from it', async () => {
@@ -474,7 +494,7 @@ describe('hub App', () => {
       expect(router.url).toBe('/login');
       expect(el.querySelector('[data-testid="login-page"]')).toBeTruthy();
       expect(el.querySelector('[data-testid="board-header"]')).toBeNull();
-      expect(el.querySelector('[data-testid="app-nav"]')).toBeNull();
+      expect(el.querySelector('[data-testid="side-nav"]')).toBeNull();
     });
 
     it('renders only the no-access screen for an identity holding no membership', async () => {
@@ -543,7 +563,7 @@ describe('hub App', () => {
       localStorage.clear();
     });
 
-    it('enters the only membership with no choice, names it on every call and in the header, never in a URL', async () => {
+    it('enters the only membership with no choice, names it on every call and in the sidebar switcher, never in a URL', async () => {
       authStub.restore();
       authStub = stubAuth({ ...MEMBERLESS, tenants: [ACME_ADMIN] }, OIDC);
 
@@ -556,7 +576,7 @@ describe('hub App', () => {
       const el = fixture.nativeElement as HTMLElement;
 
       expect(el.querySelector('[data-testid="tenant-picker"]')).toBeNull();
-      expect(el.querySelector('[data-testid="board-header"]')?.textContent).toContain('Acme');
+      expect(el.querySelector('[data-testid="tenant-switcher-current"]')?.textContent).toContain('Acme');
       expect(sessionStorage.getItem(TAB_TENANT_KEY)).toBe('ten_a');
       expect(localStorage.getItem(LAST_TENANT_KEY)).toBe('ten_a');
       const afterSettle = authStub.requests.filter((r) => r.path === '/api/graphs');
@@ -593,9 +613,9 @@ describe('hub App', () => {
       await settle(fixture);
 
       expect(el.querySelector('[data-testid="tenant-picker"]')).toBeNull();
-      expect(el.querySelector('[data-testid="board-header"]')?.textContent).toContain('Beta');
-      // A guest in Beta, though an admin in Acme: no Admin tab.
-      expect(el.querySelector('[data-testid="nav-admin"]')).toBeNull();
+      expect(el.querySelector('[data-testid="tenant-switcher"]')?.getAttribute('aria-label')).toBe('Tenant: Beta');
+      // A guest in Beta, though an admin in Acme: no Setup entry.
+      expect(el.querySelector('[data-testid="nav-setup"]')).toBeNull();
       expect(sessionStorage.getItem(TAB_TENANT_KEY)).toBe('ten_b');
       expect(localStorage.getItem(LAST_TENANT_KEY)).toBe('ten_b');
       const counts = authStub.requests.filter((r) => r.path === '/api/chunk-counts');
@@ -613,14 +633,15 @@ describe('hub App', () => {
       const el = fixture.nativeElement as HTMLElement;
 
       expect(el.querySelector('[data-testid="tenant-picker"]')).toBeNull();
-      expect(el.querySelector('[data-testid="board-header"]')?.textContent).toContain('Acme');
-      expect(el.querySelector('[data-testid="nav-admin"]')).toBeTruthy();
+      expect(el.querySelector('[data-testid="tenant-switcher"]')?.getAttribute('aria-label')).toBe('Tenant: Acme');
+      expect(el.querySelector('[data-testid="nav-setup"]')).toBeTruthy();
       expect(authStub.requests.every((r) => r.headers['x-blizzard-tenant'] === 'ten_a')).toBe(true);
     });
 
     /** The hub-level routes — the only ones the board may call before it has entered a tenant. */
     const HUB_LEVEL = new Set(['/api/me', '/api/auth/providers', '/api/health', '/api/flags']);
     const tenantScoped = () => authStub.requests.filter((r) => !HUB_LEVEL.has(r.path));
+    const authCalls = () => authStub.requests.filter((r) => /^\/api\/auth\/(?!providers)/.test(r.path)).length;
 
     it('sends nothing tenant-scoped while the picker shows, and forgets a remembered tenant that is gone', async () => {
       sessionStorage.setItem(TAB_TENANT_KEY, 'ten_gone');
@@ -678,6 +699,34 @@ describe('hub App', () => {
       expect(headerReads.every((r) => r.headers['x-blizzard-tenant'] === 'ten_a')).toBe(true);
     });
 
+    /** Opens the board in Acme with Beta also a membership, reloads counted, and opens the sidebar's tenant switcher. */
+    async function openTenantSwitcher() {
+      TestBed.overrideProvider(PAGE_RELOAD, { useValue: vi.fn() });
+      localStorage.setItem(LAST_TENANT_KEY, 'ten_a');
+      authStub.restore();
+      authStub = stubAuth({ ...MEMBERLESS, tenants: [ACME_ADMIN, BETA_GUEST] }, OIDC);
+      const fixture = TestBed.createComponent(App);
+      await TestBed.inject(Router).navigateByUrl('/board');
+      await settle(fixture);
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="tenant-switcher"]')!.click();
+      await settle(fixture);
+      return { fixture, reload: vi.mocked(TestBed.inject(PAGE_RELOAD)), before: authCalls() };
+    }
+    it("switches tenant from the sidebar: tab tenant and last choice set, one reload, no auth call", async () => {
+      const { fixture, reload, before } = await openTenantSwitcher();
+      document.body.querySelector<HTMLElement>('[data-testid="tenant-option-ten_b"]')!.click();
+      await settle(fixture);
+      expect(sessionStorage.getItem(TAB_TENANT_KEY)).toBe('ten_b');
+      expect(localStorage.getItem(LAST_TENANT_KEY)).toBe('ten_b');
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(authCalls()).toBe(before);
+    });
+    it('does not reload when the sidebar picks the tenant the board is already in', async () => {
+      const { fixture, reload } = await openTenantSwitcher();
+      document.body.querySelector<HTMLElement>('[data-testid="tenant-option-ten_a"]')!.click();
+      await settle(fixture);
+      expect(reload).not.toHaveBeenCalled();
+    });
     it('offers the picker when the last choice is no longer a membership', async () => {
       localStorage.setItem(LAST_TENANT_KEY, 'ten_gone');
       authStub.restore();
@@ -693,50 +742,51 @@ describe('hub App', () => {
     });
   });
 
-  describe('the Admin nav tab', () => {
-    it('shows Admin for settings administrators without user management', async () => {
-      const permissions: typeof OPERATOR_ME_RESPONSE.permissions = ['fleet:view', 'settings:admin'];
+  describe('the Setup entry and the Settings subs (navAccess)', () => {
+    /** Opens `/settings/account` as `me` with `providers` configured, and reads which nav entries render. */
+    async function navFor(me: typeof OPERATOR_ME_RESPONSE, providers: typeof OIDC | []) {
       authStub.restore();
-      authStub = stubAuth({ ...OPERATOR_ME_RESPONSE, permissions, tenants: OPERATOR_ME_RESPONSE.tenants.map((t) => ({ ...t, permissions })) }, []);
+      authStub = stubAuth(me, providers);
       const fixture = TestBed.createComponent(App);
-      await TestBed.inject(Router).navigateByUrl('/');
-      await settle(fixture);
-      expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="nav-admin"]')).toBeTruthy();
-    });
-
-    it('hides Admin without either permission', async () => {
-      const permissions: typeof OPERATOR_ME_RESPONSE.permissions = ['fleet:view'];
-      authStub.restore();
-      authStub = stubAuth({ ...OPERATOR_ME_RESPONSE, permissions, tenants: OPERATOR_ME_RESPONSE.tenants.map((t) => ({ ...t, permissions })) }, OIDC);
-      const fixture = TestBed.createComponent(App);
-      await TestBed.inject(Router).navigateByUrl('/');
-      await settle(fixture);
-      expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="nav-admin"]')).toBeNull();
-    });
-    it('shows the Admin nav tab only with user:manage under oauth, and hides it under none', async () => {
-      authStub.restore();
-      authStub = stubAuth(OPERATOR_ME_RESPONSE, [{ name: 'oidc-co', display_name: 'Stub SSO', type: 'oidc' }]);
-
-      const fixture = TestBed.createComponent(App);
-      const router = TestBed.inject(Router);
-      await router.navigateByUrl('/');
+      await TestBed.inject(Router).navigateByUrl('/settings/account');
       await settle(fixture);
       const el = fixture.nativeElement as HTMLElement;
-
-      // Providers configured (oauth-shaped) + user:manage → the nav entry renders.
-      expect(el.querySelector('[data-testid="nav-admin"]')).toBeTruthy();
+      return {
+        el,
+        fixture,
+        setup: el.querySelector('[data-testid="nav-setup"]') !== null,
+        subs: [...el.querySelectorAll('[data-testid^="nav-settings-"]')].map((sub) => sub.getAttribute('data-testid')),
+      };
+    }
+    const holding = (permissions: typeof OPERATOR_ME_RESPONSE.permissions) => ({
+      ...OPERATOR_ME_RESPONSE,
+      permissions,
+      tenants: OPERATOR_ME_RESPONSE.tenants.map((t) => ({ ...t, permissions })),
     });
 
-    it('hides the Admin nav tab under auth.mode=none even though the operator holds user:manage', async () => {
-      // The default beforeEach stub: OPERATOR_ME_RESPONSE (holds user:manage) with an
-      // empty provider list — the `none`-mode shape.
-      const fixture = TestBed.createComponent(App);
-      const router = TestBed.inject(Router);
-      await router.navigateByUrl('/');
-      await settle(fixture);
-      const el = fixture.nativeElement as HTMLElement;
+    it('shows Setup and Hub settings, not Members, to a settings administrator without user management', async () => {
+      const nav = await navFor(holding(['fleet:view', 'settings:admin']), []);
+      expect(nav.setup).toBe(true);
+      expect(nav.subs).toEqual(['nav-settings-account', 'nav-settings-hub-settings']);
+    });
 
-      expect(el.querySelector('[data-testid="nav-admin"]')).toBeNull();
+    it('hides Setup, and leaves Settings to the account, without either permission', async () => {
+      const nav = await navFor(holding(['fleet:view']), OIDC);
+      expect(nav.setup).toBe(false);
+      expect(nav.subs).toEqual(['nav-settings-account']);
+    });
+
+    it('shows Setup and Members, not Hub settings, with user:manage under a configured login', async () => {
+      const nav = await navFor(holding(['fleet:view', 'user:manage']), OIDC);
+      expect(nav.setup).toBe(true);
+      expect(nav.subs).toEqual(['nav-settings-account', 'nav-settings-members']);
+    });
+
+    it('hides Setup and Members under auth.mode=none even though the operator holds user:manage', async () => {
+      const nav = await navFor(holding(['fleet:view', 'user:manage']), []);
+      const { el, fixture } = nav;
+      expect(nav.setup).toBe(false);
+      expect(nav.subs).toEqual(['nav-settings-account']);
 
       // Log out lives inside the header's profile menu — closed by
       // default, so it opens the trigger before the entry is reachable. The

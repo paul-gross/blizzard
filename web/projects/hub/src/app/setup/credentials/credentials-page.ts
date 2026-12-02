@@ -20,7 +20,7 @@ import { credentialRows, credentialCreateFields, createSettingsUnavailable, remo
 import { injectCredentialsQuery } from './credentials.query';
 
 /**
- * `/admin/credentials` — the credential list beside a `<router-outlet>` holding the record the URL
+ * `/setup/credentials` — the credential list beside a `<router-outlet>` holding the record the URL
  * names (`credential-detail.ts`). The filter rides the query string and the selection the child
  * route. A container over the presentational {@link ConfigMaster}.
  */
@@ -64,10 +64,10 @@ export class CredentialsPage {
     this.filters.patch({ [LIFECYCLE_FILTER_PARAM]: lifecycleFilterParam(value) });
   }
   protected onPick(key: string): void {
-    void this.router.navigate(this.lens.link(['/admin', 'credentials', key]), { queryParamsHandling: 'preserve' });
+    void this.router.navigate(this.lens.link(['/setup', 'credentials', key]), { queryParamsHandling: 'preserve' });
   }
   protected onBack(): void {
-    void this.router.navigate(this.lens.link(['/admin', 'credentials']), { queryParamsHandling: 'preserve' });
+    void this.router.navigate(this.lens.link(['/setup', 'credentials']), { queryParamsHandling: 'preserve' });
   }
   protected onNew(): void {
     this.createForm().reset({ ...EMPTY_CREDENTIAL_DRAFT, settings: settingDrafts(this.bindings()) });
@@ -82,6 +82,6 @@ export class CredentialsPage {
     const slug = this.draft().slug.trim();
     if (!(await submitForm(this.createForm, (draft) => this.service.create(draft, this.bindings())))) return;
     this.createOpen.set(false);
-    void this.router.navigate(this.lens.link(['/admin', 'credentials', slug]), { queryParamsHandling: 'preserve' });
+    void this.router.navigate(this.lens.link(['/setup', 'credentials', slug]), { queryParamsHandling: 'preserve' });
   }
 }

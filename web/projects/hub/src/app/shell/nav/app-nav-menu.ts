@@ -1,19 +1,17 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { Router } from '@angular/router';
 import { CdkMenuTrigger } from '@angular/cdk/menu';
 import { KitAvatar } from 'fleet/kit';
 import { KitMenu, KitMenuItem, KitMenuPanel } from 'fleet/kit/menu';
 import { ViewportMenu } from 'fleet/viewport/menu';
+import { AppLink } from 'fleet/shell';
 
-import { TenantMenu } from './tenant-menu';
-import { injectTenantSwitch } from './tenant-switch';
 
 /**
- * The hub top header's profile menu — the avatar-circle trigger
- * holding `Log out` and the appearance switcher, keeping
- * {@link AppNav}'s tab row to route tabs only. Projected into the shared {@link BoardHeader}'s `[header-trailing]`
- * slot by `App` (`../app.ts`) rather than nested inside {@link AppNav} — the
- * header and the tab row are siblings there, and content projection only
- * reaches an element placed directly inside `<fleet-board-header>`.
+ * The desktop header bar's profile menu — the avatar-circle trigger holding `Account settings`, `Log out` and the
+ * appearance switcher. Projected into the shared {@link BoardHeader}'s `[header-trailing]` slot by `App`
+ * (`../app.ts`): content projection only reaches an element placed directly inside `<fleet-board-header>`. Route
+ * navigation lives in the sidebar (`SideNav`), and the tenant switcher with it.
  *
  * Built on the kit's CDK-menu primitives: real menu semantics —
  * roving focus, arrow-key traversal, right/left into and out of the Appearance
@@ -23,19 +21,15 @@ import { injectTenantSwitch } from './tenant-switch';
  * item likewise lives in this panel (only its submenu comes from the shared
  * {@link ViewportMenu}), so the parent menu can reach it by keyboard.
  *
- * A caller with several memberships also finds the tenant switcher here, a
- * {@link TenantMenu} submenu beside Appearance: choosing another tenant reloads
- * the current view in it ({@link injectTenantSwitch}). With one membership there
- * is nothing to switch to, and the item is absent.
- *
  * `logout` re-emits unchanged for the app root's own mutation to own.
  */
 @Component({
   selector: 'app-nav-menu',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CdkMenuTrigger, KitAvatar, KitMenu, KitMenuItem, KitMenuPanel, TenantMenu, ViewportMenu],
+  imports: [CdkMenuTrigger, KitAvatar, KitMenu, KitMenuItem, KitMenuPanel, ViewportMenu],
   templateUrl: './app-nav-menu.html',
   styleUrl: './app-nav-menu.css',
+  providers: [AppLink],
 })
 export class AppNavMenu {
   /** Whether the logout is in flight; disables the `Log out` item. */
@@ -44,6 +38,11 @@ export class AppNavMenu {
   /** Fired when `Log out` is triggered; the app root owns the mutation. */
   readonly logout = output<void>();
 
-  /** The memberships and the switch the tenant submenu offers. */
-  protected readonly tenants = injectTenantSwitch();
+  private readonly router = inject(Router);
+  private readonly appLink = inject(AppLink);
+
+  /** Navigates to the signed-in user's account page, keeping the tenant/lens prefix. */
+  protected openAccount(): void {
+    void this.router.navigateByUrl(this.appLink.transform('/settings/account'));
+  }
 }

@@ -7,7 +7,7 @@ import { type RecordCardVm, repositoryCard, workSourceCard } from './record-card
 import { RepositoryCard } from './repository-card';
 import { WorkSourceCard } from './work-source-card';
 
-const base = { route: ['/admin', 'x', 'k'], retired: false } as const;
+const base = { route: ['/setup', 'x', 'k'], retired: false } as const;
 const CARDS: Record<string, RecordCardVm> = {
   repository: { ...base, type: 'repository', name: 'blizzard', locator: 'acme/blizzard', forge: 'github', branch: { name: 'main', marker: 'base' } },
   work_source: { ...base, type: 'work_source', name: 'jira', provider: 'jira', locator: 'acme', forge: null, flags: ['edits'], builtIn: false },
@@ -49,7 +49,7 @@ describe('LinkedRecordCard', () => {
     const el = await mount(CARDS['forge']);
     const name = el.querySelector<HTMLAnchorElement>('[data-testid="c-name"]')!;
     expect(name.tagName).toBe('A');
-    expect(name.getAttribute('href')).toBe('/admin/x/k');
+    expect(name.getAttribute('href')).toBe('/setup/x/k');
     expect(el.querySelectorAll('a')).toHaveLength(1);
   });
 

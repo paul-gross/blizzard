@@ -15,7 +15,7 @@ const row = (key: string, name: string): ProjectLinkRowVm => ({
   builtIn: false,
   revision: 1,
   branch: { name: 'main', marker: 'inherited', override: null, inherits: 'main' },
-  card: repositoryCard(name, ['/admin', 'repositories', key], undefined, { name: 'main', marker: 'inherited' }),
+  card: repositoryCard(name, ['/setup', 'repositories', key], undefined, { name: 'main', marker: 'inherited' }),
 });
 const SECTIONS: LandingSections = { ranked: [row('repo_a', 'alpha'), row('repo_b', 'bravo')], unranked: [row('repo_x', 'xray')] };
 
@@ -116,7 +116,7 @@ describe('ProjectLinkPanel', () => {
 
     expect(card.closest('app-repository-card')).not.toBeNull();
     expect(name.tagName).toBe('A');
-    expect(name.getAttribute('href')).toBe('/admin/repositories/repo_a');
+    expect(name.getAttribute('href')).toBe('/setup/repositories/repo_a');
     expect(card.querySelectorAll('a')).toHaveLength(1);
     expect(el.querySelector('[data-testid="p-branch-alpha"]')?.textContent).toContain('inherited');
   });

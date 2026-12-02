@@ -1,9 +1,6 @@
-<div class="mc" data-testid="board-shell">
-  <fleet-kit-panel class="board-panel" fleetKitTabGroup aria-label="Chunk board" [bodyScroll]="false">
-    <div fleetKitPanelHeader class="hdr">
-      <ng-content select="[boardActions]" />
-      <fleet-kit-tabs variant="sub" [options]="layoutTabs" [active]="layout()" (activeChange)="chooseLayout($event)" />
-    </div>
+<div class="mc" fleetKitTabGroup data-testid="board-shell">
+  <fleet-kit-tabs class="layout-tabs" variant="sub" [options]="layoutTabs" [active]="layout()" (activeChange)="chooseLayout($event)" />
+  <fleet-kit-panel class="board-panel" aria-label="Chunk board" [bodyScroll]="false">
     <div [fleetKitTabPanel]="'tracks'">
       <ng-template fleetKitTabContent>
         <ng-content select="[boardTracks]" />

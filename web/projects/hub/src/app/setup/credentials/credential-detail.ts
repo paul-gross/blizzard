@@ -18,7 +18,7 @@ import { EMPTY_CREDENTIAL_DRAFT, type CredentialDraft } from './credential.domai
 import { credentialRules } from './credential.form';
 import { injectCredentialService } from './credential.service';
 import { type CredentialEditBaseline, toEditBaseline } from './credential.translate';
-import { lastChange, revisionRows } from '../config-history.model';
+import { lastChange, revisionRows } from '../../core/config-history/config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
 import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
 import { ConfigRecordPanel } from '../config-record-panel';
@@ -28,7 +28,7 @@ import { injectCredentialLifecycleMutation } from './credentials.mutations';
 import { injectCredentialQuery, injectCredentialsQuery } from './credentials.query';
 
 /**
- * The selected credential's detail — the right-hand child of `/admin/credentials`, mounted by both
+ * The selected credential's detail — the right-hand child of `/setup/credentials`, mounted by both
  * its bare child (nothing selected) and `:key`. A container: it reads the record, the records naming
  * it, and its change history, and forwards plain view models to the presentational
  * {@link ConfigRecordPanel}.
@@ -83,7 +83,7 @@ export class CredentialDetail {
     effect(() => {
       const credential = this.credentialQuery.data();
       if (credential && this.key() !== null && this.key() !== credential.id) {
-        void this.router.navigate(this.lens.link(['/admin', 'credentials', credential.id]), { replaceUrl: true, queryParamsHandling: 'preserve' });
+        void this.router.navigate(this.lens.link(['/setup', 'credentials', credential.id]), { replaceUrl: true, queryParamsHandling: 'preserve' });
       }
     });
   }

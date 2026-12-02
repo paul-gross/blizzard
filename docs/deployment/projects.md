@@ -72,7 +72,7 @@ projects and their links takes `fleet:view`.
 
 `create` names the project after its slug unless `--name` is given. A slug that is another project's current slug
 answers `409`; a malformed slug, or a blank or padded name, answers `422` naming the field. A project cannot be retired.
-On the board the same lives under Admin → Projects, a link's base branch included. A configuration document may declare
+On the board the same lives under Setup → Projects, a link's base branch included. A configuration document may declare
 projects and their links too ([config-documents.md](./config-documents.md)), and every change to a project or a link is
 recorded in the change log ([config-changes.md](./config-changes.md)).
 
@@ -130,7 +130,7 @@ Unlinking a repository takes it out of the order; linking it again restores its 
 `deliver` step: a step that has taken its first turn keeps the order it took
 ([repositories.md](./repositories.md#how-delivery-uses-a-record)).
 
-On the board, Admin → Projects shows a project's repositories in two sections, the ranked order and "Unranked". A user
+On the board, Setup → Projects shows a project's repositories in two sections, the ranked order and "Unranked". A user
 with `config:edit` drags a repository to reorder it, and each drop writes one position; a move within "Unranked" writes
 nothing.
 
@@ -158,7 +158,7 @@ is refused `409`. `get` shows each repository's effective branch, marked `inheri
 `effective_base_branch`. The `PATCH` takes `{"base_branch": …}`: a name sets it, `null` clears it, and a body without it
 changes nothing. Unlinking a repository keeps the link's branch, and linking it again restores it.
 
-On the board, Admin → Projects shows each linked repository's effective branch, marked `inherited` or `override`. A user
+On the board, Setup → Projects shows each linked repository's effective branch, marked `inherited` or `override`. A user
 with `config:edit` opens its Branch dialog to name the link's branch, or chooses Inherit to clear the override. A blank
 branch is not an instruction to inherit; use Inherit explicitly. Invalid branch names and field-specific hub refusals
 appear beside the branch field.
@@ -252,7 +252,7 @@ Registration never refuses over the declaration, because it is also the runner's
 tenant answers to serves nothing, and is looked up again at every registration, so it starts serving once a project
 takes that slug. `blizzard-runner status` reads the hub's latest answer from the runner's own store and prints a
 `serves:` line naming each project served, each entry marked `unresolved`, and each not answered yet. On the board a
-runner that serves nothing reads as unassigned, and a project no live runner serves is marked unserved on Admin →
+runner that serves nothing reads as unassigned, and a project no live runner serves is marked unserved on Setup →
 Projects. A runner that is paused, retired, refused on version, or reached only through withheld bindings does not count
 as serving.
 
@@ -268,21 +268,18 @@ link keeps it:
 /p/{project}/{view}/…   one project
 ```
 
-The lens control sits beside the view tabs and shows the project's display name, each project's chip led by its color;
-changing it opens the same view under the other lens. On a phone the title bar names the lens, and tapping it opens a
-picker of All projects and each project; choosing one opens the same view under it, as the desktop control does. A
-lensed URL naming a project by id or by a former slug is rewritten to the current slug. One naming no project of the
-tenant opens the same view on All, with a notice.
+On a desktop the sidebar's project switcher shows the lens by the project's display name, each project's chip led by its
+color; changing it opens the same view under the other lens. On a phone the title bar names the lens and opens the same
+choice ([board.md](./board.md#on-a-phone)). A lensed URL naming a project by id or by a former slug is rewritten to the
+current slug. One naming no project of the tenant opens the same view on All, with a notice.
 
-| View                               | On one project                                                               | On All                     |
-| ---------------------------------- | ---------------------------------------------------------------------------- | -------------------------- |
-| Board, and the header's counts     | The project's chunks, in the tenant's order                                  | Every chunk                |
-| Events                             | Events of the project's chunks, and of runners that serve it                 | Every event                |
-| Gardening                          | The project's scopes, routines, runs, findings and proposals                 | One card per project       |
-| Admin → Projects                   | That project                                                                 | Every project              |
-| Admin → Work sources, Repositories | The records the project links                                                | Every record of the tenant |
-| Admin → Changes                    | The project's changes and the tenant-wide ones                               | Every change               |
-| Graphs, Admin → Secrets            | Unchanged: these are the tenant's, and the page says the lens does not apply | —                          |
-| Admin → Members                    | Unchanged: members are the tenant's                                          | —                          |
+| View                                                                                                                  | On one project                                               | On All                     |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------- |
+| Board, and the header's counts                                                                                        | The project's chunks, in the tenant's order                  | Every chunk                |
+| Events                                                                                                                | Events of the project's chunks, and of runners that serve it | Every event                |
+| Gardening                                                                                                             | The project's scopes, routines, runs, findings and proposals | One card per project       |
+| Setup → Work sources, Repositories                                                                                    | The records the project links                                | Every record of the tenant |
+| Setup → Changes                                                                                                       | The project's changes and the tenant-wide ones               | Every change               |
+| Graphs, Setup → Projects, Setup → Secrets, Setup → Forges, Setup → Credentials, Setup → Urgencies, Settings → Members | Unchanged: these are the tenant's                            | —                          |
 
 A tenant with one project opens Gardening straight on its garden, with no doorway.

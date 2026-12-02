@@ -954,6 +954,7 @@ const HUB_LAYERS = {
   login: [],
   runners: [],
   setup: ['forge'],
+  settings: [],
   'garden/core': [],
   'garden/proposals': ['garden/core'],
   'garden/runs': ['garden/core'],
@@ -989,6 +990,7 @@ const HUB_LAYERS = {
     'graphs',
     'login',
     'runners',
+    'settings',
     'setup',
   ],
 };

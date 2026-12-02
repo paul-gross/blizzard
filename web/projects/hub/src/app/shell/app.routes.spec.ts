@@ -402,10 +402,8 @@ describe('the public pages (sign-in refusals and invitations)', () => {
     expect(sessionStorage.getItem(TAB_TENANT_KEY)).toBe('ten_globex');
     expect(localStorage.getItem(LAST_TENANT_KEY)).toBe('ten_globex');
     expect(
-      el
-        .querySelector('[data-testid="board-header-tagline"]')
-        ?.textContent?.trim(),
-    ).toBe('Globex');
+      el.querySelector('[data-testid="tenant-switcher"]')?.getAttribute('aria-label'),
+    ).toBe('Tenant: Globex');
   });
 
   it('settles a landing naming a tenant the person is not in like any stale choice', async () => {
@@ -419,10 +417,11 @@ describe('the public pages (sign-in refusals and invitations)', () => {
 });
 
 /**
- * The admin surface opens on the members of the tenant the board acts in, and the users page's former path lands
- * there too, so older links still work.
+ * The Settings and Setup groups' canonical roots, and the legacy `/admin/**` URLs, which land on their
+ * new pages — the former Settings pages under `/settings`, the rest under `/setup` — keeping the rest of the path and
+ * the query, so older links still work.
  */
-describe('the admin members route', () => {
+describe('the settings and setup routes, and their legacy redirects', () => {
   let authStub: RequestClientStub;
 
   beforeEach(async () => {
@@ -465,22 +464,25 @@ describe('the admin members route', () => {
     return { router, el: fixture.nativeElement as HTMLElement };
   }
 
-  it('opens /admin on the members page, reading GET /api/members', async () => {
-    const { router, el } = await open('/admin');
+  for (const [url, landed] of [
+    ['/settings', '/settings/account'],
+    ['/admin/members', '/settings/members'],
+    ['/admin/users', '/settings/members'],
+    ['/admin/hub-settings', '/settings/hub'],
+    ['/admin/projects', '/setup/projects'],
+    ['/admin/work-sources/github?q=x', '/setup/work-sources/github?q=x'],
+  ] as const) {
+    it(`lands ${url} on ${landed}`, async () => {
+      const { router } = await open(url);
 
-    expect(router.url).toBe('/admin/members');
-    expect(el.querySelector('[data-testid="members-table"]')).toBeTruthy();
-    expect(
-      el.querySelector('[data-testid="admin-tab-members"]')?.textContent,
-    ).toContain('Members');
+      expect(router.url).toBe(landed);
+    });
+  }
+
+  it('opens the members page on GET /api/members', async () => {
+    await open('/settings/members');
+
     expect(authStub.forRoute('/api/members', 'GET').length).toBeGreaterThan(0);
-  });
-
-  it('lands the former /admin/users on the members page', async () => {
-    const { router, el } = await open('/admin/users');
-
-    expect(router.url).toBe('/admin/members');
-    expect(el.querySelector('[data-testid="members-table"]')).toBeTruthy();
   });
 });
 
@@ -502,7 +504,9 @@ describe('the views under the project lens', () => {
       ...IDLE_SHELL,
       'GET /api/me': () => OPERATOR_ME_RESPONSE,
       'GET /api/auth/providers': () => [],
-      'GET /api/projects': () => ({ projects: [BLIZZARD] }),
+      'GET /api/projects': () => ({
+        projects: [BLIZZARD, { ...BLIZZARD, project_id: 'proj_a', slug: 'admin' }, { ...BLIZZARD, project_id: 'proj_s', slug: 'setup' }],
+      }),
       'GET /api/projects/{project}': () =>
         stubError(404, {
           type: 'urn:blizzard:problem:project-not-found',
@@ -551,8 +555,12 @@ describe('the views under the project lens', () => {
     ['/p/blizzard/board', '/p/blizzard/board'],
     ['/p/blizzard/graphs', '/p/blizzard/graphs'],
     ['/p/blizzard/gardening', '/p/blizzard/gardening/proposals'],
-    ['/p/blizzard/admin', '/p/blizzard/admin/members'],
-    ['/p/blizzard/admin/users', '/p/blizzard/admin/members'],
+    ['/p/blizzard/admin/users', '/p/blizzard/settings/members'],
+    ['/p/blizzard/admin/projects/blizzard', '/p/blizzard/setup/projects/blizzard'],
+    ['/p/admin/admin/projects', '/p/admin/setup/projects/proj_a'],
+    ['/p/admin/admin', '/p/admin/setup/projects/proj_a'],
+    ['/p/setup/admin/users', '/p/setup/settings/members'],
+    ['/p/blizzard/settings', '/p/blizzard/settings/account'],
     ['/p/blizzard/fleet', '/p/blizzard/fleet'],
   ] as const) {
     it(`lands ${url} on ${landed}, under the lens`, async () => {
@@ -568,10 +576,8 @@ describe('the views under the project lens', () => {
       desktop.el.querySelector('[data-testid="board-shell"]'),
     ).toBeTruthy();
     expect(
-      desktop.el
-        .querySelector('[data-testid="project-lens-blizzard"]')
-        ?.closest('[role=option]')?.getAttribute('aria-selected'),
-    ).toBe('true');
+      desktop.el.querySelector('[data-testid="project-switcher"]')?.getAttribute('aria-label'),
+    ).toBe(`Project: ${BLIZZARD.name}`);
   });
 
   it('renders the mobile glance under the lens on a phone', async () => {

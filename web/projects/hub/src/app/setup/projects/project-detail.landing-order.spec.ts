@@ -87,12 +87,12 @@ describe('ProjectDetail landing order', () => {
       providers: [
         provideZonelessChangeDetection(),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
-        provideRouter([{ path: 'admin/projects/:key', component: ProjectDetail }]),
+        provideRouter([{ path: 'setup/projects/:key', component: ProjectDetail }]),
         { provide: ProjectLens, useValue: { slug: signal(null), lensed: signal(false), link: (l: unknown) => l } },
       ],
     });
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/admin/projects/proj_b');
+    await harness.navigateByUrl('/setup/projects/proj_b');
     await settle(harness.fixture);
     const el = harness.routeNativeElement as HTMLElement;
     el.querySelector<HTMLElement>('[data-testid="admin-projects-tab-repositories"]')!.click();

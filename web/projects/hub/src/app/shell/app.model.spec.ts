@@ -6,8 +6,6 @@ import { type Membership, resolveTenant } from '../core/auth/session.domain';
 import {
   authState,
   connectionLabel,
-  logoutErrorText,
-  selectedTenantName,
   tenancyOf,
   shellUrl,
   shellView,
@@ -82,16 +80,6 @@ describe('tenancyOf', () => {
   });
 });
 
-describe('selectedTenantName', () => {
-  it("is the selected tenant's name, and empty while none is selected", () => {
-    expect(
-      selectedTenantName({ kind: 'selected', tenant: ACME, tenants: [ACME] }),
-    ).toBe('Acme');
-    expect(selectedTenantName({ kind: 'choose', tenants: [ACME] })).toBe('');
-    expect(selectedTenantName(null)).toBe('');
-  });
-});
-
 describe('connectionLabel', () => {
   it.each([
     ['refused', 'unauthorized'],
@@ -105,19 +93,5 @@ describe('connectionLabel', () => {
   it("reports the health read's own status on ok, defaulting to ok", () => {
     expect(connectionLabel('ok', 'degraded')).toBe('degraded');
     expect(connectionLabel('ok', undefined)).toBe('ok');
-  });
-});
-
-describe('logoutErrorText', () => {
-  it('is null without an error', () => {
-    expect(logoutErrorText(null)).toBeNull();
-    expect(logoutErrorText(undefined)).toBeNull();
-  });
-
-  it("reads the failure's own detail through errorMessage, falling back to a generic line", () => {
-    expect(logoutErrorText({ detail: 'session store down' })).toBe(
-      'session store down',
-    );
-    expect(logoutErrorText(new Error('network'))).toBe('Log out failed');
   });
 });

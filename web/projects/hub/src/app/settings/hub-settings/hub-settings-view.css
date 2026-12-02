@@ -1,0 +1,167 @@
+:host {
+  font-size: var(--fs-sm);
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+/* Full width: the settings shell adds no body padding, so the tab line runs edge to edge. */
+.tabbed {
+  box-sizing: border-box;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tabs {
+  flex: none;
+}
+/* Row: the settings reading column, then the "On this page" list beside it while there is room. */
+.content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 16px;
+  padding: 6px;
+  container: hub-settings-content / inline-size;
+}
+.column {
+  flex: 0 1 var(--settings-column);
+  min-width: 0;
+  min-height: 0;
+  max-width: var(--settings-column);
+  display: flex;
+  flex-direction: column;
+}
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.revs-body {
+  --revisions-bleed: 12px;
+  display: flex;
+  flex-direction: column;
+}
+/* Rows keep their 12px inset via --revisions-bleed, but the list sits flush: no outdent. */
+.revs-body app-config-revisions {
+  margin-inline: 0;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.stack > * {
+  flex: none;
+}
+.more {
+  align-self: flex-start;
+  margin: 10px 12px 12px;
+}
+.pad {
+  padding: 10px 14px 12px;
+}
+.lede {
+  margin: 0;
+  line-height: 1.55;
+  color: var(--text);
+}
+.group {
+  scroll-margin-top: 6px;
+}
+.group-intro {
+  margin: 0 0 4px;
+  line-height: 1.55;
+  color: var(--label);
+}
+.group app-hub-setting-field + app-hub-setting-field {
+  border-top: 1px dashed var(--line);
+}
+
+/* Footer of the column, outside the scroller; bright only while there is something to save. */
+.savebar {
+  flex: none;
+  margin-top: 6px;
+  transition: border-color 120ms;
+}
+.savebar-inner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+}
+.savebar:not(.active) .savebar-inner {
+  opacity: 0.6;
+}
+.savebar.active {
+  border-color: var(--cyan-dim);
+  box-shadow: 0 -6px 16px var(--overlay-40);
+}
+.savebar-state {
+  flex: 1;
+  min-width: 0;
+}
+.dim {
+  color: var(--label);
+}
+.bad {
+  color: var(--red);
+}
+
+/* "On this page": mirrors the side nav's sub-items; stays put while the scroller scrolls. */
+.toc {
+  flex: none;
+  width: 240px;
+  align-self: flex-start;
+  max-height: 100%;
+  overflow-y: auto;
+}
+.toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.toc-link {
+  display: block;
+  margin-left: -1px;
+  padding: 1px 0 1px 10px;
+  border-left: 1px solid transparent;
+  color: var(--label);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toc-link:hover {
+  color: var(--snow);
+}
+.toc-link.current {
+  border-left-color: var(--amber);
+  color: var(--amber-hi);
+}
+/* Content box < --settings-column (960) + 16 + 240: no room beside the column. */
+@container hub-settings-content (width < 1216px) {
+  .toc {
+    display: none;
+  }
+}
+
+/* The group's heading for assistive tech; the panel label already shows the title. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

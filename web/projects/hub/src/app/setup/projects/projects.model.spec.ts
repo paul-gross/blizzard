@@ -1,6 +1,6 @@
 import type { Project } from '../../core/project.domain';
 import type { ProjectRunner } from '../../core/runners.domain';
-import type { ConfigChange, ConfigFieldChange } from '../config-history.domain';
+import type { ConfigChange, ConfigFieldChange } from '../../core/config-history/config-history.domain';
 import type { ProjectRepository } from '../repositories/repositories.domain';
 import type { ProjectChunkCounts, ProjectRepositoryLink, ProjectSourceLink } from './project-read.domain';
 
@@ -105,13 +105,12 @@ const REPO_LINK = {
 const GONE_LINK = sourceLink({ name: 'old', linked: false, revision: 2 });
 
 describe('projects model', () => {
-  it('lists every project by name on All, and only the lensed one under a lens', () => {
-    expect(projectRows([WINTER, BLIZZARD], new Map(), null, null).map((row) => row.key)).toEqual(['proj_b', 'proj_w']);
-    expect(projectRows([WINTER, BLIZZARD], new Map(), null, 'proj_w').map((row) => row.key)).toEqual(['proj_w']);
+  it('lists every project by name', () => {
+    expect(projectRows([WINTER, BLIZZARD], new Map(), null).map((row) => row.key)).toEqual(['proj_b', 'proj_w']);
   });
 
   it("carries each row's project id for its short id", () => {
-    expect(projectRows([BLIZZARD, WINTER], new Map(), null, null).map((row) => row.projectId)).toEqual([
+    expect(projectRows([BLIZZARD, WINTER], new Map(), null).map((row) => row.projectId)).toEqual([
       'proj_b',
       'proj_w',
     ]);
@@ -123,14 +122,14 @@ describe('projects model', () => {
       ['proj_b', { sourceLinks: [HUB_LINK, JIRA_LINK], repositoryLinks: [REPO_LINK] }],
       ['proj_w', { sourceLinks: [HUB_LINK], repositoryLinks: [] }],
     ]);
-    const rows = projectRows([BLIZZARD, WINTER], figures, served, null);
+    const rows = projectRows([BLIZZARD, WINTER], figures, served);
     expect(rows.map((row) => [row.key, row.wired, row.needs])).toEqual([
       ['proj_b', true, null],
       ['proj_w', false, 'needs a work source, a repository, a runner'],
     ]);
-    const unread = projectRows([BLIZZARD], figures, null, null)[0];
+    const unread = projectRows([BLIZZARD], figures, null)[0];
     expect([unread.wired, unread.needs]).toEqual([false, null]);
-    expect(projectRows([BLIZZARD], new Map(), served, null)[0].needs).toBeNull();
+    expect(projectRows([BLIZZARD], new Map(), served)[0].needs).toBeNull();
     expect(servedProjectIds([WINTER], undefined)).toBeNull();
   });
 
@@ -140,9 +139,9 @@ describe('projects model', () => {
     expect(servedProjectIds([BLIZZARD], [paused])).toEqual(new Set());
   });
 
-  it('lists the lensed project alone, and counts only links in force', () => {
-    expect(listedProjects([BLIZZARD, WINTER], 'proj_w')).toEqual([WINTER]);
-    expect(listedProjects(undefined, null)).toEqual([]);
+  it('lists every project, and counts only links in force', () => {
+    expect(listedProjects([BLIZZARD, WINTER])).toEqual([BLIZZARD, WINTER]);
+    expect(listedProjects(undefined)).toEqual([]);
     expect(linkCount([JIRA_LINK, GONE_LINK])).toBe(1);
     expect(linkCount(undefined)).toBeNull();
     expect(projectTabs(2, null).map((tab) => [tab.label, tab.count ?? null])).toEqual([
@@ -154,7 +153,7 @@ describe('projects model', () => {
   });
 
   it('carries its project color on a row', () => {
-    expect(projectRows([BLIZZARD], new Map(), null, null)[0].color).toBe('teal');
+    expect(projectRows([BLIZZARD], new Map(), null)[0].color).toBe('teal');
   });
 
   it("reads the queue with today's done from the read's done_since, not its all-time done", () => {
@@ -183,8 +182,8 @@ describe('projects model', () => {
       ],
     );
     expect(rows.map((row) => [row.key, row.name, row.builtIn, row.card.type, row.card.route])).toEqual([
-      ['hub', 'hub', true, 'work_source', ['/admin', 'work-sources', 'hub']],
-      ['wsrc_j', 'jira', false, 'work_source', ['/admin', 'work-sources', 'wsrc_j']],
+      ['hub', 'hub', true, 'work_source', ['/setup', 'work-sources', 'hub']],
+      ['wsrc_j', 'jira', false, 'work_source', ['/setup', 'work-sources', 'wsrc_j']],
     ]);
     const repositories = [
       { repository_id: 'repo_b', slug: 'blizzard', name: 'Blizzard', owner: 'acme', repo: 'blizzard', base_branch: 'main', retired: false },
@@ -204,7 +203,7 @@ describe('projects model', () => {
         card: {
           type: 'repository',
           name: 'blizzard',
-          route: ['/admin', 'repositories', 'repo_b'],
+          route: ['/setup', 'repositories', 'repo_b'],
           retired: false,
           locator: null,
           forge: null,

@@ -1,0 +1,23 @@
+<div class="body">
+  <fleet-kit-async-state
+    [state]="state()"
+    placement="inline"
+    loadingText="Loading your account…"
+    loadingTestid="account-loading"
+    errorText="Failed to load your account."
+    errorTestid="account-error"
+    emptyText="Not signed in."
+    emptyTestid="account-empty"
+  >
+    @if (me(); as me) {
+      <app-account-view
+        [me]="me"
+        [memberships]="tenants.memberships()"
+        [currentTenantId]="currentTenantId()"
+        [logoutPending]="logoutPending()"
+        [logoutError]="logoutError()"
+        (logout)="onLogout()"
+      />
+    }
+  </fleet-kit-async-state>
+</div>

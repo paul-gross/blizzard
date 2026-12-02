@@ -4,8 +4,8 @@ import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-exper
 import { configChangesPage, configChangeView, settle, type RequestClientStub, stubHubClient } from 'fleet/testing';
 
 import { injectConfigChangesQuery } from './changes.query';
-import type { ConfigRecordKind } from '../config-history.domain';
-import { changesOfPages } from '../config-history.model';
+import type { ConfigRecordKind } from '../../core/config-history/config-history.domain';
+import { changesOfPages } from '../../core/config-history/config-history.model';
 import { HUB_PROJECT_FILTER } from '../../core/project-filter';
 import { hubConfigChangesKey, lensedKey } from '../../core/query-keys';
 

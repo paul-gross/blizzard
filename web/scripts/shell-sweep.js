@@ -19,10 +19,23 @@
  *   npm run shell-sweep   (from web/)
  *
  * The specs:
+ *   - projects/hub/src/app/shell/app-boot.shell-sweep.spec.ts — the hub's boot
+ *     chrome before identity settles: on a phone the loading bottom bar sits where
+ *     the live tab bar lands, and on desktop the boot sidebar and bar open at the
+ *     live shell's widths, expanded and collapsed, so the shell never jumps.
  *   - projects/hub/src/app/shell/nav/app-nav-menu.shell-sweep.spec.ts — the hub
- *     board shell (BoardHeader + AppNavMenu), swept over width only (no
- *     username is ever shown there): never lets the profile menu drift
- *     off-viewport as the window narrows.
+ *     header bar (BoardHeader's `bar` variant + AppNavMenu) beside a sidebar-wide
+ *     spacer, swept over the content column's width: it sheds its tiers in order
+ *     and never lets the profile menu drift off-viewport as the window narrows.
+ *   - projects/hub/src/app/shell/nav/side-nav.shell-sweep.spec.ts — the desktop
+ *     sidebar: its expanded and collapsed widths, its brand block level with the
+ *     header bar, the collapsed rail's label flyout on screen beside a focused
+ *     item, a switcher's panel opening beside the rail rather than over it, and
+ *     a long tenant and a long project name truncating inside their switchers.
+ *   - projects/hub/src/app/shell/nav/mobile-titlebar.shell-sweep.spec.ts — the
+ *     mobile titlebar under a project lens: a long project name stays inside the
+ *     bar with a visible share of it, the live dot and the menu on screen and
+ *     hit-testable at every phone width.
  *   - projects/hub/src/app/board/chunk/chunk-page-layout.shell-sweep.spec.ts —
  *     the chunk detail page's General tab (`ChunkGeneralTab`, blizzard#203):
  *     work item, issues and node history genuinely stack at phone widths, and
@@ -131,20 +144,23 @@
  *     the gardening cadence panel: its rhythm, next moments, attention, and
  *     chores with their errands tables stack at 1280/390px with no horizontal
  *     overflow, a long routine slug wrapping inside its chore.
- *   - projects/hub/src/app/setup/setup-config.shell-sweep.spec.ts — the Admin
+ *   - projects/hub/src/app/setup/setup-config.shell-sweep.spec.ts — the Setup
  *     config surfaces: a desktop detail carries its write controls and a
  *     phone's carries none and shows the CLI command, both without horizontal
  *     overflow at 1280/390/320px; the secret form's value is a masked
  *     multi-line control at the same widths.
- *   - projects/hub/src/app/setup/members/members-table.shell-sweep.spec.ts — the
- *     members table: with a tenant name and member details of any length, the
- *     page never scrolls sideways at 360/768/1280px; a table wider than a
- *     phone scrolls inside its panel, where the revoke button stays reachable.
+ *   - projects/hub/src/app/settings/members/members-list.shell-sweep.spec.ts — the
+ *     members card list: with member details of any length the page and the list
+ *     never scroll sideways from 1280px down to 320px, each card's role select and
+ *     revoke button stay on screen, and Tab walks each card's controls, skipping a
+ *     pending card's disabled ones; and the routed page inside the real Settings
+ *     shell, at a short desktop viewport under a clipping main area, scrolls its
+ *     last of 40 members into view.
  *   - projects/hub/src/app/setup/projects/projects-table.shell-sweep.spec.ts — the
  *     projects table: with a project name, slug and description of any length
  *     and the "no runner" badge showing, the page never scrolls sideways at
  *     360/768/1280px and the badge stays on screen.
- *   - projects/hub/src/app/setup/setup-shell.shell-sweep.spec.ts — Admin →
+ *   - projects/hub/src/app/setup/setup-shell.shell-sweep.spec.ts — Setup →
  *     Projects through the real shell: the cyan-active sub strip with its counts
  *     in --snow (Changes by the log's total), list and project in two panels 6px
  *     apart, the first project opened on desktop and the list kept at 390px.
@@ -311,10 +327,6 @@
  *     group's keyboard model in real Chromium: Tab reaches a header, Up/Down/Home/End move between
  *     headers, Enter and Space toggle with the panel's computed display following, a soft-disabled
  *     header is reached but inert, and each trigger is paired with its panel.
- *   - projects/fleet/src/lib/kit/kit-grid.shell-sweep.spec.ts — the kit grid bridge's keyboard
- *     model in real Chromium: one Tab stop, arrow keys between text cells and native controls
- *     skipping disabled cells, exactly one click per Enter or Space on a button, and a select
- *     popup that opens once, owns its keys, and returns focus to its trigger.
  *   - projects/fleet/src/lib/kit/kit-combobox.shell-sweep.spec.ts — the kit combobox's
  *     keyboard model in real Chromium, as the zone picker uses it: typing filters, arrows
  *     highlight, Enter picks, Escape closes, a stored unlisted value is kept, and an
@@ -355,11 +367,6 @@
  *   - projects/hub/src/app/core/auth/tenant-picker.shell-sweep.spec.ts — the tenant
  *     picker's options share one width, the widest's, whatever their names' lengths,
  *     and stay inside the viewport at 390px and 320px.
- *   - projects/hub/src/app/shell/nav/project-lens-control.shell-sweep.spec.ts — the
- *     project lens control in the view-tab row: a tenant with many long-named projects
- *     never pushes the row past the viewport (the chips scroll inside the control),
- *     and every route tab and the lens's own choice stay on screen and hit-testable
- *     at every desktop width.
  *   - projects/hub/src/app/garden/doorway/gardening-doorway.shell-sweep.spec.ts — the
  *     gardening doorway on All: one card per project reflows to a single column at
  *     phone widths with no horizontal overflow, a long project name or routine list
@@ -381,6 +388,8 @@ const { join, relative, sep } = require('node:path');
 const SWEEPS = [
   { project: 'hub', spec: 'projects/hub/src/app/shell/app-boot.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/shell/nav/app-nav-menu.shell-sweep.spec.ts' },
+  { project: 'hub', spec: 'projects/hub/src/app/shell/nav/side-nav.shell-sweep.spec.ts' },
+  { project: 'hub', spec: 'projects/hub/src/app/shell/nav/mobile-titlebar.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/board/chunk/chunk-page-layout.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/board/chunk/chunk-artifacts-tab-layout.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/board/glance/glance-view.shell-sweep.spec.ts' },
@@ -408,7 +417,7 @@ const SWEEPS = [
   { project: 'hub', spec: 'projects/hub/src/app/garden/scopes/scope-panel.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/garden/cadences/cadence-panel.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/setup/setup-config.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/setup/members/members-table.shell-sweep.spec.ts' },
+  { project: 'hub', spec: 'projects/hub/src/app/settings/members/members-list.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/setup/projects/projects-table.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/setup/setup-shell.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/setup/projects/project-detail.shell-sweep.spec.ts' },
@@ -426,7 +435,6 @@ const SWEEPS = [
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-tooltip.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-tabs.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-accordion-section.shell-sweep.spec.ts' },
-  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-grid.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-select-list.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-select-row.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-combobox.shell-sweep.spec.ts' },
@@ -460,7 +468,6 @@ const SWEEPS = [
   { project: 'fleet', spec: 'projects/fleet/src/lib/chunk/chunk-detail/chunk-timeline-forensics.shell-sweep.spec.ts' },
   { project: 'runner', spec: 'projects/runner/src/app/board/chunk-dock/chunk-detail-view-provenance.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/core/auth/tenant-picker.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/shell/nav/project-lens-control.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/setup/projects/chip-pointer.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/garden/doorway/gardening-doorway.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/garden/gardening-page.shell-sweep.spec.ts' },

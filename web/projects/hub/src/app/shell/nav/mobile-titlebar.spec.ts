@@ -190,4 +190,32 @@ describe('MobileTitlebar', () => {
     expect(localStorage.getItem(LAST_TENANT_KEY)).toBe('ten_globex');
     expect(reload).toHaveBeenCalledTimes(1);
   });
+
+  it('opens Settings from the overflow menu under the lens, and offers no Setup without access', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/p/glacier/board');
+    const fixture = await mountIn(TWO_TENANTS);
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="mobile-titlebar-menu"]')?.click();
+    await settle(fixture);
+
+    expect(inOverlay('[data-testid="mobile-titlebar-setup"]')).toBeNull();
+    inOverlay('[data-testid="mobile-titlebar-settings"]')?.click();
+    await settle(fixture);
+
+    expect(router.url).toBe('/p/glacier/settings/account');
+  });
+
+  it('opens Setup from the overflow menu for a caller the access lets in', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/board');
+    const fixture = await mountIn(TWO_TENANTS);
+    fixture.componentRef.setInput('access', { setup: true, hubSettings: true, members: false });
+    await settle(fixture);
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="mobile-titlebar-menu"]')?.click();
+    await settle(fixture);
+    inOverlay('[data-testid="mobile-titlebar-setup"]')?.click();
+    await settle(fixture);
+
+    expect(router.url).toBe('/setup/projects');
+  });
 });

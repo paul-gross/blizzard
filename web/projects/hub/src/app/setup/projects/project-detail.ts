@@ -22,7 +22,7 @@ import { startOfLocalDayIso } from '../../core/local-day';
 import { ProjectLens, lensLink } from '../../core/project-lens';
 import { injectProjectRunnersQuery } from '../../core/runners.query';
 import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
-import { lastChange, revisionRows } from '../config-history.model';
+import { lastChange, revisionRows } from '../../core/config-history/config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
 import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
 import { injectProjectRepositoriesQuery } from '../repositories/repositories.query';
@@ -252,7 +252,7 @@ export class ProjectDetail {
       const project = this.project();
       const key = this.key();
       if (project && key !== null && key !== project.project_id) {
-        void this.router.navigate(this.lens.link(['/admin', 'projects', project.project_id]), { replaceUrl: true });
+        void this.router.navigate(this.lens.link(['/setup', 'projects', project.project_id]), { replaceUrl: true });
       }
     });
   }
@@ -277,7 +277,7 @@ export class ProjectDetail {
     await submitForm(this.editForm, (draft) => this.projectService.edit(baseline, draft, (saved) => {
       this.editOpen.set(false);
       if (lensFollowsRename(this.projectId(), this.lens.slug(), baseline.id, baseline.draft.slug, saved.slug)) {
-        void this.router.navigate(lensLink(['/admin', 'projects', saved.project_id], saved.slug), {
+        void this.router.navigate(lensLink(['/setup', 'projects', saved.project_id], saved.slug), {
           replaceUrl: true,
         });
       }

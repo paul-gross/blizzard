@@ -1,27 +1,27 @@
 import { openLookup } from 'fleet/core';
 import type { KitTabOption } from 'fleet/kit/tabs';
-import type { ConfigRecordKind, ConfigRecordRef } from './config-history.domain';
+import type { ConfigRecordKind, ConfigRecordRef } from '../core/config-history/config-history.domain';
 
 import { recordCard, type RecordCardCatalogues, type RecordCardVm } from './cards/record-cards.model';
 import type { ConfigLinksVm, ConfigLinkVm, ConfigRecordVm } from './config-record-panel';
 
-/** The route each record kind's surface lives at — the fleet's records under admin, the
+/** The route each record kind's surface lives at — the fleet's records under Setup, the
  * gardening records under gardening. A kind the board has no surface for — a link kind, or one
  * the client does not know — reads `null`. */
 const SURFACE_SEGMENT = openLookup<ConfigRecordKind, readonly string[] | null>(
   {
-    work_source: ['/admin', 'work-sources'],
-    repository: ['/admin', 'repositories'],
-    forge: ['/admin', 'forges'],
-    credential: ['/admin', 'credentials'],
-    secret: ['/admin', 'secrets'],
-    project: ['/admin', 'projects'],
+    work_source: ['/setup', 'work-sources'],
+    repository: ['/setup', 'repositories'],
+    forge: ['/setup', 'forges'],
+    credential: ['/setup', 'credentials'],
+    secret: ['/setup', 'secrets'],
+    project: ['/setup', 'projects'],
     scope: ['/gardening', 'scopes'],
     routine: ['/gardening', 'routines'],
     cadence: ['/gardening', 'cadences'],
     project_source_link: null,
     project_repository_link: null,
-    urgency: ['/admin', 'urgencies'],
+    urgency: ['/setup', 'urgencies'],
     urgency_order: null,
     tenant_settings: null,
   },

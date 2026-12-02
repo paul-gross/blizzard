@@ -1,9 +1,7 @@
 import type { Routes } from '@angular/router';
 
 /**
- * The admin surface — the route the permission-gated nav entry points at. Members,
- * the members of the tenant the board acts in, is the default child, and `users`, its
- * former path, redirects to it so older links still land; beside it sit the configured
+ * The `/setup` surface — the Setup group the permission-gated nav entry points at: the configured
  * nouns, each a list route whose detail is a child, the gardening tabs' own nesting,
  * so a pick swaps only the detail and the list's filter survives in the query string.
  */
@@ -12,10 +10,7 @@ export const SETUP_ROUTES: Routes = [
     path: '',
     loadComponent: () => import('./setup-shell').then((m) => m.SetupShell),
     children: [
-      { path: '', redirectTo: 'members', pathMatch: 'full' },
-      { path: 'members', loadComponent: () => import('./members/members-page').then((m) => m.MembersPage) },
-      { path: 'users', redirectTo: 'members', pathMatch: 'full' },
-      { path: 'hub-settings', loadComponent: () => import('./hub-settings/hub-settings-page').then((m) => m.HubSettingsPage) },
+      { path: '', redirectTo: 'projects', pathMatch: 'full' },
       {
         path: 'projects',
         loadComponent: () => import('./projects/projects-page').then((m) => m.ProjectsPage),

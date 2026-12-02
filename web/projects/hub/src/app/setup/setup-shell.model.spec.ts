@@ -1,4 +1,5 @@
-import { changesTotal, linkedTabCount, liveUrgencyCount, tabCount } from './setup-shell.model';
+import { tabCount } from '../core/tab-count';
+import { changesTotal, linkedTabCount, liveUrgencyCount } from './setup-shell.model';
 
 describe('tabCount', () => {
   it('counts every record, or only those the lensed project links', () => {

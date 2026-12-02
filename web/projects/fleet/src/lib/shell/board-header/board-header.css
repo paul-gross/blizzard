@@ -19,6 +19,9 @@
   container-name: board-header;
   container-type: inline-size;
 }
+.mc-header.bar {
+  background: var(--chrome);
+}
 .stat-lbl {
   font-size: var(--fs-label);
   letter-spacing: 0.18em;
@@ -143,20 +146,46 @@
  * projected menu. Those three survive every tier.
  */
 @container board-header (max-width: 1149px) {
-  .stats {
+  .mc-header:not(.bar) .stats {
     display: none;
   }
   /* Yesterday's cell — a comparison figure — drops one tier earlier than
      today's own, the same tier the per-lane stat strip yields at. */
-  .spend-yesterday {
+  .mc-header:not(.bar) .spend-yesterday {
     display: none;
   }
 }
 @container board-header (max-width: 699px) {
-  .spend {
+  .mc-header:not(.bar) .spend {
     display: none;
   }
   .brand-text {
+    display: none;
+  }
+}
+/*
+ * The bar variant's tiers, from widths measured in the running hub. It
+ * carries no brand, so its floor is the connection cell at its normal "ok"
+ * width (54px), the menu slot (58px), and the spacer's rule (1px) — 113px.
+ * Each tier adds what it keeps: the stat strip at 537px (477px measured with
+ * 4-digit counts, plus ~60px for 5-digit ones), today's spend 85px,
+ * yesterday's 108px, then a ~24px margin. Same yield order as the default:
+ * yesterday, then the stat strip, then today. A transiently wider
+ * connection cell ("reconnecting…", the flags marker) doesn't drive these:
+ * it eats the spacer first, then the stat strip clips (see .stats).
+ */
+@container board-header (max-width: 866px) {
+  .bar .spend-yesterday {
+    display: none;
+  }
+}
+@container board-header (max-width: 758px) {
+  .bar .stats {
+    display: none;
+  }
+}
+@container board-header (max-width: 221px) {
+  .bar .spend {
     display: none;
   }
 }

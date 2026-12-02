@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ConfigChange } from '../config-history.domain';
+import type { ConfigChange } from '../../core/config-history/config-history.domain';
 
 import {
   changeOpLook,
@@ -68,11 +68,11 @@ describe('feedChange', () => {
     expect(card(1, { record_label: 'Winter' }).name).toBe('Winter');
     expect(feedChange(change(1, { record_key: 'r_1' }), new Map([['r_1', 'winter']])).name).toBe('winter');
     const vm = card(1);
-    expect([vm.name, vm.kindLabel, vm.route, vm.icon, vm.color, vm.created]).toEqual(['winter', 'repository', ['/admin', 'repositories', 'winter'], 'edit', 'var(--cyan)', false]);
+    expect([vm.name, vm.kindLabel, vm.route, vm.icon, vm.color, vm.created]).toEqual(['winter', 'repository', ['/setup', 'repositories', 'winter'], 'edit', 'var(--cyan)', false]);
   });
 
-  it('routes an urgency to its admin page', () => {
-    expect(card(1, { record_kind: 'urgency', record_key: 'high' }).route).toEqual(['/admin', 'urgencies', 'high']);
+  it('routes an urgency to its Setup page', () => {
+    expect(card(1, { record_kind: 'urgency', record_key: 'high' }).route).toEqual(['/setup', 'urgencies', 'high']);
   });
 
   it('reads the tenant settings record as tenant settings', () => {

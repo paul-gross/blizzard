@@ -41,7 +41,7 @@ const CATALOGUES: RecordCardCatalogues = {
   secrets: [SECRET],
 };
 
-const ROUTE = ['/admin', 'x', 'key'];
+const ROUTE = ['/setup', 'x', 'key'];
 
 describe('recordCard', () => {
   it('resolves each typed kind against its catalogue by key', () => {

@@ -20,13 +20,13 @@ describe('recordKindLabel', () => {
 });
 
 describe('recordRoute', () => {
-  it('opens each kind on its own admin surface', () => {
-    expect(recordRoute('work_source', 'winter')).toEqual(['/admin', 'work-sources', 'winter']);
-    expect(recordRoute('repository', 'blizzard')).toEqual(['/admin', 'repositories', 'blizzard']);
-    expect(recordRoute('forge', 'github')).toEqual(['/admin', 'forges', 'github']);
-    expect(recordRoute('urgency', 'u_1')).toEqual(['/admin', 'urgencies', 'u_1']);
-    expect(recordRoute('secret', 'gh')).toEqual(['/admin', 'secrets', 'gh']);
-    expect(recordRoute('credential', 'cred_1')).toEqual(['/admin', 'credentials', 'cred_1']);
+  it('opens each kind on its own Setup surface', () => {
+    expect(recordRoute('work_source', 'winter')).toEqual(['/setup', 'work-sources', 'winter']);
+    expect(recordRoute('repository', 'blizzard')).toEqual(['/setup', 'repositories', 'blizzard']);
+    expect(recordRoute('forge', 'github')).toEqual(['/setup', 'forges', 'github']);
+    expect(recordRoute('urgency', 'u_1')).toEqual(['/setup', 'urgencies', 'u_1']);
+    expect(recordRoute('secret', 'gh')).toEqual(['/setup', 'secrets', 'gh']);
+    expect(recordRoute('credential', 'cred_1')).toEqual(['/setup', 'credentials', 'cred_1']);
   });
 
   it('opens a scope, routine, or cadence on its gardening detail', () => {
@@ -49,7 +49,7 @@ describe('recordLink', () => {
       recordKind: 'repository',
       key: 'blizzard',
       name: 'blizzard',
-      route: ['/admin', 'repositories', 'blizzard'],
+      route: ['/setup', 'repositories', 'blizzard'],
     });
   });
 });
@@ -61,7 +61,7 @@ describe('recordLink by label', () => {
       recordKind: 'repository',
       key: 'repo_1',
       name: 'blizzard',
-      route: ['/admin', 'repositories', 'repo_1'],
+      route: ['/setup', 'repositories', 'repo_1'],
     });
   });
 
@@ -71,14 +71,14 @@ describe('recordLink by label', () => {
       recordKind: 'work_source',
       key: 'wsrc_1',
       name: 'jira',
-      route: ['/admin', 'work-sources', 'wsrc_1'],
+      route: ['/setup', 'work-sources', 'wsrc_1'],
     });
   });
 });
 
 describe('credentialLinks', () => {
   it('links a named credential by its slug, and nothing for none', () => {
-    expect(credentialLinks('cred_1', 'gh-main')).toEqual([{ kind: 'credential', recordKind: 'credential', key: 'cred_1', name: 'gh-main', route: ['/admin', 'credentials', 'cred_1'] }]);
+    expect(credentialLinks('cred_1', 'gh-main')).toEqual([{ kind: 'credential', recordKind: 'credential', key: 'cred_1', name: 'gh-main', route: ['/setup', 'credentials', 'cred_1'] }]);
     expect(credentialLinks(null, null)).toEqual([]);
   });
 });
@@ -116,7 +116,7 @@ describe('linkTabs', () => {
 
   it('gives each link its typed card, name-only while the catalogue is unresolved', () => {
     const [tab] = linkTabs({ links: [forge], emptyText: 'None.' }, {});
-    expect(tab.links[0].card).toMatchObject({ name: 'github', route: ['/admin', 'forges', 'frg_1'] });
+    expect(tab.links[0].card).toMatchObject({ name: 'github', route: ['/setup', 'forges', 'frg_1'] });
   });
 
   it('holds the empty copy in one tab when nothing links, and no tabs without a link group', () => {

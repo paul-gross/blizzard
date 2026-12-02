@@ -35,14 +35,14 @@ describe('ForgeDetailPage', () => {
       providers: [
         provideZonelessChangeDetection(),
         provideTanStackQuery(queryClient),
-        provideRouter([{ path: 'admin/forges/:key', component: ForgeDetailPage }]),
+        provideRouter([{ path: 'setup/forges/:key', component: ForgeDetailPage }]),
         { provide: HUB_PROJECT_FILTER, useValue: signal('acme').asReadonly() },
       ],
     }).compileComponents();
     TestBed.inject(ViewportService).setOverride('desktop');
     const fixture = TestBed.createComponent(TestForgeDetailHost);
     document.body.appendChild(fixture.nativeElement);
-    await TestBed.inject(Router).navigateByUrl('/admin/forges/frg_g');
+    await TestBed.inject(Router).navigateByUrl('/setup/forges/frg_g');
     await settle(fixture, 12);
     const q = <E extends HTMLElement>(id: string) => document.querySelector<E>(`[data-testid="${id}"]`);
     const click = async (id: string) => {

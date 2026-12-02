@@ -1,31 +1,14 @@
-<nav fleetKitTabStrip variant="sub" class="subnav" data-testid="admin-subnav">
-  <a fleetKitTab variant="sub" [count]="counts().members" routerLink="members" routerLinkActive="active" data-testid="admin-tab-members"
-    >Members
-  </a>
-  <a fleetKitTab variant="sub" [count]="counts().projects" routerLink="projects" routerLinkActive="active" data-testid="admin-tab-projects"
-    >Projects
-  </a>
-  <a fleetKitTab variant="sub" [count]="counts().sources" routerLink="work-sources" routerLinkActive="active" data-testid="admin-tab-work-sources"
-    >Work sources
-  </a>
-  <a fleetKitTab variant="sub" [count]="counts().repositories" routerLink="repositories" routerLinkActive="active" data-testid="admin-tab-repositories"
-    >Repositories
-  </a>
-  <a fleetKitTab variant="sub" [count]="counts().forges" routerLink="forges" routerLinkActive="active" data-testid="admin-tab-forges"
-    >Forges
-  </a>
-  <a fleetKitTab variant="sub" [count]="counts().credentials" routerLink="credentials" routerLinkActive="active" data-testid="admin-tab-credentials"
-    >Credentials
-  </a>
-  <a fleetKitTab variant="sub" [count]="counts().secrets" routerLink="secrets" routerLinkActive="active" data-testid="admin-tab-secrets"
-    >Secrets
-  </a>
-  <a fleetKitTab variant="sub" [count]="counts().urgencies" routerLink="urgencies" routerLinkActive="active" data-testid="admin-tab-urgencies">Urgencies</a>
-  <a fleetKitTab variant="sub" [count]="counts().changes" routerLink="changes" routerLinkActive="active" data-testid="admin-tab-changes"
-    >Changes
-  </a>
-  @if (canManageSettings()) {
-    <a fleetKitTab variant="sub" routerLink="hub-settings" routerLinkActive="active" data-testid="admin-tab-hub-settings">Hub settings</a>
+<nav fleetKitTabStrip variant="sub" class="subnav" data-testid="setup-subnav">
+  @for (section of sections; track section.key) {
+    <a
+      fleetKitTab
+      variant="sub"
+      [count]="counts()[section.key]"
+      [routerLink]="section.path | appLink"
+      routerLinkActive="active"
+      [attr.data-testid]="'setup-tab-' + section.key"
+      >{{ section.label }}</a
+    >
   }
 </nav>
 <div class="body">

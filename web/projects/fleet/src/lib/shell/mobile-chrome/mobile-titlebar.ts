@@ -22,6 +22,9 @@ import { KitMenu } from '../../kit/kit-menu';
  *
  * An element marked `fleetMobileTitle` is projected right after the wordmark — the hub's tappable project lens —
  * and one marked `fleetMobileStatus` just before the live dot, such as the hub's spend today.
+ *
+ * Its fill and bottom line read `--frame-bg` and `--frame-line`, defaulting to the brushed-metal titlebar gradient the
+ * runner wears; the hub sets both for its flat frame.
  */
 @Component({
   selector: 'fleet-mobile-titlebar',

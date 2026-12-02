@@ -109,7 +109,7 @@ A tenant's members are managed by user id, in the tenant the call acts in:
 answers `404`, exactly as one that does not exist, so someone new comes in through an invitation. A hub administrator
 may grant anyone directly, in any tenant. Nobody changes or revokes their own role (`403`), and the tenant's last
 `admin` is neither demoted nor revoked (`409`). A role other than `guest`, `contributor` or `admin` answers `422`. On
-the board, the same lives under Admin → Members. The older `GET /api/users` and `POST /api/users/{id}/role` still
+the board, the same lives under Settings → Members. The older `GET /api/users` and `POST /api/users/{id}/role` still
 answer, over the members of the request's tenant only.
 
 ## Invitations
@@ -162,8 +162,8 @@ refusal and a list of their tenants, ids beside names, to pick from. The hub-lev
 
 The board settles the tenant once, at sign-in, before any page renders. A person with one membership is placed in it;
 one with several picks from a list, the last choice remembered; one with none sees only *You don't have access to
-anything here yet. Reach out to your administrator for access.* Someone with several switches tenants from the profile
-menu.
+anything here yet. Reach out to your administrator for access.* Someone with several switches tenants from the sidebar's
+tenant switcher, or on a phone from the title bar menu ([board.md](./board.md#on-a-phone)).
 
 ## A runner belongs to one tenant
 

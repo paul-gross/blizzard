@@ -1,0 +1,37 @@
+<ng-template #userId><span class="dim" [title]="me().user_id">{{ compactRef(me().user_id) }}</span></ng-template>
+<fleet-kit-panel label="Profile" [bodyScroll]="false" data-testid="account-profile">
+  <fleet-kit-fact-list class="facts" [rows]="profile()" />
+</fleet-kit-panel>
+<fleet-kit-panel label="Tenants" [count]="memberships().length" [bodyScroll]="false" data-testid="account-tenants">
+  <ul class="tenants">
+    @for (t of memberships(); track t.tenant_id) {
+      <li [class.current]="t.tenant_id === currentTenantId()" data-testid="account-tenant">
+        <span class="name">{{ t.name }}</span>
+        <span class="dim" [title]="t.tenant_id" data-testid="account-tenant-id">{{ compactRef(t.tenant_id) }}</span>
+        @if (t.tenant_id === currentTenantId()) {
+          <fleet-kit-badge tone="done" variant="soft">current</fleet-kit-badge>
+        }
+      </li>
+    }
+  </ul>
+  <fleet-kit-section-head class="perms-head" label="Permissions in this tenant" />
+  <div class="perms" data-testid="account-permissions">
+    @for (p of me().permissions; track p) {
+      <fleet-kit-badge tone="idle" variant="soft">{{ p }}</fleet-kit-badge>
+    } @empty {
+      <span class="dim">None</span>
+    }
+  </div>
+</fleet-kit-panel>
+<fleet-kit-panel label="Appearance" [bodyScroll]="false" data-testid="account-appearance">
+  <p class="dim">Change the layout mode from the Appearance menu: in the profile menu on desktop, in the title bar menu on a phone.</p>
+</fleet-kit-panel>
+<fleet-kit-panel label="Session" [bodyScroll]="false" data-testid="account-session">
+  <div class="session-row">
+    <span class="dim">Sign out of the hub in this browser.</span>
+    <fleet-kit-button variant="danger" [disabled]="logoutPending()" testid="account-logout" (click)="logout.emit()">
+      Log out
+    </fleet-kit-button>
+  </div>
+  <fleet-kit-error-line class="logout-error" [message]="logoutError()" testid="account-logout-error" />
+</fleet-kit-panel>

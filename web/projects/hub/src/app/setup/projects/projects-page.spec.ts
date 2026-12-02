@@ -71,7 +71,7 @@ describe('ProjectsPage', () => {
     document.querySelectorAll('dialog').forEach((d) => d.remove());
   });
 
-  async function open(url: string, lens: Project | null = null, options: { refuse?: boolean; readonly?: boolean } = {}) {
+  async function open(url: string, lens: Project | null = null, options: { refuse?: boolean; readonly?: boolean; mobile?: boolean } = {}) {
     const projects = new Map(
       [WINTER, BLIZZARD, NOVA].flatMap((project) => [
         [project.project_id, project],
@@ -106,12 +106,13 @@ describe('ProjectsPage', () => {
         provideZonelessChangeDetection(),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
         provideRouter([
-          { path: 'admin/projects', ...PAGE_ROUTE },
-          { path: 'p/:projectSlug/admin/projects', ...PAGE_ROUTE },
+          { path: 'setup/projects', ...PAGE_ROUTE },
+          { path: 'p/:projectSlug/setup/projects', ...PAGE_ROUTE },
         ]),
         { provide: ProjectLens, useValue: lensOn(lens) },
       ],
     });
+    if (options.mobile) TestBed.inject(ViewportService).setOverride('mobile');
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(url);
     await settle(harness.fixture);
@@ -119,33 +120,53 @@ describe('ProjectsPage', () => {
   }
 
   it('lists every project on All with its light and short id, marking the wired one and what the other needs, and opens the first', async () => {
-    const { el, router } = await open('/admin/projects');
+    const { el, router } = await open('/setup/projects');
     expect(el.querySelector('[data-testid="projects-table-row-proj_w"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="projects-table-light-proj_b"]')!.getAttribute('aria-label')).toBe('wired');
     expect(el.querySelector('[data-testid="projects-table-ref-proj_b"]')!.textContent).toContain('PROJ-');
     expect(el.querySelector('[data-testid="projects-table-needs-proj_w"]')!.textContent).toContain(
       'needs a work source, a repository, a runner',
     );
-    expect(router.url).toBe('/admin/projects/proj_b');
+    expect(router.url).toBe('/setup/projects/proj_b');
     expect(stub.forRoute('/api/chunk-counts', 'GET').map((call) => call.search)).not.toContain('?project=winter');
   });
 
+  it('lists every project under a lens and opens the lensed one on desktop', async () => {
+    const { el, router } = await open('/p/winter/setup/projects', WINTER);
+    expect(el.querySelector('[data-testid="projects-table-row-proj_w"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="projects-table-row-proj_b"]')).not.toBeNull();
+    expect(router.url).toBe('/p/winter/setup/projects/proj_w');
+  });
+
+  it('stays on the list under a lens on a phone, and Back from a project returns to it', async () => {
+    const { harness, el, router } = await open('/p/winter/setup/projects', WINTER, { mobile: true });
+    expect(router.url).toBe('/p/winter/setup/projects');
+    expect(el.querySelector('[data-testid="projects-table-row-proj_b"]')).not.toBeNull();
+    el.querySelector<HTMLElement>('[data-testid="projects-table-row-proj_b"]')!.click();
+    await settle(harness.fixture);
+    expect(router.url).toBe('/p/winter/setup/projects/proj_b');
+    el.querySelector<HTMLElement>('[data-testid="admin-projects-back"]')!.click();
+    await settle(harness.fixture);
+    expect(router.url).toBe('/p/winter/setup/projects');
+    expect(el.querySelector('[data-testid="projects-table-row-proj_w"]')).not.toBeNull();
+  });
+
   it('heads the list and puts New project beside it', async () => {
-    const { el } = await open('/admin/projects');
+    const { el } = await open('/setup/projects');
     const head = el.querySelector('[data-testid="admin-projects-list-panel"] .p-hdr')!;
     expect(head.textContent).toContain('Projects');
     expect(head.querySelector('[data-testid="admin-projects-new"]')).not.toBeNull();
   });
 
   it('opens a picked project by its id', async () => {
-    const { harness, el, router } = await open('/admin/projects');
+    const { harness, el, router } = await open('/setup/projects');
     el.querySelector<HTMLElement>('[data-testid="projects-table-row-proj_w"]')!.click();
     await settle(harness.fixture);
-    expect(router.url).toBe('/admin/projects/proj_w');
+    expect(router.url).toBe('/setup/projects/proj_w');
   });
 
   it('creates a project from its slug and description, naming it by the slug, then opens it', async () => {
-    const { harness, el, router } = await open('/admin/projects');
+    const { harness, el, router } = await open('/setup/projects');
     el.querySelector<HTMLElement>('[data-testid="admin-projects-new"]')!.click();
     await settle(harness.fixture);
     const dialog = document.querySelector('[data-testid="admin-projects-create-dialog"]')!;
@@ -166,11 +187,11 @@ describe('ProjectsPage', () => {
       name: 'nova',
       description: 'A new body of work',
     });
-    expect(router.url).toBe('/admin/projects/proj_n');
+    expect(router.url).toBe('/setup/projects/proj_n');
   });
 
   it('focuses a locally invalid slug without sending a request', async () => {
-    const { harness, el } = await open('/admin/projects');
+    const { harness, el } = await open('/setup/projects');
     el.querySelector<HTMLElement>('[data-testid="admin-projects-new"]')!.click();
     await settle(harness.fixture);
     const slug = document.querySelector<HTMLInputElement>('[data-testid="admin-projects-create-field-slug"]')!;
@@ -183,8 +204,8 @@ describe('ProjectsPage', () => {
     expect(document.activeElement).toBe(slug);
   });
 
-  it('opens the created project in its own lens', async () => {
-    const { harness, el, router } = await open('/p/winter/admin/projects/proj_w', WINTER);
+  it('turns the lens to a project created under one', async () => {
+    const { harness, el, router } = await open('/p/winter/setup/projects/proj_w', WINTER);
     el.querySelector<HTMLElement>('[data-testid="admin-projects-new"]')!.click();
     await settle(harness.fixture);
     const slug = document.querySelector<HTMLInputElement>('[data-testid="admin-projects-create-field-slug"]')!;
@@ -192,11 +213,11 @@ describe('ProjectsPage', () => {
     slug.dispatchEvent(new Event('input'));
     document.querySelector<HTMLElement>('[data-testid="kit-form-save"]')!.click();
     await settle(harness.fixture);
-    expect(router.url).toBe('/p/nova/admin/projects/proj_n');
+    expect(router.url).toBe('/p/nova/setup/projects/proj_n');
   });
 
   it('keeps the draft open and focuses a slug refused by the hub', async () => {
-    const { harness, el, router } = await open('/admin/projects', null, { refuse: true });
+    const { harness, el, router } = await open('/setup/projects', null, { refuse: true });
     el.querySelector<HTMLElement>('[data-testid="admin-projects-new"]')!.click();
     await settle(harness.fixture);
     const slug = document.querySelector<HTMLInputElement>('[data-testid="admin-projects-create-field-slug"]')!;
@@ -207,16 +228,16 @@ describe('ProjectsPage', () => {
     expect(slug.closest('fleet-kit-field')!.textContent).toContain('Slug already taken.');
     expect(document.activeElement).toBe(slug);
     expect(slug.value).toBe('nova');
-    expect(router.url).toBe('/admin/projects/proj_b');
+    expect(router.url).toBe('/setup/projects/proj_b');
   });
 
   it('hides create without config permission', async () => {
-    const { el } = await open('/admin/projects', null, { readonly: true });
+    const { el } = await open('/setup/projects', null, { readonly: true });
     expect(el.querySelector('[data-testid="admin-projects-new"]')).toBeNull();
   });
 
   it('hides create on mobile even with config permission', async () => {
-    const { harness, el } = await open('/admin/projects');
+    const { harness, el } = await open('/setup/projects');
     TestBed.inject(ViewportService).setOverride('mobile');
     await settle(harness.fixture);
     expect(el.querySelector('[data-testid="admin-projects-new"]')).toBeNull();

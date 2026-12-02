@@ -27,7 +27,7 @@
       />
     }
     @case ('ready') {
-      <fleet-app-shell>
+      <fleet-app-shell [sidebar]="!mobile()">
         <!-- Each slotted node sits in its own @if/@else pair rather than
              sharing an @else with a sibling: a control-flow branch with more
              than one root node cannot resolve which named ng-content slot
@@ -44,7 +44,7 @@
                through to projection, so the wrapper names the slot instead. -->
           <ng-container ngProjectAs="[shell-header]">
             @defer (on immediate) {
-              <app-mobile-titlebar [live]="streamLive()" [spendToday]="spendToday.data() ?? null" />
+              <app-mobile-titlebar [live]="streamLive()" [spendToday]="spendToday.data() ?? null" [access]="access()" />
             } @placeholder {
               <!-- Holds the titlebar's box so the routed content below does not
                    shift when the real titlebar arrives. -->
@@ -54,7 +54,7 @@
         } @else {
           <fleet-board-header
             shell-header
-            [tagline]="tenantName()"
+            variant="bar"
             [connection]="connection()"
             [overridden]="flags.overridden()"
             [counts]="counts()"
@@ -69,12 +69,15 @@
           </fleet-board-header>
         }
         @if (!mobile()) {
-          <app-nav
-            shell-nav
-            [showAdmin]="canManageUsers()"
+          <app-side-nav
+            shell-sidebar
+            [memberships]="memberships()"
+            [tenantId]="tenantId()"
+            [access]="access()"
             [lensChoices]="lensChoices()"
             [lensCurrent]="lensCurrent()"
             (lensChoose)="onChooseLens($event)"
+            (tenantChoose)="onSwitchTenant($event)"
           />
         }
         <fleet-kit-error-line class="logout-error" [message]="logoutError()" testid="logout-error" />
@@ -84,32 +87,35 @@
             <fleet-kit-button size="compact" testid="lens-notice-dismiss" (click)="dismissLensNotice()">Dismiss</fleet-kit-button>
           </div>
         }
-        @if (!routeActive()) {
-          <div class="boot-content" aria-hidden="true"></div>
-        }
-        <router-outlet (activate)="routeActive.set(true)" (deactivate)="routeActive.set(false)" />
+        <router-outlet />
         @if (mobile()) {
           <app-mobile-tab-bar shell-tab-bar />
         }
       </fleet-app-shell>
     }
     @default {
-      <fleet-app-shell>
-        <header shell-header class="boot-header" [class.boot-header-mobile]="mobile()" aria-label="Blizzard loading">
-          <img class="boot-mark" src="favicon.svg" alt="" [attr.width]="mobile() ? 22 : 30" [attr.height]="mobile() ? 22 : 30" />
-          <span class="boot-brand">blizzard</span>
-          <span class="boot-placeholder boot-tenant" aria-hidden="true"></span>
-          <span class="boot-spacer"></span>
-          <span class="boot-placeholder boot-stat" aria-hidden="true"></span>
-          <span class="boot-placeholder boot-stat" aria-hidden="true"></span>
-          <span class="boot-placeholder boot-account" aria-hidden="true"></span>
-        </header>
+      <fleet-app-shell [sidebar]="!mobile()">
+        <!-- One root element per @if: a multi-root block is not projected by
+             slot selector, so each piece names its own fleet-app-shell slot. -->
         @if (!mobile()) {
-          <nav shell-nav fleetKitTabStrip aria-label="Navigation loading" aria-disabled="true">
-            @for (tab of desktopTabs; track tab.key) {
-              <span fleetKitTab class="boot-tab" [class.active]="bootView() === tab.key">{{ tab.label }}</span>
-            }
-          </nav>
+          <aside shell-sidebar class="boot-side" [class.collapsed]="bootSideCollapsed()" aria-label="Blizzard loading">
+            <app-side-nav-brand [collapsed]="bootSideCollapsed()" />
+          </aside>
+        }
+        @if (mobile()) {
+          <header shell-header class="boot-header boot-header-mobile" aria-label="Blizzard loading">
+            <img class="boot-mark" src="favicon.svg" alt="" width="22" height="22" />
+            <span class="boot-brand">blizzard</span>
+            <span class="boot-placeholder boot-tenant" aria-hidden="true"></span>
+            <span class="boot-spacer"></span>
+            <span class="boot-placeholder boot-account" aria-hidden="true"></span>
+          </header>
+        } @else {
+          <div shell-header class="boot-bar" aria-hidden="true">
+            <span class="boot-placeholder boot-tenant"></span>
+            <span class="boot-spacer"></span>
+            <span class="boot-placeholder boot-account"></span>
+          </div>
         }
         <div class="boot-content" data-testid="auth-loading" role="status" aria-label="Loading session"></div>
         @if (mobile()) {

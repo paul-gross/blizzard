@@ -24,10 +24,10 @@ describe('UrgencyDetail writes', () => {
       'POST /api/urgencies/{key}/enable': () => refuse ? stubError(409, { detail: 'enable refused' }) : urgency,
       'POST /api/urgencies/{key}/retire': () => ({ ...urgency, retired: true, moved_chunks: 0 }),
     });
-    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })), provideRouter([{ path: 'admin/urgencies/:key', component: UrgencyDetail }])] });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })), provideRouter([{ path: 'setup/urgencies/:key', component: UrgencyDetail }])] });
     TestBed.inject(ViewportService).setOverride('desktop');
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/admin/urgencies/u');
+    await harness.navigateByUrl('/setup/urgencies/u');
     await settle(harness.fixture);
     return harness;
   }
@@ -115,10 +115,10 @@ describe('UrgencyDetail image mark', () => {
     sessionStorage.setItem(TAB_TENANT_KEY, 'ten_a');
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(hubUrgencyIconKey('ten_a', 'u', 'abc'), new Blob([Uint8Array.from(bytes, (char) => char.charCodeAt(0))], { type: 'image/png' }));
-    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(client), provideRouter([{ path: 'admin/urgencies/:key', component: UrgencyDetail }])] });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(client), provideRouter([{ path: 'setup/urgencies/:key', component: UrgencyDetail }])] });
     TestBed.inject(ViewportService).setOverride('desktop');
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/admin/urgencies/u');
+    await harness.navigateByUrl('/setup/urgencies/u');
     await vi.waitFor(async () => {
       await settle(harness.fixture);
       expect((harness.routeNativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="admin-urgency-edit"]')?.disabled).toBe(false);
@@ -144,10 +144,10 @@ describe('UrgencyDetail image mark', () => {
     sessionStorage.setItem(TAB_TENANT_KEY, 'ten_a');
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(hubUrgencyIconKey('ten_a', 'u', 'abc'), blob);
-    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(client), provideRouter([{ path: 'admin/urgencies/:key', component: UrgencyDetail }])] });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(client), provideRouter([{ path: 'setup/urgencies/:key', component: UrgencyDetail }])] });
     TestBed.inject(ViewportService).setOverride('desktop');
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/admin/urgencies/u');
+    await harness.navigateByUrl('/setup/urgencies/u');
     await settle(harness.fixture);
     return { harness, client };
   }
@@ -186,10 +186,10 @@ describe('UrgencyDetail image mark', () => {
     });
     sessionStorage.setItem(TAB_TENANT_KEY, 'ten_a');
     const client = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 0 } } });
-    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(client), provideRouter([{ path: 'admin/urgencies/:key', component: UrgencyDetail }])] });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(client), provideRouter([{ path: 'setup/urgencies/:key', component: UrgencyDetail }])] });
     TestBed.inject(ViewportService).setOverride('desktop');
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/admin/urgencies/u');
+    await harness.navigateByUrl('/setup/urgencies/u');
     await vi.waitFor(async () => {
       await settle(harness.fixture);
       expect(harness.routeNativeElement?.textContent).toContain('Could not load the urgency image');
@@ -273,10 +273,10 @@ describe('UrgencyDetail make default', () => {
       'GET /api/settings': () => ({ default_urgency: { urgency_id: 'd', slug: 'now' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
       'PATCH /api/settings': () => held ?? (refuse ? stubError(409, { detail: 'default refused' }) : saved),
     });
-    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })), provideRouter([{ path: 'admin/urgencies/:key', component: UrgencyDetail }])] });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })), provideRouter([{ path: 'setup/urgencies/:key', component: UrgencyDetail }])] });
     TestBed.inject(ViewportService).setOverride('desktop');
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(`/admin/urgencies/${record.urgency_id}`);
+    await harness.navigateByUrl(`/setup/urgencies/${record.urgency_id}`);
     await settle(harness.fixture);
     return harness;
   }

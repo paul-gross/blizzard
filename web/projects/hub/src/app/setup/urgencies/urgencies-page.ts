@@ -47,8 +47,8 @@ export class UrgenciesPage {
   protected readonly state = computed(() => asyncState(this.query, this.rows().length === 0));
   protected readonly pending = computed(() => this.pendingDefaults().length > 0 || this.positionMutation.isPending());
   protected onFilter(value: string): void { this.filters.patch({ [LIFECYCLE_FILTER_PARAM]: lifecycleFilterParam(value) }); }
-  protected onPick(key: string): void { void this.router.navigate(this.lens.link(['/admin', 'urgencies', key]), { queryParamsHandling: 'preserve' }); }
-  protected onBack(): void { void this.router.navigate(this.lens.link(['/admin', 'urgencies']), { queryParamsHandling: 'preserve' }); }
+  protected onPick(key: string): void { void this.router.navigate(this.lens.link(['/setup', 'urgencies', key]), { queryParamsHandling: 'preserve' }); }
+  protected onBack(): void { void this.router.navigate(this.lens.link(['/setup', 'urgencies']), { queryParamsHandling: 'preserve' }); }
   protected openCreate(): void {
     this.createForm().reset({ ...EMPTY_URGENCY_DRAFT });
     this.createOpen.set(true);

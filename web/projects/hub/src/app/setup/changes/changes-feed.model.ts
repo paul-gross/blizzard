@@ -3,9 +3,9 @@ import { type Tone, toneColor } from 'fleet/kit';
 import { type KitChipOption } from 'fleet/kit/chips';
 
 import type { RecordCardCatalogues } from '../cards/record-cards.model';
-import type { ConfigChange, ConfigRecordKind } from '../config-history.domain';
-import { changeActor } from '../config-history.model';
-import { formatDiffValue } from '../config-field-diff.model';
+import type { ConfigChange, ConfigRecordKind } from '../../core/config-history/config-history.domain';
+import { changeActor } from '../../core/config-history/config-history.model';
+import { formatDiffValue } from '../../core/config-history/config-field-diff.model';
 import { recordKindLabel, recordRoute } from '../config-links.model';
 
 /** The glyph a change's op shows — the op's own, or a neutral dot for an op this build does not know. */

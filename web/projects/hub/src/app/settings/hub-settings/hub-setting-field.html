@@ -1,0 +1,89 @@
+@let f = field();
+@let k = kind();
+<div class="setting" [class.changed]="f.dirty" [class.invalid]="!!error()" [attr.data-testid]="'hub-setting-' + f.spec.key">
+  <div class="head">
+    <h3 class="title">{{ f.spec.title }}</h3>
+    <span class="chip" [class]="'chip-' + status().tone" [attr.data-testid]="'hub-setting-' + f.spec.key + '-status'">{{ status().text }}</span>
+  </div>
+  <code class="key">{{ f.spec.key }}</code>
+  @if (f.spec.prose) { <p class="prose">{{ f.spec.prose }}</p> }
+
+  <div class="control">
+    @switch (k.type) {
+      @case ('bool') {
+        @if (k.type === 'bool') {
+          <app-hub-setting-switch [checked]="f.draft.text === 'true'" (checkedChange)="setBool($event)" [disabled]="disabled()"
+            [on]="k.on" [off]="k.off" [ariaLabel]="f.spec.title" [testid]="inputId()" />
+        }
+      }
+      @case ('enum') {
+        @if (k.type === 'enum') {
+          <div class="cards" role="radiogroup" [attr.aria-label]="f.spec.title" [attr.data-testid]="inputId()">
+            @for (c of k.choices; track c.value) {
+              <label class="card" [class.selected]="f.draft.text === c.value" [class.off]="disabled()">
+                <!-- eslint-disable-next-line no-restricted-syntax -- The whole described card is the radio's hit target; the kit has no radio control. -->
+                <input type="radio" [name]="inputId()" [value]="c.value" [checked]="f.draft.text === c.value" [disabled]="disabled()"
+                  (change)="setText(c.value)" [attr.data-testid]="inputId() + '-' + c.value" />
+                <span class="choice"><span class="choice-label">{{ c.label }}</span><span class="choice-desc">{{ c.description }}</span></span>
+              </label>
+            }
+          </div>
+        }
+      }
+      @case ('set') {
+        @if (k.type === 'set') {
+          <div class="cards" role="group" [attr.aria-label]="f.spec.title" [attr.data-testid]="inputId()">
+            @for (c of k.choices; track c.value) {
+              <label class="card" [class.selected]="members().includes(c.value)" [class.off]="disabled()">
+                <!-- eslint-disable-next-line no-restricted-syntax -- The whole described card is the hit target; the kit checkbox carries its own label, which would nest inside the card's. -->
+                <input type="checkbox" [checked]="members().includes(c.value)" [disabled]="disabled()"
+                  (change)="toggleMember(c.value, $any($event.target).checked)" [attr.data-testid]="inputId() + '-' + c.value" />
+                <span class="choice"><span class="choice-label">{{ c.label }}</span><span class="choice-desc">{{ c.description }}</span></span>
+              </label>
+            }
+          </div>
+        }
+      }
+      @case ('number') {
+        <div class="number">
+          <fleet-kit-number-input [value]="f.draft.text" (valueChange)="setText($event)" [disabled]="disabled()"
+            [unit]="baseUnit()" [ariaLabel]="f.spec.title" [testid]="inputId()" />
+          @if (unitOptions().length) {
+            <fleet-kit-select [options]="unitOptions()" [selectedValue]="'' + f.draft.unit" (choose)="setUnit($event)"
+              [disabled]="disabled()" [ariaLabel]="f.spec.title + ' unit'" [testid]="inputId() + '-unit'" />
+          }
+          @if (f.rawHint) { <span class="raw">{{ f.rawHint }}</span> }
+        </div>
+      }
+      @default {
+        <fleet-kit-text-input class="text" [value]="f.draft.text" (valueChange)="setText($event)" [disabled]="disabled()"
+          [ariaLabel]="f.spec.title" [testid]="inputId()" />
+      }
+    }
+  </div>
+
+  <fleet-kit-error-line [message]="error()" [testid]="'hub-setting-' + f.spec.key + '-error'" />
+
+  <div class="foot" [attr.data-testid]="'hub-setting-' + f.spec.key + '-source'">
+    @if (f.draft.reset) {
+      <span>Returns to the default{{ f.defaultText !== null ? ' (' + f.defaultText + ')' : '' }} when you save.</span>
+    } @else if (f.overridden) {
+      <span>
+        @if (f.matchesDefault) { Custom value, same as the default. }
+        @else if (f.defaultText !== null) { Custom value. The default is {{ f.defaultText }}. }
+        @else { Custom value. }
+      </span>
+      @if (!disabled()) {
+        <!-- eslint-disable-next-line no-restricted-syntax -- An inline text action inside the source sentence: the kit button's bordered chrome would outweigh the sentence. -->
+        <button type="button" class="link" [attr.data-testid]="'hub-setting-' + f.spec.key + '-reset'" (click)="resetToDefault()">Reset to default</button>
+      }
+    } @else if (f.dirty) {
+      <span>Currently using the default{{ f.defaultText !== null ? ' (' + f.defaultText + ')' : '' }}. Saving sets this as a custom value.</span>
+    } @else {
+      <span>Using the default.</span>
+    }
+    @if (f.overridden && f.row.written_by) {
+      <span class="dim" [title]="f.writtenAt">· changed by {{ f.row.written_by }}@if (f.row.revision !== null) {, revision {{ f.row.revision }}}</span>
+    }
+  </div>
+</div>
