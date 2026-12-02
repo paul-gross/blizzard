@@ -23,7 +23,7 @@ from blizzard.foundation.roles import collaborator
 from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner import host_legacy
+from blizzard.runner import edge_wiring
 from blizzard.runner import wiring as runner_wiring
 from blizzard.runner.api.app_roles import (
     AppHubClient,
@@ -36,12 +36,12 @@ from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.auth import wiring as auth
 from blizzard.runner.auth.jti_cache import IJtiCache
 from blizzard.runner.composition import (
+    HostAttachments,
     HostProcess,
     HostRunnerRoster,
     HostRunnerSet,
     IRunnerResume,
     IWiredRunner,
-    RunnerChildStores,
     RunnerCompose,
     RunnerHarnessKey,
     RunnerProcess,
@@ -80,6 +80,7 @@ from blizzard.runner.settings import wiring as settings
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.status import wiring as status
 from blizzard.runner.store import host_resources
+from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.store.wiring import (
     HostStoreRefs,
     RunnerStoreRefs,
@@ -87,7 +88,7 @@ from blizzard.runner.store.wiring import (
     register_runner_admissions,
     register_runner_stores,
 )
-from blizzard.runner.stores import HostReadStores, HostStores
+from blizzard.runner.stores import HostReadStores, HostStores, RunnerStores
 from blizzard.runner.subscriptions import wiring as subscriptions
 from blizzard.runner.throttle import wiring as throttle
 from blizzard.runner.tracing import wiring as tracing
@@ -190,7 +191,7 @@ def register_host_infrastructure(
         hosting.register_host_hub_port(registry, hub_client)
     lifecycle.register_host_infrastructure(registry, registered=registered)
     runner_wiring.register_host_infrastructure(registry)
-    host_legacy.register_runner_children(registry)
+    edge_wiring.register_runner_children(registry)
     register_runner_store_graph(registry)
     register_runner_child_graph(registry)
     stores = register_host_store_graph(registry)
@@ -203,9 +204,9 @@ def register_host_infrastructure(
         settings.register_authoring_absent(registry)
     status.register_host_infrastructure(registry, stores.invariants)
     runner_wiring.register_hosted_runners(registry)
-    host_legacy.register_hosted_runners(registry, store_hosts=store_hosts, registered=registered)
-    host_legacy.register_host_app(registry)
-    host_legacy.register_host_settings_application(registry, settings_in_force=settings_in_force)
+    edge_wiring.register_hosted_runners(registry, store_hosts=store_hosts, registered=registered)
+    edge_wiring.register_host_app(registry)
+    edge_wiring.register_host_settings_application(registry, settings_in_force=settings_in_force)
     return stores
 
 
@@ -298,7 +299,7 @@ def open_host_infrastructure(
 class _AttachedRoots:
     """Serialize attachment and teardown of independent sets sharing a process scope."""
 
-    def __init__(self, owner: OwnedChild, attachments: host_legacy.HostAttachments) -> None:
+    def __init__(self, owner: OwnedChild, attachments: HostAttachments) -> None:
         self.owner = owner
         self.attachments = attachments
         self.sets: list[HostRunnerSet[Any, Any]] = []
@@ -405,7 +406,8 @@ class _AttachedRoots:
 #: Built as a runner child opens, the roster entry's parts among them, so a bad entry fails the opening.
 RUNNER_EAGER: tuple[Any, ...] = (
     RunnerIdentityHolder,
-    RunnerChildStores,
+    RunnerStores,
+    RunnerBoundConnections,
     HubTokenHolder,
     HubVersionHolder,
     FlagsHolder,
@@ -453,7 +455,7 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
     ) -> HostRoot[W, R]:
         """Attach the assembled host to the already-open process scope and bind its runner children. ``host_config``
         is the one the scope was opened with; any other is refused."""
-        attachments = owner.resolver.get(host_legacy.HostAttachments)
+        attachments = owner.resolver.get(HostAttachments)
         with attachments.roots_lock:
             attached = cast("_AttachedRoots | None", attachments.roots)
             if attached is not None and attached.closed:
@@ -482,7 +484,7 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
         owner: OwnedChild,
         host: HostProcess,
         host_config: HostConfig,
-        attachments: host_legacy.HostAttachments,
+        attachments: HostAttachments,
         attached: _AttachedRoots,
         *,
         compose: RunnerCompose | None,
@@ -672,8 +674,8 @@ def open_host_free(
     """The graph an app built without a host root serves from: its app services over the values it is handed, and
     each host service it is not handed declared absent."""
     registry = RecordingRegistry()
-    host_legacy.register_borrowed_app(registry)
-    host_legacy.register_borrowed_host_stepper(registry, handed=host_stepper is not None)
+    edge_wiring.register_borrowed_app(registry)
+    edge_wiring.register_borrowed_host_stepper(registry, handed=host_stepper is not None)
     auth.register_borrowed_jti_cache(registry)
     throttle.register_absent(registry)
     settings.register_authoring_none(registry)

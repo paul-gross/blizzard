@@ -11,7 +11,6 @@ from blizzard.foundation.clock import ManualMonotonicClock, SystemClock
 from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.secrets.value import SecretValue
 from blizzard.foundation.settings_record.vocabulary import Change, Entry
-from blizzard.runner.composition import build_runner_admission
 from blizzard.runner.harness.adapter import HarnessVersionChangedError
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
 from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSet, HarnessSets, WorkerInvocation
@@ -28,6 +27,8 @@ from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
+from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.store.wiring import runner_admission_store
 from blizzard.runner.stores import RunnerStores
 from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
@@ -778,8 +779,8 @@ def test_a_hosted_runner_the_file_never_names_is_seeded_from_its_stored_entries(
     with host_hub_tokens(tmp_path, url) as tokens:
         tokens.seal_if_absent("rn_store_only", SecretValue("store-only-token"))
     now = datetime.now(UTC)
-    build_runner_admission(
-        store.engine, errors=runner_store_errors(), runner_id="rn_store_only", clock=SystemClock()
+    runner_admission_store(
+        RunnerStoreConnections(store.engine, runner_store_errors(), "rn_store_only"), SystemClock()
     ).admit(
         RunnerAdmission(
             identity=RunnerIdentity("rn_store_only", "night-1", now),

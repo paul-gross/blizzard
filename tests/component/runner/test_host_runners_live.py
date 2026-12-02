@@ -41,7 +41,6 @@ from blizzard.runner.composition import (
     RunnerCompose,
     RunnerProcess,
     SpawnerExecutor,
-    build_runner_admission,
 )
 from blizzard.runner.config import SubscriptionDeclaration
 from blizzard.runner.config_table import ConfigError
@@ -62,6 +61,8 @@ from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.route_paths import runner_prefix
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
+from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.store.wiring import runner_admission_store
 from blizzard.runner.stores import HostStores
 from blizzard.runner.tracing.platform import identity_stamp
 from blizzard.runner.tracing.sweep import RejectedTracingAnnouncement
@@ -156,8 +157,8 @@ class _World:
             with host_hub_tokens(self.root, self.url) as tokens:
                 tokens.seal_if_absent(runner_id, SecretValue(f"token-{runner_id}"))
         store = make_store(self.url, runner_id)
-        build_runner_admission(
-            store.engine, errors=runner_store_errors(), runner_id=runner_id, clock=SystemClock()
+        runner_admission_store(
+            RunnerStoreConnections(store.engine, runner_store_errors(), runner_id), SystemClock()
         ).admit(
             RunnerAdmission(
                 identity=RunnerIdentity(runner_id, name, _NOW),

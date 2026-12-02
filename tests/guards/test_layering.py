@@ -1430,9 +1430,7 @@ def test_every_adapter_listed_for_the_runner_composition_is_still_named_there() 
 
 
 #: The runner's process-graph collaborators, built once for each runner its composition composes.
-_RUNNER_GRAPH_CONSTRUCTORS = frozenset(
-    {"build_stores", "runner_store_bundle", "build_production_harnesses", "HarnessHealthCache"}
-)
+_RUNNER_GRAPH_CONSTRUCTORS = frozenset({"runner_store_bundle", "build_production_harnesses", "HarnessHealthCache"})
 
 
 def _called_names(tree: ast.AST) -> list[tuple[str, int]]:
@@ -1484,7 +1482,7 @@ def _plant_runner_tree(tmp_path: Path, files: Mapping[str, str]) -> Path:
 
 _NAMES_AN_ADAPTER = "from blizzard.runner.store.internal.pause_store import PauseStore\n"
 _NAMES_A_LISTED_ADAPTER = "from blizzard.runner.store.internal.settings_store import RunnerSettingsStore\n"
-_BUILDS_STORES = "from blizzard.runner.stores import build_stores\nstores = build_stores()\n"
+_BUILDS_STORES = "from blizzard.runner.store.wiring import runner_store_bundle\nstores = runner_store_bundle()\n"
 _DECLARES = "from blizzard.foundation.registry.interface import Registry\n"
 
 
@@ -1533,6 +1531,7 @@ _COMPOSITION_ROOTS = frozenset(
         _HUB_DIR / "cli" / "__init__.py",
         _HUB_DIR / "cli" / "local_root.py",
         _RUNNER_DIR / "app.py",
+        _RUNNER_DIR / "edge_wiring.py",
         _RUNNER_DIR / "host_root.py",
         _RUNNER_DIR / "loop_wiring.py",
         _RUNNER_DIR / "cli" / "local_root.py",
@@ -1584,8 +1583,7 @@ def test_only_the_composition_roots_import_the_runner_composition_module() -> No
     bundle seam — importing it in any form outside the composition roots means
     constructing runner stores outside their one approved wiring site
     (``bzh:dependency-injection``). Fail-closed: no name exemptions."""
-    # The named legacy runner bridge is the one non-root allowed to name its assembler.
-    violations = _runner_composition_imports(_SRC_DIR, exempt=_COMPOSITION_ROOTS | {_RUNNER_DIR / "host_legacy.py"})
+    violations = _runner_composition_imports(_SRC_DIR, exempt=_COMPOSITION_ROOTS)
     assert not violations, (
         f"D5 — blizzard.runner.composition must only be imported at its composition roots: {violations}"
     )
@@ -3597,12 +3595,12 @@ _RUNNER_EDGE_MODULES = frozenset(
         "composition",
         "config",
         "config_keys",
+        "edge_wiring",
         "host_config",
         "host_file",
         "host_file_runners",
         "host_keys",
         "host_layout",
-        "host_legacy",
         "host_pass",
         "host_record_seed",
         "host_records_live",

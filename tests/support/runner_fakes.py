@@ -226,7 +226,7 @@ class SqlAlchemyRunnerStore(
 ):
     """The flat, every-concept-at-once runner store — test support only:
     production composes the extracted concept adapters individually via
-    :func:`~blizzard.runner.composition.build_stores`, never this class. Kept here because a
+    :func:`~blizzard.runner.store.wiring.runner_store_bundle`, never this class. Kept here because a
     test fixture wants one object standing in for every concept at once, structurally
     satisfying every one of the nineteen concept Protocols by inheritance.
 

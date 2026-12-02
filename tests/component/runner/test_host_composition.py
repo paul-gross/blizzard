@@ -30,7 +30,6 @@ from blizzard.runner.composition import (
     HostReadiness,
     HostRunnerRoster,
     HostRunnerSet,
-    RunnerChildStores,
     RunnerProcess,
     SpawnerExecutor,
 )
@@ -63,6 +62,7 @@ from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.loop_wiring import PeriodicDriver
 from blizzard.runner.node_steps.envelope import EnvelopeNode
+from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.store.schema import host_outbound_buffer
 from blizzard.runner.stores import HostStores, RunnerStores
 from blizzard.runner.subscriptions.internal import subscription_bindings
@@ -495,9 +495,10 @@ def test_each_built_runner_is_bound_to_its_configured_id_and_a_halted_one_is_kep
     host = _host(_config(tmp_path), "rn_a", "rn_b", halted=(halted,))
     try:
         assert [runner.runner_id for runner in host_runners(host)] == ["rn_a", "rn_b"]
-        assert [
-            runner_get(runner, RunnerChildStores).connections.bound_runner_id() for runner in host_runners(host)
-        ] == ["rn_a", "rn_b"]
+        assert [runner_get(runner, RunnerBoundConnections).bound_runner_id() for runner in host_runners(host)] == [
+            "rn_a",
+            "rn_b",
+        ]
         assert host_get(host, HostRunnerRoster).halted == (halted,)
     finally:
         host.close()

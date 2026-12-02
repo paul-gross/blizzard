@@ -16,6 +16,7 @@ import pytest
 import sqlalchemy as sa
 
 from blizzard.cli.main import blizzard
+from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.crash import CrashPoint
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
@@ -23,7 +24,6 @@ from blizzard.foundation.secrets.value import SecretValue
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.migrations import MigrationRunner
 from blizzard.runner.cli.runtime import InitCollaborators
-from blizzard.runner.composition import build_stores
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_file import HostFileEditor, append_workspace
 from blizzard.runner.host_layout import HostLayout, HostLock
@@ -36,8 +36,9 @@ from blizzard.runner.hub.token_file import ENV_FILENAME
 from blizzard.runner.runtime import migration_runner
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.schema import OUTBOX_LANE_OUTBOUND
+from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.store.store_files import RunnerBoundStoreFiles
-from blizzard.runner.store.wiring import build_host_stores
+from blizzard.runner.store.wiring import build_host_stores, runner_store_bundle
 from blizzard.runner.transfer.ingest import RunnerIngest
 from blizzard.runner.transfer.refusals import IngestRefused
 from tests.support.baseline_floor_trees import make_tree
@@ -326,9 +327,9 @@ def test_ingest_is_refused_for_a_runner_this_hosts_store_holds_from_no_ingest(
 ) -> None:
     hosts = two_hosts(tmp_path, fake_init_hub)
     engine = _engine(hosts.here)
-    build_stores(engine, errors=_errors(), runner_id=MOVING_ID).identity.record_runner_identity(
-        RunnerIdentity(runner_id=MOVING_ID, runner_name=MOVING, registered_at=T0)
-    )
+    runner_store_bundle(
+        RunnerStoreConnections(engine, _errors(), MOVING_ID), SystemClock()
+    ).identity.record_runner_identity(RunnerIdentity(runner_id=MOVING_ID, runner_name=MOVING, registered_at=T0))
     engine.dispose()
     _refuse(fake_init_hub, hosts, "already holds runner r2", "--workspace-id", _NEW_WORKSPACE)
 

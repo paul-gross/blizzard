@@ -1,9 +1,9 @@
-"""Host registrations for the runner composition: the host's roster and live runner set, each runner child's edges,
-the served app's services, and the factories and absent declarations of the host's runner reconcile."""
+"""The runner's edge registrations: the providers that read a built runner, its compose options or the host's config,
+build a client, a thread pool or harnesses, or join two areas — the host's roster and live runner set, each runner
+child's edges, the served app's services, and the factories and absent declarations of the host's runner reconcile."""
 
 from __future__ import annotations
 
-import threading
 from typing import Any, cast
 
 from blizzard.foundation.clock import IClock
@@ -20,7 +20,7 @@ from blizzard.runner.api.app_roles import (
     ServedRunnerConfig,
 )
 from blizzard.runner.composition import (
-    HostProcess,
+    HostAttachments,
     HostRunnerReconcile,
     HostRunnerRoster,
     HostRunnerSet,
@@ -113,7 +113,6 @@ from blizzard.runner.composition import (
     proxy_token_identity,
     runner_apply_target,
     runner_attachments,
-    runner_child_stores,
     runner_current_hub_token,
     runner_events,
     runner_flags,
@@ -186,23 +185,6 @@ from blizzard.runner.store.runner_bound import RunnerStoreBinding
 from blizzard.runner.stores import HostReadStores
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
 from blizzard.runner.tracing.receiving import TelemetryReceiver
-
-
-class HostAttachments:
-    """Which host the process scope's roots attach, and the roots attached so far, under the lock that serializes
-    their attachment and teardown."""
-
-    def __init__(self) -> None:
-        self.host: HostProcess | None = None
-        self.roots_lock = threading.RLock()
-        self.roots: object | None = None
-
-    def attach(self, host: HostProcess) -> None:
-        if self.host is host:
-            return
-        if self.host is not None:
-            raise RuntimeError("another host is already attached to the process scope")
-        self.host = host
 
 
 def host_runner_set(roster: HostRunnerRoster) -> HostRunnerSet[Any, Any]:
@@ -515,5 +497,4 @@ def register_runner_children(registry: Registry) -> None:
     registry.context(port(RunnerCompose), lifetime=Lifetime.RUNNER)
     registry.factory(settings_seed_clock, lifetime=Lifetime.PROCESS)
     registry.factory(runner_store_binding, lifetime=Lifetime.RUNNER)
-    registry.factory(runner_child_stores, lifetime=Lifetime.RUNNER)
     register_runner_edges(registry)

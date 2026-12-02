@@ -104,6 +104,7 @@ from blizzard.runner.harness.internal.bundle_publisher import bundle_source_iden
 from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
 from blizzard.runner.harness.internal.version_probe import VersionProbe
 from blizzard.runner.harness.registry import HarnessRegistry, IHarnessKnownRegistry, IHarnessSelfTestRegistry
+from blizzard.runner.harness.selftest_result import IWriteSelfTestResultRepository
 from blizzard.runner.harness.wiring import (
     HarnessSections,
     HarnessSettings,
@@ -142,8 +143,9 @@ from blizzard.runner.hosted_runner_service import hosted_runner_service
 from blizzard.runner.hosting.ports import (
     IHostRunnerHub,
     IReadHostedRunnerRepository,
-    IRunnerAdmission,
+    IReadRunnerNames,
     IRunnerAdmissions,
+    IWriteHostedRunnerRepository,
 )
 from blizzard.runner.hosting.reconcile import RunnerStartFailure, RunnerStartFailures, reconcile
 from blizzard.runner.hosting.service import HostedRunnerService
@@ -171,7 +173,7 @@ from blizzard.runner.hub.internal.http_hub import (
     HttpHubClient,
     RunnerIdentityTransport,
 )
-from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
+from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository, IWriteOutboundRepository
 from blizzard.runner.hub.sealed_tokens import (
     HubTokens,
     IWriteHubTokenRepository,
@@ -182,17 +184,29 @@ from blizzard.runner.hub.sealed_tokens import (
 from blizzard.runner.hub.verified import VerifiedHubClient
 from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.asks import AskService, IReadAskRepository
+from blizzard.runner.leases.elicitation import IReadElicitationRepository, IWriteElicitationRepository
 from blizzard.runner.leases.escalations import IReadEscalationRepository
-from blizzard.runner.leases.liveness import LeaseLivenessService
-from blizzard.runner.leases.operator_requests import IReadAttachmentRepository, IReadRequeueRepository
+from blizzard.runner.leases.git_commit_declaration import IReadGitCommitDeclarationRepository
+from blizzard.runner.leases.lease_lock import IWriteLeaseLock
+from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository, LeaseLivenessService
+from blizzard.runner.leases.operator_requests import (
+    IReadAttachmentRepository,
+    IReadRequeueRepository,
+    IWriteAttachmentRepository,
+    IWriteRequeueRepository,
+)
+from blizzard.runner.leases.overload import IReadOverloadRepository
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.leases.session import LeaseSessionService
 from blizzard.runner.lifecycle.artifacts import IReadGraphArtifactRepository
 from blizzard.runner.lifecycle.identity_check import ProxyIdentityCheck
-from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
+from blizzard.runner.lifecycle.judgement.git_commit_declaration import (
+    GitCommitDeclarationService,
+    IWriteGitCommitDeclarationRepository,
+)
 from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
-from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, TakeoverService
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, IWriteTakeoverRepository, TakeoverService
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.operator.attachments import AttachmentService
 from blizzard.runner.operator.requeue import RequeueService
@@ -207,38 +221,35 @@ from blizzard.runner.settings.ports import IWakeDrivers, IWriteRunnerSettings
 from blizzard.runner.settings_reader import HostApplyJudge, RunnerSettingsReader
 from blizzard.runner.status.invariants import HostInvariantCheck
 from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
 from blizzard.runner.store.internal.host_settings_apply_store import HostSettingsApplyStore
 from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
-from blizzard.runner.store.runner_bound import RunnerBoundConnections, SettingsSeedClock
+from blizzard.runner.store.runner_bound import SettingsSeedClock
 from blizzard.runner.store.runner_guard import install_runner_guard
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.wiring import (
-    runner_admission_store,
-    runner_store_bundle,
-)
 from blizzard.runner.stores import (
     HostReadStores,
-    HostStores,
     IRunnerBinding,
-    RunnerReadStores,
-    RunnerStores,
 )
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
 from blizzard.runner.throttle.pause import PauseService
-from blizzard.runner.throttle.usage_limits import IWriteSubscriptionUsageLimitRepository
+from blizzard.runner.throttle.usage_limits import (
+    IWriteRunnerUsageLimitRepository,
+    IWriteSubscriptionUsageLimitRepository,
+)
 from blizzard.runner.tracing.received_export import (
     IReceivedTelemetryExport,
 )
 from blizzard.runner.tracing.receiving import ReceiverTracing, ReceiverTracingInForce, TelemetryReceiver
 from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
+from blizzard.runner.tracing.repository import IReadLeaseTraces
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from blizzard.runner.tracing.sweep import RejectedTracingAnnouncement
 from blizzard.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
 from blizzard.runner.transcripts.internal.http_archived_transcript_repository import HttpArchivedTranscriptRepository
+from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository
 from blizzard.runner.transcripts.service import TranscriptService
 from blizzard.runner.usage.repository import (
     IReadExternalUsageRepository,
@@ -365,25 +376,6 @@ def held_hub_token(
     held = HubTokenHolder(config.hub_token, source=source)
     held.refresh()
     return held
-
-
-@dataclass(frozen=True)
-class RunnerChildStores:
-    """What a runner is composed over, each bound to it."""
-
-    stores: RunnerStores
-    connections: RunnerStoreConnections
-    #: The one host-kind write a runner holds, over ``connections``.
-    external_usage_attempts: IWriteExternalUsageAttemptRepository
-
-
-def runner_child_stores(
-    stores: RunnerStores,
-    connections: RunnerBoundConnections,
-    external_usage_attempts: IWriteExternalUsageAttemptRepository,
-) -> RunnerChildStores:
-    """A runner child's registered stores, together."""
-    return RunnerChildStores(stores, connections, external_usage_attempts)
 
 
 def settings_seed_clock() -> SettingsSeedClock:
@@ -682,6 +674,23 @@ class _RunnerClaim:
 
     def matches(self, runner: RunnerProcess | None, child: OwnedChild | None) -> bool:
         return (runner is not None and self.runner is runner) or (child is not None and self.child is child)
+
+
+class HostAttachments:
+    """Which host the process scope's roots attach, and the roots attached so far, under the lock that serializes
+    their attachment and teardown."""
+
+    def __init__(self) -> None:
+        self.host: HostProcess | None = None
+        self.roots_lock = threading.RLock()
+        self.roots: object | None = None
+
+    def attach(self, host: HostProcess) -> None:
+        if self.host is host:
+            return
+        if self.host is not None:
+            raise RuntimeError("another host is already attached to the process scope")
+        self.host = host
 
 
 class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
@@ -1606,7 +1615,8 @@ class RunnerHarnessAssembly:
         monotonic_clock: IMonotonicClock,
         platform_tracing: IPlatformTracing,
         executor: SpawnerExecutor,
-        stores: RunnerChildStores,
+        lease_records: IReadChunkLeaseRepository,
+        selftest_results: IWriteSelfTestResultRepository,
     ) -> None:
         self._runner_id = built.id
         self._tracing = tracing
@@ -1618,7 +1628,8 @@ class RunnerHarnessAssembly:
         self._monotonic_clock = monotonic_clock
         self._telemetry = platform_tracing.enabled
         self._executor = executor
-        self._stores = stores.stores
+        self._lease_records = lease_records
+        self._selftest_results = selftest_results
         self._selection = compose.selections.get(built.id)
         self._environ = tuple(sorted(compose.environment().items()))
         self._first = self._inputs(
@@ -1684,7 +1695,7 @@ class RunnerHarnessAssembly:
         if not recovering and self._ready:
             active_ids = {
                 lease.harness_id
-                for lease in self._stores.lease_record.list_active_leases()
+                for lease in self._lease_records.list_active_leases()
                 if lease.session_id is not None and lease.harness_id is not None
             }
             recovery_ids: set[str] = set()
@@ -1760,7 +1771,7 @@ class RunnerHarnessAssembly:
             clock=self._clock,
             probes=probes,
             corpus=corpus,
-            selftest_results=self._stores.selftest_results,
+            selftest_results=self._selftest_results,
             configured_tiers=configured_tiers(sections),
         )
         capability_versions = HarnessVersionCache(
@@ -1804,7 +1815,8 @@ def runner_harness_assembly(
     monotonic_clock: IMonotonicClock,
     platform_tracing: IPlatformTracing,
     executor: SpawnerExecutor,
-    stores: RunnerChildStores,
+    lease_records: IReadChunkLeaseRepository,
+    selftest_results: IWriteSelfTestResultRepository,
 ) -> RunnerHarnessAssembly:
     return RunnerHarnessAssembly(
         built,
@@ -1818,7 +1830,8 @@ def runner_harness_assembly(
         monotonic_clock=monotonic_clock,
         platform_tracing=platform_tracing,
         executor=executor,
-        stores=stores,
+        lease_records=lease_records,
+        selftest_results=selftest_results,
     )
 
 
@@ -1935,23 +1948,10 @@ def build_host_settings_application(
     return HostSettingsApplication(unit, HostApplyJudge(reader, entries), HOST_REGISTRY, clock, drivers=drivers)
 
 
-def build_stores(engine: Engine, *, errors: RunnerStoreErrorFactory, runner_id: str | None) -> RunnerStores:
-    """Construct and wire every extracted concept-store adapter over a migrated engine, bound to ``runner_id`` (or
-    unbound, ``None``)."""
-    return runner_store_bundle(RunnerStoreConnections(engine, errors, runner_id), SystemClock())
-
-
-def build_runner_admission(
-    engine: Engine, *, errors: RunnerStoreErrorFactory, runner_id: str, clock: IClock
-) -> IRunnerAdmission:
-    """The admission of ``runner_id`` into the store ``engine`` opens: its runner half bound to it, its host half naming
-    it, the store's identity rows read through the runner audit for a store that hosts no runner yet."""
-    return runner_admission_store(RunnerStoreConnections(engine, errors, runner_id), clock)
-
-
 def running_host_runner_service(
     host_config: HostConfig,
-    stores: HostStores,
+    hosted: IWriteHostedRunnerRepository,
+    names: IReadRunnerNames,
     admissions: IRunnerAdmissions,
     tokens: HubTokens,
     clock: IClock,
@@ -1963,8 +1963,8 @@ def running_host_runner_service(
     runner by its reader; any other by ``host_config``."""
     return hosted_runner_service(
         host_config,
-        hosted=stores.hosted_runners,
-        names=stores.runner_audit,
+        hosted=hosted,
+        names=names,
         admissions=admissions,
         tokens=tokens.ready_to_seal,
         judged=in_force.reader.current if in_force is not None else lambda: host_config,
@@ -2556,14 +2556,18 @@ def hermetic_hub_proxy_client() -> httpx2.Client:
     )
 
 
-def floor_clear_service(stores: RunnerStores, config: RunnerConfig, clock: IClock) -> RunnerFloorClearService:
+def floor_clear_service(
+    usage_limits: IWriteRunnerUsageLimitRepository, config: RunnerConfig, clock: IClock
+) -> RunnerFloorClearService:
     """The runner's floor clears, over the first subscription it names."""
     subscriptions = config.resolved_subscriptions()
-    return RunnerFloorClearService(stores.usage_limits, subscriptions[0].slug if subscriptions else None, clock)
+    return RunnerFloorClearService(usage_limits, subscriptions[0].slug if subscriptions else None, clock)
 
 
-def runner_floor_clears(stores: RunnerStores, built: BuiltRunner, clock: IClock) -> RunnerFloorClearService:
-    return floor_clear_service(stores, built.config, clock)
+def runner_floor_clears(
+    usage_limits: IWriteRunnerUsageLimitRepository, built: BuiltRunner, clock: IClock
+) -> RunnerFloorClearService:
+    return floor_clear_service(usage_limits, built.config, clock)
 
 
 def selftest_service(
@@ -2572,7 +2576,7 @@ def selftest_service(
     clock: IClock,
     monotonic_clock: IMonotonicClock,
     tool_profile: IToolProfile,
-    stores: RunnerStores | None,
+    results: IWriteSelfTestResultRepository | None,
 ) -> SelfTestService:
     """The adapter-drift canary, its scratch ``git`` launched under ``tool_profile``; without stores it records no
     durable outcome."""
@@ -2582,7 +2586,7 @@ def selftest_service(
         elicitation_replies=ElicitationFiles(root=""),
         clock=clock,
         monotonic_clock=monotonic_clock,
-        results=stores.selftest_results if stores is not None else None,
+        results=results,
     )
 
 
@@ -2592,9 +2596,9 @@ def runner_selftests(
     clock: IClock,
     monotonic_clock: IMonotonicClock,
     tool_profile: ToolProfileHolder,
-    stores: RunnerStores,
+    results: IWriteSelfTestResultRepository,
 ) -> SelfTestService:
-    return selftest_service(children, process, clock, monotonic_clock, tool_profile, stores)
+    return selftest_service(children, process, clock, monotonic_clock, tool_profile, results)
 
 
 def harnesses_for_lease(harness_sets: HarnessSets, lease_id: str) -> HarnessRegistry:
@@ -2602,26 +2606,40 @@ def harnesses_for_lease(harness_sets: HarnessSets, lease_id: str) -> HarnessRegi
     return harness_sets.owner(lease_id).registry
 
 
-def runner_lease_service(clock: IClock, process: LinuxProcessProbe, stores: RunnerStores) -> LocalLeaseService:
+def runner_lease_service(
+    clock: IClock,
+    process: LinuxProcessProbe,
+    lease_record: IReadChunkLeaseRepository,
+    liveness: IReadLeaseLivenessRepository,
+    asks: IReadAskRepository,
+    environments: IReadEnvironmentRepository,
+    overload: IReadOverloadRepository,
+    elicitations: IReadElicitationRepository,
+    git_commits: IReadGitCommitDeclarationRepository,
+    takeovers: IReadTakeoverRepository,
+    escalations: IReadEscalationRepository,
+) -> LocalLeaseService:
     """The runner's lease reads."""
-    read_stores = RunnerReadStores.of(stores)
     return LocalLeaseService(
         clock,
         process,
-        lease_record=read_stores.lease_record,
-        liveness=read_stores.liveness,
-        asks=read_stores.asks,
-        environments=read_stores.environments,
-        overload=read_stores.overload,
-        elicitations=read_stores.elicitations,
-        git_commits=read_stores.git_commit_declarations,
-        takeovers=read_stores.takeover,
-        escalations=read_stores.escalations,
+        lease_record=lease_record,
+        liveness=liveness,
+        asks=asks,
+        environments=environments,
+        overload=overload,
+        elicitations=elicitations,
+        git_commits=git_commits,
+        takeovers=takeovers,
+        escalations=escalations,
     )
 
 
 def runner_transcripts(
-    stores: RunnerStores,
+    lease_record: IReadChunkLeaseRepository,
+    liveness: IReadLeaseLivenessRepository,
+    transcript_ledger: IReadTranscriptLedgerRepository,
+    environments: IReadEnvironmentRepository,
     harness_sets: HarnessSets,
     workspaces: HostWorkspaces,
     archived: ArchivedTranscriptClient,
@@ -2629,20 +2647,20 @@ def runner_transcripts(
     """The runner's transcripts, each lease's read through the harness set it ran under."""
 
     def transcripts_for_lease(lease_id: str) -> HarnessTranscriptRepositories:
-        stamp = stores.liveness.latest_spawn_settings([lease_id]).get(lease_id)
+        stamp = liveness.latest_spawn_settings([lease_id]).get(lease_id)
         return HarnessTranscriptRepositories(
             harnesses_for_lease(harness_sets, lease_id), stamp.transcripts_root if stamp else None
         )
 
     def transcripts_for_invocation(lease_id: str, generation: int) -> HarnessTranscriptRepositories:
-        stamp = stores.liveness.spawn_settings(lease_id, generation)
+        stamp = liveness.spawn_settings(lease_id, generation)
         registry = harness_sets.owner(lease_id, generation).registry
         return HarnessTranscriptRepositories(registry, stamp.transcripts_root if stamp else None)
 
     return TranscriptService(
-        leases=stores.lease_record,
-        transcript_ledger=stores.transcript_ledger,
-        environments=stores.environments,
+        leases=lease_record,
+        transcript_ledger=transcript_ledger,
+        environments=environments,
         transcripts=HarnessTranscriptRepositories(harness_sets.current.registry),
         transcripts_for_lease=transcripts_for_lease,
         transcripts_for_invocation=transcripts_for_invocation,
@@ -2654,7 +2672,8 @@ def runner_transcripts(
 def runner_takeover(
     clock: IClock,
     process: LinuxProcessProbe,
-    stores: RunnerStores,
+    takeover: IWriteTakeoverRepository,
+    elicitations: IWriteElicitationRepository,
     built: BuiltRunner,
     harness_sets: HarnessSets,
     workspaces: HostWorkspaces,
@@ -2663,8 +2682,8 @@ def runner_takeover(
     return TakeoverService(
         clock,
         process,
-        takeover=stores.takeover,
-        elicitations=stores.elicitations,
+        takeover=takeover,
+        elicitations=elicitations,
         local_api_url=built.config.local_api_url,
         harnesses_for_lease=functools.partial(harnesses_for_lease, harness_sets),
         workspaces=workspaces,
@@ -2672,38 +2691,47 @@ def runner_takeover(
     )
 
 
-def runner_requeue(stores: RunnerStores, clock: IClock) -> RequeueService:
-    return RequeueService(stores.requeue, clock)
+def runner_requeue(requeue: IWriteRequeueRepository, clock: IClock) -> RequeueService:
+    return RequeueService(requeue, clock)
 
 
 def runner_attachments(
-    stores: RunnerStores, clock: IClock, proxy: HubProxyClient, verdict: IdentityVerdictHolder
+    attachments: IWriteAttachmentRepository,
+    outbound: IWriteOutboundRepository,
+    lease_lock: IWriteLeaseLock,
+    clock: IClock,
+    proxy: HubProxyClient,
+    verdict: IdentityVerdictHolder,
 ) -> AttachmentService:
     return AttachmentService(
-        stores.attachments,
+        attachments,
         clock,
-        stores.outbound,
-        stores.lease_lock,
+        outbound,
+        lease_lock,
         stage_check=VerifiedHubClient(HttpHubClient(proxy.client), verdict),
     )
 
 
 def runner_git_commit_declarations(
-    stores: RunnerStores, clock: IClock, workspaces: HostWorkspaces
+    declarations: IWriteGitCommitDeclarationRepository,
+    outbound: IWriteOutboundRepository,
+    lease_lock: IWriteLeaseLock,
+    clock: IClock,
+    workspaces: HostWorkspaces,
 ) -> GitCommitDeclarationService:
     """Takes the workspaces too: a declaration is checked against the environment's repo manifest."""
     return GitCommitDeclarationService(
-        stores.git_commit_declarations,
+        declarations,
         clock,
         workspaces,
-        outbound=stores.outbound,
-        lease_lock=stores.lease_lock,
+        outbound=outbound,
+        lease_lock=lease_lock,
     )
 
 
 def runner_trace_status(
     settings: TracingSettings,
-    stores: RunnerStores,
+    lease_traces: IReadLeaseTraces,
     clock: IClock,
     receiver: TelemetryReceiver,
     built: BuiltRunner,
@@ -2711,7 +2739,7 @@ def runner_trace_status(
 ) -> LeaseTraceStatusReader:
     return LeaseTraceStatusReader(
         settings=settings,
-        leases=RunnerReadStores.of(stores).lease_traces,
+        leases=lease_traces,
         clock=clock,
         receiver=receiver.span_counter,
         replay_max_window=built.config.tracing.replay_max_window,
@@ -2723,9 +2751,9 @@ def runner_trace_status(
 
 
 def runner_settings_authoring(
-    reader: RunnerSettingsReader | None, stores: RunnerStores
+    reader: RunnerSettingsReader | None, settings: IWriteRunnerSettings
 ) -> RunnerSettingsAuthoring | None:
     """The runner's settings writes, over its settings reader; none without one."""
     if reader is None:
         return None
-    return RunnerSettingsAuthoring(reader, stores.settings, HOST_REGISTRY)
+    return RunnerSettingsAuthoring(reader, settings, HOST_REGISTRY)

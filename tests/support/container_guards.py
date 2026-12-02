@@ -55,6 +55,7 @@ PROCESS_ROOTS: frozenset[Path] = frozenset(
         Path("hub/process_root.py"),
         Path("hub/app.py"),
         Path("runner/composition.py"),
+        Path("runner/edge_wiring.py"),
         Path("runner/host_root.py"),
         Path("runner/app.py"),
         *CLI_ROOTS,

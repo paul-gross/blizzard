@@ -34,7 +34,6 @@ from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.settings_record.vocabulary import Change, Entry
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.auth.tokens import IWriteTokenRepository
-from blizzard.runner.composition import build_runner_admission
 from blizzard.runner.environments.repository import BindingCompletion, IWriteEnvironmentRepository
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.fingerprint import PreambleFingerprint
@@ -79,7 +78,8 @@ from blizzard.runner.lifecycle.takeover import IWriteTakeoverRepository
 from blizzard.runner.settings.ports import IWriteHostSettings, IWriteRunnerSettings
 from blizzard.runner.store import schema
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
-from blizzard.runner.store.scoped import RUNNER_SCOPING, RUNNER_UNSCOPED_OPTION
+from blizzard.runner.store.scoped import RUNNER_SCOPING, RUNNER_UNSCOPED_OPTION, RunnerStoreConnections
+from blizzard.runner.store.wiring import runner_admission_store
 from blizzard.runner.throttle.pause import IWritePauseRepository
 from blizzard.runner.throttle.usage_limits import (
     FloorClear,
@@ -728,8 +728,8 @@ def test_an_admission_writes_none_of_another_runners_rows(world: RunnerWorld) ->
     a_before, b_before = _rows_of(world.engine, RUNNER_A), _rows_of(world.engine, RUNNER_B)
     at = _at(60)
 
-    build_runner_admission(
-        world.engine, errors=RunnerStoreErrorFactory(get_logger("test")), runner_id="rn_new", clock=FixedClock(at)
+    runner_admission_store(
+        RunnerStoreConnections(world.engine, RunnerStoreErrorFactory(get_logger("test")), "rn_new"), FixedClock(at)
     ).admit(
         RunnerAdmission(
             identity=RunnerIdentity("rn_new", "night-1", at),

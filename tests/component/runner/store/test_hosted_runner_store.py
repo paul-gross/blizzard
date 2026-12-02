@@ -12,7 +12,6 @@ import sqlalchemy as sa
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.runner.composition import build_runner_admission
 from blizzard.runner.hosting.model import CLI, OPERATOR, SEED, HostedRunnerOp, HostingFact, RunnerAdmission
 from blizzard.runner.hosting.names import RecordedName
 from blizzard.runner.hosting.ports import IRunnerAdmission
@@ -23,6 +22,8 @@ from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRu
 from blizzard.runner.store.internal.host_hub_token_store import HostHubTokenStore
 from blizzard.runner.store.internal.host_runner_audit import RunnerAudit
 from blizzard.runner.store.runner_guard import GUARD_ENVIRONMENT_VARIABLE, install_runner_guard
+from blizzard.runner.store.scoped import RunnerStoreConnections
+from blizzard.runner.store.wiring import runner_admission_store
 from tests.support.runner_fakes import make_store, runner_store_errors
 from tests.support.straddle import read_straddling
 
@@ -36,8 +37,8 @@ def _url(tmp_path: Path) -> str:
 
 
 def _admission(url: str, runner_id: str) -> IRunnerAdmission:
-    return build_runner_admission(
-        make_store(url).engine, errors=runner_store_errors(), runner_id=runner_id, clock=FixedClock(_AT)
+    return runner_admission_store(
+        RunnerStoreConnections(make_store(url).engine, runner_store_errors(), runner_id), FixedClock(_AT)
     )
 
 

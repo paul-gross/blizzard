@@ -363,7 +363,7 @@ def runner_seams(
         trace_replay=trace_replay,
         pause=pause or (pause_service(runner_stores.pause, clock, events) if runner_stores else None),
         floor_clears=runner_floor_clears
-        or (floor_clear_service(runner_stores, config, clock) if runner_stores else None),
+        or (floor_clear_service(runner_stores.usage_limits, config, clock) if runner_stores else None),
         takeover=takeover,
         requeue=requeue,
         # The adapter-drift canary: wired unconditionally regardless of `runner_stores` —
@@ -375,7 +375,7 @@ def runner_seams(
             clock,
             monotonic_clock,
             tool_profile or config.tool_env(tracing or TracingSettings.of(os.environ)),
-            runner_stores,
+            runner_stores.selftest_results if runner_stores is not None else None,
         ),
         harnesses=harnesses if harnesses is not None else HarnessRegistry({}),
         # The runner's own health diagnostics; absent, the route and dashboard refuse.
