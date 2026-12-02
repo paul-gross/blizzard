@@ -946,7 +946,6 @@ const FLEET_LAYERS = {
 const HUB_LAYERS = {
   core: [],
   forge: [],
-  admin: ['forge'],
   board: ['runners'],
   delivery: [],
   demo: [],
@@ -954,6 +953,7 @@ const HUB_LAYERS = {
   graphs: [],
   login: [],
   runners: [],
+  setup: ['forge'],
   'garden/core': [],
   'garden/proposals': ['garden/core'],
   'garden/runs': ['garden/core'],
@@ -974,7 +974,6 @@ const HUB_LAYERS = {
     'garden/scopes',
   ],
   shell: [
-    'admin',
     'board',
     'delivery',
     'demo',
@@ -990,6 +989,7 @@ const HUB_LAYERS = {
     'graphs',
     'login',
     'runners',
+    'setup',
   ],
 };
 

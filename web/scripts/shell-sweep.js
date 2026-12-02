@@ -131,24 +131,24 @@
  *     the gardening cadence panel: its rhythm, next moments, attention, and
  *     chores with their errands tables stack at 1280/390px with no horizontal
  *     overflow, a long routine slug wrapping inside its chore.
- *   - projects/hub/src/app/admin/admin-config.shell-sweep.spec.ts — the Admin
+ *   - projects/hub/src/app/setup/setup-config.shell-sweep.spec.ts — the Admin
  *     config surfaces: a desktop detail carries its write controls and a
  *     phone's carries none and shows the CLI command, both without horizontal
  *     overflow at 1280/390/320px; the secret form's value is a masked
  *     multi-line control at the same widths.
- *   - projects/hub/src/app/admin/members/members-table.shell-sweep.spec.ts — the
+ *   - projects/hub/src/app/setup/members/members-table.shell-sweep.spec.ts — the
  *     members table: with a tenant name and member details of any length, the
  *     page never scrolls sideways at 360/768/1280px; a table wider than a
  *     phone scrolls inside its panel, where the revoke button stays reachable.
- *   - projects/hub/src/app/admin/projects/projects-table.shell-sweep.spec.ts — the
+ *   - projects/hub/src/app/setup/projects/projects-table.shell-sweep.spec.ts — the
  *     projects table: with a project name, slug and description of any length
  *     and the "no runner" badge showing, the page never scrolls sideways at
  *     360/768/1280px and the badge stays on screen.
- *   - projects/hub/src/app/admin/admin-shell.shell-sweep.spec.ts — Admin →
+ *   - projects/hub/src/app/setup/setup-shell.shell-sweep.spec.ts — Admin →
  *     Projects through the real shell: the cyan-active sub strip with its counts
  *     in --snow (Changes by the log's total), list and project in two panels 6px
  *     apart, the first project opened on desktop and the list kept at 390px.
- *   - projects/hub/src/app/admin/projects/project-detail.shell-sweep.spec.ts — the
+ *   - projects/hub/src/app/setup/projects/project-detail.shell-sweep.spec.ts — the
  *     project overview's loading and empty states at 1280/390px: no project
  *     picked, queue and revisions held back while in flight, no revisions.
  *   - projects/hub/src/app/garden/garden-runs.shell-sweep.spec.ts — the
@@ -407,12 +407,12 @@ const SWEEPS = [
   { project: 'hub', spec: 'projects/hub/src/app/garden/routines/routine-panel.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/garden/scopes/scope-panel.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/garden/cadences/cadence-panel.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/admin/admin-config.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/admin/members/members-table.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/admin/projects/projects-table.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/admin/admin-shell.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/admin/projects/project-detail.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/admin/projects/project-link-panel.shell-sweep.spec.ts' },
+  { project: 'hub', spec: 'projects/hub/src/app/setup/setup-config.shell-sweep.spec.ts' },
+  { project: 'hub', spec: 'projects/hub/src/app/setup/members/members-table.shell-sweep.spec.ts' },
+  { project: 'hub', spec: 'projects/hub/src/app/setup/projects/projects-table.shell-sweep.spec.ts' },
+  { project: 'hub', spec: 'projects/hub/src/app/setup/setup-shell.shell-sweep.spec.ts' },
+  { project: 'hub', spec: 'projects/hub/src/app/setup/projects/project-detail.shell-sweep.spec.ts' },
+  { project: 'hub', spec: 'projects/hub/src/app/setup/projects/project-link-panel.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/garden/garden-runs.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/garden/findings/finding-fact-timeline.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/garden/findings/finding-panel.shell-sweep.spec.ts' },
@@ -461,7 +461,7 @@ const SWEEPS = [
   { project: 'runner', spec: 'projects/runner/src/app/board/chunk-dock/chunk-detail-view-provenance.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/core/auth/tenant-picker.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/shell/nav/project-lens-control.shell-sweep.spec.ts' },
-  { project: 'hub', spec: 'projects/hub/src/app/admin/projects/chip-pointer.shell-sweep.spec.ts' },
+  { project: 'hub', spec: 'projects/hub/src/app/setup/projects/chip-pointer.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/garden/doorway/gardening-doorway.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/garden/gardening-page.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/board/tracks/step-drawer-view.shell-sweep.spec.ts' },

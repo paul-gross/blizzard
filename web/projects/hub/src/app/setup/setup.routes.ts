@@ -7,10 +7,10 @@ import type { Routes } from '@angular/router';
  * nouns, each a list route whose detail is a child, the gardening tabs' own nesting,
  * so a pick swaps only the detail and the list's filter survives in the query string.
  */
-export const ADMIN_ROUTES: Routes = [
+export const SETUP_ROUTES: Routes = [
   {
     path: '',
-    loadComponent: () => import('./admin-shell').then((m) => m.AdminShell),
+    loadComponent: () => import('./setup-shell').then((m) => m.SetupShell),
     children: [
       { path: '', redirectTo: 'members', pathMatch: 'full' },
       { path: 'members', loadComponent: () => import('./members/members-page').then((m) => m.MembersPage) },

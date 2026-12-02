@@ -11,7 +11,7 @@ const INVENTORY = {
   'hub/src/app/core/projects.query.ts': ['projectsQueryOptions', 'injectProjectsQuery'],
   'hub/src/app/core/chunks.query.ts': ['injectHubBoardChunksQuery', 'boardChunksQueryOptions', 'runnerChunksQueryOptions'],
   'hub/src/app/core/runners.query.ts': ['injectHubRunnersQuery'],
-  'hub/src/app/admin/forges/forges.query.ts': ['injectForgesQuery', 'injectForgeQuery'],
+  'hub/src/app/setup/forges/forges.query.ts': ['injectForgesQuery', 'injectForgeQuery'],
   'hub/src/app/board/questions/questions.query.ts': ['injectHubQuestionsQuery'],
   'hub/src/app/board/gates/gates.query.ts': ['injectHubDecisionsQuery'],
   'hub/src/app/board/fleet-spend/fleet-spend.query.ts': ['injectHubFleetSpendQuery'],

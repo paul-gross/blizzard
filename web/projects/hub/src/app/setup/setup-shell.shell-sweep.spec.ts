@@ -16,7 +16,7 @@ import {
 import { commands, page } from 'vitest/browser';
 
 import { ProjectLens, lensLink } from '../core/project-lens';
-import { AdminShell } from './admin-shell';
+import { SetupShell } from './setup-shell';
 import { ProjectDetail } from './projects/project-detail';
 import { ProjectsPage } from './projects/projects-page';
 import { UrgenciesPage } from './urgencies/urgencies-page';
@@ -87,7 +87,7 @@ describe('Admin → Projects shell sweep', () => {
         provideRouter([
           {
             path: 'admin',
-            component: AdminShell,
+            component: SetupShell,
             children: [
               {
                 path: 'projects',
@@ -208,7 +208,7 @@ describe('Admin → Urgencies shell sweep', () => {
       providers: [
         provideZonelessChangeDetection(),
         provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
-        provideRouter([{ path: 'admin', component: AdminShell, children: [
+        provideRouter([{ path: 'admin', component: SetupShell, children: [
           { path: 'urgencies', component: UrgenciesPage, children: [
             { path: '', component: UrgencyDetail }, { path: ':key', component: UrgencyDetail },
           ] },
