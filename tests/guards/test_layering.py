@@ -4218,8 +4218,8 @@ def _runner_engine_opens(src_root: Path) -> list[str]:
 
 
 def _runner_store_wiring_breaches(src_root: Path) -> list[str]:
-    """Each engine open under ``runner/cli/`` or in ``runner/runtime.py``: the stopped-host CLI and the runner's runtime
-    module read the store through a command root's registered stores and open no engine of their own."""
+    """Each engine open under ``runner/cli/`` or in ``src/blizzard/runner/runtime.py``: the stopped-host CLI and the
+    runner's runtime module read the store through a command root's registered stores and open no engine of their own."""
     return [
         f"{key} opens an engine; read the store through the composition's reader"
         for key in sorted(_runner_engine_opens(src_root))
