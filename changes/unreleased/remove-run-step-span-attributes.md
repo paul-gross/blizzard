@@ -3,6 +3,9 @@ kind: removed
 surfaces: [trace]
 retires: deprecate-run-step-span-attributes
 breaking: true
+breaks:
+  - blizzard.hub.run_step.name
+  - blizzard.hub.run_step.exit_code
 upgrade-guide: runners-below-04-are-refused
 ---
 
