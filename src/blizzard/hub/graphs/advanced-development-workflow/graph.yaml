@@ -314,7 +314,7 @@ nodes:
           description: Every repo's PR merged cleanly into its base branch; routed to record-findings before the chunk closes with a retrospective.
           to: record-findings
         conflict:
-          description: A repo's PR read dirty — a real merge conflict — routed immediately, without waiting out poll_timeout; sent to resolve to base-merge without discarding the validated verify/review/pre-release spine.
+          description: A repo's PR read dirty — a real merge conflict — or carries a head the repository's landing method cannot land (unrebaseable), routed immediately, without waiting out poll_timeout; sent to resolve to bring the branch up to date with the base, by the repository's allowed merge methods, without discarding the validated verify/review/pre-release spine.
           to: resolve
         failure:
           description: A repo's check run completed with a terminal conclusion the base branch does not share on that check, poll_timeout exceeded with a repo never going cleanly mergeable, a PR head carrying a commit beyond the submitted one and its own base merges (a foreign advance), or the land pass itself raised; routed to resolve to diagnose and repair without discarding the validated spine.
@@ -327,7 +327,7 @@ nodes:
   resolve:
     executor: runner
     prompt: ./prompts/resolve.md
-    session: resume:integration  # mechanical (base-merge, self-clearing forge state),
+    session: resume:integration  # mechanical (base update, self-clearing forge state),
       # not a judgement call — deliver is a hub node with no session, so the
       # `integration` lineage, pre-release's, is the closest context holding the
       # branch/rebase history
@@ -335,14 +335,14 @@ nodes:
       - resolve-report
       - retrospective
       # `resolved` routes straight back to `deliver`, and clearing a delivery blocker
-      # (a base-merge, a re-push) moves the branch — so this node re-declares its tip for
+      # (a base update, a re-push) moves the branch — so this node re-declares its tip for
       # the same reason `pre-release` does.
       - {name: commit, kind: git_commit}
     judgement:
       prompt: ./prompts/resolve.judgement.md
       choices:
         resolved:
-          description: The blocker was mechanical — a base-merge with no semantic choices, a self-clearing forge state that now reads mergeable with no red check on the head, or an infra crash; the change's semantics are untouched and delivery retries.
+          description: The blocker was mechanical — the branch brought up to date with the base with no semantic choices, a self-clearing forge state that now reads mergeable with no red check on the head, or an infra crash; the change's semantics are untouched and delivery retries.
           to: deliver
         substantive:
           description: Resolving the conflict required semantic choices, or a foreign commit on the PR head was adopted as part of the change; the change re-earns its verification before delivering again.
