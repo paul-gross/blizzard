@@ -81,18 +81,22 @@ def compat_breaks(root: Path, version: str) -> tuple[BreakEntry, ...]:
     return parse_breaks(tag_breaks(root, version))[1]
 
 
-def cross_check(entries: Sequence[BreakEntry], notes: Sequence[Note]) -> BreaksCheck:
-    """Match each entry to the note, by id, whose declared (surface, where) is the entry's."""
+def cross_check(entries: Sequence[BreakEntry], notes: Sequence[Note], inherited: Sequence[Note] = ()) -> BreaksCheck:
+    """Match each entry to the note, by id, whose declared (surface, where) is the entry's.
+
+    An entry no note names but an ``inherited`` note does — one an earlier release on a patch's line shipped — is
+    neither named again nor unnamed: the line already published it."""
     ordered = sorted(notes, key=lambda n: n.id)
     declared = {note.id: declared_pairs(note) for note in ordered}
+    shipped = {pair for note in inherited for pair in declared_pairs(note)}
     named: list[NamedBreak] = []
     unnamed: list[BreakEntry] = []
     for entry in entries:
         owner = next((n for n in ordered if (entry.surface, entry.where) in declared[n.id]), None)
-        if owner is None:
-            unnamed.append(entry)
-        else:
+        if owner is not None:
             named.append(NamedBreak(entry, owner))
+        elif (entry.surface, entry.where) not in shipped:
+            unnamed.append(entry)
     recorded = {(e.surface, e.where) for e in entries}
     unrecorded = sorted({pair for pairs in declared.values() for pair in pairs} - recorded)
     return BreaksCheck(tuple(named), tuple(unnamed), tuple(unrecorded))

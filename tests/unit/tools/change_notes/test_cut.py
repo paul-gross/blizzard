@@ -529,6 +529,25 @@ def test_cut_counts_a_note_an_earlier_candidate_already_moved(tmp_path: Path, mo
     assert _cut(root, "0.3.0", monkeypatch, [_ROUTE]).exit_code == 0
 
 
+def test_a_patch_cut_inherits_a_break_an_earlier_release_on_its_line_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _tree(tmp_path, {"0.3.0/route.md": _NAMING, "unreleased/fix.md": _FIXED})
+    result = _cut(root, "0.3.1", monkeypatch, [_ROUTE])
+    assert result.exit_code == 0, result.output
+    assert "recorded by no compat break" not in result.output
+    assert (root / "changes" / "0.3.1" / "fix.md").is_file()
+
+
+@pytest.mark.parametrize("released", ["0.2.0", "0.3.1"])
+def test_a_cut_inherits_nothing_from_another_line_or_a_later_patch(
+    released: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _tree(tmp_path, {f"{released}/route.md": _NAMING, "unreleased/fix.md": _FIXED})
+    result = _cut(root, "0.3.0", monkeypatch, [_ROUTE])
+    assert result.exit_code == 1 and "http-api GET /old (breaks v0.2.0)" in result.output
+
+
 def test_cut_refuses_when_compat_exits_non_zero_relaying_its_output(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
