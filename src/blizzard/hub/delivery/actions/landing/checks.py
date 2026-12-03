@@ -126,21 +126,24 @@ class Verdict:
 @dataclass(frozen=True)
 class Route:
     """Where one repo goes, from its change's live state. Owns the whole landing decision: a merged change lands
-    on its landed revision (or waits for one) and never needs a verdict; conflicting/behind never need one
-    either; a mergeable or blocked head pushes only on a green verdict or an empty read admitted by the repo's
-    empty-check policy, else waits. It also answers which async reads are worth making."""
+    on its landed revision (or waits for one) and never needs a verdict; conflicting/behind, or a head the
+    repository's landing method cannot land, never need one either — the unlandable head bounces as a conflict; a
+    mergeable or blocked head pushes only on a green verdict or an empty read admitted by the repo's empty-check
+    policy, else waits. It also answers which async reads are worth making."""
 
     mergeability: Mergeability
     merged: bool = False
     landed_revision: str | None = None
     verdict: Verdict | None = None
     admitted_empty: bool = False
+    #: The repository's landing method cannot land the head (:meth:`LandingOptions.cannot_land`).
+    unlandable: bool = False
 
     @property
     def reads_verdict(self) -> bool:  # ast-grep-ignore: bzh:property-delegates
         """Whether the change's checks are worth reading — only for the states merge eligibility turns on, and
         never for a merged change."""
-        return not self.merged and self.mergeability in CI_WATCH_STATES
+        return not self.merged and not self.unlandable and self.mergeability in CI_WATCH_STATES
 
     @property
     def asks_eligibility(self) -> bool:  # ast-grep-ignore: bzh:property-delegates
@@ -151,7 +154,7 @@ class Route:
     def decision(self) -> str:  # ast-grep-ignore: bzh:property-delegates
         if self.merged:
             return LANDED if self.landed_revision is not None else UNLANDED
-        if self.mergeability is Mergeability.CONFLICTING:
+        if self.mergeability is Mergeability.CONFLICTING or self.unlandable:
             return BOUNCE
         if self.mergeability is Mergeability.BEHIND:
             return UPDATE
@@ -342,7 +345,10 @@ class _Section:
         header = f"## {self.record['repo']}"
         if "number" in self.record:
             header += f"#{self.record['number']} — {self.record['url']}"
-        return "\n".join([header, self.heading(), *self.rows()])
+        methods = (
+            [f"Allowed merge methods: {self.record['allowed_methods']}"] if "allowed_methods" in self.record else []
+        )
+        return "\n".join([header, self.heading(), *self.rows(), *methods])
 
 
 def _check_line(check: dict[str, Any]) -> str:

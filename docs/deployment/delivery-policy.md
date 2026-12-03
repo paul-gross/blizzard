@@ -31,6 +31,14 @@ independently; it does not reuse the prior head's results. Its checks must pass 
 read must be permitted by `allow_no_ci`, before landing. Rebase merge and squash can produce a different landed
 revision; the hub records that actual revision without running checks again on it.
 
+The first allowed method is the one the repository lands by, and no later method stands in for it on a head it cannot
+land. When that method is rebase merge and GitHub reads the PR as not rebaseable — typically a branch that carries merge
+commits — the hub bounces it through `conflict` at once with the cause `unrebaseable`, rather than waiting out the poll
+timeout or squashing; a rebase merge GitHub refuses with "This branch can't be rebased" bounces the same way. When the
+hub bounces a PR it judged — dirty, unlandable, a foreign head, failing checks — or reaches the poll timeout on a pass
+that read the PR, `delivery-findings` names the repository's allowed merge methods, so the repair can bring the branch
+up to date by a method that lands; a repair that finds no such line rebases.
+
 If no allowed method can be used, `merge-method-refused` names the allowed set and the individual refusals, or says that
 none are allowed. Inspect those details and the repository's GitHub settings before requeueing. Permission, protection,
 mergeability and conflict problems have their own diagnostics and are not treated as method fallback. After an
