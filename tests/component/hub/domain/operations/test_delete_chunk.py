@@ -20,13 +20,13 @@ from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import Chunk, PendingCloseIntent, WorkItemAuthor, WorkRef, decide_close_enqueue
 from blizzard.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.kernel.transactions import LockedTransaction
 from blizzard.hub.domain.operations.delete import ChunkHasDependents, ChunkNotDeletable, DeleteService
 from blizzard.hub.domain.runners.route import Route
 from blizzard.hub.store.internal.chunk_rows import record_grouped_row_conn
 from blizzard.hub.store.internal.work_item_store import WorkItemStore
 from blizzard.hub.store.transactions import HubTransactions
+from tests.support.chunk_stores import ChunkStores
 from tests.support.scaffolding import (
     build_hub,
     chunk_stores,

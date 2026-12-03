@@ -8,8 +8,8 @@ import pytest
 from blizzard.foundation.clock import FixedClock
 from blizzard.hub.domain.chunk.model import Chunk, WorkRef
 from blizzard.hub.domain.operations.queue import GroupService
-from blizzard.hub.store.internal.chunk_store_factory import build_chunk_stores
 from blizzard.hub.store.transactions import HubTransactions
+from tests.support.chunk_stores import build_chunk_stores
 from tests.support.scaffolding import hub_store_connections, migrate_to, seed_chunk_record, seed_graph
 
 

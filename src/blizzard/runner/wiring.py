@@ -56,7 +56,7 @@ from blizzard.runner.runner_ingest import (
 from blizzard.runner.settings.authoring import HostSettingsValidator
 from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IWakeDrivers
 from blizzard.runner.store.runner_bound import RunnerSettingsAdapters
-from blizzard.runner.tracing.host_options import HostTracingOptions
+from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
 from blizzard.runner.transfer.ingest import ITokenFiles
 from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
 
@@ -267,6 +267,8 @@ def register_infrastructure_contexts(registry: Registry) -> None:
         IMonotonicClock,
         HostHubOptions,
         HostTracingOptions,
+        LentPlatformTracing,
+        LentReceivedTelemetry,
         IAttemptLaneRoster,
     ):
         registry.context(port(key), lifetime=Lifetime.PROCESS)

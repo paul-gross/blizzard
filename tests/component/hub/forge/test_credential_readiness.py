@@ -18,7 +18,6 @@ from blizzard.foundation.clock import FixedClock, ManualMonotonicClock
 from blizzard.foundation.credential_check import CheckOutcome
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.domain.chunk.event_log import EventLogService
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.config.changes import RecordKind, RecordRef
 from blizzard.hub.domain.config.credential_resolution import CredentialChoice
 from blizzard.hub.domain.config.credentials import (
@@ -50,6 +49,7 @@ from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
 from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
 from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
 from blizzard.hub.tenancy import StoreScope
+from tests.support.chunk_stores import tenant_chunk_stores
 from tests.support.scaffolding import (
     OP,
     config_authoring,
@@ -149,7 +149,7 @@ class _World:
         self.elsewhere = self._repository("elsewhere", self.other)
         self.issues = self._work_source("issues", self.deploy)
         self.requests: list[str] = []
-        self.event_log = EventLogService(events=self.stores.get(ChunkStores).events, publisher=EventBroker())
+        self.event_log = EventLogService(events=tenant_chunk_stores(self.stores).events, publisher=EventBroker())
         self.live = tenant_live(self.stores)
 
     def _credential(self, slug: str) -> ConfiguredCredential:

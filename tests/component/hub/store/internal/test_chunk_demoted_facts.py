@@ -13,8 +13,8 @@ from sqlalchemy import Engine, insert
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import FixedClock
 from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.store import schema as s
+from tests.support.chunk_stores import ChunkStores
 from tests.support.scaffolding import (
     chunk_stores,
     migrate_to,

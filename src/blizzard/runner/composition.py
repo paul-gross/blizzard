@@ -1481,7 +1481,7 @@ def _build_host_graph(
     from blizzard.runner.host_root import open_host_infrastructure
     from blizzard.runner.hub.host_options import HostHubOptions
     from blizzard.runner.lifecycle.host_lane_drain import HostLaneDrain
-    from blizzard.runner.tracing.host_options import HostTracingOptions
+    from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
     from blizzard.runner.wiring import HostRuntimeOptions
 
     env = os.environ if environ is None else environ
@@ -1493,9 +1493,9 @@ def _build_host_graph(
         monotonic_clock,
         HostRuntimeOptions(env, events, tcp_socket, defer_token_keys),
         HostHubOptions(config.hub_url, host_token, roster.current),
-        HostTracingOptions(
-            config.tracing, env, declared_telemetry_names(), platform_tracing, received_telemetry, trace_platform
-        ),
+        HostTracingOptions(config.tracing, env, declared_telemetry_names(), trace_platform),
+        lent_tracing=LentPlatformTracing(platform_tracing),
+        lent_telemetry=LentReceivedTelemetry(received_telemetry),
         tick_in_force=tick_in_force,
         roster=roster,
         host_config=host_config,

@@ -16,7 +16,6 @@ from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.domain.chunk.model import Chunk, ErrandMark, WorkItemAuthor, WorkItemAuthorKind, WorkRef, mint_chunk
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.chunk.ports.work_refs import work_ref_lock
 from blizzard.hub.domain.garden.run_mint import mint_run
 from blizzard.hub.domain.kernel.transactions import Transaction, TransactionMisuse
@@ -25,6 +24,7 @@ from blizzard.hub.store.errors import HubStoreError
 from blizzard.hub.store.internal.run_context_store import RunContextStore
 from blizzard.hub.store.internal.work_item_store import WorkItemStore
 from blizzard.hub.store.transactions import HubTransactions
+from tests.support.chunk_stores import ChunkStores
 from tests.support.scaffolding import (
     chunk_stores,
     default_project,

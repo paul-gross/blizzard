@@ -23,7 +23,6 @@ from blizzard.foundation.store import batching as batching_module
 from blizzard.hub.domain.chunk.model import Chunk
 from blizzard.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK
 from blizzard.hub.domain.chunk.ports.fence import EpochOwner
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.execution.detach import DetachService
 from blizzard.hub.domain.execution.fleet import FleetService
 from blizzard.hub.domain.observability.analytics.derivation import EventDerivationService, ReDeriveScope
@@ -35,6 +34,7 @@ from blizzard.hub.store.internal.transcript_segment_store import TranscriptSegme
 from blizzard.hub.store.internal.work_item_store import WorkItemStore
 from blizzard.hub.store.transactions import HubTransactions
 from tests.support.analytics_events_world import record_transcript, tool_turn
+from tests.support.chunk_stores import ChunkStores
 from tests.support.chunk_units import chunk_unit
 from tests.support.hub_request_auth import ingest_chunk
 from tests.support.scaffolding import (

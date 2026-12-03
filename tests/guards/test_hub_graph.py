@@ -118,7 +118,12 @@ from tests.support.container_guards import (
     unclassified_parameters,
 )
 from tests.support.recorded_graphs import HUB_SHAPE_SWITCHES, HUB_SHAPES
-from tests.support.route_resolution import RouteDependency, route_dependencies, unresolved_route_dependencies
+from tests.support.route_resolution import (
+    RouteDependency,
+    route_dependencies,
+    service_bundle_route_violations,
+    unresolved_route_dependencies,
+)
 from tests.support.scaffolding import InMemoryTraceExporter, hub_migration_prototype
 
 
@@ -243,6 +248,11 @@ def _hub_routes() -> list[RouteDependency]:
 
 def test_no_route_takes_a_bag_a_locator_or_a_lifecycle_owner(_hub_routes: list[RouteDependency]) -> None:
     assert bag_dependency_violations((each.route, each.dependency) for each in _hub_routes) == []
+
+
+def test_no_route_or_gate_dependency_hands_a_bag_of_services() -> None:
+    keys = {entry.key for graph in HUB_SHAPES for entry in graph.record().entries}
+    assert service_bundle_route_violations(create_app_for_export(packaged_flag_registry()), keys) == []
 
 
 def test_every_routes_container_dependency_is_a_store_backed_key_or_classified(

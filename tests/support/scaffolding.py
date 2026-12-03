@@ -88,7 +88,6 @@ from blizzard.hub.domain.chunk.model import (
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.queue import READY_RANKING_LOCK
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.chunk.ports.work_refs import work_ref_lock
 from blizzard.hub.domain.chunk.ports.work_sources import (
     IWorkAnnotator,
@@ -193,7 +192,6 @@ from blizzard.hub.settings.graph import HubSettingsGraph
 from blizzard.hub.store import schema
 from blizzard.hub.store.errors import HubStoreConnections, HubStoreErrorFactory
 from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
-from blizzard.hub.store.internal.chunk_store_factory import build_chunk_stores
 from blizzard.hub.store.internal.config_apply_store import ConfigApplyStore
 from blizzard.hub.store.internal.config_import_store import ConfigImportStore
 from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
@@ -235,6 +233,7 @@ from blizzard.hub.work_sources.source import (
     WorkSourceError,
 )
 from tests.support import engine_lifecycle
+from tests.support.chunk_stores import ChunkStores, build_chunk_stores
 from tests.support.config_inputs import HUB_FLAGS, VERSION_WINDOW, create_hub_app
 from tests.support.registry_overrides import ForgeRegistryBuild, replaced_adapters
 

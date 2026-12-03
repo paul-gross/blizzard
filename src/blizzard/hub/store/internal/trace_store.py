@@ -118,7 +118,7 @@ class TraceStore:
     def _complete_graphs(
         self, tenant: TenantId, opened: _Tenant, tenant_facts: dict[str, StepFacts]
     ) -> dict[str, StepFacts]:
-        graphs = opened.reads.graphs.get_many(sorted({g for facts in tenant_facts.values() for g in _graph_ids(facts)}))
+        graphs = opened.reads.graphs(sorted({g for facts in tenant_facts.values() for g in _graph_ids(facts)}))
         return {
             chunk_id: replace(facts, graphs={g: graphs[g] for g in _graph_ids(facts) if g in graphs})
             for chunk_id, facts in tenant_facts.items()
@@ -129,9 +129,9 @@ class TraceStore:
     ) -> dict[str, StepFacts]:
         reads = opened.reads
         labels = opened.labels({source for facts in tenant_facts.values() for source in facts.work_sources})
-        graphs = reads.graphs.get_many(sorted({g for facts in tenant_facts.values() for g in _graph_ids(facts)}))
-        names = reads.names.names_for(sorted({r for facts in tenant_facts.values() for r in _runner_ids(facts)}))
-        projects = reads.projects.labels_for(sorted({f.project for f in tenant_facts.values() if f.project}))
+        graphs = reads.graphs(sorted({g for facts in tenant_facts.values() for g in _graph_ids(facts)}))
+        names = reads.runner_names(sorted({r for facts in tenant_facts.values() for r in _runner_ids(facts)}))
+        projects = reads.project_labels(sorted({f.project for f in tenant_facts.values() if f.project}))
         name = self._tenant_name(tenant)
         return {
             chunk_id: _with_reads(facts, graphs, names, projects, name, labels)
@@ -241,7 +241,7 @@ class _Tenant:
     def labels(self, sources: Collection[str]) -> IBoundWorkRefLabels:
         """Labels covering ``sources``: those held when they cover them, else bound over ``sources``."""
         if self._bound is None or not self._bound[0].issuperset(sources):
-            self._bound = (frozenset(sources), self.reads.work_refs.bindings(sources))
+            self._bound = (frozenset(sources), self.reads.work_ref_bindings(sources))
         return self._bound[1]
 
 

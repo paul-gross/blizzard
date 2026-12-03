@@ -36,7 +36,7 @@ from blizzard.runner.stores import HostStores
 from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
 from blizzard.runner.tracing.bounded_export import BoundedTraceExporters
 from blizzard.runner.tracing.config import RunnerTracingConfig
-from blizzard.runner.tracing.host_options import HostTracingOptions
+from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
 from blizzard.runner.tracing.internal.host_infrastructure import (
     HarnessSpanCounter,
     LogBounds,
@@ -65,6 +65,8 @@ def test_infrastructure_graph_builds_and_shares_host_store_ports(
         IMonotonicClock,
         HostHubOptions,
         HostTracingOptions,
+        LentPlatformTracing,
+        LentReceivedTelemetry,
         HostRuntimeOptions,
         IAttemptLaneRoster,
     ):
@@ -86,8 +88,10 @@ def test_infrastructure_graph_builds_and_shares_host_store_ports(
             ),
             supply(
                 port(HostTracingOptions),
-                HostTracingOptions(RunnerTracingConfig(), {}, (), platform_tracing=DisabledPlatformTracing()),
+                HostTracingOptions(RunnerTracingConfig(), {}, ()),
             ),
+            supply(port(LentPlatformTracing), LentPlatformTracing(DisabledPlatformTracing())),
+            supply(port(LentReceivedTelemetry), LentReceivedTelemetry()),
         )
     )
     assert graph_builds(registry, HOST_LIFETIMES, values) == []

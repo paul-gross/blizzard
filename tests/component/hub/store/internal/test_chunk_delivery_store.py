@@ -13,8 +13,8 @@ from sqlalchemy import Engine
 
 from blizzard.foundation.clock import FixedClock
 from blizzard.hub.domain.chunk.model import CloseEnqueueDecision
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.store import schema
+from tests.support.chunk_stores import ChunkStores
 from tests.support.hub_node_artifacts import record_landing
 from tests.support.scaffolding import (
     chunk_stores,

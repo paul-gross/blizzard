@@ -18,8 +18,8 @@ from blizzard.foundation.store import batching as batching_module
 from blizzard.hub.domain.chunk.model import Chunk, WorkRef
 from blizzard.hub.domain.chunk.ports.queue import QueueList
 from blizzard.hub.domain.chunk.ports.record import QueueKey
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.store.internal.chunk_rows import record_deleted_row, record_grouped_row_conn
+from tests.support.chunk_stores import ChunkStores
 from tests.support.chunk_units import chunk_unit
 from tests.support.scaffolding import (
     capture_statements,

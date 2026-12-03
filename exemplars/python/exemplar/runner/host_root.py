@@ -14,7 +14,7 @@ from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_root import OpenedHost, open_host, open_host_infrastructure
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.loop.host_tick import HostTickInForce
-from blizzard.runner.tracing.host_options import HostTracingOptions
+from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing
 from exemplar.runner.disk import wiring as disk
 
 
@@ -31,6 +31,7 @@ def open_infrastructure(
     host_config: HostConfig,
     settings_in_force: bool,
     store_hosts: bool,
+    lent_tracing: LentPlatformTracing | None = None,
 ) -> OwnedChild:
     """Open the host infrastructure with the disk area over the caller's borrowed inputs."""
     return open_host_infrastructure(
@@ -45,6 +46,7 @@ def open_infrastructure(
         host_config=host_config,
         settings_in_force=settings_in_force,
         store_hosts=store_hosts,
+        lent_tracing=lent_tracing,
         extend=disk.register,
     )
 

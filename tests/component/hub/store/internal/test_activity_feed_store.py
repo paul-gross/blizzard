@@ -29,7 +29,6 @@ from blizzard.hub.domain.chunk.model import (
 from blizzard.hub.domain.chunk.ports.events import IReadChunkEventsRepository
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
 from blizzard.hub.domain.chunk.ports.queue import BACKLOG_RANKING_LOCK
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
 from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, RunnerAddition
 from blizzard.hub.domain.runners.route import Route
@@ -38,6 +37,7 @@ from blizzard.hub.store.internal.chunk_events_store import EVENT_SOURCES
 from blizzard.hub.store.internal.chunk_rows import record_deleted_row, record_grouped_row_conn
 from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore
 from blizzard.hub.store.transactions import HubTransactions
+from tests.support.chunk_stores import ChunkStores
 from tests.support.scaffolding import (
     chunk_stores,
     chunk_unit,

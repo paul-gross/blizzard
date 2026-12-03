@@ -83,7 +83,6 @@ from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsReposit
 from blizzard.hub.domain.chunk.ports.queue import READY_RANKING_LOCK, IReadChunkQueueRepository, QueueList
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.chunk.ports.usage import IReadChunkUsageRepository
 from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, IReadWorkRefsCorpus
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
@@ -331,6 +330,7 @@ from blizzard.runner.usage.repository import (
     IReadHostLaneRepository,
     IReadUsageRepository,
 )
+from tests.support.chunk_stores import ChunkStores
 from tests.support.finding_units import seed_fact
 from tests.support.hub_node_artifacts import record_landing
 from tests.support.lease_unit_seeds import seed_attachment, seed_git_commit_declaration

@@ -25,7 +25,6 @@ from blizzard.hub.auth.invitations import IInvitationTokenReads
 from blizzard.hub.auth.service import InvitationWriters
 from blizzard.hub.config import HubConfig
 from blizzard.hub.domain.cadence.ports import IReadCadenceCorpus
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.chunk.ports.work_refs import IReadWorkRefsCorpus
 from blizzard.hub.domain.delivery.ports.flows import IReadFlowLinesCorpus
 from blizzard.hub.domain.kernel.transactions import IHubReadUnits, IHubTransactions
@@ -39,8 +38,23 @@ from blizzard.hub.store.errors import HubStoreConnections
 from blizzard.hub.store.internal.analytics_event_query_store import AnalyticsEventQueryStore
 from blizzard.hub.store.internal.analytics_operational_store import AnalyticsOperationalStore
 from blizzard.hub.store.internal.cadence_store import CadenceStore
-from blizzard.hub.store.internal.chunk_store_factory import build_chunk_stores
+from blizzard.hub.store.internal.chunk_artifacts_store import ChunkArtifactsStore
+from blizzard.hub.store.internal.chunk_decisions_store import ChunkDecisionsStore
+from blizzard.hub.store.internal.chunk_delivery_store import ChunkDeliveryStore
+from blizzard.hub.store.internal.chunk_dependencies_store import ChunkDependenciesStore
+from blizzard.hub.store.internal.chunk_escalations_store import ChunkEscalationsStore
+from blizzard.hub.store.internal.chunk_events_store import ChunkEventsStore
+from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
+from blizzard.hub.store.internal.chunk_hub_exec_store import ChunkHubExecStore
+from blizzard.hub.store.internal.chunk_lifecycle_store import ChunkLifecycleStore
+from blizzard.hub.store.internal.chunk_movement_store import ChunkMovementStore
+from blizzard.hub.store.internal.chunk_questions_store import ChunkQuestionsStore
+from blizzard.hub.store.internal.chunk_queue_store import ChunkQueueStore
+from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
+from blizzard.hub.store.internal.chunk_route_store import ChunkRouteStore
 from blizzard.hub.store.internal.chunk_targets_store import ChunkTargetsStore
+from blizzard.hub.store.internal.chunk_usage_store import ChunkUsageStore
+from blizzard.hub.store.internal.chunk_work_refs_store import ChunkWorkRefsStore
 from blizzard.hub.store.internal.config_apply_store import ConfigApplyStore
 from blizzard.hub.store.internal.config_change_store import ConfigChangeStore
 from blizzard.hub.store.internal.config_import_store import ConfigImportStore
@@ -175,21 +189,83 @@ def register_tenant_absent(registry: Registry) -> None:
         registry.absent(port(missing), lifetime=Lifetime.TENANT, label=STORE_UNAVAILABLE)
 
 
+#: The chunk-seam adapters, one per chunk concept, whose ``Ref`` the chunk area aliases each concept's ports onto.
+_CHUNK_SERVICES: tuple[type[Any], ...] = (
+    ChunkFactsStore,
+    ChunkRecordStore,
+    ChunkLifecycleStore,
+    ChunkWorkRefsStore,
+    ChunkQueueStore,
+    ChunkRouteStore,
+    ChunkMovementStore,
+    ChunkArtifactsStore,
+    ChunkQuestionsStore,
+    ChunkDecisionsStore,
+    ChunkEscalationsStore,
+    ChunkEventsStore,
+    ChunkUsageStore,
+    ChunkDeliveryStore,
+    ChunkHubExecStore,
+    ChunkDependenciesStore,
+)
+
+
+@adapter_model
+@dataclass(frozen=True)
+class ChunkStoreRefs:
+    """The ``Ref`` of each chunk-seam adapter, named for the chunk concept whose ports it fills."""
+
+    facts: Ref[ChunkFactsStore]
+    record: Ref[ChunkRecordStore]
+    lifecycle: Ref[ChunkLifecycleStore]
+    work_refs: Ref[ChunkWorkRefsStore]
+    queue: Ref[ChunkQueueStore]
+    route: Ref[ChunkRouteStore]
+    movement: Ref[ChunkMovementStore]
+    artifacts: Ref[ChunkArtifactsStore]
+    questions: Ref[ChunkQuestionsStore]
+    decisions: Ref[ChunkDecisionsStore]
+    escalations: Ref[ChunkEscalationsStore]
+    events: Ref[ChunkEventsStore]
+    usage: Ref[ChunkUsageStore]
+    delivery: Ref[ChunkDeliveryStore]
+    hub_exec: Ref[ChunkHubExecStore]
+    dependencies: Ref[ChunkDependenciesStore]
+
+
 @adapter_model
 @dataclass(frozen=True)
 class ChunkOperationsRefs:
     """The ``Ref`` of each adapter the chunk operations' areas alias their ports onto."""
 
-    chunks: Ref[ChunkStores]
+    chunks: ChunkStoreRefs
     work_items: Ref[WorkItemStore]
     flows: Ref[FlowStore]
 
 
 def register_chunk_operations(registry: Registry) -> ChunkOperationsRefs:
-    """Declare the tenant's chunk-store bundle, hub work-item store and flow store once per tenant, handing back the
+    """Declare the tenant's chunk-seam adapters, hub work-item store and flow store once per tenant, handing back the
     ``Ref`` of each, which the chunk, operations and work-items areas' ports alias."""
+    refs = StoreRefs({each: registry.service(each, lifetime=Lifetime.TENANT) for each in _CHUNK_SERVICES})
     return ChunkOperationsRefs(
-        chunks=registry.factory(build_chunk_stores, lifetime=Lifetime.TENANT),
+        chunks=ChunkStoreRefs(
+            facts=refs.of(ChunkFactsStore),
+            record=refs.of(ChunkRecordStore),
+            lifecycle=refs.of(ChunkLifecycleStore),
+            work_refs=refs.of(ChunkWorkRefsStore),
+            queue=refs.of(ChunkQueueStore),
+            route=refs.of(ChunkRouteStore),
+            movement=refs.of(ChunkMovementStore),
+            artifacts=refs.of(ChunkArtifactsStore),
+            questions=refs.of(ChunkQuestionsStore),
+            decisions=refs.of(ChunkDecisionsStore),
+            escalations=refs.of(ChunkEscalationsStore),
+            events=refs.of(ChunkEventsStore),
+            usage=refs.of(ChunkUsageStore),
+            delivery=refs.of(ChunkDeliveryStore),
+            hub_exec=refs.of(ChunkHubExecStore),
+            dependencies=refs.of(ChunkDependenciesStore),
+        ),
         work_items=registry.service(WorkItemStore, lifetime=Lifetime.TENANT),
         flows=registry.factory(tenant_flows, lifetime=Lifetime.TENANT),
     )
@@ -197,7 +273,7 @@ def register_chunk_operations(registry: Registry) -> ChunkOperationsRefs:
 
 def register_chunk_operations_absent(registry: Registry) -> None:
     """Declare the chunk operations' adapters absent, for the store-free graph."""
-    for missing in (ChunkStores, WorkItemStore, FlowStore):
+    for missing in (*_CHUNK_SERVICES, WorkItemStore, FlowStore):
         registry.absent(port(missing), lifetime=Lifetime.TENANT, label=STORE_UNAVAILABLE)
 
 
@@ -343,8 +419,7 @@ def hub_invariant_checker(connections: HubStoreConnections, clock: IClock) -> Hu
     tenant's reads are built over the scoped connections the half hands them, never resolved from a tenant scope."""
 
     def tenant_reads(scoped: ScopedConnections) -> TenantReads:
-        chunk_stores = build_chunk_stores(scoped, clock)
-        return TenantReads(chunk_stores.facts, chunk_stores.record, tenant_flows(scoped, clock))
+        return TenantReads(ChunkFactsStore(scoped, clock), ChunkRecordStore(scoped, clock), tenant_flows(scoped, clock))
 
     return HubInvariants(connections, tenant_reads, clock)
 

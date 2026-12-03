@@ -14,7 +14,6 @@ from blizzard.hub.domain.chunk.ports.flow_submissions import IReadChunkFlowSubmi
 from blizzard.hub.domain.chunk.ports.lifecycle import IReadChunkLifecycleRepository, IWriteChunkLifecycleRepository
 from blizzard.hub.domain.chunk.ports.queue import IReadChunkQueueRepository, IWriteChunkQueueRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository, IWriteChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.operations.complete import CompleteService
 from blizzard.hub.domain.operations.delete import DeleteService, IHubItemWithdrawals
 from blizzard.hub.domain.operations.demote import DemoteService
@@ -31,13 +30,14 @@ from blizzard.hub.open_tenants import OpenTenants
 from blizzard.hub.store.internal.flow_store import FlowStore
 from blizzard.hub.store.internal.work_item_store import WorkItemStore
 from blizzard.hub.tenancy import StoreScope
+from tests.support.chunk_stores import tenant_chunk_stores
 from tests.support.scaffolding import HubHarness, add_tenant, build_hub, default_tenant
 
 
 def _shared(hub: HubHarness, tenant: StoreScope) -> dict[str, list[object]]:
     """Every holder of each chunk operations instance in ``tenant``, by what the instance is."""
     scope = hub.process.tenants.open(tenant).resolver
-    chunks = scope.get(ChunkStores)
+    chunks = tenant_chunk_stores(scope)
     # The services hold what they were built over privately; reading it is the only way to see it is shared.
     return {
         "chunk facts": [

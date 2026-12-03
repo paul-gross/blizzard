@@ -1,15 +1,17 @@
-"""The chunk area's registrations: each chunk concept's port over the tenant's one chunk-store bundle, the ports other
-areas answer for it, and its domain services.
+"""The chunk area's registrations: each chunk concept's ports over the tenant's adapter for that concept, the ports
+other areas answer for it, and its domain services.
 
-The bundle is the ``Ref`` the root hands in, aliased onto the area's bundle port. Each concept's one owner — a factory
-over that port keyed by its write port — also answers its read port, so both keys resolve to one instance. The area
-names no adapter; the store-free graph declares each registration absent, from the same roster."""
+Each concept's adapter is a ``Ref`` the root hands in; the concept's write port and read port both alias it, so both
+keys resolve to one instance. The area names no adapter; the store-free graph declares each registration absent, from
+the same roster."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
+from blizzard.foundation.roles import adapter_model
 from blizzard.hub.domain.chunk.dependencies import DependencyService
 from blizzard.hub.domain.chunk.event_log import EventLogService
 from blizzard.hub.domain.chunk.ingest import IngestService, IWorkItemProjectRead
@@ -35,112 +37,55 @@ from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsReposit
 from blizzard.hub.domain.chunk.ports.queue import IReadChunkQueueRepository, IWriteChunkQueueRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository, IWriteChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository, IWriteChunkRouteRepository
-from blizzard.hub.domain.chunk.ports.stores import IChunkStoreBundle
 from blizzard.hub.domain.chunk.ports.usage import IReadChunkUsageRepository, IWriteChunkUsageRepository
 from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, IWriteChunkWorkRefsRepository
 from blizzard.hub.tenancy import STORE_UNAVAILABLE
 
 
-def chunk_facts(chunks: IChunkStoreBundle) -> IReadChunkFactsRepository:
-    """The tenant's chunk-facts reads."""
-    return chunks.facts
+@adapter_model
+@dataclass(frozen=True)
+class ChunkStoreTargets:
+    """The ``Ref`` each chunk concept's ports alias onto: one adapter per concept, keyed by its write port, which also
+    answers its read port."""
+
+    facts: Ref[IReadChunkFactsRepository]
+    record: Ref[IWriteChunkRecordRepository]
+    lifecycle: Ref[IWriteChunkLifecycleRepository]
+    work_refs: Ref[IWriteChunkWorkRefsRepository]
+    queue: Ref[IWriteChunkQueueRepository]
+    route: Ref[IWriteChunkRouteRepository]
+    movement: Ref[IWriteChunkMovementRepository]
+    artifacts: Ref[IWriteChunkArtifactsRepository]
+    questions: Ref[IWriteChunkQuestionsRepository]
+    decisions: Ref[IWriteChunkDecisionsRepository]
+    escalations: Ref[IWriteChunkEscalationsRepository]
+    events: Ref[IWriteChunkEventsRepository]
+    usage: Ref[IWriteChunkUsageRepository]
+    delivery: Ref[IWriteChunkDeliveryRepository]
+    hub_exec: Ref[IWriteChunkHubExecRepository]
+    dependencies: Ref[IWriteChunkDependenciesRepository]
 
 
-def chunk_record(chunks: IChunkStoreBundle) -> IWriteChunkRecordRepository:
-    """The tenant's chunk records."""
-    return chunks.record
-
-
-def chunk_lifecycle(chunks: IChunkStoreBundle) -> IWriteChunkLifecycleRepository:
-    """The tenant's chunk lifecycle."""
-    return chunks.lifecycle
-
-
-def chunk_work_refs(chunks: IChunkStoreBundle) -> IWriteChunkWorkRefsRepository:
-    """The tenant's chunk work refs."""
-    return chunks.work_refs
-
-
-def chunk_queue(chunks: IChunkStoreBundle) -> IWriteChunkQueueRepository:
-    """The tenant's chunk queue."""
-    return chunks.queue
-
-
-def chunk_route(chunks: IChunkStoreBundle) -> IWriteChunkRouteRepository:
-    """The tenant's chunk routes."""
-    return chunks.route
-
-
-def chunk_movement(chunks: IChunkStoreBundle) -> IWriteChunkMovementRepository:
-    """The tenant's chunk movement."""
-    return chunks.movement
-
-
-def chunk_artifacts(chunks: IChunkStoreBundle) -> IWriteChunkArtifactsRepository:
-    """The tenant's chunk artifacts."""
-    return chunks.artifacts
-
-
-def chunk_questions(chunks: IChunkStoreBundle) -> IWriteChunkQuestionsRepository:
-    """The tenant's chunk questions."""
-    return chunks.questions
-
-
-def chunk_decisions(chunks: IChunkStoreBundle) -> IWriteChunkDecisionsRepository:
-    """The tenant's chunk decisions."""
-    return chunks.decisions
-
-
-def chunk_escalations(chunks: IChunkStoreBundle) -> IWriteChunkEscalationsRepository:
-    """The tenant's chunk escalations."""
-    return chunks.escalations
-
-
-def chunk_events(chunks: IChunkStoreBundle) -> IWriteChunkEventsRepository:
-    """The tenant's chunk event log records."""
-    return chunks.events
-
-
-def chunk_usage(chunks: IChunkStoreBundle) -> IWriteChunkUsageRepository:
-    """The tenant's chunk usage."""
-    return chunks.usage
-
-
-def chunk_delivery(chunks: IChunkStoreBundle) -> IWriteChunkDeliveryRepository:
-    """The tenant's chunk delivery."""
-    return chunks.delivery
-
-
-def chunk_hub_exec(chunks: IChunkStoreBundle) -> IWriteChunkHubExecRepository:
-    """The tenant's chunk hub-executed node state."""
-    return chunks.hub_exec
-
-
-def chunk_dependencies(chunks: IChunkStoreBundle) -> IWriteChunkDependenciesRepository:
-    """The tenant's chunk dependencies."""
-    return chunks.dependencies
-
-
-#: Each chunk concept's owner over the bundle, and the read port aliased onto it — ``None`` where the owner's key is
-#: the read port itself.
-_CONCEPTS: tuple[tuple[Any, type[Any] | None], ...] = (
-    (chunk_facts, None),
-    (chunk_record, IReadChunkRecordRepository),
-    (chunk_lifecycle, IReadChunkLifecycleRepository),
-    (chunk_work_refs, IReadChunkWorkRefsRepository),
-    (chunk_queue, IReadChunkQueueRepository),
-    (chunk_route, IReadChunkRouteRepository),
-    (chunk_movement, IReadChunkMovementRepository),
-    (chunk_artifacts, IReadChunkArtifactsRepository),
-    (chunk_questions, IReadChunkQuestionsRepository),
-    (chunk_decisions, IReadChunkDecisionsRepository),
-    (chunk_escalations, IReadChunkEscalationsRepository),
-    (chunk_events, IReadChunkEventsRepository),
-    (chunk_usage, IReadChunkUsageRepository),
-    (chunk_delivery, IReadChunkDeliveryRepository),
-    (chunk_hub_exec, IReadChunkHubExecRepository),
-    (chunk_dependencies, IReadChunkDependenciesRepository),
+#: Each chunk concept's write port — the facts' read port — and the read port aliased beside it, by its target's name.
+_CONCEPTS: tuple[tuple[str, type[Any], type[Any] | None], ...] = (
+    ("facts", IReadChunkFactsRepository, None),
+    ("record", IWriteChunkRecordRepository, IReadChunkRecordRepository),
+    ("lifecycle", IWriteChunkLifecycleRepository, IReadChunkLifecycleRepository),
+    ("work_refs", IWriteChunkWorkRefsRepository, IReadChunkWorkRefsRepository),
+    ("queue", IWriteChunkQueueRepository, IReadChunkQueueRepository),
+    ("route", IWriteChunkRouteRepository, IReadChunkRouteRepository),
+    ("movement", IWriteChunkMovementRepository, IReadChunkMovementRepository),
+    ("artifacts", IWriteChunkArtifactsRepository, IReadChunkArtifactsRepository),
+    ("questions", IWriteChunkQuestionsRepository, IReadChunkQuestionsRepository),
+    ("decisions", IWriteChunkDecisionsRepository, IReadChunkDecisionsRepository),
+    ("escalations", IWriteChunkEscalationsRepository, IReadChunkEscalationsRepository),
+    ("events", IWriteChunkEventsRepository, IReadChunkEventsRepository),
+    ("usage", IWriteChunkUsageRepository, IReadChunkUsageRepository),
+    ("delivery", IWriteChunkDeliveryRepository, IReadChunkDeliveryRepository),
+    ("hub_exec", IWriteChunkHubExecRepository, IReadChunkHubExecRepository),
+    ("dependencies", IWriteChunkDependenciesRepository, IReadChunkDependenciesRepository),
 )
+
 
 #: The area's services, each registered by class.
 _SERVICES: tuple[type[Any], ...] = (
@@ -155,15 +100,15 @@ _SERVICES: tuple[type[Any], ...] = (
 def register(
     registry: Registry,
     *,
-    stores: Ref[IChunkStoreBundle],
+    stores: ChunkStoreTargets,
     submissions: Ref[IReadChunkFlowSubmissions],
     work_items: Ref[IWorkItemProjectRead],
 ) -> None:
-    """Declare each chunk concept's ports once per tenant over the chunk-store bundle handed in, the flow submissions
+    """Declare each chunk concept's ports once per tenant over the concept's adapter handed in, the flow submissions
     and work-item reads over the adapters handed in, and the area's services."""
-    registry.alias(port(IChunkStoreBundle), stores)
-    for owner, read in _CONCEPTS:
-        target = registry.factory(owner, lifetime=Lifetime.TENANT)
+    for name, write, read in _CONCEPTS:
+        target: Ref[Any] = getattr(stores, name)
+        registry.alias(port(write), target)
         if read is not None:
             registry.alias(port(read), target)
     registry.alias(port(IReadChunkFlowSubmissions), submissions)
@@ -174,7 +119,6 @@ def register(
 
 #: Every tenant key :func:`register` declares, for the store-free graph to declare absent.
 _TENANT_KEYS: tuple[type[Any], ...] = (
-    IChunkStoreBundle,
     IReadChunkFactsRepository,
     IWriteChunkRecordRepository,
     IWriteChunkLifecycleRepository,
@@ -191,7 +135,7 @@ _TENANT_KEYS: tuple[type[Any], ...] = (
     IWriteChunkDeliveryRepository,
     IWriteChunkHubExecRepository,
     IWriteChunkDependenciesRepository,
-    *(read for _, read in _CONCEPTS if read is not None),
+    *(read for _, _, read in _CONCEPTS if read is not None),
     IReadChunkFlowSubmissions,
     IWorkItemProjectRead,
     *_SERVICES,

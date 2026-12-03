@@ -10,9 +10,9 @@ from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.hub.domain.chunk.ingest import IWorkRefLabels
+from blizzard.hub.domain.chunk.ingest import IBoundWorkRefLabels, IWorkRefLabels
 from blizzard.hub.domain.chunk.model import WorkRefLabel
-from blizzard.hub.domain.graph.model import IReadManyGraphs
+from blizzard.hub.domain.graph.model import Graph, IReadManyGraphs
 from blizzard.hub.domain.observability.hub_events import HubEventKind
 from blizzard.hub.domain.observability.tracing.cursor import CursorKey
 from blizzard.hub.domain.observability.tracing.facts import StepFacts
@@ -68,16 +68,39 @@ class IReadProjectLabels(Protocol):
         ...
 
 
-@dataclass(frozen=True)
 class StepHydration:
     """One tenant's reads a chunk's step facts are completed through: the graphs, runner names and
     projects the facts name, and how the tenant renders a work ref and names the work source behind it — a
     configured source's current slug, keyed by the source a ref stores."""
 
-    graphs: IReadManyGraphs
-    names: IReadRunnerNames
-    projects: IReadProjectLabels
-    work_refs: IWorkRefLabels
+    def __init__(
+        self,
+        *,
+        graphs: IReadManyGraphs,
+        names: IReadRunnerNames,
+        projects: IReadProjectLabels,
+        work_refs: IWorkRefLabels,
+    ) -> None:
+        self._graphs = graphs
+        self._names = names
+        self._projects = projects
+        self._work_refs = work_refs
+
+    def graphs(self, graph_ids: Sequence[str]) -> dict[str, Graph]:
+        """Each named graph that exists, reified in full, in one batched read."""
+        return self._graphs.get_many(graph_ids)
+
+    def runner_names(self, runner_ids: Iterable[str]) -> dict[str, str]:
+        """Each runner's latest registered name, keyed by its id; an unregistered id is absent."""
+        return self._names.names_for(runner_ids)
+
+    def project_labels(self, project_ids: Iterable[str]) -> dict[str, ProjectLabel]:
+        """Each project's label, keyed by its id; an id with no project is absent."""
+        return self._projects.labels_for(project_ids)
+
+    def work_ref_bindings(self, sources: Iterable[str]) -> IBoundWorkRefLabels:
+        """The work-ref labels of ``sources``, resolved together."""
+        return self._work_refs.bindings(sources)
 
 
 class StepHydrations:

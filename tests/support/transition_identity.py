@@ -35,7 +35,6 @@ from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsReposit
 from blizzard.hub.domain.chunk.ports.queue import IReadChunkQueueRepository, IWriteChunkQueueRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository, IWriteChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository, IWriteChunkRouteRepository
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.chunk.ports.usage import IReadChunkUsageRepository, IWriteChunkUsageRepository
 from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, IWriteChunkWorkRefsRepository
 from blizzard.hub.domain.delivery.ports.flows import IReadFlows, IReadFlowViews, IWriteFlows
@@ -136,6 +135,7 @@ from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecor
 from blizzard.hub.store.scoped import ScopedConnections
 from blizzard.hub.store.transactions import HubTransactions
 from blizzard.hub.system_artifacts import PackagedSystemArtifacts
+from tests.support.chunk_stores import tenant_chunk_stores
 
 #: Each adapter the tenant scope owns, and the ports it is registered under.
 ADAPTER_PORTS: Mapping[type[Any], tuple[type[Any], ...]] = {
@@ -148,7 +148,6 @@ ADAPTER_PORTS: Mapping[type[Any], tuple[type[Any], ...]] = {
     WorkItemStore: (IReadWorkItemRepository, IWriteWorkItemRepository, IHubItemWithdrawals, IWorkItemProjectRead),
     CadenceStore: (IReadCadenceRepository, IWriteCadenceRepository),
     ErrandRunsStore: (IReadErrandRunsRepository,),
-    ChunkStores: (),
     GardenProposalStore: (),
     GardenDeliveryStore: (IReadGardenDeliveryRepository, IWriteGardenDeliveryRepository),
     ReviewFindingsStore: (IReadReviewFindingsRepository, IWriteReviewFindingsRepository),
@@ -216,7 +215,7 @@ def port_identity_violations(tenant: Resolver) -> list[str]:
             for each in ports
             if tenant.get(each) is not owned
         )
-    chunks = tenant.get(ChunkStores)
+    chunks = tenant_chunk_stores(tenant)
     for field, ports in CHUNK_PORTS.items():
         problems.extend(
             f"{each.__qualname__} is not ChunkStores.{field}"

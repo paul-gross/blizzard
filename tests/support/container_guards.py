@@ -6,16 +6,18 @@ prove the helper fails what it should. The graph helpers take a ``RecordingRegis
 from __future__ import annotations
 
 import ast
+import dataclasses
 import inspect
 import sys
 import textwrap
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from functools import cache
 from pathlib import Path
-from typing import cast, get_args, get_origin
+from types import UnionType
+from typing import cast, get_args, get_origin, get_type_hints
 
 from blizzard.foundation.registry.interface import Lifetime
 from blizzard.foundation.registry.internal.recording import OWNING, Kind, RecordingRegistry, Registration
@@ -25,8 +27,11 @@ from blizzard.foundation.registry.internal.translation import (
     build_container,
 )
 from blizzard.foundation.registry.scopes import OwnedChild, Resolver, ScopeValues
+from blizzard.hub.api.auth_session import AdmittedTenant
 from blizzard.hub.process_root import HubProcess
 from blizzard.hub.scopes.tenants import TenantContainers
+from blizzard.hub.settings.graph import HubSettingsGraph
+from blizzard.runner.api.app_roles import ServedRunnerView
 from blizzard.runner.composition import HostProcess, RunnerProcess
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.stores import HostReadStores, HostStores, RunnerStores
@@ -336,7 +341,7 @@ STORE_BUNDLES: frozenset[type] = frozenset({RunnerStores, HostStores, HostReadSt
 LIFECYCLE_OWNERS: frozenset[type] = frozenset({HostProcess, RunnerProcess})
 
 #: The names of the retired service bags and locators: no class of these names remains, so a parameter type named one
-#: is a reintroduction.
+#: is a reintroduction. They are the class names the ast-grep ``retired-locators`` rule refuses.
 RETIRED_LOCATOR_NAMES = frozenset(
     {
         "TenantServices",
@@ -346,12 +351,15 @@ RETIRED_LOCATOR_NAMES = frozenset(
         "TenantCache",
         "ServedTenant",
         "TenantServing",
+        "IOpenTenantServices",
+        "TenantServicesOpener",
         "TenantServiceParts",
         "Services",
         "Hub",
         "ChunkReadStores",
         "RunnerWiring",
         "HostedServices",
+        "LegacyRegistry",
     }
 )
 
@@ -378,6 +386,10 @@ PARAMETER_CLASSES: Mapping[object, EndState] = {
     RunnerStores: EndState.TYPED_DRIVER_CONTEXT,
     HostStores: EndState.TYPED_DRIVER_CONTEXT,
     HostReadStores: EndState.BORROWED_VALUE,
+    AdmittedTenant: EndState.REQUEST_VALUE,
+    HubSettingsGraph: EndState.BORROWED_VALUE,
+    RunnerProcess: EndState.LIFECYCLE_OWNER,
+    ServedRunnerView: EndState.PLAIN_RECORD,
 }
 
 
@@ -448,6 +460,70 @@ def unclassified_parameters(registry: RecordingRegistry, extra: Iterable[tuple[s
         if annotation not in keys and annotation not in PARAMETER_CLASSES
     )
     return problems
+
+
+def bundled_keys(cls: object, keys: Collection[object]) -> list[object]:
+    """The registered ``keys`` typing the fields of ``cls`` when it is a field-only record — a class whose public
+    surface is its fields, with no public method or property — each ``T | None`` field unwrapped; empty otherwise."""
+    if not isinstance(cls, type):
+        return []
+    record = cast("type[object]", cls)
+    if not _field_only(record):
+        return []
+    declared = _fields(record)
+    try:
+        hints = get_type_hints(record.__init__ if declared is None else record)
+    except (NameError, TypeError):
+        return []
+    fields = declared if declared is not None else [name for name in hints if name != "return"]
+    found: list[object] = []
+    for name in fields:
+        hint = hints.get(name)
+        arguments = [each for each in get_args(hint) if each is not type(None)] if isinstance(hint, UnionType) else []
+        each = arguments[0] if len(arguments) == 1 else hint
+        if each in keys:
+            found.append(each)
+    return found
+
+
+def _fields(cls: type[object]) -> list[str] | None:
+    """The declared fields of a dataclass or named tuple, ``None`` for a plain class, whose fields are its
+    constructor's parameters."""
+    if dataclasses.is_dataclass(cls):
+        return [field.name for field in dataclasses.fields(cls)]
+    named = getattr(cls, "_fields", None)
+    if issubclass(cls, tuple) and isinstance(named, tuple):
+        return list(cast("tuple[str, ...]", named))
+    return None
+
+
+def _field_only(cls: type[object]) -> bool:
+    if issubclass(cls, Enum) or getattr(cls, "_is_protocol", False):
+        return False
+    fields = set(_fields(cls) or ())
+    for owner in cls.__mro__:
+        if owner in (object, tuple):
+            continue
+        for name, member in vars(owner).items():
+            if (name.startswith("_") and name != "__call__") or name in fields:
+                continue
+            if callable(member) or isinstance(member, (property, classmethod, staticmethod)):
+                return False
+    return True
+
+
+def service_bundle_violations(registry: RecordingRegistry) -> list[str]:
+    """Each registered or context key that is a field-only record holding two or more of the graph's registered keys
+    — a bag of services handed whole — unless :data:`PARAMETER_CLASSES` classifies it."""
+    keys = {entry.key for entry in registry.entries}
+    problems: list[str] = []
+    for entry in registry.entries:
+        if entry.kind not in OWNING or entry.key in PARAMETER_CLASSES:
+            continue
+        held = bundled_keys(entry.key, keys)
+        if len(held) >= 2:
+            problems.append(f"{_name(entry.key)} bundles {', '.join(sorted(_name(each) for each in held))}")
+    return sorted(set(problems))
 
 
 #: The concrete adapter packages: a class defined under an ``internal`` package, or in the runner's store adapter.
@@ -781,3 +857,215 @@ def _runner_area(cls: type) -> str | None:
     if len(parts) == 3 or parts[2] in _RUNNER_EDGE_PACKAGES:
         return ""
     return parts[2]
+
+
+class SlotClass(Enum):
+    """Why an ``app.state`` slot is held outside the container."""
+
+    #: Orchestrates the app's lifespan: its shutdown signal, the graphs and children it closes, what it runs.
+    LIFECYCLE = "lifecycle"
+    #: The handle a request bridge resolves the request's scope through.
+    BRIDGE = "bridge"
+
+
+#: The ``app.state`` slots each app holds, by its module relative to the source root, and the class of each.
+APP_STATE_SLOTS: Mapping[Path, Mapping[str, SlotClass]] = {
+    Path("runner/app.py"): {
+        "shutdown": SlotClass.LIFECYCLE,
+        "host_free": SlotClass.LIFECYCLE,
+        "host_free_runners": SlotClass.LIFECYCLE,
+        "host_resolver": SlotClass.BRIDGE,
+    },
+    Path("hub/app.py"): {
+        "hub_process": SlotClass.BRIDGE,
+        "shutdown": SlotClass.LIFECYCLE,
+        "platform_tracing": SlotClass.LIFECYCLE,
+        "flow_driver": SlotClass.LIFECYCLE,
+        "hosted_cleanup": SlotClass.LIFECYCLE,
+    },
+}
+
+#: The request bridges reading ``app.state``, each against the app whose slots it reads.
+APP_STATE_BRIDGES: Mapping[Path, Path] = {
+    Path("runner/api/wiring.py"): Path("runner/app.py"),
+    Path("hub/api/resolution.py"): Path("hub/app.py"),
+}
+
+
+def _state_slot(node: ast.expr) -> str | None:
+    """The slot ``node`` names when it is ``app.state.<slot>`` or ``<x>.app.state.<slot>``."""
+    if not isinstance(node, ast.Attribute) or not isinstance(node.value, ast.Attribute):
+        return None
+    state = node.value
+    if state.attr != "state":
+        return None
+    owner = state.value
+    if (isinstance(owner, ast.Name) and owner.id == "app") or (
+        isinstance(owner, ast.Attribute) and owner.attr == "app"
+    ):
+        return node.attr
+    return None
+
+
+def _resolver_get(node: ast.expr, resolved: set[str]) -> bool:
+    """Whether ``node`` evaluates to what a ``resolver.get(...)`` returned — the call itself, or a name bound from
+    one — on any branch of a conditional."""
+    if isinstance(node, ast.IfExp):
+        return _resolver_get(node.body, resolved) or _resolver_get(node.orelse, resolved)
+    if isinstance(node, ast.Name):
+        return node.id in resolved
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "get"
+        and (
+            (isinstance(node.func.value, ast.Name) and node.func.value.id == "resolver")
+            or (isinstance(node.func.value, ast.Attribute) and node.func.value.attr == "resolver")
+        )
+    )
+
+
+def _own_statements(scope: ast.Module | ast.FunctionDef | ast.AsyncFunctionDef) -> Iterator[ast.AST]:
+    """Each node in ``scope``'s body outside any function nested in it."""
+    nested = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+    pending: list[ast.AST] = [node for node in scope.body if not isinstance(node, nested)]
+    while pending:
+        node = pending.pop()
+        yield node
+        pending.extend(child for child in ast.iter_child_nodes(node) if not isinstance(child, nested))
+
+
+def _slot_assignments(
+    relative: Path, scope: ast.Module | ast.FunctionDef | ast.AsyncFunctionDef, held: Mapping[str, SlotClass]
+) -> Iterator[str]:
+    """Each assignment in ``scope`` of an ``app.state`` slot ``held`` does not classify, or of a service the scope
+    resolved — directly or through a name it bound from a ``resolver.get(...)``."""
+    nodes = list(_own_statements(scope))
+    resolved = {
+        target.id
+        for node in nodes
+        if isinstance(node, ast.Assign) and _resolver_get(node.value, set())
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    }
+    for node in nodes:
+        if not isinstance(node, (ast.Assign, ast.AnnAssign)) or node.value is None:
+            continue
+        for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
+            slot = _state_slot(target)
+            if slot is None:
+                continue
+            if slot not in held:
+                yield f"{relative}:{node.lineno}: sets the unclassified slot {slot!r}"
+            elif _resolver_get(node.value, resolved):
+                yield f"{relative}:{node.lineno}: sets {slot!r} to a resolved service"
+
+
+def app_state_slot_violations(
+    source_root: Path,
+    *,
+    slots: Mapping[Path, Mapping[str, SlotClass]] = APP_STATE_SLOTS,
+    bridges: Mapping[Path, Path] = APP_STATE_BRIDGES,
+) -> list[str]:
+    """Each ``app.state.<slot> = …`` in an app module of ``slots`` naming a slot it does not classify or assigning what
+    a ``resolver.get(...)`` returned — a service, which reaches its consumers through the container — and each slot a
+    bridge of ``bridges`` reads that its app does not classify."""
+    problems: list[str] = []
+    for relative, held in slots.items():
+        tree = ast.parse((source_root / relative).read_text(), filename=str(relative))
+        for scope in ast.walk(tree):
+            if isinstance(scope, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef)):
+                problems.extend(_slot_assignments(relative, scope, held))
+    for relative, app in bridges.items():
+        tree = ast.parse((source_root / relative).read_text(), filename=str(relative))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and (slot := _state_slot(node)) is not None and slot not in slots[app]:
+                problems.append(f"{relative}:{node.lineno}: reads the unclassified slot {slot!r}")
+    return sorted(problems)
+
+
+#: The route edges a handler-locator scan covers, relative to the source root.
+HANDLER_EDGES: tuple[Path, ...] = (Path("hub/api"), Path("runner/api"))
+
+#: The request bridges, by module and name: the only functions that reach a resolver or the request's container.
+REQUEST_BRIDGES: frozenset[tuple[Path, str]] = frozenset(
+    {
+        (Path("hub/api/resolution.py"), "process_request"),
+        (Path("hub/api/resolution.py"), "request_scope"),
+        (Path("hub/api/resolution.py"), "admit_tenant_scope"),
+        (Path("runner/api/wiring.py"), "bind_runner"),
+        (Path("runner/api/resolution.py"), "host_request"),
+    }
+)
+
+#: The names of the request-state slot dishka resolves through: the literal and the constants that hold it.
+_RESOLVER_STATE_NAMES = frozenset({"dishka_container", "RESOLVER_STATE", "_RESOLVER_STATE"})
+
+
+def _returns_a_resolver(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    returns = function.returns
+    if isinstance(returns, ast.Constant) and isinstance(returns.value, str):
+        returns = ast.parse(returns.value, mode="eval").body
+    names = {_name(each) for each in RESOLVER_TYPES}
+    return returns is not None and any(
+        (isinstance(each, ast.Name) and each.id in names) or (isinstance(each, ast.Attribute) and each.attr in names)
+        for each in ast.walk(returns)
+    )
+
+
+def _is_resolver_state(node: ast.expr) -> bool:
+    return (isinstance(node, ast.Name) and node.id in _RESOLVER_STATE_NAMES) or (
+        isinstance(node, ast.Constant) and node.value in _RESOLVER_STATE_NAMES
+    )
+
+
+def handler_locator_violations(
+    source_root: Path,
+    *,
+    edges: Iterable[Path] = HANDLER_EDGES,
+    bridges: frozenset[tuple[Path, str]] = REQUEST_BRIDGES,
+) -> list[str]:
+    """Each locator-shaped reach under the route ``edges`` outside a request bridge of ``bridges``: a ``.resolver``
+    access, a call of a function annotated to return a generic resolver or process handle (``RESOLVER_TYPES``), and
+    a read or write of the request's ``dishka_container`` — directly, or through ``setattr``/``getattr`` with it or
+    a constant naming it."""
+    modules = sorted(path for edge in edges for path in (source_root / edge).rglob("*.py"))
+    trees = {path: ast.parse(path.read_text(), filename=str(path)) for path in modules}
+    locators = {
+        node.name
+        for tree in trees.values()
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and _returns_a_resolver(node)
+    }
+    problems: list[str] = []
+    for path, tree in trees.items():
+        relative = path.relative_to(source_root)
+        bridged = {name for module, name in bridges if module == relative}
+        for node, enclosing in _walk_enclosed(tree):
+            if any(each in bridged for each in enclosing):
+                continue
+            if isinstance(node, ast.Attribute) and node.attr == "resolver":
+                problems.append(f"{relative}:{node.lineno}: reads .resolver")
+            elif isinstance(node, ast.Attribute) and node.attr == "dishka_container":
+                problems.append(f"{relative}:{node.lineno}: reaches the request's container")
+            elif isinstance(node, ast.Call):
+                called = node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, "attr", None)
+                if called in locators:
+                    problems.append(f"{relative}:{node.lineno}: calls the locator {called}")
+                elif called in ("setattr", "getattr") and len(node.args) >= 2 and _is_resolver_state(node.args[1]):
+                    problems.append(f"{relative}:{node.lineno}: reaches the request's container")
+    return sorted(problems)
+
+
+def _walk_enclosed(tree: ast.Module) -> Iterator[tuple[ast.AST, list[str]]]:
+    """Each node in ``tree`` with the names of the functions enclosing it."""
+
+    def visit(node: ast.AST, enclosing: list[str]) -> Iterator[tuple[ast.AST, list[str]]]:
+        for child in ast.iter_child_nodes(node):
+            inner = (
+                [*enclosing, child.name] if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) else enclosing
+            )
+            yield child, inner
+            yield from visit(child, inner)
+
+    yield from visit(tree, [])

@@ -14,10 +14,10 @@ import pytest
 from blizzard.auth_core import Role
 from blizzard.hub.api.auth_session import TENANT_HEADER
 from blizzard.hub.config import AUTH_MODE_OAUTH
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.sweeps.names import SweepMode, SweepModes, SweepName
 from blizzard.hub.domain.work_items.closure import CloseDrainSweep, CloseIntentDrainer
 from blizzard.hub.tenancy import TenantId
+from tests.support.chunk_stores import ChunkStores
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,

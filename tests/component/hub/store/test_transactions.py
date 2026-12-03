@@ -19,9 +19,9 @@ from blizzard.hub.store import schema as s
 from blizzard.hub.store import transactions as tx
 from blizzard.hub.store.borrowed import BorrowedConnections, PinnedConnections
 from blizzard.hub.store.errors import HubStoreConnections, HubStoreErrorFactory
-from blizzard.hub.store.internal.chunk_store_factory import build_chunk_stores
 from blizzard.hub.store.scoped import ScopedConnections
 from blizzard.hub.tenancy import StoreScope, TenantId
+from tests.support.chunk_stores import build_chunk_stores
 from tests.support.chunk_units import chunk_unit
 from tests.support.scaffolding import (
     connection_checkouts,

@@ -22,7 +22,6 @@ from blizzard.hub.auth.models import User
 from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import Chunk, WorkItemAuthor, WorkRef
 from blizzard.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.chunk.ports.work_sources import WorkItemGoneError
 from blizzard.hub.domain.garden.findings.model import FindingExitService
 from blizzard.hub.domain.garden.proposals.resolution import GardenProposalDeliveryResolution
@@ -50,6 +49,7 @@ from blizzard.hub.store.transactions import HubTransactions
 from blizzard.hub.work_sources.editor import WorkItemRefUnknownError
 from blizzard.hub.work_sources.internal.hub_work_source import HubWorkSource
 from blizzard.hub.work_sources.source import WorkSourceError
+from tests.support.chunk_stores import ChunkStores
 from tests.support.chunk_units import chunk_unit
 from tests.support.scaffolding import (
     chunk_stores,

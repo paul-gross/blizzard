@@ -8,19 +8,20 @@ route through the process scope. Each helper returns the problems it finds."""
 from __future__ import annotations
 
 import inspect
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import AsyncIterator, Callable, Collection, Generator, Iterator
 from dataclasses import dataclass
 from types import UnionType
 from typing import Annotated, Any, cast, get_args, get_origin, get_type_hints
 
 from dishka import FromDishka
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.dependencies.models import Dependant
 
 from blizzard.foundation.registry.interface import Lifetime, ServiceAbsent, port
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
 from blizzard.hub.api.auth_session import tenant_request
 from blizzard.hub.tenancy import StoreScope, TenantId
+from tests.support.container_guards import PARAMETER_CLASSES, EndState, bundled_keys
 from tests.support.runner_client import live_api_routes
 
 #: The marker ``FromDishka`` annotates a parameter with.
@@ -153,3 +154,91 @@ def unresolved_route_dependencies(dependencies: list[RouteDependency], process: 
         request.close()
         tenant.close()
     return problems
+
+
+def _returned(call: Callable[..., Any]) -> object:
+    """What ``call`` hands its dependant: a class's instance, else its return annotation, a generator's yield."""
+    if isinstance(call, type):
+        return call
+    try:
+        returned = get_type_hints(_original(call) or call).get("return")
+    except (NameError, TypeError):
+        return None
+    if get_origin(returned) in (Generator, Iterator, AsyncIterator):
+        return get_args(returned)[0]
+    return returned
+
+
+def _bundle(returned: object, keys: Collection[object]) -> bool:
+    """Whether ``returned`` is a field-only record or a tuple holding two or more of ``keys``."""
+    if get_origin(returned) is tuple:
+        return sum(1 for each in get_args(returned) if _unwrapped(each) in keys) >= 2
+    return len(bundled_keys(returned, keys)) >= 2
+
+
+def _unwrapped(hint: object) -> object:
+    arguments = [each for each in get_args(hint) if each is not type(None)] if isinstance(hint, UnionType) else []
+    return arguments[0] if len(arguments) == 1 else hint
+
+
+def _admitted(dependant: Dependant) -> bool:
+    """Whether ``dependant`` is an ``inject_sync`` callable whose every parameter is a ``FromDishka`` key, a request
+    value or another such dependency."""
+    return dependant.call is not None and _original(dependant.call) is not None and _clean(dependant)
+
+
+def _clean(dependant: Dependant) -> bool:
+    """Whether every parameter of ``dependant``'s callable is a ``FromDishka`` key, a request value — the ``Request``,
+    a path, query, header or cookie parameter, or a type classified a request value — or a dependency whose own
+    parameters are all such; a dependency over request values alone hands a request value."""
+    if dependant.call is None:
+        return False
+    function = _original(dependant.call) or dependant.call
+    try:
+        hints = get_type_hints(function, include_extras=True)
+        plain = get_type_hints(function)
+    except (NameError, TypeError):
+        return False
+    request_values = {
+        each.name
+        for each in (
+            *dependant.path_params,
+            *dependant.query_params,
+            *dependant.header_params,
+            *dependant.cookie_params,
+        )
+    }
+    children = {child.name: child for child in dependant.dependencies}
+    for name in inspect.signature(function).parameters:
+        hint: Any = hints.get(name)
+        if get_origin(hint) is Annotated and any(isinstance(meta, _MARKER) for meta in hint.__metadata__):
+            continue
+        if name in request_values or plain.get(name) is Request:
+            continue
+        if PARAMETER_CLASSES.get(plain.get(name)) is EndState.REQUEST_VALUE:
+            continue
+        child = children.get(name)
+        if child is not None and _clean(child):
+            continue
+        return False
+    return True
+
+
+def _dependants(dependant: Dependant) -> Iterator[Dependant]:
+    for child in dependant.dependencies:
+        yield child
+        yield from _dependants(child)
+
+
+def service_bundle_route_violations(app: FastAPI, keys: Collection[object]) -> list[str]:
+    """Each route or gate dependency of ``app`` returning a field-only record or a tuple of two or more of ``keys`` —
+    a bag of services — unless it is an ``inject_sync`` callable whose every parameter is a ``FromDishka`` key, a
+    request value or another such dependency."""
+    problems: set[str] = set()
+    for path, route in live_api_routes(app):
+        name = f"{sorted(route.methods or ())[0]} {path}"
+        for each in _dependants(route.dependant):
+            if each.call is None or not _bundle(_returned(each.call), keys) or _admitted(each):
+                continue
+            problems.add(f"{name}: {getattr(each.call, '__qualname__', repr(each.call))} hands a bag of services")
+    return sorted(problems)

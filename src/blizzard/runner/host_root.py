@@ -93,7 +93,7 @@ from blizzard.runner.stores import HostStores, RunnerStores
 from blizzard.runner.subscriptions import wiring as subscriptions
 from blizzard.runner.throttle import wiring as throttle
 from blizzard.runner.tracing import wiring as tracing
-from blizzard.runner.tracing.host_options import HostTracingOptions
+from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
 from blizzard.runner.tracing.received_export import IReceivedTelemetryExport
 from blizzard.runner.tracing.receiving import TelemetryReceiver
 from blizzard.runner.tracing.replay import LeaseTraceReplay
@@ -259,6 +259,8 @@ def open_host_infrastructure(
     hub_options: HostHubOptions,
     tracing_options: HostTracingOptions,
     *,
+    lent_tracing: LentPlatformTracing | None = None,
+    lent_telemetry: LentReceivedTelemetry | None = None,
     tick_in_force: HostTickInForce[SubscriptionDeclaration],
     roster: HostRunnerRoster,
     host_config: HostConfig,
@@ -295,6 +297,8 @@ def open_host_infrastructure(
             supply(port(runner_wiring.HostRuntimeOptions), runtime),
             supply(port(HostHubOptions), hub_options),
             supply(port(HostTracingOptions), tracing_options),
+            supply(port(LentPlatformTracing), lent_tracing or LentPlatformTracing()),
+            supply(port(LentReceivedTelemetry), lent_telemetry or LentReceivedTelemetry()),
             supply(port(HostTickInForce[SubscriptionDeclaration]), tick_in_force),
             supply(port(IAttemptLaneRoster), roster),
             supply(port(HostRunnerRoster), roster),

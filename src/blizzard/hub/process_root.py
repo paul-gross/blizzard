@@ -227,7 +227,26 @@ def register_hub(
 def _register_chunk_operations(registry: RecordingRegistry, refs: store.ChunkOperationsRefs) -> Ref[CloseDrainSweep]:
     """The chunk, chunk operations and work-items areas, over the tenant's chunk-store bundle and flow and work-item
     stores, handing back the close drain's ``Ref``."""
-    chunk_area.register(registry, stores=refs.chunks, submissions=refs.flows, work_items=refs.work_items)
+    chunks = refs.chunks
+    targets = chunk_area.ChunkStoreTargets(
+        facts=chunks.facts,
+        record=chunks.record,
+        lifecycle=chunks.lifecycle,
+        work_refs=chunks.work_refs,
+        queue=chunks.queue,
+        route=chunks.route,
+        movement=chunks.movement,
+        artifacts=chunks.artifacts,
+        questions=chunks.questions,
+        decisions=chunks.decisions,
+        escalations=chunks.escalations,
+        events=chunks.events,
+        usage=chunks.usage,
+        delivery=chunks.delivery,
+        hub_exec=chunks.hub_exec,
+        dependencies=chunks.dependencies,
+    )
+    chunk_area.register(registry, stores=targets, submissions=refs.flows, work_items=refs.work_items)
     operations_area.register(registry, withdrawals=refs.work_items)
     return work_items_area.register(registry, items=refs.work_items)
 

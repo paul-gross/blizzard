@@ -12,7 +12,7 @@ from blizzard.foundation.platform_tracing.handle import (
 )
 from blizzard.foundation.roles import adapter_model
 from blizzard.runner.tracing.attributes import resource_attributes
-from blizzard.runner.tracing.host_options import HostTracingOptions
+from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
 from blizzard.runner.tracing.platform import (
     PLATFORM_INSTRUMENTATION_SCOPE,
     PLATFORM_INSTRUMENTATION_SCOPE_VERSION,
@@ -49,9 +49,9 @@ class LogBounds:
     value: ReceiverBounds
 
 
-def platform_tracing(inputs: HostTracingOptions) -> Iterator[IPlatformTracing]:
+def platform_tracing(inputs: HostTracingOptions, lent: LentPlatformTracing) -> Iterator[IPlatformTracing]:
     if not inputs.trace_platform:
-        yield inputs.platform_tracing or DisabledPlatformTracing()
+        yield lent.handle or DisabledPlatformTracing()
         return
     handle = build_platform_tracing(
         inputs.config,
@@ -67,9 +67,11 @@ def platform_tracing(inputs: HostTracingOptions) -> Iterator[IPlatformTracing]:
         handle.shutdown(3.0)
 
 
-def received_export(inputs: HostTracingOptions, clock: IMonotonicClock) -> Iterator[IReceivedTelemetryExport]:
+def received_export(
+    inputs: HostTracingOptions, lent: LentReceivedTelemetry, clock: IMonotonicClock
+) -> Iterator[IReceivedTelemetryExport]:
     if not inputs.trace_platform:
-        yield inputs.received_telemetry or DisabledReceivedTelemetryExport()
+        yield lent.export or DisabledReceivedTelemetryExport()
         return
     handle = build_received_telemetry_export(
         inputs.config, inputs.environ, resource=resource_attributes(inputs.environ, __version__), monotonic_clock=clock

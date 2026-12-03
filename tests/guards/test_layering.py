@@ -4402,20 +4402,42 @@ def _is_attribute(node: ast.expr, name: str) -> bool:
     return isinstance(node, ast.Attribute) and node.attr == name
 
 
-def test_only_the_runner_wiring_reads_app_state_under_runner_api() -> None:
-    """bzh:dependency-injection: a runner route resolves what it needs from the container, and only the read
-    functions in ``src/blizzard/runner/api/wiring.py`` read the lifecycle holders on ``app.state``; no other runner
-    API module reads it."""
-    reads = [
-        f"{path.relative_to(_REPO_ROOT)}:{node.lineno}"
-        for path in sorted((_RUNNER_DIR / "api").glob("*.py"))
-        if path.name != "wiring.py"
+def _app_state_reads(api: Path, bridge: Path) -> list[str]:
+    """Each ``app.state`` access in a module anywhere under ``api`` but ``bridge``, relative to ``api``'s parent."""
+    return [
+        f"{path.relative_to(api.parent)}:{node.lineno}"
+        for path in sorted(api.rglob("*.py"))
+        if path != bridge
         for node in ast.walk(ast.parse(path.read_text(), filename=str(path)))
         if isinstance(node, ast.Attribute)
         and node.attr == "state"
         and ((isinstance(node.value, ast.Name) and node.value.id == "app") or _is_attribute(node.value, "app"))
     ]
+
+
+def test_only_the_runner_wiring_reads_app_state_under_runner_api() -> None:
+    """bzh:dependency-injection: a runner route resolves what it needs from the container, and only the read
+    functions in ``src/blizzard/runner/api/wiring.py`` read the lifecycle and bridge slots on ``app.state``; no other
+    module anywhere under ``runner/api/`` reads it."""
+    reads = _app_state_reads(_RUNNER_DIR / "api", _RUNNER_DIR / "api" / "wiring.py")
     assert not reads, f"read app.state outside runner/api/wiring.py: {reads}"
+
+
+def test_only_the_hub_resolution_bridge_reads_app_state_under_hub_api() -> None:
+    """bzh:dependency-injection: a hub route resolves what it needs from the container, and only the request bridge
+    ``src/blizzard/hub/api/resolution.py`` reads the slots on ``app.state``; no other module under ``hub/api/`` does."""
+    reads = _app_state_reads(_HUB_DIR / "api", _HUB_DIR / "api" / "resolution.py")
+    assert not reads, f"read app.state outside hub/api/resolution.py: {reads}"
+
+
+def test_the_app_state_rules_fail_a_planted_read_in_a_nested_api_subpackage(tmp_path: Path) -> None:
+    for area, bridge in (("runner", "wiring.py"), ("hub", "resolution.py")):
+        api = tmp_path / area / "api"
+        (api / "nested").mkdir(parents=True)
+        (api / bridge).write_text("def bridge(request):\n    return request.app.state.shutdown\n")
+        (api / "nested" / "planted.py").write_text("def route(request):\n    return request.app.state.clock\n")
+
+        assert _app_state_reads(api, api / bridge) == ["api/nested/planted.py:2"]
 
 
 def _loaded_after_importing(module: str) -> set[str]:

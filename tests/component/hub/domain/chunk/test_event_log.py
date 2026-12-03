@@ -15,7 +15,7 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.hub.domain.artifact.model import StoredArtifact
 from blizzard.hub.domain.chunk.live_reads import OpenEscalationReads
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
+from tests.support.chunk_stores import ChunkStores
 from tests.support.migrations.event_log import T0
 from tests.support.scaffolding import (
     capture_statements,
