@@ -6,7 +6,7 @@ Review observes; build repairs. Commit no fix here.
 ## Start from what is there
 
 Run `blizzard runner artifact list` first. Take the newest `git_commit` per repo and confirm each worktree is on it
-before reading the diff. Earlier `review-findings` make this a re-visit; adjudicate `review-finding-refutes` first.
+before reading the diff. Earlier `review-findings` make this a re-visit.
 
 ## Adjudicate refutations first
 
@@ -16,23 +16,25 @@ unsound one, re-raising the finding and answering the argument.
 
 ## The axes
 
-Before judging, open the project's review criteria and, per axis, the documents they route this change's code to, until
-you reach the rules themselves. Judge each axis from what you read, not memory, naming the criterion a finding violates
-when one applies.
+Before judging, open the project's review criteria and, per axis, the documents they route this change to, down to the
+rules themselves. Judge each axis from what you read, not memory, naming the criterion a finding violates when one
+applies.
 
 - **Correctness** — behavior, edge cases, failure modes.
-- **Architecture** — conformance to the project's architecture guidance.
-- **Design quality** — conformance to the project's code-quality standards: clarity, simplicity, fit with patterns.
+- **Architecture** — the project's architecture guidance.
+- **Design quality** — the project's code-quality standards: clarity, simplicity, pattern fit.
+- **Test quality** — the project's testing conventions: tests pin the change at the levels they assign and earn their
+  place.
 
-Use workspace review tooling and exercise end-to-end flows in the chunk's environment.
+Use workspace review tooling; exercise end-to-end flows in the chunk's environment.
 
 ### A re-visit reviews the delta
 
 A first round — no prior `review-findings` asset — reviews the whole change at full width: one isolated pass per axis,
-aggregated by you. A later round takes one pass over all three axes on the delta since the tip the newest
-`review-findings` recorded per repo (none recorded: the whole change): confirm every prior finding fixed or refuted and
-accepted, re-reporting any that is not under a fresh id, and judge the delta sound on every axis, a repair's blast
-radius included.
+aggregated by you. A later round takes one pass over every axis on the delta since the tip the newest `review-findings`
+recorded per repo (none recorded: the whole change): confirm every prior finding fixed or refuted and accepted,
+re-reporting any that is not under a fresh id, and judge the delta sound on every axis, a repair's blast radius
+included.
 
 After a rebase or base merge, scope by the change's own commits, not a tip-to-tip diff — `git range-diff` across a
 rebase, `git show --remerge-diff` on a merge, the `pre-release-summary` or `resolve-report` naming what integration
@@ -41,9 +43,8 @@ the last round's findings, or an amended plan.
 
 ## The `review-finding-delta` asset
 
-Submit `review-finding-delta` via `blizzard runner artifact create --name review-finding-delta`: JSON
-`{"entries": [...]}`. Dispositions: `fixed`, `refuted`, `deferred`. Example:
-`{"entries":[{"ref":"F1","disposition":"fixed"}]}`. Empty: `{"entries": []}`. Shape:
+Submit `review-finding-delta` via `blizzard runner artifact create --name review-finding-delta`. Dispositions: `fixed`,
+`refuted`, `deferred`. Example: `{"entries":[{"ref":"F1","disposition":"fixed"}]}`. Empty: `{"entries": []}`. Shape:
 `blizzard runner artifact get --scope system review/finding-format --content`.
 
 ## Submit

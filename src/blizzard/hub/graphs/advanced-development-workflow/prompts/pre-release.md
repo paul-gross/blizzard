@@ -28,8 +28,8 @@ rebase** — never abandon it for a merge, never skip a commit — and note ever
 exception: a commit that repaired a base failure another chunk already landed the same fix for rebases to an empty diff
 — drop it and report it as a success, not a lost or skipped commit.
 
-**The procedural checks are green on the rebased result.** Run the project's linter and the unit tests covering what the
-change — and any conflict resolution — touched. Targeted, not the entire suite.
+**The procedural checks are green on the rebased result.** Run the project's linter and the tests and deterministic
+verification steps covering what the change — and any conflict resolution — touched. Targeted, not the entire suite.
 
 **Each rewritten branch is pushed to the declared branch on origin by name** —
 `git push --force-with-lease origin HEAD:<branch>`, never a bare `--force`, never relying on the local branch's name.

@@ -151,7 +151,7 @@ nodes:
       prompt: ./prompts/pre-release.judgement.md
       choices:
         clean:
-          description: The rebase applied with no conflicts (or trivial mechanical ones) and lint plus the targeted unit tests are green.
+          description: The rebase applied with no conflicts (or trivial mechanical ones) and lint plus the targeted tests and verification steps are green.
           to: deliver
         insignificant:
           description: Conflicts were resolved without semantic choices; the rebased result re-enters review for cold eyes.
