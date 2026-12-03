@@ -7,7 +7,9 @@ Identity resolves through one `Depends(require(...))` now, not a second manual r
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+import inspect
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -15,57 +17,74 @@ from typing import Any
 import pytest
 
 from blizzard.auth_core import Role
-from blizzard.foundation.clock import IClock
+from blizzard.foundation.registry.internal.overrides import OverrideSet
+from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.hub.api.chunk_frames import ChunkFrameLoader
 from blizzard.hub.api.chunk_views import ChunkViewAssembler
 from blizzard.hub.auth.internal.session_repository import SessionRepository
 from blizzard.hub.domain.chunk.model import ChunkFacts
+from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.kernel.transactions import Transaction
 from blizzard.hub.store.internal.chunk_decisions_store import ChunkDecisionsStore
 from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
 from blizzard.hub.store.internal.chunk_questions_store import ChunkQuestionsStore
 from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
 from blizzard.hub.store.internal.graph_store import GraphStore
-from blizzard.hub.store.scoped import ScopedConnections
 from tests.support.chunk_questions import ask_question
 from tests.support.gate_decisions import GATE_YAML
+from tests.support.registry_overrides import owned_ref
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
-    hub_store_connections,
     ingest,
-    rebuilt_default_service,
     report_lease,
-    resolve_default_tenant_with,
     seed_session,
     seed_user,
 )
 
 
-class _CountingFactsStore(ChunkFactsStore):
-    """Counts ``load_facts`` per chunk id — the seam a write verb's route
-    (``ChunkChanged.before``/``publish``) and its domain gate both reach through."""
+class _CountingFacts:
+    """Counts ``load_facts`` per chunk id on the chunk-facts port the frame loader and the view assembler read — the
+    seam a write verb's route (``ChunkChanged.before``/``publish``) and its view reach through."""
 
-    def __init__(self, store: ScopedConnections, clock: IClock) -> None:
-        super().__init__(store, clock)
+    def __init__(self) -> None:
         self.load_facts_calls: dict[str, int] = {}
 
+    def install(self, registry: RecordingRegistry, overrides: OverrideSet) -> None:
+        """Replace the frame loader's and the view assembler's registrations with ones reading the facts port through
+        this counter."""
+        for service in (ChunkFrameLoader, ChunkViewAssembler):
+            overrides.replace_factory(owned_ref(registry, service), self._counting(service))
+
+    def _counting[T](self, service: type[T]) -> Callable[..., T]:
+        """``service``'s constructor, its ``facts`` argument wrapped in this counter."""
+        signature = inspect.signature(service, eval_str=True)
+
+        def build(*args: Any) -> T:
+            arguments = dict(zip(signature.parameters, args, strict=True))
+            return service(**{**arguments, "facts": _CountedFacts(arguments["facts"], self.load_facts_calls)})
+
+        build.__signature__ = signature.replace(return_annotation=service)
+        build.__annotations__ = {
+            **{name: parameter.annotation for name, parameter in signature.parameters.items()},
+            "return": service,
+        }
+        return build
+
+
+class _CountedFacts:
+    """A chunk-facts read counting each ``load_facts`` into ``calls``, delegating every read."""
+
+    def __init__(self, inner: IReadChunkFactsRepository, calls: dict[str, int]) -> None:
+        self._inner = inner
+        self._calls = calls
+
     def load_facts(self, chunk_id: str, *, transaction: Transaction | None = None) -> ChunkFacts | None:
-        self.load_facts_calls[chunk_id] = self.load_facts_calls.get(chunk_id, 0) + 1
-        return super().load_facts(chunk_id, transaction=transaction)
+        self._calls[chunk_id] = self._calls.get(chunk_id, 0) + 1
+        return self._inner.load_facts(chunk_id, transaction=transaction)
 
-
-def _wire_counting_facts(hub: HubHarness, monkeypatch: pytest.MonkeyPatch) -> _CountingFactsStore:
-    counting = _CountingFactsStore(hub_store_connections(hub.engine), hub.clock)
-    resolve_default_tenant_with(
-        hub,
-        monkeypatch,
-        {
-            ChunkViewAssembler: rebuilt_default_service(hub, ChunkViewAssembler, facts=counting),
-            ChunkFrameLoader: replace(hub.default_adapter(ChunkFrameLoader), facts=counting),
-        },
-    )
-    return counting
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
 
 
 def _record_calls(monkeypatch: pytest.MonkeyPatch, store_type: type, method: str) -> list[tuple[str, Any]]:
@@ -102,12 +121,13 @@ def _wire_counting_sessions(hub: HubHarness, monkeypatch: pytest.MonkeyPatch) ->
 # --- facts-load counting: pause, stop, question-answer -----------------------------
 
 
-def test_pause_calls_load_facts_exactly_twice(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_pause_calls_load_facts_exactly_twice(tmp_path: Path) -> None:
     """Before: 4 (``ChunkChanged.before``, ``PauseService``'s own reload, ``publish``,
     ``ChunkViewAssembler.view``'s reload). After: 2 — pre-write and post-write only."""
-    hub = build_hub(tmp_path)
+    counting = _CountingFacts()
+    hub = build_hub(tmp_path, overrides=counting.install)
     chunk_id = ingest(hub, [{"source": "default", "ref": "1"}], promote=True)
-    counting = _wire_counting_facts(hub, monkeypatch)
+    counting.load_facts_calls.clear()
 
     resp = hub.client.post(f"/api/chunks/{chunk_id}/pause", json={"by": "alice"})
 
@@ -115,12 +135,13 @@ def test_pause_calls_load_facts_exactly_twice(tmp_path: Path, monkeypatch: pytes
     assert counting.load_facts_calls[chunk_id] == 2
 
 
-def test_stop_calls_load_facts_exactly_twice(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_stop_calls_load_facts_exactly_twice(tmp_path: Path) -> None:
     """Before: 4 (``ChunkChanged.before``, ``StopService``'s own reload, ``publish``,
     ``ChunkViewAssembler.view``'s reload). After: 2 — pre-write and post-write only."""
-    hub = build_hub(tmp_path)
+    counting = _CountingFacts()
+    hub = build_hub(tmp_path, overrides=counting.install)
     chunk_id = ingest(hub, [{"source": "default", "ref": "1"}], promote=True)
-    counting = _wire_counting_facts(hub, monkeypatch)
+    counting.load_facts_calls.clear()
 
     resp = hub.client.post(f"/api/chunks/{chunk_id}/stop", json={"by": "alice"})
 

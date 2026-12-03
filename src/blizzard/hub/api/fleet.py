@@ -1054,6 +1054,7 @@ def submit_completion(
     records: Records,
     graphs: Graphs,
     frames: Frames,
+    chunk_facts: FromDishka[IReadChunkFactsRepository],
     events: runners_api.Events,
     fleet: Annotated[FleetRequest, Depends(FleetRequest.of)],
 ) -> ApplyResponse:
@@ -1069,7 +1070,7 @@ def submit_completion(
     completion = node_steps.completion_of(submission, runner_id=runner_id)
     held = RequestGraphs.holding(graphs, graph)
     targets = _migration_targets(held, chunk, graph, completion, follow_latest_default=fleet.follow_latest)
-    facts = frames.facts.load_facts(chunk_id)
+    facts = chunk_facts.load_facts(chunk_id)
     prev_status = None if facts is None else facts.status().value
     change = chunk_events.ChunkChanged.of(frames, chunk_id, prev_status=prev_status)
     result = applies.apply(
@@ -1092,7 +1093,7 @@ def submit_completion(
     else:
         key = None
     # The one post-write state: the frame and the gate announcement both read it.
-    state = chunk_events.ChunkFrameState.after_write(frames, chunk, held)
+    state = frames.state_after_write(chunk, held)
     change.publish_from(state, cause=cause, key=key)
     if fresh_migration:
         events.publish_queue_changed()  # a fresh migration re-queued the chunk under the target graph
@@ -1110,6 +1111,7 @@ def submit_decision(
     records: Records,
     graphs: Graphs,
     frames: Frames,
+    chunk_facts: FromDishka[IReadChunkFactsRepository],
     events: runners_api.Events,
     fleet: Annotated[FleetRequest, Depends(FleetRequest.of)],
 ) -> ApplyResponse:

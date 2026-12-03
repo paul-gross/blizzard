@@ -21,6 +21,7 @@ from unittest.mock import Mock
 import httpx2
 import pytest
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from sqlalchemy import Engine
 
 import blizzard.runner.app as runner_app
 import blizzard.runner.composition as composition
@@ -49,6 +50,7 @@ from blizzard.runner.environments.internal.basic_provider import BasicWorkspaceP
 from blizzard.runner.environments.provider import WorkspaceRepo
 from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.events.broker import EventBroker
+from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness.adapter import AcquiredEnvironment, WorkerHandle, WorkerPreamble
 from blizzard.runner.harness.autonomy import Autonomy
 from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
@@ -679,7 +681,6 @@ def test_a_transcript_operator_verb_checks_identity_before_its_first_hub_call(
 def test_hosted_graph_shares_process_scoped_dependencies_with_loop_and_recovery(tmp_path: Path) -> None:
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     opened = open_standalone_of(config, events=EventBroker())
-    (graph,) = opened.runners
     hosted = build_hosted_app(config, opened)
     try:
         (child,) = opened.children
@@ -691,12 +692,19 @@ def test_hosted_graph_shares_process_scoped_dependencies_with_loop_and_recovery(
         events = opened.host.infrastructure.resolver.get(EventBroker | None)
         assert events is not None
         assert hosted.app.state.host_resolver.get(EventBroker | None) is events
-        assert ctx.events is graph.events
+        published = child.resolver.get(IRunnerEventPublisher | None)
+        assert ctx.events is published
         asks: Any = runner_service(hosted.app, AskService)
         pause: Any = runner_service(hosted.app, PauseService)
-        assert asks._events is graph.events
-        assert pause._events is graph.events
-        assert hosted.app.state.clock is ctx.clock is hosted.resume.clock is host_get(opened.host, IClock)
+        assert asks._events is published
+        assert pause._events is published
+        assert ctx.pause is pause
+        assert (
+            hosted.app.state.host_resolver.get(IClock)
+            is ctx.clock
+            is hosted.resume.clock
+            is host_get(opened.host, IClock)
+        )
         assert hosted.resume.process is ctx.process is host_get(opened.host, LinuxProcessProbe)
         assert ctx.stores is child.resolver.get(RunnerStores)
     finally:
@@ -1198,13 +1206,13 @@ def test_failed_hosted_app_wiring_closes_partial_clients_and_only_its_own_graph(
     opened = open_standalone_of(config)
     graph = opened.host
     disposed: list[str] = []
-    real_dispose = graph.engine.dispose
+    real_dispose = graph.infrastructure.resolver.get(Engine).dispose
 
     def dispose() -> None:
         disposed.append("engine")
         real_dispose()
 
-    monkeypatch.setattr(graph.engine, "dispose", dispose)
+    monkeypatch.setattr(graph.infrastructure.resolver.get(Engine), "dispose", dispose)
     clients: list[httpx2.Client] = []
     monkeypatch.setattr(runner_app.httpx2, "Client", _recording(httpx2.Client, clients))
     monkeypatch.setattr(runner_app, "create_app", _failing(runner_app.create_app, "app wiring failed"))

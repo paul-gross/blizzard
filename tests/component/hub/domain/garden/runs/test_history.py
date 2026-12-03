@@ -31,8 +31,8 @@ from blizzard.hub.domain.graph.authoring import DefaultGraphService
 from blizzard.hub.domain.graph.model import Graph
 from blizzard.hub.domain.operations.queue import GroupService
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.graphs import packaged_default_yaml
 from blizzard.hub.store import schema as s
+from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,

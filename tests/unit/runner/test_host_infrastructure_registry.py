@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from sqlalchemy import Engine
 
 from blizzard.foundation.clock import IClock, IMonotonicClock, SystemClock, SystemMonotonicClock
 from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing, IPlatformTracing
@@ -254,7 +255,7 @@ def test_runner_closes_before_owned_infrastructure(tmp_path: Path, monkeypatch: 
     transport = host.infrastructure.resolver.get(HostHubTransport | None)
     assert transport is not None
     engine_close, usage_close, hub_close = (
-        host.engine.dispose,
+        host.infrastructure.resolver.get(Engine).dispose,
         host.infrastructure.resolver.get(LazyUsageHttpClient).close,
         transport.client.close,
     )
@@ -271,7 +272,7 @@ def test_runner_closes_before_owned_infrastructure(tmp_path: Path, monkeypatch: 
         journal.append("hub")
         hub_close()
 
-    monkeypatch.setattr(host.engine, "dispose", engine)
+    monkeypatch.setattr(host.infrastructure.resolver.get(Engine), "dispose", engine)
     monkeypatch.setattr(host.infrastructure.resolver.get(LazyUsageHttpClient), "close", usage)
     monkeypatch.setattr(transport.client, "close", hub)
     root = HostRoot[FakeWiring, FakeResume].serving(host, host_config)
@@ -303,7 +304,7 @@ def test_failed_runner_close_still_attempts_every_owned_finalizer(
     transport = host.infrastructure.resolver.get(HostHubTransport | None)
     assert transport is not None
     engine_close, usage_close, hub_close = (
-        host.engine.dispose,
+        host.infrastructure.resolver.get(Engine).dispose,
         host.infrastructure.resolver.get(LazyUsageHttpClient).close,
         transport.client.close,
     )
@@ -326,7 +327,7 @@ def test_failed_runner_close_still_attempts_every_owned_finalizer(
         if fail_resources:
             raise OSError("hub close refused")
 
-    monkeypatch.setattr(host.engine, "dispose", engine)
+    monkeypatch.setattr(host.infrastructure.resolver.get(Engine), "dispose", engine)
     monkeypatch.setattr(host.infrastructure.resolver.get(LazyUsageHttpClient), "close", usage)
     monkeypatch.setattr(transport.client, "close", hub)
     root = HostRoot[FakeWiring, FakeResume].attach(host.infrastructure, host, host_config, owns_owner=True)

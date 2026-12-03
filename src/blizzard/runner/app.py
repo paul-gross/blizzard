@@ -26,7 +26,6 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from blizzard import __version__
 from blizzard.foundation.clock import ControlledClock, IClock, IMonotonicClock, SystemClock, SystemMonotonicClock
 from blizzard.foundation.flags import FlagOffError, FlagRegistry, Flags, resolve_flags
-from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.platform_tracing.attributes import annotate
 from blizzard.foundation.platform_tracing.handle import DISABLED_TELEMETRY, IPlatformTracing
@@ -128,6 +127,7 @@ from blizzard.runner.composition import (
     IWiredRunner,
     LiveRunner,
     NoDrivers,
+    RegistryOverrides,
     RunnerCompose,
     RunnerProcess,
     StartupNote,
@@ -160,7 +160,6 @@ from blizzard.runner.leases.liveness import LeaseLivenessService
 from blizzard.runner.leases.session import LeaseSessionService
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
 from blizzard.runner.lifecycle.takeover import TakeoverService
-from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop_wiring import ResumeMarking, RunnerStepper
 from blizzard.runner.operator.attachments import AttachmentService
@@ -436,17 +435,23 @@ def create_app(
     host_stepper: HostPassStepper | None = None,
     host_invariants: HostInvariantCheck | None = None,
     host_resolver: Resolver | None = None,
-    flags: Flags,
+    flags: Flags | None = None,
+    overrides: RegistryOverrides | None = None,
 ) -> FastAPI:
     """The host's app: its own routes at the root, and each of ``runners`` under its id, or a host of one from the
     collaborators :func:`runner_seams` lends; ``halted`` are the runners it holds unbuilt. A collaborator left absent
     answers its routes 503 — a store-free build reports ``ready=false``. Host routes resolve through
     ``host_resolver``, the host root's process scope, which then supplies the runners and every host-free collaborator
-    instead, else through a host-free graph closed with the app."""
+    instead, else through a host-free graph closed with the app, whose registrations ``overrides`` replaces.
+    ``flags`` is the host-free graph's, required without a host root."""
     if host_resolver is not None and (
         runners
         or halted
         or workspaces is not None
+        or subscriptions is not None
+        or host_stores is not None
+        or flags is not None
+        or overrides is not None
         or any(
             each is not None
             for each in (
@@ -468,8 +473,8 @@ def create_app(
         raise TypeError("an app over a host root takes its runners and host-free collaborators from it")
     log = get_logger("blizzard.runner")
     clock = clock or SystemClock()
-    process = process or LinuxProcessProbe()
     if runners is None and host_resolver is None:
+        process = process or LinuxProcessProbe()
         # Real OS processes are waited on here, so real time — never `hub_retry_clock`, which tests make a manual clock.
         monotonic_clock = monotonic_clock or SystemMonotonicClock()
         children = children or SubprocessChildProcesses(monotonic_clock)
@@ -510,14 +515,6 @@ def create_app(
                 settings_authoring=settings_authoring,
             ),
         )
-    served_workspaces: Callable[[], tuple[ServedWorkspace, ...]]
-    fixed = (
-        tuple(workspaces)
-        if workspaces is not None
-        else tuple(_served_workspace(workspace, None) for workspace in config.workspaces)
-    )
-    served_workspaces = functools.partial(tuple, fixed)
-
     # No framework exporters: tests/component/test_apps.py::test_an_otlp_endpoint_installs_no_framework_exporters.
     app = FastAPI(
         title="blizzard-runner",
@@ -528,56 +525,33 @@ def create_app(
         else DISABLED_TELEMETRY,
     )
     app.add_exception_handler(SuperuserRequired, superuser_required_response)
-    declared_subscriptions = (
-        subscriptions
-        if callable(subscriptions)
-        else functools.partial(tuple, subscriptions if subscriptions is not None else config.subscriptions)
-    )
-    # The host-scoped stores, narrowed for controllers the way each runner's are.
-    host_read_stores = HostReadStores.of(host_stores) if host_stores is not None else None
     # Set on shutdown by `_lifespan`; the stream route's live wait races it.
     app.state.shutdown = asyncio.Event()
-    # Unconditional: a stateless wrapper over the wall clock (``bzh:injected-clock``),
-    # needed whether or not a store is wired.
-    app.state.clock = clock
     # The host-free graph this app owns, else `None` beside the host root's borrowed resolver.
     runners = runners or ()
     served_runners = HostRunnerRegistry(RunnerRegistry(tuple(runners), tuple(halted)))
     host_free = (
-        open_host_free(
+        _open_host_free(
             config,
             served_runners,
             clock=clock,
             readiness=readiness,
-            # The runner half of the invariant checker; absent, `GET /api/host/invariants` answers 503.
             host_invariants=host_invariants,
-            # This default must **not** reach the network — pinned by
-            # tests/unit/runner/test_pin_misc.py::test_the_default_hub_client_never_reaches_the_configured_hub_url
-            hub_client=AppHubClient(
-                hub_http_client
-                or httpx2.Client(
-                    transport=httpx2.MockTransport(lambda _request: httpx2.Response(404)),
-                    # A fixed placeholder: `config.hub_url` may be empty or not a valid absolute
-                    # base, and every request here is answered locally by the transport above.
-                    base_url="http://runner-hub-client-hermetic-default.invalid",
-                )
-            ),
-            retry_clock=hub_retry_clock or SystemMonotonicClock(),
+            hub_http_client=hub_http_client,
+            hub_retry_clock=hub_retry_clock,
             jti_cache=jti_cache or (host_stores.jti_cache if host_stores is not None else None),
             identity=identity,
             host_registration=host_registration,
             host_identity=host_identity,
-            served_workspaces=HostServedWorkspaces(served_workspaces),
-            declared_subscriptions=HostDeclaredSubscriptions(declared_subscriptions),
-            # Each runner's sealed hub token, which the host's token route replaces; `None` on an app built without a
-            # host.
+            workspaces=workspaces,
+            subscriptions=subscriptions,
             hub_tokens=hub_tokens,
-            host_stores=host_read_stores,
-            # The SSE broker, `None` when no stream is wired, and the one telemetry receiver every runner shares.
+            host_stores=host_stores,
             events=events,
             telemetry_receiver=telemetry_receiver,
             flags=flags,
             host_stepper=host_stepper,
+            overrides=overrides,
         )
         if host_resolver is None
         else None
@@ -592,14 +566,6 @@ def create_app(
     resolver = host_free.resolver if host_free is not None else host_resolver
     assert resolver is not None
     app.state.host_resolver = resolver
-    app.state.runners = resolver.get(HostRunnerRegistry)
-    # The sign-in set the human lane's gates read at each request (`sign_in_set`).
-    federation = resolver.get(FederationSettings | None)
-    if federation is not None:
-        app.state.federation = federation
-    app.state.hub_auth_mode = resolver.get(IHubAuthMode)
-    app.state.trusted_proxies = resolver.get(TrustedProxies)
-    app.state.session_secret = resolver.get(SessionSecret).value
 
     app.add_exception_handler(FlagOffError, refuse_flag_off)
     app.add_exception_handler(UpstreamRefusal, relay_upstream_refusal)
@@ -631,14 +597,25 @@ def create_app(
     # Every platform span a request under a runner's prefix opens is that runner's; one on the host's own routes
     # carries no runner identity.
     if platform_tracing is not None:
-        app.add_middleware(_RunnerStampMiddleware, platform_tracing=platform_tracing)
+        app.add_middleware(
+            _RunnerStampMiddleware, platform_tracing=platform_tracing, registry=resolver.get(HostRunnerRegistry)
+        )
 
-    # The served shell's half of the human web lane's gate — see :class:`Lane`.
+    # The served shell's half of the human web lane's gate — see :class:`Lane` — handed the sign-in values as the app
+    # is built, so it resolves nothing on the event loop.
+    web_gate = functools.partial(
+        require_human_session,
+        auth_mode=resolver.get(IHubAuthMode),
+        federation=resolver.get(FederationSettings | None),
+        secret=resolver.get(SessionSecret),
+        clock=resolver.get(IClock),
+    )
+
     @app.middleware("http")
     async def _gate_web_surface(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         if not is_api_path(request.url.path):
             try:
-                require_human_session(request)
+                web_gate(request)
             except NeedsFederationBounce as exc:
                 return RedirectResponse(f"/api/auth/login?return_to={quote(exc.return_to, safe='')}")
             except HTTPException as exc:
@@ -668,6 +645,80 @@ def create_app(
     return app
 
 
+def _open_host_free(
+    config: RunnerConfig,
+    runners: HostRunnerRegistry,
+    *,
+    clock: IClock,
+    readiness: ReadinessService | None,
+    host_invariants: HostInvariantCheck | None,
+    hub_http_client: httpx2.Client | None,
+    hub_retry_clock: IMonotonicClock | None,
+    jti_cache: IJtiCache | None,
+    identity: ICurrentRunnerIdentity | None,
+    host_registration: ICurrentHostRegistration | None,
+    host_identity: ICurrentHostIdentity | None,
+    workspaces: Sequence[ServedWorkspace] | None,
+    subscriptions: Sequence[SubscriptionDeclaration] | Callable[[], Sequence[SubscriptionDeclaration]] | None,
+    hub_tokens: HubTokens | None,
+    host_stores: HostStores | None,
+    events: EventBroker | None,
+    telemetry_receiver: TelemetryReceiver | None,
+    flags: Flags | None,
+    host_stepper: HostPassStepper | None,
+    overrides: RegistryOverrides | None,
+) -> OwnedChild:
+    """The host-free graph an app built without a host root serves from, over what it is handed."""
+    if flags is None:
+        raise TypeError("an app built without a host root takes its flags")
+    fixed = (
+        tuple(workspaces)
+        if workspaces is not None
+        else tuple(_served_workspace(workspace, None) for workspace in config.workspaces)
+    )
+    declared_subscriptions = (
+        subscriptions
+        if callable(subscriptions)
+        else functools.partial(tuple, subscriptions if subscriptions is not None else config.subscriptions)
+    )
+    return open_host_free(
+        config,
+        runners,
+        clock=clock,
+        readiness=readiness,
+        # The runner half of the invariant checker; absent, `GET /api/host/invariants` answers 503.
+        host_invariants=host_invariants,
+        # This default must **not** reach the network — pinned by
+        # tests/unit/runner/test_pin_misc.py::test_the_default_hub_client_never_reaches_the_configured_hub_url
+        hub_client=AppHubClient(
+            hub_http_client
+            or httpx2.Client(
+                transport=httpx2.MockTransport(lambda _request: httpx2.Response(404)),
+                # A fixed placeholder: `config.hub_url` may be empty or not a valid absolute
+                # base, and every request here is answered locally by the transport above.
+                base_url="http://runner-hub-client-hermetic-default.invalid",
+            )
+        ),
+        retry_clock=hub_retry_clock or SystemMonotonicClock(),
+        jti_cache=jti_cache,
+        identity=identity,
+        host_registration=host_registration,
+        host_identity=host_identity,
+        served_workspaces=HostServedWorkspaces(functools.partial(tuple, fixed)),
+        declared_subscriptions=HostDeclaredSubscriptions(declared_subscriptions),
+        # Each runner's sealed hub token, which the host's token route replaces; `None` on an app built without a host.
+        hub_tokens=hub_tokens,
+        # The host-scoped stores, narrowed for controllers the way each runner's are.
+        host_stores=HostReadStores.of(host_stores) if host_stores is not None else None,
+        # The SSE broker, `None` when no stream is wired, and the one telemetry receiver every runner shares.
+        events=events,
+        telemetry_receiver=telemetry_receiver,
+        flags=flags,
+        host_stepper=host_stepper,
+        overrides=overrides,
+    )
+
+
 def _open_host_free_runner(host_free: OwnedChild, registry: HostRunnerRegistry, served: ServedRunner) -> OwnedChild:
     """``served``'s child beneath the host-free graph, lent what ``served`` carries, and served in its place."""
     assert served.lent is not None
@@ -682,16 +733,17 @@ def _open_host_free_runner(host_free: OwnedChild, registry: HostRunnerRegistry, 
 
 
 class _RunnerStampMiddleware:
-    """Stamp a request under ``/runners/{runner_id}`` as that runner — read from the app's registry, so a runner the
+    """Stamp a request under ``/runners/{runner_id}`` as that runner — read from the host's registry, so a runner the
     host does not serve stamps nothing: its own server span, which opens before any middleware runs, and every span
     it opens under that."""
 
-    def __init__(self, app: ASGIApp, *, platform_tracing: IPlatformTracing) -> None:
+    def __init__(self, app: ASGIApp, *, platform_tracing: IPlatformTracing, registry: HostRunnerRegistry) -> None:
         self.app = app
         self._platform_tracing = platform_tracing
+        self._registry = registry
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        identity = _served_identity(scope) if scope["type"] == "http" else None
+        identity = _served_identity(scope, self._registry) if scope["type"] == "http" else None
         if identity is None:
             await self.app(scope, receive, send)
             return
@@ -702,12 +754,11 @@ class _RunnerStampMiddleware:
             await self.app(scope, receive, send)
 
 
-def _served_identity(scope: Scope) -> ICurrentRunnerIdentity | None:
+def _served_identity(scope: Scope, registry: HostRunnerRegistry) -> ICurrentRunnerIdentity | None:
     parts = str(scope.get("path", "")).split("/", 3)
     if len(parts) < 3 or f"/{parts[1]}" != RUNNERS_SEGMENT:
         return None
-    registry: HostRunnerRegistry | None = getattr(scope["app"].state, "runners", None)
-    for served in registry.served if registry is not None else ():
+    for served in registry.served:
         if served.runner_id == parts[2]:
             return served.identity
     return None
@@ -907,13 +958,9 @@ def _wire_hosted_app(
         reconcile.bind(start, runners)
     app = create_app(
         config,
-        subscriptions=resolver.get(HostTickInForce[SubscriptionDeclaration]).subscriptions,
         platform_tracing=resolver.get(IPlatformTracing),
-        host_stores=resolver.get(HostStores),
         clock=resolver.get(IClock),
-        process=resolver.get(LinuxProcessProbe),
         host_resolver=resolver,
-        flags=resolver.get(Flags),
     )
     return HostedApp(app, root, start, opened_host)
 

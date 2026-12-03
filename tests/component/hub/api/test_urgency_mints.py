@@ -25,9 +25,9 @@ from blizzard.hub.domain.graph.model import IReadGraphRepository
 from blizzard.hub.domain.urgency.model import UrgencyId
 from blizzard.hub.domain.urgency.services import UrgencyReading
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.graphs import packaged_default_yaml
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
+from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,

@@ -52,7 +52,6 @@ from blizzard.runner.transcripts.invocation_boundaries import (
 from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository, IWriteTranscriptLedgerRepository
 from blizzard.runner.usage.repository import (
     IReadUsageRepository,
-    IWriteExternalUsageAttemptRepository,
     IWriteUsageRepository,
 )
 from tests.support.served_host_root import served_host_root
@@ -112,9 +111,6 @@ def test_every_runner_port_is_the_bundles_own_object(_child: tuple[RunnerProcess
     assert strays == []
 
 
-def test_the_runner_holds_the_childs_connections_and_usage_attempts(
-    _child: tuple[RunnerProcess, OwnedChild],
-) -> None:
+def test_the_childs_connections_are_bound_to_its_runner(_child: tuple[RunnerProcess, OwnedChild]) -> None:
     runner, child = _child
     assert child.resolver.get(RunnerBoundConnections).bound_runner_id() == runner.runner_id
-    assert runner.external_usage_attempts is child.resolver.get(IWriteExternalUsageAttemptRepository)

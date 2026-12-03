@@ -42,6 +42,7 @@ from blizzard.runner.composition import (
     HostRunnerSet,
     IRunnerResume,
     IWiredRunner,
+    RegistryOverrides,
     RunnerCompose,
     RunnerHarnessKey,
     RunnerProcess,
@@ -51,6 +52,7 @@ from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments import wiring as environments
 from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.events.broker import EventBroker
+from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness import wiring as harness
 from blizzard.runner.harness.binding_selection import BindingSelection
 from blizzard.runner.harness.bundle import BundleSnapshot
@@ -67,6 +69,7 @@ from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder, ICurrentHostRegistration
 from blizzard.runner.hub.hub_version import HubVersionHolder
 from blizzard.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentityHolder
+from blizzard.runner.hub.identity_service import RetiredRunnerWatch
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.leases import wiring as leases
 from blizzard.runner.lifecycle import wiring as lifecycle
@@ -84,6 +87,7 @@ from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.store.wiring import (
     HostStoreRefs,
     RunnerStoreRefs,
+    register_host_settings_apply,
     register_host_stores,
     register_runner_admissions,
     register_runner_stores,
@@ -102,6 +106,7 @@ from blizzard.runner.transcripts import wiring as transcripts
 from blizzard.runner.transfer import wiring as transfer
 from blizzard.runner.usage import wiring as usage
 from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
+from blizzard.runner.usage.repository import IWriteExternalUsageAttemptRepository
 
 #: The process scope's owner id.
 HOST_OWNER = "host"
@@ -211,6 +216,7 @@ def register_host_infrastructure(
     if settings_in_force:
         runner_wiring.register_settings_in_force(registry)
         settings.register_authoring(registry)
+        settings.register_apply_unit(registry, register_host_settings_apply(registry))
     else:
         runner_wiring.register_settings_in_force_absent(registry, records_reconcile=records_reconcile)
         settings.register_authoring_absent(registry)
@@ -264,11 +270,13 @@ def open_host_infrastructure(
     records_reconcile: bool = False,
     extend: Callable[[RecordingRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
+    overrides: RegistryOverrides | None = None,
 ) -> OwnedChild:
     """Open and eagerly acquire the host scope before the host process is built over it.
 
     The caller transfers this owner to the host and closes it after all runner scopes. ``settings_in_force`` and
-    ``records_reconcile`` are :func:`register_host_infrastructure`'s.
+    ``records_reconcile`` are :func:`register_host_infrastructure`'s; ``overrides`` replaces the recorded graph's
+    registrations before it is validated.
     """
     registry = RecordingRegistry()
     runner_wiring.register_infrastructure_contexts(registry)
@@ -296,7 +304,13 @@ def open_host_infrastructure(
             *(extra_values.items if extra_values is not None else ()),
         )
     )
-    owner = build_container(registry, HOST_LIFETIMES, owner=HOST_OWNER, values=values)
+    owner = build_container(
+        registry,
+        HOST_LIFETIMES,
+        owner=HOST_OWNER,
+        values=values,
+        overrides=overrides(registry) if overrides is not None else None,
+    )
     try:
         for key in HOST_EAGER:
             owner.resolver.get(key)
@@ -416,7 +430,8 @@ class _AttachedRoots:
             raise failure
 
 
-#: Built as a runner child opens, the roster entry's parts among them, so a bad entry fails the opening.
+#: Built as a runner child opens — the roster entry's parts, and what the host's passes reach through the runner's
+#: child — so a bad entry fails the opening.
 RUNNER_EAGER: tuple[Any, ...] = (
     RunnerIdentityHolder,
     RunnerStores,
@@ -433,6 +448,9 @@ RUNNER_EAGER: tuple[Any, ...] = (
     LeaseTraceReplay,
     RunnerSettingsReader | None,
     ISeedRunnerSettings | None,
+    RetiredRunnerWatch,
+    IWriteExternalUsageAttemptRepository,
+    IRunnerEventPublisher | None,
     RunnerProcess,
 )
 
@@ -698,9 +716,11 @@ def open_host_free(
     telemetry_receiver: TelemetryReceiver | None,
     flags: Flags,
     host_stepper: HostPassStepper | None,
+    overrides: RegistryOverrides | None = None,
 ) -> OwnedChild:
     """The graph an app built without a host root serves from: its app services over the values it is handed, and
-    each host service it is not handed declared absent."""
+    each host service it is not handed declared absent; ``overrides`` replaces its registrations before it is
+    validated."""
     registry = host_free_registered(handed_stepper=host_stepper is not None)
     values = ScopeValues(
         (
@@ -729,4 +749,10 @@ def open_host_free(
             *((supply(port(HostPassStepper), host_stepper),) if host_stepper is not None else ()),
         )
     )
-    return build_container(registry, HOST_LIFETIMES, owner=HOST_OWNER, values=values)
+    return build_container(
+        registry,
+        HOST_LIFETIMES,
+        owner=HOST_OWNER,
+        values=values,
+        overrides=overrides(registry) if overrides is not None else None,
+    )

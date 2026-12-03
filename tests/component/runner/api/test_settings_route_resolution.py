@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from blizzard.foundation.clock import SystemClock
+from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import HaltedRunner
@@ -108,7 +109,7 @@ def test_one_apply_reaches_both_runners_and_the_host_and_the_export_covers_them(
 
 
 def test_a_withdrawn_runner_answers_404_and_the_apply_and_export_leave_it_out(two_runners: TestClient) -> None:
-    _app(two_runners).state.runners.withdraw(_SIBLING)
+    _app(two_runners).state.host_resolver.get(HostRunnerRegistry).withdraw(_SIBLING)
 
     for response in (
         two_runners.get(_settings(_SIBLING)),
@@ -123,7 +124,7 @@ def test_a_withdrawn_runner_answers_404_and_the_apply_and_export_leave_it_out(tw
 
 def test_a_halted_runner_answers_503_naming_its_halt(two_runners: TestClient) -> None:
     halted = HaltedRunner("broken", "rn_broken", ("failed to start at worker_shell: no shell",))
-    _app(two_runners).state.runners.halt(halted)
+    _app(two_runners).state.host_resolver.get(HostRunnerRegistry).halt(halted)
 
     for response in (
         two_runners.get(_settings("rn_broken")),

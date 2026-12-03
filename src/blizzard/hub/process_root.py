@@ -29,7 +29,6 @@ from blizzard.hub.api.auth import TenantHostRegistries, TenantRunnerRegistries
 from blizzard.hub.api.garden_formats import GardenFormats
 from blizzard.hub.api.version_window import HubVersionWindow
 from blizzard.hub.auth import wiring as auth
-from blizzard.hub.auth.credential_reads import MachineCredentialReads
 from blizzard.hub.auth.wiring import BorrowedOAuthClient
 from blizzard.hub.config import HubConfig
 from blizzard.hub.delivery import wiring as delivery
@@ -113,11 +112,6 @@ class HubProcess:
             self.owner.close()
 
 
-def machine_credential_reads(reads: HubScopedReads) -> MachineCredentialReads:
-    """The aggregate's canonical pre-admission credential reads."""
-    return reads.credentials
-
-
 def register_hub(
     registry: RecordingRegistry,
     *,
@@ -144,7 +138,7 @@ def register_hub(
         delivery.register(registry)
         scopes.register_tenants(registry)
         chunk_operations = store.register_chunk_operations(registry)
-        hub_events = store.register_process(registry, credential_reads=machine_credential_reads)
+        hub_events = store.register_process(registry)
         invitations = store.register_tenant(registry)
         delivery.register_tenant(registry)
         delivery_area.register(registry, flows=chunk_operations.flows)

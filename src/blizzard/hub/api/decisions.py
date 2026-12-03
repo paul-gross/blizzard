@@ -146,7 +146,7 @@ def resolve_decision(
         )
     if decision is not None:
         key = f"decision_resolutions:{decision_id}"
-        state = chunk_events.ChunkFrameState.load(frames, decision.chunk_id)
+        state = frames.state(decision.chunk_id)
         events.publish_decision_resolved(
             decision.chunk_id,
             decision_id,

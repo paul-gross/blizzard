@@ -20,9 +20,8 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from blizzard.auth_core import Role
 from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.forwarded import TrustedProxies
+from blizzard.runner.api.app_roles import SessionSecret
 from blizzard.runner.api.federation import FederationSettings, HumanLane
-from blizzard.runner.api.wiring import SignInSet
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
 from blizzard.runner.config import RunnerConfig
@@ -259,15 +258,14 @@ _COOKIES = CookieNames("runner-guard")
 
 def _lane(cookie: str | None) -> HumanLane:
     """A TCP request against a gated hub, presenting ``cookie`` under the runner's session name."""
-    sign_in = SignInSet(
-        auth_mode=cast("IHubAuthMode", SimpleNamespace(enabled=lambda: True)),
-        federation=cast("FederationSettings", SimpleNamespace(cookie_names=lambda: _COOKIES)),
-        session_secret=_SECRET,
-        clock=FixedClock(_GATE_NOW),
-        trusted_proxies=TrustedProxies(),
-    )
     headers = [] if cookie is None else [(b"cookie", f"{_COOKIES.session}={cookie}".encode())]
-    return HumanLane(Request({"type": "http", "headers": headers, "client": ("10.0.0.1", 1)}), sign_in)
+    return HumanLane(
+        Request({"type": "http", "headers": headers, "client": ("10.0.0.1", 1)}),
+        cast("IHubAuthMode", SimpleNamespace(enabled=lambda: True)),
+        cast("FederationSettings", SimpleNamespace(cookie_names=lambda: _COOKIES)),
+        SessionSecret(_SECRET),
+        FixedClock(_GATE_NOW),
+    )
 
 
 def _minted(*, expires_at: datetime, secret: bytes = _SECRET) -> str:

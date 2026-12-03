@@ -16,12 +16,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
+from blizzard.foundation.clock import IClock
 from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.origin import Origin
 from blizzard.foundation.platform_tracing.attributes import annotate_caller
 from blizzard.foundation.return_to import ReturnTo
-from blizzard.runner.api.wiring import SignInSet, not_wired, sign_in_set
+from blizzard.runner.api.app_roles import SessionSecret
+from blizzard.runner.api.resolution import host_request
+from blizzard.runner.api.wiring import not_wired
+from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.jti_cache import IJtiCache
 from blizzard.runner.auth.jwks_cache import IJwksCache
 from blizzard.runner.auth.roles import LocalRole, RolePolicy
@@ -123,18 +127,29 @@ class NeedsFederationBounce(Exception):
         self.return_to = return_to
 
 
+def federation_settings(federation: FederationSettings | None) -> FederationSettings:
+    """The federation settings; refused on an app offering no sign-in."""
+    if federation is None:
+        raise not_wired("federation settings")
+    return federation
+
+
 @dataclass(frozen=True)
 class HumanLane:
     """One request's runner-local identity — resolution stays separate from what each surface
-    demands of it: the served web app bounces, the human-lane API ``401``s."""
+    demands of it: the served web app bounces, the human-lane API ``401``s. A session is judged by the hub's auth
+    mode, the federation settings — ``None`` on an app offering no sign-in — the session secret and the clock."""
 
     request: Request
-    sign_in: SignInSet
+    auth_mode: IHubAuthMode
+    federation: FederationSettings | None
+    secret: SessionSecret
+    clock: IClock
 
     @property
     def gated(self) -> bool:
         """Whether the hub offers an IdP surface to bounce to (:class:`IHubAuthMode`)."""
-        return self.sign_in.auth_mode.enabled()
+        return self.auth_mode.enabled()
 
     @property
     def session(self) -> RunnerSession | None:  # ast-grep-ignore: bzh:property-delegates
@@ -146,11 +161,11 @@ class HumanLane:
         )
 
     def _presented(self) -> RunnerSession | None:
-        names = self.sign_in.federation_settings().cookie_names()
+        names = federation_settings(self.federation).cookie_names()
         cookie = self.request.cookies.get(names.session) if names is not None else None
         if cookie is None:
             return None
-        return SessionCookie(self.sign_in.session_secret).read(cookie, now=self.sign_in.clock.now())
+        return SessionCookie(self.secret.value).read(cookie, now=self.clock.now())
 
     def demand_web(self) -> RunnerSession:
         """The served-web-app gate — the browser-navigated HTML surface mounted at ``/``."""
@@ -228,12 +243,30 @@ class Bounce:
         return response
 
 
-def require_human_session(request: Request) -> RunnerSession:
-    return HumanLane(request, sign_in_set(request)).demand_web()
+def require_human_session(
+    request: Request,
+    auth_mode: IHubAuthMode,
+    federation: FederationSettings | None,
+    secret: SessionSecret,
+    clock: IClock,
+) -> RunnerSession:
+    """The served web app's gate, over the sign-in values the app was built with."""
+    return HumanLane(request, auth_mode, federation, secret, clock).demand_web()
 
 
-def require_human_api(request: Request) -> RunnerSession:
-    return HumanLane(request, sign_in_set(request)).demand_api()
+@inject_sync
+def require_human_api(
+    request: Request,
+    _host: Annotated[None, Depends(host_request)],
+    auth_mode: FromDishka[IHubAuthMode],
+    federation: FromDishka[FederationSettings | None],
+    secret: FromDishka[SessionSecret],
+    clock: FromDishka[IClock],
+) -> RunnerSession:
+    """The human web lane's API gate. It binds the host's process scope itself, so it resolves the sign-in values
+    ahead of a runner lane's binding: an unauthenticated request for a runner the host does not serve answers
+    ``401``, not ``404``."""
+    return HumanLane(request, auth_mode, federation, secret, clock).demand_api()
 
 
 class SuperuserRequired(Exception):
@@ -279,14 +312,16 @@ def _callback_url(request: Request, settings: FederationSettings) -> str:
     return f"{chosen or origins.canonical or ''}{CALLBACK_PATH}"
 
 
-@router.get("/login")
+@router.get("/login", response_model=None)
+@inject_sync
 def login(
     request: Request,
+    federation: FromDishka[FederationSettings | None],
+    trusted_proxies: FromDishka[TrustedProxies],
     return_to: str = "/",
     rehomed: Annotated[bool, Query(include_in_schema=False)] = False,
 ) -> Response:
-    sign_in = sign_in_set(request)
-    settings = sign_in.federation_settings()
+    settings = federation_settings(federation)
     origins = settings.public_origins
     arrived = request.headers.get("host")
     # Bounce cookies set on an undeclared origin (`localhost` for `127.0.0.1`) never reach the callback.
@@ -310,22 +345,34 @@ def login(
         "&response_mode=form_post"
     )
     response = RedirectResponse(target)
-    Bounce(request, CookieNames(client), sign_in.trusted_proxies).issue(response, state=state, return_to=return_to)
+    Bounce(request, CookieNames(client), trusted_proxies).issue(response, state=state, return_to=return_to)
     return response
 
 
 @dataclass(frozen=True)
 class _TokenChecks:
-    """What the callback verifies a federation token against: the hub's signing keys, and the cache refusing a
-    replayed token — ``None`` on an app built without one."""
+    """What the callback verifies a federation token against and mints its session with: the hub's signing keys, the
+    cache refusing a replayed token — ``None`` on an app built without one — the federation settings — ``None`` on an
+    app offering no sign-in — the session secret, the clock, and the proxies whose forwarded headers are trusted."""
 
     jwks: IJwksCache
     jti_cache: IJtiCache | None
+    federation: FederationSettings | None
+    secret: SessionSecret
+    clock: IClock
+    trusted_proxies: TrustedProxies
 
 
 @inject_sync
-def _token_checks(jwks: FromDishka[IJwksCache], jti_cache: FromDishka[IJtiCache | None]) -> _TokenChecks:
-    return _TokenChecks(jwks, jti_cache)
+def _token_checks(
+    jwks: FromDishka[IJwksCache],
+    jti_cache: FromDishka[IJtiCache | None],
+    federation: FromDishka[FederationSettings | None],
+    secret: FromDishka[SessionSecret],
+    clock: FromDishka[IClock],
+    trusted_proxies: FromDishka[TrustedProxies],
+) -> _TokenChecks:
+    return _TokenChecks(jwks, jti_cache, federation, secret, clock, trusted_proxies)
 
 
 @router.post("/callback")
@@ -335,16 +382,14 @@ async def callback(request: Request, checks: Annotated[_TokenChecks, Depends(_to
     token = (parsed.get("token") or [None])[0]
     state = (parsed.get("state") or [None])[0]
 
-    sign_in = sign_in_set(request)
-    settings = sign_in.federation_settings()
+    settings = federation_settings(checks.federation)
     jwks = checks.jwks
     if checks.jti_cache is None:
         raise not_wired("JTI cache")
     jti_cache = checks.jti_cache
-    clock = sign_in.clock
-    secret = sign_in.session_secret
+    clock = checks.clock
     client = settings.client_id()
-    bounce = Bounce(request, CookieNames(client), sign_in.trusted_proxies)
+    bounce = Bounce(request, CookieNames(client), checks.trusted_proxies)
     if not token or not bounce.matches(state):
         return bounce.refuse("bad or expired state")
 
@@ -357,7 +402,7 @@ async def callback(request: Request, checks: Annotated[_TokenChecks, Depends(_to
     role = LocalRole(settings.role_policy, username=identity.username, hub_role=identity.role).role
     now = clock.now()
     session = RunnerSession(username=identity.username, role=role, issued_at=now, expires_at=now + SESSION_TTL)
-    cookie_value = SessionCookie(secret).mint(session)
+    cookie_value = SessionCookie(checks.secret.value).mint(session)
 
     response = RedirectResponse(bounce.return_to, status_code=303)
     bounce.clear(response)
@@ -372,13 +417,14 @@ async def callback(request: Request, checks: Annotated[_TokenChecks, Depends(_to
     return response
 
 
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(request: Request, response: Response) -> Response:
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
+@inject_sync
+def logout(response: Response, federation: FromDishka[FederationSettings | None]) -> Response:
     """Clear the runner's own session cookie. Public, like the bounce it complements:
     logging out cannot itself require a live session, and clearing an absent cookie is a harmless no-op.
     The session is a **stateless** signed cookie, so there is nothing server-side to revoke — deleting
     it *is* the logout. It ends this runner's session only, not any hub-side session."""
-    names = sign_in_set(request).federation_settings().cookie_names()
+    names = federation_settings(federation).cookie_names()
     if names is not None:
         response.delete_cookie(names.session)
     response.status_code = status.HTTP_204_NO_CONTENT
@@ -398,12 +444,19 @@ class RunnerAuthSessionView(BaseModel):
 
 
 @router.get("/session", response_model=RunnerAuthSessionView)
-def read_session(request: Request) -> RunnerAuthSessionView:
+@inject_sync
+def read_session(
+    request: Request,
+    auth_mode: FromDishka[IHubAuthMode],
+    federation: FromDishka[FederationSettings | None],
+    secret: FromDishka[SessionSecret],
+    clock: FromDishka[IClock],
+) -> RunnerAuthSessionView:
     """The own-identity read. Public and self-resolving: it reports the identity a request
     *would* resolve to rather than gating on one, so it never ``401``s. Under a ``none``-mode hub the
     surface is authless; under oauth it carries the signed-in username, or ``None`` when none rode
     along."""
-    lane = HumanLane(request, sign_in_set(request))
+    lane = HumanLane(request, auth_mode, federation, secret, clock)
     session = lane.session
     if not lane.gated:
         return RunnerAuthSessionView(auth_enabled=False, username=None, superuser=is_superuser(session))
@@ -412,6 +465,3 @@ def read_session(request: Request) -> RunnerAuthSessionView:
         username=session.username if session is not None else None,
         superuser=is_superuser(session),
     )
-
-
-HumanSession = Annotated[RunnerSession, Depends(require_human_session)]

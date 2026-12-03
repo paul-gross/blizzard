@@ -88,6 +88,16 @@ class _Runner:
     retirement: _Retirement = field(default_factory=lambda: _Retirement())
 
 
+@dataclass(frozen=True)
+class _Retirements:
+    """Each held runner's retirement watch, by its id."""
+
+    held: list[_Runner]
+
+    def of(self, runner_id: str) -> _Retirement | None:
+        return next((runner.retirement for runner in self.held if runner.runner_id == runner_id), None)
+
+
 def _runner(runner_id: str, *, tenant: str | None = _TENANT) -> _Runner:
     verdict = IdentityVerdictHolder("reset")
     verdict.record(IdentityState.MATCHED, store_runner_id=runner_id, token_runner_id=runner_id, checked_at=_AT)
@@ -132,6 +142,7 @@ def _world(tmp_path: Path, *runners: _Runner) -> _World:
         identity=identity,
         status=status,
         runners=lambda: held,
+        retirements=_Retirements(held),
         clock=clock,
     )
     drain = HostLaneDrain(client=hub, lane=stores.host_lane, registration=status, clock=clock)

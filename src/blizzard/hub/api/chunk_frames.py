@@ -1,25 +1,210 @@
-"""The reads a ``chunk-changed`` frame is enriched from, and the broker it is published on — one tenant's loader."""
+"""One tenant's ``chunk-changed`` frame loader: the reads a frame is enriched from, and the broker it is published
+on."""
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
+from blizzard.foundation.hub_event_types import ChunkChangeCause
+from blizzard.foundation.roles import dto
+from blizzard.hub.api.request_graphs import RequestGraphs
+from blizzard.hub.domain.chunk.model import Chunk, ChunkChange, ChunkFacts
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.graph.model import IReadGraphRepository
+from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
 from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
+from blizzard.hub.domain.runners.route import Route
 from blizzard.hub.events.broker import EventBroker
 
 
+@dto
 @dataclass(frozen=True)
-class ChunkFrameLoader:
-    """One tenant's chunk-frame reads — the chunk's facts, record and route, its graphs, and its runner's
-    registered name — and the broker its frames and the queue's change are published on."""
+class ChunkFrameState:
+    """One chunk's fully-loaded post-write state — everything a ``chunk-changed`` frame's
+    enrichment reads. A missing chunk or graph leaves ``from_graph`` as ``None``;
+    ``route`` reflects the loader's route read, and ``runner_name`` is its runner's registered
+    name — ``None`` with no route, or when the registry holds no such runner."""
 
-    facts: IReadChunkFactsRepository
-    record: IReadChunkRecordRepository
-    route: IReadChunkRouteRepository
-    graphs: IReadGraphRepository
-    registry: IReadRunnerRegistry
-    events: EventBroker
+    facts: ChunkFacts
+    chunk: Chunk | None
+    graph: Graph | None
+    from_graph: Graph | None
+    route: Route | None
+    runner_name: str | None = None
+    #: The runner a release freed the route of — the frame's runner when no route is left to name one.
+    released_by: str | None = None
+
+
+class ChunkFrameLoader:
+    """One tenant's ``chunk-changed`` frames: loads a chunk's post-write state from its facts, record and route, its
+    graphs, and its runner's registered name, and publishes the enriched frame and the queue's change."""
+
+    def __init__(
+        self,
+        facts: IReadChunkFactsRepository,
+        record: IReadChunkRecordRepository,
+        route: IReadChunkRouteRepository,
+        graphs: IReadGraphRepository,
+        registry: IReadRunnerRegistry,
+        events: EventBroker,
+    ) -> None:
+        self._facts = facts
+        self._record = record
+        self._route = route
+        self._graphs = graphs
+        self._registry = registry
+        self._events = events
+
+    def facts_of(self, chunk_id: str) -> ChunkFacts | None:
+        """The chunk's facts right now, or ``None`` when it does not exist."""
+        return self._facts.load_facts(chunk_id)
+
+    def status_facts_for(self, chunk_ids: Sequence[str]) -> Mapping[str, ChunkFacts]:
+        """Each chunk's facts narrowed to what its status derives from; an id with no chunk is absent."""
+        return self._facts.status_facts_for(list(chunk_ids))
+
+    def runner_names(self, runner_ids: Iterable[str]) -> Mapping[str, str]:
+        """Each registered runner's name, by id."""
+        return self._registry.names_for(runner_ids)
+
+    def state(self, chunk_id: str) -> ChunkFrameState:
+        """The singular reads a single-chunk write verb's ``publish`` issues."""
+        facts = ChunkFacts.or_default(self._facts.load_facts(chunk_id))
+        return self._enriched(chunk_id, facts, self._record.get(chunk_id), self._graphs.get)
+
+    def state_after_write(self, chunk: Chunk, graphs: RequestGraphs) -> ChunkFrameState:
+        """:meth:`state` reusing the caller's ``chunk`` and ``graphs``. The record is re-read when the
+        post-write facts' newest migration pins another graph than ``chunk`` does, however early
+        ``chunk`` was read. A chunk with no facts left is a bare state."""
+        facts = self._facts.load_facts(chunk.chunk_id)
+        if facts is None:
+            bare = ChunkFacts.or_default(None)
+            return ChunkFrameState(facts=bare, chunk=None, graph=None, from_graph=None, route=None)
+        migration = facts.newest_migration()
+        repinned = migration is not None and migration.to_graph_id != chunk.graph_id
+        record = self._record.get(chunk.chunk_id) if repinned else chunk
+        return self._enriched(chunk.chunk_id, facts, record, graphs.get)
+
+    def _enriched(
+        self, chunk_id: str, facts: ChunkFacts, chunk: Chunk | None, graph_of: Callable[[str], Graph | None]
+    ) -> ChunkFrameState:
+        graph = graph_of(chunk.graph_id) if chunk is not None else None
+        if chunk is None or graph is None:
+            return ChunkFrameState(facts=facts, chunk=chunk, graph=graph, from_graph=None, route=None)
+
+        off_pin = facts.transition_graph_off_pin(graph.graph_id)
+        from_graph = graph_of(off_pin) if off_pin is not None else None
+
+        route = self._route.route_of(chunk_id)
+        runner_name = self._registry.names_for([route.runner_id]).get(route.runner_id) if route is not None else None
+        return ChunkFrameState(
+            facts=facts, chunk=chunk, graph=graph, from_graph=from_graph, route=route, runner_name=runner_name
+        )
+
+    def states(self, chunk_ids: Sequence[str]) -> dict[str, ChunkFrameState]:
+        """:meth:`state`'s batched sibling (`bzh:bulk-reconstitution`) — one snapshot per distinct
+        requested id, with a bounded number of reads regardless of batch size."""
+        ids = list(dict.fromkeys(chunk_ids))
+        facts_by_id = self._facts.load_facts_for(ids)
+        chunks_by_id = self._record.get_many(ids)
+
+        graph_ids: set[str] = {chunk.graph_id for chunk in chunks_by_id.values()}
+        for chunk_id in ids:
+            facts = facts_by_id.get(chunk_id)
+            transition = facts.newest_transition() if facts is not None else None
+            if transition is not None and transition.graph_id is not None:
+                graph_ids.add(transition.graph_id)
+        graphs_by_id = self._graphs.get_many(list(graph_ids))
+        routes_by_id = self._route.routes_for(ids)
+        runner_names = self._registry.names_for(route.runner_id for route in routes_by_id.values())
+
+        states: dict[str, ChunkFrameState] = {}
+        for chunk_id in ids:
+            facts = ChunkFacts.or_default(facts_by_id.get(chunk_id))
+            chunk = chunks_by_id.get(chunk_id)
+            graph = graphs_by_id.get(chunk.graph_id) if chunk is not None else None
+            from_graph = None
+            if chunk is not None and graph is not None:
+                off_pin = facts.transition_graph_off_pin(graph.graph_id)
+                from_graph = graphs_by_id.get(off_pin) if off_pin is not None else None
+            route = routes_by_id.get(chunk_id)
+            states[chunk_id] = ChunkFrameState(
+                facts=facts,
+                chunk=chunk,
+                graph=graph,
+                from_graph=from_graph,
+                route=route,
+                runner_name=runner_names.get(route.runner_id) if route is not None else None,
+            )
+        return states
+
+    def publish(
+        self,
+        chunk_id: str,
+        state: ChunkFrameState,
+        *,
+        prev_status: str | None,
+        cause: ChunkChangeCause | None,
+        status: str | None = None,
+        by: str | None = None,
+        key: str | None = None,
+        reason: str | None = None,
+    ) -> ChunkFacts:
+        """Publish ``chunk_id``'s frame enriched from ``state`` and return its facts; a gone chunk or graph degrades
+        to a bare ``{chunk_id, status}`` frame. ``key`` names the durable fact just written, or ``None``."""
+        facts = state.facts
+        resolved_status = status if status is not None else facts.status().value
+        project_id = state.chunk.project_id if state.chunk is not None else None
+        if state.chunk is None or state.graph is None:
+            self._events.publish_chunk_changed(
+                chunk_id,
+                resolved_status,
+                prev_status=prev_status,
+                cause=cause,
+                by=by,
+                key=key,
+                project_id=project_id,
+            )
+            return facts
+
+        runner_id = state.route.runner_id if state.route is not None else state.released_by
+        transition_from = transition_to = None
+        if key is not None and key.startswith("transitions:"):
+            fact = next((t for t in facts.transitions if f"transitions:{t.transition_id}" == key), None)
+            if fact is not None and fact.graph_id is not None:
+                graph = state.graph if state.graph.graph_id == fact.graph_id else self._graphs.get(fact.graph_id)
+                if graph is not None:
+                    source = graph.node_by_id(fact.from_node_id) if fact.from_node_id else None
+                    target = graph.node_by_id(fact.to_node_id)
+                    transition_from = source.name if source else None
+                    transition_to = "done" if fact.to_node_id == "done" else target.name if target else None
+        change = ChunkChange.of(
+            state.chunk,
+            state.graph,
+            facts,
+            prev_status=prev_status,
+            runner_id=runner_id,
+            cause=cause,
+            from_graph=state.from_graph,
+        )
+        self._events.publish_chunk_changed(
+            chunk_id,
+            resolved_status,
+            prev_status=change.prev_status,
+            prev_node=change.prev_node,
+            node=change.node,
+            transition_from=transition_from,
+            transition_to=transition_to,
+            runner_id=change.runner_id,
+            runner_name=state.runner_name if change.runner_id is not None else None,
+            cause=cause,  # change.cause is a widened `str | None` (`bzh:domain-core` — the
+            # domain stays events-layer-free); this module already holds the typed value.
+            graph_id=change.graph_id,
+            by=by,
+            key=key,
+            reason=reason,
+            project_id=project_id,
+        )
+        return facts

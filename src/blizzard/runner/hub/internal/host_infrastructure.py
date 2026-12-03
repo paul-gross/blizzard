@@ -10,7 +10,7 @@ from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.runner.hub.client import IHostReportSource
 from blizzard.runner.hub.host_identity import HostIdentityHolder, IWriteHostIdentityRepository
 from blizzard.runner.hub.host_options import HostHubOptions
-from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder
+from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder, IRunnerRetirements
 from blizzard.runner.hub.internal.http_hub import HttpHostHubClient
 
 
@@ -51,5 +51,6 @@ def host_registration(
     status: HostRegistrationHolder,
     clock: IClock,
     reports: IHostReportSource,
+    retirements: IRunnerRetirements,
 ) -> HostRegistration:
-    return HostRegistration(client, reports.report, identities, identity, status, options.runners, clock)
+    return HostRegistration(client, reports.report, identities, identity, status, options.runners, retirements, clock)

@@ -2,7 +2,6 @@
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from types import SimpleNamespace
 
 import httpx2
 import pytest
@@ -12,7 +11,7 @@ from blizzard.auth_core import Role
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.tokens import TokenHash
 from blizzard.runner.api.settings import SettingsProblem
-from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
+from blizzard.runner.auth.session import RunnerSession, SessionCookie
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.harness.claude_code.section import ClaudeCodeSection
 from blizzard.runner.hub.identity import RunnerIdentity
@@ -30,6 +29,7 @@ from tests.support.loop_roots import stepper_of
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import make_store, make_stores
 from tests.support.runner_mint import new_mint
+from tests.support.runner_sign_in import SignIn
 
 
 def test_first_registration_seeds_settings_for_http_without_another_tick(
@@ -369,18 +369,16 @@ def test_settings_human_roles_and_worker_credential(
     assert not halted
     graph = build_host_process(host, ready)
     stepper = stepper_of(host_runners(graph)[0])
+    sign_in = SignIn(TEST_RUNNER_ID, gated=gated)
     app = create_runner_app(
         host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
         runner_stores=make_stores(base),
         settings_reader=reader,
         settings_authoring=RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
         stepper=stepper,
+        overrides=sign_in.overrides,
     )
-    app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: gated)
-    names = CookieNames(TEST_RUNNER_ID)
-    app.state.federation = SimpleNamespace(cookie_names=lambda: names)
-    secret = b"test-settings-session-secret"
-    app.state.session_secret = secret
+    names, secret = sign_in.names, sign_in.secret
     with runner_client(app) as client:
         for headers in ({"X-Blizzard-Lease-Token": "worker-token"}, {"Authorization": "Bearer worker-token"}):
             heartbeat = client.post("/api/heartbeat", headers=headers, json={"lease_id": "lease_1"})

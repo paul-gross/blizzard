@@ -86,7 +86,7 @@ class _NoTraceStatus:
 
 
 def _withhold_trace_status(app: FastAPI) -> None:
-    registry: HostRunnerRegistry = app.state.runners
+    registry: HostRunnerRegistry = app.state.host_resolver.get(HostRunnerRegistry)
     (served,) = registry.served
     assert served.child is not None
     child = cast("OwnedChild", SimpleNamespace(resolver=_NoTraceStatus(served.child.resolver)))

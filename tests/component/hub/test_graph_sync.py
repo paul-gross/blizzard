@@ -20,7 +20,7 @@ from blizzard.hub.domain.graph.authoring import GraphMintService
 from blizzard.hub.domain.graph.lifecycle import GraphLifecycleService
 from blizzard.hub.domain.graph.model import GraphArtifact, GraphDoc, IReadGraphRepository
 from blizzard.hub.graph_sync import GraphReconciliation, GraphSyncOutcome, GraphSyncStatus, reconcile_open_tenants
-from blizzard.hub.graphs import PACKAGED
+from blizzard.hub.graphs import PACKAGED, PackagedGraphs
 from tests.support.scaffolding import HubHarness, build_hub, default_tenant
 
 _GRAPH_YAML = """
@@ -52,9 +52,14 @@ def _packaged(tmp_path: Path, name: str, *, prompt: str = "do the work", body: s
     return graph_yaml
 
 
-def _sync(hub: HubHarness, paths: list[Path]) -> list[GraphSyncOutcome]:
+def _written(tmp_path: Path) -> PackagedGraphs:
+    """The fixture packaged set every :func:`_packaged` call writes into."""
+    return PackagedGraphs(tmp_path / "graphs")
+
+
+def _sync(hub: HubHarness, packaged: PackagedGraphs) -> list[GraphSyncOutcome]:
     return GraphReconciliation(
-        hub.default_adapter(GraphMintService), hub.default_adapter(IReadGraphRepository), YAML_CODEC, paths
+        hub.default_adapter(GraphMintService), hub.default_adapter(IReadGraphRepository), YAML_CODEC, packaged
     ).outcomes()
 
 
@@ -64,9 +69,9 @@ def _statuses(outcomes: list[GraphSyncOutcome]) -> list[tuple[str, str]]:
 
 def test_a_graph_with_no_lineage_mints_as_the_first_of_its_name(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
-    path = _packaged(tmp_path, "fresh")
+    _packaged(tmp_path, "fresh")
 
-    outcomes = _sync(hub, [path])
+    outcomes = _sync(hub, _written(tmp_path))
 
     assert _statuses(outcomes) == [("fresh", "minted")]
     assert outcomes[0].graph_id is not None
@@ -79,10 +84,10 @@ def test_reconciling_twice_mints_nothing_the_second_time(tmp_path: Path) -> None
     # Idempotence is what makes this safe to run at the end of *every* deploy: a wheel
     # that changed no graph must not supersede a definition or churn its lineage.
     hub = build_hub(tmp_path)
-    path = _packaged(tmp_path, "steady")
+    _packaged(tmp_path, "steady")
 
-    first = _sync(hub, [path])
-    second = _sync(hub, [path])
+    first = _sync(hub, _written(tmp_path))
+    second = _sync(hub, _written(tmp_path))
 
     assert _statuses(first) == [("steady", "minted")]
     assert _statuses(second) == [("steady", "up-to-date")]
@@ -95,12 +100,12 @@ def test_a_prompt_only_edit_is_detected_and_minted(tmp_path: Path) -> None:
     # editing `prompts/build.md` changes the minted graph while `graph.yaml` stays identical.
     hub = build_hub(tmp_path)
     path = _packaged(tmp_path, "prompted", prompt="do the work")
-    first = _sync(hub, [path])[0]
+    first = _sync(hub, _written(tmp_path))[0]
     before = path.read_text()
 
     hub.clock.advance(timedelta(minutes=1))  # distinct created_at → a deterministic newest
     (path.parent / "prompts" / "build.md").write_text("do the work, but carefully")
-    outcomes = _sync(hub, [path])
+    outcomes = _sync(hub, _written(tmp_path))
 
     assert path.read_text() == before  # graph.yaml untouched
     assert _statuses(outcomes) == [("prompted", "minted")]
@@ -118,11 +123,11 @@ def test_reformatting_the_yaml_is_not_a_change(tmp_path: Path) -> None:
     # block style and key order do not churn the lineage.
     hub = build_hub(tmp_path)
     path = _packaged(tmp_path, "tidy")
-    _sync(hub, [path])
+    _sync(hub, _written(tmp_path))
     reformatted = yaml.safe_dump(yaml.safe_load(path.read_text()), sort_keys=True, default_flow_style=True)
     path.write_text(reformatted)
 
-    outcomes = _sync(hub, [path])
+    outcomes = _sync(hub, _written(tmp_path))
 
     assert _statuses(outcomes) == [("tidy", "up-to-date")]
 
@@ -164,9 +169,9 @@ def test_a_declared_artifact_file_mints_with_its_own_text_baked(tmp_path: Path) 
     # The file-minted half of the declaration: reconciliation inlines `artifacts:` at load
     # and bakes each entry's file text into the mint verbatim, multi-line content included.
     hub = build_hub(tmp_path)
-    graph_yaml = _docketed(tmp_path, "docketed")
+    _docketed(tmp_path, "docketed")
 
-    outcomes = _sync(hub, [graph_yaml])
+    outcomes = _sync(hub, _written(tmp_path))
 
     assert _statuses(outcomes) == [("docketed", "minted")]
     graph_id = outcomes[0].graph_id
@@ -181,12 +186,12 @@ def test_an_artifact_only_edit_is_detected_and_minted(tmp_path: Path) -> None:
     # baked content changed, so only the comparison over the parsed definition sees it.
     hub = build_hub(tmp_path)
     graph_yaml = _docketed(tmp_path, "docketed")
-    _sync(hub, [graph_yaml])
+    _sync(hub, _written(tmp_path))
     before = graph_yaml.read_text()
 
     hub.clock.advance(timedelta(minutes=1))  # distinct created_at → a deterministic newest
     (graph_yaml.parent / "reference-notes.md").write_text("# Docket\n\n- a revised term\n")
-    outcomes = _sync(hub, [graph_yaml])
+    outcomes = _sync(hub, _written(tmp_path))
 
     assert graph_yaml.read_text() == before  # graph.yaml untouched
     assert _statuses(outcomes) == [("docketed", "minted")]
@@ -203,7 +208,7 @@ def test_a_graph_declaring_a_missing_artifact_file_is_reported_failed(tmp_path: 
     hub = build_hub(tmp_path)
     graph_yaml = _docketed(tmp_path, "missing-artifact", docket=None)
 
-    outcomes = _sync(hub, [graph_yaml])
+    outcomes = _sync(hub, _written(tmp_path))
 
     assert _statuses(outcomes) == [("missing-artifact", "failed")]
     assert outcomes[0].detail is not None
@@ -215,12 +220,12 @@ def test_a_failing_graph_does_not_stop_the_others_and_is_reported(tmp_path: Path
     # A wheel shipping one bad graph must still converge the rest and say which one it
     # could not — the report is per graph, and only the bad row is `failed`.
     hub = build_hub(tmp_path)
-    good_before = _packaged(tmp_path, "aaa-good")
-    invalid = _packaged(tmp_path, "bbb-invalid", body="name: bbb-invalid\nentry: nowhere\nnodes: {}\n")
-    unparseable = _packaged(tmp_path, "ccc-unparseable", body="name: ccc\nnodes: [oops\n")
-    good_after = _packaged(tmp_path, "ddd-good")
+    _packaged(tmp_path, "aaa-good")
+    _packaged(tmp_path, "bbb-invalid", body="name: bbb-invalid\nentry: nowhere\nnodes: {}\n")
+    _packaged(tmp_path, "ccc-unparseable", body="name: ccc\nnodes: [oops\n")
+    _packaged(tmp_path, "ddd-good")
 
-    outcomes = _sync(hub, [good_before, invalid, unparseable, good_after])
+    outcomes = _sync(hub, _written(tmp_path))
 
     assert _statuses(outcomes) == [
         ("aaa-good", "minted"),
@@ -238,7 +243,7 @@ def test_an_in_flight_chunk_stays_on_the_definition_it_started_under(tmp_path: P
     # never re-pins running work. Deliberate migration is #124/#164's, not this.
     hub = build_hub(tmp_path)
     path = _packaged(tmp_path, "inflight")
-    minted = _sync(hub, [path])[0]
+    minted = _sync(hub, _written(tmp_path))[0]
     pinned_graph_id = minted.graph_id
 
     chunk_id = hub.client.post("/api/chunks", json={"tokens": ["default:1"]}).json()["chunk_id"]
@@ -247,7 +252,7 @@ def test_an_in_flight_chunk_stays_on_the_definition_it_started_under(tmp_path: P
 
     hub.clock.advance(timedelta(minutes=1))
     (path.parent / "prompts" / "build.md").write_text("a whole new instruction")
-    resynced = _sync(hub, [path])
+    resynced = _sync(hub, _written(tmp_path))
 
     assert resynced[0].status is GraphSyncStatus.MINTED
     assert resynced[0].graph_id != pinned_graph_id
@@ -262,10 +267,10 @@ def test_the_shipped_packaged_set_reconciles_and_then_reports_up_to_date(tmp_pat
     assert paths, "the wheel ships at least one packaged graph"
 
     first = GraphReconciliation(
-        hub.default_adapter(GraphMintService), hub.default_adapter(IReadGraphRepository), YAML_CODEC, paths
+        hub.default_adapter(GraphMintService), hub.default_adapter(IReadGraphRepository), YAML_CODEC, PACKAGED
     ).outcomes()
     second = GraphReconciliation(
-        hub.default_adapter(GraphMintService), hub.default_adapter(IReadGraphRepository), YAML_CODEC, paths
+        hub.default_adapter(GraphMintService), hub.default_adapter(IReadGraphRepository), YAML_CODEC, PACKAGED
     ).outcomes()
 
     assert {o.status for o in first} == {GraphSyncStatus.MINTED}
@@ -310,7 +315,7 @@ def test_a_store_seeded_by_the_previous_encoder_reconciles_up_to_date(tmp_path: 
         )
 
     outcomes = GraphReconciliation(
-        hub.default_adapter(GraphMintService), hub.default_adapter(IReadGraphRepository), YAML_CODEC, PACKAGED.paths
+        hub.default_adapter(GraphMintService), hub.default_adapter(IReadGraphRepository), YAML_CODEC, PACKAGED
     ).outcomes()
 
     assert {o.status for o in outcomes} == {GraphSyncStatus.UP_TO_DATE}
@@ -342,10 +347,10 @@ def test_reordering_the_artifacts_map_alone_mints_nothing(tmp_path: Path) -> Non
     (graph_yaml.parent / "alpha.md").write_text("alpha text\n")
     (graph_yaml.parent / "beta.md").write_text("beta text\n")
     graph_yaml.write_text(_TWO_ARTIFACTS_YAML.format(name="ordered", declared="  alpha: ./alpha.md\n  beta: ./beta.md"))
-    assert _statuses(_sync(hub, [graph_yaml])) == [("ordered", "minted")]
+    assert _statuses(_sync(hub, _written(tmp_path))) == [("ordered", "minted")]
 
     graph_yaml.write_text(_TWO_ARTIFACTS_YAML.format(name="ordered", declared="  beta: ./beta.md\n  alpha: ./alpha.md"))
-    outcomes = _sync(hub, [graph_yaml])
+    outcomes = _sync(hub, _written(tmp_path))
 
     assert _statuses(outcomes) == [("ordered", "up-to-date")]
     assert len(hub.client.get("/api/graphs").json()) == 1
@@ -379,13 +384,13 @@ nodes:
 def test_a_changed_action_argument_alone_is_minted(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     path = _packaged(tmp_path, "delivering", body=_GARDEN_DELIVER_YAML.format(delta="delta"))
-    assert _statuses(_sync(hub, [path])) == [("delivering", "minted")]
-    assert _statuses(_sync(hub, [path])) == [("delivering", "up-to-date")]
+    assert _statuses(_sync(hub, _written(tmp_path))) == [("delivering", "minted")]
+    assert _statuses(_sync(hub, _written(tmp_path))) == [("delivering", "up-to-date")]
 
     hub.clock.advance(timedelta(minutes=1))
     path.write_text(_GARDEN_DELIVER_YAML.format(delta="other"))
 
-    assert _statuses(_sync(hub, [path])) == [("delivering", "minted")]
+    assert _statuses(_sync(hub, _written(tmp_path))) == [("delivering", "minted")]
 
 
 def test_a_stored_run_whose_flag_differs_from_the_packaged_argument_is_minted(tmp_path: Path) -> None:
@@ -401,12 +406,12 @@ def test_a_stored_run_whose_flag_differs_from_the_packaged_argument_is_minted(tm
         GraphDoc.of(YAML_CODEC.decode(path.read_bytes())), definition_yaml=yaml.safe_dump(body, sort_keys=False)
     )
     # The stored `run:` translates: only the argument below can account for a mint.
-    assert _statuses(_sync(hub, [path])) == [("delivering", "up-to-date")]
+    assert _statuses(_sync(hub, _written(tmp_path))) == [("delivering", "up-to-date")]
 
     hub.clock.advance(timedelta(minutes=1))
     path.write_text(_GARDEN_DELIVER_YAML.format(delta="delta"))
 
-    assert _statuses(_sync(hub, [path])) == [("delivering", "minted")]
+    assert _statuses(_sync(hub, _written(tmp_path))) == [("delivering", "minted")]
 
 
 def _retire_all(hub: HubHarness, name: str) -> None:
@@ -421,11 +426,11 @@ def test_reconciling_a_fully_retired_name_with_an_unchanged_definition_mints_not
     # Retirement is the operator's brake: a deploy whose packaged definition is unchanged
     # must not silently undo it by minting a fresh enabled graph.
     hub = build_hub(tmp_path)
-    path = _packaged(tmp_path, "braked")
-    _sync(hub, [path])
+    _packaged(tmp_path, "braked")
+    _sync(hub, _written(tmp_path))
     _retire_all(hub, "braked")
 
-    outcomes = _sync(hub, [path])
+    outcomes = _sync(hub, _written(tmp_path))
 
     assert _statuses(outcomes) == [("braked", "up-to-date")]
     rows = hub.client.get("/api/graphs").json()
@@ -440,12 +445,12 @@ def test_reconciling_a_fully_retired_name_with_a_changed_definition_mints_a_new_
     # A changed definition is a new graph, whatever the retired lineage behind it.
     hub = build_hub(tmp_path)
     path = _packaged(tmp_path, "braked", prompt="do the work")
-    first = _sync(hub, [path])[0]
+    first = _sync(hub, _written(tmp_path))[0]
     _retire_all(hub, "braked")
 
     hub.clock.advance(timedelta(minutes=1))
     (path.parent / "prompts" / "build.md").write_text("do the work, differently")
-    outcomes = _sync(hub, [path])
+    outcomes = _sync(hub, _written(tmp_path))
 
     assert _statuses(outcomes) == [("braked", "minted")]
     new_id = outcomes[0].graph_id
@@ -472,7 +477,7 @@ def test_reconciling_a_fully_retired_name_whose_stored_definition_no_longer_pars
     seeded = _seed_unreadable(hub, path)
     _retire_all(hub, "braked")
 
-    outcomes = _sync(hub, [path])
+    outcomes = _sync(hub, _written(tmp_path))
 
     assert _statuses(outcomes) == [("braked", "failed")]
     assert outcomes[0].graph_id is None
@@ -490,7 +495,7 @@ def test_the_hold_warning_names_the_tenant_a_cross_tenant_pass_was_reconciling(t
     _retire_all(hub, "braked")
     tenant = default_tenant(hub.engine)
     reconciliation = GraphReconciliation(
-        hub.default_adapter(GraphMintService), hub.default_adapter(IReadGraphRepository), YAML_CODEC, [path]
+        hub.default_adapter(GraphMintService), hub.default_adapter(IReadGraphRepository), YAML_CODEC, _written(tmp_path)
     )
 
     with capture_logs(processors=[merge_contextvars]) as logs:
@@ -506,7 +511,7 @@ def test_reconciling_an_enabled_name_whose_stored_definition_no_longer_parses_mi
     seeded = _seed_unreadable(hub, path)
     hub.clock.advance(timedelta(minutes=1))
 
-    outcomes = _sync(hub, [path])
+    outcomes = _sync(hub, _written(tmp_path))
 
     assert _statuses(outcomes) == [("unreadable", "minted")]
     assert outcomes[0].graph_id != seeded
@@ -573,8 +578,8 @@ def test_a_store_holding_the_pre_action_packaged_set_mints_one_new_version_of_ea
     assert hub.client.patch(f"/api/chunks/{chunk_id}", json={"graph_id": pre_action["bas-dwf"]}).status_code == 202
     hub.clock.advance(timedelta(minutes=1))
 
-    first = _sync(hub, PACKAGED.paths)
-    second = _sync(hub, PACKAGED.paths)
+    first = _sync(hub, PACKAGED)
+    second = _sync(hub, PACKAGED)
 
     assert sorted(_statuses(first)) == [
         ("adv-dwf", "minted"),
@@ -605,4 +610,14 @@ def test_a_store_holding_the_packaged_set_with_its_actions_as_run_reconciles_up_
                 node["run"] = _PRE_ACTION_RUN[action]
         hub.default_adapter(GraphMintService).mint(graph.doc, definition_yaml=YAML_CODEC.encode(body).decode())
 
-    assert {o.status for o in _sync(hub, PACKAGED.paths)} == {GraphSyncStatus.UP_TO_DATE}
+    assert {o.status for o in _sync(hub, PACKAGED)} == {GraphSyncStatus.UP_TO_DATE}
+
+
+def test_the_sync_route_reconciles_the_packaged_set_the_hub_was_built_over(tmp_path: Path) -> None:
+    """A substituted :class:`PackagedGraphs` is the set the registered reconciliation reads, not the wheel's."""
+    _packaged(tmp_path, "substituted")
+    hub = build_hub(tmp_path, graphs=_written(tmp_path))
+
+    body = hub.client.post("/api/graphs/sync", json={}).json()
+
+    assert [(e["name"], e["status"]) for e in body["entries"]] == [("substituted", "minted")]

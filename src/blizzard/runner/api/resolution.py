@@ -15,8 +15,11 @@ from blizzard.runner.api.wiring import RESOLVER_STATE, host_resolver, not_wired,
 
 
 async def host_request(request: Request) -> None:
-    """A host-root lane dependency: the request resolves through the host's process scope."""
-    setattr(request.state, RESOLVER_STATE, host_resolver(request))
+    """A host-root lane dependency, and the human gate's: the request resolves through the host's process scope —
+    unless a runner's lane already bound it to that runner's child, beneath the scope, which the gate on a runner's
+    own route then resolves through."""
+    if getattr(request.state, RESOLVER_STATE, None) is None:
+        setattr(request.state, RESOLVER_STATE, host_resolver(request))
 
 
 async def refuse_absent_service(request: Request, exc: Exception) -> Response:

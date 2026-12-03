@@ -13,7 +13,7 @@ from typing import cast
 
 from blizzard.foundation.clock import IClock
 from blizzard.hub.api.chunk_detail import ChunkDetailLoader, render_chunk_detail
-from blizzard.hub.api.flow_places import FlowLineRead, FlowLineReads, LineKnown
+from blizzard.hub.api.flow_places import FlowLineReads, LineKnown
 from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
 from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
@@ -22,6 +22,7 @@ from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeId
 from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryId
 from blizzard.hub.domain.delivery.flows import FlowResource
 from blizzard.hub.domain.delivery.lines import FlowLineFactory
+from blizzard.hub.domain.delivery.ports.flows import IReadFlowViews
 from blizzard.hub.domain.graph.model import IReadGraphRepository
 from blizzard.hub.domain.kernel.transactions import IHubReadUnits, ReadTransaction, Transaction
 from blizzard.hub.domain.projects.links import RepositoryLink
@@ -320,11 +321,11 @@ def test_a_line_reads_only_what_it_was_not_handed_and_keeps_both(tmp_path: Path)
     shared_record = RepositoryRecordStore(conns).get_many([shared])[shared]
     other_facts = ChunkFactsStore(conns, hub.clock).load_facts(other_id)
     assert chunk is not None and known_facts is not None and other_facts is not None
-    own = reads.flow_views.open_submissions_of([known_id])
+    flow_views = hub.default_adapter(IReadFlowViews)
+    own = flow_views.open_submissions_of([known_id])
 
-    read = FlowLineRead.of(
-        reads,
-        reads.flow_views.open_submissions_on(sorted({flow.flow_id for sub in own for flow in sub.flows})),
+    read = reads.read(
+        flow_views.open_submissions_on(sorted({flow.flow_id for sub in own for flow in sub.flows})),
         known=LineKnown(chunks={known_id: (chunk, known_facts)}, repositories={shared: shared_record}),
     )
 

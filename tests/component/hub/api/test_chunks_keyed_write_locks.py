@@ -24,8 +24,8 @@ from blizzard.hub.domain.graph.model import Graph
 from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
 from blizzard.hub.domain.operations.promote import ChunkNotPromotable, PromoteService
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.graphs import packaged_default_yaml
 from blizzard.hub.store import schema as s
+from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, build_hub, hub_scoped, ingest, pointer_token, with_test_lock_wait
 
 

@@ -31,6 +31,7 @@ from blizzard.runner.lifecycle.session import HarnessSelector
 from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.loop.steps import Fill
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
+from blizzard.runner.throttle.pause import PauseService
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     REGISTERED_AT,
@@ -171,6 +172,7 @@ class _RealRunner:
                 environments=self.store, clock=hub.clock, workspaces=single_workspace(provider)
             ),
             harnesses=harnesses,
+            pause=PauseService(self.store, hub.clock),
         )
 
     def claim_and_mint(self, chunk_id: str) -> tuple[str, int]:

@@ -21,6 +21,7 @@ from blizzard.foundation.clock import SystemMonotonicClock
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
 from blizzard.foundation.tokens import TokenHash
 from blizzard.foundation.trace_ids import StepKey, trace_id
+from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.cli.runtime import (
     reconcile_host_scratch,
@@ -188,7 +189,7 @@ def test_every_runners_graph_reads_the_hosts_one_host_stores(tmp_path: Path) -> 
         assert [resume.daemon_liveness for resume in hosted.resumes] == [
             host_get(host, HostStores).daemon_liveness
         ] * len(_RUNNERS)
-        for served in hosted.app.state.runners.served:
+        for served in hosted.app.state.host_resolver.get(HostRunnerRegistry).served:
             assert served.child is not None
             status = served.child.resolver.get(RunnerStatusService)
             assert status._daemon_liveness is host_get(host, HostStores).daemon_liveness

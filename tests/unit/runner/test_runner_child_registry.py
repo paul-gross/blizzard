@@ -36,6 +36,7 @@ from blizzard.runner.hosting.retirement import HubNoticedRetirement
 from blizzard.runner.hub import wiring as hub_wiring
 from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.hub.held_token import HubTokenHolder
+from blizzard.runner.hub.host_registration import IRunnerRetirements
 from blizzard.runner.hub.hub_version import HubVersionHolder
 from blizzard.runner.hub.identity import (
     HubRunnerBinding,
@@ -53,6 +54,7 @@ from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
 from blizzard.runner.tracing.runner_export import RunnerTraceExport
 from blizzard.runner.tracing.sweep import LeaseTraceSweep
+from blizzard.runner.usage.external_usage_sample import IRunnerAttemptRecords, IRunnerEventPublishers
 from blizzard.runner.usage.repository import IWriteExternalUsageAttemptRepository
 from tests.support.host_files import host_config_of
 from tests.support.served_host_root import served_host_root
@@ -135,9 +137,20 @@ def test_the_runner_carries_the_childs_holders(_child: tuple[RunnerProcess, Owne
     assert resolver.get(ICurrentRunnerIdentity) is runner.identity
     assert runner.identity is resolver.get(RunnerIdentityHolder)
     assert runner.identity_verdict is resolver.get(IdentityVerdictHolder)
-    assert runner.retirement is resolver.get(RetiredRunnerWatch)
-    assert runner.events is resolver.get(IRunnerEventPublisher | None)
-    assert runner.external_usage_attempts is resolver.get(IWriteExternalUsageAttemptRepository)
+
+
+def test_the_host_reaches_each_runners_watch_attempts_and_publisher_through_its_child(tmp_path: Path) -> None:
+    with served_host_root(tmp_path) as (host, root, config):
+        runner, child = root.runners.open_composed(BuiltRunner("rn_000a", config, entry=_entry(config)))
+        host_resolver, resolver = host.infrastructure.resolver, child.resolver
+        assert host_resolver.get(IRunnerRetirements).of(runner.runner_id) is resolver.get(RetiredRunnerWatch)
+        assert host_resolver.get(IRunnerAttemptRecords).of(runner.runner_id) is resolver.get(
+            IWriteExternalUsageAttemptRepository
+        )
+        assert host_resolver.get(IRunnerEventPublishers).of(runner.runner_id) is resolver.get(
+            IRunnerEventPublisher | None
+        )
+        assert host_resolver.get(IRunnerRetirements).of("rn_unheld") is None
 
 
 def test_a_runner_childs_opening_builds_what_its_roster_entry_does_not_take(

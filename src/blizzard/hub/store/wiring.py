@@ -7,7 +7,7 @@ The only module besides the composition roots naming ``hub/store/internal``; it 
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -456,14 +456,17 @@ def invitation_writers() -> InvitationWriters:
     return InvitationStore
 
 
-def register_process(
-    registry: Registry, *, credential_reads: Callable[[HubScopedReads], MachineCredentialReads]
-) -> Ref[HubEventLogStore]:
+def machine_credential_reads(reads: HubScopedReads) -> MachineCredentialReads:
+    """The aggregate's canonical pre-admission credential reads."""
+    return reads.credentials
+
+
+def register_process(registry: Registry) -> Ref[HubEventLogStore]:
     """Declare every hub-level adapter once per process — the open-tenant read, and the store status reader and the
     readiness over it among them — handing back the hub event log's ``Ref``, which the observability area's hub event
     log ports alias."""
     registry.factory(build_hub_scoped_reads, lifetime=Lifetime.PROCESS)
-    credentials = registry.factory(credential_reads, lifetime=Lifetime.PROCESS)
+    credentials = registry.factory(machine_credential_reads, lifetime=Lifetime.PROCESS)
     registry.optional(port(MachineCredentialReads), credentials, lifetime=Lifetime.PROCESS)
     registry.factory(usage_corpus, lifetime=Lifetime.PROCESS)
     registry.factory(flow_lines_corpus, lifetime=Lifetime.PROCESS)

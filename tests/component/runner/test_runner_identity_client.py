@@ -9,6 +9,7 @@ from typing import Any
 
 import httpx2
 import pytest
+from sqlalchemy import Engine
 
 import blizzard.runner.composition as composition
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing
@@ -22,6 +23,7 @@ from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hosting.retirement import HubNoticedRetirement, RetirementNotices
 from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.hub.identity import RunnerIdentity
+from blizzard.runner.hub.identity_service import RetiredRunnerWatch
 from blizzard.runner.hub.internal import runner_infrastructure
 from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
 from blizzard.runner.stores import HostStores, RunnerStores
@@ -86,7 +88,7 @@ def test_the_watch_reads_the_runners_own_identity_store_and_records_into_the_hos
     host = _host(_config(tmp_path))
     try:
         [runner] = host_runners(host)
-        watch = runner.retirement
+        watch = runner_get(runner, RetiredRunnerWatch)
         assert watch._rows is runner_get(runner, RunnerStores).identity  # pyright: ignore[reportPrivateUsage]
         retirement = watch._retirement  # pyright: ignore[reportPrivateUsage]
         assert isinstance(retirement, HubNoticedRetirement)
@@ -125,11 +127,11 @@ def test_one_instrumented_client_serves_every_identity_call_and_presents_the_rep
         assert built == [client] == instrumented
         record = RunnerIdentity(runner_id="rn_b", runner_name="b", registered_at=datetime(2026, 1, 1, tzinfo=UTC))
         runner_get(runner, RunnerStores).identity.record_runner_identity(record)
-        assert runner.retirement.record_if_retired() is True
+        assert runner_get(runner, RetiredRunnerWatch).record_if_retired() is True
         with host_hub_tokens(config.root, config.db_url) as tokens:
             tokens.replace("rn_b", "new", verdict=None)
         runner_get(runner, HubTokenHolder).refresh()
-        assert runner.retirement.record_if_retired() is False
+        assert runner_get(runner, RetiredRunnerWatch).record_if_retired() is False
         assert seen == ["Bearer old", "Bearer new"]
         assert built == [client]
     finally:
@@ -206,7 +208,7 @@ def test_a_build_that_fails_after_the_client_opens_closes_it_and_leaves_the_host
         assert opened and all(client.is_closed for client in opened)
         assert shutdowns == [True] and len(cleared) == 1
         assert not held.is_closed
-        with host.engine.connect():
+        with host.infrastructure.resolver.get(Engine).connect():
             pass
     finally:
         root.close()

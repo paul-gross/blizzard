@@ -597,6 +597,14 @@ def classify_get_receivers(source: str) -> dict[tuple[int, int], str]:
                 ):
                     result[(node.lineno, node.col_offset)] = "local mapping literal"
                 elif (
+                    isinstance(receiver, ast.Call)
+                    and isinstance(receiver.func, ast.Name)
+                    and receiver.func.id == "host_resolver"
+                    and "host_resolver" not in writes
+                ):
+                    # The request's bridge to the host's process scope: a container lookup, never a hub call.
+                    result[(node.lineno, node.col_offset)] = "host Resolver"
+                elif (
                     isinstance(receiver, ast.Attribute)
                     and receiver.attr in ("headers", "cookies")
                     and isinstance(receiver.value, ast.Name)

@@ -102,6 +102,8 @@ from blizzard.runner.composition import (
     proxy_token_identity,
     runner_apply_target,
     runner_attachments,
+    runner_attempt_records,
+    runner_event_publishers,
     runner_events,
     runner_flags,
     runner_floor_clears,
@@ -116,6 +118,7 @@ from blizzard.runner.composition import (
     runner_process,
     runner_replay_tracing,
     runner_requeue,
+    runner_retirements,
     runner_selftests,
     runner_settings_authoring,
     runner_settings_reader,
@@ -125,6 +128,7 @@ from blizzard.runner.composition import (
     runner_trace_status,
     runner_transcripts,
     running_host_runner_service,
+    served_apply_targets,
     served_hub_proxy_client,
     served_runner_registry,
     served_runner_view,
@@ -161,7 +165,7 @@ from blizzard.runner.loop_wiring import (
 from blizzard.runner.settings.authoring import HostSettingsApplication
 from blizzard.runner.status.invariants import HostInvariantCheck
 from blizzard.runner.store.runner_bound import RunnerStoreBinding
-from blizzard.runner.stores import HostReadStores
+from blizzard.runner.stores import HostReadStores, IHeldSettingsRecords
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
 from blizzard.runner.tracing.receiving import TelemetryReceiver
 
@@ -286,6 +290,8 @@ def register_host_settings_application(registry: Registry, *, settings_in_force:
     on a host that serves no settings."""
     key = port(HostSettingsApplication)
     if settings_in_force:
+        targets = registry.factory(served_apply_targets, lifetime=Lifetime.PROCESS)
+        registry.alias(port(IHeldSettingsRecords), targets)
         application = registry.factory(build_host_settings_application, lifetime=Lifetime.PROCESS)
         registry.optional(key, application, lifetime=Lifetime.PROCESS)
     else:
@@ -445,11 +451,15 @@ def register_runner_route_edges(registry: Registry) -> None:
 
 
 def register_runner_children(registry: Registry) -> None:
-    """The host's root attachments, its roster — borrowed as the scope opens — its live runner set and readiness
-    over it, and each runner child's context, store binding, stores and edges."""
+    """The host's root attachments, its roster — borrowed as the scope opens — its live runner set, the accessors
+    reaching each runner's retirement watch, attempt handle and event publisher through it, and readiness over it, and
+    each runner child's context, store binding, stores and edges."""
     registry.service(HostAttachments, lifetime=Lifetime.PROCESS)
     registry.context(port(HostRunnerRoster), lifetime=Lifetime.PROCESS)
     registry.factory(host_runner_set, lifetime=Lifetime.PROCESS)
+    registry.factory(runner_retirements, lifetime=Lifetime.PROCESS)
+    registry.factory(runner_attempt_records, lifetime=Lifetime.PROCESS)
+    registry.factory(runner_event_publishers, lifetime=Lifetime.PROCESS)
     registry.factory(host_readiness, lifetime=Lifetime.PROCESS)
     registry.context(port(BuiltRunner), lifetime=Lifetime.RUNNER)
     registry.context(port(RunnerCompose), lifetime=Lifetime.RUNNER)

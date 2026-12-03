@@ -1,6 +1,6 @@
 """The runner live-event stream — ``GET /api/events/stream`` (SSE), excluded from the OpenAPI
 schema. Resumes from ``Last-Event-ID`` through :class:`Cursor`/:class:`Stream`; the broker is taken from the
-container and the shutdown event from the app, and either may be ``None``."""
+container, ``None`` when no stream is wired, and the shutdown event from the app."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ RESERVED_COMMENT = ": blizzard runner event stream\n\n"
 async def events_stream(
     request: Request,
     broker: FromDishka[EventBroker | None],
-    shutdown: Annotated[asyncio.Event | None, Depends(shutdown_signal)],
+    shutdown: Annotated[asyncio.Event, Depends(shutdown_signal)],
 ) -> StreamingResponse:
     """Subscribe to the live event stream, resuming from ``Last-Event-ID`` if present. ``?from=latest`` skips the
     replay ring and sends only events published after the subscription registered; an unknown ``from`` value, or

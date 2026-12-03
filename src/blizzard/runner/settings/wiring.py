@@ -6,9 +6,12 @@ from __future__ import annotations
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.runner.settings.authoring import HostSettingsAuthoring, build_host_settings_authoring
 from blizzard.runner.settings.ports import (
+    IApplyHostSettings,
+    IApplySettingsRecord,
     IReadHostPassSnapshot,
     IReadHostSettings,
     IReadRunnerSettings,
+    IRunnerSettingsRecord,
     IWriteHostSettings,
     IWriteRunnerSettings,
 )
@@ -47,8 +50,14 @@ def register_host_store_ports(
 
 def register_runner_store_ports(
     registry: Registry,
-    settings: Ref[IWriteRunnerSettings],
+    settings: Ref[IRunnerSettingsRecord],
 ) -> None:
     """Alias this area's runner ports onto the runner's adapters handed by the process root."""
     registry.alias(port(IReadRunnerSettings), settings)
     registry.alias(port(IWriteRunnerSettings), settings)
+    registry.alias(port(IApplySettingsRecord), settings)
+
+
+def register_apply_unit(registry: Registry, unit: Ref[IApplyHostSettings]) -> None:
+    """Alias the host settings document's unit of work onto the adapter handed by the process root."""
+    registry.alias(port(IApplyHostSettings), unit)

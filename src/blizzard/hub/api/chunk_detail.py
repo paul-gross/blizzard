@@ -28,7 +28,7 @@ from blizzard.hub.api.chunk_views import (
     usage_total_view,
 )
 from blizzard.hub.api.decisions import to_decision_view
-from blizzard.hub.api.flow_places import FlowLineReads, LineKnown, chunk_flow_places, fact_view
+from blizzard.hub.api.flow_places import FlowLineReads, LineKnown, fact_view
 from blizzard.hub.api.graph_names import GraphNames, ResolvedGraphNames
 from blizzard.hub.api.project_label_fields import project_label_fields
 from blizzard.hub.api.questions import question_view
@@ -249,8 +249,7 @@ class ChunkDetailLoader:
         project = (
             self._projects.get(chunk.project_id, transaction=transaction) if chunk.project_id is not None else None
         )
-        places = chunk_flow_places(
-            self._lines,
+        places = self._lines.chunk_places(
             [chunk_id],
             transaction=transaction,
             known=LineKnown(chunks={chunk_id: (chunk, facts)}, repositories=config.records),

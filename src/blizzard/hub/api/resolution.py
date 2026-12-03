@@ -16,7 +16,7 @@ from fastapi import Request
 from starlette.responses import Response
 
 from blizzard.foundation.registry.interface import ServiceAbsent
-from blizzard.foundation.registry.scopes import Resolver, ScopeValues
+from blizzard.foundation.registry.scopes import ScopeValues
 from blizzard.hub.api import problems
 from blizzard.hub.api.problem_exceptions import ProblemHTTPException, problem_http_exception
 from blizzard.hub.tenancy import StoreScope
@@ -43,9 +43,10 @@ async def process_request(request: Request) -> None:
     setattr(request.state, _RESOLVER_STATE, hub_process(request).resolver)
 
 
-def request_resolver(request: Request) -> Resolver:
-    """The resolver ``request`` currently resolves through: the process scope's, or its admitted request scope's."""
-    return getattr(request.state, _RESOLVER_STATE)
+def admit_tenant_scope(request: Request, scope: StoreScope) -> None:
+    """Open ``scope``'s tenant scope, admitting a request to it. Raises ``UnknownTenant`` or ``TenantClosed`` for a
+    tenant that cannot be opened."""
+    hub_process(request).tenants.open(scope)
 
 
 @contextmanager

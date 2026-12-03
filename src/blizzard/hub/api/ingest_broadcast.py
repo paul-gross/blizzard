@@ -18,8 +18,8 @@ from blizzard.foundation.fact_kinds import (
     USAGE_RECORDED,
 )
 from blizzard.foundation.hub_event_types import ChunkChangeCause
-from blizzard.hub.api.chunk_events import ChunkChanged, ChunkFrameState, load_frame_states
-from blizzard.hub.api.chunk_frames import ChunkFrameLoader
+from blizzard.hub.api.chunk_events import ChunkChanged
+from blizzard.hub.api.chunk_frames import ChunkFrameLoader, ChunkFrameState
 from blizzard.hub.domain.execution.facts import FactIngestResult, PushedFact
 from blizzard.hub.events.broker import EventBroker
 from blizzard.wire.facts import HostFactBatch, RunnerFact, RunnerFactBatch
@@ -100,7 +100,7 @@ class IngestBroadcast:
         applied = set(result.applied)
         applied_facts = [fact for fact in self.batch.facts if fact.seq in applied]
         chunk_ids = [cid for fact in applied_facts if (cid := self.chunk_arm_id(fact)) is not None]
-        states = load_frame_states(self.frames, chunk_ids)
+        states = self.frames.states(chunk_ids)
         for fact in applied_facts:
             self._publish_one(fact, result.row_id_by_seq.get(fact.seq), states)
 

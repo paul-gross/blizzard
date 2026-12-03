@@ -21,7 +21,7 @@ from blizzard.foundation.project_colors import ProjectColor
 from blizzard.hub.api import problems, problems_admin
 from blizzard.hub.api.auth import reject_runner_principal
 from blizzard.hub.api.auth_session import require, tenant_bound
-from blizzard.hub.api.chunk_events import ChunkChanged, load_frame_states
+from blizzard.hub.api.chunk_events import ChunkChanged
 from blizzard.hub.api.chunk_frames import ChunkFrameLoader
 from blizzard.hub.api.door import RequestDoor, change_context
 from blizzard.hub.api.problem_exceptions import ProblemHTTPException
@@ -310,7 +310,7 @@ def retire_urgency(
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
     if retired.moved:
-        for chunk_id, state in load_frame_states(frames, retired.moved).items():
+        for chunk_id, state in frames.states(retired.moved).items():
             ChunkChanged.of(frames, chunk_id, prev_status=state.facts.status().value).publish_from(
                 state, cause="edited"
             )

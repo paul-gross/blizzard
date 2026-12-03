@@ -218,7 +218,6 @@ from blizzard.hub.domain.urgency.services import TenantSettingsService
 from blizzard.hub.domain.work_items.closure import IReadCloseIntentCorpus
 from blizzard.hub.domain.work_items.ports import IReadWorkItemRepository
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.graphs import packaged_default_yaml
 from blizzard.hub.open_tenants import IReadOpenTenants, OpenTenants
 from blizzard.hub.secrets import hub_key_provider
 from blizzard.hub.settings.model import IReadHubSettings, IReadHubSettingsAdmin
@@ -335,6 +334,7 @@ from blizzard.runner.usage.repository import (
 from tests.support.finding_units import seed_fact
 from tests.support.hub_node_artifacts import record_landing
 from tests.support.lease_unit_seeds import seed_attachment, seed_git_commit_declaration
+from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.runner_fakes import record_usage
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import (

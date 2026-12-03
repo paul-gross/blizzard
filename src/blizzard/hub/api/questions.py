@@ -157,7 +157,7 @@ def answer_question(
     # The winning answer row alone flips the chunk out of waiting_on_human; the question's
     # own chunk_id never changes, so the pre-answer read already named it — no re-read.
     key = f"question_answers:{question_id}"
-    state = chunk_events.ChunkFrameState.load(frames, pre_answer.chunk_id)
+    state = frames.state(pre_answer.chunk_id)
     events.publish_question_answered(
         pre_answer.chunk_id,
         question_id,

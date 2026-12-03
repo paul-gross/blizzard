@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
+from sqlalchemy import Engine
 
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.runner.config import RunnerConfig
@@ -114,18 +115,20 @@ def test_a_runner_is_bound_from_configuration_before_its_hub_answers_and_registr
         assert graph.get(RunnerBoundConnections).runner_id == "rn_a"  # bound by its configured id, with the hub down
         ctx = loop_context_of(graph, config, hub)
         tick(ctx)
-        assert "runner_identity" not in _owners(graph.host.engine)  # an unreachable hub records no identity
+        assert "runner_identity" not in _owners(
+            graph.host.infrastructure.resolver.get(Engine)
+        )  # an unreachable hub records no identity
 
         hub.down = False
         tick(ctx)  # the hub answers that the token belongs to another runner: nothing is adopted
         assert graph.get(RunnerBoundConnections).runner_id == "rn_a"
-        assert "runner_identity" not in _owners(graph.host.engine)
+        assert "runner_identity" not in _owners(graph.host.infrastructure.resolver.get(Engine))
         assert graph.identity_verdict.verdict().state is IdentityState.MISMATCHED
 
         hub.default_runner_id = "rn_a"
         hub.issued[hub.scripted_token] = "rn_a"
         tick(ctx)  # the configured runner's token: its identity row is recorded, and every row names it
 
-        owners = _owners(graph.host.engine)
+        owners = _owners(graph.host.infrastructure.resolver.get(Engine))
         assert "runner_identity" in owners
         assert all(ids == {"rn_a"} for ids in owners.values()), owners

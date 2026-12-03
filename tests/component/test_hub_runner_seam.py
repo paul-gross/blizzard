@@ -34,6 +34,7 @@ from blizzard.runner.lifecycle.session import HarnessSelector, SessionResolver
 from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.loop.steps import Advance, Fill, Pull
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
+from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.usage.recorder import UsageRecorder
 from tests.support.runner_fakes import (
     FIXTURE_PROJECT_ID,
@@ -146,6 +147,7 @@ def _ctx(
         harness_selector=HarnessSelector(harnesses=registry),
         env_release=EnvironmentRelease(environments=store, clock=hub.clock, workspaces=single_workspace(provider)),
         harnesses=registry,
+        pause=PauseService(store, hub.clock),
     )
 
 

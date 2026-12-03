@@ -60,7 +60,7 @@ def test_hosted_close_respects_engine_ownership(tmp_path: Path, ownership: str) 
         else:
             assert usage_client is not None and not usage_client.is_closed
             assert raw.execute("SELECT 1").fetchone() == (1,)
-            with graph.host.engine.connect() as connection:
+            with graph.host.infrastructure.resolver.get(Engine).connect() as connection:
                 assert connection.exec_driver_sql("SELECT 1").scalar_one() == 1
     finally:
         if graph is not None:

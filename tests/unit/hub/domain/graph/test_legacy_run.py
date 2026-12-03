@@ -52,7 +52,10 @@ def _graph(deliver: dict[str, object]) -> dict[str, object]:
 def _parsed(body: dict[str, object]) -> GraphDoc | None:
     """``body`` stored and re-read the way reconciliation re-reads the newest mint of a name."""
     reconciliation = GraphReconciliation(
-        mint_service=cast(GraphMintService, None), graphs=cast(IReadGraphRepository, None), yaml=YAML_CODEC
+        mint_service=cast(GraphMintService, None),
+        graphs=cast(IReadGraphRepository, None),
+        yaml=YAML_CODEC,
+        packaged=PACKAGED,
     )
     return reconciliation.parsed(YAML_CODEC.encode(body).decode("utf-8"), "g")
 

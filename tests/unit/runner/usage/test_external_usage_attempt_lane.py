@@ -47,19 +47,44 @@ class _RecordedWrites:
 
 @dataclass
 class _Runner:
+    runner_id: str
     identity: RunnerIdentityHolder
     events: IRunnerEventPublisher | None
     external_usage_attempts: _RecordedWrites = field(default_factory=_RecordedWrites)
 
 
+@dataclass(frozen=True)
+class _Attempts:
+    """Each runner's attempt handle, by its id."""
+
+    runners: list[_Runner]
+
+    def of(self, runner_id: str) -> _RecordedWrites | None:
+        return next((r.external_usage_attempts for r in self.runners if r.runner_id == runner_id), None)
+
+
+@dataclass(frozen=True)
+class _Events:
+    """Each runner's event publisher, by its id."""
+
+    runners: list[_Runner]
+
+    def of(self, runner_id: str) -> IRunnerEventPublisher | None:
+        return next((r.events for r in self.runners if r.runner_id == runner_id), None)
+
+
 def _runner(runner_id: str, broker: EventBroker, *, registered: bool) -> _Runner:
     identity = RunnerIdentity(runner_id, runner_id, _AT) if registered else None
-    return _Runner(RunnerIdentityHolder(identity), RunnerEventPublisher.over(broker, runner_id))
+    return _Runner(runner_id, RunnerIdentityHolder(identity), RunnerEventPublisher.over(broker, runner_id))
 
 
 def _lane(host_lane: _RecordedWrites, runners: list[_Runner], *, registered: bool) -> ExternalUsageAttemptLane:
     return ExternalUsageAttemptLane(
-        host_lane, lambda: runners, registration=HostRegistrationHolder.for_host(registered=registered)
+        host_lane,
+        lambda: runners,
+        attempts=_Attempts(runners),
+        events=_Events(runners),
+        registration=HostRegistrationHolder.for_host(registered=registered),
     )
 
 

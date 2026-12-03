@@ -1,8 +1,7 @@
 """The runner host, runner process and store composition root.
 
-It names only the ``runner/store/internal/`` adapters the host settings document is built over; runner stores come from
-the store wiring, and every other collaborator takes a Protocol seam or the
-:class:`~blizzard.runner.stores.RunnerStores` bundle."""
+It names no ``runner/store/internal/`` adapter: runner stores come from the store wiring, and every other collaborator
+takes a Protocol seam or the :class:`~blizzard.runner.stores.RunnerStores` bundle."""
 
 from __future__ import annotations
 
@@ -19,7 +18,6 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Protocol, cast
 
 import httpx2
-from sqlalchemy import Engine
 
 from blizzard.foundation.clock import (
     ControlledClock,
@@ -36,7 +34,7 @@ from blizzard.foundation.platform_tracing.handle import (
     IPlatformTracing,
 )
 from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, ServiceAbsent, port
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
+from blizzard.foundation.registry.internal.recording import RecordingRegistry, Rewrites
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
 from blizzard.foundation.roles import collaborator, domain_model
 from blizzard.foundation.runner_start_step import RunnerStartStep
@@ -157,6 +155,8 @@ from blizzard.runner.hub.host_registration import (
     HostRegistration,
     HostRegistrationHolder,
     ICurrentHostRegistration,
+    IRunnerRetirements,
+    IWatchRetiredRunner,
 )
 from blizzard.runner.hub.identity import (
     HubRunnerBinding,
@@ -217,18 +217,19 @@ from blizzard.runner.public_origins import HubOrigin
 from blizzard.runner.selftest.internal.subprocess_scratch_git import SubprocessScratchGit
 from blizzard.runner.selftest.service import SelfTestService
 from blizzard.runner.settings.authoring import HostSettingsApplication, RunnerSettingsAuthoring
-from blizzard.runner.settings.ports import IWakeDrivers, IWriteRunnerSettings
+from blizzard.runner.settings.ports import (
+    IApplyHostSettings,
+    IApplySettingsRecord,
+    IWakeDrivers,
+    IWriteRunnerSettings,
+)
 from blizzard.runner.settings_reader import HostApplyJudge, RunnerSettingsReader
 from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
-from blizzard.runner.store.internal.host_settings_apply_store import HostSettingsApplyStore
-from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
-from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from blizzard.runner.store.runner_bound import SettingsSeedClock
 from blizzard.runner.store.runner_guard import install_runner_guard
-from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.stores import (
     HostReadStores,
+    IHeldSettingsRecords,
     IRunnerBinding,
 )
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
@@ -250,6 +251,7 @@ from blizzard.runner.transcripts.internal.harness_transcript_repositories import
 from blizzard.runner.transcripts.internal.http_archived_transcript_repository import HttpArchivedTranscriptRepository
 from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository
 from blizzard.runner.transcripts.service import TranscriptService
+from blizzard.runner.usage.external_usage_sample import IRunnerAttemptRecords, IRunnerEventPublishers
 from blizzard.runner.usage.repository import (
     IReadExternalUsageRepository,
     IReadHostLaneRepository,
@@ -258,6 +260,9 @@ from blizzard.runner.usage.repository import (
     IWriteExternalUsageRepository,
     IWriteHostLaneRepository,
 )
+
+#: A test root's replacements over a recorded graph, applied before it is validated.
+type RegistryOverrides = Callable[[RecordingRegistry], Rewrites]
 
 
 def _receiver_tracing(host: HostConfig | RunnerConfig) -> ReceiverTracing:
@@ -290,12 +295,12 @@ class HostRunnerRoster:
         return self.halted
 
 
+@collaborator
 @dataclass
 class HostProcess:
-    """The host's lifecycle: the process scope it owns, that scope's engine, and its close bookkeeping. Stop every
-    serving thread before closing; runner children close before the process scope."""
+    """The host's lifecycle: the process scope it owns and its close bookkeeping. Stop every serving thread before
+    closing; runner children close before the process scope."""
 
-    engine: Engine
     infrastructure: OwnedChild = field(repr=False)
     infrastructure_transferred: bool = field(default=False, repr=False)
     root_close: Callable[[], None] | None = field(default=None, repr=False)
@@ -309,6 +314,7 @@ class HostProcess:
         self.infrastructure.close()
 
 
+@domain_model
 @dataclass(frozen=True)
 class RunnerProcess:
     """One runner's entry in its host's roster: its id, its config, and what the host's passes read of it. Its child
@@ -322,12 +328,6 @@ class RunnerProcess:
     identity: RunnerIdentityHolder
     #: Whether this runner has verified its token names the configured runner — unchecked from start.
     identity_verdict: IdentityVerdictHolder
-    #: Records this runner's retirement once its own token is refused as retired — the host tick's.
-    retirement: RetiredRunnerWatch
-    #: An unregistered host's sampled attempt, whose outbound report is this runner's row.
-    external_usage_attempts: IWriteExternalUsageAttemptRepository
-    #: The host's broker, stamping this runner's id on every runner-scoped event; ``None`` on a host with none.
-    events: IRunnerEventPublisher | None
 
 
 @dataclass(frozen=True)
@@ -465,13 +465,14 @@ def build_host_process(
     monotonic_clock: IMonotonicClock | None = None,
     extend: Callable[[RecordingRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
+    overrides: RegistryOverrides | None = None,
     store_hosts: bool = False,
 ) -> HostProcess:
     """The host graph from its file, with no runner yet, its records reconciled; ``halted`` it keeps to report.
     ``trace_platform`` builds the tracing handles config and ``environ`` decide, else the given ones are used.
     ``tcp_socket`` is a listener already bound at the port; ``monotonic_clock`` defaults to the system's. With
-    ``store_hosts``, the host's tick starts each runner its store comes to host. Disposes partial resources on
-    failure."""
+    ``store_hosts``, the host's tick starts each runner its store comes to host. ``overrides`` replaces the graph's
+    registrations before it is validated. Disposes partial resources on failure."""
     graph = _build_host_graph(
         host.host_view(),
         host_config=host,
@@ -489,6 +490,7 @@ def build_host_process(
         tcp_socket=tcp_socket,
         extend=extend,
         extra_values=extra_values,
+        overrides=overrides,
     )
     try:
         resolver = graph.infrastructure.resolver
@@ -638,6 +640,7 @@ class IRunnerStart[W: IWiredRunner, R: IRunnerResume](Protocol):
         ...
 
 
+@collaborator
 @dataclass
 class LiveRunner[W: IWiredRunner, R: IRunnerResume]:
     """One runner the host runs: its graph and resume hooks, then its wiring and drivers once it is served."""
@@ -658,6 +661,7 @@ class LiveRunner[W: IWiredRunner, R: IRunnerResume]:
         return self.runner.runner_id
 
 
+@collaborator
 @dataclass
 class _RunnerClaim:
     owner: object
@@ -735,6 +739,20 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
             or self._closing_all == thread
             or self._stopping == thread
         )
+
+    def child_of(self, runner_id: str) -> OwnedChild | None:
+        """The child holding ``runner_id``'s services — opened by this set, or by another over the same roster;
+        ``None`` for a runner the host holds no child of."""
+        with self._lock:
+            live = self._live.get(runner_id)
+            if live is not None and live.child is not None:
+                return live.child
+            for child, runner in self._children.values():
+                if runner is not None and runner.runner_id == runner_id:
+                    return child
+        with self._roster_lock:
+            claim = self._roster.claims.get(runner_id)
+            return claim.child if claim is not None else None
 
     def open_runner(self, built: BuiltRunner) -> OwnedChild | None:
         """A new child scope for ``built``, owned by its runner id, with the eager types built; ``None`` when unbound.
@@ -1464,6 +1482,7 @@ def _build_host_graph(
     defer_token_keys: bool = False,
     extend: Callable[[RecordingRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
+    overrides: RegistryOverrides | None = None,
 ) -> HostProcess:
     """The host's own graph, with no runner on it yet. ``config`` carries the host's keys; its credential renewal
     covers ``subscriptions``. A host holding ``host_token``, its own credential, is registered and reports to its hub.
@@ -1497,11 +1516,12 @@ def _build_host_graph(
         records_reconcile=records_reconcile,
         extend=extend,
         extra_values=extra_values,
+        overrides=overrides,
     )
     try:
         resolver = owner.resolver
         bindings = resolver.get(ISubscriptionBindings)
-        host = HostProcess(engine=resolver.get(Engine), infrastructure=owner)
+        host = HostProcess(infrastructure=owner)
         tick_in_force.hold(
             HostTick(
                 registration=resolver.get(HostRegistration | None),
@@ -1513,6 +1533,8 @@ def _build_host_graph(
                     host_lane=resolver.get(IWriteHostLaneRepository),
                     clock=clock,
                     runners=roster.current,
+                    runner_attempts=resolver.get(IRunnerAttemptRecords),
+                    runner_events=resolver.get(IRunnerEventPublishers),
                     registration=resolver.get(HostRegistrationHolder),
                 ),
                 lane_drain=resolver.get(HostLaneDrain | None),
@@ -1881,65 +1903,136 @@ def runner_process(
     built: BuiltRunner,
     identity: RunnerIdentityHolder,
     identity_verdict: IdentityVerdictHolder,
-    retirement: RetiredRunnerWatch,
-    external_usage_attempts: IWriteExternalUsageAttemptRepository,
-    events: IRunnerEventPublisher | None,
 ) -> RunnerProcess:
     """A runner child's roster entry over the holders its child registers."""
-    return RunnerProcess(
-        runner_id=built.id,
-        config=built.config,
-        identity=identity,
-        identity_verdict=identity_verdict,
-        retirement=retirement,
-        external_usage_attempts=external_usage_attempts,
-        events=events,
-    )
+    return RunnerProcess(runner_id=built.id, config=built.config, identity=identity, identity_verdict=identity_verdict)
+
+
+def _runner_service(runners: HostRunnerSet[Any, Any], runner_id: str, key: Any) -> Any:
+    """``key`` from the child the host holds ``runner_id``'s services in; ``None`` for a runner it holds no child of,
+    or whose child is closing."""
+    child = runners.child_of(runner_id)
+    if child is None:
+        return None
+    try:
+        return child.resolver.get(key)
+    except ScopeClosed as closed:
+        if closed.lifetime is not Lifetime.RUNNER:
+            raise
+        return None
+
+
+class RunnerRetirements:
+    """Each of the host's runners' retirement watch, resolved from its child at each read."""
+
+    def __init__(self, runners: HostRunnerSet[Any, Any]) -> None:
+        self._runners = runners
+
+    def of(self, runner_id: str) -> IWatchRetiredRunner | None:
+        return cast("IWatchRetiredRunner | None", _runner_service(self._runners, runner_id, RetiredRunnerWatch))
+
+
+_runner_retirements_conforms: type[IRunnerRetirements] = RunnerRetirements
+
+
+def runner_retirements(runners: HostRunnerSet[Any, Any]) -> IRunnerRetirements:
+    return RunnerRetirements(runners)
+
+
+class RunnerAttemptRecords:
+    """Each of the host's runners' runner-bound external usage attempt handle, resolved from its child at each
+    read."""
+
+    def __init__(self, runners: HostRunnerSet[Any, Any]) -> None:
+        self._runners = runners
+
+    def of(self, runner_id: str) -> IWriteExternalUsageAttemptRepository | None:
+        return cast(
+            "IWriteExternalUsageAttemptRepository | None",
+            _runner_service(self._runners, runner_id, IWriteExternalUsageAttemptRepository),
+        )
+
+
+_runner_attempt_records_conforms: type[IRunnerAttemptRecords] = RunnerAttemptRecords
+
+
+def runner_attempt_records(runners: HostRunnerSet[Any, Any]) -> IRunnerAttemptRecords:
+    return RunnerAttemptRecords(runners)
+
+
+class RunnerEventPublishers:
+    """Each of the host's runners' event publisher, resolved from its child at each read."""
+
+    def __init__(self, runners: HostRunnerSet[Any, Any]) -> None:
+        self._runners = runners
+
+    def of(self, runner_id: str) -> IRunnerEventPublisher | None:
+        return cast(
+            "IRunnerEventPublisher | None",
+            _runner_service(self._runners, runner_id, IRunnerEventPublisher | None),
+        )
+
+
+_runner_event_publishers_conforms: type[IRunnerEventPublishers] = RunnerEventPublishers
+
+
+def runner_event_publishers(runners: HostRunnerSet[Any, Any]) -> IRunnerEventPublishers:
+    return RunnerEventPublishers(runners)
 
 
 @dataclass(frozen=True)
 class RunnerApplyTarget:
-    """One runner's settings record as a host settings document reaches it: its reader and its store."""
+    """One runner's settings record as a host settings document reaches it: its reader and its record."""
 
     reader: RunnerSettingsReader
-    store: RunnerSettingsStore
+    record: IApplySettingsRecord
 
 
-def runner_apply_target(reader: RunnerSettingsReader | None, store: RunnerSettingsStore) -> RunnerApplyTarget | None:
+def runner_apply_target(reader: RunnerSettingsReader | None, record: IApplySettingsRecord) -> RunnerApplyTarget | None:
     """``None`` for a runner with no settings reader, which no document reaches."""
-    return RunnerApplyTarget(reader, store) if reader is not None else None
+    return RunnerApplyTarget(reader, record) if reader is not None else None
+
+
+class ServedApplyTargets:
+    """The settings record of each runner the app serves when a host settings document is applied, read from one
+    :meth:`HostRunnerRegistry.current`; a runner with no settings reader, or whose child is closing, is left out."""
+
+    def __init__(self, registry: HostRunnerRegistry) -> None:
+        self._registry = registry
+
+    def current(self) -> dict[str, RunnerApplyTarget]:
+        # The optional role is a type form, which ``_each_served``'s ``type[T]`` does not admit.
+        role = cast("type[RunnerApplyTarget | None]", RunnerApplyTarget | None)
+        return {
+            served.runner_id: target
+            for served, target in _each_served(self._registry.current(), role)
+            if target is not None
+        }
+
+    def records(self) -> dict[str, IApplySettingsRecord]:
+        return {runner_id: target.record for runner_id, target in self.current().items()}
+
+    def entries(self) -> dict[str, RunnerEntry]:
+        return {runner_id: target.reader.entry for runner_id, target in self.current().items()}
+
+
+_held_settings_records_conforms: type[IHeldSettingsRecords] = ServedApplyTargets
+
+
+def served_apply_targets(registry: HostRunnerRegistry) -> ServedApplyTargets:
+    return ServedApplyTargets(registry)
 
 
 def build_host_settings_application(
-    connections: RunnerStoreConnections,
-    settings: HostSettingsStore,
-    workspaces: HostWorkspaceStore,
-    subscriptions: HostSubscriptionStore,
-    served: ServedRunners,
+    unit: IApplyHostSettings,
+    targets: ServedApplyTargets,
     reader: HostSettingsReader,
     clock: IClock,
     drivers: IWakeDrivers,
 ) -> HostSettingsApplication:
-    """The host settings document's apply and export: the host's record and host-scoped records, and the record of
-    each runner served when the apply runs, each over that runner's own connections. Judged through ``reader`` and
-    each runner's file entry."""
-
-    def targets() -> dict[str, RunnerApplyTarget]:
-        # The optional role is a type form, which ``each``'s ``type[T]`` does not admit.
-        role = cast("type[RunnerApplyTarget | None]", RunnerApplyTarget | None)
-        return {runner_id: target for runner_id, target in served.each(role) if target is not None}
-
-    def entries() -> dict[str, RunnerEntry]:
-        return {runner_id: target.reader.entry for runner_id, target in targets().items()}
-
-    unit = HostSettingsApplyStore(
-        connections,
-        settings=settings,
-        workspaces=workspaces,
-        subscriptions=subscriptions,
-        runners=lambda: {runner_id: target.store for runner_id, target in targets().items()},
-    )
-    return HostSettingsApplication(unit, HostApplyJudge(reader, entries), HOST_REGISTRY, clock, drivers=drivers)
+    """The host settings document's apply and export over its unit of work, judged through ``reader`` and each served
+    runner's file entry."""
+    return HostSettingsApplication(unit, HostApplyJudge(reader, targets.entries), HOST_REGISTRY, clock, drivers=drivers)
 
 
 def running_host_runner_service(
@@ -1986,10 +2079,6 @@ class RegistryServedRunners:
 
     def __init__(self, registry: HostRunnerRegistry) -> None:
         self._registry = registry
-
-    def each[T](self, service: type[T]) -> Iterator[tuple[str, T]]:
-        for served, resolved in _each_served(self._registry.current(), service):
-            yield served.runner_id, resolved
 
     def views(self) -> ServedRunnerViews:
         current = self._registry.current()

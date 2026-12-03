@@ -32,9 +32,9 @@ from blizzard.hub.domain.projects.model import IReadProjectRepository, Project, 
 from blizzard.hub.domain.sweeps.roster import SweepRoster
 from blizzard.hub.events.broker import EventBroker
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.graphs import packaged_default_yaml
 from blizzard.hub.store import schema as s
 from blizzard.hub.tenancy import TenantId
+from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, TenantHarness, build_hub, default_project, default_tenant, hub_scoped
 
 _CTX = ChangeContext(actor="operator", door=Door.API)

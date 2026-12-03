@@ -30,7 +30,7 @@ from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.secrets.value import SecretValue
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.foundation.sweep_passes import SweepPassOutcome
-from blizzard.runner.api.wiring import ServedRunners
+from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.app import HostedApp, build_hosted_app_over_process
 from blizzard.runner.composition import (
     HostProcess,
@@ -41,6 +41,7 @@ from blizzard.runner.composition import (
     RunnerCompose,
     RunnerProcess,
     SpawnerExecutor,
+    _each_served,  # pyright: ignore[reportPrivateUsage]
 )
 from blizzard.runner.config import SubscriptionDeclaration
 from blizzard.runner.config_table import ConfigError
@@ -52,7 +53,9 @@ from blizzard.runner.hosting.model import CLI, OPERATOR, HostedRunnerOp, Hosting
 from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.retirement import HubNoticedRetirement
 from blizzard.runner.hosting.service import HostedRunnerService
+from blizzard.runner.hub.host_registration import IRunnerRetirements
 from blizzard.runner.hub.identity import HostStanding, RunnerIdentity
+from blizzard.runner.hub.identity_service import RetiredRunnerWatch
 from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.loop.context import LoopContext
@@ -178,12 +181,12 @@ class _World:
         )
 
     def served(self) -> set[str]:
-        return {runner.runner_id for runner in self.hosted.app.state.runners.served}
+        return {runner.runner_id for runner in self.hosted.app.state.host_resolver.get(HostRunnerRegistry).served}
 
     def resolves(self, runner_id: str) -> int:
         """What a request under ``runner_id``'s prefix resolves to: ``200`` when served, else its refusal."""
         try:
-            self.hosted.app.state.runners.resolve(runner_id)
+            self.hosted.app.state.host_resolver.get(HostRunnerRegistry).resolve(runner_id)
         except HTTPException as exc:
             return exc.status_code
         return 200
@@ -555,7 +558,8 @@ def test_a_hub_side_retirement_stops_the_runners_threads_in_the_tick_that_notice
 
     def report() -> None:
         # The registration step's watch: the hub proved the runner retired.
-        watch = world.runner(TEST_RUNNER_ID).retirement
+        watch = world.host.infrastructure.resolver.get(IRunnerRetirements).of(TEST_RUNNER_ID)
+        assert isinstance(watch, RetiredRunnerWatch)
         retirement = cast(HubNoticedRetirement, watch._retirement)  # pyright: ignore[reportPrivateUsage]
         retirement.record_retired()
 
@@ -771,14 +775,14 @@ def test_the_boot_publishes_each_runners_bundle_and_a_reconcile_start_publishes_
 def test_served_runners_leave_out_a_runner_that_drains_mid_iteration(world: _World) -> None:
     world.add()
     world.host_pass()
-    served = world.hosted.root.owner.resolver.get(ServedRunners)
+    registry = world.hosted.root.owner.resolver.get(HostRunnerRegistry)
 
-    each = served.each(BuiltRunner)
+    each = _each_served(registry.current(), BuiltRunner)
     first = next(each)
     world.retire(_ADDED)
     world.host_pass()
 
-    assert [(first[0], first[1].id), *((runner_id, built.id) for runner_id, built in each)] == [
+    assert [(first[0].runner_id, first[1].id), *((served.runner_id, built.id) for served, built in each)] == [
         (TEST_RUNNER_ID, TEST_RUNNER_ID)
     ]
 

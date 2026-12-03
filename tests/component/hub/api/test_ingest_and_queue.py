@@ -10,8 +10,8 @@ from blizzard.hub.domain.graph.authoring import DefaultGraphService
 from blizzard.hub.domain.graph.model import IReadGraphRepository
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.graphs import packaged_default_yaml
 from tests.support.ingest_queue_graphs import BUILD_REVIEW_DELIVER_YAML, pass_node
+from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import (
     FakeWorkSource,
     build_hub,

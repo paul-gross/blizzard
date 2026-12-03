@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from types import SimpleNamespace
 
 import httpx2
 import pytest
@@ -17,7 +16,7 @@ from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.api.settings import SettingsProblem
 from blizzard.runner.app import HostedApp, build_hosted_app
-from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
+from blizzard.runner.auth.session import RunnerSession, SessionCookie
 from blizzard.runner.composition import HostProcess
 from blizzard.runner.host_settings_reader import HostSettingsInForce
 from blizzard.runner.hub.identity import RunnerIdentity
@@ -30,12 +29,20 @@ from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_host, seed_runners
 from tests.support.runner_fakes import make_store
+from tests.support.runner_sign_in import SignIn
 
 _ROUTE = "/api/host/settings"
 
 
 @pytest.fixture
-def hosted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[tuple[HostProcess, HostedApp]]:
+def sign_in() -> SignIn:
+    return SignIn(TEST_RUNNER_ID, gated=False)
+
+
+@pytest.fixture
+def hosted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sign_in: SignIn
+) -> Generator[tuple[HostProcess, HostedApp]]:
     monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"\ntick_seconds = 5\n[tracing]\nbatch_limit = 10')
@@ -47,7 +54,7 @@ def hosted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[tuple[H
     config = seed_host(config, {}, clock=SystemClock())
     ready, halted = seed_runners(config, clock=SystemClock())
     assert not halted
-    opened = open_host(config, ready)
+    opened = open_host(config, ready, overrides=sign_in.overrides)
     host = opened.host
     app = build_hosted_app(host_runners(host)[0].config, opened)
     try:
@@ -250,14 +257,13 @@ def test_history_reads_serve_stored_vocabulary_values_back_raw(
 
 
 @pytest.mark.parametrize("gated", [False, True])
-def test_host_settings_human_roles_and_worker_credential(hosted: tuple[HostProcess, HostedApp], gated: bool) -> None:
+def test_host_settings_human_roles_and_worker_credential(
+    hosted: tuple[HostProcess, HostedApp], sign_in: SignIn, gated: bool
+) -> None:
     _, hosted_app = hosted
     app = hosted_app.app
-    app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: gated)
-    names = CookieNames(TEST_RUNNER_ID)
-    app.state.federation = SimpleNamespace(cookie_names=lambda: names)
-    secret = b"test-host-settings-session-secret"
-    app.state.session_secret = secret
+    sign_in.gated = gated
+    names, secret = sign_in.names, sign_in.secret
     now = datetime.now(UTC)
     with TestClient(app) as client:
         revision = client.get(_ROUTE).json()["revision"] if not gated else None

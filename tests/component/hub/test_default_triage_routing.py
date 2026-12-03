@@ -16,6 +16,7 @@ from blizzard.hub.documents import YAML_CODEC
 from blizzard.hub.domain.graph.authoring import GraphMintService
 from blizzard.hub.domain.graph.model import IReadGraphRepository
 from blizzard.hub.graph_sync import GraphReconciliation, GraphSyncStatus
+from blizzard.hub.graphs import PACKAGED
 from tests.support.scaffolding import HubHarness, build_hub, pointer_token, report_lease
 
 
@@ -23,7 +24,7 @@ def _reconciled_hub(tmp_path: Path):
     """A hub with the whole packaged set minted, the way a deploy's reconcile does."""
     hub = build_hub(tmp_path)
     outcomes = GraphReconciliation(
-        hub.default_adapter(GraphMintService), hub.default_adapter(IReadGraphRepository), YAML_CODEC
+        hub.default_adapter(GraphMintService), hub.default_adapter(IReadGraphRepository), YAML_CODEC, PACKAGED
     ).outcomes()
     assert {o.name for o in outcomes} >= {"default-delivery", "bas-dwf", "adv-dwf", "bas-hwf"}
     assert all(o.status is GraphSyncStatus.MINTED for o in outcomes), outcomes
@@ -64,7 +65,7 @@ def _route(hub: HubHarness, chunk_id: str, node_id: str, choice: str) -> httpx2.
 def test_reconciling_the_packaged_set_twice_is_idempotent(tmp_path: Path) -> None:
     hub = _reconciled_hub(tmp_path)
     again = GraphReconciliation(
-        hub.default_adapter(GraphMintService), hub.default_adapter(IReadGraphRepository), YAML_CODEC
+        hub.default_adapter(GraphMintService), hub.default_adapter(IReadGraphRepository), YAML_CODEC, PACKAGED
     ).outcomes()
     assert all(o.status is GraphSyncStatus.UP_TO_DATE for o in again), again
 

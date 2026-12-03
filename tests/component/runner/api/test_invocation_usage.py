@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.registry.interface import ServiceAbsent
 from blizzard.foundation.usage_kind import UsageKind
+from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.usage import UsageSample
@@ -181,7 +182,7 @@ def test_an_unknown_runner_answers_404(_hosted: TestClient) -> None:
 
 def test_a_halted_runner_answers_503_naming_its_halt(_hosted: TestClient) -> None:
     halted = HaltedRunner("broken", "rn_broken", ("failed to start at worker_shell: no shell",))
-    cast(FastAPI, _hosted.app).state.runners.halt(halted)
+    cast(FastAPI, _hosted.app).state.host_resolver.get(HostRunnerRegistry).halt(halted)
 
     response = _hosted.get(f"/runners/rn_broken{_USAGE}")
 
