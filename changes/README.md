@@ -28,8 +28,9 @@ nothing. It also refuses a new deprecation promised for the cut's line or earlie
 the promise beyond its latest released line. At a line-opening cut, every promise due on that line must have a retiring
 removal in that line's notes or a postponement in the cut. It also runs `blizzard-compat --tag <X.Y.Z>` and refuses when
 it exits non-zero or lets through a break that no breaking note in the prospective `changes/<X.Y.Z>/` names by surface
-and `where`. A refusal names the offending notes and writes nothing; `check` still checks format and references, not
-whether a release is ready to cut.
+and `where`. A patch inherits the breaks an earlier release on its line names: a break `changes/X.Y.0/` names passes the
+`X.Y.1` cut without a note of its own. A refusal names the offending notes and writes nothing; `check` still checks
+format and references, not whether a release is ready to cut.
 
 `blizzard-change-notes guide <line>` previews the crossing into a major (`1`) or pre-1.0 minor (`0.12`). It reads
 released notes and pending removals and breaking notes whose flags are on (or absent) from `changes/unreleased/`.
@@ -47,8 +48,8 @@ promise's current line after released postponements. A note that an earlier rele
 marked `(also in X.Y.Z)`, for the releases `blizzard-compat releases --json` lists as supported at the checkout
 (re-render an old tag from that tag's checkout). With `--breaks`, rendering repeats the cut's match and fails on a
 recorded break no note names; **Upgrade notes** then ends with one line per recorded break beside the note that names
-it, and a declared break value that compat does not record goes to stderr without failing. Rendering a tag twice gives
-the same text.
+it, leaving out a patch's inherited breaks, and a declared break value that compat does not record goes to stderr
+without failing. Rendering a tag twice gives the same text.
 
 ## When a note is owed
 

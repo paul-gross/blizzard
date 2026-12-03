@@ -16,7 +16,14 @@ from blizzard.tools.change_notes.guide import guide
 from blizzard.tools.change_notes.released import ReleasedNoteInvalid, also_in, commit_block, notes_at
 from blizzard.tools.change_notes.render import render
 from blizzard.tools.change_notes.schedule import due_without_removal, latest_released_schedule, release_line
-from blizzard.tools.change_notes.tree import CHANGES_DIR, UNRELEASED, VERSION_DIR, parse_note, read_tree
+from blizzard.tools.change_notes.tree import (
+    CHANGES_DIR,
+    UNRELEASED,
+    VERSION_DIR,
+    earlier_on_line,
+    parse_note,
+    read_tree,
+)
 from blizzard.tools.change_notes.validate import validate
 from blizzard.tools.compat.git import GitError, Repository
 from blizzard.tools.compat.reader import CompatError, supported_tags
@@ -157,7 +164,13 @@ def render_command(tag: str, breaks_path: Path | None) -> None:
             recorded_tag, entries = read_breaks(breaks_path)
             if recorded_tag != tag:
                 raise ReleasedNoteInvalid(f"{breaks_path} judged {recorded_tag}, not {tag}")
-            check = cross_check(entries, notes)
+            line = [
+                note
+                for directory in repo.names(tag, CHANGES_DIR)
+                if earlier_on_line(directory, version)
+                for note in notes_at(repo, tag, directory)
+            ]
+            check = cross_check(entries, notes, line)
             if check.unnamed:
                 raise ReleasedNoteInvalid(unnamed_lines(check))
             named = check.named

@@ -43,3 +43,16 @@ def test_a_breaking_note_naming_the_surface_and_where_names_the_entry() -> None:
 def test_a_non_breaking_note_a_wrong_surface_or_a_wrong_name_leaves_the_entry_unnamed(fields: _NoteFields) -> None:
     check = cross_check([_ROUTE], [_note("a", **fields)])
     assert check.named == () and check.unnamed == (_ROUTE,)
+
+
+def test_an_entry_only_an_inherited_note_names_is_neither_named_nor_unnamed() -> None:
+    shipped = _note("shipped", breaking=True, surfaces=["http-api"], breaks=["GET /old", "GET /gone"])
+    check = cross_check([_ROUTE], [_note("fix")], [shipped])
+    assert check.named == () and check.unnamed == () and check.unrecorded == ()
+
+
+def test_a_note_of_the_release_itself_names_an_entry_an_inherited_note_also_names() -> None:
+    own = _note("own", breaking=True, surfaces=["http-api"], breaks=["GET /old"])
+    shipped = _note("shipped", breaking=True, surfaces=["http-api"], breaks=["GET /old"])
+    check = cross_check([_ROUTE], [own], [shipped])
+    assert [(n.entry, n.note.id) for n in check.named] == [(_ROUTE, "own")]
