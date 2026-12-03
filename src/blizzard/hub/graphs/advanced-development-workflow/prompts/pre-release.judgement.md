@@ -2,8 +2,8 @@
 
 Render the integration verdict. The `pre-release-summary` asset must be published before it.
 
-- `clean` — the rebase applied with no conflicts, or only trivial mechanical ones, and lint plus the targeted unit tests
-  are green. The chunk proceeds to delivery.
+- `clean` — the rebase applied with no conflicts, or only trivial mechanical ones, and lint plus the targeted tests and
+  verification steps are green. The chunk proceeds to delivery.
 - `insignificant` — conflicts were resolved without semantic choices and the targeted checks are green. The rebased
   result rides back into review for cold eyes.
 - `significant` — a resolution required a semantic choice, the rebase materially reshaped the change, or the targeted

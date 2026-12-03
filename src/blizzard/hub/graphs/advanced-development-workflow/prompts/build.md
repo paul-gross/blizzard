@@ -33,17 +33,21 @@ Continue from what you find.
    upstream is that branch on origin, never the base branch. Your work exists as commits on it in every repo you
    changed. Never commit on, push to, or declare the base branch.
 
-2. **The mechanical checks are green.** Before you push, run the project's linter-class checks — formatter, linters,
-   generated-output drift — and the unit tests covering what the change touched. Targeted, not the entire suite: CI owns
-   the full suite.
+2. **The change carries its tests.** What it adds or changes is pinned by tests at the levels the project's testing
+   conventions assign, each at the lowest level that can observe it, re-pinning nothing an existing test already pins.
+   Open those conventions before writing one, and write from what you read, not memory.
 
-3. **The branch is pushed** to each repo's origin. Confirm the current branch and its upstream first.
+3. **The mechanical checks are green.** Before you push, run the project's linter-class checks — formatter, linters,
+   generated-output drift — and the tests and deterministic verification steps covering what the change touched.
+   Targeted, not the entire suite: CI owns the full suite.
 
-4. **Every repo you touched is declared.** For each one, run
+4. **The branch is pushed** to each repo's origin. Confirm the current branch and its upstream first.
+
+5. **Every repo you touched is declared.** For each one, run
    `blizzard runner artifact commit --repo <repo> --branch <branch> --commit <sha>` — `--env <id>` is added if the chunk
    holds more than one environment.
 
-5. **The refutation channel is submitted, and it is cumulative.** Run
+6. **The refutation channel is submitted, and it is cumulative.** Run
    `blizzard runner artifact create --name review-finding-refutes` with the content on stdin. Your newest submission is
    the entire record, so restate every refutation still standing — not just this round's. The full docket this restates
    is retrievable directly: `blizzard runner artifact get docket --scope graph --content`. If that read fails or comes

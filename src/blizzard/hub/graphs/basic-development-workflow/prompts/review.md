@@ -11,10 +11,10 @@ HEAD.
 
 ## Review the work
 
-Judge each axis — correctness, architecture (conformance to the project's architecture guidance), and design quality
-(conformance to the project's code-quality standards) — against the project's review criteria: before judging, open them
-and, per axis, the documents they route this change's code to, down to the rules themselves. Judge from what you read,
-not memory, naming the criterion a finding violates when one applies.
+Judge each axis — correctness, architecture (the project's architecture guidance), design quality (its code-quality
+standards), and test quality (its testing conventions) — against the project's review criteria: before judging, open
+them and, per axis, the documents they route this change to, down to the rules themselves. Judge from what you read, not
+memory, naming the criterion a finding violates when one applies.
 
 Use workspace review tooling; exercise end-to-end flows in the chunk's environment. Build repairs; commit no fix.
 

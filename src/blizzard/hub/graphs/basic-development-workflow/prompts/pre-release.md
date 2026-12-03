@@ -29,10 +29,10 @@ as a success, not a lost or skipped commit.
 
 ## Verify the rebased result
 
-Finishing this node requires the project's linter and the unit tests covering what the change and any resolution touched
-to pass on the rebased result — a targeted run, not the whole suite — before any branch is pushed or its tip declared.
-With no verify node to fall back on in this lane, a resolution reshaping behavior beyond what targeted tests settle is
-declared in the triage, not re-verified here.
+Finishing this node requires the project's linter and the tests and deterministic verification steps covering what the
+change and any resolution touched to pass on the rebased result — a targeted run, not the whole suite — before any
+branch is pushed or its tip declared. With no verify node to fall back on in this lane, a resolution reshaping behavior
+beyond what targeted tests settle is declared in the triage, not re-verified here.
 
 ## Push and declare
 

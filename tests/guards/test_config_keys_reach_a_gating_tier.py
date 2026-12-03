@@ -17,8 +17,10 @@ from tests.support.repo_files import repo_root
 
 _ROOT = repo_root()
 
-#: Test roots the merge gate does not run — `mise run gate` is unit + component only.
-_NON_GATING = {"crash", "service"}
+#: Test roots a pull request into `master` does not always run: never in CI (`manual`, `winter`), or only when
+#: its condition holds (`rehearsal` on a release cut, `store_baseline` on a changed store revision). Every
+#: other root backs a required check that runs on every such pull request, so it gates.
+_NON_GATING = {"manual", "rehearsal", "store_baseline", "winter"}
 
 #: Every operator-written config dataclass, not just the two roots: a key on a nested
 #: block (a legacy `[[work_source]]` the import reads, an `[[auth.oauth.provider]]`) is as droppable as a root one.

@@ -30,10 +30,12 @@ the app's own signal, and drive every surface the change reaches through the man
 matrix declares for it. A change reaching no running surface — a docs-only or context-only edit — is exempt. Record what
 you exercised and its result in the commit message.
 
-## Run the mechanical checks
+## Pin and check
 
-Before pushing, run the project's linter-class checks — formatter, linters, generated-output drift — and the unit tests
-covering what the change touched. Targeted, not the entire suite: CI owns the full suite.
+Pin the change's behavior with tests at the lowest level the project's testing conventions assign that observes it,
+duplicating no existing pin; read those conventions first. Before pushing, run the project's linter-class checks —
+formatter, linters, generated-output drift — and the tests and deterministic verification steps covering what the change
+touched. Targeted, not the entire suite: CI owns the full suite.
 
 ## Push and declare
 
