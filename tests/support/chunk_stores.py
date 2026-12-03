@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, fields
-from typing import get_type_hints
+from typing import Any, get_type_hints
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.registry.scopes import Resolver
@@ -72,5 +73,10 @@ def build_chunk_stores(store: ScopedConnections, clock: IClock) -> ChunkStores:
 
 def tenant_chunk_stores(tenant: Resolver) -> ChunkStores:
     """The chunk-seam adapters ``tenant``'s scope registers, each resolved by its class."""
+    return resolved_chunk_stores(tenant.get)
+
+
+def resolved_chunk_stores(resolve: Callable[[type[Any]], Any]) -> ChunkStores:
+    """The chunk-seam adapters ``resolve`` hands back, each asked for by its class."""
     hints = get_type_hints(ChunkStores)
-    return ChunkStores(**{field.name: tenant.get(hints[field.name]) for field in fields(ChunkStores)})
+    return ChunkStores(**{field.name: resolve(hints[field.name]) for field in fields(ChunkStores)})
