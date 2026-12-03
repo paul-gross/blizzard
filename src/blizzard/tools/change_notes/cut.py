@@ -11,7 +11,7 @@ from blizzard.tools.change_notes.anchors import anchor_titles
 from blizzard.tools.change_notes.breaks import BreakEntry, cross_check, unnamed_lines
 from blizzard.tools.change_notes.flags import working_registry
 from blizzard.tools.change_notes.schedule import cut_refusals
-from blizzard.tools.change_notes.tree import CHANGES_DIR, UNRELEASED, VERSION_DIR, read_tree
+from blizzard.tools.change_notes.tree import CHANGES_DIR, UNRELEASED, VERSION_DIR, earlier_on_line, read_tree
 from blizzard.tools.change_notes.upgrade_doc import UpgradeDocError, move_boundaries, staged_anchors
 from blizzard.tools.change_notes.validate import UPGRADE_DOC, validate
 from blizzard.tools.compat.reader import CompatError
@@ -37,7 +37,8 @@ class CutReport:
 def cut(root: Path, version: str, breaks: Callable[[], Sequence[BreakEntry]] | None = None) -> CutReport:
     """Move ``changes/unreleased/`` into ``changes/<version>/``; refuse before writing anything.
 
-    ``breaks`` yields the breaks compat lets through; each must be named by a note the version will hold."""
+    ``breaks`` yields the breaks compat lets through; each must be named by a note the version will hold, or, for a
+    patch, by one an earlier release on its line holds."""
     if not VERSION_DIR.match(version):
         raise CutRefused(f"{version!r} is not a release version; expected X.Y.Z")
     failures = validate(root)
@@ -58,7 +59,8 @@ def cut(root: Path, version: str, breaks: Callable[[], Sequence[BreakEntry]] | N
         except CompatError as exc:
             raise CutRefused(str(exc)) from exc
         prospective = [n for n in notes if n.directory == version] + moving
-        check = cross_check(recorded, prospective)
+        line = [n for n in notes if earlier_on_line(n.directory, version)]
+        check = cross_check(recorded, prospective, line)
         if check.unnamed:
             raise CutRefused(unnamed_lines(check, ": list its surface in surfaces and its where in breaks"))
         unrecorded = check.unrecorded

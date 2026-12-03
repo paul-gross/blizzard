@@ -295,6 +295,29 @@ def test_render_with_breaks_fails_on_an_unnamed_break_with_empty_stdout(
     assert "http-api GET /other (breaks v0.2.0)" in result.stderr
 
 
+@pytest.fixture
+def patched(breaking: Path) -> Path:
+    commit(breaking, "fix: one", {"changes/0.3.1/fix.md": "---\nkind: fixed\n---\n\nFixes it.\n"})
+    git(breaking, "tag", "v0.3.1")
+    return breaking
+
+
+def test_a_patch_inherits_a_break_its_line_already_named_without_listing_it_again(
+    patched: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _breaks_file(patched, "v0.3.1", entry("v0.2.0", "http-api", "GET /old"))
+    result = _render(patched, "v0.3.1", monkeypatch, "--breaks", path)
+    assert result.exit_code == 0, result.output
+    assert "- Fixes it." in result.stdout and "Breaks GET /old" not in result.stdout
+    assert "recorded by no compat break" not in result.stderr
+
+
+def test_a_patch_still_fails_on_a_break_its_line_never_named(patched: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = _breaks_file(patched, "v0.3.1", entry("v0.2.0", "http-api", "GET /other"))
+    result = _render(patched, "v0.3.1", monkeypatch, "--breaks", path)
+    assert result.exit_code == 1 and "http-api GET /other (breaks v0.2.0)" in result.stderr
+
+
 def test_render_refuses_a_breaks_file_judging_another_tag(breaking: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     result = _render(breaking, "v0.3.0", monkeypatch, "--breaks", _breaks_file(breaking, "v0.2.0"))
     assert result.exit_code == 1 and result.stdout == "" and "judged v0.2.0, not v0.3.0" in result.stderr
