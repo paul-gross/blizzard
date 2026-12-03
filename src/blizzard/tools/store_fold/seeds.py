@@ -22,6 +22,16 @@ MINTED_ID = re.compile(r"(?<![A-Za-z0-9])([a-z]{2,6})_[0-9A-HJKMNP-TV-Z]{26}(?![
 
 TIMESTAMP_PLACEHOLDER = "<timestamp>"
 
+#: Tables only a running daemon writes, never a migration: its own record of what it did. The floor's ``init`` and
+#: ``migrate`` record their move in one while building the history store, so the history holds a row no revision
+#: seeded; a baseline replaying it would record that move a second time beside the daemon's own record.
+DAEMON_RECORDED = frozenset({"hub_event_log"})
+
+
+def seeded[T](rows: Mapping[str, T]) -> dict[str, T]:
+    """``rows`` less every table only a running daemon writes: what the history's revisions seeded, by table."""
+    return {table: value for table, value in rows.items() if table not in DAEMON_RECORDED}
+
 
 def classify(value: object) -> Kind:
     """Whether ``value`` is regenerated as an instant, regenerated as a string holding minted ids, or kept."""
@@ -46,7 +56,8 @@ def _mask(value: object) -> object:
 
 
 def normalize(rows: Rows) -> dict[str, list[dict[str, Any]]]:
-    """``rows`` with every minted id renamed ``<prefix>#<n>`` by first appearance and every instant by presence.
+    """``rows``' seeded tables with every minted id renamed ``<prefix>#<n>`` by first appearance and every instant by
+    presence.
 
     Rows are ordered by their masked content first, so two stores minting different ids for the same seed rows
     normalize identically, and a reference between rows keeps pointing at the row it did."""
@@ -61,7 +72,7 @@ def normalize(rows: Rows) -> dict[str, list[dict[str, Any]]]:
         return names[old]
 
     normalized: dict[str, list[dict[str, Any]]] = {}
-    for table in sorted(rows):
+    for table in sorted(seeded(rows)):
         ordered = sorted(rows[table], key=_masked)
         normalized[table] = [
             {

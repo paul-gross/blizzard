@@ -11,6 +11,7 @@ from typing import Any
 
 from blizzard.foundation.untyped import as_table
 from blizzard.tools.store_fold.seeds import classify
+from blizzard.tools.store_fold.seeds import seeded as seeded_tables
 
 _PRELUDE = '''\
 def _encode(value: int) -> str:
@@ -103,7 +104,7 @@ def write_baseline(
     """The source of the baseline revision ``revision`` for ``tree``, standing for everything ``absorbed`` named."""
     tables = {
         table: [{name: decode(value) for name, value in row.items()} for row in rows]
-        for table, rows in rendered["tables"].items()
+        for table, rows in seeded_tables(rendered["tables"]).items()
     }
     sequences: Mapping[str, str] = rendered["sequences"]
     seeded = bool(tables)

@@ -168,6 +168,32 @@ def test_normalization_equates_a_consistent_renaming_and_exposes_every_other_dif
     assert first != normalize(crossed)
 
 
+_RECORDED_MOVE = {
+    "id": 1,
+    "recorded_at": {"$datetime": _AT.isoformat()},
+    "severity": "info",
+    "kind": "hub-migrated",
+    "message": "hub store migrated from revision none to base_rev",
+    "detail": '{"from": null, "to": "base_rev"}',
+}
+
+
+def test_a_baseline_seeds_no_row_only_a_running_daemon_records() -> None:
+    rendered = {**_RENDERED, "tables": {**_RENDERED["tables"], "hub_event_log": [_RECORDED_MOVE]}}
+    rendered["sequences"] = {"hub_event_log": "id"}
+    source = write_baseline(
+        tree="hub", revision="base_rev", floor_tag="v1.0.0", absorbed=frozenset({"old_rev"}), rendered=rendered
+    )
+    assert "hub_event_log" not in source and "hub-migrated" not in source
+    assert "_seed_tenants" in source and "_seed_projects" in source
+
+
+def test_normalization_reads_no_row_only_a_running_daemon_records() -> None:
+    rows = {"tenants": [{"tenant_id": _TENANT, "created_at": _AT}]}
+    recorded = {**rows, "hub_event_log": [{"id": 1, "kind": "hub-migrated", "recorded_at": _AT}]}
+    assert normalize(recorded) == normalize(rows)
+
+
 def _baseline_runner(tmp_path: Path, name: str, clock: FixedClock) -> tuple[MigrationRunner, str]:
     scripts = tmp_path / name / "scripts"
     versions = scripts / "versions"
