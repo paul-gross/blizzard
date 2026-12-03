@@ -126,6 +126,8 @@ class DoubleRepo:
     heads: dict[str, str] = field(default_factory=dict[str, str])
     changes: dict[int, Change] = field(default_factory=dict[int, Change])
     mergeability: Mergeability = Mergeability.MERGEABLE
+    #: What every open change reads as ``rebaseable``; ``None`` is a forge that has not said.
+    rebaseable: bool | None = None
     #: Each ref's checks; a ref not named here is green, and ``None`` is a forge that does not answer.
     checks: dict[str, tuple[Check, ...] | None] = field(default_factory=dict[str, tuple[Check, ...] | None])
     #: Each ``(base, head)`` comparison; one not named here is a revision the forge does not know.
@@ -243,7 +245,10 @@ class _Adapter:
             return found
         state = self._state
         return replace(
-            found, mergeability=state.mergeability, head_revision=state.heads.get(found.head, found.head_revision)
+            found,
+            mergeability=state.mergeability,
+            head_revision=state.heads.get(found.head, found.head_revision),
+            rebaseable=state.rebaseable,
         )
 
     async def branch_tip(self, branch: str) -> str | None:

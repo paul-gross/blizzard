@@ -104,6 +104,12 @@ async def combine(run: LandingRun, stepped: Sequence[tuple[RepoLanding, RepoStat
             return run.escalate(outcome.escalation)
         if isinstance(outcome, AwaitingMerge):
             return run.answer("awaiting-merge")
+        if isinstance(outcome, Conflict):
+            # Repositories landed earlier in this pass stay landed.
+            run.note(repo.repo, outcome)
+            run.decided_by((repo.repo,))
+            run.say(f"conflict: {outcome.detail}")
+            return run.answer(CONFLICT)
         if isinstance(outcome, NoCode):
             continue
         await run.settle(repo, outcome)

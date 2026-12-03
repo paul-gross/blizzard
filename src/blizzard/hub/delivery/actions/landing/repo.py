@@ -95,8 +95,8 @@ class LandingRun:
         match state:
             case Waiting(findings=dict() as record) | Ready(findings=dict() as record):
                 self.records[repo] = record
-            case Conflict(detail=detail):
-                self.records[repo] = {"repo": repo, "decision": CONFLICT_RECORD, "detail": detail}
+            case Conflict(detail=detail, fields=fields):
+                self.records[repo] = {**fields, "repo": repo, "decision": CONFLICT_RECORD, "detail": detail}
             case Failure(findings=records) | Inherited(findings=records):
                 for record in records:
                     self.records[repo] = record
@@ -279,10 +279,11 @@ class Waiting:
 @domain_model
 @dataclass(frozen=True)
 class Ready:
-    """Prepared for the ordered landing callback, which may land, wait, request a person, or find no code.
+    """Prepared for the ordered landing callback, which may land, wait, request a person, find no code, or find the
+    head is one the repository's landing method cannot land.
     ``findings`` is the record of the checks it was judged on, ``None`` when none were read."""
 
-    land: Callable[[], Awaitable[Landed | Waiting | NeedsPerson | AwaitingMerge | NoCode]]
+    land: Callable[[], Awaitable[Landed | Waiting | NeedsPerson | AwaitingMerge | NoCode | Conflict]]
     findings: dict[str, Any] | None = None
 
 
@@ -303,9 +304,11 @@ class AwaitingMerge:
 @domain_model
 @dataclass(frozen=True)
 class Conflict:
-    """The base's tip cannot be brought in mechanically."""
+    """The base's tip cannot be brought in mechanically, or the repository's landing method cannot land the head.
+    ``fields`` are what its findings record names beyond the detail — the change, the allowed merge methods."""
 
     detail: str
+    fields: dict[str, Any] = field(default_factory=dict[str, Any])
 
 
 @domain_model

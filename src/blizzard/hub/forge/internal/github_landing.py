@@ -97,6 +97,7 @@ _METHOD_PREFIXES = (
     "squash merges are not allowed",
     "rebase merges are not allowed",
 )
+_UNREBASEABLE_PREFIXES = ("this branch can't be rebased",)
 
 _MERGEABILITY = {
     "clean": Mergeability.MERGEABLE,
@@ -532,6 +533,10 @@ class GitHubLanding:
         response = await self._send("PUT", f"{self._repo}/pulls/{number}/merge", body, write=True)
         if response.status_code == 405 and _has_prefix(_message(response), _METHOD_PREFIXES):
             raise ForgeRejected(ForgeRejected.METHOD, _message(response), diagnostic=self._diagnostic(response, _MERGE))
+        if response.status_code == 405 and _has_prefix(_message(response), _UNREBASEABLE_PREFIXES):
+            raise ForgeRejected(
+                ForgeRejected.UNREBASEABLE, _message(response), diagnostic=self._diagnostic(response, _MERGE)
+            )
         result = await self._answered(response, ForgeObject.CHANGE, _MERGE)
         merged = as_table(result)
         if merged is not None and merged.get("merged") and isinstance(sha := merged.get("sha"), str) and sha:
@@ -886,6 +891,8 @@ def _change(pull: Any) -> Change:
             closed_at=datetime.fromisoformat(pull["closed_at"].replace("Z", "+00:00"))
             if pull.get("closed_at")
             else None,
+            # A listing omits it; only a single read carries the forge's answer.
+            rebaseable=rebaseable if isinstance(rebaseable := pull.get("rebaseable"), bool) else None,
         )
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         raise ForgeUnavailable(f"unreadable pull request: {exc}") from exc

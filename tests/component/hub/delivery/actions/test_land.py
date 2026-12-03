@@ -446,7 +446,9 @@ def test_a_final_pass_awaiting_nothing_it_read_still_says_so() -> None:
 
     _, sink = _land(double, replace(_visit(), final_pass=True))
 
-    assert "No check state was read" in sink.markers()["delivery-findings"]
+    findings = sink.markers()["delivery-findings"]
+    assert "checks not read" in findings
+    assert "Allowed merge methods:" in findings
 
 
 def test_a_blocked_head_with_green_checks_merges() -> None:
@@ -1935,6 +1937,159 @@ def test_method_incompatibility_falls_back_at_the_same_checked_head() -> None:
     assert [call["method"] for call in calls] == [MergeMethod.MERGE, MergeMethod.REBASE]
     assert all(call["expected_head"] == _SUBMITTED for call in calls)
     assert sink.landings()[0].revision == "landed-rebase"
+
+
+_REBASE_ONLY = LandingOptions((MergeMethod.REBASE,), UpdateMethod.REBASE)
+_REBASE_AND_SQUASH = LandingOptions((MergeMethod.REBASE, MergeMethod.SQUASH), UpdateMethod.REBASE)
+
+
+@pytest.mark.parametrize("options", [_REBASE_ONLY, _REBASE_AND_SQUASH], ids=["rebase-only", "rebase-and-squash"])
+@pytest.mark.parametrize("mergeability", [Mergeability.MERGEABLE, Mergeability.BLOCKED, Mergeability.BEHIND])
+def test_an_unrebaseable_head_in_a_rebase_landing_repository_bounces_at_once(
+    options: LandingOptions, mergeability: Mergeability
+) -> None:
+    double = _forge(mergeability=mergeability, rebaseable=False, replies={"landing_options": [options]})
+
+    answer, sink = _land(double)
+
+    assert answer.choice == "conflict"
+    assert not double.named("merge") and not double.named("update_from_base") and not double.named("checks")
+    findings = sink.markers()["delivery-findings"]
+    assert "unrebaseable:" in findings
+    assert "acme/widget#" in findings and "https://github.example/" in findings
+    assert f"Allowed merge methods: {options.describe()}" in findings
+
+
+@pytest.mark.parametrize(
+    ("options", "rebaseable"),
+    [
+        (LandingOptions((MergeMethod.MERGE, MergeMethod.REBASE), UpdateMethod.MERGE), False),
+        (LandingOptions((MergeMethod.SQUASH,), UpdateMethod.REBASE), False),
+        (_REBASE_ONLY, None),
+        (_REBASE_ONLY, True),
+    ],
+    ids=["merge-commits-allowed", "squash-only", "rebaseable-unknown", "rebaseable"],
+)
+def test_a_head_the_landing_method_can_land_is_not_bounced(options: LandingOptions, rebaseable: bool | None) -> None:
+    double = _forge(rebaseable=rebaseable, replies={"landing_options": [options]})
+
+    answer, _ = _land(double)
+
+    assert answer.choice == "landed"
+
+
+def test_an_unreadable_settings_read_never_bounces_an_unrebaseable_head() -> None:
+    double = _forge(rebaseable=False, replies={"landing_options": [ForgeUnavailable("server error")]})
+
+    answer, sink = _land(double)
+
+    assert answer.choice == "pending" and not sink.landings()
+
+
+def test_a_merge_refused_as_unrebaseable_bounces_without_another_method() -> None:
+    double = _forge(
+        replies={
+            "landing_options": [_REBASE_AND_SQUASH],
+            "merge": [ForgeRejected(ForgeRejected.UNREBASEABLE, "This branch can't be rebased")],
+        }
+    )
+
+    answer, sink = _land(double)
+
+    assert answer.choice == "conflict" and answer.escalation is None
+    assert [call["method"] for _, call in double.named("merge")] == [MergeMethod.REBASE]
+    findings = sink.markers()["delivery-findings"]
+    assert "unrebaseable:" in findings
+    assert "Allowed merge methods: rebase, squash" in findings
+    assert not sink.landings()
+
+
+def test_a_merge_refused_as_unrebaseable_but_merged_meanwhile_lands() -> None:
+    double = _forge(replies={"landing_options": [_REBASE_ONLY]})
+
+    def raced(number: int, expected_head: str, **_: object) -> str:
+        state = double.repos[_WIDGET]
+        state.changes[number] = replace(
+            state.changes[number], state=ChangeState.MERGED, merged_revision="raced", head_revision=expected_head
+        )
+        raise ForgeRejected(ForgeRejected.UNREBASEABLE, "This branch can't be rebased")
+
+    double.repos[_WIDGET].replies["merge"] = [raced]
+
+    answer, sink = _land(double)
+
+    assert answer.choice == "landed"
+    assert sink.landings()[0].revision == "raced"
+
+
+@pytest.mark.parametrize(
+    ("state", "choice"),
+    [
+        ({"mergeability": Mergeability.CONFLICTING}, "conflict"),
+        (
+            {
+                "checks": {
+                    _SUBMITTED: (check(outcome=CheckOutcome.FAILED, detail="failure", details_url="https://ci/1"),)
+                }
+            },
+            "failure",
+        ),
+    ],
+    ids=["dirty", "failed-checks"],
+)
+def test_a_bounce_s_findings_name_the_allowed_merge_methods(state: dict[str, object], choice: str) -> None:
+    double = _forge(**state, replies={"landing_options": [_REBASE_ONLY]})
+
+    answer, sink = _land(double)
+
+    assert answer.choice == choice
+    assert "Allowed merge methods: rebase" in sink.markers()["delivery-findings"]
+
+
+def test_a_dirty_change_the_forge_reads_as_not_rebaseable_bounces_as_dirty() -> None:
+    double = _forge(
+        mergeability=Mergeability.CONFLICTING, rebaseable=False, replies={"landing_options": [_REBASE_ONLY]}
+    )
+
+    answer, sink = _land(double)
+
+    assert answer.choice == "conflict"
+    findings = sink.markers()["delivery-findings"]
+    assert "is dirty (a real merge conflict)" in findings and "unrebaseable" not in findings
+
+
+def test_a_foreign_head_s_findings_name_the_allowed_merge_methods() -> None:
+    double = _forge(replies={"landing_options": [_REBASE_ONLY]})
+    double.repos[_WIDGET].heads["feat/x"] = "f" * 40
+
+    answer, sink = _land(double)
+
+    assert answer.choice == "failure"
+    assert "Allowed merge methods: rebase" in sink.markers()["delivery-findings/foreign-head"]
+
+
+def test_a_merge_refused_as_unrebaseable_after_another_repository_landed_leaves_it_landed() -> None:
+    double = _forge(_WIDGET, _GADGET)
+    double.repos[_GADGET].replies.update(
+        {
+            "landing_options": [_REBASE_ONLY],
+            "merge": [ForgeRejected(ForgeRejected.UNREBASEABLE, "This branch can't be rebased")],
+        }
+    )
+
+    answer, sink = _land(double, _visit((_WIDGET, _GADGET)))
+
+    assert answer.choice == "conflict"
+    assert [landing.repo for landing in sink.landings()] == [_WIDGET]
+    assert "unrebaseable:" in sink.markers()["delivery-findings"]
+
+
+def test_a_final_pass_s_findings_name_the_allowed_merge_methods() -> None:
+    double = _forge(checks={_SUBMITTED: (_pending(),)}, replies={"landing_options": [_REBASE_ONLY]})
+
+    _, sink = _land(double, replace(_visit(), final_pass=True))
+
+    assert "Allowed merge methods: rebase" in sink.markers()["delivery-findings"]
 
 
 def test_empty_allowed_methods_escalate_without_attempting_a_merge() -> None:

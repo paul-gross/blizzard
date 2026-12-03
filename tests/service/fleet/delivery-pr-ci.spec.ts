@@ -1,6 +1,16 @@
 import { assertSkeleton, chunkProgress, expect, isFleet, roleOf, stepUntil, test, traced, tracesOf, type ForgeApi, type HubApi, type Repository, type RunnerHost, type Wire } from '../../harness/fixtures';
 
-function graph(repo: Repository, name = 'default-delivery', pollTimeout = 600) {
+/** The build script's lines that give the branch a base merge — the head a base-merging repair leaves behind. */
+const baseMerge = [
+  "subprocess.run(['git', '-C', repo, 'switch', '-c', 'side', 'HEAD~1'], check=True)",
+  "(pathlib.Path(repo) / 'SIDE.md').write_text('a side line of history\\n')",
+  "subprocess.run(['git', '-C', repo, 'add', '-A'], check=True)",
+  "subprocess.run(['git', '-C', repo, '-c', 'user.email=mock@blizzard.local', '-c', 'user.name=Mock Harness', 'commit', '-m', 'side'], check=True)",
+  "subprocess.run(['git', '-C', repo, 'switch', 'feature/scripted-build'], check=True)",
+  "subprocess.run(['git', '-C', repo, '-c', 'user.email=mock@blizzard.local', '-c', 'user.name=Mock Harness', 'merge', '--no-ff', '-m', 'Merge side into feature/scripted-build', 'side'], check=True)",
+];
+
+function graph(repo: Repository, name = 'default-delivery', pollTimeout = 600, extra: string[] = []) {
   return {
     name, entry: 'build', nodes: {
       build: {
@@ -13,6 +23,7 @@ function graph(repo: Repository, name = 'default-delivery', pollTimeout = 600) {
           "(pathlib.Path(repo) / 'PR_CI_LANDED.md').write_text('landed via the PR+CI policy\\n')",
           "subprocess.run(['git', '-C', repo, 'add', '-A'], check=True)",
           "subprocess.run(['git', '-C', repo, '-c', 'user.email=mock@blizzard.local', '-c', 'user.name=Mock Harness', 'commit', '-m', 'feat: a change the PR+CI policy lands once CI goes green'], check=True)",
+          ...extra,
           "sha = subprocess.run(['git', '-C', repo, 'rev-parse', 'HEAD'], check=True, capture_output=True, text=True).stdout.strip()",
           "subprocess.run(['git', '-C', repo, 'push', 'origin', 'feature/scripted-build'], check=True)",
           "subprocess.run(['blizzard', 'runner', 'artifact', 'commit', '--repo', name, '--branch', 'feature/scripted-build', '--commit', sha], check=True)",
@@ -29,8 +40,8 @@ function graph(repo: Repository, name = 'default-delivery', pollTimeout = 600) {
   };
 }
 
-async function createGraph(api: HubApi, repo: Repository, name = 'default-delivery', pollTimeout = 600) {
-  const created = await api.post('/api/graphs', { data: { definition_yaml: JSON.stringify(graph(repo, name, pollTimeout)) } });
+async function createGraph(api: HubApi, repo: Repository, name = 'default-delivery', pollTimeout = 600, extra: string[] = []) {
+  const created = await api.post('/api/graphs', { data: { definition_yaml: JSON.stringify(graph(repo, name, pollTimeout, extra)) } });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   return created.body.graph_id as string;
 }
@@ -308,6 +319,31 @@ test('test_pr_ci_bounces_a_dirty_conflict_back_to_build', async ({ repository, i
   expect((pulls.body as { merged: boolean }[]).length).toBeGreaterThan(0);
   expect((pulls.body as { merged: boolean }[]).some((pull) => pull.merged)).toBe(false);
   expect(await host.originHead(repo.name, 'main')).toBe(mainBefore);
+});
+
+test('test_pr_ci_bounces_an_unrebaseable_head_in_a_rebase_only_repository', async ({ repository, issue, api, forge, runnerHosts }) => {
+  test.slow();
+  const repo = await repository();
+  const host = await runnerHosts.create({ runnerRepositories: { [repo.name]: repo.origin! } });
+  const before = await host.originHead(repo.name, 'main');
+  await lever(forge, repo, 'merge_commits_disallowed');
+  await lever(forge, repo, 'squash_merge_disallowed');
+  // A timeout far past the test's own budget: only an immediate bounce can pass.
+  await createGraph(api, repo, 'default-delivery', 86400, baseMerge);
+  const { chunk } = await issue('pr-ci unrebaseable', { repository: repo });
+  expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
+  const bounced = await drive(host, api, chunk.chunk_id, (s) => s.bounces?.length > 0);
+  expect(bounced.bounces[0]!.cause).toBe('conflict');
+  expect(bounced.landed).toBe(false);
+  const opened = await pulls(forge, repo);
+  expect(opened.length).toBeGreaterThan(0);
+  expect(opened.some((pull) => pull.merged)).toBe(false);
+  const findings = bounced.artifacts.find((a) => a.name === 'delivery-findings');
+  expect(findings).toBeDefined();
+  expect(findings!.content).toContain('unrebaseable:');
+  expect(findings!.content).toContain(opened[0]!.html_url);
+  expect(findings!.content).toContain('Allowed merge methods: rebase');
+  expect(await host.originHead(repo.name, 'main')).toBe(before);
 });
 
 test('test_pr_ci_refuses_a_foreign_commit_on_the_head', async ({ repository, issue, api, forge, runnerHosts }) => {

@@ -78,6 +78,19 @@ def test_a_mergeable_state_maps_to_its_seam_word(mergeable_state: Any, mergeabil
     assert change.mergeability is mergeability
 
 
+@pytest.mark.parametrize(
+    ("extra", "rebaseable"),
+    [({"rebaseable": True}, True), ({"rebaseable": False}, False), ({"rebaseable": None}, None), ({}, None)],
+    ids=["true", "false", "null", "absent"],
+)
+def test_rebaseable_reads_as_the_forge_said_or_unknown(extra: dict[str, Any], rebaseable: bool | None) -> None:
+    harness = Harness({("GET", f"{REPO}/pulls/7"): [reply(200, pull(**extra))]})
+
+    change = harness.run(lambda forge: forge.change(7))
+
+    assert change.rebaseable is rebaseable
+
+
 def test_a_pull_request_reads_as_a_change() -> None:
     harness = Harness({("GET", f"{REPO}/pulls/7"): [reply(200, pull())]})
 
@@ -511,6 +524,17 @@ def test_a_disallowed_merge_method_carries_a_diagnostic() -> None:
         harness.run(lambda forge: forge.merge(7, "h1", MergeMethod.SQUASH, "msg"))
 
     assert raised.value.reason == ForgeRejected.METHOD
+    assert raised.value.diagnostic is not None
+    assert (raised.value.diagnostic.operation, raised.value.diagnostic.status) == ("merge", 405)
+
+
+def test_a_rebase_merge_of_an_unrebaseable_head_is_its_own_refusal() -> None:
+    harness = Harness({("PUT", f"{REPO}/pulls/7/merge"): [reply(405, {"message": "This branch can't be rebased"})]})
+
+    with pytest.raises(ForgeRejected) as raised:
+        harness.run(lambda forge: forge.merge(7, "h1", MergeMethod.REBASE, "msg"))
+
+    assert raised.value.reason == ForgeRejected.UNREBASEABLE
     assert raised.value.diagnostic is not None
     assert (raised.value.diagnostic.operation, raised.value.diagnostic.status) == ("merge", 405)
 

@@ -86,6 +86,19 @@ class LandingOptions:
     methods: tuple[MergeMethod, ...]
     update_method: UpdateMethod
 
+    def intended(self) -> MergeMethod | None:
+        """The method the hub lands by: the first allowed one, in forge preference order."""
+        return self.methods[0] if self.methods else None
+
+    def cannot_land(self, change: Change) -> bool:
+        """True when the intended method cannot land ``change``'s head: a rebase landing of a head the forge reads as
+        not rebaseable. An unknown ``rebaseable`` never counts, and no other allowed method stands in for the
+        intended one."""
+        return self.intended() is MergeMethod.REBASE and change.rebaseable is False
+
+    def describe(self) -> str:
+        return ", ".join(str(method) for method in self.methods) or "none"
+
 
 @domain_model
 @dataclass(frozen=True)
@@ -207,6 +220,8 @@ class Change:
     web_url: str
     merged_revision: str | None
     closed_at: datetime | None = None
+    #: Whether the forge can replay the head onto the base as a rebase landing; ``None`` when it has not said.
+    rebaseable: bool | None = None
 
 
 @domain_model
@@ -254,14 +269,16 @@ class ForgeNotFound(ForgeError):
 
 class ForgeRejected(ForgeError):
     """A refusal the forge explained: ``reason`` is one of the named reasons, or the forge's own message.
-    ``diagnostic`` is the forge's sanitized answer, carried by a policy refusal — ``protected``, ``method``, or one the
-    forge's own message names — and ``None`` for any other."""
+    ``diagnostic`` is the forge's sanitized answer, carried by a policy refusal — ``protected``, ``method``,
+    ``unrebaseable``, or one the forge's own message names — and ``None`` for any other."""
 
     AUTH = "auth"
     CONFLICT = "conflict"
     STALE = "stale"
     PROTECTED = "protected"
     METHOD = "method"
+    #: The forge refused a rebase landing of this head, not the method (``LandingOptions.cannot_land``).
+    UNREBASEABLE = "unrebaseable"
 
     def __init__(self, reason: str, message: str = "", *, diagnostic: ForgeDiagnostic | None = None) -> None:
         super().__init__(f"{reason}: {message}" if message and message != reason else reason)
