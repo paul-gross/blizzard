@@ -6,23 +6,26 @@ that*. The change has already passed verify, review, and pre-release — preserv
 ## Diagnose before you touch anything
 
 Start with `blizzard runner artifact get delivery-findings --node deliver --content` and the `hub-log.land` log: the
-findings carry each check's state as the landing visit ended, the log the conflict or error that ended it. Then read the
-bounce envelope and the PRs and their checks on the forge. Check the state *now*, not as the bounce described it — it
-may have cleared, or an earlier attempt may have repaired a repo. Then establish which case applies:
+findings carry each check's state as the visit ended, the log the conflict or error that ended it. Then read the bounce
+envelope and the PRs and their checks on the forge. Check the state *now*, not as the bounce described it — it may have
+cleared, or an earlier attempt repaired a repo. Then establish which case applies:
 
-### 1. Merge conflict
+### 1. Merge conflict or unlandable head
 
-The base branch advanced under the feature branch and the PR reads dirty. Fetch, then **merge the base branch into the
-feature branch** — do not rebase, do not force-push, never touch the base branch from a node. Name the merge commit
-explicitly (`Merge <base-branch> into <branch>`), resolve the conflicts, push, and track honestly whether any hunk
-required a **semantic choice** or every conflict was mechanical.
+The PR reads dirty, or the findings name `unrebaseable`. Bring the branch up to date with the base, not touching the
+base. The method follows the findings' `Allowed merge methods` and the workspace's delivery conventions:
+
+- `merge` allowed and no convention requires a rebased branch: merge the base in (`Merge <base> into <branch>`), push.
+- Otherwise, or with no method list, rebase the chunk's own commits onto the base, dropping base merges, resolving in
+  the rebase; `git push --force-with-lease` to the chunk's own branch only.
+
+Track whether any hunk required a **semantic choice**.
 
 ### 2. Real defect
 
-CI on the PR is red on a check the base branch does not also fail — `deliver` already excludes a check failing on both
-head and base, re-running it once before ever reaching here, so anything routed to you is not inherited from the base.
-When the failure looks intermittent rather than caused by the change, it is case 4. Otherwise do not fix it here:
-capture exactly which check failed and why in the `resolve-report`; your findings route back to build.
+A PR check is red that the base does not also fail (`deliver` already re-ran and excluded inherited ones). If it looks
+intermittent, it is case 4. Otherwise do not fix it here: capture which check failed and why in the `resolve-report`;
+your findings route back to build.
 
 ### 3. Foreign commit on the PR head
 

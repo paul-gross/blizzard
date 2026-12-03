@@ -180,7 +180,7 @@ nodes:
           description: Every repo's PR merged cleanly into its base branch; routed to record-findings before the chunk closes with a retrospective.
           to: record-findings
         conflict:
-          description: A repo's PR read dirty (a real merge conflict); returned to pre-release to rebase against the base as it now stands, not to build.
+          description: A repo's PR read dirty (a real merge conflict) or carries a head the repository's landing method cannot land (unrebaseable); returned to pre-release to rebase against the base as it now stands, not to build.
           to: pre-release
           prompt_addendum: ./prompts/pre-release.from-deliver.md
         failure:

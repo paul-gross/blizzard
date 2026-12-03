@@ -1,8 +1,9 @@
 # Pre-release — re-entry after a deliver bounce
 
 Deliver bounced this chunk back instead of landing it, so you are arriving at this node again. It reported one of two
-causes. `conflict` means a repo's PR read dirty — a real merge conflict against the current base. `failure` means either
-the `land` action itself failed, or a repo's own CI check failed on the PR — read
+causes. `conflict` means a repo's PR read dirty — a real merge conflict against the current base — or carries a head the
+repository's landing method cannot land (the findings name `unrebaseable`). `failure` means either the `land` action
+itself failed, or a repo's own CI check failed on the PR — read
 `blizzard runner artifact get delivery-findings --node deliver --content` to tell the two apart; it names which repo and
 check, when one failed.
 
