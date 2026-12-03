@@ -138,7 +138,7 @@ def test_a_store_not_at_the_expected_revision_is_an_error_naming_the_migrate_com
     tmp_path: Path, fake_init_hub: FakeInitHub
 ) -> None:
     root = _joined(tmp_path, fake_init_hub)
-    migration_runner(host_runtime_of(root).init(selector_over())).downgrade("20261015_1000_host_ingests")
+    migration_runner(host_runtime_of(root).init(selector_over())).downgrade("20261111_1000_binding_targets")
 
     result = _check(fake_init_hub, root)
 
@@ -157,7 +157,7 @@ def test_every_runner_error_and_the_store_revision_are_reported_together(
             'subscription = "anthropic"', 'subscription = "anthropic"\nmax_agents = 3'
         )
     )
-    migration_runner(host_runtime_of(root).init(selector_over())).downgrade("20261015_1000_host_ingests")
+    migration_runner(host_runtime_of(root).init(selector_over())).downgrade("20261111_1000_binding_targets")
 
     result = _check(fake_init_hub, root)
 

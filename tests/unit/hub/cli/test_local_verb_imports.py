@@ -55,7 +55,7 @@ def test_a_store_move_loads_no_sibling_group_and_no_client_wiring(verb: str, tmp
     root = tmp_path / "hub"
     if verb == "migrate":
         init_hub(root)
-        migrate_hub(root, down="20261018_1200_project_color")
+        migrate_hub(root, down="20261101_0900_turn_page")
     argv = ["hub", "init", str(root)] if verb == "init" else ["hub", "migrate", "--dir", str(root)]
 
     loaded = loaded_after_running(argv)

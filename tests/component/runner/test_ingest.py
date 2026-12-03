@@ -641,8 +641,8 @@ def test_a_rerun_after_the_source_ran_is_refused_naming_both_stores(
     assert there in result.output and here in result.output
 
 
-#: The oldest revision a supported runner leaves its store at.
-_PRE_HOST_REVISION = "20261015_1000_host_ingests"
+#: The oldest revision a supported runner leaves its store at: the tree's baseline.
+_PRE_HOST_REVISION = "20261029_1000_takeover_entries"
 _PRE_HOST_TOKEN = "tok_pre_host"
 
 
