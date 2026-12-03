@@ -1,9 +1,6 @@
-import type { Project } from '../core/project.domain';
 import type { Proposal } from './core/proposal.domain';
 
-import { isGardenProposalWaiting, waitingLabel } from './proposals/gardening-proposals-page.model';
-
-export { waitingLabel };
+import { isGardenProposalWaiting } from './proposals/gardening-proposals-page.model';
 
 /** How many proposals are waiting on a person — the gardening strip's one urgent count. */
 export function waitingProposalCount(proposals: readonly Proposal[]): number {
@@ -78,31 +75,4 @@ export function gardenSurfaceCounts(reads: {
 /** The strip's six tabs with available counts; Findings has no total badge. */
 export function gardenSurfaceTabs(counts: Readonly<Record<GardenSurface, number | null>>): readonly GardenSurfaceTab[] {
   return GARDEN_SURFACES.map((surface) => ({ surface, label: SURFACE_LABELS[surface], count: counts[surface] }));
-}
-
-/** The project crumb's choices: the tenant's projects by name, each with its proposals waiting, then All — the doorway. */
-export interface GardenProjectChoice {
-  readonly slug: string | null;
-  readonly label: string;
-  /** How many of the project's proposals wait on a person; `null` for All, or until the proposals are read. */
-  readonly waiting: number | null;
-}
-
-export function gardenProjectChoices(
-  projects: readonly Project[],
-  proposals: readonly Proposal[] | undefined,
-): readonly GardenProjectChoice[] {
-  return [
-    ...[...projects]
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((project) => ({
-        slug: project.slug,
-        label: project.name,
-        waiting:
-          proposals === undefined
-            ? null
-            : waitingProposalCount(proposals.filter((proposal) => proposal.projectId === project.project_id)),
-      })),
-    { slug: null, label: 'All projects', waiting: null },
-  ];
 }

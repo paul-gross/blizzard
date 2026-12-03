@@ -4,11 +4,12 @@ import { SCOPE_DESCRIPTION_REFUSALS, fromRoutineView, fromScopeView, toScopeDesc
 
 describe('fromScopeView', () => {
   it('reads a scope, naming its project by name and falling back to its slug', () => {
-    expect(fromScopeView(gardenScopeView({ slug: 'web', description: 'Web', retired: true, project_id: 'p_1', project_name: 'Blizzard' }))).toEqual({
+    expect(fromScopeView(gardenScopeView({ slug: 'web', description: 'Web', retired: true, project_id: 'p_1', project_slug: 'blizzard', project_name: 'Blizzard' }))).toEqual({
       slug: 'web',
       description: 'Web',
       retired: true,
       projectId: 'p_1',
+      projectSlug: 'blizzard',
       projectName: 'Blizzard',
     });
     expect(fromScopeView(gardenScopeView({ slug: 'web', project_id: 'p_1', project_name: null, project_slug: 'blizzard' })).projectName).toBe('blizzard');
@@ -16,7 +17,7 @@ describe('fromScopeView', () => {
 
   it('reads an unset retired flag and absent project as not retired and none', () => {
     const scope = fromScopeView({ ...gardenScopeView({ slug: 'web' }), retired: undefined, project_id: null, project_name: null, project_slug: null } as never);
-    expect(scope).toMatchObject({ retired: false, projectId: null, projectName: null });
+    expect(scope).toMatchObject({ retired: false, projectId: null, projectSlug: null, projectName: null });
   });
 });
 

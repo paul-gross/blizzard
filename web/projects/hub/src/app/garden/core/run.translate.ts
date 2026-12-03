@@ -72,6 +72,8 @@ export function toRunRow(wire: RunRowView): RunRow {
     chunkId: wire.chunk_id,
     routineSlug: wire.routine_name,
     scopeSlug: wire.scope_slug,
+    projectId: wire.project_id ?? null,
+    projectSlug: wire.project_slug ?? null,
     mode: runModeOf(wire.mode),
     mintedAt: wire.minted_at,
     laneStatus: laneStatus(wire.outcome),
@@ -107,6 +109,8 @@ export function fromRunDeltaView(wire: RunDeltaView): RunDelta {
     chunkId: wire.chunk_id,
     routineSlug: wire.routine_name,
     scopeSlug: wire.scope_slug,
+    projectId: wire.project_id ?? null,
+    projectSlug: wire.project_slug ?? null,
     escalation: escalationOf(wire.escalation),
     sets: wire.sets.map(deltaSetOf),
   };

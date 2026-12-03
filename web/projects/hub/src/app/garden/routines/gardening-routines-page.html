@@ -4,13 +4,13 @@
   testidPrefix="gardening-routines"
   backLabel="Routines"
   [drilldown]="mobile()"
-  [hasSelection]="routineSlugParam() !== null"
+  [hasSelection]="routedKey() !== null"
   (back)="onBack()"
 >
   <fleet-kit-panel kit-master-detail-list class="gr-left" label="Routines">
     <app-routine-list
       [rows]="listRows()"
-      [selectedSlug]="selectedRoutineSlug()"
+      [selectedKey]="selectedRoutineKey()"
       [state]="listState()"
       (routinePick)="selectRoutine($event)"
     />

@@ -133,6 +133,22 @@ describe('FleetRoutinePanel', () => {
     expect(el.querySelector('[data-testid="gardening-routine-fact-graph"]')?.textContent?.trim()).toBe('garden-routine');
   });
 
+  it('qualifies a keeping cadence\'s link with the routine\'s project, on All', async () => {
+    const fixture = await mount({
+      vm: {
+        ...VM,
+        keptBy: [{ cadenceSlug: 'evening', cadenceName: 'Evening', choreKey: 'nightly', nextMoment: null }],
+        keptByState: 'ready',
+      },
+    });
+    fixture.componentRef.setInput('recordProject', 'winter');
+    await fixture.whenStable();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="gardening-routine-kept-by-evening-nightly"] a')?.getAttribute('href'),
+    ).toBe('/gardening/cadences/winter/evening');
+  });
+
   it('names each chore keeping the routine, its cadence linked, and the next moment', async () => {
     const fixture = await mount({
       vm: {

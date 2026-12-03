@@ -11,6 +11,7 @@ import {
   type KitFact,
   KitProseBlock,
   type Tone,
+  KitSwatch,
 } from 'fleet/kit';
 import { FleetFindingFactTimeline } from './finding-fact-timeline';
 import type { FindingExit, FindingFact, FindingSeverity, FindingSource, FindingState } from '../core/finding.domain';
@@ -18,6 +19,7 @@ import { findingSeverityTone, findingStateTone, isFindingExited } from '../core/
 import type { FindingTriageVerb } from '../core/finding-triage-verb.domain';
 import type { ProposalWorkItemVm } from '../proposals/proposal-panel';
 import { AppLink } from 'fleet/shell';
+import type { ProjectMarker } from '../core/project-marker';
 
 /** Every single-finding triage verb this panel can dispatch — {@link FindingTriageVerb}
  * minus `supersede`, which names a *second* finding (the absorbing one) that a
@@ -74,6 +76,7 @@ export interface FindingPanelVm {
   selector: 'app-finding-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    KitSwatch,
     KitAsyncState,
     KitBadge,
     KitButton,
@@ -88,6 +91,8 @@ export interface FindingPanelVm {
 })
 export class FleetFindingPanel {
   readonly vm = input<FindingPanelVm | null>(null);
+  /** The record's project, marked on All with several projects; `null` otherwise. */
+  readonly projectMarker = input<ProjectMarker | null>(null);
   readonly state = input.required<KitAsyncStateValue>();
 
   /** Whether the current identity may triage this finding (`chunk:control`) —

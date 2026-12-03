@@ -1,11 +1,13 @@
 import { type Cadence } from '../core/cadence.domain';
+import { rowKeyOf } from '../core/garden-record';
 import { openWord } from 'fleet/core';
 import type { CadenceRowVm } from './cadence-list';
+import type { ProjectMarkerOf } from '../core/project-marker';
 
-/** The effective selection: `slug` while it still names a loaded cadence, else `null`. */
-export function presentCadenceSlug(slug: string | null, cadences: readonly Cadence[]): string | null {
-  if (slug === null) return null;
-  return cadences.some((c) => c.slug === slug) ? slug : null;
+/** The effective selection: the routed row key while it still names a loaded cadence, else `null`. */
+export function presentCadenceKey(key: string | null, cadences: readonly Cadence[], qualified: boolean): string | null {
+  if (key === null) return null;
+  return cadences.some((c) => rowKeyOf(c, qualified) === key) ? key : null;
 }
 
 /** A spacing's minutes in the largest whole unit: `10 days`, `6 hours`, `90 minutes`. */
@@ -32,12 +34,18 @@ export function rhythmText(cadence: Pick<Cadence, 'schedule' | 'spacingMinutes' 
 }
 
 /** The cadence list's rows: each cadence's id, slug, name, lifecycle, and attention. */
-export function cadenceRows(cadences: readonly Cadence[]): readonly CadenceRowVm[] {
+export function cadenceRows(
+  cadences: readonly Cadence[],
+  qualified: boolean,
+  markerOf: ProjectMarkerOf,
+): readonly CadenceRowVm[] {
   return cadences.map((c) => ({
+    key: rowKeyOf(c, qualified),
     id: c.id,
     slug: c.slug,
     name: c.name,
     retired: c.retired,
     attentionCount: c.attention.length,
+    project: markerOf(c.projectId),
   }));
 }

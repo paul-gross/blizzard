@@ -36,8 +36,6 @@ export interface SideNavEntry {
   readonly subs?: readonly SideNavSub[];
   /** Active only on its sub-routes, not on everything under `route` — for entries sharing a parent path. */
   readonly matchSubs?: boolean;
-  /** Its subs exist only under a project lens: on All the entry opens a doorway and lists none. */
-  readonly lensedSubs?: boolean;
 }
 
 const tab = (key: (typeof DESKTOP_TABS)[number]['key']) => DESKTOP_TABS.find((item) => item.key === key)!;
@@ -56,12 +54,10 @@ const ICONS: Readonly<Record<string, string>> = {
 const entry = (
   key: (typeof DESKTOP_TABS)[number]['key'],
   subs?: SideNavEntry['subs'],
-  lensedSubs?: boolean,
 ): SideNavEntry => ({
   ...tab(key),
   icon: ICONS[key],
   subs,
-  lensedSubs,
 });
 
 const GARDEN_SUBS = ['scopes', 'routines', 'cadences', 'runs', 'findings', 'proposals'].map((key) => ({
@@ -76,7 +72,7 @@ export const SIDEBAR_ENTRIES: readonly SideNavEntry[] = [
   entry('delivery'),
   entry('fleet'),
   entry('graphs'),
-  entry('gardening', GARDEN_SUBS, true),
+  entry('gardening', GARDEN_SUBS),
   entry('events'),
 ];
 

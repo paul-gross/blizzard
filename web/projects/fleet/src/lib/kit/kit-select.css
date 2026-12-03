@@ -66,6 +66,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.option fleet-kit-swatch {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: middle;
+}
 .option:hover,
 .option:focus {
   background: var(--overlay-25);

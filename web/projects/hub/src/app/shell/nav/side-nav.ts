@@ -69,7 +69,7 @@ export class SideNav {
   /** Which configuration surfaces the caller reaches. */
   readonly access = input<NavAccess>(NO_ACCESS);
   readonly lensChoices = input<readonly LensChoice[]>([]);
-  /** The project the lens is on, `null` on All — where a doorway entry such as Gardening lists no subs. */
+  /** The project the lens is on, `null` on All. */
   readonly lensCurrent = input<string | null>(null);
   readonly lensChoose = output<string | null>();
   readonly tenantChoose = output<string>();

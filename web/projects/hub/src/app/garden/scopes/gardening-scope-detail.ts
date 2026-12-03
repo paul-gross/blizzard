@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, Injector, signal, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { injectProjectMarkerOf } from '../core/project-marker';
 import {
   FLEET_CLOCK,
   asyncStateOf,
@@ -12,7 +11,7 @@ import {
 import { submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { FleetScopePanel, type RelatedRoutineVm, type ScopePanelVm } from './scope-panel';
-import { relatedRoutineRows, sameSlugProjects, scopeBySlug, scopeIdentity, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
+import { relatedRoutineRows, sameSlugProjects, scopeByRef, scopeRefNamed, scopeIdentity, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { type ScopeEditVars } from './scope-edit.mutations';
 import { EMPTY_SCOPE_DESCRIPTION_DRAFT, type Scope, scopeDescriptionDraft } from '../core/scope.domain';
@@ -20,14 +19,13 @@ import { createScopeDescriptionEditor, type ScopeDescriptionEditor } from './sco
 import { injectScopeService } from './scope.service';
 import { injectHubRoutinesAsScopeRoutinesQuery } from '../core/routines.query';
 import { injectHubScopesQuery, injectHubScopeRoutinesQuery } from '../core/scopes.query';
-import { injectLensedProject } from '../../core/lensed-project';
+import { type GardenRecordRef, qualifierOf, recordKey, recordRef, refOfRecord } from '../core/garden-record';
+import { injectOwnRecordRef, injectRecordsQualified } from '../core/garden-record.route';
 import { injectScopeLifecycleMutation, type ScopeLifecycleVars } from './scope-lifecycle.mutations';
 import { editScopeMutationKey, scopeLifecycleMutationKey } from '../../core/mutation-keys';
-import { map } from 'rxjs';
 import { defaultRoutineWindow } from '../core/routine-window';
 import { injectHubScopeSweepsQuery } from '../runs/garden-runs.query';
 import { scopeSwept } from './gardening-scopes-page.model';
-import { injectProjectFilter } from '../../core/project-filter';
 
 /**
  * The selected scope's own detail — the right-hand child of `/gardening/scopes`
@@ -59,23 +57,22 @@ import { injectProjectFilter } from '../../core/project-filter';
   styleUrl: '../core/gardening-detail-host.css',
 })
 export class GardeningScopeDetail {
-  private readonly route = inject(ActivatedRoute);
-
   private readonly routinesQuery = injectHubRoutinesAsScopeRoutinesQuery();
   private readonly scopesQuery = injectHubScopesQuery();
-  private readonly tenantScopesQuery = injectHubScopesQuery({ tenantWide: true });
-  private readonly project = injectLensedProject();
-  protected readonly projectFilter = injectProjectFilter();
+  private readonly tenantScopesQuery = injectHubScopesQuery(() => 'tenant');
   private readonly window = defaultRoutineWindow(inject(FLEET_CLOCK)());
   /** The runs window's read, the list beside this pane's own — for when the selected scope was last swept. */
   private readonly runsQuery = injectHubScopeSweepsQuery(() => this.window.since);
 
-  /** The project the scope belongs to, for the chip beside its slug. */
-  protected readonly projectName = computed(() => this.project()?.name ?? null);
+  /** The project the scope itself belongs to, for the chip beside its slug. */
+  protected readonly projectName = computed(() => this.selectedScope()?.projectName ?? null);
+
+  /** Whether the selected scope belongs to a project — the gate on the routines that tend it. */
+  protected readonly selectedHasProject = computed(() => this.selectedRef()?.project != null);
 
   /** The other projects holding a scope of the selected scope's slug. */
   protected readonly sameSlugIn = computed(() =>
-    sameSlugProjects(this.selectedScope(), this.project()?.project_id ?? null, this.tenantScopesQuery.data() ?? []),
+    sameSlugProjects(this.selectedScope(), this.tenantScopesQuery.data() ?? []),
   );
   private readonly meQuery = injectMeQuery();
   private readonly scopeService = injectScopeService();
@@ -93,14 +90,24 @@ export class GardeningScopeDetail {
 
   private readonly scopes = computed<readonly Scope[]>(() => this.scopesQuery.data() ?? []);
 
-  /** The `scopeSlug` route param, or `null` on the bare child route. */
-  private readonly scopeSlug = toSignal(this.route.paramMap.pipe(map((params) => params.get('scopeSlug'))), {
-    initialValue: null,
-  });
+  /** The scope the route names — its slug, with its project on All — or `null` on the bare child route. */
+  private readonly routedScope = injectOwnRecordRef('scopeSlug');
+  private readonly qualified = injectRecordsQualified();
 
-  private readonly selectedScope = computed<Scope | null>(() => scopeBySlug(this.scopeSlug(), this.scopes()));
+  private readonly selectedScope = computed<Scope | null>(() => scopeByRef(this.routedScope(), this.scopes()));
 
-  private readonly scopeRoutinesQuery = injectHubScopeRoutinesQuery(() => this.selectedScope()?.slug ?? null);
+  /** The project the panel's links to other records name: the scope's own on All, none under a lens. */
+  protected readonly recordProject = computed(() => qualifierOf(this.selectedRef(), this.qualified()));
+
+  private readonly markerOf = injectProjectMarkerOf();
+
+  /** The selected record's project marker — set on All with several projects. */
+  protected readonly projectMarker = computed(() => this.markerOf()(this.selectedScope()?.projectId));
+
+  /** The selected scope addressed by its own project and slug — what every by-name call goes by. */
+  private readonly selectedRef = computed<GardenRecordRef | null>(() => refOfRecord(this.selectedScope()));
+
+  private readonly scopeRoutinesQuery = injectHubScopeRoutinesQuery(this.selectedRef);
 
   /** Whether the current identity may author scopes (`graph:edit`, admin-tier — the
    * same permission the scope write routes require server-side); `null`/pending
@@ -141,14 +148,14 @@ export class GardeningScopeDetail {
       this.selectedScope(),
       this.overrideRetired(),
       this.relatedRoutines(),
-      scopeSwept(this.selectedScope()?.slug ?? '', this.runsQuery.data(), this.window),
+      scopeSwept(this.selectedRef(), this.runsQuery.data(), this.window),
     ),
   );
 
   /** "Nothing selected" is its own rest state, branched before the read's own
    * pending/error/empty triad (`bzh:frontend-empty-state-gated`). */
   protected readonly scopePanelState = computed<KitAsyncStateValue>(() =>
-    restingAsyncState(this.scopeSlug() === null, this.scopesQuery, this.selectedScope() === null),
+    restingAsyncState(this.routedScope() === null, this.scopesQuery, this.selectedScope() === null),
   );
 
   /** Set on a failed edit/retire/enable; cleared at the start of the next attempt. */
@@ -158,7 +165,7 @@ export class GardeningScopeDetail {
    * {@link FleetScopePanel}'s Set button — scoped to the selected slug, since this
    * detail persists across a scope-to-scope nav. */
   protected readonly editPending = computed(() =>
-    isPendingFor(this.pendingScopeEdits(), (v) => v.slug === this.selectedScope()?.slug),
+    isPendingFor(this.pendingScopeEdits(), (v) => this.isSelected(v.scope)),
   );
 
   /** Whether a retire/enable is in flight for the selected scope, threaded to
@@ -166,8 +173,13 @@ export class GardeningScopeDetail {
    * shown for the scope's current lifecycle state, so disabling both while either is
    * in flight is correct. */
   protected readonly lifecyclePending = computed(() =>
-    isPendingFor(this.pendingScopeLifecycle(), (v) => v.slug === this.selectedScope()?.slug),
+    isPendingFor(this.pendingScopeLifecycle(), (v) => this.isSelected(v.scope)),
   );
+
+  private isSelected(scope: GardenRecordRef): boolean {
+    const selected = this.selectedRef();
+    return selected !== null && recordKey(selected) === recordKey(scope);
+  }
 
   /** The identity of the scope whose description is open for editing — `null` while none is. */
   private readonly editingScope = signal<string | null>(null);
@@ -229,7 +241,7 @@ export class GardeningScopeDetail {
     this.saving.set(identity, editor);
     const ok = await submitForm(
       editor.form,
-      (draft) => this.scopeService.editDescription(scope.slug, draft),
+      (draft) => this.scopeService.editDescription(recordRef(scope, scope.slug), draft),
       { refusalState: editor.refusal, isCurrent: () => this.editingScope() === identity },
     );
     this.saving.delete(identity);
@@ -239,7 +251,7 @@ export class GardeningScopeDetail {
   protected onRetireScope(slug: string): void {
     this.scopeActionError.set(null);
     this.scopeLifecycleMutation.mutate(
-      { slug, retired: true },
+      { scope: scopeRefNamed(this.selectedRef(), slug), retired: true },
       { onError: (error: unknown) => this.scopeActionError.set(errorMessage(error, 'Retire failed.')) },
     );
   }
@@ -247,7 +259,7 @@ export class GardeningScopeDetail {
   protected onEnableScope(slug: string): void {
     this.scopeActionError.set(null);
     this.scopeLifecycleMutation.mutate(
-      { slug, retired: false },
+      { scope: scopeRefNamed(this.selectedRef(), slug), retired: false },
       { onError: (error: unknown) => this.scopeActionError.set(errorMessage(error, 'Enable failed.')) },
     );
   }

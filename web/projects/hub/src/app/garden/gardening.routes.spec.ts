@@ -47,7 +47,7 @@ function stubGarden(routes: Parameters<typeof stubHubClient>[0] = {}) {
 
 /**
  * The `/gardening` subtree (`gardening.routes.ts`, mounted at `gardening` under a project's lens, as the app's route
- * table mounts it; the doorway and the guards on All are `garden-lens.guard.spec.ts`'s) —
+ * table mounts it; the guards on All are `garden-lens.guard.spec.ts`'s) —
  * proves the six top-level children resolve, the bare parent path redirects to
  * `runs` (the leftmost tab), and each of the six bare/param pairs (`scopes`,
  * `routines`, `cadences`, `runs`, `findings`, `proposals`) actually mounts its page and selects
@@ -336,5 +336,69 @@ describe('the /gardening route subtree', () => {
     );
     // The scope detail's same-slug callout reads scopes tenant-wide.
     expect([...new Set(unnestedGardenReads)].sort()).toEqual(['/api/scopes']);
+  });
+});
+
+/**
+ * The same subtree mounted on All, as the app mounts it at the root: every tab opens with no lens, and a named record
+ * is routed by its project plus its slug, so two projects' same-slug scopes stay apart.
+ */
+describe('the /gardening route subtree on All', () => {
+  let stub: RequestClientStub;
+
+  beforeEach(async () => {
+    stub = stubHubClient({
+      'GET /api/projects': () => ({ projects: [] }),
+      'GET /api/garden-proposals': () => ({ proposals: [], next_cursor: null }),
+      'GET /api/routines': () => [],
+      'GET /api/graphs': () => [],
+      'GET /api/runs': () => [],
+      'GET /api/cadences': () => [],
+      'GET /api/flags': () => ({ flags: {}, overridden: [] }),
+      'GET /api/findings': () => ({ findings: [], next_cursor: null }),
+      'GET /api/findings/classes': () => [],
+      'GET /api/me': () => OPERATOR_ME_RESPONSE,
+      'GET /api/scopes': () => [
+        gardenScopeView({ slug: 'web', description: 'blizzard web', project_id: 'proj_b', project_slug: 'blizzard', project_name: 'Blizzard' }),
+        gardenScopeView({ slug: 'web', description: 'winter web', project_id: 'proj_w', project_slug: 'winter', project_name: 'Winter' }),
+      ],
+      'GET /api/projects/{project}/scopes/{slug}/routines': () => [],
+    });
+    await TestBed.configureTestingModule({
+      imports: [TestGardeningRouteHost],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
+        provideRouter([{ path: 'gardening', children: GARDENING_ROUTES }]),
+        provideProjectLens(),
+        provideFlags(hubFlagsRead),
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(() => stub.restore());
+
+  it('opens the scope of the project the route names, reading the tenant', async () => {
+    const fixture = TestBed.createComponent(TestGardeningRouteHost);
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/gardening/scopes/winter/web');
+    await settle(fixture, 12);
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="gardening-scope-panel"]')?.textContent).toContain('winter web');
+    expect(el.querySelector('[data-testid="gardening-scope-panel"]')?.textContent).not.toContain('blizzard web');
+    expect(el.querySelector('[data-testid="gardening-scope-row-winter/web"]')?.getAttribute('aria-selected')).toBe('true');
+    expect(stub.requests.map((request) => request.path)).toContain('/api/scopes');
+  });
+
+  it('opens the first scope of the list, project-qualified, when the tab names none', async () => {
+    const fixture = TestBed.createComponent(TestGardeningRouteHost);
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/gardening/scopes');
+    await settle(fixture, 12);
+
+    expect(router.url).toBe('/gardening/scopes/blizzard/web');
   });
 });

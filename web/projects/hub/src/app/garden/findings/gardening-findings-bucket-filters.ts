@@ -4,7 +4,12 @@ import { injectHubFindingClassesQuery, injectHubFindingsBucketQuery } from '../c
 import { injectHubRoutinesQuery } from '../core/routines.query';
 import { injectHubScopesQuery } from '../core/scopes.query';
 import { injectPendingMutationVariables } from 'fleet/core';
+import { injectProjectFilter } from '../../core/project-filter';
+import { type GardenRecordRef, ownerOf, parseRecordKey, recordKey, recordRef } from '../core/garden-record';
+import type { GardenProjectSelection } from '../core/project-selection';
 import { type KitChipOption } from 'fleet/kit/chips';
+import { type KitSelectOption } from 'fleet/kit/select';
+import { injectProjectMarkerOf, type ProjectMarkerOf } from '../core/project-marker';
 import { FINDING_STATES, type Finding, type FindingState } from '../core/finding.domain';
 import type { Routine } from '../core/routine.domain';
 import type { Scope } from '../core/scope.domain';
@@ -31,14 +36,23 @@ const ROUTINE_VALUE_PREFIX = 'routine:';
  * keeps a real scope literally named `all` from colliding with {@link ALL_SCOPES}. */
 const SCOPE_VALUE_PREFIX = 'scope:';
 
+/** The swatch fields of a filter option for a record of `projectId` — none where project colours are not shown. */
+function swatchOf(
+  markerOf: ProjectMarkerOf,
+  projectId: string | null,
+): Pick<KitSelectOption, 'swatchColor' | 'swatchLabel'> {
+  const marker = markerOf(projectId);
+  return marker === null ? {} : { swatchColor: marker.color, swatchLabel: marker.name };
+}
+
 export interface FindingsBucketFilters {
   /** The loaded routines — what a finding's routine slug resolves against for its display name. */
   readonly routines: Signal<readonly Routine[]>;
   readonly selectedRoutine: Signal<string | null>;
   readonly selectedScope: Signal<string | null>;
-  readonly routineChips: Signal<readonly KitChipOption[]>;
+  readonly routineChips: Signal<readonly KitSelectOption[]>;
   readonly routineChipValue: Signal<string>;
-  readonly scopeChips: Signal<readonly KitChipOption[]>;
+  readonly scopeChips: Signal<readonly KitSelectOption[]>;
   readonly scopeChipValue: Signal<string>;
   onRoutineChoose(routine: string): void;
   onScopeChoose(scope: string): void;
@@ -71,32 +85,61 @@ export interface FindingsBucketFilters {
  */
 export function injectFindingsBucketFilters(): FindingsBucketFilters {
   const url = injectQueryFilters();
+  const lens = injectProjectFilter();
   const routinesQuery = injectHubRoutinesQuery();
   const scopesQuery = injectHubScopesQuery();
+  const markerOf = injectProjectMarkerOf();
   const routines = computed<readonly Routine[]>(() => routinesQuery.data() ?? []);
   const scopes = computed<readonly Scope[]>(() => scopesQuery.data() ?? []);
 
   const selectedRoutine = computed<string | null>(() => url.read('routine'));
   const selectedScope = computed<string | null>(() => url.read('scope'));
 
-  const routineChips = computed<readonly KitChipOption[]>(() => [
+  /** A record's reference as a filter value carries it: qualified by its project on All, bare under a lens. */
+  const valueRef = (owner: Parameters<typeof recordRef>[0], slug: string): GardenRecordRef =>
+    lens() === null ? recordRef(owner, slug) : { project: null, slug };
+  const routineRef = computed(() => parseRecordKey(selectedRoutine()));
+  const scopeRef = computed(() => parseRecordKey(selectedScope()));
+
+  /** The project a chosen routine or scope belongs to — the project the other list, and the reads, narrow to. `null`
+   * with neither chosen, or under a lens. */
+  const chosenProject = computed<string | null>(() => routineRef()?.project ?? scopeRef()?.project ?? null);
+  const selection = (): GardenProjectSelection => {
+    const project = chosenProject();
+    return project === null ? 'lens' : { project };
+  };
+
+  /** Once a scope is chosen, only its project's routines are listed, and the other way round, so the two never
+   * disagree. */
+  const routinesOffered = computed(() => {
+    const project = scopeRef()?.project ?? null;
+    return project === null ? routines() : routines().filter((r) => ownerOf(r) === project);
+  });
+  const scopesOffered = computed(() => {
+    const project = routineRef()?.project ?? null;
+    return project === null ? scopes() : scopes().filter((s) => ownerOf(s) === project);
+  });
+
+  const routineChips = computed<readonly KitSelectOption[]>(() => [
     { value: ALL_ROUTINES, label: 'All routines', testid: 'gardening-findings-routine-all' },
-    ...routines().map((r) => ({
-      value: ROUTINE_VALUE_PREFIX + r.slug,
+    ...routinesOffered().map((r) => ({
+      value: ROUTINE_VALUE_PREFIX + recordKey(valueRef(r, r.slug)),
       label: r.name,
-      testid: `gardening-findings-routine-item-${r.slug}`,
+      testid: `gardening-findings-routine-item-${recordKey(valueRef(r, r.slug))}`,
+      ...swatchOf(markerOf(), r.projectId),
     })),
   ]);
   const routineChipValue = computed<string>(() => {
     const r = selectedRoutine();
     return r === null ? ALL_ROUTINES : ROUTINE_VALUE_PREFIX + r;
   });
-  const scopeChips = computed<readonly KitChipOption[]>(() => [
+  const scopeChips = computed<readonly KitSelectOption[]>(() => [
     { value: ALL_SCOPES, label: 'All scopes', testid: 'gardening-findings-scope-all' },
-    ...scopes().map((s) => ({
-      value: SCOPE_VALUE_PREFIX + s.slug,
+    ...scopesOffered().map((s) => ({
+      value: SCOPE_VALUE_PREFIX + recordKey(valueRef(s, s.slug)),
       label: s.slug,
-      testid: `gardening-findings-scope-item-${s.slug}`,
+      testid: `gardening-findings-scope-item-${recordKey(valueRef(s, s.slug))}`,
+      ...swatchOf(markerOf(), s.projectId),
     })),
   ]);
   const scopeChipValue = computed<string>(() => {
@@ -124,8 +167,16 @@ export function injectFindingsBucketFilters(): FindingsBucketFilters {
 
   const classFilter = computed<string | null>(() => url.read('class'));
   const stateFilter = computed<string>(() => url.read('state') ?? 'live');
-  const bucketQuery = injectHubFindingsBucketQuery(selectedRoutine, selectedScope, classFilter, () => stateFilter() === ALL_STATES ? null : stateFilter());
-  const classesQuery = injectHubFindingClassesQuery(selectedRoutine, selectedScope);
+  const routineSlug = computed<string | null>(() => routineRef()?.slug ?? null);
+  const scopeSlug = computed<string | null>(() => scopeRef()?.slug ?? null);
+  const bucketQuery = injectHubFindingsBucketQuery(
+    routineSlug,
+    scopeSlug,
+    classFilter,
+    () => (stateFilter() === ALL_STATES ? null : stateFilter()),
+    selection,
+  );
+  const classesQuery = injectHubFindingClassesQuery(routineSlug, scopeSlug, selection);
   const bucketRows = computed<readonly Finding[]>(() => bucketQuery.data()?.pages.flatMap((page) => page.findings) ?? []);
 
   /** Every finding id any of the six human-driven triage verbs is currently pending

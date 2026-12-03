@@ -4,13 +4,13 @@
   testidPrefix="gardening-scopes"
   backLabel="Scopes"
   [drilldown]="mobile()"
-  [hasSelection]="scopeSlugParam() !== null"
+  [hasSelection]="routedKey() !== null"
   (back)="onBack()"
 >
   <fleet-kit-panel kit-master-detail-list class="gs-left" label="Scopes">
     <app-scope-list
       [rows]="scopeRows()"
-      [selectedSlug]="selectedScopeSlug()"
+      [selectedKey]="selectedScopeKey()"
       [state]="scopesState()"
       (scopePick)="selectScope($event)"
     />

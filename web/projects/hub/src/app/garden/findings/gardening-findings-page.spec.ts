@@ -597,4 +597,58 @@ describe('GardeningFindingsPage', () => {
       expect(el.querySelector('[data-testid="gardening-finding-row-fnd_12"]')).toBeTruthy();
     });
   });
+
+  describe('on All, with two projects holding same-slug records', () => {
+    const TWO_PROJECTS: HubRoutes = {
+      'GET /api/routines': () => [
+        gardenRoutineView({ routine_id: 'rt_b', slug: 'nightly', name: 'Nightly (blizzard)', project_id: 'p_b', project_slug: 'blizzard' }),
+        gardenRoutineView({ routine_id: 'rt_w', slug: 'nightly', name: 'Nightly (winter)', project_id: 'p_w', project_slug: 'winter' }),
+      ],
+      'GET /api/scopes': () => [
+        gardenScopeView({ slug: 'web', project_id: 'p_b', project_slug: 'blizzard' }),
+        gardenScopeView({ slug: 'hub', project_id: 'p_b', project_slug: 'blizzard' }),
+        gardenScopeView({ slug: 'web', project_id: 'p_w', project_slug: 'winter' }),
+        gardenScopeView({ slug: 'cli', project_id: 'p_w', project_slug: 'winter' }),
+      ],
+    };
+
+    it("narrows the findings and their classes to the chosen routine's own project", async () => {
+      const { el } = await mount({ url: '/gardening/findings?routine=winter/nightly', routes: { ...withBucket, ...TWO_PROJECTS } });
+
+      const reads = [...stub.forRoute('/api/findings', 'GET'), ...stub.forRoute('/api/findings/classes', 'GET')];
+      expect(reads.length).toBeGreaterThan(0);
+      for (const read of reads) {
+        const params = new URLSearchParams(read.search);
+        expect(params.get('project')).toBe('winter');
+        if (!read.path.endsWith('/classes')) expect(params.get('routine')).toBe('nightly');
+      }
+      expect(el.querySelector('[data-testid="gardening-findings-routine-filter"]')?.textContent).toContain('Nightly (winter)');
+    });
+
+    it('lists only the chosen routine’s project’s scopes, and only the chosen scope’s project’s routines', async () => {
+      const byRoutine = await mount({ url: '/gardening/findings?routine=winter/nightly', routes: { ...withBucket, ...TWO_PROJECTS } });
+      await openFilter(byRoutine.el, 'gardening-findings-scope-filter');
+      expect(inOverlay('gardening-findings-scope-item-winter/cli')).toBeTruthy();
+      expect(inOverlay('gardening-findings-scope-item-blizzard/hub')).toBeNull();
+      expect(document.body.querySelectorAll('[data-testid="gardening-findings-scope-item-winter/web"]')).toHaveLength(1);
+      await openFilter(byRoutine.el, 'gardening-findings-scope-filter');
+      stub.restore();
+      TestBed.resetTestingModule();
+
+      const byScope = await mount({ url: '/gardening/findings?scope=blizzard/hub', routes: { ...withBucket, ...TWO_PROJECTS } });
+      await openFilter(byScope.el, 'gardening-findings-routine-filter');
+      const names = Array.from(document.body.querySelectorAll('[data-testid$="/nightly"]')).map((n) => n.textContent);
+      expect(names).toHaveLength(1);
+      expect(names[0]).toContain('Nightly (blizzard)');
+    });
+
+    it('lists every project’s records, qualified by project, while neither filter is chosen', async () => {
+      const { el } = await mount({ routes: { ...withBucket, ...TWO_PROJECTS } });
+
+      await openFilter(el, 'gardening-findings-routine-filter');
+      expect(document.body.querySelectorAll('[data-testid$="/nightly"]')).toHaveLength(2);
+      await openFilter(el, 'gardening-findings-routine-filter');
+      expect(new URLSearchParams(stub.forRoute('/api/findings', 'GET')[0].search).has('project')).toBe(false);
+    });
+  });
 });

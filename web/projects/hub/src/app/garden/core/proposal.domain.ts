@@ -34,6 +34,7 @@ export interface Proposal {
   /** The slug of the routine the proposal names; `null` when it names none. */
   readonly routineSlug: string | null;
   readonly projectId: string | null;
+  readonly projectSlug: string | null;
   /** The ids of the findings the proposal cites. */
   readonly findingIds: readonly string[];
   /** `null` while the proposal is still waiting on a person. */

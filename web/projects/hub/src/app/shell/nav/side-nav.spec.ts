@@ -106,18 +106,20 @@ describe('SideNav', () => {
     expect(toggle?.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('lists no Gardening subs on All, where Gardening is the doorway, and lists them under a lens', async () => {
-    const all = await render('/gardening');
+  it('lists the Gardening subs on All and under a lens', async () => {
+    const subs = [
+      'nav-gardening-scopes', 'nav-gardening-routines', 'nav-gardening-cadences',
+      'nav-gardening-runs', 'nav-gardening-findings', 'nav-gardening-proposals',
+    ];
+    const all = await render('/gardening/scopes');
     expect(all.el.querySelector('[data-testid="nav-gardening"]')?.classList.contains('active')).toBe(true);
-    expect(all.el.querySelectorAll('[data-testid^="nav-gardening-"]')).toHaveLength(0);
+    expect(all.testids('[data-testid^="nav-gardening-"]')).toEqual(subs);
+    expect(all.el.querySelector('[data-testid="nav-gardening-scopes"]')?.getAttribute('href')).toBe('/gardening/scopes');
 
     const lensed = await render('/p/blizzard/gardening/scopes');
     lensed.fixture.componentRef.setInput('lensCurrent', 'blizzard');
     await settle(lensed.fixture);
-    expect(lensed.testids('[data-testid^="nav-gardening-"]')).toEqual([
-      'nav-gardening-scopes', 'nav-gardening-routines', 'nav-gardening-cadences',
-      'nav-gardening-runs', 'nav-gardening-findings', 'nav-gardening-proposals',
-    ]);
+    expect(lensed.testids('[data-testid^="nav-gardening-"]')).toEqual(subs);
     expect(lensed.el.querySelector('[data-testid="nav-gardening-scopes"]')?.getAttribute('href')).toBe('/p/blizzard/gardening/scopes');
   });
 

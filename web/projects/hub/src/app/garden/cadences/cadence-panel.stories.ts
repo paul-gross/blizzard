@@ -70,6 +70,8 @@ export default meta;
 type Story = StoryObj<FleetCadencePanel>;
 
 export const Kept: Story = {};
+/** On All with several projects: the project's swatch leads the header. */
+export const ProjectMarked: Story = { args: { projectMarker: { color: 'amber', name: 'Platform' } } };
 export const Phone: Story = { globals: { viewport: { value: 'phone', isRotated: false } } };
 export const PhoneSmall: Story = { globals: { viewport: { value: 'phone-sm', isRotated: false } } };
 export const ReadOnly: Story = { args: { canEdit: false } };

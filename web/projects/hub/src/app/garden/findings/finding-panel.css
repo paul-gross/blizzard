@@ -107,3 +107,8 @@
   gap: 12px;
   margin: 0;
 }
+
+/* The project's swatch, ahead of the record's name. */
+.project-swatch {
+  align-self: center;
+}

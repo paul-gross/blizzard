@@ -38,12 +38,12 @@ they fold into one block spanning them, which names how many steps it holds; zoo
 its node and shaded by it. A step that failed is cut by darker diagonal stripes over its shade; a step still running
 carries a green edge at its head, red while an escalation of it still waits on a person. An escalation something later
 superseded leaves no mark on the block, though its hover still names it. Under the all-projects lens with more than one
-project, each block is tinted with its chunk's project colour; otherwise it is tinted with its runner's colour, and
-while the runners are few the bar keys each runner's name to its colour. A chunk moved to other environments mid-step
-shows the step on each environment that held it. Beside the timeline, each environment reads what it holds now: the
-chunk and step it is running — halted, with the cause, while an escalation of the step still waits on a person — or the
-one it last went idle after. An environment shows while it holds a step in the window, so one retired since still shows
-the work it held.
+project, each block is tinted with its chunk's project color; otherwise it is tinted with its runner's color, and while
+the runners are few the bar keys each runner's name to its color. A chunk moved to other environments mid-step shows the
+step on each environment that held it. Beside the timeline, each environment reads what it holds now: the chunk and step
+it is running — halted, with the cause, while an escalation of the step still waits on a person — or the one it last
+went idle after. An environment shows while it holds a step in the window, so one retired since still shows the work it
+held.
 
 Selecting a block opens the step drawer. It names where the step ran — the host, workspace, environment and runner —
 when it began and ended and how long it held, its spend with tokens, and the harness and model its session ran on. It
@@ -176,25 +176,37 @@ screen of its own; that route resolves on a desktop too, so a shared link still 
 
 ## The Gardening tab
 
-Under All projects, `/gardening` shows one card per project with cadence, routine and pending-proposal counts. Selecting
-a card changes the global project lens and opens Proposals; browser Back returns to the project cards. Under a project
-lens, one strip carries Scopes, Routines, Cadences, Runs, Findings and Proposals. Each opens a list beside the selected
-record's detail. Proposal bodies render Markdown; proposal bodies and finding text have a bounded reading width.
+`/gardening` opens on Proposals, under All projects as under a lens. One strip carries Scopes, Routines, Cadences, Runs,
+Findings and Proposals; each opens a list beside the selected record's detail. Under All projects every tab lists the
+whole tenant's records, and a scope, routine or cadence opens at `/gardening/{tab}/{project}/{slug}` — the same slug can
+name one in each project. Under a project lens the tabs list that project's records at `/p/{project}/gardening/…`.
+Switching the lens keeps the tab and drops the record. Proposal bodies render Markdown; proposal bodies and finding text
+have a bounded reading width.
 
-**Cadences** lists the project's cadences at `/p/{project}/gardening/cadences`. A row names the cadence, with an
-`attention` badge counting what stops its errands, and below it the cadence's slug and short id. A retired cadence reads
-`retired`. The board reads cadences and edits them; it does not create them or add chores to them, which
-`blizzard hub cadence create` and `blizzard hub cadence chore add` do ([cadences.md](./cadences.md#the-cli)).
+Under All projects, on a tenant with two or more projects, each scope, routine, cadence, run, finding and proposal row
+carries its project's color as a labelled swatch, whose tooltip and accessible name is the project's name, and as the
+row's tint, as the board's chunk rows do; so does the header of each record's detail. The Findings tab's routine and
+scope filters mark each option the same way, and the chosen option's trigger too. Once one of the two filters is chosen,
+the other lists only that routine's or scope's project, so the two never disagree. Under a project lens, or on a tenant
+with one project, nothing is marked. The graph library, urgencies and work items belong to the tenant and carry no
+marker.
 
-Selecting a cadence opens its detail at `/p/{project}/gardening/cadences/{slug}`: whether it is enabled or retired, its
-rhythm — its cron and zone, then its spacing, as in `0 20 * * * America/Chicago, at least 10 days apart` — its next
-moment, what needs attention, and, in its own Chores panel, each chore — the routine it runs, linked, the scopes it runs
-over, its mode, whether it promotes — with a table of its errands: the scope, the errand's state and why it is stopped,
-its last run, linked to that run, and when it is next due. The detail's actions are **Edit**, **Retire** or
-**Re-enable**, and each chore's **Edit** and **Remove**; editing opens a dialog, and retiring, re-enabling and removing
-a chore ask first. A chore's edit dialog chooses its scopes as the routine's default, all of the routine's scopes, or
-the scopes picked from a list. Each edit carries the revision the detail read, so one made against a cadence someone
-else has since changed is refused and says so rather than overwriting it.
+**Cadences** lists the cadences at `/gardening/cadences`, or the project's at `/p/{project}/gardening/cadences`. A row
+names the cadence, with an `attention` badge counting what stops its errands, and below it the cadence's slug and short
+id. A retired cadence reads `retired`. The board reads cadences and edits them; it does not create them or add chores to
+them, which `blizzard hub cadence create` and `blizzard hub cadence chore add` do
+([cadences.md](./cadences.md#the-cli)).
+
+Selecting a cadence opens its detail at `/gardening/cadences/{project}/{slug}`, or
+`/p/{project}/gardening/cadences/{slug}`: whether it is enabled or retired, its rhythm — its cron and zone, then its
+spacing, as in `0 20 * * * America/Chicago, at least 10 days apart` — its next moment, what needs attention, and, in its
+own Chores panel, each chore — the routine it runs, linked, the scopes it runs over, its mode, whether it promotes —
+with a table of its errands: the scope, the errand's state and why it is stopped, its last run, linked to that run, and
+when it is next due. The detail's actions are **Edit**, **Retire** or **Re-enable**, and each chore's **Edit** and
+**Remove**; editing opens a dialog, and retiring, re-enabling and removing a chore ask first. A chore's edit dialog
+chooses its scopes as the routine's default, all of the routine's scopes, or the scopes picked from a list. Each edit
+carries the revision the detail read, so one made against a cadence someone else has since changed is refused and says
+so rather than overwriting it.
 
 A routine's detail shows its graph, linked, and its default urgency, and edits both in one dialog opened from **Edit**;
 it also retires and re-enables the routine. Each carries the revision the detail read when the edit or the confirmation

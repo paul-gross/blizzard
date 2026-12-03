@@ -6,7 +6,6 @@ import { gardenProjectView, gardenProposalView, settle, stubHubClient } from 'fl
 import { commands, page, userEvent } from 'vitest/browser';
 
 import { ProjectLens, provideProjectLens } from '../core/project-lens';
-import { gardeningDoorwayGuard } from './garden-lens.guard';
 import { GardeningPage } from './gardening-page';
 
 /**
@@ -63,8 +62,11 @@ async function render(proposals: ReturnType<typeof gardenProposalView>[]) {
     providers: [
       provideZonelessChangeDetection(),
       provideRouter([
-        { path: 'p/:projectSlug/gardening', pathMatch: 'full', canActivate: [gardeningDoorwayGuard], component: TestGardenTab },
-        { path: 'p/:projectSlug/gardening', component: GardeningPage, children: [{ path: ':tab', component: TestGardenTab }] },
+        {
+          path: 'p/:projectSlug/gardening',
+          component: GardeningPage,
+          children: [{ path: '', pathMatch: 'full', redirectTo: 'proposals' }, { path: ':tab', component: TestGardenTab }],
+        },
       ]),
       provideProjectLens(),
       provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),

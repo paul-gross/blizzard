@@ -35,3 +35,8 @@
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
+
+/* The project's swatch sits on the line's middle, not its text baseline. */
+.project-swatch {
+  align-self: center;
+}

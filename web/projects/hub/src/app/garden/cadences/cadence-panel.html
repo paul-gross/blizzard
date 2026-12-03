@@ -9,6 +9,14 @@
   @if (panel) {
     <section class="cp" data-testid="gardening-cadence-panel">
       <header class="cp-head">
+        @if (projectMarker(); as project) {
+        <fleet-kit-swatch
+          class="project-swatch"
+          [color]="project.color"
+          [label]="project.name"
+          data-testid="gardening-project-swatch"
+        />
+        }
         <h3>{{ panel.name }}</h3>
         @if (panel.name !== panel.slug) {
           <code class="cp-slug" data-testid="gardening-cadence-panel-slug">{{ panel.slug }}</code>
@@ -110,13 +118,13 @@
           <article class="cp-chore" [attr.data-testid]="'gardening-cadence-chore-' + chore.key">
             <div class="cp-chore-head">
               @if (chore.routine === chore.key) {
-                <a class="cp-link" [routerLink]="['/gardening', 'routines', chore.routine] | appLink"><code class="cp-chore-key">{{ chore.key }}</code></a>
+                <a class="cp-link" [routerLink]="routineLink(chore.routine) | appLink"><code class="cp-chore-key">{{ chore.key }}</code></a>
               } @else {
                 <code class="cp-chore-key">{{ chore.key }}</code>
               }
               <span class="cp-part"><span class="cp-ref" [title]="chore.id">{{ compactRef(chore.id) }}</span></span>
               @if (chore.routine !== chore.key) {
-                <span class="cp-part"><a class="cp-link" [routerLink]="['/gardening', 'routines', chore.routine] | appLink">{{ chore.routine }}</a></span>
+                <span class="cp-part"><a class="cp-link" [routerLink]="routineLink(chore.routine) | appLink">{{ chore.routine }}</a></span>
               }
               @if (chore.allScopes) {
                 <span class="cp-part cp-dim">all scopes</span>

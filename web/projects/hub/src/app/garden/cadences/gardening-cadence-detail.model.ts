@@ -3,15 +3,17 @@ import { type KitAsyncStateValue } from 'fleet/kit';
 
 import { type Cadence, type CadenceAttention, type CadenceErrand, type Chore } from '../core/cadence.domain';
 import { toChoresBaseline } from '../core/cadence.translate';
+import { type GardenProjectOwned, type GardenRecordRef, recordMatches, recordRef, sameRecord } from '../core/garden-record';
 import type { ChoresBaseline } from './chore.service';
 import type { CadenceLifecycleVars } from './cadence-lifecycle.mutations';
 import type { AttentionVm, CadencePanelVm, ChorePanelVm, ErrandRowVm } from './cadence-panel';
 import { attentionReasonLabel, choreModeLabel, errandStateLook } from './cadence-vocabulary';
 import { rhythmText } from './gardening-cadences-page.model';
 
-/** The cadence `slug` names, or `null` on the bare child route or for a slug no loaded cadence holds. */
-export function cadenceBySlug(slug: string | null, cadences: readonly Cadence[]): Cadence | null {
-  return slug === null ? null : (cadences.find((c) => c.slug === slug) ?? null);
+/** The cadence `ref` names — by its project and slug on All, by its slug under a lens — or `null` on the bare child
+ * route or for a reference no loaded cadence holds. */
+export function cadenceByRef(ref: GardenRecordRef | null, cadences: readonly Cadence[]): Cadence | null {
+  return ref === null ? null : (cadences.find((c) => recordMatches(ref, c)) ?? null);
 }
 
 /** `cadence`'s `retired` flag as it reads once a pending retire or enable of it settles — `null` while none is. */
@@ -121,10 +123,15 @@ export function choreScopesState(
   return asyncState(routineScopes, options.length === 0);
 }
 
-/** The id of the routine slugged `slug` (trimmed) in `routines`, `null` while the list holds none such. */
-export function routineIdBySlug(slug: string, routines: readonly { readonly id: string; readonly slug: string }[]): string | null {
-  const wanted = slug.trim();
-  return routines.find((r) => r.slug === wanted)?.id ?? null;
+/** The id of the routine slugged `slug` (trimmed) in the cadence's own project, `null` while `routines` holds none such.
+ * A chore names its routine by slug inside the cadence's project, so a same-slug routine of another project is no match. */
+export function routineIdBySlug(
+  slug: string,
+  routines: readonly (GardenProjectOwned & { readonly id: string; readonly slug: string })[],
+  cadence: GardenProjectOwned | null,
+): string | null {
+  const wanted = recordRef(cadence ?? { projectId: null, projectSlug: null }, slug.trim());
+  return routines.find((r) => sameRecord(recordRef(r, r.slug), wanted))?.id ?? null;
 }
 
 /** The scopes a chore edit offers: those linked to its routine, then any chosen scope the routine no longer links. */

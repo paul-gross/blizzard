@@ -136,6 +136,8 @@ test('test_a_lensed_drag_lands_between_its_visible_neighbours_past_a_hidden_chun
 test('proposal filters remain operable at the narrow viewport', async ({ page, narrowViewport }) => {
   await page.setViewportSize(narrowViewport);
   await page.goto('/gardening/proposals');
+  // A tenant of one project stays on All.
+  await expect(page).toHaveURL(/\/gardening\/proposals$/);
   const group = page.getByRole('listbox', { name: 'Proposal waiting status' });
   const selected = group.getByRole('option', { selected: true });
   await expect(selected).toHaveCount(1);

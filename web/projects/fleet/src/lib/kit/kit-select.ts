@@ -18,6 +18,15 @@ import {
 import { FORM_FIELD, type FormValueControl } from '@angular/forms/signals';
 
 import type { KitChipOption } from './kit-chips';
+import { KitSwatch } from './kit-swatch';
+
+/** A {@link KitSelect} option: a {@link KitChipOption} plus an optional swatch, drawn in the open list and, while chosen, on the trigger. */
+export interface KitSelectOption extends KitChipOption {
+  /** The palette name or `#rrggbb` color of the option's swatch; `undefined` draws none. */
+  readonly swatchColor?: string;
+  /** The swatch's accessible name and tooltip (the project's name). */
+  readonly swatchLabel?: string;
+}
 
 /**
  * A single-select dropdown — the control shape for an **open vocabulary**, a
@@ -40,7 +49,7 @@ import type { KitChipOption } from './kit-chips';
 @Component({
   selector: 'fleet-kit-select',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CdkConnectedOverlay, CdkOverlayOrigin, CdkListbox, CdkOption],
+  imports: [CdkConnectedOverlay, CdkOverlayOrigin, CdkListbox, CdkOption, KitSwatch],
   templateUrl: './kit-select.html',
   styleUrl: './kit-select.css',
 })
@@ -59,7 +68,7 @@ export class KitSelect implements FormValueControl<string> {
   /** Emits on focus leaving the trigger and its popup together, so a bound field becomes touched. */
   readonly touch = output<void>();
 
-  readonly options = input.required<readonly KitChipOption[]>();
+  readonly options = input.required<readonly KitSelectOption[]>();
   readonly selectedValue = input<string | null>(null);
   readonly disabled = input(false);
 
@@ -90,11 +99,19 @@ export class KitSelect implements FormValueControl<string> {
     const value = this.shown();
     return this.options().find((o) => o.value === value)?.label ?? value ?? '';
   });
-  /** The trigger's accessible name: its label (or `ariaLabel`), then the current selection. */
+  /** The chosen option's swatch colour and label, when it carries one. */
+  protected readonly selectedSwatch = computed(() => {
+    const option = this.options().find((o) => o.value === this.shown());
+    return option?.swatchColor ? { color: option.swatchColor, label: option.swatchLabel ?? null } : null;
+  });
+  /** The trigger's accessible name: its label (or `ariaLabel`), then the current selection, then the selection's swatch
+   * label — the name overrides the trigger's content, so the swatch is never heard unless it is named here. */
   protected readonly triggerName = computed(() => {
     const name = this.label() || this.ariaLabel();
     const selected = this.selectedLabel();
-    return selected ? `${name}: ${selected}` : name;
+    const swatchLabel = this.selectedSwatch()?.label;
+    if (!selected) return name;
+    return swatchLabel ? `${name}: ${selected} (${swatchLabel})` : `${name}: ${selected}`;
   });
   /** The listbox selection: the shown value, only while it is among the options (the listbox rejects any other). */
   protected readonly selection = computed(() => {

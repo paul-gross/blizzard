@@ -22,7 +22,8 @@ import {
   measurementReadings,
   proposalCountsRows,
   relatedScopeRows,
-  routineBySlug,
+  routineByRef,
+  routineIdNamed,
   routineEffectiveGraph,
   routineOverrideRetired,
   whileEditing,
@@ -136,21 +137,29 @@ const PARTS: RoutinePanelParts = {
   keptByState: 'loading',
 };
 
-describe('routineBySlug', () => {
+describe('routineIdNamed', () => {
+  it('names the selected routine only, never another that shares its slug', () => {
+    expect(routineIdNamed(ROUTINE, 'nightly')).toBe('rtn_1');
+    expect(routineIdNamed(ROUTINE, 'weekly')).toBeUndefined();
+    expect(routineIdNamed(null, 'nightly')).toBeUndefined();
+  });
+});
+
+describe('routineByRef', () => {
   it('answers null on the bare child route', () => {
-    expect(routineBySlug(null, [ROUTINE])).toBeNull();
+    expect(routineByRef(null, [ROUTINE])).toBeNull();
   });
 
   it('finds the routine the slug names', () => {
-    expect(routineBySlug('weekly', [ROUTINE, OTHER_ROUTINE])).toBe(OTHER_ROUTINE);
+    expect(routineByRef({ project: null, slug: 'weekly' }, [ROUTINE, OTHER_ROUTINE])).toBe(OTHER_ROUTINE);
   });
 
   it('never resolves a routine by its display name', () => {
-    expect(routineBySlug('Weekly sweep', [ROUTINE, OTHER_ROUTINE])).toBeNull();
+    expect(routineByRef({ project: null, slug: 'Weekly sweep' }, [ROUTINE, OTHER_ROUTINE])).toBeNull();
   });
 
   it('answers null for a slug no loaded routine carries', () => {
-    expect(routineBySlug('gone', [ROUTINE])).toBeNull();
+    expect(routineByRef({ project: null, slug: 'gone' }, [ROUTINE])).toBeNull();
   });
 });
 
@@ -423,18 +432,27 @@ describe('routineRecentRuns', () => {
   ];
 
   it("keeps the routine's own runs, newest first, counting the findings each added", () => {
-    expect(routineRecentRuns(runs, 'nightly')).toEqual([
+    expect(routineRecentRuns(runs, { project: null, slug: 'nightly' })).toEqual([
       { chunkId: 'ch_3', scopeSlug: 'hub-api', mode: 'delta', findings: 4, mintedAt: '2026-03-05T00:00:00Z' },
       { chunkId: 'ch_1', scopeSlug: 'hub-api', mode: 'delta', findings: 2, mintedAt: '2026-03-01T00:00:00Z' },
     ]);
   });
 
   it("matches runs by the routine's slug, never its display name", () => {
-    expect(routineRecentRuns(runs, 'Nightly sweep')).toEqual([]);
+    expect(routineRecentRuns(runs, { project: null, slug: 'Nightly sweep' })).toEqual([]);
+  });
+
+  it("keeps two projects' same-slug routines apart", () => {
+    const both = [
+      gardenRunRow({ chunkId: 'ch_b', routineSlug: 'nightly', projectSlug: 'blizzard', projectId: 'p_b' }),
+      gardenRunRow({ chunkId: 'ch_w', routineSlug: 'nightly', projectSlug: 'winter', projectId: 'p_w' }),
+    ];
+    expect(routineRecentRuns(both, { project: 'winter', slug: 'nightly' })?.map((r) => r.chunkId)).toEqual(['ch_w']);
+    expect(routineRecentRuns(both, { project: 'blizzard', slug: 'nightly' })?.map((r) => r.chunkId)).toEqual(['ch_b']);
   });
 
   it('answers null while the runs read is pending or no routine is selected', () => {
-    expect(routineRecentRuns(undefined, 'nightly')).toBeNull();
+    expect(routineRecentRuns(undefined, { project: null, slug: 'nightly' })).toBeNull();
     expect(routineRecentRuns(runs, null)).toBeNull();
   });
 

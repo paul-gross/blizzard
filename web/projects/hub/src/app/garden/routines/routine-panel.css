@@ -172,3 +172,8 @@ fleet-kit-dialog {
 .rp-strategy fleet-kit-prose-block {
   max-width: 1200px;
 }
+
+/* The project's swatch, ahead of the record's name. */
+.project-swatch {
+  align-self: center;
+}

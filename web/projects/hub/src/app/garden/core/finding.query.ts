@@ -12,7 +12,7 @@ import {
   hubApi,
 } from 'fleet/hub-api';
 import { hubFindingKey, hubFindingClassesKey, hubFindingsBucketKey, hubFindingsKey, lensedKey } from '../../core/query-keys';
-import { injectProjectFilter } from '../../core/project-filter';
+import { type GardenProjectSelection, injectSelectedProject } from './project-selection';
 import type { Finding, FindingDetail, FindingPage } from './finding.domain';
 import { fromFindingDetailView, fromFindingView, fromFindingsPageView } from './finding.translate';
 
@@ -92,16 +92,19 @@ export function injectHubFindingQuery(findingId: () => string | null) {
 
 /**
  * The triage bucket: one descending, hub-filtered page per request. The key carries
- * every filter and the project lens, while `next_cursor` advances only on demand.
+ * every filter and the project read, while `next_cursor` advances only on demand. `selection` names the project read:
+ * the lens (the default), or one explicit project — the chosen routine's or scope's own, which narrows through
+ * `?project=` on the tenant's read.
  * `include_gone` lets an explicit state or All states reach exited rows; an absent
  * state is interpreted by the caller as live, not as an unfiltered request.
  */
-export function injectHubFindingsBucketQuery(routine: () => string | null, scope: () => string | null, className: () => string | null, state: () => string | null) {
-  const project = injectProjectFilter();
+export function injectHubFindingsBucketQuery(routine: () => string | null, scope: () => string | null, className: () => string | null, state: () => string | null, selection: () => GardenProjectSelection = () => 'lens') {
+  const project = injectSelectedProject(selection);
   return injectInfiniteQuery(() => {
     const r = routine();
     const s = scope();
     const lens = project();
+    const explicit = typeof selection() === 'object';
     const cls = className();
     const st = state();
     const query = (cursor: string | undefined) => ({
@@ -118,8 +121,11 @@ export function injectHubFindingsBucketQuery(routine: () => string | null, scope
       queryKey: lensedKey(hubFindingsBucketKey(r, s, cls, st), lens),
       initialPageParam: undefined as string | undefined,
       queryFn: async ({ pageParam }: { pageParam: string | undefined }): Promise<FindingsPageView> => {
-        const { data, error } = lens === null
-          ? await listFindingsApiFindingsGet({ query: query(pageParam), throwOnError: false })
+        const { data, error } = lens === null || explicit
+          ? await listFindingsApiFindingsGet({
+              query: { ...query(pageParam), ...(lens !== null ? { project: lens } : {}) },
+              throwOnError: false,
+            })
           : await listProjectFindingsApiProjectsProjectFindingsGet({
               path: { project: lens }, query: query(pageParam), throwOnError: false,
             });
@@ -135,18 +141,28 @@ export function injectHubFindingsBucketQuery(routine: () => string | null, scope
   });
 }
 
-export function injectHubFindingClassesQuery(routine: () => string | null, scope: () => string | null) {
-  const project = injectProjectFilter();
+/** The finding classes in use, narrowed by the chosen routine and scope — `selection` names the project read, as
+ * {@link injectHubFindingsBucketQuery}'s does. */
+export function injectHubFindingClassesQuery(
+  routine: () => string | null,
+  scope: () => string | null,
+  selection: () => GardenProjectSelection = () => 'lens',
+) {
+  const project = injectSelectedProject(selection);
   return injectQuery(() => {
     const r = routine();
     const s = scope();
     const lens = project();
+    const explicit = typeof selection() === 'object';
     const query = { ...(r !== null ? { routine: r } : {}), ...(s !== null ? { scope: s } : {}) };
     return {
       queryKey: lensedKey(hubFindingClassesKey(r, s), lens),
       queryFn: async (): Promise<string[]> => {
-        const { data, error } = lens === null
-          ? await listFindingClassesApiFindingsClassesGet({ query, throwOnError: false })
+        const { data, error } = lens === null || explicit
+          ? await listFindingClassesApiFindingsClassesGet({
+              query: { ...query, ...(lens !== null ? { project: lens } : {}) },
+              throwOnError: false,
+            })
           : await listProjectFindingClassesApiProjectsProjectFindingsClassesGet({ path: { project: lens }, query, throwOnError: false });
         if (error) throw error;
         return data!;

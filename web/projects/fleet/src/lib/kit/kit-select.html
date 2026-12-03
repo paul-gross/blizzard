@@ -16,6 +16,9 @@
   @if (label(); as prefix) {
     <span class="prefix">{{ prefix }} ·</span>
   }
+  @if (selectedSwatch(); as swatch) {
+    <fleet-kit-swatch [color]="swatch.color" [label]="swatch.label" />
+  }
   <span class="value">{{ selectedLabel() }}</span>
   <span class="caret" aria-hidden="true">▾</span>
 </button>
@@ -53,6 +56,9 @@
         (keydown.enter)="pick(option.value)"
         (keydown.space)="$event.preventDefault(); pick(option.value)"
       >
+        @if (option.swatchColor) {
+          <fleet-kit-swatch [color]="option.swatchColor" [label]="option.swatchLabel ?? null" />
+        }
         {{ option.label }}
       </div>
     }

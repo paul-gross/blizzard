@@ -18,10 +18,16 @@
           [value]="row.chunkId"
           [label]="row.routineName + '/' + row.scopeSlug"
           [testid]="'gardening-run-row-' + row.chunkId"
+          [projectColor]="row.project?.color ?? null"
         >
           <div class="rl-body" [class.rl-body--escalated]="row.escalated">
             <div class="rl-line">
-              <span class="rl-routine">{{ row.routineName }}/{{ row.scopeSlug }}</span>
+              <span class="rl-routine">@if (row.project; as project) {<fleet-kit-swatch
+                class="project-swatch"
+                [color]="project.color"
+                [label]="project.name"
+                data-testid="gardening-project-swatch"
+              />}{{ row.routineName }}/{{ row.scopeSlug }}</span>
               <fleet-kit-badge
                 class="rl-outcome"
                 [tone]="STATUS_TONE(openWord(row.laneStatus))"

@@ -1,17 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, signal, untracked } from '@angular/core';
+import { injectProjectMarkerOf } from '../core/project-marker';
 import { form } from '@angular/forms/signals';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
 import { errorMessage, injectPendingMutationVariables, isPendingFor, restingAsyncState } from 'fleet/core';
 import { type EditBaseline, refusalLine, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
-import { map } from 'rxjs';
 
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { cadenceLifecycleMutationKey, editCadenceMutationKey } from '../../core/mutation-keys';
 import { injectDomainUrgenciesQuery } from '../../core/urgencies.query';
 import { injectHubCadenceErrandsQuery, injectHubCadencesQuery } from '../core/cadences.query';
 import { injectHubRoutineScopesQuery, injectHubRoutinesQuery } from '../core/routines.query';
+import { qualifierOf, refOfRecord } from '../core/garden-record';
+import { injectOwnRecordRef, injectRecordsQualified } from '../core/garden-record.route';
 import { type Cadence, type CadenceDraft, type ChoreDraft, EMPTY_CADENCE_DRAFT, EMPTY_CHORE_DRAFT } from '../core/cadence.domain';
 import { toChoreDraft, toChoresBaseline, toEditBaseline } from '../core/cadence.translate';
 import { cadenceEditRules } from './cadence.form';
@@ -22,7 +22,7 @@ import type { CadenceEditVars } from './cadence-edit.mutations';
 import { type CadenceLifecycleVars, injectCadenceLifecycleMutation } from './cadence-lifecycle.mutations';
 import { type CadencePanelVm, FleetCadencePanel } from './cadence-panel';
 import {
-  cadenceBySlug,
+  cadenceByRef,
   cadenceChore,
   cadenceOverrideRetired,
   cadencePanelVm,
@@ -60,7 +60,6 @@ import {
 })
 export class GardeningCadenceDetail {
   protected readonly urgenciesQuery = injectDomainUrgenciesQuery();
-  private readonly route = inject(ActivatedRoute);
 
   private readonly cadencesQuery = injectHubCadencesQuery();
   private readonly meQuery = injectMeQuery();
@@ -71,13 +70,21 @@ export class GardeningCadenceDetail {
   private readonly pendingEdits = injectPendingMutationVariables<CadenceEditVars>(editCadenceMutationKey);
   private readonly pendingLifecycle = injectPendingMutationVariables<CadenceLifecycleVars>(cadenceLifecycleMutationKey);
 
-  private readonly cadenceSlug = toSignal(this.route.paramMap.pipe(map((params) => params.get('cadenceSlug'))), {
-    initialValue: null,
-  });
+  /** The cadence the route names — its slug, with its project on All — or `null` on the bare child route. */
+  private readonly routedCadence = injectOwnRecordRef('cadenceSlug');
+  private readonly qualified = injectRecordsQualified();
 
   private readonly selected = computed<Cadence | null>(() =>
-    cadenceBySlug(this.cadenceSlug(), this.cadencesQuery.data() ?? []),
+    cadenceByRef(this.routedCadence(), this.cadencesQuery.data() ?? []),
   );
+
+  /** The project the panel's links to other records name: the cadence's own on All, none under a lens. */
+  protected readonly recordProject = computed(() => qualifierOf(refOfRecord(this.selected()), this.qualified()));
+
+  private readonly markerOf = injectProjectMarkerOf();
+
+  /** The selected record's project marker — set on All with several projects. */
+  protected readonly projectMarker = computed(() => this.markerOf()(this.selected()?.projectId));
 
   private readonly errandsQuery = injectHubCadenceErrandsQuery(() => this.selected()?.id ?? null);
 
@@ -89,7 +96,7 @@ export class GardeningCadenceDetail {
   });
 
   protected readonly panelState = computed<KitAsyncStateValue>(() =>
-    restingAsyncState(this.cadenceSlug() === null, this.cadencesQuery, this.selected() === null),
+    restingAsyncState(this.routedCadence() === null, this.cadencesQuery, this.selected() === null),
   );
 
   protected readonly actionError = signal<string | null>(null);
@@ -140,7 +147,7 @@ export class GardeningCadenceDetail {
   private readonly routinesQuery = injectHubRoutinesQuery();
   /** The id of the routine the chore draft names, once the routine list knows its slug. */
   private readonly choreRoutineId = computed(() =>
-    routineIdBySlug(this.choreDraft().routine, this.routinesQuery.data() ?? []),
+    routineIdBySlug(this.choreDraft().routine, this.routinesQuery.data() ?? [], this.selected()),
   );
   private readonly choreRoutineScopes = injectHubRoutineScopesQuery(() => this.choreRoutineId());
 
@@ -216,7 +223,7 @@ export class GardeningCadenceDetail {
   constructor() {
     // Selecting another cadence ends every form.
     effect(() => {
-      this.cadenceSlug();
+      this.routedCadence();
       untracked(() => this.endForms());
     });
   }

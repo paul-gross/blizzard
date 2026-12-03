@@ -22,12 +22,12 @@ const ROWS = cadenceRows([
     attention: [gardenCadenceAttention(), gardenCadenceAttention({ scope: 'other' })],
   }),
   gardenCadence({ slug: 'paused', retired: true, nextMoments: [], schedule: null, chores: [gardenChore()] }),
-]);
+], false, () => null);
 
 const meta: Meta<FleetCadenceList> = {
   title: 'Hub garden/Cadence list',
   component: FleetCadenceList,
-  args: { rows: ROWS, state: 'ready', selectedSlug: 'evening', cadencePick: fn() },
+  args: { rows: ROWS, state: 'ready', selectedKey: 'evening', cadencePick: fn() },
 };
 export default meta;
 
@@ -36,6 +36,15 @@ type Story = StoryObj<FleetCadenceList>;
 export const Listed: Story = {};
 export const Phone: Story = { globals: { viewport: { value: 'phone', isRotated: false } } };
 export const PhoneSmall: Story = { globals: { viewport: { value: 'phone-sm', isRotated: false } } };
+/** On All with several projects: each row carries its project's swatch and tint. */
+export const ProjectMarked: Story = {
+  args: {
+    rows: ROWS.map((row, i) => ({
+      ...row,
+      project: i % 2 === 0 ? { color: 'amber', name: 'Platform' } : { color: '#7a5cff', name: 'Documentation' },
+    })),
+  },
+};
 export const Loading: Story = { args: { rows: [], state: 'loading' } };
 export const Empty: Story = { args: { rows: [], state: 'empty' } };
 export const Failed: Story = { args: { rows: [], state: 'error' } };

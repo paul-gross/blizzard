@@ -5,13 +5,17 @@ import { expect, test } from '../../harness/fixtures';
 // scope, so the test owns its tenant.
 test.use({ isolation: 'fresh-tenant' });
 
-test('test_gardening_scope_edit_browser', async ({ api, page, wideViewport }, testInfo) => {
+test('test_gardening_scope_edit_browser', async ({ api, page, project, wideViewport }, testInfo) => {
   const slug = `scope-${testInfo.testId.replace(/[^a-z0-9]/gi, '').slice(0, 8).toLowerCase()}`;
   expect((await api.post('/api/scopes', { data: { slug, description: 'the original beds' } })).status).toBe(201);
 
   await page.setViewportSize(wideViewport);
+  // The whole edit runs on All: the row is keyed by its project plus its slug, and the write goes to the scope's own
+  // project, not a lens.
   await page.goto('/gardening/scopes');
-  await page.getByTestId(`gardening-scope-row-${slug}`).click();
+  await expect(page).not.toHaveURL(/\/p\//);
+  await page.getByTestId(`gardening-scope-row-${project.slug}/${slug}`).click();
+  await expect(page).toHaveURL(new RegExp(`/gardening/scopes/${project.slug}/${slug}$`));
   const description = page.getByTestId('gardening-scope-panel-description');
   await expect(description).toContainText('the original beds');
 
@@ -30,7 +34,9 @@ test('test_gardening_scope_edit_browser', async ({ api, page, wideViewport }, te
 
   // A valid description saves, the editor closes, and the hub holds the trimmed text.
   await input.fill('  the replanted beds  ');
+  const written = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().includes('/scopes/'));
   await page.getByTestId('gardening-scope-panel-description-save').click();
+  expect(new URL((await written).url()).pathname).toBe(`/api/projects/${project.slug}/scopes/${slug}`);
   await expect(input).toHaveCount(0);
   await expect(description).toContainText('the replanted beds');
   expect((await api.get('/api/scopes')).body.find((s: { slug: string }) => s.slug === slug).description).toBe(

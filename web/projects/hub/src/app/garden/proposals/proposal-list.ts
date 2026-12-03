@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { compactRef, FleetWhen } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitPanel } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitPanel, KitSwatch } from 'fleet/kit';
 import { KitSelectList, KitSelectRow } from 'fleet/kit/select-list';
+import type { ProjectMarker } from '../core/project-marker';
 
 /** One row of the proposal docket list — just enough to pick a proposal (`hub
  * garden-proposal list` is the read this list serves). `waiting` is the row's own
@@ -14,6 +15,8 @@ export interface ProposalListRowVm {
   readonly proposalClass: string;
   readonly waiting: boolean;
   readonly createdAt: string;
+  /** The row's project, marked on All with several projects; absent otherwise. */
+  readonly project?: ProjectMarker | null;
 }
 
 /**
@@ -25,7 +28,7 @@ export interface ProposalListRowVm {
 @Component({
   selector: 'app-proposal-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FleetWhen, KitAsyncState, KitPanel, KitSelectList, KitSelectRow],
+  imports: [FleetWhen, KitAsyncState, KitPanel, KitSelectList, KitSelectRow, KitSwatch],
   templateUrl: './proposal-list.html',
   styleUrl: './proposal-list.css',
 })

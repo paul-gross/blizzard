@@ -25,6 +25,14 @@ import { KitUrgencyPill } from './kit-urgency-pill';
       <fleet-kit-select-row class="flex-host" value="bare" label="Bare" bare testid="bare-btn">
         <span class="a">A</span><span class="b">B</span>
       </fleet-kit-select-row>
+      <fleet-kit-select-row value="tinted" label="Tinted" projectColor="#336699" testid="tinted-btn"><span>Tinted</span></fleet-kit-select-row>
+      <fleet-kit-select-row value="tinted-bare" label="Tinted bare" projectColor="#336699" bare testid="tinted-bare-btn"><span>Tinted bare</span></fleet-kit-select-row>
+    </div>
+    <div fleetKitSelectList selectionMode="explicit" [softDisabled]="false" [wrap]="false" focusMode="activedescendant" value="tinted-sel">
+      <fleet-kit-select-row value="tinted-sel" label="Tinted selected" projectColor="#336699" testid="tinted-sel-btn"><span>Tinted selected</span></fleet-kit-select-row>
+    </div>
+    <div fleetKitSelectList selectionMode="explicit" [softDisabled]="false" [wrap]="false" focusMode="activedescendant" value="tinted-bare-sel">
+      <fleet-kit-select-row value="tinted-bare-sel" label="Tinted bare selected" projectColor="#336699" bare testid="tinted-bare-sel-btn"><span>Tinted bare selected</span></fleet-kit-select-row>
     </div>
   `,
   styles: `
@@ -139,6 +147,47 @@ describe('KitSelectRow shell sweep', () => {
       }
     });
   }
+
+  it('shows a project tint resting, hovered and selected, bare rows included', async () => {
+    await page.viewport(390, 800);
+    await loadDesignTokens();
+    await TestBed.configureTestingModule({
+      imports: [Host],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(Host);
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+
+    try {
+      const mixed = (share: number): string => {
+        const probe = document.createElement('span');
+        probe.style.backgroundColor = `color-mix(in srgb-linear, #336699 ${share}%, black)`;
+        document.body.appendChild(probe);
+        const color = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return color;
+      };
+      const plain = root.querySelector<HTMLElement>('[data-testid="plain-btn"] .row')!;
+      for (const testid of ['tinted-btn', 'tinted-bare-btn']) {
+        const row = root.querySelector<HTMLElement>(`[data-testid="${testid}"] .row`)!;
+        expect(getComputedStyle(row).backgroundColor).toBe(mixed(2));
+        await userEvent.hover(row);
+        expect(getComputedStyle(row).backgroundColor).toBe(mixed(3.5));
+      }
+      for (const testid of ['tinted-sel-btn', 'tinted-bare-sel-btn']) {
+        const row = root.querySelector<HTMLElement>(`[data-testid="${testid}"] .row`)!;
+        expect(getComputedStyle(row).backgroundColor).toBe(mixed(5));
+        await userEvent.hover(row);
+        expect(getComputedStyle(row).backgroundColor).toBe(mixed(5));
+      }
+      // An untinted row keeps the kit's own surface.
+      expect(getComputedStyle(plain).backgroundColor).not.toBe(mixed(2));
+    } finally {
+      root.remove();
+    }
+  });
 
   it('outlines the active row only while the list has keyboard focus', async () => {
     await page.viewport(800, 800);

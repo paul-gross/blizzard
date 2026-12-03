@@ -12,11 +12,13 @@ import {
   KitProseBlock,
   KitSectionHead,
   type Tone,
+  KitSwatch,
 } from 'fleet/kit';
 import type { FindingTriageVerb } from '../core/finding-triage-verb.domain';
 import type { FindingExit, FindingState } from '../core/finding.domain';
 import { findingStateTone, isFindingExited } from '../core/finding-state';
 import { AppLink } from 'fleet/shell';
+import type { ProjectMarker } from '../core/project-marker';
 
 /** A linked hub work item, legible for display — `label`/`webUrl` come straight off
  * the work item rather than being guessed; `webUrl` is `null` once the chunk is
@@ -131,12 +133,14 @@ export interface ProposalPanelVm {
 @Component({
   selector: 'app-proposal-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, FleetWhen, KitBadge, KitButton, KitMarkdown, KitPanel, KitProseBlock, KitSectionHead, RouterLink, AppLink],
+  imports: [KitSwatch, KitAsyncState, FleetWhen, KitBadge, KitButton, KitMarkdown, KitPanel, KitProseBlock, KitSectionHead, RouterLink, AppLink],
   templateUrl: './proposal-panel.html',
   styleUrl: './proposal-panel.css',
 })
 export class FleetProposalPanel {
   readonly vm = input<ProposalPanelVm | null>(null);
+  /** The record's project, marked on All with several projects; `null` otherwise. */
+  readonly projectMarker = input<ProjectMarker | null>(null);
   readonly state = input.required<KitAsyncStateValue>();
 
   readonly evidence = input<readonly ProposalEvidenceRowVm[]>([]);

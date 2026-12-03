@@ -9,6 +9,14 @@
     <section class="rd" data-testid="gardening-run-delta">
       <header class="rd-hdr">
         <p class="rd-meta" data-testid="gardening-run-delta-meta">
+          @if (projectMarker(); as project) {
+          <fleet-kit-swatch
+            class="project-swatch"
+            [color]="project.color"
+            [label]="project.name"
+            data-testid="gardening-project-swatch"
+          />
+          }
           <a
             class="rd-ref"
             [routerLink]="['/board', 'chunk', delta.chunkId] | appLink"

@@ -963,11 +963,9 @@ const HUB_LAYERS = {
   'garden/findings/triage': ['garden/core'],
   'garden/routines': ['garden/core', 'garden/runs', 'graphs'],
   'garden/cadences': ['garden/core'],
-  'garden/doorway': ['garden/core', 'garden/proposals', 'garden/runs'],
   garden: [
     'garden/cadences',
     'garden/core',
-    'garden/doorway',
     'garden/findings',
     'garden/proposals',
     'garden/routines',

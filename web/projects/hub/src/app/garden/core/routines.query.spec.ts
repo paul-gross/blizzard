@@ -46,11 +46,39 @@ class TestRoutinesDomainQueryHost {
 })
 class TestRoutineTrendQueryHost {
   readonly query = injectHubRoutineTrendQuery(
-    () => 'nightly',
+    () => ({ project: null, slug: 'nightly' }),
     () => '2026-01-01T00:00:00Z',
     () => '2026-01-15T00:00:00Z',
     () => '2026-01-01T00:00:00Z',
     () => 7,
+  );
+}
+
+@Component({
+  selector: 'app-test-routine-trend-of-winter-host',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '',
+})
+class TestRoutineTrendOfWinterHost {
+  readonly query = injectHubRoutineTrendQuery(
+    () => ({ project: 'winter', slug: 'nightly' }),
+    () => '2026-01-01T00:00:00Z',
+    () => '2026-01-15T00:00:00Z',
+    () => '2026-01-01T00:00:00Z',
+    () => 7,
+  );
+}
+
+@Component({
+  selector: 'app-test-routine-counts-of-winter-host',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '',
+})
+class TestRoutineCountsOfWinterHost {
+  readonly query = injectHubRoutineProposalCountsQuery(
+    () => ({ project: 'winter', slug: 'nightly' }),
+    () => '2026-01-01T00:00:00Z',
+    () => '2026-01-15T00:00:00Z',
   );
 }
 
@@ -87,7 +115,7 @@ class TestRoutineSweepsDisabledQueryHost {
 })
 class TestRoutineProposalCountsQueryHost {
   readonly query = injectHubRoutineProposalCountsQuery(
-    () => 'nightly',
+    () => ({ project: null, slug: 'nightly' }),
     () => '2026-01-01T00:00:00Z',
     () => '2026-01-15T00:00:00Z',
   );
@@ -104,6 +132,22 @@ class TestRoutineProposalCountsDisabledQueryHost {
     () => '2026-01-01T00:00:00Z',
     () => '2026-01-15T00:00:00Z',
   );
+}
+
+@Component({
+  selector: 'app-test-two-projects-routine-reads-host',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '',
+})
+class TestTwoProjectsRoutineReadsHost {
+  private readonly since = () => '2026-01-01T00:00:00Z';
+  private readonly until = () => '2026-01-15T00:00:00Z';
+  readonly blizzardTrend = injectHubRoutineTrendQuery(() => ({ project: 'blizzard', slug: 'nightly' }), this.since, this.until, this.since, () => 7);
+  readonly winterTrend = injectHubRoutineTrendQuery(() => ({ project: 'winter', slug: 'nightly' }), this.since, this.until, this.since, () => 7);
+  readonly blizzardCounts = injectHubRoutineProposalCountsQuery(() => ({ project: 'blizzard', slug: 'nightly' }), this.since, this.until);
+  readonly winterCounts = injectHubRoutineProposalCountsQuery(() => ({ project: 'winter', slug: 'nightly' }), this.since, this.until);
+  readonly winterRoutines = injectHubRoutinesQuery(() => ({ project: 'winter' }));
+  readonly tenantRoutines = injectHubRoutinesQuery(() => 'tenant');
 }
 
 describe('the routine list read', () => {
@@ -165,6 +209,79 @@ describe('injectHubRoutineTrendQuery', () => {
 
     expect(fixture.componentInstance.query.data()).toEqual({ periods: [] });
     expect(stub.forRoute('/api/routines/trend', 'GET')).toHaveLength(1);
+  });
+});
+
+describe('a routine named on All', () => {
+  let stub: RequestClientStub;
+  afterEach(() => stub?.restore());
+
+  it("reads the trend inside the routine's own project, with no lens", async () => {
+    stub = stubHubClient({ 'GET /api/routines/trend': () => gardenTrendView({ until: '2026-01-15T00:00:00Z' }) });
+    TestBed.configureTestingModule({
+      imports: [TestRoutineTrendOfWinterHost],
+      providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient())],
+    });
+    await settle(TestBed.createComponent(TestRoutineTrendOfWinterHost));
+
+    const [call] = stub.forRoute('/api/routines/trend', 'GET');
+    expect(call.search).toContain('routine=nightly');
+    expect(call.search).toContain('project=winter');
+  });
+
+  it("reads the proposal counts inside the routine's own project, with no lens", async () => {
+    stub = stubHubClient({
+      'GET /api/routines/proposal-counts': () =>
+        gardenProposalCountsView({ until: '2026-01-15T00:00:00Z', routine: 'nightly', rows: [] }),
+    });
+    TestBed.configureTestingModule({
+      imports: [TestRoutineCountsOfWinterHost],
+      providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient())],
+    });
+    await settle(TestBed.createComponent(TestRoutineCountsOfWinterHost));
+
+    const [call] = stub.forRoute('/api/routines/proposal-counts', 'GET');
+    expect(call.search).toContain('project=winter');
+  });
+});
+
+describe('an explicit project in a routine read', () => {
+  let stub: RequestClientStub;
+  afterEach(() => stub?.restore());
+
+  it("rides the query key, so two projects' same-slug reads keep their own cache entries", async () => {
+    stub = stubHubClient({
+      'GET /api/routines/trend': () => gardenTrendView({ until: '2026-01-15T00:00:00Z' }),
+      'GET /api/routines/proposal-counts': () => gardenProposalCountsView({ until: '2026-01-15T00:00:00Z', routine: 'nightly', rows: [] }),
+      'GET /api/projects/{project}/routines': () => [gardenRoutineView({ routine_id: 'rt_w', name: 'nightly', project_slug: 'winter' })],
+      'GET /api/routines': () => [],
+    });
+    const queryClient = new QueryClient();
+    TestBed.configureTestingModule({
+      imports: [TestTwoProjectsRoutineReadsHost],
+      providers: [provideZonelessChangeDetection(), provideTanStackQuery(queryClient)],
+    });
+    const fixture = TestBed.createComponent(TestTwoProjectsRoutineReadsHost);
+    await settle(fixture);
+
+    const projectsOf = (path: string) =>
+      stub.forRoute(path, 'GET').map((call) => new URLSearchParams(call.search).get('project')).sort();
+    expect(projectsOf('/api/routines/trend')).toEqual(['blizzard', 'winter']);
+    expect(projectsOf('/api/routines/proposal-counts')).toEqual(['blizzard', 'winter']);
+    expect(stub.forRoute('/api/projects/winter/routines', 'GET')).toHaveLength(1);
+    expect(stub.forRoute('/api/routines', 'GET')).toHaveLength(1);
+
+    const keys = queryClient.getQueryCache().getAll().map((q) => q.queryKey);
+    const projectParts = (head: readonly unknown[]) =>
+      keys
+        .filter((key) => head.every((part, i) => key[i] === part))
+        .map((key) => (key[key.length - 1] as { project: string | null }).project)
+        .sort();
+    expect(projectParts(['hub', 'routines'])).toEqual([null, 'winter']);
+    expect(keys.filter((key) => key.some((part) => part === 'nightly')).map((key) => key[key.length - 1])).toEqual(
+      expect.arrayContaining([{ project: 'blizzard' }, { project: 'winter' }]),
+    );
+    expect(keys.filter((key) => key.some((part) => part === 'nightly'))).toHaveLength(4);
   });
 });
 

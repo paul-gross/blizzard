@@ -21,7 +21,8 @@ from blizzard.hub.domain.graph.authoring import DefaultGraphService
 from blizzard.hub.domain.projects.model import IReadProjectRepository
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 from blizzard.hub.graphs import packaged_default_yaml
-from tests.support.scaffolding import HubHarness, build_hub, project_record
+from blizzard.hub.store.internal.finding_store import FindingStore
+from tests.support.scaffolding import HubHarness, build_hub, hub_store_connections, project_record
 
 _CTX = ChangeContext(actor="operator", door=Door.API)
 #: A month around the harness clock: runs and proposals minted at its instant fall inside it.
@@ -192,3 +193,82 @@ def test_trend_and_proposal_counts_narrow_to_the_project_named(hub: HubHarness) 
     assert [(r["project_slug"], r["created"]) for r in rows] == [("widgets", 1)]
     every = _ok(hub.client.get("/api/routines/proposal-counts", params=_WINDOW))["rows"]
     assert sorted(r["project_slug"] for r in every) == ["default", "widgets"]
+
+
+def _cadence(hub: HubHarness, project: str, slug: str) -> dict[str, object]:
+    return _ok(hub.client.post(f"/api/projects/{project}/cadences", json={"slug": slug, "spacing": "10d"}), 201)
+
+
+def _finding(hub: HubHarness, project: str, finding_id: str, class_: str, scope: str | None = None) -> None:
+    """A live finding of routine ``nightly`` in ``project``, in a scope the project holds — ``scope``, else one
+    named for the project."""
+    resolved = hub.default_adapter(IReadProjectRepository).resolve(project)
+    assert resolved is not None
+    scope_slug = scope if scope is not None else f"{project}-scope"
+    _ok(hub.client.post(f"/api/projects/{project}/scopes", json={"slug": scope_slug}), 201)
+    FindingStore(hub_store_connections(hub.engine)).add(
+        finding_id,
+        project_id=resolved.project_id,
+        routine_name="nightly",
+        scope_slug=scope_slug,
+        class_=class_,
+        locus="a.py:1",
+        summary="s",
+        introduced=None,
+        at=hub.clock.now(),
+    )
+
+
+def test_the_labelled_listings_name_each_rows_project_on_all_and_narrow_to_one(hub: HubHarness) -> None:
+    _routine(hub, "widgets", "w-routine")
+    _routine(hub, "default", "d-routine")
+    _cadence(hub, "widgets", "w-cadence")
+    _cadence(hub, "default", "d-cadence")
+    _proposal(hub, "widgets", "w-proposal")
+    _proposal(hub, "default", "d-proposal")
+    _finding(hub, "widgets", "fin_w", "w-class")
+    _finding(hub, "default", "fin_d", "d-class")
+
+    def labelled(path: str, key: str, project: str | None = None) -> dict[str, str]:
+        params = {"project": project} if project is not None else {}
+        body: Any = _ok(hub.client.get(path, params=params))
+        wrapped = {"/api/garden-proposals": "proposals", "/api/findings": "findings"}
+        rows: list[dict[str, str]] = body[wrapped[path]] if path in wrapped else body
+        assert all(row["project_name"] == row["project_slug"].title() for row in rows)
+        return {row[key]: row["project_slug"] for row in rows}
+
+    for path, key, mine, theirs in (
+        ("/api/scopes", "slug", "widgets-scope", "default-scope"),
+        ("/api/routines", "name", "w-routine", "d-routine"),
+        ("/api/cadences", "slug", "w-cadence", "d-cadence"),
+        ("/api/garden-proposals", "title", "w-proposal", "d-proposal"),
+        ("/api/findings", "finding_id", "fin_w", "fin_d"),
+    ):
+        expected = {mine: "widgets", theirs: "default"}
+        assert {k: v for k, v in labelled(path, key).items() if k in expected} == expected, path
+        assert mine in labelled(path, key, "widgets") and theirs not in labelled(path, key, "widgets"), path
+        assert theirs in labelled(path, key, "default") and mine not in labelled(path, key, "default"), path
+
+
+def test_the_finding_classes_span_the_tenant_and_narrow_to_the_project_named(hub: HubHarness) -> None:
+    _finding(hub, "widgets", "fin_w", "w-class")
+    _finding(hub, "default", "fin_d", "d-class")
+
+    assert set(_ok(hub.client.get("/api/findings/classes"))) == {"w-class", "d-class"}
+    assert _ok(hub.client.get("/api/findings/classes", params={"project": "widgets"})) == ["w-class"]
+    assert _ok(hub.client.get("/api/findings/classes", params={"project": "default"})) == ["d-class"]
+
+
+def test_a_slug_filter_with_the_project_named_narrows_the_findings_to_that_project(hub: HubHarness) -> None:
+    _finding(hub, "widgets", "fin_w", "w-class", scope="shared")
+    _finding(hub, "default", "fin_d", "d-class", scope="shared")
+
+    def read(path: str, **params: str) -> list[str]:
+        body: Any = _ok(hub.client.get(path, params=params))
+        return [f["finding_id"] for f in body["findings"]] if path == "/api/findings" else body
+
+    for slug_filter in ({"routine": "nightly"}, {"scope": "shared"}, {"routine": "nightly", "scope": "shared"}):
+        assert read("/api/findings", **slug_filter, project="widgets") == ["fin_w"], slug_filter
+        assert read("/api/findings", **slug_filter, project="default") == ["fin_d"], slug_filter
+        assert read("/api/findings/classes", **slug_filter, project="widgets") == ["w-class"], slug_filter
+        assert read("/api/findings/classes", **slug_filter, project="default") == ["d-class"], slug_filter

@@ -9,25 +9,25 @@ import {
 import type { Scope } from './scope.domain';
 import { fromScopeView } from './scope.translate';
 import { hubScopeRoutinesKey, hubScopesKey, lensedKey } from '../../core/query-keys';
-import { injectProjectFilter } from '../../core/project-filter';
+import { type GardenRecordRef, recordProject } from './garden-record';
+import { type GardenProjectSelection, injectSelectedProject } from './project-selection';
 
 /**
  * The scope list as {@link Scope}s — every scope, newest first, each marked retired or not. Under a project lens it is
- * that project's scopes (`GET /api/projects/{project}/scopes`); on All it is the tenant's (`GET /api/scopes`), which
- * only the gardening doorway reads, grouping them by project. Feeds the gardening run dialog's scope picker and the
- * routines panel's scope list. Scopes change rarely and carry no SSE event of their own, `injectHubRoutinesQuery`'s
- * own standing.
+ * that project's scopes (`GET /api/projects/{project}/scopes`); on All it is the tenant's (`GET /api/scopes`). Feeds
+ * the gardening run dialog's scope picker and the routines panel's scope list. Scopes change rarely and carry no SSE
+ * event of their own, `injectHubRoutinesQuery`'s own standing.
  *
- * `tenantWide` reads the whole tenant even under a lens, for a figure that sets one project beside the others.
+ * `selection` names the project read: the lens (the default), the whole tenant, or one explicit project — the run
+ * dialog reads its routine's own.
  */
-export function injectHubScopesQuery(options: { readonly tenantWide?: boolean } = {}) {
-  const read = scopesQueryOptions(options);
+export function injectHubScopesQuery(selection: () => GardenProjectSelection = () => 'lens') {
+  const read = scopesQueryOptions(selection);
   return injectQuery(() => ({ ...read(), select: (wire: ScopeView[]): readonly Scope[] => wire.map(fromScopeView) }));
 }
 
-function scopesQueryOptions(options: { readonly tenantWide?: boolean }) {
-  const filter = injectProjectFilter();
-  const project = options.tenantWide === true ? () => null : filter;
+function scopesQueryOptions(selection: () => GardenProjectSelection) {
+  const project = injectSelectedProject(selection);
   return () => {
     const lens = project();
     return {
@@ -45,21 +45,21 @@ function scopesQueryOptions(options: { readonly tenantWide?: boolean }) {
 }
 
 /**
- * `GET /api/projects/{project}/scopes/{slug}/routines` — every routine id linked to one of the lensed project's
- * scopes, the reverse of {@link injectHubRoutineScopesQuery}. A slug names a scope only inside its project, so the read
- * waits for a lens; disabled while `scopeSlug()` is `null`, the same rest state that query carries.
+ * `GET /api/projects/{project}/scopes/{slug}/routines` — every routine id linked to one scope, the reverse of
+ * {@link injectHubRoutineScopesQuery}. A slug names a scope only inside its project, so the read goes to the scope's
+ * own project, which rides the key; disabled while `scope()` is `null` or names no project, the same rest state that
+ * query carries.
  */
-export function injectHubScopeRoutinesQuery(scopeSlug: () => string | null) {
-  const project = injectProjectFilter();
+export function injectHubScopeRoutinesQuery(scope: () => GardenRecordRef | null) {
   return injectQuery(() => {
-    const slug = scopeSlug();
-    const lens = project();
+    const ref = scope();
+    const project = ref?.project ?? null;
     return {
-      queryKey: lensedKey(hubScopeRoutinesKey(slug), lens),
-      enabled: slug !== null && lens !== null,
+      queryKey: lensedKey(hubScopeRoutinesKey(ref?.slug ?? null), project),
+      enabled: ref !== null && project !== null,
       queryFn: async (): Promise<string[]> => {
         const { data, error } = await listProjectScopeRoutinesApiProjectsProjectScopesSlugRoutinesGet({
-          path: { project: lens!, slug: slug! },
+          path: { project: recordProject(ref!), slug: ref!.slug },
           throwOnError: false,
         });
         if (error) throw error;

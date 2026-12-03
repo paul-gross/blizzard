@@ -88,6 +88,14 @@ describe('FleetCadencePanel', () => {
     expect(q('gardening-cadence-panel-slug')).toBeNull();
   });
 
+  it('qualifies each chore\'s routine link with the cadence\'s project, on All', async () => {
+    const { fixture, q } = await mount();
+    fixture.componentRef.setInput('recordProject', 'winter');
+    await fixture.whenStable();
+
+    expect(q('gardening-cadence-chore-nightly')!.querySelectorAll('a[href="/gardening/routines/winter/nightly"]')).toHaveLength(1);
+  });
+
   it('heads each chore with its key, short ref, its routine named only when it differs, "all scopes" only when all, and mode', async () => {
     const { q } = await mount();
 

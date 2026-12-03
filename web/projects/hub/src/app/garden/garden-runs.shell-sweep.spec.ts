@@ -465,3 +465,97 @@ describe('FleetRoutineProposalCounts layout shell sweep (web:shell-sweep, blizza
     }
   });
 });
+
+/** One project-marked and one unmarked row of {@link FleetRunList}, mounted bare: on All with several projects the marked
+ * row carries its project's labelled swatch and its tint, the unmarked row neither, and neither overflows. */
+describe('FleetRunList project marker shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390, 320])('draws the project swatch and tint on a marked row only, with no overflow, at %ipx', async (width) => {
+    await TestBed.configureTestingModule({
+      imports: [FleetRunList],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(FleetRunList);
+    fixture.componentRef.setInput('rows', [
+        { ...ROWS[0], chunkId: 'ch_a', project: { color: '#336699', name: 'Platform engineering' } },
+        { ...ROWS[0], chunkId: 'ch_b' },
+      ]);
+    fixture.componentRef.setInput('state', 'ready');
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    try {
+      await page.viewport(width, 900);
+      await fixture.whenStable();
+      const marked = root.querySelector<HTMLElement>('[data-testid="gardening-run-row-ch_a"]')!;
+      const plain = root.querySelector<HTMLElement>('[data-testid="gardening-run-row-ch_b"]')!;
+      const swatch = marked.querySelector<HTMLElement>('fleet-kit-swatch [role="img"]')!;
+      expect(swatch.getAttribute('aria-label')).toBe('Platform engineering');
+      expect(swatch.getAttribute('title')).toBe('Platform engineering');
+      expect(swatch.getBoundingClientRect().width).toBeGreaterThan(0);
+      expect(plain.querySelector('fleet-kit-swatch')).toBeNull();
+      expect(marked.classList.contains('tinted')).toBe(true);
+      expect(plain.classList.contains('tinted')).toBe(false);
+      expect(getComputedStyle(marked.querySelector('.row')!).backgroundColor).not.toBe(
+        getComputedStyle(plain.querySelector('.row')!).backgroundColor,
+      );
+      for (const row of [marked, plain]) {
+        expect(row.scrollWidth, `a row overflows at ${width}px`).toBeLessThanOrEqual(row.clientWidth);
+      }
+      expect(swatch.getBoundingClientRect().right).toBeLessThanOrEqual(marked.getBoundingClientRect().right);
+      // The swatch sits inline in the routine name: level with its first glyph, ahead of it with a gap.
+      const routine = marked.querySelector<HTMLElement>('.rl-routine')!;
+      expect(routine.contains(swatch), 'the swatch is not inline in the routine name').toBe(true);
+      const swatchBox = swatch.getBoundingClientRect();
+      const glyph = firstGlyphBox(routine);
+      expect(Math.abs((swatchBox.top + swatchBox.bottom) / 2 - (glyph.top + glyph.bottom) / 2), 'the swatch is not on the first line').toBeLessThan(glyph.height / 2);
+      expect(glyph.left - swatchBox.right, 'no gap between swatch and routine').toBeGreaterThanOrEqual(4);
+    } finally {
+      root.remove();
+      await page.viewport(1280, 800);
+    }
+  });
+});
+
+describe('FleetRunDelta project marker shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390, 320])('leads the run header with the project swatch, named for the project, at %ipx', async (width) => {
+    await TestBed.configureTestingModule({
+      imports: [FleetRunDelta],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(FleetRunDelta);
+    fixture.componentRef.setInput('vm', DELTA_VM);
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('projectMarker', { color: '#336699', name: 'Platform engineering' });
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    try {
+      await page.viewport(width, 900);
+      await fixture.whenStable();
+      const header = root.querySelector<HTMLElement>('[data-testid="gardening-run-delta-meta"]')!;
+      const swatch = header.querySelector<HTMLElement>('fleet-kit-swatch [role="img"]')!;
+      expect(swatch.getAttribute('aria-label')).toBe('Platform engineering');
+      expect(swatch.getBoundingClientRect().width).toBeGreaterThan(0);
+      const ref = header.querySelector<HTMLElement>('[data-testid="gardening-run-delta-chunk-link"]')!;
+      expect(ref.getBoundingClientRect().left - swatch.getBoundingClientRect().right, 'no gap between swatch and run ref').toBeGreaterThanOrEqual(4);
+      expect(header.scrollWidth, `the run header overflows at ${width}px`).toBeLessThanOrEqual(header.clientWidth);
+
+      fixture.componentRef.setInput('projectMarker', null);
+      await fixture.whenStable();
+      expect(root.querySelector('fleet-kit-swatch')).toBeNull();
+    } finally {
+      root.remove();
+      await page.viewport(1280, 800);
+    }
+  });
+});
+
+/** The box of the first visible character in `el`'s own text, after any inline marker. */
+function firstGlyphBox(el: HTMLElement): DOMRect {
+  const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && /\S/.test(n.textContent ?? ''))!;
+  const at = text.textContent!.search(/\S/);
+  const range = document.createRange();
+  range.setStart(text, at);
+  range.setEnd(text, at + 1);
+  return range.getBoundingClientRect();
+}

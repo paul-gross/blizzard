@@ -10,6 +10,7 @@ import {
   gardenProposalClosureView,
   gardenProposalsPageView,
   gardenProposalView,
+  gardenRoutineView,
   OPERATOR_ME_RESPONSE,
   type RequestClientStub,
   settle,
@@ -343,6 +344,55 @@ describe('GardeningProposalsPage', () => {
     expect(router.url).toBe('/gardening/proposals/gp_4?routine=architecture');
     expect(el.querySelector('[data-testid="gardening-proposal-row-gp_1"]')).toBeNull();
     expect(el.querySelector('[data-testid="gardening-proposal-row-gp_4"]')?.classList).toContain('selected');
+  });
+
+  describe("on All, with two projects' same-slug routines", () => {
+    const BLIZZARD_NIGHTLY = gardenProposalView({
+      proposal_id: 'gp_b',
+      routine_name: 'nightly',
+      project_id: 'p_b',
+      project_slug: 'blizzard',
+      title: 'Blizzard nightly proposal',
+      created_at: '2026-01-06T00:00:00Z',
+    });
+    const WINTER_NIGHTLY = gardenProposalView({
+      proposal_id: 'gp_w',
+      routine_name: 'nightly',
+      project_id: 'p_w',
+      project_slug: 'winter',
+      title: 'Winter nightly proposal',
+      created_at: '2026-01-07T00:00:00Z',
+    });
+    const TWO_ROUTINES: Parameters<typeof stubHubClient>[0] = {
+      'GET /api/routines': () => [
+        gardenRoutineView({ routine_id: 'rt_b', slug: 'nightly', name: 'Nightly (blizzard)', project_id: 'p_b', project_slug: 'blizzard' }),
+        gardenRoutineView({ routine_id: 'rt_w', slug: 'nightly', name: 'Nightly (winter)', project_id: 'p_w', project_slug: 'winter' }),
+      ],
+    };
+
+    it("offers one routine option per project, each labelled by its own project's routine", async () => {
+      const { fixture, el } = await render([BLIZZARD_NIGHTLY, WINTER_NIGHTLY], VIEWER_ME_RESPONSE, '/gardening/proposals', false, TWO_ROUTINES);
+
+      await openFilter(fixture, el, 'gardening-proposal-routine-filter');
+      const labels = Array.from(document.body.querySelectorAll('[data-testid$="/nightly"]')).map((n) => n.textContent?.trim());
+      expect(labels).toHaveLength(2);
+      expect(labels.some((l) => l?.includes('Nightly (blizzard)'))).toBe(true);
+      expect(labels.some((l) => l?.includes('Nightly (winter)'))).toBe(true);
+    });
+
+    it("narrows a project-qualified routine to that project's proposals alone", async () => {
+      const { el } = await render(
+        [BLIZZARD_NIGHTLY, WINTER_NIGHTLY],
+        VIEWER_ME_RESPONSE,
+        '/gardening/proposals?routine=winter/nightly',
+        false,
+        TWO_ROUTINES,
+      );
+
+      expect(el.querySelector('[data-testid="gardening-proposal-row-gp_w"]')).toBeTruthy();
+      expect(el.querySelector('[data-testid="gardening-proposal-row-gp_b"]')).toBeNull();
+      expect(el.querySelector('[data-testid="gardening-proposal-routine-filter"]')?.textContent).toContain('Nightly (winter)');
+    });
   });
 
   describe('a closing dialog open over the routed proposal', () => {

@@ -1,25 +1,32 @@
 import type { Scope, ScopeRoutine } from '../core/scope.domain';
 import { describe, expect, it } from 'vitest';
 
-import { relatedRoutineRows, sameSlugProjects, scopeBySlug, scopeIdentity, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
+import { relatedRoutineRows, sameSlugProjects, scopeByRef, scopeIdentity, scopeRefNamed, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
 
-const BLIZZARD: Scope = { slug: 'blizzard', description: 'The whole repo', retired: false, projectId: null, projectName: null };
-const DOCS: Scope = { slug: 'docs', description: 'Docs only', retired: false, projectId: null, projectName: null };
+const BLIZZARD: Scope = { slug: 'blizzard', description: 'The whole repo', retired: false, projectId: null, projectSlug: null, projectName: null };
+const DOCS: Scope = { slug: 'docs', description: 'Docs only', retired: false, projectId: null, projectSlug: null, projectName: null };
 
 const NIGHTLY: ScopeRoutine = { routineId: 'rtn_1', slug: 'nightly', name: 'Nightly sweep', defaultScopeSlug: 'blizzard' };
 const WEEKLY: ScopeRoutine = { routineId: 'rtn_2', slug: 'weekly', name: 'Weekly sweep', defaultScopeSlug: 'docs' };
 
-describe('scopeBySlug', () => {
+describe('scopeByRef', () => {
   it('answers null on the bare child route', () => {
-    expect(scopeBySlug(null, [BLIZZARD])).toBeNull();
+    expect(scopeByRef(null, [BLIZZARD])).toBeNull();
   });
 
   it('finds the scope the slug names', () => {
-    expect(scopeBySlug('docs', [BLIZZARD, DOCS])).toBe(DOCS);
+    expect(scopeByRef({ project: null, slug: 'docs' }, [BLIZZARD, DOCS])).toBe(DOCS);
+  });
+
+  it('finds the same-slug scope of the project the reference names, on All', () => {
+    const a = { ...DOCS, projectId: 'proj_a', projectSlug: 'alpha' };
+    const b = { ...DOCS, projectId: 'proj_b', projectSlug: 'beta' };
+    expect(scopeByRef({ project: 'beta', slug: 'docs' }, [a, b])).toBe(b);
+    expect(scopeByRef({ project: 'gamma', slug: 'docs' }, [a, b])).toBeNull();
   });
 
   it('answers null for a slug no loaded scope carries', () => {
-    expect(scopeBySlug('gone', [BLIZZARD])).toBeNull();
+    expect(scopeByRef({ project: null, slug: 'gone' }, [BLIZZARD])).toBeNull();
   });
 });
 
@@ -60,16 +67,16 @@ describe('relatedRoutineRows', () => {
 
 describe('scopeOverrideRetired', () => {
   it('answers null with no scope', () => {
-    expect(scopeOverrideRetired(null, [{ slug: 'blizzard', retired: true }])).toBeNull();
+    expect(scopeOverrideRetired(null, [{ scope: { project: null, slug: 'blizzard' }, retired: true }])).toBeNull();
   });
 
   it('answers null when nothing is pending for the scope', () => {
-    expect(scopeOverrideRetired(BLIZZARD, [{ slug: 'docs', retired: true }])).toBeNull();
+    expect(scopeOverrideRetired(BLIZZARD, [{ scope: { project: null, slug: 'docs' }, retired: true }])).toBeNull();
   });
 
   it("answers the pending mutation's retired flag", () => {
-    expect(scopeOverrideRetired(BLIZZARD, [{ slug: 'blizzard', retired: true }])).toBe(true);
-    expect(scopeOverrideRetired(BLIZZARD, [{ slug: 'blizzard', retired: false }])).toBe(false);
+    expect(scopeOverrideRetired(BLIZZARD, [{ scope: { project: null, slug: 'blizzard' }, retired: true }])).toBe(true);
+    expect(scopeOverrideRetired(BLIZZARD, [{ scope: { project: null, slug: 'blizzard' }, retired: false }])).toBe(false);
   });
 });
 
@@ -104,18 +111,28 @@ describe('sameSlugProjects', () => {
     description: '',
     retired: false,
     projectId,
+    projectSlug: projectName,
     projectName,
   });
   const HUB_API = scope('hub-api', 'p_b', 'blizzard');
 
   it('names every other project holding a scope of the same slug, by name', () => {
     const tenant = [HUB_API, scope('hub-api', 'p_w', 'winter'), scope('cli', 'p_w', 'winter'), scope('hub-api', 'p_a', 'alpha')];
-    expect(sameSlugProjects(HUB_API, 'p_b', tenant)).toEqual(['alpha', 'winter']);
+    expect(sameSlugProjects(HUB_API, tenant)).toEqual(['alpha', 'winter']);
   });
 
-  it('names none when only this project holds the slug, or before the scope and project are known', () => {
-    expect(sameSlugProjects(HUB_API, 'p_b', [HUB_API, scope('cli', 'p_w', 'winter')])).toEqual([]);
-    expect(sameSlugProjects(null, 'p_b', [HUB_API])).toEqual([]);
-    expect(sameSlugProjects(HUB_API, null, [HUB_API, scope('hub-api', 'p_w', 'winter')])).toEqual([]);
+  it('names none when only this project holds the slug, or before the scope is known, or for a scope that names no project', () => {
+    expect(sameSlugProjects(HUB_API, [HUB_API, scope('cli', 'p_w', 'winter')])).toEqual([]);
+    expect(sameSlugProjects(null, [HUB_API])).toEqual([]);
+    expect(sameSlugProjects(scope('hub-api', null, null), [HUB_API, scope('hub-api', 'p_w', 'winter')])).toEqual([]);
+  });
+});
+
+describe('scopeRefNamed', () => {
+  it('goes by the selected scope’s own project when the slug names it, else by no project', () => {
+    const selected = { project: 'winter', slug: 'blizzard' };
+    expect(scopeRefNamed(selected, 'blizzard')).toBe(selected);
+    expect(scopeRefNamed(selected, 'docs')).toEqual({ project: null, slug: 'docs' });
+    expect(scopeRefNamed(null, 'docs')).toEqual({ project: null, slug: 'docs' });
   });
 });

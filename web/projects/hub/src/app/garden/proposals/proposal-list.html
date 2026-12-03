@@ -19,8 +19,14 @@
             [value]="row.proposalId"
             [label]="row.title"
             [testid]="'gardening-proposal-row-' + row.proposalId"
+          [projectColor]="row.project?.color ?? null"
           >
-            <span class="pl-title">{{ row.title }}</span>
+            <span class="pl-title">@if (row.project; as project) {<fleet-kit-swatch
+                class="project-swatch"
+                [color]="project.color"
+                [label]="project.name"
+                data-testid="gardening-project-swatch"
+              />}{{ row.title }}</span>
             <span class="pl-meta">
               <span class="pl-class">{{ row.proposalClass }}</span>
               @if (!row.waiting) {

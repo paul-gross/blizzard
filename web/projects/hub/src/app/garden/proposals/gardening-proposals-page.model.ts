@@ -1,8 +1,11 @@
 import { type KitChipOption } from 'fleet/kit/chips';
+import { type KitSelectOption } from 'fleet/kit/select';
+import { type GardenRecordRef, ownerOf, recordKey, recordRef } from '../core/garden-record';
 import type { Proposal } from '../core/proposal.domain';
 import type { Routine } from '../core/routine.domain';
 import { routineDisplayName } from '../core/routine-display-name';
 import { type GardenProposalAcceptVars, type GardenProposalPassVars } from './garden-proposal.mutations';
+import type { ProjectMarkerOf } from '../core/project-marker';
 import { type ProposalListRowVm } from './proposal-list';
 
 /** A proposal is still waiting on a person exactly when it carries no closure. */
@@ -49,8 +52,8 @@ export interface ProposalFilters {
   readonly waitingOnly: boolean;
   /** `null` means every class. */
   readonly cls: string | null;
-  /** `null` means every routine. */
-  readonly routine: string | null;
+  /** `null` means every routine; a reference without a project (a lensed link) matches by slug alone. */
+  readonly routine: GardenRecordRef | null;
   readonly closing: ReadonlySet<string>;
 }
 
@@ -83,25 +86,37 @@ export function classChipValue(cls: string | null): string {
   return cls === null ? ALL_CLASSES : CLASS_VALUE_PREFIX + cls;
 }
 
-/** Every routine present in the fetched data, keyed by slug and labelled by display name, alphabetized, each with an "All
- * routines" chip ahead of them — never a hardcoded vocabulary, mirroring
- * {@link proposalClassChips}. A routine-less operator-authored proposal
- * contributes no chip of its own: `null` names no routine to filter by. */
+/** Every routine present in the fetched data, keyed by project and slug and labelled by display name, alphabetized,
+ * each with an "All routines" chip ahead of them — never a hardcoded vocabulary, mirroring
+ * {@link proposalClassChips}. Two projects' same-slug routines are two chips; `qualified` carries each chip's project
+ * (on All), else a chip is the bare slug (under a lens, where the lens is the project). A routine-less
+ * operator-authored proposal contributes no chip of its own: `null` names no routine to filter by. Each chip carries
+ * its project's swatch where `markerOf` marks it. */
 export function proposalRoutineChips(
   proposals: readonly Proposal[],
   routines: readonly Routine[] | undefined,
-): readonly KitChipOption[] {
-  const slugs = proposals.map((p) => p.routineSlug).filter((slug) => slug !== null);
-  const chips = Array.from(new Set(slugs))
-    .map((slug) => ({ slug, label: routineDisplayName(slug, routines) }))
+  qualified = false,
+  markerOf: ProjectMarkerOf = () => null,
+): readonly KitSelectOption[] {
+  const refs = new Map<string, { readonly ref: GardenRecordRef; readonly projectId: string | null }>();
+  for (const p of proposals) {
+    if (p.routineSlug !== null)
+      refs.set(recordKey(recordRef(p, p.routineSlug)), { ref: recordRef(p, p.routineSlug), projectId: p.projectId });
+  }
+  const chips = [...refs.values()]
+    .map(({ ref, projectId }) => ({ ref, projectId, label: routineDisplayName(ref, routines) }))
     .sort((a, b) => a.label.localeCompare(b.label));
   return [
     { value: ALL_ROUTINES, label: 'All routines', testid: 'gardening-proposal-routine-all' },
-    ...chips.map(({ slug, label }) => ({
-      value: slug,
-      label,
-      testid: `gardening-proposal-routine-item-${slug}`,
-    })),
+    ...chips.map(({ ref, projectId, label }) => {
+      const marker = markerOf(projectId);
+      return {
+        value: qualified ? recordKey(ref) : ref.slug,
+        label,
+        testid: `gardening-proposal-routine-item-${qualified ? recordKey(ref) : ref.slug}`,
+        ...(marker === null ? {} : { swatchColor: marker.color, swatchLabel: marker.name }),
+      };
+    }),
   ];
 }
 
@@ -126,24 +141,20 @@ export function filterProposals(
     (p) =>
       (!waitingOnly || (isGardenProposalWaiting(p) && !closing.has(p.id))) &&
       (cls === null || p.proposalClass === cls) &&
-      (routine === null || p.routineSlug === routine),
+      (routine === null || (p.routineSlug === routine.slug && (routine.project === null || ownerOf(p) === routine.project))),
   );
 }
 
 /** One docket row per proposal. */
-export function proposalListRows(proposals: readonly Proposal[]): readonly ProposalListRowVm[] {
+export function proposalListRows(proposals: readonly Proposal[], markerOf: ProjectMarkerOf): readonly ProposalListRowVm[] {
   return proposals.map((p) => ({
     proposalId: p.id,
     title: p.title,
     proposalClass: p.proposalClass,
     waiting: isGardenProposalWaiting(p),
     createdAt: p.createdAt,
+    project: markerOf(p.projectId),
   }));
-}
-
-/** A waiting figure's text: "1 proposal waiting", "3 proposals waiting". */
-export function waitingLabel(count: number): string {
-  return `${count} proposal${count === 1 ? '' : 's'} waiting`;
 }
 
 /**

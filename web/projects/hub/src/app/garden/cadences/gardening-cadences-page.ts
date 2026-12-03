@@ -6,11 +6,13 @@ import { ViewportService } from 'fleet/viewport';
 
 import { firstRowToOpen } from '../../core/first-row';
 import { ProjectLens } from '../../core/project-lens';
-import { injectChildRouteParam } from '../../core/route-state';
 import { injectHubCadencesQuery } from '../core/cadences.query';
 import { type Cadence } from '../core/cadence.domain';
 import { FleetCadenceList, type CadenceRowVm } from './cadence-list';
-import { cadenceRows, presentCadenceSlug } from './gardening-cadences-page.model';
+import { injectChildRecordKey, injectRecordsQualified } from '../core/garden-record.route';
+import { parseRecordKey, recordCommands } from '../core/garden-record';
+import { cadenceRows, presentCadenceKey } from './gardening-cadences-page.model';
+import { injectProjectMarkerOf } from '../core/project-marker';
 import { rowIds } from '../../core/row-ids.model';
 
 /**
@@ -38,20 +40,32 @@ export class GardeningCadencesPage {
 
   private readonly cadences = computed<readonly Cadence[]>(() => this.cadencesQuery.data() ?? []);
 
-  protected readonly cadenceSlugParam = injectChildRouteParam('cadenceSlug');
+  /** Whether the board is on All, where a cadence is addressed by its project plus its slug. */
+  private readonly qualified = injectRecordsQualified();
 
-  protected readonly selectedCadenceSlug = computed<string | null>(() =>
-    presentCadenceSlug(this.cadenceSlugParam(), this.cadences()),
+  /** The routed record's row key: its slug under a lens, its project plus slug on All (`route-state.ts`). */
+  protected readonly routedKey = injectChildRecordKey('cadenceSlug');
+
+  protected readonly selectedCadenceKey = computed<string | null>(() =>
+    presentCadenceKey(this.routedKey(), this.cadences(), this.qualified()),
   );
 
-  protected readonly cadenceRows = computed<readonly CadenceRowVm[]>(() => cadenceRows(this.cadences()));
+  private readonly markerOf = injectProjectMarkerOf();
+
+  protected readonly cadenceRows = computed<readonly CadenceRowVm[]>(() =>
+    cadenceRows(this.cadences(), this.qualified(), this.markerOf()),
+  );
 
   protected readonly cadencesState = computed<KitAsyncStateValue>(() =>
     asyncState(this.cadencesQuery, this.cadenceRows().length === 0),
   );
 
-  protected selectCadence(slug: string): void {
-    void this.router.navigate(this.lens.link(['/gardening', 'cadences', slug]), { queryParamsHandling: 'preserve' });
+  protected selectCadence(key: string): void {
+    void this.router.navigate(this.lens.link(this.commandsOf(key)), { queryParamsHandling: 'preserve' });
+  }
+
+  private commandsOf(key: string): readonly string[] {
+    return recordCommands('cadences', parseRecordKey(key)!);
   }
 
   protected onBack(): void {
@@ -61,10 +75,10 @@ export class GardeningCadencesPage {
   constructor() {
     effect(() => {
       const settled = !this.cadencesQuery.isPending() && !this.cadencesQuery.isError();
-      const slugs = rowIds(this.cadenceRows(), 'slug');
-      const first = firstRowToOpen(this.cadenceSlugParam(), slugs, settled, this.mobile());
+      const keys = rowIds(this.cadenceRows(), 'key');
+      const first = firstRowToOpen(this.routedKey(), keys, settled, this.mobile());
       if (first === null) return;
-      void this.router.navigate(this.lens.link(['/gardening', 'cadences', first]), {
+      void this.router.navigate(this.lens.link(this.commandsOf(first)), {
         replaceUrl: true,
         queryParamsHandling: 'preserve',
       });

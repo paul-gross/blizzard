@@ -5,7 +5,7 @@ import { moduleMetadata, type Meta, type StoryObj } from '@storybook/angular-vit
 import { fn } from 'storybook/test';
 
 import type { KitChipOption } from './kit-chips';
-import { KitSelect } from './kit-select';
+import { KitSelect, type KitSelectOption } from './kit-select';
 
 const OPTIONS: readonly KitChipOption[] = [
   { value: 'all', label: 'All routines' },
@@ -114,3 +114,14 @@ const formBound = (locked: boolean): Story => ({
 export const FormBound: Story = formBound(false);
 /** A schema `disabled()` rule on the field disables the native control. */
 export const FormBoundDisabledByRule: Story = formBound(true);
+
+const SWATCHED: readonly KitSelectOption[] = [
+  { value: 'all', label: 'All routines' },
+  { value: 'a-gardening', label: 'Gardening', swatchColor: 'amber', swatchLabel: 'Project One' },
+  { value: 'b-gardening', label: 'Gardening', swatchColor: 'cyan', swatchLabel: 'Project Two' },
+  { value: 'c-release', label: 'Release', swatchColor: '#cc6699', swatchLabel: 'Project Three' },
+];
+/** Options carrying a project swatch: open the list to see each, and the chosen one on the trigger. */
+export const SwatchedOptions: Story = {
+  args: { options: SWATCHED, selectedValue: 'b-gardening' },
+};

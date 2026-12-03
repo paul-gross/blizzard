@@ -3,10 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, RouterOutlet, type Routes } from '@angular/router';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
 import {
+  gardenFindingDetailView,
   gardenFindingView,
   gardenRoutineView,
   gardenScopeView,
   OPERATOR_ME_RESPONSE,
+  projectView,
   settle,
   stubHubClient,
 } from 'fleet/testing';
@@ -158,7 +160,10 @@ const MANY_CLASSES = Array.from({ length: 55 }, (_, i) => ({
   class: `a-fairly-long-finding-class-name-number-${i}`,
 }));
 
-async function render(findings: readonly ReturnType<typeof gardenFindingView>[] = FINDINGS) {
+async function render(
+  findings: readonly ReturnType<typeof gardenFindingView>[] = FINDINGS,
+  stubbed: Parameters<typeof stubHubClient>[0] = {},
+) {
   const stub = stubHubClient({
     'GET /api/me': () => OPERATOR_ME_RESPONSE,
     'GET /api/scopes': () => SCOPES,
@@ -166,6 +171,7 @@ async function render(findings: readonly ReturnType<typeof gardenFindingView>[] 
     'GET /api/findings': () => ({ findings: [...findings], next_cursor: 'older' }),
     'GET /api/findings/classes': () => [...new Set(findings.map((f) => f.class))].sort(),
     'GET /api/garden-proposals': () => ({ proposals: [], next_cursor: null }),
+    ...stubbed,
   });
   await TestBed.configureTestingModule({
     imports: [TestGardeningFindingsFiltersHost],
@@ -332,4 +338,125 @@ describe('gardening findings filter row and row disambiguation shell sweep (web:
       }
     },
   );
+});
+
+/** Two projects each holding a `nightly` routine and a `docs` scope — same names, different records — and one finding
+ * from each, so on All the filters and rows have project markers to draw. */
+const PROJECTS = [
+  projectView({ project_id: 'proj_a', slug: 'alpha', name: 'Alpha', color: 'amber' }),
+  projectView({ project_id: 'proj_b', slug: 'beta', name: 'Beta', color: '#336699' }),
+];
+const owned = (id: 'proj_a' | 'proj_b') => ({
+  project_id: id,
+  project_slug: id === 'proj_a' ? 'alpha' : 'beta',
+  project_name: id === 'proj_a' ? 'Alpha' : 'Beta',
+});
+const MARKED_ROUTINES = [
+  gardenRoutineView({ routine_id: 'rtn_a', name: 'nightly', slug: 'nightly', ...owned('proj_a') }),
+  gardenRoutineView({ routine_id: 'rtn_b', name: 'nightly', slug: 'nightly', ...owned('proj_b') }),
+];
+const MARKED_SCOPES = [
+  gardenScopeView({ slug: 'docs', ...owned('proj_a') }),
+  gardenScopeView({ slug: 'web', ...owned('proj_a') }),
+  gardenScopeView({ slug: 'docs', ...owned('proj_b') }),
+];
+const MARKED_FINDINGS = [
+  gardenFindingView({ finding_id: 'fnd_a', routine_name: 'nightly', scope_slug: 'docs', ...owned('proj_a') }),
+  gardenFindingView({ finding_id: 'fnd_b', routine_name: 'nightly', scope_slug: 'docs', ...owned('proj_b') }),
+];
+
+describe('gardening findings project markers shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390])(
+    'marks each routine and scope option and the chosen trigger with its project, and narrows the other filter, at %ipx',
+    async (width) => {
+      const { fixture, stub } = await render(MARKED_FINDINGS, {
+        'GET /api/projects': () => ({ projects: PROJECTS }),
+        'GET /api/routines': () => MARKED_ROUTINES,
+        'GET /api/scopes': () => MARKED_SCOPES,
+        'GET /api/findings/{finding_id}': () => gardenFindingDetailView({ ...MARKED_FINDINGS[0] }),
+      });
+      const root = fixture.nativeElement as HTMLElement;
+      document.body.appendChild(root);
+      const swatchNames = (scope: ParentNode): (string | null)[] =>
+        [...scope.querySelectorAll('fleet-kit-swatch [role="img"]')].map((img) => img.getAttribute('aria-label'));
+      const optionNames = (): (string | null)[] =>
+        [...document.body.querySelectorAll('.popup [role="option"]')].map((option) => option.textContent?.trim() ?? null);
+      /** Retries `check` until the view it reads has caught up with the last gesture. */
+      const eventually = (check: () => void) =>
+        expect.poll(() => { fixture.detectChanges(); try { check(); return true; } catch (error) { return String(error); } }, { timeout: 5000 }).toBe(true);
+      const trigger = (id: string) => root.querySelector<HTMLButtonElement>(`[data-testid="gardening-findings-${id}-filter"]`)!;
+
+      try {
+        await page.viewport(width, 800);
+        await settle(fixture);
+
+        // Each row names its project, and is tinted.
+        for (const [id, project] of [['fnd_a', 'Alpha'], ['fnd_b', 'Beta']]) {
+          const row = root.querySelector<HTMLElement>(`[data-testid="gardening-finding-row-${id}"]`)!;
+          expect(swatchNames(row)).toEqual([project]);
+          expect(row.classList.contains('tinted')).toBe(true);
+        }
+
+        // Every routine option shows its project's swatch.
+        trigger('routine').click();
+        await eventually(() => expect(optionNames()).toEqual(['All routines', 'nightly', 'nightly']));
+        expect(swatchNames(document.body.querySelector('.popup')!)).toEqual(['Alpha', 'Beta']);
+        document.body.querySelectorAll<HTMLElement>('.popup [role="option"]')[2].click();
+
+        // The trigger of the chosen one shows its swatch, and is named for the project too.
+        await eventually(() => expect(swatchNames(trigger('routine'))).toEqual(['Beta']));
+        expect(trigger('routine').getAttribute('aria-label')).toContain('(Beta)');
+        expect(trigger('routine').getBoundingClientRect().right).toBeLessThanOrEqual(width);
+
+        // The scope filter now lists only that project's scopes.
+        trigger('scope').click();
+        await eventually(() => expect(optionNames()).toEqual(['All scopes', 'docs']));
+        expect(swatchNames(document.body.querySelector('.popup')!)).toEqual(['Beta']);
+
+        const filters = root.querySelector<HTMLElement>('.gf-filters')!;
+        expect(filters.scrollWidth, `${width}px: .gf-filters overflows`).toBeLessThanOrEqual(filters.clientWidth);
+      } finally {
+        root.remove();
+        stub.restore();
+        await page.viewport(1280, 800);
+      }
+    },
+  );
+
+  it('draws no marker anywhere on a tenant with one project', async () => {
+    const { fixture, stub } = await render(MARKED_FINDINGS.slice(0, 1), {
+      'GET /api/projects': () => ({ projects: PROJECTS.slice(0, 1) }),
+      'GET /api/routines': () => MARKED_ROUTINES.slice(0, 1),
+      'GET /api/scopes': () => MARKED_SCOPES.slice(0, 2),
+    });
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    const optionNames = (): (string | null)[] =>
+      [...document.body.querySelectorAll('.popup [role="option"]')].map((option) => option.textContent?.trim() ?? null);
+    const eventually = (check: () => void) =>
+      expect.poll(() => { fixture.detectChanges(); try { check(); return true; } catch (error) { return String(error); } }, { timeout: 5000 }).toBe(true);
+    const trigger = (id: string) => root.querySelector<HTMLButtonElement>(`[data-testid="gardening-findings-${id}-filter"]`)!;
+    try {
+      await settle(fixture);
+      // The row and the filters have rendered, so the absence below is of a marker, not of the view.
+      expect(root.querySelector('[data-testid="gardening-finding-row-fnd_a"]')).not.toBeNull();
+      expect(root.querySelector('fleet-kit-swatch')).toBeNull();
+      expect(root.querySelector('.tinted')).toBeNull();
+
+      // Neither filter's options, nor the chosen routine's trigger, carry a swatch.
+      trigger('routine').click();
+      await eventually(() => expect(optionNames()).toEqual(['All routines', 'nightly']));
+      expect(document.body.querySelector('.popup fleet-kit-swatch')).toBeNull();
+      document.body.querySelectorAll<HTMLElement>('.popup [role="option"]')[1].click();
+      await eventually(() => expect(trigger('routine').textContent).toContain('nightly'));
+      expect(trigger('routine').querySelector('fleet-kit-swatch')).toBeNull();
+      expect(trigger('routine').getAttribute('aria-label') ?? '').not.toContain('(Alpha)');
+      trigger('scope').click();
+      await eventually(() => expect(optionNames()).toEqual(['All scopes', 'docs', 'web']));
+      expect(document.body.querySelector('.popup fleet-kit-swatch')).toBeNull();
+    } finally {
+      root.remove();
+      stub.restore();
+    }
+  });
 });

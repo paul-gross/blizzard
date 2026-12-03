@@ -83,6 +83,8 @@ export function fromFindingView(wire: FindingView): Finding {
     lastSeenAt: wire.last_seen_at ?? null,
     routineSlug: wire.routine_name ?? null,
     scopeSlug: wire.scope_slug,
+    projectId: wire.project_id ?? null,
+    projectSlug: wire.project_slug ?? null,
     source: sourceOf(wire.source ?? hubApi.FindingSource.ROUTINE),
     severity: wire.severity == null ? null : severityOf(wire.severity),
     raisedByChunkId: wire.raised_by_chunk_id ?? null,

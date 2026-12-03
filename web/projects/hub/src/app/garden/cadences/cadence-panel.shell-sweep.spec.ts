@@ -184,3 +184,34 @@ describe('gardening cadence panel layout shell sweep (web:shell-sweep)', () => {
     }
   });
 });
+
+/** On All with several projects the cadence panel leads with its project's labelled swatch, inside the header at each width; with
+ * no marker it draws none. */
+describe('gardening cadence panel project marker shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390, 320])('leads the header with the project swatch, named for the project, at %ipx', async (width) => {
+    const fixture = await render();
+    fixture.componentRef.setInput('projectMarker', { color: '#336699', name: 'Platform engineering' });
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    try {
+      await page.viewport(width, 900);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const swatch = root.querySelector<HTMLElement>('[data-testid="gardening-project-swatch"] [role="img"]')!;
+      expect(swatch, 'the project swatch is not rendered').not.toBeNull();
+      expect(swatch.getAttribute('aria-label')).toBe('Platform engineering');
+      expect(swatch.getAttribute('title')).toBe('Platform engineering');
+      expect(swatch.getBoundingClientRect().width).toBeGreaterThan(0);
+      expect(swatch.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+      const header = swatch.closest<HTMLElement>('header')!;
+      expect(header.scrollWidth, `the header overflows at ${width}px`).toBeLessThanOrEqual(header.clientWidth);
+
+      fixture.componentRef.setInput('projectMarker', null);
+      await fixture.whenStable();
+      expect(root.querySelector('fleet-kit-swatch')).toBeNull();
+    } finally {
+      root.remove();
+      await page.viewport(1280, 800);
+    }
+  });
+});

@@ -61,3 +61,25 @@
   justify-content: inherit;
   color: inherit;
 }
+/* A project-tinted row scales its project's color toward black in linear light, a fixed share per
+   surface state, over the default chrome and a bare row alike. */
+:host(.tinted) .row {
+  background: color-mix(in srgb-linear, var(--project-tint) 2%, black);
+}
+:host(.tinted) .row:hover {
+  background: color-mix(in srgb-linear, var(--project-tint) 3.5%, black);
+}
+:host(.tinted.selected) .row,
+:host(.tinted.selected) .row:hover {
+  background: color-mix(in srgb-linear, var(--project-tint) 5%, black);
+}
+:host(.tinted.bare) .row {
+  background: color-mix(in srgb-linear, var(--project-tint) 2%, black);
+}
+:host(.tinted.bare) .row:hover {
+  background: color-mix(in srgb-linear, var(--project-tint) 3.5%, black);
+}
+:host(.tinted.bare.selected) .row,
+:host(.tinted.bare.selected) .row:hover {
+  background: color-mix(in srgb-linear, var(--project-tint) 5%, black);
+}

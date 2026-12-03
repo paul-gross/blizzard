@@ -1,5 +1,6 @@
 import type { RunDelta } from '../core/run.domain';
 import type { Routine } from '../core/routine.domain';
+import { recordRef } from '../core/garden-record';
 import { routineDisplayName } from '../core/routine-display-name';
 import { type RunDeltaVm } from './run-delta';
 
@@ -25,7 +26,7 @@ export function runDeltaVm(
   if (delta === undefined) return null;
   return {
     chunkId: delta.chunkId,
-    routineName: routineDisplayName(delta.routineSlug, routines),
+    routineName: routineDisplayName(recordRef(delta, delta.routineSlug), routines),
     scopeSlug: delta.scopeSlug,
     mintedAt: mintedAtFor(delta.chunkId),
     escalation: delta.escalation,

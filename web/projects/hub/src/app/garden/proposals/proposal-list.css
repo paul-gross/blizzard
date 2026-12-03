@@ -7,6 +7,11 @@
 .pl-list {
   min-width: 0;
 }
+/* The project's swatch leads the heading line, beside the title. */
+.pl-title .project-swatch {
+  margin-inline-end: 6px;
+  vertical-align: middle;
+}
 .pl-title {
   display: -webkit-box;
   /* Three lines, matching `finding-list.css`'s own `.fl-summary` clamp so the two
@@ -51,4 +56,9 @@
   margin-top: 2px;
   color: var(--label-dim);
   font-size: var(--fs-label);
+}
+
+/* The project's swatch sits on the line's middle, not its text baseline. */
+.project-swatch {
+  align-self: center;
 }

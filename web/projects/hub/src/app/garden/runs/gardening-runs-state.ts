@@ -4,6 +4,7 @@ import { type KitAsyncStateValue } from 'fleet/kit';
 import { defaultRoutineWindow } from '../core/routine-window';
 import { injectHubRoutinesQuery } from '../core/routines.query';
 import { injectHubRunRowsQuery } from './garden-runs.query';
+import { injectProjectMarkerOf } from '../core/project-marker';
 import { mintedAtFor, runListRows } from './gardening-runs-state.model';
 import { type RunListRowVm } from './run-list';
 
@@ -29,8 +30,10 @@ export class GardeningRunsState {
   /** The routines a run row's slug resolves against for its display name. */
   readonly routinesQuery = injectHubRoutinesQuery();
 
+  private readonly markerOf = injectProjectMarkerOf();
+
   readonly listRows: Signal<readonly RunListRowVm[]> = computed(() =>
-    runListRows(this.runsQuery.data() ?? [], this.routinesQuery.data()),
+    runListRows(this.runsQuery.data() ?? [], this.routinesQuery.data(), this.markerOf()),
   );
 
   readonly listState: Signal<KitAsyncStateValue> = computed(() =>

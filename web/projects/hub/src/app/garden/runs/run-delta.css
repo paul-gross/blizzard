@@ -150,3 +150,10 @@
   margin: 0;
   color: var(--label);
 }
+
+/* The project's swatch, ahead of the record's name. */
+.project-swatch {
+  align-self: center;
+  vertical-align: middle;
+  margin-inline-end: 8px;
+}

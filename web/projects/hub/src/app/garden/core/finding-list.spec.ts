@@ -70,6 +70,24 @@ describe('FleetFindingList', () => {
     return fixture;
   }
 
+
+  it("marks a row with its project's labelled swatch and tint, and an unmarked row with neither", async () => {
+    const rows = ROWS.map((row, i) => (i === 0 ? { ...row, project: { color: 'amber', name: 'Platform' } } : row));
+    const el = (await mount({ rows })).nativeElement as HTMLElement;
+
+    const marked = el.querySelector('[data-testid="gardening-finding-row-fin_01M1KANH0RZEABSD44RCEH6G9B"]')!;
+    expect(marked.querySelector('fleet-kit-swatch [role="img"]')?.getAttribute('aria-label')).toBe('Platform');
+    expect(marked.classList.contains('tinted')).toBe(true);
+    expect(el.querySelectorAll('fleet-kit-swatch')).toHaveLength(1);
+  });
+
+  it('draws no swatch or tint on rows that carry no project', async () => {
+    const el = (await mount({})).nativeElement as HTMLElement;
+
+    expect(el.querySelector('fleet-kit-swatch')).toBeNull();
+    expect(el.querySelector('.tinted')).toBeNull();
+  });
+
   it('renders every row with its summary headline, class, compact ref, and locus', async () => {
     const fixture = await mount({});
     const el = fixture.nativeElement as HTMLElement;

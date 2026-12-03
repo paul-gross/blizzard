@@ -11,16 +11,25 @@
     fleetKitSelectList
     selectionMode="explicit" [softDisabled]="false" [wrap]="false" focusMode="activedescendant"
     ariaLabel="Routines"
-    [value]="selectedSlug()"
+    [value]="selectedKey()"
     (valueChange)="pick($event)"
   >
     @for (row of rows(); track row.routineId) {
         <fleet-kit-select-row
-          [value]="row.slug"
+          [value]="row.key"
           [label]="row.name"
-          [testid]="'gardening-routine-row-' + row.slug"
+          [testid]="'gardening-routine-row-' + row.key"
+          [projectColor]="row.project?.color ?? null"
         >
           <span class="rt-top">
+            @if (row.project; as project) {
+              <fleet-kit-swatch
+                class="project-swatch"
+                [color]="project.color"
+                [label]="project.name"
+                data-testid="gardening-project-swatch"
+              />
+            }
             <span class="rt-name">{{ row.name }}</span>
             <!-- A routine a cadence keeps reads `cadence`; any other runs only when started. -->
             @if (row.kept !== null) {

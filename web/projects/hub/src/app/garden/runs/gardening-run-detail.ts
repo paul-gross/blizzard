@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { injectProjectMarkerOf } from '../core/project-marker';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { restingAsyncState } from 'fleet/core';
@@ -39,6 +40,11 @@ export class GardeningRunDetail {
   });
 
   private readonly deltaQuery = injectHubRunDeltaQuery(() => this.chunkId());
+
+  private readonly markerOf = injectProjectMarkerOf();
+
+  /** The selected record's project marker — set on All with several projects. */
+  protected readonly projectMarker = computed(() => this.markerOf()(this.deltaQuery.data()?.projectId));
 
   protected readonly deltaVm = computed<RunDeltaVm | null>(() =>
     runDeltaVm(this.deltaQuery.data(), (chunkId) => this.runs.mintedAtFor(chunkId), this.runs.routinesQuery.data()),

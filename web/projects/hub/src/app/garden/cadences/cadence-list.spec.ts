@@ -6,8 +6,8 @@ import { compactRef } from 'fleet/core';
 import { FleetCadenceList, type CadenceRowVm } from './cadence-list';
 
 const ROWS: readonly CadenceRowVm[] = [
-  { id: 'cad_01HZX4Y7Q8R9S0T1V2W3X4Y5Z6', slug: 'evening', name: 'Evening sweep', retired: false, attentionCount: 2 },
-  { id: 'cad_01HZX4Y7Q8R9S0T1V2W3X4Y5Z7', slug: 'off', name: 'off', retired: true, attentionCount: 0 },
+  { key: 'evening', id: 'cad_01HZX4Y7Q8R9S0T1V2W3X4Y5Z6', slug: 'evening', name: 'Evening sweep', retired: false, attentionCount: 2 },
+  { key: 'off', id: 'cad_01HZX4Y7Q8R9S0T1V2W3X4Y5Z7', slug: 'off', name: 'off', retired: true, attentionCount: 0 },
 ];
 
 describe('FleetCadenceList', () => {
@@ -19,10 +19,29 @@ describe('FleetCadenceList', () => {
     const fixture = TestBed.createComponent(FleetCadenceList);
     fixture.componentRef.setInput('rows', inputs.rows ?? ROWS);
     fixture.componentRef.setInput('state', inputs.state ?? 'ready');
-    fixture.componentRef.setInput('selectedSlug', 'evening');
+    fixture.componentRef.setInput('selectedKey', 'evening');
     await fixture.whenStable();
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
+
+
+  it("marks a row with its project's labelled swatch and tint, and an unmarked row with neither", async () => {
+    const rows = ROWS.map((row, i) => (i === 0 ? { ...row, project: { color: 'amber', name: 'Platform' } } : row));
+    const { el } = await mount({ rows });
+
+    const marked = el.querySelector('[data-testid="gardening-cadence-row-evening"]')!;
+    expect(marked.querySelector('fleet-kit-swatch [role="img"]')?.getAttribute('aria-label')).toBe('Platform');
+    expect(marked.classList.contains('tinted')).toBe(true);
+    expect(el.querySelector('[data-testid="gardening-cadence-row-off"] fleet-kit-swatch')).toBeNull();
+    expect(el.querySelector('[data-testid="gardening-cadence-row-off"]')?.classList.contains('tinted')).toBe(false);
+  });
+
+  it('draws no swatch or tint on rows that carry no project', async () => {
+    const { el } = await mount({});
+
+    expect(el.querySelector('fleet-kit-swatch')).toBeNull();
+    expect(el.querySelector('.tinted')).toBeNull();
+  });
 
   it('renders each cadence as its name over its slug and its id\u2019s short ref', async () => {
     const { el } = await mount();
@@ -54,7 +73,7 @@ describe('FleetCadenceList', () => {
     expect(el.querySelector('[data-testid="gardening-cadence-row-evening"]')!.textContent).not.toContain('retired');
   });
 
-  it('marks the route-backed selectedSlug row as the selected option', async () => {
+  it('marks the route-backed selectedKey row as the selected option', async () => {
     const { el } = await mount();
 
     expect(

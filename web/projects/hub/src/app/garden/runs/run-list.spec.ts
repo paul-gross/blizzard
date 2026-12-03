@@ -45,6 +45,24 @@ describe('FleetRunList', () => {
     return fixture;
   }
 
+
+  it("marks a row with its project's labelled swatch and tint, and an unmarked row with neither", async () => {
+    const rows = ROWS.map((row, i) => (i === 0 ? { ...row, project: { color: 'amber', name: 'Platform' } } : row));
+    const el = (await mount({ rows })).nativeElement as HTMLElement;
+
+    const marked = el.querySelector('[data-testid="gardening-run-row-ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9"]')!;
+    expect(marked.querySelector('fleet-kit-swatch [role="img"]')?.getAttribute('aria-label')).toBe('Platform');
+    expect(marked.classList.contains('tinted')).toBe(true);
+    expect(el.querySelectorAll('fleet-kit-swatch')).toHaveLength(1);
+  });
+
+  it('draws no swatch or tint on rows that carry no project', async () => {
+    const el = (await mount({})).nativeElement as HTMLElement;
+
+    expect(el.querySelector('fleet-kit-swatch')).toBeNull();
+    expect(el.querySelector('.tinted')).toBeNull();
+  });
+
   it('renders a row as three lines: routine/scope, mode + chunk ref, minted time', async () => {
     const fixture = await mount({});
     const el = fixture.nativeElement as HTMLElement;

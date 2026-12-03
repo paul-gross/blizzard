@@ -43,6 +43,9 @@ export interface RunRow {
   /** The routine's slug. */
   readonly routineSlug: string;
   readonly scopeSlug: string;
+  /** The owning project's id and slug — what the routine and scope are named inside; `null` when the hub names none. */
+  readonly projectId: string | null;
+  readonly projectSlug: string | null;
   readonly mode: Open<RunMode>;
   readonly mintedAt: string;
   /** The run chunk's outcome, as a lane status. */
@@ -92,6 +95,9 @@ export interface RunDelta {
   /** The routine's slug. */
   readonly routineSlug: string;
   readonly scopeSlug: string;
+  /** The owning project's id and slug — what the routine and scope are named inside; `null` when the hub names none. */
+  readonly projectId: string | null;
+  readonly projectSlug: string | null;
   readonly escalation: RunEscalation | null;
   readonly sets: readonly RunDeltaSet[];
 }

@@ -293,3 +293,63 @@ describe('FleetFindingList summary headline clamp shell sweep (web:shell-sweep)'
     }
   });
 });
+
+/** One project-marked and one unmarked row of {@link FleetFindingList}, mounted bare: on All with several projects the marked
+ * row carries its project's labelled swatch and its tint, the unmarked row neither, and neither overflows. */
+describe('FleetFindingList project marker shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390, 320])('draws the project swatch and tint on a marked row only, with no overflow, at %ipx', async (width) => {
+    await TestBed.configureTestingModule({
+      imports: [FleetFindingList],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(FleetFindingList);
+    fixture.componentRef.setInput('rows', [
+        { findingId: 'fnd_a', findingClass: 'stale-docstring', locus: 'src/a.py:1', summary: 'docstring narrates a removed parameter', state: 'live', exit: null, lastSeenAt: '2026-01-10T00:00:00Z', routineName: 'nightly', scopeSlug: 'blizzard', source: 'routine', severity: null, raisedByChunkId: null, project: { color: '#336699', name: 'Platform engineering' } },
+        { findingId: 'fnd_b', findingClass: 'unused-import', locus: 'src/b.ts:9', summary: 'import no longer referenced', state: 'live', exit: null, lastSeenAt: null, routineName: 'weekly', scopeSlug: 'web', source: 'routine', severity: null, raisedByChunkId: null },
+      ] satisfies readonly FindingListRowVm[]);
+    fixture.componentRef.setInput('state', 'ready');
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    try {
+      await page.viewport(width, 900);
+      await fixture.whenStable();
+      const marked = root.querySelector<HTMLElement>('[data-testid="gardening-finding-row-fnd_a"]')!;
+      const plain = root.querySelector<HTMLElement>('[data-testid="gardening-finding-row-fnd_b"]')!;
+      const swatch = marked.querySelector<HTMLElement>('fleet-kit-swatch [role="img"]')!;
+      expect(swatch.getAttribute('aria-label')).toBe('Platform engineering');
+      expect(swatch.getAttribute('title')).toBe('Platform engineering');
+      expect(swatch.getBoundingClientRect().width).toBeGreaterThan(0);
+      expect(plain.querySelector('fleet-kit-swatch')).toBeNull();
+      expect(marked.classList.contains('tinted')).toBe(true);
+      expect(plain.classList.contains('tinted')).toBe(false);
+      expect(getComputedStyle(marked.querySelector('.row')!).backgroundColor).not.toBe(
+        getComputedStyle(plain.querySelector('.row')!).backgroundColor,
+      );
+      for (const row of [marked, plain]) {
+        expect(row.scrollWidth, `a row overflows at ${width}px`).toBeLessThanOrEqual(row.clientWidth);
+      }
+      expect(swatch.getBoundingClientRect().right).toBeLessThanOrEqual(marked.getBoundingClientRect().right);
+      // The swatch sits inline in the summary: level with its first glyph, ahead of it with a gap.
+      const summary = marked.querySelector<HTMLElement>('.fl-summary')!;
+      expect(summary.contains(swatch), 'the swatch is not inline in the summary').toBe(true);
+      const swatchBox = swatch.getBoundingClientRect();
+      const glyph = firstGlyphBox(summary);
+      expect(Math.abs((swatchBox.top + swatchBox.bottom) / 2 - (glyph.top + glyph.bottom) / 2), 'the swatch is not on the first line').toBeLessThan(glyph.height / 2);
+      expect(glyph.left - swatchBox.right, 'no gap between swatch and summary').toBeGreaterThanOrEqual(4);
+    } finally {
+      root.remove();
+      await page.viewport(1280, 800);
+    }
+  });
+});
+
+/** The box of the first visible character in `el`'s own text, after any inline marker. */
+function firstGlyphBox(el: HTMLElement): DOMRect {
+  const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && /\S/.test(n.textContent ?? ''))!;
+  const at = text.textContent!.search(/\S/);
+  const range = document.createRange();
+  range.setStart(text, at);
+  range.setEnd(text, at + 1);
+  return range.getBoundingClientRect();
+}

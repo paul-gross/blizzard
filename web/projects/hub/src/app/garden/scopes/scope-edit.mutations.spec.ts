@@ -26,18 +26,27 @@ describe('injectEditScopeMutation', () => {
   it('patches the description onto the scope', async () => {
     const mutation = TestBed.runInInjectionContext(() => injectEditScopeMutation());
 
-    await mutation.mutateAsync({ slug: 'blizzard', description: 'updated' });
+    await mutation.mutateAsync({ scope: { project: 'acme', slug: 'blizzard' }, description: 'updated' });
 
     const calls = stub.forRoute('/api/projects/acme/scopes/blizzard', 'PATCH');
     expect(calls).toHaveLength(1);
     expect(calls[0].body).toEqual({ description: 'updated' });
   });
 
+  it("addresses the scope's own project, never the lensed one", async () => {
+    const mutation = TestBed.runInInjectionContext(() => injectEditScopeMutation());
+
+    await mutation.mutateAsync({ scope: { project: 'winter', slug: 'blizzard' }, description: 'updated' });
+
+    expect(stub.forRoute('/api/projects/winter/scopes/blizzard', 'PATCH')).toHaveLength(1);
+    expect(stub.forRoute('/api/projects/acme/scopes/blizzard', 'PATCH')).toHaveLength(0);
+  });
+
   it('invalidates the scope list on a successful edit', async () => {
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
     const mutation = TestBed.runInInjectionContext(() => injectEditScopeMutation());
 
-    await mutation.mutateAsync({ slug: 'blizzard', description: 'updated' });
+    await mutation.mutateAsync({ scope: { project: 'acme', slug: 'blizzard' }, description: 'updated' });
 
     const keys = invalidateSpy.mock.calls.map((call) => (call[0] as { queryKey: readonly unknown[] }).queryKey);
     expect(keys).toContainEqual(['hub', 'scopes']);

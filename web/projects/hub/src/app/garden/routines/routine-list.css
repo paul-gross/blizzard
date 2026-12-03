@@ -51,3 +51,8 @@
 .rt-flag {
   display: inline-block;
 }
+
+/* The project's swatch sits on the line's middle, not its text baseline. */
+.project-swatch {
+  align-self: center;
+}

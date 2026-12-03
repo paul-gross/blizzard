@@ -7,7 +7,7 @@ import { expect, test } from '../../harness/fixtures';
 // so the test owns its tenant.
 test.use({ isolation: 'fresh-tenant' });
 
-test('test_gardening_run_dialog_browser', async ({ api, page, wideViewport }, testInfo) => {
+test('test_gardening_run_dialog_browser', async ({ api, page, project, wideViewport }, testInfo) => {
   const suffix = testInfo.testId.replace(/[^a-z0-9]/gi, '').slice(0, 8).toLowerCase();
   const graphName = `gardening-graph-${suffix}`;
   const routineName = `gardening-routine-${suffix}`;
@@ -55,9 +55,11 @@ test('test_gardening_run_dialog_browser', async ({ api, page, wideViewport }, te
 
   await page.setViewportSize(wideViewport);
 
-  // The routine list selects; the panel triggers the run.
+  // The routine list selects; the panel triggers the run. The tenant holds one project, and the garden stays on All: the
+  // row is keyed by its project plus its slug, and its record route names the project.
   await page.goto('/gardening/routines');
-  const row = page.getByTestId(`gardening-routine-row-${routineName}`);
+  await expect(page).not.toHaveURL(/\/p\//);
+  const row = page.getByTestId(`gardening-routine-row-${project.slug}/${routineName}`);
   await expect(row).toBeVisible();
   await row.click();
   await expect(page.getByTestId('gardening-routine-record')).toContainText(routineName);
@@ -89,11 +91,8 @@ test('test_gardening_run_dialog_browser', async ({ api, page, wideViewport }, te
   const chunkIdEl = page.getByTestId('run-confirmation-chunk-id');
   await expect(chunkIdEl).toHaveText(/^\s*ch_\S+\s*$/);
   const chunkId = (await chunkIdEl.textContent())!.trim();
-  // A tenant holding one project opens gardening under that project's lens, and the link keeps it.
-  await expect(page.getByTestId('run-confirmation-board-link')).toHaveAttribute(
-    'href',
-    `/p/default/board/chunk/${chunkId}`,
-  );
+  // The garden is on All, so the link is the unlensed board's.
+  await expect(page.getByTestId('run-confirmation-board-link')).toHaveAttribute('href', `/board/chunk/${chunkId}`);
   await expect(dialog.locator('app-board-shell, [data-testid="board"]')).toHaveCount(0);
 
   // The run really landed against the scope the operator picked — a hub read, not merely a rendered claim.

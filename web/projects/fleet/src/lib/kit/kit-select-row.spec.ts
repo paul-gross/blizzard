@@ -11,6 +11,7 @@ import { KitSelectRow } from './kit-select-row';
     <div fleetKitSelectList selectionMode="explicit" [softDisabled]="false" [wrap]="false" focusMode="activedescendant" [value]="selected()" (valueChange)="opens.push($event)">
       <fleet-kit-select-row value="a" label="Row A" testid="row-a">Row A</fleet-kit-select-row>
       <fleet-kit-select-row value="b" label="Row B" bare ariaLabel="Open chunk ch_1">Row B</fleet-kit-select-row>
+      <fleet-kit-select-row value="c" label="Row C" projectColor="amber" testid="row-c">Row C</fleet-kit-select-row>
     </div>
   `,
 })
@@ -77,5 +78,18 @@ describe('KitSelectRow', () => {
     expect(rows[1].getAttribute('data-active')).toBe('true');
     expect(rows[1].querySelector('.row')!.classList.contains('highlighted')).toBe(false);
     expect(rows[0].querySelector('.row')!.classList.contains('highlighted')).toBe(false);
+  });
+
+  it('tints a row with a project colour and leaves other rows untinted', async () => {
+    const fixture = TestBed.createComponent(TestHost);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const tinted = root.querySelector('[data-testid="row-c"]') as HTMLElement;
+    const plain = root.querySelector('[data-testid="row-a"]') as HTMLElement;
+
+    expect(tinted.classList.contains('tinted')).toBe(true);
+    expect(tinted.style.getPropertyValue('--project-tint')).toBe('var(--project-amber, var(--label-dim))');
+    expect(plain.classList.contains('tinted')).toBe(false);
+    expect(plain.style.getPropertyValue('--project-tint')).toBe('');
   });
 });

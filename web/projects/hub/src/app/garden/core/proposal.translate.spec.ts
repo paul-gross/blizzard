@@ -18,6 +18,7 @@ describe('fromGardenProposalView', () => {
           created_at: '2026-01-01T00:00:00Z',
           routine_name: null,
           project_id: 'prj_1',
+          project_slug: 'blizzard',
           findings: ['fnd_1', 'fnd_2'],
         }),
       ),
@@ -31,6 +32,7 @@ describe('fromGardenProposalView', () => {
       createdAt: '2026-01-01T00:00:00Z',
       routineSlug: null,
       projectId: 'prj_1',
+      projectSlug: 'blizzard',
       findingIds: ['fnd_1', 'fnd_2'],
       closure: null,
     });

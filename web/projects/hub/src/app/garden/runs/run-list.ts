@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { type LaneStatus, domainStatusTone, compactRef, FleetWhen, openWord } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitBadge } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitBadge, KitSwatch } from 'fleet/kit';
 import { KitSelectList, KitSelectRow } from 'fleet/kit/select-list';
+import type { ProjectMarker } from '../core/project-marker';
 
 /** A run's finding counts, summed across every set it delivered — `null` when it
  * delivered none, so the row renders no triple rather than a misleading `+0`. */
@@ -33,6 +34,8 @@ export interface RunListRowVm {
   readonly laneStatus: LaneStatus;
   readonly escalated: boolean;
   readonly counts: RunListCountsVm | null;
+  /** The row's project, marked on All with several projects; absent otherwise. */
+  readonly project?: ProjectMarker | null;
 }
 
 /**
@@ -61,7 +64,7 @@ export interface RunListRowVm {
 @Component({
   selector: 'app-run-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitBadge, KitSelectList, KitSelectRow, FleetWhen],
+  imports: [KitAsyncState, KitBadge, KitSelectList, KitSelectRow, KitSwatch, FleetWhen],
   templateUrl: './run-list.html',
   styleUrl: './run-list.css',
 })
