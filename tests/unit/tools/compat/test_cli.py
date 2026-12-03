@@ -543,6 +543,29 @@ def test_a_tag_excludes_itself_from_the_supported_releases(tmp_path: Path, monke
     assert json.loads(result.stdout)["releases"] == ["v0.2.0-rc.1"]
 
 
+def test_a_stable_tag_is_held_to_what_its_candidates_were_never_to_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _Repo(tmp_path / "r")
+    _shipped(repo, deprecated_in={"v0.2.0": False, "v0.3.0": False})
+    repo.commit("chore: cut 0.4.0")
+    repo.git("tag", "v0.4.0-rc.1")
+    candidate = _run(repo, monkeypatch, "--tag", "0.4.0-rc.1", "--json")
+    stable = _run(repo, monkeypatch, "--tag", "0.4.0", "--json")
+    assert json.loads(candidate.stdout)["releases"] == ["v0.2.0", "v0.3.0"]
+    assert json.loads(stable.stdout)["releases"] == ["v0.2.0", "v0.3.0"]
+    listed = _run(repo, monkeypatch, "releases", "--json", "--tag", "0.4.0")
+    assert [r["tag"] for r in json.loads(listed.stdout)["releases"]] == ["v0.2.0", "v0.3.0"]
+
+
+def test_a_candidate_is_still_held_to_its_earlier_candidates(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = _Repo(tmp_path / "r")
+    _shipped(repo, deprecated_in={"v0.2.0": False, "v0.3.0-rc.1": False})
+    repo.commit("feat: more")
+    result = _run(repo, monkeypatch, "--tag", "0.3.0-rc.2", "--json")
+    assert json.loads(result.stdout)["releases"] == ["v0.2.0", "v0.3.0-rc.1"]
+
+
 def test_releases_with_a_tag_leaves_that_tag_out(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     repo = _Repo(tmp_path / "r")
     _shipped(repo, deprecated_in={"v0.2.0-rc.1": False})

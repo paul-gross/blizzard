@@ -388,8 +388,21 @@ def _candidate(version: str) -> Release:
 
 
 def _without(tags: list[str], candidate: Release | None) -> list[str]:
-    """``tags`` less the candidate's own tag, which a run judging that candidate never holds it to."""
-    return [t for t in tags if candidate is None or t != candidate.tag]
+    """``tags`` less the candidate's own tag, which a run judging that candidate never holds it to.
+
+    A stable release also drops its own candidates: it is promoted at the newest one's commit, so it is held to what
+    they were held to, never to them — they would otherwise displace the earlier line its window still supports."""
+    if candidate is None:
+        return tags
+    version = (candidate.major, candidate.minor, candidate.patch)
+
+    def own(tag: str) -> bool:
+        release = parse_release(tag)
+        return tag == candidate.tag or (
+            candidate.is_stable() and release is not None and (release.major, release.minor, release.patch) == version
+        )
+
+    return [t for t in tags if not own(t)]
 
 
 def _run_tag(version: str, as_json: bool) -> None:
