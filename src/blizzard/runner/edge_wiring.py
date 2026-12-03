@@ -10,6 +10,7 @@ from blizzard.foundation.clock import IClock, IMonotonicClock
 from blizzard.foundation.flags import Flags
 from blizzard.foundation.registry.interface import Lifetime, Registry, port, unsupplied
 from blizzard.foundation.store.readiness import ReadinessService
+from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.api.app_roles import (
     AppHubClient,
     BorrowedRunners,
@@ -39,6 +40,7 @@ from blizzard.runner.composition import (
     host_free_runner_events,
     host_free_selftests,
     host_free_sign_in,
+    host_free_tool_profile,
     host_maybe_readiness,
     host_readiness,
     host_served_workspaces,
@@ -89,7 +91,6 @@ from blizzard.runner.composition import (
     system_hub_retry_clock,
 )
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
-from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_pass import host_pass_stepper
 from blizzard.runner.host_records_live import HostRecordsReconcile
@@ -102,9 +103,6 @@ from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.identity import IIdentityOnContact
 from blizzard.runner.hub.sealed_tokens import IWriteHubTokenRepository
-from blizzard.runner.leases.activity import LocalLeaseService
-from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
-from blizzard.runner.lifecycle.takeover import TakeoverService
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop_wiring import (
@@ -114,14 +112,11 @@ from blizzard.runner.loop_wiring import (
     resume_marking,
     runner_status_service,
 )
-from blizzard.runner.operator.attachments import AttachmentService
-from blizzard.runner.operator.requeue import RequeueService
-from blizzard.runner.settings.authoring import HostSettingsApplication, RunnerSettingsAuthoring
+from blizzard.runner.settings.authoring import HostSettingsApplication
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.runner_bound import RunnerStoreBinding
 from blizzard.runner.stores import IHeldSettingsRecords, IRunnerBinding
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
-from blizzard.runner.transcripts.service import TranscriptService
 
 
 def host_runner_set(roster: HostRunnerRoster) -> HostRunnerSet[Any, Any]:
@@ -167,15 +162,6 @@ def registered_host_pass_stepper(
         retirements=retirements,
         reconcile=reconcile.run if reconcile is not None else None,
     )
-
-
-#: What answers a resolution of the host pass stepper on an app built without one.
-HOST_STEPPER_ABSENT = "host stepper"
-
-
-def register_host_free_stepper(registry: Registry) -> None:
-    """Declare the host pass stepper absent, for the host-free graph."""
-    registry.factory(unsupplied(HostPassStepper, label=HOST_STEPPER_ABSENT), lifetime=Lifetime.PROCESS)
 
 
 def register_hosted_runners(registry: Registry, *, store_hosts: bool, registered: bool) -> None:
@@ -258,6 +244,7 @@ def register_host_free_app(registry: Registry) -> None:
     registry.context(port(IClock), lifetime=Lifetime.PROCESS)
     registry.context(port(IMonotonicClock), lifetime=Lifetime.PROCESS)
     registry.context(port(Flags), lifetime=Lifetime.PROCESS)
+    registry.context(port(TracingSettings), lifetime=Lifetime.PROCESS)
     registry.context(port(BorrowedRunners), lifetime=Lifetime.PROCESS)
     registry.factory(borrowed_runner_registry, lifetime=Lifetime.PROCESS)
     registry.factory(served_runners, lifetime=Lifetime.PROCESS)
@@ -268,7 +255,6 @@ def register_host_free_app(registry: Registry) -> None:
     registry.context(port(HostDeclaredSubscriptions), lifetime=Lifetime.PROCESS)
     registry.factory(host_free_sign_in, lifetime=Lifetime.PROCESS)
     registry.factory(unsupplied(ReadinessService | None), lifetime=Lifetime.PROCESS)
-    registry.factory(unsupplied(EventBroker | None), lifetime=Lifetime.PROCESS)
     registry.optional(port(HostedRunnerService), None, lifetime=Lifetime.PROCESS)
     registry.optional(port(RunnerStartFailures), None, lifetime=Lifetime.PROCESS)
     register_app_edges(registry)
@@ -277,18 +263,10 @@ def register_host_free_app(registry: Registry) -> None:
     registry.optional(port(ServedRunnerConfig), config, lifetime=Lifetime.RUNNER)
     registry.factory(served_hub_proxy_client, lifetime=Lifetime.RUNNER)
     registry.factory(host_free_runner_events, lifetime=Lifetime.RUNNER)
+    registry.factory(host_free_tool_profile, lifetime=Lifetime.RUNNER)
     registry.factory(host_free_selftests, lifetime=Lifetime.RUNNER)
     registry.factory(unsupplied(RunnerSettingsReader | None), lifetime=Lifetime.RUNNER)
-    registry.factory(unsupplied(RunnerSettingsAuthoring | None), lifetime=Lifetime.RUNNER)
     registry.factory(unsupplied(RunnerStepper | None), lifetime=Lifetime.RUNNER)
-    registry.factory(unsupplied(LocalLeaseService, label="lease service"), lifetime=Lifetime.RUNNER)
-    registry.factory(unsupplied(TranscriptService, label="transcript service"), lifetime=Lifetime.RUNNER)
-    registry.factory(unsupplied(AttachmentService, label="attachment service"), lifetime=Lifetime.RUNNER)
-    registry.factory(
-        unsupplied(GitCommitDeclarationService, label="git-commit declaration service"), lifetime=Lifetime.RUNNER
-    )
-    registry.factory(unsupplied(TakeoverService, label="takeover service"), lifetime=Lifetime.RUNNER)
-    registry.factory(unsupplied(RequeueService, label="requeue service"), lifetime=Lifetime.RUNNER)
     register_host_settings_application(registry, settings_in_force=False)
     register_runner_app_edges(registry)
 

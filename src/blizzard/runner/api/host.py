@@ -14,11 +14,12 @@ from fastapi import APIRouter
 
 from blizzard.foundation.instants import iso_utc
 from blizzard.runner.api.app_roles import HostServedWorkspaces
-from blizzard.runner.api.wiring import RUNNER_STORE, ServedRunners, ServedWorkspace, not_wired
+from blizzard.runner.api.wiring import ServedRunners, ServedWorkspace, not_wired
 from blizzard.runner.environments.repository import EnvBinding
 from blizzard.runner.environments.workspaces import held_workspace_id
 from blizzard.runner.hub.host_identity import ICurrentHostIdentity
 from blizzard.runner.hub.host_registration import ICurrentHostRegistration
+from blizzard.runner.store_label import RUNNER_STORE
 from blizzard.runner.usage.repository import IReadHostLaneRepository
 from blizzard.wire.runner_host import (
     HostEnvironmentListResponse,

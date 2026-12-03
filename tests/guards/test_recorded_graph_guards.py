@@ -13,7 +13,7 @@ import pytest
 import yaml
 
 from blizzard.foundation.clock import IClock
-from blizzard.foundation.registry.interface import Lifetime, Registry, port
+from blizzard.foundation.registry.interface import Lifetime, Registry, port, unsupplied
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.hub.domain.config_apply import wiring as config_apply_wiring
@@ -341,6 +341,15 @@ def test_the_edge_gate_fails_a_planted_single_area_service_in_the_edge_registrar
     registry.service(LeaseLivenessService, lifetime=Lifetime.RUNNER)
 
     assert edge_admission_violations(registry) == ["LeaseLivenessService reads and builds only the leases area's"]
+
+
+def test_the_edge_gate_fails_a_planted_single_area_unsupplied_declaration_in_the_edge_registrar() -> None:
+    registry = edge_registrar_graph()
+    registry.factory(unsupplied(LeaseLivenessService, label="lease liveness"), lifetime=Lifetime.RUNNER)
+
+    assert edge_admission_violations(registry) == [
+        "unsupplied_LeaseLivenessService reads and builds only the leases area's"
+    ]
 
 
 class PlantedHubService:

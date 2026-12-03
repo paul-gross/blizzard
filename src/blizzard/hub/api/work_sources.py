@@ -90,8 +90,7 @@ from blizzard.wire.work_source import (
 router = APIRouter(
     prefix="/api", tags=["work-sources"], dependencies=[Depends(reject_runner_principal), Depends(tenant_bound)]
 )
-#: The tenant's work-source registry and records, config writer, holder, runner and user reads, chunk frames, and
-#: the broker the queue's change is published on.
+#: The tenant's work-source registry.
 Sources = FromDishka[IWorkSourceRegistry]
 SourceRecords = FromDishka[IReadWorkSourceRepository]
 Authoring = FromDishka[ConfigAuthoring]

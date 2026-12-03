@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from blizzard.runner.environments.repository import IReadEnvironmentRepository, IWriteEnvironmentRepository
+from blizzard.runner.store_label import RUNNER_STORE
 
 
 def register_runner_store_ports(
@@ -22,10 +23,6 @@ def served_environments(environments: IReadEnvironmentRepository) -> IReadEnviro
 def register_served(registry: Registry) -> None:
     """Each runner child's environments as the served app reads them."""
     registry.factory(served_environments, lifetime=Lifetime.RUNNER)
-
-
-#: What answers a resolution of this area's store-backed reads on a graph with no store.
-RUNNER_STORE = "runner store"
 
 
 def register_store_free(registry: Registry) -> None:

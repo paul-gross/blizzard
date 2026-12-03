@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
+from blizzard.runner.store_label import RUNNER_STORE
 from blizzard.runner.usage.repository import (
     IReadExternalUsageRepository,
     IReadHostLaneRepository,
@@ -49,10 +50,6 @@ def register_served(registry: Registry) -> None:
     """The host's lane and external usage reads as the served app reads them."""
     registry.factory(host_maybe_lane, lifetime=Lifetime.PROCESS)
     registry.factory(host_maybe_external_usage, lifetime=Lifetime.PROCESS)
-
-
-#: What answers a resolution of this area's store-backed reads on a graph with no store.
-RUNNER_STORE = "runner store"
 
 
 def register_store_free(registry: Registry) -> None:

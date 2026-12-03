@@ -50,6 +50,7 @@ from blizzard.runner.composition import (
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments import wiring as environments
 from blizzard.runner.environments.workspaces import HostWorkspaces
+from blizzard.runner.events import wiring as events
 from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness import wiring as harness
@@ -73,7 +74,9 @@ from blizzard.runner.leases import wiring as leases
 from blizzard.runner.lifecycle import wiring as lifecycle
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.listeners import Listeners
+from blizzard.runner.loop import wiring as loop
 from blizzard.runner.loop.host_tick import HostTickInForce
+from blizzard.runner.operator import wiring as operator
 from blizzard.runner.process import wiring as process
 from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.settings import wiring as settings
@@ -176,6 +179,11 @@ def register_served_areas(registry: Registry) -> None:
     """Register each area's keys the served app reads over the host's, ``None`` where a host lacks them."""
     hub.register_served(registry)
     status.register_served(registry)
+    register_store_served_areas(registry)
+
+
+def register_store_served_areas(registry: Registry) -> None:
+    """Register the keys the served app reads over each store-backed area's stores, on any graph holding them."""
     usage.register_served(registry)
     host_records.register_served(registry)
     hosting.register_served(registry)
@@ -271,12 +279,9 @@ def open_host_infrastructure(
     extra_values: ScopeValues | None = None,
     overrides: RegistryOverrides | None = None,
 ) -> OwnedChild:
-    """Open and eagerly acquire the host scope before the host process is built over it.
-
-    The caller transfers this owner to the host and closes it after all runner scopes. ``settings_in_force`` and
-    ``records_reconcile`` are :func:`register_host_infrastructure`'s; ``overrides`` replaces the recorded graph's
-    registrations before it is validated.
-    """
+    """Open and eagerly acquire the host scope before the host process is built over it. The caller transfers this
+    owner to the host and closes it after all runner scopes. ``settings_in_force`` and ``records_reconcile`` are
+    :func:`register_host_infrastructure`'s; ``overrides`` replaces the recorded graph's registrations."""
     registry = RecordingRegistry()
     runner_wiring.register_infrastructure_contexts(registry)
     register_host_infrastructure(
@@ -431,8 +436,7 @@ class _AttachedRoots:
             raise failure
 
 
-#: Built as a runner child opens — the roster entry's parts, and what the host's passes reach through the runner's
-#: child — so a bad entry fails the opening.
+#: Built as a runner child opens, so a bad roster entry fails the opening.
 RUNNER_EAGER: tuple[Any, ...] = (
     RunnerIdentityHolder,
     RunnerStores,
@@ -691,7 +695,12 @@ def host_free_registered(*, stored: bool) -> RecordingRegistry:
     hub.register_host_free(registry)
     status.register_host_free(registry)
     tracing.register_host_free(registry)
-    edge_wiring.register_host_free_stepper(registry)
+    loop.register_host_free(registry)
+    events.register_host_free(registry)
+    leases.register_host_free(registry)
+    lifecycle.register_host_free(registry)
+    operator.register_host_free(registry)
+    transcripts.register_host_free(registry)
     settings.register_authoring_none(registry)
     runner_wiring.register_host_settings_absent(registry)
     if stored:
@@ -701,12 +710,7 @@ def host_free_registered(*, stored: bool) -> RecordingRegistry:
         stores = register_runner_store_graph(registry)
         leases.register_runner_services(registry)
         throttle.register_runner_services(registry)
-        usage.register_served(registry)
-        host_records.register_served(registry)
-        hosting.register_served(registry)
-        lifecycle.register_served(registry)
-        environments.register_served(registry)
-        leases.register_served(registry)
+        register_store_served_areas(registry)
         harness.register_host_free(registry, stores.selftest_results)
     else:
         edge_wiring.register_host_free_unbound(registry)
@@ -735,6 +739,7 @@ def open_host_free(
     served_workspaces: HostServedWorkspaces,
     declared_subscriptions: HostDeclaredSubscriptions,
     flags: Flags,
+    tracing: TracingSettings,
     engine: ScopeValue[Any] | None = None,
     overrides: RegistryOverrides | None = None,
 ) -> OwnedChild:
@@ -755,6 +760,7 @@ def open_host_free(
             supply(port(HostServedWorkspaces), served_workspaces),
             supply(port(HostDeclaredSubscriptions), declared_subscriptions),
             supply(port(Flags), flags),
+            supply(port(TracingSettings), tracing),
             *((engine,) if engine is not None else ()),
         )
     )

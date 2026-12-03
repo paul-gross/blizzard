@@ -510,4 +510,4 @@ def test_the_selftest_canary_env_withholds_otel_passthrough_under_the_graphs_tra
     app = create_runner_app(config, clock=FixedClock(_NOW), store=store)
 
     selftests: Any = runner_service(app, SelfTestService)
-    assert "OTEL_CANARY_PROBE" not in selftests._scratch_git._env.variables
+    assert "OTEL_CANARY_PROBE" not in selftests._scratch_git._env.current().variables

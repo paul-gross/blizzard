@@ -122,8 +122,8 @@ class ScopeClosed(Exception):
 
 def unsupplied(key: object, *, label: str | None = None) -> Callable[[], Any]:
     """A factory owning ``key`` on a graph that supplies none: resolving it raises ``ServiceAbsent(label)``, or
-    answers ``None`` without a label, for an optional ``key``. Unlike ``Registry.absent`` it owns the key, so a test
-    root may replace it with the service it substitutes."""
+    answers ``None`` without a label, for an optional ``key``. It owns the key, so a test root may replace it with the
+    service it substitutes."""
 
     def build() -> Any:
         if label is None:

@@ -9,10 +9,11 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import functools
+import os
 from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, cast, overload
 from urllib.parse import quote
 
 import httpx2
@@ -33,6 +34,7 @@ from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, Servic
 from blizzard.foundation.registry.scopes import OwnedChild, Resolver, ScopeValues, open_child, supply
 from blizzard.foundation.roles import collaborator
 from blizzard.foundation.store.readiness import ReadinessService
+from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.foundation.web import Frontend, install_schema_components
 from blizzard.runner.api.analytics import router as analytics_router
 from blizzard.runner.api.app_roles import (
@@ -265,6 +267,36 @@ async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             app.state.host_free.close()
 
 
+@overload
+def create_app(
+    config: RunnerConfig,
+    *,
+    clock: IClock | None = None,
+    platform_tracing: IPlatformTracing | None = None,
+    host_resolver: Resolver,
+) -> FastAPI: ...
+
+
+@overload
+def create_app(
+    config: RunnerConfig,
+    *,
+    runners: Sequence[RunnerConfig] | None = None,
+    halted: Sequence[HaltedRunner] = (),
+    workspaces: Sequence[ServedWorkspace] | None = None,
+    subscriptions: Sequence[SubscriptionDeclaration] | Callable[[], Sequence[SubscriptionDeclaration]] | None = None,
+    hub_http_client: httpx2.Client | None = None,
+    hub_proxy_client: httpx2.Client | None = None,
+    hub_retry_clock: IMonotonicClock | None = None,
+    clock: IClock | None = None,
+    platform_tracing: IPlatformTracing | None = None,
+    engine: Engine | None = None,
+    host_resolver: None = None,
+    flags: Flags,
+    overrides: RegistryOverrides | None = None,
+) -> FastAPI: ...
+
+
 def create_app(
     config: RunnerConfig,
     *,
@@ -283,12 +315,10 @@ def create_app(
     overrides: RegistryOverrides | None = None,
 ) -> FastAPI:
     """The host's app: its own routes at the root, and each runner it serves under its id; ``halted`` are the runners
-    it holds unbuilt. Host routes resolve through ``host_resolver``, the host root's process scope, which then supplies
-    the runners and every service, else through a host-free graph closed with the app, serving ``runners`` — or
-    ``config`` alone — over the leaf values handed here, its stores over ``engine``: every service only a host
-    builds, and every store-backed one without ``engine``, is ``None`` or absent there, a route over an absent one
-    answering 503, and ``overrides`` replaces its registrations before it is validated. ``flags`` is the host-free
-    graph's, required without a host root."""
+    it holds unbuilt. Host routes resolve through ``host_resolver``, the host root's process scope, else through a
+    host-free graph closed with the app, serving ``runners`` — or ``config`` alone — over the leaf values and
+    ``flags`` handed here, its stores over ``engine``: a service it lacks answers 503, and ``overrides`` replaces its
+    registrations before it is validated."""
     if host_resolver is not None and (
         runners is not None
         or halted
@@ -334,7 +364,7 @@ def create_app(
             engine=engine,
             overrides=overrides,
         )
-        if host_resolver is None
+        if host_resolver is None and flags is not None
         else None
     )
     app.state.host_free = host_free
@@ -436,13 +466,11 @@ def _open_host_free(
     hub_retry_clock: IMonotonicClock | None,
     workspaces: Sequence[ServedWorkspace] | None,
     subscriptions: Sequence[SubscriptionDeclaration] | Callable[[], Sequence[SubscriptionDeclaration]] | None,
-    flags: Flags | None,
+    flags: Flags,
     engine: Engine | None,
     overrides: RegistryOverrides | None,
 ) -> OwnedChild:
     """The host-free graph an app built without a host root serves from, over what it is handed."""
-    if flags is None:
-        raise TypeError("an app built without a host root takes its flags")
     fixed = (
         tuple(workspaces)
         if workspaces is not None
@@ -474,6 +502,7 @@ def _open_host_free(
         served_workspaces=HostServedWorkspaces(functools.partial(tuple, fixed)),
         declared_subscriptions=HostDeclaredSubscriptions(declared_subscriptions),
         flags=flags,
+        tracing=TracingSettings.of(os.environ),
         engine=host_resources.handed_engine(engine) if engine is not None else None,
         overrides=overrides,
     )

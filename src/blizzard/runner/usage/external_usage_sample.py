@@ -137,11 +137,10 @@ class IAttemptLaneRoster(Protocol):
 
 
 class ExternalUsageAttemptLane:
-    """Where the host's sampling pass records an attempt: a registered host's own lane — one holding a host token,
-    whether or not its hub has answered yet — else, an unregistered host having none, the attempt handle and event
-    publisher of its first runner whose identity row exists and whose scope is open, as a runner's own sample did: a
-    runner-scoped row names a registered runner (``runner:rows-name-registered-runner``). With no such runner the
-    attempt is not recorded, and the pass samples again on the next host tick, until a runner registers."""
+    """Where the host's sampling pass records an attempt: a registered host's own lane — one holding a host token —
+    else the attempt handle and event publisher of its first runner whose identity row exists and whose scope is open:
+    a runner-scoped row names a registered runner (``runner:rows-name-registered-runner``). With no such runner the
+    attempt is not recorded until a runner registers."""
 
     def __init__(
         self,

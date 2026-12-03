@@ -60,7 +60,7 @@ def handed_engine(engine: Engine) -> ScopeValue[Engine]:
 
 
 def register_handed_engine(registry: Registry) -> None:
-    """The host's connections and store errors over an engine its opener hands it, rather than one it opens."""
+    """The host's connections and store errors over the engine its opener hands it."""
     registry.context(port(Engine), lifetime=Lifetime.PROCESS)
     registry.factory(store_errors, lifetime=Lifetime.PROCESS)
     registry.factory(connections, lifetime=Lifetime.PROCESS)

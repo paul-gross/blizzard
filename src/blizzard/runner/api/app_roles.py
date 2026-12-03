@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
 
 import httpx2
 
@@ -19,9 +18,6 @@ from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.host_config import HaltedRunner
 from blizzard.runner.hub.identity import ICurrentIdentityVerdict
 from blizzard.runner.status.view import RunnerStatusService
-
-if TYPE_CHECKING:
-    pass
 
 
 @dataclass(frozen=True)

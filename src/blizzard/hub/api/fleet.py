@@ -1111,7 +1111,6 @@ def submit_decision(
     records: Records,
     graphs: Graphs,
     frames: Frames,
-    chunk_facts: FromDishka[IReadChunkFactsRepository],
     events: runners_api.Events,
     fleet: Annotated[FleetRequest, Depends(FleetRequest.of)],
 ) -> ApplyResponse:

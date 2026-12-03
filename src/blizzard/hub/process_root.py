@@ -225,8 +225,8 @@ def register_hub(
 
 
 def _register_chunk_operations(registry: RecordingRegistry, refs: store.ChunkOperationsRefs) -> Ref[CloseDrainSweep]:
-    """The chunk, chunk operations and work-items areas, over the tenant's chunk-store bundle and flow and work-item
-    stores, handing back the close drain's ``Ref``."""
+    """The chunk, chunk operations and work-items areas, over the tenant's per-concept chunk stores and flow and
+    work-item stores, handing back the close drain's ``Ref``."""
     chunks = refs.chunks
     targets = chunk_area.ChunkStoreTargets(
         facts=chunks.facts,

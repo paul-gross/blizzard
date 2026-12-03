@@ -168,6 +168,9 @@ def _is_route_edge_dishka(name: str) -> bool:
     return name == _ROUTE_EDGE_DISHKA or name.startswith(f"{_ROUTE_EDGE_DISHKA}.")
 
 
+#: The store-refusal label every runner area's wiring may import.
+_RUNNER_STORE_LABEL = "blizzard.runner.store_label"
+
 #: What a domain area's wiring may import beyond the domain itself: the foundation and the tenancy vocabulary.
 _DOMAIN_WIRING_REACH = ("blizzard.hub.domain.", "blizzard.foundation.", "blizzard.hub.tenancy")
 
@@ -175,7 +178,7 @@ _DOMAIN_WIRING_REACH = ("blizzard.hub.domain.", "blizzard.foundation.", "blizzar
 def wiring_boundary_violations(source_root: Path, *, roots: frozenset[Path] = PROCESS_ROOTS) -> list[str]:
     """Wiring modules (those importing the registry interface) that reach another area's wiring or an adapter; domain
     wiring reaching beyond the domain, the foundation and the tenancy vocabulary; and runner area wiring, a module named
-    ``wiring`` or ``*_wiring``, reaching beyond the registry interface and its own package, except the process command
+    ``wiring`` or ``*_wiring``, reaching beyond the registry interface, the store-refusal label and its own package, except the process command
     wiring's clock role. An adapter package's own wiring may import its ``internal/``; the process ``roots`` are
     exempt."""
     problems: list[str] = []
@@ -244,7 +247,7 @@ def wiring_boundary_violations(source_root: Path, *, roots: frozenset[Path] = PR
                         "blizzard.runner.process.probe",
                     }
                 )
-                and name != _INTERFACE
+                and name not in {_INTERFACE, _RUNNER_STORE_LABEL}
                 and not (relative == Path("runner/process/wiring.py") and name == "blizzard.foundation.clock")
                 and name != own_area
                 and not name.startswith(f"{own_area}.")
@@ -340,8 +343,7 @@ STORE_BUNDLES: frozenset[type] = frozenset({RunnerStores, HostStores, HostReadSt
 #: The lifecycle owners: each orchestrates a scope's lifecycle and is never a provider's parameter.
 LIFECYCLE_OWNERS: frozenset[type] = frozenset({HostProcess, RunnerProcess})
 
-#: The names of the retired service bags and locators: no class of these names remains, so a parameter type named one
-#: is a reintroduction. They are the class names the ast-grep ``retired-locators`` rule refuses.
+#: The retired service bags' and locators' names, which no parameter type may reintroduce.
 RETIRED_LOCATOR_NAMES = frozenset(
     {
         "TenantServices",
@@ -378,14 +380,10 @@ class EndState(Enum):
     BOUNDED_STORE_CAPABILITY = "bounded store capability"
 
 
-#: The parameter types classified by their end-state class rather than by registration: a type a registered provider
-#: or route handler takes that is no registered or context key, and each store bundle — the runner's and the host's are
-#: the typed driver state the loop driver's providers assemble ``LoopContext`` from, the host's read bundle the value
-#: the host-free app's opener lends its graph.
+#: The parameter types a provider or route takes that are classified by end-state class rather than registered.
 PARAMETER_CLASSES: Mapping[object, EndState] = {
     RunnerStores: EndState.TYPED_DRIVER_CONTEXT,
     HostStores: EndState.TYPED_DRIVER_CONTEXT,
-    HostReadStores: EndState.BORROWED_VALUE,
     AdmittedTenant: EndState.REQUEST_VALUE,
     HubSettingsGraph: EndState.BORROWED_VALUE,
     RunnerProcess: EndState.LIFECYCLE_OWNER,
@@ -809,6 +807,9 @@ EDGE_REGISTRAR = Path("runner/edge_wiring.py")
 #: edge registrar.
 REGISTRATION_FREE_ROOTS: frozenset[Path] = (PROCESS_ROOTS | frozenset(HUB_ROOTS)) - {EDGE_REGISTRAR}
 
+#: The name prefix ``unsupplied`` gives each declaration it makes.
+_UNSUPPLIED = "unsupplied_"
+
 #: The runner packages that are edges, not areas: the served app's roles and route edge.
 _RUNNER_EDGE_PACKAGES = frozenset({"api"})
 
@@ -817,13 +818,13 @@ def edge_admission_violations(registry: RecordingRegistry) -> list[str]:
     """Each constructed registration ``registry`` records — the edge registrar's — whose provider reads no shared runner
     vocabulary (a type of a top-level runner module or of the served app's edge package), builds no system resource
     from nothing, and joins no two runner areas, but reads or builds exactly one area's: such a service belongs in that
-    area's wiring."""
+    area's wiring. An ``unsupplied`` declaration builds nothing, so it is judged by the key it owns."""
     problems: list[str] = []
     for entry in registry.entries:
         if entry.kind not in _CONSTRUCTED:
             continue
         parameters = list(_parameters(entry.source))
-        if not parameters:
+        if not parameters and not _name(entry.source).startswith(_UNSUPPLIED):
             continue
         named = [
             *(each for parameter in parameters for each in _named_types(parameter.annotation)),

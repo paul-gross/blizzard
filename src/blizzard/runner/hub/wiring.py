@@ -38,6 +38,7 @@ from blizzard.runner.hub.internal.token_file import DotenvTokenFiles
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository, IWriteOutboundRepository
 from blizzard.runner.hub.sealed_tokens import HubTokens, IReadHubTokenRepository, IWriteHubTokenRepository
 from blizzard.runner.hub.served_projects import IReadServedProjectsRepository, IWriteServedProjectsRepository
+from blizzard.runner.store_label import RUNNER_STORE
 
 
 def register_host_store_ports(
@@ -166,10 +167,6 @@ def register_host_free(registry: Registry) -> None:
     registry.factory(unsupplied(ICurrentHubToken | None), lifetime=Lifetime.RUNNER)
     registry.factory(unsupplied(IIdentityOnContact | None), lifetime=Lifetime.RUNNER)
     registry.factory(unsupplied(ITokenIdentityReader | None), lifetime=Lifetime.RUNNER)
-
-
-#: What answers a resolution of this area's store-backed reads on a graph with no store.
-RUNNER_STORE = "runner store"
 
 
 def register_store_free(registry: Registry) -> None:

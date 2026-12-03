@@ -26,9 +26,6 @@ if TYPE_CHECKING:
     # `src/blizzard/runner/api/app_roles.py` imports this module; it names its types only.
     from blizzard.runner.api.app_roles import ServedRunnerViews
 
-#: The label a request needing the runner's store is refused with on an app built without it.
-RUNNER_STORE = "runner store"
-
 #: The ``request.state`` attribute dishka's FastAPI integration resolves through.
 RESOLVER_STATE = "dishka_container"
 

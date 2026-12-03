@@ -1896,76 +1896,36 @@ def runner_process(
     return RunnerProcess(runner_id=built.id, config=built.config, identity=identity, identity_verdict=identity_verdict)
 
 
-def _runner_service(runners: HostRunnerSet[Any, Any], runner_id: str, key: Any) -> Any:
-    """``key`` from the child the host holds ``runner_id``'s services in; ``None`` for a runner it holds no child of,
-    or whose child is closing."""
-    child = runners.child_of(runner_id)
-    if child is None:
-        return None
-    try:
-        return child.resolver.get(key)
-    except ScopeClosed as closed:
-        if closed.lifetime is not Lifetime.RUNNER:
-            raise
-        return None
+class RunnerServices[T]:
+    """Each of the host's runners' ``key``, resolved from its child at each read: ``None`` for a runner it holds no
+    child of, or whose child is closing."""
 
-
-class RunnerRetirements:
-    """Each of the host's runners' retirement watch, resolved from its child at each read."""
-
-    def __init__(self, runners: HostRunnerSet[Any, Any]) -> None:
+    def __init__(self, runners: HostRunnerSet[Any, Any], key: type[T]) -> None:
         self._runners = runners
+        self._key = key
 
-    def of(self, runner_id: str) -> IWatchRetiredRunner | None:
-        return cast("IWatchRetiredRunner | None", _runner_service(self._runners, runner_id, RetiredRunnerWatch))
-
-
-_runner_retirements_conforms: type[IRunnerRetirements] = RunnerRetirements
+    def of(self, runner_id: str) -> T | None:
+        child = self._runners.child_of(runner_id)
+        if child is None:
+            return None
+        try:
+            return child.resolver.get(self._key)
+        except ScopeClosed as closed:
+            if closed.lifetime is not Lifetime.RUNNER:
+                raise
+            return None
 
 
 def runner_retirements(runners: HostRunnerSet[Any, Any]) -> IRunnerRetirements:
-    return RunnerRetirements(runners)
-
-
-class RunnerAttemptRecords:
-    """Each of the host's runners' runner-bound external usage attempt handle, resolved from its child at each
-    read."""
-
-    def __init__(self, runners: HostRunnerSet[Any, Any]) -> None:
-        self._runners = runners
-
-    def of(self, runner_id: str) -> IWriteExternalUsageAttemptRepository | None:
-        return cast(
-            "IWriteExternalUsageAttemptRepository | None",
-            _runner_service(self._runners, runner_id, IWriteExternalUsageAttemptRepository),
-        )
-
-
-_runner_attempt_records_conforms: type[IRunnerAttemptRecords] = RunnerAttemptRecords
+    return RunnerServices[IWatchRetiredRunner](runners, RetiredRunnerWatch)
 
 
 def runner_attempt_records(runners: HostRunnerSet[Any, Any]) -> IRunnerAttemptRecords:
-    return RunnerAttemptRecords(runners)
-
-
-class RunnerEventPublishers:
-    """Each of the host's runners' event publisher, resolved from its child at each read."""
-
-    def __init__(self, runners: HostRunnerSet[Any, Any]) -> None:
-        self._runners = runners
-
-    def of(self, runner_id: str) -> IRunnerEventPublisher | None:
-        return cast(
-            "IRunnerEventPublisher | None",
-            _runner_service(self._runners, runner_id, IRunnerEventPublisher | None),
-        )
-
-
-_runner_event_publishers_conforms: type[IRunnerEventPublishers] = RunnerEventPublishers
+    return RunnerServices(runners, IWriteExternalUsageAttemptRepository)
 
 
 def runner_event_publishers(runners: HostRunnerSet[Any, Any]) -> IRunnerEventPublishers:
-    return RunnerEventPublishers(runners)
+    return RunnerServices(runners, cast("type[IRunnerEventPublisher]", IRunnerEventPublisher | None))
 
 
 @dataclass(frozen=True)
@@ -2217,23 +2177,21 @@ def host_free_runner_events(built: BuiltRunner, events: EventBroker | None) -> I
 
 
 def host_free_selftests(
-    built: BuiltRunner,
     children: IChildProcesses,
     process: LinuxProcessProbe,
     clock: IClock,
     monotonic_clock: IMonotonicClock,
+    tool_profile: ToolProfileHolder,
     results: IWriteSelfTestResultRepository | None,
 ) -> SelfTestService:
     """The adapter-drift canary, built whether or not the child has stores — only its results need them, and stay
     unrecorded without."""
-    return selftest_service(
-        children,
-        process,
-        clock,
-        monotonic_clock,
-        built.config.tool_env(TracingSettings.of(os.environ)),
-        results,
-    )
+    return selftest_service(children, process, clock, monotonic_clock, tool_profile, results)
+
+
+def host_free_tool_profile(built: BuiltRunner, tracing: TracingSettings) -> ToolProfileHolder:
+    """The environment a host-free runner child's tools launch under, over its own config and the app's tracing."""
+    return ToolProfileHolder(built.config.tool_env(tracing))
 
 
 def served_runner_view(
