@@ -5,6 +5,7 @@ import type { Proposal, ProposalClosure } from '../core/proposal.domain';
 import type { Routine } from '../core/routine.domain';
 import type { WorkItem } from '../core/work-item.domain';
 import { type FindingExitVars } from '../core/finding.mutations';
+import { recordRef } from '../core/garden-record';
 import { routineDisplayName } from '../core/routine-display-name';
 import {
   type ProposalClosureVm,
@@ -72,10 +73,10 @@ export function proposalOriginVm(proposal: Proposal, routines: readonly Routine[
       return {
         kind: 'operator',
         createdBy: proposal.createdBy!,
-        routineName: slug === null ? null : routineDisplayName(slug, routines),
+        routineName: slug === null ? null : routineDisplayName(recordRef(proposal, slug), routines),
       };
     case 'routine-run':
-      return { kind: 'routine-run', routineName: routineDisplayName(slug!, routines) };
+      return { kind: 'routine-run', routineName: routineDisplayName(recordRef(proposal, slug!), routines) };
     default:
       return { kind: 'unlisted', raw: openWord(proposal.origin) };
   }

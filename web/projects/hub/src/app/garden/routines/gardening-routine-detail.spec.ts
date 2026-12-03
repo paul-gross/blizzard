@@ -163,6 +163,18 @@ describe('GardeningRoutineDetail', () => {
     );
   });
 
+  it("reads the trend and proposal counts inside the routine's own project, whatever the lens", async () => {
+    await render({
+      params: { routineSlug: 'nightly' },
+      routines: [gardenRoutineView({ ...ROUTINE, project_id: 'proj_w', project_slug: 'winter', project_name: 'Winter' })],
+    });
+
+    expect(stub.forRoute('/api/routines/trend', 'GET').map((r) => r.search).join('\n')).toContain('project=winter');
+    expect(stub.forRoute('/api/routines/proposal-counts', 'GET').map((r) => r.search).join('\n')).toContain(
+      'project=winter',
+    );
+  });
+
   it('never resolves a routine by its display name', async () => {
     const fixture = await render({ params: { routineSlug: 'Nightly sweep' } });
     const el = fixture.nativeElement as HTMLElement;

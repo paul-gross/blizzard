@@ -1,7 +1,6 @@
-import type { Project } from '../core/project.domain';
 import type { Proposal } from './core/proposal.domain';
 import { gardenProposal, gardenProposalClosure } from './core/proposal.builders';
-import { gardenProjectChoices, gardenSurfaceCounts, gardenSurfaceTabs, surfaceLabel, surfaceOf, waitingLabel, waitingProposalCount } from './gardening-page.model';
+import { gardenSurfaceCounts, gardenSurfaceTabs, surfaceLabel, surfaceOf, waitingProposalCount } from './gardening-page.model';
 
 function proposal(id: string, closed: boolean): Proposal {
   return gardenProposal({ id, closure: closed ? gardenProposalClosure({ closedBy: 'op', reason: null }) : null });
@@ -42,44 +41,6 @@ describe('gardenSurfaceTabs', () => {
       { surface: 'findings', label: 'Findings', count: null },
       { surface: 'proposals', label: 'Proposals', count: 3 },
     ]);
-  });
-});
-
-describe('gardenProjectChoices', () => {
-  const project = (project_id: string, slug: string): Project => ({
-    project_id,
-    slug,
-    name: slug,
-    description: '',
-    color: '#888888',
-    revision: 1,
-    created_at: '2026-01-01T00:00:00Z',
-  });
-  const projects = [project('p_w', 'winter'), project('p_b', 'blizzard')];
-
-  it('lists the projects by name with their proposals waiting, then All', () => {
-    const proposals = [
-      { ...proposal('gp_1', false), projectId: 'p_w' },
-      { ...proposal('gp_2', true), projectId: 'p_w' },
-      { ...proposal('gp_3', false), projectId: 'p_b' },
-      { ...proposal('gp_4', false), projectId: 'p_b' },
-    ];
-    expect(gardenProjectChoices(projects, proposals)).toEqual([
-      { slug: 'blizzard', label: 'blizzard', waiting: 2 },
-      { slug: 'winter', label: 'winter', waiting: 1 },
-      { slug: null, label: 'All projects', waiting: null },
-    ]);
-  });
-
-  it('shows no waiting figure until the proposals are read', () => {
-    expect(gardenProjectChoices(projects, undefined).map((choice) => choice.waiting)).toEqual([null, null, null]);
-  });
-});
-
-describe('waitingLabel', () => {
-  it('reads one proposal singular and the rest plural', () => {
-    expect(waitingLabel(1)).toBe('1 proposal waiting');
-    expect(waitingLabel(0)).toBe('0 proposals waiting');
   });
 });
 

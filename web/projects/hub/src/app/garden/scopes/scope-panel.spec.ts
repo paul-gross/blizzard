@@ -38,7 +38,7 @@ describe('FleetScopePanel', () => {
     const fixture = TestBed.createComponent(FleetScopePanel);
     fixture.componentRef.setInput('vm', inputs.vm === undefined ? VM : inputs.vm);
     fixture.componentRef.setInput('state', inputs.state ?? 'ready');
-    fixture.componentRef.setInput('hasProjectLens', true);
+    fixture.componentRef.setInput('hasProject', true);
     fixture.componentRef.setInput('canEdit', inputs.canEdit ?? false);
     fixture.componentRef.setInput('actionError', inputs.actionError ?? null);
     fixture.componentRef.setInput('editPending', inputs.editPending ?? false);
@@ -336,9 +336,9 @@ describe('FleetScopePanel', () => {
     expect(section?.textContent).not.toContain('nightly');
   });
 
-  it('omits related routines without a project lens', async () => {
+  it('omits related routines for a scope that names no project', async () => {
     const fixture = await mount({ vm: { ...VM, relatedRoutines: null } });
-    fixture.componentRef.setInput('hasProjectLens', false);
+    fixture.componentRef.setInput('hasProject', false);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
@@ -372,6 +372,16 @@ describe('FleetScopePanel', () => {
     expect(el.querySelector('[data-testid="gardening-scope-panel-routine-nightly"]')?.getAttribute('href')).toBe(
       '/gardening/routines/nightly',
     );
+  });
+
+  it('qualifies each tending routine\'s link with the scope\'s project, on All', async () => {
+    const fixture = await mount({});
+    fixture.componentRef.setInput('recordProject', 'winter');
+    await fixture.whenStable();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="gardening-scope-panel-routine-nightly"]')?.getAttribute('href'),
+    ).toBe('/gardening/routines/winter/nightly');
   });
 
   it("links a routine by its slug and shows its display name", async () => {

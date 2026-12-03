@@ -4,6 +4,7 @@ import {
   Component,
   ElementRef,
   booleanAttribute,
+  computed,
   inject,
   input,
   type OnDestroy,
@@ -11,6 +12,7 @@ import {
 } from '@angular/core';
 
 import { KitSelectList } from './kit-select-list';
+import { projectTint } from './kit-swatch-color';
 
 /**
  * The selectable-row chrome (`design/tokens.css`'s `--surface-*` interaction-state
@@ -33,6 +35,8 @@ import { KitSelectList } from './kit-select-list';
     '[attr.aria-label]': 'ariaLabel()',
     '[class.selected]': 'option.selected()',
     '[class.bare]': 'bare()',
+    '[class.tinted]': 'tint() !== null',
+    '[style.--project-tint]': 'tint()',
   },
   templateUrl: './kit-select-row.html',
   styleUrl: './kit-select-row.css',
@@ -58,6 +62,10 @@ export class KitSelectRow implements OnInit, OnDestroy {
    * highlighted row's host while the list has keyboard focus
    * (`[role='listbox']:focus-visible fleet-kit-select-row[data-active='true']`). */
   readonly bare = input(false, { transform: booleanAttribute });
+
+  /** A project's palette name or `#rrggbb` color to tint the row with, in every surface state; `null` leaves the row untinted. */
+  readonly projectColor = input<string | null>(null);
+  protected readonly tint = computed(() => projectTint(this.projectColor()));
 
   private readonly list = inject(KitSelectList);
   private unregister?: () => void;

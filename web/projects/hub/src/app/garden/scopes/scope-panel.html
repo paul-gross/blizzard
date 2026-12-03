@@ -8,6 +8,14 @@
   @if (panel) {
     <section class="sp" data-testid="gardening-scope-panel">
       <header class="sp-head">
+        @if (projectMarker(); as project) {
+        <fleet-kit-swatch
+          class="project-swatch"
+          [color]="project.color"
+          [label]="project.name"
+          data-testid="gardening-project-swatch"
+        />
+        }
         <h3>{{ panel.slug }}</h3>
         @if (project(); as projectName) {
           <fleet-kit-badge tone="running" variant="soft" data-testid="gardening-scope-panel-project">{{ projectName }}</fleet-kit-badge>
@@ -94,7 +102,7 @@
         [rows]="factRows(descriptionFact, lastSweptFact)"
       />
 
-      @if (hasProjectLens()) {
+      @if (hasProject()) {
         <section class="sp-routines" data-testid="gardening-scope-panel-routines">
           <fleet-kit-section-head label="Tended by" [level]="4" />
           <fleet-kit-async-state [state]="relatedRoutinesState()" placement="inline"
@@ -105,7 +113,7 @@
                 <li>
                   <a
                     class="sp-routine-link"
-                    [routerLink]="['/gardening', 'routines', routine.slug] | appLink"
+                    [routerLink]="routineLink(routine.slug) | appLink"
                     [attr.data-testid]="'gardening-scope-panel-routine-' + routine.slug"
                     >{{ routine.name }}</a
                   >

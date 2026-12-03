@@ -20,7 +20,7 @@ function finding(overrides: Partial<Finding> = {}): Finding {
 
 describe('findingListRows', () => {
   it('names both routine and scope on every row of an unfiltered bucket', () => {
-    expect(findingListRows([finding()], null, null, [])).toEqual([
+    expect(findingListRows([finding()], null, null, [], () => null)).toEqual([
       {
         findingId: 'fnd_1',
         findingClass: 'stale-docstring',
@@ -34,27 +34,28 @@ describe('findingListRows', () => {
         source: 'routine',
         severity: null,
         raisedByChunkId: null,
+        project: null,
       },
     ]);
   });
 
   it('drops the routine once a routine is selected, and the scope once a scope is', () => {
-    const [byRoutine] = findingListRows([finding()], 'nightly', null, []);
+    const [byRoutine] = findingListRows([finding()], 'nightly', null, [], () => null);
     expect(byRoutine.routineName).toBeNull();
     expect(byRoutine.scopeSlug).toBe('blizzard');
-    const [byScope] = findingListRows([finding()], null, 'blizzard', []);
+    const [byScope] = findingListRows([finding()], null, 'blizzard', [], () => null);
     expect(byScope.routineName).toBe('nightly');
     expect(byScope.scopeSlug).toBeNull();
   });
 
   it("names a finding's routine by its display name, matched on the slug the finding carries", () => {
     const routines = [gardenRoutine({ slug: 'nightly', name: 'Nightly sweep' })];
-    expect(findingListRows([finding()], null, null, routines)[0].routineName).toBe('Nightly sweep');
-    expect(findingListRows([finding()], null, null, undefined)[0].routineName).toBe('nightly');
+    expect(findingListRows([finding()], null, null, routines, () => null)[0].routineName).toBe('Nightly sweep');
+    expect(findingListRows([finding()], null, null, undefined, () => null)[0].routineName).toBe('nightly');
   });
 
   it('reads a routine-less finding as a null routine name', () => {
-    const [row] = findingListRows([finding({ routineSlug: null })], null, null, []);
+    const [row] = findingListRows([finding({ routineSlug: null })], null, null, [], () => null);
     expect(row.routineName).toBeNull();
   });
 
@@ -64,11 +65,18 @@ describe('findingListRows', () => {
       'nightly',
       'blizzard',
       [],
+      () => null,
     );
     expect(row).toMatchObject({ exit: 'outflow', source: 'review', severity: 'should-fix', raisedByChunkId: 'ch_3' });
   });
 
+  it("carries each finding's project marker", () => {
+    const marker = { color: 'blue', name: 'Alpha' };
+    const [row] = findingListRows([finding({ projectId: 'p1' })], null, null, [], (id) => (id === 'p1' ? marker : null));
+    expect(row.project).toEqual(marker);
+  });
+
   it('maps an empty bucket to no rows', () => {
-    expect(findingListRows([], null, null, [])).toEqual([]);
+    expect(findingListRows([], null, null, [], () => null)).toEqual([]);
   });
 });

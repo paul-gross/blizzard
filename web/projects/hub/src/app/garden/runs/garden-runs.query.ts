@@ -13,12 +13,13 @@ import { fromRunDeltaView, toRunRow } from '../core/run.translate';
 import type { ScopeSweep } from '../core/scope.domain';
 import { toScopeSweep } from '../core/scope.translate';
 import { injectProjectFilter } from '../../core/project-filter';
+import { type GardenProjectSelection, injectSelectedProject } from '../core/project-selection';
 import { lensedKey, hubRunDeltaKey, hubRunsKey } from '../../core/query-keys';
 
 /**
  * The run list (`hub run list`) as {@link RunRow}s — every routine run minted in `[since, until)`, newest first: the
- * lensed project's (`GET /api/projects/{project}/runs`), or on All the tenant's (`GET /api/runs`), which only the
- * gardening doorway reads. `since` is a reactive accessor, `injectHubRoutineTrendQuery`'s own shape, so a caller can
+ * lensed project's (`GET /api/projects/{project}/runs`), or on All the tenant's (`GET /api/runs`), `selection` names the
+ * project read, as `injectHubScopesQuery`'s does. `since` is a reactive accessor, `injectHubRoutineTrendQuery`'s own shape, so a caller can
  * recompute the window without re-wiring the query; the window's lower edge rides the key (`hubRunsKey`), so a new
  * `since` is its own cache entry.
  *
@@ -28,19 +29,19 @@ import { lensedKey, hubRunDeltaKey, hubRunsKey } from '../../core/query-keys';
  * this surface exists specifically to show the newest runs, so it defers to the one
  * clock actually recording `minted_at`.
  */
-export function injectHubRunRowsQuery(since: () => string) {
-  const read = runsQueryOptions(since);
+export function injectHubRunRowsQuery(since: () => string, selection: () => GardenProjectSelection = () => 'lens') {
+  const read = runsQueryOptions(since, selection);
   return injectQuery(() => ({ ...read(), select: (wire: RunRowView[]): readonly RunRow[] => wire.map(toRunRow) }));
 }
 
 /** The run list as the {@link ScopeSweep}s of its scopes — the same read and cache entry as {@link injectHubRunRowsQuery}. */
-export function injectHubScopeSweepsQuery(since: () => string) {
-  const read = runsQueryOptions(since);
+export function injectHubScopeSweepsQuery(since: () => string, selection: () => GardenProjectSelection = () => 'lens') {
+  const read = runsQueryOptions(since, selection);
   return injectQuery(() => ({ ...read(), select: (wire: RunRowView[]): readonly ScopeSweep[] => wire.map(toScopeSweep) }));
 }
 
-function runsQueryOptions(since: () => string) {
-  const project = injectProjectFilter();
+function runsQueryOptions(since: () => string, selection: () => GardenProjectSelection) {
+  const project = injectSelectedProject(selection);
   return () => {
     const lens = project();
     const window = { since: since() };

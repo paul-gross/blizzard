@@ -15,13 +15,16 @@ import {
   KitForm,
   KitSectionHead,
   KitTextInput,
+  KitSwatch,
 } from 'fleet/kit';
 import { KitConfirmDialog } from 'fleet/kit/dialog';
 import { AppLink } from 'fleet/shell';
 
 import { lifecycleTone } from '../../core/lifecycle-tone';
+import { recordCommands } from '../core/garden-record';
 import type { ScopeDescriptionDraft } from '../core/scope.domain';
 import type { ScopeSweptVm } from './scope-list';
+import type { ProjectMarker } from '../core/project-marker';
 
 /** One routine related to the selected scope — `isDefault` marks whether this scope
  * is that routine's own default, `RelatedScopeVm`'s own shape (`routine-panel.ts`). */
@@ -70,14 +73,18 @@ export interface ScopePanelVm {
 @Component({
   selector: 'app-scope-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FleetWhen, FormField, KitAsyncState, KitBadge, KitButton, KitConfirmDialog, KitErrorLine, KitField, KitForm, KitFactList, KitSectionHead, KitTextInput, AppLink, RouterLink],
+  imports: [KitSwatch, FleetWhen, FormField, KitAsyncState, KitBadge, KitButton, KitConfirmDialog, KitErrorLine, KitField, KitForm, KitFactList, KitSectionHead, KitTextInput, AppLink, RouterLink],
   templateUrl: './scope-panel.html',
   styleUrl: './scope-panel.css',
 })
 export class FleetScopePanel {
   readonly vm = input<ScopePanelVm | null>(null);
+  /** The record's project, marked on All with several projects; `null` otherwise. */
+  readonly projectMarker = input<ProjectMarker | null>(null);
   readonly state = input.required<KitAsyncStateValue>();
-  readonly hasProjectLens = input(false);
+  /** Whether the scope belongs to a project — the routines that tend it are read inside that project, so the section
+   * shows only then. */
+  readonly hasProject = input(false);
   readonly relatedRoutinesState = input<KitAsyncStateValue>('ready');
 
   /** The project the scope belongs to, shown beside its slug; `null` until read. */
@@ -85,6 +92,9 @@ export class FleetScopePanel {
 
   /** The other projects holding a scope of the same slug — different records that share a name. */
   readonly sameSlugIn = input<readonly string[]>([]);
+  /** The project a link to one of the scope's routines names: the scope's own on All, `null` under a lens, where the
+   * lens is the project. */
+  readonly recordProject = input<string | null>(null);
 
   /** Whether the current identity may author scopes (`graph:edit`) — withholds the
    * description editor and the retire/enable controls when `false`. */
@@ -117,6 +127,11 @@ export class FleetScopePanel {
 
   /** The lifecycle badge's tone, from the hub's one lifecycle owner. */
   protected readonly lifecycleTone = lifecycleTone;
+
+  /** The link to the routine `slug` of this scope's project. */
+  protected routineLink(slug: string): readonly string[] {
+    return recordCommands('routines', { project: this.recordProject(), slug });
+  }
 
   /** The record's facts — the description and the last sweep, each markup rendered from the view's own templates. */
   protected factRows(description: TemplateRef<unknown>, lastSwept: TemplateRef<unknown>): readonly KitFact[] {

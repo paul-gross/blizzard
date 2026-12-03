@@ -1,12 +1,13 @@
+import { type GardenRecordRef, recordKey, recordMatches, recordRef } from '../core/garden-record';
 import type { Scope, ScopeRoutine } from '../core/scope.domain';
 import type { ScopeLifecycleVars } from './scope-lifecycle.mutations';
 import type { ScopeSweptVm } from './scope-list';
 import type { RelatedRoutineVm, ScopePanelVm } from './scope-panel';
 
-/** The scope `slug` names, or `null` when `slug` is `null` (the bare child route) or
- * names no loaded scope. */
-export function scopeBySlug(slug: string | null, scopes: readonly Scope[]): Scope | null {
-  return slug === null ? null : (scopes.find((s) => s.slug === slug) ?? null);
+/** The scope `ref` names — by its project and slug on All, by its slug under a lens — or `null` when `ref` is `null`
+ * (the bare child route) or names no loaded scope. */
+export function scopeByRef(ref: GardenRecordRef | null, scopes: readonly Scope[]): Scope | null {
+  return ref === null ? null : (scopes.find((s) => recordMatches(ref, s)) ?? null);
 }
 
 /** The scope's related routines, each resolved to its name (its id when the routine
@@ -30,7 +31,8 @@ export function relatedRoutineRows(
  * (`bzh:frontend-pending-override`) — `null` with no scope or nothing pending for it. */
 export function scopeOverrideRetired(scope: Scope | null, pending: readonly ScopeLifecycleVars[]): boolean | null {
   if (scope === null) return null;
-  const vars = pending.find((v) => v.slug === scope.slug);
+  const key = recordKey(recordRef(scope, scope.slug));
+  const vars = pending.find((v) => recordKey(v.scope) === key);
   return vars ? vars.retired : null;
 }
 
@@ -56,16 +58,12 @@ export function scopePanelVm(
 
 /**
  * The names of the other projects holding a scope of `scope`'s slug, by name — a slug is unique only inside its
- * project, so these are different records sharing a name. Empty with no scope, or until the lensed project is read.
+ * project, so these are different records sharing a name. Empty with no scope, or one the hub gave no project.
  */
-export function sameSlugProjects(
-  scope: Scope | null,
-  projectId: string | null,
-  tenantScopes: readonly Scope[],
-): readonly string[] {
-  if (scope === null || projectId === null) return [];
+export function sameSlugProjects(scope: Scope | null, tenantScopes: readonly Scope[]): readonly string[] {
+  if (scope === null || scope.projectId === null) return [];
   const names = tenantScopes
-    .filter((other) => other.slug === scope.slug && other.projectId !== null && other.projectId !== projectId)
+    .filter((other) => other.slug === scope.slug && other.projectId !== null && other.projectId !== scope.projectId)
     .map((other) => other.projectName ?? other.projectId ?? '');
   return [...new Set(names)].sort((a, b) => a.localeCompare(b));
 }
@@ -73,4 +71,10 @@ export function sameSlugProjects(
 /** What tells one scope record from another: its slug names it only inside its project. */
 export function scopeIdentity(scope: Scope | null): string | null {
   return scope === null ? null : `${scope.projectId ?? ''}/${scope.slug}`;
+}
+
+/** The reference the panel's scope `slug` goes by: the selected scope's own — its project and slug — when `slug` names
+ * it, else a bare slug that no by-name call will accept. */
+export function scopeRefNamed(selected: GardenRecordRef | null, slug: string): GardenRecordRef {
+  return selected !== null && selected.slug === slug ? selected : { project: null, slug };
 }

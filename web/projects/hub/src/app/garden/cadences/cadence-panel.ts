@@ -14,14 +14,17 @@ import {
   KitPanel,
   KitSectionHead,
   type Tone,
+  KitSwatch,
 } from 'fleet/kit';
 import { KitConfirmDialog, KitDialog } from 'fleet/kit/dialog';
 import { AppLink } from 'fleet/shell';
 
 import { lifecycleTone } from '../../core/lifecycle-tone';
 import type { CadenceDraft, ChoreDraft } from '../core/cadence.domain';
+import { recordCommands } from '../core/garden-record';
 import { FleetCadenceForm } from './cadence-form';
 import { FleetChoreForm } from './chore-form';
+import type { ProjectMarker } from '../core/project-marker';
 
 /** One thing stopping the cadence's errands: the chore (`null` for the whole cadence), the scope, and why. */
 export interface AttentionVm {
@@ -108,6 +111,7 @@ export interface ChoreFormVm {
   selector: 'app-cadence-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    KitSwatch,
     FleetCadenceForm,
     FleetChoreForm,
     FleetWhen,
@@ -129,10 +133,15 @@ export interface ChoreFormVm {
 export class FleetCadencePanel {
   readonly urgencies = input<readonly Urgency[]>([]);
   readonly vm = input<CadencePanelVm | null>(null);
+  /** The record's project, marked on All with several projects; `null` otherwise. */
+  readonly projectMarker = input<ProjectMarker | null>(null);
   readonly state = input.required<KitAsyncStateValue>();
 
   /** Whether the current identity may author cadences (`graph:edit`); withholds every control when `false`. */
   readonly canEdit = input(false);
+  /** The project a link to one of the cadence's routines names: the cadence's own on All, `null` under a lens, where
+   * the lens is the project. */
+  readonly recordProject = input<string | null>(null);
   /** The cadence edit's field tree while an edit is under way, `null` otherwise. */
   readonly editForm = input<FieldTree<CadenceDraft> | null>(null);
   /** The chore edit under way, `null` otherwise. */
@@ -160,6 +169,11 @@ export class FleetCadencePanel {
   readonly enable = output<void>();
 
   protected readonly compactRef = compactRef;
+
+  /** The link to the routine `slug` of this cadence's project. */
+  protected routineLink(slug: string): readonly string[] {
+    return recordCommands('routines', { project: this.recordProject(), slug });
+  }
   protected readonly lifecycleTone = lifecycleTone;
 
   protected readonly pendingConfirm = signal<{

@@ -72,7 +72,7 @@
     </span>
     <span class="label">{{ entry.label }}</span>
   </a>
-  @if (isActive(entry) && !collapsed() && entry.subs?.length && (!entry.lensedSubs || lensCurrent() !== null)) {
+  @if (isActive(entry) && !collapsed() && entry.subs?.length) {
     <div class="subs">
       @for (sub of entry.subs; track sub.route) {
         <a

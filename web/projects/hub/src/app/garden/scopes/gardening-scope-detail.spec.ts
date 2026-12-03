@@ -25,7 +25,13 @@ const VIEWER_ME_RESPONSE: typeof OPERATOR_ME_RESPONSE = {
   permissions: OPERATOR_ME_RESPONSE.permissions.filter((p) => p !== 'graph:edit'),
 };
 
-const SCOPE = gardenScopeView({ slug: 'blizzard', description: 'the blizzard monorepo' });
+const SCOPE = gardenScopeView({
+  slug: 'blizzard',
+  description: 'the blizzard monorepo',
+  project_id: 'proj_acme',
+  project_slug: 'acme',
+  project_name: 'Acme',
+});
 
 /** The hub routes a render serves, any of them overridable. */
 type HubRoutes = Parameters<typeof stubHubClient>[0];
@@ -193,6 +199,46 @@ describe('GardeningScopeDetail', () => {
     expect(calls[0].body).toEqual({ description: 'updated description' });
   });
 
+  it("writes inside the scope's own project, never the lensed one", async () => {
+    const WINTER = { ...SCOPE, project_id: 'proj_winter', project_slug: 'winter', project_name: 'Winter' };
+    const fixture = await render({
+      me: OPERATOR_ME_RESPONSE,
+      params: { scopeSlug: 'blizzard' },
+      scopes: [WINTER],
+      routeOverride: {
+        'PATCH /api/projects/{project}/scopes/{slug}': () => WINTER,
+        'POST /api/projects/{project}/scopes/{slug}/retire': () => ({ ...WINTER, retired: true }),
+      },
+    });
+    const el = fixture.nativeElement as HTMLElement;
+
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-edit"]')!.click();
+    await fixture.whenStable();
+    el.querySelector<HTMLInputElement>('[data-testid="gardening-scope-panel-description-input"]')!.value = 'updated';
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-save"]')!.click();
+    await settle(fixture);
+
+    expect(stub.forRoute('/api/projects/winter/scopes/blizzard', 'PATCH')).toHaveLength(1);
+    expect(stub.forRoute('/api/projects/acme/scopes/blizzard', 'PATCH')).toHaveLength(0);
+    expect(stub.forRoute('/api/projects/winter/scopes/blizzard/routines', 'GET')).toHaveLength(1);
+  });
+
+  it('names the scope’s own project on its chip, and the other projects holding its slug', async () => {
+    const fixture = await render({
+      params: { scopeSlug: 'blizzard' },
+      routeOverride: {
+        'GET /api/scopes': () => [
+          SCOPE,
+          { ...SCOPE, project_id: 'proj_winter', project_slug: 'winter', project_name: 'Winter' },
+        ],
+      },
+    });
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[data-testid="gardening-scope-panel-project"]')?.textContent).toContain('Acme');
+    expect(el.querySelector('[data-testid="gardening-scope-panel-same-slug"]')?.textContent).toContain('Winter');
+  });
+
   it('retires a scope through POST /api/projects/{project}/scopes/{slug}/retire once confirmed', async () => {
     const fixture = await render({ me: OPERATOR_ME_RESPONSE, params: { scopeSlug: 'blizzard' } });
     const el = fixture.nativeElement as HTMLElement;
@@ -255,7 +301,7 @@ describe('GardeningScopeDetail', () => {
         params: { scopeSlug: 'blizzard' },
         project,
         routeOverride: {
-          'GET /api/projects/{project}/scopes': (_request, { project: slug }) => [{ ...SCOPE, project_id: `proj_${slug}` }],
+          'GET /api/projects/{project}/scopes': (_request, { project: slug }) => [{ ...SCOPE, project_id: `proj_${slug}`, project_slug: slug }],
         },
       });
       vi.spyOn(TestBed.inject(QueryClient), 'invalidateQueries').mockReturnValue(new Promise<void>(() => undefined));

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { injectProjectMarkerOf } from '../core/project-marker';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { restingAsyncState } from 'fleet/core';
@@ -51,6 +52,11 @@ export class GardeningFindingDetail {
   private readonly selectedFinding = computed<FindingDetail | null>(() =>
     findingForSelection(this.findingId(), this.findingQuery.data() ?? null),
   );
+
+  private readonly markerOf = injectProjectMarkerOf();
+
+  /** The selected record's project marker — set on All with several projects. */
+  protected readonly projectMarker = computed(() => this.markerOf()(this.selectedFinding()?.projectId));
 
   /** Resolves an accepted-and-minted proposal's work item onto a finding id. */
   private readonly workItemLookup = injectFindingWorkItemLookup();

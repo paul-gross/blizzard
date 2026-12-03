@@ -17,6 +17,7 @@ import {
   KitForm,
   KitSectionHead,
   KitTextInput,
+  KitSwatch,
 } from 'fleet/kit';
 import { KitConfirmDialog, KitDialog } from 'fleet/kit/dialog';
 import { KitSelect } from 'fleet/kit/select';
@@ -24,7 +25,9 @@ import { AppLink } from 'fleet/shell';
 
 import { lifecycleTone } from '../../core/lifecycle-tone';
 import { defaultUrgencyName, urgencyOptions } from '../../core/urgency-options.model';
+import { recordCommands } from '../core/garden-record';
 import type { RoutineEditDraft } from '../core/routine.domain';
+import type { ProjectMarker } from '../core/project-marker';
 
 /** The routine's own record — its graph alone is editable here. `RoutineView` also carries `routine_id`/`created_at`, neither
  * displayed here — identity is the list's own compact ref (`RoutineListRowVm`),
@@ -171,7 +174,7 @@ export interface RoutinePanelVm {
 @Component({
   selector: 'app-routine-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, FleetWhen, KitBadge, KitButton, FormField, KitConfirmDialog, KitDialog, KitErrorLine, KitFactList, KitField, KitForm, KitPanel, KitProseBlock, KitSectionHead, KitSelect, KitTextInput, AppLink, RouterLink],
+  imports: [KitSwatch, KitAsyncState, FleetWhen, KitBadge, KitButton, FormField, KitConfirmDialog, KitDialog, KitErrorLine, KitFactList, KitField, KitForm, KitPanel, KitProseBlock, KitSectionHead, KitSelect, KitTextInput, AppLink, RouterLink],
   templateUrl: './routine-panel.html',
   styleUrl: './routine-panel.css',
 })
@@ -201,8 +204,13 @@ export class FleetRoutinePanel {
   }
 
   readonly vm = input<RoutinePanelVm | null>(null);
+  /** The record's project, marked on All with several projects; `null` otherwise. */
+  readonly projectMarker = input<ProjectMarker | null>(null);
   readonly state = input.required<KitAsyncStateValue>();
   readonly relatedScopesState = input<KitAsyncStateValue>('ready');
+  /** The project a link to one of the routine's cadences names: the routine's own on All, `null` under a lens, where
+   * the lens is the project. */
+  readonly recordProject = input<string | null>(null);
 
 
   /** Whether the current identity may edit or retire/enable this routine (`graph:edit`) —
@@ -224,6 +232,11 @@ export class FleetRoutinePanel {
 
   /** The lifecycle badge's tone, from the hub's one lifecycle owner. */
   protected readonly lifecycleTone = lifecycleTone;
+
+  /** The link to the cadence `slug` of this routine's project. */
+  protected cadenceLink(slug: string): readonly string[] {
+    return recordCommands('cadences', { project: this.recordProject(), slug });
+  }
 
   protected readonly pendingConfirm = signal<{
     readonly heading: string;

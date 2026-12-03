@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { injectProjectMarkerOf } from '../core/project-marker';
 import { form } from '@angular/forms/signals';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
 import { FLEET_CLOCK, asyncState, errorMessage, injectPendingMutationVariables, isPendingFor } from 'fleet/core';
 import { type EditBaseline, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
+import { type GardenRecordRef, ownerOf, qualifierOf, refOfRecord } from '../core/garden-record';
+import { injectOwnRecordRef, injectRecordsQualified } from '../core/garden-record.route';
 import { defaultRoutineWindow } from '../core/routine-window';
 import { FleetRoutinePanel, type LastSweptRowVm, type MeasurementReadingVm, type RelatedScopeVm, type RoutinePanelVm, type StrategyStepVm } from './routine-panel';
 import {
@@ -14,7 +15,8 @@ import {
   proposalCountsRows,
   routineRecentRuns,
   relatedScopeRows,
-  routineBySlug,
+  routineByRef,
+  routineIdNamed,
   routineEffectiveGraph,
   routineOverrideRetired,
   routinePanelState,
@@ -36,7 +38,6 @@ import { routineEditSchema } from './routine.form';
 import { injectRoutineService } from './routine.service';
 import { injectRoutineLifecycleMutation, type RoutineLifecycleVars } from './routine-lifecycle.mutations';
 import { routineLifecycleMutationKey } from '../../core/mutation-keys';
-import { map } from 'rxjs';
 
 import { isRoutineBlocked } from './gardening-effective-graph';
 import { injectHubRunRowsQuery } from '../runs/garden-runs.query';
@@ -74,7 +75,6 @@ import { injectDomainUrgenciesQuery } from '../../core/urgencies.query';
 })
 export class GardeningRoutineDetail {
   protected readonly urgenciesQuery = injectDomainUrgenciesQuery();
-  private readonly route = inject(ActivatedRoute);
 
   private readonly routinesQuery = injectHubRoutinesQuery();
   private readonly graphsQuery = injectHubGraphsQuery();
@@ -98,16 +98,29 @@ export class GardeningRoutineDetail {
   private readonly runsQuery = injectHubRunRowsQuery(() => this.window.since);
   private readonly graphs = computed<readonly GraphSummary[]>(() => this.graphsQuery.data() ?? []);
 
-  /** The `routineSlug` route param, or `null` on the bare child route. Routines are
-   * keyed by their immutable `slug`, not id. */
-  private readonly routineSlugParam = toSignal(
-    this.route.paramMap.pipe(map((params) => params.get('routineSlug'))),
-    { initialValue: null },
-  );
+  /** The routine the route names — its immutable `slug`, with its project on All — or `null` on the bare child route. */
+  private readonly routedRoutine = injectOwnRecordRef('routineSlug');
+  private readonly qualified = injectRecordsQualified();
 
   protected readonly selectedRoutine = computed<Routine | null>(() =>
-    routineBySlug(this.routineSlugParam(), this.routines()),
+    routineByRef(this.routedRoutine(), this.routines()),
   );
+
+  /** The selected routine addressed by its own project and slug — what its trend and proposal counts are read by. */
+  private readonly selectedRef = computed<GardenRecordRef | null>(() => refOfRecord(this.selectedRoutine()));
+
+  /** The project the panel's links to other records name: the routine's own on All, none under a lens. */
+  protected readonly recordProject = computed(() => qualifierOf(this.selectedRef(), this.qualified()));
+
+  private readonly markerOf = injectProjectMarkerOf();
+
+  /** The selected record's project marker — set on All with several projects. */
+  protected readonly projectMarker = computed(() => this.markerOf()(this.selectedRoutine()?.projectId));
+
+  /** The project the run dialog reads the routine's scopes in — the routine's own. */
+  protected routineProject(routine: Routine): string | null {
+    return ownerOf(routine);
+  }
 
   private readonly effectiveGraph = computed<GraphSummary | null>(() =>
     routineEffectiveGraph(this.selectedRoutine(), this.graphs(), this.graphsQuery.isPending()),
@@ -132,7 +145,7 @@ export class GardeningRoutineDetail {
 
   private readonly graphQuery = injectHubGraphQuery(() => this.effectiveGraph()?.graphId ?? null);
   private readonly trendQuery = injectHubRoutineTrendQuery(
-    () => this.selectedRoutine()?.slug ?? null,
+    () => this.selectedRef(),
     () => this.window.since,
     () => this.window.until,
     () => this.window.introducedBoundary,
@@ -145,7 +158,7 @@ export class GardeningRoutineDetail {
   );
   private readonly scopesQuery = injectHubRoutineScopesQuery(() => this.selectedRoutine()?.id ?? null);
   private readonly proposalCountsQuery = injectHubRoutineProposalCountsQuery(
-    () => this.selectedRoutine()?.slug ?? null,
+    () => this.selectedRef(),
     () => this.window.since,
     () => this.window.until,
   );
@@ -186,7 +199,7 @@ export class GardeningRoutineDetail {
   );
 
   private readonly recentRuns = computed(() =>
-    routineRecentRuns(this.runsQuery.data(), this.selectedRoutine()?.slug ?? null),
+    routineRecentRuns(this.runsQuery.data(), this.selectedRef()),
   );
 
   private readonly recentRunsState = computed<KitAsyncStateValue>(() =>
@@ -230,7 +243,7 @@ export class GardeningRoutineDetail {
    * sections already render around individually. */
   protected readonly panelState = computed<KitAsyncStateValue>(() =>
     routinePanelState(
-      this.routineSlugParam(),
+      this.routedRoutine()?.slug ?? null,
       this.selectedRoutine(),
       this.routinesQuery,
       this.graphsQuery.isPending(),
@@ -309,7 +322,7 @@ export class GardeningRoutineDetail {
   constructor() {
     // Selecting another routine ends the edit.
     effect(() => {
-      this.routineSlugParam();
+      this.routedRoutine();
       untracked(() => this.editBaseline.set(null));
     });
   }
@@ -324,7 +337,7 @@ export class GardeningRoutineDetail {
 
   /** Sends the retire or enable against the revision its confirmation captured, never one read at click time. */
   private lifecycle(slug: string, retired: boolean, fallback: string): void {
-    const routineId = routineBySlug(slug, this.routines())?.id;
+    const routineId = routineIdNamed(this.selectedRoutine(), slug);
     const capture = this.lifecycleCapture;
     if (routineId === undefined || capture === null || capture.routineId !== routineId) return;
     this.lifecycleActionError.set(null);

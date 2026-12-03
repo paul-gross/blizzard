@@ -11,6 +11,7 @@ import {
   gardenFindingView,
   gardenRoutineView,
   gardenScopeView,
+  projectView,
   runRowView,
   settle,
   stubHubClient,
@@ -173,6 +174,7 @@ const routes: Routes = [
     children: [
       { path: '', component: TestGardeningDetail },
       { path: ':scopeSlug', component: TestGardeningDetail },
+      { path: ':recordProject/:scopeSlug', component: TestGardeningDetail },
     ],
   },
   {
@@ -181,6 +183,7 @@ const routes: Routes = [
     children: [
       { path: '', component: TestGardeningDetail },
       { path: ':routineSlug', component: TestGardeningDetail },
+      { path: ':recordProject/:routineSlug', component: TestGardeningDetail },
     ],
   },
   {
@@ -189,6 +192,7 @@ const routes: Routes = [
     children: [
       { path: '', component: TestGardeningDetail },
       { path: ':cadenceSlug', component: TestGardeningDetail },
+      { path: ':recordProject/:cadenceSlug', component: TestGardeningDetail },
     ],
   },
   {
@@ -575,4 +579,106 @@ describe('gardening sub-tab layout shell sweep (web:shell-sweep)', () => {
       }
     });
   }
+});
+
+const MARKER_PROJECTS = [
+  projectView({ project_id: 'proj_a', slug: 'alpha', name: 'Alpha', color: '#336699' }),
+  projectView({ project_id: 'proj_b', slug: 'beta', name: 'Beta', color: '#993366' }),
+];
+const ownedBy = (id: 'proj_a' | 'proj_b') => ({
+  project_id: id,
+  project_slug: id === 'proj_a' ? 'alpha' : 'beta',
+  project_name: id === 'proj_a' ? 'Alpha' : 'Beta',
+});
+
+/** One record of each project per tab — the same slug in both for the named records. */
+const MARKED = {
+  scopes: ['proj_a', 'proj_b'].map((id) =>
+    gardenScopeView({ slug: 'docs', description: 'the docs', ...ownedBy(id as 'proj_a' | 'proj_b') }),
+  ),
+  routines: ['proj_a', 'proj_b'].map((id) =>
+    gardenRoutineView({ routine_id: `rtn_${id}`, name: 'nightly', slug: 'nightly', ...ownedBy(id as 'proj_a' | 'proj_b') }),
+  ),
+  cadences: ['proj_a', 'proj_b'].map((id) =>
+    gardenCadenceView({ slug: 'evening', name: 'Evening sweep', ...ownedBy(id as 'proj_a' | 'proj_b') }),
+  ),
+  runs: ['proj_a', 'proj_b'].map((id, i) =>
+    runRowView({ chunk_id: `ch_${id}`, routine_name: 'nightly', scope_slug: 'docs', minted_at: `2026-01-1${i}T00:00:00Z`, ...ownedBy(id as 'proj_a' | 'proj_b') }),
+  ),
+  findings: ['proj_a', 'proj_b'].map((id) =>
+    gardenFindingView({ finding_id: `fnd_${id}`, routine_name: 'nightly', scope_slug: 'docs', ...ownedBy(id as 'proj_a' | 'proj_b') }),
+  ),
+};
+
+/** Each tab's list and row ids — the row ids carry the project on All for the named records. */
+const MARKED_TABS = [
+  { tab: 'scopes', list: 'gardening-scopes-list', rows: ['gardening-scope-row-alpha/docs', 'gardening-scope-row-beta/docs'] },
+  { tab: 'routines', list: 'gardening-routines-list', rows: ['gardening-routine-row-alpha/nightly', 'gardening-routine-row-beta/nightly'] },
+  { tab: 'cadences', list: 'gardening-cadences-list', rows: ['gardening-cadence-row-alpha/evening', 'gardening-cadence-row-beta/evening'] },
+  { tab: 'runs', list: 'gardening-runs-list', rows: ['gardening-run-row-ch_proj_a', 'gardening-run-row-ch_proj_b'] },
+  { tab: 'findings', list: 'gardening-findings-list', rows: ['gardening-finding-row-fnd_proj_a', 'gardening-finding-row-fnd_proj_b'] },
+] as const;
+
+describe('gardening list project markers shell sweep (web:shell-sweep)', () => {
+  const stubbed = (projects: typeof MARKER_PROJECTS) => ({
+    'GET /api/projects': () => ({ projects }),
+    'GET /api/scopes': () => MARKED.scopes,
+    'GET /api/routines': () => MARKED.routines,
+    'GET /api/cadences': () => MARKED.cadences,
+    'GET /api/runs': () => MARKED.runs,
+    'GET /api/findings': () => ({ findings: MARKED.findings, next_cursor: null }),
+  });
+
+  describe.each(MARKED_TABS)('$tab', ({ tab, list, rows }) => {
+    it.each([1280, 390, 320])(
+      'gives each row its own project\'s labelled swatch and a tint, inside the list, at %ipx',
+      async (width) => {
+        await loadDesignTokens();
+        const { fixture, stub } = await render(`/gardening/${tab}`, stubbed(MARKER_PROJECTS));
+        const root = fixture.nativeElement as HTMLElement;
+        document.body.appendChild(root);
+        try {
+          await page.viewport(width, 900);
+          await settle(fixture, 12);
+          const listEl = root.querySelector<HTMLElement>(`[data-testid="${list}"]`)!;
+          expect(listEl, `the ${tab} list is not rendered`).not.toBeNull();
+          const swatchOf = (row: HTMLElement) =>
+            row.querySelector<HTMLElement>('fleet-kit-swatch [role="img"]');
+          const [alpha, beta] = rows.map((id) => root.querySelector<HTMLElement>(`[data-testid="${id}"]`)!);
+          expect(swatchOf(alpha)?.getAttribute('aria-label')).toBe('Alpha');
+          expect(swatchOf(beta)?.getAttribute('aria-label')).toBe('Beta');
+          expect(swatchOf(alpha)!.getAttribute('title')).toBe('Alpha');
+          expect(getComputedStyle(swatchOf(alpha)!).backgroundColor).not.toBe(
+            getComputedStyle(swatchOf(beta)!).backgroundColor,
+          );
+          for (const row of [alpha, beta]) {
+            expect(row.classList.contains('tinted')).toBe(true);
+            expect(getComputedStyle(row.querySelector('.row')!).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+            expect(row.scrollWidth, `${tab} row overflows at ${width}px`).toBeLessThanOrEqual(row.clientWidth);
+            expect(swatchOf(row)!.getBoundingClientRect().right).toBeLessThanOrEqual(row.getBoundingClientRect().right);
+          }
+          expect(listEl.scrollWidth, `the ${tab} list overflows at ${width}px`).toBeLessThanOrEqual(listEl.clientWidth);
+        } finally {
+          root.remove();
+          stub.restore();
+          await page.viewport(1280, 800);
+        }
+      },
+    );
+
+    it('draws no swatch or tint on a tenant with one project', async () => {
+      const { fixture, stub } = await render(`/gardening/${tab}`, stubbed(MARKER_PROJECTS.slice(0, 1)));
+      const root = fixture.nativeElement as HTMLElement;
+      document.body.appendChild(root);
+      try {
+        await settle(fixture, 12);
+        expect(root.querySelector(`[data-testid="${list}"]`)).not.toBeNull();
+        expect(root.querySelector('fleet-kit-swatch')).toBeNull();
+        expect(root.querySelector('.tinted')).toBeNull();
+      } finally {
+        root.remove();
+        stub.restore();
+      }
+    });
+  });
 });

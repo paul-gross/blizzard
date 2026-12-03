@@ -277,9 +277,11 @@ current slug. One naming no project of the tenant opens the same view on All, wi
 | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------- |
 | Board, and the header's counts                                                                                        | The project's chunks, in the tenant's order                  | Every chunk                |
 | Events                                                                                                                | Events of the project's chunks, and of runners that serve it | Every event                |
-| Gardening                                                                                                             | The project's scopes, routines, runs, findings and proposals | One card per project       |
+| Gardening                                                                                                             | The project's scopes, routines, runs, findings and proposals | Every project's records    |
 | Setup → Work sources, Repositories                                                                                    | The records the project links                                | Every record of the tenant |
 | Setup → Changes                                                                                                       | The project's changes and the tenant-wide ones               | Every change               |
 | Graphs, Setup → Projects, Setup → Secrets, Setup → Forges, Setup → Credentials, Setup → Urgencies, Settings → Members | Unchanged: these are the tenant's                            | —                          |
 
-A tenant with one project opens Gardening straight on its garden, with no doorway.
+A bare `/gardening` on All opens Proposals. On All, with two or more projects, each Gardening row and record header
+carries its project's color as a labelled swatch and a tint, and the Findings tab's routine and scope filters mark their
+options the same way; a lens, or a tenant with one project, shows none.

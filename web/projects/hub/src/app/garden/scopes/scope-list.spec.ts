@@ -5,20 +5,21 @@ import { FleetScopeList, type ScopeRowVm } from './scope-list';
 
 const ROWS: readonly ScopeRowVm[] = [
   {
+    key: 'blizzard',
     slug: 'blizzard',
     description: 'the blizzard monorepo',
     retired: false,
     swept: { at: '2026-03-05T00:00:00Z', notSwept: 'not in 28 days' },
   },
-  { slug: 'stale-scope', description: 'no longer tended', retired: true, swept: { at: null, notSwept: 'not in 28 days' } },
-  { slug: 'unread', description: 'runs not yet read', retired: false, swept: null },
+  { key: 'stale-scope', slug: 'stale-scope', description: 'no longer tended', retired: true, swept: { at: null, notSwept: 'not in 28 days' } },
+  { key: 'unread', slug: 'unread', description: 'runs not yet read', retired: false, swept: null },
 ];
 
 describe('FleetScopeList', () => {
   async function mount(inputs: {
     rows?: readonly ScopeRowVm[];
     state?: 'loading' | 'error' | 'empty' | 'ready';
-    selectedSlug?: string | null;
+    selectedKey?: string | null;
   }) {
     await TestBed.configureTestingModule({
       imports: [FleetScopeList],
@@ -27,10 +28,29 @@ describe('FleetScopeList', () => {
     const fixture = TestBed.createComponent(FleetScopeList);
     fixture.componentRef.setInput('rows', inputs.rows ?? ROWS);
     fixture.componentRef.setInput('state', inputs.state ?? 'ready');
-    fixture.componentRef.setInput('selectedSlug', inputs.selectedSlug ?? null);
+    fixture.componentRef.setInput('selectedKey', inputs.selectedKey ?? null);
     await fixture.whenStable();
     return fixture;
   }
+
+
+  it("marks a row with its project's labelled swatch and tint, and an unmarked row with neither", async () => {
+    const rows = ROWS.map((row, i) => (i === 0 ? { ...row, project: { color: 'amber', name: 'Platform' } } : row));
+    const el = (await mount({ rows })).nativeElement as HTMLElement;
+
+    const marked = el.querySelector('[data-testid="gardening-scope-row-blizzard"]')!;
+    expect(marked.querySelector('fleet-kit-swatch [role="img"]')?.getAttribute('aria-label')).toBe('Platform');
+    expect(marked.classList.contains('tinted')).toBe(true);
+    expect(el.querySelector('[data-testid="gardening-scope-row-stale-scope"] fleet-kit-swatch')).toBeNull();
+    expect(el.querySelector('[data-testid="gardening-scope-row-stale-scope"]')?.classList.contains('tinted')).toBe(false);
+  });
+
+  it('draws no swatch or tint on rows that carry no project', async () => {
+    const el = (await mount({})).nativeElement as HTMLElement;
+
+    expect(el.querySelector('fleet-kit-swatch')).toBeNull();
+    expect(el.querySelector('.tinted')).toBeNull();
+  });
 
   it('renders every scope with its slug, and a retired marker only on a retired scope', async () => {
     const fixture = await mount({});
@@ -58,8 +78,8 @@ describe('FleetScopeList', () => {
     expect(el.querySelector('[data-testid="gardening-scope-swept-unread"]')).toBeNull();
   });
 
-  it('reflects selectedSlug onto the matching row only', async () => {
-    const fixture = await mount({ selectedSlug: 'blizzard' });
+  it('reflects selectedKey onto the matching row only', async () => {
+    const fixture = await mount({ selectedKey: 'blizzard' });
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('[data-testid="gardening-scope-row-blizzard"]')?.classList.contains('selected')).toBe(

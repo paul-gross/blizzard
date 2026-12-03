@@ -21,6 +21,8 @@ export function gardenFinding(overrides: Partial<Finding> = {}): Finding {
     lastSeenAt: null,
     routineSlug: null,
     scopeSlug: 'blizzard',
+    projectId: null,
+    projectSlug: null,
     source: 'routine',
     severity: null,
     raisedByChunkId: null,

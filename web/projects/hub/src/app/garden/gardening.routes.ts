@@ -1,6 +1,7 @@
-import type { Routes } from '@angular/router';
+import type { Route, Routes } from '@angular/router';
 
-import { gardenProjectGuard, gardeningDoorwayGuard } from './garden-lens.guard';
+import { RECORD_PROJECT_PARAM } from './core/garden-record.route';
+import { namedRecordGuard } from './garden-lens.guard';
 
 /**
  * The gardening tab — a top-level peer of board/graphs/events, not a
@@ -15,67 +16,50 @@ import { gardenProjectGuard, gardeningDoorwayGuard } from './garden-lens.guard';
  * (`gardening.routes.spec.ts` pins the list staying mounted across the pair).
  * Filter state rides the query string (`route-state.ts`).
  *
- * Every noun belongs to one project, so the tabs are a project's garden and exist only under its lens
- * (`/p/{project}/gardening/…`). On All the bare path is the doorway — one card per project and no tabs — and a tab's
- * link on All is followed into a project by {@link gardenProjectGuard}.
+ * The tabs mount on All and under a lens alike; a bare `/gardening` opens Proposals. A named record (a scope, routine
+ * or cadence) has a slug unique only inside its project, so its detail has two routes: `{slug}`, under a lens, and
+ * `{project}/{slug}`, on All (`blizzard-context:/domain/projects.md` §The lens). {@link namedRecordGuard} sends an
+ * unqualified link on All where it can open.
  */
+function namedRecord(path: string, list: Route['loadComponent'], detail: Route['loadComponent'], slugParam: string): Route {
+  return {
+    path,
+    loadComponent: list,
+    children: [
+      { path: '', loadComponent: detail },
+      { path: `:${slugParam}`, canActivate: [namedRecordGuard], loadComponent: detail },
+      { path: `:${RECORD_PROJECT_PARAM}/:${slugParam}`, loadComponent: detail },
+    ],
+  };
+}
+
 export const GARDENING_ROUTES: Routes = [
   {
     path: '',
-    pathMatch: 'full',
-    canActivate: [gardeningDoorwayGuard],
-    loadComponent: () => import('./doorway/gardening-doorway').then((m) => m.GardeningDoorway),
-  },
-  {
-    path: '',
-    canActivate: [gardenProjectGuard],
     loadComponent: () => import('./gardening-page').then((m) => m.GardeningPage),
     children: [
+      { path: '', pathMatch: 'full', redirectTo: 'proposals' },
       // A scope has no id of its own — its slug *is* the id.
-      {
-        path: 'scopes',
-        loadComponent: () => import('./scopes/gardening-scopes-page').then((m) => m.GardeningScopesPage),
-        children: [
-          {
-            path: '',
-            loadComponent: () => import('./scopes/gardening-scope-detail').then((m) => m.GardeningScopeDetail),
-          },
-          {
-            path: ':scopeSlug',
-            loadComponent: () => import('./scopes/gardening-scope-detail').then((m) => m.GardeningScopeDetail),
-          },
-        ],
-      },
-      // Routines are keyed by `name` (unique per routine), not id.
-      {
-        path: 'routines',
-        loadComponent: () => import('./routines/gardening-routines-page').then((m) => m.GardeningRoutinesPage),
-        children: [
-          {
-            path: '',
-            loadComponent: () => import('./routines/gardening-routine-detail').then((m) => m.GardeningRoutineDetail),
-          },
-          {
-            path: ':routineSlug',
-            loadComponent: () => import('./routines/gardening-routine-detail').then((m) => m.GardeningRoutineDetail),
-          },
-        ],
-      },
+      namedRecord(
+        'scopes',
+        () => import('./scopes/gardening-scopes-page').then((m) => m.GardeningScopesPage),
+        () => import('./scopes/gardening-scope-detail').then((m) => m.GardeningScopeDetail),
+        'scopeSlug',
+      ),
+      // A routine is keyed by its immutable slug, unique only inside its project.
+      namedRecord(
+        'routines',
+        () => import('./routines/gardening-routines-page').then((m) => m.GardeningRoutinesPage),
+        () => import('./routines/gardening-routine-detail').then((m) => m.GardeningRoutineDetail),
+        'routineSlug',
+      ),
       // A cadence is keyed by its slug, unique only inside its project.
-      {
-        path: 'cadences',
-        loadComponent: () => import('./cadences/gardening-cadences-page').then((m) => m.GardeningCadencesPage),
-        children: [
-          {
-            path: '',
-            loadComponent: () => import('./cadences/gardening-cadence-detail').then((m) => m.GardeningCadenceDetail),
-          },
-          {
-            path: ':cadenceSlug',
-            loadComponent: () => import('./cadences/gardening-cadence-detail').then((m) => m.GardeningCadenceDetail),
-          },
-        ],
-      },
+      namedRecord(
+        'cadences',
+        () => import('./cadences/gardening-cadences-page').then((m) => m.GardeningCadencesPage),
+        () => import('./cadences/gardening-cadence-detail').then((m) => m.GardeningCadenceDetail),
+        'cadenceSlug',
+      ),
       {
         path: 'runs',
         loadComponent: () => import('./runs/gardening-runs-page').then((m) => m.GardeningRunsPage),

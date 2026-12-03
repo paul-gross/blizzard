@@ -46,6 +46,7 @@ export function fromGardenProposalView(wire: GardenProposalView): Proposal {
     createdAt: wire.created_at,
     routineSlug: wire.routine_name ?? null,
     projectId: wire.project_id ?? null,
+    projectSlug: wire.project_slug ?? null,
     findingIds: wire.findings,
     closure: wire.closure == null ? null : fromGardenProposalClosureView(wire.closure),
   };

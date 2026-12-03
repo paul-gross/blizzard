@@ -4,13 +4,15 @@ import { acceptGardenProposalMutationKey, passGardenProposalMutationKey } from '
 import { asyncState, injectPendingMutationVariables } from 'fleet/core';
 import { KitMasterDetail, type KitAsyncStateValue } from 'fleet/kit';
 import { KitChips, type KitChipOption } from 'fleet/kit/chips';
-import { KitSelect } from 'fleet/kit/select';
+import { KitSelect, type KitSelectOption } from 'fleet/kit/select';
 import { ViewportService } from 'fleet/viewport';
 import { FleetProposalList, type ProposalListRowVm } from './proposal-list';
 import { type GardenProposalAcceptVars, type GardenProposalPassVars } from './garden-proposal.mutations';
 import { injectHubGardenProposalsQuery } from './garden-proposals.query';
 import { GardeningProposalsState } from './gardening-proposals-state';
 import { injectHubRoutinesQuery } from '../core/routines.query';
+import { type GardenRecordRef, parseRecordKey } from '../core/garden-record';
+import { injectProjectFilter } from '../../core/project-filter';
 import type { Proposal } from '../core/proposal.domain';
 import {
   ALL_ROUTINES,
@@ -31,6 +33,7 @@ import {
 
 import { injectChildRouteParam, injectQueryFilters } from '../../core/route-state';
 import { ProjectLens } from '../../core/project-lens';
+import { injectProjectMarkerOf } from '../core/project-marker';
 import { rowIds } from '../../core/row-ids.model';
 
 /**
@@ -73,6 +76,9 @@ export class GardeningProposalsPage {
   private readonly url = injectQueryFilters();
   private readonly proposalsQuery = injectHubGardenProposalsQuery();
   private readonly routinesQuery = injectHubRoutinesQuery();
+  private readonly markerOf = injectProjectMarkerOf();
+  /** The lens: on All, a routine chip carries its project, since two projects can share a slug. */
+  private readonly projectFilter = injectProjectFilter();
 
   protected readonly mobile = computed(() => this.viewport.mode() === 'mobile');
 
@@ -124,15 +130,17 @@ export class GardeningProposalsPage {
 
   /** `null` means every routine — mirrors {@link classFilter}'s "all drops the
    * param" shape. */
-  private readonly routineFilter = computed<string | null>(() => this.url.read('routine'));
+  private readonly routineFilter = computed<GardenRecordRef | null>(() => parseRecordKey(this.url.read('routine')));
 
   /** Every routine present in the fetched data, alphabetized, each with an "All
    * routines" chip ahead of them — never a hardcoded vocabulary, mirroring
    * {@link classChips}. A routine-less operator-authored proposal
    * contributes no chip of its own: `null` names no routine to filter by. */
-  protected readonly routineChips = computed<readonly KitChipOption[]>(() => proposalRoutineChips(this.proposals(), this.routinesQuery.data()));
+  protected readonly routineChips = computed<readonly KitSelectOption[]>(() =>
+    proposalRoutineChips(this.proposals(), this.routinesQuery.data(), this.projectFilter() === null, this.markerOf()),
+  );
 
-  protected readonly routineChipValue = computed<string>(() => this.routineFilter() ?? ALL_ROUTINES);
+  protected readonly routineChipValue = computed<string>(() => this.url.read('routine') ?? ALL_ROUTINES);
 
   protected onRoutineChoose(value: string): void {
     this.url.patch({ routine: routineParam(value) });
@@ -156,7 +164,7 @@ export class GardeningProposalsPage {
   );
 
   protected readonly listRows = computed<readonly ProposalListRowVm[]>(() =>
-    proposalListRows(this.filteredProposals()),
+    proposalListRows(this.filteredProposals(), this.markerOf()),
   );
 
   protected readonly listState = computed<KitAsyncStateValue>(() =>

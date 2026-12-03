@@ -4,6 +4,7 @@ import { form, submit } from '@angular/forms/signals';
 import type { KitAsyncStateValue } from 'fleet/kit';
 
 import { type ScopeDescriptionDraft, scopeDescriptionDraft } from '../core/scope.domain';
+import type { ProjectMarker } from '../core/project-marker';
 import { FleetScopePanel, type ScopePanelVm } from './scope-panel';
 import { SCOPE_DESCRIPTION_RULES } from './scope.form';
 
@@ -22,6 +23,7 @@ export class ScopePanelStoryHost {
   readonly state = input<KitAsyncStateValue>('ready');
   readonly relatedRoutinesState = input<KitAsyncStateValue>('ready');
   readonly project = input<string | null>(null);
+  readonly projectMarker = input<ProjectMarker | null>(null);
   readonly sameSlugIn = input<readonly string[]>([]);
   readonly canEdit = input(true);
   readonly editPending = input(false);

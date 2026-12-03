@@ -74,3 +74,9 @@
 .rl-count-gone {
   color: var(--green);
 }
+
+/* The project's swatch sits inline ahead of the routine, so a wrapped name runs under it. */
+.rl-routine .project-swatch {
+  margin-inline-end: 6px;
+  vertical-align: middle;
+}

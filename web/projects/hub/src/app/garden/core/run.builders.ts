@@ -29,6 +29,8 @@ export function gardenRunRow(overrides: Pick<RunRow, 'chunkId'> & Partial<RunRow
   return {
     routineSlug: 'nightly',
     scopeSlug: 'blizzard',
+    projectId: null,
+    projectSlug: null,
     mode: 'full',
     mintedAt: fixtureInstant(-24 * 3600),
     laneStatus: 'done',
@@ -45,7 +47,7 @@ export function gardenRunDeltaSet(overrides: Pick<RunDeltaSet, 'findingSetId'> &
 
 /** One run's delta: a `nightly` sweep of `blizzard`, started by hand, delivering no sets. */
 export function gardenRunDelta(overrides: Pick<RunDelta, 'chunkId'> & Partial<RunDelta>): RunDelta {
-  return { routineSlug: 'nightly', scopeSlug: 'blizzard', escalation: null, sets: [], ...overrides };
+  return { routineSlug: 'nightly', scopeSlug: 'blizzard', projectId: null, projectSlug: null, escalation: null, sets: [], ...overrides };
 }
 
 /** A routine's baseline over one scope, recorded a day before the fixture clock, pinning no repo. */

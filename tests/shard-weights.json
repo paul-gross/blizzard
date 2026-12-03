@@ -95132,10 +95132,6 @@
           "seconds": 21.756,
           "weight": 21
         },
-        "ui \u203a ui/gardening-doorway.spec.ts \u203a mobile gardening project cards select a lens and browser Back returns to the doorway": {
-          "seconds": 1.362,
-          "weight": 1
-        },
         "ui \u203a ui/glance-board.spec.ts \u203a server-selected done on the phone \u203a retains an old done row and falls back honestly when policy metadata is absent": {
           "seconds": 7.071,
           "weight": 8
@@ -95207,6 +95203,10 @@
         "ui \u203a ui/urgency-live.spec.ts \u203a urgency created and reordered in admin changes ready work and retirement moves it": {
           "seconds": 14.775,
           "weight": 13
+        },
+        "ui-actions \u203a ui/actions/gardening-all-projects.spec.ts \u203a test_gardening_all_projects_browser": {
+          "seconds": 6.4,
+          "weight": 5
         },
         "ui-actions \u203a ui/actions/gardening-cadences.spec.ts \u203a test_gardening_cadences_browser": {
           "seconds": 8.026,

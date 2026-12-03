@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { gardenRoutine, gardenRoutineKeeper } from '../core/routine.builders';
 import type { Routine } from '../core/routine.domain';
-import { presentRoutineSlug, routineListRows } from './gardening-routines-page.model';
+import { presentRoutineKey, routineListRows } from './gardening-routines-page.model';
 
 const NIGHTLY: Routine = gardenRoutine({
   id: 'rtn_1',
@@ -25,21 +25,21 @@ const EFFECTIVE_GRAPH: GraphSummary = {
   retired: false,
 };
 
-describe('presentRoutineSlug', () => {
+describe('presentRoutineKey', () => {
   it('answers null on the bare child route', () => {
-    expect(presentRoutineSlug(null, [NIGHTLY])).toBeNull();
+    expect(presentRoutineKey(null, [NIGHTLY], false)).toBeNull();
   });
 
   it('answers the slug while it names a loaded routine', () => {
-    expect(presentRoutineSlug('nightly', [NIGHTLY, ORPHAN])).toBe('nightly');
+    expect(presentRoutineKey('nightly', [NIGHTLY, ORPHAN], false)).toBe('nightly');
   });
 
   it('answers null for a display name, which never keys a routine', () => {
-    expect(presentRoutineSlug('Nightly sweep', [NIGHTLY])).toBeNull();
+    expect(presentRoutineKey('Nightly sweep', [NIGHTLY], false)).toBeNull();
   });
 
   it('answers null for a slug no loaded routine carries', () => {
-    expect(presentRoutineSlug('gone', [NIGHTLY])).toBeNull();
+    expect(presentRoutineKey('gone', [NIGHTLY], false)).toBeNull();
   });
 });
 
@@ -50,26 +50,32 @@ const query = (state: 'pending' | 'error' | 'success'): AsyncStateQuery => ({
 
 describe('routineListRows', () => {
   it('flags a routine blocked when its graph has no effective mint', () => {
-    expect(routineListRows([NIGHTLY, ORPHAN], [EFFECTIVE_GRAPH], query('success'))).toEqual([
-      { routineId: 'rtn_1', slug: 'nightly', name: 'Nightly sweep', graphName: 'garden-routine', blocked: false, retired: false, kept: false },
-      { routineId: 'rtn_2', slug: 'orphan', name: 'Orphan', graphName: 'unminted', blocked: true, retired: true, kept: false },
+    expect(routineListRows([NIGHTLY, ORPHAN], [EFFECTIVE_GRAPH], query('success'), false, () => null)).toEqual([
+      { key: 'nightly', routineId: 'rtn_1', slug: 'nightly', name: 'Nightly sweep', graphName: 'garden-routine', blocked: false, retired: false, kept: false, project: null },
+      { key: 'orphan', routineId: 'rtn_2', slug: 'orphan', name: 'Orphan', graphName: 'unminted', blocked: true, retired: true, kept: false, project: null },
     ]);
   });
 
   it('flags no routine blocked while the graph read is pending', () => {
-    expect(routineListRows([ORPHAN], [], query('pending')).map((row) => row.blocked)).toEqual([false]);
+    expect(routineListRows([ORPHAN], [], query('pending'), false, () => null).map((row) => row.blocked)).toEqual([false]);
   });
 
   it('flags no routine blocked when the graph read failed', () => {
-    expect(routineListRows([ORPHAN], [], query('error')).map((row) => row.blocked)).toEqual([false]);
+    expect(routineListRows([ORPHAN], [], query('error'), false, () => null).map((row) => row.blocked)).toEqual([false]);
   });
 
   it('marks a routine kept when its keptBy is non-empty, and not when it is empty', () => {
     const kept: Routine = { ...NIGHTLY, keptBy: [gardenRoutineKeeper()] };
-    expect(routineListRows([kept, ORPHAN], [EFFECTIVE_GRAPH], query('success')).map((r) => r.kept)).toEqual([true, false]);
+    expect(routineListRows([kept, ORPHAN], [EFFECTIVE_GRAPH], query('success'), false, () => null).map((r) => r.kept)).toEqual([true, false]);
+  });
+
+  it("carries each routine's project marker", () => {
+    const marker = { color: 'blue', name: 'Alpha' };
+    const [row] = routineListRows([{ ...NIGHTLY, projectId: 'p1' }], [EFFECTIVE_GRAPH], query('success'), true, (id) => (id === 'p1' ? marker : null));
+    expect(row.project).toEqual(marker);
   });
 
   it('answers no rows for no routines', () => {
-    expect(routineListRows([], [EFFECTIVE_GRAPH], query('success'))).toEqual([]);
+    expect(routineListRows([], [EFFECTIVE_GRAPH], query('success'), false, () => null)).toEqual([]);
   });
 });

@@ -54,6 +54,8 @@ describe('toRunRow', () => {
       runRowView({
         chunk_id: 'ch_1',
         mode: 'delta',
+        project_id: 'p_1',
+        project_slug: 'blizzard',
         outcome: 'needs_human',
         escalation: runEscalationView({ node_name: 'survey' }),
         delivered: [deliveredSetView({ finding_set_id: 'fins_1', added_count: 2, observed_count: 1, gone_count: 3 })],
@@ -63,6 +65,8 @@ describe('toRunRow', () => {
       chunkId: 'ch_1',
       routineSlug: 'nightly',
       scopeSlug: 'blizzard',
+      projectId: 'p_1',
+      projectSlug: 'blizzard',
       mode: 'delta',
       mintedAt: expect.any(String),
       laneStatus: 'needs_human',
@@ -113,7 +117,7 @@ describe('fromRunDeltaView', () => {
 
   it('reads a run started by hand, unescalated, with no sets', () => {
     const delta = fromRunDeltaView(runDeltaView({ chunk_id: 'ch_1' }));
-    expect(delta).toEqual({ chunkId: 'ch_1', routineSlug: 'nightly', scopeSlug: 'blizzard', escalation: null, sets: [] });
+    expect(delta).toEqual({ chunkId: 'ch_1', routineSlug: 'nightly', scopeSlug: 'blizzard', projectId: null, projectSlug: null, escalation: null, sets: [] });
   });
 });
 

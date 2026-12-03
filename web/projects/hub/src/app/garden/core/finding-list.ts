@@ -2,11 +2,12 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { RouterLink } from '@angular/router';
 
 import { compactRef, FleetWhen, type Open, openWord } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitBadge, type Tone, toneColor } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitBadge, type Tone, toneColor, KitSwatch } from 'fleet/kit';
 import { KitSelectList, KitSelectRow } from 'fleet/kit/select-list';
 import type { FindingExit, FindingSeverity, FindingSource, FindingState } from './finding.domain';
 import { findingSeverityTone, findingStateTone, isFindingExited, isFindingGoneFlagged } from './finding-state';
 import { AppLink } from 'fleet/shell';
+import type { ProjectMarker } from './project-marker';
 
 /** One row of the findings triage bucket list, pared to what a 320px
  * master-column row shows. `findingClass` is the finding's class, named so a
@@ -33,6 +34,8 @@ export interface FindingListRowVm {
   /** The chunk id whose review raised the
    * finding, set only when {@link source} is `"review"`. */
   readonly raisedByChunkId: string | null;
+  /** The row's project, marked on All with several projects; absent otherwise. */
+  readonly project?: ProjectMarker | null;
 }
 
 /**
@@ -56,7 +59,7 @@ export interface FindingListRowVm {
 @Component({
   selector: 'app-finding-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitBadge, KitSelectList, KitSelectRow, FleetWhen, RouterLink, AppLink],
+  imports: [KitAsyncState, KitBadge, KitSelectList, KitSelectRow, KitSwatch, FleetWhen, RouterLink, AppLink],
   templateUrl: './finding-list.html',
   styleUrl: './finding-list.css',
 })

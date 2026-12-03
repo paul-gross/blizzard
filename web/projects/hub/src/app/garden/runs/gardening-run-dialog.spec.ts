@@ -54,7 +54,7 @@ async function pump(fixture: { detectChanges(): void }, ticks = 5): Promise<void
   fixture.detectChanges();
 }
 
-async function mount(routes: Parameters<typeof stubHubClient>[0] = {}, pending = false) {
+async function mount(routes: Parameters<typeof stubHubClient>[0] = {}, pending = false, routineProject = 'acme') {
   const stub = stubHubClient({ ...defaultRoutes(), ...routes });
   await TestBed.configureTestingModule({
     imports: [GardeningRunDialog],
@@ -67,6 +67,7 @@ async function mount(routes: Parameters<typeof stubHubClient>[0] = {}, pending =
   const fixture = TestBed.createComponent(GardeningRunDialog);
   fixture.componentRef.setInput('routineId', 'rtn_1');
   fixture.componentRef.setInput('routineName', 'gardening');
+  fixture.componentRef.setInput('routineProject', routineProject);
   if (pending) await pump(fixture);
   else await settle(fixture);
   return { fixture, stub, el: fixture.nativeElement as HTMLElement };
@@ -74,7 +75,7 @@ async function mount(routes: Parameters<typeof stubHubClient>[0] = {}, pending =
 
 function defaultRoutes(): Parameters<typeof stubHubClient>[0] {
   return {
-    'GET /api/scopes': () => SCOPES,
+    'GET /api/projects/{project}/scopes': () => SCOPES,
     'GET /api/routines/{routine_id}/scopes': () => ROUTINE_SCOPES,
     'GET /api/routines/{routine_id}/baselines': () => BASELINES,
     'POST /api/routines/{routine_id}/run': () => runResponse('ch_new'),
@@ -113,6 +114,15 @@ describe('GardeningRunDialog', () => {
     expect(button.disabled).toBe(true);
     button.click();
     expect(stub.forRoute('/api/routines/rtn_1/run', 'POST')).toHaveLength(0);
+  });
+
+  it("reads the scopes of the routine's own project, never the lensed one", async () => {
+    const mounted = await mount({}, false, 'winter');
+    stub = mounted.stub;
+
+    expect(stub.forRoute('/api/projects/winter/scopes', 'GET')).toHaveLength(1);
+    expect(stub.forRoute('/api/projects/acme/scopes', 'GET')).toHaveLength(0);
+    expect(stub.forRoute('/api/scopes', 'GET')).toHaveLength(0);
   });
 
   it('offers scope, mode, urgency, and a charge note', async () => {

@@ -39,7 +39,7 @@ describe('summedCounts', () => {
 
 describe('runListRows', () => {
   it('maps each run in order, reading escalated off a non-null escalation', () => {
-    expect(runListRows([DELIVERED_RUN, ESCALATED_RUN], [])).toEqual([
+    expect(runListRows([DELIVERED_RUN, ESCALATED_RUN], [], () => null)).toEqual([
       {
         chunkId: 'ch_1',
         routineName: 'nightly',
@@ -49,6 +49,7 @@ describe('runListRows', () => {
         laneStatus: 'done',
         escalated: false,
         counts: { added: 1, observed: 11, gone: 2 },
+        project: null,
       },
       {
         chunkId: 'ch_2',
@@ -59,22 +60,29 @@ describe('runListRows', () => {
         laneStatus: 'needs_human',
         escalated: true,
         counts: null,
+        project: null,
       },
     ]);
   });
 
+  it("carries each run's project marker", () => {
+    const marker = { color: 'blue', name: 'Alpha' };
+    const [row] = runListRows([gardenRunRow({ chunkId: 'ch_9', projectId: 'p1' })], [], (id) => (id === 'p1' ? marker : null));
+    expect(row.project).toEqual(marker);
+  });
+
   it('renders a mode this build does not know raw', () => {
-    expect(runListRows([gardenRunRow({ chunkId: 'ch_3', mode: { kind: 'unknown', raw: 'sampled' } })], [])[0].mode).toBe('sampled');
+    expect(runListRows([gardenRunRow({ chunkId: 'ch_3', mode: { kind: 'unknown', raw: 'sampled' } })], [], () => null)[0].mode).toBe('sampled');
   });
 
   it("names each run's routine by its display name, looked up by the slug the run carries", () => {
-    const rows = runListRows([DELIVERED_RUN], [gardenRoutine({ slug: 'nightly', name: 'Nightly sweep' })]);
+    const rows = runListRows([DELIVERED_RUN], [gardenRoutine({ slug: 'nightly', name: 'Nightly sweep' })], () => null);
     expect(rows[0].routineName).toBe('Nightly sweep');
   });
 });
 
 describe('mintedAtFor', () => {
-  const rows = runListRows([DELIVERED_RUN, ESCALATED_RUN], []);
+  const rows = runListRows([DELIVERED_RUN, ESCALATED_RUN], [], () => null);
 
   it('answers the minted instant off the matching row', () => {
     expect(mintedAtFor(rows, 'ch_2')).toBe('2026-01-11T00:00:00Z');

@@ -2,6 +2,7 @@ import { type AsyncStateQuery, restingAsyncState, openWord } from 'fleet/core';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { type EditBaseline } from 'fleet/forms';
 import type { Routine, RoutineEditDraft } from '../core/routine.domain';
+import { type GardenRecordRef, recordMatches, recordRef, sameRecord } from '../core/garden-record';
 import { toEditBaseline } from '../core/routine.translate';
 import type { RoutineProposalCounts, RoutineSweeps, RoutineTrend } from '../core/routine-read.domain';
 import type { RunRow } from '../core/run.domain';
@@ -20,10 +21,17 @@ import type {
 } from './routine-panel';
 import type { ProposalCountsRowVm } from './routine-proposal-counts';
 
-/** The routine `slug` names, or `null` when `slug` is `null` (the bare child route)
- * or names no loaded routine. Routines are keyed by their immutable `slug`; `name` is only what one reads as. */
-export function routineBySlug(slug: string | null, routines: readonly Routine[]): Routine | null {
-  return slug === null ? null : (routines.find((r) => r.slug === slug) ?? null);
+/** The routine `ref` names — by its project and slug on All, by its slug under a lens — or `null` when `ref` is `null`
+ * (the bare child route) or names no loaded routine. Routines are keyed by their immutable `slug`; `name` is only what
+ * one reads as. */
+export function routineByRef(ref: GardenRecordRef | null, routines: readonly Routine[]): Routine | null {
+  return ref === null ? null : (routines.find((r) => recordMatches(ref, r)) ?? null);
+}
+
+/** The id of `selected` when `slug` names it, else `undefined`: a panel's slug never reaches another routine, which on All
+ * may share it. */
+export function routineIdNamed(selected: Routine | null, slug: string): string | undefined {
+  return selected !== null && selected.slug === slug ? selected.id : undefined;
 }
 
 /** The effective graph `routine` runs against — `null` with no routine, or while the
@@ -119,12 +127,12 @@ export function modelEffortLabel(models: readonly string[], effort: string | nul
   return `${models.length > 0 ? models.join(', ') : '—'} · ${effort ?? '—'}`;
 }
 
-/** The routine `slug`'s runs in the runs window, newest first, each with the findings its delivered sets added — `null`
- * while the runs read is pending. */
-export function routineRecentRuns(runs: readonly RunRow[] | undefined, slug: string | null): readonly RecentRunVm[] | null {
-  if (runs === undefined || slug === null) return null;
+/** The runs of the routine `routine` names in the runs window, newest first, each with the findings its delivered sets
+ * added — `null` while the runs read is pending. Two projects' same-slug routines keep their own runs. */
+export function routineRecentRuns(runs: readonly RunRow[] | undefined, routine: GardenRecordRef | null): readonly RecentRunVm[] | null {
+  if (runs === undefined || routine === null) return null;
   return runs
-    .filter((run) => run.routineSlug === slug)
+    .filter((run) => sameRecord(recordRef(run, run.routineSlug), routine))
     .sort((a, b) => Date.parse(b.mintedAt) - Date.parse(a.mintedAt))
     .map((run) => ({
       chunkId: run.chunkId,

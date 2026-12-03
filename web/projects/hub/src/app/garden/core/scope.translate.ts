@@ -11,6 +11,7 @@ export function fromScopeView(wire: ScopeView): Scope {
     description: wire.description,
     retired: wire.retired ?? false,
     projectId: wire.project_id ?? null,
+    projectSlug: wire.project_slug ?? null,
     projectName: wire.project_name ?? wire.project_slug ?? null,
   };
 }
@@ -27,7 +28,7 @@ export function fromRoutineView(wire: RoutineView): ScopeRoutine {
 
 /** A run as the sweep of its scope. */
 export function toScopeSweep(wire: RunRowView): ScopeSweep {
-  return { scopeSlug: wire.scope_slug, mintedAt: wire.minted_at };
+  return { scopeSlug: wire.scope_slug, project: wire.project_slug ?? wire.project_id ?? null, mintedAt: wire.minted_at };
 }
 
 /** What a description edit is sent as: the trimmed description. */

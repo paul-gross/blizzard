@@ -11,16 +11,25 @@
     fleetKitSelectList
     selectionMode="explicit" [softDisabled]="false" [wrap]="false" focusMode="activedescendant"
     ariaLabel="Scopes"
-    [value]="selectedSlug()"
+    [value]="selectedKey()"
     (valueChange)="pick($event)"
   >
-    @for (row of rows(); track row.slug) {
+    @for (row of rows(); track row.key) {
         <fleet-kit-select-row
-          [value]="row.slug"
+          [value]="row.key"
           [label]="row.slug"
-          [testid]="'gardening-scope-row-' + row.slug"
+          [testid]="'gardening-scope-row-' + row.key"
+          [projectColor]="row.project?.color ?? null"
         >
           <div class="sc-top">
+            @if (row.project; as project) {
+              <fleet-kit-swatch
+                class="project-swatch"
+                [color]="project.color"
+                [label]="project.name"
+                data-testid="gardening-project-swatch"
+              />
+            }
             <span class="sc-slug">{{ row.slug }}</span>
             @if (row.retired) {
               <fleet-kit-badge class="sc-flag" [tone]="lifecycleTone(true)">retired</fleet-kit-badge>

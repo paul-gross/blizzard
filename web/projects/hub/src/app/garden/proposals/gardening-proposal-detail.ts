@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { injectProjectMarkerOf } from '../core/project-marker';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { injectPendingMutationVariables, compactRef, errorMessage, restingAsyncState } from 'fleet/core';
@@ -79,6 +80,11 @@ export class GardeningProposalDetail {
   private readonly selectedProposal = computed<Proposal | null>(() =>
     proposalById(this.proposals(), this.proposalId()),
   );
+
+  private readonly markerOf = injectProjectMarkerOf();
+
+  /** The selected record's project marker — set on All with several projects. */
+  protected readonly projectMarker = computed(() => this.markerOf()(this.selectedProposal()?.projectId));
 
   /** Branches on selection before the list read's own async state
    * (`bzh:frontend-empty-state-gated`). */

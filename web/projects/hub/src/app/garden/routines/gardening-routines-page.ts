@@ -9,8 +9,10 @@ import { injectHubGraphsQuery } from '../../graphs/graphs.query';
 import type { Routine } from '../core/routine.domain';
 import { injectHubRoutinesQuery } from '../core/routines.query';
 
-import { injectChildRouteParam } from '../../core/route-state';
-import { presentRoutineSlug, routineListRows } from './gardening-routines-page.model';
+import { injectProjectMarkerOf } from '../core/project-marker';
+import { injectChildRecordKey, injectRecordsQualified } from '../core/garden-record.route';
+import { parseRecordKey, recordCommands } from '../core/garden-record';
+import { presentRoutineKey, routineListRows } from './gardening-routines-page.model';
 import { ProjectLens } from '../../core/project-lens';
 import { firstRowToOpen } from '../../core/first-row';
 import { rowIds } from '../../core/row-ids.model';
@@ -51,26 +53,35 @@ export class GardeningRoutinesPage {
   private readonly routines = computed<readonly Routine[]>(() => this.routinesQuery.data() ?? []);
   private readonly graphs = computed<readonly GraphSummary[]>(() => this.graphsQuery.data() ?? []);
 
-  /** The `routineSlug` the active detail child names (`route-state.ts`). */
-  protected readonly routineSlugParam = injectChildRouteParam('routineSlug');
+  /** Whether the board is on All, where a routine is addressed by its project plus its slug. */
+  private readonly qualified = injectRecordsQualified();
 
-  /** The effective selection: the route param if it still names a routine the
+  /** The routed record's row key: its slug under a lens, its project plus slug on All (`route-state.ts`). */
+  protected readonly routedKey = injectChildRecordKey('routineSlug');
+
+  /** The effective selection: the routed routine if it still names a routine the
    * loaded data actually has, else `null` — never a stale highlight left over from
    * a routine that no longer exists. */
-  protected readonly selectedRoutineSlug = computed<string | null>(() =>
-    presentRoutineSlug(this.routineSlugParam(), this.routines()),
+  protected readonly selectedRoutineKey = computed<string | null>(() =>
+    presentRoutineKey(this.routedKey(), this.routines(), this.qualified()),
   );
 
-  protected selectRoutine(slug: string): void {
-    void this.router.navigate(this.lens.link(['/gardening', 'routines', slug]), { queryParamsHandling: 'preserve' });
+  protected selectRoutine(key: string): void {
+    void this.router.navigate(this.lens.link(this.commandsOf(key)), { queryParamsHandling: 'preserve' });
+  }
+
+  private commandsOf(key: string): readonly string[] {
+    return recordCommands('routines', parseRecordKey(key)!);
   }
 
   protected onBack(): void {
     void this.router.navigate(this.lens.link(['/gardening', 'routines']), { queryParamsHandling: 'preserve' });
   }
 
+  private readonly markerOf = injectProjectMarkerOf();
+
   protected readonly listRows = computed<readonly RoutineListRowVm[]>(() =>
-    routineListRows(this.routines(), this.graphs(), this.graphsQuery),
+    routineListRows(this.routines(), this.graphs(), this.graphsQuery, this.qualified(), this.markerOf()),
   );
 
   protected readonly listState = computed<KitAsyncStateValue>(() =>
@@ -80,10 +91,10 @@ export class GardeningRoutinesPage {
   constructor() {
     effect(() => {
       const settled = !this.routinesQuery.isPending() && !this.routinesQuery.isError();
-      const slugs = rowIds(this.listRows(), 'slug');
-      const first = firstRowToOpen(this.routineSlugParam(), slugs, settled, this.mobile());
+      const keys = rowIds(this.listRows(), 'key');
+      const first = firstRowToOpen(this.routedKey(), keys, settled, this.mobile());
       if (first === null) return;
-      void this.router.navigate(this.lens.link(['/gardening', 'routines', first]), {
+      void this.router.navigate(this.lens.link(this.commandsOf(first)), {
         replaceUrl: true,
         queryParamsHandling: 'preserve',
       });

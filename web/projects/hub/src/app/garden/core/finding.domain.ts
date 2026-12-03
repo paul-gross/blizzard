@@ -67,6 +67,9 @@ export interface Finding {
   /** The slug of the routine that raised the finding; `null` for a review-sourced one. */
   readonly routineSlug: string | null;
   readonly scopeSlug: string;
+  /** The owning project's id and slug — what its routine and scope are named inside; `null` when the hub names none. */
+  readonly projectId: string | null;
+  readonly projectSlug: string | null;
   readonly source: Open<FindingSource>;
   /** Set only when {@link source} is `review`. */
   readonly severity: Open<FindingSeverity> | null;

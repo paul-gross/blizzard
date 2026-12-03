@@ -16,6 +16,7 @@ export function gardenProposal(overrides: Pick<Proposal, 'id'> & Partial<Proposa
     createdAt: fixtureInstant(-24 * 3600),
     routineSlug: 'comments',
     projectId: null,
+    projectSlug: null,
     findingIds: [],
     closure: null,
     ...overrides,

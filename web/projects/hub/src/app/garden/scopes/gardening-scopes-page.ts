@@ -6,13 +6,15 @@ import { ViewportService } from 'fleet/viewport';
 import { FleetScopeList, type ScopeRowVm } from './scope-list';
 import { injectHubScopesQuery } from '../core/scopes.query';
 
-import { injectChildRouteParam } from '../../core/route-state';
-import { presentScopeSlug, scopeRows } from './gardening-scopes-page.model';
+import { injectChildRecordKey, injectRecordsQualified } from '../core/garden-record.route';
+import { parseRecordKey, recordCommands } from '../core/garden-record';
+import { presentScopeKey, scopeRows } from './gardening-scopes-page.model';
 import { ProjectLens } from '../../core/project-lens';
 import { firstRowToOpen } from '../../core/first-row';
 import { defaultRoutineWindow } from '../core/routine-window';
 import type { Scope } from '../core/scope.domain';
 import { injectHubScopeSweepsQuery } from '../runs/garden-runs.query';
+import { injectProjectMarkerOf } from '../core/project-marker';
 import { rowIds } from '../../core/row-ids.model';
 
 /**
@@ -50,27 +52,38 @@ export class GardeningScopesPage {
 
   private readonly scopes = computed<readonly Scope[]>(() => this.scopesQuery.data() ?? []);
 
-  /** The `scopeSlug` the active detail child names — the selection lives on that
-   * child's route, not this one's (`route-state.ts`). A scope has no id of its own;
-   * its slug *is* the id. */
-  protected readonly scopeSlugParam = injectChildRouteParam('scopeSlug');
+  /** Whether the board is on All, where a scope is addressed by its project plus its slug. */
+  private readonly qualified = injectRecordsQualified();
 
-  /** The effective selection: the route param if it still names a scope the loaded
+  /** The routed record's row key: its slug under a lens, its project plus slug on All (`route-state.ts`). The
+   * selection lives on the active detail child's route, not this one's; a scope has no id of its own, its slug *is*
+   * the id, inside its project. */
+  protected readonly routedKey = injectChildRecordKey('scopeSlug');
+
+  /** The effective selection: the route's scope if it still names a scope the loaded
    * data actually has, else `null` — never a stale highlight left over from a scope
    * that no longer exists. */
-  protected readonly selectedScopeSlug = computed<string | null>(() =>
-    presentScopeSlug(this.scopeSlugParam(), this.scopes()),
+  protected readonly selectedScopeKey = computed<string | null>(() =>
+    presentScopeKey(this.routedKey(), this.scopes(), this.qualified()),
   );
 
-  protected selectScope(slug: string): void {
-    void this.router.navigate(this.lens.link(['/gardening', 'scopes', slug]), { queryParamsHandling: 'preserve' });
+  protected selectScope(key: string): void {
+    void this.router.navigate(this.lens.link(this.commandsOf(key)), { queryParamsHandling: 'preserve' });
+  }
+
+  private commandsOf(key: string): readonly string[] {
+    return recordCommands('scopes', parseRecordKey(key)!);
   }
 
   protected onBack(): void {
     void this.router.navigate(this.lens.link(['/gardening', 'scopes']), { queryParamsHandling: 'preserve' });
   }
 
-  protected readonly scopeRows = computed<readonly ScopeRowVm[]>(() => scopeRows(this.scopes(), this.runsQuery.data(), this.window));
+  private readonly markerOf = injectProjectMarkerOf();
+
+  protected readonly scopeRows = computed<readonly ScopeRowVm[]>(() =>
+    scopeRows(this.scopes(), this.runsQuery.data(), this.window, this.qualified(), this.markerOf()),
+  );
 
   protected readonly scopesState = computed<KitAsyncStateValue>(() =>
     asyncState(this.scopesQuery, this.scopeRows().length === 0),
@@ -79,10 +92,10 @@ export class GardeningScopesPage {
   constructor() {
     effect(() => {
       const settled = !this.scopesQuery.isPending() && !this.scopesQuery.isError();
-      const slugs = rowIds(this.scopeRows(), 'slug');
-      const first = firstRowToOpen(this.scopeSlugParam(), slugs, settled, this.mobile());
+      const keys = rowIds(this.scopeRows(), 'key');
+      const first = firstRowToOpen(this.routedKey(), keys, settled, this.mobile());
       if (first === null) return;
-      void this.router.navigate(this.lens.link(['/gardening', 'scopes', first]), {
+      void this.router.navigate(this.lens.link(this.commandsOf(first)), {
         replaceUrl: true,
         queryParamsHandling: 'preserve',
       });

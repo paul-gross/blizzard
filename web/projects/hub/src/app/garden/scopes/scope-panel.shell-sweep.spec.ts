@@ -42,7 +42,7 @@ async function render(inputs: { vm: ScopePanelVm | null; state: 'loading' | 'emp
   fixture.componentRef.setInput('state', inputs.state);
   fixture.componentRef.setInput('vm', inputs.vm);
   fixture.componentRef.setInput('project', 'Blizzard');
-  fixture.componentRef.setInput('hasProjectLens', true);
+  fixture.componentRef.setInput('hasProject', true);
   fixture.componentRef.setInput('relatedRoutinesState', inputs.vm?.relatedRoutines?.length ? 'ready' : 'empty');
   fixture.componentRef.setInput('sameSlugIn', ['Winter']);
   fixture.componentRef.setInput('canEdit', true);
@@ -172,6 +172,28 @@ describe('related routines async layout', () => {
         expect(section.scrollWidth).toBeLessThanOrEqual(section.clientWidth);
         onScreen(section, width, `${state} related routines`);
       }
+    });
+  });
+});
+
+describe('gardening scope panel project marker shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390, 320])('leads the header with the project swatch, beside the project chip, at %ipx', async (width) => {
+    await sweep(width, async () => {
+      const { fixture, root } = await render({ vm: VM, state: 'ready' });
+      fixture.componentRef.setInput('projectMarker', { color: '#336699', name: 'Platform engineering' });
+      await fixture.whenStable();
+      await frame();
+
+      const head = root.querySelector<HTMLElement>('.sp-head')!;
+      const swatch = head.querySelector<HTMLElement>('[data-testid="gardening-project-swatch"] [role="img"]')!;
+      onScreen(swatch, width, 'project swatch');
+      expect(swatch.getAttribute('aria-label')).toBe('Platform engineering');
+      expect(swatch.getAttribute('title')).toBe('Platform engineering');
+      expect(head.scrollWidth, `the header overflows at ${width}px`).toBeLessThanOrEqual(head.clientWidth);
+
+      fixture.componentRef.setInput('projectMarker', null);
+      await fixture.whenStable();
+      expect(root.querySelector('fleet-kit-swatch')).toBeNull();
     });
   });
 });

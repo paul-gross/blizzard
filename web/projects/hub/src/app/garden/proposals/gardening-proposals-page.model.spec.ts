@@ -124,6 +124,32 @@ describe('proposalRoutineChips', () => {
       { value: 'arch', label: 'Zoning review', testid: 'gardening-proposal-routine-item-arch' },
     ]);
   });
+
+  describe("two projects' same-slug routines", () => {
+    const docket = [
+      proposal({ id: 'gp_b', routineSlug: 'nightly', projectId: 'p_b', projectSlug: 'blizzard' }),
+      proposal({ id: 'gp_w', routineSlug: 'nightly', projectId: 'p_w', projectSlug: 'winter' }),
+      proposal({ id: 'gp_w2', routineSlug: 'nightly', projectId: 'p_w', projectSlug: 'winter' }),
+    ];
+    const routines = [
+      gardenRoutine({ slug: 'nightly', name: 'Nightly (winter)', projectId: 'p_w', projectSlug: 'winter' }),
+      gardenRoutine({ slug: 'nightly', name: 'Nightly (blizzard)', projectId: 'p_b', projectSlug: 'blizzard' }),
+    ];
+
+    it("are two chips on All, each valued by its project and labelled by its own project's routine", () => {
+      expect(proposalRoutineChips(docket, routines, true).slice(1)).toEqual([
+        { value: 'blizzard/nightly', label: 'Nightly (blizzard)', testid: 'gardening-proposal-routine-item-blizzard/nightly' },
+        { value: 'winter/nightly', label: 'Nightly (winter)', testid: 'gardening-proposal-routine-item-winter/nightly' },
+      ]);
+    });
+
+    it('stay bare slugs when unqualified, as under a lens', () => {
+      const lensed = proposalRoutineChips(docket.slice(1), routines.slice(0, 1));
+      expect(lensed.slice(1)).toEqual([
+        { value: 'nightly', label: 'Nightly (winter)', testid: 'gardening-proposal-routine-item-nightly' },
+      ]);
+    });
+  });
 });
 
 describe('waitingChipValue', () => {
@@ -162,19 +188,37 @@ describe('filterProposals', () => {
   });
 
   it('narrows to one routine', () => {
-    expect(ids(filterProposals(docket, { ...NO_FILTERS, routine: 'comments' }))).toEqual(['gp_1', 'gp_2', 'gp_3']);
+    expect(ids(filterProposals(docket, { ...NO_FILTERS, routine: { project: null, slug: 'comments' } }))).toEqual(['gp_1', 'gp_2', 'gp_3']);
+  });
+
+  describe("over two projects' same-slug routines", () => {
+    const mixed = [
+      proposal({ id: 'gp_b', routineSlug: 'nightly', projectId: 'p_b', projectSlug: 'blizzard' }),
+      proposal({ id: 'gp_w', routineSlug: 'nightly', projectId: 'p_w', projectSlug: 'winter' }),
+      proposal({ id: 'gp_x', routineSlug: 'weekly', projectId: 'p_w', projectSlug: 'winter' }),
+    ];
+
+    it("narrows a project-qualified routine to that project's proposals alone", () => {
+      expect(ids(filterProposals(mixed, { ...NO_FILTERS, routine: { project: 'winter', slug: 'nightly' } }))).toEqual(['gp_w']);
+      expect(ids(filterProposals(mixed, { ...NO_FILTERS, routine: { project: 'blizzard', slug: 'nightly' } }))).toEqual(['gp_b']);
+    });
+
+    it('narrows a bare slug, a lensed link, by the slug alone', () => {
+      expect(ids(filterProposals(mixed, { ...NO_FILTERS, routine: { project: null, slug: 'nightly' } }))).toEqual(['gp_b', 'gp_w']);
+    });
   });
 });
 
 describe('proposalListRows', () => {
   it('maps each proposal, reading waiting off its closure', () => {
-    expect(proposalListRows([proposal(), proposal({ id: 'gp_3', closure: PASSED })])).toEqual([
+    expect(proposalListRows([proposal(), proposal({ id: 'gp_3', closure: PASSED })], () => null)).toEqual([
       {
         proposalId: 'gp_1',
         title: 'Fix the docstring',
         proposalClass: 'stale-docstring',
         waiting: true,
         createdAt: CREATED_AT,
+        project: null,
       },
       {
         proposalId: 'gp_3',
@@ -182,6 +226,7 @@ describe('proposalListRows', () => {
         proposalClass: 'stale-docstring',
         waiting: false,
         createdAt: CREATED_AT,
+        project: null,
       },
     ]);
   });

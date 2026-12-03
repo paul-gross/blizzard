@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { page } from 'vitest/browser';
 
 import { KitSelect } from './kit-select';
-import type { KitChipOption } from './kit-chips';
+import type { KitSelectOption } from './kit-select';
 
 @Component({
   imports: [KitSelect],
@@ -11,17 +11,18 @@ import type { KitChipOption } from './kit-chips';
     <fleet-kit-select
       ariaLabel="Class filter"
       [options]="options"
-      [selectedValue]="'all'"
+      [selectedValue]="selected"
       (choose)="chosen = $event"
     />
   `,
 })
 class SelectHost {
-  options: KitChipOption[] = [{ value: 'all', label: 'All classes' }, ...Array.from({ length: 40 }, (_, i) => ({
+  options: KitSelectOption[] = [{ value: 'all', label: 'All classes' }, ...Array.from({ length: 40 }, (_, i) => ({
     value: `class-${i}`,
     label: `Finding class ${i}`,
   }))];
   chosen = '';
+  selected = 'all';
 }
 
 describe('KitSelect popup shell sweep', () => {
@@ -106,6 +107,46 @@ describe('KitSelect popup shell sweep', () => {
       expect(getComputedStyle(options[0]).opacity).toBe('0.5');
       expect(document.activeElement).toBe(options[1]);
       expect(options[1].getBoundingClientRect().right).toBeLessThanOrEqual(390);
+    } finally {
+      fixture.destroy();
+      root.remove();
+      await page.viewport(1280, 800);
+    }
+  });
+
+  it('keeps a labelled swatch in the open list and on the trigger at phone width, without overflow', async () => {
+    await page.viewport(390, 800);
+    await TestBed.configureTestingModule({ imports: [SelectHost], providers: [provideZonelessChangeDetection()] }).compileComponents();
+    const fixture = TestBed.createComponent(SelectHost);
+    fixture.componentInstance.options = [
+      { value: 'all', label: 'All classes' },
+      { value: 'a', label: 'Gardening', swatchColor: '#336699', swatchLabel: 'Project One' },
+    ];
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    try {
+      const trigger = root.querySelector<HTMLButtonElement>('button')!;
+      expect(trigger.querySelector('fleet-kit-swatch')).toBeNull();
+      trigger.click();
+      await fixture.whenStable();
+      const options = document.body.querySelectorAll<HTMLElement>('[role="option"]');
+      expect(options[0].querySelector('fleet-kit-swatch')).toBeNull();
+      const swatch = options[1].querySelector<HTMLElement>('[role="img"][aria-label="Project One"]')!;
+      const box = swatch.getBoundingClientRect();
+      expect(box.width).toBe(10);
+      expect(box.right).toBeLessThanOrEqual(options[1].getBoundingClientRect().right);
+      expect(swatch.getBoundingClientRect().top).toBeGreaterThanOrEqual(options[1].getBoundingClientRect().top);
+      expect(swatch.getBoundingClientRect().bottom).toBeLessThanOrEqual(options[1].getBoundingClientRect().bottom);
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
+
+      options[1].click();
+      fixture.componentInstance.selected = 'a';
+      await fixture.whenStable();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const chosen = trigger.querySelector<HTMLElement>('[role="img"][aria-label="Project One"]')!;
+      expect(chosen.getBoundingClientRect().width).toBe(10);
+      expect(trigger.getBoundingClientRect().right).toBeLessThanOrEqual(390);
     } finally {
       fixture.destroy();
       root.remove();

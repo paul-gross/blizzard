@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { gardenCadence, gardenCadenceAttention, gardenChore } from '../core/cadence.builders';
 import {
   cadenceRows,
-  presentCadenceSlug,
+  presentCadenceKey,
   rhythmText,
   spacingText,
 } from './gardening-cadences-page.model';
@@ -47,22 +47,28 @@ describe('cadenceRows', () => {
       chores: [gardenChore(), gardenChore({ id: 'chr_2', key: 'weekly' })],
       attention: [gardenCadenceAttention()],
     });
-    expect(cadenceRows([cadence])).toEqual([
-      { id: cadence.id, slug: 'evening', name: 'Evening sweep', retired: false, attentionCount: 1 },
+    expect(cadenceRows([cadence], false, () => null)).toEqual([
+      { key: 'evening', id: cadence.id, slug: 'evening', name: 'Evening sweep', retired: false, attentionCount: 1, project: null },
     ]);
   });
 
+  it("carries each cadence's project marker", () => {
+    const marker = { color: 'blue', name: 'Alpha' };
+    const [row] = cadenceRows([gardenCadence({ slug: 'evening', projectId: 'p1' })], false, (id) => (id === 'p1' ? marker : null));
+    expect(row.project).toEqual(marker);
+  });
+
   it('marks a retired cadence', () => {
-    const [row] = cadenceRows([gardenCadence({ slug: 'off', retired: true })]);
+    const [row] = cadenceRows([gardenCadence({ slug: 'off', retired: true })], false, () => null);
     expect(row.retired).toBe(true);
   });
 });
 
-describe('presentCadenceSlug', () => {
+describe('presentCadenceKey', () => {
   it('keeps a slug the list holds, and drops one it does not', () => {
     const cadences = [gardenCadence({ slug: 'evening' })];
-    expect(presentCadenceSlug('evening', cadences)).toBe('evening');
-    expect(presentCadenceSlug('gone', cadences)).toBeNull();
-    expect(presentCadenceSlug(null, cadences)).toBeNull();
+    expect(presentCadenceKey('evening', cadences, false)).toBe('evening');
+    expect(presentCadenceKey('gone', cadences, false)).toBeNull();
+    expect(presentCadenceKey(null, cadences, false)).toBeNull();
   });
 });

@@ -117,3 +117,10 @@
 .pp-closure-unlisted > p:first-child {
   color: var(--label-dim);
 }
+
+/* The project's swatch, ahead of the record's name. */
+.project-swatch {
+  align-self: center;
+  vertical-align: middle;
+  margin-inline-end: 8px;
+}

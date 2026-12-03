@@ -22,6 +22,7 @@ import {
 import { commands, page } from 'vitest/browser';
 
 import { GardeningRoutineDetail } from './gardening-routine-detail';
+import { FleetRoutineList, type RoutineListRowVm } from './routine-list';
 import { GardeningRoutinesPage } from './gardening-routines-page';
 
 /** The design tokens are a global stylesheet the app build loads, never a standalone mount —
@@ -434,6 +435,49 @@ describe('gardening routines page independent-scroll shell sweep (web:shell-swee
     } finally {
       root.remove();
       stub.restore();
+    }
+  });
+});
+
+/** One project-marked and one unmarked row of {@link FleetRoutineList}, mounted bare: on All with several projects the marked
+ * row carries its project's labelled swatch and its tint, the unmarked row neither, and neither overflows. */
+describe('gardening routine list project marker shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390, 320])('draws the project swatch and tint on a marked row only, with no overflow, at %ipx', async (width) => {
+    await TestBed.configureTestingModule({
+      imports: [FleetRoutineList],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(FleetRoutineList);
+    fixture.componentRef.setInput('rows', [
+        { key: 'alpha/nightly', routineId: 'rtn_a', slug: 'nightly', name: 'Nightly sweep', graphName: 'garden-routine', blocked: false, retired: false, kept: true, project: { color: '#336699', name: 'Platform engineering' } },
+        { key: 'beta/weekly', routineId: 'rtn_b', slug: 'weekly', name: 'A weekly routine with a long name that must wrap inside its row', graphName: 'garden-routine', blocked: true, retired: true, kept: false },
+      ] satisfies readonly RoutineListRowVm[]);
+    fixture.componentRef.setInput('state', 'ready');
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    try {
+      await page.viewport(width, 900);
+      await fixture.whenStable();
+      const marked = root.querySelector<HTMLElement>('[data-testid="gardening-routine-row-alpha/nightly"]')!;
+      const plain = root.querySelector<HTMLElement>('[data-testid="gardening-routine-row-beta/weekly"]')!;
+      const swatch = marked.querySelector<HTMLElement>('fleet-kit-swatch [role="img"]')!;
+      expect(swatch.getAttribute('aria-label')).toBe('Platform engineering');
+      expect(swatch.getAttribute('title')).toBe('Platform engineering');
+      expect(swatch.getBoundingClientRect().width).toBeGreaterThan(0);
+      expect(plain.querySelector('fleet-kit-swatch')).toBeNull();
+      expect(marked.classList.contains('tinted')).toBe(true);
+      expect(plain.classList.contains('tinted')).toBe(false);
+      expect(getComputedStyle(marked.querySelector('.row')!).backgroundColor).not.toBe(
+        getComputedStyle(plain.querySelector('.row')!).backgroundColor,
+      );
+      for (const row of [marked, plain]) {
+        expect(row.scrollWidth, `a row overflows at ${width}px`).toBeLessThanOrEqual(row.clientWidth);
+      }
+      expect(swatch.getBoundingClientRect().right).toBeLessThanOrEqual(marked.getBoundingClientRect().right);
+    } finally {
+      root.remove();
+      await page.viewport(1280, 800);
     }
   });
 });

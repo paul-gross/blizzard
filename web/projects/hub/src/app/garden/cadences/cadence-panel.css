@@ -147,3 +147,8 @@ fleet-kit-panel {
 fleet-kit-dialog {
   --kit-dialog-width: 640px;
 }
+
+/* The project's swatch, ahead of the record's name. */
+.project-swatch {
+  align-self: center;
+}

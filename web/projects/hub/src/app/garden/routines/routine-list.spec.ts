@@ -5,6 +5,7 @@ import { FleetRoutineList, type RoutineListRowVm } from './routine-list';
 
 const ROWS: readonly RoutineListRowVm[] = [
   {
+    key: 'nightly',
     routineId: 'rtn_01ABCDEFGHJKMNPQRSTVWXYZ0123',
     slug: 'nightly',
     name: 'Nightly sweep',
@@ -14,6 +15,7 @@ const ROWS: readonly RoutineListRowVm[] = [
     kept: false,
   },
   {
+    key: 'weekly-audit',
     routineId: 'rtn_01FEDCBAZYXWVUTSRQPNMKJHG9876',
     slug: 'weekly-audit',
     name: 'Weekly audit',
@@ -28,7 +30,7 @@ describe('FleetRoutineList', () => {
   async function mount(inputs: {
     rows?: readonly RoutineListRowVm[];
     state?: 'loading' | 'error' | 'empty' | 'ready';
-    selectedSlug?: string | null;
+    selectedKey?: string | null;
   }) {
     await TestBed.configureTestingModule({
       imports: [FleetRoutineList],
@@ -37,10 +39,29 @@ describe('FleetRoutineList', () => {
     const fixture = TestBed.createComponent(FleetRoutineList);
     fixture.componentRef.setInput('rows', inputs.rows ?? ROWS);
     fixture.componentRef.setInput('state', inputs.state ?? 'ready');
-    fixture.componentRef.setInput('selectedSlug', inputs.selectedSlug ?? null);
+    fixture.componentRef.setInput('selectedKey', inputs.selectedKey ?? null);
     await fixture.whenStable();
     return fixture;
   }
+
+
+  it("marks a row with its project's labelled swatch and tint, and an unmarked row with neither", async () => {
+    const rows = ROWS.map((row, i) => (i === 0 ? { ...row, project: { color: 'amber', name: 'Platform' } } : row));
+    const el = (await mount({ rows })).nativeElement as HTMLElement;
+
+    const marked = el.querySelector('[data-testid="gardening-routine-row-nightly"]')!;
+    expect(marked.querySelector('fleet-kit-swatch [role="img"]')?.getAttribute('aria-label')).toBe('Platform');
+    expect(marked.classList.contains('tinted')).toBe(true);
+    expect(el.querySelector('[data-testid="gardening-routine-row-weekly-audit"] fleet-kit-swatch')).toBeNull();
+    expect(el.querySelector('[data-testid="gardening-routine-row-weekly-audit"]')?.classList.contains('tinted')).toBe(false);
+  });
+
+  it('draws no swatch or tint on rows that carry no project', async () => {
+    const el = (await mount({})).nativeElement as HTMLElement;
+
+    expect(el.querySelector('fleet-kit-swatch')).toBeNull();
+    expect(el.querySelector('.tinted')).toBeNull();
+  });
 
   it('renders every routine with its display name and graph, keyed by its slug', async () => {
     const fixture = await mount({});
@@ -85,8 +106,8 @@ describe('FleetRoutineList', () => {
   it('marks a retired routine distinctly from an enabled one', async () => {
     const fixture = await mount({
       rows: [
-        { routineId: 'rtn_01ABCDEFGHJKMNPQRSTVWXYZ0123', slug: 'nightly', name: 'Nightly sweep', graphName: 'garden-routine', blocked: false, retired: false, kept: false },
-        { routineId: 'rtn_01FEDCBAZYXWVUTSRQPNMKJHG9876', slug: 'weekly-audit', name: 'Weekly audit', graphName: 'architecture', blocked: false, retired: true, kept: false },
+        { key: 'nightly', routineId: 'rtn_01ABCDEFGHJKMNPQRSTVWXYZ0123', slug: 'nightly', name: 'Nightly sweep', graphName: 'garden-routine', blocked: false, retired: false, kept: false },
+        { key: 'weekly-audit', routineId: 'rtn_01FEDCBAZYXWVUTSRQPNMKJHG9876', slug: 'weekly-audit', name: 'Weekly audit', graphName: 'architecture', blocked: false, retired: true, kept: false },
       ],
     });
     const el = fixture.nativeElement as HTMLElement;
@@ -95,8 +116,8 @@ describe('FleetRoutineList', () => {
     expect(el.querySelector('[data-testid="gardening-routine-row-weekly-audit"]')?.textContent).toContain('retired');
   });
 
-  it('reflects selectedSlug onto the matching row only', async () => {
-    const fixture = await mount({ selectedSlug: 'nightly' });
+  it('reflects selectedKey onto the matching row only', async () => {
+    const fixture = await mount({ selectedKey: 'nightly' });
     const el = fixture.nativeElement as HTMLElement;
 
     expect(

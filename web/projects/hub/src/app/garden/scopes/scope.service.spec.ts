@@ -26,8 +26,17 @@ describe('injectScopeService', () => {
   it('edits the description from the draft, trimmed, and answers ok', async () => {
     const service = configure({ 'PATCH /api/projects/{project}/scopes/{slug}': () => gardenScopeView({ slug: 'web' }) });
 
-    expect(await service.editDescription('web', { description: ' new ' })).toEqual({ ok: true });
+    expect(await service.editDescription({ project: 'acme', slug: 'web' }, { description: ' new ' })).toEqual({ ok: true });
     expect(stub.forRoute('/api/projects/acme/scopes/web', 'PATCH')[0].body).toEqual({ description: 'new' });
+  });
+
+  it("edits inside the scope's own project, never the lensed one", async () => {
+    const service = configure({ 'PATCH /api/projects/{project}/scopes/{slug}': () => gardenScopeView({ slug: 'web' }) });
+
+    await service.editDescription({ project: 'winter', slug: 'web' }, { description: 'new' });
+
+    expect(stub.forRoute('/api/projects/winter/scopes/web', 'PATCH')).toHaveLength(1);
+    expect(stub.forRoute('/api/projects/acme/scopes/web', 'PATCH')).toHaveLength(0);
   });
 
   it('answers a field refusal on its field, never throwing', async () => {
@@ -36,13 +45,13 @@ describe('injectScopeService', () => {
         stubError(422, { detail: [{ loc: ['body', 'description'], msg: 'too long', type: 'value_error' }] }),
     });
 
-    expect(await service.editDescription('web', { description: 'x' })).toEqual({ ok: false, fields: { description: 'too long' }, form: null });
+    expect(await service.editDescription({ project: 'acme', slug: 'web' }, { description: 'x' })).toEqual({ ok: false, fields: { description: 'too long' }, form: null });
   });
 
   it('answers any other refusal on the form line', async () => {
     const service = configure({ 'PATCH /api/projects/{project}/scopes/{slug}': () => stubError(404, { detail: 'unknown scope web' }) });
 
-    const outcome = await service.editDescription('web', { description: 'x' });
+    const outcome = await service.editDescription({ project: 'acme', slug: 'web' }, { description: 'x' });
     expect(outcome).toMatchObject({ ok: false, fields: {} });
     expect(!outcome.ok && outcome.form).toContain('unknown scope');
   });

@@ -2,6 +2,7 @@ import { computed, type Signal } from '@angular/core';
 import { readRefusal } from 'fleet/core';
 import { type SaveOutcome } from 'fleet/forms';
 
+import type { GardenRecordRef } from '../core/garden-record';
 import type { ScopeDescriptionDraft } from '../core/scope.domain';
 import { SCOPE_DESCRIPTION_REFUSALS, toScopeDescriptionRequest } from '../core/scope.translate';
 import { injectEditScopeMutation } from './scope-edit.mutations';
@@ -13,7 +14,7 @@ export type ScopeEditOutcome = SaveOutcome<ScopeDescriptionDraft>;
 export interface ScopeService {
   /** Whether an edit is in flight. */
   readonly pending: Signal<boolean>;
-  editDescription(slug: string, draft: ScopeDescriptionDraft): Promise<ScopeEditOutcome>;
+  editDescription(scope: GardenRecordRef, draft: ScopeDescriptionDraft): Promise<ScopeEditOutcome>;
 }
 
 /**
@@ -25,9 +26,9 @@ export function injectScopeService(): ScopeService {
   const mutation = injectEditScopeMutation();
   return {
     pending: computed(() => mutation.isPending()),
-    async editDescription(slug, draft) {
+    async editDescription(scope, draft) {
       try {
-        await mutation.mutateAsync({ slug, ...toScopeDescriptionRequest(draft) });
+        await mutation.mutateAsync({ scope, ...toScopeDescriptionRequest(draft) });
         return { ok: true };
       } catch (error) {
         return readRefusal(error, SCOPE_DESCRIPTION_REFUSALS, 'Set description failed.');

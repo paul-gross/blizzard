@@ -3,8 +3,9 @@ import { RouterLink } from '@angular/router';
 
 import { EscalationTakeover } from 'fleet/chunk-detail';
 import { compactRef, FleetWhen } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitProseBlock } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitProseBlock, KitSwatch } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
+import type { ProjectMarker } from '../core/project-marker';
 
 /** One `add` op a delivered set's artifact published — `findingClass` rather than
  * the wire's `class` (`AddedFindingView.class`), so a template never confuses it
@@ -89,12 +90,14 @@ function findingRoute(findingId: string): readonly string[] {
 @Component({
   selector: 'app-run-delta',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitProseBlock, EscalationTakeover, RouterLink, FleetWhen, AppLink],
+  imports: [KitSwatch, KitAsyncState, KitProseBlock, EscalationTakeover, RouterLink, FleetWhen, AppLink],
   templateUrl: './run-delta.html',
   styleUrl: './run-delta.css',
 })
 export class FleetRunDelta {
   readonly vm = input<RunDeltaVm | null>(null);
+  /** The record's project, marked on All with several projects; `null` otherwise. */
+  readonly projectMarker = input<ProjectMarker | null>(null);
   readonly state = input.required<KitAsyncStateValue>();
 
   protected readonly compactRef = compactRef;

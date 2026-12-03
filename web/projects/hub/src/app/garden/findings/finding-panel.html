@@ -9,6 +9,14 @@
     <section class="fp" data-testid="gardening-finding-panel">
       <header class="fp-hdr">
         <h3>
+          @if (projectMarker(); as project) {
+          <fleet-kit-swatch
+            class="project-swatch"
+            [color]="project.color"
+            [label]="project.name"
+            data-testid="gardening-project-swatch"
+          />
+          }
           <span class="fp-class">{{ panel.findingClass }}</span>
           <span class="fp-sep" aria-hidden="true">·</span>
           <span class="fp-ref" [title]="panel.findingId">{{ compactRef(panel.findingId) }}</span>

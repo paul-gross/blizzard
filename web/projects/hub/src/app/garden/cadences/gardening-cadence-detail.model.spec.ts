@@ -9,7 +9,7 @@ import {
   gardenErrandRun,
 } from '../core/cadence.builders';
 import {
-  cadenceBySlug,
+  cadenceByRef,
   cadenceChore,
   cadenceOverrideRetired,
   cadencePanelVm,
@@ -33,12 +33,19 @@ const ODD = gardenChore({
   note: 'keep',
 });
 
-describe('cadenceBySlug', () => {
-  it('resolves a slug against the list', () => {
+describe('cadenceByRef', () => {
+  it('resolves a slug against the list under a lens', () => {
     const cadences = [gardenCadence({ slug: 'evening' })];
-    expect(cadenceBySlug('evening', cadences)?.slug).toBe('evening');
-    expect(cadenceBySlug('gone', cadences)).toBeNull();
-    expect(cadenceBySlug(null, cadences)).toBeNull();
+    expect(cadenceByRef({ project: null, slug: 'evening' }, cadences)?.slug).toBe('evening');
+    expect(cadenceByRef({ project: null, slug: 'gone' }, cadences)).toBeNull();
+    expect(cadenceByRef(null, cadences)).toBeNull();
+  });
+
+  it('resolves a same-slug cadence in the project the reference names, on All', () => {
+    const blizzard = gardenCadence({ slug: 'evening', projectSlug: 'blizzard', projectId: 'p_b' });
+    const winter = gardenCadence({ slug: 'evening', projectSlug: 'winter', projectId: 'p_w' });
+    expect(cadenceByRef({ project: 'winter', slug: 'evening' }, [blizzard, winter])).toBe(winter);
+    expect(cadenceByRef({ project: 'gone', slug: 'evening' }, [blizzard, winter])).toBeNull();
   });
 });
 
@@ -178,10 +185,19 @@ describe('choreFormVm', () => {
 
 describe('routineIdBySlug', () => {
   it('resolves a trimmed slug to its routine id, else null', () => {
-    const routines = [{ id: 'rt_1', slug: 'nightly' }];
-    expect(routineIdBySlug(' nightly ', routines)).toBe('rt_1');
-    expect(routineIdBySlug('gone', routines)).toBeNull();
-    expect(routineIdBySlug('nightly', [])).toBeNull();
+    const routines = [{ id: 'rt_1', slug: 'nightly', projectId: null, projectSlug: null }];
+    expect(routineIdBySlug(' nightly ', routines, null)).toBe('rt_1');
+    expect(routineIdBySlug('gone', routines, null)).toBeNull();
+    expect(routineIdBySlug('nightly', [], null)).toBeNull();
+  });
+
+  it("resolves a same-slug routine inside the cadence's own project, never another project's", () => {
+    const routines = [
+      { id: 'rt_b', slug: 'nightly', projectId: 'p_b', projectSlug: 'blizzard' },
+      { id: 'rt_w', slug: 'nightly', projectId: 'p_w', projectSlug: 'winter' },
+    ];
+    expect(routineIdBySlug('nightly', routines, { projectId: 'p_w', projectSlug: 'winter' })).toBe('rt_w');
+    expect(routineIdBySlug('nightly', routines, { projectId: 'p_b', projectSlug: 'blizzard' })).toBe('rt_b');
   });
 });
 

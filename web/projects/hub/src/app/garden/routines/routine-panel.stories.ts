@@ -20,6 +20,8 @@ const meta: Meta<FleetRoutinePanel> = {
 export default meta;
 type Story = StoryObj<FleetRoutinePanel>;
 export const RelatedScopesLoaded: Story = {};
+/** On All with several projects: the project's swatch leads the header. */
+export const ProjectMarked: Story = { args: { projectMarker: { color: 'amber', name: 'Platform' } } };
 export const RelatedScopesPending: Story = { args: { vm: { ...VM, relatedScopes: null }, relatedScopesState: 'loading' } };
 export const RelatedScopesError: Story = { args: { vm: { ...VM, relatedScopes: null }, relatedScopesState: 'error' } };
 export const RelatedScopesEmpty: Story = { args: { vm: { ...VM, relatedScopes: [] }, relatedScopesState: 'empty' } };

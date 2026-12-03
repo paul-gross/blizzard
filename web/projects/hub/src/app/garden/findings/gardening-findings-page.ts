@@ -11,6 +11,7 @@ import { injectFindingsBucketFilters } from './gardening-findings-bucket-filters
 import { findingListRows } from './gardening-findings-page.model';
 import { ProjectLens } from '../../core/project-lens';
 import { firstRowToOpen } from '../../core/first-row';
+import { injectProjectMarkerOf } from '../core/project-marker';
 import { rowIds } from '../../core/row-ids.model';
 
 /**
@@ -47,6 +48,8 @@ export class GardeningFindingsPage {
   /** The `findingId` the active detail child names (`route-state.ts`). */
   protected readonly findingId = injectChildRouteParam('findingId');
 
+  private readonly markerOf = injectProjectMarkerOf();
+
   /** The bucket's rows, naming only the routine/scope dimension the active
    * filter leaves unnamed. */
   protected readonly findingListRows = computed<readonly FindingListRowVm[]>(() =>
@@ -55,6 +58,7 @@ export class GardeningFindingsPage {
       this.filters.selectedRoutine(),
       this.filters.selectedScope(),
       this.filters.routines(),
+      this.markerOf(),
     ),
   );
 

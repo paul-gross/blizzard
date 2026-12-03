@@ -6,6 +6,7 @@ import { createRefusalState, submitForm } from 'fleet/forms';
 import { injectHubRoutineBaselinesQuery } from './routine-baselines.query';
 import { injectHubRoutineScopesQuery } from '../core/routines.query';
 import { injectDomainUrgenciesQuery } from '../../core/urgencies.query';
+import { ownProjectSelection } from '../core/project-selection';
 import { injectHubScopesQuery } from '../core/scopes.query';
 import { EMPTY_RUN_DRAFT, type RoutineBaseline, type RunDraft, type RunResponse } from '../core/run.domain';
 import type { Scope } from '../core/scope.domain';
@@ -28,7 +29,7 @@ import {
  * (`GET /api/routines/{routine_id}/baselines`) resolving before submission rather
  * than after.
  *
- * Injects `injectHubScopesQuery` (every scope, for descriptions),
+ * Injects `injectHubScopesQuery` (every scope of the routine's own project, for descriptions),
  * `injectHubRoutineScopesQuery` (the routine's own related set),
  * `injectHubRoutineBaselinesQuery`, and the run service; composes their data
  * into the previously-swept-first scope ordering, restricted to the routine's related, non-retired
@@ -50,10 +51,13 @@ export class GardeningRunDialog {
   readonly effectiveUrgency = input<UrgencyReference | null>(null);
   readonly routineId = input.required<string>();
   readonly routineName = input.required<string>();
+  /** The project the routine belongs to — its slug, else its id; the scopes offered are that project's, never the
+   * lens's. `null` when the hub names none. */
+  readonly routineProject = input.required<string | null>();
 
   readonly closed = output<void>();
 
-  protected readonly scopesQuery = injectHubScopesQuery();
+  protected readonly scopesQuery = injectHubScopesQuery(() => ownProjectSelection(this.routineProject()));
   protected readonly routineScopesQuery = injectHubRoutineScopesQuery(() => this.routineId());
   protected readonly baselinesQuery = injectHubRoutineBaselinesQuery(() => this.routineId());
 

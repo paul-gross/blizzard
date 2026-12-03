@@ -97,3 +97,8 @@
   background: var(--overlay-30);
   color: var(--amber);
 }
+
+/* The project's swatch, ahead of the record's name. */
+.project-swatch {
+  align-self: center;
+}

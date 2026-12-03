@@ -7,6 +7,8 @@ export interface Scope {
   readonly retired: boolean;
   /** The owning project's id; `null` when the hub names none. */
   readonly projectId: string | null;
+  /** The owning project's slug; `null` when the hub names none. */
+  readonly projectSlug: string | null;
   /** The owning project's name, else its slug; `null` when the hub names neither. */
   readonly projectName: string | null;
 }
@@ -36,5 +38,7 @@ export interface ScopeRoutine {
 /** A run that swept a scope: which scope, and when the hub minted the run. */
 export interface ScopeSweep {
   readonly scopeSlug: string;
+  /** The project the swept scope belongs to — its slug, else its id; `null` when the hub names none. */
+  readonly project: string | null;
   readonly mintedAt: string;
 }

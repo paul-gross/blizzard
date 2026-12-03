@@ -11,6 +11,14 @@
         <header class="pp-sec pp-case" data-testid="gardening-proposal-case">
           <h3 class="pp-title">{{ panel.title }}</h3>
           <p class="pp-meta">
+            @if (projectMarker(); as project) {
+            <fleet-kit-swatch
+              class="project-swatch"
+              [color]="project.color"
+              [label]="project.name"
+              data-testid="gardening-project-swatch"
+            />
+            }
             <span [title]="panel.proposalId">{{ compactRef(panel.proposalId) }}</span>
             · <span>{{ panel.proposalClass }}</span>
             · <span>{{ originLabel(panel.origin) }}</span>

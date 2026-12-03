@@ -2,7 +2,7 @@ import { Component, provideZonelessChangeDetection, signal } from '@angular/core
 import { TestBed } from '@angular/core/testing';
 
 import type { KitChipOption } from './kit-chips';
-import { KitSelect } from './kit-select';
+import { KitSelect, type KitSelectOption } from './kit-select';
 
 const OPTIONS: readonly KitChipOption[] = [
   { value: 'all', label: 'All routines', testid: 'opt-all' },
@@ -19,7 +19,7 @@ const OPTIONS: readonly KitChipOption[] = [
       ariaLabel="Routine filter"
       [label]="label()"
       testid="the-select"
-      [options]="options"
+      [options]="options()"
       [selectedValue]="selected()"
       [disabled]="disabled()"
       (choose)="picks.push($event)"
@@ -28,7 +28,7 @@ const OPTIONS: readonly KitChipOption[] = [
   `,
 })
 class TestHost {
-  options = OPTIONS;
+  options = signal<readonly KitSelectOption[]>(OPTIONS);
   selected = signal<string | null>('a');
   label = signal<string | null>(null);
   disabled = signal(false);
@@ -220,5 +220,49 @@ describe('KitSelect', () => {
     await fixture.whenStable();
 
     expect(trigger()?.textContent).toContain('Bravo');
+  });
+
+  it('draws a labelled swatch in each coloured option and in the trigger once chosen', async () => {
+    fixture.componentInstance.options.set([
+      { value: 'a', label: 'Alpha', swatchColor: 'amber', swatchLabel: 'Project One' },
+      { value: 'b', label: 'Bravo' },
+    ]);
+    fixture.componentInstance.selected.set('a');
+    await fixture.whenStable();
+
+    expect(trigger()?.querySelector('[aria-label="Project One"]')).not.toBeNull();
+    await open();
+    const options = [...document.body.querySelectorAll('[role="option"]')];
+    expect(options[0].querySelector('[role="img"][aria-label="Project One"]')).not.toBeNull();
+    expect(options[1].querySelector('fleet-kit-swatch')).toBeNull();
+
+    fixture.componentInstance.selected.set('b');
+    await fixture.whenStable();
+    expect(trigger()?.querySelector('fleet-kit-swatch')).toBeNull();
+  });
+
+  it("names the chosen option's swatch in the trigger's accessible name, so same-label options of two projects differ", async () => {
+    fixture.componentInstance.options.set([
+      { value: 'a', label: 'nightly', swatchColor: 'amber', swatchLabel: 'Project One' },
+      { value: 'b', label: 'nightly', swatchColor: 'blue', swatchLabel: 'Project Two' },
+      { value: 'c', label: 'weekly' },
+    ]);
+    fixture.componentInstance.selected.set('a');
+    await fixture.whenStable();
+    expect(trigger()?.getAttribute('aria-label')).toBe('Routine filter: nightly (Project One)');
+
+    fixture.componentInstance.selected.set('b');
+    await fixture.whenStable();
+    expect(trigger()?.getAttribute('aria-label')).toBe('Routine filter: nightly (Project Two)');
+
+    fixture.componentInstance.selected.set('c');
+    await fixture.whenStable();
+    expect(trigger()?.getAttribute('aria-label')).toBe('Routine filter: weekly');
+  });
+
+  it('draws no swatch for swatch-less options', async () => {
+    await open();
+    expect(document.body.querySelector('fleet-kit-swatch')).toBeNull();
+    expect(trigger()?.querySelector('fleet-kit-swatch')).toBeNull();
   });
 });

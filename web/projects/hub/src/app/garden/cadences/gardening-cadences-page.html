@@ -4,13 +4,13 @@
   testidPrefix="gardening-cadences"
   backLabel="Cadences"
   [drilldown]="mobile()"
-  [hasSelection]="cadenceSlugParam() !== null"
+  [hasSelection]="routedKey() !== null"
   (back)="onBack()"
 >
   <fleet-kit-panel kit-master-detail-list class="gc-left" label="Cadences">
     <app-cadence-list
       [rows]="cadenceRows()"
-      [selectedSlug]="selectedCadenceSlug()"
+      [selectedKey]="selectedCadenceKey()"
       [state]="cadencesState()"
       (cadencePick)="selectCadence($event)"
     />

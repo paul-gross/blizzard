@@ -9,6 +9,8 @@
   [editForm]="editForm()"
   [urgencies]="urgenciesQuery.data() ?? []"
   [defaultUrgency]="selectedRoutine()?.defaultUrgency ?? null"
+  [recordProject]="recordProject()"
+  [projectMarker]="projectMarker()"
   (run)="run()"
   (startEdit)="onStartEdit()"
   (saveEdit)="onSaveEdit()"
@@ -26,6 +28,7 @@
   <app-gardening-run-dialog
     [routineId]="routine.id"
     [routineName]="routine.name"
+    [routineProject]="routineProject(routine)"
     [effectiveUrgency]="runUrgency()"
     (closed)="closeDialog()"
   />
