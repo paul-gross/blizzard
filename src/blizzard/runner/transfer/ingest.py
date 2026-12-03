@@ -95,7 +95,7 @@ _CP_AFTER_CONFIG = crashpoint(
 
 #: The revision from which every runner-owned table carries its runner, so one runner's rows can be removed from a
 #: store that holds others.
-_RUNNER_SCOPE_REVISION = "20261015_1000_host_ingests"
+_RUNNER_SCOPE_REVISION = "20261029_1000_takeover_entries"
 
 _log = get_logger("blizzard.runner.ingest")
 

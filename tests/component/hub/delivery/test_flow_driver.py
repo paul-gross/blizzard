@@ -17,7 +17,7 @@ from unittest.mock import Mock
 import pytest
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
-from sqlalchemy import insert, inspect, select, update
+from sqlalchemy import insert, select, update
 
 from blizzard.foundation.clock import ControlledClock, FixedClock
 from blizzard.foundation.escalation_causes import EscalationCause
@@ -25,7 +25,6 @@ from blizzard.hub.api.clock import clock_router
 from blizzard.hub.api.test_flow_control import flow_control_router
 from blizzard.hub.config import HubConfig
 from blizzard.hub.delivery import flow_turn
-from blizzard.hub.delivery.action_registry import HubActions
 from blizzard.hub.delivery.flow_driver import FlowDriver, FlowLineStores
 from blizzard.hub.delivery.flow_turn import TurnEndRefused
 from blizzard.hub.delivery.hub_node import HubNodeRouter
@@ -50,7 +49,6 @@ from blizzard.hub.forge.budget import BudgetKey, BudgetReading, ForgeBudgetLow, 
 from blizzard.hub.forge.budget_notices import BudgetNoticeDrain
 from blizzard.hub.forge.landing import VisitForges
 from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.runtime import Migrations
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.chunk_escalations_store import ChunkEscalationsStore
 from blizzard.hub.store.internal.chunk_events_store import ChunkEventsStore
@@ -64,16 +62,12 @@ from tests.support.flow_driver_world import (
     _GRAPH,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.flow_driver_world
     _REPO,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.flow_driver_world
     World,
-    _HeldLanding,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.flow_driver_world
 )
 from tests.support.hub_node_artifacts import record_no_code
 from tests.support.scaffolding import (
-    TEST_HUB_ACTIONS,
-    build_hub,
     capture_statements,
     chunk_stores,
     chunk_unit,
-    default_tenant,
     emitted_events,
     hub_scoped,
     hub_store_connections,
@@ -986,60 +980,6 @@ def test_a_failed_notice_write_requeues_it_and_the_ones_after_for_the_next_drain
     recorded = drain.drain(clock.now())
 
     assert (recorded, log.kinds) == (2, ["forge-budget-low", "forge-rate-limited"])
-
-
-def _set_test_legacy_run(world: World, legacy_run: str | None) -> None:
-    with world.hub.engine.begin() as conn:
-        conn.execute(
-            hub_scoped(
-                update(s.graph_nodes)
-                .where(s.graph_nodes.c.executor == "hub", s.graph_nodes.c.action.like("test.%"))
-                .values(legacy_run=legacy_run)
-            )
-        )
-
-
-def test_a_store_carried_across_the_flows_revision_boots_pending_visits_in_entry_order(
-    world: World, tmp_path: Path
-) -> None:
-    later, build_later = world.mint(ref="later")
-    world.hub.clock.advance(timedelta(seconds=1))
-    earlier, build_earlier = world.mint(ref="earlier")
-    world.complete(earlier, build_earlier)
-    world.hub.clock.advance(timedelta(seconds=1))
-    world.complete(later, build_later)
-    assert later < earlier
-    assert world.submissions(earlier) == world.submissions(later) == []
-
-    # The walk down past the `graph_nodes.run` drop restores each hub row's step list from its `legacy_run`, and a
-    # test action has no packaged one, so the rows carry a stand-in for the walk and lose it once back at head.
-    _set_test_legacy_run(world, json.dumps([]))
-    world.hub.engine.dispose()
-    migrations = Migrations(HubConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'hub.db'}"), world.hub.clock).runner
-    migrations.downgrade("20261025_0900_forges")
-    assert s.flow_submissions.name not in inspect(world.hub.engine).get_table_names()
-    migrations.upgrade("head")
-    _set_test_legacy_run(world, None)
-
-    action = _HeldLanding()
-    actions = HubActions.of([*TEST_HUB_ACTIONS.implementations.values(), action])
-    reopened = build_hub(tmp_path, actions=actions)
-    driver = reopened.flow_driver
-    driver.recover_turns(default_tenant(reopened.engine))
-    with reopened.engine.connect() as conn:
-        rows = conn.execute(
-            hub_scoped(
-                select(s.flow_submissions.c.chunk_id, s.flow_submissions.c.arrival).order_by(
-                    s.flow_submissions.c.arrival
-                )
-            )
-        ).all()
-    assert [row.chunk_id for row in rows] == [earlier, later]
-    assert rows[0].arrival < rows[1].arrival
-    assert [reopened.client.get(f"/api/chunks/{chunk}").json()["status"] for chunk in (earlier, later)] == [
-        "delivering",
-        "delivering",
-    ]
 
 
 # --- isolation ------------------------------------------------------------------------------------------------------

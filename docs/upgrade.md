@@ -21,6 +21,12 @@ gh release view v0.2.0 --repo paul-gross/blizzard
 
 ## Upgrading to the next release
 
+### Store baseline at 0.4.1
+
+Both stores' migration histories up to 0.4.1 are folded into one baseline revision each: this release migrates a hub or
+runner store at 0.4.1 or later, and refuses an older one as below its baseline. Migrate an older store with 0.4.1 first,
+as [Before you pull](#before-you-pull) says.
+
 ### Runner settings move to the store
 
 Before starting the new runner, stop the host and back up its store and host file together. Migrate the store with the

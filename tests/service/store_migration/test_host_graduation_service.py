@@ -36,7 +36,7 @@ from tests.support.scaffolding import (
 
 pytestmark = [pytest.mark.service, service_gate]
 
-_PARENT = "20261015_1000_host_ingests"
+_PARENT = "20261029_1000_takeover_entries"
 _RUNNER = JoinedRunner(runner_id="rn_01JX0000000000000000000GRAD", runner_name="runner-local", token="tok_graduating")
 _PRE_HOST_TOKEN_ENV = "BZ_HUB_TOKEN"
 #: The facts the hub applied before the runner stopped, and the backlog it left undelivered above them.

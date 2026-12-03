@@ -35,8 +35,6 @@ from tests.support.scaffolding import hub_scoped
 
 _KEY = base64.b64encode(bytes(range(32))).decode()
 _AT = datetime(2026, 10, 6, 9, 0, tzinfo=UTC)
-#: The revision before the forge migration, which ``check-forges`` reads.
-_BEFORE_FORGES = "20261024_0900_hub_legacy_run"
 _BLOCK = """
 [[work_source]]
 name = "blizzard"
@@ -110,10 +108,8 @@ def _importable(tmp_path: Path) -> HubConfig:
     return config
 
 
-def _pre_forge(tmp_path: Path) -> HubConfig:
-    config = init_hub(tmp_path / "hub")
-    hub_migration_runner(config).downgrade(_BEFORE_FORGES)
-    return config
+def _initialized(tmp_path: Path) -> HubConfig:
+    return init_hub(tmp_path / "hub")
 
 
 def _scalars(config: HubConfig, query: sa.Select[Any]) -> list[Any]:
@@ -155,10 +151,10 @@ _VERBS = {
     ),
     "check-forges": _Verb(
         ["config", "check-forges"],
-        _pre_forge,
+        _initialized,
         {},
         "selected-area",
-        "no record the forge migration would refuse",
+        "nothing left to carry",
         (local_services, "read_forge_addresses"),
     ),
 }
@@ -290,7 +286,7 @@ def test_init_and_migrate_record_each_move_through_one_root_closed_after_it(
     assert roots.built == ["store-backed"]
     assert roots.events == ["record", "close", "dispose"]
 
-    run_hub_verb(["migrate", "--dir", str(root), "--down", "20261018_1200_project_color"])
+    run_hub_verb(["migrate", "--dir", str(root), "--down", "20261101_0900_turn_page"])
     roots.built.clear()
     roots.events.clear()
     migrated = run_hub_verb(["migrate", "--dir", str(root)])
@@ -304,7 +300,7 @@ def test_a_failed_record_still_closes_the_root_and_disposes_the_engine(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
     config = init_hub(tmp_path / "hub")
-    hub_migration_runner(config).downgrade("20261018_1200_project_color")
+    hub_migration_runner(config).downgrade("20261101_0900_turn_page")
     monkeypatch.setattr(HubEventLogService, "record", _fail)
     roots: _Roots = request.getfixturevalue("roots")
 
@@ -329,7 +325,7 @@ def test_init_scaffolds_and_migrates_the_store_the_carriers_environment_names(tm
         engine.dispose()
 
 
-@pytest.mark.parametrize("flags", [["--head"], ["--knows", "20261018_1200_project_color"]])
+@pytest.mark.parametrize("flags", [["--head"], ["--knows", "20261101_0900_turn_page"]])
 def test_inspecting_the_migration_tree_opens_no_store(
     flags: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
