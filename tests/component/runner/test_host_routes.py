@@ -16,28 +16,30 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.clock import FixedClock, SystemMonotonicClock
+from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.host_registration_state import HostRegistrationState
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.web import Frontend
 from blizzard.runner.api.wiring import ServedWorkspace
-from blizzard.runner.app import runner_seams
 from blizzard.runner.config import ProjectBinding, RunnerConfig
 from blizzard.runner.harness.registry import HarnessRegistry
 from blizzard.runner.host_config import HaltedRunner
 from blizzard.runner.hosting.model import SEED, HostingFact
 from blizzard.runner.hub.client import BindingDeclaration
-from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder
-from blizzard.runner.hub.host_registration import HostRegistrationHolder, HostRegistrationStatus
-from blizzard.runner.hub.identity import HostStanding, IdentityVerdictHolder
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
+from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder, ICurrentHostIdentity
+from blizzard.runner.hub.host_registration import (
+    HostRegistrationHolder,
+    HostRegistrationStatus,
+    ICurrentHostRegistration,
+)
+from blizzard.runner.hub.identity import HostStanding, ICurrentIdentityVerdict, IdentityVerdictHolder
 from blizzard.runner.route_paths import is_api_path
+from blizzard.runner.selftest.service import SelfTestService
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.stores import RunnerStores
-from tests.support.child_launch import CHILDREN
 from tests.support.config_inputs import create_runner_app, export_runner_app
 from tests.support.host_files import one_workspace
-from tests.support.runner_client import live_api_routes
+from tests.support.runner_client import live_api_routes, runner_service
 from tests.support.runner_fakes import (
     FakeProvider,
     SqlAlchemyRunnerStore,
@@ -107,32 +109,25 @@ def _two_runner_app(
     a_config, a_store, a_stores = _runner(tmp_path, "rn_a", "r-claude", bindings=(ProjectBinding("blizzard", "ws-1"),))
     b_config, b_store, b_stores = _runner(tmp_path, "rn_b", "r-chatgpt", bindings=(ProjectBinding("mock", "ws-1"),))
     clock = FixedClock(_NOW)
-    seams = tuple(
-        runner_seams(
-            config,
-            clock=clock,
-            process=LinuxProcessProbe(),
-            monotonic_clock=SystemMonotonicClock(),
-            children=CHILDREN,
-            runner_stores=stores,
-            runner_status=_status(store, config),
-            identity_verdict=verdict,
-        )
-        for config, store, stores, verdict in (
-            (a_config, a_store, a_stores, verdicts[0]),
-            (b_config, b_store, b_stores, verdicts[1]),
-        )
+    runners = (
+        (a_config, a_store, a_stores, verdicts[0]),
+        (b_config, b_store, b_stores, verdicts[1]),
     )
-    host_store = make_store(f"sqlite:///{tmp_path / 'host.db'}", None)
     app = create_runner_app(
         a_config,
-        runners=seams,
+        runners=(a_config, b_config),
         halted=halted,
         workspaces=(ServedWorkspace("ws-1", ("e1", "e2", "e3"), 3),),
-        host_stores=make_host_stores(host_store),
-        host_registration=registration,
-        host_identity=host_identity,
         clock=clock,
+        engine=a_store.engine,
+        services={
+            **({ICurrentHostRegistration: registration} if registration is not None else {}),
+            **({ICurrentHostIdentity: host_identity} if host_identity is not None else {}),
+        },
+        runner_services={
+            RunnerStatusService | None: {config.served_id(): _status(store, config) for config, store, _, _ in runners},
+            ICurrentIdentityVerdict | None: {config.served_id(): verdict for config, _, _, verdict in runners},
+        },
     )
     return app, a_stores, b_stores
 
@@ -507,23 +502,12 @@ def test_a_workers_runner_url_is_its_runners_base_under_the_host() -> None:
 def test_the_selftest_canary_env_withholds_otel_passthrough_under_the_graphs_tracing_settings(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from blizzard.foundation.trace_export.settings import TracingSettings
-
-    monkeypatch.delenv("OTEL_EXPORTER_OTLP_ENDPOINT", raising=False)
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318")
     monkeypatch.setenv("OTEL_CANARY_PROBE", "1")
-    config, _store, stores = _runner(tmp_path, "rn_a", "r-claude", bindings=())
+    config, store, _stores = _runner(tmp_path, "rn_a", "r-claude", bindings=())
     config = dataclasses.replace(config, worker_env_passthrough=("OTEL_CANARY_PROBE",))
 
-    served = runner_seams(
-        config,
-        clock=FixedClock(_NOW),
-        process=LinuxProcessProbe(),
-        monotonic_clock=SystemMonotonicClock(),
-        children=CHILDREN,
-        runner_stores=stores,
-        tracing=TracingSettings.of({"OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:4318"}),
-    )
+    app = create_runner_app(config, clock=FixedClock(_NOW), store=store)
 
-    assert served.lent is not None
-    selftests: Any = served.lent.selftests
+    selftests: Any = runner_service(app, SelfTestService)
     assert "OTEL_CANARY_PROBE" not in selftests._scratch_git._env.variables

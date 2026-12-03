@@ -10,7 +10,7 @@ from blizzard.runner.harness.usage import UsageSample
 from blizzard.runner.leases.model import NewLease
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import runner_client
-from tests.support.runner_fakes import make_host_stores, make_store, make_stores, record_usage
+from tests.support.runner_fakes import make_store, record_usage
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import assert_all_timestamps_utc
 
@@ -20,7 +20,7 @@ _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 def _app(tmp_path: Path) -> tuple[Any, Any]:
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}")
-    app = create_runner_app(config, runner_stores=make_stores(store), host_stores=make_host_stores(store))
+    app = create_runner_app(config, store=store)
     return app, store
 
 

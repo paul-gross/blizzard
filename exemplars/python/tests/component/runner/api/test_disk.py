@@ -99,7 +99,7 @@ def test_serving_root_closes_runners_before_its_infrastructure(tmp_path: Path, m
         closed.append("engine")
 
     monkeypatch.setattr(opened.root.runners, "close_all", close_runners)
-    event.listen(opened.host.engine, "engine_disposed", dispose_engine)
+    event.listen(opened.host.infrastructure.resolver.get(Engine), "engine_disposed", dispose_engine)
     opened.close()
     assert closed == ["runners", "engine"]
 

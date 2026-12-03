@@ -177,7 +177,7 @@ def test_the_host_route_answers_a_seeded_breach_as_its_slug_and_detail(tmp_path:
             )
         )
     check = HostInvariantCheck(runner_invariants(engine, process=FakeProbe()))
-    client = TestClient(create_runner_app(config, host_invariants=check))
+    client = TestClient(create_runner_app(config, services={HostInvariantCheck: check}))
 
     response = client.get(_HOST_ROUTE)
 
@@ -200,7 +200,9 @@ def test_the_host_route_runs_the_live_process_check(tmp_path: Path) -> None:
             calls.append(after_recovery)
             return []
 
-    client = TestClient(create_runner_app(_runner_config(tmp_path), host_invariants=HostInvariantCheck(_Recording())))
+    client = TestClient(
+        create_runner_app(_runner_config(tmp_path), services={HostInvariantCheck: HostInvariantCheck(_Recording())})
+    )
 
     assert (client.get(_HOST_ROUTE).json(), calls) == ({"violations": []}, [True])
 
@@ -208,7 +210,7 @@ def test_the_host_route_runs_the_live_process_check(tmp_path: Path) -> None:
 def test_a_host_check_while_another_runs_answers_409(tmp_path: Path) -> None:
     held = _Held()
     check = HostInvariantCheck(held)
-    client = TestClient(create_runner_app(_runner_config(tmp_path), host_invariants=check))
+    client = TestClient(create_runner_app(_runner_config(tmp_path), services={HostInvariantCheck: check}))
     running = threading.Thread(target=lambda: client.get(_HOST_ROUTE))
     running.start()
     assert held.entered.wait(timeout=10)

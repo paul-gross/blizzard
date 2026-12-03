@@ -14,9 +14,7 @@ from tests.support.runner_fakes import (
     FakeArchivedTranscriptRepository,
     FakeProvider,
     StaticTranscriptRepositoryResolver,
-    make_host_stores,
     make_store,
-    make_stores,
     single_workspace,
 )
 
@@ -63,7 +61,9 @@ def app_with_transcripts(
     )
     return (
         create_runner_app(
-            config, runner_stores=make_stores(store), host_stores=make_host_stores(store), transcripts=service
+            config,
+            store=store,
+            services={TranscriptService: service},
         ),
         store,
         repo,

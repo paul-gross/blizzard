@@ -28,14 +28,15 @@ from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.hub.client import (
     HubVersionWindow,
     IdentityRouteMissing,
+    ITokenIdentityReader,
     TokenIdentity,
     TokenRefusal,
     VersionRefusal,
 )
 from blizzard.runner.hub.flags import FlagsHolder
-from blizzard.runner.hub.held_token import HubTokenHolder
+from blizzard.runner.hub.held_token import HubTokenHolder, ICurrentHubToken
 from blizzard.runner.hub.hub_version import HubVersion
-from blizzard.runner.hub.identity import IdentityVerdictHolder
+from blizzard.runner.hub.identity import ICurrentIdentityVerdict, IdentityVerdictHolder, IIdentityOnContact
 from blizzard.runner.hub.internal.http_hub import HeldTokenAuth, HttpHubClient
 from blizzard.runner.hub.sealed_tokens import StoredToken
 from blizzard.runner.lifecycle.identity_check import IdentityCheck, ProxyIdentityCheck
@@ -444,9 +445,11 @@ def _proxied(
         config,
         hub_proxy_client=httpx2.Client(transport=transport),
         hub_retry_clock=no_retry_clock(),
-        identity_verdict=held,
-        identity_check=ProxyIdentityCheck("r1", held, ctx.clock),
-        token_identity=HttpHubClient(httpx2.Client(base_url=config.hub_url, transport=transport)),
+        services={
+            ICurrentIdentityVerdict | None: held,
+            IIdentityOnContact | None: ProxyIdentityCheck("r1", held, ctx.clock),
+            ITokenIdentityReader | None: HttpHubClient(httpx2.Client(base_url=config.hub_url, transport=transport)),
+        },
     )
     client = runner_client(app)
     resp = client.get("/api/fleet-summary")
@@ -504,8 +507,10 @@ def test_a_hub_proxy_wired_with_an_identity_check_but_no_token_reader_forwards_n
         config,
         hub_proxy_client=httpx2.Client(transport=httpx2.MockTransport(handler)),
         hub_retry_clock=no_retry_clock(),
-        identity_verdict=ctx.identity_verdict,
-        identity_check=ProxyIdentityCheck("r1", ctx.identity_verdict, ctx.clock),
+        services={
+            ICurrentIdentityVerdict | None: ctx.identity_verdict,
+            IIdentityOnContact | None: ProxyIdentityCheck("r1", ctx.identity_verdict, ctx.clock),
+        },
     )
     resp = runner_client(app).get("/api/fleet-summary")
 
@@ -746,8 +751,10 @@ def test_the_hub_clients_present_the_replaced_token(tmp_path: Path) -> None:
         config,
         hub_proxy_client=httpx2.Client(transport=transport),
         hub_retry_clock=no_retry_clock(),
-        identity_verdict=IdentityVerdictHolder(_RESET, state=IdentityState.MATCHED),
-        hub_token=held,
+        services={
+            ICurrentIdentityVerdict | None: IdentityVerdictHolder(_RESET, state=IdentityState.MATCHED),
+            ICurrentHubToken | None: held,
+        },
     )
     row.replace(_RIGHT)
     held.refresh()

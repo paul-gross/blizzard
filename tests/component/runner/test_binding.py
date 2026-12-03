@@ -16,12 +16,13 @@ from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
+from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry, IHarnessRegistry
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.loop.tick import tick
 from blizzard.runner.store import schema
 from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION, RunnerAlreadyBound, RunnerUnbound
+from blizzard.runner.stores import IRunnerBinding
 from tests.support.config_inputs import create_runner_app, init_host
 from tests.support.host_files import declare_test_workspace, load_runner_config, with_workspace
 from tests.support.loop_roots import loop_context_of
@@ -74,7 +75,7 @@ def test_an_unbound_store_refuses_the_identity_write_and_a_bound_one_another_run
 
 def test_patch_runner_answers_503_naming_the_cause_until_bound(tmp_path: Path) -> None:
     config = RunnerConfig(root=tmp_path, db_url="sqlite://")
-    with runner_client(create_runner_app(config, binding=_Binding(None))) as client:
+    with runner_client(create_runner_app(config, services={IRunnerBinding | None: _Binding(None)})) as client:
         resp = client.patch("/api/runner", json={"paused": True})
 
     assert resp.status_code == 503
@@ -85,7 +86,9 @@ def test_a_selftest_answers_503_until_bound_after_naming_an_unknown_harness(tmp_
     config = RunnerConfig(root=tmp_path, db_url="sqlite://")
     adapter = FakeHarness(handle=WorkerHandle(session_id="s", pid=1, process_start_time="t", pgid=1), verdict=None)
     harnesses = HarnessRegistry({CLAUDE_CODE_HARNESS_ID: HarnessBinding(adapter=adapter)})
-    with runner_client(create_runner_app(config, harnesses=harnesses, binding=_Binding(None))) as client:
+    with runner_client(
+        create_runner_app(config, services={IHarnessRegistry: harnesses, IRunnerBinding | None: _Binding(None)})
+    ) as client:
         refused = client.post("/api/selftests", json={"harness": CLAUDE_CODE_HARNESS_ID})
         unknown = client.post("/api/selftests", json={"harness": "codex"})
 

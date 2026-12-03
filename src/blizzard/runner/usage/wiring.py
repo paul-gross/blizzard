@@ -49,3 +49,15 @@ def register_served(registry: Registry) -> None:
     """The host's lane and external usage reads as the served app reads them."""
     registry.factory(host_maybe_lane, lifetime=Lifetime.PROCESS)
     registry.factory(host_maybe_external_usage, lifetime=Lifetime.PROCESS)
+
+
+#: What answers a resolution of this area's store-backed reads on a graph with no store.
+RUNNER_STORE = "runner store"
+
+
+def register_store_free(registry: Registry) -> None:
+    """Declare this area's store ports on a graph with no store: each read absent, each optional read ``None``."""
+    registry.absent(port(IReadUsageRepository), lifetime=Lifetime.RUNNER, label=RUNNER_STORE)
+    registry.absent(port(IReadExternalUsageRepository), lifetime=Lifetime.PROCESS, label=RUNNER_STORE)
+    registry.optional(port(IReadExternalUsageRepository), None, lifetime=Lifetime.PROCESS)
+    registry.optional(port(IReadHostLaneRepository), None, lifetime=Lifetime.PROCESS)

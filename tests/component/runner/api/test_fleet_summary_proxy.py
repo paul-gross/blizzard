@@ -13,14 +13,10 @@ import httpx2
 from fastapi.testclient import TestClient
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
 from blizzard.runner.api.hub_proxy import HubProxies
-from blizzard.runner.app import runner_seams
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.route_paths import runner_prefix
-from tests.support.child_launch import CHILDREN
 from tests.support.composed_host import open_host
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import host_config_of
@@ -183,20 +179,13 @@ def test_each_of_two_runners_forwards_to_its_own_hub(tmp_path: Path) -> None:
         seen.append(str(request.url))
         return httpx2.Response(200, json=_COUNTS)
 
-    seams = tuple(
-        runner_seams(
-            RunnerConfig(root=tmp_path, db_url="sqlite://", runner_id=runner_id, hub_url=hub_url),
-            clock=SystemClock(),
-            monotonic_clock=SystemMonotonicClock(),
-            process=LinuxProcessProbe(),
-            children=CHILDREN,
-            hub_proxy_client=httpx2.Client(transport=httpx2.MockTransport(handler)),
-        )
-        for runner_id, hub_url in (("rn_a", "http://hub-a.local"), ("rn_b", "http://hub-b.local"))
-    )
     app = create_runner_app(
         RunnerConfig(root=tmp_path, db_url="sqlite://", hub_url=_HUB_URL),
-        runners=seams,
+        runners=tuple(
+            RunnerConfig(root=tmp_path, db_url="sqlite://", runner_id=runner_id, hub_url=hub_url)
+            for runner_id, hub_url in (("rn_a", "http://hub-a.local"), ("rn_b", "http://hub-b.local"))
+        ),
+        hub_proxy_client=httpx2.Client(transport=httpx2.MockTransport(handler)),
         hub_retry_clock=no_retry_clock(),
     )
     with TestClient(app) as client:

@@ -25,6 +25,7 @@ from blizzard.runner.api.federation import FederationSettings, HumanLane
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
 from blizzard.runner.config import RunnerConfig
+from blizzard.runner.hub.identity import ICurrentRunnerIdentity
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import live_api_routes
 from tests.support.runner_fakes import registered_identity
@@ -171,7 +172,11 @@ def _oauth_app() -> TestClient:
         hub_url="http://hub.example",
         public_urls=("https://runner-guard.example",),
     )
-    return TestClient(create_runner_app(config, hub_http_client=_oauth_hub_client(), identity=registered_identity()))
+    return TestClient(
+        create_runner_app(
+            config, hub_http_client=_oauth_hub_client(), services={ICurrentRunnerIdentity | None: registered_identity()}
+        )
+    )
 
 
 def _request(client: TestClient, method: str, path_template: str) -> int:
@@ -243,7 +248,11 @@ def test_a_gated_served_shell_request_to_an_app_with_no_federation_settings_is_5
 
 def test_a_store_free_apps_auth_callback_is_503_naming_the_jti_cache() -> None:
     config = RunnerConfig(root=Path("/tmp/runner-gating-guard"), db_url="sqlite://", hub_url="http://hub.example")
-    client = TestClient(create_runner_app(config, hub_http_client=_oauth_hub_client(), identity=registered_identity()))
+    client = TestClient(
+        create_runner_app(
+            config, hub_http_client=_oauth_hub_client(), services={ICurrentRunnerIdentity | None: registered_identity()}
+        )
+    )
     refused = client.post("/api/auth/callback", content="token=t&state=s")
     assert refused.status_code == 503
     assert "JTI cache" in refused.json()["detail"]
@@ -315,8 +324,8 @@ def _fenced_oauth_client() -> TestClient:
     app = create_runner_app(
         config,
         hub_http_client=_oauth_hub_client(),
-        identity=registered_identity(),
         clock=ControlledClock(_GATE_NOW),
+        services={ICurrentRunnerIdentity | None: registered_identity()},
     )
     return TestClient(app)
 

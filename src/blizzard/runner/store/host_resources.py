@@ -6,7 +6,8 @@ from sqlalchemy import Engine
 
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing
-from blizzard.foundation.registry.interface import Lifetime, Registry
+from blizzard.foundation.registry.interface import Lifetime, Registry, port
+from blizzard.foundation.registry.scopes import ScopeValue, supply
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.factories import store_status_reader
 from blizzard.foundation.store.readiness import ReadinessService
@@ -51,3 +52,15 @@ def register(registry: Registry) -> None:
     registry.factory(store_errors, lifetime=Lifetime.PROCESS)
     registry.factory(connections, lifetime=Lifetime.PROCESS)
     registry.factory(readiness, lifetime=Lifetime.PROCESS)
+
+
+def handed_engine(engine: Engine) -> ScopeValue[Engine]:
+    """``engine`` as the scope value a graph that registers :func:`register_handed_engine` opens with."""
+    return supply(port(Engine), engine)
+
+
+def register_handed_engine(registry: Registry) -> None:
+    """The host's connections and store errors over an engine its opener hands it, rather than one it opens."""
+    registry.context(port(Engine), lifetime=Lifetime.PROCESS)
+    registry.factory(store_errors, lifetime=Lifetime.PROCESS)
+    registry.factory(connections, lifetime=Lifetime.PROCESS)

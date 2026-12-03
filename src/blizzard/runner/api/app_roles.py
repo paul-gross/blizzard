@@ -16,33 +16,12 @@ from blizzard.foundation.roles import collaborator, dto
 from blizzard.runner.api.wiring import HostRunnerRegistry, ServedWorkspace
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
-from blizzard.runner.harness.health_cache import IReadHarnessHealth
-from blizzard.runner.harness.registry import IHarnessRegistry
 from blizzard.runner.host_config import HaltedRunner
-from blizzard.runner.hub.client import ITokenIdentityReader
-from blizzard.runner.hub.held_token import ICurrentHubToken
-from blizzard.runner.hub.identity import ICurrentIdentityVerdict, ICurrentRunnerIdentity, IIdentityOnContact
-from blizzard.runner.leases.activity import LocalLeaseService
-from blizzard.runner.leases.asks import AskService
-from blizzard.runner.leases.liveness import LeaseLivenessService
-from blizzard.runner.leases.session import LeaseSessionService
-from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
-from blizzard.runner.lifecycle.takeover import TakeoverService
-from blizzard.runner.operator.attachments import AttachmentService
-from blizzard.runner.operator.requeue import RequeueService
-from blizzard.runner.selftest.service import SelfTestService
+from blizzard.runner.hub.identity import ICurrentIdentityVerdict
 from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.stores import IRunnerBinding, RunnerReadStores
-from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
-from blizzard.runner.throttle.pause import PauseService
-from blizzard.runner.tracing.replay import LeaseTraceReplay
-from blizzard.runner.tracing.status import LeaseTraceStatusReader
-from blizzard.runner.transcripts.service import TranscriptService
 
 if TYPE_CHECKING:
-    from blizzard.runner.loop_wiring import RunnerStepper
-    from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
-    from blizzard.runner.settings_reader import RunnerSettingsReader
+    pass
 
 
 @dataclass(frozen=True)
@@ -72,43 +51,6 @@ class BorrowedRunners:
     """The live runner registry an app built without a host root serves, lent to its graph."""
 
     runners: HostRunnerRegistry
-
-
-@dataclass(frozen=True)
-class BorrowedRunner:
-    """What an app built without a host root lends one served runner's child, each field ``None`` when the app was
-    handed none — the child resolves its services over these, and the served runner carries them."""
-
-    stores: RunnerReadStores | None
-    binding: IRunnerBinding | None
-    settings_reader: RunnerSettingsReader | None
-    settings_authoring: RunnerSettingsAuthoring | None
-    stepper: RunnerStepper | None
-    config: RunnerConfig | None
-    hub_proxy_client: httpx2.Client | None
-    identity_check: IIdentityOnContact | None
-    token_identity: ITokenIdentityReader | None
-    hub_token: ICurrentHubToken | None
-    identity_verdict: ICurrentIdentityVerdict | None
-    status: RunnerStatusService | None
-    environments: IReadEnvironmentRepository | None
-    leases: LocalLeaseService | None
-    transcripts: TranscriptService | None
-    attachments: AttachmentService | None
-    git_commit_declarations: GitCommitDeclarationService | None
-    asks: AskService | None
-    lease_liveness: LeaseLivenessService | None
-    lease_sessions: LeaseSessionService | None
-    identity: ICurrentRunnerIdentity | None
-    trace_status: LeaseTraceStatusReader | None
-    trace_replay: LeaseTraceReplay | None
-    pause: PauseService | None
-    floor_clears: RunnerFloorClearService | None
-    takeover: TakeoverService | None
-    requeue: RequeueService | None
-    selftests: SelfTestService | None
-    harnesses: IHarnessRegistry | None
-    harness_health: IReadHarnessHealth | None
 
 
 @dto

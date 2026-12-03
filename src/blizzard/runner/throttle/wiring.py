@@ -6,7 +6,11 @@ The host-free graph declares the clear absent."""
 from __future__ import annotations
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
-from blizzard.runner.throttle.floor_clear import IRecordSubscriptionFloorClear, SubscriptionFloorClearService
+from blizzard.runner.throttle.floor_clear import (
+    IRecordSubscriptionFloorClear,
+    RunnerFloorClearService,
+    SubscriptionFloorClearService,
+)
 from blizzard.runner.throttle.pause import IReadPauseRepository, IWritePauseRepository, PauseService, pause_service
 from blizzard.runner.throttle.usage_limits import (
     IReadRunnerUsageLimitRepository,
@@ -58,3 +62,9 @@ def register_runner_store_ports(
     registry.alias(port(IWritePauseRepository), pause)
     registry.alias(port(IReadRunnerUsageLimitRepository), usage_limits)
     registry.alias(port(IWriteRunnerUsageLimitRepository), usage_limits)
+
+
+def register_store_free(registry: Registry) -> None:
+    """Declare each runner child's pause service and floor clears ``None`` on a graph with no store."""
+    registry.optional(port(PauseService), None, lifetime=Lifetime.RUNNER)
+    registry.optional(port(RunnerFloorClearService), None, lifetime=Lifetime.RUNNER)

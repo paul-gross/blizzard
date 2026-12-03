@@ -1,6 +1,6 @@
 """The host telemetry area's registrations."""
 
-from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, ServiceAbsent, port
+from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port, unsupplied
 from blizzard.runner.tracing.bounded_export import BoundedTraceExporters
 from blizzard.runner.tracing.internal.host_infrastructure import (
     HarnessSpanCounter as HarnessSpanCounter,
@@ -32,8 +32,10 @@ from blizzard.runner.tracing.internal.runner_tracing import (
     rejected_tracing_announcement,
 )
 from blizzard.runner.tracing.receiving import TelemetryReceiver
+from blizzard.runner.tracing.replay import LeaseTraceReplay
 from blizzard.runner.tracing.repository import IReadLeaseTraces, IWriteLeaseTraces
 from blizzard.runner.tracing.runner_export import RunnerTraceOptions
+from blizzard.runner.tracing.status import LeaseTraceStatusReader
 
 
 def register_host_infrastructure(registry: Registry) -> None:
@@ -74,13 +76,9 @@ def register_runner_store_ports(
     registry.alias(port(IWriteLeaseTraces), lease_traces)
 
 
-def borrowed_telemetry_receiver(receiver: TelemetryReceiver | None) -> TelemetryReceiver:
-    """The worker telemetry receiver an app built without a host root is handed; absent without one."""
-    if receiver is None:
-        raise ServiceAbsent("telemetry receiver")
-    return receiver
-
-
-def register_borrowed(registry: Registry) -> None:
-    """The worker telemetry receiver an app built without a host root is handed, absent without one."""
-    registry.factory(borrowed_telemetry_receiver, lifetime=Lifetime.PROCESS)
+def register_host_free(registry: Registry) -> None:
+    """Declare the worker telemetry receiver absent, and each runner child's trace status and replay, for the
+    host-free graph."""
+    registry.factory(unsupplied(TelemetryReceiver, label="telemetry receiver"), lifetime=Lifetime.PROCESS)
+    registry.factory(unsupplied(LeaseTraceStatusReader, label="trace status reader"), lifetime=Lifetime.RUNNER)
+    registry.factory(unsupplied(LeaseTraceReplay, label="trace replay"), lifetime=Lifetime.RUNNER)

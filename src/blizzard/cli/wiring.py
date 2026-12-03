@@ -1,4 +1,4 @@
-"""The shared CLI area's registrations: the borrowed values a migrated command's requests are made with."""
+"""The shared CLI area's registrations: the borrowed values a command's requests are made with."""
 
 from __future__ import annotations
 

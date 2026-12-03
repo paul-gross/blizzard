@@ -38,9 +38,7 @@ from tests.support.runner_fakes import (
     FakeHub,
     FakeProvider,
     SqlAlchemyRunnerStore,
-    make_host_stores,
     make_store,
-    make_stores,
     migrated_store_at,
     single_workspace,
 )
@@ -61,7 +59,9 @@ def _app_with_declarations(tmp_path: Path):
     config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}")
     service = GitCommitDeclarationService(store, FixedClock(_NOW), _WORKSPACES, outbound=store, lease_lock=store)
     return create_runner_app(
-        config, runner_stores=make_stores(store), host_stores=make_host_stores(store), git_commit_declarations=service
+        config,
+        store=store,
+        services={GitCommitDeclarationService: service},
     ), store
 
 
@@ -105,7 +105,7 @@ def test_503_when_store_unwired(tmp_path: Path) -> None:
     service = GitCommitDeclarationService(store, FixedClock(_NOW), _WORKSPACES, outbound=store, lease_lock=store)
     # The service is wired, but ``runner_stores`` — the controller's own read-only
     # resolution seam — is not: the edge must still answer 503, not raise.
-    app = create_runner_app(config, git_commit_declarations=service)
+    app = create_runner_app(config, services={GitCommitDeclarationService: service})
     with runner_client(app) as client:
         resp = client.post("/api/leases/lease_1/git-commits", json=_BODY)
     assert resp.status_code == 503
@@ -279,7 +279,9 @@ def test_400_when_several_environments_are_held_and_none_is_named(tmp_path: Path
         lease_lock=store,
     )
     app = create_runner_app(
-        config, runner_stores=make_stores(store), host_stores=make_host_stores(store), git_commit_declarations=service
+        config,
+        store=store,
+        services={GitCommitDeclarationService: service},
     )
     _seed_lease(store)
     store.record_binding(
@@ -315,7 +317,9 @@ def test_the_same_repo_in_two_environments_is_two_declarations(tmp_path: Path) -
         lease_lock=store,
     )
     app = create_runner_app(
-        config, runner_stores=make_stores(store), host_stores=make_host_stores(store), git_commit_declarations=service
+        config,
+        store=store,
+        services={GitCommitDeclarationService: service},
     )
     _seed_lease(store)
     store.record_binding(
@@ -446,7 +450,9 @@ def test_a_declaration_is_checked_against_the_repos_of_the_workspace_its_environ
     )
     service = GitCommitDeclarationService(store, FixedClock(_NOW), workspaces, outbound=store, lease_lock=store)
     app = create_runner_app(
-        config, runner_stores=make_stores(store), host_stores=make_host_stores(store), git_commit_declarations=service
+        config,
+        store=store,
+        services={GitCommitDeclarationService: service},
     )
     _seed_lease(store)
     _seed_lease(store, lease_id="lease_2", chunk_id="ch_2", workspace_id="ws_b")

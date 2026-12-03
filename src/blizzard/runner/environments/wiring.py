@@ -22,3 +22,13 @@ def served_environments(environments: IReadEnvironmentRepository) -> IReadEnviro
 def register_served(registry: Registry) -> None:
     """Each runner child's environments as the served app reads them."""
     registry.factory(served_environments, lifetime=Lifetime.RUNNER)
+
+
+#: What answers a resolution of this area's store-backed reads on a graph with no store.
+RUNNER_STORE = "runner store"
+
+
+def register_store_free(registry: Registry) -> None:
+    """Declare the environments' reads absent, and ``None`` optionally, on a graph with no store."""
+    registry.absent(port(IReadEnvironmentRepository), lifetime=Lifetime.RUNNER, label=RUNNER_STORE)
+    registry.optional(port(IReadEnvironmentRepository), None, lifetime=Lifetime.RUNNER)

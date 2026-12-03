@@ -84,7 +84,7 @@ def test_a_store_free_app_lists_its_halted_runners_beside_the_one_it_serves(tmp_
 
 def test_an_app_built_without_a_host_root_answers_with_the_readiness_it_is_handed(tmp_path: Path) -> None:
     readiness = ReadinessService(_AtRevision("head"), expected_revision="head")
-    app = create_runner_app(_store_free_config(tmp_path), readiness=readiness)
+    app = create_runner_app(_store_free_config(tmp_path), services={ReadinessService | None: readiness})
     with TestClient(app) as client:
         body = client.get("/api/ready").json()
     assert (body["ready"], body["store_reachable"], body["store_revision"]) == (True, True, "head")

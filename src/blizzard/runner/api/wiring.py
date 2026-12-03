@@ -24,7 +24,7 @@ from blizzard.runner.stores import IRunnerBinding
 
 if TYPE_CHECKING:
     # `src/blizzard/runner/api/app_roles.py` imports this module; it names its types only.
-    from blizzard.runner.api.app_roles import BorrowedRunner, ServedRunnerViews
+    from blizzard.runner.api.app_roles import ServedRunnerViews
 
 #: The label a request needing the runner's store is refused with on an app built without it.
 RUNNER_STORE = "runner store"
@@ -35,17 +35,15 @@ RESOLVER_STATE = "dishka_container"
 
 @dataclass(frozen=True)
 class ServedRunner:
-    """One runner the host serves: its hub-minted id, its name, and — once served — the child its routes resolve
-    their services from, with the runner and identity holder captured as that child opened; a host-free app's runner
-    carries what it lends its child instead."""
+    """One runner the host serves: its hub-minted id, its name, the identity holder captured as its child opened, and
+    — once served — that child, which its routes resolve their services from."""
 
     runner_id: str
     name: str
-    lent: BorrowedRunner | None
+    identity: ICurrentRunnerIdentity | None
     child: OwnedChild | None = None
-    #: The runner its child was opened for; ``None`` on an app built without a host root.
+    #: The runner its child was opened for.
     built: BuiltRunner | None = None
-    identity: ICurrentRunnerIdentity | None = None
 
 
 def unknown_runner(runner_id: str) -> HTTPException:

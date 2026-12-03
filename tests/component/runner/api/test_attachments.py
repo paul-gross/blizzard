@@ -31,9 +31,7 @@ from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
     FakeArtifactChecker,
     SqlAlchemyRunnerStore,
-    make_host_stores,
     make_store,
-    make_stores,
     no_retry_clock,
 )
 from tests.support.runner_mint import new_mint
@@ -48,7 +46,9 @@ def _app_with_attachments(tmp_path: Path):
     config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}")
     service = AttachmentService(store, FixedClock(_NOW), store, store, stage_check=FakeArtifactChecker())
     return create_runner_app(
-        config, runner_stores=make_stores(store), host_stores=make_host_stores(store), attachments=service
+        config,
+        store=store,
+        services={AttachmentService: service},
     ), store
 
 
@@ -81,7 +81,7 @@ def test_503_when_store_unwired(tmp_path: Path) -> None:
     service = AttachmentService(store, FixedClock(_NOW), store, store, stage_check=FakeArtifactChecker())
     # The service is wired, but ``runner_stores`` — the controller's own read-only
     # resolution seam — is not: the edge must still answer 503, not raise.
-    app = create_runner_app(config, attachments=service)
+    app = create_runner_app(config, services={AttachmentService: service})
     with runner_client(app) as client:
         resp = client.post("/api/leases/lease_1/attachments", json={"name": "n", "content": "c"})
     assert resp.status_code == 503
@@ -359,10 +359,9 @@ def _app_with_hub(tmp_path: Path, handler: Callable[[httpx2.Request], httpx2.Res
     service = AttachmentService(store, FixedClock(_NOW), store, store, stage_check=HttpHubClient(hub_client))
     app = create_runner_app(
         config,
-        runner_stores=make_stores(store),
-        host_stores=make_host_stores(store),
-        attachments=service,
         hub_retry_clock=no_retry_clock(),
+        store=store,
+        services={AttachmentService: service},
     )
     return app, store
 

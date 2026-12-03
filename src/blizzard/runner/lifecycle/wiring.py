@@ -56,3 +56,13 @@ def served_graph_artifacts(graph_artifacts: IReadGraphArtifactRepository) -> IRe
 def register_served(registry: Registry) -> None:
     """The host's graph artifacts as the served app reads them."""
     registry.factory(served_graph_artifacts, lifetime=Lifetime.PROCESS)
+
+
+#: What answers a resolution of this area's store-backed reads on a graph with no store.
+RUNNER_STORE = "runner store"
+
+
+def register_store_free(registry: Registry) -> None:
+    """Declare this area's store ports on a graph with no store: the graph artifacts ``None``, the takeovers absent."""
+    registry.optional(port(IReadGraphArtifactRepository), None, lifetime=Lifetime.PROCESS)
+    registry.absent(port(IReadTakeoverRepository), lifetime=Lifetime.RUNNER, label=RUNNER_STORE)

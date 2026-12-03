@@ -26,7 +26,7 @@ from sqlalchemy import Engine
 import blizzard.runner.app as runner_app
 import blizzard.runner.composition as composition
 import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.foundation.clock import FixedClock, IClock, ManualMonotonicClock, SystemClock, SystemMonotonicClock
+from blizzard.foundation.clock import FixedClock, IClock, SystemClock, SystemMonotonicClock
 from blizzard.foundation.credential_renewal import RenewalResult
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
 from blizzard.foundation.registry.scopes import OwnedChild
@@ -546,26 +546,6 @@ def test_hosted_app_reads_health_from_its_initial_cache(tmp_path: Path, monkeypa
         hosted.close()
 
 
-def test_a_host_of_one_create_app_hands_the_injected_monotonic_clock_to_the_runner_seams(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The host-of-one default builds its seams over the caller's process clock, not a private system one."""
-    write_minimal_host(tmp_path)
-    seen: dict[str, object] = {}
-    real = runner_app.runner_seams
-
-    def recording(*args: object, **kwargs: object) -> object:
-        seen.update(kwargs)
-        return real(*args, **kwargs)  # pyright: ignore[reportArgumentType]  # a pass-through wrapper forwards the seam's own arguments untouched
-
-    monkeypatch.setattr(runner_app, "runner_seams", recording)
-    clock = ManualMonotonicClock()
-
-    create_runner_app(load_runner_config(tmp_path), monotonic_clock=clock)
-
-    assert seen["monotonic_clock"] is clock
-
-
 def test_tick_once_over_a_supplied_graph_traces_through_it_and_leaves_it_open(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -734,24 +714,14 @@ def test_hosted_health_reads_the_current_harness_set(tmp_path: Path) -> None:
         hosted.close()
 
 
-def test_a_store_free_create_app_derives_its_publisher_from_the_broker_and_served_id(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_store_free_create_app_derives_its_publisher_from_the_broker_and_served_id(tmp_path: Path) -> None:
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     broker = EventBroker()
-    seen: list[object] = []
-    real = runner_app.runner_seams
+    publishes = cast("type[IRunnerEventPublisher | None]", IRunnerEventPublisher | None)
 
-    def recording(*args: object, **kwargs: object) -> object:
-        seen.append(kwargs["events"])
-        return real(*args, **kwargs)  # pyright: ignore[reportArgumentType]  # a pass-through wrapper forwards the seam's own arguments untouched
+    publisher: Any = runner_service(create_runner_app(config, services={EventBroker | None: broker}), publishes)
+    absent = runner_service(create_runner_app(config), publishes)
 
-    monkeypatch.setattr(runner_app, "runner_seams", recording)
-    create_runner_app(config, events=broker)
-    create_runner_app(config)
-
-    publisher: Any
-    publisher, absent = seen
     assert publisher is not None
     assert publisher._runner_id == config.served_id()
     assert publisher._broker is broker

@@ -22,7 +22,6 @@ from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.foundation.platform_tracing.tracer import IPlatformTracer, NoopPlatformTracer
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner.api.app_roles import BorrowedRunner
 from blizzard.runner.composition import RunnerHarnessKey, served_runner_config
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.internal.git import SubprocessEnvGit
@@ -391,10 +390,6 @@ def open_runner_stepper(
         yield stepper
     finally:
         stepper.close()
-
-
-def borrowed_runner_stepper(borrowed: BorrowedRunner) -> RunnerStepper | None:
-    return borrowed.stepper
 
 
 def _runner_tracer(platform_tracing: IPlatformTracing, identity: ICurrentRunnerIdentity) -> IPlatformTracer:

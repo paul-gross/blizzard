@@ -12,25 +12,21 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.clock import FixedClock, SystemMonotonicClock
+from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing
 from blizzard.foundation.tokens import TokenHash
 from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner.api.wiring import ServedRunner
-from blizzard.runner.app import runner_seams
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.harness.wiring import declared_telemetry_names
 from blizzard.runner.host_config import HaltedRunner
 from blizzard.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentity, RunnerIdentityHolder
 from blizzard.runner.leases.model import NewLease
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.route_paths import runner_prefix
 from blizzard.runner.tracing.received_export import DisabledReceivedTelemetryExport
 from blizzard.runner.tracing.receiver_limits import ReceiverBounds, ReceiverCounter, SpanRateLimiter
 from blizzard.runner.tracing.receiving import TelemetryReceiver
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
-from tests.support.child_launch import CHILDREN
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store, make_stores
@@ -79,27 +75,11 @@ def _receiver() -> TelemetryReceiver:
     )
 
 
-def _served(
-    tmp_path: Path,
-    db_url: str,
-    runner_id: str,
-    *,
-    trace_status: LeaseTraceStatusReader | None = None,
-    identity: ICurrentRunnerIdentity | None = None,
-) -> ServedRunner:
+def _runner(tmp_path: Path, db_url: str, runner_id: str) -> tuple[RunnerConfig, SqlAlchemyRunnerStore]:
+    """``runner_id``'s config and its store over ``db_url``, its token minted."""
     store = make_store(db_url, runner_id)
     _mint(store, runner_id)
-    stores = make_stores(store)
-    return runner_seams(
-        RunnerConfig(root=tmp_path, db_url=db_url, runner_id=runner_id),
-        clock=FixedClock(_NOW),
-        monotonic_clock=SystemMonotonicClock(),
-        process=LinuxProcessProbe(),
-        children=CHILDREN,
-        runner_stores=stores,
-        trace_status=trace_status,
-        identity=identity,
-    )
+    return RunnerConfig(root=tmp_path, db_url=db_url, runner_id=runner_id), store
 
 
 def _status_reader(db_url: str, runner_id: str, window: int) -> LeaseTraceStatusReader:
@@ -114,22 +94,22 @@ def _status_reader(db_url: str, runner_id: str, window: int) -> LeaseTraceStatus
 @pytest.fixture
 def two_runners(tmp_path: Path) -> Generator[tuple[TestClient, FastAPI]]:
     db_url = f"sqlite:///{tmp_path / 'runner.db'}"
-    runners = tuple(
-        _served(
-            tmp_path,
-            db_url,
-            runner_id,
-            trace_status=_status_reader(db_url, runner_id, window),
-            identity=RunnerIdentityHolder(RunnerIdentity(runner_id, runner_id, _NOW)),
-        )
-        for window, runner_id in enumerate(_RUNNERS, start=1)
-    )
+    runners = {runner_id: _runner(tmp_path, db_url, runner_id) for runner_id in _RUNNERS}
     app = create_runner_app(
         RunnerConfig(root=tmp_path, db_url=db_url),
-        runners=runners,
+        runners=tuple(config for config, _ in runners.values()),
+        engine=runners[_RUNNERS[0]][1].engine,
+        runner_services={
+            LeaseTraceStatusReader: {
+                runner_id: _status_reader(db_url, runner_id, window)
+                for window, runner_id in enumerate(_RUNNERS, start=1)
+            },
+            ICurrentRunnerIdentity: {
+                runner_id: RunnerIdentityHolder(RunnerIdentity(runner_id, runner_id, _NOW)) for runner_id in _RUNNERS
+            },
+        },
         halted=(HaltedRunner("broken", "rn_broken", ("failed to start at worker_shell: no shell",)),),
-        telemetry_receiver=_receiver(),
-        events=EventBroker(),
+        services={TelemetryReceiver: _receiver(), EventBroker | None: EventBroker()},
     )
     with TestClient(app) as client:
         yield client, app
@@ -263,10 +243,12 @@ def test_an_authorized_export_meets_the_receiver_then_the_identity_it_lacks(
     tmp_path: Path, path: str, receiver: bool, label: str
 ) -> None:
     db_url = f"sqlite:///{tmp_path / 'runner.db'}"
+    config, store = _runner(tmp_path, db_url, "rn_a")
     app = create_runner_app(
         RunnerConfig(root=tmp_path, db_url=db_url),
-        runners=(_served(tmp_path, db_url, "rn_a"),),
-        telemetry_receiver=_receiver() if receiver else None,
+        runners=(config,),
+        engine=store.engine,
+        services={TelemetryReceiver: _receiver()} if receiver else None,
     )
     with runner_client(app) as client:
         authorized = client.post(path, content="{}", headers=_token("rn_a"))

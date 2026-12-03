@@ -8,25 +8,23 @@ from pathlib import Path
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi.testclient import TestClient
 
-from blizzard.runner.api.app_roles import BorrowedRunner
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.route_paths import runner_prefix
+from blizzard.runner.stores import IRunnerBinding
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import sole_runner_id
-from tests.support.runner_fakes import make_store, make_stores
+from tests.support.runner_fakes import make_store
 from tests.support.runner_probe import PROBE_PATH, mount_runner_probe
 
 
 @inject_sync
-def _probe(borrowed: FromDishka[BorrowedRunner]) -> dict[str, bool]:
-    return {"stores": borrowed.stores is not None}
+def _probe(binding: FromDishka[IRunnerBinding | None]) -> dict[str, bool]:
+    return {"stores": binding is not None}
 
 
 def test_a_runner_route_resolves_from_the_child_the_app_opens_for_its_runner(tmp_path: Path) -> None:
     db_url = f"sqlite:///{tmp_path / 'runner.db'}"
-    stored = create_runner_app(
-        RunnerConfig(root=tmp_path, db_url=db_url), runner_stores=make_stores(make_store(db_url))
-    )
+    stored = create_runner_app(RunnerConfig(root=tmp_path, db_url=db_url), store=make_store(db_url))
     store_less = create_runner_app(RunnerConfig(root=tmp_path, db_url="sqlite://"))
     for app in (stored, store_less):
         mount_runner_probe(app, _probe)

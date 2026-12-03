@@ -182,19 +182,21 @@ def _process_contexts(record: Callable[[], RecordingRegistry]) -> ScopeValues:
     )
 
 
-def _host_free(handed_stepper: bool) -> Callable[[], RecordingRegistry]:
-    return lambda: host_free_registered(handed_stepper=handed_stepper)
+def _host_free(stored: bool) -> Callable[[], RecordingRegistry]:
+    return lambda: host_free_registered(stored=stored)
 
 
-#: The graph an app built without a host root serves from, handed a host stepper or not.
+#: The graph an app built without a host root serves from, handed an engine or not. The store-free graph's name
+#: predates its shape — a test root substitutes the host stepper by replacement — and the recorded-graph guard names
+#: it.
 HOST_FREE_GRAPHS: tuple[RecordedGraph, ...] = tuple(
     RecordedGraph(
-        f"host-free-{'stepped' if handed else 'stepperless'}",
-        _host_free(handed),
+        "host-free-stored" if stored else "host-free-stepped",
+        _host_free(stored),
         HOST_LIFETIMES,
-        _process_contexts(_host_free(handed)),
+        _process_contexts(_host_free(stored)),
     )
-    for handed in (False, True)
+    for stored in (False, True)
 )
 
 #: The context values the stopped-host command root opens with.

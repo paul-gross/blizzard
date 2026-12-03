@@ -25,7 +25,7 @@ from blizzard.runner.throttle.usage_limits import FloorClear
 from tests.support.composed_host import host_get
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import host_config_of
-from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_host_stores, make_store, make_stores
+from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_host_stores, make_store
 from tests.support.standalone import held_host_config
 
 _NOW = datetime(2026, 10, 22, 12, 0, 0, tzinfo=UTC)
@@ -40,10 +40,9 @@ def _client(tmp_path: Path, *, spends: bool) -> tuple[TestClient, SqlAlchemyRunn
     clock = FixedClock(_NOW)
     app = create_runner_app(
         config,
-        runner_stores=make_stores(store),
-        host_stores=make_host_stores(store, clock),
         subscriptions=(_PLAN,),
         clock=clock,
+        store=store,
     )
     return TestClient(app), store, config
 

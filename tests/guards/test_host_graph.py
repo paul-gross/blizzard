@@ -540,12 +540,11 @@ def test_the_host_free_graph_holds_every_app_service(_host_free: _Served) -> Non
         _host_free.process.resolver.get(key)
 
 
-def test_a_store_less_host_free_runner_holds_its_hub_channels_and_refuses_its_own_config(_host_free: _Served) -> None:
+def test_a_store_less_host_free_runner_holds_its_hub_channels_and_its_own_config(_host_free: _Served) -> None:
     assert isinstance(_host_free.runner.resolver.get(HubProxies), HubProxies)
-    assert _host_free.runner.resolver.get(cast("type[Any]", ServedRunnerConfig | None)) is None
-    with pytest.raises(ServiceAbsent) as refused:
-        _host_free.runner.resolver.get(ServedRunnerConfig)
-    assert refused.value.label == "runner store"
+    config = _host_free.runner.resolver.get(cast("type[Any]", ServedRunnerConfig | None))
+    assert config is _host_free.runner.resolver.get(ServedRunnerConfig)
+    assert config.config is _host_free.process.resolver.get(RunnerConfig)
 
 
 def test_a_store_less_host_free_runner_lends_its_flags_and_refuses_its_runner_services(
@@ -555,13 +554,13 @@ def test_a_store_less_host_free_runner_lends_its_flags_and_refuses_its_runner_se
     assert runner.get(FlagsHolder).current() is _host_free.process.resolver.get(Flags)
     for optional in (PauseService, RunnerFloorClearService):
         assert runner.get(cast("type[Any]", optional | None)) is None
+    assert isinstance(runner.get(SelfTestService), SelfTestService)
+    assert runner.get(IHarnessKnownRegistry).known_harnesses == ()
+    assert runner.get(IHarnessSelfTestRegistry) is runner.get(IHarnessKnownRegistry)
     refused: dict[object, str] = {}
     for key in (
         TakeoverService,
         RequeueService,
-        SelfTestService,
-        IHarnessKnownRegistry,
-        IHarnessSelfTestRegistry,
         IReadHarnessHealth,
         IReadAskRepository,
         IReadRequeueRepository,
@@ -574,9 +573,6 @@ def test_a_store_less_host_free_runner_lends_its_flags_and_refuses_its_runner_se
     assert refused == {
         TakeoverService: "takeover service",
         RequeueService: "requeue service",
-        SelfTestService: "selftest service",
-        IHarnessKnownRegistry: "harness registry",
-        IHarnessSelfTestRegistry: "harness registry",
         IReadHarnessHealth: "harness health cache",
         IReadAskRepository: "runner store",
         IReadRequeueRepository: "runner store",

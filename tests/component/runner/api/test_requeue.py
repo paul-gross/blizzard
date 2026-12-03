@@ -20,7 +20,7 @@ from blizzard.runner.operator.requeue import RequeueService
 from tests.support.config_inputs import create_runner_app
 from tests.support.registry_overrides import owned_ref
 from tests.support.runner_client import runner_client
-from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_host_stores, make_store, make_stores
+from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_takeover_in_unit
 
@@ -39,7 +39,9 @@ def _app_with_requeue(tmp_path: Path, *, clock: FixedClock | None = None):
         return replaced
 
     return create_runner_app(
-        config, runner_stores=make_stores(store), host_stores=make_host_stores(store), overrides=overrides
+        config,
+        overrides=overrides,
+        store=store,
     ), store
 
 

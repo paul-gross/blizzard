@@ -257,11 +257,15 @@ def test_a_host_built_with_no_key_mints_only_on_its_first_seal(tmp_path: Path, m
         opened.close()
 
 
-def _host_free(tmp_path: Path, **handed: object) -> TestClient:
-    """A client over an app built without a host root, serving ``_RUNNER`` and handed ``handed``, its human lane
+def _host_free(tmp_path: Path, tokens: HubTokens | None = None) -> TestClient:
+    """A client over an app built without a host root, serving ``_RUNNER`` and holding ``tokens``, its human lane
     ungated."""
     db_url = f"sqlite:///{tmp_path / 'host.db'}"
-    app = create_runner_app(RunnerConfig(root=tmp_path, db_url=db_url, runner_id=_RUNNER), overrides=ungated, **handed)
+    app = create_runner_app(
+        RunnerConfig(root=tmp_path, db_url=db_url, runner_id=_RUNNER),
+        overrides=ungated,
+        services={HubTokens | None: tokens},
+    )
     return TestClient(app)
 
 
@@ -282,5 +286,5 @@ def test_an_app_handed_tokens_seals_its_served_runners_token(tmp_path: Path, mon
     db_url = f"sqlite:///{tmp_path / 'host.db'}"
     migrated_store_at(db_url)
     with host_hub_tokens(tmp_path, db_url) as tokens:
-        assert _put(_host_free(tmp_path, hub_tokens=tokens), _RUNNER, _NEW) == 204
+        assert _put(_host_free(tmp_path, tokens), _RUNNER, _NEW) == 204
         assert tokens.stored(_RUNNER) == StoredToken.opened(_NEW, 1)

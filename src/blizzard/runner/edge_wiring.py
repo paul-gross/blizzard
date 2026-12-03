@@ -4,18 +4,18 @@ child's edges, the served app's services, and the factories and absent declarati
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
 
-from blizzard.foundation.clock import IClock
+from blizzard.foundation.clock import IClock, IMonotonicClock
 from blizzard.foundation.flags import Flags
-from blizzard.foundation.registry.interface import Lifetime, Registry, port
+from blizzard.foundation.registry.interface import Lifetime, Registry, port, unsupplied
 from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.runner.api.app_roles import (
     AppHubClient,
-    BorrowedRunner,
     BorrowedRunners,
     HostDeclaredSubscriptions,
     HostServedWorkspaces,
+    HubProxyClient,
     HubRetryClock,
     ServedRunnerConfig,
 )
@@ -31,62 +31,14 @@ from blizzard.runner.composition import (
     app_jwks_cache,
     app_session_secret,
     app_trusted_proxies,
-    borrowed_environments,
-    borrowed_external_usage,
-    borrowed_harness_health,
-    borrowed_hub_proxy_client,
-    borrowed_hub_token,
-    borrowed_identity_check,
-    borrowed_identity_verdict,
-    borrowed_known_harnesses,
-    borrowed_maybe_ask_reads,
-    borrowed_maybe_external_usage,
-    borrowed_maybe_graph_artifacts,
-    borrowed_maybe_hosted_runners,
-    borrowed_maybe_lane,
-    borrowed_maybe_runner_config,
-    borrowed_maybe_subscription_records,
-    borrowed_maybe_workspace_records,
-    borrowed_required_environments,
-    borrowed_required_runner_status,
-    borrowed_runner_ask_reads,
-    borrowed_runner_asks,
-    borrowed_runner_attachment_reads,
-    borrowed_runner_attachments,
-    borrowed_runner_binding,
-    borrowed_runner_config,
-    borrowed_runner_escalation_reads,
-    borrowed_runner_floor_clears,
-    borrowed_runner_git_commits,
-    borrowed_runner_identity,
-    borrowed_runner_lease_liveness,
-    borrowed_runner_lease_record,
-    borrowed_runner_lease_sessions,
-    borrowed_runner_leases,
-    borrowed_runner_outbound_reads,
-    borrowed_runner_pause,
     borrowed_runner_registry,
-    borrowed_runner_requeue,
-    borrowed_runner_requeue_reads,
-    borrowed_runner_selftests,
-    borrowed_runner_settings_authoring,
-    borrowed_runner_settings_reader,
-    borrowed_runner_status,
-    borrowed_runner_takeover,
-    borrowed_runner_takeover_reads,
-    borrowed_runner_tokens,
-    borrowed_runner_trace_replay,
-    borrowed_runner_trace_status,
-    borrowed_runner_transcripts,
-    borrowed_runner_usage,
-    borrowed_self_test_harnesses,
-    borrowed_sign_in,
-    borrowed_subscription_records,
-    borrowed_token_identity,
-    borrowed_workspace_records,
     build_host_settings_application,
     federation_settings,
     host_declared_subscriptions,
+    host_free_runner_config,
+    host_free_runner_events,
+    host_free_selftests,
+    host_free_sign_in,
     host_maybe_readiness,
     host_readiness,
     host_served_workspaces,
@@ -148,26 +100,28 @@ from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import ITokenIdentityReader
-from blizzard.runner.hub.host_identity import ICurrentHostIdentity
-from blizzard.runner.hub.host_registration import ICurrentHostRegistration
-from blizzard.runner.hub.identity import ICurrentRunnerIdentity, IIdentityOnContact
-from blizzard.runner.hub.sealed_tokens import HubTokens, IWriteHubTokenRepository
+from blizzard.runner.hub.identity import IIdentityOnContact
+from blizzard.runner.hub.sealed_tokens import IWriteHubTokenRepository
+from blizzard.runner.leases.activity import LocalLeaseService
+from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
+from blizzard.runner.lifecycle.takeover import TakeoverService
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop_wiring import (
     RunnerStepper,
-    borrowed_runner_stepper,
     loop_context_factory,
     open_runner_stepper,
     resume_marking,
     runner_status_service,
 )
-from blizzard.runner.settings.authoring import HostSettingsApplication
-from blizzard.runner.status.invariants import HostInvariantCheck
+from blizzard.runner.operator.attachments import AttachmentService
+from blizzard.runner.operator.requeue import RequeueService
+from blizzard.runner.settings.authoring import HostSettingsApplication, RunnerSettingsAuthoring
+from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.runner_bound import RunnerStoreBinding
-from blizzard.runner.stores import HostReadStores, IHeldSettingsRecords
+from blizzard.runner.stores import IHeldSettingsRecords, IRunnerBinding
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
-from blizzard.runner.tracing.receiving import TelemetryReceiver
+from blizzard.runner.transcripts.service import TranscriptService
 
 
 def host_runner_set(roster: HostRunnerRoster) -> HostRunnerSet[Any, Any]:
@@ -219,12 +173,9 @@ def registered_host_pass_stepper(
 HOST_STEPPER_ABSENT = "host stepper"
 
 
-def register_borrowed_host_stepper(registry: Registry, *, handed: bool) -> None:
-    """Declare the host pass stepper an app built without a host root is handed, else absent."""
-    if handed:
-        registry.context(port(HostPassStepper), lifetime=Lifetime.PROCESS)
-    else:
-        registry.absent(port(HostPassStepper), lifetime=Lifetime.PROCESS, label=HOST_STEPPER_ABSENT)
+def register_host_free_stepper(registry: Registry) -> None:
+    """Declare the host pass stepper absent, for the host-free graph."""
+    registry.factory(unsupplied(HostPassStepper, label=HOST_STEPPER_ABSENT), lifetime=Lifetime.PROCESS)
 
 
 def register_hosted_runners(registry: Registry, *, store_hosts: bool, registered: bool) -> None:
@@ -298,95 +249,62 @@ def register_host_settings_application(registry: Registry, *, settings_in_force:
         registry.optional(key, None, lifetime=Lifetime.PROCESS)
 
 
-def register_borrowed_app(registry: Registry) -> None:
+def register_host_free_app(registry: Registry) -> None:
     """The app edges over what an app built without a host root is handed as scope context, and the runner child it
-    opens for each runner it serves over that runner's lent seams; a read it is handed none of resolves ``None``."""
+    opens for each runner it serves over that runner's :class:`BuiltRunner`: its config, hub forwards, event
+    publisher and self-test service, and every service only a host builds ``None`` or absent — a test root replaces
+    whichever it substitutes."""
     registry.context(port(RunnerConfig), lifetime=Lifetime.PROCESS)
     registry.context(port(IClock), lifetime=Lifetime.PROCESS)
+    registry.context(port(IMonotonicClock), lifetime=Lifetime.PROCESS)
     registry.context(port(Flags), lifetime=Lifetime.PROCESS)
     registry.context(port(BorrowedRunners), lifetime=Lifetime.PROCESS)
     registry.factory(borrowed_runner_registry, lifetime=Lifetime.PROCESS)
     registry.factory(served_runners, lifetime=Lifetime.PROCESS)
     registry.context(port(AppHubClient), lifetime=Lifetime.PROCESS)
     registry.context(port(HubRetryClock), lifetime=Lifetime.PROCESS)
-    registry.context(
-        port(cast("type[ICurrentRunnerIdentity | None]", ICurrentRunnerIdentity | None)), lifetime=Lifetime.PROCESS
-    )
-    registry.context(
-        port(cast("type[ICurrentHostRegistration | None]", ICurrentHostRegistration | None)), lifetime=Lifetime.PROCESS
-    )
-    registry.context(
-        port(cast("type[ICurrentHostIdentity | None]", ICurrentHostIdentity | None)), lifetime=Lifetime.PROCESS
-    )
-    registry.factory(borrowed_sign_in, lifetime=Lifetime.PROCESS)
-    registry.context(port(cast("type[ReadinessService | None]", ReadinessService | None)), lifetime=Lifetime.PROCESS)
-    registry.context(
-        port(cast("type[HostInvariantCheck | None]", HostInvariantCheck | None)), lifetime=Lifetime.PROCESS
-    )
-    registry.context(port(cast("type[EventBroker | None]", EventBroker | None)), lifetime=Lifetime.PROCESS)
-    registry.context(port(cast("type[TelemetryReceiver | None]", TelemetryReceiver | None)), lifetime=Lifetime.PROCESS)
+    registry.context(port(HubProxyClient), lifetime=Lifetime.PROCESS)
     registry.context(port(HostServedWorkspaces), lifetime=Lifetime.PROCESS)
     registry.context(port(HostDeclaredSubscriptions), lifetime=Lifetime.PROCESS)
-    registry.context(port(cast("type[HubTokens | None]", HubTokens | None)), lifetime=Lifetime.PROCESS)
-    registry.context(port(cast("type[HostReadStores | None]", HostReadStores | None)), lifetime=Lifetime.PROCESS)
-    registry.factory(borrowed_workspace_records, lifetime=Lifetime.PROCESS)
-    registry.factory(borrowed_subscription_records, lifetime=Lifetime.PROCESS)
-    registry.factory(borrowed_external_usage, lifetime=Lifetime.PROCESS)
-    registry.factory(borrowed_maybe_lane, lifetime=Lifetime.PROCESS)
-    registry.factory(borrowed_maybe_workspace_records, lifetime=Lifetime.PROCESS)
-    registry.factory(borrowed_maybe_subscription_records, lifetime=Lifetime.PROCESS)
-    registry.factory(borrowed_maybe_external_usage, lifetime=Lifetime.PROCESS)
-    registry.factory(borrowed_maybe_hosted_runners, lifetime=Lifetime.PROCESS)
+    registry.factory(host_free_sign_in, lifetime=Lifetime.PROCESS)
+    registry.factory(unsupplied(ReadinessService | None), lifetime=Lifetime.PROCESS)
+    registry.factory(unsupplied(EventBroker | None), lifetime=Lifetime.PROCESS)
     registry.optional(port(HostedRunnerService), None, lifetime=Lifetime.PROCESS)
     registry.optional(port(RunnerStartFailures), None, lifetime=Lifetime.PROCESS)
-    registry.factory(borrowed_maybe_graph_artifacts, lifetime=Lifetime.PROCESS)
     register_app_edges(registry)
-    registry.context(port(BorrowedRunner), lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_usage, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_binding, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_settings_reader, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_settings_authoring, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_stepper, lifetime=Lifetime.RUNNER)
+    registry.context(port(BuiltRunner), lifetime=Lifetime.RUNNER)
+    config = registry.factory(host_free_runner_config, lifetime=Lifetime.RUNNER)
+    registry.optional(port(ServedRunnerConfig), config, lifetime=Lifetime.RUNNER)
+    registry.factory(served_hub_proxy_client, lifetime=Lifetime.RUNNER)
+    registry.factory(host_free_runner_events, lifetime=Lifetime.RUNNER)
+    registry.factory(host_free_selftests, lifetime=Lifetime.RUNNER)
+    registry.factory(unsupplied(RunnerSettingsReader | None), lifetime=Lifetime.RUNNER)
+    registry.factory(unsupplied(RunnerSettingsAuthoring | None), lifetime=Lifetime.RUNNER)
+    registry.factory(unsupplied(RunnerStepper | None), lifetime=Lifetime.RUNNER)
+    registry.factory(unsupplied(LocalLeaseService, label="lease service"), lifetime=Lifetime.RUNNER)
+    registry.factory(unsupplied(TranscriptService, label="transcript service"), lifetime=Lifetime.RUNNER)
+    registry.factory(unsupplied(AttachmentService, label="attachment service"), lifetime=Lifetime.RUNNER)
+    registry.factory(
+        unsupplied(GitCommitDeclarationService, label="git-commit declaration service"), lifetime=Lifetime.RUNNER
+    )
+    registry.factory(unsupplied(TakeoverService, label="takeover service"), lifetime=Lifetime.RUNNER)
+    registry.factory(unsupplied(RequeueService, label="requeue service"), lifetime=Lifetime.RUNNER)
     register_host_settings_application(registry, settings_in_force=False)
-    registry.factory(borrowed_runner_config, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_maybe_runner_config, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_hub_proxy_client, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_identity_check, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_token_identity, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_hub_token, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_identity_verdict, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_status, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_environments, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_leases, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_transcripts, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_attachments, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_git_commits, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_asks, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_lease_liveness, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_lease_sessions, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_identity, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_required_runner_status, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_required_environments, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_tokens, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_lease_record, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_takeover_reads, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_attachment_reads, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_maybe_ask_reads, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_trace_status, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_trace_replay, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_ask_reads, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_requeue_reads, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_escalation_reads, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_outbound_reads, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_pause, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_floor_clears, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_takeover, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_requeue, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_runner_selftests, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_known_harnesses, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_self_test_harnesses, lifetime=Lifetime.RUNNER)
-    registry.factory(borrowed_harness_health, lifetime=Lifetime.RUNNER)
     register_runner_app_edges(registry)
+
+
+def register_host_free_unbound(registry: Registry) -> None:
+    """Declare each runner child's store binding ``None`` on a host-free graph handed no engine."""
+    registry.factory(unsupplied(IRunnerBinding | None), lifetime=Lifetime.RUNNER)
+
+
+def register_host_free_stores(registry: Registry) -> None:
+    """The store edges of a host-free graph handed an engine: the clock the settings it seeds are stamped by, each
+    runner child's binding from its :class:`BuiltRunner`, and its floor clears over its usage limits."""
+    registry.factory(settings_seed_clock, lifetime=Lifetime.PROCESS)
+    registry.factory(runner_store_binding, lifetime=Lifetime.RUNNER)
+    floor_clears = registry.factory(runner_floor_clears, lifetime=Lifetime.RUNNER)
+    registry.optional(port(RunnerFloorClearService), floor_clears, lifetime=Lifetime.RUNNER)
 
 
 def register_runner_app_edges(registry: Registry) -> None:

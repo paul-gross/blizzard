@@ -26,7 +26,7 @@ from tests.support.chunk_history_api import CHUNK, DETAIL
 from tests.support.config_inputs import create_runner_app
 from tests.support.factory_fields import NewLeaseFields
 from tests.support.runner_client import runner_client
-from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_host_stores, make_store, make_stores, no_retry_clock
+from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store, no_retry_clock
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import build_hub, make_ready, pointer_token, report_lease
 from tests.support.takeover_unit import record_takeover_in_unit
@@ -60,10 +60,9 @@ def _app_with_store(tmp_path: Path, *, hub_url: str = _HUB_URL):
     router = _HubRouter()
     app = create_runner_app(
         config,
-        runner_stores=make_stores(store),
-        host_stores=make_host_stores(store),
         hub_proxy_client=httpx2.Client(transport=httpx2.MockTransport(router)),
         hub_retry_clock=no_retry_clock(),
+        store=store,
     )
     app.state.hub_router = router
     return app, store
@@ -221,9 +220,8 @@ def test_forwards_the_runner_bearer_when_a_token_is_configured(tmp_path: Path) -
     with runner_client(
         create_runner_app(
             config,
-            runner_stores=make_stores(store),
-            host_stores=make_host_stores(store),
             hub_proxy_client=hub_proxy_client,
+            store=store,
         )
     ) as client:
         resp = client.get("/api/leases/lease_1/history", headers={"X-Blizzard-Lease-Token": _TOKEN})
@@ -361,9 +359,8 @@ def test_a_workers_history_read_matches_the_transitions_the_hub_recorded(tmp_pat
     with runner_client(
         create_runner_app(
             runner_config,
-            runner_stores=make_stores(runner_store),
-            host_stores=make_host_stores(runner_store),
             hub_proxy_client=hub_proxy_client,
+            store=runner_store,
         )
     ) as client:
         resp = client.get("/api/leases/lease_1/history", headers={"X-Blizzard-Lease-Token": _TOKEN})

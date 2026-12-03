@@ -48,9 +48,7 @@ from tests.support.runner_fakes import (
     FakeProbe,
     FakeProvider,
     SqlAlchemyRunnerStore,
-    make_host_stores,
     make_store,
-    make_stores,
     registered_identity,
     serving,
     single_workspace,
@@ -108,7 +106,9 @@ def _app_with_status(
         harnesses=HarnessRegistry({CLAUDE_CODE_HARNESS_ID: HarnessBinding(adapter=_harness)}),
     )
     return create_runner_app(
-        config, runner_stores=make_stores(store), host_stores=make_host_stores(store), runner_status=service
+        config,
+        store=store,
+        services={RunnerStatusService | None: service},
     ), store
 
 

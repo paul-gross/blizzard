@@ -27,20 +27,20 @@ from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.auth.session import CookieNames
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.registry import HarnessRegistry
-from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder
-from blizzard.runner.hub.host_registration import HostRegistrationHolder, HostRegistrationStatus
-from blizzard.runner.hub.identity import RunnerIdentityHolder
+from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder, ICurrentHostIdentity
+from blizzard.runner.hub.host_registration import (
+    HostRegistrationHolder,
+    HostRegistrationStatus,
+    ICurrentHostRegistration,
+)
+from blizzard.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentityHolder
 from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.store.internal.host_jti_cache_store import JtiCacheRepository
 from blizzard.runner.store.schema import metadata
-from blizzard.runner.store.scoped import RunnerStoreConnections
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import runner_base_url
 from tests.support.runner_fakes import (
     FakeProvider,
     SqlAlchemyRunnerStore,
-    make_host_stores,
-    make_stores,
     registered_identity,
     runner_store_errors,
     single_workspace,
@@ -162,14 +162,14 @@ def _build_app(
     )
     app = create_runner_app(
         config,
-        runner_stores=make_stores(store),
-        host_stores=make_host_stores(store),
-        runner_status=runner_status,
-        identity=identity,
-        host_registration=host_registration,
-        host_identity=host_identity,
         hub_http_client=_hub_client(oauth_enabled=oauth_enabled, jwk=jwk),
-        jti_cache=JtiCacheRepository(RunnerStoreConnections(engine, runner_store_errors()), SystemClock()),
+        store=store,
+        services={
+            RunnerStatusService | None: runner_status,
+            ICurrentRunnerIdentity | None: identity,
+            ICurrentHostRegistration: host_registration,
+            ICurrentHostIdentity: host_identity,
+        },
     )
     kwargs: _ClientOptions = {}
     if client_host is not None:

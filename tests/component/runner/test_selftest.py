@@ -35,7 +35,7 @@ from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
 from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
 from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID, OpenCodeSection
 from blizzard.runner.harness.overload import ProviderOverload
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
+from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry, IHarnessRegistry
 from blizzard.runner.harness.session_settings import SessionEnvironment, SessionSettings
 from blizzard.runner.harness.transcript import IHarnessTranscriptSource, NullTranscriptSource
 from blizzard.runner.harness.usage import UsageLimit, UsageSample
@@ -178,7 +178,7 @@ def _app_with_harness(spawn_executor: Executor, tmp_path: Path, binary: str) -> 
         versions=version_probe(),
     )
     harnesses = HarnessRegistry({CLAUDE_CODE_HARNESS_ID: HarnessBinding(adapter=adapter)})
-    return runner_client(create_runner_app(config, harnesses=harnesses))
+    return runner_client(create_runner_app(config, services={IHarnessRegistry: harnesses}))
 
 
 def _poll_until_done(client: TestClient, selftest_id: str, timeout: float = 20.0) -> dict[str, Any]:
@@ -511,7 +511,8 @@ def test_selftest_run_that_exceeds_its_budget_fails_loudly_instead_of_hanging(tm
     registry = HarnessRegistry({"claude_code": HarnessBinding(adapter=_HangingAdapter())})
     client = runner_client(
         create_runner_app(
-            RunnerConfig(root=tmp_path / "runner", db_url="sqlite://"), harnesses=registry, selftests=service
+            RunnerConfig(root=tmp_path / "runner", db_url="sqlite://"),
+            services={IHarnessRegistry: registry, SelfTestService: service},
         )
     )
 
@@ -538,7 +539,8 @@ def test_unavailable_harness_adapter_is_rejected_as_service_unavailable(tmp_path
     )
     client = runner_client(
         create_runner_app(
-            RunnerConfig(root=tmp_path / "runner", db_url="sqlite://"), harnesses=registry, selftests=service
+            RunnerConfig(root=tmp_path / "runner", db_url="sqlite://"),
+            services={IHarnessRegistry: registry, SelfTestService: service},
         )
     )
 
@@ -679,7 +681,7 @@ def test_both_production_bindings_pass_every_selftest_check(tmp_path: Path, spaw
         corpus=CommittedCorpus(),
         versions=version_probe(),
     )
-    client = runner_client(create_runner_app(config, harnesses=harnesses))
+    client = runner_client(create_runner_app(config, services={IHarnessRegistry: harnesses}))
 
     for harness_id in (CLAUDE_CODE_HARNESS_ID, OPENCODE_HARNESS_ID):
         start = client.post("/api/selftests", json={"harness": harness_id})

@@ -29,9 +29,7 @@ from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
     FakeProbe,
     SqlAlchemyRunnerStore,
-    make_host_stores,
     make_store,
-    make_stores,
     runner_store_errors,
 )
 from tests.support.runner_mint import new_mint
@@ -57,7 +55,9 @@ def _app_with_leases(tmp_path: Path, *, clock: FixedClock | None = None, probe: 
         escalations=store,
     )
     return create_runner_app(
-        config, runner_stores=make_stores(store), host_stores=make_host_stores(store), leases=service
+        config,
+        store=store,
+        services={LocalLeaseService: service},
     ), store
 
 

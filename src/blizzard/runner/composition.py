@@ -44,7 +44,6 @@ from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.api.app_roles import (
     AppHubClient,
     ArchivedTranscriptClient,
-    BorrowedRunner,
     BorrowedRunners,
     HostDeclaredSubscriptions,
     HostServedWorkspaces,
@@ -64,7 +63,6 @@ from blizzard.runner.api.federation import (
 )
 from blizzard.runner.api.hub_proxy import HubProxies
 from blizzard.runner.api.wiring import (
-    RUNNER_STORE,
     HostRunnerRegistry,
     RunnerRegistry,
     ServedRunner,
@@ -75,7 +73,6 @@ from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.internal.http_hub_auth_mode import HttpHubAuthMode
 from blizzard.runner.auth.internal.http_jwks_cache import JwksCache
 from blizzard.runner.auth.jwks_cache import IJwksCache
-from blizzard.runner.auth.tokens import IReadTokenRepository
 from blizzard.runner.config import (
     RunnerConfig,
     SubscriptionDeclaration,
@@ -96,12 +93,14 @@ from blizzard.runner.harness.bundle import BundleSnapshot
 from blizzard.runner.harness.capability_snapshot import BinaryVersionCache, HarnessVersionCache, default_harness_id
 from blizzard.runner.harness.declaration import IVersionSelectedDeclaration
 from blizzard.runner.harness.harness_set import HarnessAssemblyInputs, HarnessAssemblyKey, HarnessSet, HarnessSets
-from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
+from blizzard.runner.harness.health_cache import HarnessHealthCache
 from blizzard.runner.harness.internal.binary_identity import ToolBinaryIdentity
 from blizzard.runner.harness.internal.bundle_publisher import bundle_source_identity
 from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
 from blizzard.runner.harness.internal.version_probe import VersionProbe
-from blizzard.runner.harness.registry import HarnessRegistry, IHarnessKnownRegistry, IHarnessSelfTestRegistry
+from blizzard.runner.harness.registry import (
+    HarnessRegistry,
+)
 from blizzard.runner.harness.selftest_result import IWriteSelfTestResultRepository
 from blizzard.runner.harness.wiring import (
     HarnessSections,
@@ -124,7 +123,6 @@ from blizzard.runner.host_config import (
 from blizzard.runner.host_layout import (
     HostLayout,
 )
-from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
     credential_renewal_pass,
@@ -173,7 +171,7 @@ from blizzard.runner.hub.internal.http_hub import (
     HttpHubClient,
     RunnerIdentityTransport,
 )
-from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository, IWriteOutboundRepository
+from blizzard.runner.hub.outbound_buffer import IWriteOutboundRepository
 from blizzard.runner.hub.sealed_tokens import (
     HubTokens,
     IWriteHubTokenRepository,
@@ -183,22 +181,18 @@ from blizzard.runner.hub.sealed_tokens import (
 )
 from blizzard.runner.hub.verified import VerifiedHubClient
 from blizzard.runner.leases.activity import LocalLeaseService
-from blizzard.runner.leases.asks import AskService, IReadAskRepository
+from blizzard.runner.leases.asks import IReadAskRepository
 from blizzard.runner.leases.elicitation import IReadElicitationRepository, IWriteElicitationRepository
 from blizzard.runner.leases.escalations import IReadEscalationRepository
 from blizzard.runner.leases.git_commit_declaration import IReadGitCommitDeclarationRepository
 from blizzard.runner.leases.lease_lock import IWriteLeaseLock
-from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository, LeaseLivenessService
+from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository
 from blizzard.runner.leases.operator_requests import (
-    IReadAttachmentRepository,
-    IReadRequeueRepository,
     IWriteAttachmentRepository,
     IWriteRequeueRepository,
 )
 from blizzard.runner.leases.overload import IReadOverloadRepository
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
-from blizzard.runner.leases.session import LeaseSessionService
-from blizzard.runner.lifecycle.artifacts import IReadGraphArtifactRepository
 from blizzard.runner.lifecycle.identity_check import ProxyIdentityCheck
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import (
     GitCommitDeclarationService,
@@ -228,13 +222,10 @@ from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.store.runner_bound import SettingsSeedClock
 from blizzard.runner.store.runner_guard import install_runner_guard
 from blizzard.runner.stores import (
-    HostReadStores,
     IHeldSettingsRecords,
-    IRunnerBinding,
 )
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
-from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.throttle.usage_limits import (
     IWriteRunnerUsageLimitRepository,
     IWriteSubscriptionUsageLimitRepository,
@@ -243,7 +234,7 @@ from blizzard.runner.tracing.received_export import (
     IReceivedTelemetryExport,
 )
 from blizzard.runner.tracing.receiving import ReceiverTracing, ReceiverTracingInForce, TelemetryReceiver
-from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
+from blizzard.runner.tracing.replay import ReplayTracingConfig
 from blizzard.runner.tracing.repository import IReadLeaseTraces
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from blizzard.runner.tracing.sweep import RejectedTracingAnnouncement
@@ -253,9 +244,6 @@ from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository
 from blizzard.runner.transcripts.service import TranscriptService
 from blizzard.runner.usage.external_usage_sample import IRunnerAttemptRecords, IRunnerEventPublishers
 from blizzard.runner.usage.repository import (
-    IReadExternalUsageRepository,
-    IReadHostLaneRepository,
-    IReadUsageRepository,
     IWriteExternalUsageAttemptRepository,
     IWriteExternalUsageRepository,
     IWriteHostLaneRepository,
@@ -2141,36 +2129,18 @@ def host_sign_in(
     return RunnerSignInClient(FirstServedIdentity(runners))
 
 
-def borrowed_sign_in(
-    registration: ICurrentHostRegistration | None,
-    host_identity: ICurrentHostIdentity | None,
+def host_free_sign_in(
+    registration: ICurrentHostRegistration,
+    host_identity: ICurrentHostIdentity,
     identity: ICurrentRunnerIdentity | None,
 ) -> ISignInClient | None:
-    """:func:`host_sign_in` over what an app built without a host root is handed; none without either."""
-    if registration is not None and host_identity is not None and registration.current().registered():
+    """:func:`host_sign_in` on an app built without a host root: a registered host signs in as itself, else the app's
+    runner identity, if any."""
+    if registration.current().registered():
         return HostSignInClient(registration, host_identity)
     if identity is not None:
         return RunnerSignInClient(identity)
     return None
-
-
-def borrowed_runner_usage(borrowed: BorrowedRunner) -> IReadUsageRepository:
-    """The usage reads of the stores a host-free runner child is lent; absent as the runner store without them."""
-    if borrowed.stores is None:
-        raise ServiceAbsent(RUNNER_STORE)
-    return borrowed.stores.usage
-
-
-def borrowed_runner_binding(borrowed: BorrowedRunner) -> IRunnerBinding | None:
-    return borrowed.binding
-
-
-def borrowed_runner_settings_reader(borrowed: BorrowedRunner) -> RunnerSettingsReader | None:
-    return borrowed.settings_reader
-
-
-def borrowed_runner_settings_authoring(borrowed: BorrowedRunner) -> RunnerSettingsAuthoring | None:
-    return borrowed.settings_authoring
 
 
 def federation_settings(config: RunnerConfig, sign_in: ISignInClient | None) -> FederationSettings | None:
@@ -2236,171 +2206,34 @@ def served_hub_proxy_client(client: HubProxyClient) -> HubProxyClient | None:
     return client
 
 
-def borrowed_runner_config(borrowed: BorrowedRunner) -> ServedRunnerConfig:
-    """The config a host-free runner child is lent; absent as the runner store without one."""
-    if borrowed.config is None:
-        raise ServiceAbsent(RUNNER_STORE)
-    return ServedRunnerConfig(borrowed.config)
-
-
-def borrowed_maybe_runner_config(borrowed: BorrowedRunner) -> ServedRunnerConfig | None:
-    return ServedRunnerConfig(borrowed.config) if borrowed.config is not None else None
-
-
-def borrowed_hub_proxy_client(borrowed: BorrowedRunner) -> HubProxyClient | None:
-    return HubProxyClient(borrowed.hub_proxy_client) if borrowed.hub_proxy_client is not None else None
-
-
-def borrowed_identity_check(borrowed: BorrowedRunner) -> IIdentityOnContact | None:
-    return borrowed.identity_check
-
-
-def borrowed_token_identity(borrowed: BorrowedRunner) -> ITokenIdentityReader | None:
-    return borrowed.token_identity
-
-
-def borrowed_hub_token(borrowed: BorrowedRunner) -> ICurrentHubToken | None:
-    return borrowed.hub_token
-
-
-def borrowed_identity_verdict(borrowed: BorrowedRunner) -> ICurrentIdentityVerdict | None:
-    return borrowed.identity_verdict
-
-
-def borrowed_runner_status(borrowed: BorrowedRunner) -> RunnerStatusService | None:
-    return borrowed.status
-
-
-def borrowed_environments(borrowed: BorrowedRunner) -> IReadEnvironmentRepository | None:
-    return borrowed.environments
-
-
-def _lent[T](service: T | None, what: str) -> T:
-    """A service a host-free runner child is lent; absent as ``what`` without it."""
-    if service is None:
-        raise ServiceAbsent(what)
-    return service
-
-
-def borrowed_runner_leases(borrowed: BorrowedRunner) -> LocalLeaseService:
-    return _lent(borrowed.leases, "lease service")
-
-
-def borrowed_runner_transcripts(borrowed: BorrowedRunner) -> TranscriptService:
-    return _lent(borrowed.transcripts, "transcript service")
-
-
-def borrowed_runner_attachments(borrowed: BorrowedRunner) -> AttachmentService:
-    return _lent(borrowed.attachments, "attachment service")
-
-
-def borrowed_runner_git_commits(borrowed: BorrowedRunner) -> GitCommitDeclarationService:
-    return _lent(borrowed.git_commit_declarations, "git-commit declaration service")
-
-
-def borrowed_runner_asks(borrowed: BorrowedRunner) -> AskService | None:
-    return borrowed.asks
-
-
-def borrowed_runner_lease_liveness(borrowed: BorrowedRunner) -> LeaseLivenessService | None:
-    return borrowed.lease_liveness
-
-
-def borrowed_runner_lease_sessions(borrowed: BorrowedRunner) -> LeaseSessionService | None:
-    return borrowed.lease_sessions
-
-
-def borrowed_runner_identity(borrowed: BorrowedRunner) -> ICurrentRunnerIdentity:
-    """The served runner's own identity, never the app's."""
-    return _lent(borrowed.identity, "runner identity")
-
-
-def borrowed_runner_trace_status(borrowed: BorrowedRunner) -> LeaseTraceStatusReader:
-    return _lent(borrowed.trace_status, "trace status reader")
-
-
-def borrowed_runner_trace_replay(borrowed: BorrowedRunner) -> LeaseTraceReplay:
-    return _lent(borrowed.trace_replay, "trace replay")
-
-
-def borrowed_required_runner_status(borrowed: BorrowedRunner) -> RunnerStatusService:
-    return _lent(borrowed.status, "runner status service")
-
-
-def borrowed_required_environments(borrowed: BorrowedRunner) -> IReadEnvironmentRepository:
-    return _lent(borrowed.environments, RUNNER_STORE)
-
-
-def borrowed_runner_tokens(borrowed: BorrowedRunner) -> IReadTokenRepository:
-    return _lent(borrowed.stores, RUNNER_STORE).tokens
-
-
-def borrowed_runner_lease_record(borrowed: BorrowedRunner) -> IReadChunkLeaseRepository:
-    return _lent(borrowed.stores, RUNNER_STORE).lease_record
-
-
-def borrowed_runner_takeover_reads(borrowed: BorrowedRunner) -> IReadTakeoverRepository:
-    return _lent(borrowed.stores, RUNNER_STORE).takeover
-
-
-def borrowed_runner_attachment_reads(borrowed: BorrowedRunner) -> IReadAttachmentRepository:
-    return _lent(borrowed.stores, RUNNER_STORE).attachments
-
-
-def borrowed_maybe_ask_reads(borrowed: BorrowedRunner) -> IReadAskRepository | None:
-    return borrowed.stores.asks if borrowed.stores is not None else None
-
-
-def borrowed_runner_ask_reads(borrowed: BorrowedRunner) -> IReadAskRepository:
-    return _lent(borrowed.stores, RUNNER_STORE).asks
-
-
-def borrowed_runner_requeue_reads(borrowed: BorrowedRunner) -> IReadRequeueRepository:
-    return _lent(borrowed.stores, RUNNER_STORE).requeue
-
-
-def borrowed_runner_escalation_reads(borrowed: BorrowedRunner) -> IReadEscalationRepository:
-    return _lent(borrowed.stores, RUNNER_STORE).escalations
-
-
-def borrowed_runner_outbound_reads(borrowed: BorrowedRunner) -> IReadOutboundRepository:
-    return _lent(borrowed.stores, RUNNER_STORE).outbound
-
-
-def borrowed_runner_pause(borrowed: BorrowedRunner) -> PauseService | None:
-    return borrowed.pause
-
-
-def borrowed_runner_floor_clears(borrowed: BorrowedRunner) -> RunnerFloorClearService | None:
-    return borrowed.floor_clears
-
-
-def borrowed_runner_takeover(borrowed: BorrowedRunner) -> TakeoverService:
-    return _lent(borrowed.takeover, "takeover service")
-
-
-def borrowed_runner_requeue(borrowed: BorrowedRunner) -> RequeueService:
-    return _lent(borrowed.requeue, "requeue service")
-
-
-def borrowed_runner_selftests(borrowed: BorrowedRunner) -> SelfTestService:
-    return _lent(borrowed.selftests, "selftest service")
-
-
-def borrowed_known_harnesses(borrowed: BorrowedRunner) -> IHarnessKnownRegistry:
-    return _lent(borrowed.harnesses, "harness registry")
-
-
-def borrowed_self_test_harnesses(borrowed: BorrowedRunner) -> IHarnessSelfTestRegistry:
-    return _lent(borrowed.harnesses, "harness registry")
-
-
-def borrowed_harness_health(borrowed: BorrowedRunner) -> IReadHarnessHealth:
-    return _lent(borrowed.harness_health, "harness health cache")
-
-
-def borrowed_maybe_graph_artifacts(stores: HostReadStores | None) -> IReadGraphArtifactRepository | None:
-    return stores.graph_artifacts if stores is not None else None
+def host_free_runner_config(built: BuiltRunner) -> ServedRunnerConfig:
+    """A host-free runner child's config, as the app was handed it."""
+    return ServedRunnerConfig(built.config)
+
+
+def host_free_runner_events(built: BuiltRunner, events: EventBroker | None) -> IRunnerEventPublisher | None:
+    """A host-free runner child's event publisher over the app's broker; ``None`` without one."""
+    return RunnerEventPublisher.over(events, built.id)
+
+
+def host_free_selftests(
+    built: BuiltRunner,
+    children: IChildProcesses,
+    process: LinuxProcessProbe,
+    clock: IClock,
+    monotonic_clock: IMonotonicClock,
+    results: IWriteSelfTestResultRepository | None,
+) -> SelfTestService:
+    """The adapter-drift canary, built whether or not the child has stores — only its results need them, and stay
+    unrecorded without."""
+    return selftest_service(
+        children,
+        process,
+        clock,
+        monotonic_clock,
+        built.config.tool_env(TracingSettings.of(os.environ)),
+        results,
+    )
 
 
 def served_runner_view(
@@ -2453,50 +2286,6 @@ def host_served_workspaces(workspaces: HostWorkspaces) -> HostServedWorkspaces:
 def host_declared_subscriptions(tick_in_force: HostTickInForce[SubscriptionDeclaration]) -> HostDeclaredSubscriptions:
     """The subscriptions the host tick holds in force, read at each call."""
     return HostDeclaredSubscriptions(tick_in_force.subscriptions)
-
-
-def _host_read_stores(stores: HostReadStores | None) -> HostReadStores:
-    if stores is None:
-        raise ServiceAbsent(RUNNER_STORE)
-    return stores
-
-
-def borrowed_workspace_records(stores: HostReadStores | None) -> IReadHostWorkspaceRecords:
-    """The workspace records of the host stores an app built without a host root is handed; absent as the runner
-    store without them."""
-    return _host_read_stores(stores).workspaces
-
-
-def borrowed_subscription_records(stores: HostReadStores | None) -> IReadHostSubscriptionRecords:
-    """The subscription records of the host stores an app built without a host root is handed; absent as the runner
-    store without them."""
-    return _host_read_stores(stores).subscriptions
-
-
-def borrowed_external_usage(stores: HostReadStores | None) -> IReadExternalUsageRepository:
-    """The external-usage reads of the host stores an app built without a host root is handed; absent as the runner
-    store without them."""
-    return _host_read_stores(stores).external_usage
-
-
-def borrowed_maybe_lane(stores: HostReadStores | None) -> IReadHostLaneRepository | None:
-    return stores.host_lane if stores is not None else None
-
-
-def borrowed_maybe_workspace_records(stores: HostReadStores | None) -> IReadHostWorkspaceRecords | None:
-    return stores.workspaces if stores is not None else None
-
-
-def borrowed_maybe_subscription_records(stores: HostReadStores | None) -> IReadHostSubscriptionRecords | None:
-    return stores.subscriptions if stores is not None else None
-
-
-def borrowed_maybe_external_usage(stores: HostReadStores | None) -> IReadExternalUsageRepository | None:
-    return stores.external_usage if stores is not None else None
-
-
-def borrowed_maybe_hosted_runners(stores: HostReadStores | None) -> IReadHostedRunnerRepository | None:
-    return stores.hosted_runners if stores is not None else None
 
 
 def hub_proxies(

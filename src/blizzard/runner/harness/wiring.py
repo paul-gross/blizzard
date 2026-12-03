@@ -14,7 +14,7 @@ from typing import Any
 
 from blizzard.foundation.clock import IClock, IMonotonicClock
 from blizzard.foundation.config_keys import ConfigView
-from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
+from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port, unsupplied
 from blizzard.foundation.roles import domain_model
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.harness.adapter import EverySpawnRootProbe, IHarnessHealthProbe
@@ -52,6 +52,7 @@ from blizzard.runner.harness.registry import (
     HarnessBinding,
     HarnessRegistry,
     IHarnessKnownRegistry,
+    IHarnessRegistry,
     IHarnessSelfTestRegistry,
 )
 from blizzard.runner.harness.selftest_result import IReadSelfTestResultRepository, IWriteSelfTestResultRepository
@@ -458,3 +459,30 @@ def register_runner_services(registry: Registry) -> None:
     registry.factory(known_harnesses, lifetime=Lifetime.RUNNER)
     registry.factory(self_test_harnesses, lifetime=Lifetime.RUNNER)
     registry.factory(current_harness_health, lifetime=Lifetime.RUNNER)
+
+
+def no_harnesses() -> IHarnessRegistry:
+    """The harness registry of a runner child that knows no harness."""
+    return HarnessRegistry({})
+
+
+def registry_known_harnesses(harnesses: IHarnessRegistry) -> IHarnessKnownRegistry:
+    return harnesses
+
+
+def registry_self_test_harnesses(harnesses: IHarnessRegistry) -> IHarnessSelfTestRegistry:
+    return harnesses
+
+
+def register_host_free(registry: Registry, results: Ref[IWriteSelfTestResultRepository] | None) -> None:
+    """Each runner child's harnesses on the graph an app built without a host root serves from: a registry knowing
+    none, no health cache, and the self-test results ``results`` names, ``None`` without a store."""
+    registry.factory(no_harnesses, lifetime=Lifetime.RUNNER)
+    registry.factory(registry_known_harnesses, lifetime=Lifetime.RUNNER)
+    registry.factory(registry_self_test_harnesses, lifetime=Lifetime.RUNNER)
+    registry.factory(unsupplied(IReadHarnessHealth, label=HARNESS_HEALTH_ABSENT), lifetime=Lifetime.RUNNER)
+    registry.optional(port(IWriteSelfTestResultRepository), results, lifetime=Lifetime.RUNNER)
+
+
+#: What answers a resolution of a host-free runner child's harness health.
+HARNESS_HEALTH_ABSENT = "harness health cache"

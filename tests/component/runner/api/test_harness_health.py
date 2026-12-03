@@ -22,14 +22,14 @@ from blizzard.runner.harness.claude_code.health import (
 )
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
 from blizzard.runner.harness.health import DeclaredDegradation
-from blizzard.runner.harness.health_cache import HarnessHealthCache
+from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
 from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
 from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
 from blizzard.runner.harness.opencode.adapter import OpenCodeAdapter
 from blizzard.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE_DISPLAY
 from blizzard.runner.harness.opencode.health import OpenCodeHealthProbe
 from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID, OpenCodeSection
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
+from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry, IHarnessRegistry
 from blizzard.runner.process.child_env import AllowlistedEnv
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from tests.support.child_launch import CHILDREN, version_probe
@@ -95,7 +95,9 @@ def test_reports_missing_binary_for_an_unresolvable_configured_path(tmp_path: Pa
         selftest_results=None,
     )
     health.refresh(CLAUDE_CODE_HARNESS_ID, adapter=adapter, observed_version=adapter.observe_version())
-    client = runner_client(create_runner_app(config, harnesses=harnesses, harness_health=health))
+    client = runner_client(
+        create_runner_app(config, services={IHarnessRegistry: harnesses, IReadHarnessHealth: health})
+    )
 
     resp = client.get("/api/harness-health")
 
@@ -125,7 +127,9 @@ def test_reports_available_with_a_declared_degradation(tmp_path: Path, spawn_exe
         selftest_results=None,
     )
     health.refresh(CLAUDE_CODE_HARNESS_ID, adapter=adapter, observed_version=None)
-    client = runner_client(create_runner_app(config, harnesses=harnesses, harness_health=health))
+    client = runner_client(
+        create_runner_app(config, services={IHarnessRegistry: harnesses, IReadHarnessHealth: health})
+    )
 
     resp = client.get("/api/harness-health")
 
@@ -186,7 +190,9 @@ def test_a_misconfigured_opencode_corpus_degrades_only_opencode(tmp_path: Path, 
     )
     health.refresh(CLAUDE_CODE_HARNESS_ID, adapter=claude_adapter, observed_version=None)
     health.refresh(OPENCODE_HARNESS_ID, adapter=opencode_adapter, observed_version="1.18.25")
-    client = runner_client(create_runner_app(config, harnesses=harnesses, harness_health=health))
+    client = runner_client(
+        create_runner_app(config, services={IHarnessRegistry: harnesses, IReadHarnessHealth: health})
+    )
 
     resp = client.get("/api/harness-health")
 
@@ -238,7 +244,9 @@ def test_admitted_range_surfaces_per_binding(tmp_path: Path, spawn_executor: Exe
     )
     health.refresh(CLAUDE_CODE_HARNESS_ID, adapter=claude_adapter, observed_version=None)
     health.refresh(OPENCODE_HARNESS_ID, adapter=opencode_adapter, observed_version=None)
-    client = runner_client(create_runner_app(config, harnesses=harnesses, harness_health=health))
+    client = runner_client(
+        create_runner_app(config, services={IHarnessRegistry: harnesses, IReadHarnessHealth: health})
+    )
 
     resp = client.get("/api/harness-health")
 
@@ -270,7 +278,9 @@ def test_unavailable_health_retains_declared_warning(tmp_path: Path, spawn_execu
         selftest_results=None,
     )
     health.refresh(CLAUDE_CODE_HARNESS_ID, adapter=adapter, observed_version=None)
-    client = runner_client(create_runner_app(config, harnesses=harnesses, harness_health=health))
+    client = runner_client(
+        create_runner_app(config, services={IHarnessRegistry: harnesses, IReadHarnessHealth: health})
+    )
     response = client.get("/api/harness-health")
     assert response.status_code == 200
     item = response.json()["items"][0]

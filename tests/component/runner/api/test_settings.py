@@ -16,6 +16,7 @@ from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.harness.claude_code.section import ClaudeCodeSection
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.leases.model import NewLease
+from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
@@ -27,7 +28,7 @@ from tests.support.host_files import TEST_RUNNER_ID, UnresolvableSettings, write
 from tests.support.host_seed import seed_runners
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_client import runner_client
-from tests.support.runner_fakes import make_store, make_stores
+from tests.support.runner_fakes import make_store
 from tests.support.runner_mint import new_mint
 from tests.support.runner_sign_in import SignIn
 
@@ -60,7 +61,11 @@ def test_first_registration_seeds_settings_for_http_without_another_tick(
     runner = host_runners(graph)[0]
     stepper = stepper_of(runner)
     app = create_runner_app(
-        runner.config, settings_reader=runner_child(runner).resolver.get(RunnerSettingsReader | None), stepper=stepper
+        runner.config,
+        services={
+            RunnerSettingsReader | None: runner_child(runner).resolver.get(RunnerSettingsReader | None),
+            RunnerStepper | None: stepper,
+        },
     )
     hub = FakeHub(default_runner_id=TEST_RUNNER_ID)
 
@@ -122,9 +127,11 @@ def test_reading_an_identified_unseeded_record_writes_nothing_and_an_edit_needs_
     stepper = stepper_of(host_runners(graph)[0])
     app = create_runner_app(
         host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
-        settings_reader=reader,
-        settings_authoring=RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
-        stepper=stepper,
+        services={
+            RunnerSettingsReader | None: reader,
+            RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
+            RunnerStepper | None: stepper,
+        },
     )
     # Identified since the start, so the start seeded nothing and the record is unwritten.
     RunnerIdentityStore(base.connections).record_runner_identity(
@@ -178,9 +185,11 @@ def test_settings_writes_are_revision_conditioned_and_history_is_paged(
     stepper = stepper_of(host_runners(graph)[0])
     app = create_runner_app(
         host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
-        settings_reader=reader,
-        settings_authoring=RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
-        stepper=stepper,
+        services={
+            RunnerSettingsReader | None: reader,
+            RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
+            RunnerStepper | None: stepper,
+        },
     )
 
     def no_tick(ctx: loop_wiring.LoopContext) -> None:
@@ -372,11 +381,13 @@ def test_settings_human_roles_and_worker_credential(
     sign_in = SignIn(TEST_RUNNER_ID, gated=gated)
     app = create_runner_app(
         host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
-        runner_stores=make_stores(base),
-        settings_reader=reader,
-        settings_authoring=RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
-        stepper=stepper,
         overrides=sign_in.overrides,
+        store=base,
+        services={
+            RunnerSettingsReader | None: reader,
+            RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
+            RunnerStepper | None: stepper,
+        },
     )
     names, secret = sign_in.names, sign_in.secret
     with runner_client(app) as client:
@@ -447,9 +458,11 @@ def test_legacy_entry_projects_provenance_and_can_be_unset(
     stepper = stepper_of(host_runners(graph)[0])
     app = create_runner_app(
         host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
-        settings_reader=reader,
-        settings_authoring=RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
-        stepper=stepper,
+        services={
+            RunnerSettingsReader | None: reader,
+            RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
+            RunnerStepper | None: stepper,
+        },
     )
     with runner_client(app) as client:
         view = client.get("/api/settings").json()
