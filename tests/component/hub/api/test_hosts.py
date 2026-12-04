@@ -13,10 +13,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from blizzard.hub.config_defaults import DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
 from blizzard.hub.domain.execution.fleet import FleetService
 from blizzard.hub.domain.runners.host import IReadHostRegistry
 from blizzard.hub.domain.runners.lifecycle_version import HostLifecycleVersion
-from blizzard.hub.domain.runners.registration import STALE_AFTER
 from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
 from tests.support.scaffolding import (
     HubHarness,
@@ -188,7 +188,7 @@ def test_a_changed_report_or_one_after_going_offline_publishes_again(tmp_path: P
     hub.client.post("/api/fleet/host", json={**_REPORT, "url": "http://other:1"}, headers=headers)
     assert len(_host_frames(hub, since)) == 1
 
-    hub.clock.advance(STALE_AFTER + timedelta(seconds=1))
+    hub.clock.advance(timedelta(seconds=DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS + 1))
     hub.client.post("/api/fleet/host", json={**_REPORT, "url": "http://other:1"}, headers=headers)
     assert len(_host_frames(hub, since)) == 2
 

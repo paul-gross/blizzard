@@ -35,7 +35,7 @@ from blizzard.hub.domain.execution.release import ReleaseService
 from blizzard.hub.domain.kernel.transactions import IHubTransactions
 from blizzard.hub.domain.projects.bulk_resolve import BulkProjectResolver
 from blizzard.hub.domain.runners.host import IReadHostRegistry
-from blizzard.hub.domain.runners.registration import IWriteRunnerRegistry, RetiredRunnerGuard
+from blizzard.hub.domain.runners.registration import IWriteRunnerRegistry, LiveOfflineCutoff, RetiredRunnerGuard
 from blizzard.hub.domain.runners.served import IServedProjects
 from blizzard.hub.domain.runners.version import IVersionWindow
 from blizzard.hub.tenancy import STORE_UNAVAILABLE
@@ -58,8 +58,9 @@ def fleet_service(
     served: IServedProjects,
     versions: IVersionWindow,
     clock: IClock,
+    cutoff: LiveOfflineCutoff,
 ) -> FleetService:
-    """The tenant's fleet service, its liveness judged stale at the domain's default threshold."""
+    """The tenant's fleet service, its liveness judged against the hub's live offline cutoff."""
     return FleetService(
         registry=registry,
         hosts=hosts,
@@ -72,6 +73,7 @@ def fleet_service(
         served_projects=served,
         versions=versions,
         clock=clock,
+        cutoff=cutoff,
     )
 
 

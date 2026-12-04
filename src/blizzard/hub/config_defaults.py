@@ -19,5 +19,7 @@ AUTH_MODE_OAUTH = "oauth"
 DEFAULT_ANNOTATION_INTERVAL_SECONDS = 120
 #: A hub action pass's bound, in seconds.
 DEFAULT_ACTION_PASS_SECONDS = 300
+#: How long since a runner's, or a host's, last contact it still reads online, in seconds.
+DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS = 300
 DEFAULT_FOLLOW_LATEST = False
 DEFAULT_CLOSE_FORGE_WRITES_ENABLED = True

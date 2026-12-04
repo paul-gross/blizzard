@@ -15,13 +15,18 @@ from blizzard.hub.domain.runners.enrollment import RunnerEnrollmentService
 from blizzard.hub.domain.runners.host import IReadHostRegistry, IWriteHostRegistry
 from blizzard.hub.domain.runners.host_enrollment import HostEnrollmentService
 from blizzard.hub.domain.runners.host_report import HostReportService
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry, RetiredRunnerGuard
+from blizzard.hub.domain.runners.registration import (
+    IReadRunnerRegistry,
+    IWriteRunnerRegistry,
+    LiveOfflineCutoff,
+    RetiredRunnerGuard,
+)
 from blizzard.hub.tenancy import STORE_UNAVAILABLE
 
 
-def host_report(hosts: IWriteHostRegistry, clock: IClock) -> HostReportService:
-    """The tenant's host reports, judged stale at the domain's default threshold."""
-    return HostReportService(hosts=hosts, clock=clock)
+def host_report(hosts: IWriteHostRegistry, clock: IClock, cutoff: LiveOfflineCutoff) -> HostReportService:
+    """The tenant's host reports, judged offline past the hub's live offline cutoff."""
+    return HostReportService(hosts=hosts, clock=clock, cutoff=cutoff)
 
 
 def register(registry: Registry, *, runners: Ref[IWriteRunnerRegistry], hosts: Ref[IWriteHostRegistry]) -> None:

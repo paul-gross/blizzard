@@ -28,6 +28,7 @@ from blizzard.hub.config_defaults import (
     DEFAULT_FOLLOW_LATEST,
     DEFAULT_HOST,
     DEFAULT_PORT,
+    DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS,
     ENV_DB_URL,
     ENV_HOST,
     ENV_PORT,
@@ -69,6 +70,12 @@ HUB_REGISTRY = ConfigRegistry(
             "annotation_interval_seconds", INTEGER, default=DEFAULT_ANNOTATION_INTERVAL_SECONDS, lifetime=Lifetime.PASS
         ),
         ConfigKey("action_pass_seconds", INTEGER, default=DEFAULT_ACTION_PASS_SECONDS, lifetime=Lifetime.PASS),
+        ConfigKey(
+            "runner_offline_after_seconds",
+            INTEGER,
+            default=DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS,
+            lifetime=Lifetime.PASS,
+        ),
         ConfigKey(
             "close_forge_writes_enabled", BOOLEAN, default=DEFAULT_CLOSE_FORGE_WRITES_ENABLED, lifetime=Lifetime.PASS
         ),

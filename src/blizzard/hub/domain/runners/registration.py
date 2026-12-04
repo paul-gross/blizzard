@@ -7,7 +7,7 @@ usage**. ``token_hash`` is the one mutable exception; a revoked hash is kept as 
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -25,11 +25,8 @@ from blizzard.hub.domain.runners.lifecycle_version import HostLifecycleVersion
 from blizzard.hub.domain.runners.route import Route
 from blizzard.hub.domain.runners.version import VersionJudgement
 
-#: Liveness staleness threshold — a chosen constant; a runner unheard-from for longer reads offline.
-STALE_AFTER = timedelta(minutes=5)
-
-#: External-subscription-usage staleness threshold — deliberately wider than
-#: :data:`STALE_AFTER`, since the sample rides a slower cadence than the liveness heartbeat.
+#: External-subscription-usage staleness threshold — deliberately wider than the default offline cutoff
+#: (:class:`LiveOfflineCutoff`), since the sample rides a slower cadence than the liveness heartbeat.
 EXTERNAL_USAGE_STALE_AFTER = timedelta(minutes=15)
 
 
@@ -490,6 +487,17 @@ class ServedEntry:
     def resolved(self) -> bool:
         """Whether the entry resolved to a project."""
         return self.project_id is not None
+
+
+class LiveOfflineCutoff:
+    """The hub's runner offline cutoff, read live: how long since its last contact a runner, or a host, still reads
+    online. Read once per request or pass, then handed down as the threshold."""
+
+    def __init__(self, read: Callable[[], int]) -> None:
+        self._read = read
+
+    def threshold(self) -> timedelta:
+        return timedelta(seconds=self._read())
 
 
 @domain_model

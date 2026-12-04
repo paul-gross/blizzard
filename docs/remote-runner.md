@@ -145,10 +145,12 @@ blizzard hub runner list --hub-url https://hub.example.net
 ```
 
 The runner's row shows its id and name. It reads `never-connected` until the runner's first registration and `online`
-after it (`--json` carries `last_seen_at`), and the board's fleet column agrees. On the runner machine,
-`blizzard-runner status` names the runner's tenant beside its id. A runner whose token names another runner than the one
-its host file's `[[runner]] id` configures refuses to work until that is put right;
-[runner-auth.md](./deployment/runner-auth.md#a-token-that-names-another-runner) owns the fix.
+after it (`--json` carries `last_seen_at`), and the board's fleet column agrees. After that first registration it reads
+`offline` once the hub has not heard from it for `runner_offline_after_seconds`, default 300, a
+[hub setting](./deployment/hub-settings.md). On the runner machine, `blizzard-runner status` names the runner's tenant
+beside its id. A runner whose token names another runner than the one its host file's `[[runner]] id` configures refuses
+to work until that is put right; [runner-auth.md](./deployment/runner-auth.md#a-token-that-names-another-runner) owns
+the fix.
 
 ## What distance changes
 

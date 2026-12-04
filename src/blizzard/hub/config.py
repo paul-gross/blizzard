@@ -42,6 +42,7 @@ from blizzard.hub.config_defaults import (
     DEFAULT_FOLLOW_LATEST,
     DEFAULT_HOST,
     DEFAULT_PORT,
+    DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS,
     ENV_DB_URL,
     ENV_HOST,
     ENV_PORT,
@@ -606,6 +607,8 @@ class HubConfig:
     annotation_interval_seconds: int = DEFAULT_ANNOTATION_INTERVAL_SECONDS
     #: A hub action pass's bound in seconds: an overrun is cancelled at its next `await`.
     action_pass_seconds: float = DEFAULT_ACTION_PASS_SECONDS
+    #: How long since a runner's, or a host's, last contact it still reads online, in seconds.
+    runner_offline_after_seconds: int = DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
     #: Instance-level forge-write posture for closing — false declines every
     #: configured source's closer (never the built-in hub source's, which writes no forge)
     #: so a non-canonical hub can't close real items; true (the default) is unconditional, so a
@@ -742,6 +745,10 @@ class HubConfig:
             "# at its next wait and answers pending (or failure, for an action that cannot\n"
             "# wait); the hub lets go of one stuck past it thirty seconds later.\n",
             f"action_pass_seconds = {self.action_pass_seconds}\n",
+            "\n# Runner offline cutoff, in seconds: a runner, or a host, reads online while the\n"
+            "# hub last heard from it within this long, and offline past it. A contact after\n"
+            "# the cutoff is a reconnect.\n",
+            f"runner_offline_after_seconds = {self.runner_offline_after_seconds}\n",
             "\n# Forge-write posture for closing delivered work items. true (the\n"
             "# default) closes through every configured work source; set false on a\n"
             "# non-canonical hub — dev, staging, or a restored snapshot — so it never writes to\n"
@@ -912,6 +919,9 @@ class HubConfig:
                 raw, "annotation_interval_seconds", DEFAULT_ANNOTATION_INTERVAL_SECONDS
             ),
             action_pass_seconds=_positive_seconds(raw, "action_pass_seconds", DEFAULT_ACTION_PASS_SECONDS),
+            runner_offline_after_seconds=_positive_seconds(
+                raw, "runner_offline_after_seconds", DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
+            ),
             close_forge_writes_enabled=close_forge_writes_enabled,
             auth=AuthConfig.of(raw.table("auth")),
             transcripts=TranscriptCapsConfig.of(raw.table("transcripts")),

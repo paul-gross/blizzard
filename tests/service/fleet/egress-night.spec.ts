@@ -21,7 +21,8 @@ const LANE_GRAPH = `egress-night-lane-${RUN}`;
 const SLOW_STATION = 'assemble';
 // Held while the stack's clock advances, so its recorded duration is this long however little real time passes. It
 // exceeds every other step's controlled duration (each pass accrues one second) and stays well under the hub's runner
-// `STALE_AFTER` (five minutes), since the host is not stepped while the worker is held.
+// offline cutoff (`runner_offline_after_seconds`, five minutes by default), since the host is not stepped while the
+// worker is held.
 const SLOW_HOLD_SECONDS = 60;
 const ASK_QUESTION = `EGRESS-ASK-${RUN}: which API style should the endpoint use?`;
 const ASK_ANSWER = `EGRESS-ANSWER-${RUN}`;
