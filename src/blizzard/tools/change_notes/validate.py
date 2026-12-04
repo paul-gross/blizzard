@@ -9,6 +9,7 @@ from blizzard.tools.change_notes.anchors import anchors
 from blizzard.tools.change_notes.contract import Failure, Kind, Note, check_note
 from blizzard.tools.change_notes.flags import working_registry
 from blizzard.tools.change_notes.tree import UNRELEASED, read_tree
+from blizzard.tools.change_notes.upgrade_doc import shape_faults
 
 UPGRADE_DOC = "docs/upgrade.md"
 
@@ -61,6 +62,13 @@ def _unknown_anchors(root: Path, notes: list[Note]) -> list[Failure]:
     ]
 
 
+def _upgrade_doc_shape(root: Path) -> list[Failure]:
+    doc = root / UPGRADE_DOC
+    if not doc.is_file():
+        return []
+    return [Failure(UPGRADE_DOC, "upgrade-doc-shape", fault) for fault in shape_faults(doc.read_text(encoding="utf-8"))]
+
+
 def validate(root: Path) -> list[Failure]:
     """Every failure in ``root/changes``, ordered by path then rule."""
     notes, failures = read_tree(root)
@@ -77,4 +85,5 @@ def validate(root: Path) -> list[Failure]:
     failures.extend(_duplicate_ids(notes))
     failures.extend(_unresolved_references(notes))
     failures.extend(_unknown_anchors(root, notes))
+    failures.extend(_upgrade_doc_shape(root))
     return sorted(failures, key=lambda f: (f.path, f.rule))
