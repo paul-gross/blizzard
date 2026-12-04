@@ -339,3 +339,26 @@ def test_the_readme_has_one_valid_example_per_kind() -> None:
         kinds.append(parsed.fields["kind"])
         assert check_note(parsed) == []
     assert sorted(kinds) == sorted(["added", "changed", "deprecated", "removed", "fixed", "security"])
+
+
+_UPGRADE_HEAD = "# Upgrading\n\n## Before you pull\n\nx\n\n"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "## Upgrading to 0.2.0\n\nx\n\n## Upgrading to the next release\n\nx\n",
+        "## Upgrading to the next release\n\nx\n\n## Upgrading to 0.2.0\n\nx\n\n## Upgrading to the next release\n",
+    ],
+)
+def test_an_upgrade_doc_whose_staging_heading_is_not_the_one_above_every_release_fails(
+    tmp_path: Path, body: str
+) -> None:
+    assert ("docs/upgrade.md", "upgrade-doc-shape") in _pairs(
+        validate(_tree(tmp_path, {"docs/upgrade.md": _UPGRADE_HEAD + body}))
+    )
+
+
+def test_an_upgrade_doc_with_one_staging_heading_above_every_release_passes(tmp_path: Path) -> None:
+    body = "## Upgrading to the next release\n\n## Upgrading to 0.3.0\n\nx\n\n## Upgrading to 0.2.0\n\nx\n"
+    assert validate(_tree(tmp_path, {"docs/upgrade.md": _UPGRADE_HEAD + body})) == []

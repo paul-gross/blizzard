@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -149,34 +150,57 @@ def test_cut_refuses_to_move_a_held_nested_guide_with_its_parent(
     assert _snapshot(root) == before
 
 
-def test_cut_moves_a_named_boundary_into_a_new_section_beneath_before_you_pull(
+def test_cut_moves_a_named_boundary_into_a_new_section_beneath_the_staging_heading(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = _tree(tmp_path, {"unreleased/alpha.md": _BREAKING})
     result = _cut(root, "0.3.0", monkeypatch)
     assert result.exit_code == 0, result.output
     doc = (root / "docs" / "upgrade.md").read_text()
-    assert doc.index("## Before you pull") < doc.index("## Upgrading to 0.3.0") < doc.index("### Alpha boundary")
-    assert doc.index("### Alpha boundary") < doc.index("## Upgrading to the next release")
-    assert "### Beta boundary" in doc.split("## Upgrading to the next release")[1]
-    assert "## Upgrading to the next release" in doc
-    assert "not a heading" in doc.split("## Upgrading to 0.3.0")[0]
+    assert (
+        doc.index("## Before you pull")
+        < doc.index("## Upgrading to the next release")
+        < doc.index("### Beta boundary")
+        < doc.index("## Upgrading to 0.3.0")
+        < doc.index("### Alpha boundary")
+        < doc.index("## Pull and recreate")
+    )
+    assert validate(root) == []
+
+
+def test_a_second_cut_keeps_the_staging_heading_above_both_releases(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _tree(tmp_path, {"unreleased/alpha.md": _BREAKING})
+    assert _cut(root, "0.3.0", monkeypatch).exit_code == 0
+    (root / "changes" / "unreleased" / "beta.md").write_text(_BREAKING.replace("alpha-boundary", "beta-boundary"))
+    result = _cut(root, "0.4.0", monkeypatch)
+    assert result.exit_code == 0, result.output
+    doc = (root / "docs" / "upgrade.md").read_text()
+    assert (
+        doc.index("## Upgrading to the next release")
+        < doc.index("## Upgrading to 0.4.0")
+        < doc.index("### Beta boundary")
+        < doc.index("## Upgrading to 0.3.0")
+        < doc.index("### Alpha boundary")
+    )
     assert validate(root) == []
 
 
 def test_cut_appends_a_boundary_to_an_existing_release_section(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     doc = _DOC.replace(
-        "## Upgrading to the next release",
-        "## Upgrading to 0.3.0\n\n### Old boundary\n\nOld.\n\n## Upgrading to the next release",
+        "## Pull and recreate",
+        "## Upgrading to 0.3.0\n\n### Old boundary\n\nOld.\n\n## Pull and recreate",
     )
     root = _tree(tmp_path, {"unreleased/alpha.md": _BREAKING}, doc)
     assert _cut(root, "0.3.0", monkeypatch).exit_code == 0
     text = (root / "docs" / "upgrade.md").read_text()
     assert text.count("## Upgrading to 0.3.0") == 1
     assert (
-        text.index("### Old boundary")
+        text.index("## Upgrading to the next release")
+        < text.index("### Old boundary")
         < text.index("### Alpha boundary")
-        < text.index("## Upgrading to the next release")
+        < text.index("## Pull and recreate")
     )
     assert validate(root) == []
 
@@ -184,9 +208,9 @@ def test_cut_appends_a_boundary_to_an_existing_release_section(tmp_path: Path, m
 def test_a_boundary_already_under_a_release_heading_is_left_and_named(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    doc = _DOC.replace(
-        "## Upgrading to the next release",
-        "## Upgrading to 0.2.0\n\n### Alpha boundary\n\nOld.\n\n## Upgrading to the next release",
+    doc = _DOC.replace("### Alpha boundary\n\nAlpha text.\n\n", "").replace(
+        "## Pull and recreate",
+        "## Upgrading to 0.2.0\n\n### Alpha boundary\n\nOld.\n\n## Pull and recreate",
     )
     root = _tree(tmp_path, {"unreleased/alpha.md": _BREAKING}, doc)
     result = _cut(root, "0.3.0", monkeypatch)
@@ -195,12 +219,23 @@ def test_a_boundary_already_under_a_release_heading_is_left_and_named(
     assert "## Upgrading to 0.3.0" not in (root / "docs" / "upgrade.md").read_text()
 
 
+_BURIED_DOC = _DOC.replace(
+    "## Upgrading to the next release",
+    "## Upgrading to 0.2.0\n\n### Old boundary\n\nOld.\n\n## Upgrading to the next release",
+)
+_DOUBLED_DOC = _DOC.replace(
+    "## Pull and recreate",
+    "## Upgrading to the next release\n\n### Gamma boundary\n\nGamma text.\n\n## Pull and recreate",
+)
+
+
 @pytest.mark.parametrize(
     ("notes", "doc", "version"),
     [
         ({"unreleased/bad.md": "no frontmatter\n"}, _DOC, "0.3.0"),
         ({"unreleased/ok.md": _FIXED}, _DOC, "0.3"),
-        ({"unreleased/alpha.md": _BREAKING}, _DOC.replace("## Before you pull", "## Prelude"), "0.3.0"),
+        ({"unreleased/alpha.md": _BREAKING}, _BURIED_DOC, "0.3.0"),
+        ({"unreleased/alpha.md": _BREAKING}, _DOUBLED_DOC, "0.3.0"),
         ({"unreleased/alpha.md": _shifted_note()}, _SHIFTED_DOC, "0.3.0"),
     ],
 )
@@ -218,9 +253,15 @@ def test_move_boundaries_without_a_staging_heading_returns_the_text(tmp_path: Pa
     assert move_boundaries(text, "0.3.0", ["a"]).text == text
 
 
-def test_move_boundaries_needs_before_you_pull_for_a_new_section() -> None:
-    with pytest.raises(UpgradeDocError):
-        move_boundaries("## Upgrading to the next release\n\n### A\n\nx\n", "0.3.0", ["a"])
+@pytest.mark.parametrize(
+    ("doc", "fault"),
+    [(_BURIED_DOC, "sits below '## Upgrading to 0.2.0'"), (_DOUBLED_DOC, "appears 2 times")],
+)
+def test_move_boundaries_refuses_a_staging_heading_that_is_not_the_one_above_every_release(
+    doc: str, fault: str
+) -> None:
+    with pytest.raises(UpgradeDocError, match=re.escape(fault)):
+        move_boundaries(doc, "0.3.0", ["alpha-boundary"])
 
 
 def test_a_wanted_boundary_nested_in_another_wanted_one_counts_as_moved() -> None:

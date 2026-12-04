@@ -19,6 +19,8 @@ gh release view v0.2.0 --repo paul-gross/blizzard
 
 [`docs/versioning.md`](./versioning.md) owns what counts as breaking and the floor a runner may lag its hub down to.
 
+## Upgrading to the next release
+
 ## Upgrading to 0.5.0
 
 ### Store baseline at 0.4.1
@@ -131,90 +133,6 @@ A runner settings write that binds a workspace or names a subscription the host 
 to halt the runner. Rolling back strands every record created or edited only in the store: restore the pre-upgrade store
 and host file together ([rollback](./rollback.md)).
 
-## Upgrading to the next release
-
-## Upgrading to 0.4.0
-
-### Store baseline at 0.2.0
-
-Both stores' migration histories up to 0.2.0 are folded into one baseline revision each: this release migrates a hub or
-runner store at 0.2.0 or later, and refuses an older one as below its baseline. Migrate an older store with 0.2.0 first,
-as [Before you pull](#before-you-pull) says.
-
-### Hub steps take turns on their flows
-
-The hub now takes every hub step as a turn on the flows the step holds, one per repository branch, where it ran one hub
-step at a time across the fleet:
-
-- Landings onto different branches run side by side, and a garden delivery or a review's findings no longer wait behind
-  any landing.
-- A chunk's landing no longer needs its runner. `hub-advance` no longer runs a step: it wakes the hub, answers
-  `ran: false`, and says in its detail where the visit stands.
-- Stopping, restarting or completing a chunk mid-pass lets that pass finish, and its branch stays held until it does.
-- A step cut off at its deadline three times running escalates to a person with the cause `hub-action-stuck`.
-- A chunk paused at a hub node no longer lands while it is paused: it waits for its resume.
-
-The last is the one change that asks something of you. A chunk paused at a hub node when you install this release lands
-only once someone resumes it, with `blizzard hub chunk resume <id>`. A chunk you leave paused keeps its place at its
-node and takes no turn until then.
-
-## Upgrading to 0.3.0
-
-### Usage-limit brake carry-over
-
-A usage limit no longer engages a runner's brake; it holds the subscription's usage-limit floor, which opens on its own
-([`docs/deployment/spend.md`](./deployment/spend.md#usage-limits)). Upgrading does not clear a brake a usage limit
-engaged before it: such a runner stays braked, its reason still reading `usage limit: …`, until you run
-`blizzard runner start --runner <id>` for it. From then on the floor holds it while its subscription is exhausted, and
-its parked leases resume when the floor opens.
-
-### Caps count estimated spend
-
-Both `[runner.cost]` caps now trip on billed plus estimated spend
-([`docs/deployment/spend.md`](./deployment/spend.md#the-two-caps)), where they read billed spend alone before. A cap set
-against billed spend only can now trip early on a runner that spends a subscription. Before upgrading, review each
-runner's `runner_ceiling_usd` and `chunk_cap_usd` against its recent `~`-marked spend in `blizzard hub status`, and
-raise any cap that recent figure would cross.
-
-### Runner-only tracing keys in the hub's configuration
-
-`worker_programs`, `worker_program_services` and `harness_telemetry` configure the runner's receiver; the hub never read
-them. If `blizzard-hub.toml`'s `[tracing]` table carries any of them, delete them, or move them to `blizzard-host.toml`
-where the runner reads them. The hub refuses to start with one present, and its error names `blizzard-host.toml`.
-
-### Hub nodes run no commands
-
-A hub node now takes an action and runs no `run:` command. The hub store's migration carries every stored hub node onto
-the action its `run:` named: `land_pr_ci`, `land_default` and `land_ff` onto `land`, `review_deliver` onto
-`record-findings`, `garden_deliver` onto `garden-deliver`, and an empty `run:` onto `pass`. A chunk pinned to a carried
-version keeps its version and lands through `land`, which waits on the pull request's checks. A hub node with no
-`poll_timeout` waits three hours. Minting a graph whose hub node names `run:` is refused with a 422 naming `action:`;
-rewrite such a graph onto an action before minting it again.
-
-A `run:` the migration cannot carry, such as a command of your own or two steps on one node, is kept on the node as its
-`legacy_run` and never runs. Each live chunk standing at such a node, or reaching one, is escalated `needs_human` with
-cause `hub-action-missing`, naming the node and the command. A carried version that answers a choice its graph never
-routed escalates the chunk with cause `unroutable-outcome`, naming the choice. After recreating the hub:
-
-1. Read the migration's warnings. The entrypoint's migrate logs one `store migration warning` line for each node it
-   could not carry, naming the graph's id, name and mint time, the node and the tenant:
-
-   ```bash
-   docker compose logs hub | grep 'store migration warning'
-   ```
-
-   No line means every stored node was carried.
-2. List the escalated chunks with `blizzard hub events --severity critical`, and look for the cause
-   `hub-action-missing`.
-3. Move each one onto a graph whose node names an action with `blizzard hub chunk restart <chunk> --to-graph <graph>`
-   ([`docs/deployment/control-verbs.md`](./deployment/control-verbs.md#restart)), or stop it. A plain restart onto the
-   same version escalates again.
-
-To go back to an older release, walk the hub store down on this image first ([`docs/rollback.md`](./rollback.md)). The
-older hub then runs each node's untouched `run:` again. A chunk escalated meanwhile stays escalated.
-
-## Upgrading to the next release
-
 ### Hub settings boundary
 
 Back up the hub store and its configuration file before upgrading. Run `blizzard hub migrate` with the new release
@@ -298,6 +216,86 @@ release first.
 To go back, walk the hub store down on this image first ([`docs/rollback.md`](./rollback.md)): the downgrade fills the
 three columns from each record's forge. It refuses a tenant holding one work-source provider and locator on two forges,
 naming each pair; change the locator of one of each pair by hand, then walk down again.
+
+## Upgrading to 0.4.0
+
+### Store baseline at 0.2.0
+
+Both stores' migration histories up to 0.2.0 are folded into one baseline revision each: this release migrates a hub or
+runner store at 0.2.0 or later, and refuses an older one as below its baseline. Migrate an older store with 0.2.0 first,
+as [Before you pull](#before-you-pull) says.
+
+### Hub steps take turns on their flows
+
+The hub now takes every hub step as a turn on the flows the step holds, one per repository branch, where it ran one hub
+step at a time across the fleet:
+
+- Landings onto different branches run side by side, and a garden delivery or a review's findings no longer wait behind
+  any landing.
+- A chunk's landing no longer needs its runner. `hub-advance` no longer runs a step: it wakes the hub, answers
+  `ran: false`, and says in its detail where the visit stands.
+- Stopping, restarting or completing a chunk mid-pass lets that pass finish, and its branch stays held until it does.
+- A step cut off at its deadline three times running escalates to a person with the cause `hub-action-stuck`.
+- A chunk paused at a hub node no longer lands while it is paused: it waits for its resume.
+
+The last is the one change that asks something of you. A chunk paused at a hub node when you install this release lands
+only once someone resumes it, with `blizzard hub chunk resume <id>`. A chunk you leave paused keeps its place at its
+node and takes no turn until then.
+
+## Upgrading to 0.3.0
+
+### Usage-limit brake carry-over
+
+A usage limit no longer engages a runner's brake; it holds the subscription's usage-limit floor, which opens on its own
+([`docs/deployment/spend.md`](./deployment/spend.md#usage-limits)). Upgrading does not clear a brake a usage limit
+engaged before it: such a runner stays braked, its reason still reading `usage limit: …`, until you run
+`blizzard runner start --runner <id>` for it. From then on the floor holds it while its subscription is exhausted, and
+its parked leases resume when the floor opens.
+
+### Caps count estimated spend
+
+Both `[runner.cost]` caps now trip on billed plus estimated spend
+([`docs/deployment/spend.md`](./deployment/spend.md#the-two-caps)), where they read billed spend alone before. A cap set
+against billed spend only can now trip early on a runner that spends a subscription. Before upgrading, review each
+runner's `runner_ceiling_usd` and `chunk_cap_usd` against its recent `~`-marked spend in `blizzard hub status`, and
+raise any cap that recent figure would cross.
+
+### Runner-only tracing keys in the hub's configuration
+
+`worker_programs`, `worker_program_services` and `harness_telemetry` configure the runner's receiver; the hub never read
+them. If `blizzard-hub.toml`'s `[tracing]` table carries any of them, delete them, or move them to `blizzard-host.toml`
+where the runner reads them. The hub refuses to start with one present, and its error names `blizzard-host.toml`.
+
+### Hub nodes run no commands
+
+A hub node now takes an action and runs no `run:` command. The hub store's migration carries every stored hub node onto
+the action its `run:` named: `land_pr_ci`, `land_default` and `land_ff` onto `land`, `review_deliver` onto
+`record-findings`, `garden_deliver` onto `garden-deliver`, and an empty `run:` onto `pass`. A chunk pinned to a carried
+version keeps its version and lands through `land`, which waits on the pull request's checks. A hub node with no
+`poll_timeout` waits three hours. Minting a graph whose hub node names `run:` is refused with a 422 naming `action:`;
+rewrite such a graph onto an action before minting it again.
+
+A `run:` the migration cannot carry, such as a command of your own or two steps on one node, is kept on the node as its
+`legacy_run` and never runs. Each live chunk standing at such a node, or reaching one, is escalated `needs_human` with
+cause `hub-action-missing`, naming the node and the command. A carried version that answers a choice its graph never
+routed escalates the chunk with cause `unroutable-outcome`, naming the choice. After recreating the hub:
+
+1. Read the migration's warnings. The entrypoint's migrate logs one `store migration warning` line for each node it
+   could not carry, naming the graph's id, name and mint time, the node and the tenant:
+
+   ```bash
+   docker compose logs hub | grep 'store migration warning'
+   ```
+
+   No line means every stored node was carried.
+2. List the escalated chunks with `blizzard hub events --severity critical`, and look for the cause
+   `hub-action-missing`.
+3. Move each one onto a graph whose node names an action with `blizzard hub chunk restart <chunk> --to-graph <graph>`
+   ([`docs/deployment/control-verbs.md`](./deployment/control-verbs.md#restart)), or stop it. A plain restart onto the
+   same version escalates again.
+
+To go back to an older release, walk the hub store down on this image first ([`docs/rollback.md`](./rollback.md)). The
+older hub then runs each node's untouched `run:` again. A chunk escalated meanwhile stays escalated.
 
 ## Upgrading to 0.2.0
 
