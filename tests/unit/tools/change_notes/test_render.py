@@ -13,7 +13,7 @@ from click.testing import CliRunner, Result
 from blizzard.tools.change_notes.breaks import BreakEntry, NamedBreak
 from blizzard.tools.change_notes.cli import main
 from blizzard.tools.change_notes.contract import Note
-from blizzard.tools.change_notes.render import render
+from blizzard.tools.change_notes.render import BodyTooLong, render
 from tests.support.change_notes_repo import (
     commit,
     git,
@@ -338,3 +338,50 @@ def test_a_tag_with_no_notes_consults_no_compat(repo: Path, monkeypatch: pytest.
     commit(repo, "chore: later", {"x": "y"})
     git(repo, "tag", "v0.3.0")
     assert _render(repo, "v0.3.0", monkeypatch).compat_calls == ""
+
+
+_LENGTH = " and at length" * 20
+
+
+def _listed() -> list[Note]:
+    return [
+        _note("brk", "Drops it.\n\n## Upgrade\n\nMove.\n", {"kind": "changed", "breaking": True}),
+        *(_note(f"add-{i}", f"Adds thing {i}{_LENGTH}.\n", {"kind": "added"}) for i in range(3)),
+        *(_note(f"chg-{i}", f"Changes thing {i}{_LENGTH}.\n", {"kind": "changed"}) for i in range(3)),
+        *(_note(f"fix-{i}", f"Fixes thing {i}{_LENGTH}.\n", {"kind": "fixed"}) for i in range(3)),
+    ]
+
+
+def test_a_body_within_budget_lists_every_note() -> None:
+    notes = _listed()
+    full = render("v0.3.0-rc.1", notes, {}, _COMMITS)
+    assert render("v0.3.0-rc.1", notes, {}, _COMMITS, budget=len(full)) == full
+    assert f"- Fixes thing 2{_LENGTH}." in full
+
+
+def test_a_body_over_budget_gives_up_fixed_first_for_a_link_to_the_notes() -> None:
+    notes = _listed()
+    full = render("v0.3.0-rc.1", notes, {}, _COMMITS)
+    text = render("v0.3.0-rc.1", notes, {}, _COMMITS, budget=len(full) - 1)
+    assert len(text) < len(full)
+    assert (
+        "## Fixed\n\n3 entries, too many for this page: each is a note in "
+        "[`changes/0.3.0/`](https://github.com/paul-gross/blizzard/tree/v0.3.0-rc.1/changes/0.3.0).\n"
+    ) in text
+    assert f"- Changes thing 2{_LENGTH}." in text
+    assert f"- Adds thing 2{_LENGTH}." in text
+    assert text.startswith("## Upgrade notes\n\n### Drops it.\n\nMove.")
+
+
+def test_a_body_gives_up_changed_then_added_until_it_fits() -> None:
+    notes = _listed()
+    without_fixed = render("v0.3.0", notes, {}, _COMMITS, budget=len(render("v0.3.0", notes, {}, _COMMITS)) - 1)
+    text = render("v0.3.0", notes, {}, _COMMITS, budget=len(without_fixed) - 1)
+    assert "## Changed\n\n3 entries, too many for this page" in text
+    assert f"- Adds thing 2{_LENGTH}." in text
+    assert "## Breaking changes\n\n- Drops it." in text
+
+
+def test_a_body_that_does_not_fit_with_every_list_given_up_is_refused() -> None:
+    with pytest.raises(BodyTooLong, match="over the 10 a release body holds"):
+        render("v0.3.0", _listed(), {}, _COMMITS, budget=10)

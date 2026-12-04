@@ -471,8 +471,9 @@ attests the provenance of every attached file, and uploads them as one workflow 
 artifact and makes one `gh release create` call with every file attached; there is no external package-index publish.
 The release body is the file `build` renders from the tag's tree with
 `blizzard-change-notes render --breaks compat-breaks.json`, which fails `build`, before `publish`, on a recorded break
-no note names, and `publish` passes it to that call as `--notes-file`; nothing edits the release afterwards, since it is
-published immutable. `verify` runs last, once the release page exists, holding only `contents: read` and a copy of
+no note names or on notes too long for a release body even with its lists collapsed, and `publish` passes it to that
+call as `--notes-file`; nothing edits the release afterwards, since it is published immutable. `verify` runs last, once
+the release page exists, holding only `contents: read` and a copy of
 [`scripts/verify-release.sh`](../scripts/verify-release.sh) taken from the tag's tree: it proves the image's signature
 and attestations, the attached files, and an install from the release page, so a red `verify` is a red run on a release
 that already exists. Anyone can run the same check as `scripts/verify-release.sh <tag>` with `gh` (with its
