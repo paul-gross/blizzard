@@ -9,7 +9,7 @@ from blizzard.foundation.roles import domain_model
 from blizzard.tools.change_notes.anchors import anchored_headings
 
 STAGING_HEADING = "Upgrading to the next release"
-BEFORE_HEADING = "Before you pull"
+RELEASE_PREFIX = "Upgrading to "
 
 
 class UpgradeDocError(ValueError):
@@ -38,7 +38,23 @@ def _trimmed(lines: list[str]) -> list[str]:
 
 
 def _release_heading(version: str) -> str:
-    return f"Upgrading to {version}"
+    return f"{RELEASE_PREFIX}{version}"
+
+
+def shape_faults(text: str) -> list[str]:
+    """What keeps the staging heading from being the one place, above every release, that boundaries gather in."""
+    lines = text.splitlines()
+    heads = anchored_headings(text)
+    titles = [_title(lines[idx]) for _, lvl, idx in heads if lvl == 2]
+    staging = [i for i, title in enumerate(titles) if title == STAGING_HEADING]
+    faults: list[str] = []
+    if len(staging) > 1:
+        faults.append(f"'## {STAGING_HEADING}' appears {len(staging)} times; there is one")
+    if staging:
+        newest = next((i for i, t in enumerate(titles) if t.startswith(RELEASE_PREFIX) and t != STAGING_HEADING), None)
+        if newest is not None and newest < staging[-1]:
+            faults.append(f"'## {STAGING_HEADING}' sits below '## {titles[newest]}'; it precedes every release")
+    return faults
 
 
 def staged_anchors(text: str) -> set[str]:
@@ -58,8 +74,11 @@ def move_boundaries(text: str, version: str, wanted: Collection[str]) -> Moved:
     """Move each staged boundary whose anchor is in ``wanted`` under ``## Upgrading to <version>``.
 
     A boundary is a section under the staging heading. It lands at the end of an existing release section, or in
-    a new one directly beneath ``## Before you pull``. Without a staging heading, or with nothing wanted staged,
-    the text is returned as it came."""
+    a new one directly beneath the staging section, so the staging heading stays above every release. Without a
+    staging heading, or with nothing wanted staged, the text is returned as it came; a document whose
+    :func:`shape_faults` finds any is refused."""
+    if faults := shape_faults(text):
+        raise UpgradeDocError(f"docs/upgrade.md: {'; '.join(faults)}")
     lines = text.splitlines()
     heads = heads_before = anchored_headings(text)
     staged = next(
@@ -90,14 +109,8 @@ def move_boundaries(text: str, version: str, wanted: Collection[str]) -> Moved:
         at = len(_trimmed(kept[:end]))
         insert = [line for block in blocks for line in ["", *block]]
     else:
-        before = next(
-            (i for i, (_, lvl, idx) in enumerate(heads) if lvl == 2 and _title(kept[idx]) == BEFORE_HEADING), None
-        )
-        if before is None:
-            raise UpgradeDocError(
-                f"docs/upgrade.md has no '## {BEFORE_HEADING}' heading to place '## {_release_heading(version)}' after"
-            )
-        at = len(_trimmed(kept[: _section_end(heads, before, len(kept))]))
+        stage = next(i for i, (_, lvl, idx) in enumerate(heads) if lvl == 2 and _title(kept[idx]) == STAGING_HEADING)
+        at = len(_trimmed(kept[: _section_end(heads, stage, len(kept))]))
         insert = ["", f"## {_release_heading(version)}", *[line for block in blocks for line in ["", *block]]]
     rewritten = [*kept[:at], *insert, *kept[at:]]
     trailing = "\n" if text.endswith("\n") else ""

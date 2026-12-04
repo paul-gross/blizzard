@@ -22,15 +22,17 @@ refuses a malformed one and names the file and the rule it broke; `blizzard-chan
 every note in `changes/unreleased/` whose flag is on (or has no flag) into `changes/<X.Y.Z>/`, adding to the directory
 when a candidate already made it. It prints notes held because their flag's registry default is off; a later cut moves
 them when that default turns on. It also moves each `docs/upgrade.md` section the moved notes' `upgrade-guide` names
-from `## Upgrading to the next release` into `## Upgrading to <X.Y.Z>`, creating that heading directly beneath
-`## Before you pull` when it is absent. A cut that would leave an `upgrade-guide` on another heading refuses and writes
-nothing. It also refuses a new deprecation promised for the cut's line or earlier, or a postponement that does not move
-the promise beyond its latest released line. At a line-opening cut, every promise due on that line must have a retiring
-removal in that line's notes or a postponement in the cut. It also runs `blizzard-compat --tag <X.Y.Z>` and refuses when
-it exits non-zero or lets through a break that no breaking note in the prospective `changes/<X.Y.Z>/` names by surface
-and `where`. A patch inherits the breaks an earlier release on its line names: a break `changes/X.Y.0/` names passes the
-`X.Y.1` cut without a note of its own. A refusal names the offending notes and writes nothing; `check` still checks
-format and references, not whether a release is ready to cut.
+from `## Upgrading to the next release` into `## Upgrading to <X.Y.Z>`, creating that heading directly beneath the
+staging section when it is absent, so the staging heading stays above every release. `check` holds `docs/upgrade.md` to
+one staging heading, above every `## Upgrading to <version>`, and a cut refuses a document that is not. A cut that would
+leave an `upgrade-guide` on another heading refuses and writes nothing. It also refuses a new deprecation promised for
+the cut's line or earlier, or a postponement that does not move the promise beyond its latest released line. At a
+line-opening cut, every promise due on that line must have a retiring removal in that line's notes or a postponement in
+the cut. It also runs `blizzard-compat --tag <X.Y.Z>` and refuses when it exits non-zero or lets through a break that no
+breaking note in the prospective `changes/<X.Y.Z>/` names by surface and `where`. A patch inherits the breaks an earlier
+release on its line names: a break `changes/X.Y.0/` names passes the `X.Y.1` cut without a note of its own. A refusal
+names the offending notes and writes nothing; `check` still checks format and references, not whether a release is ready
+to cut.
 
 `blizzard-change-notes guide <line>` previews the crossing into a major (`1`) or pre-1.0 minor (`0.12`). It reads
 released notes and pending removals and breaking notes whose flags are on (or absent) from `changes/unreleased/`.
