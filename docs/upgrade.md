@@ -19,7 +19,7 @@ gh release view v0.2.0 --repo paul-gross/blizzard
 
 [`docs/versioning.md`](./versioning.md) owns what counts as breaking and the floor a runner may lag its hub down to.
 
-## Upgrading to the next release
+## Upgrading to 0.5.0
 
 ### Store baseline at 0.4.1
 
@@ -130,6 +130,8 @@ a `[[workspace]]`, and no longer reads `BZ_WORKSPACE_ROOT`, `BZ_WORKSPACE_ENVS`,
 A runner settings write that binds a workspace or names a subscription the host does not hold is refused, where it used
 to halt the runner. Rolling back strands every record created or edited only in the store: restore the pre-upgrade store
 and host file together ([rollback](./rollback.md)).
+
+## Upgrading to the next release
 
 ## Upgrading to 0.4.0
 
