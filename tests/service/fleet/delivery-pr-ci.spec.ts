@@ -639,6 +639,8 @@ test.describe('poll timeout, on the controlled clock', () => {
   });
 
   traced(timeoutTitle, async ({ repository, issue, api, clock, flushTraces, forge, runnerHosts, traceSink }) => {
+    // Two worker sessions and a delivery: 19-26s at four workers, too near the 30s default.
+    test.slow();
     const repo = await repository();
     const host = await runnerHosts.create({ runnerRepositories: { [repo.name]: repo.origin! } });
     await lever(forge, repo, 'checks_pending');
