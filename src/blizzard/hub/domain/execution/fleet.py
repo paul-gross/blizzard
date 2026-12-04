@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.logging import get_logger
@@ -18,10 +18,10 @@ from blizzard.hub.domain.kernel.transactions import IHubTransactions, Transactio
 from blizzard.hub.domain.runners.host import Host, HostLifecycleConflict, HostRetired, IReadHostRegistry
 from blizzard.hub.domain.runners.lifecycle_version import HostLifecycleVersion, RunnerLifecycleVersion
 from blizzard.hub.domain.runners.registration import (
-    STALE_AFTER,
     DeclaredSubscription,
     IWriteRunnerRegistry,
     LifecycleFact,
+    LiveOfflineCutoff,
     RetiredRunnerGuard,
     RunnerBinding,
     RunnerCapability,
@@ -139,7 +139,7 @@ class FleetService:
         served_projects: IServedProjects,
         versions: IVersionWindow,
         clock: IClock,
-        stale_after: timedelta = STALE_AFTER,
+        cutoff: LiveOfflineCutoff,
     ) -> None:
         self._registry = registry
         # The host a runner stands under, whose retirement a reinstate is decided against.
@@ -156,7 +156,8 @@ class FleetService:
         self._retired = retired
         self._versions = versions
         self._clock = clock
-        self._stale_after = stale_after
+        # The hub's live offline cutoff, read once per entry and handed down as the threshold.
+        self._cutoff = cutoff
 
     @property
     def registry(self) -> IWriteRunnerRegistry:
@@ -233,7 +234,7 @@ class FleetService:
             served=served,
             judgement=judgement,
             now=now,
-            threshold=self._stale_after,
+            threshold=self._cutoff.threshold(),
         )
         created = self._registry.record_registration(
             runner_id,
@@ -530,10 +531,11 @@ class FleetService:
         """Every added runner, oldest first and never-connected ones included, with its derived
         liveness as of the caller's ``now``; retired runners only when
         ``include_retired``."""
+        threshold = self._cutoff.threshold()
         return [
-            RunnerLiveness.of(r, now=now, threshold=self._stale_after)
+            RunnerLiveness.of(r, now=now, threshold=threshold)
             for r in self._registry.list_runners(include_retired=include_retired)
         ]
 
     def _liveness(self, registration: RunnerRegistration) -> RunnerLiveness:
-        return RunnerLiveness.of(registration, now=self._clock.now(), threshold=self._stale_after)
+        return RunnerLiveness.of(registration, now=self._clock.now(), threshold=self._cutoff.threshold())

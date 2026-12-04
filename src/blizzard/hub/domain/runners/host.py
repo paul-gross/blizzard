@@ -1,7 +1,7 @@
 """Host domain — the tenant-scoped record above runners, its credential, and its report.
 
 A host's ``host_id`` is the hub-minted ``hs_`` id, its one identity. Derived rather than stored: **liveness**
-(``last_seen_at`` against :data:`~blizzard.hub.domain.runners.registration.STALE_AFTER`, at read time), **never
+(``last_seen_at`` against the hub's offline cutoff, at read time), **never
 connected** (no ``registered_at``) and **retired** (the newest appended lifecycle fact). ``token_hash`` is the one
 mutable exception; a revoked hash is kept as a fact.
 
@@ -24,7 +24,6 @@ from blizzard.foundation.runner_connection import RunnerConnection
 from blizzard.hub.domain.kernel.transactions import Transaction
 from blizzard.hub.domain.runners.lifecycle_version import HostLifecycleVersion
 from blizzard.hub.domain.runners.registration import (
-    STALE_AFTER,
     DeclaredSubscription,
     RunnerRegistration,
     RunnerRetired,
@@ -198,14 +197,14 @@ class Host:
         """Whether ``verb`` is legal from this host's state (:data:`HOST_VERBS`)."""
         return verb in HOST_VERBS[self.state()]
 
-    def online(self, *, now: datetime, threshold: timedelta = STALE_AFTER) -> bool:
+    def online(self, *, now: datetime, threshold: timedelta) -> bool:
         """Online iff the host has reported and was seen within ``threshold`` of ``now``."""
         seen = self.last_seen_at
         if self.never_connected() or seen is None:
             return False
         return (as_utc(now) - as_utc(seen)) <= threshold
 
-    def connection(self, *, now: datetime, threshold: timedelta = STALE_AFTER) -> RunnerConnection:
+    def connection(self, *, now: datetime, threshold: timedelta) -> RunnerConnection:
         """The host's connection condition: never connected before its first report, else online or offline."""
         if self.never_connected():
             return RunnerConnection.NEVER_CONNECTED
@@ -223,7 +222,7 @@ class Host:
         *,
         other_live_names: Collection[str],
         now: datetime,
-        threshold: timedelta = STALE_AFTER,
+        threshold: timedelta,
     ) -> ReportDecision:
         """The decision for ``reported``. A report is never refused over its content, so a name another live host
         already holds is not recorded: the held name stays. A retired host raises :class:`HostRetired`."""

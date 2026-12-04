@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -11,7 +11,6 @@ from blizzard.foundation.runner_connection import RunnerConnection
 from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
 from blizzard.hub.domain.runners.registration import (
     RUNNER_VERBS,
-    STALE_AFTER,
     DeclaredSubscription,
     DuplicateCapabilityHarness,
     LifecycleFact,
@@ -40,6 +39,7 @@ from blizzard.hub.domain.runners.version import VersionJudgement
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _AT = datetime(2026, 2, 1, tzinfo=UTC)
+_CUTOFF = timedelta(minutes=5)
 
 _UNENROLLED = RunnerRegistration(
     runner_id="runner-a",
@@ -253,13 +253,13 @@ def test_a_registration_records_its_stripped_name_and_keeps_the_held_one_for_a_b
 
 
 def test_a_never_connected_runner_is_offline_even_with_a_last_seen_instant() -> None:
-    liveness = RunnerLiveness.of(replace(_NEVER_CONNECTED, last_seen_at=_AT), now=_AT, threshold=STALE_AFTER)
+    liveness = RunnerLiveness.of(replace(_NEVER_CONNECTED, last_seen_at=_AT), now=_AT, threshold=_CUTOFF)
     assert (liveness.online, liveness.connection()) == (False, RunnerConnection.NEVER_CONNECTED)
 
 
 @pytest.mark.parametrize(("seen", "connection"), [(_AT, RunnerConnection.ONLINE), (_T0, RunnerConnection.OFFLINE)])
 def test_a_registered_runner_is_online_or_offline_by_its_liveness(seen: datetime, connection: RunnerConnection) -> None:
-    liveness = RunnerLiveness.of(replace(_ENROLLED, last_seen_at=seen), now=_AT, threshold=STALE_AFTER)
+    liveness = RunnerLiveness.of(replace(_ENROLLED, last_seen_at=seen), now=_AT, threshold=_CUTOFF)
     assert liveness.connection() is connection
 
 
@@ -298,7 +298,7 @@ def _changes(
     served: tuple[ServedEntry, ...] | None = None,
     judgement: VersionJudgement = _JUDGED,
 ) -> bool:
-    return held.registration_changes(report, served=served, judgement=judgement, now=_AT, threshold=STALE_AFTER)
+    return held.registration_changes(report, served=served, judgement=judgement, now=_AT, threshold=_CUTOFF)
 
 
 def test_a_registration_repeating_what_is_held_changes_nothing() -> None:

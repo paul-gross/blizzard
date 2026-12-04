@@ -427,6 +427,16 @@
       "type": "string"
     },
     {
+      "default": 300,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "runner_offline_after_seconds",
+      "replaced_by": null,
+      "required": false,
+      "type": "integer"
+    },
+    {
       "default": null,
       "deprecated": false,
       "env": null,

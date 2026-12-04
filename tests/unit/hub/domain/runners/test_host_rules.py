@@ -27,7 +27,6 @@ from blizzard.hub.domain.runners.host import (
     origins_of,
 )
 from blizzard.hub.domain.runners.registration import (
-    STALE_AFTER,
     DeclaredSubscription,
     RunnerRegistration,
     RunnerRetired,
@@ -59,6 +58,7 @@ _REPORTED = replace(
     subscriptions=_REPORT.subscriptions,
 )
 _NOW = _AT + timedelta(seconds=30)
+_CUTOFF = timedelta(minutes=5)
 
 _RUNNER = RunnerRegistration(runner_id="rn_a", name="a", added_at=_T0, hub_paused=False)
 _HELD = Route(chunk_id="ch_1", runner_id="rn_a", workspace_id="w1", environment_ids=["e1"], created_at=_T0)
@@ -146,8 +146,8 @@ def test_a_retired_host_refuses_reinstating_a_runner_under_it() -> None:
 
 
 def test_the_first_report_is_a_change_and_an_identical_one_after_it_is_not() -> None:
-    assert _NEW.report(_REPORT, other_live_names=(), now=_NOW).changed
-    assert not _REPORTED.report(_REPORT, other_live_names=(), now=_NOW).changed
+    assert _NEW.report(_REPORT, other_live_names=(), now=_NOW, threshold=_CUTOFF).changed
+    assert not _REPORTED.report(_REPORT, other_live_names=(), now=_NOW, threshold=_CUTOFF).changed
 
 
 @pytest.mark.parametrize(
@@ -164,36 +164,38 @@ def test_the_first_report_is_a_change_and_an_identical_one_after_it_is_not() -> 
     ],
 )
 def test_a_report_differing_in_a_held_field_is_a_change(changed: HostReport) -> None:
-    assert _REPORTED.report(changed, other_live_names=(), now=_NOW).changed
+    assert _REPORTED.report(changed, other_live_names=(), now=_NOW, threshold=_CUTOFF).changed
 
 
 def test_a_report_after_the_host_read_offline_is_a_change() -> None:
-    assert _REPORTED.report(_REPORT, other_live_names=(), now=_AT + STALE_AFTER + timedelta(seconds=1)).changed
+    assert _REPORTED.report(
+        _REPORT, other_live_names=(), now=_AT + _CUTOFF + timedelta(seconds=1), threshold=_CUTOFF
+    ).changed
 
 
 def test_a_blank_name_keeps_the_held_one_and_is_no_change() -> None:
-    decision = _REPORTED.report(replace(_REPORT, name="  "), other_live_names=(), now=_NOW)
+    decision = _REPORTED.report(replace(_REPORT, name="  "), other_live_names=(), now=_NOW, threshold=_CUTOFF)
     assert decision.name is None and not decision.changed
 
 
 def test_a_name_another_live_host_holds_is_not_recorded_and_is_no_change() -> None:
-    decision = _REPORTED.report(replace(_REPORT, name="taken"), other_live_names={"taken"}, now=_NOW)
+    decision = _REPORTED.report(replace(_REPORT, name="taken"), other_live_names={"taken"}, now=_NOW, threshold=_CUTOFF)
     assert decision.name is None and not decision.changed
 
 
 def test_reporting_this_hosts_own_name_is_not_a_clash() -> None:
-    assert _REPORTED.report(_REPORT, other_live_names={"box"}, now=_NOW).name == "box"
+    assert _REPORTED.report(_REPORT, other_live_names={"box"}, now=_NOW, threshold=_CUTOFF).name == "box"
 
 
 def test_a_retired_host_refuses_a_report() -> None:
     with pytest.raises(HostRetired):
-        _RETIRED.report(_REPORT, other_live_names=(), now=_NOW)
+        _RETIRED.report(_REPORT, other_live_names=(), now=_NOW, threshold=_CUTOFF)
 
 
 def test_connection_is_never_connected_until_the_first_report_then_online_or_offline() -> None:
-    assert _NEW.connection(now=_NOW) is RunnerConnection.NEVER_CONNECTED
-    assert _REPORTED.connection(now=_NOW) is RunnerConnection.ONLINE
-    assert _REPORTED.connection(now=_AT + STALE_AFTER + timedelta(seconds=1)) is RunnerConnection.OFFLINE
+    assert _NEW.connection(now=_NOW, threshold=_CUTOFF) is RunnerConnection.NEVER_CONNECTED
+    assert _REPORTED.connection(now=_NOW, threshold=_CUTOFF) is RunnerConnection.ONLINE
+    assert _REPORTED.connection(now=_AT + _CUTOFF + timedelta(seconds=1), threshold=_CUTOFF) is RunnerConnection.OFFLINE
 
 
 def test_a_first_retire_with_no_holdings_is_the_retire_fact() -> None:

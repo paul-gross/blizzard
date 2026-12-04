@@ -8,9 +8,9 @@ from typing import TypedDict, Unpack
 
 import pytest
 
+from blizzard.hub.config_defaults import DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
 from blizzard.hub.domain.execution.fleet import FleetService, Registered
 from blizzard.hub.domain.runners.registration import (
-    STALE_AFTER,
     DeclaredSubscription,
     IReadRunnerRegistry,
     RunnerBinding,
@@ -99,7 +99,7 @@ def test_keep_semantics_are_not_a_change(tmp_path: Path) -> None:
 def test_a_registration_from_an_offline_runner_is_a_change(tmp_path: Path) -> None:
     hub = _hub(tmp_path)
     _register(hub)
-    hub.clock.advance(STALE_AFTER + timedelta(seconds=1))
+    hub.clock.advance(timedelta(seconds=DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS + 1))
 
     assert _register(hub).changed
     assert not _register(hub).changed

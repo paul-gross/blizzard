@@ -143,6 +143,22 @@ export const HUB_SETTING_GROUPS: readonly SettingGroupSpec[] = [
     ],
   },
   {
+    id: 'fleet-presence',
+    title: 'Fleet presence',
+    intro: 'How the hub decides whether runners and hosts are connected.',
+    settings: [
+      {
+        key: 'runner_offline_after_seconds',
+        title: 'Runner offline cutoff',
+        prose:
+          'How long the hub waits after last hearing from a runner or host before showing it as offline. When it ' +
+          'is next heard from after that, it counts as reconnecting. Set this longer than the gaps between check-ins ' +
+          'your runners and hosts actually have, or they will appear to drop off and reconnect.',
+        kind: seconds(1),
+      },
+    ],
+  },
+  {
     id: 'sign-in',
     title: 'Sign-in protection',
     intro:
