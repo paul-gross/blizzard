@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from enum import Enum
-from typing import Final, Generic, Protocol, TypeVar
+from typing import Any, Final, Generic, Protocol, TypeVar
 
 from blizzard.foundation.roles import domain_model
 
@@ -118,3 +118,18 @@ class ScopeClosed(Exception):
         super().__init__(f"the {lifetime.value} scope {owner!r} is closed")
         self.lifetime = lifetime
         self.owner = owner
+
+
+def unsupplied(key: object, *, label: str | None = None) -> Callable[[], Any]:
+    """A factory owning ``key`` on a graph that supplies none: resolving it raises ``ServiceAbsent(label)``, or
+    answers ``None`` without a label, for an optional ``key``. It owns the key, so a test root may replace it with the
+    service it substitutes."""
+
+    def build() -> Any:
+        if label is None:
+            return None
+        raise ServiceAbsent(label)
+
+    build.__annotations__ = {"return": key}
+    build.__name__ = build.__qualname__ = f"unsupplied_{getattr(key, '__name__', 'optional')}"
+    return build

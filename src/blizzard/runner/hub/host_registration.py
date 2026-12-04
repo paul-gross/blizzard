@@ -109,6 +109,14 @@ class IWatchRetiredRunner(Protocol):
     def record_if_retired(self) -> bool: ...
 
 
+class IRunnerRetirements(Protocol):
+    """Each of the host's runners' retirement watch, from that runner's own scope."""
+
+    def of(self, runner_id: str) -> IWatchRetiredRunner | None:
+        """The watch of the runner ``runner_id`` names; ``None`` for one the host holds no open scope of."""
+        ...
+
+
 class IStandingRunner(Protocol):
     """One of the host's runners, as the registration step judges it: its configured id, the identity its own
     registration recorded, and the verdict its standing under the host folds into."""
@@ -119,8 +127,6 @@ class IStandingRunner(Protocol):
     def identity(self) -> ICurrentRunnerIdentity: ...
     @property
     def identity_verdict(self) -> IHostStandingSink: ...
-    @property
-    def retirement(self) -> IWatchRetiredRunner: ...
 
 
 def status_after_refusal(answer: HostRefused, prior: HostRegistrationStatus) -> tuple[HostRegistrationStatus, bool]:
@@ -168,6 +174,7 @@ class HostRegistration:
     identity: HostIdentityHolder
     status: HostRegistrationHolder
     runners: Callable[[], Sequence[IStandingRunner]]
+    retirements: IRunnerRetirements
     clock: IClock
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
 
@@ -229,8 +236,11 @@ class HostRegistration:
         """A runner not held may be retired, or only awaiting adoption: it is recorded retired only on the hub's
         proof. A failed record stays this runner's — the next tick retries — and reaches neither the other runners nor
         the tick's other steps."""
+        retirement = self.retirements.of(runner.runner_id)
+        if retirement is None:
+            return
         try:
-            runner.retirement.record_if_retired()
+            retirement.record_if_retired()
         except Exception:
             _log.exception("recording a retired runner's retirement failed", runner_id=runner.runner_id)
 

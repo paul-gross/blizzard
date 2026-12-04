@@ -20,7 +20,6 @@ from blizzard.hub.domain.garden.routines import RoutineAuthoring
 from blizzard.hub.domain.garden.scopes import ScopeSlug, ScopeSlugError
 from blizzard.hub.domain.graph.authoring import DefaultGraphService
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.graphs import packaged_default_yaml
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.finding_store import FindingStore
 from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
@@ -33,6 +32,7 @@ from blizzard.wire import garden_window as garden_window_wire
 from blizzard.wire import routine as routine_wire
 from blizzard.wire import scope as scope_wire
 from blizzard.wire.cadence import REVISION_CONFLICT, RevisionConflictProblem
+from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.refusal_observation import declared_refusal_mismatches
 from tests.support.scaffolding import (
     HubHarness,

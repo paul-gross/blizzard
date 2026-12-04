@@ -10,17 +10,19 @@ from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
+from sqlalchemy import Engine
 
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
+from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry, IHarnessRegistry
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.loop.tick import tick
 from blizzard.runner.store import schema
 from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION, RunnerAlreadyBound, RunnerUnbound
+from blizzard.runner.stores import IRunnerBinding
 from tests.support.config_inputs import create_runner_app, init_host
 from tests.support.host_files import declare_test_workspace, load_runner_config, with_workspace
 from tests.support.loop_roots import loop_context_of
@@ -73,7 +75,7 @@ def test_an_unbound_store_refuses_the_identity_write_and_a_bound_one_another_run
 
 def test_patch_runner_answers_503_naming_the_cause_until_bound(tmp_path: Path) -> None:
     config = RunnerConfig(root=tmp_path, db_url="sqlite://")
-    with runner_client(create_runner_app(config, binding=_Binding(None))) as client:
+    with runner_client(create_runner_app(config, services={IRunnerBinding | None: _Binding(None)})) as client:
         resp = client.patch("/api/runner", json={"paused": True})
 
     assert resp.status_code == 503
@@ -84,7 +86,9 @@ def test_a_selftest_answers_503_until_bound_after_naming_an_unknown_harness(tmp_
     config = RunnerConfig(root=tmp_path, db_url="sqlite://")
     adapter = FakeHarness(handle=WorkerHandle(session_id="s", pid=1, process_start_time="t", pgid=1), verdict=None)
     harnesses = HarnessRegistry({CLAUDE_CODE_HARNESS_ID: HarnessBinding(adapter=adapter)})
-    with runner_client(create_runner_app(config, harnesses=harnesses, binding=_Binding(None))) as client:
+    with runner_client(
+        create_runner_app(config, services={IHarnessRegistry: harnesses, IRunnerBinding | None: _Binding(None)})
+    ) as client:
         refused = client.post("/api/selftests", json={"harness": CLAUDE_CODE_HARNESS_ID})
         unknown = client.post("/api/selftests", json={"harness": "codex"})
 
@@ -114,18 +118,20 @@ def test_a_runner_is_bound_from_configuration_before_its_hub_answers_and_registr
         assert graph.get(RunnerBoundConnections).runner_id == "rn_a"  # bound by its configured id, with the hub down
         ctx = loop_context_of(graph, config, hub)
         tick(ctx)
-        assert "runner_identity" not in _owners(graph.host.engine)  # an unreachable hub records no identity
+        assert "runner_identity" not in _owners(
+            graph.host.infrastructure.resolver.get(Engine)
+        )  # an unreachable hub records no identity
 
         hub.down = False
         tick(ctx)  # the hub answers that the token belongs to another runner: nothing is adopted
         assert graph.get(RunnerBoundConnections).runner_id == "rn_a"
-        assert "runner_identity" not in _owners(graph.host.engine)
+        assert "runner_identity" not in _owners(graph.host.infrastructure.resolver.get(Engine))
         assert graph.identity_verdict.verdict().state is IdentityState.MISMATCHED
 
         hub.default_runner_id = "rn_a"
         hub.issued[hub.scripted_token] = "rn_a"
         tick(ctx)  # the configured runner's token: its identity row is recorded, and every row names it
 
-        owners = _owners(graph.host.engine)
+        owners = _owners(graph.host.infrastructure.resolver.get(Engine))
         assert "runner_identity" in owners
         assert all(ids == {"rn_a"} for ids in owners.values()), owners

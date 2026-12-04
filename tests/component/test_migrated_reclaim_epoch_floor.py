@@ -25,6 +25,7 @@ from blizzard.runner.lifecycle.session import HarnessSelector
 from blizzard.runner.loop.context import LoopConfig, LoopContext
 from blizzard.runner.loop.steps import Fill
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
+from blizzard.runner.throttle.pause import PauseService
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     REGISTERED_AT,
@@ -170,6 +171,7 @@ def test_migrated_chunk_reclaimed_by_a_fresh_runner_mints_above_the_hub_floor(tm
             workspaces=single_workspace(provider),
         ),
         harnesses=_harnesses,
+        pause=PauseService(store, hub.clock),
     )
     Fill(ctx).run()
 

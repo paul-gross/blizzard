@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from blizzard.auth_core import Role
+from blizzard.runner.api.app_roles import SessionSecret
 from blizzard.runner.auth.session import RunnerSession, SessionCookie
 from blizzard.runner.config import RunnerConfig
 from tests.support.child_launch import env_git
@@ -28,7 +29,7 @@ def test_a_configured_session_secret_survives_a_restart_and_the_fallback_does_no
     def secret_of(config: RunnerConfig) -> bytes:
         app = create_runner_app(config)
         with TestClient(app):
-            return app.state.session_secret
+            return app.state.host_resolver.get(SessionSecret).value
 
     configured = RunnerConfig(root=tmp_path, db_url="sqlite://", session_secret=b"k" * 48)
     cookie = SessionCookie(secret_of(configured)).mint(session)

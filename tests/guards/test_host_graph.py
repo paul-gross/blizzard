@@ -14,7 +14,7 @@ from typing import Any, cast, get_origin
 
 import pytest
 from dishka.integrations.fastapi import FromDishka, inject_sync
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
 from blizzard.cli.config_inputs import packaged_flag_registry
 from blizzard.foundation.clock import ENV_CLOCK, ENV_CLOCK_FENCE, ControlledClock, IClock
@@ -133,11 +133,12 @@ from tests.support.container_guards import (
 )
 from tests.support.host_files import host_config_of
 from tests.support.host_free_runner import store_less_host_free
-from tests.support.recorded_graphs import HOST_VALUES, host_graph
+from tests.support.recorded_graphs import HOST_SHAPES, HOST_VALUES, host_graph
 from tests.support.route_resolution import (
     RouteDependency,
     non_eager_async_dependencies,
     route_dependencies,
+    service_bundle_route_violations,
     unanswered_host_free_dependencies,
     unresolved_runner_app_dependencies,
 )
@@ -395,6 +396,43 @@ def test_every_host_routes_container_dependency_is_a_host_key_or_classified(
     assert unclassified_parameters(registry, ((each.route, each.dependency) for each in _host_routes)) == []
 
 
+def test_no_host_route_or_gate_dependency_hands_a_bag_of_services() -> None:
+    keys = {entry.key for graph in HOST_SHAPES for entry in graph.record().entries}
+    assert service_bundle_route_violations(create_app_for_export(packaged_flag_registry()), keys) == []
+
+
+@dataclasses.dataclass(frozen=True)
+class _PlantedBag:
+    clock: IClock
+    auth: IHubAuthMode
+
+
+def _plain_bag() -> _PlantedBag:
+    raise NotImplementedError
+
+
+def _plain_tuple() -> tuple[IClock, IHubAuthMode | None]:
+    raise NotImplementedError
+
+
+@inject_sync
+def _resolved_bag(clock: FromDishka[IClock], auth: FromDishka[IHubAuthMode]) -> _PlantedBag:
+    return _PlantedBag(clock, auth)
+
+
+def test_the_service_bundle_route_gate_fails_a_planted_plain_dependency_handing_a_bag() -> None:
+    app = FastAPI()
+
+    @app.get("/api/host/planted", dependencies=[Depends(_plain_tuple)])
+    def planted(bag: Any = Depends(_plain_bag), resolved: Any = Depends(_resolved_bag)) -> None:
+        del bag, resolved
+
+    assert service_bundle_route_violations(app, {IClock, IHubAuthMode}) == [
+        "GET /api/host/planted: _plain_bag hands a bag of services",
+        "GET /api/host/planted: _plain_tuple hands a bag of services",
+    ]
+
+
 #: The runner the walked host root serves.
 _WALKED = "rn_walked"
 
@@ -540,12 +578,11 @@ def test_the_host_free_graph_holds_every_app_service(_host_free: _Served) -> Non
         _host_free.process.resolver.get(key)
 
 
-def test_a_store_less_host_free_runner_holds_its_hub_channels_and_refuses_its_own_config(_host_free: _Served) -> None:
+def test_a_store_less_host_free_runner_holds_its_hub_channels_and_its_own_config(_host_free: _Served) -> None:
     assert isinstance(_host_free.runner.resolver.get(HubProxies), HubProxies)
-    assert _host_free.runner.resolver.get(cast("type[Any]", ServedRunnerConfig | None)) is None
-    with pytest.raises(ServiceAbsent) as refused:
-        _host_free.runner.resolver.get(ServedRunnerConfig)
-    assert refused.value.label == "runner store"
+    config = _host_free.runner.resolver.get(cast("type[Any]", ServedRunnerConfig | None))
+    assert config is _host_free.runner.resolver.get(ServedRunnerConfig)
+    assert config.config is _host_free.process.resolver.get(RunnerConfig)
 
 
 def test_a_store_less_host_free_runner_lends_its_flags_and_refuses_its_runner_services(
@@ -555,13 +592,13 @@ def test_a_store_less_host_free_runner_lends_its_flags_and_refuses_its_runner_se
     assert runner.get(FlagsHolder).current() is _host_free.process.resolver.get(Flags)
     for optional in (PauseService, RunnerFloorClearService):
         assert runner.get(cast("type[Any]", optional | None)) is None
+    assert isinstance(runner.get(SelfTestService), SelfTestService)
+    assert runner.get(IHarnessKnownRegistry).known_harnesses == ()
+    assert runner.get(IHarnessSelfTestRegistry) is runner.get(IHarnessKnownRegistry)
     refused: dict[object, str] = {}
     for key in (
         TakeoverService,
         RequeueService,
-        SelfTestService,
-        IHarnessKnownRegistry,
-        IHarnessSelfTestRegistry,
         IReadHarnessHealth,
         IReadAskRepository,
         IReadRequeueRepository,
@@ -574,9 +611,6 @@ def test_a_store_less_host_free_runner_lends_its_flags_and_refuses_its_runner_se
     assert refused == {
         TakeoverService: "takeover service",
         RequeueService: "requeue service",
-        SelfTestService: "selftest service",
-        IHarnessKnownRegistry: "harness registry",
-        IHarnessSelfTestRegistry: "harness registry",
         IReadHarnessHealth: "harness health cache",
         IReadAskRepository: "runner store",
         IReadRequeueRepository: "runner store",

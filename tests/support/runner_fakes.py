@@ -170,6 +170,7 @@ from blizzard.runner.subscriptions.subscription_sampler import (
     ISubscriptionSampler,
     SampleMiss,
 )
+from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.throttle.usage_limits import UsageLimitMark
 from blizzard.runner.transcripts.archived_repository import ArchivedTranscript
 from blizzard.runner.transcripts.repository import IReadTranscriptRepository
@@ -1922,6 +1923,7 @@ def make_context(
         transcripts_wired=_transcripts_wired,
         events=publisher,
         harnesses=_harnesses,
+        pause=PauseService(_stores.pause, _clock, events=publisher),
         harness_versions=harness_versions,
         harness_health=harness_health,
     )

@@ -33,12 +33,13 @@ from blizzard.hub.domain.garden.scopes import IReadScopeRepository, Scope, Scope
 from blizzard.hub.domain.graph.authoring import DefaultGraphService
 from blizzard.hub.domain.graph.lifecycle import GraphLifecycleService
 from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
-from blizzard.hub.graphs import PACKAGED, packaged_default_yaml
+from blizzard.hub.graphs import PACKAGED
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.finding_store import FindingSetStore
 from tests.support.garden_delivery_world import add_op, garden_delivery_recorder, garden_delta
 from tests.support.hub_node_artifacts import record_hub_asset
+from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,

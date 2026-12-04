@@ -33,6 +33,9 @@ from blizzard.runner.harness.binding_selection import BindingSelection, IVersion
 from blizzard.runner.harness.wiring import harness_families
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.loop.mode import LoopMode
+from blizzard.runner.store.runner_bound import RunnerStoreBinding
+from tests.support.registry_overrides import replacing, replacing_per_runner
+from tests.support.runner_fakes import SqlAlchemyRunnerStore
 
 #: The registry packaged with the wheel, as every root reads it.
 FLAG_REGISTRY: Final = packaged_flag_registry()
@@ -228,10 +231,29 @@ def create_hub_app(config: HubConfig, **kwargs: Any) -> FastAPI:
     return hub_app.create_app(config, **kwargs)
 
 
-def create_runner_app(config: Any, **kwargs: Any) -> FastAPI:
-    """:func:`blizzard.runner.app.create_app`, its flags the packaged defaults unless ``flags`` is given."""
+def create_runner_app(
+    config: Any,
+    *,
+    store: SqlAlchemyRunnerStore | None = None,
+    services: Mapping[Any, object] | None = None,
+    runner_services: Mapping[Any, Mapping[str, object]] | None = None,
+    **kwargs: Any,
+) -> FastAPI:
+    """:func:`blizzard.runner.app.create_app`, its flags the packaged defaults unless ``flags`` is given, its stores
+    over ``store``'s engine, each runner's bound as ``store`` is if bound, each of ``services`` replacing the
+    registration of the key it is mapped from in the host-free graph, and each of ``runner_services`` replacing it
+    with each runner's own by id, beside ``overrides``'s replacements."""
     if kwargs.get("flags") is None:
         kwargs["flags"] = RUNNER_FLAGS
+    if store is not None:
+        kwargs["engine"] = store.engine
+        bound = store.connections.runner_id
+        if bound is not None:
+            services = {RunnerStoreBinding: RunnerStoreBinding(bound), **(services or {})}
+    if services:
+        kwargs["overrides"] = replacing(services, then=kwargs.get("overrides"))
+    if runner_services:
+        kwargs["overrides"] = replacing_per_runner(runner_services, then=kwargs.get("overrides"))
     return runner_app.create_app(config, **kwargs)
 
 

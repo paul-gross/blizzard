@@ -100,7 +100,6 @@ from tests.support.runner_fakes import (
     SqlAlchemyRunnerStore,
     make_context,
     make_envelope,
-    make_host_stores,
     make_store,
     make_stores,
     no_retry_clock,
@@ -234,20 +233,21 @@ def _app(
     )
     app = create_runner_app(
         config,
-        runner_stores=make_stores(store),
-        host_stores=make_host_stores(store),
         hub_proxy_client=proxy,
         hub_retry_clock=no_retry_clock(),
         platform_tracing=handle,
-        identity=identity,
-        telemetry_receiver=receiver,
-        trace_status=LeaseTraceStatusReader(
-            settings=TracingSettings.of(_ENDPOINT),
-            leases=make_stores(store).lease_traces,
-            clock=FixedClock(_NOW),
-            receiver=counter,
-            harness_span_receiver=claude_counter,
-        ),
+        store=store,
+        services={
+            ICurrentRunnerIdentity | None: identity,
+            TelemetryReceiver: receiver,
+            LeaseTraceStatusReader: LeaseTraceStatusReader(
+                settings=TracingSettings.of(_ENDPOINT),
+                leases=make_stores(store).lease_traces,
+                clock=FixedClock(_NOW),
+                receiver=counter,
+                harness_span_receiver=claude_counter,
+            ),
+        },
     )
     return app
 
@@ -574,8 +574,7 @@ def test_an_app_built_without_a_receiver_refuses_a_valid_token_503_naming_it(tmp
     _seed_lease(store)
     app = create_runner_app(
         RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}"),
-        runner_stores=make_stores(store),
-        host_stores=make_host_stores(store),
+        store=store,
     )
     with runner_client(app) as client:
         refused = _post_json(client, _export(_own_trace()))

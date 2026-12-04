@@ -10,7 +10,7 @@ import re
 import subprocess
 import sys
 import textwrap
-from collections import Counter, defaultdict
+from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -1369,34 +1369,10 @@ def _is_runner_area_wiring(path: Path, runner_dir: Path) -> bool:
     )
 
 
-#: The adapters the runner composition may still name: the ones the host settings document's apply and export are built
-#: over. May only shrink — a listed name the composition no longer imports fails.
-_COMPOSITION_ADAPTERS_ALLOWED = frozenset(
-    {
-        "HostSettingsApplyStore",
-        "HostSettingsStore",
-        "HostSubscriptionStore",
-        "HostWorkspaceStore",
-        "RunnerSettingsStore",
-    }
-)
-
-
-def _composition_adapter_imports(src_root: Path) -> set[str]:
-    tree = ast.parse((src_root / "runner" / "composition.py").read_text())
-    return {
-        alias.name
-        for node in ast.walk(tree)
-        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("blizzard.runner.store.internal.")
-        for alias in node.names
-    }
-
-
 def _concrete_runner_store_namers(src_root: Path) -> list[str]:
     runner_dir = src_root / "runner"
     store_dir = runner_dir / "store"
     internal = store_dir / "internal"
-    composition = src_root / _RUNNER_COMPOSITION_FILE.relative_to(_SRC_DIR)
     host_root = runner_dir / "host_root.py"
     adapters: set[str] = set()
     for path in sorted(internal.glob("*.py")):
@@ -1410,23 +1386,17 @@ def _concrete_runner_store_namers(src_root: Path) -> list[str]:
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom):
                 hit = adapters & {alias.name for alias in node.names}
-                if path == composition:
-                    hit -= _COMPOSITION_ADAPTERS_ALLOWED
                 if hit:
                     violations.append(f"{path.relative_to(src_root)} imports {sorted(hit)}")
     return violations
 
 
 def test_the_host_composition_is_the_only_code_naming_a_concrete_runner_store_adapter() -> None:
-    """A concrete ``store/internal/`` adapter is named only by the host root or the adapter package's own wiring module,
-    and by the runner composition only where listed — every other collaborator takes a Protocol seam or the
-    ``RunnerStores`` bundle."""
+    """A concrete ``store/internal/`` adapter is named only by the host root or the adapter package's own wiring module
+    — every other collaborator, the runner composition's among them, takes a Protocol seam or the ``RunnerStores``
+    bundle."""
     violations = _concrete_runner_store_namers(_SRC_DIR)
     assert not violations, f"I — only the host's composition may name a concrete runner-store adapter: {violations}"
-
-
-def test_every_adapter_listed_for_the_runner_composition_is_still_named_there() -> None:
-    assert _COMPOSITION_ADAPTERS_ALLOWED - _composition_adapter_imports(_SRC_DIR) == set()
 
 
 #: The runner's process-graph collaborators, built once for each runner its composition composes.
@@ -1481,7 +1451,7 @@ def _plant_runner_tree(tmp_path: Path, files: Mapping[str, str]) -> Path:
 
 
 _NAMES_AN_ADAPTER = "from blizzard.runner.store.internal.pause_store import PauseStore\n"
-_NAMES_A_LISTED_ADAPTER = "from blizzard.runner.store.internal.settings_store import RunnerSettingsStore\n"
+_NAMES_THE_SETTINGS_ADAPTER = "from blizzard.runner.store.internal.settings_store import RunnerSettingsStore\n"
 _BUILDS_STORES = "from blizzard.runner.store.wiring import runner_store_bundle\nstores = runner_store_bundle()\n"
 _DECLARES = "from blizzard.foundation.registry.interface import Registry\n"
 
@@ -1492,7 +1462,7 @@ _DECLARES = "from blizzard.foundation.registry.interface import Registry\n"
         ("runner/loop/steps.py", _NAMES_AN_ADAPTER, True),
         ("runner/throttle/wiring.py", _DECLARES + _NAMES_AN_ADAPTER, True),
         ("runner/composition.py", _NAMES_AN_ADAPTER, True),
-        ("runner/composition.py", _NAMES_A_LISTED_ADAPTER, False),
+        ("runner/composition.py", _NAMES_THE_SETTINGS_ADAPTER, True),
         ("runner/host_root.py", _NAMES_AN_ADAPTER, False),
         ("runner/store/wiring.py", _DECLARES + _NAMES_AN_ADAPTER, False),
     ],
@@ -3515,19 +3485,20 @@ _RUNNER_PACKAGE_LAYERS: dict[str, frozenset[str]] = {
     "node_steps": frozenset(),
     "process": frozenset(),
     "route_paths": frozenset(),
+    "store_label": frozenset(),
     "events": frozenset(),
-    "environments": frozenset({"process"}),
+    "environments": frozenset({"process", "store_label"}),
     "harness": frozenset({"config_table", "environments", "node_steps", "process"}),
     "subscriptions": frozenset({"process"}),
-    "auth": frozenset(),
+    "auth": frozenset({"store_label"}),
     "transfer": frozenset({"config_table", "environments", "hub"}),
-    "leases": frozenset({"environments", "events", "harness", "node_steps"}),
-    "hub": frozenset({"auth", "environments", "events", "harness", "leases", "node_steps"}),
+    "leases": frozenset({"environments", "events", "harness", "node_steps", "store_label"}),
+    "hub": frozenset({"auth", "environments", "events", "harness", "leases", "node_steps", "store_label"}),
     "transcripts": frozenset({"environments", "harness", "hub", "leases"}),
     "throttle": frozenset({"events", "harness", "hub", "leases", "subscriptions", "usage"}),
-    "usage": frozenset({"environments", "events", "harness", "leases", "subscriptions", "transcripts"}),
+    "usage": frozenset({"environments", "events", "harness", "leases", "store_label", "subscriptions", "transcripts"}),
     "hosting": frozenset({"hub", "settings"}),
-    "host_records": frozenset(),
+    "host_records": frozenset({"store_label"}),
     "lifecycle": frozenset(
         {
             "auth",
@@ -3538,6 +3509,7 @@ _RUNNER_PACKAGE_LAYERS: dict[str, frozenset[str]] = {
             "leases",
             "node_steps",
             "process",
+            "store_label",
             "throttle",
             "transcripts",
             "usage",
@@ -4219,12 +4191,6 @@ def _registered_store_acquisitions(src_root: Path) -> list[str]:
     return breaches
 
 
-# The runner half of the gate: the stopped-host CLI and the runner's runtime module read the store through a command
-# root's registered stores and open no engine of their own, so the allowlist is empty. Keys are
-# "<path under the blizzard package>::<enclosing qualname>", compared as a multiset.
-_RUNNER_STORE_WIRING_ALLOWED: tuple[str, ...] = ()
-
-
 def _engine_opens_in(node: ast.AST, scope: tuple[str, ...], bindings: Mapping[str, str]) -> list[str]:
     """The qualname of the scope enclosing each engine open under ``node``."""
     opens: list[str] = []
@@ -4253,25 +4219,17 @@ def _runner_engine_opens(src_root: Path) -> list[str]:
     return opens
 
 
-def _runner_store_wiring_breaches(src_root: Path, allowed: Iterable[str]) -> list[str]:
-    opens = Counter(_runner_engine_opens(src_root))
-    listed = Counter(allowed)
-    breaches = [
-        f"{key} opens an engine {count - listed[key]} time(s) more than the allowlist admits; read the store "
-        "through the composition's reader"
-        for key, count in sorted(opens.items())
-        if count > listed[key]
+def _runner_store_wiring_breaches(src_root: Path) -> list[str]:
+    """Each engine open under ``runner/cli/`` or in ``src/blizzard/runner/runtime.py``: the stopped-host CLI and the
+    runner's runtime module read the store through a command root's registered stores and open no engine of their own."""
+    return [
+        f"{key} opens an engine; read the store through the composition's reader"
+        for key in sorted(_runner_engine_opens(src_root))
     ]
-    breaches.extend(
-        f"{key} is allowlisted but opens no engine that often; delete its entry"
-        for key, count in sorted(listed.items())
-        if opens[key] < count
-    )
-    return breaches
 
 
-def test_runner_store_wiring_opens_engines_only_at_allowlisted_sites() -> None:
-    assert not (breaches := _runner_store_wiring_breaches(_SRC_DIR, _RUNNER_STORE_WIRING_ALLOWED)), breaches
+def test_runner_store_wiring_opens_no_engine() -> None:
+    assert not (breaches := _runner_store_wiring_breaches(_SRC_DIR)), breaches
 
 
 _RUNNER_OPEN = "from blizzard.foundation.store.engine import create_engine_from_url{alias}\n"
@@ -4293,42 +4251,20 @@ _RUNNER_OPEN = "from blizzard.foundation.store.engine import create_engine_from_
         ("runner/runtime.py", _RUNNER_OPEN.format(alias="") + "def f(c):\n    return create_engine_from_url(c)\n"),
     ],
 )
-def test_runner_store_wiring_catches_an_open_at_an_unlisted_site(tmp_path: Path, relative: str, source: str) -> None:
+def test_runner_store_wiring_catches_an_engine_open(tmp_path: Path, relative: str, source: str) -> None:
     src = tmp_path / "blizzard"
     path = src / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(source)
-    assert _runner_store_wiring_breaches(src, [])
+    assert _runner_store_wiring_breaches(src)
 
 
-def test_runner_store_wiring_catches_a_second_open_in_a_listed_function(tmp_path: Path) -> None:
+def test_runner_store_wiring_passes_an_open_outside_the_runner_cli_and_runtime(tmp_path: Path) -> None:
     src = tmp_path / "blizzard"
-    path = src / "runner/cli/new.py"
-    path.parent.mkdir(parents=True)
-    path.write_text(
-        _RUNNER_OPEN.format(alias="") + "def f(c):\n    create_engine_from_url(c)\n    create_engine_from_url(c)\n"
-    )
-    assert _runner_store_wiring_breaches(src, ["runner/cli/new.py::f"])
-
-
-def test_runner_store_wiring_catches_a_stale_allowlist_entry(tmp_path: Path) -> None:
-    src = tmp_path / "blizzard"
-    path = src / "runner/cli/new.py"
-    path.parent.mkdir(parents=True)
-    path.write_text("def f(c):\n    return c\n")
-    assert _runner_store_wiring_breaches(src, ["runner/cli/new.py::f"])
-
-
-def test_runner_store_wiring_passes_a_listed_site_and_other_modules(tmp_path: Path) -> None:
-    src = tmp_path / "blizzard"
-    listed = src / "runner/cli/new.py"
-    listed.parent.mkdir(parents=True)
-    listed.write_text(
-        _RUNNER_OPEN.format(alias="") + "class K:\n    def f(self, c):\n        create_engine_from_url(c)\n"
-    )
     other = src / "runner/composition.py"
+    other.parent.mkdir(parents=True)
     other.write_text(_RUNNER_OPEN.format(alias="") + "def f(c):\n    return create_engine_from_url(c)\n")
-    assert _runner_store_wiring_breaches(src, ["runner/cli/new.py::K.f"]) == []
+    assert _runner_store_wiring_breaches(src) == []
 
 
 def test_hub_store_wiring_goes_through_composition() -> None:
@@ -4468,20 +4404,42 @@ def _is_attribute(node: ast.expr, name: str) -> bool:
     return isinstance(node, ast.Attribute) and node.attr == name
 
 
-def test_only_the_runner_wiring_reads_app_state_under_runner_api() -> None:
-    """bzh:dependency-injection: a runner route resolves what it needs from the container, and only the read
-    functions in ``src/blizzard/runner/api/wiring.py`` read the lifecycle holders on ``app.state``; no other runner
-    API module reads it."""
-    reads = [
-        f"{path.relative_to(_REPO_ROOT)}:{node.lineno}"
-        for path in sorted((_RUNNER_DIR / "api").glob("*.py"))
-        if path.name != "wiring.py"
+def _app_state_reads(api: Path, bridge: Path) -> list[str]:
+    """Each ``app.state`` access in a module anywhere under ``api`` but ``bridge``, relative to ``api``'s parent."""
+    return [
+        f"{path.relative_to(api.parent)}:{node.lineno}"
+        for path in sorted(api.rglob("*.py"))
+        if path != bridge
         for node in ast.walk(ast.parse(path.read_text(), filename=str(path)))
         if isinstance(node, ast.Attribute)
         and node.attr == "state"
         and ((isinstance(node.value, ast.Name) and node.value.id == "app") or _is_attribute(node.value, "app"))
     ]
+
+
+def test_only_the_runner_wiring_reads_app_state_under_runner_api() -> None:
+    """bzh:dependency-injection: a runner route resolves what it needs from the container, and only the read
+    functions in ``src/blizzard/runner/api/wiring.py`` read the lifecycle and bridge slots on ``app.state``; no other
+    module anywhere under ``runner/api/`` reads it."""
+    reads = _app_state_reads(_RUNNER_DIR / "api", _RUNNER_DIR / "api" / "wiring.py")
     assert not reads, f"read app.state outside runner/api/wiring.py: {reads}"
+
+
+def test_only_the_hub_resolution_bridge_reads_app_state_under_hub_api() -> None:
+    """bzh:dependency-injection: a hub route resolves what it needs from the container, and only the request bridge
+    ``src/blizzard/hub/api/resolution.py`` reads the slots on ``app.state``; no other module under ``hub/api/`` does."""
+    reads = _app_state_reads(_HUB_DIR / "api", _HUB_DIR / "api" / "resolution.py")
+    assert not reads, f"read app.state outside hub/api/resolution.py: {reads}"
+
+
+def test_the_app_state_rules_fail_a_planted_read_in_a_nested_api_subpackage(tmp_path: Path) -> None:
+    for area, bridge in (("runner", "wiring.py"), ("hub", "resolution.py")):
+        api = tmp_path / area / "api"
+        (api / "nested").mkdir(parents=True)
+        (api / bridge).write_text("def bridge(request):\n    return request.app.state.shutdown\n")
+        (api / "nested" / "planted.py").write_text("def route(request):\n    return request.app.state.clock\n")
+
+        assert _app_state_reads(api, api / bridge) == ["api/nested/planted.py:2"]
 
 
 def _loaded_after_importing(module: str) -> set[str]:

@@ -17,11 +17,11 @@ from blizzard.hub.domain.chunk.model import (
     decide_close_enqueue,
 )
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
 from blizzard.hub.domain.runners.route import Route
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.chunk_rows import record_deleted_row, record_grouped_row_conn
+from tests.support.chunk_stores import ChunkStores
 from tests.support.hub_node_artifacts import record_landing
 from tests.support.scaffolding import (
     chunk_stores,

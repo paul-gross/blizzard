@@ -8,7 +8,6 @@ from __future__ import annotations
 from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import httpx2
@@ -17,11 +16,12 @@ from fastapi.testclient import TestClient
 
 from blizzard.auth_core import Role
 from blizzard.runner.app import HostedApp
-from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
+from blizzard.runner.auth.session import RunnerSession, SessionCookie
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import TEST_RUNNER_ID, TEST_WORKSPACE_ID, one_workspace
+from tests.support.runner_sign_in import SignIn
 from tests.support.seeded_host import seeded_host
 
 _WORKSPACES = "/api/host/workspaces"
@@ -30,8 +30,13 @@ _CHANGES = "/api/host/settings/changes"
 
 
 @pytest.fixture
-def hosted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[HostedApp]:
-    with seeded_host(tmp_path, monkeypatch, workspace='prompt = "SEEDED"') as (_, app):
+def sign_in() -> SignIn:
+    return SignIn(TEST_RUNNER_ID, gated=False)
+
+
+@pytest.fixture
+def hosted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sign_in: SignIn) -> Generator[HostedApp]:
+    with seeded_host(tmp_path, monkeypatch, workspace='prompt = "SEEDED"', overrides=sign_in.overrides) as (_, app):
         yield app
 
 
@@ -226,14 +231,11 @@ def test_the_prompt_routes_write_the_workspace_record(hosted: HostedApp) -> None
 
 @pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.SUPERUSER])
 def test_record_writes_need_a_superuser_while_the_prompt_stays_on_the_human_lane(
-    hosted: HostedApp, role: Role, tmp_path: Path
+    hosted: HostedApp, sign_in: SignIn, role: Role, tmp_path: Path
 ) -> None:
     app = hosted.app
-    app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: True)
-    names = CookieNames(TEST_RUNNER_ID)
-    app.state.federation = SimpleNamespace(cookie_names=lambda: names)
-    secret = b"test-host-records-session-secret"
-    app.state.session_secret = secret
+    sign_in.gated = True
+    names, secret = sign_in.names, sign_in.secret
     now = datetime.now(UTC)
     with TestClient(app) as client:
         for headers in ({"X-Blizzard-Lease-Token": "worker-token"}, {"Authorization": "Bearer worker-token"}):

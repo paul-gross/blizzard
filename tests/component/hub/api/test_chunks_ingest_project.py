@@ -16,8 +16,8 @@ from blizzard.hub.domain.graph.authoring import DefaultGraphService
 from blizzard.hub.domain.projects.links import IReadProjectLinks
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.graphs import packaged_default_yaml
 from blizzard.wire.chunk import POINTER_ALREADY_HELD, ChunkIngestConflict
+from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.project_ingest import ingest_project, two_projects
 from tests.support.refusal_observation import app_spec, declared_refusal_mismatches
 from tests.support.scaffolding import (

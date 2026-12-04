@@ -48,6 +48,7 @@ from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
 from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing, IPlatformTracing
 from blizzard.foundation.project_colors import ProjectColor
 from blizzard.foundation.registry.interface import Lifetime
+from blizzard.foundation.registry.internal.overrides import OverrideSet
 from blizzard.foundation.registry.internal.recording import RecordingRegistry, Rewrites
 from blizzard.foundation.registry.internal.translation import HUB_LIFETIMES, build_container
 from blizzard.foundation.registry.scopes import OwnedChild, Resolver, ScopeValues
@@ -87,7 +88,6 @@ from blizzard.hub.domain.chunk.model import (
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.queue import READY_RANKING_LOCK
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.chunk.ports.work_refs import work_ref_lock
 from blizzard.hub.domain.chunk.ports.work_sources import (
     IWorkAnnotator,
@@ -172,6 +172,8 @@ from blizzard.hub.egress.writer import validate_batch
 from blizzard.hub.events.broker import EventBroker
 from blizzard.hub.forge.auth import IForgeAuthorizations
 from blizzard.hub.forge.readiness import ICredentialProbe
+from blizzard.hub.graphs import PACKAGED as GRAPHS_PACKAGED
+from blizzard.hub.graphs import PackagedGraphs
 from blizzard.hub.layout import DATA_DIRNAME
 from blizzard.hub.live_config import ConfigObjectCache
 from blizzard.hub.open_tenants import OpenTenants
@@ -190,7 +192,6 @@ from blizzard.hub.settings.graph import HubSettingsGraph
 from blizzard.hub.store import schema
 from blizzard.hub.store.errors import HubStoreConnections, HubStoreErrorFactory
 from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
-from blizzard.hub.store.internal.chunk_store_factory import build_chunk_stores
 from blizzard.hub.store.internal.config_apply_store import ConfigApplyStore
 from blizzard.hub.store.internal.config_import_store import ConfigImportStore
 from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
@@ -232,6 +233,7 @@ from blizzard.hub.work_sources.source import (
     WorkSourceError,
 )
 from tests.support import engine_lifecycle
+from tests.support.chunk_stores import ChunkStores, build_chunk_stores
 from tests.support.config_inputs import HUB_FLAGS, VERSION_WINDOW, create_hub_app
 from tests.support.registry_overrides import ForgeRegistryBuild, replaced_adapters
 
@@ -685,10 +687,12 @@ def overridden_core(
     trace_exporter: ITraceExporter | None = None,
     tracing: TracingSettings | None = None,
     egress: EgressBoot | None = None,
+    graphs: PackagedGraphs = GRAPHS_PACKAGED,
     system_artifacts: PackagedSystemArtifacts = SYSTEM_ARTIFACTS_PACKAGED,
 ) -> HubProcess:
     """A store-backed hub process whose registered graph carries the test root's ``overrides``, over an empty
-    environment; its trace export runs over a lent ``trace_exporter``, and its fact export as ``egress`` booted."""
+    environment and the packaged ``graphs`` set; its trace export runs over a lent ``trace_exporter``, and its fact
+    export as ``egress`` booted."""
     registry = registered(
         store_backed=True,
         settings=settings is not None,
@@ -709,6 +713,7 @@ def overridden_core(
         trace_exporter=trace_exporter,
         tracing=tracing,
         egress_boot=egress,
+        graphs=graphs,
         system_artifacts=system_artifacts,
     )
     owner = build_container(registry, HUB_LIFETIMES, owner=HUB_OWNER, values=values, overrides=overrides(registry))
@@ -2035,6 +2040,7 @@ def build_hub(
     trusted_proxies: Sequence[str] = (),
     transcript_caps: TranscriptCaps | None = None,
     system_artifacts: PackagedSystemArtifacts | None = None,
+    graphs: PackagedGraphs = GRAPHS_PACKAGED,
     trace_exporter: ITraceExporter | None = None,
     tracing: TracingConfig | None = None,
     tracing_settings: TracingSettings | None = None,
@@ -2052,11 +2058,13 @@ def build_hub(
     credential_probes: Mapping[str, ICredentialProbe] | None = None,
     with_settings: bool = False,
     sweeps: SweepModes | None = None,
+    overrides: Callable[[RecordingRegistry, OverrideSet], None] | None = None,
 ) -> HubHarness:
     """A migrated, fully-wired hub over ``tmp_path`` with fake external seams; ``hub.client`` is a
     :class:`RunnerFleetClient`. ``work_sources=None`` seeds one fake source and ``{}`` none; ``link=False`` leaves
     them unstored and the repositories unlinked. ``forges`` and ``credential_probes`` replace the registered forge
-    registry and credential checks; ``with_settings`` supplies the settings graph as ``hub host`` does."""
+    registry and credential checks; ``graphs`` replaces the packaged graph set; ``with_settings`` supplies the
+    settings graph as ``hub host`` does; ``overrides`` adds the test's own replacements to the registered graph's."""
     db_url = f"sqlite:///{tmp_path / 'hub.db'}"
     config = HubConfig(
         root=tmp_path,
@@ -2121,19 +2129,8 @@ def build_hub(
         named = {RESERVED_HUB_SOURCE_NAME: source}
         return WorkSourceRegistry(dict(named), closers=dict(named), editors=dict(named))
 
-    process = overridden_core(
-        connections,
-        clock=clock,
-        system_artifacts=system_artifacts or SYSTEM_ARTIFACTS_PACKAGED,
-        config=config,
-        platform_tracing=DisabledPlatformTracing(),
-        actions=actions,
-        settings=settings,
-        versions=HubVersionWindow(hub_version or __version__, version_window),
-        trace_exporter=trace_exporter,
-        tracing=tracing_settings,
-        egress=egress_boot(config.egress, EgressPathKey(egress_path_key)),
-        overrides=lambda registry: replaced_adapters(
+    def replacements(registry: RecordingRegistry) -> OverrideSet:
+        replaced = replaced_adapters(
             registry,
             probes=credential_probes,
             forges=forges,
@@ -2142,7 +2139,25 @@ def build_hub(
             action_pass_grace=action_pass_grace,
             extractors=extractors,
             flags=flags or HUB_FLAGS,
-        ),
+        )
+        if overrides is not None:
+            overrides(registry, replaced)
+        return replaced
+
+    process = overridden_core(
+        connections,
+        clock=clock,
+        system_artifacts=system_artifacts or SYSTEM_ARTIFACTS_PACKAGED,
+        graphs=graphs,
+        config=config,
+        platform_tracing=DisabledPlatformTracing(),
+        actions=actions,
+        settings=settings,
+        versions=HubVersionWindow(hub_version or __version__, version_window),
+        trace_exporter=trace_exporter,
+        tracing=tracing_settings,
+        egress=egress_boot(config.egress, EgressPathKey(egress_path_key)),
+        overrides=replacements,
     )
     default_scope = process.tenants.open(default).resolver
     hub_source = HubWorkSource(

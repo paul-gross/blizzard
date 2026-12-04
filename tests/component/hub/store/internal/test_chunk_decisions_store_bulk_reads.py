@@ -14,8 +14,8 @@ from sqlalchemy import Engine, insert
 from blizzard.foundation.clock import FixedClock
 from blizzard.hub.domain.chunk.model import Chunk, DecisionChoice, decide_close_enqueue
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.store import schema as s
+from tests.support.chunk_stores import ChunkStores
 from tests.support.scaffolding import (
     chunk_stores,
     chunk_unit,

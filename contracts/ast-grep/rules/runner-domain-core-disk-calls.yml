@@ -26,6 +26,7 @@ files:
   - src/blizzard/runner/selftest/**
   - src/blizzard/runner/settings/**
   - src/blizzard/runner/status/**
+  - src/blizzard/runner/store_label.py
   - src/blizzard/runner/stores.py
   - src/blizzard/runner/subscriptions/**
   - src/blizzard/runner/throttle/**

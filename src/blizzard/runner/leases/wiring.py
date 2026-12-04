@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
+from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port, unsupplied
+from blizzard.runner.leases.activity import LocalLeaseService
 from blizzard.runner.leases.asks import AskService, IReadAskRepository, IWriteAskRepository, ask_service
 from blizzard.runner.leases.elicitation import IReadElicitationRepository, IWriteElicitationRepository
 from blizzard.runner.leases.escalations import IReadEscalationRepository, IWriteEscalationRepository
@@ -31,6 +32,7 @@ from blizzard.runner.leases.session import (
     IWriteLeaseSessionRepository,
     LeaseSessionService,
 )
+from blizzard.runner.store_label import RUNNER_STORE
 
 
 def register_runner_services(registry: Registry) -> None:
@@ -105,3 +107,25 @@ def register_served(registry: Registry) -> None:
     registry.factory(served_lease_liveness, lifetime=Lifetime.RUNNER)
     registry.factory(served_lease_sessions, lifetime=Lifetime.RUNNER)
     registry.factory(served_ask_reads, lifetime=Lifetime.RUNNER)
+
+
+def register_store_free(registry: Registry) -> None:
+    """Declare this area's store ports and services on a graph with no store: each read absent, and each service
+    and optional read ``None``."""
+    for read in (
+        IReadChunkLeaseRepository,
+        IReadAttachmentRepository,
+        IReadAskRepository,
+        IReadRequeueRepository,
+        IReadEscalationRepository,
+    ):
+        registry.absent(port(read), lifetime=Lifetime.RUNNER, label=RUNNER_STORE)
+    registry.optional(port(IReadAskRepository), None, lifetime=Lifetime.RUNNER)
+    registry.optional(port(AskService), None, lifetime=Lifetime.RUNNER)
+    registry.optional(port(LeaseLivenessService), None, lifetime=Lifetime.RUNNER)
+    registry.optional(port(LeaseSessionService), None, lifetime=Lifetime.RUNNER)
+
+
+def register_host_free(registry: Registry) -> None:
+    """Declare each runner child's lease service unsupplied, for the host-free graph."""
+    registry.factory(unsupplied(LocalLeaseService, label="lease service"), lifetime=Lifetime.RUNNER)

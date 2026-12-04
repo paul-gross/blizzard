@@ -22,10 +22,10 @@ from blizzard.hub.domain.chunk.ports.queue import IReadChunkQueueRepository
 from blizzard.hub.domain.graph.authoring import DefaultGraphService
 from blizzard.hub.domain.graph.lifecycle import GraphLifecycleService
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.graphs import packaged_default_yaml
 from blizzard.hub.store.internal.work_item_store import WorkItemStore
 from blizzard.hub.tenancy import StoreScope
 from blizzard.hub.work_sources.source import IWorkSourceRegistry
+from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import (
     FakeWorkSource,
     HubHarness,

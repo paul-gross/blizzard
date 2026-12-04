@@ -21,6 +21,7 @@ from blizzard.runner.api.hub_proxy import HUB_TIMEOUT
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from blizzard.runner.harness.health_cache import IReadHarnessHealth
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
 from blizzard.runner.leases.model import NewLease
@@ -34,9 +35,7 @@ from tests.support.runner_fakes import (
     FakeHarnessHealth,
     FakeProvider,
     SqlAlchemyRunnerStore,
-    make_host_stores,
     make_store,
-    make_stores,
     no_retry_clock,
     registered_identity,
     single_workspace,
@@ -78,12 +77,10 @@ def _app_with_status(
     )
     app = create_runner_app(
         config,
-        runner_stores=make_stores(store),
-        host_stores=make_host_stores(store),
-        runner_status=service,
-        harness_health=FakeHarnessHealth(),
         hub_proxy_client=hub_proxy_client,
         hub_retry_clock=no_retry_clock(),
+        store=store,
+        services={RunnerStatusService | None: service, IReadHarnessHealth: FakeHarnessHealth()},
     )
     return runner_client(app), store
 

@@ -43,6 +43,7 @@ from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.stores import HostStores, RunnerStores
 from blizzard.runner.throttle.gate import ThrottleGate
+from blizzard.runner.usage.repository import IWriteExternalUsageAttemptRepository
 from tests.support.composed_host import host_get, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_WORKSPACE_ID
@@ -387,7 +388,7 @@ def test_a_retired_subscription_leaves_its_runner_unthrottled_by_it_and_declarin
             host_get(host.process, HostTickInForce[SubscriptionDeclaration]).current().external_usage_sample is not None
         )
         sampled_at = datetime.now(UTC)
-        host_runners(host.process)[0].external_usage_attempts.record_external_usage_attempt(
+        runner_get(host_runners(host.process)[0], IWriteExternalUsageAttemptRepository).record_external_usage_attempt(
             slug="team", sampled_at=sampled_at, payload=None, report_kind="", report_payload=""
         )
 

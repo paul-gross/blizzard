@@ -16,7 +16,7 @@ from blizzard.runner.host_file_runners import HostedEntries, HostFileRunners
 from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
 from blizzard.runner.host_seeding import HostedRunnerSeeder
 from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.stores import HostStores
+from blizzard.runner.settings.ports import IWriteHostSettings
 
 
 def seed_host(config: HostConfig, environ: Mapping[str, str], *, clock: IClock) -> HostConfig:
@@ -25,12 +25,12 @@ def seed_host(config: HostConfig, environ: Mapping[str, str], *, clock: IClock) 
         config,
         clock=clock,
         environ=environ,
-        collaborators={"stores": HostStores, "reader": HostSettingsReader, "seed": HostRecordSeed},
+        collaborators={"settings": IWriteHostSettings, "reader": HostSettingsReader, "seed": HostRecordSeed},
     ) as opened:
         return runtime.seed_host(
             config,
             environ,
-            stores=cast(HostStores, opened["stores"]),
+            settings=cast(IWriteHostSettings, opened["settings"]),
             reader=cast(HostSettingsReader, opened["reader"]),
             seed=cast(HostRecordSeed, opened["seed"]),
         )

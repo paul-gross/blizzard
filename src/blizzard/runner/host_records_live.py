@@ -40,6 +40,8 @@ from blizzard.runner.usage.external_usage_sample import (
     ExternalUsageSamplePass,
     IAttemptLaneRoster,
     IAttemptLaneRunner,
+    IRunnerAttemptRecords,
+    IRunnerEventPublishers,
     SampledSubscription,
 )
 from blizzard.runner.usage.repository import (
@@ -162,6 +164,8 @@ def external_usage_sample_pass(
     host_lane: IWriteHostLaneAppendRepository,
     clock: IClock,
     runners: Callable[[], Sequence[IAttemptLaneRunner]],
+    runner_attempts: IRunnerAttemptRecords,
+    runner_events: IRunnerEventPublishers,
     registration: ICurrentHostRegistration,
 ) -> ExternalUsageSamplePass | None:
     """Every subscription the host declares paired with its provider's sampler; ``None`` when the host declares
@@ -173,6 +177,8 @@ def external_usage_sample_pass(
         host_lane=host_lane,
         clock=clock,
         runners=runners,
+        runner_attempts=runner_attempts,
+        runner_events=runner_events,
         registration=registration,
     )
 
@@ -185,6 +191,8 @@ def sample_pass(
     host_lane: IWriteHostLaneAppendRepository,
     clock: IClock,
     runners: Callable[[], Sequence[IAttemptLaneRunner]],
+    runner_attempts: IRunnerAttemptRecords,
+    runner_events: IRunnerEventPublishers,
     registration: ICurrentHostRegistration,
 ) -> ExternalUsageSamplePass | None:
     if not sampled:
@@ -193,7 +201,9 @@ def sample_pass(
         subscriptions=sampled,
         attempts=attempts,
         early=FloorResampleTriggers(usage_limits, attempts),
-        sink=ExternalUsageAttemptLane(host_lane, runners, registration=registration),
+        sink=ExternalUsageAttemptLane(
+            host_lane, runners, attempts=runner_attempts, events=runner_events, registration=registration
+        ),
         clock=clock,
     )
 
@@ -216,6 +226,8 @@ class HostRecordsReconcile:
         clock: IClock,
         registration: ICurrentHostRegistration,
         roster: IAttemptLaneRoster,
+        runner_attempts: IRunnerAttemptRecords,
+        runner_events: IRunnerEventPublishers,
         audit: IRunnerAudit,
         external_usage: IWriteExternalUsageRepository,
         host_lane: IWriteHostLaneRepository,
@@ -231,6 +243,8 @@ class HostRecordsReconcile:
         self._clock = clock
         self._registration = registration
         self._roster = roster
+        self._runner_attempts = runner_attempts
+        self._runner_events = runner_events
         self._audit = audit
         self._external_usage = external_usage
         self._host_lane = host_lane
@@ -338,6 +352,8 @@ class HostRecordsReconcile:
                 host_lane=self._host_lane,
                 clock=self._clock,
                 runners=self._roster.current,
+                runner_attempts=self._runner_attempts,
+                runner_events=self._runner_events,
                 registration=self._registration,
             ),
             credential_renewal=renewal_pass(
@@ -357,6 +373,8 @@ def host_records_reconcile(
     clock: IClock,
     registration: ICurrentHostRegistration,
     roster: IAttemptLaneRoster,
+    runner_attempts: IRunnerAttemptRecords,
+    runner_events: IRunnerEventPublishers,
     audit: IRunnerAudit,
     external_usage: IWriteExternalUsageRepository,
     host_lane: IWriteHostLaneRepository,
@@ -373,6 +391,8 @@ def host_records_reconcile(
         clock,
         registration,
         roster,
+        runner_attempts,
+        runner_events,
         audit,
         external_usage,
         host_lane,

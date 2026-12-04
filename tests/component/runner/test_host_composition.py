@@ -16,7 +16,7 @@ from typing import Any, cast
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import Engine, func, select
 
 import blizzard.runner.composition as composition
 import blizzard.runner.loop_wiring as loop_wiring
@@ -613,7 +613,7 @@ def test_an_unregistered_hosts_sample_reaches_its_runners_outbound_buffer_and_is
         frames = [json.loads(e.data) for e in events.snapshot() if e.type == "fact-changed"]
         assert [frame["kind"] for frame in frames] == [_SAMPLED_KIND, _SAMPLED_KIND]
         assert {frame["runner_id"] for frame in frames} == {"rn_a"}
-        with host.engine.connect() as conn:
+        with host.infrastructure.resolver.get(Engine).connect() as conn:
             assert conn.execute(select(func.count()).select_from(host_outbound_buffer)).scalar_one() == 0
     finally:
         host.close()
@@ -663,7 +663,7 @@ def test_a_host_identity_row_without_a_host_token_leaves_the_host_unregistered(
         assert [fact.kind for fact in runner_get(host_runners(host)[0], RunnerStores).outbound.pending_outbound()] == [
             _SAMPLED_KIND
         ] * 2
-        with host.engine.connect() as conn:
+        with host.infrastructure.resolver.get(Engine).connect() as conn:
             assert conn.execute(select(func.count()).select_from(host_outbound_buffer)).scalar_one() == 0
     finally:
         host.close()
@@ -679,7 +679,7 @@ def test_a_registered_hosts_sample_reaches_its_own_outbound_lane_and_no_runners(
         assert host_get(host, HostIdentityHolder).current() is None
         host_get(host, HostTickInForce[SubscriptionDeclaration]).current().run()
         assert runner_get(host_runners(host)[0], RunnerStores).outbound.pending_outbound() == []
-        with host.engine.connect() as conn:
+        with host.infrastructure.resolver.get(Engine).connect() as conn:
             lane = conn.execute(select(host_outbound_buffer).order_by(host_outbound_buffer.c.seq)).all()
         assert [row.kind for row in lane] == [_SAMPLED_KIND, _SAMPLED_KIND]
         assert [json.loads(row.payload)["slug"] for row in lane] == ["anthropic", "spare"]
@@ -772,13 +772,13 @@ def test_a_hosts_close_shuts_every_runners_executor_down_waiting_before_it_dispo
             original(wait=wait, **kw)
 
         executor.shutdown = record
-    dispose = host.engine.dispose
+    dispose = host.infrastructure.resolver.get(Engine).dispose
 
     def disposed(*args: Any, **kw: Any) -> None:
         order.append("engine")
         dispose(*args, **kw)
 
-    host.engine.dispose = disposed
+    host.infrastructure.resolver.get(Engine).dispose = disposed
 
     host.close()
 
@@ -834,7 +834,7 @@ def test_the_boot_composes_each_runner_as_its_child_opens_and_closes_child_then_
         with pytest.raises(ScopeClosed):
             runner.child.resolver.get(RunnerProcess)
     assert all(client.is_closed for client in clients)
-    with host.engine.connect():
+    with host.infrastructure.resolver.get(Engine).connect():
         pass
     host.close()
 

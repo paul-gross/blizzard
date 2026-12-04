@@ -5,7 +5,6 @@ absent store or service refused by its own name, in order."""
 from __future__ import annotations
 
 from collections.abc import Generator
-from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -15,16 +14,19 @@ import pytest
 from fastapi.testclient import TestClient
 
 from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.clock import FixedClock, SystemMonotonicClock
+from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.tokens import TokenHash
-from blizzard.runner.api.wiring import ServedRunner
-from blizzard.runner.app import runner_seams
+from blizzard.runner.api.app_roles import HubProxyClient
 from blizzard.runner.composition import runner_lease_service
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.hub.identity import RunnerIdentity, RunnerIdentityHolder
+from blizzard.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentity, RunnerIdentityHolder
+from blizzard.runner.leases.activity import LocalLeaseService
+from blizzard.runner.leases.asks import AskService
+from blizzard.runner.leases.liveness import LeaseLivenessService
 from blizzard.runner.leases.model import NewLease
+from blizzard.runner.leases.session import LeaseSessionService
 from blizzard.runner.lifecycle.artifacts import PinnedGraphArtifact
 from blizzard.runner.operator.attachments import AttachmentService
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
@@ -32,7 +34,6 @@ from blizzard.runner.route_paths import runner_prefix
 from blizzard.runner.transcripts.archived_repository import ArchivedTranscript
 from blizzard.runner.transcripts.repository import Transcript
 from blizzard.runner.transcripts.service import TranscriptService
-from tests.support.child_launch import CHILDREN
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
@@ -126,39 +127,41 @@ def served(tmp_path: Path) -> Generator[_Served]:
         return httpx2.Response(200, json={"decisions": []})
 
     clock = FixedClock(_NOW)
-    seams: list[ServedRunner] = []
+    configs: list[RunnerConfig] = []
+    services: dict[Any, dict[str, object]] = {
+        LocalLeaseService: {},
+        TranscriptService: {},
+        AttachmentService: {},
+        HubProxyClient | None: {},
+        ICurrentRunnerIdentity: {},
+    }
     for runner_id in _RUNNERS:
         store = make_store(db_url, runner_id)
         _mint(store, runner_id)
         stores = make_stores(store)
-        seams.append(
-            runner_seams(
-                RunnerConfig(root=tmp_path, db_url=db_url, runner_id=runner_id, hub_url=f"http://{runner_id}.local"),
-                clock=clock,
-                monotonic_clock=SystemMonotonicClock(),
-                process=LinuxProcessProbe(),
-                children=CHILDREN,
-                runner_stores=stores,
-                leases=runner_lease_service(
-                    clock,
-                    LinuxProcessProbe(),
-                    stores.lease_record,
-                    stores.liveness,
-                    stores.asks,
-                    stores.environments,
-                    stores.overload,
-                    stores.elicitations,
-                    stores.git_commit_declarations,
-                    stores.takeover,
-                    stores.escalations,
-                ),
-                transcripts=_transcripts(store),
-                attachments=AttachmentService(store, clock, store, store, stage_check=FakeArtifactChecker()),
-                hub_proxy_client=httpx2.Client(transport=httpx2.MockTransport(hub)),
-                identity=RunnerIdentityHolder(RunnerIdentity(runner_id, runner_id, _NOW)),
-            )
+        configs.append(
+            RunnerConfig(root=tmp_path, db_url=db_url, runner_id=runner_id, hub_url=f"http://{runner_id}.local")
         )
-    host_store = make_store(f"sqlite:///{tmp_path / 'host.db'}", None)
+        services[LocalLeaseService][runner_id] = runner_lease_service(
+            clock,
+            LinuxProcessProbe(),
+            stores.lease_record,
+            stores.liveness,
+            stores.asks,
+            stores.environments,
+            stores.overload,
+            stores.elicitations,
+            stores.git_commit_declarations,
+            stores.takeover,
+            stores.escalations,
+        )
+        services[TranscriptService][runner_id] = _transcripts(store)
+        services[AttachmentService][runner_id] = AttachmentService(
+            store, clock, store, store, stage_check=FakeArtifactChecker()
+        )
+        services[HubProxyClient | None][runner_id] = HubProxyClient(httpx2.Client(transport=httpx2.MockTransport(hub)))
+        services[ICurrentRunnerIdentity][runner_id] = RunnerIdentityHolder(RunnerIdentity(runner_id, runner_id, _NOW))
+    host_store = make_store(db_url, None)
     host_stores = make_host_stores(host_store)
     host_stores.graph_artifacts.record_graph_artifacts(
         graph_id="gr_1",
@@ -167,10 +170,11 @@ def served(tmp_path: Path) -> Generator[_Served]:
     )
     app = create_runner_app(
         RunnerConfig(root=tmp_path, db_url=db_url, hub_url="http://hub.local"),
-        runners=tuple(seams),
-        host_stores=host_stores,
+        runners=tuple(configs),
         hub_retry_clock=no_retry_clock(),
         clock=clock,
+        engine=host_store.engine,
+        runner_services=services,
     )
     with TestClient(app) as client:
         yield _Served(client, forwarded)
@@ -284,17 +288,13 @@ def stores_only(tmp_path: Path) -> Generator[TestClient]:
     store = make_store(db_url, "rn_a")
     _mint(store, "rn_a")
     config = RunnerConfig(root=tmp_path, db_url=db_url, runner_id="rn_a")
-    served = runner_seams(
+    app = create_runner_app(
         config,
         clock=FixedClock(_NOW),
-        monotonic_clock=SystemMonotonicClock(),
-        process=LinuxProcessProbe(),
-        children=CHILDREN,
-        runner_stores=make_stores(store),
+        store=store,
+        services={AskService | None: None, LeaseLivenessService | None: None, LeaseSessionService | None: None},
     )
-    assert served.lent is not None
-    served = replace(served, lent=replace(served.lent, asks=None, lease_liveness=None, lease_sessions=None))
-    with runner_client(create_runner_app(config, runners=(served,))) as client:
+    with runner_client(app) as client:
         yield client
 
 

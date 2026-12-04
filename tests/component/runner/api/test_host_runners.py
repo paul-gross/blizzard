@@ -10,7 +10,6 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from types import SimpleNamespace
 from typing import cast
 
 import pytest
@@ -20,8 +19,9 @@ from fastapi.testclient import TestClient
 from blizzard.auth_core import Role
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.store.engine import create_engine_from_url
+from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.app import build_hosted_app
-from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
+from blizzard.runner.auth.session import RunnerSession, SessionCookie
 from blizzard.runner.host_config import HaltedRunner, HostConfig
 from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
 from blizzard.runner.host_layout import HostLayout
@@ -42,6 +42,7 @@ from tests.support.config_inputs import load_host_config
 from tests.support.host_seed import seed_runners
 from tests.support.hub_tokens import host_hub_tokens
 from tests.support.runner_fakes import migrated_store_at, runner_store_errors
+from tests.support.runner_sign_in import SignIn
 
 _RUNNER = "rn_one"
 
@@ -84,13 +85,13 @@ def _host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, registered: bool =
 
 
 @contextmanager
-def _served(config: HostConfig, hub: _Hub) -> Generator[TestClient]:
+def _served(config: HostConfig, hub: _Hub, sign_in: SignIn | None = None) -> Generator[TestClient]:
     ready, halted = seed_runners(config, clock=SystemClock())
+    sign_in = sign_in if sign_in is not None else SignIn(_RUNNER, gated=False)
     with pytest.MonkeyPatch.context() as patched:
         hosted_runners_asking(patched, hub)
-        opened = open_host(config, ready, halted=halted, store_hosts=True)
+        opened = open_host(config, ready, halted=halted, store_hosts=True, overrides=sign_in.overrides)
     hosted = build_hosted_app(ready[0].config, host=opened)
-    hosted.app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: False)
     try:
         with TestClient(hosted.app) as client:
             yield client
@@ -265,7 +266,9 @@ def test_a_failed_start_is_listed_with_its_step_and_error(tmp_path: Path, monkey
         app = cast(FastAPI, client.app)
         failures = app.state.host_resolver.get(RunnerStartFailures)
         failures.hold("rn_broken", RunnerStartFailure("worker_shell", "no shell"))
-        app.state.runners.halt(HaltedRunner("broken", "rn_broken", ("failed to start at worker_shell: no shell",)))
+        app.state.host_resolver.get(HostRunnerRegistry).halt(
+            HaltedRunner("broken", "rn_broken", ("failed to start at worker_shell: no shell",))
+        )
 
         items = {item["name"]: item for item in client.get("/api/host/runners").json()["items"]}
 
@@ -289,13 +292,9 @@ def test_a_runner_only_the_store_hosts_takes_a_token(tmp_path: Path, monkeypatch
 def test_every_write_requires_a_superuser_session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, write: str) -> None:
     config = _host(tmp_path, monkeypatch)
     hub = _Hub()
-    with _served(config, hub) as client:
-        app = cast(FastAPI, client.app)
-        app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: True)
-        names = CookieNames(_RUNNER)
-        app.state.federation = SimpleNamespace(cookie_names=lambda: names)
-        secret = b"test-host-runners-session-secret"
-        app.state.session_secret = secret
+    sign_in = SignIn(_RUNNER)
+    with _served(config, hub, sign_in) as client:
+        names, secret = sign_in.names, sign_in.secret
         now = datetime.now(UTC)
         client.cookies.set(
             names.session,

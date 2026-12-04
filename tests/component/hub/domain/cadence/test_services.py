@@ -25,7 +25,7 @@ from blizzard.hub.domain.garden.routines import Routine, RoutineAuthoring
 from blizzard.hub.domain.garden.scopes import ScopeRegistry, ScopeSlug
 from blizzard.hub.domain.graph.authoring import DefaultGraphService
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.graphs import packaged_default_yaml
+from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, build_hub, count_queries, default_project, project_record
 
 _CTX = ChangeContext(actor="operator", door=Door.API)

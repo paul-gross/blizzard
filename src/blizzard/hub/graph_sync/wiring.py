@@ -14,33 +14,36 @@ from blizzard.hub.domain.graph.authoring import GraphMintService
 from blizzard.hub.domain.graph.model import IReadGraphRepository, IWriteGraphRepository
 from blizzard.hub.domain.tenancy.administration import PackagedGraphMint
 from blizzard.hub.graph_sync import GraphReconciliation, GraphReconciliations, GraphSyncOutcome
+from blizzard.hub.graphs import PackagedGraphs
 from blizzard.hub.tenancy import STORE_UNAVAILABLE
 
 
 def packaged_minter(
-    clock: IClock, yaml: IConfigCodec, catalogue: HubActionCatalogue
+    clock: IClock, yaml: IConfigCodec, catalogue: HubActionCatalogue, packaged: PackagedGraphs
 ) -> Callable[[IWriteGraphRepository], list[GraphSyncOutcome]]:
     """Reconciles the packaged set into the graphs it is handed — a new tenant's, on its creation's transaction, so
     its mint is built over those graphs rather than resolved over a tenant's."""
 
     def mint(graphs: IWriteGraphRepository) -> list[GraphSyncOutcome]:
         return GraphReconciliation(
-            GraphMintService(graphs=graphs, clock=clock, catalogue=catalogue), graphs, yaml
+            GraphMintService(graphs=graphs, clock=clock, catalogue=catalogue), graphs, yaml, packaged
         ).outcomes()
 
     return mint
 
 
-def packaged_graph_mint(clock: IClock, yaml: IConfigCodec, catalogue: HubActionCatalogue) -> PackagedGraphMint:
+def packaged_graph_mint(
+    clock: IClock, yaml: IConfigCodec, catalogue: HubActionCatalogue, packaged: PackagedGraphs
+) -> PackagedGraphMint:
     """Reconciles the packaged graph set into a new tenant's graphs, on its creation's transaction."""
-    return packaged_minter(clock, yaml, catalogue)
+    return packaged_minter(clock, yaml, catalogue, packaged)
 
 
 def graph_reconciliation(
-    mint: GraphMintService, graphs: IReadGraphRepository, yaml: IConfigCodec
+    mint: GraphMintService, graphs: IReadGraphRepository, yaml: IConfigCodec, packaged: PackagedGraphs
 ) -> GraphReconciliation:
     """The tenant's packaged graph set reconciled against its own graphs."""
-    return GraphReconciliation(mint, graphs, yaml)
+    return GraphReconciliation(mint, graphs, yaml, packaged)
 
 
 def register(registry: Registry) -> None:

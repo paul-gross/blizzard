@@ -22,7 +22,7 @@ from blizzard.runner.api.app_roles import HostDeclaredSubscriptions, HostServedW
 from blizzard.runner.api.federation import require_superuser
 from blizzard.runner.api.problems import problem, reject_worker_credential
 from blizzard.runner.api.settings import settings_problem
-from blizzard.runner.api.wiring import RUNNER_STORE, ServedRunners, not_wired
+from blizzard.runner.api.wiring import ServedRunners, not_wired
 from blizzard.runner.auth.session import RunnerSession
 from blizzard.runner.config import DEFAULT_MAX_ENVIRONMENTS, SubscriptionDeclaration
 from blizzard.runner.host_records.model import HostRecord, RecordExists, RecordUnknown
@@ -33,6 +33,7 @@ from blizzard.runner.host_records.ports import (
 )
 from blizzard.runner.host_records.service import HostRecordService, HostRecordServices
 from blizzard.runner.hosting.model import API
+from blizzard.runner.store_label import RUNNER_STORE
 from blizzard.runner.subscriptions.subscription_sampler import ExternalSubscriptionUsageWindow
 from blizzard.runner.usage.repository import IReadExternalUsageRepository
 from blizzard.wire.runner import ExternalSubscriptionUsageWindowView

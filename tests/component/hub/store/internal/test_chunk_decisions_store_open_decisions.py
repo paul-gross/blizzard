@@ -20,8 +20,8 @@ from blizzard.hub.domain.chunk.model import (
     verb_legal_from,
 )
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
+from tests.support.chunk_stores import ChunkStores
 from tests.support.scaffolding import (
     chunk_stores,
     chunk_unit,

@@ -16,12 +16,13 @@ from blizzard.foundation.instants import iso_utc
 from blizzard.runner.api.federation import require_human_api
 from blizzard.runner.api.lease_scope import authorize_worker_lease
 from blizzard.runner.api.lease_token import presented_lease_token
-from blizzard.runner.api.wiring import RUNNER_STORE, not_wired
+from blizzard.runner.api.wiring import not_wired
 from blizzard.runner.auth.tokens import IReadTokenRepository
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.leases.asks import AskOnClosedLease, AskService, IReadAskRepository, OpenAsk
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
+from blizzard.runner.store_label import RUNNER_STORE
 from blizzard.wire.runner_status import AskListResponse, AskView
 
 router = APIRouter(prefix="/api", tags=["runner"])

@@ -10,11 +10,9 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from types import SimpleNamespace
 from typing import cast
 
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from structlog.testing import capture_logs
 
@@ -23,7 +21,7 @@ from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
 from blizzard.runner.app import build_hosted_app
-from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
+from blizzard.runner.auth.session import RunnerSession, SessionCookie
 from blizzard.runner.composition import RunnerProcess
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import HostConfig
@@ -40,6 +38,7 @@ from tests.support.host_seed import seed_runners
 from tests.support.hub_tokens import host_hub_tokens
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import migrated_store_at
+from tests.support.runner_sign_in import SignIn, ungated
 
 _RUNNER = "rn_one"
 _HALTED = "rn_halted"
@@ -79,13 +78,13 @@ def _host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> HostConfig:
 
 
 @contextmanager
-def _served(config: HostConfig) -> Generator[tuple[TestClient, RunnerProcess]]:
+def _served(config: HostConfig, sign_in: SignIn | None = None) -> Generator[tuple[TestClient, RunnerProcess]]:
     ready, halted = seed_runners(config, clock=SystemClock())
     assert [item.id for item in halted] == [_HALTED]
-    opened = open_host(config, ready, halted=halted)
+    sign_in = sign_in if sign_in is not None else SignIn(_RUNNER, gated=False)
+    opened = open_host(config, ready, halted=halted, overrides=sign_in.overrides)
     graph = opened.host
     hosted = build_hosted_app(ready[0].config, host=opened)
-    hosted.app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: False)
     try:
         with TestClient(hosted.app) as client:
             yield client, host_runners(graph)[0]
@@ -183,13 +182,9 @@ def test_the_route_refuses_unknown_retired_blank_and_never_echoes_or_logs_the_to
 
 def test_a_non_superuser_session_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config = _host(tmp_path, monkeypatch)
-    with _served(config) as (client, _):
-        app = cast(FastAPI, client.app)
-        app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: True)
-        names = CookieNames(_RUNNER)
-        app.state.federation = SimpleNamespace(cookie_names=lambda: names)
-        secret = b"test-hub-token-session-secret"
-        app.state.session_secret = secret
+    sign_in = SignIn(_RUNNER)
+    with _served(config, sign_in) as (client, _):
+        names, secret = sign_in.names, sign_in.secret
         now = datetime.now(UTC)
         for role, expected in ((Role.CONTRIBUTOR, 403), (Role.SUPERUSER, 204)):
             client.cookies.set(
@@ -242,9 +237,8 @@ def test_a_host_built_with_no_key_mints_only_on_its_first_seal(tmp_path: Path, m
     shutil.rmtree(keys_dir)
     unseeded = [dataclasses.replace(built, token=StoredToken.absent()) for built in ready]
 
-    opened = open_host(config, unseeded)
+    opened = open_host(config, unseeded, overrides=ungated)
     hosted = build_hosted_app(unseeded[0].config, host=opened)
-    hosted.app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: False)
     try:
         with TestClient(hosted.app) as client:
             runner = host_runners(opened.host)[0]
@@ -263,12 +257,15 @@ def test_a_host_built_with_no_key_mints_only_on_its_first_seal(tmp_path: Path, m
         opened.close()
 
 
-def _host_free(tmp_path: Path, **handed: object) -> TestClient:
-    """A client over an app built without a host root, serving ``_RUNNER`` and handed ``handed``, its human lane
+def _host_free(tmp_path: Path, tokens: HubTokens | None = None) -> TestClient:
+    """A client over an app built without a host root, serving ``_RUNNER`` and holding ``tokens``, its human lane
     ungated."""
     db_url = f"sqlite:///{tmp_path / 'host.db'}"
-    app = create_runner_app(RunnerConfig(root=tmp_path, db_url=db_url, runner_id=_RUNNER), **handed)
-    app.state.hub_auth_mode = SimpleNamespace(enabled=lambda: False)
+    app = create_runner_app(
+        RunnerConfig(root=tmp_path, db_url=db_url, runner_id=_RUNNER),
+        overrides=ungated,
+        services={HubTokens | None: tokens},
+    )
     return TestClient(app)
 
 
@@ -289,5 +286,5 @@ def test_an_app_handed_tokens_seals_its_served_runners_token(tmp_path: Path, mon
     db_url = f"sqlite:///{tmp_path / 'host.db'}"
     migrated_store_at(db_url)
     with host_hub_tokens(tmp_path, db_url) as tokens:
-        assert _put(_host_free(tmp_path, hub_tokens=tokens), _RUNNER, _NEW) == 204
+        assert _put(_host_free(tmp_path, tokens), _RUNNER, _NEW) == 204
         assert tokens.stored(_RUNNER) == StoredToken.opened(_NEW, 1)

@@ -51,7 +51,7 @@ from blizzard.hub.api.problems import (
     authentication_unresolved_problem,
     tenant_not_found_problem,
 )
-from blizzard.hub.api.resolution import hub_process, request_scope
+from blizzard.hub.api.resolution import admit_tenant_scope, request_scope
 from blizzard.hub.auth.hashing import SessionId
 from blizzard.hub.auth.memberships import IReadMembershipRepository
 from blizzard.hub.auth.models import ResolvedIdentity
@@ -338,7 +338,7 @@ def _served(request: Request, open_tenants: OpenTenants, tenant: TenantId, ident
         raise _no_such_tenant()
     scope = StoreScope(tenant)
     try:
-        hub_process(request).tenants.open(scope)
+        admit_tenant_scope(request, scope)
     except (UnknownTenant, TenantClosed):
         raise _no_such_tenant() from None
     return AdmittedTenant(identity=identity, scope=scope, name=name)

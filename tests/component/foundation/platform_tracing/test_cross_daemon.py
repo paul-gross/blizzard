@@ -33,7 +33,7 @@ from blizzard.runner.tracing.platform import (
 )
 from tests.support.config_inputs import build_hosted_hub_app, create_runner_app, init_hub
 from tests.support.runner_client import UntimedTestClient, runner_client
-from tests.support.runner_fakes import make_host_stores, make_store, make_stores, no_retry_clock
+from tests.support.runner_fakes import make_store, no_retry_clock
 from tests.support.runner_mint import new_mint
 
 _ENDPOINT = {"OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:4318"}
@@ -113,11 +113,10 @@ def test_a_worker_read_chains_runner_and_hub_spans_under_the_step_root(tmp_path:
         runner_handle.instrument_client(hub)
         runner = create_runner_app(
             RunnerConfig(root=tmp_path, db_url=db_url, hub_url=str(hub.base_url)),
-            runner_stores=make_stores(store),
-            host_stores=make_host_stores(store),
             hub_proxy_client=hub,
             hub_retry_clock=no_retry_clock(),
             platform_tracing=runner_handle,
+            store=store,
         )
         root = step_root(StepKey.attempt(chunk_id, 1))
         with runner_client(runner) as worker:

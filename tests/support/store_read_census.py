@@ -83,7 +83,6 @@ from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsReposit
 from blizzard.hub.domain.chunk.ports.queue import READY_RANKING_LOCK, IReadChunkQueueRepository, QueueList
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.chunk.ports.usage import IReadChunkUsageRepository
 from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, IReadWorkRefsCorpus
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
@@ -218,7 +217,6 @@ from blizzard.hub.domain.urgency.services import TenantSettingsService
 from blizzard.hub.domain.work_items.closure import IReadCloseIntentCorpus
 from blizzard.hub.domain.work_items.ports import IReadWorkItemRepository
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.graphs import packaged_default_yaml
 from blizzard.hub.open_tenants import IReadOpenTenants, OpenTenants
 from blizzard.hub.secrets import hub_key_provider
 from blizzard.hub.settings.model import IReadHubSettings, IReadHubSettingsAdmin
@@ -332,9 +330,11 @@ from blizzard.runner.usage.repository import (
     IReadHostLaneRepository,
     IReadUsageRepository,
 )
+from tests.support.chunk_stores import ChunkStores, resolved_chunk_stores
 from tests.support.finding_units import seed_fact
 from tests.support.hub_node_artifacts import record_landing
 from tests.support.lease_unit_seeds import seed_attachment, seed_git_commit_declaration
+from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.runner_fakes import record_usage
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import (
@@ -1480,7 +1480,7 @@ def build_hub_world(tmp_path: Path) -> HubWorld:
     clock = hub.clock
     store_connections = hub_store_connections(engine)
     write = chunk_stores(engine, clock)
-    read = hub.default_adapter(ChunkStores)
+    read = resolved_chunk_stores(hub.default_adapter)
     auth_errors = RepoErrorFactory(get_logger("test"))
 
     auth_state_store = AuthStateRepository(store_connections, auth_errors)

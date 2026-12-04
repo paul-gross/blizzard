@@ -9,6 +9,7 @@ from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine
 from structlog.testing import capture_logs
 
 import blizzard.runner.loop_wiring as loop_wiring
@@ -109,7 +110,7 @@ def test_an_apply_committed_while_a_pass_takes_its_snapshot_is_not_seen_in_part(
         before = reader.snapshot_record()
 
         straddled = read_straddling(
-            host.engine,
+            host.infrastructure.resolver.get(Engine),
             reader.snapshot_record,
             after="FROM host_settings ",
             write=lambda: application.apply(document, actor="test", dry_run=False),

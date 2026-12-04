@@ -3,9 +3,9 @@ valid:
   # A route resolving its service through the container.
   - |
     def host_runners(service: Annotated[IHostedRunnerService | None, Inject()]) -> RunnersView: ...
-  # Building a host-free runner's lending record by its builder.
+  # Opening a host-free runner's child over the runner it is lent.
   - |
-    borrowed = runner_seams(config, clock=clock, flags=flags)
+    child = open_child(host_free, lifetime=Lifetime.RUNNER, owner=runner_id, values=values)
   # A served entry's child, read by name.
   - |
     child = served.child

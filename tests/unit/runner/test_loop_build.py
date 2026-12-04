@@ -21,11 +21,12 @@ from unittest.mock import Mock
 import httpx2
 import pytest
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from sqlalchemy import Engine
 
 import blizzard.runner.app as runner_app
 import blizzard.runner.composition as composition
 import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.foundation.clock import FixedClock, IClock, ManualMonotonicClock, SystemClock, SystemMonotonicClock
+from blizzard.foundation.clock import FixedClock, IClock, SystemClock, SystemMonotonicClock
 from blizzard.foundation.credential_renewal import RenewalResult
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
 from blizzard.foundation.registry.scopes import OwnedChild
@@ -49,6 +50,7 @@ from blizzard.runner.environments.internal.basic_provider import BasicWorkspaceP
 from blizzard.runner.environments.provider import WorkspaceRepo
 from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.events.broker import EventBroker
+from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness.adapter import AcquiredEnvironment, WorkerHandle, WorkerPreamble
 from blizzard.runner.harness.autonomy import Autonomy
 from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
@@ -544,26 +546,6 @@ def test_hosted_app_reads_health_from_its_initial_cache(tmp_path: Path, monkeypa
         hosted.close()
 
 
-def test_a_host_of_one_create_app_hands_the_injected_monotonic_clock_to_the_runner_seams(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The host-of-one default builds its seams over the caller's process clock, not a private system one."""
-    write_minimal_host(tmp_path)
-    seen: dict[str, object] = {}
-    real = runner_app.runner_seams
-
-    def recording(*args: object, **kwargs: object) -> object:
-        seen.update(kwargs)
-        return real(*args, **kwargs)  # pyright: ignore[reportArgumentType]  # a pass-through wrapper forwards the seam's own arguments untouched
-
-    monkeypatch.setattr(runner_app, "runner_seams", recording)
-    clock = ManualMonotonicClock()
-
-    create_runner_app(load_runner_config(tmp_path), monotonic_clock=clock)
-
-    assert seen["monotonic_clock"] is clock
-
-
 def test_tick_once_over_a_supplied_graph_traces_through_it_and_leaves_it_open(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -679,7 +661,6 @@ def test_a_transcript_operator_verb_checks_identity_before_its_first_hub_call(
 def test_hosted_graph_shares_process_scoped_dependencies_with_loop_and_recovery(tmp_path: Path) -> None:
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     opened = open_standalone_of(config, events=EventBroker())
-    (graph,) = opened.runners
     hosted = build_hosted_app(config, opened)
     try:
         (child,) = opened.children
@@ -691,12 +672,19 @@ def test_hosted_graph_shares_process_scoped_dependencies_with_loop_and_recovery(
         events = opened.host.infrastructure.resolver.get(EventBroker | None)
         assert events is not None
         assert hosted.app.state.host_resolver.get(EventBroker | None) is events
-        assert ctx.events is graph.events
+        published = child.resolver.get(IRunnerEventPublisher | None)
+        assert ctx.events is published
         asks: Any = runner_service(hosted.app, AskService)
         pause: Any = runner_service(hosted.app, PauseService)
-        assert asks._events is graph.events
-        assert pause._events is graph.events
-        assert hosted.app.state.clock is ctx.clock is hosted.resume.clock is host_get(opened.host, IClock)
+        assert asks._events is published
+        assert pause._events is published
+        assert ctx.pause is pause
+        assert (
+            hosted.app.state.host_resolver.get(IClock)
+            is ctx.clock
+            is hosted.resume.clock
+            is host_get(opened.host, IClock)
+        )
         assert hosted.resume.process is ctx.process is host_get(opened.host, LinuxProcessProbe)
         assert ctx.stores is child.resolver.get(RunnerStores)
     finally:
@@ -726,24 +714,14 @@ def test_hosted_health_reads_the_current_harness_set(tmp_path: Path) -> None:
         hosted.close()
 
 
-def test_a_store_free_create_app_derives_its_publisher_from_the_broker_and_served_id(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_store_free_create_app_derives_its_publisher_from_the_broker_and_served_id(tmp_path: Path) -> None:
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     broker = EventBroker()
-    seen: list[object] = []
-    real = runner_app.runner_seams
+    publishes = cast("type[IRunnerEventPublisher | None]", IRunnerEventPublisher | None)
 
-    def recording(*args: object, **kwargs: object) -> object:
-        seen.append(kwargs["events"])
-        return real(*args, **kwargs)  # pyright: ignore[reportArgumentType]  # a pass-through wrapper forwards the seam's own arguments untouched
+    publisher: Any = runner_service(create_runner_app(config, services={EventBroker | None: broker}), publishes)
+    absent = runner_service(create_runner_app(config), publishes)
 
-    monkeypatch.setattr(runner_app, "runner_seams", recording)
-    create_runner_app(config, events=broker)
-    create_runner_app(config)
-
-    publisher: Any
-    publisher, absent = seen
     assert publisher is not None
     assert publisher._runner_id == config.served_id()
     assert publisher._broker is broker
@@ -1198,13 +1176,13 @@ def test_failed_hosted_app_wiring_closes_partial_clients_and_only_its_own_graph(
     opened = open_standalone_of(config)
     graph = opened.host
     disposed: list[str] = []
-    real_dispose = graph.engine.dispose
+    real_dispose = graph.infrastructure.resolver.get(Engine).dispose
 
     def dispose() -> None:
         disposed.append("engine")
         real_dispose()
 
-    monkeypatch.setattr(graph.engine, "dispose", dispose)
+    monkeypatch.setattr(graph.infrastructure.resolver.get(Engine), "dispose", dispose)
     clients: list[httpx2.Client] = []
     monkeypatch.setattr(runner_app.httpx2, "Client", _recording(httpx2.Client, clients))
     monkeypatch.setattr(runner_app, "create_app", _failing(runner_app.create_app, "app wiring failed"))

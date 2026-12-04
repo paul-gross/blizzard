@@ -12,15 +12,14 @@ from dataclasses import dataclass, field
 from datetime import tzinfo
 from typing import Any, TypedDict, Unpack, cast
 
-from blizzard.foundation.clock import IClock, IMonotonicClock, SystemClock
+from blizzard.foundation.clock import IClock, IMonotonicClock, SystemClock, SystemMonotonicClock
 from blizzard.foundation.flags import FlagRegistry, Flags
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.foundation.registry.interface import Registry, port
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
-from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, supply
+from blizzard.foundation.registry.scopes import OwnedChild, ScopeValue, ScopeValues, supply
 from blizzard.foundation.roles import collaborator
-from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner import edge_wiring
@@ -30,11 +29,11 @@ from blizzard.runner.api.app_roles import (
     BorrowedRunners,
     HostDeclaredSubscriptions,
     HostServedWorkspaces,
+    HubProxyClient,
     HubRetryClock,
 )
 from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.auth import wiring as auth
-from blizzard.runner.auth.jti_cache import IJtiCache
 from blizzard.runner.composition import (
     HostAttachments,
     HostProcess,
@@ -42,6 +41,7 @@ from blizzard.runner.composition import (
     HostRunnerSet,
     IRunnerResume,
     IWiredRunner,
+    RegistryOverrides,
     RunnerCompose,
     RunnerHarnessKey,
     RunnerProcess,
@@ -50,7 +50,9 @@ from blizzard.runner.composition import (
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments import wiring as environments
 from blizzard.runner.environments.workspaces import HostWorkspaces
+from blizzard.runner.events import wiring as events
 from blizzard.runner.events.broker import EventBroker
+from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness import wiring as harness
 from blizzard.runner.harness.binding_selection import BindingSelection
 from blizzard.runner.harness.bundle import BundleSnapshot
@@ -62,18 +64,19 @@ from blizzard.runner.hosting import wiring as hosting
 from blizzard.runner.hub import wiring as hub
 from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.hub.held_token import HubTokenHolder
-from blizzard.runner.hub.host_identity import ICurrentHostIdentity
 from blizzard.runner.hub.host_options import HostHubOptions
-from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder, ICurrentHostRegistration
+from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder
 from blizzard.runner.hub.hub_version import HubVersionHolder
-from blizzard.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentityHolder
+from blizzard.runner.hub.identity import RunnerIdentityHolder
+from blizzard.runner.hub.identity_service import RetiredRunnerWatch
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.leases import wiring as leases
 from blizzard.runner.lifecycle import wiring as lifecycle
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.listeners import Listeners
+from blizzard.runner.loop import wiring as loop
 from blizzard.runner.loop.host_tick import HostTickInForce
-from blizzard.runner.loop.step_passes import HostPassStepper
+from blizzard.runner.operator import wiring as operator
 from blizzard.runner.process import wiring as process
 from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.settings import wiring as settings
@@ -84,15 +87,16 @@ from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.store.wiring import (
     HostStoreRefs,
     RunnerStoreRefs,
+    register_host_settings_apply,
     register_host_stores,
     register_runner_admissions,
     register_runner_stores,
 )
-from blizzard.runner.stores import HostReadStores, HostStores, RunnerStores
+from blizzard.runner.stores import HostStores, RunnerStores
 from blizzard.runner.subscriptions import wiring as subscriptions
 from blizzard.runner.throttle import wiring as throttle
 from blizzard.runner.tracing import wiring as tracing
-from blizzard.runner.tracing.host_options import HostTracingOptions
+from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
 from blizzard.runner.tracing.received_export import IReceivedTelemetryExport
 from blizzard.runner.tracing.receiving import TelemetryReceiver
 from blizzard.runner.tracing.replay import LeaseTraceReplay
@@ -102,6 +106,7 @@ from blizzard.runner.transcripts import wiring as transcripts
 from blizzard.runner.transfer import wiring as transfer
 from blizzard.runner.usage import wiring as usage
 from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
+from blizzard.runner.usage.repository import IWriteExternalUsageAttemptRepository
 
 #: The process scope's owner id.
 HOST_OWNER = "host"
@@ -174,6 +179,11 @@ def register_served_areas(registry: Registry) -> None:
     """Register each area's keys the served app reads over the host's, ``None`` where a host lacks them."""
     hub.register_served(registry)
     status.register_served(registry)
+    register_store_served_areas(registry)
+
+
+def register_store_served_areas(registry: Registry) -> None:
+    """Register the keys the served app reads over each store-backed area's stores, on any graph holding them."""
     usage.register_served(registry)
     host_records.register_served(registry)
     hosting.register_served(registry)
@@ -211,6 +221,7 @@ def register_host_infrastructure(
     if settings_in_force:
         runner_wiring.register_settings_in_force(registry)
         settings.register_authoring(registry)
+        settings.register_apply_unit(registry, register_host_settings_apply(registry))
     else:
         runner_wiring.register_settings_in_force_absent(registry, records_reconcile=records_reconcile)
         settings.register_authoring_absent(registry)
@@ -256,6 +267,8 @@ def open_host_infrastructure(
     hub_options: HostHubOptions,
     tracing_options: HostTracingOptions,
     *,
+    lent_tracing: LentPlatformTracing | None = None,
+    lent_telemetry: LentReceivedTelemetry | None = None,
     tick_in_force: HostTickInForce[SubscriptionDeclaration],
     roster: HostRunnerRoster,
     host_config: HostConfig,
@@ -264,12 +277,11 @@ def open_host_infrastructure(
     records_reconcile: bool = False,
     extend: Callable[[RecordingRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
+    overrides: RegistryOverrides | None = None,
 ) -> OwnedChild:
-    """Open and eagerly acquire the host scope before the host process is built over it.
-
-    The caller transfers this owner to the host and closes it after all runner scopes. ``settings_in_force`` and
-    ``records_reconcile`` are :func:`register_host_infrastructure`'s.
-    """
+    """Open and eagerly acquire the host scope before the host process is built over it. The caller transfers this
+    owner to the host and closes it after all runner scopes. ``settings_in_force`` and ``records_reconcile`` are
+    :func:`register_host_infrastructure`'s; ``overrides`` replaces the recorded graph's registrations."""
     registry = RecordingRegistry()
     runner_wiring.register_infrastructure_contexts(registry)
     register_host_infrastructure(
@@ -290,13 +302,21 @@ def open_host_infrastructure(
             supply(port(runner_wiring.HostRuntimeOptions), runtime),
             supply(port(HostHubOptions), hub_options),
             supply(port(HostTracingOptions), tracing_options),
+            supply(port(LentPlatformTracing), lent_tracing or LentPlatformTracing()),
+            supply(port(LentReceivedTelemetry), lent_telemetry or LentReceivedTelemetry()),
             supply(port(HostTickInForce[SubscriptionDeclaration]), tick_in_force),
             supply(port(IAttemptLaneRoster), roster),
             supply(port(HostRunnerRoster), roster),
             *(extra_values.items if extra_values is not None else ()),
         )
     )
-    owner = build_container(registry, HOST_LIFETIMES, owner=HOST_OWNER, values=values)
+    owner = build_container(
+        registry,
+        HOST_LIFETIMES,
+        owner=HOST_OWNER,
+        values=values,
+        overrides=overrides(registry) if overrides is not None else None,
+    )
     try:
         for key in HOST_EAGER:
             owner.resolver.get(key)
@@ -416,7 +436,7 @@ class _AttachedRoots:
             raise failure
 
 
-#: Built as a runner child opens, the roster entry's parts among them, so a bad entry fails the opening.
+#: Built as a runner child opens, so a bad roster entry fails the opening.
 RUNNER_EAGER: tuple[Any, ...] = (
     RunnerIdentityHolder,
     RunnerStores,
@@ -433,6 +453,9 @@ RUNNER_EAGER: tuple[Any, ...] = (
     LeaseTraceReplay,
     RunnerSettingsReader | None,
     ISeedRunnerSettings | None,
+    RetiredRunnerWatch,
+    IWriteExternalUsageAttemptRepository,
+    IRunnerEventPublisher | None,
     RunnerProcess,
 )
 
@@ -662,18 +685,46 @@ def open_standalone_runner(
     return open_host(host, host_config, (built,), compose=compose)
 
 
-def host_free_registered(*, handed_stepper: bool) -> RecordingRegistry:
-    """What the graph an app built without a host root declares, recorded and not yet built."""
+def host_free_registered(*, stored: bool) -> RecordingRegistry:
+    """What the graph an app built without a host root declares, recorded and not yet built: over the engine its
+    opener hands it when ``stored``, each store-backed area's ports and services over its stores, else each declared
+    absent or ``None``."""
     registry = RecordingRegistry()
-    edge_wiring.register_borrowed_app(registry)
-    hub.register_borrowed(registry)
-    status.register_borrowed(registry)
-    tracing.register_borrowed(registry)
-    edge_wiring.register_borrowed_host_stepper(registry, handed=handed_stepper)
-    auth.register_borrowed_jti_cache(registry)
-    throttle.register_absent(registry)
+    edge_wiring.register_host_free_app(registry)
+    process.register_host_infrastructure(registry)
+    hub.register_host_free(registry)
+    status.register_host_free(registry)
+    tracing.register_host_free(registry)
+    loop.register_host_free(registry)
+    events.register_host_free(registry)
+    leases.register_host_free(registry)
+    lifecycle.register_host_free(registry)
+    operator.register_host_free(registry)
+    transcripts.register_host_free(registry)
     settings.register_authoring_none(registry)
     runner_wiring.register_host_settings_absent(registry)
+    if stored:
+        host_resources.register_handed_engine(registry)
+        edge_wiring.register_host_free_stores(registry)
+        register_host_store_graph(registry)
+        stores = register_runner_store_graph(registry)
+        leases.register_runner_services(registry)
+        throttle.register_runner_services(registry)
+        register_store_served_areas(registry)
+        harness.register_host_free(registry, stores.selftest_results)
+    else:
+        edge_wiring.register_host_free_unbound(registry)
+        auth.register_store_free(registry)
+        environments.register_store_free(registry)
+        host_records.register_store_free(registry)
+        hosting.register_store_free(registry)
+        hub.register_store_free(registry)
+        leases.register_store_free(registry)
+        lifecycle.register_store_free(registry)
+        throttle.register_absent(registry)
+        throttle.register_store_free(registry)
+        usage.register_store_free(registry)
+        harness.register_host_free(registry, None)
     return registry
 
 
@@ -682,51 +733,41 @@ def open_host_free(
     runners: HostRunnerRegistry,
     *,
     clock: IClock,
-    readiness: ReadinessService | None,
-    host_invariants: status.HostInvariantCheck | None,
     hub_client: AppHubClient,
+    hub_proxy_client: HubProxyClient,
     retry_clock: IMonotonicClock,
-    jti_cache: IJtiCache | None,
-    identity: ICurrentRunnerIdentity | None,
-    host_registration: ICurrentHostRegistration | None,
-    host_identity: ICurrentHostIdentity | None,
     served_workspaces: HostServedWorkspaces,
     declared_subscriptions: HostDeclaredSubscriptions,
-    hub_tokens: HubTokens | None,
-    host_stores: HostReadStores | None,
-    events: EventBroker | None,
-    telemetry_receiver: TelemetryReceiver | None,
     flags: Flags,
-    host_stepper: HostPassStepper | None,
+    tracing: TracingSettings,
+    engine: ScopeValue[Any] | None = None,
+    overrides: RegistryOverrides | None = None,
 ) -> OwnedChild:
-    """The graph an app built without a host root serves from: its app services over the values it is handed, and
-    each host service it is not handed declared absent."""
-    registry = host_free_registered(handed_stepper=host_stepper is not None)
+    """The graph an app built without a host root serves from: its app services over the values it is handed — its
+    stores over the engine ``engine`` supplies, absent without one — and each service only a host builds declared
+    ``None`` or absent; ``overrides`` replaces its registrations before it is validated."""
+    registry = host_free_registered(stored=engine is not None)
     values = ScopeValues(
         (
             supply(port(RunnerConfig), config),
             supply(port(IClock), clock),
-            supply(port(cast("type[ReadinessService | None]", ReadinessService | None)), readiness),
-            supply(
-                port(cast("type[status.HostInvariantCheck | None]", status.HostInvariantCheck | None)), host_invariants
-            ),
+            # Real OS processes are waited on over it, so real time — never the retry clock, which tests control.
+            supply(port(IMonotonicClock), SystemMonotonicClock()),
             supply(port(BorrowedRunners), BorrowedRunners(runners)),
             supply(port(AppHubClient), hub_client),
+            supply(port(HubProxyClient), hub_proxy_client),
             supply(port(HubRetryClock), HubRetryClock(retry_clock)),
-            supply(port(cast("type[IJtiCache | None]", IJtiCache | None)), jti_cache),
-            supply(port(cast("type[ICurrentRunnerIdentity | None]", ICurrentRunnerIdentity | None)), identity),
-            supply(
-                port(cast("type[ICurrentHostRegistration | None]", ICurrentHostRegistration | None)), host_registration
-            ),
-            supply(port(cast("type[ICurrentHostIdentity | None]", ICurrentHostIdentity | None)), host_identity),
             supply(port(HostServedWorkspaces), served_workspaces),
             supply(port(HostDeclaredSubscriptions), declared_subscriptions),
-            supply(port(cast("type[HubTokens | None]", HubTokens | None)), hub_tokens),
-            supply(port(cast("type[HostReadStores | None]", HostReadStores | None)), host_stores),
-            supply(port(cast("type[EventBroker | None]", EventBroker | None)), events),
-            supply(port(cast("type[TelemetryReceiver | None]", TelemetryReceiver | None)), telemetry_receiver),
             supply(port(Flags), flags),
-            *((supply(port(HostPassStepper), host_stepper),) if host_stepper is not None else ()),
+            supply(port(TracingSettings), tracing),
+            *((engine,) if engine is not None else ()),
         )
     )
-    return build_container(registry, HOST_LIFETIMES, owner=HOST_OWNER, values=values)
+    return build_container(
+        registry,
+        HOST_LIFETIMES,
+        owner=HOST_OWNER,
+        values=values,
+        overrides=overrides(registry) if overrides is not None else None,
+    )

@@ -18,7 +18,7 @@ from blizzard.hub.domain.garden.scopes import IReadScopeRepository, ScopeSlug
 from blizzard.hub.domain.graph.authoring import DefaultGraphService
 from blizzard.hub.domain.graph.model import Graph
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.graphs import packaged_default_yaml
+from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, build_hub, default_project, project_record
 from tests.support.worker_http import Bound, bind_stubs
 

@@ -227,6 +227,8 @@ class LoopContext:
     env_release: EnvironmentRelease
     #: Required; every recorded session's owner resolves through it, with no single-harness fallback.
     harnesses: IHarnessRegistry
+    #: The local pause brake over this runner's pause store, publishing what it engages.
+    pause: PauseService
     #: The check-runner seam — ``None`` when not wired, so a node with no
     #: ``checks:`` still ticks; a node that declares ``checks:`` needs it.
     check_runner: ICheckRunner | None = None
@@ -264,11 +266,6 @@ class LoopContext:
     def free_environments(self) -> IWorkspaceFreeEnvironment:
         """The free-environment hint FILL reads before it peeks."""
         return FreeEnvironments(self.workspaces, self.host_stores.runner_audit)
-
-    @property
-    def pause(self) -> PauseService:
-        """The local pause brake over this runner's pause store, publishing what it engages."""
-        return PauseService(self.stores.pause, self.clock, events=self.events)
 
     def capability_snapshot(self) -> tuple[HarnessCapability, ...]:
         """This runner's capabilities as the registration push and the matched fleet peek

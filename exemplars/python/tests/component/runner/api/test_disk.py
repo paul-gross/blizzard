@@ -23,7 +23,7 @@ from blizzard.runner.composition import HostRunnerRoster
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
-from blizzard.runner.tracing.host_options import HostTracingOptions
+from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing
 from exemplar.runner.api import disk
 from exemplar.runner.disk.reading import DiskReading, HostDiskReader
 from exemplar.runner.host_root import open_infrastructure, open_serving
@@ -99,7 +99,7 @@ def test_serving_root_closes_runners_before_its_infrastructure(tmp_path: Path, m
         closed.append("engine")
 
     monkeypatch.setattr(opened.root.runners, "close_all", close_runners)
-    event.listen(opened.host.engine, "engine_disposed", dispose_engine)
+    event.listen(opened.host.infrastructure.resolver.get(Engine), "engine_disposed", dispose_engine)
     opened.close()
     assert closed == ["runners", "engine"]
 
@@ -123,12 +123,13 @@ def test_infrastructure_composes_disk_over_borrowed_clock_and_leaves_borrowed_tr
         SystemMonotonicClock(),
         wiring.HostRuntimeOptions({}),
         HostHubOptions(config.hub_url, "", lambda: ()),
-        HostTracingOptions(config.tracing, {}, (), platform_tracing=tracing),
+        HostTracingOptions(config.tracing, {}, ()),
         tick_in_force=HostTickInForce(HostTick(), ()),
         roster=HostRunnerRoster(),
         host_config=host_config_of(config),
         settings_in_force=False,
         store_hosts=False,
+        lent_tracing=LentPlatformTracing(tracing),
     )
     disposed: list[Engine] = []
     event.listen(owner.resolver.get(Engine), "engine_disposed", disposed.append)

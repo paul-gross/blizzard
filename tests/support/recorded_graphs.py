@@ -51,7 +51,7 @@ from blizzard.runner.hub.client import IHostRecordReader
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.runner_ingest import IngestOptions
-from blizzard.runner.tracing.host_options import HostTracingOptions
+from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
 from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
 
 
@@ -113,6 +113,8 @@ HOST_VALUES = ScopeValues(
         supply(port(runner_wiring.HostRuntimeOptions), object()),
         supply(port(HostHubOptions), object()),
         supply(port(HostTracingOptions), object()),
+        supply(port(LentPlatformTracing), object()),
+        supply(port(LentReceivedTelemetry), object()),
         supply(port(HostTickInForce[SubscriptionDeclaration]), object()),
         supply(port(IAttemptLaneRoster), object()),
         supply(port(HostRunnerRoster), object()),
@@ -182,19 +184,19 @@ def _process_contexts(record: Callable[[], RecordingRegistry]) -> ScopeValues:
     )
 
 
-def _host_free(handed_stepper: bool) -> Callable[[], RecordingRegistry]:
-    return lambda: host_free_registered(handed_stepper=handed_stepper)
+def _host_free(stored: bool) -> Callable[[], RecordingRegistry]:
+    return lambda: host_free_registered(stored=stored)
 
 
-#: The graph an app built without a host root serves from, handed a host stepper or not.
+#: The graph an app built without a host root serves from, handed an engine or not.
 HOST_FREE_GRAPHS: tuple[RecordedGraph, ...] = tuple(
     RecordedGraph(
-        f"host-free-{'stepped' if handed else 'stepperless'}",
-        _host_free(handed),
+        "host-free-stored" if stored else "host-free-store-free",
+        _host_free(stored),
         HOST_LIFETIMES,
-        _process_contexts(_host_free(handed)),
+        _process_contexts(_host_free(stored)),
     )
-    for handed in (False, True)
+    for stored in (False, True)
 )
 
 #: The context values the stopped-host command root opens with.

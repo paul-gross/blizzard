@@ -40,6 +40,8 @@ __all__ = [
     "IExternalUsageAttemptSink",
     "IHostLaneStanding",
     "IRegistrationStanding",
+    "IRunnerAttemptRecords",
+    "IRunnerEventPublishers",
     "IRunnerRegistration",
     "SampledSubscription",
 ]
@@ -102,17 +104,30 @@ class IRunnerRegistration(Protocol):
 
 
 class IAttemptLaneRunner(Protocol):
-    """One runner of the host, as the attempt lane reaches it: its identity, its runner-bound attempt handle, and
-    its event publisher."""
+    """One runner of the host, as the attempt lane reaches it: its id and its identity."""
+
+    @property
+    def runner_id(self) -> str: ...
 
     @property
     def identity(self) -> IRunnerRegistration: ...
 
-    @property
-    def external_usage_attempts(self) -> IWriteExternalUsageAttemptRepository: ...
 
-    @property
-    def events(self) -> IRunnerEventPublisher | None: ...
+class IRunnerAttemptRecords(Protocol):
+    """Each of the host's runners' runner-bound attempt handle, from that runner's own scope."""
+
+    def of(self, runner_id: str) -> IWriteExternalUsageAttemptRepository | None:
+        """The handle of the runner ``runner_id`` names; ``None`` for one the host holds no open scope of."""
+        ...
+
+
+class IRunnerEventPublishers(Protocol):
+    """Each of the host's runners' event publisher, from that runner's own scope."""
+
+    def of(self, runner_id: str) -> IRunnerEventPublisher | None:
+        """The publisher of the runner ``runner_id`` names; ``None`` for one the host holds no open scope of, or on a
+        host with no broker."""
+        ...
 
 
 class IAttemptLaneRoster(Protocol):
@@ -122,21 +137,24 @@ class IAttemptLaneRoster(Protocol):
 
 
 class ExternalUsageAttemptLane:
-    """Where the host's sampling pass records an attempt: a registered host's own lane — one holding a host token,
-    whether or not its hub has answered yet — else, an unregistered host having none, the attempt handle and event
-    publisher of its first runner whose identity row exists, as a runner's own sample did: a runner-scoped row names a
-    registered runner (``runner:rows-name-registered-runner``). With no such runner the attempt is not recorded, and
-    the pass samples again on the next host tick, until a runner registers."""
+    """Where the host's sampling pass records an attempt: a registered host's own lane — one holding a host token —
+    else the attempt handle and event publisher of its first runner whose identity row exists and whose scope is open:
+    a runner-scoped row names a registered runner (``runner:rows-name-registered-runner``). With no such runner the
+    attempt is not recorded until a runner registers."""
 
     def __init__(
         self,
         host_lane: IWriteHostLaneAppendRepository,
         runners: Callable[[], Sequence[IAttemptLaneRunner]],
         *,
+        attempts: IRunnerAttemptRecords,
+        events: IRunnerEventPublishers,
         registration: IHostLaneStanding,
     ) -> None:
         self._host_lane = host_lane
         self._runners = runners
+        self._attempts = attempts
+        self._events = events
         self._registration = registration
 
     def record(
@@ -159,11 +177,19 @@ class ExternalUsageAttemptLane:
                 miss_reason=miss_reason,
             )
             return
-        reporter = next((runner for runner in self._runners() if runner.identity.current() is not None), None)
-        if reporter is None:
+        reporter, records = next(
+            (
+                (runner, records)
+                for runner in self._runners()
+                if runner.identity.current() is not None
+                and (records := self._attempts.of(runner.runner_id)) is not None
+            ),
+            (None, None),
+        )
+        if reporter is None or records is None:
             _log.warning("external usage attempt not recorded: no runner of the host has registered", slug=slug)
             return
-        seq = reporter.external_usage_attempts.record_external_usage_attempt(
+        seq = records.record_external_usage_attempt(
             slug=slug,
             sampled_at=sampled_at,
             payload=payload,
@@ -171,7 +197,7 @@ class ExternalUsageAttemptLane:
             report_payload=report_payload,
             miss_reason=miss_reason,
         )
-        events = reporter.events
+        events = self._events.of(reporter.runner_id)
         if seq is not None and events is not None:
             events.publish_fact_changed(seq=seq, kind=report_kind, chunk_id=None, lease_id=None)
 

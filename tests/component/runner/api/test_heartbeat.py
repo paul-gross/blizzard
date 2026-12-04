@@ -11,7 +11,7 @@ from blizzard.runner.config import RunnerConfig
 from blizzard.runner.leases.model import NewLease
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import runner_client
-from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_host_stores, make_store, make_stores
+from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
 from tests.support.runner_mint import new_mint
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
@@ -21,7 +21,7 @@ def _runner_app_with_store(tmp_path: Path):
     """A runner app wired to a real (migrated) store — the ``host`` heartbeat surface."""
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}")
-    return create_runner_app(config, runner_stores=make_stores(store), host_stores=make_host_stores(store)), store
+    return create_runner_app(config, store=store), store
 
 
 def _seed_lease(store: SqlAlchemyRunnerStore, lease_id: str = "lease_1") -> None:

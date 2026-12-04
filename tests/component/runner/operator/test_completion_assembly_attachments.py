@@ -33,9 +33,7 @@ from tests.support.runner_fakes import (
     FakeWorktreeGit,
     make_context,
     make_envelope,
-    make_host_stores,
     make_store,
-    make_stores,
 )
 from tests.support.runner_mint import new_mint
 
@@ -52,7 +50,9 @@ def test_advance_prefers_a_real_attachment_and_falls_back_for_the_rest(tmp_path:
     config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}")
     attachments = AttachmentService(store, FixedClock(_NOW), store, store, stage_check=FakeArtifactChecker())
     app = create_runner_app(
-        config, runner_stores=make_stores(store), host_stores=make_host_stores(store), attachments=attachments
+        config,
+        store=store,
+        services={AttachmentService: attachments},
     )
 
     store.record_mint(

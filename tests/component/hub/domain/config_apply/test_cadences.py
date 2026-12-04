@@ -17,9 +17,9 @@ from blizzard.hub.auth.permissions import permissions_for
 from blizzard.hub.domain.config.apply import UrgencyReferenceGuard
 from blizzard.hub.domain.graph.authoring import DefaultGraphService
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.graphs import packaged_default_yaml
 from blizzard.hub.store.internal.config_apply_store import ConfigApplyStore
 from blizzard.wire.config import CONFIG_DOCUMENT_INVALID
+from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, build_hub
 
 

@@ -45,9 +45,9 @@ from blizzard.hub.domain.operations.promote import PromoteService
 from blizzard.hub.domain.operations.queue import GroupService
 from blizzard.hub.domain.operations.stop import StopService
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.graphs import packaged_default_yaml
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.errand_runs_store import ErrandRunsStore
+from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, build_hub, default_project, hub_scoped, project_record
 
 _CTX = ChangeContext(actor="operator", door=Door.API)

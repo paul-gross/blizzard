@@ -88,7 +88,8 @@ class _Runner:
 
 def _app(runner: _Runner, tmp_path: Path) -> FastAPI:
     return create_runner_app(
-        _config(tmp_path), runner_stores=None, trace_status=runner.status, trace_replay=runner.replayer
+        _config(tmp_path),
+        services={LeaseTraceStatusReader: runner.status, LeaseTraceReplay: runner.replayer},
     )
 
 

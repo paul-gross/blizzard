@@ -15,9 +15,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.clock import FixedClock, SystemMonotonicClock
-from blizzard.runner.api.wiring import ServedRunner
-from blizzard.runner.app import runner_seams
+from blizzard.foundation.clock import FixedClock
+from blizzard.runner.api.app_roles import HubProxyClient
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSets
 from blizzard.runner.harness.health import HarnessHealthResult
@@ -25,11 +24,12 @@ from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnes
 from blizzard.runner.harness.registry import HarnessRegistry, IHarnessKnownRegistry, IHarnessSelfTestRegistry
 from blizzard.runner.host_config import HaltedRunner
 from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
+from blizzard.runner.lifecycle.takeover import TakeoverService
+from blizzard.runner.operator.requeue import RequeueService
 from blizzard.runner.route_paths import runner_prefix
 from blizzard.runner.status.view import RunnerStatusService
+from blizzard.runner.stores import IRunnerBinding
 from blizzard.runner.throttle.usage_limits import FloorClear
-from tests.support.child_launch import CHILDREN
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import one_workspace
 from tests.support.runner_client import runner_client
@@ -37,9 +37,7 @@ from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeProvider,
     SqlAlchemyRunnerStore,
-    make_host_stores,
     make_store,
-    make_stores,
     migrated_store_at,
     no_retry_clock,
     registered_identity,
@@ -110,7 +108,7 @@ def served(tmp_path: Path) -> Generator[_Served]:
         return httpx2.Response(404, json={"detail": "no fleet"})
 
     clock = FixedClock(_NOW)
-    seams: list[ServedRunner] = []
+    configs: list[RunnerConfig] = []
     stores: dict[str, SqlAlchemyRunnerStore] = {}
     for runner_id in _RUNNERS:
         config = RunnerConfig(
@@ -121,26 +119,21 @@ def served(tmp_path: Path) -> Generator[_Served]:
             hub_url=f"http://{runner_id}.local",
             workspaces=one_workspace(id="ws-1"),
         )
-        store = stores[runner_id] = make_store(db_url, runner_id)
-        seams.append(
-            runner_seams(
-                config,
-                clock=clock,
-                monotonic_clock=SystemMonotonicClock(),
-                process=LinuxProcessProbe(),
-                children=CHILDREN,
-                runner_stores=make_stores(store),
-                runner_status=_status(store, config),
-                harness_health=_NoHealth(),
-                hub_proxy_client=httpx2.Client(transport=httpx2.MockTransport(hub)),
-            )
-        )
+        stores[runner_id] = make_store(db_url, runner_id)
+        configs.append(config)
     app = create_runner_app(
         RunnerConfig(root=tmp_path, db_url=db_url, hub_url="http://hub.local"),
-        runners=tuple(seams),
-        host_stores=make_host_stores(make_store(f"sqlite:///{tmp_path / 'host.db'}", None)),
+        runners=tuple(configs),
         hub_retry_clock=no_retry_clock(),
         clock=clock,
+        engine=stores[_RUNNERS[0]].engine,
+        services={IReadHarnessHealth: _NoHealth()},
+        runner_services={
+            RunnerStatusService | None: {each.served_id(): _status(stores[each.served_id()], each) for each in configs},
+            HubProxyClient | None: {
+                each.served_id(): HubProxyClient(httpx2.Client(transport=httpx2.MockTransport(hub))) for each in configs
+            },
+        },
     )
     with TestClient(app) as client:
         yield _Served(client, forwarded, stores)
@@ -258,28 +251,27 @@ class _Unbound:
 _UNREACHED = cast("Any", object())
 
 
-def _app(tmp_path: Path, *, stores: bool = False, **seams: Any) -> FastAPI:
+def _app(tmp_path: Path, *, stores: bool = False, services: dict[Any, Any] | None = None) -> FastAPI:
     db_url = f"sqlite:///{tmp_path / 'runner.db'}"
-    runner_stores = make_stores(make_store(db_url, "rn_a")) if stores else None
     config = RunnerConfig(root=tmp_path, db_url=db_url, runner_id="rn_a")
-    return create_runner_app(config, runner_stores=runner_stores, **seams)
+    return create_runner_app(config, store=make_store(db_url, "rn_a") if stores else None, services=services)
 
 
 @pytest.mark.parametrize(
     ("method", "path", "body", "seams", "expected"),
     [
-        ("PATCH", "/runner", _PAUSE, {"binding": _Unbound()}, _UNBOUND),
-        ("PATCH", "/runner", _PAUSE, {"runner_status": _UNREACHED}, _not_wired("pause service")),
-        ("POST", "/runner/floor/clear", _CLEAR, {"binding": _Unbound()}, _UNBOUND),
-        ("POST", "/chunks/ch_1/takeovers", {}, {"takeover": _UNREACHED}, _not_wired("runner store")),
-        ("PATCH", "/chunks/ch_1/takeovers/tk_1", None, {"takeover": _UNREACHED}, _not_wired("runner store")),
-        ("POST", "/chunks/ch_1/requeues", None, {"requeue": _UNREACHED}, _not_wired("runner store")),
-        ("GET", "/dashboard", None, {"runner_status": _UNREACHED}, _not_wired("runner store")),
+        ("PATCH", "/runner", _PAUSE, {IRunnerBinding | None: _Unbound()}, _UNBOUND),
+        ("PATCH", "/runner", _PAUSE, {RunnerStatusService | None: _UNREACHED}, _not_wired("pause service")),
+        ("POST", "/runner/floor/clear", _CLEAR, {IRunnerBinding | None: _Unbound()}, _UNBOUND),
+        ("POST", "/chunks/ch_1/takeovers", {}, {TakeoverService: _UNREACHED}, _not_wired("runner store")),
+        ("PATCH", "/chunks/ch_1/takeovers/tk_1", None, {TakeoverService: _UNREACHED}, _not_wired("runner store")),
+        ("POST", "/chunks/ch_1/requeues", None, {RequeueService: _UNREACHED}, _not_wired("runner store")),
+        ("GET", "/dashboard", None, {RunnerStatusService | None: _UNREACHED}, _not_wired("runner store")),
         (
             "POST",
             "/selftests",
             {"harness": "nope"},
-            {"binding": _Unbound()},
+            {IRunnerBinding | None: _Unbound()},
             (422, {"detail": "unknown coding harness 'nope' — configured harnesses: (none configured)"}),
         ),
     ],
@@ -289,17 +281,17 @@ def test_a_service_taken_ahead_of_another_is_refused_first(
     method: str,
     path: str,
     body: dict[str, Any] | None,
-    seams: dict[str, Any],
+    seams: dict[Any, Any],
     expected: tuple[int, dict[str, str]],
 ) -> None:
-    with runner_client(_app(tmp_path, **seams)) as client:
+    with runner_client(_app(tmp_path, services=seams)) as client:
         response = client.request(method, "/api" + path, json=body)
 
     assert (response.status_code, response.json()) == expected
 
 
 def test_a_dashboard_over_its_stores_refuses_its_absent_harness_health_by_name(tmp_path: Path) -> None:
-    with runner_client(_app(tmp_path, stores=True, runner_status=_UNREACHED)) as client:
+    with runner_client(_app(tmp_path, stores=True, services={RunnerStatusService | None: _UNREACHED})) as client:
         response = client.get("/api/dashboard")
 
     assert (response.status_code, response.json()) == _not_wired("harness health cache")

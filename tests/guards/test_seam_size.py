@@ -30,9 +30,6 @@ _ACCEPTED_VIOLATIONS: set[str] = {
     "IReadGraphRepository",
     # 14: one aggregate's store, widened by ``latest_epochs`` and ``leases_in_binding_tenure``.
     "IReadLeaseRecordRepository",
-    # 16: the structural face of the tenant's chunk-store bundle; each member seam is read once, at registration,
-    # to register that concept's port, and the bundle is never called as a seam.
-    "IChunkStoreBundle",
 }
 
 

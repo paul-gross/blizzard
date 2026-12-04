@@ -88,7 +88,7 @@ def test_a_runners_guard_reads_that_runners_flags_over_the_hosts(tmp_path: Path)
 
 
 def _serves_runners(app: FastAPI) -> bool:
-    return getattr(app.state, "runners", None) is not None
+    return getattr(app.state, "host_resolver", None) is not None
 
 
 def _path(app: FastAPI, path: str) -> str:

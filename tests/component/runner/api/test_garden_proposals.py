@@ -20,7 +20,7 @@ from blizzard.runner.leases.model import NewLease
 from tests.support.config_inputs import create_runner_app
 from tests.support.factory_fields import NewLeaseFields
 from tests.support.runner_client import runner_client
-from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_host_stores, make_store, make_stores, no_retry_clock
+from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store, no_retry_clock
 from tests.support.runner_mint import new_mint
 
 _NOW = datetime(2026, 9, 2, 12, 0, 0, tzinfo=UTC)
@@ -70,10 +70,9 @@ def _app_with_store(tmp_path: Path, *, hub_url: str = _HUB_URL):
     router = _HubRouter()
     app = create_runner_app(
         config,
-        runner_stores=make_stores(store),
-        host_stores=make_host_stores(store),
         hub_proxy_client=httpx2.Client(transport=httpx2.MockTransport(router)),
         hub_retry_clock=no_retry_clock(),
+        store=store,
     )
     app.state.hub_router = router
     return app, store
@@ -223,9 +222,8 @@ def test_forwards_the_runner_bearer_when_a_token_is_configured(tmp_path: Path) -
     with runner_client(
         create_runner_app(
             config,
-            runner_stores=make_stores(store),
-            host_stores=make_host_stores(store),
             hub_proxy_client=hub_proxy_client,
+            store=store,
         )
     ) as client:
         resp = client.get("/api/leases/lease_1/garden/proposals", headers={"X-Blizzard-Lease-Token": _TOKEN})

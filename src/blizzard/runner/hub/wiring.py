@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
-from blizzard.runner.hub.client import IHostFactPusher
+from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, ServiceAbsent, port, unsupplied
+from blizzard.runner.hub.client import IHostFactPusher, ITokenIdentityReader
 from blizzard.runner.hub.flags import borrowed_runner_flags
 from blizzard.runner.hub.held_token import HubTokenHolder, ICurrentHubToken
 from blizzard.runner.hub.host_identity import (
@@ -19,6 +19,7 @@ from blizzard.runner.hub.identity import (
     ICurrentIdentityVerdict,
     ICurrentRunnerIdentity,
     IdentityVerdictHolder,
+    IIdentityOnContact,
     IReadRunnerIdentityRepository,
     IRecordRunnerRetired,
     IRunnerIdentityStore,
@@ -37,6 +38,7 @@ from blizzard.runner.hub.internal.token_file import DotenvTokenFiles
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository, IWriteOutboundRepository
 from blizzard.runner.hub.sealed_tokens import HubTokens, IReadHubTokenRepository, IWriteHubTokenRepository
 from blizzard.runner.hub.served_projects import IReadServedProjectsRepository, IWriteServedProjectsRepository
+from blizzard.runner.store_label import RUNNER_STORE
 
 
 def register_host_store_ports(
@@ -121,14 +123,25 @@ def served_identity_verdict(verdict: IdentityVerdictHolder) -> ICurrentIdentityV
     return verdict
 
 
-def borrowed_host_identity(identity: ICurrentHostIdentity | None) -> ICurrentHostIdentity:
-    """The host identity an app built without a host root is handed, else one holding none."""
-    return identity if identity is not None else HostIdentityHolder()
+def unregistered_host_identity() -> ICurrentHostIdentity:
+    """The host identity of an app built without a host root: one holding none."""
+    return HostIdentityHolder()
 
 
-def borrowed_host_registration(registration: ICurrentHostRegistration | None) -> ICurrentHostRegistration:
-    """The host registration an app built without a host root is handed, else one standing unregistered."""
-    return registration if registration is not None else HostRegistrationHolder.for_host(registered=False)
+def unregistered_host_registration() -> ICurrentHostRegistration:
+    """The host registration of an app built without a host root: one standing unregistered."""
+    return HostRegistrationHolder.for_host(registered=False)
+
+
+def app_runner_identity(identity: ICurrentRunnerIdentity | None) -> ICurrentRunnerIdentity:
+    """The served runner's own identity, the app's; absent without one."""
+    if identity is None:
+        raise ServiceAbsent(RUNNER_IDENTITY_ABSENT)
+    return identity
+
+
+#: What answers a resolution of a host-free runner child's identity on an app that holds none.
+RUNNER_IDENTITY_ABSENT = "runner identity"
 
 
 def register_served(registry: Registry) -> None:
@@ -140,9 +153,22 @@ def register_served(registry: Registry) -> None:
     registry.factory(served_identity_verdict, lifetime=Lifetime.RUNNER)
 
 
-def register_borrowed(registry: Registry) -> None:
-    """The hub area's keys an app built without a host root serves over what it is handed: the host's identity and
-    registration, standing unregistered without them, and each runner child's flags."""
-    registry.factory(borrowed_host_identity, lifetime=Lifetime.PROCESS)
-    registry.factory(borrowed_host_registration, lifetime=Lifetime.PROCESS)
+def register_host_free(registry: Registry) -> None:
+    """The hub area's keys on the graph an app built without a host root serves from: the host's identity and
+    registration standing unregistered, and no runner identity or sealed tokens; and each runner child's flags, the
+    app's own, with no identity verdict, held token, identity check or token reader."""
+    registry.factory(unregistered_host_identity, lifetime=Lifetime.PROCESS)
+    registry.factory(unregistered_host_registration, lifetime=Lifetime.PROCESS)
+    registry.factory(unsupplied(ICurrentRunnerIdentity | None), lifetime=Lifetime.PROCESS)
+    registry.factory(unsupplied(HubTokens | None), lifetime=Lifetime.PROCESS)
     registry.factory(borrowed_runner_flags, lifetime=Lifetime.RUNNER)
+    registry.factory(app_runner_identity, lifetime=Lifetime.RUNNER)
+    registry.factory(unsupplied(ICurrentIdentityVerdict | None), lifetime=Lifetime.RUNNER)
+    registry.factory(unsupplied(ICurrentHubToken | None), lifetime=Lifetime.RUNNER)
+    registry.factory(unsupplied(IIdentityOnContact | None), lifetime=Lifetime.RUNNER)
+    registry.factory(unsupplied(ITokenIdentityReader | None), lifetime=Lifetime.RUNNER)
+
+
+def register_store_free(registry: Registry) -> None:
+    """Declare the outbound buffer's reads absent on a graph with no store."""
+    registry.absent(port(IReadOutboundRepository), lifetime=Lifetime.RUNNER, label=RUNNER_STORE)

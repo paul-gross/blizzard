@@ -1,10 +1,13 @@
-"""Builds the chunk-seam adapters as one :class:`ChunkStores` bundle (package-private)
-— the one place their construction order is expressed."""
+"""The chunk-seam adapters over one connection seam and clock, as one record a test reads and seeds through."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass, fields
+from typing import Any, get_type_hints
+
 from blizzard.foundation.clock import IClock
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
+from blizzard.foundation.registry.scopes import Resolver
 from blizzard.hub.store.internal.chunk_artifacts_store import ChunkArtifactsStore
 from blizzard.hub.store.internal.chunk_decisions_store import ChunkDecisionsStore
 from blizzard.hub.store.internal.chunk_delivery_store import ChunkDeliveryStore
@@ -24,10 +27,29 @@ from blizzard.hub.store.internal.chunk_work_refs_store import ChunkWorkRefsStore
 from blizzard.hub.store.scoped import ScopedConnections
 
 
-def build_chunk_stores(
-    store: ScopedConnections,
-    clock: IClock,
-) -> ChunkStores:
+@dataclass(frozen=True)
+class ChunkStores:
+    """One tenant's chunk-seam adapters, by chunk concept."""
+
+    facts: ChunkFactsStore
+    record: ChunkRecordStore
+    lifecycle: ChunkLifecycleStore
+    work_refs: ChunkWorkRefsStore
+    queue: ChunkQueueStore
+    route: ChunkRouteStore
+    movement: ChunkMovementStore
+    artifacts: ChunkArtifactsStore
+    questions: ChunkQuestionsStore
+    decisions: ChunkDecisionsStore
+    escalations: ChunkEscalationsStore
+    events: ChunkEventsStore
+    usage: ChunkUsageStore
+    delivery: ChunkDeliveryStore
+    hub_exec: ChunkHubExecStore
+    dependencies: ChunkDependenciesStore
+
+
+def build_chunk_stores(store: ScopedConnections, clock: IClock) -> ChunkStores:
     """All chunk-seam adapters over one connection seam and clock."""
     return ChunkStores(
         facts=ChunkFactsStore(store, clock),
@@ -47,3 +69,14 @@ def build_chunk_stores(
         hub_exec=ChunkHubExecStore(store, clock),
         dependencies=ChunkDependenciesStore(store, clock),
     )
+
+
+def tenant_chunk_stores(tenant: Resolver) -> ChunkStores:
+    """The chunk-seam adapters ``tenant``'s scope registers, each resolved by its class."""
+    return resolved_chunk_stores(tenant.get)
+
+
+def resolved_chunk_stores(resolve: Callable[[type[Any]], Any]) -> ChunkStores:
+    """The chunk-seam adapters ``resolve`` hands back, each asked for by its class."""
+    hints = get_type_hints(ChunkStores)
+    return ChunkStores(**{field.name: resolve(hints[field.name]) for field in fields(ChunkStores)})

@@ -7,18 +7,14 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from collections.abc import Iterator
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Annotated, Protocol
 
 from fastapi import Path, Request, status
 from fastapi.exceptions import HTTPException
 
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.registry.scopes import OwnedChild, Resolver
 from blizzard.foundation.roles import collaborator, dto
-from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner
 from blizzard.runner.hub.identity import ICurrentRunnerIdentity
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
@@ -27,13 +23,8 @@ from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
 from blizzard.runner.stores import IRunnerBinding
 
 if TYPE_CHECKING:
-    # `src/blizzard/runner/api/federation.py` and `src/blizzard/runner/api/app_roles.py` import this module; it names
-    # their types only.
-    from blizzard.runner.api.app_roles import BorrowedRunner, ServedRunnerViews
-    from blizzard.runner.api.federation import FederationSettings
-
-#: The label a request needing the runner's store is refused with on an app built without it.
-RUNNER_STORE = "runner store"
+    # `src/blizzard/runner/api/app_roles.py` imports this module; it names its types only.
+    from blizzard.runner.api.app_roles import ServedRunnerViews
 
 #: The ``request.state`` attribute dishka's FastAPI integration resolves through.
 RESOLVER_STATE = "dishka_container"
@@ -41,17 +32,15 @@ RESOLVER_STATE = "dishka_container"
 
 @dataclass(frozen=True)
 class ServedRunner:
-    """One runner the host serves: its hub-minted id, its name, and — once served — the child its routes resolve
-    their services from, with the runner and identity holder captured as that child opened; a host-free app's runner
-    carries what it lends its child instead."""
+    """One runner the host serves: its hub-minted id, its name, the identity holder captured as its child opened, and
+    — once served — that child, which its routes resolve their services from."""
 
     runner_id: str
     name: str
-    lent: BorrowedRunner | None
+    identity: ICurrentRunnerIdentity | None
     child: OwnedChild | None = None
-    #: The runner its child was opened for; ``None`` on an app built without a host root.
+    #: The runner its child was opened for.
     built: BuiltRunner | None = None
-    identity: ICurrentRunnerIdentity | None = None
 
 
 def unknown_runner(runner_id: str) -> HTTPException:
@@ -80,12 +69,7 @@ class RunnerRegistry:
 
 
 class ServedRunners(Protocol):
-    """Each runner the host serves now, with one of its services."""
-
-    def each[T](self, service: type[T]) -> Iterator[tuple[str, T]]:
-        """Each served runner's id and its ``service``, from one read of the served set; a runner whose child is
-        closing is left out."""
-        ...
+    """Each runner the host serves now, as a host read views it."""
 
     def views(self) -> ServedRunnerViews:
         """Each served runner beside its view, and the halted runners, from one read of the served set; a runner whose
@@ -154,53 +138,14 @@ class ServedWorkspace:
 def bind_runner(request: Request, runner_id: Annotated[str, Path(description="The runner's hub-minted id.")]) -> None:
     """The dependency every runner-owned router mounts behind: binds the runner ``runner_id`` names, so the request
     resolves its services from that runner's child."""
-    served = served_registry(request).resolve(runner_id)
+    served = host_resolver(request).get(HostRunnerRegistry).resolve(runner_id)
     if served.child is not None:
         setattr(request.state, RESOLVER_STATE, served.child.resolver)
 
 
-@dataclass(frozen=True)
-class SignInSet:
-    """What the human lane's gates and the sign-in bounce read, as the app was built with it: the hub's auth mode,
-    the federation settings — ``None`` on an app offering no sign-in — the session secret, the clock a session is
-    judged by, and the proxies whose forwarded headers are trusted."""
-
-    auth_mode: IHubAuthMode
-    federation: FederationSettings | None
-    session_secret: bytes = field(repr=False)
-    clock: IClock
-    trusted_proxies: TrustedProxies
-
-    def federation_settings(self) -> FederationSettings:
-        """The federation settings; refused on an app offering no sign-in."""
-        if self.federation is None:
-            raise not_wired("federation settings")
-        return self.federation
-
-
-def sign_in_set(request: Request) -> SignInSet:
-    """The sign-in set the app was built with, read at each request."""
-    state = request.app.state
-    return SignInSet(
-        state.hub_auth_mode,
-        getattr(state, "federation", None),
-        state.session_secret,
-        state.clock,
-        state.trusted_proxies,
-    )
-
-
-def shutdown_signal(request: Request) -> asyncio.Event | None:
-    """The event ``_lifespan`` sets on shutdown, read at each request; ``None`` where the app was built without one."""
-    return getattr(request.app.state, "shutdown", None)
-
-
-def served_registry(request: Request) -> RunnerRegistry:
-    """Every runner the app's host holds, served or halted, as it holds them now."""
-    registry: HostRunnerRegistry | RunnerRegistry | None = getattr(request.app.state, "runners", None)
-    if isinstance(registry, HostRunnerRegistry):
-        return registry.current()
-    return registry if registry is not None else RunnerRegistry()
+def shutdown_signal(request: Request) -> asyncio.Event:
+    """The event ``_lifespan`` sets on shutdown, read at each request."""
+    return request.app.state.shutdown
 
 
 def host_resolver(request: Request) -> Resolver:

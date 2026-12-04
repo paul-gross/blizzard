@@ -69,6 +69,7 @@ from blizzard.hub.domain.work_items.editing import (
     WorkItemHeldByLiveChunk,
 )
 from blizzard.hub.domain.work_items.model import WorkItemEdit, WorkItemFieldBlank, WorkItemNotEditable, WorkItemText
+from blizzard.hub.events.broker import EventBroker
 from blizzard.hub.graphs import PackagedDefaultGraph
 from blizzard.hub.work_sources.editor import IWorkEditor, WorkItemRefUnknownError
 from blizzard.hub.work_sources.registry import label_from_binding
@@ -89,7 +90,7 @@ from blizzard.wire.work_source import (
 router = APIRouter(
     prefix="/api", tags=["work-sources"], dependencies=[Depends(reject_runner_principal), Depends(tenant_bound)]
 )
-#: The tenant's work-source registry and records, config writer, holder, runner and user reads, and chunk frames.
+#: The tenant's work-source registry.
 Sources = FromDishka[IWorkSourceRegistry]
 SourceRecords = FromDishka[IReadWorkSourceRepository]
 Authoring = FromDishka[ConfigAuthoring]
@@ -97,6 +98,7 @@ Holders = FromDishka[LiveHolderReads]
 Runners = FromDishka[IReadRunnerRegistry]
 Users = FromDishka[IReadUserRepository]
 Frames = FromDishka[ChunkFrameLoader]
+Events = FromDishka[EventBroker]
 
 
 def _require_editor(source: str, sources: IWorkSourceRegistry) -> tuple[IWorkSource, IWorkEditor]:
@@ -476,6 +478,7 @@ def create_work_item(
     default_graph: FromDishka[DefaultGraphService],
     packaged: FromDishka[PackagedDefaultGraph],
     frames: Frames,
+    events: Events,
     runners: Runners,
     users: Users,
     project: QueryProject = None,
@@ -515,7 +518,7 @@ def create_work_item(
     chunk_events.ChunkChanged.of(frames, created.chunk_id, prev_status=None).publish(
         cause="minted", key=f"chunks:{created.chunk_id}"
     )
-    frames.events.publish_queue_changed()  # mint adds the chunk to the backlog list
+    events.publish_queue_changed()  # mint adds the chunk to the backlog list
     # The freshly minted resting chunk is always its own live holder — no read needed.
     return WorkItemCreateResponse(
         **_view(
@@ -620,6 +623,7 @@ def withdraw_work_item(
     runners: Runners,
     users: Users,
     frames: Frames,
+    events: Events,
 ) -> WorkItemView:
     """Withdraw the item at SOURCE/REF. 404 for an unknown source, an unallocated ref,
     or a chunk a race deletes between resolving it and this write; 409 for a known
@@ -635,7 +639,7 @@ def withdraw_work_item(
     except ChunkNotFound as exc:
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     except WithdrawalLostToClosure as exc:
-        _publish_holder_deletion(frames, exc.deletion, by=identity.user_id)
+        _publish_holder_deletion(frames, events, exc.deletion, by=identity.user_id)
         raise ProblemHTTPException(partial(problems_admin.work_item_not_editable_problem, str(exc))) from exc
     except WorkItemNotEditable as exc:
         raise ProblemHTTPException(partial(problems_admin.work_item_not_editable_problem, str(exc))) from exc
@@ -643,7 +647,7 @@ def withdraw_work_item(
         raise ProblemHTTPException(partial(problems_admin.work_item_held_by_live_chunk_problem, str(exc))) from exc
     except WorkItemHeldByDependents as exc:
         raise ProblemHTTPException(partial(problems_admin.work_item_held_by_dependents_problem, str(exc))) from exc
-    _publish_holder_deletion(frames, withdrawn, by=identity.user_id)
+    _publish_holder_deletion(frames, events, withdrawn, by=identity.user_id)
     holder = holders.find_live_holder(pointer)
     return _view(
         withdrawn.item,
@@ -656,7 +660,9 @@ def withdraw_work_item(
     )
 
 
-def _publish_holder_deletion(frames: ChunkFrameLoader, withdrawn: WithdrawnWorkItem, *, by: str) -> None:
+def _publish_holder_deletion(
+    frames: ChunkFrameLoader, events: EventBroker, withdrawn: WithdrawnWorkItem, *, by: str
+) -> None:
     """Publish the cascade-deleted holder's frames, if the withdrawal deleted one — whether
     the withdrawal then stood or was refused, the deletion has committed."""
     if withdrawn.deleted_chunk_id is None:
@@ -669,4 +675,4 @@ def _publish_holder_deletion(frames: ChunkFrameLoader, withdrawn: WithdrawnWorkI
         by=by,
         status=withdrawn.deleted_chunk_status,
     )
-    frames.events.publish_queue_changed()  # a deleted chunk is never offered for claim again
+    events.publish_queue_changed()  # a deleted chunk is never offered for claim again

@@ -18,7 +18,7 @@ from blizzard.hub.domain.graph.authoring import DefaultGraphRetired, DefaultGrap
 from blizzard.hub.domain.graph.lifecycle import GraphLifecycleService
 from blizzard.hub.domain.graph.model import IReadGraphRepository
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.graphs import packaged_default_yaml
+from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, build_hub, count_queries, default_tenant
 
 _GRAPH_A = """

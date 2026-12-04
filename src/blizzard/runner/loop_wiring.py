@@ -22,7 +22,6 @@ from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.foundation.platform_tracing.tracer import IPlatformTracer, NoopPlatformTracer
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner.api.app_roles import BorrowedRunner
 from blizzard.runner.composition import RunnerHarnessKey, served_runner_config
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.internal.git import SubprocessEnvGit
@@ -93,7 +92,7 @@ from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.stores import HostStores, RunnerStores
 from blizzard.runner.throttle.gate import GateReadConfig, GateReadContext, ThrottleGate
-from blizzard.runner.throttle.pause import IReadPauseRepository
+from blizzard.runner.throttle.pause import IReadPauseRepository, PauseService
 from blizzard.runner.throttle.usage_limits import IReadRunnerUsageLimitRepository, IReadSubscriptionUsageLimitRepository
 from blizzard.runner.tracing.platform import identity_stamp
 from blizzard.runner.tracing.sweep import LeaseTraceSweep
@@ -155,6 +154,7 @@ class LoopContextFactory:
     host_zone: tzinfo
     host_registration: HostRegistrationHolder
     env_release: EnvironmentRelease
+    pause: PauseService
 
     def build(
         self,
@@ -290,6 +290,7 @@ class LoopContextFactory:
             ),
             harness_selector=HarnessSelector(harnesses=harnesses, health=harness_set.health),
             env_release=self.env_release,
+            pause=self.pause,
             # The startup guard above already resolved the default harness's transcript
             # source (or raised) — this composition's transcripts lane is always wired.
             transcripts_wired=True,
@@ -326,6 +327,7 @@ def loop_context_factory(
     events: IRunnerEventPublisher | None,
     trace_settings: TracingSettings,
     env_release: EnvironmentRelease,
+    pause: PauseService,
 ) -> LoopContextFactory:
     """A runner child's loop-context factory over its host's registrations and its own."""
     return LoopContextFactory(
@@ -349,6 +351,7 @@ def loop_context_factory(
         host_zone=host_zone,
         host_registration=host_registration,
         env_release=env_release,
+        pause=pause,
     )
 
 
@@ -387,10 +390,6 @@ def open_runner_stepper(
         yield stepper
     finally:
         stepper.close()
-
-
-def borrowed_runner_stepper(borrowed: BorrowedRunner) -> RunnerStepper | None:
-    return borrowed.stepper
 
 
 def _runner_tracer(platform_tracing: IPlatformTracing, identity: ICurrentRunnerIdentity) -> IPlatformTracer:

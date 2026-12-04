@@ -51,9 +51,7 @@ from tests.support.runner_fakes import (
     claimed_outcome,
     make_context,
     make_envelope,
-    make_host_stores,
     make_store,
-    make_stores,
     record_usage,
     registered_identity,
     serving,
@@ -287,7 +285,9 @@ def test_asks_api_route_publishes_ask_asked(tmp_path: Path) -> None:
     store.record_lease_token("lease_1", TokenHash(token).hex, _NOW)
     config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}", workspaces=one_workspace())
     app = create_runner_app(
-        config, runner_stores=make_stores(store), host_stores=make_host_stores(store), events=events
+        config,
+        store=store,
+        services={EventBroker | None: events},
     )
 
     with runner_client(app) as client:
@@ -723,10 +723,8 @@ def test_patch_runner_route_publishes_fact_changed(tmp_path: Path) -> None:
     )
     app = create_runner_app(
         config,
-        runner_stores=make_stores(store),
-        host_stores=make_host_stores(store),
-        runner_status=status,
-        events=events,
+        store=store,
+        services={RunnerStatusService | None: status, EventBroker | None: events},
     )
 
     with runner_client(app) as client:

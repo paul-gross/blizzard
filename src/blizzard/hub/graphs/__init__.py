@@ -8,12 +8,11 @@ definition file through the config codec and inlines prompt *file* references, o
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import cache
 from pathlib import Path
 
 from blizzard.foundation.roles import collaborator, domain_model
 from blizzard.foundation.untyped import as_list, as_table
-from blizzard.hub.documents import YAML_CODEC, accepted_extensions, codec_for_path
+from blizzard.hub.documents import accepted_extensions, codec_for_path
 from blizzard.hub.documents.codec import IConfigCodec
 from blizzard.hub.domain.graph.model import GraphDoc
 
@@ -169,9 +168,3 @@ def packaged_default_graph(graphs: PackagedGraphs, codec: IConfigCodec) -> Packa
     """``graphs``' default graph, parsed and inlined once."""
     default = graphs.default
     return PackagedDefaultGraph(doc=default.doc, yaml=default.inlined_yaml(codec))
-
-
-@cache
-def packaged_default_yaml() -> str:
-    """The packaged default graph's inlined YAML, derived once for every reader."""
-    return PACKAGED.default.inlined_yaml(YAML_CODEC)

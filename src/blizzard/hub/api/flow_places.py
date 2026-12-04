@@ -45,18 +45,6 @@ def fact_view(fact: FlowFact) -> FlowFactView:
     )
 
 
-@dataclass(frozen=True)
-class FlowLineReads:
-    """What a flow line is read from — the open submissions and turns, the line builder, the records of the
-    repositories its flows land on, and the clock its places are judged at."""
-
-    flows: IReadFlows
-    flow_views: IReadFlowViews
-    lines: FlowLineFactory
-    repositories: IReadRepositoryRecordRepository
-    clock: IClock
-
-
 @collaborator
 @dataclass(frozen=True)
 class FlowLineRead:
@@ -67,46 +55,6 @@ class FlowLineRead:
     turns: Mapping[str, Turn]
     repositories: Mapping[RepositoryId, ConfiguredRepository]
     now: datetime
-
-    @classmethod
-    def of(
-        cls,
-        reads: FlowLineReads,
-        submissions: Sequence[Submission],
-        *,
-        transaction: ReadTransaction | None = None,
-        known: LineKnown | None = None,
-    ) -> FlowLineRead:
-        """The line over ``submissions``, which must hold every open submission on each flow any of them holds — a
-        place depends on every submission ahead of it there, on whatever page that submission's chunk sits.
-        ``known`` holds what the caller already read, so only the rest is read; every read joins ``transaction``
-        when one is given."""
-        known = known or LineKnown()
-        turns = {
-            turn.submission_id: turn
-            for turn in reads.flows.open_turns_of([sub.submission_id for sub in submissions], transaction=transaction)
-        }
-        repository_ids = sorted({RepositoryId(flow.repository_id) for sub in submissions for flow in sub.flows})
-        missing = [repository_id for repository_id in repository_ids if repository_id not in known.repositories]
-        read = reads.repositories.get_many(missing, transaction=transaction) if missing else {}
-        return cls(
-            line=reads.lines.line(submissions, turning=frozenset(turns), transaction=transaction, known=known.chunks),
-            turns=turns,
-            repositories={
-                repository_id: record
-                for repository_id in repository_ids
-                if (record := read.get(repository_id) or known.repositories.get(repository_id)) is not None
-            },
-            now=reads.clock.now(),
-        )
-
-    @classmethod
-    def around(cls, reads: FlowLineReads, flow_ids: Sequence[str]) -> FlowLineRead:
-        """The line of every open submission on ``flow_ids``, and on every other flow one of those holds — whether
-        a submission is next turns on each flow it holds."""
-        held = reads.flow_views.open_submissions_on(flow_ids) if flow_ids else []
-        wider = sorted({flow.flow_id for sub in held for flow in sub.flows} - set(flow_ids))
-        return cls.of(reads, reads.flow_views.open_submissions_on([*flow_ids, *wider]) if wider else held)
 
     def _repository(self, flow: Flow) -> ConfiguredRepository | None:
         return self.repositories.get(RepositoryId(flow.repository_id))
@@ -186,28 +134,84 @@ class LineKnown:
     repositories: Mapping[RepositoryId, ConfiguredRepository] = field(default_factory=lambda: {})
 
 
-def chunk_flow_places(
-    reads: FlowLineReads,
-    chunk_ids: Sequence[str],
-    *,
-    transaction: ReadTransaction | None = None,
-    known: LineKnown | None = None,
-) -> dict[str, list[ChunkFlowPlaceView]]:
-    """Each named chunk's places, by chunk id; a chunk with no open submission holding a flow has no entry.
+class FlowLineReads:
+    """Reads flow lines — the open submissions and turns, the line builder, the records of the repositories its flows
+    land on, and the clock its places are judged at."""
 
-    A place depends on the submissions ahead of it, whose chunks may sit on no page that names them, so the line is
-    read whole over the flows the chunks hold — a fixed number of batched reads bounded by the line, not the fleet.
-    The places are those of the chunks' submissions in that line, not in the first read: one that closed in between
-    is in neither the line nor its facts."""
-    own = reads.flow_views.open_submissions_of(chunk_ids, transaction=transaction) if chunk_ids else []
-    flow_ids = sorted({flow.flow_id for sub in own for flow in sub.flows})
-    if not flow_ids:
-        return {}
-    read = FlowLineRead.of(
-        reads,
-        reads.flow_views.open_submissions_on(flow_ids, transaction=transaction),
-        transaction=transaction,
-        known=known,
-    )
-    named = set(chunk_ids)
-    return read.chunk_places([sub for sub in read.line.submissions if sub.chunk_id in named])
+    def __init__(
+        self,
+        flows: IReadFlows,
+        flow_views: IReadFlowViews,
+        lines: FlowLineFactory,
+        repositories: IReadRepositoryRecordRepository,
+        clock: IClock,
+    ) -> None:
+        self._flows = flows
+        self._flow_views = flow_views
+        self._lines = lines
+        self._repositories = repositories
+        self._clock = clock
+
+    def read(
+        self,
+        submissions: Sequence[Submission],
+        *,
+        transaction: ReadTransaction | None = None,
+        known: LineKnown | None = None,
+    ) -> FlowLineRead:
+        """The line over ``submissions``, which must hold every open submission on each flow any of them holds — a
+        place depends on every submission ahead of it there, on whatever page that submission's chunk sits.
+        ``known`` holds what the caller already read, so only the rest is read; every read joins ``transaction``
+        when one is given."""
+        known = known or LineKnown()
+        turns = {
+            turn.submission_id: turn
+            for turn in self._flows.open_turns_of([sub.submission_id for sub in submissions], transaction=transaction)
+        }
+        repository_ids = sorted({RepositoryId(flow.repository_id) for sub in submissions for flow in sub.flows})
+        missing = [repository_id for repository_id in repository_ids if repository_id not in known.repositories]
+        read = self._repositories.get_many(missing, transaction=transaction) if missing else {}
+        return FlowLineRead(
+            line=self._lines.line(submissions, turning=frozenset(turns), transaction=transaction, known=known.chunks),
+            turns=turns,
+            repositories={
+                repository_id: record
+                for repository_id in repository_ids
+                if (record := read.get(repository_id) or known.repositories.get(repository_id)) is not None
+            },
+            now=self._clock.now(),
+        )
+
+    def on(self, flow_ids: Sequence[str]) -> FlowLineRead:
+        """The line of every open submission on ``flow_ids``."""
+        return self.read(self._flow_views.open_submissions_on(flow_ids))
+
+    def around(self, flow_ids: Sequence[str]) -> FlowLineRead:
+        """The line of every open submission on ``flow_ids``, and on every other flow one of those holds — whether
+        a submission is next turns on each flow it holds."""
+        held = self._flow_views.open_submissions_on(flow_ids) if flow_ids else []
+        wider = sorted({flow.flow_id for sub in held for flow in sub.flows} - set(flow_ids))
+        return self.read(self._flow_views.open_submissions_on([*flow_ids, *wider]) if wider else held)
+
+    def chunk_places(
+        self,
+        chunk_ids: Sequence[str],
+        *,
+        transaction: ReadTransaction | None = None,
+        known: LineKnown | None = None,
+    ) -> dict[str, list[ChunkFlowPlaceView]]:
+        """Each named chunk's places, by chunk id; a chunk with no open submission holding a flow has no entry.
+
+        A place depends on the submissions ahead of it, whose chunks may sit on no page that names them, so the line
+        is read whole over the flows the chunks hold — a fixed number of batched reads bounded by the line."""
+        own = self._flow_views.open_submissions_of(chunk_ids, transaction=transaction) if chunk_ids else []
+        flow_ids = sorted({flow.flow_id for sub in own for flow in sub.flows})
+        if not flow_ids:
+            return {}
+        read = self.read(
+            self._flow_views.open_submissions_on(flow_ids, transaction=transaction),
+            transaction=transaction,
+            known=known,
+        )
+        named = set(chunk_ids)
+        return read.chunk_places([sub for sub in read.line.submissions if sub.chunk_id in named])

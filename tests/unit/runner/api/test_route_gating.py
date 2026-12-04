@@ -20,12 +20,12 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from blizzard.auth_core import Role
 from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.forwarded import TrustedProxies
+from blizzard.runner.api.app_roles import SessionSecret
 from blizzard.runner.api.federation import FederationSettings, HumanLane
-from blizzard.runner.api.wiring import SignInSet
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
 from blizzard.runner.config import RunnerConfig
+from blizzard.runner.hub.identity import ICurrentRunnerIdentity
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import live_api_routes
 from tests.support.runner_fakes import registered_identity
@@ -172,7 +172,11 @@ def _oauth_app() -> TestClient:
         hub_url="http://hub.example",
         public_urls=("https://runner-guard.example",),
     )
-    return TestClient(create_runner_app(config, hub_http_client=_oauth_hub_client(), identity=registered_identity()))
+    return TestClient(
+        create_runner_app(
+            config, hub_http_client=_oauth_hub_client(), services={ICurrentRunnerIdentity | None: registered_identity()}
+        )
+    )
 
 
 def _request(client: TestClient, method: str, path_template: str) -> int:
@@ -244,7 +248,11 @@ def test_a_gated_served_shell_request_to_an_app_with_no_federation_settings_is_5
 
 def test_a_store_free_apps_auth_callback_is_503_naming_the_jti_cache() -> None:
     config = RunnerConfig(root=Path("/tmp/runner-gating-guard"), db_url="sqlite://", hub_url="http://hub.example")
-    client = TestClient(create_runner_app(config, hub_http_client=_oauth_hub_client(), identity=registered_identity()))
+    client = TestClient(
+        create_runner_app(
+            config, hub_http_client=_oauth_hub_client(), services={ICurrentRunnerIdentity | None: registered_identity()}
+        )
+    )
     refused = client.post("/api/auth/callback", content="token=t&state=s")
     assert refused.status_code == 503
     assert "JTI cache" in refused.json()["detail"]
@@ -259,15 +267,14 @@ _COOKIES = CookieNames("runner-guard")
 
 def _lane(cookie: str | None) -> HumanLane:
     """A TCP request against a gated hub, presenting ``cookie`` under the runner's session name."""
-    sign_in = SignInSet(
-        auth_mode=cast("IHubAuthMode", SimpleNamespace(enabled=lambda: True)),
-        federation=cast("FederationSettings", SimpleNamespace(cookie_names=lambda: _COOKIES)),
-        session_secret=_SECRET,
-        clock=FixedClock(_GATE_NOW),
-        trusted_proxies=TrustedProxies(),
-    )
     headers = [] if cookie is None else [(b"cookie", f"{_COOKIES.session}={cookie}".encode())]
-    return HumanLane(Request({"type": "http", "headers": headers, "client": ("10.0.0.1", 1)}), sign_in)
+    return HumanLane(
+        Request({"type": "http", "headers": headers, "client": ("10.0.0.1", 1)}),
+        cast("IHubAuthMode", SimpleNamespace(enabled=lambda: True)),
+        cast("FederationSettings", SimpleNamespace(cookie_names=lambda: _COOKIES)),
+        SessionSecret(_SECRET),
+        FixedClock(_GATE_NOW),
+    )
 
 
 def _minted(*, expires_at: datetime, secret: bytes = _SECRET) -> str:
@@ -317,8 +324,8 @@ def _fenced_oauth_client() -> TestClient:
     app = create_runner_app(
         config,
         hub_http_client=_oauth_hub_client(),
-        identity=registered_identity(),
         clock=ControlledClock(_GATE_NOW),
+        services={ICurrentRunnerIdentity | None: registered_identity()},
     )
     return TestClient(app)
 

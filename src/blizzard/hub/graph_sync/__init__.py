@@ -21,7 +21,7 @@ from blizzard.hub.domain.graph.authoring import GraphMintService, UnreadableDefi
 from blizzard.hub.domain.graph.legacy_run import translated
 from blizzard.hub.domain.graph.model import GraphDoc, GraphParseError, IReadGraphRepository
 from blizzard.hub.domain.graph.validation import GraphValidationError
-from blizzard.hub.graphs import PACKAGED, GraphFile
+from blizzard.hub.graphs import GraphFile, PackagedGraphs
 from blizzard.hub.tenancy import TenantClosed, TenantId, UnknownTenant
 
 _log = get_logger("blizzard.hub.graph_sync")
@@ -57,14 +57,14 @@ class GraphReconciliation:
     graphs: IReadGraphRepository
     #: The YAML binding a definition is stored and re-read through.
     yaml: IConfigCodec
-    #: Overrides the packaged set, defaulting to :attr:`~blizzard.hub.graphs.PackagedGraphs.paths`.
-    paths: list[Path] | None = None
+    #: The packaged graph set reconciled into the store.
+    packaged: PackagedGraphs
 
     def outcomes(self) -> list[GraphSyncOutcome]:
         """Reconcile every packaged graph against the store; mint only what changed.
 
         Idempotent: a second run against an unchanged packaged set mints nothing."""
-        return [self._outcome(path) for path in (self.paths if self.paths is not None else PACKAGED.paths)]
+        return [self._outcome(path) for path in self.packaged.paths]
 
     def _outcome(self, path: Path) -> GraphSyncOutcome:
         """One packaged graph, with every failure mode folded into a report row.

@@ -24,9 +24,7 @@ from tests.support.runner_fakes import (
     FakeProvider,
     SqlAlchemyRunnerStore,
     StaticTranscriptRepositoryResolver,
-    make_host_stores,
     make_store,
-    make_stores,
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
@@ -70,7 +68,9 @@ def _app_with_segments(tmp_path: Path, *, repo: FakeTranscriptRepository | None 
         workspaces=single_workspace(FakeProvider({})),
     )
     return create_runner_app(
-        config, runner_stores=make_stores(store), host_stores=make_host_stores(store), transcripts=service
+        config,
+        store=store,
+        services={TranscriptService: service},
     ), store
 
 

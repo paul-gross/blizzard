@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from datetime import timedelta
-from typing import Any
+from typing import Any, get_args
 
 from blizzard.foundation.flags import Flags
 from blizzard.foundation.registry.interface import Ref
@@ -22,6 +22,7 @@ from blizzard.hub.forge.readiness import ICredentialProbe
 from blizzard.hub.forge.registry import ForgeRegistry
 from blizzard.hub.settings.source import HubConfigSource
 from blizzard.hub.work_sources.source import IWorkSourceRegistry
+from blizzard.runner.host_config import BuiltRunner
 
 #: Builds a tenant's forge registry from the tenant scope's registered collaborators, named by annotation.
 type ForgeRegistryBuild = Callable[..., ForgeRegistry]
@@ -34,6 +35,46 @@ def owned_ref(registry: RecordingRegistry, key: object) -> Ref[Any]:
     """The ``Ref`` of the one registration in ``registry`` that owns ``key``."""
     (token,) = [entry.token for entry in registry.entries if entry.kind in OWNING and entry.key == key]
     return Ref(token)
+
+
+def replacing(
+    services: Mapping[Any, object], *, then: Callable[[RecordingRegistry], OverrideSet] | None = None
+) -> Callable[[RecordingRegistry], OverrideSet]:
+    """Replacements supplying each of ``services`` as the key it is mapped from, borrowed, beside ``then``'s; a
+    required key mapped to ``None`` keeps its registration."""
+
+    def replaced(registry: RecordingRegistry) -> OverrideSet:
+        overrides = then(registry) if then is not None else OverrideSet(registry)
+        for key, value in services.items():
+            if value is None and type(None) not in get_args(key):
+                continue
+            overrides.replace_value(owned_ref(registry, key), value)
+        return overrides
+
+    return replaced
+
+
+def replacing_per_runner(
+    services: Mapping[Any, Mapping[str, object]], *, then: Callable[[RecordingRegistry], OverrideSet] | None = None
+) -> Callable[[RecordingRegistry], OverrideSet]:
+    """Replacements supplying each runner child, by its id, the service its key is mapped to in ``services``, beside
+    ``then``'s."""
+
+    def replaced(registry: RecordingRegistry) -> OverrideSet:
+        overrides = then(registry) if then is not None else OverrideSet(registry)
+        for key, by_runner in services.items():
+            overrides.replace_factory(owned_ref(registry, key), _each_runner(key, by_runner))
+        return overrides
+
+    return replaced
+
+
+def _each_runner(key: object, by_runner: Mapping[str, object]) -> Callable[[BuiltRunner], Any]:
+    def build(built: BuiltRunner) -> Any:
+        return by_runner[built.id]
+
+    build.__annotations__ = {"built": BuiltRunner, "return": key}
+    return build
 
 
 def replaced_adapters(

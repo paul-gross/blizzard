@@ -21,7 +21,6 @@ from blizzard.hub.api.auth_session import (
     tenant_bound,
     tenant_request,
 )
-from blizzard.hub.api.resolution import request_resolver
 from blizzard.hub.domain.tenancy.administration import TenantAdministration
 from blizzard.hub.domain.tenancy.teardown import TenantTeardown
 from blizzard.hub.forge.registry import ForgeRegistry
@@ -30,6 +29,7 @@ from blizzard.hub.scopes.tenants import TenantContainers
 from blizzard.hub.tenancy import StoreScope, TenantClosed, TenantId, UnknownTenant
 from blizzard.hub.work_sources.source import IWorkSourceRegistry
 from blizzard.wire.tenant import TENANT_NOT_FOUND
+from tests.support.hub_request_resolver import request_resolver
 from tests.support.scaffolding import HubHarness, build_hub, default_tenant, seed_runner_in
 
 

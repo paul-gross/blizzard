@@ -3,14 +3,18 @@ release."""
 
 from __future__ import annotations
 
-from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
+from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port, unsupplied
 from blizzard.runner.lifecycle.artifacts import IReadGraphArtifactRepository, IWriteGraphArtifactRepository
 from blizzard.runner.lifecycle.daemon_liveness import IReadDaemonLivenessRepository, IWriteDaemonLivenessRepository
 from blizzard.runner.lifecycle.host_lane_drain import HostLaneDrain, host_lane_drain
 from blizzard.runner.lifecycle.internal.runner_release import environment_release
 from blizzard.runner.lifecycle.judgement.checks import IReadCheckRepository, IWriteCheckRepository
-from blizzard.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
-from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, IWriteTakeoverRepository
+from blizzard.runner.lifecycle.judgement.git_commit_declaration import (
+    GitCommitDeclarationService,
+    IWriteGitCommitDeclarationRepository,
+)
+from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, IWriteTakeoverRepository, TakeoverService
+from blizzard.runner.store_label import RUNNER_STORE
 
 
 def register_host_infrastructure(registry: Registry, *, registered: bool) -> None:
@@ -56,3 +60,17 @@ def served_graph_artifacts(graph_artifacts: IReadGraphArtifactRepository) -> IRe
 def register_served(registry: Registry) -> None:
     """The host's graph artifacts as the served app reads them."""
     registry.factory(served_graph_artifacts, lifetime=Lifetime.PROCESS)
+
+
+def register_store_free(registry: Registry) -> None:
+    """Declare this area's store ports on a graph with no store: the graph artifacts ``None``, the takeovers absent."""
+    registry.optional(port(IReadGraphArtifactRepository), None, lifetime=Lifetime.PROCESS)
+    registry.absent(port(IReadTakeoverRepository), lifetime=Lifetime.RUNNER, label=RUNNER_STORE)
+
+
+def register_host_free(registry: Registry) -> None:
+    """Declare each runner child's commit-declaration and takeover services unsupplied, for the host-free graph."""
+    registry.factory(
+        unsupplied(GitCommitDeclarationService, label="git-commit declaration service"), lifetime=Lifetime.RUNNER
+    )
+    registry.factory(unsupplied(TakeoverService, label="takeover service"), lifetime=Lifetime.RUNNER)

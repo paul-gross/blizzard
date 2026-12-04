@@ -1,7 +1,6 @@
 """The registry's boundaries: dishka stays inside the translation package, and wiring modules stay apart.
 
-Both gates run over the real source, where the second is vacuous until an area registers through the interface, and over
-planted trees, where each helper fails the case it exists to catch."""
+Both gates run over the real source and over planted trees, where each helper fails the case it exists to catch."""
 
 from pathlib import Path
 from typing import Protocol

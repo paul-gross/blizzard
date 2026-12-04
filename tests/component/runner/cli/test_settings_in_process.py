@@ -17,6 +17,7 @@ from blizzard.runner.app import build_hosted_app
 from blizzard.runner.cli import runner as runner_group
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.hub.identity import RunnerIdentity
+from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
@@ -49,9 +50,11 @@ def test_cli_and_real_settings_routes_round_trip(tmp_path: Path, monkeypatch: py
     stepper = stepper_of(host_runners(graph)[0])
     app = create_runner_app(
         host.config_for_runner(host.runners[0], host.runners[0].own, host.token_for(host.runners[0]).value),
-        settings_reader=reader,
-        settings_authoring=RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
-        stepper=stepper,
+        services={
+            RunnerSettingsReader | None: reader,
+            RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(reader, store, HOST_REGISTRY),
+            RunnerStepper | None: stepper,
+        },
     )
 
     race = False

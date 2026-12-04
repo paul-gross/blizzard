@@ -18,7 +18,7 @@ from blizzard.runner.config import RunnerConfig
 from blizzard.runner.leases.model import NewLease
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import runner_client
-from tests.support.runner_fakes import make_host_stores, make_store, make_stores, no_retry_clock
+from tests.support.runner_fakes import make_store, no_retry_clock
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import build_hub, pointer_token, report_escalation, report_lease, report_question
 
@@ -132,10 +132,9 @@ def _runner_serving(
 
     app = create_runner_app(
         RunnerConfig(root=tmp_path, db_url=db_url, hub_url=hub_url),
-        runner_stores=make_stores(store),
-        host_stores=make_host_stores(store),
         hub_proxy_client=httpx2.Client(transport=httpx2.MockTransport(handler)),
         hub_retry_clock=no_retry_clock(),
+        store=store,
     )
     store.record_mint(
         new_mint(

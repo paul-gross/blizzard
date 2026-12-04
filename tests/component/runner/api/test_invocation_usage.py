@@ -16,12 +16,14 @@ from fastapi.testclient import TestClient
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.registry.interface import ServiceAbsent
 from blizzard.foundation.usage_kind import UsageKind
+from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.usage import UsageSample
 from blizzard.runner.host_config import HaltedRunner
 from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.stores import IRunnerBinding
 from blizzard.runner.usage.repository import InvocationCost, IReadUsageRepository
 from tests.support.composed_host import open_host
@@ -31,10 +33,9 @@ from tests.support.host_seed import seed_runners
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
     SqlAlchemyRunnerStore,
-    make_host_stores,
     make_store,
-    make_stores,
     migrated_store_at,
+    runner_store_errors,
 )
 
 _RUNNER = "rn_one"
@@ -73,8 +74,7 @@ def test_invocation_usage_is_chunk_filtered_paged_and_attributed(tmp_path: Path)
     store = make_store(db_url)
     app = create_runner_app(
         RunnerConfig(root=tmp_path, db_url=db_url),
-        runner_stores=make_stores(store),
-        host_stores=make_host_stores(store),
+        store=store,
     )
     samples: list[tuple[str, str, UsageKind, str | None]] = [
         ("ch_1", "lease_1", "spawn", "claude_code"),
@@ -181,7 +181,7 @@ def test_an_unknown_runner_answers_404(_hosted: TestClient) -> None:
 
 def test_a_halted_runner_answers_503_naming_its_halt(_hosted: TestClient) -> None:
     halted = HaltedRunner("broken", "rn_broken", ("failed to start at worker_shell: no shell",))
-    cast(FastAPI, _hosted.app).state.runners.halt(halted)
+    cast(FastAPI, _hosted.app).state.host_resolver.get(HostRunnerRegistry).halt(halted)
 
     response = _hosted.get(f"/runners/rn_broken{_USAGE}")
 
@@ -200,10 +200,10 @@ def test_an_app_without_a_runner_store_answers_503_naming_it(tmp_path: Path) -> 
 
 def test_a_store_bound_to_no_runner_answers_503_naming_the_cause(tmp_path: Path) -> None:
     db_url = f"sqlite:///{tmp_path / 'runner.db'}"
+    store = make_store(db_url)
+    unbound = RunnerBoundConnections(store.engine, runner_store_errors())
     app = create_runner_app(
-        RunnerConfig(root=tmp_path, db_url=db_url),
-        runner_stores=make_stores(make_store(db_url)),
-        binding=_Binding(None),
+        RunnerConfig(root=tmp_path, db_url=db_url), store=store, services={RunnerBoundConnections: unbound}
     )
     with runner_client(app) as client:
         response = client.get(_USAGE)
@@ -215,7 +215,9 @@ def test_a_store_bound_to_no_runner_answers_503_naming_the_cause(tmp_path: Path)
 
 
 def test_an_unbound_binding_without_a_store_answers_503_naming_the_binding(tmp_path: Path) -> None:
-    app = create_runner_app(RunnerConfig(root=tmp_path, db_url="sqlite://"), binding=_Binding(None))
+    app = create_runner_app(
+        RunnerConfig(root=tmp_path, db_url="sqlite://"), services={IRunnerBinding | None: _Binding(None)}
+    )
     with runner_client(app) as client:
         response = client.get(_USAGE)
 

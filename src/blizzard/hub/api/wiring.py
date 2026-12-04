@@ -26,6 +26,7 @@ from blizzard.hub.delivery.flow_turn import TurnRunner
 from blizzard.hub.domain.cadence.sweep import MintAnnouncement
 from blizzard.hub.domain.garden.proposals.closure import DefaultGraphEnsurer
 from blizzard.hub.domain.graph.authoring import DefaultGraphService
+from blizzard.hub.events.broker import EventBroker
 from blizzard.hub.graphs import PackagedDefaultGraph, packaged_default_graph
 from blizzard.hub.tenancy import STORE_UNAVAILABLE
 
@@ -48,9 +49,9 @@ def default_graph_ensurer(default_graph: DefaultGraphService, packaged: Packaged
     return lambda: default_graph.ensure_default(packaged.doc, definition_yaml=packaged.yaml)
 
 
-def mint_announcement(frames: ChunkFrameLoader) -> MintAnnouncement:
-    """Publishes a committed cadence mint's frames through the tenant's chunk-frame loader."""
-    return lambda minted: announce_minted(frames, minted)
+def mint_announcement(frames: ChunkFrameLoader, events: EventBroker) -> MintAnnouncement:
+    """Publishes a committed cadence mint's frames through the tenant's chunk-frame loader, and the queue's change."""
+    return lambda minted: announce_minted(frames, events, minted)
 
 
 def announced_turns(frames: ChunkFrameLoader, turns: TurnRunner) -> AnnouncedTurns:

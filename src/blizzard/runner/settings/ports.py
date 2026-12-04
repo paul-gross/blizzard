@@ -234,6 +234,10 @@ class IApplySettingsRecord(Protocol):
     ) -> tuple[FieldChange, ...]: ...
 
 
+class IRunnerSettingsRecord(IWriteRunnerSettings, IApplySettingsRecord, Protocol):
+    """One runner's settings record, written on its own and as a document apply's member."""
+
+
 class IApplyHostRecords(Protocol):
     """One kind of the host's workspace and subscription records as a document apply's member."""
 

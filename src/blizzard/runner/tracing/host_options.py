@@ -16,6 +16,18 @@ class HostTracingOptions:
     config: RunnerTracingConfig
     environ: Mapping[str, str]
     telemetry_names: tuple[HarnessTelemetryNames, ...]
-    platform_tracing: IPlatformTracing | None = None
-    received_telemetry: IReceivedTelemetryExport | None = None
     trace_platform: bool = False
+
+
+@dataclass(frozen=True)
+class LentPlatformTracing:
+    """The platform tracing handle a caller lends the host when it does not trace the platform itself, if any."""
+
+    handle: IPlatformTracing | None = None
+
+
+@dataclass(frozen=True)
+class LentReceivedTelemetry:
+    """The received-telemetry export a caller lends the host when it does not trace the platform itself, if any."""
+
+    export: IReceivedTelemetryExport | None = None

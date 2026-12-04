@@ -12,7 +12,7 @@ from blizzard.foundation.chunk_status import TERMINAL_STATUSES
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.roles import dto
 from blizzard.hub.api import problems
-from blizzard.hub.api.flow_places import FlowLineReads, chunk_flow_places
+from blizzard.hub.api.flow_places import FlowLineReads
 from blizzard.hub.api.graph_names import GraphNames, GraphNaming
 from blizzard.hub.api.problem_exceptions import ProblemHTTPException
 from blizzard.hub.api.project_label_fields import ProjectLabelFields, project_label_fields
@@ -300,7 +300,7 @@ class ChunkViewAssembler:
         ]
 
     def flow_places(self, chunk_ids: Sequence[str]) -> dict[str, list[ChunkFlowPlaceView]]:
-        return chunk_flow_places(self._lines, chunk_ids)
+        return self._lines.chunk_places(chunk_ids)
 
     def urgencies(self) -> Mapping[UrgencyId, Urgency]:
         return self._urgency_reading.by_id()

@@ -16,8 +16,9 @@ from tests.support.config_inputs import create_runner_app
     [
         {"hub_http_client": object()},
         {"hub_retry_clock": object()},
-        {"jti_cache": object()},
-        {"identity": object()},
+        {"hub_proxy_client": object()},
+        {"workspaces": ()},
+        {"overrides": object()},
         {"halted": (object(),)},
         {"runners": (object(),)},
     ],

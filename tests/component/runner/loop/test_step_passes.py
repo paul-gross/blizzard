@@ -275,7 +275,7 @@ class _Stepper:
 def served(tmp_path: Path) -> Iterator[tuple[TestClient, _Stepper, _Stepper]]:
     runner = _Stepper(PassResult(_NOW, _NOW, SweepPassOutcome.COMPLETED))
     host = _Stepper(PassResult(_NOW, _NOW, SweepPassOutcome.FAILED, "renewal broke"))
-    app = create_runner_app(_config(tmp_path), stepper=runner, host_stepper=host)
+    app = create_runner_app(_config(tmp_path), services={RunnerStepper | None: runner, HostPassStepper: host})
     with TestClient(app) as client:
         yield client, runner, host
 
@@ -307,7 +307,9 @@ def test_the_host_route_answers_a_failed_pass_as_200(served: tuple[TestClient, _
 
 def test_a_held_lock_answers_409_tick_in_progress_on_both_routes(tmp_path: Path) -> None:
     refused = _Stepper(TickInProgress())
-    client = TestClient(create_runner_app(_config(tmp_path), stepper=refused, host_stepper=refused))
+    client = TestClient(
+        create_runner_app(_config(tmp_path), services={RunnerStepper | None: refused, HostPassStepper: refused})
+    )
 
     for path in (f"/runners/{FIXTURE_RUNNER_ID}/api/ticks", "/api/host/ticks"):
         response = client.post(path)

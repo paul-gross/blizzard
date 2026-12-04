@@ -125,8 +125,7 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
     `TenantCache`, `ServedTenant`, `TenantServing`, `IOpenTenantServices`, `TenantServicesOpener`, `TenantServiceParts`,
     `Services`, `Hub`, `hub_services`, `tenant_services`, `ChunkReadStores`), `RunnerWiring`, `HostedServices` or
     `LegacyRegistry` (an import, a type, a call, an attribute, a definition); any attribute read `$X.seams`; and any
-    `$X.leaf(...)` or `$X.bag(...)` registration. A function merely named for seams, such as `runner_seams(...)`, is
-    unmatched; typed loop contexts and lifecycle owners are not bags.
+    `$X.leaf(...)` or `$X.bag(...)` registration. Typed loop contexts and lifecycle owners are not bags.
   - No exemption stands.
 
 - **`bzh:registry-child-open-confined`** (`rules/registry-child-open-confined.yml`) — no code opens a child scope on its

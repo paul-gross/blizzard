@@ -6,11 +6,10 @@ from datetime import UTC, datetime
 
 from blizzard.hub.domain.chunk.model import Chunk, CloseEnqueueDecision, WorkRef
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.chunk_store_factory import build_chunk_stores
 from blizzard.hub.store.internal.graph_store import GraphStore
 from blizzard.hub.tenancy import StoreScope, TenantId
+from tests.support.chunk_stores import ChunkStores, build_chunk_stores
 from tests.support.scaffolding import (
     HubHarness,
     chunk_unit,

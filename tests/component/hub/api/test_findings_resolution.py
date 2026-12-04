@@ -23,7 +23,6 @@ from blizzard.auth_core import Role
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues
 from blizzard.hub.api.auth import require_runner_principal
 from blizzard.hub.api.auth_session import TENANT_HEADER, AdmittedTenant, tenant_bound, tenant_request
-from blizzard.hub.api.resolution import request_resolver
 from blizzard.hub.config import AUTH_MODE_OAUTH
 from blizzard.hub.domain.garden.findings.model import FindingExitService, IReadFindingRepository
 from blizzard.hub.domain.tenancy.administration import TenantAdministration
@@ -32,6 +31,7 @@ from blizzard.hub.open_tenants import OpenTenants
 from blizzard.hub.scopes.tenants import TenantContainers
 from blizzard.hub.store.internal.hub_scoped_reads import HubScopedReads
 from blizzard.hub.tenancy import StoreScope, TenantId
+from tests.support.hub_request_resolver import request_resolver
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,

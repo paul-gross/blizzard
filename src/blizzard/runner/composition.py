@@ -1,8 +1,7 @@
 """The runner host, runner process and store composition root.
 
-It names only the ``runner/store/internal/`` adapters the host settings document is built over; runner stores come from
-the store wiring, and every other collaborator takes a Protocol seam or the
-:class:`~blizzard.runner.stores.RunnerStores` bundle."""
+It names no ``runner/store/internal/`` adapter: runner stores come from the store wiring, and every other collaborator
+takes a Protocol seam or the :class:`~blizzard.runner.stores.RunnerStores` bundle."""
 
 from __future__ import annotations
 
@@ -19,7 +18,6 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Protocol, cast
 
 import httpx2
-from sqlalchemy import Engine
 
 from blizzard.foundation.clock import (
     ControlledClock,
@@ -36,7 +34,7 @@ from blizzard.foundation.platform_tracing.handle import (
     IPlatformTracing,
 )
 from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, ServiceAbsent, port
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
+from blizzard.foundation.registry.internal.recording import RecordingRegistry, Rewrites
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
 from blizzard.foundation.roles import collaborator, domain_model
 from blizzard.foundation.runner_start_step import RunnerStartStep
@@ -46,7 +44,6 @@ from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.api.app_roles import (
     AppHubClient,
     ArchivedTranscriptClient,
-    BorrowedRunner,
     BorrowedRunners,
     HostDeclaredSubscriptions,
     HostServedWorkspaces,
@@ -66,7 +63,6 @@ from blizzard.runner.api.federation import (
 )
 from blizzard.runner.api.hub_proxy import HubProxies
 from blizzard.runner.api.wiring import (
-    RUNNER_STORE,
     HostRunnerRegistry,
     RunnerRegistry,
     ServedRunner,
@@ -77,7 +73,6 @@ from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.internal.http_hub_auth_mode import HttpHubAuthMode
 from blizzard.runner.auth.internal.http_jwks_cache import JwksCache
 from blizzard.runner.auth.jwks_cache import IJwksCache
-from blizzard.runner.auth.tokens import IReadTokenRepository
 from blizzard.runner.config import (
     RunnerConfig,
     SubscriptionDeclaration,
@@ -98,12 +93,14 @@ from blizzard.runner.harness.bundle import BundleSnapshot
 from blizzard.runner.harness.capability_snapshot import BinaryVersionCache, HarnessVersionCache, default_harness_id
 from blizzard.runner.harness.declaration import IVersionSelectedDeclaration
 from blizzard.runner.harness.harness_set import HarnessAssemblyInputs, HarnessAssemblyKey, HarnessSet, HarnessSets
-from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
+from blizzard.runner.harness.health_cache import HarnessHealthCache
 from blizzard.runner.harness.internal.binary_identity import ToolBinaryIdentity
 from blizzard.runner.harness.internal.bundle_publisher import bundle_source_identity
 from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
 from blizzard.runner.harness.internal.version_probe import VersionProbe
-from blizzard.runner.harness.registry import HarnessRegistry, IHarnessKnownRegistry, IHarnessSelfTestRegistry
+from blizzard.runner.harness.registry import (
+    HarnessRegistry,
+)
 from blizzard.runner.harness.selftest_result import IWriteSelfTestResultRepository
 from blizzard.runner.harness.wiring import (
     HarnessSections,
@@ -126,7 +123,6 @@ from blizzard.runner.host_config import (
 from blizzard.runner.host_layout import (
     HostLayout,
 )
-from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
 from blizzard.runner.host_records_live import (
     HostRecordsReconcile,
     credential_renewal_pass,
@@ -157,6 +153,8 @@ from blizzard.runner.hub.host_registration import (
     HostRegistration,
     HostRegistrationHolder,
     ICurrentHostRegistration,
+    IRunnerRetirements,
+    IWatchRetiredRunner,
 )
 from blizzard.runner.hub.identity import (
     HubRunnerBinding,
@@ -173,7 +171,7 @@ from blizzard.runner.hub.internal.http_hub import (
     HttpHubClient,
     RunnerIdentityTransport,
 )
-from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository, IWriteOutboundRepository
+from blizzard.runner.hub.outbound_buffer import IWriteOutboundRepository
 from blizzard.runner.hub.sealed_tokens import (
     HubTokens,
     IWriteHubTokenRepository,
@@ -183,22 +181,18 @@ from blizzard.runner.hub.sealed_tokens import (
 )
 from blizzard.runner.hub.verified import VerifiedHubClient
 from blizzard.runner.leases.activity import LocalLeaseService
-from blizzard.runner.leases.asks import AskService, IReadAskRepository
+from blizzard.runner.leases.asks import IReadAskRepository
 from blizzard.runner.leases.elicitation import IReadElicitationRepository, IWriteElicitationRepository
 from blizzard.runner.leases.escalations import IReadEscalationRepository
 from blizzard.runner.leases.git_commit_declaration import IReadGitCommitDeclarationRepository
 from blizzard.runner.leases.lease_lock import IWriteLeaseLock
-from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository, LeaseLivenessService
+from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository
 from blizzard.runner.leases.operator_requests import (
-    IReadAttachmentRepository,
-    IReadRequeueRepository,
     IWriteAttachmentRepository,
     IWriteRequeueRepository,
 )
 from blizzard.runner.leases.overload import IReadOverloadRepository
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
-from blizzard.runner.leases.session import LeaseSessionService
-from blizzard.runner.lifecycle.artifacts import IReadGraphArtifactRepository
 from blizzard.runner.lifecycle.identity_check import ProxyIdentityCheck
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import (
     GitCommitDeclarationService,
@@ -217,23 +211,21 @@ from blizzard.runner.public_origins import HubOrigin
 from blizzard.runner.selftest.internal.subprocess_scratch_git import SubprocessScratchGit
 from blizzard.runner.selftest.service import SelfTestService
 from blizzard.runner.settings.authoring import HostSettingsApplication, RunnerSettingsAuthoring
-from blizzard.runner.settings.ports import IWakeDrivers, IWriteRunnerSettings
+from blizzard.runner.settings.ports import (
+    IApplyHostSettings,
+    IApplySettingsRecord,
+    IWakeDrivers,
+    IWriteRunnerSettings,
+)
 from blizzard.runner.settings_reader import HostApplyJudge, RunnerSettingsReader
 from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
-from blizzard.runner.store.internal.host_settings_apply_store import HostSettingsApplyStore
-from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
-from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from blizzard.runner.store.runner_bound import SettingsSeedClock
 from blizzard.runner.store.runner_guard import install_runner_guard
-from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.stores import (
-    HostReadStores,
-    IRunnerBinding,
+    IHeldSettingsRecords,
 )
 from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
-from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.throttle.usage_limits import (
     IWriteRunnerUsageLimitRepository,
     IWriteSubscriptionUsageLimitRepository,
@@ -242,7 +234,7 @@ from blizzard.runner.tracing.received_export import (
     IReceivedTelemetryExport,
 )
 from blizzard.runner.tracing.receiving import ReceiverTracing, ReceiverTracingInForce, TelemetryReceiver
-from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
+from blizzard.runner.tracing.replay import ReplayTracingConfig
 from blizzard.runner.tracing.repository import IReadLeaseTraces
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from blizzard.runner.tracing.sweep import RejectedTracingAnnouncement
@@ -250,14 +242,15 @@ from blizzard.runner.transcripts.internal.harness_transcript_repositories import
 from blizzard.runner.transcripts.internal.http_archived_transcript_repository import HttpArchivedTranscriptRepository
 from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository
 from blizzard.runner.transcripts.service import TranscriptService
+from blizzard.runner.usage.external_usage_sample import IRunnerAttemptRecords, IRunnerEventPublishers
 from blizzard.runner.usage.repository import (
-    IReadExternalUsageRepository,
-    IReadHostLaneRepository,
-    IReadUsageRepository,
     IWriteExternalUsageAttemptRepository,
     IWriteExternalUsageRepository,
     IWriteHostLaneRepository,
 )
+
+#: A test root's replacements over a recorded graph, applied before it is validated.
+type RegistryOverrides = Callable[[RecordingRegistry], Rewrites]
 
 
 def _receiver_tracing(host: HostConfig | RunnerConfig) -> ReceiverTracing:
@@ -290,12 +283,12 @@ class HostRunnerRoster:
         return self.halted
 
 
+@collaborator
 @dataclass
 class HostProcess:
-    """The host's lifecycle: the process scope it owns, that scope's engine, and its close bookkeeping. Stop every
-    serving thread before closing; runner children close before the process scope."""
+    """The host's lifecycle: the process scope it owns and its close bookkeeping. Stop every serving thread before
+    closing; runner children close before the process scope."""
 
-    engine: Engine
     infrastructure: OwnedChild = field(repr=False)
     infrastructure_transferred: bool = field(default=False, repr=False)
     root_close: Callable[[], None] | None = field(default=None, repr=False)
@@ -309,6 +302,7 @@ class HostProcess:
         self.infrastructure.close()
 
 
+@domain_model
 @dataclass(frozen=True)
 class RunnerProcess:
     """One runner's entry in its host's roster: its id, its config, and what the host's passes read of it. Its child
@@ -322,12 +316,6 @@ class RunnerProcess:
     identity: RunnerIdentityHolder
     #: Whether this runner has verified its token names the configured runner — unchecked from start.
     identity_verdict: IdentityVerdictHolder
-    #: Records this runner's retirement once its own token is refused as retired — the host tick's.
-    retirement: RetiredRunnerWatch
-    #: An unregistered host's sampled attempt, whose outbound report is this runner's row.
-    external_usage_attempts: IWriteExternalUsageAttemptRepository
-    #: The host's broker, stamping this runner's id on every runner-scoped event; ``None`` on a host with none.
-    events: IRunnerEventPublisher | None
 
 
 @dataclass(frozen=True)
@@ -465,13 +453,14 @@ def build_host_process(
     monotonic_clock: IMonotonicClock | None = None,
     extend: Callable[[RecordingRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
+    overrides: RegistryOverrides | None = None,
     store_hosts: bool = False,
 ) -> HostProcess:
     """The host graph from its file, with no runner yet, its records reconciled; ``halted`` it keeps to report.
     ``trace_platform`` builds the tracing handles config and ``environ`` decide, else the given ones are used.
     ``tcp_socket`` is a listener already bound at the port; ``monotonic_clock`` defaults to the system's. With
-    ``store_hosts``, the host's tick starts each runner its store comes to host. Disposes partial resources on
-    failure."""
+    ``store_hosts``, the host's tick starts each runner its store comes to host. ``overrides`` replaces the graph's
+    registrations before it is validated. Disposes partial resources on failure."""
     graph = _build_host_graph(
         host.host_view(),
         host_config=host,
@@ -489,6 +478,7 @@ def build_host_process(
         tcp_socket=tcp_socket,
         extend=extend,
         extra_values=extra_values,
+        overrides=overrides,
     )
     try:
         resolver = graph.infrastructure.resolver
@@ -638,6 +628,7 @@ class IRunnerStart[W: IWiredRunner, R: IRunnerResume](Protocol):
         ...
 
 
+@collaborator
 @dataclass
 class LiveRunner[W: IWiredRunner, R: IRunnerResume]:
     """One runner the host runs: its graph and resume hooks, then its wiring and drivers once it is served."""
@@ -658,6 +649,7 @@ class LiveRunner[W: IWiredRunner, R: IRunnerResume]:
         return self.runner.runner_id
 
 
+@collaborator
 @dataclass
 class _RunnerClaim:
     owner: object
@@ -735,6 +727,20 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
             or self._closing_all == thread
             or self._stopping == thread
         )
+
+    def child_of(self, runner_id: str) -> OwnedChild | None:
+        """The child holding ``runner_id``'s services — opened by this set, or by another over the same roster;
+        ``None`` for a runner the host holds no child of."""
+        with self._lock:
+            live = self._live.get(runner_id)
+            if live is not None and live.child is not None:
+                return live.child
+            for child, runner in self._children.values():
+                if runner is not None and runner.runner_id == runner_id:
+                    return child
+        with self._roster_lock:
+            claim = self._roster.claims.get(runner_id)
+            return claim.child if claim is not None else None
 
     def open_runner(self, built: BuiltRunner) -> OwnedChild | None:
         """A new child scope for ``built``, owned by its runner id, with the eager types built; ``None`` when unbound.
@@ -1464,6 +1470,7 @@ def _build_host_graph(
     defer_token_keys: bool = False,
     extend: Callable[[RecordingRegistry], None] | None = None,
     extra_values: ScopeValues | None = None,
+    overrides: RegistryOverrides | None = None,
 ) -> HostProcess:
     """The host's own graph, with no runner on it yet. ``config`` carries the host's keys; its credential renewal
     covers ``subscriptions``. A host holding ``host_token``, its own credential, is registered and reports to its hub.
@@ -1474,7 +1481,7 @@ def _build_host_graph(
     from blizzard.runner.host_root import open_host_infrastructure
     from blizzard.runner.hub.host_options import HostHubOptions
     from blizzard.runner.lifecycle.host_lane_drain import HostLaneDrain
-    from blizzard.runner.tracing.host_options import HostTracingOptions
+    from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
     from blizzard.runner.wiring import HostRuntimeOptions
 
     env = os.environ if environ is None else environ
@@ -1486,9 +1493,9 @@ def _build_host_graph(
         monotonic_clock,
         HostRuntimeOptions(env, events, tcp_socket, defer_token_keys),
         HostHubOptions(config.hub_url, host_token, roster.current),
-        HostTracingOptions(
-            config.tracing, env, declared_telemetry_names(), platform_tracing, received_telemetry, trace_platform
-        ),
+        HostTracingOptions(config.tracing, env, declared_telemetry_names(), trace_platform),
+        lent_tracing=LentPlatformTracing(platform_tracing),
+        lent_telemetry=LentReceivedTelemetry(received_telemetry),
         tick_in_force=tick_in_force,
         roster=roster,
         host_config=host_config,
@@ -1497,11 +1504,12 @@ def _build_host_graph(
         records_reconcile=records_reconcile,
         extend=extend,
         extra_values=extra_values,
+        overrides=overrides,
     )
     try:
         resolver = owner.resolver
         bindings = resolver.get(ISubscriptionBindings)
-        host = HostProcess(engine=resolver.get(Engine), infrastructure=owner)
+        host = HostProcess(infrastructure=owner)
         tick_in_force.hold(
             HostTick(
                 registration=resolver.get(HostRegistration | None),
@@ -1513,6 +1521,8 @@ def _build_host_graph(
                     host_lane=resolver.get(IWriteHostLaneRepository),
                     clock=clock,
                     runners=roster.current,
+                    runner_attempts=resolver.get(IRunnerAttemptRecords),
+                    runner_events=resolver.get(IRunnerEventPublishers),
                     registration=resolver.get(HostRegistrationHolder),
                 ),
                 lane_drain=resolver.get(HostLaneDrain | None),
@@ -1881,65 +1891,96 @@ def runner_process(
     built: BuiltRunner,
     identity: RunnerIdentityHolder,
     identity_verdict: IdentityVerdictHolder,
-    retirement: RetiredRunnerWatch,
-    external_usage_attempts: IWriteExternalUsageAttemptRepository,
-    events: IRunnerEventPublisher | None,
 ) -> RunnerProcess:
     """A runner child's roster entry over the holders its child registers."""
-    return RunnerProcess(
-        runner_id=built.id,
-        config=built.config,
-        identity=identity,
-        identity_verdict=identity_verdict,
-        retirement=retirement,
-        external_usage_attempts=external_usage_attempts,
-        events=events,
-    )
+    return RunnerProcess(runner_id=built.id, config=built.config, identity=identity, identity_verdict=identity_verdict)
+
+
+class RunnerServices[T]:
+    """Each of the host's runners' ``key``, resolved from its child at each read: ``None`` for a runner it holds no
+    child of, or whose child is closing."""
+
+    def __init__(self, runners: HostRunnerSet[Any, Any], key: type[T]) -> None:
+        self._runners = runners
+        self._key = key
+
+    def of(self, runner_id: str) -> T | None:
+        child = self._runners.child_of(runner_id)
+        if child is None:
+            return None
+        try:
+            return child.resolver.get(self._key)
+        except ScopeClosed as closed:
+            if closed.lifetime is not Lifetime.RUNNER:
+                raise
+            return None
+
+
+def runner_retirements(runners: HostRunnerSet[Any, Any]) -> IRunnerRetirements:
+    return RunnerServices[IWatchRetiredRunner](runners, RetiredRunnerWatch)
+
+
+def runner_attempt_records(runners: HostRunnerSet[Any, Any]) -> IRunnerAttemptRecords:
+    return RunnerServices(runners, IWriteExternalUsageAttemptRepository)
+
+
+def runner_event_publishers(runners: HostRunnerSet[Any, Any]) -> IRunnerEventPublishers:
+    return RunnerServices(runners, cast("type[IRunnerEventPublisher]", IRunnerEventPublisher | None))
 
 
 @dataclass(frozen=True)
 class RunnerApplyTarget:
-    """One runner's settings record as a host settings document reaches it: its reader and its store."""
+    """One runner's settings record as a host settings document reaches it: its reader and its record."""
 
     reader: RunnerSettingsReader
-    store: RunnerSettingsStore
+    record: IApplySettingsRecord
 
 
-def runner_apply_target(reader: RunnerSettingsReader | None, store: RunnerSettingsStore) -> RunnerApplyTarget | None:
+def runner_apply_target(reader: RunnerSettingsReader | None, record: IApplySettingsRecord) -> RunnerApplyTarget | None:
     """``None`` for a runner with no settings reader, which no document reaches."""
-    return RunnerApplyTarget(reader, store) if reader is not None else None
+    return RunnerApplyTarget(reader, record) if reader is not None else None
+
+
+class ServedApplyTargets:
+    """The settings record of each runner the app serves when a host settings document is applied, read from one
+    :meth:`HostRunnerRegistry.current`; a runner with no settings reader, or whose child is closing, is left out."""
+
+    def __init__(self, registry: HostRunnerRegistry) -> None:
+        self._registry = registry
+
+    def current(self) -> dict[str, RunnerApplyTarget]:
+        # The optional role is a type form, which ``_each_served``'s ``type[T]`` does not admit.
+        role = cast("type[RunnerApplyTarget | None]", RunnerApplyTarget | None)
+        return {
+            served.runner_id: target
+            for served, target in _each_served(self._registry.current(), role)
+            if target is not None
+        }
+
+    def records(self) -> dict[str, IApplySettingsRecord]:
+        return {runner_id: target.record for runner_id, target in self.current().items()}
+
+    def entries(self) -> dict[str, RunnerEntry]:
+        return {runner_id: target.reader.entry for runner_id, target in self.current().items()}
+
+
+_held_settings_records_conforms: type[IHeldSettingsRecords] = ServedApplyTargets
+
+
+def served_apply_targets(registry: HostRunnerRegistry) -> ServedApplyTargets:
+    return ServedApplyTargets(registry)
 
 
 def build_host_settings_application(
-    connections: RunnerStoreConnections,
-    settings: HostSettingsStore,
-    workspaces: HostWorkspaceStore,
-    subscriptions: HostSubscriptionStore,
-    served: ServedRunners,
+    unit: IApplyHostSettings,
+    targets: ServedApplyTargets,
     reader: HostSettingsReader,
     clock: IClock,
     drivers: IWakeDrivers,
 ) -> HostSettingsApplication:
-    """The host settings document's apply and export: the host's record and host-scoped records, and the record of
-    each runner served when the apply runs, each over that runner's own connections. Judged through ``reader`` and
-    each runner's file entry."""
-
-    def targets() -> dict[str, RunnerApplyTarget]:
-        # The optional role is a type form, which ``each``'s ``type[T]`` does not admit.
-        role = cast("type[RunnerApplyTarget | None]", RunnerApplyTarget | None)
-        return {runner_id: target for runner_id, target in served.each(role) if target is not None}
-
-    def entries() -> dict[str, RunnerEntry]:
-        return {runner_id: target.reader.entry for runner_id, target in targets().items()}
-
-    unit = HostSettingsApplyStore(
-        connections,
-        settings=settings,
-        workspaces=workspaces,
-        subscriptions=subscriptions,
-        runners=lambda: {runner_id: target.store for runner_id, target in targets().items()},
-    )
-    return HostSettingsApplication(unit, HostApplyJudge(reader, entries), HOST_REGISTRY, clock, drivers=drivers)
+    """The host settings document's apply and export over its unit of work, judged through ``reader`` and each served
+    runner's file entry."""
+    return HostSettingsApplication(unit, HostApplyJudge(reader, targets.entries), HOST_REGISTRY, clock, drivers=drivers)
 
 
 def running_host_runner_service(
@@ -1986,10 +2027,6 @@ class RegistryServedRunners:
 
     def __init__(self, registry: HostRunnerRegistry) -> None:
         self._registry = registry
-
-    def each[T](self, service: type[T]) -> Iterator[tuple[str, T]]:
-        for served, resolved in _each_served(self._registry.current(), service):
-            yield served.runner_id, resolved
 
     def views(self) -> ServedRunnerViews:
         current = self._registry.current()
@@ -2052,36 +2089,18 @@ def host_sign_in(
     return RunnerSignInClient(FirstServedIdentity(runners))
 
 
-def borrowed_sign_in(
-    registration: ICurrentHostRegistration | None,
-    host_identity: ICurrentHostIdentity | None,
+def host_free_sign_in(
+    registration: ICurrentHostRegistration,
+    host_identity: ICurrentHostIdentity,
     identity: ICurrentRunnerIdentity | None,
 ) -> ISignInClient | None:
-    """:func:`host_sign_in` over what an app built without a host root is handed; none without either."""
-    if registration is not None and host_identity is not None and registration.current().registered():
+    """:func:`host_sign_in` on an app built without a host root: a registered host signs in as itself, else the app's
+    runner identity, if any."""
+    if registration.current().registered():
         return HostSignInClient(registration, host_identity)
     if identity is not None:
         return RunnerSignInClient(identity)
     return None
-
-
-def borrowed_runner_usage(borrowed: BorrowedRunner) -> IReadUsageRepository:
-    """The usage reads of the stores a host-free runner child is lent; absent as the runner store without them."""
-    if borrowed.stores is None:
-        raise ServiceAbsent(RUNNER_STORE)
-    return borrowed.stores.usage
-
-
-def borrowed_runner_binding(borrowed: BorrowedRunner) -> IRunnerBinding | None:
-    return borrowed.binding
-
-
-def borrowed_runner_settings_reader(borrowed: BorrowedRunner) -> RunnerSettingsReader | None:
-    return borrowed.settings_reader
-
-
-def borrowed_runner_settings_authoring(borrowed: BorrowedRunner) -> RunnerSettingsAuthoring | None:
-    return borrowed.settings_authoring
 
 
 def federation_settings(config: RunnerConfig, sign_in: ISignInClient | None) -> FederationSettings | None:
@@ -2147,171 +2166,32 @@ def served_hub_proxy_client(client: HubProxyClient) -> HubProxyClient | None:
     return client
 
 
-def borrowed_runner_config(borrowed: BorrowedRunner) -> ServedRunnerConfig:
-    """The config a host-free runner child is lent; absent as the runner store without one."""
-    if borrowed.config is None:
-        raise ServiceAbsent(RUNNER_STORE)
-    return ServedRunnerConfig(borrowed.config)
-
-
-def borrowed_maybe_runner_config(borrowed: BorrowedRunner) -> ServedRunnerConfig | None:
-    return ServedRunnerConfig(borrowed.config) if borrowed.config is not None else None
-
-
-def borrowed_hub_proxy_client(borrowed: BorrowedRunner) -> HubProxyClient | None:
-    return HubProxyClient(borrowed.hub_proxy_client) if borrowed.hub_proxy_client is not None else None
-
-
-def borrowed_identity_check(borrowed: BorrowedRunner) -> IIdentityOnContact | None:
-    return borrowed.identity_check
-
-
-def borrowed_token_identity(borrowed: BorrowedRunner) -> ITokenIdentityReader | None:
-    return borrowed.token_identity
-
-
-def borrowed_hub_token(borrowed: BorrowedRunner) -> ICurrentHubToken | None:
-    return borrowed.hub_token
-
-
-def borrowed_identity_verdict(borrowed: BorrowedRunner) -> ICurrentIdentityVerdict | None:
-    return borrowed.identity_verdict
-
-
-def borrowed_runner_status(borrowed: BorrowedRunner) -> RunnerStatusService | None:
-    return borrowed.status
-
-
-def borrowed_environments(borrowed: BorrowedRunner) -> IReadEnvironmentRepository | None:
-    return borrowed.environments
-
-
-def _lent[T](service: T | None, what: str) -> T:
-    """A service a host-free runner child is lent; absent as ``what`` without it."""
-    if service is None:
-        raise ServiceAbsent(what)
-    return service
-
-
-def borrowed_runner_leases(borrowed: BorrowedRunner) -> LocalLeaseService:
-    return _lent(borrowed.leases, "lease service")
-
-
-def borrowed_runner_transcripts(borrowed: BorrowedRunner) -> TranscriptService:
-    return _lent(borrowed.transcripts, "transcript service")
-
-
-def borrowed_runner_attachments(borrowed: BorrowedRunner) -> AttachmentService:
-    return _lent(borrowed.attachments, "attachment service")
-
-
-def borrowed_runner_git_commits(borrowed: BorrowedRunner) -> GitCommitDeclarationService:
-    return _lent(borrowed.git_commit_declarations, "git-commit declaration service")
-
-
-def borrowed_runner_asks(borrowed: BorrowedRunner) -> AskService | None:
-    return borrowed.asks
-
-
-def borrowed_runner_lease_liveness(borrowed: BorrowedRunner) -> LeaseLivenessService | None:
-    return borrowed.lease_liveness
-
-
-def borrowed_runner_lease_sessions(borrowed: BorrowedRunner) -> LeaseSessionService | None:
-    return borrowed.lease_sessions
-
-
-def borrowed_runner_identity(borrowed: BorrowedRunner) -> ICurrentRunnerIdentity:
-    """The served runner's own identity, never the app's."""
-    return _lent(borrowed.identity, "runner identity")
-
-
-def borrowed_runner_trace_status(borrowed: BorrowedRunner) -> LeaseTraceStatusReader:
-    return _lent(borrowed.trace_status, "trace status reader")
-
-
-def borrowed_runner_trace_replay(borrowed: BorrowedRunner) -> LeaseTraceReplay:
-    return _lent(borrowed.trace_replay, "trace replay")
-
-
-def borrowed_required_runner_status(borrowed: BorrowedRunner) -> RunnerStatusService:
-    return _lent(borrowed.status, "runner status service")
-
-
-def borrowed_required_environments(borrowed: BorrowedRunner) -> IReadEnvironmentRepository:
-    return _lent(borrowed.environments, RUNNER_STORE)
-
-
-def borrowed_runner_tokens(borrowed: BorrowedRunner) -> IReadTokenRepository:
-    return _lent(borrowed.stores, RUNNER_STORE).tokens
-
-
-def borrowed_runner_lease_record(borrowed: BorrowedRunner) -> IReadChunkLeaseRepository:
-    return _lent(borrowed.stores, RUNNER_STORE).lease_record
-
-
-def borrowed_runner_takeover_reads(borrowed: BorrowedRunner) -> IReadTakeoverRepository:
-    return _lent(borrowed.stores, RUNNER_STORE).takeover
-
-
-def borrowed_runner_attachment_reads(borrowed: BorrowedRunner) -> IReadAttachmentRepository:
-    return _lent(borrowed.stores, RUNNER_STORE).attachments
-
-
-def borrowed_maybe_ask_reads(borrowed: BorrowedRunner) -> IReadAskRepository | None:
-    return borrowed.stores.asks if borrowed.stores is not None else None
-
-
-def borrowed_runner_ask_reads(borrowed: BorrowedRunner) -> IReadAskRepository:
-    return _lent(borrowed.stores, RUNNER_STORE).asks
-
-
-def borrowed_runner_requeue_reads(borrowed: BorrowedRunner) -> IReadRequeueRepository:
-    return _lent(borrowed.stores, RUNNER_STORE).requeue
-
-
-def borrowed_runner_escalation_reads(borrowed: BorrowedRunner) -> IReadEscalationRepository:
-    return _lent(borrowed.stores, RUNNER_STORE).escalations
-
-
-def borrowed_runner_outbound_reads(borrowed: BorrowedRunner) -> IReadOutboundRepository:
-    return _lent(borrowed.stores, RUNNER_STORE).outbound
-
-
-def borrowed_runner_pause(borrowed: BorrowedRunner) -> PauseService | None:
-    return borrowed.pause
-
-
-def borrowed_runner_floor_clears(borrowed: BorrowedRunner) -> RunnerFloorClearService | None:
-    return borrowed.floor_clears
-
-
-def borrowed_runner_takeover(borrowed: BorrowedRunner) -> TakeoverService:
-    return _lent(borrowed.takeover, "takeover service")
-
-
-def borrowed_runner_requeue(borrowed: BorrowedRunner) -> RequeueService:
-    return _lent(borrowed.requeue, "requeue service")
-
-
-def borrowed_runner_selftests(borrowed: BorrowedRunner) -> SelfTestService:
-    return _lent(borrowed.selftests, "selftest service")
-
-
-def borrowed_known_harnesses(borrowed: BorrowedRunner) -> IHarnessKnownRegistry:
-    return _lent(borrowed.harnesses, "harness registry")
-
-
-def borrowed_self_test_harnesses(borrowed: BorrowedRunner) -> IHarnessSelfTestRegistry:
-    return _lent(borrowed.harnesses, "harness registry")
-
-
-def borrowed_harness_health(borrowed: BorrowedRunner) -> IReadHarnessHealth:
-    return _lent(borrowed.harness_health, "harness health cache")
-
-
-def borrowed_maybe_graph_artifacts(stores: HostReadStores | None) -> IReadGraphArtifactRepository | None:
-    return stores.graph_artifacts if stores is not None else None
+def host_free_runner_config(built: BuiltRunner) -> ServedRunnerConfig:
+    """A host-free runner child's config, as the app was handed it."""
+    return ServedRunnerConfig(built.config)
+
+
+def host_free_runner_events(built: BuiltRunner, events: EventBroker | None) -> IRunnerEventPublisher | None:
+    """A host-free runner child's event publisher over the app's broker; ``None`` without one."""
+    return RunnerEventPublisher.over(events, built.id)
+
+
+def host_free_selftests(
+    children: IChildProcesses,
+    process: LinuxProcessProbe,
+    clock: IClock,
+    monotonic_clock: IMonotonicClock,
+    tool_profile: ToolProfileHolder,
+    results: IWriteSelfTestResultRepository | None,
+) -> SelfTestService:
+    """The adapter-drift canary, built whether or not the child has stores — only its results need them, and stay
+    unrecorded without."""
+    return selftest_service(children, process, clock, monotonic_clock, tool_profile, results)
+
+
+def host_free_tool_profile(built: BuiltRunner, tracing: TracingSettings) -> ToolProfileHolder:
+    """The environment a host-free runner child's tools launch under, over its own config and the app's tracing."""
+    return ToolProfileHolder(built.config.tool_env(tracing))
 
 
 def served_runner_view(
@@ -2364,50 +2244,6 @@ def host_served_workspaces(workspaces: HostWorkspaces) -> HostServedWorkspaces:
 def host_declared_subscriptions(tick_in_force: HostTickInForce[SubscriptionDeclaration]) -> HostDeclaredSubscriptions:
     """The subscriptions the host tick holds in force, read at each call."""
     return HostDeclaredSubscriptions(tick_in_force.subscriptions)
-
-
-def _host_read_stores(stores: HostReadStores | None) -> HostReadStores:
-    if stores is None:
-        raise ServiceAbsent(RUNNER_STORE)
-    return stores
-
-
-def borrowed_workspace_records(stores: HostReadStores | None) -> IReadHostWorkspaceRecords:
-    """The workspace records of the host stores an app built without a host root is handed; absent as the runner
-    store without them."""
-    return _host_read_stores(stores).workspaces
-
-
-def borrowed_subscription_records(stores: HostReadStores | None) -> IReadHostSubscriptionRecords:
-    """The subscription records of the host stores an app built without a host root is handed; absent as the runner
-    store without them."""
-    return _host_read_stores(stores).subscriptions
-
-
-def borrowed_external_usage(stores: HostReadStores | None) -> IReadExternalUsageRepository:
-    """The external-usage reads of the host stores an app built without a host root is handed; absent as the runner
-    store without them."""
-    return _host_read_stores(stores).external_usage
-
-
-def borrowed_maybe_lane(stores: HostReadStores | None) -> IReadHostLaneRepository | None:
-    return stores.host_lane if stores is not None else None
-
-
-def borrowed_maybe_workspace_records(stores: HostReadStores | None) -> IReadHostWorkspaceRecords | None:
-    return stores.workspaces if stores is not None else None
-
-
-def borrowed_maybe_subscription_records(stores: HostReadStores | None) -> IReadHostSubscriptionRecords | None:
-    return stores.subscriptions if stores is not None else None
-
-
-def borrowed_maybe_external_usage(stores: HostReadStores | None) -> IReadExternalUsageRepository | None:
-    return stores.external_usage if stores is not None else None
-
-
-def borrowed_maybe_hosted_runners(stores: HostReadStores | None) -> IReadHostedRunnerRepository | None:
-    return stores.hosted_runners if stores is not None else None
 
 
 def hub_proxies(

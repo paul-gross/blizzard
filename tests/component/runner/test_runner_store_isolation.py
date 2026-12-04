@@ -28,7 +28,7 @@ def _children(tmp_path: Path) -> Iterator[tuple[Engine, OwnedChild, OwnedChild]]
         first, second = (
             root.runners.open_composed(BuiltRunner(each, replace(config, runner_id=each)))[1] for each in _RUNNERS
         )
-        yield host.engine, first, second
+        yield host.infrastructure.resolver.get(Engine), first, second
 
 
 def test_two_children_share_the_engine_and_no_store(

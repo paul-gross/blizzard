@@ -28,7 +28,7 @@ from blizzard.runner.composition import (
     drain_runner,
     start_runner,
 )
-from blizzard.runner.events.broker import EventBroker
+from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.host_root import open_host
 from blizzard.runner.hub.sealed_tokens import IWriteHubTokenRepository
@@ -109,19 +109,19 @@ class _Drivers:
 
 
 #: How a roster entry's event publisher is built, before any test stands in for it.
-_PUBLISHER_OVER = composition.RunnerEventPublisher.over
+_IDENTITY_REMEDY = composition._identity_remedy  # pyright: ignore[reportPrivateUsage]
 
 
 def _compose_with(monkeypatch: pytest.MonkeyPatch, composing: Callable[[str], object]) -> None:
-    """Call ``composing`` with each runner's id as its child composes its roster entry — as the entry's event
-    publisher is built — each child composing no harness."""
+    """Call ``composing`` with each runner's id as its child composes its roster entry — as the entry's identity
+    verdict is built — each child composing no harness."""
     no_harnesses(monkeypatch)
 
-    def composed(broker: EventBroker | None, runner_id: str) -> composition.RunnerEventPublisher | None:
+    def composed(config: RunnerConfig, runner_id: str) -> str:
         composing(runner_id)
-        return _PUBLISHER_OVER(broker, runner_id)
+        return _IDENTITY_REMEDY(config, runner_id)
 
-    monkeypatch.setattr(composition.RunnerEventPublisher, "over", composed)
+    monkeypatch.setattr(composition, "_identity_remedy", composed)
 
 
 def _no_startup_steps(monkeypatch: pytest.MonkeyPatch) -> None:

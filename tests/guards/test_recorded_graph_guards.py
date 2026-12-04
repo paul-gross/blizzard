@@ -6,17 +6,20 @@ keeps its graph through an unchanged root passing every gate. Each gate fails it
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+import yaml
 
 from blizzard.foundation.clock import IClock
-from blizzard.foundation.registry.interface import Lifetime, Registry
+from blizzard.foundation.registry.interface import Lifetime, Registry, port, unsupplied
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.hub.domain.config_apply import wiring as config_apply_wiring
 from blizzard.hub.process_root import HubProcess
 from blizzard.hub.store.internal.finding_store import FindingStore
+from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.composition import HostProcess, RunnerProcess
 from blizzard.runner.leases import wiring as leases_wiring
 from blizzard.runner.leases.liveness import IWriteLeaseLivenessRepository, LeaseLivenessService
@@ -24,20 +27,24 @@ from blizzard.runner.stores import HostReadStores, HostStores, RunnerStores
 from blizzard.runner.throttle.pause import PauseService
 from tests.support.container_guards import (
     REGISTRATION_FREE_ROOTS,
+    RETIRED_LOCATOR_NAMES,
     EndState,
     OwnedClasses,
     adapter_instance_violations,
     alias_identity_violations,
+    app_state_slot_violations,
     bag_dependency_violations,
     bag_signature_violations,
     default_factory_violations,
     duplicate_owners,
     edge_admission_violations,
     graph_builds,
+    handler_locator_violations,
     lifetime_violations,
     owned_classes,
     role_key_violations,
     root_registration_violations,
+    service_bundle_violations,
     typed_accessor_violations,
     unclassified_parameters,
     unregistered_constructions,
@@ -66,7 +73,7 @@ def test_the_enumerator_holds_every_hub_and_host_shape_and_a_command_graph_of_ea
 
     assert len(names) == len(_GRAPHS)
     assert {graph.name for graph in (*HUB_SHAPES, *HOST_SHAPES)} <= names
-    assert {"tick-registered", "tick-unregistered", "host-free-stepped", "store-reset", "dev-client"} <= names
+    assert {"tick-registered", "tick-unregistered", "host-free-store-free", "store-reset", "dev-client"} <= names
     assert any(name.startswith("hub ") for name in names)
     assert any(name.startswith("runner ") for name in names)
 
@@ -128,6 +135,106 @@ def test_the_bag_gate_fails_a_planted_retired_bag_by_name() -> None:
     registry.factory(_takes_a_retired_bag, lifetime=Lifetime.PROCESS)
 
     assert bag_signature_violations(registry) == ["_takes_a_retired_bag parameter 'services' takes Services"]
+
+
+def test_the_retired_names_are_the_class_names_the_ast_grep_rule_refuses() -> None:
+    rule = yaml.safe_load((repo_root() / "contracts" / "ast-grep" / "rules" / "retired-locators.yml").read_text())
+    pattern = next(each["regex"] for each in rule["rule"]["any"] if each.get("kind") == "identifier")
+    names = set(pattern.removeprefix("^(").removesuffix(")$").split("|"))
+
+    assert {name for name in names if name[:1].isupper()} == RETIRED_LOCATOR_NAMES
+
+
+@_EACH_GRAPH
+def test_no_graph_registers_or_supplies_a_bag_of_services(graph: RecordedGraph) -> None:
+    assert service_bundle_violations(graph.record()) == []
+
+
+@dataclass(frozen=True)
+class PlantedBag:
+    """A field-only record of two registered services, planted."""
+
+    clock: IClock
+    auth: IHubAuthMode | None
+
+
+def test_the_service_bundle_gate_fails_a_planted_registered_and_context_supplied_bag() -> None:
+    registered = RecordingRegistry()
+    registered.context(port(IClock), lifetime=Lifetime.PROCESS)
+    registered.context(port(IHubAuthMode), lifetime=Lifetime.PROCESS)
+    supplied = RecordingRegistry()
+    supplied.context(port(IClock), lifetime=Lifetime.PROCESS)
+    supplied.context(port(IHubAuthMode), lifetime=Lifetime.PROCESS)
+    registered.service(PlantedBag, lifetime=Lifetime.PROCESS)
+    supplied.context(port(PlantedBag), lifetime=Lifetime.PROCESS)
+
+    assert service_bundle_violations(registered) == ["PlantedBag bundles IClock, IHubAuthMode"]
+    assert service_bundle_violations(supplied) == ["PlantedBag bundles IClock, IHubAuthMode"]
+
+
+def test_the_apps_hold_only_classified_app_state_slots() -> None:
+    assert app_state_slot_violations(_SRC) == []
+
+
+def test_the_app_state_gate_fails_a_planted_service_slot_and_bridge_read(tmp_path: Path) -> None:
+    root = _plant(
+        tmp_path,
+        {
+            "runner/app.py": (
+                "def create_app(app, resolver):\n"
+                "    app.state.shutdown = object()\n"
+                "    clock = resolver.get(IClock)\n"
+                "    app.state.host_resolver = clock\n"
+                "    app.state.clock = resolver.get(IClock)\n"
+            ),
+            "hub/app.py": "def create_app(app):\n    app.state.shutdown = object()\n",
+            "runner/api/wiring.py": "def clock(request):\n    return request.app.state.clock\n",
+            "hub/api/resolution.py": "def shutdown(request):\n    return request.app.state.shutdown\n",
+        },
+    )
+
+    assert app_state_slot_violations(root) == [
+        "runner/api/wiring.py:2: reads the unclassified slot 'clock'",
+        "runner/app.py:4: sets 'host_resolver' to a resolved service",
+        "runner/app.py:5: sets the unclassified slot 'clock'",
+    ]
+
+
+def test_no_handler_reaches_a_resolver_outside_the_request_bridges() -> None:
+    assert handler_locator_violations(_SRC) == []
+
+
+def test_the_handler_locator_gate_fails_a_planted_resolver_read_in_a_route(tmp_path: Path) -> None:
+    root = _plant(
+        tmp_path,
+        {
+            "hub/api/resolution.py": (
+                "def process_request(request):\n"
+                "    setattr(request.state, _RESOLVER_STATE, hub_process(request).resolver)\n"
+                "def hub_process(request) -> HubProcess:\n"
+                "    return request.app.state.hub_process\n"
+            ),
+            "hub/api/planted.py": (
+                "def request_resolver(request) -> Resolver:\n"
+                "    return request.state.dishka_container\n"
+                "def route(request):\n"
+                "    return request_resolver(request).get(IClock)\n"
+            ),
+            "runner/api/nested/planted.py": (
+                "def route(request):\n"
+                "    getattr(request.state, RESOLVER_STATE).get(IClock)\n"
+                "    return hub_process(request).resolver\n"
+            ),
+        },
+    )
+
+    assert handler_locator_violations(root) == [
+        "hub/api/planted.py:2: reaches the request's container",
+        "hub/api/planted.py:4: calls the locator request_resolver",
+        "runner/api/nested/planted.py:2: reaches the request's container",
+        "runner/api/nested/planted.py:3: calls the locator hub_process",
+        "runner/api/nested/planted.py:3: reads .resolver",
+    ]
 
 
 @_EACH_GRAPH
@@ -234,6 +341,15 @@ def test_the_edge_gate_fails_a_planted_single_area_service_in_the_edge_registrar
     registry.service(LeaseLivenessService, lifetime=Lifetime.RUNNER)
 
     assert edge_admission_violations(registry) == ["LeaseLivenessService reads and builds only the leases area's"]
+
+
+def test_the_edge_gate_fails_a_planted_single_area_unsupplied_declaration_in_the_edge_registrar() -> None:
+    registry = edge_registrar_graph()
+    registry.factory(unsupplied(LeaseLivenessService, label="lease liveness"), lifetime=Lifetime.RUNNER)
+
+    assert edge_admission_violations(registry) == [
+        "unsupplied_LeaseLivenessService reads and builds only the leases area's"
+    ]
 
 
 class PlantedHubService:

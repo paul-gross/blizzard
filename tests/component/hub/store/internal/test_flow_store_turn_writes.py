@@ -21,7 +21,6 @@ from blizzard.hub.domain.chunk.flow_writes import waiting as pick_waiting
 from blizzard.hub.domain.chunk.model import ChunkFacts, WorkRef, decide_close_enqueue
 from blizzard.hub.domain.chunk.ports.escalations import BounceEscalationOutcome
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.stores import ChunkStores
 from blizzard.hub.domain.delivery.flows import (
     FlowLanding,
     FlowResource,
@@ -33,6 +32,7 @@ from blizzard.hub.domain.delivery.flows import (
 from blizzard.hub.domain.kernel.transactions import LockedTransaction
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.flow_store import FlowStore
+from tests.support.chunk_stores import ChunkStores
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
