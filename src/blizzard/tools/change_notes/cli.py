@@ -14,7 +14,7 @@ from blizzard.tools.change_notes.cut import CutRefused, cut
 from blizzard.tools.change_notes.flags import turned_on, working_registry
 from blizzard.tools.change_notes.guide import guide
 from blizzard.tools.change_notes.released import ReleasedNoteInvalid, also_in, commit_block, notes_at
-from blizzard.tools.change_notes.render import render
+from blizzard.tools.change_notes.render import BODY_BUDGET, BodyTooLong, render
 from blizzard.tools.change_notes.schedule import due_without_removal, latest_released_schedule, release_line
 from blizzard.tools.change_notes.tree import (
     CHANGES_DIR,
@@ -195,8 +195,9 @@ def render_command(tag: str, breaks_path: Path | None) -> None:
             turned_on(repo, tag),
             latest_released_schedule(history),
             named,
+            BODY_BUDGET - len(introduction),
         )
-    except (GitError, ReleasedNoteInvalid, BreaksFileInvalid, CompatError) as exc:
+    except (GitError, ReleasedNoteInvalid, BreaksFileInvalid, CompatError, BodyTooLong) as exc:
         click.echo(str(exc), err=True)
         raise SystemExit(1) from exc
     click.echo(text, nl=False)
