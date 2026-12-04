@@ -9,8 +9,17 @@ from blizzard.tools.change_notes.breaks import NamedBreak
 from blizzard.tools.change_notes.contract import UPGRADE_HEADING, Kind, Note, headings
 
 UPGRADE_DOC_URL = "https://github.com/paul-gross/blizzard/blob/{tag}/docs/upgrade.md#{anchor}"
+NOTES_DIR_URL = "https://github.com/paul-gross/blizzard/tree/{tag}/changes/{version}"
+# GitHub refuses a release body over 125,000 characters; the budget keeps room under that.
+BODY_BUDGET = 120_000
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s")
 _KIND_SECTIONS = ((Kind.ADDED, "Added"), (Kind.CHANGED, "Changed"), (Kind.FIXED, "Fixed"), (Kind.SECURITY, "Security"))
+# The list sections a body over budget gives up first, each to a pointer at the notes: the longest and least urgent.
+_COLLAPSIBLE = ("Fixed", "Changed", "Added")
+
+
+class BodyTooLong(ValueError):
+    """The notes do not fit the budget even with every collapsible section collapsed."""
 
 
 def split(note: Note) -> tuple[str, str]:
@@ -66,6 +75,13 @@ def _break_entry(named: NamedBreak, tag: str) -> str:
     return f"### {title}\n\nBreaks {entry.where} ({entry.surface}) in {entry.release}."
 
 
+def _collapsed(title: str, count: int, tag: str) -> str:
+    version = tag.removeprefix("v").split("-", 1)[0]
+    entries = "entry" if count == 1 else "entries"
+    url = NOTES_DIR_URL.format(tag=tag, version=version)
+    return f"{count} {entries}, too many for this page: each is a note in [`changes/{version}/`]({url})."
+
+
 def render(
     tag: str,
     notes: Sequence[Note],
@@ -74,8 +90,12 @@ def render(
     turned_on: Sequence[str] = (),
     schedule: Mapping[str, str] | None = None,
     breaks: Sequence[NamedBreak] = (),
+    budget: int = BODY_BUDGET,
 ) -> str:
-    """The published notes for ``tag``: sections in order, empty ones omitted, then the collapsed commits."""
+    """The published notes for ``tag``: sections in order, empty ones omitted, then the collapsed commits.
+
+    Over ``budget`` characters, each of :data:`_COLLAPSIBLE` in turn gives its list up for a count and a link to
+    the release's notes until the text fits; :class:`BodyTooLong` when it does not fit even then."""
     grouped: dict[str, list[str]] = {}
     upgrades: list[str] = []
     for note in sorted(notes, key=lambda n: n.id):
@@ -89,10 +109,29 @@ def render(
             upgrades.append(_upgrade_entry(note, tag, prose, upgrade))
     upgrades.extend(_break_entry(named, tag) for named in breaks)
     order = ("Breaking changes", "Deprecated", *(title for _, title in _KIND_SECTIONS))
-    sections = [
-        _section("Upgrade notes", upgrades, separator="\n\n"),
-        _section("Turned on", [f"- {summary}" for summary in turned_on]),
-        *(_section(title, grouped.get(title, [])) for title in order),
-        f"## Commits\n\n<details>\n<summary>Commits</summary>\n\n{commits.strip()}\n\n</details>\n",
-    ]
-    return "\n".join(s for s in sections if s)
+
+    def compose(collapsed: Sequence[str]) -> str:
+        sections = [
+            _section("Upgrade notes", upgrades, separator="\n\n"),
+            _section("Turned on", [f"- {summary}" for summary in turned_on]),
+            *(
+                _section(title, [_collapsed(title, len(grouped[title]), tag)])
+                if title in collapsed
+                else _section(title, grouped.get(title, []))
+                for title in order
+            ),
+            f"## Commits\n\n<details>\n<summary>Commits</summary>\n\n{commits.strip()}\n\n</details>\n",
+        ]
+        return "\n".join(s for s in sections if s)
+
+    collapsed: list[str] = []
+    text = compose(collapsed)
+    for title in _COLLAPSIBLE:
+        if len(text) <= budget:
+            break
+        if grouped.get(title):
+            collapsed.append(title)
+            text = compose(collapsed)
+    if len(text) > budget:
+        raise BodyTooLong(f"the release notes run to {len(text)} characters, over the {budget} a release body holds")
+    return text
