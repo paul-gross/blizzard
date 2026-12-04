@@ -51,7 +51,9 @@ marked `(also in X.Y.Z)`, for the releases `blizzard-compat releases --json` lis
 (re-render an old tag from that tag's checkout). With `--breaks`, rendering repeats the cut's match and fails on a
 recorded break no note names; **Upgrade notes** then ends with one line per recorded break beside the note that names
 it, leaving out a patch's inherited breaks, and a declared break value that compat does not record goes to stderr
-without failing. Rendering a tag twice gives the same text.
+without failing. A body over 120,000 characters, under the 125,000 a GitHub release body holds, gives up its **Fixed**,
+then **Changed**, then **Added** list, one at a time until it fits, each for a count and a link to the tag's
+`changes/<X.Y.Z>/`; rendering fails when it does not fit even then. Rendering a tag twice gives the same text.
 
 ## When a note is owed
 
