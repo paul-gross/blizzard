@@ -166,5 +166,6 @@ HUB_REGISTRY = ConfigRegistry(
         DurablePath(f"{DATA_DIRNAME}/{STORE_FILENAME}", "the default store, with its -wal sidecar when one exists"),
         DurablePath("/".join((DATA_DIRNAME, *SIGNING_KEYS_PARTS)), "the IdP signing keypairs and their meta.json"),
         DurablePath("/".join((DATA_DIRNAME, *SECRET_KEYS_PARTS)), "the keys that seal every stored secret"),
+        DurablePath("fixtures/ledger.db", "the optional fixture tooling ledger"),
     ),
 )
