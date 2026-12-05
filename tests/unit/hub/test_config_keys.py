@@ -39,6 +39,11 @@ _SAMPLES: dict[str, object] = {
 }
 
 
+def test_fixture_ledger_is_a_durable_path_not_a_config_key() -> None:
+    assert any(path.path == "fixtures/ledger.db" for path in HUB_REGISTRY.paths)
+    assert all(key.path != "fixtures/ledger.db" for key in HUB_REGISTRY.keys)
+
+
 def _initialised(root: Path) -> Path:
     (root / "data").mkdir(parents=True)
     (root / hub_config.CONFIG_FILENAME).write_text(HubConfig.scaffold(root).to_toml())

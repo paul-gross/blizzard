@@ -851,6 +851,12 @@
       "mode": null,
       "path": "data/hub.db",
       "written_by": []
+    },
+    {
+      "holds": "the optional fixture tooling ledger",
+      "mode": null,
+      "path": "fixtures/ledger.db",
+      "written_by": []
     }
   ]
 }
