@@ -203,6 +203,14 @@ def shape_host_file(host: Host, *, name: str, hub_url: str, project: str, worksp
     origin = workspace.parent / "origins" / "toy-api.git"
     path = host.dir / "blizzard-host.toml"
     text = path.read_text()
+    if "[[workspace]]" not in text:
+        text = text.replace(
+            "[[runner]]",
+            '[[workspace]]\nid = "workspace-local"\nroot = ""\nprovider = "basic"\nenvs = ["e1"]\n'
+            'max_environments = 10\nbase_branch = "main"\nprompt = ""\nprompt_file = ""\nprompt_package = ""\n\n'
+            "[[runner]]",
+            1,
+        )
     for pattern, replacement in (
         (r'^hub_url = ".*"$', f'hub_url = "{hub_url}"'),
         # No tick_seconds: the host ticks on the deprecated variable alone, which the upgrade seeds into its store.

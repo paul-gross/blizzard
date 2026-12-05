@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import sys
 from typing import TYPE_CHECKING, Any, cast
 
@@ -49,10 +50,21 @@ def main() -> None:
             object.__setattr__(reader, "requests", [])
             object.__setattr__(reader, "pages", [])
             params = {"board_window": "true"} if board_window else {}
-            # The installed release's reader, whose ``get_all`` still takes ``key=`` and returns the rows.
-            rows: list[dict[str, Any]] = cast(Any, reader).get_all(
-                "/api/chunks", "GET /chunks", key="chunks", params=params
-            )
+            if "page" in inspect.signature(CliContext.get_all).parameters:
+                from blizzard.hub.cli.chunk import (
+                    _CHUNKS,  # pyright: ignore[reportPrivateUsage]  # release's own adapter
+                )
+
+                def chunk_rows(page: Any) -> Any:
+                    return page.chunks
+
+                object.__setattr__(reader, "hub_url", url)
+                pairs = cast(Any, reader).get_all(
+                    "/api/chunks", "GET /chunks", page=_CHUNKS, rows=chunk_rows, key="chunks", params=params
+                )
+                rows = [raw for raw, _ in pairs]
+            else:
+                rows = cast(Any, reader).get_all("/api/chunks", "GET /chunks", key="chunks", params=params)
             pages = reader.pages
             assert len(pages) >= 2, "the probe needs at least two chunk pages"
             for index, page in enumerate(pages):

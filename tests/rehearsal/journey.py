@@ -62,6 +62,20 @@ _HARNESS_TOKEN = "rehearsal-harness"
 _PROJECT = "rehearsal"
 _CHUNK_VIEW = "/api/chunks/{chunk_id}"
 _TIMEOUT = 180.0
+_MOCK_RUNNER = "rn_01HK153X00KN8V0ED48ZHQNMA9"
+HUB_SEED_TABLES = (
+    "runner_registrations",
+    "chunks",
+    "lease_facts",
+    "questions",
+    "decisions",
+    "escalations",
+    "chunk_bounces",
+    "artifacts",
+    "usage_facts",
+    "event_log",
+)
+RUNNER_SEED_TABLES = ("leases", "usage_facts", "local_pause_facts", "transcript_segments")
 
 # Each chunk works its own branch, so a held PR is never pushed over by the next chunk's build.
 _BUILD = (
@@ -194,17 +208,22 @@ class Rehearsal:
             assert self.forge.post("/_levers/register_token", json=registered).status_code == 200
         self.hub.init(self.baseline)
         client = self._client(self.hub.start(self.baseline))
+        hub_before = read_rows(self.hub.store_url, self.hub_contract)
         self.seed.init(self.baseline, self.hub.url)
-        mock = subprocess.run(
-            [str(self.mock_bin / "blizzard-mock-data"), "scenario", "fleet", "--hub-url", self.hub.store_url,
-             "--runner-dir", str(self.seed.dir), "--seed", "7"],
-            capture_output=True, text=True, check=False,
-        )  # fmt: skip
-        if mock.returncode != 0:
-            raise self._fail(step, f"scenario fleet failed:\n{mock.stdout}\n{mock.stderr}")
-        seeded = seeded_only(read_rows(self.hub.store_url, self.hub_contract))
+        runner_before = read_rows(self.seed.store_url, self.runner_contract)
+        self._seed_stores(step)
+        seeded = new_seed_rows(read_rows(self.hub.store_url, self.hub_contract), hub_before)
         self.seeded_hub_keys = {table: set(rows) for table, rows in seeded.items()}
-        self.seed_rows = seeded_only(read_rows(self.seed.store_url, self.runner_contract))
+        self.seed_rows = new_seed_rows(read_rows(self.seed.store_url, self.runner_contract), runner_before)
+        for store, rows, required in (
+            ("hub", seeded, HUB_SEED_TABLES),
+            ("runner", self.seed_rows, RUNNER_SEED_TABLES),
+        ):
+            missing = missing_seed_tables(rows, required)
+            if missing:
+                raise self._fail(step, f"{store} seed table {missing[0]} is empty")
+        if not any(row["runner_id"] == repr(_MOCK_RUNNER) for row in seeded["runner_registrations"].values()):
+            raise self._fail(step, f"hub seed table runner_registrations lacks {_MOCK_RUNNER}")
         self.seeded_chunks = [ast.literal_eval(row["chunk_id"]) for row in seeded.get("chunks", {}).values()]
         self.stand_up_the_project(client)
         self.work.scaffold(self.baseline)
@@ -225,6 +244,60 @@ class Rehearsal:
             lambda d: d["status"] == "delivering" and d["pending"] is not None,
         )
         self.fingerprints = self._views(client)
+
+    def _seed_stores(self, step: str) -> None:
+        def create(store: str, verb: str, *args: str) -> str:
+            target = ["--url", self.hub.store_url] if store == "hub" else ["--dir", str(self.seed.dir)]
+            command = [str(self.mock_bin / "blizzard-mock-data"), "create", verb, "--store", store, *target, *args]
+            result = subprocess.run(command, capture_output=True, text=True, check=False)
+            if result.returncode:
+                raise self._fail(step, f"create {verb} ({store}) failed:\n{result.stdout}\n{result.stderr}")
+            return result.stdout.strip()
+
+        runner = tomllib.loads((self.seed.dir / "blizzard-host.toml").read_text())["runner"][0]["id"]
+        create("hub", "runner", "--runner-id", _MOCK_RUNNER)
+        create("hub", "graph")
+        chunk = create("hub", "chunk", "--status", "ready", "--runner-id", runner)
+        create("hub", "chunk", "--status", "ready", "--runner-id", runner)
+        create("hub", "lease", "--chunk", chunk, "--runner-id", runner)
+        create("hub", "question", "--chunk", chunk, "--text", "Rehearsal question")
+        create("hub", "decision", "--chunk", chunk, "--choice", "continue", "--node", "build")
+        create("hub", "escalation", "--chunk", chunk)
+        create("hub", "bounce", "--chunk", chunk)
+        create(
+            "hub",
+            "artifact",
+            "--chunk",
+            chunk,
+            "--name",
+            "seed",
+            "--kind",
+            "asset",
+            "--content",
+            "seed",
+            "--node",
+            "build",
+        )
+        usage = ("--chunk", chunk, "--kind", "spawn", "--model", "seed", "--input-tokens", "1", "--no-cost")
+        create("hub", "usage", *usage, "--node", "build")
+        create("hub", "event", "--chunk", chunk, "--kind", "seed", "--severity", "info", "--message", "seed")
+        create("runner", "lease", "--chunk", chunk)
+        leases = read_rows(self.seed.store_url, self.runner_contract)["leases"]
+        lease = ast.literal_eval(next(iter(leases.values()))["lease_id"])
+        create("runner", "usage", *usage, "--node", "build", "--epoch", "1", "--lease-id", lease)
+        create("runner", "runner-pause", "--local")
+        create(
+            "runner",
+            "transcript-segment",
+            "--chunk",
+            chunk,
+            "--node",
+            "build",
+            "--lease-id",
+            lease,
+            "--session-id",
+            "seed-session",
+        )
 
     def upgrade_the_hub(self) -> None:
         step = "2 upgrade the hub"
@@ -443,6 +516,13 @@ class Rehearsal:
                 after = entry(settings())
                 assert after["source"] == "default", (step, after)
                 assert after["value"] == [], (step, after)
+                current = settings()
+                restored = api.patch(
+                    route,
+                    headers={"If-Match": str(current["revision"])},
+                    json={"set": {"worker.env_passthrough": [FENCE_VAR]}},
+                )
+                assert restored.status_code == 200, restored.text
             finally:
                 host_file.write_text(original)
 
@@ -576,3 +656,16 @@ class Rehearsal:
 
 def _tail(path: Path, lines: int = 20) -> str:
     return "\n".join(path.read_text().splitlines()[-lines:]) if path.is_file() else "<no log>"
+
+
+def new_seed_rows(after: Rows, before: Rows) -> Rows:
+    return seeded_only(
+        {
+            table: {key: row for key, row in rows.items() if key not in before.get(table, {})}
+            for table, rows in after.items()
+        }
+    )
+
+
+def missing_seed_tables(rows: Rows, required: tuple[str, ...]) -> list[str]:
+    return [table for table in required if not rows.get(table)]
