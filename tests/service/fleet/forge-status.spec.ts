@@ -75,7 +75,7 @@ test.describe('at fresh-hub', () => {
     expect(await swept(c.number), 'the full pass did not re-assert the hand-deleted label').toEqual(['blizzard:ingested']);
 
     // -- a forge outage degrades to a recorded skip, and the projection re-converges --
-    // The `unreachable` lever stands in for a process kill, which would also wipe the forge's state.
+    // The `unreachable` lever stands in for a process kill, which would also wipe this memory-mode forge's state.
     const d = await filed('outlive a forge outage');
     expect(await swept(d.number)).toEqual(['blizzard:ingested']);
     const source = await api.get(`/api/work-sources/${repo.tokenPrefix}`);
