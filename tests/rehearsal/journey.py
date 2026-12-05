@@ -62,7 +62,9 @@ _HARNESS_TOKEN = "rehearsal-harness"
 _PROJECT = "rehearsal"
 _CHUNK_VIEW = "/api/chunks/{chunk_id}"
 _TIMEOUT = 180.0
+_MOCK_RUNNER = "rn_01HK153X00KN8V0ED48ZHQNMA9"
 HUB_SEED_TABLES = (
+    "runner_registrations",
     "chunks",
     "lease_facts",
     "questions",
@@ -206,8 +208,8 @@ class Rehearsal:
             assert self.forge.post("/_levers/register_token", json=registered).status_code == 200
         self.hub.init(self.baseline)
         client = self._client(self.hub.start(self.baseline))
-        self.seed.init(self.baseline, self.hub.url)
         hub_before = read_rows(self.hub.store_url, self.hub_contract)
+        self.seed.init(self.baseline, self.hub.url)
         runner_before = read_rows(self.seed.store_url, self.runner_contract)
         self._seed_stores(step)
         seeded = new_seed_rows(read_rows(self.hub.store_url, self.hub_contract), hub_before)
@@ -220,6 +222,8 @@ class Rehearsal:
             missing = missing_seed_tables(rows, required)
             if missing:
                 raise self._fail(step, f"{store} seed table {missing[0]} is empty")
+        if not any(row["runner_id"] == repr(_MOCK_RUNNER) for row in seeded["runner_registrations"].values()):
+            raise self._fail(step, f"hub seed table runner_registrations lacks {_MOCK_RUNNER}")
         self.seeded_chunks = [ast.literal_eval(row["chunk_id"]) for row in seeded.get("chunks", {}).values()]
         self.stand_up_the_project(client)
         self.work.scaffold(self.baseline)
@@ -251,6 +255,7 @@ class Rehearsal:
             return result.stdout.strip()
 
         runner = tomllib.loads((self.seed.dir / "blizzard-host.toml").read_text())["runner"][0]["id"]
+        create("hub", "runner", "--runner-id", _MOCK_RUNNER)
         create("hub", "graph")
         chunk = create("hub", "chunk", "--status", "ready", "--runner-id", runner)
         create("hub", "chunk", "--status", "ready", "--runner-id", runner)
