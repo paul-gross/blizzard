@@ -211,6 +211,15 @@ def test_action_pass_seconds_defaults_to_300_and_round_trips_through_to_toml_and
     assert load_hub_config(edited.root).action_pass_seconds == 45
 
 
+def test_runner_offline_after_seconds_defaults_to_300_and_round_trips_through_to_toml_and_load(tmp_path: Path) -> None:
+    config = _hub_config(tmp_path)
+    assert config.runner_offline_after_seconds == 300
+    edited = dataclasses.replace(config, runner_offline_after_seconds=14400)
+    edited.config_path.write_text(edited.to_toml())
+
+    assert load_hub_config(edited.root).runner_offline_after_seconds == 14400
+
+
 def test_annotation_interval_seconds_absent_from_toml_defaults_to_120(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
@@ -1095,11 +1104,22 @@ auth_path = "/a/auth.json"
 """
 
 
-@pytest.mark.parametrize("key", ["action_pass_seconds", "annotation_interval_seconds"])
+@pytest.mark.parametrize("key", ["action_pass_seconds", "annotation_interval_seconds", "runner_offline_after_seconds"])
 @pytest.mark.parametrize("value", ["0", "-1", '"4"', "true"])
 def test_hub_pass_durations_must_be_positive_integers(tmp_path: Path, key: str, value: str) -> None:
     from blizzard.hub.config import ConfigError
 
     (tmp_path / "blizzard-hub.toml").write_text(f"{key} = {value}\n")
     with pytest.raises(ConfigError, match=key):
+        load_hub_config(tmp_path)
+
+
+def test_runner_offline_cutoff_must_fit_timedelta(tmp_path: Path) -> None:
+    from blizzard.hub.config import ConfigError
+
+    config = tmp_path / "blizzard-hub.toml"
+    config.write_text("runner_offline_after_seconds = 86399999999999\n")
+    assert load_hub_config(tmp_path).runner_offline_after_seconds == 86399999999999
+    config.write_text("runner_offline_after_seconds = 86400000000000\n")
+    with pytest.raises(ConfigError, match="runner_offline_after_seconds"):
         load_hub_config(tmp_path)

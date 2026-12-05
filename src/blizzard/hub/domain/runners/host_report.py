@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.runners.host import Host, HostNameTaken, HostReport, IWriteHostRegistry
-from blizzard.hub.domain.runners.registration import STALE_AFTER
+from blizzard.hub.domain.runners.registration import LiveOfflineCutoff
 
 _log = get_logger("blizzard.hub.host_report")
 
@@ -28,20 +27,21 @@ class Reported:
 class HostReportService:
     """Record a host's report, which doubles as its heartbeat and so is never refused over its content."""
 
-    def __init__(self, *, hosts: IWriteHostRegistry, clock: IClock, stale_after: timedelta = STALE_AFTER) -> None:
+    def __init__(self, *, hosts: IWriteHostRegistry, clock: IClock, cutoff: LiveOfflineCutoff) -> None:
         self._hosts = hosts
         self._clock = clock
-        self._stale_after = stale_after
+        self._cutoff = cutoff
 
     def report(self, held: Host, reported: HostReport) -> Reported:
         """Record ``reported`` against ``held``, the host its bearer token names. A retired host raises
         :class:`~blizzard.hub.domain.runners.host.HostRetired` before any write."""
         now = self._clock.now()
+        threshold = self._cutoff.threshold()
         decision = held.report(
             reported,
             other_live_names=self._hosts.live_names(excluding=held.host_id),
             now=now,
-            threshold=self._stale_after,
+            threshold=threshold,
         )
         name = decision.name
         try:

@@ -8,8 +8,10 @@ from typing import Any, cast
 
 import pytest
 
+from blizzard.hub.config_defaults import DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
 from blizzard.hub.domain.runners.host import HostNameTaken, HostReport, IReadHostRegistry
 from blizzard.hub.domain.runners.host_report import HostReportService
+from blizzard.hub.domain.runners.registration import LiveOfflineCutoff
 from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
 from tests.support.scaffolding import build_hub
 
@@ -45,7 +47,11 @@ def test_a_report_that_loses_the_rename_race_still_lands_as_a_heartbeat(tmp_path
     hub = build_hub(tmp_path)
     ids: dict[str, Any] = {n: hub.client.post("/api/hosts", json={"name": n}).json() for n in ("one", "two")}
     store = cast(HostRegistryStore, hub.default_adapter(IReadHostRegistry))
-    service = HostReportService(hosts=cast(Any, _StaleNames(store)), clock=hub.clock)
+    service = HostReportService(
+        hosts=cast(Any, _StaleNames(store)),
+        clock=hub.clock,
+        cutoff=LiveOfflineCutoff(lambda: DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS),
+    )
     held = store.get_host(ids["two"]["host_id"])
     assert held is not None
     report = HostReport(name="one", url="http://two", redirect_uris=(), workspaces=(), subscriptions=())

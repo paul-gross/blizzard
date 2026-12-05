@@ -18,12 +18,13 @@ from blizzard import __version__
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.fact_kinds import EXTERNAL_SUBSCRIPTION_USAGE_MISSED, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED
 from blizzard.hub.api.version_window import HubVersionWindow
+from blizzard.hub.config_defaults import DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
 from blizzard.hub.domain.chunk.event_log import EventLogService
 from blizzard.hub.domain.execution.detach import DetachService
 from blizzard.hub.domain.execution.facts import FactIngestService, PushedFact
 from blizzard.hub.domain.execution.fleet import FleetService
 from blizzard.hub.domain.projects.bulk_resolve import BulkProjectResolver
-from blizzard.hub.domain.runners.registration import RetiredRunnerGuard
+from blizzard.hub.domain.runners.registration import LiveOfflineCutoff, RetiredRunnerGuard
 from blizzard.hub.events.broker import EventBroker
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
@@ -70,6 +71,7 @@ def _service(engine: sa.Engine, clock: FixedClock) -> FactIngestService:
         served_projects=BulkProjectResolver(ProjectStore(store)),
         versions=HubVersionWindow(__version__, VERSION_WINDOW),
         clock=clock,
+        cutoff=LiveOfflineCutoff(lambda: DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS),
     )
     event_log = EventLogService(events=chunks.events, publisher=EventBroker())
     return FactIngestService(

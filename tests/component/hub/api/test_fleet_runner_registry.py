@@ -11,7 +11,8 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.hub.domain.runners.registration import STALE_AFTER, IReadRunnerRegistry
+from blizzard.hub.config_defaults import DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
+from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
 from tests.support.scaffolding import (
     HubHarness,
     assert_all_timestamps_utc,
@@ -94,7 +95,7 @@ def test_a_legacy_registration_row_reads_no_gates(tmp_path: Path) -> None:
 def test_liveness_goes_offline_when_stale_and_heartbeat_refreshes(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     _register(hub)
-    hub.clock.advance(STALE_AFTER + timedelta(seconds=1))
+    hub.clock.advance(timedelta(seconds=DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS + 1))
     assert hub.client.get("/api/fleet/runners/runner-a").json()["online"] is False
 
     hb = hub.client.post("/api/fleet/runners/runner-a/heartbeats")

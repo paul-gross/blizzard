@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import partial
 from typing import Annotated
 
@@ -67,6 +67,7 @@ from blizzard.hub.domain.runners.host import (
 )
 from blizzard.hub.domain.runners.registration import (
     IReadRunnerRegistry,
+    LiveOfflineCutoff,
     RunnerLifecycleConflict,
     RunnerRegistration,
     RunnerRetired,
@@ -93,15 +94,18 @@ router = APIRouter(
 )
 
 Retirement = FromDishka[HostRetirementService]
+Cutoff = FromDishka[LiveOfflineCutoff]
 
 
 @dataclass(frozen=True)
 class HostReads:
-    """What one host's registry view is read through: the host and runner registries and the clock."""
+    """What one host's registry view is read through: the host and runner registries, the clock, and the offline
+    cutoff the request read once."""
 
     hosts: IReadHostRegistry
     registry: IReadRunnerRegistry
     clock: IClock
+    threshold: timedelta
 
     def host(self, host_id: str) -> Host:
         """The host's loaded record, 404 on an unknown one."""
@@ -148,8 +152,8 @@ def registry_view(
     return HostRegistryView(
         host_id=host.host_id,
         host_name=host.name,
-        connection=host.connection(now=now),
-        online=host.online(now=now),
+        connection=host.connection(now=now, threshold=reads.threshold),
+        online=host.online(now=now, threshold=reads.threshold),
         added_at=iso_utc(host.added_at),
         added_by=host.added_by,
         registered_at=_iso_or_none(host.registered_at),
@@ -254,11 +258,11 @@ def add_host(
 @router.get("/hosts", response_model=HostRegistryListResponse, dependencies=[Depends(require(Permission.FLEET_VIEW))])
 @inject_sync
 def list_hosts(
-    hosts: Hosts, registry: Runners, clock: Clock, include_retired: Annotated[bool, Query()] = False
+    hosts: Hosts, registry: Runners, clock: Clock, cutoff: Cutoff, include_retired: Annotated[bool, Query()] = False
 ) -> HostRegistryListResponse:
     """The host registry — every added host, oldest first; a retired host excluded by default, included and marked when
     ``include_retired``. Not paged: a tenant has a handful of hosts, and callers read the whole roster."""
-    reads = HostReads(hosts, registry, clock)
+    reads = HostReads(hosts, registry, clock, cutoff.threshold())
     listed = hosts.list_hosts(include_retired=include_retired)
     usage = hosts.usage_of([h.host_id for h in listed])
     under = registry.runners_under([h.host_id for h in listed])
@@ -269,9 +273,9 @@ def list_hosts(
 
 @router.get("/hosts/{host_id}", response_model=HostRegistryView, dependencies=[Depends(require(Permission.FLEET_VIEW))])
 @inject_sync
-def get_host(host_id: str, hosts: Hosts, registry: Runners, clock: Clock) -> HostRegistryView:
+def get_host(host_id: str, hosts: Hosts, registry: Runners, clock: Clock, cutoff: Cutoff) -> HostRegistryView:
     """One host's connection condition and the runners under it — the operator's detail read. 404 on unknown."""
-    return HostReads(hosts, registry, clock).reread(host_id)
+    return HostReads(hosts, registry, clock, cutoff.threshold()).reread(host_id)
 
 
 @router.post(
@@ -285,6 +289,7 @@ def adopt_runners(
     hosts: Hosts,
     registry: Runners,
     clock: Clock,
+    cutoff: Cutoff,
     host_enrollment: HostEnrollment,
     events: Events,
     identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_RETIRE))],
@@ -292,7 +297,7 @@ def adopt_runners(
     """Place existing runners under the host, all or none. A runner of another tenant is refused as unknown (404), one
     already under a host or a retired one 409, and so is a retired host — one retired while the adoption was decided
     included — and a runner retired or reinstated meanwhile."""
-    reads = HostReads(hosts, registry, clock)
+    reads = HostReads(hosts, registry, clock, cutoff.threshold())
     host = reads.host(host_id)
     try:
         host_enrollment.adopt(host, request.runner_ids, by=identity.username)
@@ -315,6 +320,7 @@ def release_runners(
     hosts: Hosts,
     registry: Runners,
     clock: Clock,
+    cutoff: Cutoff,
     host_enrollment: HostEnrollment,
     events: Events,
     identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_RETIRE))],
@@ -323,7 +329,7 @@ def release_runners(
     the host is refused as unknown (404). A retired host releases only retired runners: an unretired one is refused 409
     until the host's retire is re-run. A host or runner whose lifecycle moved while the release was decided is refused
     409; run it again."""
-    reads = HostReads(hosts, registry, clock)
+    reads = HostReads(hosts, registry, clock, cutoff.threshold())
     host = reads.host(host_id)
     try:
         host_enrollment.release(host, request.runner_ids, by=identity.username)
@@ -343,11 +349,17 @@ def release_runners(
 )
 @inject_sync
 def enroll_host(
-    host_id: str, hosts: Hosts, registry: Runners, clock: Clock, host_enrollment: HostEnrollment, events: Events
+    host_id: str,
+    hosts: Hosts,
+    registry: Runners,
+    clock: Clock,
+    cutoff: Cutoff,
+    host_enrollment: HostEnrollment,
+    events: Events,
 ) -> HostEnrollmentResponse:
     """Rotate ``host_id``'s bearer token, or issue one after a revocation — the plaintext is returned once, and the
     token it replaces stops resolving. A retired host is refused 409."""
-    host = HostReads(hosts, registry, clock).host(host_id)
+    host = HostReads(hosts, registry, clock, cutoff.threshold()).host(host_id)
     try:
         token = host_enrollment.enroll(host)
     except HostRetired as exc:
@@ -368,12 +380,13 @@ def revoke_host_token(
     hosts: Hosts,
     registry: Runners,
     clock: Clock,
+    cutoff: Cutoff,
     host_enrollment: HostEnrollment,
     events: Events,
     identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_RETIRE))],
 ) -> HostTokenRevocationResponse:
     """Revoke a host's token and issue none — it stays added and must be enrolled afresh; 409 when unenrolled."""
-    reads = HostReads(hosts, registry, clock)
+    reads = HostReads(hosts, registry, clock, cutoff.threshold())
     host = reads.host(host_id)
     try:
         revocation_id = host_enrollment.revoke_token(host, by=identity.username)
@@ -400,6 +413,7 @@ def retire_host(
     hosts: Hosts,
     registry: Runners,
     clock: Clock,
+    cutoff: Cutoff,
     routes: Routes,
     retirement: Retirement,
     events: Events,
@@ -411,7 +425,7 @@ def retire_host(
     retired by another retire while this one was decided is refused 409, and so is a retire reaching a runner retired
     or reinstated since the runners under the host were read, which leaves that runner's token and chunks alone; what
     the retire committed is still published. Run it again."""
-    reads = HostReads(hosts, registry, clock)
+    reads = HostReads(hosts, registry, clock, cutoff.threshold())
     host = reads.host(host_id)
     under = registry.list_runners(include_retired=True, host_id=host_id)
     held = [route for r in under for route in routes.live_routes_of_runner(r.runner_id)]
