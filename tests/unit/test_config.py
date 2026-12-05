@@ -1112,3 +1112,14 @@ def test_hub_pass_durations_must_be_positive_integers(tmp_path: Path, key: str, 
     (tmp_path / "blizzard-hub.toml").write_text(f"{key} = {value}\n")
     with pytest.raises(ConfigError, match=key):
         load_hub_config(tmp_path)
+
+
+def test_runner_offline_cutoff_must_fit_timedelta(tmp_path: Path) -> None:
+    from blizzard.hub.config import ConfigError
+
+    config = tmp_path / "blizzard-hub.toml"
+    config.write_text("runner_offline_after_seconds = 86399999999999\n")
+    assert load_hub_config(tmp_path).runner_offline_after_seconds == 86399999999999
+    config.write_text("runner_offline_after_seconds = 86400000000000\n")
+    with pytest.raises(ConfigError, match="runner_offline_after_seconds"):
+        load_hub_config(tmp_path)

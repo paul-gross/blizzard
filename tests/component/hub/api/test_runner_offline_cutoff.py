@@ -30,12 +30,14 @@ def _report_changed(hub: HubHarness, token: str) -> bool:
     return any(e["event"] == "host-changed" for e in emitted_events(hub, since=since))
 
 
-def _online(hub: HubHarness) -> tuple[bool, bool]:
+def _online(hub: HubHarness) -> tuple[bool, bool, str]:
     runners = hub.client.get("/api/runners").json()["runners"]
     hosts = hub.client.get("/api/hosts").json()["hosts"]
+    host = next(h for h in hosts if h["host_name"] == "box")
     return (
         next(r["online"] for r in runners if r["runner_id"] == _RUNNER),
-        next(h["online"] for h in hosts if h["host_name"] == "box"),
+        host["online"],
+        host["connection"],
     )
 
 
@@ -46,20 +48,34 @@ def test_an_edited_cutoff_governs_liveness_and_reconnects_on_the_next_request(tm
     assert _register_changed(hub)
     assert _report_changed(hub, token)
     hub.clock.advance(timedelta(minutes=5, seconds=1))
-    assert _online(hub) == (False, False)
+    assert _online(hub) == (False, False, "offline")
 
     edit = hub.client.patch(
         "/api/admin/settings", headers={"If-Match": "0"}, json={"set": {"runner_offline_after_seconds": 14400}}
     )
     assert edit.status_code == 200, edit.text
 
-    assert _online(hub) == (True, True)
+    assert _online(hub) == (True, True, "online")
     hub.clock.advance(_WITHIN - timedelta(minutes=5, seconds=1))
-    assert _online(hub) == (True, True)
+    assert _online(hub) == (True, True, "online")
     assert not _register_changed(hub)
     assert not _report_changed(hub, token)
 
     hub.clock.advance(_PAST)
-    assert _online(hub) == (False, False)
+    assert _online(hub) == (False, False, "offline")
     assert _register_changed(hub)
     assert _report_changed(hub, token)
+
+
+def test_oversized_cutoff_is_rejected_without_breaking_liveness(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, with_settings=True)
+    response = hub.client.patch(
+        "/api/admin/settings",
+        headers={"If-Match": "0"},
+        json={"set": {"runner_offline_after_seconds": 86400000000000}},
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == "settings_invalid"
+    assert hub.client.get("/api/admin/settings").json()["revision"] == 0
+    assert hub.client.get("/api/runners").status_code == 200
+    assert hub.client.get("/api/hosts").status_code == 200

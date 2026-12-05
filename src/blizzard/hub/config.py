@@ -12,6 +12,7 @@ import os
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import timedelta
 from pathlib import Path
 from typing import Literal, cast, overload
 from urllib.parse import urlsplit
@@ -547,6 +548,15 @@ def _positive_seconds(raw: ConfigView, key: str, default: int) -> int:
     return value
 
 
+def _offline_after_seconds(raw: ConfigView) -> int:
+    key = "runner_offline_after_seconds"
+    value = _positive_seconds(raw, key, DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS)
+    maximum = timedelta.max.days * 86400 + timedelta.max.seconds
+    if value > maximum:
+        raise ConfigError(f"{key} must be at most {maximum} seconds, got {value!r}")
+    return value
+
+
 def json_literal(value: object) -> str:
     """``value`` as a TOML-valid literal: JSON-encoded, a tuple as an array."""
     return json.dumps(list(cast("tuple[object, ...]", value)) if isinstance(value, tuple) else value)
@@ -919,9 +929,7 @@ class HubConfig:
                 raw, "annotation_interval_seconds", DEFAULT_ANNOTATION_INTERVAL_SECONDS
             ),
             action_pass_seconds=_positive_seconds(raw, "action_pass_seconds", DEFAULT_ACTION_PASS_SECONDS),
-            runner_offline_after_seconds=_positive_seconds(
-                raw, "runner_offline_after_seconds", DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
-            ),
+            runner_offline_after_seconds=_offline_after_seconds(raw),
             close_forge_writes_enabled=close_forge_writes_enabled,
             auth=AuthConfig.of(raw.table("auth")),
             transcripts=TranscriptCapsConfig.of(raw.table("transcripts")),
