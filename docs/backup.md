@@ -25,6 +25,10 @@ re-fetches on an unknown `kid`, but the key itself never comes back.
 ciphertext is useless without it, and a lost key means every secret must be set again. It is absent when
 `BZ_HUB_SECRET_KEY` supplies the key, which then belongs in your own secret management.
 
+**Fixture ledger.** Optional fixture tooling owns `fixtures/ledger.db` under `$BZ_HUB_RUNTIME`; the hub daemon does not
+create or open it. Back it up with the hub state when fixture tooling is in use. Stop fixture operations before copying
+it, so the database and any SQLite sidecars are captured consistently.
+
 [`contracts/config/hub.json`](../contracts/config/README.md) lists these paths beside the config keys the hub reads; the
 merge gate fails when one moves without the document.
 
@@ -59,10 +63,10 @@ docker compose up -d hub
 
 ## The hub-data volume
 
-Stop the hub before tarring the `hub-data` volume — a live write mid-tar is not a safe copy. With the store on sqlite
-(`data/hub.db` on this same volume), the whole-volume tar already carries the store too — stop the hub first as always.
-The reference compose file sets `BZ_HUB_DB_URL` to postgres explicitly; using sqlite requires changing that hub
-environment configuration, not merely unsetting the variable in your shell.
+Stop the hub and any fixture operations before tarring the `hub-data` volume — a live write mid-tar is not a safe copy.
+With the store on sqlite (`data/hub.db` on this same volume), the whole-volume tar already carries the store too — stop
+the hub first as always. The reference compose file sets `BZ_HUB_DB_URL` to postgres explicitly; using sqlite requires
+changing that hub environment configuration, not merely unsetting the variable in your shell.
 
 Snapshot:
 
