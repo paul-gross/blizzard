@@ -12,6 +12,7 @@ export function runnerRegistryView(
     bindings: null,
     capabilities: [],
     connection: 'online',
+    declared_subscriptions: null,
     declining: [],
     env_capacity: null,
     gates: [],
