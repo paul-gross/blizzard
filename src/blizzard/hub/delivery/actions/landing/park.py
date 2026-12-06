@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from blizzard.foundation.crash import crashpoint
 from blizzard.foundation.escalation_causes import EscalationCause
+from blizzard.hub.delivery.actions.landing.findings import DeliveryCause
 from blizzard.hub.delivery.actions.landing.merge_on_checks import pr_body, pr_title
 from blizzard.hub.delivery.actions.landing.no_code_proof import proves_no_code, record_no_code
 from blizzard.hub.delivery.actions.landing.repo import (
@@ -112,7 +113,7 @@ class Park:
         try:
             closed = await repo.ask(repo.forge.changes.changes(ChangeListing.CLOSED, repo.base_branch, repo.branch))
         except (ForgeRejected, ForgeNotFound) as exc:
-            return None, None, Waiting(str(exc))
+            return None, None, Waiting(str(exc), DeliveryCause.MERGE_UNDECIDED, answer=str(exc))
         change = next(
             (
                 item
@@ -141,7 +142,7 @@ class Park:
                     )
                     _OPEN.reached()
             except (ForgeRejected, ForgeNotFound) as exc:
-                return Waiting(str(exc))
+                return Waiting(str(exc), DeliveryCause.MERGE_UNDECIDED, answer=str(exc))
         if change.state is ChangeState.MERGED:
             return await self._merged(repo, change, marker)
         if change.state is ChangeState.CLOSED:
@@ -157,7 +158,7 @@ class Park:
                 await self._awaiting_marker(repo, outcome.change)
             return outcome
         if change.merged_revision is None:
-            return Waiting(f"{repo.repo}#{change.number} merged without a revision")
+            return Waiting(f"{repo.repo}#{change.number} merged without a revision", DeliveryCause.MERGE_UNDECIDED)
         _MERGED.reached()
         return Landed(change.merged_revision, lambda: self._annotate(repo, change, marker))
 

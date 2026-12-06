@@ -439,14 +439,26 @@ def test_a_final_pass_that_waits_records_findings_marking_each_unconcluded_check
     assert findings.count("unfinished when the visit ended") == 1
 
 
-def test_a_final_pass_awaiting_nothing_it_read_still_says_so() -> None:
+def test_a_final_pass_reads_the_checks_of_an_undecided_change_it_had_not_read() -> None:
     double = _forge(mergeability=Mergeability.PENDING)
 
     _, sink = _land(double, replace(_visit(), final_pass=True))
 
     findings = sink.markers()["delivery-findings"]
-    assert "checks not read" in findings
+    assert "Cause: `merge-undecided`" in findings
+    assert "build: success" in findings and "No check failed." in findings
     assert "Allowed merge methods:" in findings
+
+
+def test_a_final_pass_whose_check_read_fails_says_no_check_state_was_read() -> None:
+    double = _forge(mergeability=Mergeability.PENDING, checks={_SUBMITTED: None})
+
+    _, sink = _land(double, replace(_visit(), final_pass=True))
+
+    findings = sink.markers()["delivery-findings"]
+    assert "checks not read" in findings
+    assert f"No check state was read for: {_WIDGET}." in findings
+    assert "No check failed." not in findings
 
 
 def test_a_blocked_head_with_green_checks_merges() -> None:
@@ -1843,7 +1855,9 @@ def test_a_timeout_claims_no_check_appeared_only_when_none_did(tmp_path: Path, a
     detail = hub.client.get(f"/api/chunks/{chunk_id}").json()
     if appeared:
         assert [bounce["cause"] for bounce in detail["bounces"]] == ["poll-timeout"]
-        assert "unfinished when the visit ended" in (_artifact(hub, chunk_id, "delivery-findings") or "")
+        findings = _artifact(hub, chunk_id, "delivery-findings") or ""
+        assert "unfinished when the visit ended" in findings
+        assert findings.startswith("The poll timed out after waiting 48h 5m.\nNo check failed.")
     else:
         assert detail["escalation"]["cause"] == "missing-checks"
 
@@ -2064,13 +2078,14 @@ def test_a_final_pass_s_findings_name_the_allowed_merge_methods() -> None:
     assert "Allowed merge methods: rebase" in sink.markers()["delivery-findings"]
 
 
-def test_empty_allowed_methods_escalate_without_attempting_a_merge() -> None:
-    double = _forge(replies={"landing_options": [LandingOptions((), UpdateMethod.REBASE)]})
+@pytest.mark.parametrize("mergeability", [Mergeability.MERGEABLE, Mergeability.BEHIND])
+def test_empty_allowed_methods_fail_without_attempting_a_merge(mergeability: Mergeability) -> None:
+    double = _forge(mergeability=mergeability, replies={"landing_options": [LandingOptions((), UpdateMethod.REBASE)]})
     answer, sink = _land(double)
-    assert answer.escalation is not None
-    assert answer.escalation.cause == EscalationCause.MERGE_METHOD_REFUSED
-    assert "allows no merge methods" in answer.escalation.detail
-    assert not double.named("merge") and not sink.landings()
+    assert answer.choice == "failure" and answer.escalation is None
+    findings = sink.markers()["delivery-findings"]
+    assert "Cause: `method-refused`" in findings and "allows no merge methods" in findings
+    assert not double.named("merge") and not double.named("update_from_base") and not sink.landings()
 
 
 @pytest.mark.parametrize("mergeability", [Mergeability.MERGEABLE, Mergeability.BEHIND])

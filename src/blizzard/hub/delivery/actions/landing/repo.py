@@ -15,6 +15,13 @@ from typing import Any
 from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.delivery.actions.forge_auth import forge_auth_escalation
+from blizzard.hub.delivery.actions.landing.findings import (
+    CONFLICT_RECORD,
+    ESCALATED_RECORD,
+    LANDED_RECORD,
+    DeliveryCause,
+    unread_record,
+)
 from blizzard.hub.domain.actions.effects import (
     ActionEscalation,
     EffectStatus,
@@ -42,11 +49,6 @@ PENDING = "pending"
 
 _MARKER_PREFIX = "merged/"
 
-#: A findings record's decision for a repository the base now holds.
-LANDED_RECORD = "landed"
-#: A findings record's decision for a repository whose base cannot be brought in mechanically.
-CONFLICT_RECORD = "conflict"
-
 
 class NotRecorded(Exception):
     """A marker the pass needs durable was not recorded: the chunk moved past the visit."""
@@ -69,10 +71,40 @@ class LandedRevisionUnknown(Exception):
     be written for it, since a guessed revision is worse than none."""
 
 
+def _caused(record: dict[str, Any], cause: DeliveryCause, answer: str = "") -> dict[str, Any]:
+    """``record`` naming ``cause``, and the forge's ``answer`` when it gave one."""
+    named = {**record, "cause": str(cause)}
+    return {**named, "answer": answer} if answer else named
+
+
+#: The cause a person's call names in the findings, by its escalation cause; any other is ``held``.
+_ESCALATION_CAUSES = {
+    EscalationCause.FORGE_AUTH: DeliveryCause.CREDENTIAL,
+    EscalationCause.BRANCH_PROTECTED: DeliveryCause.BRANCH_RULE_OTHER,
+}
+
+
+def escalation_cause(escalation: ActionEscalation) -> DeliveryCause:
+    return _ESCALATION_CAUSES.get(escalation.cause, DeliveryCause.HELD)
+
+
+def escalated_record(repo: str, escalation: ActionEscalation) -> dict[str, Any]:
+    """The record of a repository whose step asked for a person, naming the escalation's cause and detail."""
+    return {
+        "repo": repo,
+        "decision": ESCALATED_RECORD,
+        "cause": str(escalation_cause(escalation)),
+        "escalation": str(escalation.cause),
+        "detail": escalation.detail,
+    }
+
+
 def _landed_record(repo: str, revision: str, judged: dict[str, Any] | None) -> dict[str, Any]:
-    """``repo``'s record once landed, keeping what it was ``judged`` on; ``checks`` is ``None`` when none were read."""
+    """``repo``'s record once landed, keeping the checks it was ``judged`` on — ``None`` when none were read — and no
+    cause."""
     base: dict[str, Any] = judged or {"repo": repo, "checks": None}
-    return {**base, "decision": LANDED_RECORD, "revision": revision}
+    kept = {key: value for key, value in base.items() if key not in {"cause", "answer", "detail"}}
+    return {**kept, "decision": LANDED_RECORD, "revision": revision}
 
 
 @dataclass
@@ -89,22 +121,54 @@ class LandingRun:
     records: dict[str, dict[str, Any]] = field(default_factory=dict[str, dict[str, Any]])
     #: The repositories whose records decided the pass's answer.
     deciding: tuple[str, ...] = ()
+    #: The cause the pass ended with when no repository's state names one, and what it says.
+    cause: DeliveryCause = DeliveryCause.HELD
+    detail: str = ""
 
     def note(self, repo: str, state: RepoState) -> None:
-        """Keep the findings record ``state`` was judged on, when it carries one."""
+        """Keep the findings record ``state`` was judged on, naming its cause; a landed or no-code state keeps none."""
         match state:
-            case Waiting(findings=dict() as record) | Ready(findings=dict() as record):
-                self.records[repo] = record
-            case Conflict(detail=detail, fields=fields):
-                self.records[repo] = {**fields, "repo": repo, "decision": CONFLICT_RECORD, "detail": detail}
-            case Failure(findings=records) | Inherited(findings=records):
+            case Waiting(cause=cause, answer=answer, findings=record):
+                base = record if record is not None else unread_record(repo, cause, state.reason)
+                self.records[repo] = _caused({**base, "repo": repo}, cause, answer)
+            case Ready(findings=record):
+                self.records[repo] = _caused(record or unread_record(repo, DeliveryCause.HELD), DeliveryCause.HELD)
+            case AwaitingMerge(change=number):
+                self.records[repo] = unread_record(
+                    repo, DeliveryCause.HELD, f"change #{number} awaits a person's merge"
+                )
+            case Conflict(detail=detail, cause=cause, answer=answer, fields=fields):
+                record = {**fields, "repo": repo, "decision": CONFLICT_RECORD, "detail": detail}
+                self.records[repo] = _caused(record, cause, answer)
+            case Failure(findings=records, cause=cause, answer=answer):
                 for record in records:
-                    self.records[repo] = record
+                    self.records[repo] = _caused(record, cause, answer)
+            case Inherited(findings=records):
+                for record in records:
+                    self.records[repo] = _caused(record, DeliveryCause.CHECK_INHERITED)
+            case NeedsPerson(escalation=escalation):
+                self.records[repo] = escalated_record(repo, escalation)
             case _:
                 pass
 
     def decided_by(self, repos: Iterable[str]) -> None:
         self.deciding = tuple(repos)
+
+    def end(self, cause: DeliveryCause, detail: str = "") -> None:
+        """Name the cause the pass ended with when it was cut short — it raised, or the forge fell silent — for every
+        repository it never stepped and every one it held ready, which the cut took the decision from."""
+        self.cause, self.detail = cause, detail
+        for repo, record in self.records.items():
+            if record.get("cause") == DeliveryCause.HELD:
+                self.records[repo] = {**record, "cause": str(cause), **({"detail": detail} if detail else {})}
+
+    def visit_cause(self) -> tuple[DeliveryCause, str]:
+        """The cause a submitted, unfinished repository the pass never stepped takes: the deciding repository's,
+        else the one the pass ended with."""
+        for repo in self.deciding:
+            if (record := self.records.get(repo)) is not None and "cause" in record:
+                return DeliveryCause(record["cause"]), ""
+        return self.cause, self.detail
 
     def visit_records(self) -> tuple[dict[str, Any], ...]:
         """Every record the visit ends with: those that decided the answer first, then the rest, then the
@@ -269,21 +333,24 @@ class NoCode:
 @domain_model
 @dataclass(frozen=True)
 class Waiting:
-    """Something unsettled — checks running, a forge still deciding, an update in flight. ``findings`` is the
-    record of the checks the wait was judged on, ``None`` when none were read."""
+    """Something unsettled — checks running, a forge still deciding, an update in flight — and the ``cause`` it would
+    end the attempt with. ``findings`` is the record of the checks the wait was judged on, ``None`` when none were
+    read; ``answer`` is the forge's sanitized answer, when it gave one."""
 
     reason: str
+    cause: DeliveryCause
     findings: dict[str, Any] | None = None
+    answer: str = ""
 
 
 @domain_model
 @dataclass(frozen=True)
 class Ready:
-    """Prepared for the ordered landing callback, which may land, wait, request a person, find no code, or find the
-    head is one the repository's landing method cannot land.
+    """Prepared for the ordered landing callback, which may land, wait, request a person, find no code, find the
+    head is one the repository's landing method cannot land, or meet a refusal only a change can clear.
     ``findings`` is the record of the checks it was judged on, ``None`` when none were read."""
 
-    land: Callable[[], Awaitable[Landed | Waiting | NeedsPerson | AwaitingMerge | NoCode | Conflict]]
+    land: Callable[[], Awaitable[Landed | Waiting | NeedsPerson | AwaitingMerge | NoCode | Conflict | Failure]]
     findings: dict[str, Any] | None = None
 
 
@@ -308,16 +375,21 @@ class Conflict:
     ``fields`` are what its findings record names beyond the detail — the change, the allowed merge methods."""
 
     detail: str
+    cause: DeliveryCause
     fields: dict[str, Any] = field(default_factory=dict[str, Any])
+    answer: str = ""
 
 
 @domain_model
 @dataclass(frozen=True)
 class Failure:
-    """A check the repository's own work fails, or — ``foreign_head`` — an unadmitted head."""
+    """A check the repository's own work fails, a refusal only a change can clear, or — ``foreign_head`` — an
+    unadmitted head."""
 
     findings: tuple[dict[str, Any], ...]
+    cause: DeliveryCause
     foreign_head: bool = False
+    answer: str = ""
 
 
 @domain_model

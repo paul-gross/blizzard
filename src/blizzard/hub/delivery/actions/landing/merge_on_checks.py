@@ -12,18 +12,19 @@ from typing import Any
 from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.hub.delivery.actions.landing.checks import (
     BOUNCE,
-    FAILED,
-    FOREIGN,
+    CI_WATCH_STATES,
     LANDED,
     UNLANDED,
     UPDATE,
-    WAIT,
     Route,
     Verdict,
+    branch_rules,
     eligibility,
+    explain_final_wait,
     failed_checks,
     read_verdict,
 )
+from blizzard.hub.delivery.actions.landing.findings import FAILED, FOREIGN, REFUSED_RECORD, WAIT, DeliveryCause
 from blizzard.hub.delivery.actions.landing.head_gate import gate_head
 from blizzard.hub.delivery.actions.landing.no_code_proof import proves_no_code, record_no_code
 from blizzard.hub.delivery.actions.landing.repo import (
@@ -44,6 +45,8 @@ from blizzard.hub.domain.actions.effects import ActionEscalation
 from blizzard.hub.domain.chunk.pr_markers import latest_pr_marker, pr_marker_content, pr_marker_name, pr_marker_number
 from blizzard.hub.forge.landing import (
     OPERATION_CAPABILITY,
+    BranchRule,
+    BranchRules,
     Change,
     ChangeListing,
     ChangeState,
@@ -77,11 +80,43 @@ class NothingToLand(Exception):
 
 
 class MergeDidNotLand(Exception):
-    """A merge did not land and a re-read confirms the change is still open; the message is the refusal."""
+    """A merge did not land and a re-read confirms the change is still open; the message is the refusal, ``cause``
+    what the wait it leaves would end with, and ``answer`` the forge's, when it gave one."""
+
+    def __init__(self, message: str, cause: DeliveryCause = DeliveryCause.MERGE_UNDECIDED, answer: str = "") -> None:
+        super().__init__(message)
+        self.cause = cause
+        self.answer = answer
 
 
 class MergeMethodRefused(Exception):
     """All repository-allowed landing methods are unusable."""
+
+    def __init__(self, message: str, options: LandingOptions) -> None:
+        super().__init__(message)
+        self.options = options
+
+
+class MergeRefused(Exception):
+    """A refusal at merge only a change to the branch or to the repository's settings can clear: a ``conflict`` when a
+    rebase is its remedy, else a ``failure``."""
+
+    def __init__(
+        self,
+        message: str,
+        cause: DeliveryCause,
+        options: LandingOptions,
+        *,
+        answer: str,
+        conflict: bool = False,
+        merge_commits: tuple[str, ...] = (),
+    ) -> None:
+        super().__init__(message)
+        self.cause = cause
+        self.options = options
+        self.answer = answer
+        self.conflict = conflict
+        self.merge_commits = merge_commits
 
 
 #: The cause a findings record names for a head the repository's landing method cannot land.
@@ -102,6 +137,50 @@ def unrebaseable_detail(pull: PullRequest, allowed: str) -> str:
         f"{UNREBASEABLE}: {pull}'s head cannot be rebased onto {pull.change.base}, and the repository lands by rebase "
         f"(allowed merge methods: {allowed}) — rebase the branch onto its base rather than merging the base in"
     )
+
+
+async def merge_commits(repo: RepoLanding, head: str) -> tuple[str, ...] | None:
+    """The merge commits ``head`` carries over the base branch; ``None`` when its commits cannot be read in full."""
+    try:
+        comparison = await repo.compare(repo.base_branch, head)
+    except (ForgeEscalation, ForgeUnavailable):
+        return None
+    if comparison is None or comparison.commits_truncated:
+        return None
+    return tuple(commit.revision for commit in comparison.commits if len(commit.parents) > 1)
+
+
+async def unrebaseable_bounce(pull: PullRequest, allowed: str) -> Conflict:
+    """The bounce of a head the forge cannot rebase, naming the branch's merge commits when they could be read."""
+    fields: dict[str, Any] = {"number": pull.number, "url": pull.url, "allowed_methods": allowed}
+    merges = await merge_commits(pull.target, pull.head_sha)
+    if merges:
+        fields["merge_commits"] = merges
+    return Conflict(unrebaseable_detail(pull, allowed), DeliveryCause.UNREBASEABLE, fields)
+
+
+#: The cause a branch rule names, in the order a read of the branch's rules explains an unnamed refusal by.
+_RULE_CAUSES = {
+    BranchRule.LINEAR_HISTORY: DeliveryCause.BRANCH_RULE_LINEAR_HISTORY,
+    BranchRule.SIGNATURES: DeliveryCause.BRANCH_RULE_SIGNATURES,
+    BranchRule.REVIEW: DeliveryCause.BRANCH_RULE_REVIEW,
+    BranchRule.REQUIRED_CHECK: DeliveryCause.BRANCH_RULE_REQUIRED_CHECK,
+    BranchRule.OTHER: DeliveryCause.BRANCH_RULE_OTHER,
+}
+
+
+def _read_rule(rules: BranchRules | None) -> DeliveryCause:
+    """The cause a read of the branch's rules explains a refusal naming none by; ``branch-rule/other`` when it
+    settles none."""
+    if rules is None:
+        return DeliveryCause.BRANCH_RULE_OTHER
+    named = (
+        (rules.linear_history, BranchRule.LINEAR_HISTORY),
+        (rules.signatures, BranchRule.SIGNATURES),
+        (rules.review, BranchRule.REVIEW),
+        (bool(rules.required_checks), BranchRule.REQUIRED_CHECK),
+    )
+    return next((_RULE_CAUSES[rule] for held, rule in named if held), DeliveryCause.BRANCH_RULE_OTHER)
 
 
 def pr_title(repo: RepoLanding) -> str:
@@ -285,6 +364,7 @@ class PullRequest:
         except (ForgeRejected, ForgeNotFound) as exc:
             raise MergeDidNotLand(f"could not read landing options: {exc}") from exc
         refusals: list[str] = []
+        refusal: ForgeRejected | ForgeNotFound
         for method in options.methods:
             capability = OPERATION_CAPABILITY[f"merge.{method}"]
             if capability not in self.target.forge.offered:
@@ -300,10 +380,7 @@ class PullRequest:
             except ForgeCapabilityMissing as exc:
                 raise ForgeEscalation(ActionEscalation(EscalationCause.FORGE_CONFIG, f"{self}: {exc}")) from exc
             except (ForgeRejected, ForgeNotFound) as exc:
-                refusal = str(exc)
-                method_refused = isinstance(exc, ForgeRejected) and exc.reason == ForgeRejected.METHOD
-                unrebaseable = isinstance(exc, ForgeRejected) and exc.reason == ForgeRejected.UNREBASEABLE
-                diagnostic = exc.diagnostic if isinstance(exc, ForgeRejected) else None
+                refusal = exc
             landed = await self.reread()
             if landed.merged:
                 # A raced merge at another head is never evidence for the checked revision.
@@ -312,15 +389,43 @@ class PullRequest:
                 if landed.change.merged_revision is None:
                     raise LandedRevisionUnknown(f"{self} merged but no read carries its landed commit")
                 return landed.change.merged_revision
-            if unrebaseable and landed.head_sha == revision:
+            reason = refusal.reason if isinstance(refusal, ForgeRejected) else None
+            if landed.head_sha != revision:
+                raise MergeDidNotLand(str(refusal), answer=str(refusal))
+            if reason == ForgeRejected.UNREBASEABLE:
                 # Never the next method (`LandingOptions.cannot_land`).
                 raise HeadUnrebaseable(options)
-            if not method_refused or landed.head_sha != revision:
-                raise MergeDidNotLand(refusal)
+            if isinstance(refusal, ForgeRejected) and reason == ForgeRejected.PROTECTED:
+                await self._ruled(refusal, revision, options)
+            elif reason != ForgeRejected.METHOD:
+                # A stale head or base, or a refusal the forge did not classify: the next poll re-reads the head.
+                raise MergeDidNotLand(str(refusal), answer=str(refusal))
+            diagnostic = refusal.diagnostic if isinstance(refusal, ForgeRejected) else None
             refusals.append(f"{method}: {refusal}" + (f" ({diagnostic})" if diagnostic else ""))
         allowed = options.describe()
         reasons = "; ".join(refusals) if refusals else "the repository allows no merge methods"
-        raise MergeMethodRefused(f"allowed methods: {allowed}; {reasons}")
+        raise MergeMethodRefused(f"allowed methods: {allowed}; {reasons}", options)
+
+    async def _ruled(self, refusal: ForgeRejected, revision: str, options: LandingOptions) -> None:
+        """Decide a ``protected`` refusal at ``revision`` by the rules it names; return only when the next allowed
+        method may still land — a linear-history rule refusing this method, on a branch with no merge commit. A
+        refusal ending the attempt raises :class:`MergeRefused`, one a poll may still see clear
+        :class:`MergeDidNotLand`. Rules it does not name are read, only to say which held."""
+        rules, answer = set(refusal.rules), str(refusal)
+        if BranchRule.LINEAR_HISTORY in rules:
+            merges = await merge_commits(self.target, revision)
+            if merges is None or merges:
+                cause = DeliveryCause.BRANCH_RULE_LINEAR_HISTORY
+                raise MergeRefused(answer, cause, options, answer=answer, conflict=True, merge_commits=merges or ())
+        if ended := rules & {BranchRule.SIGNATURES, BranchRule.OTHER}:
+            cause = _RULE_CAUSES[BranchRule.SIGNATURES if BranchRule.SIGNATURES in ended else BranchRule.OTHER]
+            raise MergeRefused(answer, cause, options, answer=answer)
+        if not rules:
+            raise MergeRefused(answer, _read_rule(await branch_rules(self.target)), options, answer=answer)
+        if BranchRule.LINEAR_HISTORY in rules:
+            return
+        waits = BranchRule.REVIEW if BranchRule.REVIEW in rules else BranchRule.REQUIRED_CHECK
+        raise MergeDidNotLand(answer, _RULE_CAUSES[waits], answer)
 
 
 class MergeOnChecks:
@@ -344,11 +449,11 @@ class MergeOnChecks:
         except (LandedRevisionUnknown, PullRequestOpenError, PullRequestLookupError) as exc:
             # A degraded read or a create hiccup is worth another poll — never "not merged".
             run.say(str(exc))
-            return Waiting(str(exc))
+            return Waiting(str(exc), DeliveryCause.MERGE_UNDECIDED)
         except ForgeUnavailable as exc:
             run.hold(exc)
             run.say(f"{repo.repo}: the forge did not answer: {exc}; re-polling")
-            return Waiting(str(exc))
+            return Waiting(str(exc), DeliveryCause.FORGE_SILENT)
         # A merged PR is gated too: one recovered by the live-tip fallback may carry foreign content.
         try:
             gate = await gate_head(repo, pull.head_sha)
@@ -356,14 +461,14 @@ class MergeOnChecks:
         except ForgeUnavailable as exc:
             run.hold(exc)
             run.say(f"{pull}: the forge did not answer: {exc}; re-polling")
-            return Waiting(str(exc))
+            return Waiting(str(exc), DeliveryCause.FORGE_SILENT)
         except (ForgeRejected, ForgeNotFound) as exc:
             run.say(f"{pull}: could not read rewrite evidence: {exc}; re-polling")
-            return Waiting(str(exc))
+            return Waiting(str(exc), DeliveryCause.MERGE_UNDECIDED, answer=str(exc))
         if not rewrite_admitted:
             run.say(f"{pull}'s head {pull.head_sha} is not admitted as submitted work or a proven automatic update")
             foreign = pull.record(FOREIGN, submitted=repo.commit, head=pull.head_sha, offenders=gate.offenders)
-            return await _with_methods(pull, Failure((foreign,), foreign_head=True))
+            return await _with_methods(pull, Failure((foreign,), DeliveryCause.FOREIGN_HEAD, foreign_head=True))
         return Admitted(lambda: _checked(pull))
 
 
@@ -389,10 +494,12 @@ async def _options(repo: RepoLanding) -> LandingOptions | None:
 
 async def _with_methods(pull: PullRequest, state: RepoState) -> RepoState:
     """``state`` with the repository's allowed merge methods in its findings when it bounces — a conflict or a
-    failure — or is the final pass's wait, which a poll timeout turns into a failure."""
+    failure — or is the final pass's wait, which a poll timeout turns into a failure, and which is explained first."""
     final_wait = isinstance(state, Waiting) and pull.target.run.visit.final_pass
     if not isinstance(state, Conflict | Failure) and not final_wait:
         return state
+    if isinstance(state, Waiting):
+        state = await explain_final_wait(pull.target, state, pull.head_sha)
     if isinstance(state, Conflict):
         named = {"number": pull.number, "url": pull.url, **state.fields}
         if "allowed_methods" not in named:
@@ -404,7 +511,9 @@ async def _with_methods(pull: PullRequest, state: RepoState) -> RepoState:
     if isinstance(state, Failure):
         return replace(state, findings=tuple({**record, "allowed_methods": allowed} for record in state.findings))
     assert isinstance(state, Waiting)
-    return replace(state, findings={**(state.findings or pull.record(WAIT, checks=None)), "allowed_methods": allowed})
+    return replace(
+        state, findings={**pull.record(WAIT, checks=None), **(state.findings or {}), "allowed_methods": allowed}
+    )
 
 
 async def _routed(pull: PullRequest) -> RepoState:
@@ -436,7 +545,7 @@ async def _routed(pull: PullRequest) -> RepoState:
     decision = route.decision
     state = route.mergeability
     if decision == UNLANDED:
-        return Waiting(f"{pull} merged but no read carries its landed commit")
+        return Waiting(f"{pull} merged but no read carries its landed commit", DeliveryCause.MERGE_UNDECIDED)
     if decision == LANDED:
         revision = route.landed_revision
         assert revision is not None
@@ -447,47 +556,44 @@ async def _routed(pull: PullRequest) -> RepoState:
         return Ready(recovered)
     if decision == BOUNCE and route.unlandable:
         assert options is not None
-        allowed = options.describe()
         run.say(f"{pull} cannot be landed by the repository's landing method: bouncing")
-        return Conflict(unrebaseable_detail(pull, allowed), {"allowed_methods": allowed})
+        return await unrebaseable_bounce(pull, options.describe())
     if decision == BOUNCE:
-        return Conflict(f"{pull} is dirty (a real merge conflict)")
+        return Conflict(f"{pull} is dirty (a real merge conflict)", DeliveryCause.MERGE_CONFLICT)
     if decision == UPDATE:
         # Any refusal other than a named conflict waits — the next poll's state is authoritative.
         try:
             options = await repo.ask(repo.forge.changes.landing_options())
             if not options.methods:
-                return NeedsPerson(
-                    ActionEscalation(
-                        EscalationCause.MERGE_METHOD_REFUSED,
-                        f"{pull}: allowed methods: none; the repository allows no merge methods",
-                    )
-                )
+                return _no_methods(pull)
             if options.update_method is UpdateMethod.REBASE:
                 base = await repo.base_tip()
                 if not await record_intent(repo, pull.number, head_sha, base):
-                    return Conflict(f"{pull} cannot safely prove a rebase onto {base}")
+                    return Conflict(f"{pull} cannot safely prove a rebase onto {base}", DeliveryCause.MERGE_CONFLICT)
             update = await pull.update_from_base(head_sha, options.update_method)
         except LandedRevisionUnknown as exc:
-            return Waiting(str(exc))
+            return Waiting(str(exc), DeliveryCause.BEHIND_BASE)
         except ForgeUnavailable as exc:
             run.hold(exc)
             run.say(f"{pull} behind — the forge did not answer its update: {exc}; re-polling")
-            return Waiting(str(exc))
+            return Waiting(str(exc), DeliveryCause.BEHIND_BASE)
         except (ForgeRejected, ForgeNotFound) as exc:
             run.say(f"{pull} behind — could not read settings or request an update: {exc}; re-polling")
-            return Waiting(str(exc))
+            return Waiting(str(exc), DeliveryCause.BEHIND_BASE, answer=str(exc))
+        answer = update.detail if update is not None else ""
         if update is not None and update.outcome is UpdateOutcome.CONFLICT:
-            return Conflict(f"{pull} could not be updated from its base without a conflict")
+            detail = f"{pull} could not be updated from its base without a conflict"
+            return Conflict(detail, DeliveryCause.MERGE_CONFLICT, answer=answer)
         answered = update.outcome if update is not None else "the change was not found"
         run.say(f"{pull} behind — update from its base requested ({answered}); re-polling")
-        return Waiting(f"{pull} behind")
+        return Waiting(f"{pull} behind", DeliveryCause.BEHIND_BASE, answer=answer)
     if decision == WAIT:
         # A degraded CI read falls through to the plain wait below.
         if verdict is not None and verdict.decision == FAILED:
             return await _failed(pull, verdict, verdict.failure_rows(await read_verdict(repo, repo.base_branch)))
         run.say(f"{pull} is {state} — not cleanly mergeable yet; re-polling")
-        return Waiting(f"{pull} is {state}", findings)
+        cause = DeliveryCause.CHECKS_PENDING if state in CI_WATCH_STATES else DeliveryCause.MERGE_UNDECIDED
+        return Waiting(f"{pull} is {state}", cause, findings)
     # A green verdict, or an empty read the policy admits, at a mergeable or blocked head — eligible.
     return Ready(_merge_at(pull, head_sha), findings)
 
@@ -500,23 +606,39 @@ async def _failed(pull: PullRequest, verdict: Verdict, checks: list[dict[str, An
     )
 
 
-def _merge_at(pull: PullRequest, head_sha: str) -> Callable[[], Awaitable[Landed | Waiting | NeedsPerson | Conflict]]:
-    async def land() -> Landed | Waiting | NeedsPerson | Conflict:
+def _no_methods(pull: PullRequest) -> Failure:
+    """The failure of a repository that allows no merge method."""
+    record = pull.record(REFUSED_RECORD, detail="the repository allows no merge methods", allowed_methods="none")
+    return Failure((record,), DeliveryCause.METHOD_REFUSED)
+
+
+_Landing = Landed | Waiting | NeedsPerson | Conflict | Failure
+
+
+def _merge_at(pull: PullRequest, head_sha: str) -> Callable[[], Awaitable[_Landing]]:
+    async def land() -> _Landing:
         """Merge the change's CURRENT head, which a self-heal update may have advanced past the submitted commit."""
         try:
             return Landed(await pull.merge(head_sha))
         except HeadUnrebaseable as exc:
             # The read that let it through raced the forge's own answer: the same bounce the poll gives.
-            allowed = exc.options.describe()
-            fields = {"number": pull.number, "url": pull.url, "allowed_methods": allowed}
-            return Conflict(unrebaseable_detail(pull, allowed), fields)
+            return await unrebaseable_bounce(pull, exc.options.describe())
+        except MergeRefused as exc:
+            fields: dict[str, Any] = {"number": pull.number, "url": pull.url, "allowed_methods": exc.options.describe()}
+            if exc.conflict:
+                detail = f"{pull} carries merge commits a linear-history rule refuses; rebase them away"
+                merges = {"merge_commits": exc.merge_commits} if exc.merge_commits else {}
+                return Conflict(detail, exc.cause, {**fields, **merges}, answer=exc.answer)
+            record = pull.record(REFUSED_RECORD, detail=f"{pull}: a branch rule refused the merge", **fields)
+            return Failure((record,), exc.cause, answer=exc.answer)
         except MergeMethodRefused as exc:
-            return NeedsPerson(ActionEscalation(EscalationCause.MERGE_METHOD_REFUSED, f"{pull}: {exc}"))
+            record = pull.record(REFUSED_RECORD, detail=f"{pull}: {exc}", allowed_methods=exc.options.describe())
+            return Failure((record,), DeliveryCause.METHOD_REFUSED)
         except MergeDidNotLand as exc:
             # Not an already-merged earlier pass (`merge` absorbs that) — a race worth re-polling.
-            return Waiting(f"merge of {pull} did not land ({exc}); will re-poll")
+            return Waiting(f"merge of {pull} did not land ({exc}); will re-poll", exc.cause, answer=exc.answer)
         except (LandedRevisionUnknown, PullRequestLookupError) as exc:
             # Merged, but no read named its commit — the next poll recovers it as already merged.
-            return Waiting(f"{exc}; will re-poll")
+            return Waiting(f"{exc}; will re-poll", DeliveryCause.MERGE_UNDECIDED)
 
     return land

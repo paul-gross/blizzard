@@ -22,10 +22,10 @@ from blizzard.hub.delivery.actions.landing.checks import (
     UNLANDED,
     UPDATE,
     WAIT,
-    Findings,
     Route,
     Verdict,
 )
+from blizzard.hub.delivery.actions.landing.findings import Findings
 from blizzard.hub.delivery.actions.landing.head_gate import first_parent_chain, gate_head
 from blizzard.hub.delivery.actions.landing.merge_on_checks import PullRequest as _PullRequest
 from blizzard.hub.delivery.actions.landing.merge_on_checks import PullRequestLookupError

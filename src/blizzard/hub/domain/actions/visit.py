@@ -154,7 +154,8 @@ class Visit:
     node across every epoch, so a re-visit sees what earlier visits wrote; ``work_items`` are one
     ``{label, reference}`` mapping per work ref. ``first_turn_at`` is when the visit's first turn started, across
     every generation of its submissions; ``now`` is the driver's clock as it built the visit. ``final_pass`` marks
-    the pass taken past the node's poll deadline, whose ``pending`` answer ends the visit."""
+    the pass taken past the node's poll deadline, whose ``pending`` answer ends the visit; ``pending_since`` is the
+    moment that deadline is measured from, ``None`` before the visit's first wait."""
 
     chunk: VisitChunk
     node: VisitNode
@@ -170,6 +171,7 @@ class Visit:
     first_turn_at: datetime
     now: datetime
     final_pass: bool = False
+    pending_since: datetime | None = None
 
     def times_out(self, answer: Pass) -> bool:
         """Whether ``answer`` leaves this visit to its poll timeout: the final pass still ``pending``.

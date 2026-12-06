@@ -373,7 +373,7 @@ class TurnRunner:
         pending_since = facts.hub_node_pending_since(node_id=node.node_id, epoch=epoch)
         final_pass = pending_since is not None and self._clock.now() - pending_since >= PollPolicy.of(node).timeout
         action = self._actions.action(node.action) if node.action is not None else None
-        return self.resolve(at, action, submission, ending, cut_off, final_pass)
+        return self.resolve(at, action, submission, ending, cut_off, final_pass, pending_since)
 
     def resolve(
         self,
@@ -383,6 +383,7 @@ class TurnRunner:
         ending: _TurnEnding,
         cut_off: TurnCutOff,
         final_pass: bool = False,
+        pending_since: datetime | None = None,
     ) -> _Ready | None:
         chunk, graph, node, epoch = at.chunk, at.graph, at.node, at.epoch
         artifacts = self._artifacts.load_artifacts(chunk.chunk_id)
@@ -443,6 +444,7 @@ class TurnRunner:
             first_turn_at=self._first_turn_at(submission),
             now=self._clock.now(),
             final_pass=final_pass,
+            pending_since=pending_since,
         )
         watch = visit.watched_repo() if spec.lands else None
         try:

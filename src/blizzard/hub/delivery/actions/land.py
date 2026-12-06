@@ -1,19 +1,26 @@
 """Run each repository's landing policy in its project's landing order and combine their answers.
 
 ``delivery-findings`` is written once, by the pass that ends the visit: a hub artifact keeps its first write per
-epoch, so a waiting pass writes none — the ``pending`` answer of a visit's final pass aside, which ends it."""
+epoch, so a waiting pass writes none — the ``pending`` answer of a visit's final pass aside, which ends it, and
+whose findings open with the time it waited and what it read of the checks."""
 
 from __future__ import annotations
 
 from dataclasses import replace
 
-from blizzard.hub.delivery.actions.landing.checks import INHERITED_FAILURE, Findings
 from blizzard.hub.delivery.actions.landing.combine import (
     FAILURE,
     FINDINGS_NAME,
     combine,
     in_landing_order,
     refuses_before_checks,
+)
+from blizzard.hub.delivery.actions.landing.findings import (
+    INHERITED_FAILURE,
+    DeliveryCause,
+    Findings,
+    timeout_opening,
+    unread_record,
 )
 from blizzard.hub.delivery.actions.landing.policy import POLICIES, WATCHERS
 from blizzard.hub.delivery.actions.landing.repo import (
@@ -28,6 +35,7 @@ from blizzard.hub.delivery.actions.landing.repo import (
     RepoLanding,
     RepoState,
     Waiting,
+    escalation_cause,
 )
 from blizzard.hub.domain.actions.effects import IEffectSink, Pass
 from blizzard.hub.domain.actions.visit import Visit
@@ -50,23 +58,44 @@ class Land:
             return await self._land(run, forges)
         except NotRecorded as exc:
             run.say(f"marker write failed: {exc}")
+            run.end(DeliveryCause.LAND_ERROR, f"a marker was not recorded: {exc}")
             return run.answer(FAILURE)
         except LandingFenced as exc:
             run.say(f"the chunk moved on while it landed: {exc}; no other repository is touched")
+            run.end(DeliveryCause.LAND_ERROR, f"the chunk moved on while it landed: {exc}")
             return run.answer(FAILURE)
         except ForgeEscalation as exc:
             run.say(f"escalated to a person: {exc}")
+            run.end(escalation_cause(exc.escalation), exc.escalation.detail)
             return run.escalate(exc.escalation)
         except ForgeUnavailable as exc:
             run.hold(exc)
             run.say(f"the forge did not answer: {exc}; re-polling")
+            run.end(DeliveryCause.FORGE_SILENT, str(exc))
             return run.answer(PENDING)
 
     @staticmethod
-    async def _end_visit(run: LandingRun, answer: Pass) -> Pass:
+    def _findings(run: LandingRun, answer: Pass) -> Findings:
+        """The visit's findings: a section for every repository it stepped, one naming the visit's own cause for each
+        submitted, unfinished one it never stepped, and — when the poll timed out — what the wait read."""
+        visit = run.visit
+        finished = visit.finished_repos()
+        cause, detail = run.visit_cause()
+        unstepped = tuple(
+            unread_record(repo, cause, detail)
+            for repo in visit.resolution.qualified
+            if repo not in finished and repo not in run.records
+        )
+        records = (*run.visit_records(), *unstepped)
+        if not visit.times_out(answer):
+            return Findings(records)
+        waited = visit.now - visit.pending_since if visit.pending_since is not None else None
+        return Findings(records, timeout_opening(waited, records))
+
+    async def _end_visit(self, run: LandingRun, answer: Pass) -> Pass:
         """Write the visit's findings, and name in its log what earlier passes of the visit landed."""
         try:
-            await run.post(FINDINGS_NAME, Findings(run.visit_records()).render())
+            await run.post(FINDINGS_NAME, self._findings(run, answer).render())
         except NotRecorded as exc:
             run.say(f"delivery-findings write failed: {exc}")
             # A repair worker reads a failure's findings, so unwritten ones fail the visit; any other answer stands.
@@ -125,7 +154,7 @@ class Land:
         stepped: list[tuple[RepoLanding, RepoState]] = []
         for repo, state in gated:
             if isinstance(state, Admitted):
-                state = Waiting("not stepped past its gate") if refused else await state.proceed()
+                state = Waiting("not stepped past its gate", DeliveryCause.HELD) if refused else await state.proceed()
             run.note(repo.repo, state)
             stepped.append((repo, state))
         return await combine(run, stepped)

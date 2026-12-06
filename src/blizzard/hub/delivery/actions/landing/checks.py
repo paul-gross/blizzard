@@ -1,17 +1,16 @@
-"""How every landing policy reads checks: where one repository's change routes, how its checks classify, the
-inherited-failure rule and its one-time re-run, and the ``delivery-findings`` a visit ends with."""
+"""How every landing policy reads checks: where one repository's change routes, how its checks classify, and the
+inherited-failure rule and its one-time re-run."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from dataclasses import dataclass
-from typing import Any, ClassVar
+from dataclasses import dataclass, replace
+from typing import Any
 
 from blizzard.foundation.roles import domain_model
+from blizzard.hub.delivery.actions.landing.findings import FAILED, INHERITED_FAILURE, WAIT, DeliveryCause
 from blizzard.hub.delivery.actions.landing.repo import (
-    CONFLICT_RECORD,
-    LANDED_RECORD,
     Failure,
+    ForgeEscalation,
     Inherited,
     NeedsPerson,
     NotRecorded,
@@ -32,6 +31,7 @@ from blizzard.hub.domain.actions.check_observations import (
 )
 from blizzard.hub.domain.config.capabilities import Capability
 from blizzard.hub.forge.landing import (
+    BranchRules,
     Check,
     CheckOutcome,
     CheckSource,
@@ -42,17 +42,13 @@ from blizzard.hub.forge.landing import (
     RerunOutcome,
 )
 
-# Pure routing decisions (what to do with one repo after reading its live change).
+# Pure routing decisions (what to do with one repo after reading its live change). ``wait``, ``failed`` and
+# ``foreign-head`` are also a findings record's decisions, and ``inherited-failure`` the answer's own name.
 PUSH = "push"  # mergeable — eligible for the merge stage
 LANDED = "landed"  # already merged, its landed revision known — recover it
 UNLANDED = "unlanded"  # already merged, no read carries its landed revision — wait
-WAIT = "wait"  # pending / draft / required-checks-not-green / … — re-poll, no side effect
 UPDATE = "update"  # behind — bring it up to its base, then re-poll
 BOUNCE = "bounce"  # conflicting — a real content conflict, kick back to build
-FAILED = "failed"  # a check completed with a failing outcome — never re-poll
-FOREIGN = "foreign-head"  # the change's head is not admitted as submitted work or a proven automatic update
-# A findings record's decision when every failing check is inherited — the answer's own name.
-INHERITED_FAILURE = "inherited-failure"
 
 _GREEN_OUTCOMES = {CheckOutcome.PASSED, CheckOutcome.NEUTRAL}
 
@@ -220,7 +216,7 @@ async def eligibility(repo: RepoLanding, sha: str, verdict: Verdict) -> bool | W
     if decision.outcome is Eligibility.ESCALATE:
         assert decision.first is not None
         return NeedsPerson(missing_checks(repo.repo, repo.record.landing_policy, sha, decision.first))
-    return Waiting(f"{repo.repo}: waiting for checks on {sha}")
+    return Waiting(f"{repo.repo}: waiting for checks on {sha}", DeliveryCause.CHECKS_PENDING)
 
 
 async def rerun_once(repo: RepoLanding, check: Check, head_sha: str) -> RerunOutcome | None:
@@ -257,10 +253,12 @@ async def failed_checks(
     judged = {**identity, "decision": WAIT, "checks": verdict.rows()}
     if not all(inherited(check["base_red"]) for check in checks):
         run.say(f"{repo.repo} has a terminal CI check failure — will not re-poll")
-        return Failure((owned,))
+        return Failure((owned,), DeliveryCause.CHECK_FAILED)
     if verdict.pending:
         run.say(f"{repo.repo}'s failing checks are inherited from the base — a check is still running; re-polling")
-        return Waiting(f"{repo.repo}'s inherited failures wait for the run to finish", judged)
+        return Waiting(
+            f"{repo.repo}'s inherited failures wait for the run to finish", DeliveryCause.CHECK_INHERITED, judged
+        )
     failing = verdict.failing
     unsigned = [
         check
@@ -273,12 +271,14 @@ async def failed_checks(
         outcomes = [await rerun_once(repo, check, head) for check in unsigned]
         if RerunOutcome.REFUSED in outcomes:
             run.say(f"{repo.repo}'s failing checks could not be re-run — will not re-poll")
-            return Failure((owned,))
+            return Failure((owned,), DeliveryCause.CHECK_INHERITED)
         if RerunOutcome.RUN_IN_PROGRESS in outcomes:
             run.say(f"{repo.repo}'s run is still going — the re-run waits; re-polling")
-            return Waiting(f"{repo.repo}'s inherited failures wait for the run to finish", judged)
+            return Waiting(
+                f"{repo.repo}'s inherited failures wait for the run to finish", DeliveryCause.CHECK_INHERITED, judged
+            )
         run.say(f"{repo.repo}'s failing checks are inherited from the base — re-requested once; re-polling")
-        return Waiting(f"{repo.repo}'s inherited failures re-run", judged)
+        return Waiting(f"{repo.repo}'s inherited failures re-run", DeliveryCause.CHECK_INHERITED, judged)
     rows = [
         {
             "name": check.name,
@@ -298,122 +298,35 @@ async def failed_checks(
     return Inherited(({**record, "others": others},))
 
 
-@domain_model
-@dataclass(frozen=True)
-class Findings:
-    """The ``delivery-findings`` marker body — plain markdown a resolve worker reads, not JSON. Each record
-    carries ``repo``/``decision``, ``number``/``url`` when it has a change to name, and what its decision names."""
-
-    records: tuple[dict[str, Any], ...]
-
-    def render(self) -> str:
-        if not self.records:
-            return "No check state was read by the pass that ended this visit."
-        return "\n\n".join(_Section.of(record).render() for record in self.records)
+async def branch_rules(repo: RepoLanding) -> BranchRules | None:
+    """The base branch's rules, read only to explain an answer; ``None`` on any failure of the read, a refused
+    credential included — it never changes an outcome."""
+    try:
+        return await repo.ask(repo.forge.refs.branch_rules(repo.base_branch))
+    except ForgeUnavailable as exc:
+        repo.run.hold(exc)
+        return None
+    except (ForgeEscalation, ForgeRejected, ForgeNotFound):
+        return None
 
 
-@domain_model
-@dataclass(frozen=True)
-class _Section:
-    """One repo's section: a header, a label, and one line per check."""
-
-    record: dict[str, Any]
-
-    label: ClassVar[str] = "Checks:"
-
-    @classmethod
-    def of(cls, record: dict[str, Any]) -> _Section:
-        if record["decision"] == FAILED:
-            return _Failed(record)
-        if record["decision"] == INHERITED_FAILURE:
-            return _InheritedFailed(record)
-        if record["decision"] == FOREIGN:
-            return _ForeignHead(record)
-        if record["decision"] == LANDED_RECORD:
-            return _Landed(record)
-        if record["decision"] == CONFLICT_RECORD:
-            return _Conflicted(record)
-        return _Checks(record)
-
-    def rows(self) -> Iterator[str]:
-        raise NotImplementedError
-
-    def heading(self) -> str:
-        return self.label
-
-    def render(self) -> str:
-        header = f"## {self.record['repo']}"
-        if "number" in self.record:
-            header += f"#{self.record['number']} — {self.record['url']}"
-        methods = (
-            [f"Allowed merge methods: {self.record['allowed_methods']}"] if "allowed_methods" in self.record else []
-        )
-        return "\n".join([header, self.heading(), *self.rows(), *methods])
-
-
-def _check_line(check: dict[str, Any]) -> str:
-    line = f"  - {check['name']}: {check['conclusion']}"
-    if check.get("details_url"):
-        line += f" — {check['details_url']}"
-    if check.get("unfinished"):
-        line += " — unfinished when the visit ended"
-    return line
-
-
-class _Checks(_Section):
-    def rows(self) -> Iterator[str]:
-        checks = self.record["checks"]
-        if checks is None:
-            yield "  checks not read"
-        elif not checks:
-            yield "  no checks reported"
-        else:
-            yield from (_check_line(check) for check in checks)
-
-
-class _Landed(_Checks):
-    def heading(self) -> str:
-        return f"Landed at {self.record['revision']}:"
-
-
-class _Conflicted(_Section):
-    label = "Conflict:"
-
-    def rows(self) -> Iterator[str]:
-        yield f"  {self.record['detail']}"
-
-
-class _Failed(_Section):
-    label = "CI check failures:"
-
-    def rows(self) -> Iterator[str]:
-        for check in self.record["checks"]:
-            yield f"  - {check['name']}: {check['conclusion']} — {check['details_url']}"
-            base_red = check.get("base_red")
-            if base_red is True:
-                yield f"    base branch: also failing {check['name']} — not this change"
-            elif base_red is False:
-                yield f"    base branch: {check['name']} is clean — this change broke CI"
-        yield from (_check_line(check) for check in self.record.get("others", ()))
-
-
-class _InheritedFailed(_Section):
-    label = "Inherited from the base (not this change):"
-
-    def rows(self) -> Iterator[str]:
-        for check in self.record["checks"]:
-            yield f"  - {check['name']}: {check['conclusion']} — {check['details_url']}"
-            if "signature" in check:
-                yield f"    re-run signature: {check['signature']}"
-        yield from (_check_line(check) for check in self.record.get("others", ()))
-        yield f"  base branch: {self.record['base_branch']}"
-
-
-class _ForeignHead(_Section):
-    label = "The PR head could not be admitted as submitted work or a proven automatic update (not a CI failure):"
-
-    def rows(self) -> Iterator[str]:
-        yield f"  submitted commit: {self.record['submitted']}"
-        yield f"  live head: {self.record['head']}"
-        for offender in self.record["offenders"]:
-            yield f"  - {offender}"
+async def explain_final_wait(repo: RepoLanding, state: Waiting, ref: str | None) -> Waiting:
+    """``state`` as the final pass leaves it: its checks read at ``ref`` when the pass had not read them, and the base
+    branch's required checks that never reported named — the cause turns to ``branch-rule/required-check`` when they
+    are all the wait is on, else they are listed beside the checks still pending."""
+    record: dict[str, Any] = {"repo": repo.repo, "decision": WAIT, "checks": None, **(state.findings or {})}
+    if record.get("checks") is None and ref is not None:
+        verdict = await read_verdict(repo, ref)
+        if verdict.checks is not None:
+            record["checks"] = verdict.rows()
+    if state.cause is not DeliveryCause.CHECKS_PENDING or record.get("checks") is None:
+        return replace(state, findings=record)
+    rules = await branch_rules(repo)
+    reported = {check["name"] for check in record["checks"]}
+    unreported = [name for name in (rules.required_checks or ()) if name not in reported] if rules else []
+    if not unreported:
+        return replace(state, findings=record)
+    record["unreported"] = unreported
+    if any(check["unfinished"] for check in record["checks"]):
+        return replace(state, findings=record)
+    return replace(state, cause=DeliveryCause.BRANCH_RULE_REQUIRED_CHECK, findings=record)

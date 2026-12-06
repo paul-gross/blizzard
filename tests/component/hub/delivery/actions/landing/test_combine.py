@@ -14,6 +14,7 @@ import pytest
 
 from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.hub.delivery.actions.landing.combine import combine, in_landing_order
+from blizzard.hub.delivery.actions.landing.findings import DeliveryCause
 from blizzard.hub.delivery.actions.landing.repo import (
     AwaitingMerge,
     Conflict,
@@ -79,7 +80,9 @@ def _record(slug: str, decision: str) -> dict[str, Any]:
 
 def _foreign(slug: str) -> Failure:
     record = {"repo": f"acme/{slug}", "number": 1, "url": "u", "decision": "foreign-head"}
-    return Failure(({**record, "submitted": "s", "head": "h", "offenders": ["h"]},), foreign_head=True)
+    return Failure(
+        ({**record, "submitted": "s", "head": "h", "offenders": ["h"]},), DeliveryCause.FOREIGN_HEAD, foreign_head=True
+    )
 
 
 def _ready(revision: str, landings: list[str] | None = None) -> Ready:
@@ -93,7 +96,7 @@ def _ready(revision: str, landings: list[str] | None = None) -> Ready:
 
 def _refused(reason: str) -> Ready:
     async def land() -> Landed | Waiting:
-        return Waiting(reason)
+        return Waiting(reason, DeliveryCause.MERGE_UNDECIDED)
 
     return Ready(land)
 
@@ -117,10 +120,10 @@ _ESCALATION = ActionEscalation(EscalationCause.FORGE_AUTH, "acme/a: rejected")
 _PRIORITY: list[tuple[RepoState, str | None]] = [
     (NeedsPerson(_ESCALATION), None),
     (_foreign("b"), "failure"),
-    (Conflict("dirty"), "conflict"),
-    (Failure((_record("d", "failed"),)), "failure"),
+    (Conflict("dirty", DeliveryCause.MERGE_CONFLICT), "conflict"),
+    (Failure((_record("d", "failed"),), DeliveryCause.CHECK_FAILED), "failure"),
     (Inherited((_record("e", "inherited-failure"),)), "inherited-failure"),
-    (Waiting("running"), "pending"),
+    (Waiting("running", DeliveryCause.CHECKS_PENDING), "pending"),
 ]
 
 
@@ -138,7 +141,7 @@ def test_the_strongest_verdict_present_answers_the_pass_and_nothing_lands(strong
 
 
 def test_a_foreign_head_writes_its_own_marker_and_outranks_a_conflict_elsewhere() -> None:
-    answer, sink = _fold([("a", Conflict("dirty")), ("b", _foreign("b"))])
+    answer, sink = _fold([("a", Conflict("dirty", DeliveryCause.MERGE_CONFLICT)), ("b", _foreign("b"))])
 
     assert answer.choice == "failure"
     assert set(sink.markers()) == {"delivery-findings/foreign-head"}
@@ -148,9 +151,9 @@ def test_the_records_that_decided_the_answer_are_handed_on_first_and_none_is_wri
     judged = _record("a", "wait")
     answer, sink, run = _combine(
         [
-            ("a", Waiting("checks", judged)),
-            ("b", Failure((_record("b", "failed"),))),
-            ("c", Failure((_record("c", "failed"),))),
+            ("a", Waiting("checks", DeliveryCause.CHECKS_PENDING, judged)),
+            ("b", Failure((_record("b", "failed"),), DeliveryCause.CHECK_FAILED)),
+            ("c", Failure((_record("c", "failed"),), DeliveryCause.CHECK_FAILED)),
         ]
     )
 
@@ -161,7 +164,12 @@ def test_the_records_that_decided_the_answer_are_handed_on_first_and_none_is_wri
 
 
 def test_a_conflicting_repository_hands_on_a_record_of_its_conflict_first() -> None:
-    answer, _, run = _combine([("a", Waiting("checks", _record("a", "wait"))), ("b", Conflict("acme/b#2 is dirty"))])
+    answer, _, run = _combine(
+        [
+            ("a", Waiting("checks", DeliveryCause.CHECKS_PENDING, _record("a", "wait"))),
+            ("b", Conflict("acme/b#2 is dirty", DeliveryCause.MERGE_CONFLICT)),
+        ]
+    )
 
     assert answer.choice == "conflict"
     run.visit = replace(_visit(), markers=())
@@ -172,7 +180,13 @@ def test_a_conflicting_repository_hands_on_a_record_of_its_conflict_first() -> N
 def test_pending_while_any_repository_is_unprepared_and_none_lands() -> None:
     landings: list[str] = []
 
-    answer, sink = _fold([("a", _ready("ra", landings)), ("b", Waiting("checks running")), ("c", Landed("rc"))])
+    answer, sink = _fold(
+        [
+            ("a", _ready("ra", landings)),
+            ("b", Waiting("checks running", DeliveryCause.CHECKS_PENDING)),
+            ("c", Landed("rc")),
+        ]
+    )
 
     assert answer.choice == "pending"
     assert landings == []
@@ -252,7 +266,7 @@ def test_unprepared_sibling_prevents_park_callback_effects() -> None:
         calls.append("park")
         return AwaitingMerge(7)
 
-    answer, sink = _fold([("a", Ready(park)), ("b", Waiting("checks"))])
+    answer, sink = _fold([("a", Ready(park)), ("b", Waiting("checks", DeliveryCause.CHECKS_PENDING))])
 
     assert answer.choice == "pending"
     assert calls == []
