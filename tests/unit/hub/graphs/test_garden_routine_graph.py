@@ -138,7 +138,7 @@ def test_garden_routine_reconcile_re_checks_delivered_findings_before_matching_t
     first instruction, ahead of matching survey candidates."""
     prompt = _prompt("reconcile")
     assert "Re-check every delivered finding first" in prompt
-    assert "settles it rather than merely" in prompt
+    assert "settles it rather than merely" in " ".join(prompt.split())
 
 
 def test_garden_routine_reconcile_bucket_is_live_plus_delivered() -> None:

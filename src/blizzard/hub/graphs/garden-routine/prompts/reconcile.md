@@ -13,9 +13,8 @@ one still waiting. Read all three first.
 ## Re-check every delivered finding first
 
 The bucket is not live findings alone: walk every `delivered` finding in it before matching the survey — closed on one
-person's word. Still reproduces: `observed`, reviving it to `live`. Genuinely gone: `gone`, which here settles it rather
-than merely flagging it (`garden/finding-format`'s `GoneFindingOp` section). One outside the survey's coverage gets no
-entry.
+person's word. Still reproduces: `observed`, reviving it to `live`. Genuinely gone: `gone`, which settles it rather than
+merely flagging it (`garden/finding-format`'s `GoneFindingOp` section). One outside the survey's coverage gets no entry.
 
 ## What you are deciding
 
