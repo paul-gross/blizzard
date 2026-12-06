@@ -15970,6 +15970,10 @@ export type RunnerRegistryView = {
     capabilities: Array<RunnerCapability>;
     connection: RunnerConnection;
     /**
+     * Declared Subscriptions
+     */
+    declared_subscriptions: Array<RunnerSubscriptionDeclaration> | null;
+    /**
      * Declining
      */
     declining: Array<RunnerDecliningView>;
