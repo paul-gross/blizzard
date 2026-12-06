@@ -7,6 +7,7 @@ OpenCode 1 price cache and never imports it: one major version's binding may not
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -21,9 +22,8 @@ from blizzard.runner.harness.opencode_v2.shapes import Tokens
 
 _log = get_logger("blizzard.runner.harness")
 
-#: The ``kv`` keys OpenCode stores the catalog under for its default catalog URL, newest first: 2.4 stores it under
-#: ``v3``, 2.2 under ``v2``. The first key with a row is the catalog read.
-CATALOG_KEYS: tuple[str, ...] = ("models-dev:v3:catalog", "models-dev:v2:catalog")
+#: The ``kv`` key OpenCode stores the catalog under for its default catalog URL; OpenCode raises the version.
+_CATALOG_KEY = re.compile(r"models-dev:v([0-9]+):catalog")
 
 #: The catalog's cost schema is dollars per 1,000,000 tokens.
 _TOKENS_PER_RATE_UNIT = 1_000_000.0
@@ -130,14 +130,10 @@ class SqliteOpenCodeTwoPriceCatalog:
                 f"file:{quote(str(self._path))}?mode=ro", uri=True, timeout=_BUSY_TIMEOUT_SECONDS
             )
             try:
-                row = None
-                for key in CATALOG_KEYS:
-                    row = connection.execute(
-                        "select json_extract(json_extract(value, '$.body'), ?) from kv where key = ?",
-                        (json_path, key),
-                    ).fetchone()
-                    if row is not None:
-                        break
+                key = _newest_catalog_key(connection)
+                row = connection.execute(
+                    "select json_extract(json_extract(value, '$.body'), ?) from kv where key = ?", (json_path, key)
+                ).fetchone()
             finally:
                 connection.close()
         except sqlite3.Error as exc:
@@ -151,6 +147,13 @@ class SqliteOpenCodeTwoPriceCatalog:
         except (ValueError, RecursionError) as exc:
             _log.warning("opencode 2 price catalog entry is malformed", detail=str(exc))
             return None
+
+
+def _newest_catalog_key(connection: sqlite3.Connection) -> str | None:
+    """The stored catalog key with the highest version number, or ``None`` with no catalog row."""
+    keys = connection.execute("select key from kv where key glob 'models-dev:v*:catalog'")
+    versions = {int(match[1]): key for (key,) in keys if (match := _CATALOG_KEY.fullmatch(key))}
+    return versions[max(versions)] if versions else None
 
 
 def resolve_catalog_store_path(env: Mapping[str, str]) -> Path | None:
@@ -243,7 +246,6 @@ def _parse_price(text: JsonValue) -> OpenCodeTwoModelPrice | None:
 _catalog_conforms: type[IOpenCodeTwoPriceCatalog] = SqliteOpenCodeTwoPriceCatalog
 
 __all__ = [
-    "CATALOG_KEYS",
     "IOpenCodeTwoPriceCatalog",
     "OpenCodeTwoModelPrice",
     "SqliteOpenCodeTwoPriceCatalog",

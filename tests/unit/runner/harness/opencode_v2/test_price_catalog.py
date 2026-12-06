@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import sqlite3
 from pathlib import Path
 
@@ -119,16 +118,33 @@ def test_the_2_4_catalog_row_is_read_from_its_v3_key(tmp_path: Path, model: str,
     assert price.estimate(Tokens(input=1000, cache_write=1)) is None
 
 
-def test_the_v3_row_is_read_before_a_v2_row_beside_it(tmp_path: Path) -> None:
-    store = seed_store(tmp_path / "opencode.db", version="2.4.1")
-    v2_row = json.loads(CATALOG_FIXTURES["2.2.6"][0].read_text())
+@pytest.mark.parametrize(
+    ("model", "expected"),
+    [
+        ("gpt-6.2-astra", (1000 * 8 + 100 * 40 + 500 * 0.4) / 1e6),
+        ("gpt-6.2-sol", (1000 * 2 + 100 * 10 + 500 * 0.1) / 1e6),
+        ("gpt-6.1-terra", (1000 * 1 + 100 * 5 + 500 * 0.05) / 1e6),
+    ],
+)
+def test_the_2_4_5_catalog_row_is_read_from_its_v4_key(tmp_path: Path, model: str, expected: float) -> None:
+    store = seed_store(tmp_path / "opencode.db", version="2.4.5")
+    price = SqliteOpenCodeTwoPriceCatalog(store).price_for("openai", model)
+    assert price is not None
+    assert price.estimate(Tokens(input=1000, output=100, cache_read=500)) == pytest.approx(expected)
+
+
+def test_the_highest_numbered_catalog_row_is_the_one_read(tmp_path: Path) -> None:
+    """Versions compare as numbers, so v10 outranks v9, and a key with a suffix or no number is no catalog."""
+    store = seed_store(tmp_path / "opencode.db", version="2.4.5", key="models-dev:v10:catalog")
+    older = CATALOG_FIXTURES["2.2.6"][0].read_text()
+    others = ["models-dev:v2:catalog", "models-dev:v9:catalog", "models-dev:v11:catalog:meta", "models-dev:vx:catalog"]
     connection = sqlite3.connect(store)
-    connection.execute("insert into kv values ('models-dev:v2:catalog', ?, 0, 0)", (json.dumps(v2_row),))
+    connection.executemany("insert into kv values (?, ?, 0, 0)", [(key, older) for key in others])
     connection.commit()
     connection.close()
     catalog = SqliteOpenCodeTwoPriceCatalog(store)
-    # Only the v2 fixture prices xai; only the v3 fixture prices gpt-6-astra.
-    assert catalog.price_for("openai", "gpt-6-astra") is not None
+    # Only the 2.4.5 fixture prices gpt-6.2-sol; only the 2.2.6 fixture prices xai.
+    assert catalog.price_for("openai", "gpt-6.2-sol") is not None
     assert catalog.price_for("xai", "grok-4.5") is None
 
 
