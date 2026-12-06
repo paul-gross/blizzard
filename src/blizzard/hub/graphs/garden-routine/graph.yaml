@@ -49,7 +49,7 @@ nodes:
     session: fresh:sweep         # every run is a cold read of the target
     produces:
       - survey                   # candidate observations, no ids yet — or, on the
-                                 # `excessive`/`no-strategy` paths, one bail-out candidate
+                                 # `no-strategy` path, one bail-out candidate
       - delta                    # the empty skeleton `clean` delivers directly; see
                                  # ./README.md's Corrections section for why survey
                                  # also declares it
@@ -58,9 +58,6 @@ nodes:
       choices:
         found:
           description: The sweep recorded candidate observations in the survey asset.
-          to: reconcile
-        excessive:
-          description: The scope is past what one pass can inventory, even fanned out across 10 subagent batches. The survey holds a single excessive-scope candidate and no inventory at all; reconcile converges it against any bail-out already live on this routine.
           to: reconcile
         no-strategy:
           description: The target's gardening-axes registry declares no entry for this routine's axis. The survey holds a single undeclared-axis candidate and no inventory at all; reconcile converges it against any bail-out already live on this routine.
