@@ -18,6 +18,7 @@ from blizzard.hub.delivery.actions.land import Land
 from blizzard.hub.delivery.flow_turn import TurnRunner
 from blizzard.hub.domain.artifact.model import StoredArtifact
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from blizzard.hub.domain.config.credentials import CredentialUnavailable
 from blizzard.hub.forge.landing import CheckOutcome, ForgeUnavailable, Mergeability
 from blizzard.hub.forge.registry import ForgeRegistry
 from tests.support.delivery_conflict_world import (
@@ -186,6 +187,21 @@ def test_a_refused_visit_routes_findings_naming_the_refusal(tmp_path: Path) -> N
     findings = _newest(hub, chunk_id)
     assert "## acme/unconfigured\nCause: `visit-refused`" in findings
     assert "repository-unresolved" in findings
+
+
+def test_an_unavailable_credential_routes_findings_naming_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    hub, chunk_id = _second_visit(tmp_path)
+
+    def unavailable(repository: Any, *, cut_off: Any, priority: Any) -> Any:
+        raise CredentialUnavailable("secret widget-token", retired=True)
+
+    monkeypatch.setattr(hub.default_adapter(ForgeRegistry), "repository_forge", unavailable)
+
+    _resolve_after(hub, chunk_id, "failure")
+
+    findings = _newest(hub, chunk_id)
+    assert "## acme/widget\nCause: `credential`" in findings
+    assert "repository-secret-unavailable" in findings and "secret widget-token is retired" in findings
 
 
 def test_a_refused_visit_at_a_hub_node_that_does_not_land_writes_no_findings(tmp_path: Path) -> None:
