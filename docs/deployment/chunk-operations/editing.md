@@ -2,11 +2,11 @@
 
 A chunk's pinned graph and its default model, effort, and harness set are editable through `PATCH /api/chunks/{id}` only
 while the chunk is unclaimed — `not_ready`, or `ready` with no runner holding it; any other status refuses 409. The
-PATCH can carry any of `graph_id`, `default_model`, `default_effort`, `default_harnesses`, `intended_migration`, and
-`urgency`, all-or-nothing — the urgency with its own, wider window ([Urgency](#urgency)): a supplied field outside its
-own editable window refuses the whole request — a 409 naming the field, except the already-moved refusal, which names
-the chunk and points at migration — and nothing is applied. The CLI client is `blizzard hub chunk set`, which requires
-at least one option.
+PATCH can carry any of `graph_id`, `default_model`, `default_effort`, `default_harnesses`, `environments_wanted`,
+`intended_migration`, and `urgency`, all-or-nothing — the urgency with its own, wider window ([Urgency](#urgency)): a
+supplied field outside its own editable window refuses the whole request — a 409 naming the field, except the
+already-moved refusal, which names the chunk and points at migration — and nothing is applied. The CLI client is
+`blizzard hub chunk set`, which requires at least one option.
 
 ## Re-pinning the graph
 
@@ -41,8 +41,22 @@ reachable from the CLI — `chunk set` omits an empty `--default-model`/`--defau
 The defaults name no node to strand, so only the unclaimed window binds them. A session surface inherits them field by
 field: independently for model, effort, and harnesses, the precedence is the graph's `sessions:` declaration, then the
 chunk default, then the runner default — so a `sessions:` entry declaring only `model` still inherits the chunk's
-`default_effort` and `default_harnesses`. Deliberately, no web surface edits the defaults; read-back is `chunk show` or
+`default_effort` and `default_harnesses`. Deliberately, no web surface edits the defaults; read-back is `chunk get` or
 the detail payload's `default_model`/`default_effort`/`default_harnesses` fields.
+
+## Environment demand
+
+Set the number of environments a chunk wants with a positive integer, while it is unclaimed:
+
+```sh
+blizzard hub chunk set <chunk-id> --environments-wanted 3
+blizzard hub chunk get <chunk-id>
+```
+
+The equivalent PATCH field is `environments_wanted`; zero, negative values and `null` are refused with 422. Omission
+leaves it unchanged, and a new chunk defaults to one. The set response and chunk detail report the demand, as do the
+chunk list and queue entries. Demand is distinct from the list's `environment_count`, which counts environments a live
+route currently holds and is zero when the chunk is unrouted.
 
 ## Urgency
 

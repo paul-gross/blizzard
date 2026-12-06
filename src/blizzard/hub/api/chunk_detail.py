@@ -358,6 +358,7 @@ def render_chunk_detail(inputs: ChunkDetailInputs) -> ChunkDetail:
     decision = inputs.decision
     return ChunkDetail(
         chunk_id=chunk.chunk_id,
+        environments_wanted=chunk.environments_wanted,
         graph_id=chunk.graph_id,
         graph_name=names.graph_name(chunk.graph_id),
         graph_created_at=iso_utc(graph_created_at) if graph_created_at is not None else None,

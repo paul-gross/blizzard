@@ -1433,6 +1433,11 @@
             "title": "Chunk Id",
             "type": "string"
           },
+          "environments_wanted": {
+            "default": 1,
+            "title": "Environments Wanted",
+            "type": "integer"
+          },
           "graph_id": {
             "title": "Graph Id",
             "type": "string"
@@ -1497,6 +1502,7 @@
           "chunk_id",
           "graph_id",
           "position",
+          "environments_wanted",
           "work_refs",
           "blocked",
           "project_id",
@@ -3421,6 +3427,11 @@
               }
             ]
           },
+          "environments_wanted": {
+            "default": 1,
+            "title": "Environments Wanted",
+            "type": "integer"
+          },
           "escalation": {
             "anyOf": [
               {
@@ -3701,6 +3712,7 @@
         },
         "required": [
           "chunk_id",
+          "environments_wanted",
           "graph_id",
           "graph_name",
           "graph_created_at",
@@ -4685,6 +4697,12 @@
             ],
             "title": "Default Model"
           },
+          "environments_wanted": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Environments Wanted",
+            "type": "integer"
+          },
           "graph_id": {
             "anyOf": [
               {
@@ -4755,6 +4773,11 @@
             "title": "Default Model",
             "type": "array"
           },
+          "environments_wanted": {
+            "default": 1,
+            "title": "Environments Wanted",
+            "type": "integer"
+          },
           "graph_id": {
             "title": "Graph Id",
             "type": "string"
@@ -4815,6 +4838,7 @@
         },
         "required": [
           "chunk_id",
+          "environments_wanted",
           "graph_id",
           "default_model",
           "default_effort",
@@ -5215,6 +5239,11 @@
             "title": "Environment Count",
             "type": "integer"
           },
+          "environments_wanted": {
+            "default": 1,
+            "title": "Environments Wanted",
+            "type": "integer"
+          },
           "flow_places": {
             "default": [],
             "items": {
@@ -5392,6 +5421,7 @@
           "workspace_id",
           "runner_name",
           "environment_count",
+          "environments_wanted",
           "cost",
           "completed_at",
           "blocked",
@@ -21417,6 +21447,11 @@
             "title": "Chunk Id",
             "type": "string"
           },
+          "environments_wanted": {
+            "default": 1,
+            "title": "Environments Wanted",
+            "type": "integer"
+          },
           "graph_id": {
             "title": "Graph Id",
             "type": "string"
@@ -21495,6 +21530,7 @@
           "chunk_id",
           "graph_id",
           "position",
+          "environments_wanted",
           "work_refs",
           "blocked",
           "project_id",

@@ -891,11 +891,12 @@ def patch_chunk(
     updated = records.get(chunk_id)
     assert updated is not None, "the chunk existed a moment ago and this edit does not delete chunks"
     facts = change.publish(cause="edited")
-    if plan.urgency_id is not None:
-        events.publish_queue_changed()  # the queue views carry urgency
+    if plan.urgency_id is not None or "environments_wanted" in request.model_fields_set:
+        events.publish_queue_changed()
     view = views.view(updated, facts=facts)
     return ChunkPatchResponse(
         chunk_id=chunk_id,
+        environments_wanted=updated.environments_wanted,
         graph_id=updated.graph_id,
         default_model=list(updated.default_model),
         default_effort=updated.default_effort,

@@ -233,6 +233,17 @@ def test_peek_queue_parses_entries() -> None:
 
     peek = _client(handler).peek_queue((), policy=QueueMatchPolicy.PASS_OVER)
     assert [e.chunk_id for e in peek] == ["ch_1"]
+    assert peek[0].environments_wanted == 1
+
+
+def test_peek_queue_parses_environment_demand() -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            200, json={"entries": [{"chunk_id": "ch_1", "graph_id": "gr_1", "position": 0, "environments_wanted": 3}]}
+        )
+
+    peek = _client(handler).peek_queue((), policy=QueueMatchPolicy.PASS_OVER)
+    assert peek[0].environments_wanted == 3
 
 
 def test_peek_queue_posts_the_request_body() -> None:

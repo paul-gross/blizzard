@@ -1045,6 +1045,7 @@ def _queue(wire: QueuePeekResponse) -> list[QueueEntry]:
             chunk_id=e.chunk_id,
             graph_id=e.graph_id,
             position=e.position,
+            environments_wanted=e.environments_wanted,
             work_refs=[QueueWorkRef(source=r.source, ref=r.ref) for r in e.work_refs],
             blocked=QueueBlock(prerequisite_chunk_id=e.blocked.prerequisite_chunk_id, unmet_count=e.blocked.unmet_count)
             if e.blocked is not None

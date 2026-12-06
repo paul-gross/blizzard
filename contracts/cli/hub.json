@@ -3485,7 +3485,7 @@
           "short_help": "Resume a paused CHUNK \u2014 clear the pause."
         },
         "set": {
-          "help": "Repin CHUNK's graph, default model/effort/harnesses, and/or urgency in one call.\n\nThe fields apply together or not at all. Defaults are refused once CHUNK is claimed, ``--graph`` once it is\nclaimed or off its first node, ``--urgency`` once it is done or stopped or naming no live urgency.",
+          "help": "Repin CHUNK's graph, defaults, environment demand, and/or urgency in one call.\n\nThe fields apply together or not at all. Defaults and environment demand are refused once CHUNK is claimed,\n``--graph`` once it is claimed or off its first node, ``--urgency`` once it is done or stopped or naming no live\nurgency.",
           "params": [
             {
               "hidden": false,
@@ -3533,6 +3533,18 @@
               "required": false,
               "secondary_opts": [],
               "type": "text"
+            },
+            {
+              "help": "Set CHUNK's environment demand.",
+              "hidden": false,
+              "kind": "option",
+              "name": "environments_wanted",
+              "opts": [
+                "--environments-wanted"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "integer range"
             },
             {
               "help": "Repin CHUNK's default harness preference. Repeatable and ORDERED \u2014 the first entry that resolves at session mint wins.",
@@ -3596,7 +3608,7 @@
             }
           ],
           "path": "hub chunk set",
-          "short_help": "Repin CHUNK's graph, default model/effort/harnesses, and/or urgency in one call."
+          "short_help": "Repin CHUNK's graph, defaults, environment demand, and/or urgency in one call."
         },
         "stop": {
           "help": "Terminally abandon CHUNK \u2014 the operator's last-resort verb.\n\nCHUNK becomes ``stopped`` and is never offered to a runner again; its runner is\nreleased and any open escalation closed. Refused when CHUNK is already done or\nstopped. There is no ``un-stop``.",

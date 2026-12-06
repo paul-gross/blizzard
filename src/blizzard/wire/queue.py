@@ -36,6 +36,7 @@ class QueuePeekEntry(WireModel):
     chunk_id: str
     graph_id: str
     position: int
+    environments_wanted: int = 1
     work_refs: list[WorkRefModel] = []
     # The chunk's blocked marking — see BlockedView.
     blocked: BlockedView | None = None
@@ -233,6 +234,7 @@ class BacklogPeekEntry(WireModel):
     chunk_id: str
     graph_id: str
     position: int
+    environments_wanted: int = 1
     work_refs: list[WorkRefModel] = []
     # The chunk's blocked marking — see BlockedView.
     blocked: BlockedView | None = None

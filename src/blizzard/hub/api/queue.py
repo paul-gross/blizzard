@@ -238,6 +238,7 @@ def _entry_view[Entry: (QueuePeekEntry, BacklogPeekEntry)](
         chunk_id=chunk.chunk_id,
         graph_id=chunk.graph_id,
         position=entry.position,
+        environments_wanted=chunk.environments_wanted,
         work_refs=[WorkRefModel(source=p.source, ref=p.ref) for p in chunk.work_refs],
         blocked=blocked_view(markings.get(chunk.chunk_id)),
         **project_label_fields(chunk.project_id, project),
@@ -319,6 +320,7 @@ class MatchedPeek:
                     chunk_id=chunk.chunk_id,
                     graph_id=chunk.graph_id,
                     position=self.entry.position,
+                    environments_wanted=chunk.environments_wanted,
                     work_refs=[WorkRefModel(source=p.source, ref=p.ref) for p in chunk.work_refs],
                     # A matched entry is, by construction, never blocked (`select_matched_entry`'s own
                     # policy check covers that dimension too before one is ever selected).

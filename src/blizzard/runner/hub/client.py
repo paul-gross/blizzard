@@ -270,6 +270,7 @@ class QueueEntry:
     chunk_id: str
     graph_id: str
     position: int
+    environments_wanted: int = 1
     work_refs: list[QueueWorkRef] = field(default_factory=list[QueueWorkRef])
     blocked: QueueBlock | None = None
     #: The chunk's project, as the hub names it; ``None`` from a hub that does not say.

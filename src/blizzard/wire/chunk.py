@@ -243,6 +243,7 @@ class ChunkSummary(WireModel):
     # The count of environments the chunk's live route holds — 0 when unrouted; a grouped
     # chunk counts them all, so a per-runner sum does not undercount.
     environment_count: int = 0
+    environments_wanted: int = 1
     # The chunk's derived usage/cost total — see ChunkUsageTotalView.
     cost: ChunkUsageTotalView = Field(default_factory=ChunkUsageTotalView.zero)
     # The chunk's derived completion instant — null for every non-terminal status.
@@ -569,6 +570,7 @@ class ChunkPatchRequest(BaseModel):
     intended_migration: IntendedMigrationPatch | None = None
     #: The urgency the chunk carries from now on, by id or slug; omitted leaves it, ``null`` is refused.
     urgency: str | None = None
+    environments_wanted: int = Field(default=1, ge=1, strict=True)
 
 
 class ChunkPatchResponse(WireModel):
@@ -577,6 +579,7 @@ class ChunkPatchResponse(WireModel):
     one at once."""
 
     chunk_id: str
+    environments_wanted: int = 1
     graph_id: str
     default_model: list[str] = []
     default_effort: str | None = None
@@ -638,6 +641,7 @@ class ChunkDetail(WireModel):
     store, and the open escalation."""
 
     chunk_id: str
+    environments_wanted: int = 1
     graph_id: str
     # The pinned graph's name; `None` when the graph could not be resolved.
     graph_name: str | None = None

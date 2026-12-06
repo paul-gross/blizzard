@@ -144,6 +144,15 @@ class ChunkRecordStore:
     def record_deleted(self, chunk_id: str, *, by: str, at: datetime, transaction: LockedTransaction) -> int:
         return record_deleted_row(connection_for(self._store, transaction, chunk=chunk_id), chunk_id, by=by, at=at)
 
+    def set_environments_wanted(
+        self, chunk_id: str, *, environments_wanted: int, transaction: LockedTransaction
+    ) -> None:
+        connection_for(self._store, transaction, chunk=chunk_id).execute(
+            self._store.update(s.chunks)
+            .where(s.chunks.c.chunk_id == chunk_id)
+            .values(environments_wanted=environments_wanted)
+        )
+
     def set_urgency(self, chunk_id: str, *, urgency_id: UrgencyId, transaction: LockedTransaction) -> None:
         connection_for(self._store, transaction, chunk=chunk_id).execute(
             self._store.update(s.chunks).where(s.chunks.c.chunk_id == chunk_id).values(urgency_id=urgency_id)
@@ -203,6 +212,7 @@ class ChunkRecordStore:
                         intended_migration=INTENDED_MIGRATION.decode(r.intended_migration),
                         project_id=r.project_id,
                         urgency_id=r.urgency_id,
+                        environments_wanted=r.environments_wanted,
                     )
             return result
 
@@ -243,6 +253,7 @@ class ChunkRecordStore:
                     intended_migration=INTENDED_MIGRATION.decode(r.intended_migration),
                     project_id=r.project_id,
                     urgency_id=r.urgency_id,
+                    environments_wanted=r.environments_wanted,
                 )
                 for r in rows
             ]
@@ -333,6 +344,7 @@ class ChunkRecordStore:
                 intended_migration=INTENDED_MIGRATION.decode(r.intended_migration),
                 project_id=r.project_id,
                 urgency_id=r.urgency_id,
+                environments_wanted=r.environments_wanted,
             )
             for r in page_rows
         ]

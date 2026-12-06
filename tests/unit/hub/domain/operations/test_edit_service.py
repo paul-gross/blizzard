@@ -861,3 +861,23 @@ def test_is_graph_editable_matches_the_graph_edit_admission(
     facts_factory: Callable[[], ChunkFacts], editable: bool
 ) -> None:
     assert is_graph_editable(facts_factory()) is editable
+
+
+@pytest.mark.parametrize("value", [0, -1, True, None, 1.5])
+def test_environments_wanted_rejects_invalid_values(value: Any) -> None:
+    from blizzard.hub.domain.operations.edit import plan_edit
+
+    with pytest.raises(ValueError, match="positive integer"):
+        plan_edit(_CHUNK, ChunkFacts(minted=True), ChunkEdit(environments_wanted=value))
+
+
+def test_environments_wanted_edit_window() -> None:
+    from blizzard.hub.domain.operations.edit import plan_edit
+
+    assert plan_edit(_CHUNK, ChunkFacts(minted=True), ChunkEdit(environments_wanted=3)).environments_wanted == 3
+    assert (
+        plan_edit(_CHUNK, ChunkFacts(minted=True, promoted=True), ChunkEdit(environments_wanted=2)).environments_wanted
+        == 2
+    )
+    with pytest.raises(ChunkNotEditable):
+        plan_edit(_CHUNK, ChunkFacts(minted=True, stopped=True), ChunkEdit(environments_wanted=2))

@@ -863,6 +863,10 @@ export type BacklogPeekEntry = {
      */
     chunk_id: string;
     /**
+     * Environments Wanted
+     */
+    environments_wanted: number;
+    /**
      * Graph Id
      */
     graph_id: string;
@@ -1988,6 +1992,10 @@ export type ChunkDetail = {
      */
     deletable: boolean;
     delete_refusal: ChunkDeleteRefusal | null;
+    /**
+     * Environments Wanted
+     */
+    environments_wanted: number;
     escalation: ChunkEscalationView | null;
     /**
      * Flow Places
@@ -2725,6 +2733,10 @@ export type ChunkPatchRequest = {
      */
     default_model?: Array<string> | null;
     /**
+     * Environments Wanted
+     */
+    environments_wanted?: number;
+    /**
      * Graph Id
      */
     graph_id?: string | null;
@@ -2759,6 +2771,10 @@ export type ChunkPatchResponse = {
      * Default Model
      */
     default_model: Array<string>;
+    /**
+     * Environments Wanted
+     */
+    environments_wanted: number;
     /**
      * Graph Id
      */
@@ -3002,6 +3018,10 @@ export type ChunkSummary = {
      * Environment Count
      */
     environment_count: number;
+    /**
+     * Environments Wanted
+     */
+    environments_wanted: number;
     /**
      * Flow Places
      */
@@ -12976,6 +12996,10 @@ export type QueuePeekEntry = {
      * Chunk Id
      */
     chunk_id: string;
+    /**
+     * Environments Wanted
+     */
+    environments_wanted: number;
     /**
      * Graph Id
      */

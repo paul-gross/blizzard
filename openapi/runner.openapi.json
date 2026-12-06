@@ -1036,6 +1036,11 @@
               }
             ]
           },
+          "environments_wanted": {
+            "default": 1,
+            "title": "Environments Wanted",
+            "type": "integer"
+          },
           "escalation": {
             "anyOf": [
               {
@@ -1316,6 +1321,7 @@
         },
         "required": [
           "chunk_id",
+          "environments_wanted",
           "graph_id",
           "graph_name",
           "graph_created_at",
@@ -1776,6 +1782,11 @@
             "title": "Environment Count",
             "type": "integer"
           },
+          "environments_wanted": {
+            "default": 1,
+            "title": "Environments Wanted",
+            "type": "integer"
+          },
           "flow_places": {
             "default": [],
             "items": {
@@ -1953,6 +1964,7 @@
           "workspace_id",
           "runner_name",
           "environment_count",
+          "environments_wanted",
           "cost",
           "completed_at",
           "blocked",

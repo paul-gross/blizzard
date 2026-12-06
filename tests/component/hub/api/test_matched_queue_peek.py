@@ -86,6 +86,17 @@ def test_hold_returns_a_usable_head_normally(tmp_path: Path) -> None:
     assert [e["chunk_id"] for e in resp.json()["entries"]] == [workable]
 
 
+def test_matched_peek_carries_environment_demand(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    token = _token(hub)
+    chunk_id = _ingest(hub, "1")
+    patched = hub.client.patch(f"/api/chunks/{chunk_id}", json={"environments_wanted": 4})
+    assert patched.status_code == 202, patched.text
+    resp = hub.client.post("/api/fleet/queue/peek", json={"capabilities": _DEFAULT_CAPABILITY}, headers=bearer(token))
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["entries"][0]["environments_wanted"] == 4
+
+
 def test_an_unavailable_default_capability_is_treated_as_incompatible(tmp_path: Path) -> None:
     """A capability health has withdrawn (``available=False``) satisfies no
     lineage on the peek path either — mirroring the claim path's own denial."""
