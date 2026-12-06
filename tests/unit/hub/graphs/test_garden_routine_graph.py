@@ -2,7 +2,7 @@
 
 Proves ``garden-routine`` loads, inlines its prompts, and passes mint-time validation
 clean — so ``graph sync`` can never reject it — and pins what the plan artifact froze:
-the four run paths, the load-bearing session policy, the artifact-free mint reading its
+the run paths, the load-bearing session policy, the artifact-free mint reading its
 wire formats from system scope, and a run with no person in it."""
 
 from __future__ import annotations
@@ -138,7 +138,7 @@ def test_garden_routine_reconcile_re_checks_delivered_findings_before_matching_t
     first instruction, ahead of matching survey candidates."""
     prompt = _prompt("reconcile")
     assert "Re-check every delivered finding first" in prompt
-    assert "settles it rather than merely" in prompt
+    assert "settles it rather than merely" in " ".join(prompt.split())
 
 
 def test_garden_routine_reconcile_bucket_is_live_plus_delivered() -> None:
@@ -222,16 +222,15 @@ def test_garden_routine_session_policy_is_load_bearing() -> None:
     assert (_node(doc, "propose").session, _node(doc, "propose").session_source) == (SessionMode.RESUME, "match")
 
 
-def test_garden_routine_survey_routes_the_four_ways_out() -> None:
+def test_garden_routine_survey_routes_the_three_ways_out() -> None:
     doc = _doc()
     survey = _node(doc, "survey")
     assert survey is not None and survey.judgement is not None
     routes = {c.name: c.to for c in survey.judgement.choices}
-    # Both bail-outs run through reconcile, so a repeating routine converges either
+    # The bail-out runs through reconcile, so a repeating routine converges it
     # against the one already live instead of minting a fresh one every run.
     assert routes == {
         "found": "reconcile",
-        "excessive": "reconcile",
         "no-strategy": "reconcile",
         "clean": "deliver",
     }

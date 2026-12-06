@@ -28,8 +28,8 @@ Conventions for the `prompts/` tree are owned by the
   run-level facts.
 - **`survey.md` is condensed** to the packaged 4,000-byte node-prompt bar (`tests/guards/test_prompt_byte_bars.py`);
   every rule survives, some rationale does not.
-- **`survey` fans out before it bails.** An over-large sweep is split across at most 10 subagent batches before the
-  survey may choose `excessive`.
+- **`survey` and `reconcile` fan out with no cap.** An over-large sweep is split across as many subagent batches as the
+  scope needs, and an over-large match across as many locus slices; neither stops short.
 - **`deliver` authors an `invalid-proposals` edge.** The plan's single `invalid` answer sent every rejection to
   `reconcile`, which cannot repair a docket. A delta fault still answers `invalid` and routes to `reconcile`; a docket
   fault, or a citation spanning both artifacts, answers `invalid-proposals` and routes to `propose`
@@ -44,8 +44,8 @@ Conventions for the `prompts/` tree are owned by the
   at, so a failed or empty read still carries the node-step to completion.
 - **`propose.md` lets a proposal cite its own run's `add`.** A proposal's `findings` entry names either a `fin_` id
   already live on this routine or the submission-local `ref` an `add` op in this run's own delta carries, resolved
-  against the id the hub mints for it at delivery — so a first-run `excessive-scope` or `undeclared-axis` candidate is
-  citable by that same run's hand-out proposal.
+  against the id the hub mints for it at delivery — so a first-run `undeclared-axis` candidate is citable by that same
+  run's hand-out proposal.
 - **`reconcile.from-deliver.md` named a `findings` doc the packaged graph never ships.** Corrected to the same runtime
   read the sibling prompts use, and given the `invalid` bounce's own loop-bound check.
 - **The plan's "strategy" is the target's own gardening-axes registry, not a field the charge carries.** The plan
@@ -54,10 +54,10 @@ Conventions for the `prompts/` tree are owned by the
   own slug as an axis from the registry the target project declares, follows that entry's Criteria pointer to the
   standard's actual home, and records its declared Measurement — naming the registry by concept only, never by path, so
   the one packaged graph still drives a non-blizzard deployment unchanged.
-- **`survey` gained a `no-strategy` choice, mirroring `excessive` exactly.** An axis the target's registry does not
+- **`survey` gained a `no-strategy` choice, bailing out before any sweep.** An axis the target's registry does not
   declare is a finding about the harness, not a reason to improvise or to escalate: one candidate, class
-  `undeclared-axis`, locus `gardening-axes registry`, no inventory, routed to `reconcile` the same way `excessive` is. A
-  machinery-level class the packaged prompts declare, the same standing as `excessive-scope`.
+  `undeclared-axis`, locus `gardening-axes registry`, no inventory, routed to `reconcile`. A machinery-level class the
+  packaged prompts declare.
 - **The plan's "strategy" vocabulary for `class` is retired the same way `survey`'s is.** The plan artifact had
   `propose.md` name `class` as "one of the response classes your routine's strategy declares"; canon's four required
   registry fields carry no response-class vocabulary, so `class` is the deployment's own taxonomy for a kind of response

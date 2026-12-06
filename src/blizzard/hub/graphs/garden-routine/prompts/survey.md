@@ -26,15 +26,11 @@ outside it is not yours: a finding outside scope corrupts scoped runs' one guara
 Before recording anything, sample the scope, then ask: **could you inventory this well within the context you have** —
 not whether tedious, but whether you could finish and stand behind the list.
 
-If the answer is no, fan out before you give up: partition the scope's files (by directory) into at most 10 batches and
-hand each to a subagent (your harness's Agent or task tool) with its batch, the axis's Criteria, the scope discipline
-above, and the candidate shape below; ask for candidates only. Merge results, normalize `class` spellings, dedupe, and
-publish as usual.
-
-Only if even 10 batches could not honestly cover the scope, stop and record a single finding, class `excessive-scope`,
-with the scope itself as its locus and an honest count or estimate as its summary — that finding is your whole output,
-and your choice is `excessive`. A truncated list posing as an inventory is worse than none: every later run inherits the
-lie.
+If the answer is no, fan out: partition the scope's files (by directory) into as many batches as it takes, with no cap,
+and hand each to a subagent (your harness's Agent or task tool) with its batch, the axis's Criteria, the scope
+discipline above, and the candidate shape below; ask for candidates only. Split a dense batch again. Merge results,
+normalize `class` spellings, dedupe, and publish as usual. Sweep the whole scope: a truncated list posing as an
+inventory is worse than none.
 
 Where the criteria route to a command whose report lists the candidates, judge that report's size, not the scope's. Run
 a command that outlasts one tool call in the background, polled in short calls.

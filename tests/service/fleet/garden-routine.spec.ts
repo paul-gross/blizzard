@@ -4,7 +4,6 @@ import { chunkProgress, expect, stepUntil, test } from '../../harness/fixtures';
 const ROUTINE = 'garden-e2e';
 const FOUND = 'garden-found';
 const CLEAN = 'garden-clean';
-const THICKET = 'garden-thicket';
 const VIRGIN = 'garden-virgin';
 const UNDECLARED = 'garden-undeclared-axis';
 const UNKNOWN_ID = `fin_0${'Z'.repeat(25)}`;
@@ -42,9 +41,6 @@ if path in ('found', 'invalid', 'both', 'virgin'):
         {'ref': 'F1', 'class': 'stale-docstring', 'locus': 'src/app.py:1', 'summary': 'first weed'},
         {'ref': 'F2', 'class': 'stale-docstring', 'locus': 'src/app.py:2', 'summary': 'second weed'},
     ]
-elif path == 'excessive':
-    cands = [{'ref': 'F1', 'class': 'excessive-scope', 'locus': scope,
-              'summary': 'roughly four hundred instances across the scope'}]
 elif path == 'no-strategy':
     cands = [{'ref': 'F1', 'class': 'undeclared-axis', 'locus': 'gardening-axes registry',
               'summary': 'the routine axis has no declared registry entry'}]
@@ -96,7 +92,7 @@ if path == 'both' and addendum_marker.exists() and not docket_marker.exists():
 publish('docket', json.dumps(docket))
 `;
   graph.nodes.survey!.prompt = common + survey;
-  graph.nodes.survey!.judgement.prompt = common + String.raw`choice = {'found': 'found', 'invalid': 'found', 'both': 'found', 'virgin': 'found', 'excessive': 'excessive',
+  graph.nodes.survey!.judgement.prompt = common + String.raw`choice = {'found': 'found', 'invalid': 'found', 'both': 'found', 'virgin': 'found',
           'no-strategy': 'no-strategy', 'clean': 'clean'}[path]
 verdict(choice, 'scripted sweep')
 `;
@@ -150,7 +146,7 @@ test('test_garden_routine_runs_end_to_end_on_all_six_paths', async ({ api, clock
   } });
   expect(created.status).toBe(201);
   const routineId = created.body.routine_id;
-  for (const slug of [CLEAN, THICKET, VIRGIN, UNDECLARED]) {
+  for (const slug of [CLEAN, VIRGIN, UNDECLARED]) {
     expect((await api.post('/api/scopes', { data: { slug, description: '' } })).status).toBe(201);
     expect((await api.put(`/api/routines/${routineId}/scopes/${slug}`)).status).toBe(204);
   }
@@ -224,16 +220,15 @@ test('test_garden_routine_runs_end_to_end_on_all_six_paths', async ({ api, clock
   expect(cleanSet.revisions[target.name]).toEqual(expect.any(String));
   expect([cleanSet.added, cleanSet.observed, cleanSet.gone]).toEqual([[], [], []]);
 
-  const first = await run('excessive', THICKET, [['survey', 'excessive'], ['reconcile', 'converged'], ['propose', 'none'], ['deliver', 'recorded']]);
-  const firstRows = await findings(THICKET);
-  expect(firstRows).toHaveLength(1);
-  expect(firstRows[0]!.class).toBe('excessive-scope');
+  const first = await run('no-strategy', UNDECLARED, [['survey', 'no-strategy'], ['reconcile', 'converged'], ['propose', 'none'], ['deliver', 'recorded']]);
+  const firstRows = await findings(UNDECLARED);
+  expect(firstRows).toEqual([expect.objectContaining({ class: 'undeclared-axis', live: true })]);
   const bailoutId = firstRows[0]!.finding_id;
   const observedBefore = firstRows[0]!.observed_count;
-  const second = await run('excessive', THICKET, [['survey', 'excessive'], ['reconcile', 'converged'], ['propose', 'proposed'], ['deliver', 'recorded']]);
-  const thicketRows = await findings(THICKET);
-  expect(thicketRows.map((item) => item.finding_id)).toEqual([bailoutId]);
-  expect(thicketRows[0]!.observed_count).toBe(observedBefore + 1);
+  const second = await run('no-strategy', UNDECLARED, [['survey', 'no-strategy'], ['reconcile', 'converged'], ['propose', 'proposed'], ['deliver', 'recorded']]);
+  const undeclaredRows = await findings(UNDECLARED);
+  expect(undeclaredRows.map((item) => item.finding_id)).toEqual([bailoutId]);
+  expect(undeclaredRows[0]!.observed_count).toBe(observedBefore + 1);
   expect(await proposals()).toEqual([expect.objectContaining({ class: 'handoff', routine_name: ROUTINE, findings: [bailoutId] })]);
 
   const before = new Map(foundRows.map((item) => [item.finding_id, item.observed_count]));
@@ -254,10 +249,6 @@ test('test_garden_routine_runs_end_to_end_on_all_six_paths', async ({ api, clock
     item.findings.every((id) => virginIds.has(id)));
   expect(matching).toEqual([expect.objectContaining({ class: 'handoff', routine_name: ROUTINE })]);
 
-  const undeclared = await run('no-strategy', UNDECLARED, [['survey', 'no-strategy'], ['reconcile', 'converged'],
-    ['propose', 'none'], ['deliver', 'recorded']]);
-  expect(await findings(UNDECLARED)).toEqual([expect.objectContaining({ class: 'undeclared-axis', live: true })]);
-
   // A delta fault goes back to reconcile, then a docket fault to propose: each artifact's rejection is
   // its own, so neither escalates.
   const both = await run('both', FOUND, [['survey', 'found'], ['reconcile', 'converged'], ['propose', 'none'],
@@ -265,7 +256,7 @@ test('test_garden_routine_runs_end_to_end_on_all_six_paths', async ({ api, clock
     ['deliver', 'invalid-proposals'], ['propose', 'none'], ['deliver', 'recorded']]);
 
   const sessions = await host.mockSessions();
-  for (const id of [found, first, second, invalid, both, virgin, undeclared]) {
+  for (const id of [found, first, second, invalid, both, virgin]) {
     const leases = await host.runners['runner-local']!.leasesForChunk(id);
     expect(leases.status).toBe(200);
     const items = leases.body.items;
