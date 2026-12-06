@@ -319,7 +319,7 @@ def test_claim_runtime_variants_match_registered_responses(tmp_path: Path) -> No
 
     def claim(runner: str, chunk_id: str) -> Response:
         return hub.client.post(
-            path, json={"chunk_id": chunk_id, "runner_id": runner, "workspace_id": "w1", "environment_ids": []}
+            path, json={"chunk_id": chunk_id, "runner_id": runner, "workspace_id": "w1", "environment_ids": ["env-1"]}
         )
 
     # Each request reaches a distinct refusal branch, not merely a compatible body shape.
@@ -460,7 +460,8 @@ def test_fleet_queue_and_release_runtime_refusals(tmp_path: Path) -> None:
     seed_runner(hub, "r2")
     chunk = ingest(hub, [{"source": "default", "ref": "release"}])
     claim = hub.client.post(
-        "/api/fleet/routes", json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": []}
+        "/api/fleet/routes",
+        json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["env-1"]},
     )
     assert claim.status_code == 201, claim.text
     path = "/api/fleet/chunks/{chunk_id}/release"
@@ -561,7 +562,8 @@ def test_rekey_not_holder_matches_declared_variant(tmp_path: Path) -> None:
     seed_runner(hub, "r2")
     chunk = ingest(hub, [{"source": "default", "ref": "rekey"}])
     claim = hub.client.post(
-        "/api/fleet/routes", json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": []}
+        "/api/fleet/routes",
+        json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["env-1"]},
     )
     assert claim.status_code == 201, claim.text
     path = "/api/fleet/chunks/{chunk_id}/route-token"
@@ -737,7 +739,8 @@ def test_host_runner_retirement_holding_route_matches_openapi(tmp_path: Path) ->
     assert adoption.status_code == 200, adoption.text
     chunk = ingest(hub, [{"source": "default", "ref": "held"}])
     claim = hub.client.post(
-        "/api/fleet/routes", json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": []}
+        "/api/fleet/routes",
+        json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["env-1"]},
     )
     assert claim.status_code == 201, claim.text
     path = "/api/fleet/host/runners/{runner_id}/retire"
@@ -809,7 +812,8 @@ def test_host_runner_retirement_lifecycle_races_match_openapi(
     assert adoption.status_code == 200, adoption.text
     chunk = ingest(hub, [{"source": "default", "ref": "race"}])
     claim = hub.client.post(
-        "/api/fleet/routes", json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": []}
+        "/api/fleet/routes",
+        json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["env-1"]},
     )
     assert claim.status_code == 201, claim.text
     registry = cast(IWriteRunnerRegistry, hub.default_adapter(IReadRunnerRegistry))
@@ -896,7 +900,8 @@ nodes:
     assert created_graph.status_code == 201, created_graph.text
     chunk = ingest(hub, [{"source": "default", "ref": "terminal-rekey"}])
     claim = hub.client.post(
-        "/api/fleet/routes", json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": []}
+        "/api/fleet/routes",
+        json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["env-1"]},
     )
     assert claim.status_code == 201, claim.text
     node = hub.client.get(f"/api/chunks/{chunk}").json()["current_node_id"]

@@ -11,6 +11,7 @@ from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 from blizzard.hub.store import schema as s
 from blizzard.wire.chunk import CHUNK_NOT_FOUND
 from blizzard.wire.route import CLAIM_CONFLICT, CLAIM_PAUSED, CLAIM_RUNNER_UNREGISTERED, CLAIM_TERMINAL
+from tests.support.multi_environment import admit_two_environments
 from tests.support.scaffolding import HubHarness, build_hub, hub_scoped, make_ready, pointer_token, report_lease
 
 _POINTER = {"source": "default", "ref": "7"}
@@ -24,7 +25,7 @@ def _ingest(hub: HubHarness, ref: str = "7") -> str:
 
 
 def _claim_body(chunk_id: str, runner: str = "r1") -> dict[str, object]:
-    return {"chunk_id": chunk_id, "runner_id": runner, "workspace_id": "w1", "environment_ids": ["env-a", "env-b"]}
+    return {"chunk_id": chunk_id, "runner_id": runner, "workspace_id": "w1", "environment_ids": ["env-a"]}
 
 
 def _register(hub: HubHarness, runner_id: str = "r1", workspace_id: str = "w1") -> None:
@@ -46,7 +47,7 @@ def test_winning_claim_carries_the_first_node_envelope(tmp_path: Path) -> None:
     resp = hub.client.post("/api/fleet/routes", json=_claim_body(chunk_id))
     assert resp.status_code == 201
     body = resp.json()
-    assert body["environment_ids"] == ["env-a", "env-b"]
+    assert body["environment_ids"] == ["env-a"]
     env = body["envelope"]
     assert env["chunk_id"] == chunk_id
     # The claim does not mint the lease: the runner reports its epoch via
@@ -76,7 +77,13 @@ def test_summary_environment_count_counts_the_routes_environments(tmp_path: Path
     single = _ingest(hub, ref="8")
     unrouted = _ingest(hub, ref="9")
 
-    hub.client.post("/api/fleet/routes", json=_claim_body(grouped))  # env-a, env-b — grouped
+    admit_two_environments(hub, grouped)
+    assert (
+        hub.client.post(
+            "/api/fleet/routes", json={**_claim_body(grouped), "environment_ids": ["env-a", "env-b"]}
+        ).status_code
+        == 201
+    )
     hub.client.post(
         "/api/fleet/routes",
         json={"chunk_id": single, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["env-c"]},
@@ -130,6 +137,7 @@ def test_summary_reports_a_finished_chunk_as_unrouted(tmp_path: Path) -> None:
     running = _ingest(hub, ref="7")
     finished = _ingest(hub, ref="8")
     stopped = _ingest(hub, ref="9")
+    admit_two_environments(hub, running)
 
     node_ids = {}
     for chunk_id, envs in ((running, ["env-a", "env-b"]), (finished, ["env-c"]), (stopped, ["env-d"])):

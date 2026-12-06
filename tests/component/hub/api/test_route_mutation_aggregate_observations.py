@@ -54,7 +54,7 @@ nodes:
     chunk = ingest(hub, [{"source": "default", "ref": "mutation"}])
     claim = hub.client.post(
         "/api/fleet/routes",
-        json={"chunk_id": chunk, "runner_id": "holder", "workspace_id": "w1", "environment_ids": []},
+        json={"chunk_id": chunk, "runner_id": "holder", "workspace_id": "w1", "environment_ids": ["env-1"]},
     )
     assert claim.status_code == 201, claim.text
     path = f"/api/fleet/chunks/{{chunk_id}}/{suffix}"
@@ -88,7 +88,7 @@ nodes:
         done_chunk = ingest(hub, [{"source": "default", "ref": "done"}])
         done_claim = hub.client.post(
             "/api/fleet/routes",
-            json={"chunk_id": done_chunk, "runner_id": "holder", "workspace_id": "w1", "environment_ids": []},
+            json={"chunk_id": done_chunk, "runner_id": "holder", "workspace_id": "w1", "environment_ids": ["env-1"]},
         )
         assert done_claim.status_code == 201, done_claim.text
         node = hub.client.get(f"/api/chunks/{done_chunk}").json()["current_node_id"]

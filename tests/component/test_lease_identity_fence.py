@@ -263,7 +263,7 @@ def test_a_buffered_mint_across_a_reclaim_is_refused_with_its_completion(tmp_pat
     assert hub.client.post(f"/api/chunks/{chunk_id}/detach").status_code == 202
     b = hub.client.post(
         "/api/fleet/routes",
-        json={"chunk_id": chunk_id, "runner_id": "rB", "workspace_id": "w2", "environment_ids": []},
+        json={"chunk_id": chunk_id, "runner_id": "rB", "workspace_id": "w2", "environment_ids": ["env-1"]},
     )
     assert b.status_code == 201, b.text
     buffered = a.drain()
@@ -294,7 +294,7 @@ def _minted(tmp_path: Path, *, lease_id: str) -> tuple[HubHarness, str, dict[str
     hub, chunk_id, nodes = _hub_with_chunk(tmp_path)
     claim = hub.client.post(
         "/api/fleet/routes",
-        json={"chunk_id": chunk_id, "runner_id": "rA", "workspace_id": "w", "environment_ids": []},
+        json={"chunk_id": chunk_id, "runner_id": "rA", "workspace_id": "w", "environment_ids": ["env-1"]},
     )
     assert claim.status_code == 201, claim.text
     ack = hub.client.post(

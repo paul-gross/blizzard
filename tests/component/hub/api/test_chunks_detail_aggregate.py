@@ -22,6 +22,7 @@ from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeId, IReadForgeRepository
 from blizzard.hub.domain.kernel.transactions import ReadTransaction
 from blizzard.hub.domain.projects.repo_config import ProjectRepoConfig, ProjectRepoConfigs
+from tests.support.multi_environment import admit_two_environments
 from tests.support.scaffolding import (
     FakeWorkSource,
     HubHarness,
@@ -100,11 +101,13 @@ def _pass_build(
     nodes = {n["name"]: n["node_id"] for n in graph.json()["nodes"]}
     chunk_id = hub.client.post("/api/chunks", json={"tokens": [pointer_token(pointer)]}).json()["chunk_id"]
     make_ready(hub, chunk_id)
+    admit_two_environments(hub, chunk_id)
 
-    hub.client.post(
+    claimed = hub.client.post(
         "/api/fleet/routes",
         json={"chunk_id": chunk_id, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["e1", "e2"]},
     )
+    assert claimed.status_code == 201, claimed.text
     report_lease(hub, chunk_id, epoch=1, seq=1)
     completed = hub.client.post(
         f"/api/fleet/chunks/{chunk_id}/completions",

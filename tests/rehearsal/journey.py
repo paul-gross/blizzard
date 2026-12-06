@@ -421,7 +421,7 @@ class Rehearsal:
         conflict = self.ingest(client, "conflict")
         claim = client.post(
             "/api/fleet/routes", headers={"Authorization": f"Bearer {token}"},
-            json={"chunk_id": conflict, "workspace_id": self.workspace_id, "environment_ids": []},
+            json={"chunk_id": conflict, "workspace_id": self.workspace_id, "environment_ids": ["env-1"]},
         )  # fmt: skip
         assert claim.status_code == 201, claim.text
         self._release_refusal_probe(token, conflict, "conflict", runner_id, step)

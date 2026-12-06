@@ -5717,11 +5717,12 @@
         "type": "object"
       },
       "ClaimDenialReason": {
-        "description": "The closed set of reasons an incompatible-claim ``409`` names: ``capability``, the runner can no longer run\nthe chunk's reachable runner-owned lineages; ``project``, it does not serve the chunk's project; ``binding``, it\nserves the project but not through the claimed workspace now; ``targets``, its environments stand at repository\ntargets that are not the chunk's.",
+        "description": "The closed set of reasons an incompatible-claim ``409`` names: ``capability``, the runner can no longer run\nthe chunk's reachable runner-owned lineages; ``project``, it does not serve the chunk's project; ``binding``, it\nserves the project but not through the claimed workspace now; ``environment``, its workspace limit or route does\nnot satisfy the chunk's demand; ``targets``, its environments stand at repository targets that are not the\nchunk's.",
         "enum": [
           "capability",
           "project",
           "binding",
+          "environment",
           "targets"
         ],
         "title": "ClaimDenialReason",

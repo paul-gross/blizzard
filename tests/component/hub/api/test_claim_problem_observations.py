@@ -18,7 +18,7 @@ _PATH = "/api/fleet/routes"
 
 def _claim(hub: HubHarness, chunk: str) -> Response:
     return hub.client.post(
-        _PATH, json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": []}
+        _PATH, json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["env-a"]}
     )
 
 

@@ -137,6 +137,8 @@ class ClaimDeniedIncompatible(Exception):
             message = f"runner {runner_id} is not admitted to project {project_id} of chunk {chunk_id} here"
         elif reason is ClaimDenialReason.TARGETS:
             message = f"runner {runner_id} prepared chunk {chunk_id} at repository targets that are not the chunk's"
+        elif reason is ClaimDenialReason.ENVIRONMENT:
+            message = f"runner {runner_id} cannot satisfy chunk {chunk_id}'s environment demand"
         else:
             message = f"runner {runner_id}'s capabilities no longer satisfy chunk {chunk_id}"
         super().__init__(message)
@@ -279,6 +281,7 @@ class ClaimAdmission:
         registration: RunnerRegistration | None,
         host: Host | None,
         workspace_id: str,
+        environment_ids: Sequence[str] | None = None,
     ) -> Node:
         """The node the claim lands the chunk at, or the refusal. Its envelope is built from it."""
         if registration is None or registration.never_connected():
@@ -301,6 +304,15 @@ class ClaimAdmission:
         refuse_unadmitted_binding(
             registration, host, chunk_id=chunk_id, project_id=project_id, workspace_id=workspace_id
         )
+        if environment_ids is not None and (
+            not WorkEligibility(registration, host).admits_demand(
+                project_id, self.chunk.environments_wanted, workspace_id
+            )
+            or len(environment_ids) != self.chunk.environments_wanted
+            or any(not environment_id for environment_id in environment_ids)
+            or len(set(environment_ids)) != len(environment_ids)
+        ):
+            raise ClaimDeniedIncompatible(chunk_id=chunk_id, runner_id=runner_id, reason=ClaimDenialReason.ENVIRONMENT)
         node = facts.current_node(self.graph)
         if node is None:  # pragma: no cover - a pinned graph always resolves its own node
             raise ClaimConflict(held_by_runner_id=runner_id)
@@ -439,6 +451,7 @@ class ClaimService:
             registration=registration,
             host=host,
             workspace_id=workspace_id,
+            environment_ids=environment_ids,
         )
         now = self._clock.now()
         # The runner prepared before it claimed: its environments must stand at the targets this claim fixes for every

@@ -77,6 +77,7 @@ from blizzard.hub.domain.projects.targets import (
     unoffered_without_targets,
     with_records,
 )
+from blizzard.hub.domain.runners.bindings import WorkEligibility
 from blizzard.hub.domain.runners.registration import RunnerCapability
 from blizzard.hub.domain.urgency.model import Urgency, UrgencyId
 from blizzard.hub.domain.urgency.services import UrgencyReading
@@ -496,6 +497,7 @@ class QueueViewAssembler:
         request: QueuePeekRequest,
         *,
         served: Collection[str],
+        eligibility: WorkEligibility | None = None,
     ) -> MatchedPeek:
         ordered = self._order.claim_ordered_ready(statuses=statuses)
         policy = queue_match_policy(request.policy)
@@ -504,6 +506,13 @@ class QueueViewAssembler:
             if request.repository_targets
             else unoffered_without_targets(self._served_targets(ordered, served))
         )
+        if eligibility is not None:
+            excluded = excluded | frozenset(
+                chunk.chunk_id
+                for chunk in ordered
+                if chunk.project_id is not None
+                and not eligibility.admits_demand(chunk.project_id, chunk.environments_wanted)
+            )
         per_project = request.projects is not None
         walk = self._walk_reads(
             statuses,

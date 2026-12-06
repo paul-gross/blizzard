@@ -126,7 +126,7 @@ def test_shared_refusals_match_each_host_operation(
         chunk = ingest(hub, [{"source": "default", "ref": "host-retire"}])
         claim = hub.client.post(
             "/api/fleet/routes",
-            json={"chunk_id": chunk, "runner_id": "runner-a", "workspace_id": "w1", "environment_ids": []},
+            json={"chunk_id": chunk, "runner_id": "runner-a", "workspace_id": "w1", "environment_ids": ["env-1"]},
         )
         assert claim.status_code == 201, claim.text
         retire_url = path.format(runner_id="runner-a")

@@ -7,10 +7,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import pytest
 from sqlalchemy import func, select
 
 from blizzard.hub.store import schema as s
-from tests.support.binding_world import BindingWorld, bindings_of
+from tests.support.binding_world import REPORT, BindingWorld, bindings_of
 from tests.support.hub_request_auth import bearer
 from tests.support.scaffolding import hub_scoped
 
@@ -169,3 +170,72 @@ def test_with_duplicate_aliases_one_valid_matching_binding_is_enough(tmp_path: P
     _register(world, bindings=bindings_of(("default", "ws-x"), ("default", "ws-a")), subscription="max")
 
     assert _claim(world, "default", "ws-a").status_code == 201
+
+
+def test_claim_rechecks_latest_workspace_limit_after_peek(tmp_path: Path) -> None:
+    world = BindingWorld(tmp_path)
+
+    def report(limit: int) -> None:
+        response = world.hub.client.post(
+            "/api/fleet/host",
+            json={**REPORT, "workspaces": [{"workspace_id": "ws-a", "claim_limit": limit}]},
+            headers=bearer(world.host["token"]),
+        )
+        assert response.status_code == 200, response.text
+
+    report(2)
+    _register(world, bindings=bindings_of(("default", "ws-a")), subscription="max")
+    chunk_id = world.chunks["default"]
+    assert world.hub.client.patch(f"/api/chunks/{chunk_id}", json={"environments_wanted": 2}).status_code == 202
+    assert world.peek() == [chunk_id]
+    report(1)
+    response = world.hub.client.post(
+        "/api/fleet/routes",
+        json={
+            "chunk_id": chunk_id,
+            "runner_id": world.runner_id,
+            "workspace_id": "ws-a",
+            "environment_ids": ["a", "b"],
+        },
+        headers=bearer(world.token),
+    )
+    assert (response.status_code, response.json()["reason"]) == (409, "environment")
+    assert _recorded(world, "default") == (0, 0, 0)
+
+
+def test_claim_rechecks_demand_after_peek(tmp_path: Path) -> None:
+    world = BindingWorld(tmp_path)
+    world.report(["ws-a"])
+    _register(world, bindings=bindings_of(("default", "ws-a")))
+    chunk_id = world.chunks["default"]
+    assert world.peek() == [chunk_id]
+    assert world.hub.client.patch(f"/api/chunks/{chunk_id}", json={"environments_wanted": 2}).status_code == 202
+    response = _claim(world, "default", "ws-a")
+    assert (response.status_code, response.json()["reason"]) == (409, "environment")
+    assert _recorded(world, "default") == (0, 0, 0)
+
+
+@pytest.mark.parametrize("ids", [["a", "a"], ["a", ""], ["a"], ["a", "b", "c"]])
+def test_multi_environment_claim_rejects_malformed_routes(tmp_path: Path, ids: list[str]) -> None:
+    world = BindingWorld(tmp_path)
+    response = world.hub.client.post(
+        "/api/fleet/host",
+        json={**REPORT, "workspaces": [{"workspace_id": "ws-a", "claim_limit": 2}]},
+        headers=bearer(world.host["token"]),
+    )
+    assert response.status_code == 200
+    _register(world, bindings=bindings_of(("default", "ws-a")))
+    chunk_id = world.chunks["default"]
+    assert world.hub.client.patch(f"/api/chunks/{chunk_id}", json={"environments_wanted": 2}).status_code == 202
+    response = world.hub.client.post(
+        "/api/fleet/routes",
+        json={
+            "chunk_id": chunk_id,
+            "runner_id": world.runner_id,
+            "workspace_id": "ws-a",
+            "environment_ids": ids,
+        },
+        headers=bearer(world.token),
+    )
+    assert (response.status_code, response.json()["reason"]) == (409, "environment")
+    assert _recorded(world, "default") == (0, 0, 0)

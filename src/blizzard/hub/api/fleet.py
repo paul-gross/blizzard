@@ -110,7 +110,7 @@ from blizzard.hub.domain.observability.transcripts import (
 )
 from blizzard.hub.domain.operations.pause import PauseService
 from blizzard.hub.domain.projects.model import IReadProjectRepository, ProjectId
-from blizzard.hub.domain.runners.bindings import flag_bindings, offered_projects
+from blizzard.hub.domain.runners.bindings import WorkEligibility, flag_bindings, offered_projects
 from blizzard.hub.domain.runners.host import IReadHostRegistry
 from blizzard.hub.domain.runners.registration import (
     DeclaredSubscription,
@@ -353,7 +353,9 @@ def peek_matched_queue(
         frozenset() if registration is None else offered_projects(registration, host, projects=request.projects)
     )
     statuses = facts.load_live_statuses()
-    return queues.matched_peek(statuses, request, served=served).view
+    return queues.matched_peek(
+        statuses, request, served=served, eligibility=WorkEligibility(registration, host) if registration else None
+    ).view
 
 
 @router.get("/system-artifacts", response_model=list[SystemArtifactView])
