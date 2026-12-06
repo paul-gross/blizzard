@@ -3,9 +3,11 @@ visit-wide cause is every unfinished repository's, one repository's own cause is
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 
-from blizzard.hub.delivery.actions.landing.findings import DeliveryCause, unread_record
+from blizzard.hub.delivery.actions.landing.findings import DeliveryCause, timeout_opening, unread_record
 from blizzard.hub.delivery.actions.landing.repo import LandingRun
 from tests.support.land_action_doubles import (
     _GADGET,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
@@ -59,3 +61,10 @@ def test_an_end_on_a_visit_wide_cause_names_it_for_a_ready_one() -> None:
 
     assert run.records[_GADGET]["cause"] == DeliveryCause.FORGE_SILENT
     assert run.visit_cause() == (DeliveryCause.FORGE_SILENT, "timed out")
+
+
+@pytest.mark.parametrize(("seconds", "waited"), [(33, "33s"), (90, "1m"), (10_860, "3h 1m")])
+def test_a_timeout_opens_with_the_time_waited(seconds: int, waited: str) -> None:
+    opening = timeout_opening(timedelta(seconds=seconds), [])
+
+    assert opening.startswith(f"The poll timed out after waiting {waited}.")

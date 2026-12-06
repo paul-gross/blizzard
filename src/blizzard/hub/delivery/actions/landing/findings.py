@@ -87,7 +87,10 @@ def unrouted_findings(
 
 
 def _waited(span: timedelta) -> str:
-    minutes = int(span.total_seconds()) // 60
+    seconds = int(span.total_seconds())
+    if seconds < 60:
+        return f"{seconds}s"
+    minutes = seconds // 60
     hours, minutes = divmod(minutes, 60)
     return f"{hours}h {minutes}m" if hours else f"{minutes}m"
 
