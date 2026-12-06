@@ -159,7 +159,7 @@ async def unrebaseable_bounce(pull: PullRequest, allowed: str) -> Conflict:
     return Conflict(unrebaseable_detail(pull, allowed), DeliveryCause.UNREBASEABLE, fields)
 
 
-#: The cause a branch rule names, in the order a read of the branch's rules explains an unnamed refusal by.
+#: The cause a branch rule names.
 _RULE_CAUSES = {
     BranchRule.LINEAR_HISTORY: DeliveryCause.BRANCH_RULE_LINEAR_HISTORY,
     BranchRule.SIGNATURES: DeliveryCause.BRANCH_RULE_SIGNATURES,
@@ -169,18 +169,15 @@ _RULE_CAUSES = {
 }
 
 
-def _read_rule(rules: BranchRules | None) -> DeliveryCause:
-    """The cause a read of the branch's rules explains a refusal naming none by; ``branch-rule/other`` when it
-    settles none."""
-    if rules is None:
-        return DeliveryCause.BRANCH_RULE_OTHER
-    named = (
-        (rules.linear_history, BranchRule.LINEAR_HISTORY),
-        (rules.signatures, BranchRule.SIGNATURES),
-        (rules.review, BranchRule.REVIEW),
-        (bool(rules.required_checks), BranchRule.REQUIRED_CHECK),
-    )
-    return next((_RULE_CAUSES[rule] for held, rule in named if held), DeliveryCause.BRANCH_RULE_OTHER)
+async def _read_rule(repo: RepoLanding, rules: BranchRules | None, revision: str) -> DeliveryCause:
+    """The cause a read of the branch's rules explains a refusal naming none by, which ends the attempt. A rule merely
+    configured is no proof it refused, so only a rule the refusal could be is named: linear history when the branch
+    carries a merge commit, else signatures; ``branch-rule/other`` otherwise."""
+    if rules is not None and rules.linear_history and await merge_commits(repo, revision):
+        return DeliveryCause.BRANCH_RULE_LINEAR_HISTORY
+    if rules is not None and rules.signatures:
+        return DeliveryCause.BRANCH_RULE_SIGNATURES
+    return DeliveryCause.BRANCH_RULE_OTHER
 
 
 def pr_title(repo: RepoLanding) -> str:
@@ -410,7 +407,7 @@ class PullRequest:
         """Decide a ``protected`` refusal at ``revision`` by the rules it names; return only when the next allowed
         method may still land — a linear-history rule refusing this method, on a branch with no merge commit. A
         refusal ending the attempt raises :class:`MergeRefused`, one a poll may still see clear
-        :class:`MergeDidNotLand`. Rules it does not name are read, only to say which held."""
+        :class:`MergeDidNotLand`. Rules it does not name are read, only to say which could have refused."""
         rules, answer = set(refusal.rules), str(refusal)
         if BranchRule.LINEAR_HISTORY in rules:
             merges = await merge_commits(self.target, revision)
@@ -421,7 +418,8 @@ class PullRequest:
             cause = _RULE_CAUSES[BranchRule.SIGNATURES if BranchRule.SIGNATURES in ended else BranchRule.OTHER]
             raise MergeRefused(answer, cause, options, answer=answer)
         if not rules:
-            raise MergeRefused(answer, _read_rule(await branch_rules(self.target)), options, answer=answer)
+            cause = await _read_rule(self.target, await branch_rules(self.target), revision)
+            raise MergeRefused(answer, cause, options, answer=answer)
         if BranchRule.LINEAR_HISTORY in rules:
             return
         waits = BranchRule.REVIEW if BranchRule.REVIEW in rules else BranchRule.REQUIRED_CHECK
@@ -634,6 +632,8 @@ def _merge_at(pull: PullRequest, head_sha: str) -> Callable[[], Awaitable[_Landi
         except MergeMethodRefused as exc:
             record = pull.record(REFUSED_RECORD, detail=f"{pull}: {exc}", allowed_methods=exc.options.describe())
             return Failure((record,), DeliveryCause.METHOD_REFUSED)
+        except ForgeEscalation as exc:
+            return NeedsPerson(exc.escalation)
         except MergeDidNotLand as exc:
             # Not an already-merged earlier pass (`merge` absorbs that) — a race worth re-polling.
             return Waiting(f"merge of {pull} did not land ({exc}); will re-poll", exc.cause, answer=exc.answer)

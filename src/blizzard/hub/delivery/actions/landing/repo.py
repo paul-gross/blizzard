@@ -19,6 +19,7 @@ from blizzard.hub.delivery.actions.landing.findings import (
     CONFLICT_RECORD,
     ESCALATED_RECORD,
     LANDED_RECORD,
+    WAIT,
     DeliveryCause,
     unread_record,
 )
@@ -77,6 +78,14 @@ def _caused(record: dict[str, Any], cause: DeliveryCause, answer: str = "") -> d
     return {**named, "answer": answer} if answer else named
 
 
+#: The causes that are no one repository's own — a pass cut short, a forge that fell silent, a refused visit — and so
+#: every unfinished repository's when the visit ends on one.
+VISIT_WIDE_CAUSES = frozenset({DeliveryCause.FORGE_SILENT, DeliveryCause.LAND_ERROR, DeliveryCause.VISIT_REFUSED})
+
+#: A note's own words, never carried over from an earlier note of the same repository.
+_RESTATED = frozenset({"cause", "answer", "detail", "decision", "escalation"})
+
+
 #: The cause a person's call names in the findings, by its escalation cause; any other is ``held``.
 _ESCALATION_CAUSES = {
     EscalationCause.FORGE_AUTH: DeliveryCause.CREDENTIAL,
@@ -126,28 +135,32 @@ class LandingRun:
     detail: str = ""
 
     def note(self, repo: str, state: RepoState) -> None:
-        """Keep the findings record ``state`` was judged on, naming its cause; a landed or no-code state keeps none."""
+        """Keep the findings record ``state`` was judged on, naming its cause; a landed or no-code state keeps none.
+        What an earlier note of ``repo`` in this pass read — its change, checks and allowed merge methods — stays
+        under the new cause, so a landing's answer adds to the record its readiness was judged on."""
+        prior = {key: value for key, value in self.records.get(repo, {}).items() if key not in _RESTATED}
         match state:
             case Waiting(cause=cause, answer=answer, findings=record):
                 base = record if record is not None else unread_record(repo, cause, state.reason)
+                if record is None and prior:
+                    base = {**prior, "decision": WAIT, "detail": state.reason}
                 self.records[repo] = _caused({**base, "repo": repo}, cause, answer)
             case Ready(findings=record):
                 self.records[repo] = _caused(record or unread_record(repo, DeliveryCause.HELD), DeliveryCause.HELD)
-            case AwaitingMerge(change=number):
-                self.records[repo] = unread_record(
-                    repo, DeliveryCause.HELD, f"change #{number} awaits a person's merge"
-                )
+            case AwaitingMerge(change=number, url=url):
+                record = unread_record(repo, DeliveryCause.HELD, f"change #{number} awaits a person's merge")
+                self.records[repo] = {**prior, **record, "number": number, "url": url or "-"}
             case Conflict(detail=detail, cause=cause, answer=answer, fields=fields):
-                record = {**fields, "repo": repo, "decision": CONFLICT_RECORD, "detail": detail}
+                record = {**prior, **fields, "repo": repo, "decision": CONFLICT_RECORD, "detail": detail}
                 self.records[repo] = _caused(record, cause, answer)
             case Failure(findings=records, cause=cause, answer=answer):
                 for record in records:
-                    self.records[repo] = _caused(record, cause, answer)
+                    self.records[repo] = _caused({**prior, **record}, cause, answer)
             case Inherited(findings=records):
                 for record in records:
                     self.records[repo] = _caused(record, DeliveryCause.CHECK_INHERITED)
-            case NeedsPerson(escalation=escalation):
-                self.records[repo] = escalated_record(repo, escalation)
+            case NeedsPerson(escalation=escalation, fields=fields):
+                self.records[repo] = {**prior, **fields, **escalated_record(repo, escalation)}
             case _:
                 pass
 
@@ -155,19 +168,26 @@ class LandingRun:
         self.deciding = tuple(repos)
 
     def end(self, cause: DeliveryCause, detail: str = "") -> None:
-        """Name the cause the pass ended with when it was cut short — it raised, or the forge fell silent — for every
-        repository it never stepped and every one it held ready, which the cut took the decision from."""
+        """Name the cause the pass ended with when it was cut short — it raised, or the forge fell silent. A visit-wide
+        cause is every held repository's and every unstepped one's, since the cut took the decision from them; one
+        that belongs to a single repository leaves the others ``held``, naming what decided the visit."""
+        if cause not in VISIT_WIDE_CAUSES:
+            cause, detail = DeliveryCause.HELD, f"the pass ended on another repository's `{cause}`: {detail}"
         self.cause, self.detail = cause, detail
         for repo, record in self.records.items():
             if record.get("cause") == DeliveryCause.HELD:
                 self.records[repo] = {**record, "cause": str(cause), **({"detail": detail} if detail else {})}
 
     def visit_cause(self) -> tuple[DeliveryCause, str]:
-        """The cause a submitted, unfinished repository the pass never stepped takes: the deciding repository's,
-        else the one the pass ended with."""
+        """The cause a submitted, unfinished repository the pass never stepped takes: a visit-wide cause the deciding
+        repository names, else ``held`` naming that repository's cause; with none deciding, the one the pass ended
+        with."""
         for repo in self.deciding:
             if (record := self.records.get(repo)) is not None and "cause" in record:
-                return DeliveryCause(record["cause"]), ""
+                cause = DeliveryCause(record["cause"])
+                if cause in VISIT_WIDE_CAUSES:
+                    return cause, str(record.get("detail", ""))
+                return DeliveryCause.HELD, f"{repo} decided this visit with `{cause}`"
         return self.cause, self.detail
 
     def visit_records(self) -> tuple[dict[str, Any], ...]:
@@ -363,9 +383,10 @@ class NeedsFreshReview:
 @domain_model
 @dataclass(frozen=True)
 class AwaitingMerge:
-    """A parked change, open, waiting on a person."""
+    """A parked change, open, waiting on a person; ``url`` is where it is read, when known."""
 
     change: int
+    url: str = ""
 
 
 @domain_model
@@ -406,6 +427,8 @@ class NeedsPerson:
     """Something no agent can fix; ``escalation`` names its cause and what it is about."""
 
     escalation: ActionEscalation
+    #: What its findings record names beyond the escalation — the change, when there is one.
+    fields: dict[str, Any] = field(default_factory=dict[str, Any])
 
 
 type RepoState = Landed | NoCode | Ready | Waiting | AwaitingMerge | Conflict | Failure | Inherited | NeedsPerson

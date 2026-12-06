@@ -9,10 +9,12 @@ from datetime import timedelta
 
 import pytest
 
+from blizzard.foundation.artifacts import ArtifactKind
 from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.foundation.landing_policy import LandingPolicy
 from blizzard.hub.delivery.actions.landing.findings import DeliveryCause
 from blizzard.hub.domain.actions.visit import Visit
+from blizzard.hub.domain.chunk.pr_markers import pr_marker_content
 from blizzard.hub.domain.config.capabilities import Capability
 from blizzard.hub.forge.landing import (
     BranchRule,
@@ -29,13 +31,14 @@ from blizzard.hub.forge.landing import (
     UpdateMethod,
     UpdateOutcome,
 )
-from tests.support.github_double import RED, GitHubDouble, check, comparison
+from tests.support.github_double import RED, GitHubDouble, change, check, comparison
 from tests.support.land_action_doubles import (
     _GADGET,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
     _SUBMITTED,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
     _WIDGET,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
     _forge,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
     _land,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+    _row,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
     _Sink,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
     _visit,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
 )
@@ -162,6 +165,30 @@ def test_an_unrecognised_protected_refusal_is_explained_by_the_branch_s_rules() 
 
 
 @pytest.mark.parametrize(
+    ("rules", "merges", "cause"),
+    [
+        (BranchRules(linear_history=True), (("a",), ("b", "c")), "branch-rule/linear-history"),
+        (BranchRules(linear_history=True, signatures=True), (("a",),), "branch-rule/signatures"),
+        (BranchRules(linear_history=True), (("a",),), "branch-rule/other"),
+        (BranchRules(review=True), (("a",),), "branch-rule/other"),
+        (BranchRules(required_checks=("ci",)), (("a",),), "branch-rule/other"),
+    ],
+    ids=["linear-with-merge-commit", "signatures", "linear-without-merge-commit", "review", "required-check"],
+)
+def test_an_unnamed_refusal_names_only_a_rule_that_could_have_refused_it(
+    rules: BranchRules, merges: tuple[tuple[str, ...], ...], cause: str
+) -> None:
+    double = _carrying(
+        _forge(replies={"merge": [_refused("Protected branch update failed")]}, branch_rules={"main": rules}), *merges
+    )
+
+    answer, sink = _land(double)
+
+    assert answer.choice == "failure"
+    assert f"Cause: `{cause}`" in _findings(sink)
+
+
+@pytest.mark.parametrize(
     "failed",
     [ForgeUnavailable("server error"), ForgeRejected("Validation Failed"), ForgeRejected(ForgeRejected.AUTH)],
     ids=["silent", "refused", "credential"],
@@ -205,6 +232,9 @@ def test_a_refusal_naming_only_review_or_required_checks_waits_and_names_its_cau
     findings = _findings(sink)
     assert f"Cause: `{cause}`" in findings
     assert _answered(refusal) in findings
+    assert f"## {_WIDGET}#1 — https://github.example/{_WIDGET}/pull/1" in findings
+    assert "  - build: success" in findings
+    assert "No check failed." in findings and "No check state was read" not in findings
 
 
 @pytest.mark.parametrize(
@@ -362,6 +392,18 @@ def test_a_final_pass_s_wait_names_its_cause_and_the_forge_s_answer(
         assert f"Forge answer: {answer}" in findings
 
 
+def test_a_credential_refused_at_merge_is_that_repository_s_alone() -> None:
+    double = _forge(_WIDGET, _GADGET)
+    double.repos[_WIDGET].replies["merge"] = [ForgeRejected(ForgeRejected.AUTH)]
+
+    answer, sink = _land(double, _visit((_WIDGET, _GADGET)))
+
+    assert answer.escalation is not None and answer.escalation.cause == EscalationCause.FORGE_AUTH
+    sections = {section.split("\n")[0]: section for section in _findings(sink).split("\n\n")}
+    assert "Cause: `credential`" in sections[f"## {_WIDGET}#1 — https://github.example/{_WIDGET}/pull/1"]
+    assert "Cause: `held`" in sections[f"## {_GADGET}#1 — https://github.example/{_GADGET}/pull/1"]
+
+
 def test_a_rejected_credential_names_the_credential_cause_beside_its_escalation() -> None:
     double = _forge(replies={"checks": [ForgeRejected(ForgeRejected.AUTH)]})
 
@@ -397,6 +439,124 @@ def test_a_protected_fast_forward_advance_names_branch_rule_other_beside_its_esc
 
     assert answer.escalation is not None and answer.escalation.cause == EscalationCause.BRANCH_PROTECTED
     assert "Cause: `branch-rule/other`" in _findings(sink)
+
+
+def _fast(visit: Visit | None = None) -> Visit:
+    visit = visit or _visit()
+    targets = tuple(replace(target, landing_policy=LandingPolicy.FAST_FORWARD) for target in visit.resolution.targets)
+    return replace(visit, resolution=replace(visit.resolution, targets=targets))
+
+
+def _ahead(**state: object) -> GitHubDouble:
+    double = _forge(**state)
+    double.repos[_WIDGET].compares[("base-tip", _SUBMITTED)] = comparison(ComparisonStatus.AHEAD)
+    double.repos[_WIDGET].heads["main"] = "base-tip"
+    return double
+
+
+def test_a_fast_forward_candidate_merge_conflict_names_its_cause_and_the_forge_s_answer() -> None:
+    double = _ahead()
+    double.repos[_WIDGET].compares[("base-tip", _SUBMITTED)] = comparison(ComparisonStatus.DIVERGED)
+    refusal = ForgeRejected(ForgeRejected.CONFLICT, "Merge conflict")
+    double.repos[_WIDGET].replies["merge_into"] = [refusal]
+
+    answer, sink = _land(double, _fast())
+
+    assert answer.choice == "conflict"
+    findings = _findings(sink)
+    assert "Cause: `merge-conflict`" in findings and _answered(refusal) in findings
+
+
+@pytest.mark.parametrize(
+    ("refusal", "cause"),
+    [
+        (ForgeRejected(ForgeRejected.STALE, "Reference cannot be updated"), "behind-base"),
+        (ForgeRejected("Validation Failed"), "merge-undecided"),
+    ],
+    ids=["stale", "unclassified"],
+)
+def test_a_fast_forward_base_advance_refusal_keeps_the_checks_it_was_judged_on(
+    refusal: ForgeRejected, cause: str
+) -> None:
+    double = _ahead(replies={"advance_ref": [refusal]})
+
+    answer, sink = _land(double, _fast(_final()))
+
+    assert answer.choice == "pending" and not sink.landings()
+    findings = _findings(sink)
+    assert f"## {_WIDGET}#- — feat/x\nCause: `{cause}`" in findings
+    assert _answered(refusal) in findings
+    assert "  - build: success" in findings and "No check failed." in findings
+
+
+@pytest.mark.parametrize(
+    ("state", "cause"),
+    [
+        ({"checks": {_SUBMITTED: (_PENDING_CHECK,)}}, "checks-pending"),
+        ({"checks": {_SUBMITTED: ()}}, "checks-pending"),
+        ({"replies": {"compare": [ForgeRejected("Validation Failed")]}}, "merge-undecided"),
+    ],
+    ids=["running", "none-reported", "unreadable-comparison"],
+)
+def test_a_fast_forward_final_pass_s_wait_names_its_cause(state: dict[str, object], cause: str) -> None:
+    double = _ahead(**state)
+
+    answer, sink = _land(double, _fast(_final()))
+
+    assert answer.choice == "pending"
+    assert f"Cause: `{cause}`" in _findings(sink)
+
+
+def _parked(visit: Visit, *, index: int = 0, age: int = 0) -> Visit:
+    """``visit`` with its repository at ``index`` parked, its change ``#1`` marked ``age`` hours ago."""
+    repo = visit.resolution.qualified[index]
+    content = pr_marker_content(repo, 1, f"https://github.example/{repo}/pull/1")
+    marker = replace(
+        _row(ArtifactKind.ASSET, f"delivery-pr/{repo}/1", content), produced_at=visit.now - timedelta(hours=age)
+    )
+    targets = tuple(
+        replace(target, landing_policy=LandingPolicy.PARK) if at == index else target
+        for at, target in enumerate(visit.resolution.targets)
+    )
+    return replace(visit, resolution=replace(visit.resolution, targets=targets), markers=(marker,))
+
+
+def test_a_parked_change_past_its_timeout_names_the_change_beside_its_escalation() -> None:
+    double = _forge()
+    double.repos[_WIDGET].changes[1] = change(_WIDGET, 1, branch="feat/x", sha=_SUBMITTED, base="main")
+
+    answer, sink = _land(double, _parked(_visit(), age=168))
+
+    assert answer.escalation is not None and answer.escalation.cause == EscalationCause.PARK_TIMEOUT
+    findings = _findings(sink)
+    assert f"## {_WIDGET}#1 — https://github.example/{_WIDGET}/pull/1\nCause: `held`" in findings
+    assert "park-timeout" in findings
+
+
+def test_a_parked_change_awaiting_a_person_beside_a_conflict_is_held_naming_the_change() -> None:
+    double = _forge(_WIDGET, _GADGET)
+    double.repos[_GADGET].replies["recently_closed"] = [ForgeRejected("cannot read")]
+    double.repos[_WIDGET].mergeability = Mergeability.CONFLICTING
+
+    answer, sink = _land(double, _parked(_visit((_WIDGET, _GADGET)), index=1))
+
+    assert answer.choice == "conflict"
+    findings = _findings(sink)
+    assert f"## {_GADGET}#1 — https://github.example/{_GADGET}/pull/1\nCause: `held`" in findings
+    assert f"## {_WIDGET}#1 — https://github.example/{_WIDGET}/pull/1\nCause: `merge-conflict`" in findings
+    assert "change #1 awaits a person's merge" in findings
+
+
+def test_a_park_whose_change_the_forge_refused_to_open_names_its_cause_and_answer() -> None:
+    refusal = ForgeRejected("Validation Failed: a pull request already exists")
+    double = _forge(replies={"open_change": [refusal]})
+    visit = _parked(_final())
+
+    answer, sink = _land(double, replace(visit, markers=()))
+
+    assert answer.choice == "pending"
+    findings = _findings(sink)
+    assert "Cause: `merge-undecided`" in findings and _answered(refusal) in findings
 
 
 # --- the branch rules read only to explain ---------------------------------------------------------------------------
