@@ -10325,6 +10325,10 @@ export type HostTokenRevocationResponse = {
  */
 export type HostWorkspace = {
     /**
+     * Claim Limit
+     */
+    claim_limit?: number;
+    /**
      * Env Capacity
      */
     env_capacity?: number | null;

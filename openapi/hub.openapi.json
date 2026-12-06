@@ -16523,6 +16523,11 @@
       "HostWorkspace": {
         "description": "One workspace a host reports: its id and how many environments it holds, ``None`` when it reports none.",
         "properties": {
+          "claim_limit": {
+            "default": 1,
+            "title": "Claim Limit",
+            "type": "integer"
+          },
           "env_capacity": {
             "anyOf": [
               {

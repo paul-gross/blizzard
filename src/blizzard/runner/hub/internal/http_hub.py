@@ -749,7 +749,8 @@ class HttpHostHubClient:
             redirect_uris=list(report.redirect_uris),
             urls=list(report.urls),
             workspaces=[
-                HostWorkspace(workspace_id=w.workspace_id, env_capacity=w.env_capacity) for w in report.workspaces
+                HostWorkspace(workspace_id=w.workspace_id, env_capacity=w.env_capacity, claim_limit=w.claim_limit)
+                for w in report.workspaces
             ],
             subscriptions=[
                 RunnerSubscriptionDeclaration(slug=d.slug, name=d.name, provider=d.provider)

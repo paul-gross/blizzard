@@ -161,6 +161,7 @@ class HostReportedWorkspace:
 
     workspace_id: str
     env_capacity: int | None = None
+    claim_limit: int = 1
 
 
 @domain_model

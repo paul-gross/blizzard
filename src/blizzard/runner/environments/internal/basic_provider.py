@@ -250,6 +250,9 @@ class BasicWorkspaceProvider:
     def capacity(self) -> int:
         return self._cap
 
+    def claim_limit(self) -> int:
+        return 1
+
     def pool(self) -> tuple[str, ...]:
         return ()
 

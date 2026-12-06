@@ -424,7 +424,11 @@ def host_report(
     each workspace it serves with the environments it holds, and the subscriptions it serves — a retired one of
     either never among them."""
     reported = [
-        HostReportedWorkspace(workspace_id=entry.workspace_id, env_capacity=entry.provider.capacity())
+        HostReportedWorkspace(
+            workspace_id=entry.workspace_id,
+            env_capacity=entry.provider.capacity(),
+            claim_limit=entry.provider.claim_limit(),
+        )
         for entry in workspaces.entries()
     ]
     return HostReport(

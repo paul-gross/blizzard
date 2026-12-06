@@ -1006,6 +1006,9 @@ class FakeProvider:
     def capacity(self) -> int:
         return len(self._pool)
 
+    def claim_limit(self) -> int:
+        return 1
+
     def pool(self) -> tuple[str, ...]:
         return tuple(self._pool)
 

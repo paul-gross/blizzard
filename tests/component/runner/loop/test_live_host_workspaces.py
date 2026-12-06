@@ -200,6 +200,12 @@ def test_every_reader_sees_a_created_workspace_at_the_next_tick(host: _Host, tmp
     assert composition.bound_spawn_roots(rebound, host.workspaces) == (root,)
     report = host.report()
     assert [w.workspace_id for w in report.workspaces] == [_HOME, "ws-b"]
+    assert [w.claim_limit for w in report.workspaces] == [1, 1]
+
+
+def test_workspace_write_refuses_a_multi_environment_provider_without_spawn_root(host: _Host) -> None:
+    with pytest.raises(SettingsInvalid, match="shared spawn root"):
+        host.records(RecordKind.WORKSPACE).create("ws-b", {"envs": ["a", "b"]}, actor="test", door="api")
 
 
 def test_a_host_with_no_workspace_runs_and_claims_nothing(host: _Host, monkeypatch: pytest.MonkeyPatch) -> None:

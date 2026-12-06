@@ -34,6 +34,7 @@ class HostWorkspace(BaseModel):
 
     workspace_id: str
     env_capacity: int | None = None
+    claim_limit: int = 1
 
 
 class HostReportRequest(BaseModel):

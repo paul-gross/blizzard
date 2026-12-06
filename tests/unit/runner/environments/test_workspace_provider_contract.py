@@ -30,6 +30,7 @@ class _Case:
     spawn_root: Callable[[Path], str]
     capacity: int
     pool: tuple[str, ...]
+    claim_limit: int = 1
     honors_targets: bool = True
 
 
@@ -69,6 +70,16 @@ _CASES = {
         spawn_root=lambda tmp: str(tmp / "ws"),
         capacity=3,
         pool=("a", "b", "c"),
+        claim_limit=3,
+    ),
+    "winter-empty": _Case(
+        build=lambda tmp: build_workspace_provider(
+            _settings(tmp, provider="winter", root="", envs=()), launch=workspace_launch()
+        ),
+        spawn_root=lambda _tmp: "",
+        capacity=0,
+        pool=(),
+        claim_limit=0,
     ),
     # Unset, winter's spawn root stays unset rather than falling back to its working root.
     "winter-unset-root": _Case(
@@ -110,6 +121,19 @@ def test_binding_answers_its_spawn_root(name: str, tmp_path: Path) -> None:
 def test_binding_answers_its_capacity(name: str, tmp_path: Path) -> None:
     case = _CASES[name]
     assert case.build(tmp_path).capacity() == case.capacity
+
+
+@pytest.mark.parametrize("name", list(_CASES))
+def test_binding_answers_its_claim_limit(name: str, tmp_path: Path) -> None:
+    case = _CASES[name]
+    assert case.build(tmp_path).claim_limit() == case.claim_limit
+
+
+def test_factory_refuses_multiple_environments_without_a_spawn_root(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="shared spawn root"):
+        build_workspace_provider(
+            _settings(tmp_path, provider="winter", root="", envs=("a", "b")), launch=workspace_launch()
+        )
 
 
 @pytest.mark.parametrize("name", list(_CASES))

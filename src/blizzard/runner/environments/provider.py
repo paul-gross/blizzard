@@ -172,6 +172,10 @@ class IWorkspaceProvider(Protocol):
         """How many environments this binding can hold at once."""
         ...
 
+    def claim_limit(self) -> int:
+        """The maximum number of environments this binding can give one claim."""
+        ...
+
     def pool(self) -> tuple[str, ...]:
         """The standing environment ids, or ``()`` when environments are minted on acquire."""
         ...

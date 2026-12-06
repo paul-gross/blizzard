@@ -72,7 +72,7 @@ from blizzard.runner.config import (
 )
 from blizzard.runner.config_keys import HOST_REGISTRY, RUNNER_HOME_KEYS
 from blizzard.runner.config_table import ConfigError, Table, decode_host_text
-from blizzard.runner.environments.factory import WORKSPACE_PROVIDERS
+from blizzard.runner.environments.factory import WORKSPACE_PROVIDERS, validate_workspace_settings
 from blizzard.runner.harness.declaration import RunnerPathKey
 from blizzard.runner.harness.wiring import HARNESS_SECTION_KINDS, HarnessSections
 from blizzard.runner.host_layout import (
@@ -1167,6 +1167,11 @@ def _workspaces(document: ConfigView, *, root: Path, errors: _Errors) -> tuple[H
         )
         workspace = errors.attempt(label, lambda entry=entry: _workspace(entry), None)
         if workspace is None:
+            continue
+        try:
+            validate_workspace_settings(workspace.settings(root))
+        except ValueError as exc:
+            errors.add(f"{label}: {exc}")
             continue
         if any(other.id == workspace.id for other in workspaces):
             errors.add(f"{label}: duplicate [[workspace]] id {workspace.id!r}")
