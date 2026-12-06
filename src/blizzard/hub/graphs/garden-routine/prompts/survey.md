@@ -26,11 +26,11 @@ outside it is not yours: a finding outside scope corrupts scoped runs' one guara
 Before recording anything, sample the scope, then ask: **could you inventory this well within the context you have** —
 not whether tedious, but whether you could finish and stand behind the list.
 
-If the answer is no, fan out: partition the scope's files (by directory) into as many batches as it takes, with no cap, and
-hand each to a subagent (your harness's Agent or task tool) with its batch, the axis's Criteria, the scope discipline
-above, and the candidate shape below; ask for candidates only. Split a dense batch again. Merge results, normalize
-`class` spellings, dedupe, and publish as usual. Sweep the whole scope: a truncated list posing as an inventory is worse
-than none.
+If the answer is no, fan out: partition the scope's files (by directory) into as many batches as it takes, with no cap,
+and hand each to a subagent (your harness's Agent or task tool) with its batch, the axis's Criteria, the scope
+discipline above, and the candidate shape below; ask for candidates only. Split a dense batch again. Merge results,
+normalize `class` spellings, dedupe, and publish as usual. Sweep the whole scope: a truncated list posing as an
+inventory is worse than none.
 
 Where the criteria route to a command whose report lists the candidates, judge that report's size, not the scope's. Run
 a command that outlasts one tool call in the background, polled in short calls.

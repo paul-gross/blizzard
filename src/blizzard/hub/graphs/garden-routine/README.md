@@ -44,8 +44,8 @@ Conventions for the `prompts/` tree are owned by the
   at, so a failed or empty read still carries the node-step to completion.
 - **`propose.md` lets a proposal cite its own run's `add`.** A proposal's `findings` entry names either a `fin_` id
   already live on this routine or the submission-local `ref` an `add` op in this run's own delta carries, resolved
-  against the id the hub mints for it at delivery — so a first-run `undeclared-axis` candidate is
-  citable by that same run's hand-out proposal.
+  against the id the hub mints for it at delivery — so a first-run `undeclared-axis` candidate is citable by that same
+  run's hand-out proposal.
 - **`reconcile.from-deliver.md` named a `findings` doc the packaged graph never ships.** Corrected to the same runtime
   read the sibling prompts use, and given the `invalid` bounce's own loop-bound check.
 - **The plan's "strategy" is the target's own gardening-axes registry, not a field the charge carries.** The plan
@@ -56,8 +56,8 @@ Conventions for the `prompts/` tree are owned by the
   the one packaged graph still drives a non-blizzard deployment unchanged.
 - **`survey` gained a `no-strategy` choice, bailing out before any sweep.** An axis the target's registry does not
   declare is a finding about the harness, not a reason to improvise or to escalate: one candidate, class
-  `undeclared-axis`, locus `gardening-axes registry`, no inventory, routed to `reconcile`. A
-  machinery-level class the packaged prompts declare.
+  `undeclared-axis`, locus `gardening-axes registry`, no inventory, routed to `reconcile`. A machinery-level class the
+  packaged prompts declare.
 - **The plan's "strategy" vocabulary for `class` is retired the same way `survey`'s is.** The plan artifact had
   `propose.md` name `class` as "one of the response classes your routine's strategy declares"; canon's four required
   registry fields carry no response-class vocabulary, so `class` is the deployment's own taxonomy for a kind of response

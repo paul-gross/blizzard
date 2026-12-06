@@ -5,8 +5,8 @@ Report what the sweep produced.
 Choose `found` if the `survey` asset holds at least one candidate.
 
 Choose `no-strategy` if you stopped before sweeping because the target's gardening-axes registry declares no entry for
-your routine's axis, and the survey holds exactly one `undeclared-axis` candidate and nothing else. Do not
-attach an inventory: an undeclared axis and a sweep taken by some other yardstick are different claims.
+your routine's axis, and the survey holds exactly one `undeclared-axis` candidate and nothing else. Do not attach an
+inventory: an undeclared axis and a sweep taken by some other yardstick are different claims.
 
 Choose `clean` if you swept the scope you were given and observed nothing worth recording. This is a success, not a
 failure, and it still delivers: the run's measurement and the revision it read are the product of a clean pass, and the

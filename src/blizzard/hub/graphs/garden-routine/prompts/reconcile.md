@@ -13,8 +13,9 @@ one still waiting. Read all three first.
 ## Re-check every delivered finding first
 
 The bucket is not live findings alone: walk every `delivered` finding in it before matching the survey — closed on one
-person's word. Still reproduces: `observed`, reviving it to `live`. Genuinely gone: `gone`, which
-here settles it rather than merely flagging it (`garden/finding-format`'s `GoneFindingOp` section). One outside the survey's coverage gets no entry.
+person's word. Still reproduces: `observed`, reviving it to `live`. Genuinely gone: `gone`, which here settles it rather
+than merely flagging it (`garden/finding-format`'s `GoneFindingOp` section). One outside the survey's coverage gets no
+entry.
 
 ## What you are deciding
 
@@ -32,8 +33,8 @@ honest fact into fifty. Emit nothing further.
 
 ## When it is more than you can match
 
-When candidates and bucket are more than one session can match, partition the candidates by locus and hand each slice
-to a subagent with the bucket findings at those loci; use as many slices as it takes. Merge the returned
+When candidates and bucket are more than one session can match, partition the candidates by locus and hand each slice to
+a subagent with the bucket findings at those loci; use as many slices as it takes. Merge the returned
 `add`/`observed`/`gone` ops into the one delta you publish. The rule below binds every slice.
 
 Otherwise, for each live finding in your scope the survey did not report (`delivered` is handled above), look: no longer
@@ -53,7 +54,8 @@ hides new drift behind an old finding.
 
 A `FindingDelta` carries `scope`, `revisions`, `measurement`, and `findings` — each entry an `add` (its `ref` too if it
 has one), an `observed` (`{"op": "observed", "id": "fin_..."}`), or a `gone` (adds a `note`). That shape is read live
-with `blizzard runner artifact get --scope system garden/finding-format --content`; if that fails, proceed on the restatement above. Publish with `blizzard runner artifact create --name delta` (content on stdin). Carry
-the survey envelope's `scope` and `revisions` through, and its `measurement` corrected — the survey counted candidates,
-not what opened. Every transformation must name a `fin_` id actually in this routine's bucket, in your scope, or
-delivery rejects it.
+with `blizzard runner artifact get --scope system garden/finding-format --content`; if that fails, proceed on the
+restatement above. Publish with `blizzard runner artifact create --name delta` (content on stdin). Carry the survey
+envelope's `scope` and `revisions` through, and its `measurement` corrected — the survey counted candidates, not what
+opened. Every transformation must name a `fin_` id actually in this routine's bucket, in your scope, or delivery rejects
+it.

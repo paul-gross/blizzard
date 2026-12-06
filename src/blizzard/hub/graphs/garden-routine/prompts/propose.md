@@ -39,10 +39,10 @@ and file:line first, then the case.
 
 ## When the delta is a bail-out
 
-A delta holding a single `undeclared-axis` finding is the survey reporting it could not do its job. If reconcile
-matched it to a finding already live on this routine, draft one proposal citing that id; if reconcile added it instead,
-cite the `ref` its `add` op carries in this same delta. Name what a person would have to decide — author the axis the
-registry is missing — and class it `escalate`. Do not draft cleanups against an inventory that was never taken.
+A delta holding a single `undeclared-axis` finding is the survey reporting it could not do its job. If reconcile matched
+it to a finding already live on this routine, draft one proposal citing that id; if reconcile added it instead, cite the
+`ref` its `add` op carries in this same delta. Name what a person would have to decide — author the axis the registry is
+missing — and class it `escalate`. Do not draft cleanups against an inventory that was never taken.
 
 ## What you are not doing
 
