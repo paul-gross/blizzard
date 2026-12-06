@@ -475,6 +475,10 @@ neither number comes from measured compaction data — none exists yet.
 
 ## The worker environment
 
+Node `checks:` run from the worker's spawn cwd: the workspace provider's spawn root when nonempty, otherwise the single
+binding's workdir. A node's relative `checks_cwd` is applied beneath that root; graph mint refuses absolute paths and
+paths that escape it.
+
 `[runner.worker]` `env_passthrough` in `blizzard-host.toml` widens the fixed base allowlist (`PATH`, `HOME`, `USER`,
 `LANG`, `LC_*`, `TERM`, `TMPDIR`) every child the runner launches is built from: worker, judge, and resume sessions, and
 also the runner's own `git` and `winter` calls, harness version probes, and node `checks:` commands. Empty (the scaffold

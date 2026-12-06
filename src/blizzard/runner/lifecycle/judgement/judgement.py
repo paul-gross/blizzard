@@ -407,7 +407,9 @@ class Judgement:
         crash. The re-run key is ``(lease, epoch)``, so a retry re-runs against the rebuilt tree."""
         node = self.envelope.node
         lease = self.lease
-        plan = CheckPlan.of(node, self.bindings[0].workdir)
+        binding = self.bindings[0]
+        root = SpawnCwd.of_session(self.ctx.workspaces.spawn_root(binding.workspace_id), binding.workdir)
+        plan = CheckPlan.of(node, root)
         if not plan.commands:
             return []
         if self.ctx.stores.checks.checks_ran(lease.lease_id, lease.epoch):
