@@ -27,17 +27,16 @@ For each candidate in the survey, one question: **is this something this routine
 - If it matches a neighbour scope's finding, it is already recorded: no `add`, no op.
 
 A survey that bailed out arrives as a single `undeclared-axis` candidate. Match it as usual: a live finding of that
-class already in this scope makes the candidate an `observed` on it, never a second — repeating a bail-out turns one
-honest fact into fifty. Emit nothing further.
+class already in this scope makes the candidate an `observed` on it, never a second. Emit nothing further.
+
+Besides the candidates, for each live finding in your scope the survey did not report (`delivered` is handled above),
+look: no longer reproduces is a `gone`; still reproduces and simply missed is an `observed`.
 
 ## When it is more than you can match
 
 When candidates and bucket are more than one session can match, partition the candidates by locus and hand each slice to
-a subagent with the bucket findings at those loci; use as many slices as it takes. Merge the returned
-`add`/`observed`/`gone` ops into the one delta you publish. The rule below binds every slice.
-
-Otherwise, for each live finding in your scope the survey did not report (`delivered` is handled above), look: no longer
-reproduces is a `gone`; still reproduces and simply missed is an `observed`.
+a subagent with the bucket findings at those loci, unreported live ones included; use as many slices as it takes. Merge
+the returned `add`/`observed`/`gone` ops into the one delta you publish. The rule below binds every slice.
 
 ## The rule you must not break
 
