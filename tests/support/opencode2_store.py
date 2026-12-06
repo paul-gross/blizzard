@@ -12,6 +12,7 @@ _CONTRACTS = Path(__file__).resolve().parents[2] / "src/blizzard/runner/harness/
 CATALOG_FIXTURES: dict[str, tuple[Path, str]] = {
     "2.2.6": (_CONTRACTS / "2.2.6/models_catalog_row.json", "models-dev:v2:catalog"),
     "2.4.1": (_CONTRACTS / "2.4.1/models_catalog_row.json", "models-dev:v3:catalog"),
+    "2.4.5": (_CONTRACTS / "2.4.5/models_catalog_row.json", "models-dev:v4:catalog"),
 }
 
 
