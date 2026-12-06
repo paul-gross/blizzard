@@ -63,12 +63,17 @@ def mint_and_claim(hub: HubHarness) -> tuple[str, dict[str, str]]:
 
 
 def seed_at_deliver_with_an_unlanded_commit(
-    hub: HubHarness, chunk_id: str, nodes: dict[str, str], *, repos: tuple[str, ...] = ("acme/widget",)
+    hub: HubHarness,
+    chunk_id: str,
+    nodes: dict[str, str],
+    *,
+    repos: tuple[str, ...] = ("acme/widget",),
+    epoch: int = 1,
+    node: str = "deliver",
 ) -> None:
-    """Place the chunk's current node directly at ``deliver`` (standing in for the six
-    node-steps a real chunk would take to arrive here), carrying
-    one ``git_commit`` artifact for a repo with no ``merged/<repo>`` marker, so this
-    reads as a genuine, unlanded delivery attempt."""
+    """Place the chunk's current node directly at ``node`` — ``deliver`` unless named — at ``epoch`` (standing in for
+    the node-steps a real chunk would take to arrive here), carrying one ``git_commit`` artifact for a repo with no
+    ``merged/<repo>`` marker, so this reads as a genuine, unlanded delivery attempt."""
     commit_artifacts = [
         StoredArtifact(
             kind=ArtifactKind.GIT_COMMIT,
@@ -80,18 +85,18 @@ def seed_at_deliver_with_an_unlanded_commit(
             chunk_id=chunk_id,
             node_id=nodes["build"],
             node_name="build",
-            epoch=1,
+            epoch=epoch,
         )
         for repo in repos
     ]
     with chunk_unit(hub_store_connections(hub.engine), chunk_id) as unit:
         _writable_movement(hub).record_transition(
-            transition_id="tr_seed_deliver",
+            transition_id=f"tr_seed_{node}",
             chunk_id=chunk_id,
             from_node_id=None,
-            to_node_id=nodes["deliver"],
+            to_node_id=nodes[node],
             choice_name=None,
-            epoch=1,
+            epoch=epoch,
             runner_id="r1",
             at=hub.clock.now(),
             artifacts=commit_artifacts,

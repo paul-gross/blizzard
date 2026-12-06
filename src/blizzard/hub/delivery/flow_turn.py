@@ -32,8 +32,9 @@ from blizzard.hub.delivery.action_pass import ActionPassDriver, PassRun
 from blizzard.hub.delivery.action_registry import HubActions
 from blizzard.hub.delivery.actions.base import IHubAction
 from blizzard.hub.delivery.actions.forge_auth import credential_kind, forge_auth_escalation
+from blizzard.hub.delivery.actions.landing.findings import DeliveryCause, unrouted_findings
 from blizzard.hub.delivery.flow_changes import publish_flow_facts
-from blizzard.hub.delivery.hub_node import HUB_LOG_PREFIX, BouncedAction, HubNodeRouter
+from blizzard.hub.delivery.hub_node import HUB_LOG_PREFIX, BouncedAction, HubNodeRouter, unlanded_repos
 from blizzard.hub.domain.actions.check_observations import timeout_observation
 from blizzard.hub.domain.actions.effects import (
     ActionEscalation,
@@ -93,8 +94,9 @@ from blizzard.hub.domain.garden.review.materialize import ReviewFindingsOutcome
 from blizzard.hub.domain.garden.review.service import ReviewFindingsRecorder
 from blizzard.hub.domain.garden.review.validation import ReviewFindingsRejected
 from blizzard.hub.domain.garden.run_context import IReadRunContextRepository
-from blizzard.hub.domain.graph.actions import ActionSpec
+from blizzard.hub.domain.graph.actions import LAND, ActionSpec
 from blizzard.hub.domain.graph.model import HUB_DEFAULT_FAILURE_CHOICE, Graph, IReadManyGraphs, Node
+from blizzard.hub.domain.kernel.forge_refusals import sanitize_forge_text
 from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction
 from blizzard.hub.domain.observability.tracing.platform import ACTION_CHOICE, ACTION_NAME, ACTION_PASS_SPAN
 from blizzard.hub.domain.projects.links import IReadProjectLinks
@@ -456,7 +458,9 @@ class TurnRunner:
             self._refuse_auth(at, ending, resolution, refused.target, refused.cause)
             return None
         except _TargetSilent as silent:
-            self._hold_silent(at, ending, silent.target, silent.cause, final_pass=final_pass)
+            self._hold_silent(
+                at, ending, silent.target, silent.cause, final_pass=final_pass, pending_since=pending_since
+            )
             return None
         if missing is not None:
             target, capability = missing
@@ -493,7 +497,7 @@ class TurnRunner:
                     self._refuse_auth(at, ending, resolution, target, exc)
                     return None
                 except ForgeUnavailable as exc:
-                    self._hold_silent(at, ending, target, exc, final_pass=final_pass)
+                    self._hold_silent(at, ending, target, exc, final_pass=final_pass, pending_since=pending_since)
                     return None
         commits = [{k: v or "" for k, v in c.items()} for c in git_commits.payload(resolution.qualified, resolution)]
         return _Ready(at, action, visit, MappingProxyType(forges), resolution, commits)
@@ -587,24 +591,30 @@ class TurnRunner:
         cause: ForgeUnavailable,
         *,
         final_pass: bool,
+        pending_since: datetime | None,
     ) -> None:
         """Wait the visit ``pending``: ``target``'s forge did not answer, as a pass whose forge did not answer waits.
-        A visit past its poll deadline times out instead."""
+        A visit past its poll deadline times out instead, its findings naming the silent forge."""
         if final_pass:
             _log.info("a visit's forge did not answer its final build", repository=target.record, error=str(cause))
-            self._route_timeout(at.chunk, at.graph, at.node, epoch=at.epoch, ending=ending)
+            detail = f"the forge did not answer the final build: {sanitize_forge_text(str(cause))}"
+            findings = self._findings(at, DeliveryCause.FORGE_SILENT, detail, pending_since=pending_since)
+            self._route_timeout(at.chunk, at.graph, at.node, epoch=at.epoch, ending=ending, findings=findings)
             return
         _log.info("a visit's forge did not answer its build; re-polling", repository=target.record, error=str(cause))
         self._router.record_wait(at.chunk, at.node, epoch=at.epoch, kind="pending", ending=ending)
 
-    def _route_timeout(self, chunk: Chunk, graph: Graph, node: Node, *, epoch: int, ending: _TurnEnding) -> None:
-        """Kick back a visit past its poll deadline — or, a revision still without a check, escalate it."""
+    def _route_timeout(
+        self, chunk: Chunk, graph: Graph, node: Node, *, epoch: int, ending: _TurnEnding, findings: str | None = None
+    ) -> None:
+        """Kick back a visit past its poll deadline with ``findings`` its action did not write — or, a revision still
+        without a check, escalate it."""
         markers = tuple(self._artifacts.load_artifacts(chunk.chunk_id)) if node.action == "land" else ()
         missing = timeout_observation(markers, node.node_id, epoch)
         if missing is not None:
             self._router.escalate(chunk, missing, epoch=epoch, ending=ending)
         else:
-            self._router.route_pending_timeout(chunk, graph, node, epoch=epoch, ending=ending)
+            self._router.route_pending_timeout(chunk, graph, node, epoch=epoch, ending=ending, findings=findings)
 
     def _refuse_unavailable(
         self, at: _Visit, ending: _TurnEnding, target: ResolvedRepository, cause: CredentialUnavailable
@@ -612,7 +622,22 @@ class TurnRunner:
         """Refuse the visit: ``target`` acts with a credential or secret that is unknown or retired."""
         detail = f"repository {target.slug}: {cause}"
         step = "repository-secret-unavailable"
-        self._router.refuse(at.chunk, at.graph, at.node, epoch=at.epoch, step=step, detail=detail, ending=ending)
+        findings = self._findings(at, DeliveryCause.CREDENTIAL, f"{step}: {sanitize_forge_text(detail)}")
+        self._router.refuse(
+            at.chunk, at.graph, at.node, epoch=at.epoch, step=step, detail=detail, ending=ending, findings=findings
+        )
+
+    def _findings(
+        self, at: _Visit, cause: DeliveryCause, detail: str, *, pending_since: datetime | None = None
+    ) -> str | None:
+        """The ``delivery-findings`` of a landing visit the turn ends without its action writing them — ``cause`` and
+        ``detail`` for each unlanded repository, opening with the wait when ``pending_since`` marks a timed-out
+        visit; ``None`` at any other node."""
+        if at.node.action != LAND.name:
+            return None
+        repos = unlanded_repos(self._artifacts.load_artifacts(at.chunk.chunk_id))
+        waited = self._clock.now() - pending_since if pending_since is not None else None
+        return unrouted_findings(repos, cause, detail, waited=waited, timed_out=pending_since is not None)
 
     def _stuck(self, node: Node) -> ActionEscalation:
         bound = self._passes.bound.deadline_seconds()
@@ -632,8 +657,15 @@ class TurnRunner:
             at.chunk, at.node, at.epoch, name=f"{HUB_LOG_PREFIX}{at.node.action or 'build'}", content=log
         )
         self._events.publish(*close_skipped_events(written.close_skipped, chunk=at.chunk))
+        findings = self._findings(at, DeliveryCause.LAND_ERROR, _raised("the build", log, at.node.action or "build"))
         self._router.route(
-            at.chunk, at.graph, at.node, epoch=at.epoch, choice=HUB_DEFAULT_FAILURE_CHOICE, ending=ending
+            at.chunk,
+            at.graph,
+            at.node,
+            epoch=at.epoch,
+            choice=HUB_DEFAULT_FAILURE_CHOICE,
+            ending=ending,
+            findings=findings,
         )
 
     # --- the pass --------------------------------------------------------------------------------------------------
@@ -771,7 +803,17 @@ class TurnRunner:
         if answer.escalation is not None:
             self._escalate_pass(chunk, node, ready, answer.escalation, epoch=epoch, ending=ending)
         elif timed_out:
-            self._route_timeout(chunk, graph, node, epoch=epoch, ending=ending)
+            findings = (
+                self._findings(
+                    ready.at,
+                    DeliveryCause.LAND_ERROR,
+                    f"`{spec.name}` overran its final pass bound; no check state was read",
+                    pending_since=ready.visit.pending_since,
+                )
+                if run.overran
+                else None
+            )
+            self._route_timeout(chunk, graph, node, epoch=epoch, ending=ending, findings=findings)
         elif answer.waits():
             self._router.record_wait(
                 chunk,
@@ -785,8 +827,21 @@ class TurnRunner:
         else:
             choice = answer.choice or HUB_DEFAULT_FAILURE_CHOICE
             bounced = BouncedAction(name=spec.name, choice=choice, log_artifact=log_artifact)
+            findings = (
+                self._findings(ready.at, DeliveryCause.LAND_ERROR, _raised("the pass", run.traceback, spec.name))
+                if run.traceback is not None
+                else None
+            )
             self._router.route(
-                chunk, graph, node, epoch=epoch, choice=choice, commits=ready.commits, action=bounced, ending=ending
+                chunk,
+                graph,
+                node,
+                epoch=epoch,
+                choice=choice,
+                commits=ready.commits,
+                action=bounced,
+                ending=ending,
+                findings=findings,
             )
 
     def _escalate_pass(
@@ -949,6 +1004,12 @@ class TurnRunner:
                 }
             )
         return tuple(items)
+
+
+def _raised(what: str, log: str, action: str) -> str:
+    """A section's account of ``what`` raising: the exception's last line, sanitized, and where its traceback is."""
+    last = next((line for line in reversed(log.splitlines()) if line.strip()), "an exception")
+    return f"{what} raised {sanitize_forge_text(last)}; its traceback is in {HUB_LOG_PREFIX}{action}"
 
 
 def _choice_of(run: PassRun, spec: ActionSpec, node: Node) -> str | None:

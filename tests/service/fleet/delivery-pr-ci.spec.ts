@@ -264,15 +264,17 @@ test('test_pr_ci_explains_each_exhausted_allowed_method', async ({ repository, i
   await createGraph(api, repo);
   const { chunk } = await issue('pr-ci exhausted', { repository: repo });
   expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
-  const escalated = await drive(host, api, chunk.chunk_id, (s) => s.status === 'needs_human');
-  expect(escalated.escalation?.cause).toBe('merge-method-refused');
-  const detail = escalated.escalation?.detail || '';
-  expect(detail).toContain('allowed methods:');
+  const bounced = await drive(host, api, chunk.chunk_id, (s) => s.bounces?.length > 0);
+  expect(bounced.bounces[0]!.cause).toBe('failure');
+  expect(bounced.escalation).toBeNull();
+  const findings = bounced.artifacts.find((a) => a.name === 'delivery-findings');
+  expect(findings).toBeDefined();
+  expect(findings!.content).toContain('Cause: `method-refused`');
   for (const method of ['merge', 'rebase', 'squash']) {
-    expect(detail).toContain(`${method}:`);
-    expect(detail).toContain(`${method} incompatible`);
+    expect(findings!.content).toContain(`${method}:`);
+    expect(findings!.content).toContain(`${method} incompatible`);
   }
-  expect(escalated.landed).toBe(false);
+  expect(bounced.landed).toBe(false);
   expect((await pulls(forge, repo))[0]!.merged).toBe(false);
   expect(await host.originHead(repo.name, 'main')).toBe(before);
 });
@@ -343,6 +345,33 @@ test('test_pr_ci_bounces_an_unrebaseable_head_in_a_rebase_only_repository', asyn
   expect(findings!.content).toContain('unrebaseable:');
   expect(findings!.content).toContain(opened[0]!.html_url);
   expect(findings!.content).toContain('Allowed merge methods: rebase');
+  expect(await host.originHead(repo.name, 'main')).toBe(before);
+});
+
+test('test_pr_ci_bounces_a_linear_history_refusal_at_once', async ({ repository, issue, api, forge, runnerHosts }) => {
+  test.slow();
+  const repo = await repository();
+  const host = await runnerHosts.create({ runnerRepositories: { [repo.name]: repo.origin! } });
+  const before = await host.originHead(repo.name, 'main');
+  const armed = await forge.call('POST', '/_levers/branch_rules', {
+    repo: `${repo.owner}/${repo.name}`, branch: 'main', rules: { linear_history: true },
+  });
+  expect(armed.status, JSON.stringify(armed.body)).toBe(200);
+  // A timeout far past the test's own budget: only an immediate bounce can pass.
+  await createGraph(api, repo, 'default-delivery', 86400, baseMerge);
+  const { chunk } = await issue('pr-ci linear history', { repository: repo });
+  expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
+  const bounced = await drive(host, api, chunk.chunk_id, (s) => s.bounces?.length > 0);
+  expect(bounced.bounces[0]!.cause).toBe('conflict');
+  expect(bounced.landed).toBe(false);
+  const opened = await pulls(forge, repo);
+  expect(opened.length).toBeGreaterThan(0);
+  expect(opened.some((pull) => pull.merged)).toBe(false);
+  const findings = bounced.artifacts.find((a) => a.name === 'delivery-findings');
+  expect(findings).toBeDefined();
+  expect(findings!.content).toContain('Cause: `branch-rule/linear-history`');
+  expect(findings!.content).toContain('This branch must not contain merge commits.');
+  expect(findings!.content).toContain(opened[0]!.html_url);
   expect(await host.originHead(repo.name, 'main')).toBe(before);
 });
 
@@ -608,6 +637,8 @@ test.describe('poll timeout, on the controlled clock', () => {
     expect(bounced.current_node_name).toBe('build');
     const findings = bounced.artifacts.filter((artifact) => artifact.name === 'delivery-findings');
     expect(findings).toHaveLength(1);
+    expect(findings[0]!.content).toMatch(/^The poll timed out after waiting \d+m\.\nNo check failed\./);
+    expect(findings[0]!.content).toContain('Cause: `checks-pending`');
     expect(findings[0]!.content).toContain('unfinished when the visit ended');
     const opened = await pulls(forge, repo);
     expect(opened.length).toBeGreaterThan(0);

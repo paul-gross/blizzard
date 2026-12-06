@@ -73,6 +73,19 @@ def unread_record(repo: str, cause: DeliveryCause, detail: str = "") -> dict[str
     return {**record, "detail": detail} if detail else record
 
 
+def unrouted_findings(
+    repos: Iterable[str], cause: DeliveryCause, detail: str, *, waited: timedelta | None = None, timed_out: bool = False
+) -> str:
+    """The findings of a visit the turn ended for its action — a build or pass that raised or overran, a forge that
+    went silent, a refused visit: one section per unlanded repository naming ``cause`` and ``detail``, opening, when
+    the poll timed out, with the time waited and that no check state was read. With no repository known, one section
+    stands for the visit."""
+    records = tuple(unread_record(repo, cause, detail) for repo in repos) or (
+        unread_record("every repository of this visit", cause, detail),
+    )
+    return Findings(records, timeout_opening(waited, records) if timed_out else "").render()
+
+
 def _waited(span: timedelta) -> str:
     minutes = int(span.total_seconds()) // 60
     hours, minutes = divmod(minutes, 60)
