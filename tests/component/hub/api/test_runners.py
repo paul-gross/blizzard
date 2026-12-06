@@ -65,6 +65,30 @@ def test_get_runner_returns_the_same_view_the_list_carries(tmp_path: Path) -> No
     assert resp.json() == next(r for r in listed if r["runner_id"] == "r1")
 
 
+@pytest.mark.parametrize(
+    "declared",
+    [
+        None,
+        [],
+        [{"slug": "claude-max", "name": "Claude Max", "provider": "anthropic"}],
+    ],
+    ids=["absent", "empty", "one"],
+)
+def test_the_registry_reports_the_declared_roster_telling_an_empty_one_from_none(
+    tmp_path: Path, declared: list[dict[str, str]] | None
+) -> None:
+    hub = build_hub(tmp_path)
+    body: dict[str, Any] = {"runner_id": "r1", "workspace_id": "w1"}
+    if declared is not None:
+        body["subscriptions"] = declared
+    resp = hub.client.post("/api/fleet/runners", json=body)
+    assert resp.status_code == 201, resp.text
+
+    [listed] = hub.client.get("/api/runners").json()["runners"]
+
+    assert listed["declared_subscriptions"] == declared
+
+
 def test_get_runner_returns_no_capabilities_when_none_were_registered(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     _register(hub)
