@@ -77,6 +77,7 @@ from blizzard.wire.runner import (
     RunnerRegistryView,
     RunnerRetireRequest,
     RunnerRetireResponse,
+    RunnerSubscriptionDeclaration,
     RunnerTokenRevocationResponse,
     RunnerView,
     ServedProjectView,
@@ -268,6 +269,7 @@ def registry_view(
         env_capacity=r.env_capacity,
         agents=r.agents,
         subscriptions=_subscription_views(r, now=now),
+        declared_subscriptions=_declared_subscription_views(r),
         capabilities=_capability_views(r),
         retired=r.retired,
         retired_at=_iso_or_none(r.retired_at),
@@ -354,6 +356,14 @@ def served_views(
 
 def _iso_or_none(value: datetime | None) -> str | None:
     return iso_utc(value) if value is not None else None
+
+
+def _declared_subscription_views(r: RunnerRegistration) -> list[RunnerSubscriptionDeclaration] | None:
+    if r.declared_subscriptions is None:
+        return None
+    return [
+        RunnerSubscriptionDeclaration(slug=d.slug, name=d.name, provider=d.provider) for d in r.declared_subscriptions
+    ]
 
 
 def _subscription_views(r: RunnerRegistration, *, now: datetime) -> list[SubscriptionUsageViewWire]:

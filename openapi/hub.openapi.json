@@ -26208,6 +26208,20 @@
             "$ref": "#/components/schemas/RunnerConnection",
             "x-blizzard-open": true
           },
+          "declared_subscriptions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RunnerSubscriptionDeclaration"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declared Subscriptions"
+          },
           "declining": {
             "default": [],
             "items": {
@@ -26440,6 +26454,7 @@
           "env_capacity",
           "agents",
           "subscriptions",
+          "declared_subscriptions",
           "capabilities",
           "retired",
           "retired_at",

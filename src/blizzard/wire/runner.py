@@ -411,6 +411,8 @@ class RunnerRegistryView(WireModel):
     agents: int | None = None
     # One member per declared subscription; the age-gated fallback without a roster.
     subscriptions: list[SubscriptionUsageView] = []
+    # The subscription roster the runner declared; `None` when it declared none, `[]` for a declared empty roster.
+    declared_subscriptions: list[RunnerSubscriptionDeclaration] | None = None
     # The runner's reported capability snapshot — every harness/tier it can execute right now.
     capabilities: list[RunnerCapability] = []
     # Whether the runner is retired; when and by whom only while retired.
