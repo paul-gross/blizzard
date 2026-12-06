@@ -89,6 +89,29 @@ def test_real_winter_acquire_returns_clean_worktree_and_resets(tmp_path: Path) -
     assert (repo / "README.md").read_text() == "# toy\n"
 
 
+@pytest.mark.parametrize("demand", [2, 4])
+def test_real_winter_acquires_every_requested_environment(tmp_path: Path, demand: int) -> None:
+    workspace = _make_workspace(tmp_path)
+    _init_workspace_or_skip(workspace)
+    pool = [f"e{i}" for i in range(1, demand + 1)]
+    provider = WinterWorkspaceProvider(
+        str(workspace),
+        env_pool=pool,
+        base_branch="main",
+        winter=SubprocessWinterCli(children=CHILDREN, env=tool_env()),
+        git=env_git(ENV_GIT_TIMEOUT),
+    )
+
+    acquired = provider.acquire("ch_multi", demand, held_ids=[])
+
+    assert {env.environment_id for env in acquired} == set(pool)
+    assert len({env.workdir for env in acquired}) == demand
+    for env in acquired:
+        repo = Path(env.workdir) / "toy"
+        assert (repo / "README.md").read_text() == "# toy\n"
+        assert _git_out(repo, "status", "--porcelain").stdout.strip() == ""
+
+
 def test_real_winter_acquire_recovers_stale_feature_branch_tracking(tmp_path: Path) -> None:
     """A previous tenant leaves one repo connected to a feature branch that exists only
     for it while its sibling sits unconnected — re-acquire must still
