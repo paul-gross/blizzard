@@ -2,7 +2,8 @@
 
 Deliver bounced this chunk back instead of landing it, so you are arriving at this node again. It reported one of two
 causes. `conflict` means a repo's PR read dirty — a real merge conflict against the current base — or carries a head the
-repository's landing method cannot land (the findings name `unrebaseable`). `failure` is any other cause. Read
+repository's landing method or a linear-history rule cannot land (the findings name `unrebaseable` or
+`branch-rule/linear-history`). `failure` is any other cause. Read
 `blizzard runner artifact get delivery-findings --node deliver --content`: each repo's section opens with
 `` Cause: `<slug>` `` and the forge's answer. Act per repo:
 

@@ -1,6 +1,6 @@
 ---
 kind: changed
-surfaces: [store]
+surfaces: [http-api, cli]
 ---
 
 Every delivery attempt that returns a chunk to an agent now records its own `delivery-findings`, and each repository
