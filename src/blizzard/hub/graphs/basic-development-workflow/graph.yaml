@@ -180,11 +180,11 @@ nodes:
           description: Every repo's PR merged cleanly into its base branch; routed to record-findings before the chunk closes with a retrospective.
           to: record-findings
         conflict:
-          description: A repo's PR read dirty (a real merge conflict) or carries a head the repository's landing method cannot land (unrebaseable); returned to pre-release to rebase against the base as it now stands, not to build.
+          description: A repo's change needs its branch reworked — a real merge conflict (merge-conflict), a head the repository's landing method cannot land (unrebaseable), or a linear-history rule refusing a branch that carries merge commits (branch-rule/linear-history); returned to pre-release to rebase against the base as it now stands, not to build. Each repo's delivery-findings section names its cause.
           to: pre-release
           prompt_addendum: ./prompts/pre-release.from-deliver.md
         failure:
-          description: A repo's check run completed with a terminal conclusion the base branch does not share, poll_timeout was exceeded, a PR head carries a commit beyond the submitted one and its own base merges (a foreign advance), or the land pass itself raised; this lane has no resolve node, so it returns to pre-release — the same recovery point as conflict — to diagnose (via delivery-findings) and retry without discarding the validated spine.
+          description: Delivery ended without landing for a cause a branch rework alone does not clear, named per repo in delivery-findings — a check this change owns went red (check-failed) or one the base shares could not be re-run (check-inherited), poll_timeout expired with checks unfinished or unreported (checks-pending, branch-rule/required-check) or a repo still behind or undecided (behind-base, merge-undecided), a branch or repository rule or setting refused the merge (branch-rule/signatures, branch-rule/review, branch-rule/other, method-refused), a refused credential (credential), a silent forge (forge-silent), the land pass raised or overran (land-error), a PR head carrying a commit beyond the submitted one and its own base merges (foreign-head), or the visit refused (visit-refused); a repo marked held only waited on another. This lane has no resolve node, so it returns to pre-release — the same recovery point as conflict — to act on each cause, or ask a person, without discarding the validated spine.
           to: pre-release
           prompt_addendum: ./prompts/pre-release.from-deliver.md
         inherited-failure:

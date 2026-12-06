@@ -4,11 +4,13 @@ Render your verdict on the delivery blocker. The `resolve-report` asset must be 
 repo, what you changed, and whether any conflict hunk required a semantic choice.
 
 Select `resolved` only when the change's semantics are untouched: every conflict was mechanical, or there was nothing to
-fix at all — and only once every repo's PR still open reads mergeable and no check on the head sha is red. A red check
-never clears on its own, so a check you judge flaky is never `resolved` with no change. This routes straight back to
-deliver, skipping re-verification — only honest if no behavioral decision was made here. Entering from `retrospective`,
-the same standard applies: select `resolved` once every repo needing an update is genuinely brought up to date with the
-base.
+fix at all — and only once every repo's PR still open reads mergeable, or its only blocker is checks now running with
+none red, and no check on the head sha is red. A red check never clears on its own, so a check you judge flaky is never
+`resolved` with no change. Checks that never finished or reported (`checks-pending`, `branch-rule/required-check`) are
+no defect: never `broken` for them alone. A cause only a person can clear is never `resolved` until they have. This
+routes straight back to deliver, skipping re-verification — only honest if no behavioral decision was made here.
+Entering from `retrospective`, the same standard applies: select `resolved` once every repo needing an update is
+genuinely brought up to date with the base.
 
 Select `substantive` when resolving required a semantic choice: the update is pushed, but the change re-earns its
 verification before delivering again.

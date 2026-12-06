@@ -314,11 +314,13 @@ nodes:
           description: Every repo's PR merged cleanly into its base branch; routed to record-findings before the chunk closes with a retrospective.
           to: record-findings
         conflict:
-          description: A repo's PR read dirty — a real merge conflict — or carries a head the repository's landing method cannot land (unrebaseable), routed immediately, without waiting out poll_timeout; sent to resolve to bring the branch up to date with the base, by the repository's allowed merge methods, without discarding the validated verify/review/pre-release spine.
+          description: A repo's change needs its branch reworked — a real merge conflict (merge-conflict), a head the repository's landing method cannot land (unrebaseable), or a linear-history rule refusing a branch that carries merge commits (branch-rule/linear-history) — routed immediately, without waiting out poll_timeout; sent to resolve to bring the branch up to date with the base, by the repository's allowed merge methods, without discarding the validated verify/review/pre-release spine. Each repo's delivery-findings section names its cause.
           to: resolve
+          prompt_addendum: ./prompts/resolve.from-deliver.md
         failure:
-          description: A repo's check run completed with a terminal conclusion the base branch does not share on that check, poll_timeout exceeded with a repo never going cleanly mergeable, a PR head carrying a commit beyond the submitted one and its own base merges (a foreign advance), or the land pass itself raised; routed to resolve to diagnose and repair without discarding the validated spine.
+          description: Delivery ended without landing for a cause a branch rework alone does not clear, named per repo in delivery-findings — a check this change owns went red (check-failed) or one the base shares could not be re-run (check-inherited), poll_timeout expired with checks unfinished or unreported (checks-pending, branch-rule/required-check) or a repo still behind or undecided (behind-base, merge-undecided), a branch or repository rule or setting refused the merge (branch-rule/signatures, branch-rule/review, branch-rule/other, method-refused), a refused credential (credential), a silent forge (forge-silent), the land pass raised or overran (land-error), a PR head carrying a commit beyond the submitted one and its own base merges (foreign-head), or the visit refused (visit-refused); a repo marked held only waited on another. Routed to resolve to diagnose and repair, or ask a person, without discarding the validated spine.
           to: resolve
+          prompt_addendum: ./prompts/resolve.from-deliver.md
         inherited-failure:
           description: Every remaining check failure is inherited from the base branch and survived a one-time re-run; not this chunk's defect, so it routes straight to build to repair the base as its own commit, bypassing resolve entirely.
           to: build
@@ -342,7 +344,7 @@ nodes:
       prompt: ./prompts/resolve.judgement.md
       choices:
         resolved:
-          description: The blocker was mechanical — the branch brought up to date with the base with no semantic choices, a self-clearing forge state that now reads mergeable with no red check on the head, or an infra crash; the change's semantics are untouched and delivery retries.
+          description: The blocker was mechanical — the branch brought up to date with the base with no semantic choices, a self-clearing forge state that now reads mergeable or whose only blocker is checks now running, with no red check on the head, a cause a person has since cleared, or an infra crash; the change's semantics are untouched and delivery retries.
           to: deliver
         substantive:
           description: Resolving the conflict required semantic choices, or a foreign commit on the PR head was adopted as part of the change; the change re-earns its verification before delivering again.
