@@ -41,6 +41,7 @@ from blizzard.hub.domain.projects.authoring import ProjectAuthoring
 from blizzard.hub.domain.projects.model import IReadProjectRepository, ProjectId
 from blizzard.hub.forge.budget import BudgetKey, ForgeBudgets, ForgePriority
 from blizzard.hub.forge.landing import (
+    BranchRules,
     CommitEvidence,
     CommitPresence,
     Comparison,
@@ -392,6 +393,9 @@ def test_a_forge_call_after_the_cut_off_is_refused_before_it_is_sent() -> None:
         async def branch_tip(self, branch: str) -> str | None:
             calls.append(branch)
             return None
+
+        async def branch_rules(self, branch: str) -> BranchRules:
+            raise AssertionError("not called")
 
         async def compare(self, base: str, head: str) -> Comparison:
             raise AssertionError("not called")

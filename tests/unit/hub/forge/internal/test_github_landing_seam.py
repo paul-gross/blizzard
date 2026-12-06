@@ -162,12 +162,12 @@ def test_a_merge_method_refusal_is_method_and_keeps_the_forges_words() -> None:
 
 
 def test_any_other_405_still_raises_the_forges_message() -> None:
-    harness = Harness({("PUT", f"{REPO}/pulls/7/merge"): [reply(405, {"message": "Base branch was modified"})]})
+    harness = Harness({("PUT", f"{REPO}/pulls/7/merge"): [reply(405, {"message": "Pull Request is not mergeable"})]})
 
     with pytest.raises(ForgeRejected) as raised:
         harness.run(lambda forge: forge.merge(7, "h1", MergeMethod.MERGE, "msg"))
 
-    assert raised.value.reason == "Base branch was modified"
+    assert raised.value.reason == "Pull Request is not mergeable"
 
 
 # recently_closed / change_checks

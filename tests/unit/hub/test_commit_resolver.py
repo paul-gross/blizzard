@@ -44,6 +44,7 @@ from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.forge.budget import ForgeBudgetLow, ForgePriority
 from blizzard.hub.forge.commit_check import SeamCommitResolver
 from blizzard.hub.forge.landing import (
+    BranchRules,
     CommitEvidence,
     CommitPresence,
     Comparison,
@@ -199,6 +200,9 @@ class _Refs:
         self.cancelled = threading.Event()
 
     async def branch_tip(self, branch: str) -> str | None:
+        raise NotImplementedError
+
+    async def branch_rules(self, branch: str) -> BranchRules:
         raise NotImplementedError
 
     async def compare(self, base: str, head: str) -> Comparison:
