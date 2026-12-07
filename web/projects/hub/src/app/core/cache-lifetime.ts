@@ -1,11 +1,5 @@
-/**
- * How long a hub query's cache entry lives past the kernel's own resets, declared on the query as its `meta`. The live
- * updates service and the tenant context read it off each entry, so neither names a feature's key.
- *
- * A `type`, not an `interface`: TanStack reads an interface registered as `queryMeta` as an open record, so a
- * misspelled member would compile.
- */
-// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- an interface would let a misspelled member compile
+/** How long a hub query's cache entry lives past the kernel's own resets, declared on the query as its `meta`. */
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- TanStack reads an interface registered as `queryMeta` as an open record, so a misspelled member would compile
 export type HubCacheLifetime = {
   /** The entry survives a reconnect of the live stream: the reopen does not invalidate it. */
   readonly keepOnReopen?: true;
