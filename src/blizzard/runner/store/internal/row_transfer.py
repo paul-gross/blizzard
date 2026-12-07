@@ -7,6 +7,7 @@ through the keys the destination issued."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, cast
@@ -94,6 +95,15 @@ def remapped(table: Table, row: Mapping[str, Any], handle: TransferHandle) -> di
     for name, target in references(table).items():
         old = values[name]
         if old is None:
+            continue
+        if table.c[name].info.get("reference_list"):
+            mapped: list[int] = []
+            for key in json.loads(old):
+                new = handle.issued.get(target, {}).get(key)
+                if new is None:
+                    raise DanglingReference(f"{table.name}.{name}", key)
+                mapped.append(new)
+            values[name] = json.dumps(mapped)
             continue
         new = handle.issued.get(target, {}).get(old)
         if new is None and not table.c[name].nullable:

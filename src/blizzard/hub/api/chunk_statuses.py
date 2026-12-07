@@ -43,7 +43,8 @@ def chunk_statuses(chunk_ids: list[str], reads: ChunkStatusReads) -> list[ChunkS
         if (decision := facts.current_visit_decision()) is not None
     }
     resolved_choices = reads.decisions.resolved_choices(d.decision_id for d in visit_decisions.values())
-    project_by_id = {chunk_id: chunk.project_id for chunk_id, chunk in reads.record.get_many(ids).items()}
+    records = reads.record.get_many(ids)
+    project_by_id = {chunk_id: chunk.project_id for chunk_id, chunk in records.items()}
     projects = reads.projects.get_many(sorted({p for p in project_by_id.values() if p is not None}))
 
     views: list[ChunkStatusView] = []
@@ -54,12 +55,17 @@ def chunk_statuses(chunk_ids: list[str], reads: ChunkStatusReads) -> list[ChunkS
         route = routes_by_id.get(chunk_id)
         decision = visit_decisions.get(chunk_id)
         project_id = project_by_id.get(chunk_id)
+        record = records.get(chunk_id)
         project = projects.get(project_id) if project_id is not None else None
         views.append(
             ChunkStatusView(
                 chunk_id=chunk_id,
                 status=facts.status(),
                 route_runner_id=route.runner_id if route is not None else None,
+                route_id=route.route_id if route is not None else None,
+                route_environment_ids=list(route.environment_ids) if route is not None else None,
+                route_workspace_id=route.workspace_id if route is not None else None,
+                environments_wanted=record.environments_wanted if record is not None else None,
                 pause=pause_view(facts.open_pause()),
                 latest_epoch=facts.latest_epoch(),
                 # Oldest first, as `ChunkHistoryView.restarts` — the documented contract on the wire field.

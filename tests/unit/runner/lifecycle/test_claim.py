@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Iterable, MutableMapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -315,8 +315,8 @@ def test_claim_one_leaves_a_won_claim_unentered_when_its_view_is_unreadable():
 
 
 def _bound(store: Any, hub: FakeHub, view: ChunkState) -> None:
-    store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW)
-    hub.chunks["ch_1"] = view
+    store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
+    hub.chunks["ch_1"] = replace(view, environments_wanted=1)
 
 
 def test_reconcile_reclaims_an_unbraked_ready_binding_via_reclaim():

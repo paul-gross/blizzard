@@ -11,6 +11,7 @@ from pydantic import TypeAdapter
 from blizzard.cli.get_group import GetGroup
 from blizzard.cli.refusal import refusal_of
 from blizzard.cli.transcript_render import SegmentContentLines, SegmentIndexLines
+from blizzard.foundation.chunk_demand import MAX_ENVIRONMENTS_WANTED
 from blizzard.foundation.chunk_status import TERMINAL_STATUSES
 from blizzard.foundation.roles import dto
 from blizzard.hub.cli.command import FleetCommand
@@ -266,7 +267,12 @@ def chunk_ingest(cli: CliContext, pointers: tuple[str, ...], project: str | None
     ),
 )
 @click.option("--default-effort", "default_effort", default=None, help="Repin CHUNK's default effort.")
-@click.option("--environments-wanted", type=click.IntRange(min=1), default=None, help="Set CHUNK's environment demand.")
+@click.option(
+    "--environments-wanted",
+    type=click.IntRange(min=1, max=MAX_ENVIRONMENTS_WANTED),
+    default=None,
+    help="Set CHUNK's environment demand.",
+)
 @click.option(
     "--default-harnesses",
     "default_harnesses",

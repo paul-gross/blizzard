@@ -490,7 +490,7 @@ class ClaimService:
         )
         return ClaimResult(route=route, envelope=envelope, route_token=route_token, route_id=route_id)
 
-    def rekey(self, route: Route) -> str:
+    def rekey(self, route: Route, *, expected_route_id: str | None = None) -> str:
         """Rotate a live route's capability token — the lost-plaintext recovery: a claim whose route-token
         response was never read back has no other way to learn it. Appends a new ``route_token_minted`` fact
         (``bzh:facts-not-status``), newest-fact-wins, re-run idempotent. The holder and the ended-chunk guards
@@ -500,7 +500,11 @@ class ClaimService:
         with self._transactions.begin() as unit:
             transaction = unit.lock_chunks([route.chunk_id])
             current = self._route.route_of(route.chunk_id, transaction=transaction)
-            if current is None or current.runner_id != route.runner_id:
+            if (
+                current is None
+                or current.runner_id != route.runner_id
+                or (expected_route_id is not None and current.route_id != expected_route_id)
+            ):
                 raise RekeyDeniedNotHolder(
                     chunk_id=route.chunk_id, holder=None if current is None else current.runner_id
                 )

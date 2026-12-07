@@ -45,7 +45,7 @@ from blizzard.runner.lifecycle.judgement.judgement_prompt import JudgementPrompt
 from blizzard.runner.lifecycle.judgement.produces import ProducesReconciler
 from blizzard.runner.lifecycle.judgement.verdict import Verdict, VerdictOutcome
 from blizzard.runner.lifecycle.orphan import orphan_session
-from blizzard.runner.lifecycle.spawn import Spawner
+from blizzard.runner.lifecycle.spawn import Environments, Spawner
 from blizzard.runner.lifecycle.usage_limit import classify_judge_usage_limit, mark_and_park_judge
 from blizzard.runner.node_steps.envelope import Envelope, ProducesSpec
 from blizzard.runner.node_steps.submissions import CheckVerdict, Completion, CompletionArtifact, GateSubmission
@@ -595,7 +595,9 @@ class Judgement:
             raise
 
     def current_launch_available(self) -> bool:
-        """Defer a judge when current launch values cannot be resolved by exact owner."""
+        """Defer a judge unless its complete route and current owner can be resolved."""
+        if not Spawner(self.ctx).route_matches(self.lease.chunk_id, Environments(self.bindings).acquired):
+            return False
         owners = self.ctx.harness_sets
         if owners is None:
             return True

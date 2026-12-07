@@ -15,7 +15,7 @@ from contextlib import contextmanager
 import sqlalchemy as sa
 from sqlalchemy import Connection
 
-from blizzard.runner.environments.repository import EnvBinding
+from blizzard.runner.environments.repository import EnvBinding, HostEnvBinding
 from blizzard.runner.hosting.names import RecordedName
 from blizzard.runner.store.schema import (
     binding_releases,
@@ -85,6 +85,10 @@ class RunnerAudit:
     def held_workspace_bindings(self, workspace_id: str) -> list[EnvBinding]:
         """Every runner's held bindings in ``workspace_id``'s pool, plus every held binding naming no workspace — a
         row of unknown workspace may be in any pool, so it only ever shrinks one. Oldest first."""
+        return [row.binding for row in self.held_workspace_bindings_with_runner(workspace_id)]
+
+    def held_workspace_bindings_with_runner(self, workspace_id: str) -> list[HostEnvBinding]:
+        """The same host-wide held set, retaining each binding's owning runner."""
         released = (
             sa.select(binding_releases.c.id)
             .where(binding_releases.c[RUNNER_COLUMN] == env_bindings.c[RUNNER_COLUMN])
@@ -102,13 +106,16 @@ class RunnerAudit:
         with self.connect() as conn:
             rows = conn.execute(stmt).all()
         return [
-            EnvBinding(
-                chunk_id=str(r.chunk_id),
-                environment_id=str(r.environment_id),
-                workdir=str(r.workdir),
-                bound_at=r.bound_at,
-                workspace_id=r.workspace_id,
-                project_id=r.project_id,
+            HostEnvBinding(
+                runner_id=str(r.runner_id),
+                binding=EnvBinding(
+                    chunk_id=str(r.chunk_id),
+                    environment_id=str(r.environment_id),
+                    workdir=str(r.workdir),
+                    bound_at=r.bound_at,
+                    workspace_id=r.workspace_id,
+                    project_id=r.project_id,
+                ),
             )
             for r in rows
         ]

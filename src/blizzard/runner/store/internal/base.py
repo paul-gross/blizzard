@@ -93,6 +93,15 @@ def takeover_unit_conn(store: RunnerStoreConnections, unit: ITakeoverUnit) -> Co
     return unit.conn
 
 
+def recovery_unit_conn(store: RunnerStoreConnections, unit: object, lease_id: str | None = None) -> Connection:
+    """Join a lease or takeover transaction, refusing a foreign, expired or mismatched unit."""
+    if isinstance(unit, LeaseUnit):
+        return unit_conn(store, unit, lease_id or unit.lease_id)
+    if isinstance(unit, TakeoverUnit):
+        return takeover_unit_conn(store, unit)
+    raise LeaseUnitMisuse("the recovery unit was not minted by this runner store")
+
+
 def lock_identity_row(conn: Connection, store: RunnerStoreConnections) -> None:
     """A no-op ``UPDATE`` of the bound runner's identity row — on its first write, the transaction's lock on it. A
     runner holding no identity row yet has no neighbour to race."""

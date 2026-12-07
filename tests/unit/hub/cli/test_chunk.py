@@ -285,7 +285,7 @@ def test_restart_maps_409_to_the_server_detail() -> None:
 # --------------------------------------------------------------------------- #
 
 
-def test_set_environment_demand_and_refuse_nonpositive() -> None:
+def test_set_environment_demand_and_refuse_out_of_range() -> None:
     calls: list[object] = []
 
     def fake_patch(url: str, *, json: object, timeout: float) -> _FakeResponse:
@@ -299,6 +299,9 @@ def test_set_environment_demand_and_refuse_nonpositive() -> None:
     assert "environments wanted → 3" in result.output
     result = bound.runner.invoke(hub_group, ["chunk", "set", "ch_1", "--environments-wanted", "0"])
     assert result.exit_code != 0
+    result = bound.runner.invoke(hub_group, ["chunk", "set", "ch_1", "--environments-wanted", "2147483648"])
+    assert result.exit_code != 0
+    assert "2147483647" in result.output
     assert len(calls) == 1
 
 

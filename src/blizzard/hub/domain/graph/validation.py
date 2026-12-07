@@ -359,7 +359,8 @@ class NodeCheck:
                 )
         if node.checks_cwd is not None and _escapes_workdir(node.checks_cwd):
             self.errors.append(
-                f"node `{node.name}`: `checks_cwd` must be a relative path inside the workdir, got `{node.checks_cwd}`"
+                f"node `{node.name}`: `checks_cwd` must be a relative path inside the checks base, "
+                f"got `{node.checks_cwd}`"
             )
         if node.checks_timeout is not None and node.checks_timeout <= 0:
             self.errors.append(f"node `{node.name}`: `checks_timeout` must be a positive number of seconds")

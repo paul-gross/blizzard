@@ -98,6 +98,8 @@ def _running_chunk(chunk: str = "ch_1", *, runner_id: str = "r1") -> ChunkState:
         status=ChunkStatus.RUNNING,
         latest_epoch=1,
         route_runner_id=runner_id,
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
     )
 
 

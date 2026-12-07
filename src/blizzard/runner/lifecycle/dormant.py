@@ -10,8 +10,9 @@ from typing import Protocol
 from blizzard.foundation.crash import CrashPoint, crashpoint
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.logging import get_logger
+from blizzard.runner.environments.provider import AcquiredEnvironment
 from blizzard.runner.environments.repository import EnvBinding
-from blizzard.runner.environments.workspaces import IWorkspaceSessions
+from blizzard.runner.environments.workspaces import IWorkspaceAcquisition
 from blizzard.runner.harness.adapter import IHarnessWorkerLifecycle
 from blizzard.runner.harness.harness_set import WorkerInvocation
 from blizzard.runner.harness.registry import (
@@ -155,7 +156,7 @@ class DormantContext(UsageLimitContext, GitCommitsContext, OverloadContext, Rele
     @property
     def config(self) -> DormantConfig: ...
     @property
-    def workspaces(self) -> IWorkspaceSessions: ...
+    def workspaces(self) -> IWorkspaceAcquisition: ...
     @property
     def usage(self) -> UsageRecorder: ...
     @property
@@ -760,6 +761,10 @@ class DormantSession:
         record's own transaction, whose outbox ``seq`` comes back third (``None`` without one)."""
         lease = self.lease
         spawner = Spawner(self.ctx)
+        if not spawner.route_matches(
+            lease.chunk_id, [AcquiredEnvironment(b.environment_id, b.workdir) for b in bindings]
+        ):
+            return None
         session = lease.session
         assert session is not None
         generation = spawner.generation(lease.lease_id)

@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
-from blizzard.runner.environments.repository import EnvBinding, IReadEnvironmentRepository, group_bindings_by_chunk
+from blizzard.runner.environments.recovery import IWriteBindingRecoveryRepository, pending_recovery_chunks
+from blizzard.runner.environments.repository import EnvBinding, IWriteEnvironmentRepository, group_bindings_by_chunk
 from blizzard.runner.hub.outbound_buffer import IWriteOutboundRepository
 from blizzard.runner.leases.asks import IWriteAskRepository
 from blizzard.runner.leases.elicitation import IWriteElicitationRepository, PendingElicitation
@@ -15,6 +16,7 @@ from blizzard.runner.leases.overload import IWriteOverloadRepository, backing_of
 from blizzard.runner.leases.record import IWriteLeaseRecordRepository
 from blizzard.runner.leases.resume_intent import IWriteLeaseResumeIntentRepository
 from blizzard.runner.lifecycle.attempt import Attempt
+from blizzard.runner.lifecycle.binding_recovery import RecoveryStores, mismatched_active_chunks
 from blizzard.runner.lifecycle.dormant import DormantSession, DormantStores
 from blizzard.runner.lifecycle.held_chunk import HeldChunk, HeldChunkContext
 from blizzard.runner.lifecycle.judgement.judgement import (
@@ -42,15 +44,17 @@ from blizzard.runner.lifecycle.model import (
 )
 from blizzard.runner.lifecycle.orphan import orphan_resultless_exit
 from blizzard.runner.lifecycle.spawn import Spawner
-from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
+from blizzard.runner.lifecycle.takeover import IWriteTakeoverRepository
 from blizzard.runner.lifecycle.usage_limit import classify_worker_usage_limit, mark_and_park_worker
 from blizzard.runner.throttle.overload import classify_worker_overload, record_worker_overload, reset_if_streak_open
 from blizzard.runner.throttle.pause import IWritePauseRepository, PausePark, RunnerBrakes
 
 
-class AdvanceStores(DormantStores, Protocol):
+class AdvanceStores(DormantStores, RecoveryStores, Protocol):
     """The repositories the sweep's own body reads, each at the type its base already declares."""
 
+    @property
+    def binding_recovery(self) -> IWriteBindingRecoveryRepository: ...
     @property
     def outbound(self) -> IWriteOutboundRepository: ...
     @property
@@ -60,7 +64,7 @@ class AdvanceStores(DormantStores, Protocol):
     @property
     def elicitations(self) -> IWriteElicitationRepository: ...
     @property
-    def environments(self) -> IReadEnvironmentRepository: ...
+    def environments(self) -> IWriteEnvironmentRepository: ...
     @property
     def overload(self) -> IWriteOverloadRepository: ...
     @property
@@ -68,7 +72,7 @@ class AdvanceStores(DormantStores, Protocol):
     @property
     def resume_intent(self) -> IWriteLeaseResumeIntentRepository: ...
     @property
-    def takeover(self) -> IReadTakeoverRepository: ...
+    def takeover(self) -> IWriteTakeoverRepository: ...
     @property
     def lease_record(self) -> IWriteLeaseRecordRepository: ...
 
@@ -91,6 +95,8 @@ class AdvanceSweep:
         buffer, and a held chunk with no active lease is driven separately.
         """
         ctx = self.ctx
+        recovering = pending_recovery_chunks(ctx.stores.binding_recovery)
+        mismatched = mismatched_active_chunks(ctx)
         pending = ctx.stores.outbound.pending_submission_lease_ids()
         ask_parks = ctx.stores.asks.open_parks()  # hoisted: each ask-parked lease's open park, one read per tick
         open_parks = ctx.stores.pause.open_pause_parks()  # hoisted: the parks' teardown facts, one read per tick
@@ -105,6 +111,20 @@ class AdvanceSweep:
         resume_intents = ctx.stores.resume_intent.resume_intent_lease_ids()
         takeovers = TakeoverHolds.of(ctx.stores.takeover.open_takeovers())
         for lease in ctx.stores.lease_record.list_active_leases():
+            if lease.chunk_id in recovering:
+                continue
+            if lease.chunk_id in mismatched:
+                ask = ctx.stores.asks.unforwarded_ask(lease.lease_id)
+                if (
+                    ask is not None
+                    and lease.pid is not None
+                    and lease.process_start_time is not None
+                    and lease.pgid is not None
+                    and not ctx.process.is_alive(lease.pid, lease.process_start_time)
+                    and not ctx.process.group_alive(lease.pgid)
+                ):
+                    DormantSession(ctx, lease).park_on_ask(ask)
+                continue
             park = open_parks.get(lease.lease_id)
             move = advance_move(
                 lease,
@@ -153,7 +173,7 @@ class AdvanceSweep:
         # that loop can close a lease whose chunk this one must now drive in the same pass.
         active_chunk_ids = ctx.stores.lease_record.active_lease_chunk_ids()
         for chunk_id in ctx.stores.environments.live_tenure_chunk_ids():
-            if chunk_id not in active_chunk_ids:
+            if chunk_id not in active_chunk_ids and chunk_id not in recovering and chunk_id not in mismatched:
                 HeldChunk(ctx, chunk_id).drive(takeovers)
 
     def _advance_exited_worker(

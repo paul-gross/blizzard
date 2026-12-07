@@ -124,7 +124,12 @@ def _rig(
     store.record_pause_park(lease_id="lease_1", chunk_id="ch_1", parked_at=_NOW)
     hub = FakeHub()
     hub.chunks["ch_1"] = ChunkState(
-        chunk_id="ch_1", status=ChunkStatus.RUNNING, latest_epoch=1, route_runner_id=FIXTURE_RUNNER_ID
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        latest_epoch=1,
+        route_runner_id=FIXTURE_RUNNER_ID,
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
     )
     harness = FakeHarness(handle=_HANDLE, verdict="pass")
     clock = FixedClock(_NOW)

@@ -74,6 +74,10 @@ class ChunkState:
     #: ``Unrecognized`` for a status this build does not know, which satisfies no status test.
     status: ChunkStatus | Unrecognized
     route_runner_id: str | None = None
+    route_id: str | None = None
+    route_environment_ids: list[str] | None = None
+    route_workspace_id: str | None = None
+    environments_wanted: int | None = None
     pause: ChunkPause | None = None
     latest_epoch: int | None = None
     restart_epochs: list[int] = field(default_factory=list[int])

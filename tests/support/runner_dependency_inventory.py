@@ -73,7 +73,10 @@ POST /api/fleet/transcripts
 POST /api/fleet/chunks/{chunk_id}/completions
 POST /api/fleet/chunks/{chunk_id}/decisions
 POST /api/fleet/chunks/{chunk_id}/release
+POST /api/fleet/chunks/{chunk_id}/release-incomplete-binding
+POST /api/fleet/chunks/{chunk_id}/release-throttled
 POST /api/fleet/chunks/{chunk_id}/route-token
+POST /api/fleet/chunks/{chunk_id}/route-token/recovery
 POST /api/fleet/events
 POST /api/fleet/runners
 """,

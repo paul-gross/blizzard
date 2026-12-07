@@ -23,6 +23,7 @@ from blizzard.foundation.harness_telemetry_outcome import HarnessTelemetryOutcom
 from blizzard.foundation.node_steps import SessionMode
 from blizzard.foundation.tokens import TokenHash
 from blizzard.runner.environments.provider import AcquiredEnvironment
+from blizzard.runner.environments.recovery import BindingRecovery, BindingRelease
 from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
 from blizzard.runner.harness.adapter import IHarnessAdapter, WorkerHandle
 from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
@@ -32,7 +33,7 @@ from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
 from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
 from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD
-from blizzard.runner.leases.asks import AskService
+from blizzard.runner.leases.asks import AskOnClosedLease, AskService
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.leases.worker_lease import WorkerLease
 from blizzard.runner.lifecycle.session import SessionResolver
@@ -165,12 +166,95 @@ def _open_scope(store: SqlAlchemyRunnerStore, chunk_id: str = "ch_1") -> Takeove
         active_parked=_active_in(store, chunk_id, store.parked_lease_ids()),
         submission_pending=_active_in(store, chunk_id, store.pending_submission_lease_ids()),
         workspace_id=newest.workspace_id if (newest := store.newest_binding_for_chunk(chunk_id)) else None,
+        binding_ids=store.held_binding_ids(chunk_id),
     )
 
 
 def _close_scope(store: SqlAlchemyRunnerStore, chunk_id: str = "ch_1") -> TakeoverCloseScope:
     """The edge resolution `chunk_scope.takeover_close_scope` performs in production."""
     return TakeoverCloseScope(chunk_id=chunk_id, open_takeover=store.open_takeover_for_chunk(chunk_id))
+
+
+def test_ask_waiting_on_recovery_admission_is_refused(tmp_path: Path, spawn_executor: Executor) -> None:
+    store = _store(tmp_path)
+    _seed_lease(store)
+    started = threading.Event()
+
+    def ask() -> None:
+        started.set()
+        store.record_ask(lease_id="lease_1", chunk_id="ch_1", question_id="q", question="?", options=[], asked_at=_NOW)
+
+    intent = BindingRecovery("ch_1", "lease_1", "route", 2, "ws1", ("other",), store.held_binding_ids("ch_1"))
+    with store.locked_takeover() as unit:
+        future = spawn_executor.submit(ask)
+        assert started.wait(5)
+        store.record_binding_recovery(intent, recorded_at=_NOW, unit=unit)
+    with pytest.raises(AskOnClosedLease):
+        future.result(timeout=5)
+    assert store.open_asks() == []
+
+
+def test_ask_preceding_admission_is_seen_under_identity_lock(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_lease(store)
+    store.record_ask(lease_id="lease_1", chunk_id="ch_1", question_id="q", question="?", options=[], asked_at=_NOW)
+    lease = store.active_lease("lease_1")
+    assert lease is not None
+    with store.locked_takeover() as unit:
+        assert not store.recovery_lease_ask_clear(lease, unit=unit)
+
+
+def test_requeue_preceding_admission_is_seen_under_identity_lock(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_lease(store)
+    store.record_requeue(chunk_id="ch_1", at=_NOW)
+    lease = store.active_lease("lease_1")
+    assert lease is not None
+    with store.locked_takeover() as unit:
+        assert not store.recovery_lease_ask_clear(lease, unit=unit)
+
+
+def test_ask_authorized_before_lease_closes_is_refused_at_write(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_lease(store)
+    assert store.active_lease("lease_1") is not None
+    store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="released", closed_at=_NOW)
+    with pytest.raises(AskOnClosedLease):
+        store.record_ask(lease_id="lease_1", chunk_id="ch_1", question_id="q", question="?", options=[], asked_at=_NOW)
+    assert store.open_asks() == []
+
+
+def test_stale_takeover_scope_cannot_open_after_binding_rebound(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_lease(store)
+    store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="qn_1", parked_at=_NOW)
+    scope = _open_scope(store)
+    store.record_release(chunk_id="ch_1", environment_id="e1", released_at=_NOW)
+    store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
+    with pytest.raises(ChunkNotTakeable):
+        _two_workspace_service(store).open(scope, force=False)
+
+
+def test_stale_takeover_scope_cannot_open_after_requeue(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_lease(store)
+    store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="qn_1", parked_at=_NOW)
+    stale = _open_scope(store)
+    store.record_requeue(chunk_id="ch_1", at=_NOW)
+    with pytest.raises(ChunkNotTakeable):
+        _two_workspace_service(store).open(stale, force=False)
+
+
+def test_takeover_refuses_pending_lease_less_release(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_lease(store)
+    store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="qn_1", parked_at=_NOW)
+    scope = _open_scope(store)
+    intent = BindingRelease("ch_1", "route", 2, "ws1", ("e1",), store.held_binding_ids("ch_1"), "throttled")
+    with store.locked_takeover() as unit:
+        store.record_binding_release(intent, recorded_at=_NOW, unit=unit)
+    with pytest.raises(ChunkNotTakeable):
+        _two_workspace_service(store).open(scope, force=False)
 
 
 # The three parked shapes — happy path, no force
@@ -733,7 +817,7 @@ def test_fill_reclaims_a_park_the_hub_superseded_even_under_an_open_takeover(tmp
         opened_at=_NOW,
     )
     hub = FakeHub()
-    hub.chunks["ch_1"] = ChunkState(chunk_id="ch_1", status=ChunkStatus.READY, latest_epoch=1)
+    hub.chunks["ch_1"] = ChunkState(chunk_id="ch_1", status=ChunkStatus.READY, latest_epoch=1, environments_wanted=1)
     env = make_envelope("ch_1", "build", node_id="nd_build", choices=[("pass", "ok")])
     hub.claim_outcome = claimed_outcome("ch_1", env)
     hub.queue = []  # nothing new to fill — only the interrupted-claim reclaim should act

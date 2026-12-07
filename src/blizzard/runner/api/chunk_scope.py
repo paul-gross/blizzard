@@ -6,7 +6,7 @@ scope of the facts one chunk-keyed operation reads, from the read ports it is ha
 
 from __future__ import annotations
 
-from blizzard.runner.environments.repository import IReadEnvironmentRepository
+from blizzard.runner.environments.repository import IReadEnvironmentRepository, IReadIdentifiedBindings
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
 from blizzard.runner.leases.asks import IReadAskRepository
 from blizzard.runner.leases.escalations import IReadEscalationRepository
@@ -46,6 +46,7 @@ def takeover_open_scope(
     *,
     lease_record: IReadChunkLeaseRepository,
     environments: IReadEnvironmentRepository,
+    identified_bindings: IReadIdentifiedBindings,
     takeover: IReadTakeoverRepository,
     asks: IReadAskRepository,
     outbound: IReadOutboundRepository,
@@ -54,10 +55,11 @@ def takeover_open_scope(
     """The :class:`TakeoverOpenScope` for ``chunk_id``."""
     active = lease_record.active_lease_for_chunk(chunk_id)
     newest = environments.newest_binding_for_chunk(chunk_id)
+    identified = identified_bindings.identified_held_bindings(chunk_id)
     return TakeoverOpenScope(
         chunk_id=chunk_id,
         open_takeover=takeover.open_takeover_for_chunk(chunk_id),
-        bindings=environments.bindings_for_chunk(chunk_id),
+        bindings=[row.binding for row in identified],
         active_lease=active,
         latest_lease_with_session=lease_record.latest_lease_with_session_for_chunk(chunk_id),
         latest_epoch=lease_record.latest_epoch(chunk_id),
@@ -65,6 +67,7 @@ def takeover_open_scope(
         active_parked=active is not None and active.lease_id in asks.parked_lease_ids(),
         submission_pending=active is not None and active.lease_id in outbound.pending_submission_lease_ids(),
         workspace_id=newest.workspace_id if newest is not None else None,
+        binding_ids=tuple(row.binding_id for row in identified),
     )
 
 

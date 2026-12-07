@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
-from blizzard.runner.environments.repository import IReadEnvironmentRepository, IWriteEnvironmentRepository
+from blizzard.runner.environments.repository import (
+    IReadEnvironmentRepository,
+    IReadIdentifiedBindings,
+    IWriteEnvironmentRepository,
+)
 from blizzard.runner.store_label import RUNNER_STORE
 
 
@@ -13,6 +17,7 @@ def register_runner_store_ports(
 ) -> None:
     """Alias this area's runner ports onto the runner's adapters handed by the process root."""
     registry.alias(port(IReadEnvironmentRepository), environments)
+    registry.alias(port(IReadIdentifiedBindings), environments)
     registry.alias(port(IWriteEnvironmentRepository), environments)
 
 

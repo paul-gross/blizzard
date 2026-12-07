@@ -173,9 +173,16 @@ PROXY_RESOURCE_DECLARATIONS: tuple[ProblemDeclaration, ...] = (
     ProblemDeclaration("GET", "/api/fleet/chunks/{chunk_id}/transcript-segments", 403, LeaseOwnershipProblem),
     ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/release", 403, RouteNotHeldProblem),
     ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/release", 409, ReleaseProblem),
+    ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/release-throttled", 403, RouteNotHeldProblem),
+    ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/release-throttled", 409, ReleaseProblem),
+    ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/release-incomplete-binding", 403, RouteNotHeldProblem),
+    ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/release-incomplete-binding", 409, ReleaseProblem),
     ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/route-token", 403, RouteNotHeldProblem),
     ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/route-token", 404, RouteNotFoundProblem),
     ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/route-token", 409, RouteTerminalProblem),
+    ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/route-token/recovery", 403, RouteNotHeldProblem),
+    ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/route-token/recovery", 404, RouteNotFoundProblem),
+    ProblemDeclaration("POST", "/api/fleet/chunks/{chunk_id}/route-token/recovery", 409, RouteTerminalProblem),
     ProblemDeclaration("GET", "/api/fleet/runners/{runner_id}/decisions", 403, RunnerOwnershipProblem),
     ProblemDeclaration("POST", "/api/fleet/runners/{runner_id}/heartbeats", 403, RunnerOwnershipProblem),
     ProblemDeclaration("POST", "/api/fleet/runners/{runner_id}/heartbeats", 404, RunnerNotFoundProblem),
@@ -191,7 +198,17 @@ PROXY_RESOURCE_DECLARATIONS: tuple[ProblemDeclaration, ...] = (
     ),
     *(
         ProblemDeclaration("POST", f"/api/fleet/chunks/{{chunk_id}}/{verb}", 404, ChunkNotFoundProblem)
-        for verb in ("pause", "resume", "release", "hub-advance", "completions", "decisions", "artifact-check")
+        for verb in (
+            "pause",
+            "resume",
+            "release",
+            "release-incomplete-binding",
+            "release-throttled",
+            "hub-advance",
+            "completions",
+            "decisions",
+            "artifact-check",
+        )
     ),
     *(
         ProblemDeclaration("GET", path, 404, model)
@@ -260,6 +277,7 @@ _RUNNER_OPERATIONS = (
             "release",
             "resume",
             "route-token",
+            "route-token/recovery",
         )
     ),
     *(

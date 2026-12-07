@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
+from blizzard.runner.environments.recovery import IReadBindingRecoveryRepository, pending_recovery_chunks
 from blizzard.runner.environments.repository import (
     BindingCompletion,
     IWriteEnvironmentRepository,
@@ -16,6 +17,8 @@ from blizzard.runner.hub.client import HubClientError
 
 
 class HeldBindingCompletionStores(Protocol):
+    @property
+    def binding_recovery(self) -> IReadBindingRecoveryRepository: ...
     @property
     def environments(self) -> IWriteEnvironmentRepository: ...
 
@@ -38,7 +41,8 @@ class HeldBindingCompletion:
 
     def complete(self) -> None:
         ctx = self.ctx
-        rows = ctx.stores.environments.incomplete_held_bindings()
+        recovering = pending_recovery_chunks(ctx.stores.binding_recovery)
+        rows = [row for row in ctx.stores.environments.incomplete_held_bindings() if row.chunk_id not in recovering]
         if not rows:
             return
         listed = ctx.workspaces.environment_workdirs()

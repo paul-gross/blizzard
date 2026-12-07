@@ -3,6 +3,7 @@ scaffolded runner, ``there`` a second runner ``r2`` beside its own, with ``r2``'
 
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Callable, Generator, Mapping
 from contextlib import AbstractContextManager, contextmanager
@@ -121,6 +122,12 @@ def seed_runner(
         bindings, targets = shapes.tables["env_bindings"], shapes.tables["binding_targets"]
         own = sa.select(bindings.c.id).where(bindings.c.runner_id == runner_id).scalar_subquery()
         conn.execute(sa.update(targets).where(targets.c.runner_id == runner_id).values(binding_id=own))
+        binding_id = conn.execute(sa.select(bindings.c.id).where(bindings.c.runner_id == runner_id)).scalar_one()
+        for name in ("binding_recoveries", "binding_release_intents"):
+            table = shapes.tables[name]
+            conn.execute(
+                sa.update(table).where(table.c.runner_id == runner_id).values(binding_ids=json.dumps([binding_id]))
+            )
         for lane in (schema.OUTBOX_LANE_OUTBOUND, schema.OUTBOX_LANE_TRANSCRIPT):
             conn.execute(
                 sa.insert(shapes.tables["outbox_counters"]).values(runner_id=runner_id, lane=lane, last_seq=last_seq)

@@ -466,6 +466,8 @@ def test_apply_response_next_spawn_suppressed_then_entered_by_advance_at_unpause
         status=ChunkStatus.RUNNING,
         latest_epoch=2,
         route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
     )
     hub.envelopes["ch_1"] = next_env
     Fill(ctx).run()
@@ -1293,7 +1295,12 @@ def test_a_mark_written_earlier_in_the_pass_keeps_a_later_pause_parked_lease_asl
             chunk_id=f"ch_{i}", environment_id=f"e{i}", workdir=f"/ws/e{i}", bound_at=_NOW, workspace_id="ws1"
         )
         hub.chunks[f"ch_{i}"] = ChunkState(
-            chunk_id=f"ch_{i}", status=ChunkStatus.RUNNING, latest_epoch=1, route_runner_id="r1"
+            chunk_id=f"ch_{i}",
+            status=ChunkStatus.RUNNING,
+            latest_epoch=1,
+            route_runner_id="r1",
+            route_workspace_id="ws1",
+            route_environment_ids=[f"e{i}"],
         )
         hub.envelopes[f"ch_{i}"] = make_envelope(f"ch_{i}", "build", node_id="nd_build", choices=_CHOICES)
     for i in (1, 3):
@@ -1442,7 +1449,11 @@ def _ctx_with_a_crash_left_binding(tmp_path: Path, *, route_runner_id: str | Non
     store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
     hub = FakeHub()
     hub.chunks["ch_1"] = ChunkState(
-        chunk_id="ch_1", status=ChunkStatus.READY, latest_epoch=1, route_runner_id=route_runner_id
+        chunk_id="ch_1",
+        status=ChunkStatus.READY,
+        latest_epoch=1,
+        route_runner_id=route_runner_id,
+        environments_wanted=1,
     )
     env = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES)
     hub.claim_outcome = claimed_outcome("ch_1", env)

@@ -15,6 +15,7 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import Protocol
 
+from blizzard.foundation.chunk_demand import MAX_ENVIRONMENTS_WANTED
 from blizzard.foundation.chunk_migration import MigrationMode
 from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
 from blizzard.foundation.completion_gates import ChecksGate
@@ -33,6 +34,11 @@ from blizzard.hub.domain.runners.registration import RecordedPause
 from blizzard.hub.domain.urgency.model import UrgencyId
 
 # --- Domain objects ---------------------------------------------------------
+
+
+def validate_environments_wanted(value: int) -> None:
+    if type(value) is not int or not 1 <= value <= MAX_ENVIRONMENTS_WANTED:
+        raise ValueError(f"environments_wanted must be a positive integer no greater than {MAX_ENVIRONMENTS_WANTED}")
 
 
 def person_note(text: str | None) -> str | None:
@@ -249,8 +255,7 @@ class Chunk:
     environments_wanted: int = 1
 
     def __post_init__(self) -> None:
-        if type(self.environments_wanted) is not int or self.environments_wanted < 1:
-            raise ValueError("environments_wanted must be a positive integer")
+        validate_environments_wanted(self.environments_wanted)
 
     def require_project(self) -> ProjectId:
         """The chunk's project — :class:`ChunkProjectMissing` on a record that carries none."""
@@ -281,8 +286,7 @@ class ChunkDraft:
     environments_wanted: int = 1
 
     def __post_init__(self) -> None:
-        if type(self.environments_wanted) is not int or self.environments_wanted < 1:
-            raise ValueError("environments_wanted must be a positive integer")
+        validate_environments_wanted(self.environments_wanted)
 
     def mint(self, urgency_id: UrgencyId) -> Chunk:
         """The resting chunk this draft mints, carrying ``urgency_id``."""

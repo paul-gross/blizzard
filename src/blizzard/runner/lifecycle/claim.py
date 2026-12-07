@@ -17,13 +17,13 @@ from blizzard.runner.environments.provider import (
     WorkspaceAcquisitionError,
     WorktreeTarget,
 )
+from blizzard.runner.environments.recovery import IWriteBindingRecoveryRepository, pending_recovery_chunks
 from blizzard.runner.environments.repository import (
     EnvBinding,
     EnvironmentHeldError,
+    HostEnvBinding,
     IWriteEnvironmentRepository,
     group_bindings_by_chunk,
-    releasable_after_refusal,
-    require_unheld,
 )
 from blizzard.runner.environments.workspaces import IWorkspaceAcquisition
 from blizzard.runner.harness.capability_snapshot import HarnessCapability
@@ -31,6 +31,8 @@ from blizzard.runner.hub.client import ChunkEndedError, ChunkNotFoundError, Clai
 from blizzard.runner.hub.outbound import OutboundFacts
 from blizzard.runner.leases.escalations import ParkedEscalation
 from blizzard.runner.leases.operator_requests import IReadRequeueRepository
+from blizzard.runner.lifecycle.binding_recovery import BindingRecoverySweep, RecoveryContext, RecoveryStores
+from blizzard.runner.lifecycle.guarded_env_release import release_held
 from blizzard.runner.lifecycle.held_chunk import offer_between_steps
 from blizzard.runner.lifecycle.model import (
     ClaimVerdict,
@@ -51,20 +53,15 @@ from blizzard.runner.lifecycle.routing import RoutedBinding
 from blizzard.runner.lifecycle.spawn import (
     Environments,
     SpawnConfig,
-    SpawnContext,
     Spawner,
     SpawnHostStores,
-    SpawnStores,
 )
-from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, OpenTakeover
+from blizzard.runner.lifecycle.takeover import IWriteTakeoverRepository, OpenTakeover
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.node_steps.envelope import Envelope
 from blizzard.runner.throttle.release import ReleaseContext
 
 _log = get_logger("blizzard.runner.loop")
-
-# Default count, not a limit on how many environments a chunk may hold.
-_DEFAULT_ENV_COUNT = 1
 
 # Bind before claiming so the next tick can reconcile a crash in that window.
 _CP_BEFORE_ACQUIRE = crashpoint("fill.before-env-acquire", "peeked a ready chunk; envs not acquired")
@@ -82,19 +79,22 @@ _CLAIM_LOSS_LOG: dict[ClaimVerdict, str] = {
 }
 
 
-class ClaimStores(SpawnStores, Protocol):
+class ClaimStores(RecoveryStores, Protocol):
+    @property
+    def binding_recovery(self) -> IWriteBindingRecoveryRepository: ...
     @property
     def environments(self) -> IWriteEnvironmentRepository: ...
     @property
     def requeue(self) -> IReadRequeueRepository: ...
     @property
-    def takeover(self) -> IReadTakeoverRepository: ...
+    def takeover(self) -> IWriteTakeoverRepository: ...
 
 
 class IPoolHeldRead(Protocol):
     """What a workspace's shared pool holds, across every runner of the host."""
 
     def held_workspace_bindings(self, workspace_id: str) -> list[EnvBinding]: ...
+    def held_workspace_bindings_with_runner(self, workspace_id: str) -> list[HostEnvBinding]: ...
 
 
 class ClaimHostStores(SpawnHostStores, Protocol):
@@ -109,7 +109,7 @@ class ClaimConfig(SpawnConfig, Protocol):
     def bound_workspace_ids(self) -> tuple[str, ...]: ...
 
 
-class ClaimContext(SpawnContext, ReleaseContext, Protocol):
+class ClaimContext(RecoveryContext, ReleaseContext, Protocol):
     @property
     def stores(self) -> ClaimStores: ...
     @property
@@ -119,6 +119,21 @@ class ClaimContext(SpawnContext, ReleaseContext, Protocol):
     @property
     def workspaces(self) -> IWorkspaceAcquisition: ...
     def capability_snapshot(self) -> tuple[HarnessCapability, ...]: ...
+
+
+def _held_by_others(ctx: ClaimContext, workspace_id: str, chunk_id: str, runner_id: str) -> list[EnvBinding]:
+    return [
+        held.binding
+        for held in ctx.host_stores.runner_audit.held_workspace_bindings_with_runner(workspace_id)
+        if held.runner_id != runner_id or held.binding.chunk_id != chunk_id
+    ]
+
+
+def _require_not_held(environment_ids: list[str], held: list[EnvBinding]) -> None:
+    wanted = set(environment_ids)
+    for binding in held:
+        if binding.environment_id in wanted:
+            raise EnvironmentHeldError(binding.environment_id, binding.chunk_id)
 
 
 def _defers_to_open_decision(ctx: ClaimContext, chunk_id: str, envelope: Envelope) -> bool:
@@ -187,8 +202,12 @@ class ReadyQueue:
     def claim_one(self) -> bool:
         """Claim and start one chunk. ``False`` when nothing more can be filled for this binding this tick;
         ``True`` when the caller should peek fresh, whether or not this one started."""
+        if registered_runner_id(self.ctx.identity) is None:
+            return False
         entry = self._next()
         if entry is None:
+            return False
+        if entry.chunk_id in pending_recovery_chunks(self.ctx.stores.binding_recovery):
             return False
         self.env_bound_workspace_id = None
         self._binding = next((b for b in self.bindings if b.project_id == entry.project_id), None)
@@ -235,7 +254,14 @@ class ReadyQueue:
                 runner_name=self.ctx.config.runner_name,
                 **claim_denial_fields(outcome),
             )
-            self.ctx.env_release.release_binding(chunk_id, self._workspace_id(), acquired)
+            release_held(
+                chunk_id,
+                environments=self.ctx.stores.environments,
+                workspaces=self.ctx.workspaces,
+                audit=self.ctx.host_stores.runner_audit,
+                identity=self.ctx.identity,
+                release=self.ctx.env_release,
+            )
             return disposition.keep_filling
         assert outcome.claimed is not None  # a won claim carries its route
         _CP_AFTER_CLAIM.reached()
@@ -252,7 +278,14 @@ class ReadyQueue:
         left in place until ``claim_one()`` knows the outcome and drops it itself —
         a later ``claim_one()`` this same ``Fill.run()`` must not silently move past an
         entry whose outcome is still undetermined."""
-        return pick_claim_entry(self._entries, strict=self.ctx.config.queue_strict)
+        owned = self.ctx.stores.lease_record.active_lease_chunk_ids() | set(
+            self.ctx.stores.environments.live_tenure_chunk_ids()
+        )
+        owned |= pending_recovery_chunks(self.ctx.stores.binding_recovery)
+        if self.ctx.config.queue_strict:
+            entry = pick_claim_entry(self._entries, strict=True)
+            return entry if entry is not None and entry.chunk_id not in owned else None
+        return pick_claim_entry([entry for entry in self._entries if entry.chunk_id not in owned], strict=False)
 
     def _workspace_id(self) -> str:
         """The workspace the entry in hand claims into — its project's binding's."""
@@ -262,6 +295,9 @@ class ReadyQueue:
     def _pool_held(self) -> list[EnvBinding]:
         """Every binding held in this binding's workspace's pool, by any runner of the host."""
         return self.ctx.host_stores.runner_audit.held_workspace_bindings(self._workspace_id())
+
+    def _environments_wanted(self, entry: QueueEntry) -> int:
+        return entry.environments_wanted
 
     def _acquire(self, entry: QueueEntry) -> list[AcquiredEnvironment] | None:
         held = list(dict.fromkeys(binding.environment_id for binding in self._pool_held()))
@@ -307,18 +343,22 @@ class ReadyQueue:
         repository targets its environment was prepared at."""
         chunk_id = entry.chunk_id
         _CP_AFTER_ACQUIRE.reached()
-        require_unheld(chunk_id, [env.environment_id for env in acquired], self._pool_held())
+        runner_id = registered_runner_id(self.ctx.identity)
+        assert runner_id is not None  # claim_one refuses acquisition before registration
+        _require_not_held(
+            [env.environment_id for env in acquired],
+            _held_by_others(self.ctx, self._workspace_id(), chunk_id, runner_id),
+        )
         now = self.ctx.clock.now()
+        self.ctx.stores.environments.record_bindings(
+            chunk_id=chunk_id,
+            environments=acquired,
+            bound_at=now,
+            workspace_id=self._workspace_id(),
+            project_id=entry.project_id,
+            targets=entry.repository_targets or (),
+        )
         for env in acquired:
-            self.ctx.stores.environments.record_binding(
-                chunk_id=chunk_id,
-                environment_id=env.environment_id,
-                workdir=env.workdir,
-                bound_at=now,
-                workspace_id=self._workspace_id(),
-                project_id=entry.project_id,
-                targets=entry.repository_targets or (),
-            )
             if self.ctx.events is not None:
                 self.ctx.events.publish_environment_changed(chunk_id, env.environment_id, cause="bound")
         _CP_AFTER_BIND.reached()
@@ -334,15 +374,11 @@ class ReadyQueue:
             environment_id=exc.environment_id,
             holder_chunk_id=exc.holder_chunk_id,
         )
-        giveback = set(
-            releasable_after_refusal(
-                entry.chunk_id,
-                [env.environment_id for env in acquired],
-                self._pool_held(),
-            )
-        )
+        runner_id = registered_runner_id(self.ctx.identity)
+        assert runner_id is not None  # claim_one refuses acquisition before registration
+        held = {b.environment_id for b in _held_by_others(self.ctx, self._workspace_id(), entry.chunk_id, runner_id)}
         self.ctx.env_release.release_binding(
-            entry.chunk_id, self._workspace_id(), [env for env in acquired if env.environment_id in giveback]
+            entry.chunk_id, self._workspace_id(), [env for env in acquired if env.environment_id not in held]
         )
         self._entries.remove(entry)
 
@@ -353,14 +389,6 @@ class ReadyQueue:
             environment_ids=[env.environment_id for env in acquired],
             repository_targets=_prepared_targets(self.ctx, chunk_id),
         )
-
-    def _environments_wanted(self, entry: QueueEntry) -> int:
-        """How many environments this queue entry's chunk should be acquired.
-
-        The single place the count is decided, so raising it above one is a change here rather
-        than an audit of everything that assumed a lone binding."""
-        del entry  # no per-chunk demand signal exists yet
-        return _DEFAULT_ENV_COUNT
 
 
 @dataclass(frozen=True)
@@ -380,6 +408,7 @@ class InterruptedClaims:
         # One read before the loop, not one `active_lease_for_chunk` per chunk
         # (`bzh:bulk-reconstitution`) — safe because each iteration only mutates its own chunk.
         active_chunk_ids = self.ctx.stores.lease_record.active_lease_chunk_ids()
+        active_chunk_ids |= pending_recovery_chunks(self.ctx.stores.binding_recovery)
         # Likewise one read for every held binding, grouped by chunk, not one per held chunk.
         bindings_by_chunk = group_bindings_by_chunk(self.ctx.stores.environments.held_bindings())
         # A chunk a live worker holds is REAP/ADVANCE's, not this sweep's.
@@ -421,15 +450,44 @@ class InterruptedClaims:
         try:
             view = self.ctx.chunk_views.get(chunk_id)
         except ChunkNotFoundError:
-            _log.warning("hub reports interrupted-claim chunk unknown — releasing envs", chunk_id=chunk_id)
-            self.ctx.env_release.release_chunk(chunk_id)
+            self._release(chunk_id, "hub reports interrupted-claim chunk unknown — releasing envs")
             return
         except HubClientError:
             return  # hub unreachable — the binding is durable; retry next tick
-        # Only the adopt arm weighs a takeover.
+        # An open human takeover protects its workdir even after a requeue mark.
+        if requeued and takeover is not None:
+            return
         if view.status != ChunkStatus.RUNNING:
             takeover = None
         move = interrupted_claim_move(view, runner_id=runner_id, requeued=requeued, braked=braked, takeover=takeover)
+        if move is InterruptedClaimMove.RECLAIM and view.environments_wanted is None:
+            return
+        if move is InterruptedClaimMove.RECLAIM and (
+            len(bindings) != view.environments_wanted
+            or len({binding.environment_id for binding in bindings}) != len(bindings)
+            or len({binding.workspace_id for binding in bindings}) != 1
+        ):
+            self._release(chunk_id, "releasing incomplete unclaimed binding")
+            return
+        if move is InterruptedClaimMove.RECLAIM:
+            held = [
+                other
+                for workspace_id in {b.workspace_id for b in bindings if b.workspace_id is not None}
+                for other in _held_by_others(self.ctx, workspace_id, chunk_id, runner_id)
+            ]
+            try:
+                _require_not_held([b.environment_id for b in bindings], held)
+            except EnvironmentHeldError:
+                self._release(chunk_id, "releasing binding held by another chunk")
+                return
+        if move in (InterruptedClaimMove.ADOPT, InterruptedClaimMove.RESUME_REQUEUED):
+            if view.route_environment_ids is None or view.route_workspace_id is None:
+                return  # An older hub cannot prove that the local set is complete.
+            elif set(view.route_environment_ids) != {binding.environment_id for binding in bindings} or any(
+                binding.workspace_id != view.route_workspace_id for binding in bindings
+            ):
+                self._release_mismatched_route(chunk_id, view, bindings)
+                return
         if move is InterruptedClaimMove.HOLD_TAKEN_OVER and takeover is not None:
             _log.debug(
                 "holding interrupted claim — an open takeover holds the workdir",
@@ -584,9 +642,18 @@ class InterruptedClaims:
         return self.ctx.tracer.under(step_root(StepKey.attempt(chunk_id, epoch)))
 
     def _unknown(self, chunk_id: str, what: str) -> None:
-        _log.warning("hub reports chunk unknown or ended — releasing envs", what=what, chunk_id=chunk_id)
-        self.ctx.env_release.release_chunk(chunk_id)
+        self._release(chunk_id, "hub reports chunk unknown or ended — releasing envs", what=what)
 
     def _release(self, chunk_id: str, message: str, **fields: object) -> None:
         _log.info(message, chunk_id=chunk_id, **fields)
-        self.ctx.env_release.release_chunk(chunk_id)
+        release_held(
+            chunk_id,
+            environments=self.ctx.stores.environments,
+            workspaces=self.ctx.workspaces,
+            audit=self.ctx.host_stores.runner_audit,
+            identity=self.ctx.identity,
+            release=self.ctx.env_release,
+        )
+
+    def _release_mismatched_route(self, chunk_id: str, view: ChunkState, bindings: list[EnvBinding]) -> None:
+        BindingRecoverySweep(self.ctx).begin_release(chunk_id, view, kind="incomplete-binding")

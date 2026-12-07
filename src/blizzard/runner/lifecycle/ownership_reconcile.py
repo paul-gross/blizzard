@@ -7,12 +7,14 @@ from typing import Protocol
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.logging import get_logger
+from blizzard.runner.environments.recovery import IReadBindingRecoveryRepository, pending_recovery_chunks
 from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.hub.chunk_status_cache import IChunkViews
 from blizzard.runner.hub.client import ChunkNotFoundError, HubClientError
 from blizzard.runner.hub.identity import RunnerIdentityHolder
 from blizzard.runner.leases.escalations import IWriteEscalationRepository
 from blizzard.runner.lifecycle.attempt import Attempt, AttemptContext
+from blizzard.runner.lifecycle.binding_recovery import mismatched_active_chunks
 from blizzard.runner.lifecycle.model import Fenced, LeaseReconcileMove, TakeoverHolds, lease_reconcile_move
 from blizzard.runner.lifecycle.registration import registered_runner_id
 from blizzard.runner.lifecycle.spawn import SpawnStores
@@ -29,6 +31,8 @@ _log = get_logger("blizzard.runner.loop")
 class OwnershipReconcileStores(SpawnStores, Protocol):
     """The repositories the reconcile reads and writes itself, each at the type its base already declares."""
 
+    @property
+    def binding_recovery(self) -> IReadBindingRecoveryRepository: ...
     @property
     def takeover(self) -> IWriteTakeoverRepository: ...
     @property
@@ -69,8 +73,12 @@ class OwnershipReconcile:
         if runner_id is None:
             return  # no route can be judged ours before the first registration — every lease holds
         pause_parked = ctx.stores.pause.pause_parked_lease_ids()  # hoisted: the park guard, one read per tick
+        recovering = pending_recovery_chunks(ctx.stores.binding_recovery)
+        recovering |= mismatched_active_chunks(ctx)
         fenced = Fenced(TakeoverHolds.of(takeovers))
         for lease in ctx.stores.lease_record.list_active_leases():
+            if lease.chunk_id in recovering:
+                continue
             try:
                 view = ctx.chunk_views.get(lease.chunk_id)
             except ChunkNotFoundError:
@@ -103,7 +111,10 @@ class OwnershipReconcile:
         if runner_id is None:
             return  # supersession reads the route's holder — every escalation stays open until the first registration
         fenced = Fenced(TakeoverHolds.of(takeovers))
+        recovering = pending_recovery_chunks(ctx.stores.binding_recovery)
         for escalation in ctx.stores.escalations.open_escalations():
+            if escalation.chunk_id in recovering:
+                continue
             try:
                 view = ctx.chunk_views.get(escalation.chunk_id)
             except HubClientError as exc:
@@ -132,7 +143,10 @@ class OwnershipReconcile:
         authorization standing forever; this is the second, no-person-drives closer alongside
         the CLI's own end-PATCH. The mark is what keeps the read hub-free (``bzh:facts-not-status``)."""
         ctx = self.ctx
+        recovering = pending_recovery_chunks(ctx.stores.binding_recovery)
         for takeover in takeovers:
+            if takeover.chunk_id in recovering:
+                continue
             try:
                 view = ctx.chunk_views.get(takeover.chunk_id)
             except HubClientError as exc:

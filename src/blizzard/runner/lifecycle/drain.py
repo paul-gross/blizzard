@@ -18,7 +18,7 @@ from blizzard.runner.hub.client import HubClientError, PushedFact
 from blizzard.runner.hub.outbound import buffered_completion, buffered_gate
 from blizzard.runner.hub.outbound_buffer import BufferedFact
 from blizzard.runner.leases.model import Lease
-from blizzard.runner.lifecycle.attempt import Attempt, AttemptContext
+from blizzard.runner.lifecycle.attempt import Attempt
 from blizzard.runner.lifecycle.held_chunk import HeldChunk, HeldChunkContext
 from blizzard.runner.lifecycle.model import (
     COMPLETION_CLOSURES,
@@ -60,7 +60,7 @@ class DrainConfig(SpawnConfig, Protocol):
     def chunk_cap_usd(self) -> float | None: ...
 
 
-class DrainContext(AttemptContext, HeldChunkContext, Protocol):
+class DrainContext(HeldChunkContext, Protocol):
     @property
     def config(self) -> DrainConfig: ...
 

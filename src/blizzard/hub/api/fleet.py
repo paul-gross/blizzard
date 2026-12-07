@@ -73,6 +73,7 @@ from blizzard.hub.domain.config.repositories import IReadRepositoryRecordReposit
 from blizzard.hub.domain.delivery.flows import Flow, describe_standing
 from blizzard.hub.domain.delivery.ports.flows import IReadFlows
 from blizzard.hub.domain.execution.apply import ApplyService
+from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_ENFORCE
 from blizzard.hub.domain.execution.claim import (
     ClaimConflict,
     ClaimDeniedDependency,
@@ -149,7 +150,13 @@ from blizzard.wire.fleet import FleetSummaryView
 from blizzard.wire.garden_proposal import GardenProposalsPageView, GardenProposalView
 from blizzard.wire.question import QuestionView
 from blizzard.wire.queue import QueuePeekRequest, QueuePeekResponse
-from blizzard.wire.release import ReleaseRequest, ReleaseResponse
+from blizzard.wire.release import (
+    ActiveDormantReleaseRequest,
+    IncompleteBindingReleaseRequest,
+    ReleaseRequest,
+    ReleaseResponse,
+    ThrottleReleaseRequest,
+)
 from blizzard.wire.route import (
     RouteClaim,
     RouteClaimResponse,
@@ -1004,6 +1011,34 @@ def rekey_route_token(
     return RouteTokenRekeyResponse(chunk_id=chunk_id, route_token=route_token)
 
 
+@router.post("/chunks/{chunk_id}/route-token/recovery", response_model=RouteTokenRekeyResponse)
+@inject_sync
+def rekey_route_token_for_recovery(
+    chunk_id: str,
+    route_id: str,
+    http_request: Request,
+    claims: Claims,
+    routes: runners_api.Routes,
+    fleet: Annotated[FleetRequest, Depends(FleetRequest.of)],
+) -> RouteTokenRekeyResponse | JSONResponse:
+    """Rotate only the observed route, never a replacement held by the same runner."""
+    route = routes.route_of(chunk_id)
+    if route is None or route.runner_id != fleet.caller_id():
+        exc = RekeyDeniedNotHolder(chunk_id=chunk_id, holder=None if route is None else route.runner_id)
+        return problem_response(
+            problems.rekey_not_holder_problem(exc, caller_id=fleet.caller_id(), instance=http_request.url.path)
+        )
+    try:
+        token = claims.rekey(route, expected_route_id=route_id)
+    except RekeyDeniedNotHolder as exc:
+        return problem_response(
+            problems.rekey_not_holder_problem(exc, caller_id=fleet.caller_id(), instance=http_request.url.path)
+        )
+    except RekeyDeniedTerminal as exc:
+        return problem_response(problems.rekey_terminal_problem(exc, instance=http_request.url.path))
+    return RouteTokenRekeyResponse(chunk_id=chunk_id, route_token=token)
+
+
 @router.post(
     "/chunks/{chunk_id}/release",
     response_model=ReleaseResponse,
@@ -1044,6 +1079,94 @@ def release_chunk(
         return problem_response(refusal)
     change.publish(cause="released", key=f"route_released:{released_id}", released_by=runner_id, reason=request.reason)
     events.publish_queue_changed()  # a released chunk re-enters the ready queue
+    return ReleaseResponse(chunk_id=chunk_id, released_id=released_id)
+
+
+@router.post("/chunks/{chunk_id}/release-throttled", response_model=ReleaseResponse)
+@inject_sync
+def release_throttled(
+    chunk_id: str,
+    request: ThrottleReleaseRequest,
+    http_request: Request,
+    releases: Releases,
+    records: Records,
+    frames: Frames,
+    events: runners_api.Events,
+    fleet: Annotated[FleetRequest, Depends(FleetRequest.of)],
+) -> object:
+    """Release a throttled holder's exact observed route."""
+    runner_id = fleet.caller_id()
+    chunk = records.get(chunk_id)
+    if chunk is None:
+        return problem_response(problems.chunk_not_found_problem(chunk_id, instance=http_request.url.path))
+    change = chunk_events.ChunkChanged.before(frames, chunk_id)
+    try:
+        released_id = releases.release(
+            chunk,
+            runner_id=runner_id,
+            epoch=request.epoch,
+            route_token=request.route_token,
+            reason="throttled",
+            route_token_mode=ROUTE_TOKEN_ENFORCE,
+            expected_route_id=request.route_id,
+        )
+    except ReleaseRefused as exc:
+        refusal = problems.release_problem(exc, instance=http_request.url.path)
+        if refusal is None:
+            return problem_response(problems.release_not_holder_problem(exc, instance=http_request.url.path))
+        return problem_response(refusal)
+    change.publish(cause="released", key=f"route_released:{released_id}", released_by=runner_id, reason="throttled")
+    events.publish_queue_changed()
+    return ReleaseResponse(chunk_id=chunk_id, released_id=released_id)
+
+
+@router.post("/chunks/{chunk_id}/release-incomplete-binding", response_model=ReleaseResponse)
+@inject_sync
+def release_incomplete_binding(
+    chunk_id: str,
+    request: IncompleteBindingReleaseRequest | ActiveDormantReleaseRequest,
+    http_request: Request,
+    releases: Releases,
+    records: Records,
+    frames: Frames,
+    events: runners_api.Events,
+    fleet: Annotated[FleetRequest, Depends(FleetRequest.of)],
+) -> object:
+    """Release the holder's exact route when its local binding cannot reconstruct it."""
+    runner_id = fleet.caller_id()
+    chunk = records.get(chunk_id)
+    if chunk is None:
+        return problem_response(problems.chunk_not_found_problem(chunk_id, instance=http_request.url.path))
+    change = chunk_events.ChunkChanged.before(frames, chunk_id)
+    try:
+        if isinstance(request, ActiveDormantReleaseRequest):
+            released_id = releases.release_active_dormant(
+                chunk,
+                runner_id=runner_id,
+                epoch=request.epoch,
+                route_id=request.route_id,
+                workspace_id=request.workspace_id,
+                environment_ids=request.environment_ids,
+            )
+        else:
+            released_id = releases.release_incomplete_binding(
+                chunk,
+                runner_id=runner_id,
+                epoch=request.epoch,
+                route_token=request.route_token,
+                route_id=request.route_id,
+                workspace_id=request.workspace_id,
+                environment_ids=request.environment_ids,
+                local_environment_ids=request.local_environment_ids,
+                local_workspace_ids=request.local_workspace_ids,
+            )
+    except ReleaseRefused as exc:
+        refusal = problems.release_problem(exc, instance=http_request.url.path)
+        if refusal is None:
+            return problem_response(problems.release_not_holder_problem(exc, instance=http_request.url.path))
+        return problem_response(refusal)
+    change.publish(cause="released", key=f"route_released:{released_id}", released_by=runner_id, reason=request.kind)
+    events.publish_queue_changed()
     return ReleaseResponse(chunk_id=chunk_id, released_id=released_id)
 
 

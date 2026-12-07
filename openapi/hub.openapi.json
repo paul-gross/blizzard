@@ -51,6 +51,44 @@
         "title": "AbsorberNotLiveProblem",
         "type": "object"
       },
+      "ActiveDormantReleaseRequest": {
+        "description": "Release an observed active route whose local worker is dormant.",
+        "properties": {
+          "environment_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Environment Ids",
+            "type": "array"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "active-dormant",
+            "title": "Kind",
+            "type": "string"
+          },
+          "route_id": {
+            "title": "Route Id",
+            "type": "string"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "epoch",
+          "route_id",
+          "workspace_id",
+          "environment_ids"
+        ],
+        "title": "ActiveDormantReleaseRequest",
+        "type": "object"
+      },
       "ActivityChunkChangeCause": {
         "enum": [
           "minted",
@@ -4699,6 +4737,7 @@
           },
           "environments_wanted": {
             "default": 1,
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Environments Wanted",
             "type": "integer"
@@ -5029,6 +5068,17 @@
               }
             ]
           },
+          "environments_wanted": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environments Wanted"
+          },
           "latest_epoch": {
             "anyOf": [
               {
@@ -5091,6 +5141,31 @@
             "title": "Restart Epochs",
             "type": "array"
           },
+          "route_environment_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Environment Ids"
+          },
+          "route_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Id"
+          },
           "route_runner_id": {
             "anyOf": [
               {
@@ -5102,6 +5177,17 @@
             ],
             "title": "Route Runner Id"
           },
+          "route_workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Workspace Id"
+          },
           "status": {
             "$ref": "#/components/schemas/ChunkStatus",
             "x-blizzard-open": true
@@ -5111,6 +5197,10 @@
           "chunk_id",
           "status",
           "route_runner_id",
+          "route_id",
+          "route_environment_ids",
+          "route_workspace_id",
+          "environments_wanted",
           "pause",
           "latest_epoch",
           "restart_epochs",
@@ -17053,6 +17143,72 @@
           "instance"
         ],
         "title": "IdpDisabledProblem",
+        "type": "object"
+      },
+      "IncompleteBindingReleaseRequest": {
+        "description": "Release a route whose locally held environments cannot reconstruct it.",
+        "properties": {
+          "environment_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Environment Ids",
+            "type": "array"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "incomplete-binding",
+            "default": "incomplete-binding",
+            "title": "Kind",
+            "type": "string"
+          },
+          "local_environment_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Local Environment Ids",
+            "type": "array"
+          },
+          "local_workspace_ids": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Local Workspace Ids",
+            "type": "array"
+          },
+          "route_id": {
+            "title": "Route Id",
+            "type": "string"
+          },
+          "route_token": {
+            "title": "Route Token",
+            "type": "string"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "epoch",
+          "route_token",
+          "route_id",
+          "workspace_id",
+          "environment_ids",
+          "local_environment_ids",
+          "local_workspace_ids"
+        ],
+        "title": "IncompleteBindingReleaseRequest",
         "type": "object"
       },
       "IngestEmptyProblem": {
@@ -29287,6 +29443,30 @@
           "closed_at"
         ],
         "title": "TenantView",
+        "type": "object"
+      },
+      "ThrottleReleaseRequest": {
+        "description": "Give back exactly the route observed by the throttled holder.",
+        "properties": {
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "route_id": {
+            "title": "Route Id",
+            "type": "string"
+          },
+          "route_token": {
+            "title": "Route Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "epoch",
+          "route_id",
+          "route_token"
+        ],
+        "title": "ThrottleReleaseRequest",
         "type": "object"
       },
       "ToolCallSegmentView": {
@@ -50575,6 +50755,180 @@
         ]
       }
     },
+    "/api/fleet/chunks/{chunk_id}/release-incomplete-binding": {
+      "post": {
+        "description": "Release the holder's exact route when its local binding cannot reconstruct it.",
+        "operationId": "release_incomplete_binding_api_fleet_chunks__chunk_id__release_incomplete_binding_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chunk_id",
+            "required": true,
+            "schema": {
+              "title": "Chunk Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/IncompleteBindingReleaseRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActiveDormantReleaseRequest"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteNotHeldProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChunkNotFoundProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Release Incomplete Binding",
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/api/fleet/chunks/{chunk_id}/release-throttled": {
+      "post": {
+        "description": "Release a throttled holder's exact observed route.",
+        "operationId": "release_throttled_api_fleet_chunks__chunk_id__release_throttled_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chunk_id",
+            "required": true,
+            "schema": {
+              "title": "Chunk Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThrottleReleaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteNotHeldProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChunkNotFoundProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Release Throttled",
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
     "/api/fleet/chunks/{chunk_id}/resume": {
       "post": {
         "description": "Resume the chunk with a runner's own bearer token. Takes no body, so the\nresume is always recorded as ``operator``.",
@@ -50807,6 +51161,142 @@
           }
         },
         "summary": "Rekey Route Token",
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/api/fleet/chunks/{chunk_id}/route-token/recovery": {
+      "post": {
+        "description": "Rotate only the observed route, never a replacement held by the same runner.",
+        "operationId": "rekey_route_token_for_recovery_api_fleet_chunks__chunk_id__route_token_recovery_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chunk_id",
+            "required": true,
+            "schema": {
+              "title": "Chunk Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "route_id",
+            "required": true,
+            "schema": {
+              "title": "Route Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteTokenRekeyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantCredentialMismatchProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AuthenticationRevokedProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AuthenticationUnresolvedProblem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RouteNotHeldProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RunnerRetiredProblem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RouteNotFoundProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TenantNotFoundProblem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteTerminalProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubStoreUnavailableProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          }
+        },
+        "summary": "Rekey Route Token For Recovery",
         "tags": [
           "fleet"
         ]

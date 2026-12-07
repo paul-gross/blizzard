@@ -84,15 +84,3 @@ def build_workspace_provider(
     if provider.claim_limit() > 1 and not provider.spawn_root():
         raise ValueError("a workspace with a per-claim limit greater than one requires a shared spawn root")
     return provider
-
-
-def validate_workspace_settings(settings: WorkspaceSettings) -> None:
-    """Validate the actual provider's facts without launching its tools."""
-    from blizzard.foundation.clock import SystemMonotonicClock
-    from blizzard.runner.process.child_env import ChildEnv
-    from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
-
-    build_workspace_provider(
-        settings,
-        launch=WorkspaceLaunch(children=SubprocessChildProcesses(SystemMonotonicClock()), env=ChildEnv(())),
-    )

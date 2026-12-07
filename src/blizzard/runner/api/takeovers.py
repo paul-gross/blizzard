@@ -12,7 +12,7 @@ from fastapi.exceptions import HTTPException
 
 from blizzard.foundation.instants import iso_utc
 from blizzard.runner.api.chunk_scope import takeover_close_scope, takeover_open_scope
-from blizzard.runner.environments.repository import IReadEnvironmentRepository
+from blizzard.runner.environments.repository import IReadEnvironmentRepository, IReadIdentifiedBindings
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
 from blizzard.runner.leases.asks import IReadAskRepository
 from blizzard.runner.leases.operator_requests import IReadRequeueRepository
@@ -39,6 +39,7 @@ def open_takeover(
     service: FromDishka[TakeoverService],
     lease_record: FromDishka[IReadChunkLeaseRepository],
     environments: FromDishka[IReadEnvironmentRepository],
+    identified_bindings: FromDishka[IReadIdentifiedBindings],
     takeover: FromDishka[IReadTakeoverRepository],
     asks: FromDishka[IReadAskRepository],
     outbound: FromDishka[IReadOutboundRepository],
@@ -52,6 +53,7 @@ def open_takeover(
         chunk_id,
         lease_record=lease_record,
         environments=environments,
+        identified_bindings=identified_bindings,
         takeover=takeover,
         asks=asks,
         outbound=outbound,

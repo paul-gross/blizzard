@@ -14,7 +14,13 @@ from blizzard.foundation.chunk_migration import MigrationMode
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.chunk.errors import ChunkNotFound
-from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, ChunkVerb, IntendedMigration
+from blizzard.hub.domain.chunk.model import (
+    Chunk,
+    ChunkFacts,
+    ChunkVerb,
+    IntendedMigration,
+    validate_environments_wanted,
+)
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.record import IWriteChunkRecordRepository
 from blizzard.hub.domain.graph.harnesses import validated_harnesses
@@ -232,8 +238,7 @@ def plan_edit(
         raise MigrationTargetIsCurrentPin(effective_pin)
     if edit.environments_wanted is not UNSET:
         _require_editable(chunk.chunk_id, facts, "environments_wanted")
-        if type(edit.environments_wanted) is not int or edit.environments_wanted < 1:
-            raise ValueError("environments_wanted must be a positive integer")
+        validate_environments_wanted(edit.environments_wanted)
     urgency_id: UrgencyId | None = None
     if edit.urgency is not UNSET:
         _require_editable(chunk.chunk_id, facts, "urgency")

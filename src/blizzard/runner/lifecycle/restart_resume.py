@@ -6,8 +6,10 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from blizzard.foundation.crash import crashpoint
+from blizzard.runner.environments.recovery import IReadBindingRecoveryRepository, pending_recovery_chunks
 from blizzard.runner.lifecycle.attempt import Attempt
-from blizzard.runner.lifecycle.dormant import DormantContext, DormantSession
+from blizzard.runner.lifecycle.binding_recovery import mismatched_active_chunks
+from blizzard.runner.lifecycle.dormant import DormantContext, DormantSession, DormantStores
 from blizzard.runner.lifecycle.model import Fenced, TakeoverHolds
 from blizzard.runner.lifecycle.registration import registered_runner_id
 
@@ -16,8 +18,16 @@ from blizzard.runner.lifecycle.registration import registered_runner_id
 _CP_RESUME_BEFORE = crashpoint("resume.before-reattach", "entered RESUME with marked intents; none re-attached yet")
 
 
+class RestartResumeStores(DormantStores, Protocol):
+    @property
+    def binding_recovery(self) -> IReadBindingRecoveryRepository: ...
+
+
 class RestartResumeContext(DormantContext, Protocol):
     """What the Resume dispatch reads: a dormant session's context."""
+
+    @property
+    def stores(self) -> RestartResumeStores: ...
 
 
 @dataclass(frozen=True)
@@ -38,11 +48,15 @@ class RestartResume:
             return  # whether each route is still ours waits for the first registration; the intents are durable
         _CP_RESUME_BEFORE.reached()  # marked intents present; a crash here re-runs RESUME unchanged
         active = {lease.lease_id: lease for lease in ctx.stores.lease_record.list_active_leases()}
+        recovering = pending_recovery_chunks(ctx.stores.binding_recovery)
+        recovering |= mismatched_active_chunks(ctx)
         takeovers = TakeoverHolds.of(ctx.stores.takeover.open_takeovers())
         for lease_id in intents:
             lease = active.get(lease_id)
             if lease is None:
                 ctx.stores.resume_intent.record_resume_clear(lease_id=lease_id, cleared_at=ctx.clock.now())
+                continue
+            if lease.chunk_id in recovering:
                 continue
             if takeovers.holds_lease(lease):
                 continue  # a person holds this session — the intent waits for the takeover to end

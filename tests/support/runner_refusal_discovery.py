@@ -688,7 +688,7 @@ def _function_reaches(
         if method is None or path is None or not path.startswith("/"):
             unresolved.append(f"{function.name}:{node.lineno}: {unparse(node)}")
         else:
-            reaches.add(Reach(method, path, node.lineno))
+            reaches.add(Reach(method, path.split("?", 1)[0], node.lineno))
     return reaches, unresolved
 
 

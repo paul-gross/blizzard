@@ -59,7 +59,7 @@ from blizzard.runner.hub.client import (
 from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.attempt import Attempt
-from blizzard.runner.lifecycle.claim import InterruptedClaims, ReadyQueue
+from blizzard.runner.lifecycle.claim import InterruptedClaims
 from blizzard.runner.lifecycle.judgement.judgement import Judgement
 from blizzard.runner.lifecycle.judgement.produces import ProducesReconciler
 from blizzard.runner.lifecycle.resume_intents import ResumeIntents
@@ -102,10 +102,6 @@ _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _ALIVE = (100, "start-100")  # (pid, start_time) for a running worker
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)
 _CHOICES = [("pass", "meets criteria"), ("fail", "does not")]
-
-
-def _two_environments_wanted(self: ReadyQueue, entry: QueueEntry) -> int:
-    return 2
 
 
 def _store(tmp_path: Path):
@@ -167,6 +163,8 @@ def _chunk_with_cost(
         status=status,
         latest_epoch=epoch,
         route_runner_id=route_runner_id,
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
         cost=ChunkSpend(
             input_tokens=0,
             output_tokens=0,
@@ -187,7 +185,12 @@ def test_ambiguous_claim_waits_for_next_fill_to_rekey_before_advance_spawns(tmp_
         def claim_route(self, claim: ClaimRequest) -> RouteClaimOutcome:
             self.claims.append(claim)
             self.chunks[claim.chunk_id] = ChunkState(
-                chunk_id=claim.chunk_id, status=ChunkStatus.RUNNING, route_runner_id="r1", latest_epoch=1
+                chunk_id=claim.chunk_id,
+                status=ChunkStatus.RUNNING,
+                route_runner_id="r1",
+                latest_epoch=1,
+                route_workspace_id=claim.workspace_id,
+                route_environment_ids=claim.environment_ids,
             )
             raise HubClientError("The read operation timed out")
 
@@ -1569,7 +1572,7 @@ def test_fill_refuses_a_held_environment_and_the_tick_still_advances(tmp_path: P
     store = _store(tmp_path)
     store.record_binding(chunk_id="ch_holder", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
     hub = FakeHub()
-    hub.queue = [QueueEntry(chunk_id="ch_1", graph_id="gr_1", position=0)]
+    hub.queue = [QueueEntry(chunk_id="ch_1", graph_id="gr_1", position=0, environments_wanted=2)]
     provider = _HeldIgnoringProvider({"e1": "/ws/e1", "e2": "/ws/e2"})
     advanced: list[bool] = []
 
@@ -1579,7 +1582,6 @@ def test_fill_refuses_a_held_environment_and_the_tick_still_advances(tmp_path: P
             super().run()
 
     monkeypatch.setattr(tick_module, "Advance", _RecordingAdvance)
-    monkeypatch.setattr(ReadyQueue, "_environments_wanted", _two_environments_wanted)
     ctx = make_context(
         store, hub=hub, provider=provider, harness=FakeHarness(handle=_HANDLE, verdict="pass"), probe=FakeProbe()
     )
@@ -1593,17 +1595,15 @@ def test_fill_refuses_a_held_environment_and_the_tick_still_advances(tmp_path: P
     assert advanced == [True]
 
 
-def test_a_refused_bind_gives_back_the_refusing_chunks_own_binding(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    """The giveback is judged and released as the refusing chunk: an environment it already
-    holds itself is no other chunk's, so it goes back to the provider and its binding is released."""
+def test_fresh_fill_keeps_the_chunks_existing_binding(tmp_path: Path):
+    """A ready queue entry cannot cause a fresh acquisition over its own held binding."""
     store = _store(tmp_path)
     store.record_binding(chunk_id="ch_holder", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
     store.record_binding(chunk_id="ch_1", environment_id="e2", workdir="/ws/e2", bound_at=_NOW, workspace_id="ws1")
     hub = FakeHub()
-    hub.queue = [QueueEntry(chunk_id="ch_1", graph_id="gr_1", position=0)]
-    # A third environment keeps the pool looking free to the hint, so acquisition runs and the provider misbehaves.
+    hub.queue = [QueueEntry(chunk_id="ch_1", graph_id="gr_1", position=0, environments_wanted=2)]
+    # A third environment keeps the pool looking free to the hint.
     provider = _HeldIgnoringProvider({"e1": "/ws/e1", "e2": "/ws/e2", "e3": "/ws/e3"})
-    monkeypatch.setattr(ReadyQueue, "_environments_wanted", _two_environments_wanted)
     ctx = make_context(
         store, hub=hub, provider=provider, harness=FakeHarness(handle=_HANDLE, verdict="pass"), probe=FakeProbe()
     )
@@ -1611,8 +1611,8 @@ def test_a_refused_bind_gives_back_the_refusing_chunks_own_binding(tmp_path: Pat
     Fill(ctx).run()
 
     assert hub.claims == []
-    assert [(b.chunk_id, b.environment_id) for b in store.held_bindings()] == [("ch_holder", "e1")]
-    assert provider.released == ["e2"]
+    assert {(b.chunk_id, b.environment_id) for b in store.held_bindings()} == {("ch_holder", "e1"), ("ch_1", "e2")}
+    assert provider.released == []
 
 
 def test_fill_respects_the_bindings_agents(tmp_path: Path):
@@ -2336,6 +2336,8 @@ def test_fill_only_adopts_the_current_restart_epoch(
         status=ChunkStatus.RUNNING,
         route_runner_id="r1",
         latest_epoch=hub_epoch,
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
         restart_epochs=[restart_epoch],
     )
     hub.envelopes["ch_1"] = make_envelope(
@@ -2376,7 +2378,14 @@ def _restarted_holding_unleased_claim(tmp_path: Path):
         opened_at=_NOW,
     )
     hub = FakeHub()
-    hub.chunks["ch_1"] = ChunkState(chunk_id="ch_1", status=ChunkStatus.RUNNING, route_runner_id="r1", latest_epoch=1)
+    hub.chunks["ch_1"] = ChunkState(
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        route_runner_id="r1",
+        latest_epoch=1,
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
+    )
     hub.envelopes["ch_1"] = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES, epoch=1)
     harness = FakeHarness(handle=_HANDLE, verdict="pass")
     ctx = make_context(store, hub=hub, provider=FakeProvider({"e1": "/ws/e1"}), harness=harness, probe=FakeProbe())
@@ -2411,7 +2420,14 @@ def test_adopting_an_unleased_claim_passes_the_hubs_epoch(tmp_path: Path, monkey
     store = _store(tmp_path)
     store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
     hub = FakeHub()
-    hub.chunks["ch_1"] = ChunkState(chunk_id="ch_1", status=ChunkStatus.RUNNING, route_runner_id="r1", latest_epoch=7)
+    hub.chunks["ch_1"] = ChunkState(
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        route_runner_id="r1",
+        latest_epoch=7,
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
+    )
     hub.envelopes["ch_1"] = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES, epoch=7)
     ctx = make_context(
         store,
@@ -2444,7 +2460,14 @@ def test_adopting_a_claim_the_hub_reports_ended_releases_it_and_stops_retrying(t
     if token_held:
         store.set_route_token("ch_1", token="tok", at=_NOW)
     hub = FakeHub()
-    hub.chunks["ch_1"] = ChunkState(chunk_id="ch_1", status=ChunkStatus.RUNNING, route_runner_id="r1", latest_epoch=1)
+    hub.chunks["ch_1"] = ChunkState(
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        route_runner_id="r1",
+        latest_epoch=1,
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
+    )
     hub.ended.add("ch_1")
     harness = FakeHarness(handle=_HANDLE, verdict="pass")
     ctx = make_context(store, hub=hub, provider=FakeProvider({"e1": "/ws/e1"}), harness=harness, probe=FakeProbe())
@@ -2556,6 +2579,9 @@ def test_advance_held_chunk_spawns_into_post_merge_node(tmp_path: Path):
         chunk_id="ch_1",
         status=ChunkStatus.RUNNING,
         latest_epoch=2,  # the coordinator's hub_epoch — ahead of the runner's minted epoch 1
+        route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
     )
     hub.envelopes["ch_1"] = make_envelope("ch_1", "verify", node_id="nd_verify", choices=_CHOICES)
     provider = FakeProvider({"e1": "/ws/e1"})

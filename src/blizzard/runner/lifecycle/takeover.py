@@ -202,6 +202,7 @@ class TakeoverOpenScope:
     submission_pending: bool = False
     #: The workspace the chunk's newest binding names — the session resumes in its spawn cwd; ``None`` names none.
     workspace_id: str | None = None
+    binding_ids: tuple[int, ...] | None = None
 
 
 @domain_model
@@ -269,6 +270,27 @@ class IWriteTakeoverRepository(IReadTakeoverRepository, Protocol):
         """One write transaction whose first statement locks the bound runner's identity row: takeover opens on this
         runner serialize on it. Commits when the block leaves cleanly; rolls back when it raises."""
         ...
+
+    def binding_recovery_pending(self, chunk_id: str, *, unit: ITakeoverUnit) -> bool:
+        """Whether a recovery holds this chunk under the identity lock."""
+        ...
+
+    def takeover_scope_current(self, scope: TakeoverOpenScope, *, unit: ITakeoverUnit) -> bool:
+        """Revalidate the admitted lease and held bindings under the identity lock."""
+        ...
+
+    def recovery_lease_ask_clear(self, lease: Lease, *, unit: ITakeoverUnit) -> bool:
+        """Revalidate the active lease and its unforwarded ask under the identity lock."""
+        ...
+
+    def lease_less_release_allowed(
+        self,
+        chunk_id: str,
+        *,
+        unit: ITakeoverUnit,
+        allow_escalation_and_requeue: bool = False,
+        ignore_pending_recovery: bool = False,
+    ) -> bool: ...
 
     def record_takeover(
         self,
@@ -640,6 +662,10 @@ class TakeoverService:
         # serialize here and the later one is refused.
         with self._takeover.locked_takeover() as unit:
             refuse_open_takeover(chunk_id, self._takeover.open_takeover_for_chunk(chunk_id, unit=unit))
+            if self._takeover.binding_recovery_pending(chunk_id, unit=unit):
+                raise ChunkNotTakeable(f"chunk {chunk_id} has a binding recovery pending")
+            if not self._takeover.takeover_scope_current(scope, unit=unit):
+                raise ChunkNotTakeable(f"chunk {chunk_id} changed while opening its takeover")
             seq = self._takeover.record_takeover(
                 unit=unit,
                 takeover_id=takeover_id,

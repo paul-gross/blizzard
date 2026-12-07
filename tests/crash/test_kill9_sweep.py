@@ -22,7 +22,7 @@ from typing import Any
 
 import httpx2
 import pytest
-from sqlalchemy import Engine, Row, insert, select
+from sqlalchemy import Engine, Row, insert, select, update
 
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.node_steps import Executor
@@ -100,7 +100,12 @@ from tests.support.config_inputs import init_host, load_host_config, load_hub_co
 from tests.support.crash_points import discover_crash_points
 from tests.support.file_runners import add_file_runner
 from tests.support.fleet_world import BUILD_BRANCH, world_repos
-from tests.support.host_files import TEST_WORKSPACE_ID, declare_test_workspace, load_runner_config, with_runner
+from tests.support.host_files import (
+    TEST_WORKSPACE_ID,
+    declare_test_workspace,
+    load_runner_config,
+    with_runner,
+)
 from tests.support.hub_tokens import host_hub_tokens, opened_hub_token
 from tests.support.offline_invariants import offline_violations
 from tests.support.opencode2_store import seed_store
@@ -159,6 +164,7 @@ _DEDICATED_PREFIXES = (
     "answer.",
     "takeover.",
     "opencode2.",
+    "binding-recovery.",
 )
 _RESUME_POINTS = [p for p in _ALL_POINTS if p.startswith("resume.")]
 _ABANDON_POINTS = [p for p in _ALL_POINTS if p.startswith("abandon.")]
@@ -226,6 +232,7 @@ _ESCALATE_POINTS = [p for p in _ALL_POINTS if p.startswith("escalate.")]
 # `test_kill9_at_answer_crash_point`.
 _ANSWER_POINTS = [p for p in _ALL_POINTS if p.startswith("answer.")]
 _TAKEOVER_POINTS = [p for p in _ALL_POINTS if p.startswith("takeover.")]
+_BINDING_RECOVERY_POINTS = [p for p in _ALL_POINTS if p.startswith("binding-recovery.")]
 _GENERIC_POINTS = [p for p in _ALL_POINTS if not p.startswith(_DEDICATED_PREFIXES)]
 
 # A representative CI subset, one point per family, run as a bounded-runtime gate under
@@ -322,10 +329,15 @@ _HOSTRUNNER_CI_SUBSET = ("hostrunner.add.after-rows.before-start",)
 _SEED_CI_SUBSET = ("seed.after-runner.before-next-runner",)
 
 # The release CI subset: the between-steps window; the full sweep runs the usage-limited one too.
-_RELEASE_CI_SUBSET = ("release.after-hub.before-environments",)
+_RELEASE_CI_SUBSET = (
+    "release.after-hub.before-environments",
+    "release.binding-intent.before-hub",
+    "release.binding-after-release",
+)
 _TAKEOVER_CI_SUBSET = ("takeover.after-open.before-kill",)
 _POLICY_CI_SUBSET = ("policy.after-advance.before-marker", "policy.after-open-change.before-marker")
 _REBASE_CI_SUBSET = ("rebase.after-update.before-record",)
+_BINDING_RECOVERY_CI_SUBSET = ("binding-recovery.after-hub-release",)
 
 # The escalate CI subset: the later window, where the closure and its escalation are durable together.
 _ESCALATE_CI_SUBSET = ("escalate.after-close.before-resume-clear",)
@@ -374,6 +386,7 @@ _REBASE_SWEEP = _select(_REBASE_POINTS, _REBASE_CI_SUBSET)
 _ESCALATE_SWEEP = _select(_ESCALATE_POINTS, _ESCALATE_CI_SUBSET)
 _ANSWER_SWEEP = _select(_ANSWER_POINTS, _ANSWER_CI_SUBSET)
 _TAKEOVER_SWEEP = _select(_TAKEOVER_POINTS, _TAKEOVER_CI_SUBSET)
+_BINDING_RECOVERY_SWEEP = _select(_BINDING_RECOVERY_POINTS, _BINDING_RECOVERY_CI_SUBSET)
 
 
 def test_policy_sweep_covers_all_six_windows(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -391,6 +404,15 @@ def test_policy_sweep_covers_all_six_windows(monkeypatch: pytest.MonkeyPatch) ->
 def test_rebase_sweep_covers_update_window(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("BLIZZARD_CRASH_SWEEP_CI", raising=False)
     assert set(_select(_REBASE_POINTS, _REBASE_CI_SUBSET)) == {"rebase.after-update.before-record"}
+
+
+def test_binding_recovery_registry_names() -> None:
+    """Anchor the three durable recovery boundaries independently of their implementation."""
+    assert {point for point in _ALL_POINTS if point.startswith("binding-recovery.")} == {
+        "binding-recovery.after-intent",
+        "binding-recovery.after-hub-release",
+        "binding-recovery.after-binding-release",
+    }
 
 
 def test_ci_subset_covers_every_family(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -429,6 +451,7 @@ def test_ci_subset_covers_every_family(monkeypatch: pytest.MonkeyPatch) -> None:
         | set(_select(_ANSWER_POINTS, _ANSWER_CI_SUBSET))
         | set(_select(_TAKEOVER_POINTS, _TAKEOVER_CI_SUBSET))
         | set(_select(_OPENCODE2_POINTS, _OPENCODE2_CI_SUBSET))
+        | set(_select(_BINDING_RECOVERY_POINTS, _BINDING_RECOVERY_CI_SUBSET))
     )
     uncovered = {family for family in families if not any(p.startswith(f"{family}.") for p in ci_selected)}
     assert not uncovered, f"registry families with zero CI-subset coverage: {sorted(uncovered)}"
@@ -1781,6 +1804,201 @@ def test_kill9_runner_resumes_in_flight_session(crash_env: CrashEnv, tmp_path: P
         terminate(hub_proc)
 
 
+@pytest.mark.parametrize(
+    ("point", "replacement"),
+    [(point, False) for point in _BINDING_RECOVERY_SWEEP]
+    + [(point, True) for point in _BINDING_RECOVERY_SWEEP if point == "binding-recovery.after-hub-release"],
+)
+def test_kill9_at_binding_recovery_crash_point(
+    crash_env: CrashEnv, tmp_path: Path, point: str, replacement: bool
+) -> None:
+    """Replay the captured route after each durable boundary, without touching its provider allocation."""
+    hub_dir, runner_dir = tmp_path / "hub", tmp_path / "runner"
+    hub_proc = start_hub(hub_dir, forge_url=crash_env.forge_url, crash_point=None)
+    runner_proc = None
+    hub = httpx2.Client(base_url=daemon_url(hub_dir), timeout=30.0)
+    try:
+        await_http(hub, "/api/health", proc=hub_proc)
+        landed_file = f"RECOVERY-{point.replace('.', '_')}.md"
+        chunk_id = _ingest_hanging_chunk(hub, crash_env.forge, landed_file)
+        write_runner_config(
+            runner_dir, workspace=crash_env.workspace, bin_dir=crash_env.bin_dir, hub_url=daemon_url(hub_dir)
+        )
+        runner_proc = start_runner(runner_dir, crash_point=None)
+        assert wait_status(hub, chunk_id, {"running"}) == "running"
+        _await_committed(runner_dir, chunk_id, landed_file)
+        runner = runner_api(runner_dir, await_host(runner_dir, runner_proc))
+        try:
+            response = runner.patch("/api/runner", json={"paused": True, "by": "crash-sweep"})
+            assert response.status_code == 200, response.text
+        finally:
+            runner.close()
+        config = load_host_config(runner_dir)
+        runner_id = config.runners[0].id
+        assert runner_id is not None
+        token = opened_hub_token(config.root, config.db_url, runner_id, environ=os.environ)
+        response = hub.get(
+            "/api/fleet/chunk-statuses",
+            params={"chunk_id": chunk_id},
+            headers={"Authorization": f"Bearer {token.value}"},
+        )
+        assert response.status_code == 200, response.text
+        route = response.json()[0]
+        assert route["route_id"] and route["route_workspace_id"] and route["route_environment_ids"]
+        before = leases_for_chunk(runner_dir, chunk_id)
+        assert len(before) == 1
+        lease_id = before[0][0]
+        with _audit_connection(runner_dir) as conn:
+            lease = conn.execute(select(runner_schema.leases).where(runner_schema.leases.c.lease_id == lease_id)).one()
+            bindings = conn.execute(
+                select(runner_schema.env_bindings)
+                .where(runner_schema.env_bindings.c.chunk_id == chunk_id)
+                .order_by(runner_schema.env_bindings.c.id)
+            ).all()
+        assert lease.pid and lease.process_start_time and lease.pgid and lease.pgid != os.getpgrp()
+        assert len(bindings) == 1
+        assert {b.environment_id for b in bindings} == set(route["route_environment_ids"])
+        originals = [Path(b.workdir) for b in bindings]
+        assert all(p.is_relative_to(crash_env.workspace) and (p / ".blizzard-active").exists() for p in originals)
+
+        # Stop only this fixture's processes, then replace its local binding with another
+        # managed allocation under the same scratch workspace. The hub route is untouched.
+        runner_proc.kill()
+        runner_proc.wait(timeout=10)
+        if LinuxProcessProbe().is_alive(lease.pid, lease.process_start_time):
+            assert os.getpgid(lease.pid) == lease.pgid
+            os.killpg(lease.pgid, signal.SIGKILL)
+        stale = [crash_env.workspace / f"stale-{chunk_id}-{index}" for index in range(2)]
+        for path in stale:
+            path.mkdir()
+            (path / ".blizzard-basic-env").write_text(chunk_id)
+            (path / ".blizzard-active").touch()
+        engine = create_engine_from_url(load_runner_config(runner_dir).db_url)
+        try:
+            with engine.begin() as conn:
+                binding = bindings[0]
+                conn.execute(
+                    update(runner_schema.env_bindings)
+                    .where(runner_schema.env_bindings.c.id == binding.id)
+                    .where(runner_schema.env_bindings.c.runner_id == binding.runner_id)
+                    .values(environment_id=stale[0].name, workdir=str(stale[0]))
+                )
+            daemon_store(engine).record_binding(
+                chunk_id=chunk_id,
+                environment_id=stale[1].name,
+                workdir=str(stale[1]),
+                bound_at=SystemClock().now(),
+                workspace_id=binding.workspace_id,
+                project_id=binding.project_id,
+            )
+        finally:
+            engine.dispose()
+        with _audit_connection(runner_dir) as conn:
+            binding_ids = list(
+                conn.execute(
+                    select(runner_schema.env_bindings.c.id)
+                    .where(runner_schema.env_bindings.c.chunk_id == chunk_id)
+                    .order_by(runner_schema.env_bindings.c.id)
+                ).scalars()
+            )
+
+        runner_proc = start_runner(runner_dir, crash_point=point)
+        assert wait_death(runner_proc) == -9, f"runner did not reach {point}"
+        with _audit_connection(runner_dir) as conn:
+            intent = conn.execute(
+                select(runner_schema.binding_recoveries).where(runner_schema.binding_recoveries.c.chunk_id == chunk_id)
+            ).one()
+        assert (intent.lease_id, intent.route_id, intent.epoch, intent.workspace_id) == (
+            lease_id,
+            route["route_id"],
+            route["latest_epoch"],
+            route["route_workspace_id"],
+        )
+        assert set(json.loads(intent.environment_ids)) == set(route["route_environment_ids"])
+        assert json.loads(intent.binding_ids) == binding_ids
+        assert all((p / ".blizzard-active").exists() for p in originals)
+        _assert_invariants(runner_dir, hub_dir, when=f"after kill at {point}", after_recovery=False)
+
+        replacement_path = crash_env.workspace / f"replacement-{chunk_id}"
+        replacement_route = None
+        if replacement:
+            # The release committed but its response was lost. Claim again before the old
+            # runner can replay, so its recovery must clean only its captured local tenure.
+            assert wait_status(hub, chunk_id, {"ready"}) == "ready"
+            replacement_path.mkdir()
+            (replacement_path / ".blizzard-basic-env").write_text(chunk_id)
+            (replacement_path / ".blizzard-active").touch()
+            response = hub.post(
+                "/api/fleet/routes",
+                headers={"Authorization": f"Bearer {token.value}"},
+                json={
+                    "chunk_id": chunk_id,
+                    "workspace_id": route["route_workspace_id"],
+                    "environment_ids": [replacement_path.name],
+                },
+            )
+            assert response.status_code == 201, response.text
+            response = hub.get(
+                "/api/fleet/chunk-statuses",
+                params={"chunk_id": chunk_id},
+                headers={"Authorization": f"Bearer {token.value}"},
+            )
+            assert response.status_code == 200, response.text
+            replacement_route = response.json()[0]
+            assert replacement_route["route_id"] != route["route_id"]
+            assert replacement_route["route_environment_ids"] == [replacement_path.name]
+
+        runner_proc = start_runner(runner_dir, crash_point=None)
+
+        def recovered() -> bool:
+            with _audit_connection(runner_dir) as conn:
+                return bool(
+                    conn.execute(
+                        select(runner_schema.binding_recovery_completions.c.chunk_id).where(
+                            runner_schema.binding_recovery_completions.c.chunk_id == chunk_id
+                        )
+                    ).first()
+                )
+
+        await_true(recovered, "binding recovery did not complete")
+        if replacement_route is None:
+            assert wait_status(hub, chunk_id, {"ready"}) == "ready"
+        else:
+            response = hub.get(
+                "/api/fleet/chunk-statuses",
+                params={"chunk_id": chunk_id},
+                headers={"Authorization": f"Bearer {token.value}"},
+            )
+            assert response.status_code == 200, response.text
+            current = response.json()[0]
+            assert current["route_id"] == replacement_route["route_id"]
+            assert current["route_environment_ids"] == [replacement_path.name]
+            assert (replacement_path / ".blizzard-active").exists()
+        assert len(leases_for_chunk(runner_dir, chunk_id)) == 1, "recovery launched a duplicate lease"
+        with _audit_connection(runner_dir) as conn:
+            closures = conn.execute(
+                select(runner_schema.lease_closures).where(runner_schema.lease_closures.c.lease_id == lease_id)
+            ).all()
+            releases = conn.execute(
+                select(runner_schema.binding_releases).where(runner_schema.binding_releases.c.chunk_id == chunk_id)
+            ).all()
+            invocations = conn.execute(
+                select(runner_schema.invocation_boundaries).where(
+                    runner_schema.invocation_boundaries.c.lease_id == lease_id
+                )
+            ).all()
+        assert len(closures) == 1
+        assert len(invocations) == 1, "recovery relaunched the dormant lease"
+        assert len(releases) == 2 and {r.environment_id for r in releases} == {p.name for p in stale}
+        assert all(not (p / ".blizzard-active").exists() for p in stale)
+        assert all((p / ".blizzard-active").exists() for p in originals), "route allocation released"
+        _assert_invariants(runner_dir, hub_dir, when=f"after recovery past {point}", after_recovery=True)
+    finally:
+        hub.close()
+        terminate(runner_proc)
+        terminate(hub_proc)
+
+
 @pytest.mark.parametrize("point", _RESUME_SWEEP)
 def test_kill9_at_resume_crash_point(crash_env: CrashEnv, tmp_path: Path, point: str) -> None:
     """A ``kill -9`` at a RESUME boundary (armed on the restart) still re-attaches exactly once —
@@ -2539,8 +2757,13 @@ def test_kill9_at_release_crash_point(crash_env: CrashEnv, tmp_path: Path, point
 
         code = wait_death(runner_proc)
         assert code == -9, f"armed runner at {point} exited {code}, not SIGKILL (-9); point never reached?"
-        assert hub.get(f"/api/chunks/{chunk_id}").json()["status"] == "ready", "the hub never took the chunk back"
-        assert _holds_environments(runner_dir, chunk_id), "the environments were let go before the crash point"
+        status = hub.get(f"/api/chunks/{chunk_id}").json()["status"]
+        if point == "release.binding-intent.before-hub":
+            assert status == "running"
+        else:
+            assert status == "ready", "the hub never took the chunk back"
+        if point != "release.binding-after-release":
+            assert _holds_environments(runner_dir, chunk_id), "the environments were let go before the crash point"
         _assert_invariants(runner_dir, hub_dir, when=f"immediately after kill at {point}", after_recovery=False)
 
         # Restart UNARMED, the gate still declining: a usage-limited lease is abandoned at once, and an interrupted

@@ -47,6 +47,7 @@ from blizzard.runner.hub.node_steps import envelope_of
 from blizzard.runner.node_steps.envelope import Choice, EnvelopeNode, ProducesSpec, RotateBounds
 from blizzard.runner.node_steps.submissions import Completion
 from blizzard.wire import auth as auth_wire
+from blizzard.wire import chunk as chunk_wire
 from blizzard.wire import host as host_wire
 from blizzard.wire import route as route_wire
 from blizzard.wire import runner as runner_wire
@@ -61,6 +62,38 @@ from blizzard.wire.transcript_segment import TranscriptSegmentBatch, TranscriptS
 def _client(handler: Callable[[httpx2.Request], httpx2.Response]) -> HttpHubClient:
     transport = httpx2.MockTransport(handler)
     return HttpHubClient(httpx2.Client(base_url="http://hub.test", transport=transport))
+
+
+def test_definitive_chunk_missing_requires_typed_scoped_404() -> None:
+    missing = _client(lambda _: httpx2.Response(404, json={"type": chunk_wire.CHUNK_NOT_FOUND}))
+    assert missing.chunk_definitively_missing("chunk")
+    generic = _client(lambda _: httpx2.Response(404, json={"detail": "Not Found"}))
+    with pytest.raises(HubClientError):
+        generic.chunk_definitively_missing("chunk")
+    denied = _client(lambda _: httpx2.Response(403, json={"detail": "forbidden"}))
+    with pytest.raises(HubClientError):
+        denied.chunk_definitively_missing("chunk")
+    found = _client(lambda _: httpx2.Response(200, json={}))
+    assert not found.chunk_definitively_missing("chunk")
+
+
+def test_throttled_release_sends_exact_route_identity() -> None:
+    requests: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        return httpx2.Response(200, json={})
+
+    client = _client(handler)
+    assert client.release_throttled("ch", epoch=3, route_id="route", route_token="token")
+    assert requests[0].url.path == "/api/fleet/chunks/ch/release-throttled"
+    assert json.loads(requests[0].content) == {"epoch": 3, "route_id": "route", "route_token": "token"}
+
+
+@pytest.mark.parametrize("status", [403, 404, 409])
+def test_throttled_release_reports_definitive_refusals(status: int) -> None:
+    client = _client(lambda _: httpx2.Response(status, json={"detail": "refused"}))
+    assert not client.release_throttled("ch", epoch=3, route_id="route", route_token="token")
 
 
 @pytest.mark.parametrize(
@@ -942,6 +975,46 @@ def test_release_unknown_type_is_an_error(status: int) -> None:
     with pytest.raises(HubClientError) as raised:
         client.release("ch_1", epoch=1, route_token=None, reason="done")
     assert type(raised.value) is HubClientError
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "answer"),
+    [
+        (200, {"chunk_id": "ch_1", "released_id": 1}, True),
+        (404, {"detail": "old hub"}, False),
+        (409, {"type": "urn:blizzard:problem:release-refusal", "detail": "stale"}, False),
+    ],
+)
+def test_incomplete_release_serializes_fences_and_handles_refusals(
+    status: int, body: dict[str, object], answer: bool
+) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        assert request.url.path == "/api/fleet/chunks/ch_1/release-incomplete-binding"
+        assert json.loads(request.content) == {
+            "kind": "incomplete-binding",
+            "epoch": 4,
+            "route_token": "secret",
+            "route_id": "route_1",
+            "workspace_id": "ws",
+            "environment_ids": ["e1", "e2"],
+            "local_environment_ids": ["e1"],
+            "local_workspace_ids": ["ws"],
+        }
+        return httpx2.Response(status, json=body)
+
+    assert (
+        _client(handler).release_incomplete_binding(
+            "ch_1",
+            epoch=4,
+            route_token="secret",
+            route_id="route_1",
+            workspace_id="ws",
+            environment_ids=["e1", "e2"],
+            local_environment_ids=["e1"],
+            local_workspace_ids=["ws"],
+        )
+        is answer
+    )
 
 
 def test_409_on_a_route_that_does_not_opt_in_stays_a_plain_hub_client_error() -> None:

@@ -107,7 +107,14 @@ def test_disabled_owner_defers_wake_without_consuming_it_until_recovered(tmp_pat
     hub.envelopes["ch_a"] = make_envelope(
         "ch_a", "build", node_id="nd_build", choices=_CHOICES, produces=["artifact-x"]
     )
-    hub.chunks["ch_a"] = ChunkState(chunk_id="ch_a", status=ChunkStatus.RUNNING, latest_epoch=1, route_runner_id="r1")
+    hub.chunks["ch_a"] = ChunkState(
+        chunk_id="ch_a",
+        status=ChunkStatus.RUNNING,
+        latest_epoch=1,
+        route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
+    )
     if wake == "answer":
         store.record_ask(
             lease_id="lease_a",

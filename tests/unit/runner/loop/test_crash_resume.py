@@ -74,7 +74,7 @@ def _seed_running_lease(
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, session),
         spawned_at=spawned or created,
     )
-    store.record_binding(chunk_id=chunk, environment_id="e1", workdir="/ws/e1", bound_at=created)
+    store.record_binding(chunk_id=chunk, environment_id="e1", workdir="/ws/e1", bound_at=created, workspace_id="ws1")
 
 
 def _crashed_at(store: SqlAlchemyRunnerStore, when: datetime) -> None:

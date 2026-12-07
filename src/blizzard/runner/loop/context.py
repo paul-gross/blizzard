@@ -352,6 +352,7 @@ if TYPE_CHECKING:
     from blizzard.runner.hub.outbound import OutboundContext
     from blizzard.runner.lifecycle.advance import AdvanceContext
     from blizzard.runner.lifecycle.attempt import AttemptContext
+    from blizzard.runner.lifecycle.binding_recovery import MismatchContext, RecoveryContext
     from blizzard.runner.lifecycle.claim import ClaimContext
     from blizzard.runner.lifecycle.context_sample import ContextSampleContext
     from blizzard.runner.lifecycle.dormant import DormantContext
@@ -398,6 +399,9 @@ if TYPE_CHECKING:
     _spawn_conforms: type[SpawnContext] = LoopContext
 
     _attempt_conforms: type[AttemptContext] = LoopContext
+
+    _binding_recovery_conforms: type[RecoveryContext] = LoopContext
+    _mismatch_conforms: type[MismatchContext] = LoopContext
 
     _orphan_conforms: type[OrphanContext] = LoopContext
 

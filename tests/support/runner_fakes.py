@@ -114,6 +114,7 @@ from blizzard.runner.runtime import migration_runner
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.internal.ask_store import AskStore
 from blizzard.runner.store.internal.attachment_store import AttachmentStore
+from blizzard.runner.store.internal.binding_recovery_store import BindingRecoveryStore
 from blizzard.runner.store.internal.check_store import CheckStore
 from blizzard.runner.store.internal.elicitation_store import ElicitationStore
 from blizzard.runner.store.internal.environment_store import EnvironmentStore
@@ -196,6 +197,7 @@ class SqlAlchemyRunnerStore(
     LeaseLivenessStore,
     LeaseResumeIntentStore,
     EnvironmentStore,
+    BindingRecoveryStore,
     TranscriptLedgerStore,
     TokenStore,
     WorkspacePromptStore,
@@ -244,6 +246,7 @@ class SqlAlchemyRunnerStore(
         LeaseLivenessStore.__init__(self, store)
         LeaseResumeIntentStore.__init__(self, store)
         EnvironmentStore.__init__(self, store)
+        BindingRecoveryStore.__init__(self, store)
         TranscriptLedgerStore.__init__(self, store)
         TokenStore.__init__(self, store)
         WorkspacePromptStore.__init__(self, store)
@@ -426,6 +429,7 @@ def make_stores(store: SqlAlchemyRunnerStore) -> RunnerStores:
         liveness=store,
         resume_intent=store,
         environments=store,
+        binding_recovery=store,
         transcript_ledger=store,
         tokens=store,
         outbound=store,
@@ -648,6 +652,7 @@ class FakeHub:
         self.apply_responses: list[ApplyReply] = []
         self.envelopes: dict[str, Envelope] = {}
         self.chunks: dict[str, ChunkState] = {}
+        self.binding_store: SqlAlchemyRunnerStore | None = None
         # One entry per `chunk_statuses` call, naming the ids it requested —
         # lets a test assert on the per-tick batching the cache is built for.
         self.chunk_statuses_calls: list[list[str]] = []
@@ -864,10 +869,13 @@ class FakeHub:
                 continue
             # Default a hub-node-held chunk to `delivering` with its route still ours — the
             # common case — unless a test scripts something else (e.g. a released route).
+            bindings = self.binding_store.bindings_for_chunk(chunk_id) if self.binding_store is not None else []
             found[chunk_id] = ChunkState(
                 chunk_id=chunk_id,
                 status=ChunkStatus.DELIVERING,
                 route_runner_id=self.default_runner_id,
+                route_workspace_id=bindings[0].workspace_id if bindings else None,
+                route_environment_ids=[binding.environment_id for binding in bindings] if bindings else None,
                 latest_epoch=1,
             )
         return found
@@ -965,11 +973,114 @@ class FakeHub:
         token = self.rekey_responses.get(chunk_id, "rtok_rekeyed")
         return token
 
+    def rekey_route_token_for_recovery(self, chunk_id: str, *, route_id: str) -> str:
+        view = self.chunks.get(chunk_id)
+        if view is None or view.route_id != route_id:
+            raise HubClientError("route changed")
+        return self.rekey_route_token(chunk_id)
+
+    def chunk_definitively_missing(self, chunk_id: str) -> bool:
+        if self.down:
+            raise HubClientError("fake hub is down")
+        return chunk_id in self.not_found
+
     def release(self, chunk_id: str, *, epoch: int, route_token: str | None, reason: str) -> bool:
         if self.down:
             raise HubClientError("fake hub is down")
         self.releases.append(ReleaseCall(chunk_id, epoch, route_token, reason))
         return chunk_id not in self.release_refused
+
+    def release_incomplete_binding(
+        self,
+        chunk_id: str,
+        *,
+        epoch: int,
+        route_token: str,
+        route_id: str,
+        workspace_id: str,
+        environment_ids: list[str],
+        local_environment_ids: list[str],
+        local_workspace_ids: list[str | None],
+    ) -> bool:
+        view = self.chunks.get(chunk_id)
+        if (
+            view is None
+            or view.route_id != route_id
+            or view.route_runner_id != self._caller()
+            or view.status not in (ChunkStatus.RUNNING, ChunkStatus.NEEDS_HUMAN)
+            or view.pause is not None
+            or view.decision is not None
+            or (view.latest_epoch or 0) != epoch
+            or view.route_workspace_id != workspace_id
+            or set(view.route_environment_ids or ()) != set(environment_ids)
+            or (set(environment_ids) == set(local_environment_ids) and set(local_workspace_ids) == {workspace_id})
+        ):
+            return False
+        if not self.release(chunk_id, epoch=epoch, route_token=route_token, reason="incomplete-binding"):
+            return False
+        self.chunks[chunk_id] = replace(
+            view,
+            status=ChunkStatus.NEEDS_HUMAN if view.status == ChunkStatus.NEEDS_HUMAN else ChunkStatus.READY,
+            route_id=None,
+            route_runner_id=None,
+            route_workspace_id=None,
+            route_environment_ids=None,
+        )
+        return True
+
+    def release_active_dormant(
+        self, chunk_id: str, *, epoch: int, route_id: str, workspace_id: str, environment_ids: list[str]
+    ) -> bool:
+        if self.down:
+            raise HubClientError("fake hub is down")
+        view = self.chunks.get(chunk_id)
+        if (
+            view is None
+            or view.route_id != route_id
+            or view.route_runner_id != self._caller()
+            or view.status != ChunkStatus.RUNNING
+            or view.pause is not None
+            or view.decision is not None
+            or view.latest_epoch != epoch
+            or view.route_workspace_id != workspace_id
+            or set(view.route_environment_ids or ()) != set(environment_ids)
+            or chunk_id in self.release_refused
+        ):
+            return False
+        self.chunks[chunk_id] = replace(
+            view,
+            status=ChunkStatus.READY,
+            route_id=None,
+            route_runner_id=None,
+            route_workspace_id=None,
+            route_environment_ids=None,
+        )
+        return True
+
+    def release_throttled(self, chunk_id: str, *, epoch: int, route_id: str, route_token: str) -> bool:
+        view = self.chunks.get(chunk_id)
+        if self.down:
+            raise HubClientError("fake hub is down")
+        if (
+            view is None
+            or view.route_id != route_id
+            or view.route_runner_id != self._caller()
+            or view.status != ChunkStatus.RUNNING
+            or view.latest_epoch != epoch
+            or chunk_id in self.release_refused
+        ):
+            self.releases.append(ReleaseCall(chunk_id, epoch, route_token, "throttled"))
+            return False
+        self.chunks[chunk_id] = replace(
+            view,
+            status=ChunkStatus.READY,
+            route_id=None,
+            route_runner_id=None,
+            route_workspace_id=None,
+            route_environment_ids=None,
+        )
+        self.releases.append(ReleaseCall(chunk_id, epoch, route_token, "throttled"))
+        return True
 
 
 class FakeProvider:
@@ -1792,7 +1903,7 @@ def make_context(
     store: SqlAlchemyRunnerStore,
     *,
     hub: FakeHub,
-    provider: FakeProvider,
+    provider: IWorkspaceProvider,
     harness: FakeHarness,
     probe: FakeProbe,
     worktree_git: FakeWorktreeGit | None = None,
@@ -1838,6 +1949,7 @@ def make_context(
         resolved_config = replace(resolved_config, runner_id=store.connections.runner_id or FIXTURE_RUNNER_ID)
     # A verdict handed in gates the hub as a hosted runner's is; with none, the runner is matched and ungated.
     _verdict = identity_verdict if identity_verdict is not None else matched_verdict()
+    hub.binding_store = store
     _hub: IHubClient = VerifiedHubClient(hub, _verdict) if identity_verdict is not None else hub
     _chunk_views: IChunkViews = chunk_views if chunk_views is not None else ReadThroughChunkViews(hub=_hub)
     _workspaces = (

@@ -422,7 +422,7 @@ def test_a_checks_cwd_outside_the_workdir_is_an_error(cwd: str) -> None:
     doc = _min_build_deliver()
     doc["nodes"]["build"].update(checks=["true"], checks_cwd=cwd)
     errors = Validator.of(GraphDoc.of(doc), TEST_CATALOGUE).result.errors
-    assert len(errors) == 1 and "`checks_cwd` must be a relative path inside the workdir" in errors[0]
+    assert len(errors) == 1 and "`checks_cwd` must be a relative path inside the checks base" in errors[0]
 
 
 @pytest.mark.parametrize("cwd", ["repo", "a/../b", "..foo", "."])

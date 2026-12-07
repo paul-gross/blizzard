@@ -338,6 +338,26 @@ def test_rekey_rotates_the_token_and_the_old_one_is_rejected_afterward(tmp_path:
     assert fresh.json()["outcome"] != "failure"
 
 
+def test_recovery_rekey_refuses_a_replacement_route_even_for_same_runner(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, route_token_mode=ROUTE_TOKEN_ENFORCE)
+    chunk_id, node_id = _ingest(hub)
+    token = _claim(hub, chunk_id)
+    old_route_id = hub.client.get("/api/fleet/chunk-statuses", params={"chunk_id": [chunk_id]}).json()[0]["route_id"]
+    report_lease(hub, chunk_id, epoch=1, seq=1, route_token=token)
+    released = hub.client.post(
+        f"/api/fleet/chunks/{chunk_id}/release",
+        json={"epoch": 1, "route_token": token, "reason": "retry"},
+    )
+    assert released.status_code == 200, released.text
+    replacement_token = _claim(hub, chunk_id)
+    denied = hub.client.post(f"/api/fleet/chunks/{chunk_id}/route-token/recovery", params={"route_id": old_route_id})
+    assert denied.status_code == 403, denied.text
+    report_lease(hub, chunk_id, epoch=2, seq=2, route_token=replacement_token)
+    assert (
+        _submit(hub, chunk_id, node_id=node_id, epoch=2, route_token=replacement_token).json()["outcome"] != "failure"
+    )
+
+
 def test_rekey_on_a_chunk_with_no_live_route_is_404(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     chunk_id, _node_id = _ingest(hub)  # ready, never claimed — no live route
@@ -381,6 +401,18 @@ def test_rekey_is_confined_to_the_live_routes_own_runner(tmp_path: Path) -> None
     assert denied.headers["content-type"] == "application/problem+json"
     assert denied.json()["type"] == "urn:blizzard:problem:route-not-held"
     assert denied.json()["detail"] == "token belongs to runner 'r2', not 'r1'"
+
+    route_id = hub.client.get(
+        "/api/fleet/chunk-statuses",
+        params={"chunk_id": [chunk_id]},
+        headers={"Authorization": f"Bearer {token_r1}"},
+    ).json()[0]["route_id"]
+    denied_recovery = hub.client.post(
+        f"/api/fleet/chunks/{chunk_id}/route-token/recovery",
+        params={"route_id": route_id},
+        headers={"Authorization": f"Bearer {token_r2}"},
+    )
+    assert denied_recovery.status_code == 403
 
     allowed = hub.client.post(
         f"/api/fleet/chunks/{chunk_id}/route-token", headers={"Authorization": f"Bearer {token_r1}"}

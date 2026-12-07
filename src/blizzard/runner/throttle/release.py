@@ -43,6 +43,11 @@ _CP_USAGE_LIMITED_AFTER_HUB_BEFORE_ABANDON = crashpoint(
 )
 
 
+def between_steps_release_accepted() -> None:
+    """The route is gone while its local bindings are still held."""
+    _CP_AFTER_HUB_BEFORE_ENVIRONMENTS.reached()
+
+
 class ReleaseReason(StrEnum):
     """Why the runner lets go — recorded by the hub as given, never interpreted."""
 

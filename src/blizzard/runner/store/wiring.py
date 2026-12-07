@@ -16,6 +16,7 @@ from blizzard.runner.store import store_files
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.internal.ask_store import AskStore
 from blizzard.runner.store.internal.attachment_store import AttachmentStore
+from blizzard.runner.store.internal.binding_recovery_store import BindingRecoveryStore
 from blizzard.runner.store.internal.check_store import CheckStore
 from blizzard.runner.store.internal.elicitation_store import ElicitationStore
 from blizzard.runner.store.internal.environment_store import EnvironmentStore
@@ -248,6 +249,7 @@ def assemble_runner_stores(
     liveness: LeaseLivenessStore,
     resume_intent: LeaseResumeIntentStore,
     environments: EnvironmentStore,
+    binding_recovery: BindingRecoveryStore,
     transcript_ledger: TranscriptLedgerStore,
     tokens: TokenStore,
     outbound: OutboundStore,
@@ -279,6 +281,7 @@ def assemble_runner_stores(
         liveness=liveness,
         resume_intent=resume_intent,
         environments=environments,
+        binding_recovery=binding_recovery,
         transcript_ledger=transcript_ledger,
         tokens=tokens,
         outbound=outbound,
@@ -317,6 +320,7 @@ def runner_store_bundle(connections: RunnerStoreConnections, clock: IClock) -> R
         liveness=LeaseLivenessStore(connections),
         resume_intent=LeaseResumeIntentStore(connections),
         environments=EnvironmentStore(connections),
+        binding_recovery=BindingRecoveryStore(connections),
         transcript_ledger=TranscriptLedgerStore(connections),
         tokens=TokenStore(connections),
         outbound=OutboundStore(connections),
@@ -428,6 +432,7 @@ class RunnerStoreRefs:
     liveness: Ref[LeaseLivenessStore]
     resume_intent: Ref[LeaseResumeIntentStore]
     environments: Ref[EnvironmentStore]
+    binding_recovery: Ref[BindingRecoveryStore]
     transcript_ledger: Ref[TranscriptLedgerStore]
     tokens: Ref[TokenStore]
     outbound: Ref[OutboundStore]
@@ -468,6 +473,7 @@ def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
     liveness = _register_bound(registry, LeaseLivenessStore)
     resume_intent = _register_bound(registry, LeaseResumeIntentStore)
     environments = _register_bound(registry, EnvironmentStore)
+    binding_recovery = _register_bound(registry, BindingRecoveryStore)
     transcript_ledger = _register_bound(registry, TranscriptLedgerStore)
     tokens = _register_bound(registry, TokenStore)
     outbound = _register_bound(registry, OutboundStore)
@@ -500,6 +506,7 @@ def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
         liveness=liveness,
         resume_intent=resume_intent,
         environments=environments,
+        binding_recovery=binding_recovery,
         transcript_ledger=transcript_ledger,
         tokens=tokens,
         outbound=outbound,

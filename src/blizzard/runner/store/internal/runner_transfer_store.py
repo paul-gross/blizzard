@@ -93,7 +93,7 @@ class RunnerTransferStore:
                 rows = source_rows(table, self._source.select(table), source)
                 for row in rows:
                     old = row.get(WORKSPACE_COLUMN)
-                    if old is not None:
+                    if old is not None and not table.c[WORKSPACE_COLUMN].info.get("route_workspace"):
                         new = renames.get(str(old), str(old))
                         workspaces[str(old)] = new
                         row[WORKSPACE_COLUMN] = new

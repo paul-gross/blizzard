@@ -9,6 +9,7 @@ from typing import Annotated, Final, Literal
 from pydantic import BaseModel, Field
 
 from blizzard.foundation.artifacts import ArtifactKind
+from blizzard.foundation.chunk_demand import MAX_ENVIRONMENTS_WANTED
 from blizzard.foundation.chunk_migration import MigrationMode
 from blizzard.foundation.chunk_status import ChunkDeleteRefusal, ChunkStatus
 from blizzard.foundation.graph_progress_state import GraphProgressState
@@ -570,7 +571,7 @@ class ChunkPatchRequest(BaseModel):
     intended_migration: IntendedMigrationPatch | None = None
     #: The urgency the chunk carries from now on, by id or slug; omitted leaves it, ``null`` is refused.
     urgency: str | None = None
-    environments_wanted: int = Field(default=1, ge=1, strict=True)
+    environments_wanted: int = Field(default=1, ge=1, le=MAX_ENVIRONMENTS_WANTED, strict=True)
 
 
 class ChunkPatchResponse(WireModel):
@@ -760,6 +761,10 @@ class ChunkStatusView(WireModel):
     chunk_id: str
     status: Annotated[ChunkStatus | Unrecognized, OPEN]
     route_runner_id: str | None = None
+    route_id: str | None = None
+    route_environment_ids: list[str] | None = None
+    route_workspace_id: str | None = None
+    environments_wanted: int | None = None
     pause: PauseView | None = None
     latest_epoch: int | None = None
     # The epoch of each of the chunk's operator restarts, oldest first.

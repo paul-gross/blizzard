@@ -10,19 +10,26 @@ from __future__ import annotations
 
 import dataclasses
 import threading
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
+
 from blizzard.foundation.clock import FixedClock
+from blizzard.foundation.node_steps import ApplyOutcome
 from blizzard.runner.composition import HostRunnerRoster
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.environments.provider import AcquiredEnvironment, WorktreeTarget
 from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.host_config import BuiltRunner, HaltedRunner
-from blizzard.runner.hub.client import ClaimRequest, HubClientError, QueueEntry, RouteClaimOutcome
-from blizzard.runner.lifecycle.claim import ReadyQueue
+from blizzard.runner.hub.client import ClaimConflict, ClaimRequest, HubClientError, QueueEntry, RouteClaimOutcome
+from blizzard.runner.leases.model import NewLease
+from blizzard.runner.lifecycle.attempt import Attempt
+from blizzard.runner.lifecycle.claim import InterruptedClaims, ReadyQueue
+from blizzard.runner.lifecycle.held_chunk import HeldChunk
 from blizzard.runner.loop.context import LoopConfig
 from blizzard.runner.loop.tick import tick
 from blizzard.runner.stores import HostStores, RunnerStores
@@ -42,6 +49,7 @@ from tests.support.runner_fakes import (
     runner_store_errors,
     serving,
 )
+from tests.support.runner_mint import new_mint
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _WAIT = 5.0
@@ -89,6 +97,190 @@ def _runner(store: SqlAlchemyRunnerStore, runner_id: str, workspaces: WorkspaceR
         config=LoopConfig(runner_name=runner_id, runner_id=runner_id, bindings=serving(), agents=1),
         workspaces=workspaces,
     )
+
+
+def test_interrupted_cleanup_does_not_free_same_chunks_other_runner_binding(tmp_path: Path) -> None:
+    provider = FakeProvider({"e1": "/ws/e1"})
+    workspaces = WorkspaceRegistry([WorkspaceEntry("ws1", provider, spawn_root="")])
+    store_a = make_store(f"sqlite:///{tmp_path / 'runner.db'}", runner_id="r_a")
+    store_b = SqlAlchemyRunnerStore(store_a.engine, runner_store_errors(), "r_b")
+    for store in (store_a, store_b):
+        store.record_binding(chunk_id="ch_a", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
+    ctx = _runner(store_a, "r_a", workspaces, "ch_a")
+
+    InterruptedClaims(ctx)._release("ch_a", "test cleanup")  # pyright: ignore[reportPrivateUsage]
+
+    assert store_a.held_bindings() == []
+    assert len(store_b.held_bindings()) == 1
+    assert provider.released == []
+
+
+def test_held_chunk_release_preserves_other_runners_same_chunk_environment(tmp_path: Path) -> None:
+    provider = FakeProvider({"e1": "/ws/e1"})
+    workspaces = WorkspaceRegistry([WorkspaceEntry("ws1", provider, spawn_root="")])
+    store_a = make_store(f"sqlite:///{tmp_path / 'runner.db'}", runner_id="r_a")
+    store_b = SqlAlchemyRunnerStore(store_a.engine, runner_store_errors(), "r_b")
+    for store in (store_a, store_b):
+        store.record_binding(chunk_id="ch_a", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
+    ctx = _runner(store_a, "r_a", workspaces, "ch_a")
+    HeldChunk(ctx, "ch_a").apply(ApplyOutcome.DONE, None, store_a.bindings_for_chunk("ch_a"))
+    assert store_a.held_bindings() == []
+    assert len(store_b.held_bindings()) == 1
+    assert provider.released == []
+
+
+def test_held_chunk_release_waits_for_workspace_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    provider = FakeProvider({"e1": "/ws/e1"})
+    workspaces = WorkspaceRegistry([WorkspaceEntry("ws1", provider, spawn_root="")])
+    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}", runner_id="r_a")
+    store.record_binding(chunk_id="ch_a", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
+    ctx = _runner(store, "r_a", workspaces, "ch_a")
+
+    @contextmanager
+    def unavailable(_workspace_id: str) -> Generator[bool, None, None]:
+        yield False
+
+    with monkeypatch.context() as patch:
+        patch.setattr(workspaces, "try_acquisition_lock", unavailable)
+        HeldChunk(ctx, "ch_a").apply(ApplyOutcome.DONE, None, store.bindings_for_chunk("ch_a"))
+    assert len(store.held_bindings()) == 1
+    assert provider.released == []
+    HeldChunk(ctx, "ch_a").apply(ApplyOutcome.DONE, None, store.bindings_for_chunk("ch_a"))
+    assert store.held_bindings() == []
+    assert provider.released == ["e1"]
+
+
+@pytest.mark.parametrize("workspace_id", [None, "missing"])
+def test_held_chunk_release_keeps_binding_without_workspace_provider(tmp_path: Path, workspace_id: str | None) -> None:
+    provider = FakeProvider({"e1": "/ws/e1"})
+    workspaces = WorkspaceRegistry([WorkspaceEntry("ws1", provider, spawn_root="")])
+    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}", runner_id="r_a")
+    store.record_binding(
+        chunk_id="ch_a", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id=workspace_id
+    )
+    ctx = _runner(store, "r_a", workspaces, "ch_a")
+    HeldChunk(ctx, "ch_a").apply(ApplyOutcome.DONE, None, store.bindings_for_chunk("ch_a"))
+    assert len(store.held_bindings()) == 1
+    assert provider.released == []
+
+
+@pytest.mark.parametrize("new_workspace", ["ws2", None])
+@pytest.mark.parametrize("cleanup", ["held", "interrupted"])
+def test_held_chunk_release_refuses_a_binding_added_outside_locked_workspaces(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, new_workspace: str | None, cleanup: str
+) -> None:
+    provider_a = FakeProvider({"e1": "/ws/e1"})
+    provider_b = FakeProvider({"e2": "/other/e2"})
+    workspaces = WorkspaceRegistry(
+        [WorkspaceEntry("ws1", provider_a, spawn_root=""), WorkspaceEntry("ws2", provider_b, spawn_root="")]
+    )
+    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}", runner_id="r_a")
+    store.record_binding(chunk_id="ch_a", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
+    ctx = _runner(store, "r_a", workspaces, "ch_a")
+    original_lock = workspaces.try_acquisition_lock
+
+    @contextmanager
+    def racing_lock(workspace_id: str) -> Generator[bool, None, None]:
+        with original_lock(workspace_id) as acquired:
+            store.record_binding(
+                chunk_id="ch_a", environment_id="e2", workdir="/other/e2", bound_at=_NOW, workspace_id=new_workspace
+            )
+            yield acquired
+
+    monkeypatch.setattr(workspaces, "try_acquisition_lock", racing_lock)
+    if cleanup == "held":
+        HeldChunk(ctx, "ch_a").apply(ApplyOutcome.DONE, None, store.bindings_for_chunk("ch_a"))
+    else:
+        InterruptedClaims(ctx)._release("ch_a", "test cleanup")  # pyright: ignore[reportPrivateUsage]
+    assert {binding.environment_id for binding in store.held_bindings()} == {"e1", "e2"}
+    assert provider_a.released == []
+    assert provider_b.released == []
+
+
+def test_abandon_defers_closure_until_workspace_lock_is_available(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    provider = FakeProvider({"e1": "/ws/e1"})
+    workspaces = WorkspaceRegistry([WorkspaceEntry("ws1", provider, spawn_root="")])
+    store_a = make_store(f"sqlite:///{tmp_path / 'runner.db'}", runner_id="r_a")
+    store_b = SqlAlchemyRunnerStore(store_a.engine, runner_store_errors(), "r_b")
+    for store in (store_a, store_b):
+        store.record_binding(chunk_id="ch_a", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
+    store_a.record_mint(
+        new_mint(
+            NewLease(
+                lease_id="lease_a",
+                chunk_id="ch_a",
+                graph_id="gr_1",
+                node_id="nd_1",
+                node_name="build",
+                epoch=1,
+                retries_max=2,
+                created_at=_NOW,
+            )
+        )
+    )
+    ctx = _runner(store_a, "r_a", workspaces, "ch_a")
+    lease = store_a.active_lease("lease_a")
+    assert lease is not None
+
+    @contextmanager
+    def unavailable(_workspace_id: str) -> Generator[bool, None, None]:
+        yield False
+
+    with monkeypatch.context() as patch:
+        patch.setattr(workspaces, "try_acquisition_lock", unavailable)
+        Attempt(ctx, lease).abandon(via="test")
+    assert store_a.active_lease("lease_a") is not None
+    assert len(store_a.held_bindings()) == 1
+    assert provider.released == []
+    Attempt(ctx, lease).abandon(via="test")
+    assert store_a.active_lease("lease_a") is None
+    assert store_a.held_bindings() == []
+    assert len(store_b.held_bindings()) == 1
+    assert provider.released == []
+
+
+def test_fresh_acquisition_refuses_same_chunk_held_by_another_runner(tmp_path: Path) -> None:
+    class IgnoresHeld(FakeProvider):
+        def acquire(
+            self, chunk_id: str, count: int, held_ids: list[str], targets: Sequence[WorktreeTarget] = ()
+        ) -> list[AcquiredEnvironment]:
+            return [AcquiredEnvironment("e1", "/ws/e1")]
+
+    provider = IgnoresHeld({"e1": "/ws/e1"})
+    workspaces = WorkspaceRegistry([WorkspaceEntry("ws1", provider, spawn_root="")])
+    store_a = make_store(f"sqlite:///{tmp_path / 'runner.db'}", runner_id="r_a")
+    store_b = SqlAlchemyRunnerStore(store_a.engine, runner_store_errors(), "r_b")
+    store_b.record_binding(chunk_id="ch_a", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
+    ctx = _runner(store_a, "r_a", workspaces, "ch_a")
+
+    assert not ReadyQueue.peeked(ctx, (fixture_route(),)).claim_one()
+    assert store_a.held_bindings() == []
+    assert len(store_b.held_bindings()) == 1
+    assert provider.released == []
+
+
+def test_refused_claim_does_not_free_same_chunks_other_runner_binding(tmp_path: Path) -> None:
+    provider = FakeProvider({"e1": "/ws/e1"})
+    workspaces = WorkspaceRegistry([WorkspaceEntry("ws1", provider, spawn_root="")])
+    store_a = make_store(f"sqlite:///{tmp_path / 'runner.db'}", runner_id="r_a")
+    store_b = SqlAlchemyRunnerStore(store_a.engine, runner_store_errors(), "r_b")
+
+    class Hub(FakeHub):
+        def claim_route(self, claim: ClaimRequest) -> RouteClaimOutcome:
+            store_b.record_binding(
+                chunk_id=claim.chunk_id, environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1"
+            )
+            return RouteClaimOutcome(conflict=ClaimConflict(chunk_id=claim.chunk_id, held_by_runner_id="r_b"))
+
+    hub = Hub(default_runner_id="r_a")
+    hub.queue = [QueueEntry(chunk_id="ch_a", graph_id="gr_1", position=0, project_id=FIXTURE_PROJECT_ID)]
+    ctx = dataclasses.replace(_runner(store_a, "r_a", workspaces, "ch_a"), hub=hub)
+    ReadyQueue.peeked(ctx, (fixture_route(),)).claim_one()
+    assert store_a.held_bindings() == []
+    assert len(store_b.held_bindings()) == 1
+    assert provider.released == []
 
 
 def test_two_runners_on_one_workspace_never_hold_one_environment(tmp_path: Path) -> None:

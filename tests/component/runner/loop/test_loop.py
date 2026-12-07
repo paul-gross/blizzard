@@ -491,6 +491,8 @@ def test_a_resume_with_message_between_node_entries_does_not_disturb_the_fingerp
         status=ChunkStatus.RUNNING,
         latest_epoch=1,
         route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
     )
     resume_harness = FakeHarness(handle=_HANDLE, verdict="pass")
     Resume(
