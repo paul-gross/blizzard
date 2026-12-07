@@ -1,9 +1,9 @@
 // exemplar: bzh:frontend-edit-baseline, bzh:frontend-mutation-settles-on-refresh.
 
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
-import { form } from '@angular/forms/signals';
+import { apply, form } from '@angular/forms/signals';
 
-import { type EditBaseline, submitForm } from 'fleet/forms';
+import { createRefusalState, type EditBaseline, submitForm } from 'fleet/forms';
 import { KitButton } from 'fleet/kit';
 import { injectRouteParam } from '../core/route-state';
 import { CadenceEditForm } from './cadence-form';
@@ -31,7 +31,11 @@ export class CadenceEdit {
 
   private readonly baseline = signal<EditBaseline<CadenceDraft> | null>(null);
   private readonly draft = signal<CadenceDraft>(EMPTY_CADENCE_DRAFT);
-  private readonly tree = form(this.draft, cadenceEditRules);
+  private readonly refusal = createRefusalState<CadenceDraft>();
+  private readonly tree = form(this.draft, (p) => {
+    apply(p, cadenceEditRules);
+    apply(p, this.refusal.schema);
+  });
 
   protected readonly editForm = computed(() => whileEditing(this.baseline(), this.tree));
 
@@ -39,6 +43,7 @@ export class CadenceEdit {
     const cadence = this.selected();
     if (cadence === null) return;
     const baseline = toEditBaseline(cadence);
+    this.refusal.clear();
     this.tree().reset({ ...baseline.draft });
     this.baseline.set(baseline);
   }
@@ -46,8 +51,11 @@ export class CadenceEdit {
   protected async onSave(): Promise<void> {
     const baseline = this.baseline();
     if (baseline === null) return;
-    const saved = await submitForm(this.tree, (draft) => this.service.edit(baseline, draft));
-    if (saved && this.baseline() === baseline) this.baseline.set(null);
+    const saved = await submitForm(this.tree, (draft) => this.service.edit(baseline, draft), {
+      refusalState: this.refusal,
+      isCurrent: () => this.baseline() === baseline,
+    });
+    if (saved) this.baseline.set(null);
   }
 
   protected onCancel(): void {

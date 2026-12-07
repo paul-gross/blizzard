@@ -81,6 +81,24 @@ describe('CadenceEdit', () => {
     expect((q('cadence-edit-form-cron') as HTMLInputElement).value).toBe('0 21 * * *');
   });
 
+  it('sends a refused edit again unchanged, and reopens it with no old refusal', async () => {
+    const { harness, q, click, type } = await render(() => stubError(409, { detail: 'edit refused' }));
+
+    await click('cadence-edit-start');
+    await type('cadence-edit-form-name', 'Evening sweep');
+    await click('cadence-edit-form-save');
+    await click('cadence-edit-form-save');
+
+    expect(stub.forRoute('/api/cadences/cad_evening', 'PATCH')).toHaveLength(2);
+    expect(q('cadence-edit-form-line')?.textContent).toContain('edit refused');
+
+    await click('cadence-edit-form-cancel');
+    await click('cadence-edit-start');
+    q('cadence-edit-form-name')!.dispatchEvent(new Event('blur'));
+    await settle(harness.fixture, 12);
+    expect(q('cadence-edit-form-line')).toBeNull();
+  });
+
   it('refuses an invalid edit inline, sending nothing', async () => {
     const { q, click, type } = await render();
 

@@ -114,6 +114,26 @@ describe('ForgeDetailPage', () => {
     expect(q('admin-forge-edit-dialog')).toBeNull();
   });
 
+  it('sends a refused edit again unchanged, and reopens Edit with no old refusal', async () => {
+    const { fixture, click, type, q } = await render({
+      read: () => forgeDetail({ revision: 2 }),
+      patch: () => refuse(409, { detail: 'edit refused' }),
+    });
+    await click('admin-forge-edit');
+    await type('admin-forge-edit-field-name', 'Enterprise');
+    await click('kit-form-save');
+    expect(q('kit-form-line')?.textContent).toContain('edit refused');
+    await click('kit-form-save');
+    expect(stub.forRoute('/api/forges/frg_g', 'PATCH')).toHaveLength(2);
+    expect(q('kit-form-line')?.textContent).toContain('edit refused');
+
+    await click('kit-form-cancel');
+    await click('admin-forge-edit');
+    q('admin-forge-edit-field-name')!.dispatchEvent(new Event('blur'));
+    await settle(fixture, 12);
+    expect(q('kit-form-line')).toBeNull();
+  });
+
   it('retires against the current revision', async () => {
     const { click } = await render({ read: () => forgeDetail({ revision: 2 }) });
     await click('admin-forge-retire');

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
-import { form } from '@angular/forms/signals';
+import { apply, form } from '@angular/forms/signals';
 import { asyncState } from 'fleet/core';
-import { submitForm } from 'fleet/forms';
+import { createRefusalState, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { ViewportService } from 'fleet/viewport';
 
@@ -96,7 +96,11 @@ export class RepositoriesPage {
   private readonly landingPoliciesQuery = injectLandingPolicyChoicesQuery();
   protected readonly createOpen = signal(false);
   private readonly draft = signal<RepositoryDraft>({ ...EMPTY_REPOSITORY_DRAFT });
-  protected readonly createForm = form(this.draft, repositoryRules);
+  private readonly createRefusal = createRefusalState<RepositoryDraft>();
+  protected readonly createForm = form(this.draft, (p) => {
+    apply(p, repositoryRules);
+    apply(p, this.createRefusal.schema);
+  });
   /** The forge the create form names — its detail says which policies it can honour. */
   private readonly honourQuery = injectForgeHonourQuery(() => honourForge(this.createOpen(), this.draft()));
   protected readonly fields = computed(() =>
@@ -112,13 +116,14 @@ export class RepositoriesPage {
   protected readonly canCreate = computed(() => !this.mobile() && hasPermission(this.meQuery.data(), 'config:edit'));
 
   protected onNew(): void {
+    this.createRefusal.clear();
     this.createForm().reset({ ...EMPTY_REPOSITORY_DRAFT });
     this.createOpen.set(true);
   }
 
   protected async onCreate(): Promise<void> {
     const slug = this.createForm.slug().value().trim();
-    if (!(await submitForm(this.createForm, (draft) => this.service.create(draft)))) return;
+    if (!(await submitForm(this.createForm, (draft) => this.service.create(draft), { refusalState: this.createRefusal }))) return;
     this.createOpen.set(false);
     void this.router.navigate(this.lens.link(['/setup', 'repositories', slug]), {
       queryParamsHandling: 'preserve',

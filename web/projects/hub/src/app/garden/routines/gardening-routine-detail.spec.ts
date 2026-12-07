@@ -602,6 +602,34 @@ describe('GardeningRoutineDetail', () => {
     expect(el.querySelector<HTMLInputElement>('[data-testid="gardening-routine-panel-graph-input"]')!.value).toBe('garden-delta');
   });
 
+  it('sends a refused edit again unchanged, and reopens it with no old refusal', async () => {
+    const fixture = await render({
+      me: OPERATOR_ME_RESPONSE,
+      params: { routineSlug: 'nightly' },
+      routes: { 'PATCH /api/routines/{routine_id}': () => stubError(409, { detail: 'edit refused' }) },
+    });
+    const el = fixture.nativeElement as HTMLElement;
+    const q = (testid: string) => el.querySelector<HTMLElement>(`[data-testid="${testid}"]`);
+    const click = async (testid: string) => {
+      q(testid)!.click();
+      await settle(fixture);
+    };
+
+    await open('gardening-routine-panel-edit', el, fixture);
+    await typeGraph(el, fixture, 'garden-delta');
+    await click('gardening-routine-edit-save');
+    expect(q('gardening-routine-edit-line')?.textContent).toContain('edit refused');
+    await click('gardening-routine-edit-save');
+    expect(stub.forRoute('/api/routines/rtn_1', 'PATCH')).toHaveLength(2);
+    expect(q('gardening-routine-edit-line')?.textContent).toContain('edit refused');
+
+    await click('gardening-routine-edit-cancel');
+    await open('gardening-routine-panel-edit', el, fixture);
+    q('gardening-routine-panel-graph-input')!.dispatchEvent(new Event('blur'));
+    await settle(fixture);
+    expect(q('gardening-routine-edit-line')).toBeNull();
+  });
+
   it('ignores Escape while an edit is saving, so its refusal shows in the dialog still open', async () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));

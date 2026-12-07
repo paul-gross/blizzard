@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { form } from '@angular/forms/signals';
+import { apply, form } from '@angular/forms/signals';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { asyncState, errorMessage, restingAsyncState } from 'fleet/core';
-import { type EditBaseline, submitForm } from 'fleet/forms';
+import { createRefusalState, type EditBaseline, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { ViewportService } from 'fleet/viewport';
 import { map } from 'rxjs';
@@ -86,7 +86,11 @@ export class WorkSourceDetail {
   /** What the edit started from — `null` while no edit is under way. */
   protected readonly editBaseline = signal<EditBaseline<WorkSourceDraft> | null>(null);
   private readonly editDraft = signal<WorkSourceDraft>(EMPTY_WORK_SOURCE_DRAFT);
-  protected readonly editForm = form(this.editDraft, workSourceEditRules);
+  private readonly editRefusal = createRefusalState<WorkSourceDraft>();
+  protected readonly editForm = form(this.editDraft, (p) => {
+    apply(p, workSourceEditRules);
+    apply(p, this.editRefusal.schema);
+  });
   private readonly pendingKey = signal<string | null>(null);
   private readonly failure = signal<ConfigFailure | null>(null);
 
@@ -128,6 +132,7 @@ export class WorkSourceDetail {
     const source = this.sourceQuery.data();
     const baseline = source && toEditBaseline(source);
     if (!baseline) return;
+    this.editRefusal.clear();
     this.editForm().reset({ ...baseline.draft });
     this.editBaseline.set(baseline);
   }
@@ -136,8 +141,11 @@ export class WorkSourceDetail {
   protected async onSave(): Promise<void> {
     const baseline = this.editBaseline();
     if (baseline === null) return;
-    const saved = await submitForm(this.editForm, (draft) => this.workSourceService.edit(baseline, draft));
-    if (saved && this.editBaseline() === baseline) this.editBaseline.set(null);
+    const saved = await submitForm(this.editForm, (draft) => this.workSourceService.edit(baseline, draft), {
+      refusalState: this.editRefusal,
+      isCurrent: () => this.editBaseline() === baseline,
+    });
+    if (saved) this.editBaseline.set(null);
   }
 
   protected onCancel(): void {

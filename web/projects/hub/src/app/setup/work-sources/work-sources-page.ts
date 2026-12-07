@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { form } from '@angular/forms/signals';
+import { apply, form } from '@angular/forms/signals';
 import { Router, RouterOutlet } from '@angular/router';
 import { asyncState } from 'fleet/core';
-import { submitForm } from 'fleet/forms';
+import { createRefusalState, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { ViewportService } from 'fleet/viewport';
 
@@ -105,12 +105,17 @@ export class WorkSourcesPage {
   /** Whether the create form is open. */
   protected readonly createOpen = signal(false);
   private readonly createDraft = signal<WorkSourceDraft>(EMPTY_WORK_SOURCE_DRAFT);
-  protected readonly createForm = form(this.createDraft, workSourceCreateRules);
+  private readonly createRefusal = createRefusalState<WorkSourceDraft>();
+  protected readonly createForm = form(this.createDraft, (p) => {
+    apply(p, workSourceCreateRules);
+    apply(p, this.createRefusal.schema);
+  });
 
   /** New is a write: a desktop with `config:edit` only. */
   protected readonly canCreate = computed(() => !this.mobile() && hasPermission(this.meQuery.data(), 'config:edit'));
 
   protected onNew(): void {
+    this.createRefusal.clear();
     this.createForm().reset({ ...EMPTY_WORK_SOURCE_DRAFT });
     this.createOpen.set(true);
   }
@@ -118,7 +123,7 @@ export class WorkSourcesPage {
   /** Saves the create draft; once it settles, closes the form and opens the created work source. */
   protected async onCreate(): Promise<void> {
     const slug = this.createDraft().slug.trim();
-    if (await submitForm(this.createForm, (draft) => this.workSourceService.create(draft))) {
+    if (await submitForm(this.createForm, (draft) => this.workSourceService.create(draft), { refusalState: this.createRefusal })) {
       this.createOpen.set(false);
       void this.router.navigate(this.lens.link(['/setup', 'work-sources', slug]), {
         queryParamsHandling: 'preserve',

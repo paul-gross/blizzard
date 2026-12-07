@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { form } from '@angular/forms/signals';
+import { apply, form } from '@angular/forms/signals';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { asyncState, errorMessage, restingAsyncState } from 'fleet/core';
-import { type EditBaseline, submitForm } from 'fleet/forms';
+import { createRefusalState, type EditBaseline, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { ViewportService } from 'fleet/viewport';
 import { map } from 'rxjs';
@@ -52,7 +52,11 @@ export class ForgeDetailPage {
   /** What the edit started from — `null` while no edit is under way. A refresh of the read does not replace it. */
   protected readonly editBaseline = signal<EditBaseline<ForgeDraft> | null>(null);
   private readonly editDraft = signal<ForgeDraft>(EMPTY_FORGE_DRAFT);
-  protected readonly editTree = form(this.editDraft, forgeEditRules);
+  private readonly editRefusal = createRefusalState<ForgeDraft>();
+  protected readonly editTree = form(this.editDraft, (p) => {
+    apply(p, forgeEditRules);
+    apply(p, this.editRefusal.schema);
+  });
   private readonly pendingKey = signal<string | null>(null);
   private readonly failure = signal<ConfigFailure | null>(null);
   protected readonly busy = computed(() => this.pendingKey() !== null && this.pendingKey() === this.key());
@@ -76,14 +80,18 @@ export class ForgeDetailPage {
     const record = this.forgeQuery.data();
     if (!record) return;
     const baseline = toForgeEditBaseline(record);
+    this.editRefusal.clear();
     this.editTree().reset({ ...baseline.draft });
     this.editBaseline.set(baseline);
   }
   protected async onSave(): Promise<void> {
     const baseline = this.editBaseline();
     if (baseline === null) return;
-    const saved = await submitForm(this.editTree, (draft) => this.forgeService.edit(baseline, draft));
-    if (saved && this.editBaseline() === baseline) this.editBaseline.set(null);
+    const saved = await submitForm(this.editTree, (draft) => this.forgeService.edit(baseline, draft), {
+      refusalState: this.editRefusal,
+      isCurrent: () => this.editBaseline() === baseline,
+    });
+    if (saved) this.editBaseline.set(null);
   }
   protected onLifecycle(verb: 'retire' | 'enable'): void {
     const record = this.forgeQuery.data();

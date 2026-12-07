@@ -1,9 +1,9 @@
 import { type CdkDragDrop } from '@angular/cdk/drag-drop';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { form } from '@angular/forms/signals';
+import { apply, form } from '@angular/forms/signals';
 import { Router, RouterOutlet } from '@angular/router';
 import { asyncState, errorMessage, injectPendingMutationVariables, type Urgency } from 'fleet/core';
-import { submitForm } from 'fleet/forms';
+import { createRefusalState, submitForm } from 'fleet/forms';
 import { KitMasterDetail, KitPanel } from 'fleet/kit';
 import { ViewportService } from 'fleet/viewport';
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
@@ -32,7 +32,11 @@ export class UrgenciesPage {
   private readonly viewport = inject(ViewportService);
   private readonly urgencyService = injectUrgencyService();
   private readonly createDraft = signal<UrgencyDraft>({ ...EMPTY_URGENCY_DRAFT });
-  protected readonly createForm = form(this.createDraft, urgencyCreateRules);
+  private readonly createRefusal = createRefusalState<UrgencyDraft>();
+  protected readonly createForm = form(this.createDraft, (p) => {
+    apply(p, urgencyCreateRules);
+    apply(p, this.createRefusal.schema);
+  });
   private readonly positionMutation = injectPositionUrgencyMutation();
   private readonly pendingMoves = injectPendingMutationVariables<UrgencyMove>(urgencyPositionMutationKey);
   private readonly pendingDefaults = injectPendingMutationVariables<{ key: string; revision: number }>(urgencyDefaultMutationKey);
@@ -50,13 +54,16 @@ export class UrgenciesPage {
   protected onPick(key: string): void { void this.router.navigate(this.lens.link(['/setup', 'urgencies', key]), { queryParamsHandling: 'preserve' }); }
   protected onBack(): void { void this.router.navigate(this.lens.link(['/setup', 'urgencies']), { queryParamsHandling: 'preserve' }); }
   protected openCreate(): void {
+    this.createRefusal.clear();
     this.createForm().reset({ ...EMPTY_URGENCY_DRAFT });
     this.createOpen.set(true);
   }
   protected async onCreate(): Promise<void> {
     if (!this.canEdit()) return;
     let createdId: string | null = null;
-    const saved = await submitForm(this.createForm, (draft) => this.urgencyService.create(draft, (id) => { createdId = id; }));
+    const saved = await submitForm(this.createForm, (draft) => this.urgencyService.create(draft, (id) => { createdId = id; }), {
+      refusalState: this.createRefusal,
+    });
     if (saved && createdId !== null) {
       this.createOpen.set(false); this.onPick(createdId);
     }

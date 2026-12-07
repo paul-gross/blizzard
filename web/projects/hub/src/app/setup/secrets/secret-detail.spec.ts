@@ -106,6 +106,25 @@ describe('SecretDetail', () => {
     expect(document.querySelector('[data-testid="kit-form-line"]')!.textContent).toContain('changed since it was read');
   });
 
+  it('sends a refused replacement again unchanged, and reopens Replace with no old refusal', async () => {
+    put = () => stubError(409, { detail: 'replace refused' });
+    const { q, openReplace, type, submit, harness } = await open();
+    await openReplace();
+    await type('typed');
+    await submit();
+    expect(q('kit-form-line')?.textContent).toContain('replace refused');
+    await submit();
+    expect(stub.forRoute('/api/secrets/tok/value', 'PUT')).toHaveLength(2);
+    expect(q('kit-form-line')?.textContent).toContain('replace refused');
+
+    q('kit-form-cancel')!.click();
+    await settle(harness.fixture);
+    await openReplace();
+    q('admin-secret-replace-field-value')!.dispatchEvent(new Event('blur'));
+    await settle(harness.fixture);
+    expect(q('kit-form-line')).toBeNull();
+  });
+
   it('retires with no If-Match', async () => {
     const { root, harness } = await open();
     root.querySelector<HTMLElement>('[data-testid="admin-secret-retire"]')!.click();

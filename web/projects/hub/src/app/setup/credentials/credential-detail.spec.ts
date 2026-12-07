@@ -219,6 +219,32 @@ describe('CredentialDetail', () => {
     expect(patches[1].body).toEqual({ name: 'New draft' });
   });
 
+  it('sends a refused edit again unchanged, and reopens Edit with no old refusal', async () => {
+    conflict = true;
+    const { harness, el } = await open('/setup/credentials/cred_g');
+    testid(el, 'admin-credential-edit')!.click();
+    await settle(harness.fixture);
+    const field = () => document.querySelector<HTMLInputElement>('[data-testid="admin-credential-edit-field-name"]')!;
+    field().value = 'Typed name';
+    field().dispatchEvent(new Event('input'));
+    await settle(harness.fixture);
+    testid(document, 'kit-form-save')!.click();
+    await settle(harness.fixture);
+    expect(testid(document, 'kit-form-line')?.textContent).toContain('changed since it was read');
+    testid(document, 'kit-form-save')!.click();
+    await settle(harness.fixture);
+    expect(stub.forRoute('/api/credentials/cred_g', 'PATCH')).toHaveLength(2);
+    expect(testid(document, 'kit-form-line')?.textContent).toContain('changed since it was read');
+
+    testid(document, 'kit-form-cancel')!.click();
+    await settle(harness.fixture);
+    testid(el, 'admin-credential-edit')!.click();
+    await settle(harness.fixture);
+    field().dispatchEvent(new Event('blur'));
+    await settle(harness.fixture);
+    expect(testid(document, 'kit-form-line')).toBeNull();
+  });
+
   it('hides edit controls on mobile', async () => {
     const { harness, el } = await open('/setup/credentials/cred_g');
     TestBed.inject(ViewportService).setOverride('mobile');

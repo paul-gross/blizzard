@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { form } from '@angular/forms/signals';
+import { apply, form } from '@angular/forms/signals';
 import { Router, RouterOutlet } from '@angular/router';
 import { asyncState } from 'fleet/core';
-import { submitForm } from 'fleet/forms';
+import { createRefusalState, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { ViewportService } from 'fleet/viewport';
 
@@ -50,7 +50,11 @@ export class CredentialsPage {
   protected readonly canCreate = computed(() => !this.mobile() && hasPermission(this.meQuery.data(), 'config:edit'));
   protected readonly createOpen = signal(false);
   private readonly draft = signal<CredentialDraft>({ ...EMPTY_CREDENTIAL_DRAFT });
-  protected readonly createForm = form(this.draft, credentialRules);
+  private readonly createRefusal = createRefusalState<CredentialDraft>();
+  protected readonly createForm = form(this.draft, (p) => {
+    apply(p, credentialRules);
+    apply(p, this.createRefusal.schema);
+  });
   protected readonly settingsUnavailable = computed(() => createSettingsUnavailable(this.draft(), this.bindings()));
   protected readonly removedSettings = computed(() => removedCreateSettings(this.draft(), this.bindings()));
 
@@ -70,6 +74,7 @@ export class CredentialsPage {
     void this.router.navigate(this.lens.link(['/setup', 'credentials']), { queryParamsHandling: 'preserve' });
   }
   protected onNew(): void {
+    this.createRefusal.clear();
     this.createForm().reset({ ...EMPTY_CREDENTIAL_DRAFT, settings: settingDrafts(this.bindings()) });
     this.createOpen.set(true);
   }
@@ -80,7 +85,9 @@ export class CredentialsPage {
   protected async onCreate(): Promise<void> {
     if (this.settingsUnavailable() || this.removedSettings().length) return;
     const slug = this.draft().slug.trim();
-    if (!(await submitForm(this.createForm, (draft) => this.service.create(draft, this.bindings())))) return;
+    if (!(await submitForm(this.createForm, (draft) => this.service.create(draft, this.bindings()), {
+      refusalState: this.createRefusal,
+    }))) return;
     this.createOpen.set(false);
     void this.router.navigate(this.lens.link(['/setup', 'credentials', slug]), { queryParamsHandling: 'preserve' });
   }

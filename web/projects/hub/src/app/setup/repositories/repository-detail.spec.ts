@@ -190,6 +190,25 @@ describe('RepositoryDetail', () => {
     expect(testid(document, 'admin-repository-edit-diff')?.textContent).toContain('Core two');
   });
 
+  it('sends a refused edit again unchanged, and reopens Edit with no old refusal', async () => {
+    patch = () => stubError(409, { title: 'Conflict', instance: '/', detail: 'Edit refused.' });
+    const { harness } = await open('/setup/repositories/repo_c');
+    await startEdit(harness);
+    await type(harness, 'admin-repository-edit-field-name', 'Core two');
+    await save(harness);
+    expect(testid(document, 'kit-form-line')?.textContent).toContain('Edit refused.');
+    await save(harness);
+    expect(stub.forRoute('/api/repositories/repo_c', 'PATCH')).toHaveLength(2);
+    expect(testid(document, 'kit-form-line')?.textContent).toContain('Edit refused.');
+
+    testid(document, 'kit-form-cancel')!.click();
+    await settle(harness.fixture);
+    await startEdit(harness);
+    testid(document, 'admin-repository-edit-field-name')!.dispatchEvent(new Event('blur'));
+    await settle(harness.fixture);
+    expect(testid(document, 'kit-form-line')).toBeNull();
+  });
+
   it('saves against the revision the edit opened at, even after the read refreshes', async () => {
     const { harness } = await open('/setup/repositories/repo_c');
     await startEdit(harness);

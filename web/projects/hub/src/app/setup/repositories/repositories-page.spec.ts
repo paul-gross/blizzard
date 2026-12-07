@@ -171,4 +171,23 @@ describe('RepositoriesPage create', () => {
     expect(field('Slug').textContent).toContain('Slug core is taken.');
     expect(q<HTMLInputElement>(document, 'admin-repositories-create-field-slug')!.value).toBe('core');
   });
+
+  it('sends a refused create again unchanged, and reopens New with no old refusal', async () => {
+    create = () => stubError(409, { title: 'Conflict', instance: '/', detail: 'Create refused.' });
+    const harness = await open();
+    await fill(harness);
+    await save(harness);
+    expect(q(document, 'kit-form-line')?.textContent).toContain('Create refused.');
+    await save(harness);
+    expect(stub.forRoute('/api/repositories', 'POST')).toHaveLength(2);
+    expect(q(document, 'kit-form-line')?.textContent).toContain('Create refused.');
+
+    q(document, 'kit-form-cancel')!.click();
+    await settle(harness.fixture);
+    q(harness.routeNativeElement as HTMLElement, 'admin-repositories-new')!.click();
+    await settle(harness.fixture);
+    q(document, 'admin-repositories-create-field-slug')!.dispatchEvent(new Event('blur'));
+    await settle(harness.fixture);
+    expect(q(document, 'kit-form-line')).toBeNull();
+  });
 });

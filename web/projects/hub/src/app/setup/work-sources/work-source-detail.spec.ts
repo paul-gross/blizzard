@@ -186,6 +186,37 @@ describe('WorkSourceDetail', () => {
     expect(document.querySelector('[data-testid="kit-form-line"]')!.textContent).toContain('changed since it was read');
   });
 
+  it('sends a refused edit again unchanged, and reopens Edit with no old refusal', async () => {
+    patch = () => stubError(409, { detail: 'edit refused' });
+    const { harness } = await open('/setup/work-sources/wsrc_j');
+    const startEdit = async () => {
+      (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="admin-work-source-edit"]')!.click();
+      await settle(harness.fixture);
+    };
+    const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    const save = async () => {
+      q('kit-form-save')!.click();
+      await settle(harness.fixture);
+    };
+    await startEdit();
+    const field = q('admin-work-source-edit-field-name') as HTMLInputElement;
+    field.value = 'typed';
+    field.dispatchEvent(new Event('input'));
+    await settle(harness.fixture);
+    await save();
+    expect(q('kit-form-line')?.textContent).toContain('edit refused');
+    await save();
+    expect(stub.forRoute('/api/work-sources/wsrc_j', 'PATCH')).toHaveLength(2);
+    expect(q('kit-form-line')?.textContent).toContain('edit refused');
+
+    q('kit-form-cancel')!.click();
+    await settle(harness.fixture);
+    await startEdit();
+    q('admin-work-source-edit-field-name')!.dispatchEvent(new Event('blur'));
+    await settle(harness.fixture);
+    expect(q('kit-form-line')).toBeNull();
+  });
+
   it('keys the history read by the id', async () => {
     await open('/setup/work-sources/wsrc_j');
     const reads = stub.forRoute('/api/config/changes', 'GET');

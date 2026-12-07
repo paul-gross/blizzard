@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { form } from '@angular/forms/signals';
+import { apply, form } from '@angular/forms/signals';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { asyncState, errorMessage, injectPendingMutationVariables, restingAsyncState } from 'fleet/core';
-import { submitForm, type EditBaseline } from 'fleet/forms';
+import { createRefusalState, submitForm, type EditBaseline } from 'fleet/forms';
 import { ViewportService } from 'fleet/viewport';
 import { map } from 'rxjs';
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
@@ -38,7 +38,11 @@ export class UrgencyDetail {
   private readonly history = injectConfigHistoryQuery(URGENCY_RECORD_KIND, () => this.query.data()?.id ?? null);
   private readonly urgencyService = injectUrgencyService();
   private readonly editDraft = signal<UrgencyDraft>({ ...EMPTY_URGENCY_DRAFT });
-  protected readonly editForm = form(this.editDraft, urgencyEditRules);
+  private readonly editRefusal = createRefusalState<UrgencyDraft>();
+  protected readonly editForm = form(this.editDraft, (p) => {
+    apply(p, urgencyEditRules);
+    apply(p, this.editRefusal.schema);
+  });
   private readonly lifecycleMutation = injectUrgencyLifecycleMutation();
   private readonly settings = injectSettingsQuery();
   private readonly defaultMutation = injectDefaultUrgencyMutation();
@@ -80,12 +84,16 @@ export class UrgencyDetail {
     const record = this.query.data(); const shown = this.shown();
     if (!record || !shown || !this.actions()?.edit) return;
     this.editRevision.set(toEditBaseline(record, shown));
+    this.editRefusal.clear();
     this.editForm().reset({ ...shown }); this.editOpen.set(true);
   }
   protected async onSave(): Promise<void> {
     const record = this.query.data(); const baseline = this.editRevision();
     if (!record || !baseline || baseline.id !== record.id || !this.actions()) return;
-    if (await submitForm(this.editForm, (draft) => this.urgencyService.edit(baseline, draft))) this.editOpen.set(false);
+    const saved = await submitForm(this.editForm, (draft) => this.urgencyService.edit(baseline, draft), {
+      refusalState: this.editRefusal,
+    });
+    if (saved) this.editOpen.set(false);
   }
   protected onLifecycle(verb: 'retire' | 'enable'): void {
     const record = this.query.data(); const actions = this.actions();
