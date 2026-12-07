@@ -16,6 +16,9 @@ describe('setting value', () => {
   });
 
   it('reads an edit of an unset key as JSON when it parses and as plain text when it does not', () => {
+    expect(parseSettingText(null, '')).toEqual({ value: null });
+    expect(parseSettingText(null, '  ')).toEqual({ value: null });
+    expect(parseSettingText(null, '""')).toEqual({ value: '' });
     expect(parseSettingText(null, '12.5')).toEqual({ value: 12.5 });
     expect(parseSettingText(null, 'true')).toEqual({ value: true });
     expect(parseSettingText(null, '"quoted"')).toEqual({ value: 'quoted' });

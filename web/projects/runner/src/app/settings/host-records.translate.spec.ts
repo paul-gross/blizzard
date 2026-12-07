@@ -1,9 +1,11 @@
+import { type runnerApi } from 'fleet/runner-api';
 import { hostSubscriptionView } from 'fleet/testing';
+import { expectTypeOf } from 'vitest';
 
 import { runnerSubscription } from '../core/host-subscription.translate';
 import { hostWorkspace } from '../core/host-workspace.builders';
 import type { HostRecord } from './host-records.domain';
-import { recordRefusal, subscriptionRecord, toRecordBaseline, toRecordCreate, toRecordEdit, workspaceRecord } from './host-records.translate';
+import { type Matches, recordRefusal, subscriptionRecord, toRecordBaseline, toRecordCreate, toRecordEdit, workspaceRecord } from './host-records.translate';
 
 const WEB: HostRecord = {
   kind: 'workspace',
@@ -78,6 +80,14 @@ describe('host records translate', () => {
     expect(toRecordEdit('workspace', before, { ...before, max_environments: 'x' })).toEqual({
       errors: { max_environments: 'Enter a whole number.' },
     });
+  });
+
+  it('holds a field table to its request only while every key and value type agrees', () => {
+    type Request = runnerApi.HostWorkspacePatchRequest;
+    type Table = { [N in keyof Request]-?: NonNullable<Request[N]> };
+    expectTypeOf<Matches<Table, Request>>().toEqualTypeOf<true>();
+    expectTypeOf<Matches<Omit<Table, 'root'> & { path: string }, Request>>().toEqualTypeOf<false>();
+    expectTypeOf<Matches<Omit<Table, 'root'> & { root: number }, Request>>().toEqualTypeOf<false>();
   });
 
   it('puts a revision conflict on the form line, and each refused key beside its field', () => {

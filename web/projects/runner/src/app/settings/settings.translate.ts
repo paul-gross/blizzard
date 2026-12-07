@@ -101,9 +101,9 @@ export function fromHostChangesPage(wire: runnerApi.HostChangesPage): SettingsCh
 }
 
 /** What an edit of `row` starts from: the record's id, the record revision it was read at, and the key's value as an
- * edit field shows it, all from one read. */
+ * edit field shows it — blank for an unset one — all from one read. */
 export function toSettingBaseline(recordId: string, record: SettingsRecord, row: SettingRow): EditBaseline<SettingDraft> {
-  return { id: recordId, revision: record.revision, draft: { value: settingValueText(row.value) } };
+  return { id: recordId, revision: record.revision, draft: { value: row.value === null ? '' : settingValueText(row.value) } };
 }
 
 /** A one-key write as its request body. */

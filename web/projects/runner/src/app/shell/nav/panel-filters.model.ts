@@ -1,4 +1,5 @@
 import type { HostRunner } from '../../core/host-runner.domain';
+import { runnerStateWord } from '../../core/host-runner.model';
 import type { PauseState } from '../../core/pause-state.domain';
 import type { PanelProject } from '../../core/panel-reads.model';
 
@@ -26,6 +27,13 @@ export interface FilterChoice {
   readonly color: string | null;
 }
 
+/** What a non-serving runner is, for its hover text — an unknown state's raw word kept as sent — `null` while it serves. */
+function stateText(state: HostRunner['state']): string | null {
+  const word = runnerStateWord(state);
+  if (word === null) return null;
+  return typeof state === 'string' ? word.label.toLowerCase() : word.label;
+}
+
 const ALL: FilterChoice = { value: null, label: 'All', title: 'every runner', disabled: false, brake: null, color: null };
 
 /**
@@ -47,10 +55,11 @@ export function runnerFilterChoices(
     ...runners.map((runner) => {
       const routable = runner.served && runner.runner_id !== null;
       const words = routable ? brakeLabel(runner.pause) : null;
+      const state = stateText(runner.state);
       return {
         value: runner.name,
         label: runner.name,
-        title: typeof runner.state !== 'string' ? `${runner.name} is ${runner.state.raw}` : runner.state !== 'serving' ? `${runner.name} is halted` : words === null ? runner.name : `${runner.name} · ${words}`,
+        title: state !== null ? `${runner.name} is ${state}` : words === null ? runner.name : `${runner.name} · ${words}`,
         disabled: !routable,
         brake: words === null ? null : runner.pause?.hub ? ('stop' as const) : ('pause' as const),
         color: null,

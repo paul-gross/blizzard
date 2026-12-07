@@ -43,8 +43,11 @@ export function unservedReason(runner: HostRunner): string | null {
     }
     case 'retired':
       return 'Retired — its host no longer serves it.';
-    default:
+    case 'serving':
+    case 'halted':
       return reasons === '' ? 'Halted — its host does not serve it.' : `Halted: ${reasons}`;
+    default:
+      return unlisted(runner.state);
   }
 }
 
