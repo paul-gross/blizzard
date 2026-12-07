@@ -775,7 +775,8 @@ def runner_boundary(root: Path) -> tuple[set[tuple[str, str]], list[str]]:
         *sorted((runner / "api").glob("*.py")),
     ]
     operations: set[tuple[str, str]] = set()
-    unresolved: list[str] = outbound_seam_unknowns(runner)
+    proxied, proxy_unknown = proxy_forwarding(runner)
+    unresolved: list[str] = outbound_seam_unknowns(runner, proxy_unknown)
     for path in paths:
         reached, unknown = discover(path.read_text(), root)
         operations.update((r.method, r.path) for r in reached)
@@ -787,7 +788,6 @@ def runner_boundary(root: Path) -> tuple[set[tuple[str, str]], list[str]]:
         unresolved = [
             item for item in unresolved if not (item.startswith(marker) and "self._http.get(self._url)" in item)
         ]
-    proxied, proxy_unknown = proxy_forwarding(runner)
     operations.update(proxied)
     if not proxy_unknown:
         unresolved = [
@@ -803,7 +803,7 @@ def runner_boundary(root: Path) -> tuple[set[tuple[str, str]], list[str]]:
     return operations, sorted(unresolved)
 
 
-def outbound_seam_unknowns(runner: Path) -> list[str]:
+def outbound_seam_unknowns(runner: Path, proxy_unknown: list[str] | None = None) -> list[str]:
     """Check known hub transports and surface new HTTP-library imports for review.
 
     The import census covers the runner tree, not only the adapter discovery
@@ -948,7 +948,7 @@ def outbound_seam_unknowns(runner: Path) -> list[str]:
                         and isinstance(item.ctx, ast.Store | ast.Del)
                         for item in ast.walk(function)
                     )
-                    and not proxy_forwarding(runner)[1]
+                    and not (proxy_unknown if proxy_unknown is not None else proxy_forwarding(runner)[1])
                 )
                 if (
                     receiver in arguments
@@ -1233,7 +1233,7 @@ def proxy_forwarding(runner: Path) -> tuple[set[tuple[str, str]], list[str]]:
                 for arg in function.args.args
                 if isinstance(arg.annotation, ast.Name) and arg.annotation.id in aliases
             }
-            for node in ast.walk(function):
+            for node in ast.walk(function) if names else ():
                 if not isinstance(node, ast.Name) or node.id not in names:
                     continue
                 if isinstance(node.ctx, ast.Load) and permitted_use(node):
@@ -1266,6 +1266,8 @@ def _hub_proxies_escapes(
     """Each use in ``function`` of a declared ``HubProxies``, or of a channel it named, other than naming a channel
     and forwarding through it."""
     factories = hub_proxies_parameters(function)
+    if not factories:
+        return []
 
     def named(node: ast.AST | None) -> bool:
         return (
