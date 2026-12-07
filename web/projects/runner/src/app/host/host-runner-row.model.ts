@@ -4,6 +4,7 @@ import { type BeaconTone, type Tone } from 'fleet/kit';
 
 import type { MachineChunkRow } from '../core/chunk-rows.model';
 import type { HostRunner } from '../core/host-runner.domain';
+import { runnerStateWord } from '../core/host-runner.model';
 import type { PanelProject } from '../core/panel-reads.model';
 import { slugForEntry } from '../core/panel-reads.model';
 import { hubLink, identityRefusal, runnerLight } from '../core/runner-health.model';
@@ -147,26 +148,21 @@ function problems(status: RunnerStatus | null | undefined): readonly string[] {
   ];
 }
 
+/** The hover text of a non-serving runner's state badge. */
+function stateTitle(runner: HostRunner): string | null {
+  if (runner.state === 'starting') return 'Added — the host starts it at its next tick';
+  if (runner.state === 'retired') return null;
+  const failure = runner.state === 'start_failed' ? runner.start_failure : null;
+  return failure ? `${openWord(failure.step)}: ${failure.error}` : runner.halted_reasons.join('; ') || null;
+}
+
 function stateBadges(
   runner: HostRunner,
   status: RunnerStatus | null | undefined,
   held: number | null,
 ): readonly HostRunnerBadge[] {
-  if (runner.state === 'starting') return [{ label: 'STARTING', tone: 'idle', title: 'Added — the host starts it at its next tick' }];
-  if (runner.state === 'start_failed') {
-    const failure = runner.start_failure;
-    const title = failure
-      ? `${openWord(failure.step)}: ${failure.error}`
-      : runner.halted_reasons.join('; ') || null;
-    return [{ label: 'START FAILED', tone: 'needs', title }];
-  }
-  if (runner.state === 'retired') return [{ label: 'RETIRED', tone: 'idle', title: null }];
-  if (typeof runner.state !== 'string') {
-    return [{ label: runner.state.raw, tone: 'idle', title: runner.halted_reasons.join('; ') || null }];
-  }
-  if (runner.state !== 'serving') {
-    return [{ label: 'HALTED', tone: 'needs', title: runner.halted_reasons.join('; ') || null }];
-  }
+  const word = runnerStateWord(runner.state);
+  if (word) return [{ ...word, title: stateTitle(runner) }];
   const pause = status?.pause ?? runner.pause;
   const badges: HostRunnerBadge[] = [];
   if (status && !status.hub.reachable) badges.push({ label: 'HUB UNREACHABLE', tone: hubLink(0, 1).tone, title: status.hub.endpoint });

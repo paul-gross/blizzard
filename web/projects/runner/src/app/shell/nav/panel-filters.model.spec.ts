@@ -93,6 +93,16 @@ describe('runnerFilterChoices with a runner in a state this build cannot name', 
   });
 });
 
+describe('runnerFilterChoices with a runner not yet or no longer serving', () => {
+  it.each([
+    ['starting', 'r-new is starting'],
+    ['start_failed', 'r-new is start failed'],
+    ['retired', 'r-new is retired'],
+  ] as const)('titles a %s runner by its own state', (state, title) => {
+    expect(runnerFilterChoices([runner('r-new', { state, served: false })])[1].title).toBe(title);
+  });
+});
+
 describe('runnerFilterChoices with a stale current filter', () => {
   it('offers a filter naming no runner on the host last, disabled and titled as gone', () => {
     const choices = runnerFilterChoices([runner('r1')], 'r-removed');

@@ -60,28 +60,42 @@ type Shape<Fs extends { readonly name: string; readonly type: RecordFieldType }>
   [F in Fs as F['name']]: RecordFieldValue<F['type']>;
 };
 
-/** `Request`, while `S` names exactly its keys, each with a value the request takes; `never` once the field table and
- * the generated request drift, so every body built against it stops compiling. */
-type Keyed<S, Request> = [keyof S] extends [keyof Request]
+/** Whether `S` names exactly the keys of `Request`, each with a value the request takes. */
+export type Matches<S, Request> = [keyof S] extends [keyof Request]
   ? [keyof Request] extends [keyof S]
     ? { [N in keyof S]: N extends keyof Request ? (S[N] extends NonNullable<Request[N]> ? true : false) : false }[keyof S] extends true
-      ? Request
-      : never
-    : never
-  : never;
+      ? true
+      : false
+    : false
+  : false;
 
-type CreateBody<K extends HostRecordKind, Request> = Keyed<Shape<Fields<K>>, Request>;
-type EditBody<K extends HostRecordKind, Request> = Keyed<Shape<Exclude<Fields<K>, { readonly immutable: true }>>, Request>;
+/** `Request`, compiling only while `Ok` is `true`: a field table drifted from its generated request fails here. */
+type Held<Ok extends true, Request> = Ok extends true ? Request : never;
+
+type CreateShape<K extends HostRecordKind> = Shape<Fields<K>>;
+type EditShape<K extends HostRecordKind> = Shape<Exclude<Fields<K>, { readonly immutable: true }>>;
 
 /** A create of a `kind` record, its body its create request. */
 export type RecordCreate =
-  | { readonly kind: 'workspace'; readonly body: CreateBody<'workspace', runnerApi.HostWorkspaceCreateRequest> }
-  | { readonly kind: 'subscription'; readonly body: CreateBody<'subscription', runnerApi.HostSubscriptionCreateRequest> };
+  | {
+      readonly kind: 'workspace';
+      readonly body: Held<Matches<CreateShape<'workspace'>, runnerApi.HostWorkspaceCreateRequest>, runnerApi.HostWorkspaceCreateRequest>;
+    }
+  | {
+      readonly kind: 'subscription';
+      readonly body: Held<Matches<CreateShape<'subscription'>, runnerApi.HostSubscriptionCreateRequest>, runnerApi.HostSubscriptionCreateRequest>;
+    };
 
 /** A sparse edit of a `kind` record, its body its patch request. */
 export type RecordEdit =
-  | { readonly kind: 'workspace'; readonly body: EditBody<'workspace', runnerApi.HostWorkspacePatchRequest> }
-  | { readonly kind: 'subscription'; readonly body: EditBody<'subscription', runnerApi.HostSubscriptionPatchRequest> };
+  | {
+      readonly kind: 'workspace';
+      readonly body: Held<Matches<EditShape<'workspace'>, runnerApi.HostWorkspacePatchRequest>, runnerApi.HostWorkspacePatchRequest>;
+    }
+  | {
+      readonly kind: 'subscription';
+      readonly body: Held<Matches<EditShape<'subscription'>, runnerApi.HostSubscriptionPatchRequest>, runnerApi.HostSubscriptionPatchRequest>;
+    };
 
 type BodyRead<W> = { readonly write: W } | { readonly errors: Partial<Record<string, string>> };
 

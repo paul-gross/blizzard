@@ -117,6 +117,10 @@ describe('settings translate', () => {
     expect(toSettingBaseline('host', record, settingRow({ value: 'x y' })).draft.value).toBe('x y');
   });
 
+  it('starts an unset key`s edit from a blank draft', () => {
+    expect(toSettingBaseline('host', settingsRecord(), settingRow({ value: null })).draft).toEqual({ value: '' });
+  });
+
   it('writes a set or an unset of one key', () => {
     expect(toSettingsWrite({ kind: 'set', key: 'a.b', value: 3 })).toEqual({ set: { 'a.b': 3 } });
     expect(toSettingsWrite({ kind: 'unset', key: 'a.b' })).toEqual({ unset: ['a.b'] });

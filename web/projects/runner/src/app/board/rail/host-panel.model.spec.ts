@@ -106,12 +106,12 @@ describe('hostPanelRunners', () => {
       expect(only.bindings).toEqual([]);
     });
 
-    it('badges starting, start-failed and retired runners HALTED, and a serving one not at all', () => {
+    it('badges each non-serving runner by its own state, and a serving one not at all', () => {
       const badges = hostPanelRunners(
         [runner(), runner({ state: 'starting', served: false }), runner({ state: 'start_failed', served: false }), runner({ state: 'retired', served: false })],
         NO_STATUSES,
       ).map((row) => row.badge);
-      expect(badges).toEqual([null, { label: 'HALTED', tone: 'needs' }, { label: 'HALTED', tone: 'needs' }, { label: 'HALTED', tone: 'needs' }]);
+      expect(badges.map((badge) => badge?.label ?? null)).toEqual([null, 'STARTING', 'START FAILED', 'RETIRED']);
     });
 
     it('keeps no halted reasons for a serving runner', () => {
