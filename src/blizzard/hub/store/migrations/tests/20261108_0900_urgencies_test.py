@@ -144,6 +144,9 @@ def test_the_upgrade_shapes_the_store_as_the_schema_declares(tmp_path: Path) -> 
         declared = create_engine_from_url(f"sqlite:///{tmp_path / 'declared.db'}")
         try:
             s.metadata.create_all(declared)
+            # The live schema also contains a column introduced after this revision.
+            with declared.begin() as connection:
+                connection.exec_driver_sql("ALTER TABLE chunks DROP COLUMN environments_wanted")
             migrated, wanted = (schema_snapshot(e, exemptions={}, name_exemptions={}) for e in (engine, declared))
             assert {t: migrated[t] for t in (*_NEW_TABLES, "chunks")} == {
                 t: wanted[t] for t in (*_NEW_TABLES, "chunks")

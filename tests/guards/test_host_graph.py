@@ -55,7 +55,7 @@ from blizzard.runner.composition import (
     SpawnerExecutor,
 )
 from blizzard.runner.config import RunnerConfig
-from blizzard.runner.environments.repository import IReadEnvironmentRepository
+from blizzard.runner.environments.repository import IReadEnvironmentRepository, IReadIdentifiedBindings
 from blizzard.runner.environments.workspaces import HostWorkspaces, WorkspaceRegistry
 from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.harness.health_cache import IReadHarnessHealth
@@ -625,6 +625,7 @@ def test_a_store_less_host_free_runner_lends_its_flags_and_refuses_its_runner_se
         TakeoverService,
         RequeueService,
         IReadHarnessHealth,
+        IReadIdentifiedBindings,
         IReadAskRepository,
         IReadRequeueRepository,
         IReadEscalationRepository,
@@ -637,6 +638,7 @@ def test_a_store_less_host_free_runner_lends_its_flags_and_refuses_its_runner_se
         TakeoverService: "takeover service",
         RequeueService: "requeue service",
         IReadHarnessHealth: "harness health cache",
+        IReadIdentifiedBindings: "runner store",
         IReadAskRepository: "runner store",
         IReadRequeueRepository: "runner store",
         IReadEscalationRepository: "runner store",

@@ -33,4 +33,5 @@ def register_served(registry: Registry) -> None:
 def register_store_free(registry: Registry) -> None:
     """Declare the environments' reads absent, and ``None`` optionally, on a graph with no store."""
     registry.absent(port(IReadEnvironmentRepository), lifetime=Lifetime.RUNNER, label=RUNNER_STORE)
+    registry.absent(port(IReadIdentifiedBindings), lifetime=Lifetime.RUNNER, label=RUNNER_STORE)
     registry.optional(port(IReadEnvironmentRepository), None, lifetime=Lifetime.RUNNER)

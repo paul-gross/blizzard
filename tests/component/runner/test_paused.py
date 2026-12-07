@@ -82,7 +82,7 @@ from tests.support.runner_mint import new_mint
 
 
 class _BlipOnceHub(FakeHub):
-    """A ``FakeHub`` whose first ``chunk_statuses`` raises, then serves normally.
+    """A ``FakeHub`` whose ownership check raises once, then serves normally.
 
     ``FakeHub.down`` is all-or-nothing, which cannot express RESUME's ownership check
     failing while ADVANCE's envelope fetch, a moment later, succeeds."""
@@ -93,7 +93,7 @@ class _BlipOnceHub(FakeHub):
 
     def chunk_statuses(self, chunk_ids: Iterable[str]) -> dict[str, ChunkState]:
         self.get_chunk_calls += 1
-        if self.get_chunk_calls == 1:
+        if self.get_chunk_calls == 2:
             raise HubClientError("transient blip during the ownership check")
         return super().chunk_statuses(chunk_ids)
 
