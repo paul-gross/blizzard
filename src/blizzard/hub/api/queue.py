@@ -285,6 +285,17 @@ def _domain_capabilities(capabilities: Sequence[WireRunnerCapability]) -> tuple[
     )
 
 
+def _demand_exclusions(chunks: Sequence[Chunk], eligibility: WorkEligibility | None) -> frozenset[str]:
+    """Chunks the runner's workspace limits never offer to a matched walk."""
+    if eligibility is None:
+        return frozenset()
+    return frozenset(
+        chunk.chunk_id
+        for chunk in chunks
+        if chunk.project_id is not None and not eligibility.admits_demand(chunk.project_id, chunk.environments_wanted)
+    )
+
+
 @dto
 @dataclass(frozen=True)
 class WalkReads:
@@ -506,13 +517,7 @@ class QueueViewAssembler:
             if request.repository_targets
             else unoffered_without_targets(self._served_targets(ordered, served))
         )
-        if eligibility is not None:
-            excluded = excluded | frozenset(
-                chunk.chunk_id
-                for chunk in ordered
-                if chunk.project_id is not None
-                and not eligibility.admits_demand(chunk.project_id, chunk.environments_wanted)
-            )
+        excluded |= _demand_exclusions(ordered, eligibility)
         per_project = request.projects is not None
         walk = self._walk_reads(
             statuses,
@@ -545,15 +550,17 @@ class QueueViewAssembler:
         *,
         served: Collection[str],
         capabilities: Sequence[RunnerCapability],
+        eligibility: WorkEligibility | None = None,
     ) -> NextClaim:
         """One runner's next claim; ``served`` and ``capabilities`` are what the hub holds of the runner."""
         chunks = self._order.claim_ordered_ready(statuses=statuses)
+        excluded = _demand_exclusions(chunks, eligibility)
         walk = self._walk_reads(
             statuses,
             matched_candidates(
                 chunks,
                 served=served,
-                excluded=frozenset(),
+                excluded=excluded,
                 policy=QueueMatchPolicy.PASS_OVER,
                 hold_per_project=False,
             ),
@@ -567,8 +574,8 @@ class QueueViewAssembler:
             capabilities=capabilities,
             blocked=walk.markings,
         )
-        explanation = explain()
-        without_targets = explain(excluded=unoffered_without_targets(self._served_targets(chunks, served)))
+        explanation = explain(excluded=excluded)
+        without_targets = explain(excluded=excluded | unoffered_without_targets(self._served_targets(chunks, served)))
         shown = [
             entry.chunk
             for explained in (explanation, without_targets)

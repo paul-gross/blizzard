@@ -140,7 +140,9 @@ of every release get this with no upgrade, because the peek's wire is unchanged.
 Hold and pass-over apply to claim order. Under pass-over, the walk steps past a chunk the runner cannot use, one that is
 blocked or that the runner cannot work, to the next in claim order, down a group when an urgency is spent. Under hold,
 the walk stops at the first chunk it cannot use, or at each project's first when the peek names projects, so an urgent
-chunk the runner cannot use holds its project's less urgent work behind it.
+chunk the runner cannot use holds its project's less urgent work behind it. Chunks whose environment demand exceeds the
+runner workspace's claim limit are not offered at all: neither policy stops at them, and they do not hold less demanding
+work behind them.
 
 An urgent chunk behind an unfinished prerequisite is not raised, and neither is the prerequisite. Say chunk C is
 `urgent` and depends on chunk D, which is `standard` and not done. Under pass-over the runner is offered the first chunk
@@ -150,9 +152,9 @@ project until D finishes. To get C worked sooner, give D the urgency too.
 ### A runner's next claim
 
 `GET /api/runners/{runner_id}/next-claim` explains, for one runner, what its walk reaches for next. It walks claim order
-from what the hub holds of the runner: the projects it serves, its bindings, and its latest capability snapshot. It is
-the hub's best account, not a promise: the runner peeks with what it holds at that moment, and the queue can change
-before it does. A retired or paused runner is answered like any other.
+from what the hub holds of the runner: the projects it serves, its bindings, workspace claim limits, and its latest
+capability snapshot. It is the hub's best account, not a promise: the runner peeks with what it holds at that moment,
+and the queue can change before it does. A retired or paused runner is answered like any other.
 
 `blizzard hub runner next <runner_id>` prints the same answer. Each field of the API answers one question:
 
@@ -168,12 +170,14 @@ before it does. A retired or paused runner is answered like any other.
 | `without_repository_targets` | The same account for a runner that prepares at no repository targets; absent from a hub that does not report it.             |
 | `excluded`                   | In that account only: how many chunks ahead of its `next` the runner is never offered.                                       |
 
-The fields above assume a runner that prepares at the repository targets a peek names. A runner that does not is never
+Both accounts skip chunks whose environment demand exceeds the bound workspace's claim limit; these appear in neither
+`passed` nor `held_at`. The target-free account's `excluded` counts those chunks as well as target exclusions. The
+fields above assume a runner that prepares at the repository targets a peek names. A runner that does not is never
 offered a chunk whose target is a project link's own branch override, so `without_repository_targets` repeats the
 account (`next`, `passed`, `passed_total`, `unserved`, `if_holding`, `held_at`) with those chunks skipped; `excluded`
-counts them, and they appear in neither `passed` nor `held_at`. Both accounts are counterfactuals over the same queue,
-not predictions of which one the runner will claim under. The board labels each, and shows "not reported by this hub"
-when the key is absent.
+counts them too, and they appear in neither `passed` nor `held_at`. Both accounts are counterfactuals over the same
+queue, not predictions of which one the runner will claim under. The board labels each, and shows "not reported by this
+hub" when the key is absent.
 
 Each entry names its chunk, graph, project, urgency, and `position` in the whole tenant's claim order. In the worked
 example, C appears in `passed` as `blocked` with D as its prerequisite, and `next` is the first chunk after C that the

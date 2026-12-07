@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.hub_request_auth import bearer, enroll_runner
 from tests.support.scaffolding import HubHarness, build_hub
 
 _CAPABILITIES = [{"harness_id": "claude", "default": True}]
@@ -67,3 +68,35 @@ def test_an_unknown_runner_is_404(tmp_path: Path) -> None:
     resp = hub.client.get("/api/runners/does-not-exist/next-claim")
     assert resp.status_code == 404
     assert resp.json()["type"] == "urn:blizzard:problem:runner-not-found"
+
+
+def test_workspace_limit_excludes_head_in_both_explanation_scenarios(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    _register(hub)
+    host = hub.client.post("/api/hosts", json={"name": "limited"}).json()
+    assert hub.client.post(f"/api/hosts/{host['host_id']}/adoptions", json={"runner_ids": ["r1"]}).status_code == 200
+    assert (
+        hub.client.post(
+            "/api/fleet/host",
+            json={"name": "limited", "workspaces": [{"workspace_id": "w1", "claim_limit": 1}]},
+            headers=bearer(host["token"]),
+        ).status_code
+        == 200
+    )
+    head = _ready(hub, "1")
+    assert hub.client.patch(f"/api/chunks/{head}", json={"environments_wanted": 2}).status_code == 202
+    follower = _ready(hub, "2")
+    token = enroll_runner(hub, "r1")
+    response = hub.client.get("/api/runners/r1/next-claim")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["without_repository_targets"]["excluded"] == 1
+    for scenario in (body, body["without_repository_targets"]):
+        for policy, field in (("pass-over", "next"), ("hold", "if_holding")):
+            peek = hub.client.post(
+                "/api/fleet/queue/peek",
+                json={"capabilities": _CAPABILITIES, "policy": policy, "projects": ["default"]},
+                headers=bearer(token),
+            )
+            assert peek.status_code == 200, peek.text
+            assert scenario[field]["chunk_id"] == peek.json()["entries"][0]["chunk_id"] == follower

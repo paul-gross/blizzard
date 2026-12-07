@@ -42,7 +42,13 @@ from blizzard.hub.domain.execution.fleet import (
 )
 from blizzard.hub.domain.graph.model import IReadNodeExecutors
 from blizzard.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId
-from blizzard.hub.domain.runners.bindings import BindingFlags, claimable_projects, flag_bindings, offered_projects
+from blizzard.hub.domain.runners.bindings import (
+    BindingFlags,
+    WorkEligibility,
+    claimable_projects,
+    flag_bindings,
+    offered_projects,
+)
 from blizzard.hub.domain.runners.enrollment import RunnerEnrollmentService
 from blizzard.hub.domain.runners.gate_enforceability import flag_unenforceable_gates
 from blizzard.hub.domain.runners.host import Host, HostRetired, IReadHostRegistry
@@ -554,6 +560,7 @@ def get_runner_next_claim(
         facts.load_live_statuses(),
         served=offered_projects(registration, host),
         capabilities=registration.capabilities,
+        eligibility=WorkEligibility(registration, host),
     ).view
 
 
