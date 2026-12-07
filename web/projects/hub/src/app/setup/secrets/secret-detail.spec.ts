@@ -18,6 +18,14 @@ import { SecretDetail } from './secret-detail';
 const EDITOR = { ...OPERATOR_ME_RESPONSE, permissions: [...OPERATOR_ME_RESPONSE.permissions, 'config:edit' as const] };
 const TOK = secretView({ name: 'tok', revision: 3 });
 
+/** Render what has arrived without waiting for the app to be stable, for a save held open on purpose. */
+async function pump(fixture: { detectChanges: () => void }): Promise<void> {
+  for (let i = 0; i < 8; i += 1) {
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
 describe('SecretDetail', () => {
   let stub: RequestClientStub;
   let current = TOK;
@@ -32,7 +40,7 @@ describe('SecretDetail', () => {
   async function open() {
     stub = stubHubClient({
       'GET /api/me': () => EDITOR,
-      'GET /api/secrets/{name}': () => current,
+      'GET /api/secrets/{name}': (_request, { name }) => (name === 'key' ? secretView({ name: 'key', revision: 3 }) : current),
       'PUT /api/secrets/{name}/value': (() => put()) as never,
       'POST /api/secrets/{name}/retire': () => secretView({ name: 'tok', retired: true }),
       'GET /api/config/changes': () => configChangesPage({ changes: [] }),
@@ -133,5 +141,24 @@ describe('SecretDetail', () => {
     const calls = stub.forRoute('/api/secrets/tok/retire', 'POST');
     expect(calls).toHaveLength(1);
     expect(calls[0].headers['if-match']).toBeUndefined();
+  });
+
+  it('keeps a late refusal of the previous secret\'s replacement off the replacement opened on the next secret', async () => {
+    let release!: (value: unknown) => void;
+    put = () => new Promise((resolve) => (release = resolve));
+    const { q, root, openReplace, type, harness } = await open();
+    await openReplace();
+    await type('typed');
+    q('kit-form-save')!.click();
+    await pump(harness.fixture);
+    await harness.navigateByUrl('/setup/secrets/key');
+    await pump(harness.fixture);
+    root.querySelector<HTMLElement>('[data-testid="admin-secret-replace"]')!.click();
+    await pump(harness.fixture);
+    q('admin-secret-replace-field-value')!.dispatchEvent(new Event('blur'));
+    release(stubError(409, { detail: 'replace refused' }));
+    await settle(harness.fixture);
+    expect(q('admin-secret-replace-dialog')).not.toBeNull();
+    expect(q('kit-form-line')).toBeNull();
   });
 });

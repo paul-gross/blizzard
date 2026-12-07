@@ -56,6 +56,14 @@ const CHECK = {
   not_evaluated: 'Branch protection, required reviews, and rulesets are not evaluated.', unreached_reason: null, uses: [],
 };
 
+/** Render what has arrived without waiting for the app to be stable, for a save held open on purpose. */
+async function pump(fixture: { detectChanges: () => void }): Promise<void> {
+  for (let i = 0; i < 8; i += 1) {
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
 describe('RepositoryDetail', () => {
   let stub: RequestClientStub;
   let record = CORE;
@@ -70,7 +78,7 @@ describe('RepositoryDetail', () => {
   async function open(url: string) {
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: [...OPERATOR_ME_RESPONSE.permissions, 'config:edit'] }),
-      'GET /api/repositories/{repository}': () => record,
+      'GET /api/repositories/{repository}': (_request, { repository }) => (repository === 'repo_d' ? { ...record, repository_id: 'repo_d' } : record),
       'PATCH /api/repositories/{repository}': () => patch() as never,
       'GET /api/config/changes': () => HISTORY,
       'POST /api/credentials/{credential}/checks': () => CHECK,
@@ -188,6 +196,25 @@ describe('RepositoryDetail', () => {
     expect(testid(document, 'kit-form-line')?.textContent).toContain('changed since it was read');
     expect(testid<HTMLInputElement>(document, 'admin-repository-edit-field-name')!.value).toBe('Core two');
     expect(testid(document, 'admin-repository-edit-diff')?.textContent).toContain('Core two');
+  });
+
+  it('keeps a late refusal of the previous repository\'s save off the edit opened on the next repository', async () => {
+    let release!: (value: unknown) => void;
+    patch = () => new Promise((resolve) => (release = resolve));
+    const { harness, router } = await open('/setup/repositories/repo_c');
+    await startEdit(harness);
+    await type(harness, 'admin-repository-edit-field-name', 'Core two');
+    testid(document, 'kit-form-save')!.click();
+    await pump(harness.fixture);
+    await router.navigateByUrl('/setup/repositories/repo_d');
+    await pump(harness.fixture);
+    testid(root(harness), 'admin-repository-edit')!.click();
+    await pump(harness.fixture);
+    testid(document, 'admin-repository-edit-field-name')!.dispatchEvent(new Event('blur'));
+    release(stubError(409, { title: 'Conflict', instance: '/', detail: 'Edit refused.' }));
+    await settle(harness.fixture);
+    expect(testid(document, 'admin-repository-edit-dialog')).not.toBeNull();
+    expect(testid(document, 'kit-form-line')).toBeNull();
   });
 
   it('sends a refused edit again unchanged, and reopens Edit with no old refusal', async () => {

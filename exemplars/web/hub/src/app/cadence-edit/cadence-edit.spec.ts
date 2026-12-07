@@ -11,6 +11,15 @@ import { hubCadenceEditListKey } from '../core/query-keys';
 import { CadenceEdit } from './cadence-edit';
 
 const EVENING = gardenCadenceView({ slug: 'evening', revision: 7 });
+const MORNING = gardenCadenceView({ cadence_id: 'cad_morning', slug: 'morning', revision: 2 });
+
+/** Render what has arrived without waiting for the app to be stable, for a save held open on purpose. */
+async function pump(fixture: { detectChanges: () => void }): Promise<void> {
+  for (let i = 0; i < 8; i += 1) {
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
 
 describe('CadenceEdit', () => {
   let stub: RequestClientStub;
@@ -20,7 +29,7 @@ describe('CadenceEdit', () => {
 
   async function render(patch: () => unknown = () => EVENING) {
     stub = stubHubClient({
-      'GET /api/cadences': () => [read],
+      'GET /api/cadences': () => [read, MORNING],
       'PATCH /api/cadences/{cadence_id}': patch as never,
     });
     TestBed.configureTestingModule({
@@ -96,6 +105,31 @@ describe('CadenceEdit', () => {
     await click('cadence-edit-start');
     q('cadence-edit-form-name')!.dispatchEvent(new Event('blur'));
     await settle(harness.fixture, 12);
+    expect(q('cadence-edit-form-line')).toBeNull();
+  });
+
+  it("keeps a late refusal of the previous cadence's save off the edit opened on the next cadence", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { harness, q, click, type } = await render(async () => {
+      await held;
+      return stubError(409, { detail: 'edit refused' });
+    });
+
+    await click('cadence-edit-start');
+    await type('cadence-edit-form-name', 'Evening sweep');
+    q('cadence-edit-form-save')!.click();
+    await pump(harness.fixture);
+    const navigated = harness.navigateByUrl('/cadences/morning');
+    await pump(harness.fixture);
+    q('cadence-edit-start')!.click();
+    await pump(harness.fixture);
+    q('cadence-edit-form-name')!.dispatchEvent(new Event('blur'));
+    release();
+    await navigated;
+    await settle(harness.fixture, 12);
+
+    expect(q('cadence-edit-form')).toBeTruthy();
     expect(q('cadence-edit-form-line')).toBeNull();
   });
 

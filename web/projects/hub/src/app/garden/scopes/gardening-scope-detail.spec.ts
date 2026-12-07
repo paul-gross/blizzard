@@ -350,6 +350,36 @@ describe('GardeningScopeDetail', () => {
       await openEditor();
       expect(submit()?.disabled).toBe(true);
     });
+
+    it('leaves the edit opened on the next scope open when the previous scope\'s save lands late', async () => {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const fixture = await render({
+        me: OPERATOR_ME_RESPONSE,
+        scopes: [SCOPE, OTHER_SCOPE],
+        params: { scopeSlug: 'blizzard' },
+        routeOverride: {
+          'PATCH /api/projects/{project}/scopes/{slug}': async () => {
+            await held;
+            return SCOPE;
+          },
+        },
+      });
+      const el = fixture.nativeElement as HTMLElement;
+      const button = (testid: string) => el.querySelector<HTMLButtonElement>(`[data-testid="gardening-scope-panel-${testid}"]`);
+
+      button('edit')!.click();
+      await fixture.whenStable();
+      button('description-save')!.click();
+      await tick(fixture);
+      await select(fixture, 'other');
+      button('edit')!.click();
+      await tick(fixture);
+
+      release();
+      await settle(fixture);
+      expect(el.querySelector('[data-testid="gardening-scope-panel-description-input"]')).not.toBeNull();
+    });
   });
 
   it('renders the retired override while Retire is pending, reverting to the real state on rejection', async () => {

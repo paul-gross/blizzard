@@ -1,6 +1,6 @@
 // exemplar: bzh:frontend-edit-baseline, bzh:frontend-mutation-settles-on-refresh.
 
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, signal, untracked } from '@angular/core';
 import { apply, form } from '@angular/forms/signals';
 
 import { createRefusalState, type EditBaseline, submitForm } from 'fleet/forms';
@@ -15,7 +15,8 @@ import { toEditBaseline } from './cadence.translate';
 import { injectCadencesQuery } from './cadences.query';
 
 /** `/cadences/:cadenceSlug` — one cadence's edit. Edit captures the baseline, and Save sends the working draft against
- * it, so a refresh of the read changes neither; a refused save keeps both, and Cancel ends the edit. */
+ * it, so a refresh of the read changes neither; a refused save keeps both, and Cancel or selecting another cadence ends
+ * the edit. */
 @Component({
   selector: 'app-cadence-edit',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,6 +39,14 @@ export class CadenceEdit {
   });
 
   protected readonly editForm = computed(() => whileEditing(this.baseline(), this.tree));
+
+  constructor() {
+    // Selecting another cadence ends the edit.
+    effect(() => {
+      this.slug();
+      untracked(() => this.baseline.set(null));
+    });
+  }
 
   protected onStartEdit(): void {
     const cadence = this.selected();

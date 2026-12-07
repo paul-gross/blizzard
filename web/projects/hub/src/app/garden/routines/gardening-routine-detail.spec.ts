@@ -660,6 +660,45 @@ describe('GardeningRoutineDetail', () => {
     expect(el.querySelector<HTMLInputElement>('[data-testid="gardening-routine-panel-graph-input"]')!.value).toBe('garden-delta');
   });
 
+  it('keeps a late refusal of the previous routine\'s save off the edit opened on the next routine', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const fixture = await render({
+      me: OPERATOR_ME_RESPONSE,
+      routines: [ROUTINE, { ...ROUTINE, routine_id: 'rtn_2', slug: 'weekly', name: 'weekly' }],
+      params: { routineSlug: 'nightly' },
+      routes: {
+        'PATCH /api/routines/{routine_id}': async () => {
+          await held;
+          return stubError(409, { detail: 'edit refused' });
+        },
+      },
+    });
+    const el = fixture.nativeElement as HTMLElement;
+    const q = (testid: string) => el.querySelector<HTMLElement>(`[data-testid="${testid}"]`);
+    const tick = async (): Promise<void> => {
+      for (let i = 0; i < 8; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        fixture.detectChanges();
+      }
+    };
+
+    await open('gardening-routine-panel-edit', el, fixture);
+    await typeGraph(el, fixture, 'garden-delta');
+    q('gardening-routine-edit-save')!.click();
+    await tick();
+    paramMap$.next(convertToParamMap({ routineSlug: 'weekly' }));
+    await tick();
+    q('gardening-routine-panel-edit')!.click();
+    await tick();
+    q('gardening-routine-panel-graph-input')!.dispatchEvent(new Event('blur'));
+
+    release();
+    await settle(fixture);
+    expect(q('gardening-routine-edit-dialog')).not.toBeNull();
+    expect(q('gardening-routine-edit-line')).toBeNull();
+  });
+
   it('edits the default urgency, sending only that field', async () => {
     const normal = {
       urgency_id: 'n', slug: 'normal', name: 'Normal', default: true, retired: false,

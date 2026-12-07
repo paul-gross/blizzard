@@ -62,6 +62,14 @@ const HISTORY = configChangesPage({
 });
 const EDITOR = { ...OPERATOR_ME_RESPONSE, permissions: [...OPERATOR_ME_RESPONSE.permissions, 'config:edit' as const] };
 
+/** Render what has arrived without waiting for the app to be stable, for a save held open on purpose. */
+async function pump(fixture: { detectChanges: () => void }): Promise<void> {
+  for (let i = 0; i < 8; i += 1) {
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
 describe('WorkSourceDetail', () => {
   let stub: RequestClientStub;
   let current: ReturnType<typeof workSourceSummary> = JIRA;
@@ -78,7 +86,7 @@ describe('WorkSourceDetail', () => {
     stub = stubHubClient({
       'GET /api/me': () => EDITOR,
       'GET /api/work-sources/{source}': (_request, { source }) =>
-        source === 'hub' ? HUB : ['wsrc_j', 'jira', 'tracker'].includes(source) ? current : stubError(404, { detail: 'no such work source' }),
+        source === 'hub' ? HUB : source === 'wsrc_k' ? { ...current, work_source_id: 'wsrc_k' } : ['wsrc_j', 'jira', 'tracker'].includes(source) ? current : stubError(404, { detail: 'no such work source' }),
       'PATCH /api/work-sources/{source}': (() => patch()) as never,
       'GET /api/config/changes': () => HISTORY,
       'POST /api/credentials/{credential}/checks': () => ({
@@ -184,6 +192,30 @@ describe('WorkSourceDetail', () => {
     expect(patches[0].body).toEqual({ name: 'typed' });
     expect(field().value).toBe('typed');
     expect(document.querySelector('[data-testid="kit-form-line"]')!.textContent).toContain('changed since it was read');
+  });
+
+  it('keeps a late refusal of the previous work source\'s save off the edit opened on the next work source', async () => {
+    let release!: (value: unknown) => void;
+    patch = () => new Promise((resolve) => (release = resolve));
+    const { harness, router } = await open('/setup/work-sources/wsrc_j');
+    const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="admin-work-source-edit"]')!.click();
+    await settle(harness.fixture);
+    const field = () => document.querySelector<HTMLInputElement>('[data-testid="admin-work-source-edit-field-name"]')!;
+    field().value = 'typed';
+    field().dispatchEvent(new Event('input'));
+    await settle(harness.fixture);
+    q('kit-form-save')!.click();
+    await pump(harness.fixture);
+    await router.navigateByUrl('/setup/work-sources/wsrc_k');
+    await pump(harness.fixture);
+    (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="admin-work-source-edit"]')!.click();
+    await pump(harness.fixture);
+    field().dispatchEvent(new Event('blur'));
+    release(stubError(409, { detail: 'edit refused' }));
+    await settle(harness.fixture);
+    expect(q('admin-work-source-edit-dialog')).not.toBeNull();
+    expect(q('kit-form-line')).toBeNull();
   });
 
   it('sends a refused edit again unchanged, and reopens Edit with no old refusal', async () => {
