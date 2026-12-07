@@ -7,15 +7,12 @@ copy) hosts its runner through this store's own ``*_locked`` methods, on that wr
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime
 from typing import Any
 
 from sqlalchemy import Connection, Row, and_, exists, func, inspect, select
 
 from blizzard.foundation.logging import get_logger
 from blizzard.runner.hosting.model import (
-    CLI,
-    OPERATOR,
     SEED,
     HostedRoster,
     HostedRunner,
@@ -94,9 +91,11 @@ class HostHostedRunnerStore:
         admission = admission_of(handle)
         return _host_beside(admission.conn, admission.runner_id, hosting, alongside)
 
-    def host_carried_locked(self, handle: IRunnerTransferHandle, *, at: datetime, alongside: Sequence[str]) -> bool:
+    def host_carried_locked(
+        self, handle: IRunnerTransferHandle, hosting: HostingFact, *, alongside: Sequence[str]
+    ) -> bool:
         copy = handle_of(handle)
-        hosted = _host_beside(copy.destination, copy.runner_id, HostingFact(actor=OPERATOR, door=CLI, at=at), alongside)
+        hosted = _host_beside(copy.destination, copy.runner_id, hosting, alongside)
         _log.info("carried runner hosted", runner_id=copy.runner_id, hosted=hosted)
         return hosted
 

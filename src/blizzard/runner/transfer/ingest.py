@@ -22,6 +22,7 @@ from blizzard.foundation.secrets.sealing import ISecretCipher, SealedValue
 from blizzard.foundation.secrets.value import SecretValue
 from blizzard.foundation.store.migrations import MigrationConnectionError, MigrationRefused, MigrationRunner
 from blizzard.runner.config_table import ConfigError
+from blizzard.runner.hosting.model import CLI, OPERATOR, HostingFact
 from blizzard.runner.hub.client import HostRecord, HostRefused, HubClientError, IHostRecordReader
 from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityAlreadyRecorded, adopted
 from blizzard.runner.hub.host_registration import standing_of
@@ -53,7 +54,7 @@ from blizzard.runner.transfer.refusals import (
     TokenConflict,
     WorkspaceConflict,
 )
-from blizzard.runner.transfer.rows import HostIngest, WorkspacePromptConflict
+from blizzard.runner.transfer.rows import HostIngest, RunnerArrival, WorkspacePromptConflict
 from blizzard.runner.transfer.rules import (
     DeclaredRunner,
     WorkspaceShape,
@@ -361,11 +362,16 @@ class RunnerIngest:
             if not resuming:
                 offered = self._offered_token(source, entry, runner, copy.url)
                 self._refuse_conflicts(source, entry, runner_id, view, plan, offered)
-                ingest = HostIngest(
-                    runner_id=runner_id,
-                    source=str(source.path),
-                    source_alive_at=view.last_alive_at,
-                    ingested_at=self.clock.now(),
+                at = self.clock.now()
+                arrival = RunnerArrival(
+                    ingest=HostIngest(
+                        runner_id=runner_id,
+                        source=str(source.path),
+                        source_alive_at=view.last_alive_at,
+                        ingested_at=at,
+                    ),
+                    hosting=HostingFact(actor=OPERATOR, door=CLI, at=at),
+                    hub_token=self._sealed_here(runner_id, offered) if offered else None,
                 )
                 try:
                     runner.copy_runner(
@@ -373,8 +379,7 @@ class RunnerIngest:
                         here,
                         workspace_ids=plan.workspace_ids,
                         bound_workspaces=tuple(dict.fromkeys(binding.workspace for binding in entry.bindings)),
-                        ingest=ingest,
-                        hub_token=self._sealed_here(runner_id, offered) if offered else None,
+                        arrival=arrival,
                     )
                 except WorkspacePromptConflict as exc:
                     raise WorkspaceConflict(f"{exc}; nothing was changed") from exc

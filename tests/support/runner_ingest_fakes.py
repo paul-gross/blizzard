@@ -30,7 +30,7 @@ from blizzard.runner.transfer.hosts import (
     SourceHost,
 )
 from blizzard.runner.transfer.ingest import IHostCiphers, IHostFileEditor, IIngestStores, ITokenFiles, RunnerIngest
-from blizzard.runner.transfer.rows import HostIngest
+from blizzard.runner.transfer.rows import HostIngest, RunnerArrival
 from blizzard.runner.transfer.runner_stores import HeldBinding, IRunnerBoundStores, RunnerStoreView
 from blizzard.runner.transfer.source import SourceKind
 
@@ -201,10 +201,11 @@ class FakeRunnerStores:
         *,
         workspace_ids: Mapping[str, str] | None = None,
         bound_workspaces: Sequence[str] = (),
-        ingest: HostIngest | None = None,
-        hub_token: SealedValue | None = None,
+        arrival: RunnerArrival | None = None,
     ) -> None:
-        assert ingest is not None
+        assert arrival is not None
+        ingest, hub_token = arrival.ingest, arrival.hub_token
+        self.stores.arrivals[destination_url] = arrival
         self.stores.journal.append(("copy_runner", ingest.source))
         self.stores.named[destination_url] = (*self.stores.named.get(destination_url, ()), self.runner_id)
         self.stores.ingests[destination_url] = ingest
@@ -226,6 +227,7 @@ class FakeIngestStores:
     journal: list[tuple[object, ...]]
     named: dict[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
     ingests: dict[str, HostIngest] = field(default_factory=dict[str, HostIngest])
+    arrivals: dict[str, RunnerArrival] = field(default_factory=dict[str, RunnerArrival])
     #: The moving runner's sealed hub token each store holds.
     hub_tokens: dict[str, SealedHubToken] = field(default_factory=dict[str, SealedHubToken])
     #: Called with a store's URL once a runner's rows leave it.

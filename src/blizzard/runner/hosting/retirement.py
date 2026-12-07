@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from blizzard.foundation.clock import IClock
 from blizzard.runner.hosting.model import HUB, HostingFact
@@ -37,7 +37,7 @@ class HubNoticedRetirement:
     runner_id: str
     hosted: IWriteHostedRunnerRepository
     clock: IClock
-    notices: RetirementNotices = field(default_factory=RetirementNotices)
+    notices: RetirementNotices
 
     def record_retired(self) -> bool:
         if not self.hosted.record_retired(self.runner_id, HostingFact(actor=HUB, door=HUB, at=self.clock.now())):

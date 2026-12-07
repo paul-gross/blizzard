@@ -14,7 +14,6 @@ from typing import Any
 from sqlalchemy import CursorResult, Table, inspect
 
 from blizzard.foundation.logging import get_logger
-from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.runner.store import schema
 from blizzard.runner.store.internal.base import CARRIED_OUTBOX_TABLES, carry_outbox_rows
 from blizzard.runner.store.internal.row_transfer import (
@@ -29,7 +28,6 @@ from blizzard.runner.store.internal.row_transfer import (
 )
 from blizzard.runner.store.scoped import RUNNER_COLUMN, RUNNER_SCOPING, RunnerStoreConnections
 from blizzard.runner.transfer.rows import (
-    HostIngest,
     IRunnerRowRemoval,
     IRunnerTransfer,
     IWriteCarriedHosting,
@@ -37,6 +35,7 @@ from blizzard.runner.transfer.rows import (
     IWriteHostIngestRepository,
     IWriteRemovedHostingRepository,
     IWriteRemovedHubTokenRepository,
+    RunnerArrival,
 )
 
 _log = get_logger("blizzard.runner.store")
@@ -77,15 +76,14 @@ class RunnerTransferStore:
         *,
         workspace_ids: Mapping[str, str] | None = None,
         bound_workspaces: Sequence[str] = (),
-        ingest: HostIngest | None = None,
-        hub_token: SealedValue | None = None,
+        arrival: RunnerArrival | None = None,
     ) -> None:
         renames = dict(workspace_ids or {})
         runner_id = self._source.bound_runner_id()
         counts: dict[str, int] = {}
         # Read before the copy's transaction opens: the runners the destination already names, which a destination
         # hosting none takes up beside the moving one. The ingest holds the host directory, so none moves meanwhile.
-        alongside = self._named_runners() if ingest is not None else ()
+        alongside = self._named_runners() if arrival is not None else ()
         with self._source.connect() as source, source.begin(), self._destination.begin() as destination:
             handle = TransferHandle(runner_id=runner_id, source=source, destination=destination)
             workspaces = {name: renames.get(name, name) for name in bound_workspaces}
@@ -103,11 +101,11 @@ class RunnerTransferStore:
                 counts[table.name] = len(rows)
             carry_outbox_rows(self._source, source, self._destination, destination)
             self._host.merge_host_rows_locked(handle, workspaces=workspaces)
-            if ingest is not None:
-                self._host.record_host_ingest_locked(handle, ingest)
-                self._hosted.host_carried_locked(handle, at=ingest.ingested_at, alongside=alongside)
-                if hub_token is not None:
-                    self._hub_tokens.seal_carried_locked(handle, hub_token, at=ingest.ingested_at)
+            if arrival is not None:
+                self._host.record_host_ingest_locked(handle, arrival.ingest)
+                self._hosted.host_carried_locked(handle, arrival.hosting, alongside=alongside)
+                if arrival.hub_token is not None:
+                    self._hub_tokens.seal_carried_locked(handle, arrival.hub_token, at=arrival.ingest.ingested_at)
         _log.info("runner rows copied", runner_id=runner_id, rows=sum(counts.values()), tables=len(counts))
 
     def _insert(self, handle: TransferHandle, table: Table, rows: list[dict[str, Any]]) -> None:

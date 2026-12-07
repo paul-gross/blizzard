@@ -14,6 +14,7 @@ from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.secrets.sealing import SealedValue
+from blizzard.runner.hosting.model import HostingFact
 
 __all__ = [
     "DanglingReference",
@@ -28,6 +29,7 @@ __all__ = [
     "IWriteHostIngestRepository",
     "IWriteRemovedHostingRepository",
     "IWriteRemovedHubTokenRepository",
+    "RunnerArrival",
     "WorkspacePromptConflict",
 ]
 
@@ -42,6 +44,17 @@ class HostIngest:
     source: str
     source_alive_at: datetime | None
     ingested_at: datetime
+
+
+@domain_model
+@dataclass(frozen=True)
+class RunnerArrival:
+    """What a destination records of a runner it takes in, beside its rows: the ``ingest``, the ``hosting`` of its
+    ``added`` fact, and its ``hub_token`` sealed there, if it brings one."""
+
+    ingest: HostIngest
+    hosting: HostingFact
+    hub_token: SealedValue | None
 
 
 class WorkspacePromptConflict(RuntimeError):
@@ -110,8 +123,10 @@ class IWriteHostIngestRepository(IReadHostIngestRepository, Protocol):
 class IWriteCarriedHosting(Protocol):
     """The destination's hosting of the moving runner a copy records, on the copy's own transaction."""
 
-    def host_carried_locked(self, handle: IRunnerTransferHandle, *, at: datetime, alongside: Sequence[str]) -> bool:
-        """Host the moving runner on ``handle``'s transaction, under the operator through the CLI, unless the
+    def host_carried_locked(
+        self, handle: IRunnerTransferHandle, hosting: HostingFact, *, alongside: Sequence[str]
+    ) -> bool:
+        """Host the moving runner on ``handle``'s transaction, its ``added`` fact as ``hosting`` states it, unless the
         destination already holds it; whether it was hosted. A destination hosting no runner yet first hosts every
         runner ``alongside`` (the ones its identity rows already name) under the seed's door and actor, so no identity
         row is left unhosted."""
@@ -153,16 +168,15 @@ class IRunnerTransfer(Protocol):
         *,
         workspace_ids: Mapping[str, str] | None = None,
         bound_workspaces: Sequence[str] = (),
-        ingest: HostIngest | None = None,
-        hub_token: SealedValue | None = None,
+        arrival: RunnerArrival | None = None,
     ) -> None:
         """Copy every runner-scoped row of the runner, its outbox rows under their own ``seq``s and each lane's counter
-        at the larger of the two stores', then merge the source's host rows, record ``ingest`` when given, sealing
-        ``hub_token`` with it — all in one destination transaction, so a failure leaves the destination as it was.
-        ``workspace_ids`` renames a workspace id the copied rows name; an id it leaves out keeps its name. The
-        workspaces the host merge carries are the ``bound_workspaces`` the runner's ``[[runner]]`` binds, each under its
-        renamed id, and then the ones its rows name: a runner bound to a workspace that no row of it names still
-        carries that workspace's host-scoped rows."""
+        at the larger of the two stores', then merge the source's host rows and, given an ``arrival``, record its
+        ingest, host the runner and seal its token — all in one destination transaction, so a failure leaves the
+        destination as it was. ``workspace_ids`` renames a workspace id the copied rows name; an id it leaves out keeps
+        its name. The workspaces the host merge carries are the ``bound_workspaces`` the runner's ``[[runner]]`` binds,
+        each under its renamed id, and then the ones its rows name: a runner bound to a workspace that no row of it
+        names still carries that workspace's host-scoped rows."""
         ...
 
 

@@ -11,7 +11,6 @@ from sqlalchemy import Engine
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.logging import get_logger
-from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.hub.host_identity import HostIdentity
 from blizzard.runner.hub.sealed_tokens import SealedHubToken
@@ -21,7 +20,7 @@ from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.stores import HostReadStores
 from blizzard.runner.transfer.ingest import IIngestStores
-from blizzard.runner.transfer.rows import HostIngest
+from blizzard.runner.transfer.rows import HostIngest, RunnerArrival
 from blizzard.runner.transfer.runner_stores import HeldBinding, IRunnerBoundStores, RunnerStoreView
 
 
@@ -92,8 +91,7 @@ class RunnerBoundStoreFiles:
         *,
         workspace_ids: Mapping[str, str] | None = None,
         bound_workspaces: Sequence[str] = (),
-        ingest: HostIngest | None = None,
-        hub_token: SealedValue | None = None,
+        arrival: RunnerArrival | None = None,
     ) -> None:
         errors = self.files.errors
         with _engine(source_url) as source, _engine(destination_url) as destination:
@@ -101,9 +99,7 @@ class RunnerBoundStoreFiles:
                 RunnerStoreConnections(source, errors, self.runner_id),
                 RunnerStoreConnections(destination, errors, self.runner_id),
                 self.files.clock,
-            ).copy_runner(
-                workspace_ids=workspace_ids, bound_workspaces=bound_workspaces, ingest=ingest, hub_token=hub_token
-            )
+            ).copy_runner(workspace_ids=workspace_ids, bound_workspaces=bound_workspaces, arrival=arrival)
 
     def remove_runner_rows(self, url: str, *, keep_counters: bool, drop_host: bool = False) -> None:
         with _engine(url) as engine:

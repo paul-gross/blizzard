@@ -799,14 +799,19 @@ class IHostRunnerAdder(Protocol):
         ...
 
 
-class IHostHubClient(IHostReporter, IHostRecordReader, IHostFactPusher, IHostRunnerAdder, Protocol):
-    """The calls a host makes under its own bearer token, every one under ``/api/fleet/host``. The hub
-    takes the host from the token alone. Each answers its result, or :class:`HostRefused` when the hub
-    refuses the token (401, 403) or answers 404; an unreachable hub, a 5xx, or any other refusal raises
-    :class:`HubClientError`."""
+class IHostRunnerRetirer(Protocol):
+    """The runner retire under the host's token alone, narrowed from :class:`IHostHubClient`
+    (``bzh:seam-size-ceiling``)."""
 
     def retire_runner(self, runner_id: str, *, force: bool = False) -> RetiredHostRunner | HostRefused:
         """``POST /api/fleet/host/runners/{runner_id}/retire`` — retire a runner under the host. The hub
         refuses one that still holds chunks unless ``force`` releases them, and one retired or reinstated
         while the retire was decided, raising :class:`HostRunnerRetireRefused` with its refusal."""
         ...
+
+
+class IHostHubClient(IHostReporter, IHostRecordReader, IHostFactPusher, IHostRunnerAdder, IHostRunnerRetirer, Protocol):
+    """The calls a host makes under its own bearer token, every one under ``/api/fleet/host``. The hub
+    takes the host from the token alone. Each answers its result, or :class:`HostRefused` when the hub
+    refuses the token (401, 403) or answers 404; an unreachable hub, a 5xx, or any other refusal raises
+    :class:`HubClientError`."""

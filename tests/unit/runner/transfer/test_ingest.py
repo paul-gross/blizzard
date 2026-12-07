@@ -10,6 +10,7 @@ import pytest
 
 from blizzard.foundation.runner_token_names import hub_token_variable
 from blizzard.foundation.secrets.value import SecretValue
+from blizzard.runner.hosting.model import CLI, OPERATOR
 from blizzard.runner.hub.sealed_tokens import FIRST_REVISION, SealedHubToken, sealed_name
 from blizzard.runner.transfer.ingest import IngestOutcome, IngestRequest
 from blizzard.runner.transfer.refusals import SourceTokenUnreadable, SourceUnsupported, TokenConflict
@@ -63,6 +64,9 @@ def test_the_source_is_resolved_through_the_port_and_the_resolved_path_drives_th
     assert ("open_host", THERE) in world.journal
     assert ("copy_runner", str(THERE)) in world.journal
     assert world.stores.ingests[HERE_URL].source == str(THERE)
+    arrival = world.stores.arrivals[HERE_URL]
+    assert (arrival.hosting.actor, arrival.hosting.door) == (OPERATOR, CLI)
+    assert arrival.hosting.at == arrival.ingest.ingested_at
 
 
 def test_a_source_resolving_to_this_host_is_refused_before_any_hold() -> None:
