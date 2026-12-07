@@ -14,10 +14,9 @@ import { boardLayoutOf, boardLayoutParam, type BoardLayout } from '../core/board
 import { BoardShell } from './board-shell/board-shell';
 import { TracksPanel } from './tracks/tracks-panel';
 import { type BoardLaneMove, type BoardReposition } from './board-shell/board-column';
-import { injectHubChunkDetailQuery } from 'fleet/chunk-page';
+import { injectChunkUrlSelection, injectHubChunkDetailQuery } from 'fleet/chunk-page';
 import {
   asyncState,
-  injectChunkUrlSelection,
   injectRunnerHostNames,
   errorMessage,
   injectPendingMutationVariables,

@@ -64,6 +64,20 @@ export interface ChunkDetailSelection {
 
 const TABS: readonly ChunkDetailTab[] = ['general', 'node-history', 'artifacts', 'transcripts'];
 
+/**
+ * The query params naming a pick inside one chunk — an artifact, a node-step, a transcript segment and a sidechain
+ * within it. Each names something in that chunk only, so a different chunk drops them all. `tab` is a view choice, not
+ * a pick, and is not one of them.
+ */
+export const CHUNK_PICK_PARAMS = {
+  artifact: 'artifact',
+  step: 'step',
+  segment: 'segment',
+  sidechain: 'sidechain',
+} as const;
+
+const { artifact: ARTIFACT, step: STEP, segment: SEGMENT, sidechain: SIDECHAIN } = CHUNK_PICK_PARAMS;
+
 /** Bind {@link ChunkDetailSelection} to the current route. Call from an
  * injection context (a component field initializer or constructor). */
 export function injectChunkDetailSelection(): ChunkDetailSelection {
@@ -78,10 +92,10 @@ export function injectChunkDetailSelection(): ChunkDetailSelection {
       const raw = params().get('tab');
       return (TABS as readonly string[]).includes(raw ?? '') ? (raw as ChunkDetailTab) : 'general';
     }),
-    artifactKey: computed(() => params().get('artifact')),
-    stepKey: computed(() => params().get('step')),
-    transcriptSegment: computed(() => params().get('segment')),
-    transcriptSidechain: computed(() => params().get('sidechain')),
+    artifactKey: computed(() => params().get(ARTIFACT)),
+    stepKey: computed(() => params().get(STEP)),
+    transcriptSegment: computed(() => params().get(SEGMENT)),
+    transcriptSidechain: computed(() => params().get(SIDECHAIN)),
     select(tab: ChunkDetailTab): void {
       void router.navigate([], {
         relativeTo: route,
@@ -92,28 +106,28 @@ export function injectChunkDetailSelection(): ChunkDetailSelection {
     selectArtifact(key: string | null): void {
       void router.navigate([], {
         relativeTo: route,
-        queryParams: { tab: 'artifacts', artifact: key },
+        queryParams: { tab: 'artifacts', [ARTIFACT]: key },
         queryParamsHandling: 'merge',
       });
     },
     selectTranscriptSegment(segmentId: string | null): void {
       void router.navigate([], {
         relativeTo: route,
-        queryParams: { tab: 'transcripts', segment: segmentId, sidechain: null },
+        queryParams: { tab: 'transcripts', [SEGMENT]: segmentId, [SIDECHAIN]: null },
         queryParamsHandling: 'merge',
       });
     },
     selectTranscriptSidechain(path: string | null): void {
       void router.navigate([], {
         relativeTo: route,
-        queryParams: { sidechain: path },
+        queryParams: { [SIDECHAIN]: path },
         queryParamsHandling: 'merge',
       });
     },
     selectStep(stepKey: string | null): void {
       void router.navigate([], {
         relativeTo: route,
-        queryParams: { tab: 'node-history', step: stepKey },
+        queryParams: { tab: 'node-history', [STEP]: stepKey },
         queryParamsHandling: 'merge',
       });
     },

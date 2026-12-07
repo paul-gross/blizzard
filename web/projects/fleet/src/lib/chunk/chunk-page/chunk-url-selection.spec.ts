@@ -6,7 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { settle } from '../../testing/settle';
-import { injectChunkUrlSelection } from './url-selection';
+import { injectChunkUrlSelection } from './chunk-url-selection';
 
 /** A minimal host mounting {@link injectChunkUrlSelection} directly, so its
  * URL contract is proven without a real consumer in the way — each
@@ -62,18 +62,18 @@ describe('injectChunkUrlSelection', () => {
     expect(host.selection.chunkId()).toBeNull();
   });
 
-  it.each(['ch_2', null])('clears transcript selection on change to %s while retaining scope and step', async (next) => {
+  it.each(['ch_2', null])('drops every pick inside the chunk on change to %s while retaining scope and tab', async (next) => {
     const harness = await RouterTestingHarness.create();
-    const host = (await harness.navigateByUrl('/page?project=p&runner=r&step=s&chunk=ch_1&artifact=a&segment=sg_1&sidechain=1.0', SelectionHost)) as SelectionHost;
+    const host = (await harness.navigateByUrl('/page?project=p&runner=r&tab=artifacts&step=s&chunk=ch_1&artifact=a&segment=sg_1&sidechain=1.0', SelectionHost)) as SelectionHost;
     host.selection.select(next);
     await harness.fixture.whenStable();
     const params = TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParams;
-    expect(params).toEqual(next ? { project: 'p', runner: 'r', step: 's', chunk: next } : { project: 'p', runner: 'r', step: 's' });
+    expect(params).toEqual(next ? { project: 'p', runner: 'r', tab: 'artifacts', chunk: next } : { project: 'p', runner: 'r', tab: 'artifacts' });
   });
 
-  it('retains transcript selection when selecting the same chunk', async () => {
+  it('retains every pick when selecting the same chunk', async () => {
     const harness = await RouterTestingHarness.create();
-    const url = '/page?chunk=ch_1&artifact=a&segment=sg_1&sidechain=1.0';
+    const url = '/page?project=p&runner=r&tab=artifacts&step=s&chunk=ch_1&artifact=a&segment=sg_1&sidechain=1.0';
     const host = (await harness.navigateByUrl(url, SelectionHost)) as SelectionHost;
     host.selection.select('ch_1');
     await harness.fixture.whenStable();

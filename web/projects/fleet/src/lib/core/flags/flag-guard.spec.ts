@@ -41,7 +41,7 @@ describe('flagGuard', () => {
         ]),
         ...(lens === null
           ? []
-          : [{ provide: APP_SCOPE, useValue: { path: (link: InAppLink) => `/p/${lens}${link === '/' ? '' : String(link)}`, query: () => ({ ignored: 'x' }) } }]),
+          : [{ provide: APP_SCOPE, useValue: { path: (link: InAppLink) => `/p/${lens}${link === '/' ? '' : String(link)}`, query: () => ({ lens: 'kept' }) } }]),
       ],
     });
     return TestBed.inject(Router);
@@ -71,12 +71,12 @@ describe('flagGuard', () => {
     }
   });
 
-  it('keeps the lens the app’s link seam names when it redirects', async () => {
+  it('keeps the path and query the app’s scope names when it redirects', async () => {
     const router = await setup({ flags: { shiny: false }, overridden: [] }, 'blizzard');
 
     await router.navigateByUrl('/shiny');
 
-    expect(router.url).toBe('/p/blizzard');
+    expect(router.url).toBe('/p/blizzard?lens=kept');
   });
 
   it('hides a nav entry gated on the same name while the flag is off', async () => {
