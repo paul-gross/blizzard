@@ -24,7 +24,6 @@ from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.domain.observability.analytics.operational import OperationalCriteria
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal import chunk_record_store
 from blizzard.hub.store.internal.analytics_operational_store import (
     duration_window_groups_stmt,
     spend_by_model_stmt,
@@ -470,11 +469,7 @@ def test_activity_feed_source_bounded_read_plans_as_an_index_search_with_no_sort
 
 _BY_FINISH = "ix_transitions_tenant_to_node_id_recorded_at"
 _COMPLETIONS_BY_FINISH = "ix_chunk_completed_tenant_completed_at_id"
-
-
-def _only_project(engine: Engine) -> ProjectId:
-    with engine.connect() as conn:
-        return ProjectId(conn.execute(sa.text("SELECT project_id FROM projects")).scalar_one())
+_PROJECT = ProjectId("proj_1")
 
 
 def _issued_plans(engine: Engine, read: Callable[[], object]) -> list[tuple[str, Sequence[Row[Any]]]]:
@@ -485,15 +480,10 @@ def _issued_plans(engine: Engine, read: Callable[[], object]) -> list[tuple[str,
         return [(sql, conn.exec_driver_sql(f"EXPLAIN QUERY PLAN {sql}", params).all()) for sql, params in statements]
 
 
-def _newest_done_plans(engine: Engine, project: ProjectId | None) -> list[Sequence[Row[Any]]]:
+def _newest_done_plan(engine: Engine, project: ProjectId | None) -> Sequence[Row[Any]]:
     record = chunk_stores(engine, SystemClock()).record
-    return [plan for _, plan in _issued_plans(engine, lambda: record.newest_done(limit=10, project=project))]
-
-
-def _walk_plan(engine: Engine, monkeypatch: pytest.MonkeyPatch, *, project: bool) -> Sequence[Row[Any]]:
-    """The plan of the ranking from finishing facts — a project's, by holding more chunks than the cutoff."""
-    monkeypatch.setattr(chunk_record_store, "_PROJECT_RANKED_FROM_CHUNKS", 0)
-    return _newest_done_plans(engine, _only_project(engine) if project else None)[-1]
+    ((_, plan),) = _issued_plans(engine, lambda: record.newest_done(limit=10, project=project))
+    return plan
 
 
 def _arm_of(plan: Sequence[Row[Any]], index_name: str) -> int:
@@ -503,63 +493,36 @@ def _arm_of(plan: Sequence[Row[Any]], index_name: str) -> int:
     return parent
 
 
-@pytest.mark.parametrize("project", [False, True], ids=["every_project", "one_project"])
-def test_newest_done_reads_both_arms_in_finish_order(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, project: bool
-) -> None:
-    plan = _walk_plan(_engine(tmp_path), monkeypatch, project=project)
+@pytest.mark.parametrize("project", [None, _PROJECT], ids=["every_project", "one_project"])
+def test_newest_done_reads_both_arms_in_finish_order(tmp_path: Path, project: ProjectId | None) -> None:
+    plan = _newest_done_plan(_engine(tmp_path), project)
     arms = {_arm_of(plan, _BY_FINISH), _arm_of(plan, _COMPLETIONS_BY_FINISH)}
     # A sort within one instant (``FOR LAST TERM OF ORDER BY``) still stops at the limit; a full one does not.
     assert not [row for row in plan if row[1] in arms and row[3] == "USE TEMP B-TREE FOR ORDER BY"], plan
     assert not any(row[3].startswith("SCAN transitions") for row in plan), plan
-    if not project:
+    if project is None:
         assert not any(re.search(r"\b(?:SEARCH|SCAN) chunks\b", row[3]) for row in plan), plan
 
 
-def test_newest_done_tests_the_project_before_any_other_candidate_test(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    plan = _walk_plan(_engine(tmp_path), monkeypatch, project=True)
+def test_newest_done_tests_the_project_before_any_other_candidate_test(tmp_path: Path) -> None:
+    plan = _newest_done_plan(_engine(tmp_path), _PROJECT)
     for index_name in (_BY_FINISH, _COMPLETIONS_BY_FINISH):
         arm = _arm_of(plan, index_name)
         first = next(row[0] for row in plan if row[1] == arm and row[3].startswith("CORRELATED"))
         assert any(row[1] == first and row[3].startswith("SEARCH chunks ") for row in plan), plan
 
 
-@pytest.mark.parametrize(("cutoff", "from_chunks"), [(1, True), (0, False)], ids=["at_the_cutoff", "past_it"])
-def test_newest_done_ranks_a_project_at_or_under_the_cutoff_from_its_chunks(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cutoff: int, from_chunks: bool
-) -> None:
-    """The project holds one chunk. Counting its chunks seeks them by project, as does ranking from them, which
-    walks no finishing fact in finish order."""
-    engine = _engine(tmp_path)
-    monkeypatch.setattr(chunk_record_store, "_PROJECT_RANKED_FROM_CHUNKS", cutoff)
-    count, ranking = _newest_done_plans(engine, _only_project(engine))
-    assert any("(tenant_id=? AND project_id=?" in row[3] for row in count), count
-    walked = any(_BY_FINISH in row[3] and "(tenant_id=? AND to_node_id=?)" in row[3] for row in ranking)
-    assert walked is not from_chunks, ranking
-    by_project = any(
-        row[1] == 0 and row[3].startswith("SEARCH chunks ") and "(tenant_id=? AND project_id=?" in row[3]
-        for row in ranking
-    )
-    assert by_project is from_chunks, ranking
-
-
 _TERMINAL_PROBE_READS: dict[str, Callable[[Engine], object]] = {
     "list_page": lambda e: chunk_stores(e, SystemClock()).record.list_page(limit=50, done_since=_NOW),
     "done_since_count": lambda e: ChunkFactsStore(hub_store_connections(e), SystemClock()).done_since_count(_NOW),
     "status_counts": lambda e: ChunkFactsStore(hub_store_connections(e), SystemClock()).status_counts(),
-    "newest_done_of_a_small_project": lambda e: chunk_stores(e, SystemClock()).record.newest_done(
-        limit=10, project=_only_project(e)
-    ),
     "load_live_statuses": lambda e: ChunkFactsStore(hub_store_connections(e), SystemClock()).load_live_statuses(),
     "env_timeline_routes": lambda e: EnvTimelineStore(hub_store_connections(e)).routes(
         since=_NOW, until=_NOW + timedelta(days=1), project=None
     ),
 }
 
-# A probe that names the node reached: a terminal alias of the shared predicates, or the env timeline's own
-# bare ``transitions`` seek, which its plan covers from the index.
+# A probe naming the node reached: a terminal alias, or a ``transitions`` seek covered by its index.
 _TERMINAL_PROBE = re.compile(r"SEARCH (?:terminal_transition|ranked_terminal) |SEARCH transitions USING COVERING ")
 
 

@@ -3,9 +3,7 @@
 :func:`chunk_is_terminal` is the one SQL form of "the chunk is stopped or done", mirroring
 :meth:`ChunkFacts.status`; the live prefilter :func:`maybe_live` is its negation, and :func:`settled_stopped` /
 :func:`settled_done` split it into its two outcomes; :func:`done_completed_at` is the instant a chunk
-:func:`settled_done` settles finished, mirroring :meth:`ChunkFacts.completed_at`. :func:`finishing_transition` and
-:func:`finishing_completion` are the same ``done`` rules asked of one finishing fact, for a read that starts from the
-facts rather than from ``chunks``. Its one residue: a terminal and a
+:func:`settled_done` settles finished, mirroring :meth:`ChunkFacts.completed_at`. Its one residue: a terminal and a
 non-terminal transition at an identical ``(recorded_at, epoch)`` leave the chunk live, since the derivation orders
 that tie by fact order and the write path cannot record it.
 

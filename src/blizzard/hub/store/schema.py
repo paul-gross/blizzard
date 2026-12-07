@@ -1198,7 +1198,7 @@ Index(
 # (recorded_at, transition_id) for hub-wide ordered reads across every tenant.
 Index("ix_transitions_recorded_at_transition_id", transitions.c.recorded_at, transitions.c.transition_id)
 
-# Transitions into a given node, in recorded order: ``newest_done`` walks the terminal ones newest first.
+# Transitions into a given node, in recorded order.
 Index(
     "ix_transitions_tenant_to_node_id_recorded_at",
     transitions.c.tenant_id,

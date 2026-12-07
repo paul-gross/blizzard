@@ -42,7 +42,6 @@ from blizzard.hub.store.internal.chunk_rows import (
     record_deleted_row,
 )
 from blizzard.hub.store.internal.chunk_terminal_predicates import (
-    done_completed_at,
     finishing_completion,
     finishing_transition,
     maybe_live,
@@ -54,10 +53,6 @@ from blizzard.hub.store.transactions import connection_for, connection_in
 
 #: `(minted_at, chunk_id)` — the tiebreak `minted_at desc` alone lacks.
 _CURSOR_ARITY = 2
-
-#: The most chunks a project may hold for ``newest_done`` to rank it from its chunks. At or below it, deriving each
-#: chunk's finish instant is cheaper than walking a long finish history for rows the project may not have.
-_PROJECT_RANKED_FROM_CHUNKS = 100
 
 #: The status each list's members stand at (``bzh:ranking-is-per-list``).
 _LIST_STATUS = {QueueList.READY: ChunkStatus.READY, QueueList.NOT_READY: ChunkStatus.NOT_READY}
@@ -105,33 +100,6 @@ def _newest_finished_arm(
     )
     # Wrapped: SQLite takes no ``ORDER BY`` or ``LIMIT`` on a compound select's own member.
     return stmts.select(newest, newest.c.chunk_id, newest.c.finished_at)
-
-
-def _newest_finished_stmt(stmts: ScopedStatements, limit: int, project: ProjectId | None) -> Select[Any]:
-    """``newest_done`` from the finishing facts: one statement merging two arms, each reading its facts newest first
-    and stopping at ``limit`` rows — terminal transitions (:func:`finishing_transition`) and operator completions
-    (:func:`finishing_completion`)."""
-    terminal = s.transitions.alias("terminal_transition")
-    completion = s.chunk_completed.alias("ranked_completion")
-    arms = union_all(
-        _newest_finished_arm(
-            stmts, terminal, terminal.c.recorded_at, finishing_transition(stmts, terminal), limit, project
-        ),
-        _newest_finished_arm(
-            stmts, completion, completion.c.completed_at, finishing_completion(stmts, completion), limit, project
-        ),
-    ).subquery("newest_finished")
-    stmt = stmts.select(arms, arms.c.chunk_id)
-    return stmt.order_by(arms.c.finished_at.desc(), arms.c.chunk_id.desc()).limit(limit)
-
-
-def _newest_of_project_stmt(stmts: ScopedStatements, project: ProjectId, limit: int) -> Select[Any]:
-    """``newest_done`` from ``project``'s own chunks, deriving each one's finish instant: its cost follows how many
-    chunks the project holds."""
-    stmt = stmts.select(s.chunks, s.chunks.c.chunk_id).where(s.chunks.c.project_id == project, settled_done(stmts))
-    for table in ephemeral_tables():
-        stmt = stmt.where(~stmts.exists(table, table.c.chunk_id == s.chunks.c.chunk_id))
-    return stmt.order_by(done_completed_at(stmts).desc(), s.chunks.c.chunk_id.desc()).limit(limit)
 
 
 def _chunk_page_stmt(
@@ -295,25 +263,36 @@ class ChunkRecordStore:
 
     def newest_done(self, *, limit: int, project: ProjectId | None = None) -> list[str]:
         """The ids of the ``limit`` most recently finished ``done`` chunks, newest first, ``chunk_id``
-        breaking a same-instant tie, ephemeral chunks excluded. ``project`` narrows to that project's chunks.
-
-        Ranked from the finishing facts (:func:`_newest_finished_stmt`), whose cost follows ``limit``. A project
-        holding fewer than ``limit`` of them never fills it, and no index orders them by project, so a project
-        of at most :data:`_PROJECT_RANKED_FROM_CHUNKS` chunks is ranked from its own chunks instead
-        (:func:`_newest_of_project_stmt`) — one more statement to count them, and the same answer either way."""
+        breaking a same-instant tie, ephemeral chunks excluded. One statement merges two arms, each reading
+        its finishing facts newest first and stopping at ``limit`` rows: terminal transitions
+        (:func:`finishing_transition`) and operator completions (:func:`finishing_completion`). ``project``
+        narrows both to that project's chunks."""
         if limit < 1:
             raise ValueError(f"limit must be at least 1, got {limit}")
+        terminal = s.transitions.alias("terminal_transition")
+        completion = s.chunk_completed.alias("ranked_completion")
+        arms = union_all(
+            _newest_finished_arm(
+                self._store,
+                terminal,
+                terminal.c.recorded_at,
+                finishing_transition(self._store, terminal),
+                limit,
+                project,
+            ),
+            _newest_finished_arm(
+                self._store,
+                completion,
+                completion.c.completed_at,
+                finishing_completion(self._store, completion),
+                limit,
+                project,
+            ),
+        ).subquery("newest_finished")
+        stmt = self._store.select(arms, arms.c.chunk_id)
+        stmt = stmt.order_by(arms.c.finished_at.desc(), arms.c.chunk_id.desc()).limit(limit)
         with self._store.read("newest_done") as conn:
-            if project is not None and self._holds_at_most(conn, project, _PROJECT_RANKED_FROM_CHUNKS):
-                stmt = _newest_of_project_stmt(self._store, project, limit)
-            else:
-                stmt = _newest_finished_stmt(self._store, limit, project)
             return [r.chunk_id for r in conn.execute(stmt).all()]
-
-    def _holds_at_most(self, conn: Connection, project: ProjectId, count: int) -> bool:
-        """Whether ``project`` holds ``count`` chunks or fewer, reading at most one past it."""
-        stmt = self._store.select(s.chunks, s.chunks.c.chunk_id).where(s.chunks.c.project_id == project)
-        return len(conn.execute(stmt.limit(count + 1)).all()) <= count
 
     def list_page(
         self,

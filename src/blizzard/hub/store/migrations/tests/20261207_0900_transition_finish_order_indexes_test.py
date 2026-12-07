@@ -44,6 +44,10 @@ def test_upgrade_rerun_and_downgrade(tmp_path: Path) -> None:
     _assert_upgraded(engine)
 
     runner.downgrade(_PARENT)
+    # The downgrade rerun over indexes already swapped back, likewise.
+    with engine.begin() as conn:
+        conn.execute(sa.text("UPDATE alembic_version SET version_num=:revision"), {"revision": _REVISION})
+    runner.downgrade(_PARENT)
     assert schema_snapshot(engine, exemptions={}, name_exemptions={}) == before
 
     runner.upgrade(_REVISION)

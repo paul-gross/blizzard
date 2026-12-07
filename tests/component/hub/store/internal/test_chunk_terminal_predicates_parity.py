@@ -41,7 +41,7 @@ from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.errors import HubStoreErrorFactory
-from blizzard.hub.store.internal import chunk_record_store, chunk_rows
+from blizzard.hub.store.internal import chunk_rows
 from blizzard.hub.store.internal.chunk_rows import QUESTIONS, ephemeral_ids_select, fence
 from blizzard.hub.store.internal.chunk_terminal_predicates import (
     chunk_is_terminal,
@@ -214,13 +214,12 @@ def test_newest_done_ranks_a_chunk_once_by_the_fact_that_finished_it(tmp_path: P
     transition(hub, "ch_finished_twice", RESERVED_TERMINAL, epoch=1, ago=10 * hour)
     transition(hub, "ch_finished_twice", RESERVED_TERMINAL, epoch=2, ago=4 * hour)
 
-    # Terminal transitions tied on an instant at two epochs, a migration at that instant superseding the lower
-    # epoch only: the chunk is still done. Both id orders, so neither passes by the transition id alone.
-    for chunk_id, low, high in (("ch_epoch_tie_a", 1, 0), ("ch_epoch_tie_b", 0, 1)):
-        mint(hub, chunk_id, ago=OLD)
-        transition(hub, chunk_id, RESERVED_TERMINAL, epoch=1, ago=5 * hour, n=low)
-        transition(hub, chunk_id, RESERVED_TERMINAL, epoch=2, ago=5 * hour, n=high)
-        migration(hub, chunk_id, epoch=1, ago=5 * hour)
+    # Terminal transitions tied on an instant, a migration there superseding the lower epoch only: the chunk is
+    # still done. The ids run against the epochs, so the transition id alone would keep the superseded row.
+    mint(hub, "ch_epoch_tie", ago=OLD)
+    for epoch, transition_id in ((1, "tr_epoch_tie_b"), (2, "tr_epoch_tie_a")):
+        transition(hub, "ch_epoch_tie", RESERVED_TERMINAL, epoch=epoch, ago=5 * hour, transition_id=transition_id)
+    migration(hub, "ch_epoch_tie", epoch=1, ago=5 * hour)
 
     # One instant across both sides: ``chunk_id`` breaks the tie, whichever side holds it.
     done_by_transition(hub, "ch_same_instant_a", ago=11 * hour)
@@ -232,13 +231,26 @@ def test_newest_done_ranks_a_chunk_once_by_the_fact_that_finished_it(tmp_path: P
         "ch_recompleted",
         "ch_stopped_then_completed",
         "ch_finished_twice",
-        "ch_epoch_tie_b",
-        "ch_epoch_tie_a",
+        "ch_epoch_tie",
         "ch_both",
         "ch_same_instant_c",
         "ch_same_instant_b",
         "ch_same_instant_a",
     ]
+
+
+@pytest.mark.parametrize("by", ["transition", "completion"])
+def test_newest_done_breaks_a_tie_at_the_limit_by_chunk_id_within_one_side(tmp_path: Path, by: str) -> None:
+    hub = hub_with_graph(tmp_path)
+    # Written in descending id order, so a read left in index order meets the lowest id first.
+    for chunk_id in ("ch_tied_c", "ch_tied_b", "ch_tied_a"):
+        mint(hub, chunk_id, ago=OLD)
+        if by == "transition":
+            transition(hub, chunk_id, RESERVED_TERMINAL, epoch=1, ago=timedelta(hours=1))
+        else:
+            complete(hub, chunk_id, ago=timedelta(hours=1))
+
+    assert _assert_newest_done_is_derived(hub) == ["ch_tied_c", "ch_tied_b", "ch_tied_a"]
 
 
 def test_newest_done_fills_the_limit_past_excluded_candidates(tmp_path: Path) -> None:
@@ -291,11 +303,7 @@ def test_newest_done_fills_the_limit_past_excluded_candidates(tmp_path: Path) ->
     ]
 
 
-@pytest.mark.parametrize("cutoff", [0, 1000], ids=["from_finishing_facts", "from_project_chunks"])
-def test_newest_done_narrows_to_the_project_either_way_it_ranks(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cutoff: int
-) -> None:
-    monkeypatch.setattr(chunk_record_store, "_PROJECT_RANKED_FROM_CHUNKS", cutoff)
+def test_newest_done_narrows_both_sides_to_the_project(tmp_path: Path) -> None:
     hub = hub_with_graph(tmp_path)
     every_branch(hub)
     other = seed_project(hub.engine, "other")
