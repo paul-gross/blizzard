@@ -527,10 +527,22 @@ def test_pool_head_owner_unresolvable_at_node_entry_escalates_but_a_sibling_chun
     # Routed here still — only its recorded owner is unresolvable, so `Attempt.detached`'s
     # own check (now taken ahead of the escalation too) must not read this as reassigned.
     hub.chunks["ch_pool"] = ChunkState(
-        chunk_id="ch_pool", status=ChunkStatus.RUNNING, route_runner_id="r1", latest_epoch=2
+        chunk_id="ch_pool",
+        status=ChunkStatus.RUNNING,
+        route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
+        latest_epoch=2,
     )
     hub.envelopes["ch_pool"] = _pooled_envelope("ch_pool", "verify", "nd_verify")
-    hub.chunks["ch_sibling"] = ChunkState(chunk_id="ch_sibling", status=ChunkStatus.RUNNING, latest_epoch=2)
+    hub.chunks["ch_sibling"] = ChunkState(
+        chunk_id="ch_sibling",
+        status=ChunkStatus.RUNNING,
+        route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e2"],
+        latest_epoch=2,
+    )
     hub.envelopes["ch_sibling"] = make_envelope(
         "ch_sibling", "verify", node_id="nd_verify", choices=_CHOICES, session=SessionMode.FRESH
     )
@@ -616,7 +628,12 @@ def test_a_plain_resumes_unresolvable_owner_escalates_node_entry_but_a_sibling_s
     hub = FakeHub()
     # Routed here still — only its recorded owner is unresolvable.
     hub.chunks["ch_plain"] = ChunkState(
-        chunk_id="ch_plain", status=ChunkStatus.RUNNING, route_runner_id="r1", latest_epoch=2
+        chunk_id="ch_plain",
+        status=ChunkStatus.RUNNING,
+        route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
+        latest_epoch=2,
     )
     hub.envelopes["ch_plain"] = make_envelope(
         "ch_plain",
@@ -626,7 +643,14 @@ def test_a_plain_resumes_unresolvable_owner_escalates_node_entry_but_a_sibling_s
         session=SessionMode.RESUME,
         session_source="build",  # a targeted, un-pooled resume — no `session_name`
     )
-    hub.chunks["ch_sibling"] = ChunkState(chunk_id="ch_sibling", status=ChunkStatus.RUNNING, latest_epoch=2)
+    hub.chunks["ch_sibling"] = ChunkState(
+        chunk_id="ch_sibling",
+        status=ChunkStatus.RUNNING,
+        route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e2"],
+        latest_epoch=2,
+    )
     hub.envelopes["ch_sibling"] = make_envelope(
         "ch_sibling", "verify", node_id="nd_verify", choices=_CHOICES, session=SessionMode.FRESH
     )

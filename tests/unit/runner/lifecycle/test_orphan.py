@@ -64,14 +64,26 @@ def _store(tmp_path: Path) -> SqlAlchemyRunnerStore:
         )
     )
     store.record_spawn("lease_1", pid=100, process_start_time="start-100", pgid=100, session=_SESSION, spawned_at=_NOW)
-    store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
+    store.record_binding(
+        chunk_id="ch_1",
+        environment_id="e1",
+        workdir="/ws/e1",
+        bound_at=_NOW,
+        workspace_id="ws1",
+        project_id="project-fixture",
+    )
     return store
 
 
 def _hub(*, epoch: int = 1, runner_id: str = "r1") -> FakeHub:
     hub = FakeHub()
     hub.chunks["ch_1"] = ChunkState(
-        chunk_id="ch_1", status=ChunkStatus.RUNNING, latest_epoch=epoch, route_runner_id=runner_id
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        latest_epoch=epoch,
+        route_runner_id=runner_id,
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
     )
     hub.envelopes["ch_1"] = make_envelope(
         "ch_1", "build", node_id="nd_build", choices=[("pass", "ok")], epoch=epoch, session=SessionMode.FRESH
@@ -218,6 +230,8 @@ def test_a_forced_takeover_kills_the_worker_and_orphans_nothing(tmp_path: Path) 
         latest_epoch=store.latest_epoch("ch_1"),
         active_parked=False,
         submission_pending=False,
+        workspace_id="ws1",
+        binding_ids=store.held_binding_ids("ch_1"),
     )
     service.open(scope, force=True)
     assert probe.killed_groups == [100] and harness.orphaned == []

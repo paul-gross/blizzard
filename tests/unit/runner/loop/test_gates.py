@@ -71,7 +71,14 @@ def _seed_running_lease(store: SqlAlchemyRunnerStore, *, node_id: str = "nd_buil
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
         spawned_at=_NOW,
     )
-    store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
+    store.record_binding(
+        chunk_id="ch_1",
+        environment_id="e1",
+        workdir="/ws/e1",
+        bound_at=_NOW,
+        workspace_id="ws1",
+        project_id="project-fixture",
+    )
 
 
 def test_runner_config_gate_buffers_a_decision_not_a_completion(tmp_path: Path):
@@ -200,6 +207,8 @@ def test_resolved_gate_is_advanced_by_the_resolving_transition(tmp_path: Path):
         status=ChunkStatus.RUNNING,  # resolved, awaiting the resolving transition
         latest_epoch=1,
         route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
         decision=ChunkGate(
             decision_id="dec_1",
             node_id="nd_gate",

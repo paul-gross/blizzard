@@ -320,7 +320,8 @@ def test_pull_abandons_before_it_flushes(tmp_path: Path):
 
     Pull(ctx).run()
 
-    assert hub.calls == ["chunk_statuses", "push_facts"]  # the ownership check precedes the flush
+    assert hub.calls[-1] == "push_facts"
+    assert hub.calls[:-1] and all(call == "chunk_statuses" for call in hub.calls[:-1])
     # And the abandon's effects (kill + release + close) are already in place.
     assert probe.killed == [100]
     assert provider.released == ["e1"]

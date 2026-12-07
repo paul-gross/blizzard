@@ -91,7 +91,9 @@ def _seed_lease(store: SqlAlchemyRunnerStore, i: int) -> None:
         spawned_at=_NOW,
     )
     store.record_heartbeat(lease_id=lease_id, beat_at=_NOW)
-    store.record_binding(chunk_id=chunk_id, environment_id=f"e{i}", workdir=f"/ws/e{i}", bound_at=_NOW)
+    store.record_binding(
+        chunk_id=chunk_id, environment_id=f"e{i}", workdir=f"/ws/e{i}", bound_at=_NOW, workspace_id="ws1"
+    )
 
 
 def _run(
@@ -108,7 +110,12 @@ def _run(
     hub = FakeHub()
     for i in range(n):
         hub.chunks[f"ch_{i}"] = ChunkState(
-            chunk_id=f"ch_{i}", status=ChunkStatus.RUNNING, latest_epoch=1, route_runner_id="r1"
+            chunk_id=f"ch_{i}",
+            status=ChunkStatus.RUNNING,
+            latest_epoch=1,
+            route_runner_id="r1",
+            route_workspace_id="ws1",
+            route_environment_ids=[f"e{i}"],
         )
         hub.envelopes[f"ch_{i}"] = make_envelope(
             f"ch_{i}", "build", node_id="nd_build", choices=[("pass", "ok"), ("fail", "no")]
@@ -227,13 +234,20 @@ def test_the_ask_parked_arm_holds_its_statement_and_question_read_slopes(tmp_pat
 
 
 def _seed_adopt_candidate(store: SqlAlchemyRunnerStore, hub: FakeHub, i: int) -> None:
-    store.record_binding(chunk_id=f"ch_{i}", environment_id=f"e{i}", workdir=f"/ws/e{i}", bound_at=_NOW)
+    store.record_binding(
+        chunk_id=f"ch_{i}", environment_id=f"e{i}", workdir=f"/ws/e{i}", bound_at=_NOW, workspace_id="ws1"
+    )
 
 
 def test_the_adopt_arm_holds_its_slope_in_held_chunks(tmp_path: Path) -> None:
     # Per adopted chunk: the adopt and its spawn, then the same tick's ADVANCE and execution observation of the
     # new lease, whose pid the probe does not hold, so ADVANCE takes it as exited and launches its elicitation.
-    _assert_slope(_counts(tmp_path, _seed_adopt_candidate, warm_up=False), 62)
+    # The missing route token is also rekeyed and stored for each adoption.
+    runs = [_run(tmp_path / f"n{n}", n, _seed_adopt_candidate) for n in _SIZES]
+    counts = [run.measure(warm_up=False) for run in runs]
+    for n, run in zip(_SIZES, runs, strict=True):
+        assert run.ctx.stores.lease_record.active_lease_chunk_ids() == {f"ch_{i}" for i in range(n)}
+    _assert_slope(counts, 63)
 
 
 # --- held in adopt: the node entry is not FILL's ---------------------------------------------

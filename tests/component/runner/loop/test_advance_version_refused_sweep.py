@@ -198,7 +198,12 @@ def test_a_fresh_node_entry_refused_escalates_its_mint_and_a_sibling_still_spawn
             chunk_id=chunk_id, environment_id=env, workdir=f"/ws/{env}", bound_at=_NOW, workspace_id="ws1"
         )
         hub.chunks[chunk_id] = ChunkState(
-            chunk_id=chunk_id, status=ChunkStatus.RUNNING, route_runner_id="r1", latest_epoch=2
+            chunk_id=chunk_id,
+            status=ChunkStatus.RUNNING,
+            route_runner_id="r1",
+            route_workspace_id="ws1",
+            route_environment_ids=[env],
+            latest_epoch=2,
         )
         hub.envelopes[chunk_id] = make_envelope(
             chunk_id, "verify", node_id="nd_verify", choices=_CHOICES, session=SessionMode.FRESH
@@ -237,9 +242,14 @@ def test_a_restart_resume_refused_escalates_that_lease_and_the_other_intent_stil
     store, hub, _harness, ctx = _rig(tmp_path)
     _seed_spawned(store, _REFUSED, env="e1")
     sibling = _seed_spawned(store, _SIBLING, env="e2")
-    for chunk_id in (_REFUSED, _SIBLING):
+    for chunk_id, env in ((_REFUSED, "e1"), (_SIBLING, "e2")):
         hub.chunks[chunk_id] = ChunkState(
-            chunk_id=chunk_id, status=ChunkStatus.RUNNING, route_runner_id="r1", latest_epoch=1
+            chunk_id=chunk_id,
+            status=ChunkStatus.RUNNING,
+            route_runner_id="r1",
+            route_workspace_id="ws1",
+            route_environment_ids=[env],
+            latest_epoch=1,
         )
     ResumeIntents(make_stores(store)).mark_graceful(now=_NOW)
 
@@ -259,7 +269,12 @@ def test_an_unpause_wake_refused_escalates_and_a_sibling_wakes_in_the_same_pass(
         lease_id = _seed_spawned(store, chunk_id, env=env)
         store.record_pause_park(lease_id=lease_id, chunk_id=chunk_id, parked_at=_NOW)
         hub.chunks[chunk_id] = ChunkState(
-            chunk_id=chunk_id, status=ChunkStatus.RUNNING, route_runner_id="r1", latest_epoch=1
+            chunk_id=chunk_id,
+            status=ChunkStatus.RUNNING,
+            route_runner_id="r1",
+            route_workspace_id="ws1",
+            route_environment_ids=[env],
+            latest_epoch=1,
         )
 
     Advance(ctx).run()  # must not raise
