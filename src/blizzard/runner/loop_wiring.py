@@ -88,10 +88,11 @@ from blizzard.runner.process.internal.linux_process_probe import LinuxProcessPro
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from blizzard.runner.process.probe import IProcessProbe
 from blizzard.runner.settings_reader import RunnerSettingsReader
+from blizzard.runner.status.settings import StatusSettings
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.stores import HostStores, RunnerStores
-from blizzard.runner.throttle.gate import GateReadConfig, GateReadContext, ThrottleGate
+from blizzard.runner.throttle.gate import GateConfig, GateReadContext, ThrottleGate
 from blizzard.runner.throttle.pause import IReadPauseRepository, PauseService
 from blizzard.runner.throttle.usage_limits import IReadRunnerUsageLimitRepository, IReadSubscriptionUsageLimitRepository
 from blizzard.runner.tracing.platform import identity_stamp
@@ -776,23 +777,21 @@ class RunnerStepper:
         with self._build:
             return read(), self.settings_in_force_revision, self.settings_in_force_since, self.settings_failure
 
-    def gate_config(self, fallback: GateReadConfig) -> GateReadConfig:
-        """Read the last successfully built pass configuration as one snapshot."""
+    def status_settings(self, fallback: StatusSettings) -> StatusSettings:
+        """The settings of the last successfully built pass as one snapshot — ``fallback`` before the first."""
         with self._build:
             if self._ctx is None:
                 return fallback
             config = self._ctx.config
-            return GateReadConfig(config.subscription, config.throttle, config.host_zone)
-
-    def capacity_config(
-        self, fallback: tuple[tuple[BindingDeclaration, ...], int]
-    ) -> tuple[tuple[BindingDeclaration, ...], int]:
-        """Project the same successfully built snapshot used by the tick."""
-        with self._build:
-            if self._ctx is None:
-                return fallback
-            config = self._ctx.config
-            return config.bindings or (), config.agents
+            return StatusSettings(
+                bindings=config.bindings or (),
+                agents=config.agents,
+                gates=config.gates,
+                projects=config.projects,
+                subscription=config.subscription,
+                throttle=config.throttle,
+                host_zone=config.host_zone,
+            )
 
     def _context(self) -> LoopContext:
         with self._build:
@@ -1013,15 +1012,30 @@ def runner_status_service(
     tick_in_force: HostTickInForce[SubscriptionDeclaration],
     stepper: RunnerStepper,
 ) -> RunnerStatusService:
-    """The runner's status, its throttle and capacity read through its stepper's settings in force."""
+    """The runner's status, its settings read through its stepper's settings in force."""
     config = served_runner_config(built)
     subscriptions = config.resolved_subscriptions()
-    initial_gate_config = GateReadConfig(
+    start_settings = StatusSettings(
+        bindings=tuple(BindingDeclaration(b.project, b.workspace) for b in config.bindings or ()),
+        agents=config.agents,
+        gates=config.gates,
+        projects=config.projects,
         subscription=subscriptions[0].slug if subscriptions else None,
         throttle=config.throttle,
         host_zone=zone,
     )
-    bindings = tuple(BindingDeclaration(b.project, b.workspace) for b in config.bindings or ())
+
+    def throttle_gate(settings: GateConfig) -> ThrottleGate:
+        return ThrottleGate(
+            GateReadContext(
+                stores=_GatePorts(usage_limits, usage),
+                host_stores=_GateHostPorts(external_usage, subscription_usage_limits),
+                config=settings,
+                clock=clock,
+                subscriptions=tick_in_force.subscriptions(),
+            )
+        )
+
     harnesses = harness_sets.current.registry
     return RunnerStatusService(
         clock,
@@ -1037,27 +1051,13 @@ def runner_status_service(
         identity_verdict=verdict,
         hub_version=hub_version,
         served_projects=served_projects,
-        projects=config.projects,
         runner_name=config.name,
         # The runner's own workspace, as such, read on use: the first its bindings name that the host serves now.
         home_workspace=lambda: workspaces.home(config.bound_workspace_ids),
-        bindings=bindings,
-        agents=config.agents,
+        settings=lambda: stepper.status_settings(start_settings),
         hub_url=config.hub_url,
         harnesses=harnesses,
         workspaces=workspaces,
-        gates=config.gates,
         runner_dir=str(config.root),
-        throttle_gate=ThrottleGate(
-            GateReadContext(
-                stores=_GatePorts(usage_limits, usage),
-                host_stores=_GateHostPorts(external_usage, subscription_usage_limits),
-                config=initial_gate_config,
-                clock=clock,
-                subscriptions=tick_in_force.subscriptions(),
-            )
-        ),
-        throttle=config.throttle,
-        throttle_config=lambda: stepper.gate_config(initial_gate_config),
-        capacity_config=lambda: stepper.capacity_config((bindings, config.agents)),
+        throttle_gate=throttle_gate,
     )

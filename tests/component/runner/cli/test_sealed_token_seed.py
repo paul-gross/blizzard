@@ -138,7 +138,8 @@ def test_a_lost_key_leaves_each_runner_built_and_refusing_with_the_token_set_rem
             stepper.close()
         verdict = runner.identity_verdict.verdict()
         assert verdict.state is IdentityState.REFUSED
-        assert verdict.reset_command is not None and "blizzard runner token set --runner r-env" in verdict.reset_command
+        assert verdict.reset_command is not None
+        assert f"blizzard runner token set --runner {runner.config.runner_id}`" in verdict.reset_command
         assert tick_scope(verdict, registration_checks=False) is TickScope.SKIP
     finally:
         graph.close()

@@ -38,6 +38,7 @@ from tests.support.hub_tokens import host_hub_tokens
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import FakeHub, make_store, migrated_store_at, runner_store_errors
 from tests.support.runner_mint import new_mint
+from tests.support.status_settings import fixed_status_settings
 
 
 @pytest.mark.parametrize(
@@ -496,12 +497,14 @@ def test_registration_keeps_pass_snapshot_across_a_write_and_retries_failed_rebu
             actor="test",
         )
 
+    unbuilt = fixed_status_settings()()
+
     def register_twice(ctx: LoopContext) -> None:
         ctx = replace(ctx, hub=hub)
         Registration(ctx).run()
         if len(hub.registered) == 1:
             write({"agents": 1, "name": "renamed"})
-            assert stepper.capacity_config(((), 0))[1] == 3
+            assert stepper.status_settings(unbuilt).agents == 3
         Registration(ctx).run()
 
     monkeypatch.setattr(loop_wiring, "tick", register_twice)
@@ -511,7 +514,7 @@ def test_registration_keeps_pass_snapshot_across_a_write_and_retries_failed_rebu
         assert hub.registered[0][0] == hub.registered[1][0] == host.runners[0].name
         stepper.timed_tick()
         assert hub.registered_agents[-2:] == [1, 1]
-        assert stepper.capacity_config(((), 0))[1] == 1
+        assert stepper.status_settings(unbuilt).agents == 1
         assert [name for name, _ in hub.registered[-2:]] == ["renamed", "renamed"]
 
         missing = tmp_path / "prompt.txt"
@@ -520,12 +523,12 @@ def test_registration_keeps_pass_snapshot_across_a_write_and_retries_failed_rebu
         stepper.timed_tick()
         assert stepper.failed_revision == failed
         assert hub.registered_agents[-2:] == [1, 1]
-        assert stepper.capacity_config(((), 0))[1] == 1
+        assert stepper.status_settings(unbuilt).agents == 1
         missing.write_text("ready")
         stepper.timed_tick()
         assert stepper.failed_revision is None
         assert hub.registered_agents[-2:] == [2, 2]
-        assert stepper.capacity_config(((), 0))[1] == 2
+        assert stepper.status_settings(unbuilt).agents == 2
     finally:
         stepper.close()
         graph.close()

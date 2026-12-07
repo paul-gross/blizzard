@@ -23,7 +23,12 @@ from blizzard.runner.environments.workspaces import IWorkspaceSpawnRoots
 from blizzard.runner.harness.registry import IHarnessLifecycleRegistry, UnavailableHarnessError, UnknownHarnessError
 from blizzard.runner.hub.client import BindingDeclaration, UnenforceableGate
 from blizzard.runner.hub.hub_version import HubVersion, ICurrentHubVersion
-from blizzard.runner.hub.identity import ICurrentIdentityVerdict, ICurrentRunnerIdentity, IdentityVerdict
+from blizzard.runner.hub.identity import (
+    ICurrentIdentityVerdict,
+    ICurrentRunnerIdentity,
+    IdentityVerdict,
+    live_runner_name,
+)
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository, OutboundFactEntry
 from blizzard.runner.hub.served_projects import (
     IReadServedProjectsRepository,
@@ -37,7 +42,8 @@ from blizzard.runner.lifecycle.daemon_liveness import IReadDaemonLivenessReposit
 from blizzard.runner.lifecycle.model import SlotBinding, binding_usage, free_slots, open_lease_count
 from blizzard.runner.lifecycle.routing import RoutingConflict, RoutingMap, routing_map
 from blizzard.runner.lifecycle.takeover import EscalationCommands, IReadTakeoverRepository, resolve_resume_command
-from blizzard.runner.throttle.gate import GateReadConfig, GateReadContext, GateVerdict, ThrottleGate
+from blizzard.runner.status.settings import StatusSettings
+from blizzard.runner.throttle.gate import GateConfig, GateVerdict, ThrottleGate
 from blizzard.runner.throttle.pause import IReadPauseRepository, RunnerBrakes
 from blizzard.runner.throttle.settings import ThrottleSettings
 
@@ -296,21 +302,15 @@ class RunnerStatusService:
         identity_verdict: ICurrentIdentityVerdict | None = None,
         hub_version: ICurrentHubVersion | None = None,
         served_projects: IReadServedProjectsRepository | None = None,
-        projects: tuple[str, ...] | None = None,
         runner_name: str,
         home_workspace: Callable[[], str],
-        bindings: tuple[BindingDeclaration, ...] = (),
-        agents: int = 0,
+        settings: Callable[[], StatusSettings],
         hub_url: str,
         harnesses: IHarnessLifecycleRegistry,
         workspaces: IWorkspaceSpawnRoots,
-        gates: tuple[str, ...] = (),
         runner_dir: str = "",
         contact_staleness: timedelta = HUB_CONTACT_STALENESS_THRESHOLD,
-        throttle_gate: ThrottleGate | None = None,
-        throttle: ThrottleSettings | None = None,
-        throttle_config: Callable[[], GateReadConfig] | None = None,
-        capacity_config: Callable[[], tuple[tuple[BindingDeclaration, ...], int]] | None = None,
+        throttle_gate: Callable[[GateConfig], ThrottleGate] | None = None,
     ) -> None:
         self._pause = pause
         self._daemon_liveness = daemon_liveness
@@ -327,19 +327,13 @@ class RunnerStatusService:
         self._identity_verdict = identity_verdict
         self._hub_version = hub_version
         self._served_projects = served_projects
-        self._projects = projects
         self._runner_name = runner_name
         self._home_workspace = home_workspace
-        self._bindings = bindings
-        self._agents = agents
+        self._settings = settings
         self._hub_url = hub_url
-        self._gates = gates
         self._runner_dir = runner_dir
         self._contact_staleness = contact_staleness
         self._throttle_gate = throttle_gate
-        self._throttle = throttle
-        self._throttle_config = throttle_config
-        self._capacity_config = capacity_config
 
     def summary(self) -> RunnerStatusSummary:
         local_paused = self._pause.local_paused()
@@ -347,23 +341,17 @@ class RunnerStatusService:
         local_reason = self._pause.local_pause_reason() if local_paused else None
         identity = self._identity.current()
         answer = self._served_projects.served_projects_answer() if self._served_projects is not None else None
-        bindings, agents = (
-            self._capacity_config() if self._capacity_config is not None else (self._bindings, self._agents)
-        )
-        routing = routing_map(bindings, answer)
-        gate = self._throttle_gate
-        throttle = self._throttle
-        if gate is not None and self._throttle_config is not None:
-            config = self._throttle_config()
-            ctx = gate.ctx
-            gate = ThrottleGate(GateReadContext(ctx.stores, ctx.host_stores, config, ctx.clock, ctx.subscriptions))
-            throttle = config.throttle
+        settings = self._settings()
+        routing = routing_map(settings.bindings, answer)
+        gate = self._throttle_gate(settings) if self._throttle_gate is not None else None
         return RunnerStatusSummary(
             runner_id=identity.runner_id if identity is not None else None,
-            runner_name=identity.runner_name if identity is not None else self._runner_name,
+            runner_name=live_runner_name(self._identity, self._runner_name),
             workspace_id=self._home_workspace(),
             pause=PauseState.of(local=local_paused, hub=hub_paused, local_reason=local_reason),
-            capacities=Capacities.of(bindings, routing, self._environments.open_lease_holds(), agents),
+            capacities=Capacities.of(
+                settings.bindings, routing, self._environments.open_lease_holds(), settings.agents
+            ),
             hub=HubConnectivity.of(
                 endpoint=self._hub_url,
                 contact_at=self._pause.hub_contact_at(),
@@ -373,17 +361,17 @@ class RunnerStatusService:
                 version=self._hub_version.current() if self._hub_version is not None else None,
             ),
             last_tick_at=self._daemon_liveness.last_daemon_liveness(),
-            gates=self._gates,
+            gates=settings.gates,
             unenforceable_gates=self._hub_version.current().unenforceable_gates
             if self._hub_version is not None
             else None,
             identity=self._identity_verdict.verdict() if self._identity_verdict is not None else None,
             tenant_id=identity.tenant_id if identity is not None else None,
             tenant_name=identity.tenant_name if identity is not None else None,
-            served_projects=served_projects_status(self._projects, answer),
+            served_projects=served_projects_status(settings.projects, answer),
             unmatched_bindings=tuple(b for b in self._environments.held_bindings() if b.workspace_id is None),
             routing_conflicts=routing.conflicts,
-            throttle=ThrottleStatus.of(gate.verdict(), braked=local_paused or hub_paused, settings=throttle)
+            throttle=ThrottleStatus.of(gate.verdict(), braked=local_paused or hub_paused, settings=settings.throttle)
             if gate is not None
             else None,
         )
@@ -436,7 +424,7 @@ class RunnerStatusService:
                 escalation.chunk_id,
                 resume=resume,
                 runner_dir=self._runner_dir,
-                runner=self._runner_name,
+                runner=live_runner_name(self._identity, self._runner_name),
             )
             views.append(
                 EscalationView(

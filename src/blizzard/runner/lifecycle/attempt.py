@@ -20,6 +20,7 @@ from blizzard.runner.harness.adapter import IHarnessWorkerLifecycle
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.registry import UnavailableHarnessError, UnknownHarnessError
 from blizzard.runner.hub.client import ChunkEndedError, ChunkNotFoundError, HubClientError
+from blizzard.runner.hub.identity import live_runner_name
 from blizzard.runner.hub.outbound import OutboundFacts
 from blizzard.runner.hub.outbound_buffer import escalation_payload
 from blizzard.runner.leases.closure import HARNESS_VERSION_REFUSED, NO_ACCEPTABLE_HARNESS_MINT
@@ -288,7 +289,7 @@ class Attempt:
             lease.chunk_id,
             resume=resume,
             runner_dir=self.ctx.config.runner_dir,
-            runner=self.ctx.config.runner_name,
+            runner=live_runner_name(self.ctx.identity, self.ctx.config.runner_name),
         )
         takeover = commands.resume
         wrapped = commands.wrapped or ""

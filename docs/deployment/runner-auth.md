@@ -449,7 +449,7 @@ The runner logs the refusal once, at warning severity, naming both runner ids an
 name the same sentence:
 
 ```text
-REFUSING: token belongs to runner rn_…, not the configured rn_… — set the token of runner rn_… with `blizzard runner token set --runner <name>`, or correct `[[runner]] id` in <dir>/blizzard-host.toml
+REFUSING: token belongs to runner rn_…, not the configured rn_… — set the token of runner rn_… with `blizzard runner token set --runner rn_…`, or correct `[[runner]] id` in <dir>/blizzard-host.toml
 ```
 
 A runner whose version the hub's version window refuses is shown as `REFUSING:` with what to upgrade, and one its host's

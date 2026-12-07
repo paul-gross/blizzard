@@ -116,6 +116,12 @@ class RunnerIdentityHolder:
 _current_runner_identity_conforms: type[ICurrentRunnerIdentity] = RunnerIdentityHolder
 
 
+def live_runner_name(identity: ICurrentRunnerIdentity | None, configured: str) -> str:
+    """The name the runner goes by now: the one the hub recorded at the latest registration, else ``configured``."""
+    current = identity.current() if identity is not None else None
+    return current.runner_name if current is not None else configured
+
+
 @domain_model
 @dataclass(frozen=True)
 class HubRunnerBinding:
@@ -206,6 +212,15 @@ def served_runner_state(verdict: IdentityVerdict | None) -> tuple[HostRunnerStat
     why, else ``serving``. A runner with no verdict — a store-free one — is ``serving``."""
     refusal = verdict.refusal() if verdict is not None else None
     return ("serving", []) if refusal is None else ("halted", [refusal])
+
+
+def unserved_runner_state(*, held_halted: bool, start_failed: bool, host_reconciles: bool) -> HostRunnerState | None:
+    """The state of a runner the host does not serve, or ``None`` for one it does not list. One held halted is
+    ``start_failed`` when its latest start failed, else ``halted``. One only hosted in the store is ``starting`` on a
+    host that reconciles its hosted runners; no other host would start it."""
+    if held_halted:
+        return "start_failed" if start_failed else "halted"
+    return "starting" if host_reconciles else None
 
 
 class ICurrentIdentityVerdict(Protocol):

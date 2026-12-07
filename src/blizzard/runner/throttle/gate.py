@@ -35,7 +35,6 @@ __all__ = [
     "GateConfig",
     "GateContext",
     "GateHostStores",
-    "GateReadConfig",
     "GateReadContext",
     "GateStores",
     "GateSubscription",
@@ -182,14 +181,6 @@ class GateContext(Protocol):
     def clock(self) -> IClock: ...
     @property
     def subscriptions(self) -> Sequence[GateSubscription]: ...
-
-
-@domain_model
-@dataclass(frozen=True)
-class GateReadConfig:
-    subscription: str | None
-    throttle: ThrottleSettings | None
-    host_zone: tzinfo
 
 
 @dataclass(frozen=True)

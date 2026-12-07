@@ -45,6 +45,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.status_settings import fixed_status_settings
 
 _IDLE_HANDLE = WorkerHandle(session_id="sess-idle", pid=100, process_start_time="start-100", pgid=100)
 
@@ -84,8 +85,7 @@ def _status_name(ctx: LoopContext) -> tuple[str | None, str]:
         identity=ctx.identity,
         runner_name=ctx.config.runner_name,
         home_workspace=lambda: "ws1",
-        bindings=serving(),
-        agents=1,
+        settings=fixed_status_settings(bindings=serving(), agents=1),
         hub_url="http://hub.example",
         workspaces=single_workspace(FakeProvider({})),
         harnesses=HarnessRegistry({}),

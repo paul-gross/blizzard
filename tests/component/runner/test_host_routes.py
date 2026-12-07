@@ -21,7 +21,7 @@ from blizzard.foundation.host_registration_state import HostRegistrationState
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.web import Frontend
 from blizzard.runner.api.wiring import ServedWorkspace
-from blizzard.runner.config import ProjectBinding, RunnerConfig
+from blizzard.runner.config import ProjectBinding, RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.harness.registry import HarnessRegistry
 from blizzard.runner.host_config import HaltedRunner
 from blizzard.runner.hosting.model import SEED, HostingFact
@@ -49,6 +49,7 @@ from tests.support.runner_fakes import (
     registered_identity,
     single_workspace,
 )
+from tests.support.status_settings import fixed_status_settings
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 
@@ -71,11 +72,13 @@ def _status(store: SqlAlchemyRunnerStore, config: RunnerConfig) -> RunnerStatusS
         identity_verdict=None,
         runner_name=config.name,
         home_workspace=lambda: config.home_workspace.id,
-        bindings=tuple(BindingDeclaration(b.project, b.workspace) for b in config.bindings or ()),
-        agents=config.agents,
+        settings=fixed_status_settings(
+            bindings=tuple(BindingDeclaration(b.project, b.workspace) for b in config.bindings or ()),
+            agents=config.agents,
+            gates=(),
+        ),
         hub_url=config.hub_url,
         workspaces=single_workspace(FakeProvider({}), workspace_id="ws-1"),
-        gates=(),
         runner_dir="",
         harnesses=HarnessRegistry({}),
     )
@@ -93,6 +96,7 @@ def _runner(
         workspaces=one_workspace(id="ws-1"),
         bindings=bindings,
         agents=2 * len(bindings),
+        subscriptions=(SubscriptionDeclaration(slug="team", name="Team", provider="anthropic"),),
     )
     store = make_store(db_url, runner_id)
     return config, store, make_stores(store)
@@ -248,6 +252,7 @@ def test_a_host_list_over_two_runners_one_draining_answers_with_the_other(tmp_pa
     (workspace,) = environments.json()["workspaces"]
     assert [item["runner_id"] for item in workspace["items"] if item["held"]] == ["rn_b"]
     assert subscriptions.status_code == 200
+    assert [(item["slug"], item["spenders"]) for item in subscriptions.json()["items"]] == [("team", ["rn_b"])]
 
 
 def test_a_host_without_a_reconcile_lists_no_runner_its_store_hosts_as_starting(tmp_path: Path) -> None:
