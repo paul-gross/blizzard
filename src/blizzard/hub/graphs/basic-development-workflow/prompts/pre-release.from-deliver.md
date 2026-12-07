@@ -3,12 +3,14 @@
 Deliver bounced this chunk back instead of landing it, so you are arriving at this node again. It reported one of two
 causes. `conflict` means a repo's PR read dirty — a real merge conflict against the current base — or carries a head the
 repository's landing method or a linear-history rule cannot land (the findings name `unrebaseable` or
-`branch-rule/linear-history`). `failure` is any other cause. Read
-`blizzard runner artifact get delivery-findings --node deliver --content`: each repo's section opens with
+`branch-rule/linear-history`). `failure` is any other cause, or a refusal explained as `branch-rule/linear-history`.
+Read `blizzard runner artifact get delivery-findings --node deliver --content`: each repo's section opens with
 `` Cause: `<slug>` `` and the forge's answer. Act per repo:
 
 - `merge-conflict`: the rebase below. `unrebaseable`, `branch-rule/linear-history`: rebase, dropping every merge commit.
-- `check-failed`, `foreign-head`: as below. `check-inherited`: name the base's red check; the base owes the repair.
+- `check-failed`, `foreign-head`: as below.
+- `check-inherited`: the base is red, which this change cannot fix. If its check has since turned green, retry it on the
+  head; else ask, and triage `significant` naming the base's check when they cannot clear it, so build repairs the base.
 - `checks-pending`, `branch-rule/required-check`: nothing failed, so never `significant` for this alone. Find why the
   checks never finished or reported, re-trigger them where the forge allows, else ask.
 - `branch-rule/signatures`: re-sign where the workspace signs commits, else ask.
