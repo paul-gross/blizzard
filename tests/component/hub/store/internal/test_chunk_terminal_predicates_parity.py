@@ -41,7 +41,7 @@ from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.errors import HubStoreErrorFactory
-from blizzard.hub.store.internal import chunk_rows
+from blizzard.hub.store.internal import chunk_record_store, chunk_rows
 from blizzard.hub.store.internal.chunk_rows import QUESTIONS, ephemeral_ids_select, fence
 from blizzard.hub.store.internal.chunk_terminal_predicates import (
     chunk_is_terminal,
@@ -291,7 +291,11 @@ def test_newest_done_fills_the_limit_past_excluded_candidates(tmp_path: Path) ->
     ]
 
 
-def test_newest_done_narrows_both_sides_to_the_project(tmp_path: Path) -> None:
+@pytest.mark.parametrize("cutoff", [0, 1000], ids=["from_finishing_facts", "from_project_chunks"])
+def test_newest_done_narrows_to_the_project_either_way_it_ranks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cutoff: int
+) -> None:
+    monkeypatch.setattr(chunk_record_store, "_PROJECT_RANKED_FROM_CHUNKS", cutoff)
     hub = hub_with_graph(tmp_path)
     every_branch(hub)
     other = seed_project(hub.engine, "other")
