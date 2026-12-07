@@ -34,7 +34,7 @@ from blizzard.hub.delivery.actions.base import IHubAction
 from blizzard.hub.delivery.actions.forge_auth import credential_kind, forge_auth_escalation
 from blizzard.hub.delivery.actions.landing.findings import DeliveryCause, unrouted_findings
 from blizzard.hub.delivery.flow_changes import publish_flow_facts
-from blizzard.hub.delivery.hub_node import HUB_LOG_PREFIX, BouncedAction, HubNodeRouter, unlanded_repos
+from blizzard.hub.delivery.hub_node import HUB_LOG_PREFIX, BouncedAction, HubNodeRouter
 from blizzard.hub.domain.actions.check_observations import timeout_observation
 from blizzard.hub.domain.actions.effects import (
     ActionEscalation,
@@ -49,7 +49,7 @@ from blizzard.hub.domain.actions.effects import (
     RecordReviewFindings,
 )
 from blizzard.hub.domain.actions.requirements import ACTION_REQUIREMENTS, Requirement
-from blizzard.hub.domain.actions.visit import Visit, VisitChunk, VisitNode, VisitRefusal, resolve_visit
+from blizzard.hub.domain.actions.visit import Visit, VisitChunk, VisitNode, VisitRefusal, resolve_visit, unlanded_repos
 from blizzard.hub.domain.chunk.event_log import EventLogService, close_skipped_events
 from blizzard.hub.domain.chunk.flow_writes import FlowFactWritten
 from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, decide_close_enqueue

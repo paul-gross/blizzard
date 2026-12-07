@@ -6,11 +6,13 @@ or ``Node``, whose lists would make it mutable through them (``bzh:hub-action-pu
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from types import MappingProxyType
 
+from blizzard.foundation.artifacts import ArtifactKind
+from blizzard.foundation.repo_ref import repo_identity
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.actions.declarations import GitCommits, UnconvergedDeliveryError
 from blizzard.hub.domain.actions.effects import Pass
@@ -150,12 +152,10 @@ class VisitNode:
 @domain_model
 @dataclass(frozen=True)
 class Visit:
-    """Everything a pass reads, fixed as the visit starts. ``markers`` are the artifacts recorded at this
-    node across every epoch, so a re-visit sees what earlier visits wrote; ``work_items`` are one
-    ``{label, reference}`` mapping per work ref. ``first_turn_at`` is when the visit's first turn started, across
-    every generation of its submissions; ``now`` is the driver's clock as it built the visit. ``final_pass`` marks
-    the pass taken past the node's poll deadline, whose ``pending`` answer ends the visit; ``pending_since`` is the
-    moment that deadline is measured from, ``None`` before the visit's first wait."""
+    """Everything a pass reads, fixed as the visit starts. ``markers`` are the artifacts recorded at this node across
+    every epoch; ``first_turn_at`` is when the visit's first turn started, across every generation of its submissions.
+    ``final_pass`` marks the pass past the node's poll deadline, measured from ``pending_since``, whose ``pending``
+    answer ends the visit."""
 
     chunk: VisitChunk
     node: VisitNode
@@ -204,6 +204,10 @@ class Visit:
             self.artifacts, self.markers, self.git_commits.payload(self.resolution.qualified, self.resolution)
         )
 
+    def unlanded_repos(self) -> tuple[str, ...]:
+        """Each submitted repository not yet landed or resolved without code, in submission order."""
+        return _unfinished(self.git_commits.payload(self.resolution.qualified, self.resolution), self.finished_repos())
+
     def no_code_marker(self, repo: str) -> tuple[str, str]:
         """The marker for this visit's resolved declaration of ``repo``."""
         declaration = next(
@@ -228,3 +232,19 @@ class Visit:
                 return None
             return RepositoryId(target.record)
         return None
+
+
+def unlanded_repos(artifacts: Sequence[StoredArtifact], qualified: tuple[str, ...] = ()) -> tuple[str, ...]:
+    """:meth:`Visit.unlanded_repos` read from a chunk's ``artifacts``, named as ``qualified`` names them when it names
+    every one — or each repository a declaration names, when they never converged."""
+    try:
+        rows = GitCommits.of(artifacts)
+    except UnconvergedDeliveryError:
+        declared = (row for row in artifacts if row.kind is ArtifactKind.GIT_COMMIT)
+        return tuple(dict.fromkeys(repo_identity(row.forge, row.repo or row.name) for row in declared))
+    commits = rows.payload(qualified if len(qualified) == len(rows.rows) else ())
+    return _unfinished(commits, finished_repos(artifacts, artifacts, commits))
+
+
+def _unfinished(commits: Iterable[Mapping[str, str | None]], finished: frozenset[str]) -> tuple[str, ...]:
+    return tuple(str(commit["repo"]) for commit in commits if commit["repo"] not in finished)

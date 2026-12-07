@@ -102,8 +102,7 @@ _METHOD_PREFIXES = (
 _UNREBASEABLE_PREFIXES = ("this branch can't be rebased",)
 #: How a merge refused because the head or base moved under it is worded.
 _STALE_MERGE_PHRASES = ("head branch was modified", "base branch was modified")
-#: The phrases naming each branch rule in a merge refusal, matched anywhere in it: a ruleset's refusal lists them after
-#: ``Repository rule violations found``.
+#: The phrases naming each branch rule in a merge refusal, matched anywhere in it.
 _RULE_PHRASES: tuple[tuple[str, BranchRule], ...] = (
     ("must not contain merge commits", BranchRule.LINEAR_HISTORY),
     ("verified signatures", BranchRule.SIGNATURES),

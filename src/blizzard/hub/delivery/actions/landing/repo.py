@@ -78,8 +78,7 @@ def _caused(record: dict[str, Any], cause: DeliveryCause, answer: str = "") -> d
     return {**named, "answer": answer} if answer else named
 
 
-#: The causes that are no one repository's own — a pass cut short, a forge that fell silent, a refused visit — and so
-#: every unfinished repository's when the visit ends on one.
+#: The causes no one repository owns, and so every unfinished repository's when the visit ends on one.
 VISIT_WIDE_CAUSES = frozenset({DeliveryCause.FORGE_SILENT, DeliveryCause.LAND_ERROR, DeliveryCause.VISIT_REFUSED})
 
 #: A note's own words, never carried over from an earlier note of the same repository.
@@ -133,6 +132,8 @@ class LandingRun:
     #: The cause the pass ended with when no repository's state names one, and what it says.
     cause: DeliveryCause = DeliveryCause.HELD
     detail: str = ""
+    #: The repository whose step is running, still named once it raised.
+    stepping: str | None = None
 
     def note(self, repo: str, state: RepoState) -> None:
         """Keep the findings record ``state`` was judged on, naming its cause; a landed or no-code state keeps none.
@@ -164,13 +165,23 @@ class LandingRun:
             case _:
                 pass
 
+    async def step[T](self, repo: str, call: Awaitable[T]) -> T:
+        """``call``'s answer, ``repo`` named as the stepping repository until it answers."""
+        self.stepping = repo
+        answer = await call
+        self.stepping = None
+        return answer
+
     def decided_by(self, repos: Iterable[str]) -> None:
         self.deciding = tuple(repos)
 
     def end(self, cause: DeliveryCause, detail: str = "") -> None:
-        """Name the cause the pass ended with when it was cut short — it raised, or the forge fell silent. A visit-wide
-        cause is every held repository's and every unstepped one's, since the cut took the decision from them; one
-        that belongs to a single repository leaves the others ``held``, naming what decided the visit."""
+        """Name the cause the pass ended with when it was cut short. A visit-wide cause is every held and unstepped
+        repository's; any other is the stepping repository's own, and leaves the rest ``held``."""
+        if cause not in VISIT_WIDE_CAUSES and self.stepping is not None:
+            kept = {key: value for key, value in self.records.get(self.stepping, {}).items() if key not in _RESTATED}
+            self.records[self.stepping] = {**unread_record(self.stepping, cause, detail), **kept}
+            self.decided_by((self.stepping,))
         if cause not in VISIT_WIDE_CAUSES:
             cause, detail = DeliveryCause.HELD, f"the pass ended on another repository's `{cause}`: {detail}"
         self.cause, self.detail = cause, detail

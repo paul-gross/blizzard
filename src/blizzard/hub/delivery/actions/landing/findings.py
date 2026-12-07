@@ -89,6 +89,23 @@ def linked(records: Iterable[dict[str, Any]], markers: Sequence[StoredArtifact])
     return tuple(link(record) for record in records)
 
 
+def visit_findings(
+    unlanded: Iterable[str],
+    cause: DeliveryCause,
+    detail: str,
+    *,
+    records: Sequence[dict[str, Any]] = (),
+    markers: Sequence[StoredArtifact] = (),
+    waited: timedelta | None = None,
+    timed_out: bool = False,
+) -> Findings:
+    """The findings a visit ends with: ``records``, then a section naming ``cause`` and ``detail`` for each other
+    ``unlanded`` repository — opening, when the poll timed out, with the time waited and what was read."""
+    named = {record["repo"] for record in records}
+    every = linked((*records, *(unread_record(repo, cause, detail) for repo in unlanded if repo not in named)), markers)
+    return Findings(every, timeout_opening(waited, every) if timed_out else "")
+
+
 def unrouted_findings(
     repos: Iterable[str],
     cause: DeliveryCause,
@@ -98,14 +115,10 @@ def unrouted_findings(
     waited: timedelta | None = None,
     timed_out: bool = False,
 ) -> str:
-    """The findings of a visit the turn ended for its action — a build or pass that raised or overran, a forge that
-    went silent, a refused visit: one section per unlanded repository naming ``cause`` and ``detail``, opening, when
-    the poll timed out, with the time waited and that no check state was read. With no repository known, one section
-    stands for the visit."""
-    records = tuple(unread_record(repo, cause, detail) for repo in repos) or (
-        unread_record("every repository of this visit", cause, detail),
-    )
-    return Findings(linked(records, markers), timeout_opening(waited, records) if timed_out else "").render()
+    """The findings of a visit the turn ended for its action: with no repository known, one section stands for the
+    visit."""
+    named = tuple(repos) or ("every repository of this visit",)
+    return visit_findings(named, cause, detail, markers=markers, waited=waited, timed_out=timed_out).render()
 
 
 def _waited(span: timedelta) -> str:

@@ -19,6 +19,7 @@ from blizzard.hub.delivery.actions.land import Land
 from blizzard.hub.delivery.flow_turn import TurnRunner
 from blizzard.hub.domain.artifact.model import StoredArtifact
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from blizzard.hub.domain.chunk.pr_markers import pr_marker_content
 from blizzard.hub.domain.config.credentials import CredentialUnavailable
 from blizzard.hub.forge.landing import CheckOutcome, ForgeUnavailable, Mergeability
 from blizzard.hub.forge.registry import ForgeRegistry
@@ -188,6 +189,25 @@ def test_a_refused_visit_routes_findings_naming_the_refusal(tmp_path: Path) -> N
     findings = _newest(hub, chunk_id)
     assert "## acme/unconfigured\nCause: `visit-refused`" in findings
     assert "repository-unresolved" in findings
+
+
+def test_a_refused_visit_links_the_change_an_earlier_pass_opened(tmp_path: Path) -> None:
+    hub, chunk_id = _second_visit(tmp_path, repos=("acme/unconfigured",))
+    url = "https://github.example/acme/unconfigured/pull/7"
+    nodes = hub.client.get(f"/api/chunks/{chunk_id}").json()
+    assert record_hub_asset(
+        hub,
+        chunk_id,
+        node_id=nodes["current_node_id"],
+        node_name="deliver",
+        epoch=_VISIT,
+        name="delivery-pr/acme/unconfigured/7",
+        content=pr_marker_content("acme/unconfigured", 7, url),
+    )
+
+    _resolve_after(hub, chunk_id, "failure")
+
+    assert f"## acme/unconfigured#7 — {url}\nCause: `visit-refused`" in _newest(hub, chunk_id)
 
 
 def test_an_unavailable_credential_routes_findings_naming_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

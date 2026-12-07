@@ -9,7 +9,7 @@ the chunk's facts and the visit's artifacts re-read under its lock, and publish 
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -19,13 +19,13 @@ from blizzard.foundation.clock import IClock
 from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.foundation.event_log import EventLogKind
 from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.foundation.repo_ref import repo_identity
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.wait_kinds import WaitKind
 from blizzard.hub.delivery.actions.landing.combine import FINDINGS_NAME
 from blizzard.hub.delivery.actions.landing.findings import DeliveryCause, unrouted_findings
-from blizzard.hub.domain.actions.declarations import GitCommits, UnconvergedDeliveryError
+from blizzard.hub.domain.actions.declarations import GitCommits
 from blizzard.hub.domain.actions.effects import ActionEscalation, ForgeAuthReason, MissingCapability
+from blizzard.hub.domain.actions.visit import unlanded_repos
 from blizzard.hub.domain.artifact.model import StoredArtifact
 from blizzard.hub.domain.chunk.delivery_read import DeliveryRead, DeliverySources
 from blizzard.hub.domain.chunk.event_log import EventLogService, LoggedEvent, close_skipped_events
@@ -644,13 +644,11 @@ class HubNodeRouter:
         ending: ITurnEnd = NO_TURN,
         findings: str | None = None,
     ) -> None:
-        """Record why the visit cannot run — its ``hub-log.<step>`` artifact, its ``delivery-findings`` at a landing
-        node (``findings`` when given, else each unlanded repository's ``visit-refused`` section), and the refusal's
-        event the first time — and route its failure choice, before any pass is taken. One transaction under the
-        chunk's lock writes them all with the turn's end, deciding from the chunk's facts and the visit's artifacts
-        re-read there (``bzh:write-reestablishes-read``): a chunk no longer delivering at the visit writes none of
-        them, and only the turn's end is written. The event is published once the transaction commits
-        (``bzh:publish-after-commit``)."""
+        """Record why the visit cannot run — its ``hub-log.<step>``, its ``delivery-findings`` at a landing node
+        (``findings``, else a ``visit-refused`` section per unlanded repository), and the refusal's event the first
+        time — and route its failure choice, in one transaction with the turn's end, re-reading the chunk there
+        (``bzh:write-reestablishes-read``); a chunk no longer delivering at the visit writes only the turn's end. The
+        event is published after commit (``bzh:publish-after-commit``)."""
         choice = HUB_DEFAULT_FAILURE_CHOICE
         destination = self._destination(graph, node, choice)
         close_decision = self._close_decision(chunk)
@@ -1154,19 +1152,6 @@ class HubNodeRouter:
         facts are left out: a bounce reads only what the markers say landed."""
         read = self._artifacts.delivery_sources_for([chunk.chunk_id]).get(chunk.chunk_id, DeliverySources())
         return DeliverySources(markers=read.markers, pr_markers=read.pr_markers)
-
-
-def unlanded_repos(artifacts: Sequence[StoredArtifact], qualified: tuple[str, ...] = ()) -> tuple[str, ...]:
-    """Each repository the chunk submitted that has not landed or resolved without code, named as ``qualified`` names
-    it where the resolution named every one — or each repository a declaration names, when they never converged."""
-    try:
-        rows = GitCommits.of(artifacts)
-    except UnconvergedDeliveryError:
-        declared = (row for row in artifacts if row.kind is ArtifactKind.GIT_COMMIT)
-        return tuple(dict.fromkeys(repo_identity(row.forge, row.repo or row.name) for row in declared))
-    commits = rows.payload(qualified if len(qualified) == len(rows.rows) else ())
-    finished = finished_repos(artifacts, artifacts, commits)
-    return tuple(str(commit["repo"]) for commit in commits if commit["repo"] not in finished)
 
 
 def _target(graph: Graph, to_node_name: str) -> str | None:

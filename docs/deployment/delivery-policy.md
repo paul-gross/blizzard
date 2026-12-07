@@ -73,8 +73,9 @@ acts on that cause; some only a person can clear, and the agent asks one.
 
 A refusal at merge ends the attempt on the pass that sees it when only a change to the branch or the repository's
 settings can clear it: the next poll could see nothing different. A linear-history refusal of a branch with no merge
-commit is a refusal of that method, so the next allowed method is tried. A refusal naming several rules ends the attempt
-if any one of them would. Repositories already landed stay landed.
+commit is a refusal of that method, so the next allowed method is tried; if the forge does not answer the read of the
+branch's commits, the attempt waits as `forge-silent`. A refusal naming several rules ends the attempt if any one of
+them would. Repositories already landed stay landed.
 
 ## Checks and missing CI
 

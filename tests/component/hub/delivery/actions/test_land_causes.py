@@ -21,7 +21,10 @@ from blizzard.hub.forge.landing import (
     BranchRules,
     CheckOutcome,
     CommitSummary,
+    Comparison,
     ComparisonStatus,
+    ForgeNotFound,
+    ForgeObject,
     ForgeRejected,
     ForgeUnavailable,
     LandingOptions,
@@ -67,6 +70,19 @@ def _carrying(double: GitHubDouble, *parents: tuple[str, ...], truncated: bool =
     return double
 
 
+def _silent_compare(double: GitHubDouble, *, after: str = "merge") -> GitHubDouble:
+    """``double`` whose comparisons of the branch against its base go unanswered once an ``after`` call was made, and
+    are otherwise unknown."""
+
+    def compare(*, base: str, head: str) -> Comparison:
+        if (base, head) == ("main", _SUBMITTED) and double.named(after):
+            raise ForgeUnavailable("server error")
+        raise ForgeNotFound(ForgeObject.REVISION)
+
+    double.repos[_WIDGET].replies["compare"] = [compare]
+    return double
+
+
 def _answered(refusal: Exception) -> str:
     """The ``Forge answer:`` line ``refusal`` renders as, its whitespace folded to one line."""
     return f"Forge answer: {' '.join(str(refusal).split())}"
@@ -107,6 +123,24 @@ def test_a_linear_history_refusal_whose_branch_commits_cannot_be_read_in_full_bo
 
     assert answer.choice == "conflict"
     assert "Cause: `branch-rule/linear-history`" in _findings(sink)
+
+
+def test_a_linear_history_refusal_whose_branch_commits_the_forge_did_not_answer_waits_as_a_silent_forge() -> None:
+    double = _silent_compare(
+        _forge(
+            replies={
+                "landing_options": [_MERGE_THEN_REBASE],
+                "merge": [_refused(_LINEAR, BranchRule.LINEAR_HISTORY), _landed_by_rebase],
+            }
+        )
+    )
+
+    answer, sink = _land(double, _final())
+
+    assert answer.choice == "pending" and answer.escalation is None
+    assert [call["method"] for _, call in double.named("merge")] == [MergeMethod.MERGE]
+    assert "Cause: `forge-silent`" in _findings(sink)
+    assert not sink.landings()
 
 
 def test_a_linear_history_refusal_of_a_branch_without_merge_commits_tries_the_next_allowed_method() -> None:
@@ -271,6 +305,35 @@ def test_every_allowed_method_refused_fails_naming_each_refusal() -> None:
     assert "Allowed merge methods: merge, rebase" in findings
 
 
+def test_a_silent_forge_leaves_an_unnamed_refusal_s_outcome_unchanged() -> None:
+    double = _silent_compare(
+        _forge(
+            replies={"merge": [_refused("Protected branch update failed")]},
+            branch_rules={"main": BranchRules(linear_history=True)},
+        )
+    )
+
+    answer, sink = _land(double)
+
+    assert answer.choice == "failure" and answer.escalation is None
+    assert "Cause: `branch-rule/other`" in _findings(sink)
+
+
+def test_a_silent_forge_leaves_an_unrebaseable_head_s_bounce_unchanged() -> None:
+    double = _silent_compare(
+        _forge(
+            rebaseable=False, replies={"landing_options": [LandingOptions((MergeMethod.REBASE,), UpdateMethod.REBASE)]}
+        ),
+        after="landing_options",
+    )
+
+    answer, sink = _land(double)
+
+    assert answer.choice == "conflict" and answer.escalation is None
+    findings = _findings(sink)
+    assert "Cause: `unrebaseable`" in findings and "merge commits on the branch" not in findings
+
+
 def test_an_unrebaseable_head_bounces_naming_its_merge_commits() -> None:
     double = _carrying(
         _forge(
@@ -412,6 +475,16 @@ def test_a_rejected_credential_names_the_credential_cause_beside_its_escalation(
     assert answer.escalation is not None and answer.escalation.cause == EscalationCause.FORGE_AUTH
     findings = _findings(sink)
     assert "Cause: `credential`" in findings and "Needs a person:" in findings
+
+
+def test_a_credential_refused_to_a_parked_repository_s_own_step_names_it_the_credential_cause() -> None:
+    double = _forge(replies={"recently_closed": [ForgeRejected(ForgeRejected.AUTH)]})
+
+    answer, sink = _land(double, _parked(_visit()))
+
+    assert answer.escalation is not None and answer.escalation.cause == EscalationCause.FORGE_AUTH
+    findings = _findings(sink)
+    assert "Cause: `credential`" in findings and "Cause: `held`" not in findings
 
 
 def test_a_fenced_landing_names_a_land_error_for_the_repository_it_never_stepped() -> None:
@@ -570,6 +643,16 @@ def test_a_park_whose_change_the_forge_refused_to_open_names_its_cause_and_answe
 
 
 # --- the branch rules read only to explain ---------------------------------------------------------------------------
+
+
+def test_a_refused_credential_on_a_final_pass_s_explanatory_checks_read_changes_no_outcome() -> None:
+    double = _forge(mergeability=Mergeability.DRAFT, replies={"checks": [ForgeRejected(ForgeRejected.AUTH)]})
+
+    answer, sink = _land(double, _final())
+
+    assert answer.choice == "pending" and answer.escalation is None
+    assert len(double.named("checks")) == 1
+    assert "Cause: `merge-undecided`" in _findings(sink)
 
 
 def test_an_ordinary_waiting_poll_makes_no_branch_rules_read() -> None:

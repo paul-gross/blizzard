@@ -119,7 +119,7 @@ class MergeRefused(Exception):
         self.merge_commits = merge_commits
 
 
-#: The cause a findings record names for a head the repository's landing method cannot land.
+#: What an unrebaseable head's detail text opens with.
 UNREBASEABLE = "unrebaseable"
 
 
@@ -139,15 +139,24 @@ def unrebaseable_detail(pull: PullRequest, allowed: str) -> str:
     )
 
 
-async def merge_commits(repo: RepoLanding, head: str) -> tuple[str, ...] | None:
-    """The merge commits ``head`` carries over the base branch; ``None`` when its commits cannot be read in full."""
+async def _read_merge_commits(repo: RepoLanding, head: str) -> tuple[str, ...] | None:
+    """The merge commits ``head`` carries over the base branch; ``None`` when the comparison is refused or truncated.
+    A forge that did not answer raises :class:`ForgeUnavailable`."""
     try:
         comparison = await repo.compare(repo.base_branch, head)
-    except (ForgeEscalation, ForgeUnavailable):
+    except ForgeEscalation:
         return None
     if comparison is None or comparison.commits_truncated:
         return None
     return tuple(commit.revision for commit in comparison.commits if len(commit.parents) > 1)
+
+
+async def merge_commits(repo: RepoLanding, head: str) -> tuple[str, ...] | None:
+    """:func:`_read_merge_commits` read only to explain an answer: ``None`` on any failure of the read."""
+    try:
+        return await _read_merge_commits(repo, head)
+    except ForgeUnavailable:
+        return None
 
 
 async def unrebaseable_bounce(pull: PullRequest, allowed: str) -> Conflict:
@@ -410,7 +419,11 @@ class PullRequest:
         :class:`MergeDidNotLand`. Rules it does not name are read, only to say which could have refused."""
         rules, answer = set(refusal.rules), str(refusal)
         if BranchRule.LINEAR_HISTORY in rules:
-            merges = await merge_commits(self.target, revision)
+            try:
+                merges = await _read_merge_commits(self.target, revision)
+            except ForgeUnavailable as exc:
+                self.target.run.hold(exc)
+                raise MergeDidNotLand(answer, DeliveryCause.FORGE_SILENT, answer) from exc
             if merges is None or merges:
                 cause = DeliveryCause.BRANCH_RULE_LINEAR_HISTORY
                 raise MergeRefused(answer, cause, options, answer=answer, conflict=True, merge_commits=merges or ())

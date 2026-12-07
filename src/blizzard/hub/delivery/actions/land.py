@@ -19,9 +19,7 @@ from blizzard.hub.delivery.actions.landing.findings import (
     INHERITED_FAILURE,
     DeliveryCause,
     Findings,
-    linked,
-    timeout_opening,
-    unread_record,
+    visit_findings,
 )
 from blizzard.hub.delivery.actions.landing.policy import POLICIES, WATCHERS
 from blizzard.hub.delivery.actions.landing.repo import (
@@ -80,18 +78,17 @@ class Land:
         """The visit's findings: a section for every repository it stepped, one naming the visit's own cause for each
         submitted, unfinished one it never stepped, and — when the poll timed out — what the wait read."""
         visit = run.visit
-        finished = visit.finished_repos()
         cause, detail = run.visit_cause()
-        unstepped = tuple(
-            unread_record(repo, cause, detail)
-            for repo in visit.resolution.qualified
-            if repo not in finished and repo not in run.records
-        )
-        records = linked((*run.visit_records(), *unstepped), visit.markers)
-        if not visit.times_out(answer):
-            return Findings(records)
         waited = visit.now - visit.pending_since if visit.pending_since is not None else None
-        return Findings(records, timeout_opening(waited, records))
+        return visit_findings(
+            visit.unlanded_repos(),
+            cause,
+            detail,
+            records=run.visit_records(),
+            markers=visit.markers,
+            waited=waited,
+            timed_out=visit.times_out(answer),
+        )
 
     async def _end_visit(self, run: LandingRun, answer: Pass) -> Pass:
         """Write the visit's findings, and name in its log what earlier passes of the visit landed."""
@@ -136,7 +133,7 @@ class Land:
             return run.answer(LANDED)
         first = unlanded[0]
         if run.visit.watched_repo() == RepositoryId(first.record.record):
-            state = await WATCHERS[first.record.landing_policy].watch(first)
+            state = await run.step(first.repo, WATCHERS[first.record.landing_policy].watch(first))
             if isinstance(state, NeedsFreshReview):
                 marker = latest_pr_marker(run.visit.markers, first.repo)
                 assert marker is not None
@@ -149,13 +146,19 @@ class Land:
             unlanded = unlanded[1:]
             if len(forges) < len(run.visit.resolution.targets):
                 return run.answer(PENDING)
-        gated = [(repo, await POLICIES[repo.record.landing_policy].step(repo)) for repo in unlanded]
+        gated = [
+            (repo, await run.step(repo.repo, POLICIES[repo.record.landing_policy].step(repo))) for repo in unlanded
+        ]
         # A head refused anywhere fires nothing in any other repository.
         refused = any(refuses_before_checks(state) for _, state in gated)
         stepped: list[tuple[RepoLanding, RepoState]] = []
         for repo, state in gated:
             if isinstance(state, Admitted):
-                state = Waiting("not stepped past its gate", DeliveryCause.HELD) if refused else await state.proceed()
+                state = (
+                    Waiting("not stepped past its gate", DeliveryCause.HELD)
+                    if refused
+                    else await run.step(repo.repo, state.proceed())
+                )
             run.note(repo.repo, state)
             stepped.append((repo, state))
         return await combine(run, stepped)

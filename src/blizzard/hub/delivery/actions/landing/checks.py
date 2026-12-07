@@ -42,8 +42,7 @@ from blizzard.hub.forge.landing import (
     RerunOutcome,
 )
 
-# Pure routing decisions (what to do with one repo after reading its live change). ``wait``, ``failed`` and
-# ``foreign-head`` are also a findings record's decisions, and ``inherited-failure`` the answer's own name.
+# Pure routing decisions: what to do with one repo after reading its live change.
 PUSH = "push"  # mergeable — eligible for the merge stage
 LANDED = "landed"  # already merged, its landed revision known — recover it
 UNLANDED = "unlanded"  # already merged, no read carries its landed revision — wait
@@ -316,7 +315,10 @@ async def explain_final_wait(repo: RepoLanding, state: Waiting, ref: str | None)
     are all the wait is on, else they are listed beside the checks still pending."""
     record: dict[str, Any] = {"repo": repo.repo, "decision": WAIT, "checks": None, **(state.findings or {})}
     if record.get("checks") is None and ref is not None:
-        verdict = await read_verdict(repo, ref)
+        try:
+            verdict = await read_verdict(repo, ref)
+        except ForgeEscalation:
+            verdict = Verdict(None)
         if verdict.checks is not None:
             record["checks"] = verdict.rows()
     if state.cause is not DeliveryCause.CHECKS_PENDING or record.get("checks") is None:
