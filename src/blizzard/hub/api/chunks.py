@@ -276,9 +276,8 @@ def list_chunks(
     each resolved for the page's chunks and pointers through narrowed, batched reads. A pointer
     the page renders held live by a chunk outside it, or a dependent's prerequisite outside it,
     still resolves — the narrowing happens in the store, not by dropping the off-page side."""
-    # ``board_window`` drops ``done`` chunks finished before the window, bar the floor of newest ones; a page
-    # can come back short. The floor is one extra statement returning at most ``BOARD_DONE_FLOOR`` ids, ranking
-    # the scope's done chunks by a derived instant no index orders — a fleet-sized walk by design.
+    # ``board_window`` keeps the newest ``done`` chunks as a floor, so a page can come back short. A ``project``
+    # holding fewer than the floor reads past it: no index orders finishing facts by project.
     done_since = clock.now() - BOARD_DONE_WINDOW if board_window else None
     done_floor = records.newest_done(limit=BOARD_DONE_FLOOR, project=project) if board_window else []
     names = GraphNames(graphs)

@@ -52,13 +52,22 @@ def mint(hub: HubHarness, chunk_id: str, *, ago: timedelta, promote: bool = True
         seed_promote(stores, hub.engine, chunk_id, at=at)
 
 
-def transition(hub: SeededWorld, chunk_id: str, to_node: str, *, epoch: int, ago: timedelta, n: int = 0) -> None:
+def transition(
+    hub: SeededWorld,
+    chunk_id: str,
+    to_node: str,
+    *,
+    epoch: int,
+    ago: timedelta,
+    n: int = 0,
+    transition_id: str | None = None,
+) -> None:
     with hub.engine.begin() as conn:
         conn.execute(
             insert(s.transitions).values(
                 stamp(
                     s.transitions,
-                    transition_id=f"tr_{chunk_id}_{epoch}_{to_node}_{n}",
+                    transition_id=transition_id or f"tr_{chunk_id}_{epoch}_{to_node}_{n}",
                     chunk_id=chunk_id,
                     graph_id="gr_1",
                     from_node_id=None,

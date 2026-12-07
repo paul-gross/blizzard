@@ -90,14 +90,19 @@ TICK_STATUS_FAMILIES: frozenset[str] = STATUS_FAMILIES | frozenset({"usage", "ep
 
 
 def _rows(
-    stmts: ScopedStatements, conn: Connection, table: Table, batch: Sequence[str] | None, *columns: Column[Any]
+    stmts: ScopedStatements,
+    conn: Connection,
+    table: Table,
+    batch: Sequence[str] | None,
+    *columns: Column[Any],
+    order_by: Sequence[Column[Any]] = (),
 ) -> Sequence[Row[Any]]:
     """``table``'s rows (or just ``columns`` of them) for the chunks in ``batch`` — every chunk's
     when ``batch`` is ``None`` — confined to ``stmts``'s tenant."""
     stmt = stmts.select(table, *columns)
     if batch is not None:
         stmt = stmt.where(table.c.chunk_id.in_(batch))
-    return conn.execute(stmt).all()
+    return conn.execute(stmt.order_by(*order_by)).all()
 
 
 def load_chunk_facts(
@@ -136,7 +141,12 @@ def _load_batch(
     # the caller's, opened through the caller's own scoped seam.
     stmts = statements_of(conn)
 
-    transition_rows: Sequence[Row[Any]] = _rows(stmts, conn, s.transitions, batch) if "transitions" in families else []
+    # Ordered: readers take each chunk's transitions as recorded, and left to the planner they arrive in whichever
+    # index's order it picks.
+    recorded = (s.transitions.c.chunk_id, s.transitions.c.recorded_at)
+    transition_rows: Sequence[Row[Any]] = (
+        _rows(stmts, conn, s.transitions, batch, order_by=recorded) if "transitions" in families else []
+    )
     migration_rows: Sequence[Row[Any]] = (
         _rows(stmts, conn, s.chunk_migrations, batch) if "migrations" in families else []
     )

@@ -12,7 +12,7 @@ from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Connection, Select, and_, or_
+from sqlalchemy import ColumnElement, Connection, FromClause, Select, and_, or_, union_all
 
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import IClock
@@ -41,7 +41,12 @@ from blizzard.hub.store.internal.chunk_rows import (
     is_ephemeral_id,
     record_deleted_row,
 )
-from blizzard.hub.store.internal.chunk_terminal_predicates import done_completed_at, maybe_live, settled_done
+from blizzard.hub.store.internal.chunk_terminal_predicates import (
+    finishing_completion,
+    finishing_transition,
+    maybe_live,
+    settled_done,
+)
 from blizzard.hub.store.internal.fact_families import ephemeral_tables
 from blizzard.hub.store.scoped import ScopedConnections, ScopedStatements
 from blizzard.hub.store.transactions import connection_for, connection_in
@@ -66,6 +71,35 @@ def _decode_chunk_cursor(cursor: str) -> tuple[datetime, str]:
     except ValueError:
         raise MalformedCursor(cursor) from None
     return minted_at, parts[1]
+
+
+def _newest_finished_arm(
+    stmts: ScopedStatements,
+    facts: FromClause,
+    finished_at: ColumnElement[datetime],
+    finishing: Sequence[ColumnElement[bool]],
+    limit: int,
+    project: ProjectId | None,
+) -> Select[Any]:
+    """One arm of ``newest_done``: ``(chunk_id, finished_at)`` of the newest ``limit`` rows of ``facts`` that meet
+    ``finishing``. Every exclusion sits ahead of the ``LIMIT``, so an excluded candidate never shortens the arm."""
+    chunk_id = facts.c.chunk_id
+    criteria: list[ColumnElement[bool]] = []
+    if project is not None:
+        # First: SQLite runs these tests in written order, and a project holding few done chunks makes the
+        # arm walk the tenant's whole finish history.
+        criteria.append(stmts.exists(s.chunks, s.chunks.c.chunk_id == chunk_id, s.chunks.c.project_id == project))
+    criteria.extend(finishing)
+    criteria.extend(~stmts.exists(table, table.c.chunk_id == chunk_id) for table in ephemeral_tables())
+    newest = (
+        stmts.select(facts, chunk_id.label("chunk_id"), finished_at.label("finished_at"))
+        .where(*criteria)
+        .order_by(finished_at.desc(), chunk_id.desc())
+        .limit(limit)
+        .subquery()
+    )
+    # Wrapped: SQLite takes no ``ORDER BY`` or ``LIMIT`` on a compound select's own member.
+    return stmts.select(newest, newest.c.chunk_id, newest.c.finished_at)
 
 
 def _chunk_page_stmt(
@@ -228,19 +262,35 @@ class ChunkRecordStore:
             return [r.chunk_id for r in conn.execute(stmt.order_by(s.chunks.c.chunk_id)).all()]
 
     def newest_done(self, *, limit: int, project: ProjectId | None = None) -> list[str]:
-        """The ids of the ``limit`` most recently finished ``done`` chunks, newest first — one
-        statement ranking every ``done`` chunk of the scope by :func:`done_completed_at`, ``chunk_id``
-        breaking a same-instant tie, ephemeral chunks excluded in SQL. ``project`` narrows the ranking
-        to that project's chunks."""
+        """The ids of the ``limit`` most recently finished ``done`` chunks, newest first, ``chunk_id``
+        breaking a same-instant tie, ephemeral chunks excluded. One statement merges two arms, each reading
+        its finishing facts newest first and stopping at ``limit`` rows: terminal transitions
+        (:func:`finishing_transition`) and operator completions (:func:`finishing_completion`). ``project``
+        narrows both to that project's chunks."""
         if limit < 1:
             raise ValueError(f"limit must be at least 1, got {limit}")
-        instant = done_completed_at(self._store)
-        stmt = self._store.select(s.chunks, s.chunks.c.chunk_id).where(settled_done(self._store))
-        for table in ephemeral_tables():
-            stmt = stmt.where(~self._store.exists(table, table.c.chunk_id == s.chunks.c.chunk_id))
-        if project is not None:
-            stmt = stmt.where(s.chunks.c.project_id == project)
-        stmt = stmt.order_by(instant.desc(), s.chunks.c.chunk_id.desc()).limit(limit)
+        terminal = s.transitions.alias("terminal_transition")
+        completion = s.chunk_completed.alias("ranked_completion")
+        arms = union_all(
+            _newest_finished_arm(
+                self._store,
+                terminal,
+                terminal.c.recorded_at,
+                finishing_transition(self._store, terminal),
+                limit,
+                project,
+            ),
+            _newest_finished_arm(
+                self._store,
+                completion,
+                completion.c.completed_at,
+                finishing_completion(self._store, completion),
+                limit,
+                project,
+            ),
+        ).subquery("newest_finished")
+        stmt = self._store.select(arms, arms.c.chunk_id)
+        stmt = stmt.order_by(arms.c.finished_at.desc(), arms.c.chunk_id.desc()).limit(limit)
         with self._store.read("newest_done") as conn:
             return [r.chunk_id for r in conn.execute(stmt).all()]
 

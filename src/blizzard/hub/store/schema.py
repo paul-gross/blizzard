@@ -1198,8 +1198,22 @@ Index(
 # (recorded_at, transition_id) for hub-wide ordered reads across every tenant.
 Index("ix_transitions_recorded_at_transition_id", transitions.c.recorded_at, transitions.c.transition_id)
 
-# Transitions into a given node.
-Index("ix_transitions_tenant_to_node_id", transitions.c.tenant_id, transitions.c.to_node_id)
+# Transitions into a given node, in recorded order.
+Index(
+    "ix_transitions_tenant_to_node_id_recorded_at",
+    transitions.c.tenant_id,
+    transitions.c.to_node_id,
+    transitions.c.recorded_at,
+)
+# Keeps a per-chunk "has it reached this node" probe on its chunk: with no statistics, SQLite otherwise serves it
+# from the index above and walks every transition into the node. All four columns are needed to win that choice.
+Index(
+    "ix_transitions_tenant_chunk_id_to_node_id_recorded_at",
+    transitions.c.tenant_id,
+    transitions.c.chunk_id,
+    transitions.c.to_node_id,
+    transitions.c.recorded_at,
+)
 
 # --- Cross-graph migration record (chunk_migrations) ---------------
 # Its own fact, never a ``transitions`` row (``bzh:migration-not-transition``).

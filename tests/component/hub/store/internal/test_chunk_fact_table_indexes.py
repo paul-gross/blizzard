@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Sequence
-from datetime import UTC, datetime
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -18,8 +19,10 @@ import sqlalchemy as sa
 from sqlalchemy import Engine, Row, Select
 from sqlalchemy.dialects import sqlite
 
+from blizzard.foundation.clock import FixedClock, SystemClock
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.domain.observability.analytics.operational import OperationalCriteria
+from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.analytics_operational_store import (
     duration_window_groups_stmt,
@@ -48,10 +51,20 @@ from blizzard.hub.store.internal.chunk_events_store import (
     route_released_activity_stmt,
     transitions_activity_stmt,
 )
+from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
+from blizzard.hub.store.internal.env_timeline_store import EnvTimelineStore
 from blizzard.hub.store.internal.transcript_event_store import visible_segment_ids_stmt
 from blizzard.hub.store.scoped import ScopedStatements
 from blizzard.hub.tenancy import StoreScope, TenantId
-from tests.support.scaffolding import hub_store_connections, migrated_hub_at, seed_chunk, seed_graph
+from tests.support.chunk_world import transition
+from tests.support.scaffolding import (
+    capture_statements,
+    chunk_stores,
+    hub_store_connections,
+    migrated_hub_at,
+    seed_chunk,
+    seed_graph,
+)
 
 _NOW = datetime(2026, 8, 29, 12, 0, 0, tzinfo=UTC)
 
@@ -450,3 +463,100 @@ def test_activity_feed_source_bounded_read_plans_as_an_index_search_with_no_sort
         plan = conn.execute(sa.text(f"EXPLAIN QUERY PLAN {compiled}")).all()
     assert _plan_uses_index(plan, index_name), (table, plan)
     assert _no_temp_btree_for_order_by(plan), (table, plan)
+
+
+# --- the board's done floor, and the per-chunk terminal probes beside its index -------------------
+
+_BY_FINISH = "ix_transitions_tenant_to_node_id_recorded_at"
+_COMPLETIONS_BY_FINISH = "ix_chunk_completed_tenant_completed_at_id"
+_PROJECT = ProjectId("proj_1")
+
+
+def _issued_plans(engine: Engine, read: Callable[[], object]) -> list[tuple[str, Sequence[Row[Any]]]]:
+    """Each statement ``read`` really issues, with its plan under the parameters it bound."""
+    with capture_statements(engine) as statements:
+        read()
+    with engine.connect() as conn:
+        return [(sql, conn.exec_driver_sql(f"EXPLAIN QUERY PLAN {sql}", params).all()) for sql, params in statements]
+
+
+def _newest_done_plan(engine: Engine, project: ProjectId | None) -> Sequence[Row[Any]]:
+    record = chunk_stores(engine, SystemClock()).record
+    ((_, plan),) = _issued_plans(engine, lambda: record.newest_done(limit=10, project=project))
+    return plan
+
+
+def _arm_of(plan: Sequence[Row[Any]], index_name: str) -> int:
+    """The id of the plan node reading through ``index_name`` as its own outer loop."""
+    pattern = re.compile(rf"SEARCH (?:terminal_transition|ranked_completion) USING INDEX {index_name} ")
+    (parent,) = [row[1] for row in plan if pattern.search(row[3])]
+    return parent
+
+
+@pytest.mark.parametrize("project", [None, _PROJECT], ids=["every_project", "one_project"])
+def test_newest_done_reads_both_arms_in_finish_order(tmp_path: Path, project: ProjectId | None) -> None:
+    plan = _newest_done_plan(_engine(tmp_path), project)
+    arms = {_arm_of(plan, _BY_FINISH), _arm_of(plan, _COMPLETIONS_BY_FINISH)}
+    # A sort within one instant (``FOR LAST TERM OF ORDER BY``) still stops at the limit; a full one does not.
+    assert not [row for row in plan if row[1] in arms and row[3] == "USE TEMP B-TREE FOR ORDER BY"], plan
+    assert not any(row[3].startswith("SCAN transitions") for row in plan), plan
+    if project is None:
+        assert not any(re.search(r"\b(?:SEARCH|SCAN) chunks\b", row[3]) for row in plan), plan
+
+
+def test_newest_done_tests_the_project_before_any_other_candidate_test(tmp_path: Path) -> None:
+    plan = _newest_done_plan(_engine(tmp_path), _PROJECT)
+    for index_name in (_BY_FINISH, _COMPLETIONS_BY_FINISH):
+        arm = _arm_of(plan, index_name)
+        first = next(row[0] for row in plan if row[1] == arm and row[3].startswith("CORRELATED"))
+        assert any(row[1] == first and row[3].startswith("SEARCH chunks ") for row in plan), plan
+
+
+_TERMINAL_PROBE_READS: dict[str, Callable[[Engine], object]] = {
+    "list_page": lambda e: chunk_stores(e, SystemClock()).record.list_page(limit=50, done_since=_NOW),
+    "done_since_count": lambda e: ChunkFactsStore(hub_store_connections(e), SystemClock()).done_since_count(_NOW),
+    "status_counts": lambda e: ChunkFactsStore(hub_store_connections(e), SystemClock()).status_counts(),
+    "load_live_statuses": lambda e: ChunkFactsStore(hub_store_connections(e), SystemClock()).load_live_statuses(),
+    "env_timeline_routes": lambda e: EnvTimelineStore(hub_store_connections(e)).routes(
+        since=_NOW, until=_NOW + timedelta(days=1), project=None
+    ),
+}
+
+# A probe naming the node reached: a terminal alias, or a ``transitions`` seek covered by its index.
+_TERMINAL_PROBE = re.compile(r"SEARCH (?:terminal_transition|ranked_terminal) |SEARCH transitions USING COVERING ")
+
+
+@pytest.mark.parametrize("read", _TERMINAL_PROBE_READS)
+def test_a_terminal_probe_seeks_transitions_by_chunk_and_node(tmp_path: Path, read: str) -> None:
+    """With no statistics, SQLite could serve these from the finish-order index and walk every done transition for
+    each chunk."""
+    engine = _engine(tmp_path)
+    plans = _issued_plans(engine, lambda: _TERMINAL_PROBE_READS[read](engine))
+    probes = [row[3] for _, plan in plans for row in plan if _TERMINAL_PROBE.search(row[3])]
+    assert probes, plans
+    for detail in probes:
+        assert "(tenant_id=? AND chunk_id=? AND to_node_id=?" in detail, detail
+
+
+@dataclass(frozen=True)
+class _Seeded:
+    engine: Engine
+    clock: FixedClock
+
+
+def test_a_chunks_transitions_load_as_recorded(tmp_path: Path) -> None:
+    """Oldest first, with no sort, whatever node each reached: the index led by ``to_node_id`` would hand them back
+    by node."""
+    engine = _engine(tmp_path)
+    world = _Seeded(engine, FixedClock(_NOW))
+    for epoch, node, hours in ((1, "nd_c", 3), (2, "nd_b", 2), (3, "nd_a", 1)):
+        transition(world, "ch_1", node, epoch=epoch, ago=timedelta(hours=hours))
+    facts = ChunkFactsStore(hub_store_connections(engine), world.clock)
+
+    plans = _issued_plans(engine, lambda: facts.load_facts("ch_1"))
+    (plan,) = [plan for sql, plan in plans if "FROM transitions" in sql]
+    assert _plan_uses_index(plan, "ix_transitions_tenant_chunk_id_recorded_at"), plan
+    assert _no_temp_btree_for_order_by(plan), plan
+    loaded = facts.load_facts("ch_1")
+    assert loaded is not None
+    assert [t.to_node_id for t in loaded.transitions] == ["nd_c", "nd_b", "nd_a"]

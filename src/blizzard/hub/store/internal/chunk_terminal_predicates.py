@@ -19,6 +19,7 @@ from sqlalchemy import ColumnElement, FromClause, and_, func, or_
 
 from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
 from blizzard.hub.store import schema as s
+from blizzard.hub.store.internal.newest_fact import newer_row_exists
 from blizzard.hub.store.scoped import ScopedStatements
 
 
@@ -63,6 +64,48 @@ def _unsuperseded_terminal(stmts: ScopedStatements, terminal: FromClause) -> lis
         stmts.exists(s.chunk_restarts, s.chunk_restarts.c.chunk_id == terminal.c.chunk_id, not_older(s.chunk_restarts)),
     )
     return [terminal.c.to_node_id == RESERVED_TERMINAL, ~superseded]
+
+
+def finishing_transition(stmts: ScopedStatements, terminal: FromClause) -> list[ColumnElement[bool]]:
+    """The criteria making the ``terminal`` transition alias the one row a chunk finished by transition ranks by —
+    at most one per chunk, so a read in finish order needs no grouping: :func:`settled_done`'s transition arm,
+    tested row by row. Terminal transitions tied on ``recorded_at`` keep the greatest ``(epoch, transition_id)``;
+    epoch leads, since a movement at that instant may supersede the lower epochs only."""
+    rival = s.transitions.alias("tied_terminal")
+    outranked = newer_row_exists(
+        stmts,
+        rival,
+        partition=[(terminal.c.chunk_id, rival.c.chunk_id), (terminal.c.recorded_at, rival.c.recorded_at)],
+        order=[(terminal.c.epoch, rival.c.epoch), (terminal.c.transition_id, rival.c.transition_id)],
+        where=rival.c.to_node_id == RESERVED_TERMINAL,
+    )
+    return [
+        *_unsuperseded_terminal(stmts, terminal),
+        ~outranked,
+        ~stmts.exists(s.chunk_stopped, s.chunk_stopped.c.chunk_id == terminal.c.chunk_id),
+        ~stmts.exists(s.chunk_completed, s.chunk_completed.c.chunk_id == terminal.c.chunk_id),
+    ]
+
+
+def finishing_completion(stmts: ScopedStatements, completion: FromClause) -> list[ColumnElement[bool]]:
+    """The criteria making the ``completion`` alias the one row a chunk finished by an operator ranks by — its
+    newest completion, which no later stop outranks: :func:`settled_done`'s completion arm, tested row by row.
+    If any completion outranks every stop the newest one does, so it alone is tested."""
+    rival = s.chunk_completed.alias("newer_completion")
+    outranked = newer_row_exists(
+        stmts,
+        rival,
+        partition=[(completion.c.chunk_id, rival.c.chunk_id)],
+        order=[(completion.c.completed_at, rival.c.completed_at), (completion.c.id, rival.c.id)],
+    )
+    return [
+        ~outranked,
+        ~stmts.exists(
+            s.chunk_stopped,
+            s.chunk_stopped.c.chunk_id == completion.c.chunk_id,
+            s.chunk_stopped.c.stopped_at > completion.c.completed_at,
+        ),
+    ]
 
 
 def chunk_is_terminal(stmts: ScopedStatements, chunk_id: ColumnElement[str]) -> ColumnElement[bool]:
