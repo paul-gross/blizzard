@@ -637,7 +637,7 @@ test.describe('poll timeout, on the controlled clock', () => {
     expect(bounced.current_node_name).toBe('build');
     const findings = bounced.artifacts.filter((artifact) => artifact.name === 'delivery-findings');
     expect(findings).toHaveLength(1);
-    expect(findings[0]!.content).toMatch(/^The poll timed out after waiting \d+m\.\nNo check failed\./);
+    expect(findings[0]!.content).toMatch(/^The poll timed out after waiting \d+s\.\nNo check failed\./);
     expect(findings[0]!.content).toContain('Cause: `checks-pending`');
     expect(findings[0]!.content).toContain('unfinished when the visit ended');
     const opened = await pulls(forge, repo);
