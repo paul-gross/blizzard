@@ -11,6 +11,7 @@ import {
   OPERATOR_ME_RESPONSE,
   type RequestClientStub,
   settle,
+  stubError,
   stubHubClient,
 } from 'fleet/testing';
 
@@ -44,13 +45,17 @@ describe('CredentialsPage', () => {
     document.querySelectorAll('dialog').forEach((d) => d.remove());
   });
 
-  async function open(url: string, credentials: () => typeof LIST | Promise<typeof LIST> = () => LIST) {
+  async function open(
+    url: string,
+    credentials: () => typeof LIST | Promise<typeof LIST> = () => LIST,
+    create: () => unknown = () => credentialSummary({ credential_id: 'cred_n', slug: 'gh-ci' }),
+  ) {
     stub = stubHubClient({
       'GET /api/me': () => EDITOR,
       'GET /api/forges': () => FORGES,
       'GET /api/credentials': credentials,
       'GET /api/credentials/{credential}': () => credentialDocument({ credential_id: 'cred_n', slug: 'gh-ci' }),
-      'POST /api/credentials': () => credentialSummary({ credential_id: 'cred_n', slug: 'gh-ci' }),
+      'POST /api/credentials': () => create() as never,
     });
     TestBed.configureTestingModule({
       providers: [
@@ -141,6 +146,34 @@ describe('CredentialsPage', () => {
       slug: 'gh-ci', forge: 'frg_g', binding: 'github.token', secret: 'gh-ci-token', settings: { variant: 'fine-grained' },
     });
     expect(router.url).toBe('/setup/credentials/cred_n');
+  });
+
+  it('sends a refused create again unchanged, and reopens New with no old refusal', async () => {
+    const { harness, el } = await open('/setup/credentials', () => LIST, () => stubError(409, { detail: 'create refused' }));
+    const openNew = async () => {
+      testid(el, 'admin-credentials-new')!.click();
+      await settle(harness.fixture);
+    };
+    await openNew();
+    await type(harness, 'slug', 'gh-ci');
+    await pick(harness, 'forge', 'github');
+    await pick(harness, 'binding', 'github.token');
+    await type(harness, 'secret', 'gh-ci-token');
+    await pick(harness, 'setting-github.token-variant', 'fine-grained');
+    testid(document, 'kit-form-save')!.click();
+    await settle(harness.fixture);
+    expect(document.body.textContent).toContain('create refused');
+    testid(document, 'kit-form-save')!.click();
+    await settle(harness.fixture);
+    expect(stub.forRoute('/api/credentials', 'POST')).toHaveLength(2);
+    expect(document.body.textContent).toContain('create refused');
+
+    testid(document, 'kit-form-cancel')!.click();
+    await settle(harness.fixture);
+    await openNew();
+    testid(document, 'admin-credentials-create-field-slug')!.dispatchEvent(new Event('blur'));
+    await settle(harness.fixture);
+    expect(document.body.textContent).not.toContain('create refused');
   });
 
   it('reconciles delayed and refreshed settings without losing the create draft', async () => {

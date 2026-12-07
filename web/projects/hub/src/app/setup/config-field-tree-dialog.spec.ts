@@ -1,8 +1,8 @@
 import { Component, computed, type Type, provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { form, FormField, required, schema } from '@angular/forms/signals';
-import { type SaveOutcome, submitForm } from 'fleet/forms';
+import { apply, form, FormField, required } from '@angular/forms/signals';
+import { createRefusalState, type SaveOutcome, submitForm } from 'fleet/forms';
 import { KitField, KitTextInput } from 'fleet/kit';
 
 import { ConfigFieldTreeDialog } from './config-field-tree-dialog';
@@ -27,14 +27,19 @@ interface ProjectedDraft { name: string; setting: { value: string } }
 class ProjectedDialogHost {
   readonly baseline: ProjectedDraft = { name: 'name', setting: { value: 'before' } };
   readonly fields: readonly ConfigFieldView<ProjectedDraft>[] = [{ key: 'name', label: 'Name', kind: 'text' }];
-  readonly f = form(signal<ProjectedDraft>({ name: 'name', setting: { value: 'before' } }),
-    schema<ProjectedDraft>((p) => required(p.setting.value)));
+  readonly refusal = createRefusalState<ProjectedDraft>();
+  readonly f = form(signal<ProjectedDraft>({ name: 'name', setting: { value: 'before' } }), (p) => {
+    required(p.setting.value);
+    apply(p, this.refusal.schema);
+  });
   readonly diff = computed(() => {
     const value = this.f.setting.value().value();
     return value === 'before' ? [] : [{ field: 'Setting', old: 'before', new: value, old_label: null, new_label: null }];
   });
   saved: ProjectedDraft[] = [];
-  async save() { await submitForm(this.f, async (draft) => { this.saved.push(draft); return { ok: true }; }); }
+  async save() {
+    await submitForm(this.f, async (draft) => { this.saved.push(draft); return { ok: true }; }, { refusalState: this.refusal });
+  }
 }
 
 async function mount<T>(host: Type<T>, inputs: Record<string, unknown> = {}) {

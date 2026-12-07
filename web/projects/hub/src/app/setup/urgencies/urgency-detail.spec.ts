@@ -45,6 +45,29 @@ describe('UrgencyDetail writes', () => {
     expect(stub.forRoute('/api/urgencies/u', 'PATCH')[0]).toMatchObject({ headers: { 'if-match': '7' }, body: { name: 'Later' } });
     expect(document.body.textContent).toContain('stale edit');
   });
+  it('sends a refused edit again unchanged, and reopens Edit with no old refusal', async () => {
+    const harness = await open(false, true);
+    const startEdit = async () => {
+      (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="admin-urgency-edit"]')!.click();
+      await settle(harness.fixture);
+    };
+    await startEdit();
+    const input = document.querySelector<HTMLInputElement>('[data-testid="admin-urgency-edit-field-name"]')!;
+    input.value = 'Later'; input.dispatchEvent(new Event('input'));
+    await settle(harness.fixture);
+    const save = () => document.querySelector<HTMLElement>('[data-testid="kit-form-save"]')!;
+    save().click(); await settle(harness.fixture);
+    expect(document.body.textContent).toContain('stale edit');
+    save().click(); await settle(harness.fixture);
+    expect(stub.forRoute('/api/urgencies/u', 'PATCH')).toHaveLength(2);
+    expect(document.body.textContent).toContain('stale edit');
+
+    document.querySelector<HTMLElement>('[data-testid="kit-form-cancel"]')!.click(); await settle(harness.fixture);
+    await startEdit();
+    document.querySelector<HTMLInputElement>('[data-testid="admin-urgency-edit-field-name"]')!.dispatchEvent(new Event('blur'));
+    await settle(harness.fixture);
+    expect(document.body.textContent).not.toContain('stale edit');
+  });
   it.each(['/', '/🔥'])('shows the stored %s mark as text and saves a name-only edit', async (mark) => {
     const harness = await open(false, false, undefined, mark);
     (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="admin-urgency-edit"]')!.click();

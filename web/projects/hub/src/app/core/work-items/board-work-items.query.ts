@@ -26,6 +26,7 @@ import {
   workItemBatches,
 } from './board-work-items.model';
 import { hubBoardChunkWorkItemsKey, hubChunkWorkItemsKey, hubWorkItemsBatchKey } from '../query-keys';
+import type { HubCacheLifetime } from '../cache-lifetime';
 
 /** The random source each chunk's hold is jittered from. */
 export const BOARD_WORK_ITEMS_RANDOM = new InjectionToken<() => number>('BOARD_WORK_ITEMS_RANDOM', {
@@ -172,6 +173,8 @@ async function readWorkItemsBatch(
       queryFn: () => held,
       staleTime: 0,
       gcTime: WORK_ITEMS_MAX_HOLD_MS,
+      // A hold answers for its chunk across a reconnect, and is another tenant's after a switch.
+      meta: { keepOnReopen: true, removeOnTenantSwitch: true } satisfies HubCacheLifetime,
     });
     found.set(chunkId, held);
   }
@@ -194,6 +197,8 @@ function workItemBatchQueries(
     refetchInterval: WORK_ITEMS_RECHECK_MS,
     refetchOnWindowFocus: false,
     placeholderData: keepPreviousData,
+    // Its holds answer a reconnect; a tenant switch refetches it rather than removing it.
+    meta: { keepOnReopen: true } satisfies HubCacheLifetime,
   }));
 }
 

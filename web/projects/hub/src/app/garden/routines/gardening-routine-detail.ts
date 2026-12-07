@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { injectProjectMarkerOf } from '../core/project-marker';
-import { form } from '@angular/forms/signals';
+import { apply, form } from '@angular/forms/signals';
 import { FLEET_CLOCK, asyncState, errorMessage, injectPendingMutationVariables, isPendingFor } from 'fleet/core';
-import { type EditBaseline, submitForm } from 'fleet/forms';
+import { createRefusalState, type EditBaseline, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { type GardenRecordRef, ownerOf, qualifierOf, refOfRecord } from '../core/garden-record';
 import { injectOwnRecordRef, injectRecordsQualified } from '../core/garden-record.route';
@@ -281,7 +281,11 @@ export class GardeningRoutineDetail {
   /** What the open edit started from — `null` while the dialog is closed. */
   private readonly editBaseline = signal<EditBaseline<RoutineEditDraft> | null>(null);
   private readonly editDraft = signal<RoutineEditDraft>(EMPTY_ROUTINE_EDIT_DRAFT);
-  private readonly editTree = form(this.editDraft, routineEditSchema(() => this.urgenciesQuery.isSuccess()));
+  private readonly editRefusal = createRefusalState<RoutineEditDraft>();
+  private readonly editTree = form(this.editDraft, (p) => {
+    apply(p, routineEditSchema(() => this.urgenciesQuery.isSuccess()));
+    apply(p, this.editRefusal.schema);
+  });
 
   /** The edit dialog's field tree while it is open. */
   protected readonly editForm = computed(() => whileEditing(this.editBaseline(), this.editTree));
@@ -297,6 +301,7 @@ export class GardeningRoutineDetail {
     const baseline = routineEditBaseline(this.selectedRoutine());
     if (baseline === null) return;
     this.lifecycleActionError.set(null);
+    this.editRefusal.clear();
     this.editTree().reset(routineEditOpening(baseline.draft));
     this.editBaseline.set(baseline);
   }
@@ -304,8 +309,11 @@ export class GardeningRoutineDetail {
   protected async onSaveEdit(): Promise<void> {
     const baseline = this.editBaseline();
     if (baseline === null) return;
-    const saved = await submitForm(this.editTree, (draft) => this.routineService.edit(baseline, draft));
-    if (saved && this.editBaseline() === baseline) this.editBaseline.set(null);
+    const saved = await submitForm(this.editTree, (draft) => this.routineService.edit(baseline, draft), {
+      refusalState: this.editRefusal,
+      isCurrent: () => this.editBaseline() === baseline,
+    });
+    if (saved) this.editBaseline.set(null);
   }
 
   protected onCancelEdit(): void {

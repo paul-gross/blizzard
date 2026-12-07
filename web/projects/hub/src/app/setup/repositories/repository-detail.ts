@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { form } from '@angular/forms/signals';
+import { apply, form } from '@angular/forms/signals';
 import { asyncState, errorMessage, restingAsyncState } from 'fleet/core';
-import { type EditBaseline, submitForm } from 'fleet/forms';
+import { createRefusalState, type EditBaseline, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { ViewportService } from 'fleet/viewport';
 import { map } from 'rxjs';
@@ -79,7 +79,11 @@ export class RepositoryDetail {
   /** What the open edit started from, captured from one read; `null` while no edit is open. */
   private readonly baseline = signal<EditBaseline<RepositoryDraft> | null>(null);
   private readonly draft = signal<RepositoryDraft>({ ...EMPTY_REPOSITORY_DRAFT });
-  protected readonly editForm = form(this.draft, repositoryRules);
+  private readonly editRefusal = createRefusalState<RepositoryDraft>();
+  protected readonly editForm = form(this.draft, (p) => {
+    apply(p, repositoryRules);
+    apply(p, this.editRefusal.schema);
+  });
   protected readonly editBaseline = computed(() => this.baseline()?.draft ?? null);
   /** The forge the edit form names — its detail says which policies it can honour. */
   private readonly honourQuery = injectForgeHonourQuery(() => honourForge(this.baseline() !== null, this.draft()));
@@ -127,6 +131,7 @@ export class RepositoryDetail {
     const record = this.repositoryQuery.data();
     if (!record) return;
     const baseline = toEditBaseline(record);
+    this.editRefusal.clear();
     this.editForm().reset({ ...baseline.draft });
     this.baseline.set(baseline);
   }
@@ -135,8 +140,11 @@ export class RepositoryDetail {
   protected async onSave(): Promise<void> {
     const baseline = this.baseline();
     if (baseline === null) return;
-    const saved = await submitForm(this.editForm, (draft) => this.service.edit(baseline, draft));
-    if (saved && this.baseline() === baseline) this.baseline.set(null);
+    const saved = await submitForm(this.editForm, (draft) => this.service.edit(baseline, draft), {
+      refusalState: this.editRefusal,
+      isCurrent: () => this.baseline() === baseline,
+    });
+    if (saved) this.baseline.set(null);
   }
 
   protected onCloseEdit(): void {

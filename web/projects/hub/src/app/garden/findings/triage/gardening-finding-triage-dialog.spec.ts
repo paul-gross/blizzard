@@ -214,6 +214,25 @@ describe('GardeningFindingTriageDialog', () => {
     expect(fixture.componentInstance.findingIds()).toEqual(['fnd_1', 'fnd_2']);
   });
 
+  it('sends a refused triage again unchanged', async () => {
+    const mounted = await mount('resolve', ['fnd_1'], {
+      'POST /api/findings/resolve': () => stubError(409, { detail: 'triage refused' }),
+    });
+    stub = mounted.stub;
+    const { el, fixture } = mounted;
+
+    setNote(el, 'landed elsewhere');
+    await settle(fixture);
+    submit(el).click();
+    await settle(fixture);
+    expect(el.querySelector('[data-testid="kit-form-line"]')?.textContent).toContain('triage refused');
+    submit(el).click();
+    await settle(fixture);
+
+    expect(stub.forRoute('/api/findings/resolve', 'POST')).toHaveLength(2);
+    expect(el.querySelector('[data-testid="kit-form-line"]')?.textContent).toContain('triage refused');
+  });
+
   it('emits succeeded then closed on success, and only closed on cancel', async () => {
     const mounted = await mount('reopen', ['fnd_1']);
     stub = mounted.stub;

@@ -185,13 +185,18 @@ export class TimeoutDialogHost {
   readonly useDefault = input(true);
   readonly fields = TIMEOUT_FIELDS;
   readonly baseline = signal<TimeoutDraft>({ policy: 'park', useDefault: true, hours: '' });
-  readonly f = form(signal<TimeoutDraft>({ ...this.baseline() }), timeoutRules);
+  readonly refusal = createRefusalState<TimeoutDraft>();
+  readonly f = form(signal<TimeoutDraft>({ ...this.baseline() }), (p) => {
+    apply(p, timeoutRules);
+    apply(p, this.refusal.schema);
+  });
   saved: TimeoutDraft[] = [];
 
   constructor() {
     queueMicrotask(() => {
       if (this.useDefault()) return;
       this.baseline.set({ policy: 'park', useDefault: false, hours: '12' });
+      this.refusal.clear();
       this.f().reset({ ...this.baseline() });
     });
   }
@@ -200,7 +205,7 @@ export class TimeoutDialogHost {
     await submitForm(this.f, async (draft) => {
       this.saved.push(draft);
       return { ok: true };
-    });
+    }, { refusalState: this.refusal });
   }
 }
 
@@ -228,13 +233,18 @@ export class SettingDialogHost {
   readonly useDefault = input(true);
   readonly fields = SETTING_FIELDS;
   readonly baseline = signal<SettingDraft>({ value: '60', useDefault: true });
-  readonly f = form(signal<SettingDraft>({ ...this.baseline() }), settingRules);
+  readonly refusal = createRefusalState<SettingDraft>();
+  readonly f = form(signal<SettingDraft>({ ...this.baseline() }), (p) => {
+    apply(p, settingRules);
+    apply(p, this.refusal.schema);
+  });
   saved: SettingDraft[] = [];
 
   constructor() {
     queueMicrotask(() => {
       if (this.useDefault()) return;
       this.baseline.set({ value: '75', useDefault: false });
+      this.refusal.clear();
       this.f().reset({ ...this.baseline() });
     });
   }
@@ -243,6 +253,6 @@ export class SettingDialogHost {
     await submitForm(this.f, async (draft) => {
       this.saved.push(draft);
       return { ok: true };
-    });
+    }, { refusalState: this.refusal });
   }
 }

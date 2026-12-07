@@ -1,6 +1,8 @@
 import { type Signal, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, type Params, Router } from '@angular/router';
+
+import { CHUNK_PICK_PARAMS } from './chunk-detail-selection';
 
 /**
  * A chunk selection held in the current route's `?chunk=` query param. The URL
@@ -17,10 +19,13 @@ export interface ChunkUrlSelection {
   readonly chunkId: Signal<string | null>;
 
   /** Merge a selection into the URL — a client-side navigation (no reload)
-   * that pushes a history entry. Changing chunks also clears the previous
-   * chunk's artifact and transcript selection; other parameters remain intact. */
+   * that pushes a history entry. Changing chunks also clears every pick the
+   * previous chunk's URL named ({@link CHUNK_PICK_PARAMS}); other parameters
+   * remain intact. */
   select(chunkId: string | null): void;
 }
+
+const CLEARED_PICKS: Params = Object.fromEntries(Object.values(CHUNK_PICK_PARAMS).map((param) => [param, null]));
 
 /** Bind {@link ChunkUrlSelection} to the current route. Call from an injection
  * context (a component field initializer or constructor). */
@@ -36,9 +41,7 @@ export function injectChunkUrlSelection(): ChunkUrlSelection {
     select(chunkId: string | null): void {
       void router.navigate([], {
         relativeTo: route,
-        queryParams: chunkId === params().get('chunk')
-          ? { chunk: chunkId }
-          : { chunk: chunkId, artifact: null, segment: null, sidechain: null },
+        queryParams: chunkId === params().get('chunk') ? { chunk: chunkId } : { chunk: chunkId, ...CLEARED_PICKS },
         queryParamsHandling: 'merge',
       });
     },

@@ -1,6 +1,6 @@
 import { Component, computed, input, signal } from '@angular/core';
 import { form, FormField } from '@angular/forms/signals';
-import { submitForm } from 'fleet/forms';
+import { createRefusalState, submitForm } from 'fleet/forms';
 import { KitField, KitTextInput } from 'fleet/kit';
 
 import { fieldChanges, type ConfigFieldView } from './config-field-tree.model';
@@ -26,7 +26,8 @@ export class ProjectedDialogHost {
       { value: 'blizzard', label: 'Blizzard', kind: 'forge' }, { value: 'BZ', label: 'BZ board', kind: 'tracker' },
     ] },
   ];
-  readonly f = form(signal<ProjectedDraft>({ ...this.baseline, setting: { ...this.baseline.setting } }));
+  readonly refusal = createRefusalState<ProjectedDraft>();
+  readonly f = form(signal<ProjectedDraft>({ ...this.baseline, setting: { ...this.baseline.setting } }), this.refusal.schema);
   readonly lastChanged = signal('none');
   readonly hint = computed(() => `Last dialog field changed: ${this.lastChanged()}. Changing Kind clears Project and Setting.`);
   readonly diff = computed(() => {
@@ -58,6 +59,6 @@ export class ProjectedDialogHost {
     await submitForm(this.f, async (draft) => {
       this.saved.push(draft);
       return { ok: true };
-    });
+    }, { refusalState: this.refusal });
   }
 }

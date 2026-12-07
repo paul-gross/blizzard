@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, linkedSignal, output } from '@angular/core';
-import { form } from '@angular/forms/signals';
-import { submitForm } from 'fleet/forms';
+import { apply, form } from '@angular/forms/signals';
+import { createRefusalState, submitForm } from 'fleet/forms';
 
 import { type FindingTriageVerb } from '../../core/finding-triage-verb.domain';
 import { emptyTriageDraft, type FindingTriageDraft } from './finding-triage.domain';
@@ -35,10 +35,16 @@ export class GardeningFindingTriageDialog {
    * so the draft is derived from it on first read. */
   private readonly draft = linkedSignal<FindingTriageDraft>(() => emptyTriageDraft(this.verb()));
 
-  protected readonly triageForm = form(this.draft, findingTriageRules);
+  private readonly refusal = createRefusalState<FindingTriageDraft>();
+  protected readonly triageForm = form(this.draft, (p) => {
+    apply(p, findingTriageRules);
+    apply(p, this.refusal.schema);
+  });
 
   protected async onSave(): Promise<void> {
-    const ok = await submitForm(this.triageForm, (draft) => this.service.triage(this.findingIds(), draft));
+    const ok = await submitForm(this.triageForm, (draft) => this.service.triage(this.findingIds(), draft), {
+      refusalState: this.refusal,
+    });
     if (!ok) return;
     this.succeeded.emit();
     this.closed.emit();

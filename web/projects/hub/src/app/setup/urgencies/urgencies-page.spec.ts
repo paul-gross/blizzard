@@ -165,4 +165,41 @@ describe('UrgenciesPage', () => {
     expect(stub.forRoute('/api/urgencies', 'POST')[0].body).toEqual({ slug: 'soon', name: 'Soon', emoji: '🔥' });
   });
 
+  it('sends a refused create again unchanged, and reopens New with no old refusal', async () => {
+    stub = stubHubClient({
+      'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
+      'GET /api/urgencies': () => ({ urgencies: [first] }),
+      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
+      'POST /api/urgencies': () => stubError(409, { detail: 'create refused' }),
+    });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage }])] });
+    TestBed.inject(ViewportService).setOverride('desktop');
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/setup/urgencies'); await settle(harness.fixture);
+    const openNew = async () => {
+      (harness.routeNativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="admin-urgencies-new"]')!.click();
+      await settle(harness.fixture);
+    };
+    await openNew();
+    for (const [field, value] of [['slug', 'first'], ['name', 'First']]) {
+      const input = document.querySelector<HTMLInputElement>(`[data-testid="admin-urgencies-create-field-${field}"]`)!;
+      input.value = value; input.dispatchEvent(new Event('input'));
+    }
+    await settle(harness.fixture);
+    const save = () => document.querySelector<HTMLElement>('[data-testid="kit-form-save"]')!;
+    save().click(); await settle(harness.fixture);
+    expect(document.body.textContent).toContain('create refused');
+    save().click(); await settle(harness.fixture);
+    expect(stub.forRoute('/api/urgencies', 'POST')).toHaveLength(2);
+    expect(document.body.textContent).toContain('create refused');
+
+    document.querySelector<HTMLElement>('[data-testid="kit-form-cancel"]')!.click(); await settle(harness.fixture);
+    expect(document.querySelector('[data-testid="admin-urgencies-create-dialog"]')).toBeNull();
+    await openNew();
+    const slug = document.querySelector<HTMLInputElement>('[data-testid="admin-urgencies-create-field-slug"]')!;
+    slug.dispatchEvent(new Event('blur'));
+    await settle(harness.fixture);
+    expect(document.body.textContent).not.toContain('create refused');
+  });
+
 });

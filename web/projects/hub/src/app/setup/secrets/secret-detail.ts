@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { form } from '@angular/forms/signals';
+import { apply, form } from '@angular/forms/signals';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { asyncState, errorMessage, restingAsyncState } from 'fleet/core';
-import { type EditBaseline, submitForm } from 'fleet/forms';
+import { createRefusalState, type EditBaseline, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { ViewportService } from 'fleet/viewport';
 import { map } from 'rxjs';
@@ -70,7 +70,11 @@ export class SecretDetail {
   /** What the replacement started from — `null` while no replacement is under way. */
   protected readonly replaceBaseline = signal<EditBaseline<SecretReplaceDraft> | null>(null);
   private readonly replaceDraft = signal<SecretReplaceDraft>(EMPTY_SECRET_REPLACE_DRAFT);
-  protected readonly replaceForm = form(this.replaceDraft, secretReplaceRules);
+  private readonly replaceRefusal = createRefusalState<SecretReplaceDraft>();
+  protected readonly replaceForm = form(this.replaceDraft, (p) => {
+    apply(p, secretReplaceRules);
+    apply(p, this.replaceRefusal.schema);
+  });
   private readonly pendingKey = signal<string | null>(null);
   private readonly failure = signal<ConfigFailure | null>(null);
 
@@ -95,6 +99,7 @@ export class SecretDetail {
   protected onReplace(): void {
     const secret = this.secretQuery.data();
     if (!secret) return;
+    this.replaceRefusal.clear();
     this.replaceForm().reset({ ...EMPTY_SECRET_REPLACE_DRAFT });
     this.replaceBaseline.set(toReplaceBaseline(secret));
   }
@@ -103,8 +108,11 @@ export class SecretDetail {
   protected async onSave(): Promise<void> {
     const baseline = this.replaceBaseline();
     if (baseline === null) return;
-    const saved = await submitForm(this.replaceForm, (draft) => this.secretService.replace(baseline, draft));
-    if (saved && this.replaceBaseline() === baseline) this.replaceBaseline.set(null);
+    const saved = await submitForm(this.replaceForm, (draft) => this.secretService.replace(baseline, draft), {
+      refusalState: this.replaceRefusal,
+      isCurrent: () => this.replaceBaseline() === baseline,
+    });
+    if (saved) this.replaceBaseline.set(null);
   }
 
   protected onCancel(): void {

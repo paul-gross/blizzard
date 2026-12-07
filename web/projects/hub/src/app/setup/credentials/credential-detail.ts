@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { form } from '@angular/forms/signals';
+import { apply, form } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
 import { asyncState, errorMessage, restingAsyncState } from 'fleet/core';
-import { submitForm } from 'fleet/forms';
+import { createRefusalState, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { ViewportService } from 'fleet/viewport';
 import { map } from 'rxjs';
@@ -70,7 +70,11 @@ export class CredentialDetail {
   );
   protected readonly baseline = signal<CredentialEditBaseline | null>(null);
   private readonly draft = signal<CredentialDraft>({ ...EMPTY_CREDENTIAL_DRAFT });
-  protected readonly editForm = form(this.draft, credentialRules);
+  private readonly editRefusal = createRefusalState<CredentialDraft>();
+  protected readonly editForm = form(this.draft, (p) => {
+    apply(p, credentialRules);
+    apply(p, this.editRefusal.schema);
+  });
   protected readonly unavailable = computed(() => credentialSettingsUnavailable(this.baseline()));
   protected readonly changes = computed(() => credentialEditChanges(this.baseline(), this.draft()));
   private readonly pendingKey = signal<string | null>(null);
@@ -92,14 +96,18 @@ export class CredentialDetail {
     const record = this.credentialQuery.data();
     if (!record) return;
     const baseline = toEditBaseline(record, this.bindings());
+    this.editRefusal.clear();
     this.editForm().reset(structuredClone(baseline.draft));
     this.baseline.set(baseline);
   }
   protected async onSave(): Promise<void> {
     const baseline = this.baseline();
     if (!baseline) return;
-    const saved = await submitForm(this.editForm, (draft) => this.service.edit(baseline, draft));
-    if (saved && this.baseline() === baseline) this.baseline.set(null);
+    const saved = await submitForm(this.editForm, (draft) => this.service.edit(baseline, draft), {
+      refusalState: this.editRefusal,
+      isCurrent: () => this.baseline() === baseline,
+    });
+    if (saved) this.baseline.set(null);
   }
   protected onLifecycle(verb: 'retire' | 'enable'): void {
     const record = this.credentialQuery.data();

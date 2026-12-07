@@ -48,9 +48,18 @@ const CHECK = {
   not_evaluated: 'Branch protection, required reviews, and rulesets are not evaluated.', unreached_reason: null, uses: [],
 };
 
+/** Render what has arrived without waiting for the app to be stable, for a save held open on purpose. */
+async function pump(fixture: { detectChanges: () => void }): Promise<void> {
+  for (let i = 0; i < 8; i += 1) {
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
 describe('CredentialDetail', () => {
   let stub: RequestClientStub;
   let record = IN_USE;
+  let held: Promise<ReturnType<typeof stubError<409, { detail: string }>>> | null = null;
   let me = EDITOR;
   let conflict = false;
   let bindings: typeof BINDINGS | typeof APP_BINDINGS = BINDINGS;
@@ -58,6 +67,7 @@ describe('CredentialDetail', () => {
     record = IN_USE;
     me = EDITOR;
     conflict = false;
+    held = null;
     bindings = BINDINGS;
     stub?.restore();
     document.querySelectorAll('dialog').forEach((d) => d.remove());
@@ -68,10 +78,10 @@ describe('CredentialDetail', () => {
       'GET /api/me': () => me,
       'GET /api/forges': () => ({ forges: [forgeDetail()] }),
       'GET /api/credentials': () => ({ credentials: [credentialSummary()], bindings, forge_bindings: [{ forge_id: 'frg_g', bindings: ['github.token'] }] }),
-      'GET /api/credentials/{credential}': () => record,
-      'PATCH /api/credentials/{credential}': () => conflict
+      'GET /api/credentials/{credential}': (_request, { credential }) => (credential === 'cred_h' ? { ...record, credential_id: 'cred_h' } : record),
+      'PATCH /api/credentials/{credential}': () => held ?? (conflict
         ? stubError(409, { type: 'urn:blizzard:problem:revision-conflict', detail: 'The credential changed since it was read.' })
-        : credentialSummary({ revision: 4 }),
+        : credentialSummary({ revision: 4 })),
       'POST /api/credentials/{credential}/retire': () =>
         record.referrers.length > 0
           ? stubError(409, {
@@ -217,6 +227,55 @@ describe('CredentialDetail', () => {
     expect(patches).toHaveLength(2);
     expect(patches[1].headers['if-match']).toBe('8');
     expect(patches[1].body).toEqual({ name: 'New draft' });
+  });
+
+  it('sends a refused edit again unchanged, and reopens Edit with no old refusal', async () => {
+    conflict = true;
+    const { harness, el } = await open('/setup/credentials/cred_g');
+    testid(el, 'admin-credential-edit')!.click();
+    await settle(harness.fixture);
+    const field = () => document.querySelector<HTMLInputElement>('[data-testid="admin-credential-edit-field-name"]')!;
+    field().value = 'Typed name';
+    field().dispatchEvent(new Event('input'));
+    await settle(harness.fixture);
+    testid(document, 'kit-form-save')!.click();
+    await settle(harness.fixture);
+    expect(testid(document, 'kit-form-line')?.textContent).toContain('changed since it was read');
+    testid(document, 'kit-form-save')!.click();
+    await settle(harness.fixture);
+    expect(stub.forRoute('/api/credentials/cred_g', 'PATCH')).toHaveLength(2);
+    expect(testid(document, 'kit-form-line')?.textContent).toContain('changed since it was read');
+
+    testid(document, 'kit-form-cancel')!.click();
+    await settle(harness.fixture);
+    testid(el, 'admin-credential-edit')!.click();
+    await settle(harness.fixture);
+    field().dispatchEvent(new Event('blur'));
+    await settle(harness.fixture);
+    expect(testid(document, 'kit-form-line')).toBeNull();
+  });
+
+  it('keeps a late refusal of the previous credential\'s save off the edit opened on the next credential', async () => {
+    let release!: (value: ReturnType<typeof stubError<409, { detail: string }>>) => void;
+    held = new Promise((resolve) => (release = resolve));
+    const { harness, el, router } = await open('/setup/credentials/cred_g');
+    testid(el, 'admin-credential-edit')!.click();
+    await settle(harness.fixture);
+    const field = () => document.querySelector<HTMLInputElement>('[data-testid="admin-credential-edit-field-name"]')!;
+    field().value = 'Typed name';
+    field().dispatchEvent(new Event('input'));
+    await settle(harness.fixture);
+    testid(document, 'kit-form-save')!.click();
+    await pump(harness.fixture);
+    await router.navigateByUrl('/setup/credentials/cred_h');
+    await pump(harness.fixture);
+    testid(harness.routeNativeElement as HTMLElement, 'admin-credential-edit')!.click();
+    await pump(harness.fixture);
+    field().dispatchEvent(new Event('blur'));
+    release(stubError(409, { detail: 'edit refused' }));
+    await settle(harness.fixture);
+    expect(testid(document, 'admin-credential-edit-dialog')).not.toBeNull();
+    expect(testid(document, 'kit-form-line')).toBeNull();
   });
 
   it('hides edit controls on mobile', async () => {

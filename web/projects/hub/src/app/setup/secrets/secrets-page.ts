@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { form } from '@angular/forms/signals';
+import { apply, form } from '@angular/forms/signals';
 import { Router, RouterOutlet } from '@angular/router';
 import { asyncState } from 'fleet/core';
-import { submitForm } from 'fleet/forms';
+import { createRefusalState, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { ViewportService } from 'fleet/viewport';
 
@@ -82,12 +82,17 @@ export class SecretsPage {
   /** Whether the create form is open. */
   protected readonly createOpen = signal(false);
   private readonly createDraft = signal<SecretCreateDraft>(EMPTY_SECRET_CREATE_DRAFT);
-  protected readonly createForm = form(this.createDraft, secretCreateRules);
+  private readonly createRefusal = createRefusalState<SecretCreateDraft>();
+  protected readonly createForm = form(this.createDraft, (p) => {
+    apply(p, secretCreateRules);
+    apply(p, this.createRefusal.schema);
+  });
 
   /** New is a write: a desktop with `config:edit` only. */
   protected readonly canCreate = computed(() => !this.mobile() && hasPermission(this.meQuery.data(), 'config:edit'));
 
   protected onNew(): void {
+    this.createRefusal.clear();
     this.createForm().reset({ ...EMPTY_SECRET_CREATE_DRAFT });
     this.createOpen.set(true);
   }
@@ -95,7 +100,7 @@ export class SecretsPage {
   /** Saves the create draft; once it settles, closes the form and opens the created secret. A refusal keeps the draft. */
   protected async onCreate(): Promise<void> {
     const name = this.createDraft().name.trim();
-    if (await submitForm(this.createForm, (draft) => this.secretService.create(draft))) {
+    if (await submitForm(this.createForm, (draft) => this.secretService.create(draft), { refusalState: this.createRefusal })) {
       this.createOpen.set(false);
       void this.router.navigate(this.lens.link(['/setup', 'secrets', name]), {
         queryParamsHandling: 'preserve',

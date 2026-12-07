@@ -48,7 +48,7 @@ describe('SecretsPage create', () => {
       root.querySelector<HTMLElement>('[data-testid="admin-secrets-new"]')!.click();
       await settle(harness.fixture);
     };
-    return { q, type, submit, openForm, router: TestBed.inject(Router) };
+    return { harness, q, type, submit, openForm, router: TestBed.inject(Router) };
   }
 
   it('refuses a create with no value, errors on Value, and sends nothing', async () => {
@@ -87,5 +87,24 @@ describe('SecretsPage create', () => {
     expect(q('admin-secrets-create-dialog')!.textContent).toContain('name already taken');
     expect((q('admin-secrets-create-field-value') as HTMLTextAreaElement).value).toBe('hunter2');
     expect(router.url).toBe('/setup/secrets');
+  });
+
+  it('sends a refused create again unchanged, and reopens New with no old refusal', async () => {
+    const { harness, q, type, submit, openForm } = await open(() => stubError(409, { detail: 'create refused' }));
+    await openForm();
+    await type('name', 'tok');
+    await type('value', 'hunter2');
+    await submit();
+    expect(q('kit-form-line')?.textContent).toContain('create refused');
+    await submit();
+    expect(stub.forRoute('/api/secrets', 'POST')).toHaveLength(2);
+    expect(q('kit-form-line')?.textContent).toContain('create refused');
+
+    q('kit-form-cancel')!.click();
+    await settle(harness.fixture);
+    await openForm();
+    q('admin-secrets-create-field-name')!.dispatchEvent(new Event('blur'));
+    await settle(harness.fixture);
+    expect(q('kit-form-line')).toBeNull();
   });
 });

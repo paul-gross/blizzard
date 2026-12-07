@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, signal, untracked } from '@angular/core';
 import { injectProjectMarkerOf } from '../core/project-marker';
-import { form } from '@angular/forms/signals';
+import { apply, form } from '@angular/forms/signals';
 import { errorMessage, injectPendingMutationVariables, isPendingFor, restingAsyncState } from 'fleet/core';
-import { type EditBaseline, refusalLine, submitForm } from 'fleet/forms';
+import { createRefusalState, type EditBaseline, refusalLine, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
@@ -112,7 +112,11 @@ export class GardeningCadenceDetail {
   /** What the cadence edit started from — `null` while no edit is under way. */
   private readonly editBaseline = signal<EditBaseline<CadenceDraft> | null>(null);
   private readonly editDraft = signal<CadenceDraft>(EMPTY_CADENCE_DRAFT);
-  private readonly editTree = form(this.editDraft, cadenceEditRules);
+  private readonly editRefusal = createRefusalState<CadenceDraft>();
+  private readonly editTree = form(this.editDraft, (p) => {
+    apply(p, cadenceEditRules);
+    apply(p, this.editRefusal.schema);
+  });
 
   /** The edit's field tree while an edit is under way. */
   protected readonly editForm = computed(() => whileEditing(this.editBaseline(), this.editTree));
@@ -122,6 +126,7 @@ export class GardeningCadenceDetail {
     if (cadence === null) return;
     const baseline = toEditBaseline(cadence);
     this.endForms();
+    this.editRefusal.clear();
     this.editTree().reset({ ...baseline.draft });
     this.editBaseline.set(baseline);
   }
@@ -129,8 +134,11 @@ export class GardeningCadenceDetail {
   protected async onSaveEdit(): Promise<void> {
     const baseline = this.editBaseline();
     if (baseline === null) return;
-    const saved = await submitForm(this.editTree, (draft) => this.cadenceService.edit(baseline, draft));
-    if (saved && this.editBaseline() === baseline) this.editBaseline.set(null);
+    const saved = await submitForm(this.editTree, (draft) => this.cadenceService.edit(baseline, draft), {
+      refusalState: this.editRefusal,
+      isCurrent: () => this.editBaseline() === baseline,
+    });
+    if (saved) this.editBaseline.set(null);
   }
 
   protected onCancelEdit(): void {
@@ -140,7 +148,11 @@ export class GardeningCadenceDetail {
   /** The chore edit under way — `null` while none is. */
   private readonly choreSession = signal<ChoreSession | null>(null);
   private readonly choreDraft = signal<ChoreDraft>(EMPTY_CHORE_DRAFT);
-  private readonly choreEditTree = form(this.choreDraft, choreEditRules);
+  private readonly choreRefusal = createRefusalState<ChoreDraft>();
+  private readonly choreEditTree = form(this.choreDraft, (p) => {
+    apply(p, choreEditRules);
+    apply(p, this.choreRefusal.schema);
+  });
   /** The chore removal awaiting confirmation: its key and the chores and revision it captured. */
   private readonly removal = signal<{ readonly key: string; readonly baseline: ChoresBaseline } | null>(null);
 
@@ -168,8 +180,11 @@ export class GardeningCadenceDetail {
     const session = this.choreSession();
     if (session === null) return;
     const { baseline, key } = session;
-    const saved = await submitForm(this.choreEditTree, (draft) => this.choreService.edit(baseline, key, draft));
-    if (saved && this.choreSession() === session) this.choreSession.set(null);
+    const saved = await submitForm(this.choreEditTree, (draft) => this.choreService.edit(baseline, key, draft), {
+      refusalState: this.choreRefusal,
+      isCurrent: () => this.choreSession() === session,
+    });
+    if (saved) this.choreSession.set(null);
   }
 
   protected onCancelChore(): void {
@@ -201,6 +216,7 @@ export class GardeningCadenceDetail {
     if (cadence === null) return;
     this.endForms();
     this.actionError.set(null);
+    this.choreRefusal.clear();
     this.choreEditTree().reset({ ...draft });
     this.choreSession.set({ baseline: toChoresBaseline(cadence), key });
   }

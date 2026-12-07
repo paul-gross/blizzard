@@ -13,6 +13,14 @@ class TestForgeDetailHost {}
 
 const refuse = (status: number, body: object): never => stubError(status, body) as never;
 
+/** Render what has arrived without waiting for the app to be stable, for a save held open on purpose. */
+async function pump(fixture: { detectChanges: () => void }): Promise<void> {
+  for (let i = 0; i < 8; i += 1) {
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
 describe('ForgeDetailPage', () => {
   let stub: RequestClientStub;
   afterEach(() => {
@@ -20,11 +28,11 @@ describe('ForgeDetailPage', () => {
     document.body.innerHTML = '';
   });
 
-  async function render(opts: { read: () => ReturnType<typeof forgeDetail>; patch?: () => unknown }) {
+  async function render(opts: { read: (forge: string) => ReturnType<typeof forgeDetail>; patch?: () => unknown }) {
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
-      'GET /api/forges/{forge}': () => opts.read(),
-      'PATCH /api/forges/{forge}': (opts.patch ?? (() => opts.read())) as never,
+      'GET /api/forges/{forge}': (_request: unknown, params: { forge: string }) => opts.read(params.forge),
+      'PATCH /api/forges/{forge}': (opts.patch ?? (() => opts.read('frg_g'))) as never,
       'POST /api/forges/{forge}/retire': () => forgeDetail({ retired: true, revision: 9 }),
       'POST /api/forges/{forge}/enable': () => forgeDetail({ revision: 9 }),
       'GET /api/config/changes': (() => ({ changes: [], next_cursor: null })) as never,
@@ -112,6 +120,47 @@ describe('ForgeDetailPage', () => {
     expect(calls).toHaveLength(2);
     expect(calls[1].headers['if-match']).toBe('3');
     expect(q('admin-forge-edit-dialog')).toBeNull();
+  });
+
+  it('sends a refused edit again unchanged, and reopens Edit with no old refusal', async () => {
+    const { fixture, click, type, q } = await render({
+      read: () => forgeDetail({ revision: 2 }),
+      patch: () => refuse(409, { detail: 'edit refused' }),
+    });
+    await click('admin-forge-edit');
+    await type('admin-forge-edit-field-name', 'Enterprise');
+    await click('kit-form-save');
+    expect(q('kit-form-line')?.textContent).toContain('edit refused');
+    await click('kit-form-save');
+    expect(stub.forRoute('/api/forges/frg_g', 'PATCH')).toHaveLength(2);
+    expect(q('kit-form-line')?.textContent).toContain('edit refused');
+
+    await click('kit-form-cancel');
+    await click('admin-forge-edit');
+    q('admin-forge-edit-field-name')!.dispatchEvent(new Event('blur'));
+    await settle(fixture, 12);
+    expect(q('kit-form-line')).toBeNull();
+  });
+
+  it('keeps a late refusal of the previous forge\'s save off the edit opened on the next forge', async () => {
+    let release!: (value: unknown) => void;
+    const { fixture, click, type, q } = await render({
+      read: (forge) => forgeDetail({ forge_id: forge, revision: 2 }),
+      patch: () => new Promise((resolve) => (release = resolve)),
+    });
+    await click('admin-forge-edit');
+    await type('admin-forge-edit-field-name', 'Enterprise');
+    q('kit-form-save')!.click();
+    await pump(fixture);
+    await TestBed.inject(Router).navigateByUrl('/setup/forges/frg_h');
+    await pump(fixture);
+    q('admin-forge-edit')!.click();
+    await pump(fixture);
+    q('admin-forge-edit-field-name')!.dispatchEvent(new Event('blur'));
+    release(refuse(409, { detail: 'edit refused' }));
+    await settle(fixture, 12);
+    expect(q('admin-forge-edit-dialog')).not.toBeNull();
+    expect(q('kit-form-line')).toBeNull();
   });
 
   it('retires against the current revision', async () => {

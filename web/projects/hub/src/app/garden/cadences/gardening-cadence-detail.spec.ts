@@ -26,6 +26,16 @@ const EVENING = gardenCadenceView({
   chores: [gardenChoreView(), gardenChoreView({ chore_id: 'chr_2', key: 'odd', routine: 'docs', scopes: ['web'], promote: false })],
 });
 
+const MORNING = gardenCadenceView({ slug: 'morning', revision: 2, chores: EVENING.chores });
+
+/** Render what has arrived without waiting for the app to be stable, for a save held open on purpose. */
+async function pump(fixture: { detectChanges: () => void }): Promise<void> {
+  for (let i = 0; i < 8; i += 1) {
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
 /** Exercises the cadence detail container: the slug resolved, its errands read, and every write's request. */
 describe('GardeningCadenceDetail', () => {
   let stub: RequestClientStub;
@@ -229,6 +239,27 @@ describe('GardeningCadenceDetail', () => {
       expect(q('gardening-cadence-edit')).toBeNull();
     });
 
+    it('sends a refused edit again unchanged, and reopens it with no old refusal', async () => {
+      const { click, type, q, fixture } = await render({
+        cadences,
+        patch: () => stubError(409, { detail: 'edit refused' }),
+      });
+
+      await click('gardening-cadence-panel-edit');
+      await type('gardening-cadence-edit-name', 'Evening sweep');
+      await click('gardening-cadence-edit-save');
+      expect(q('gardening-cadence-edit-line')?.textContent).toContain('edit refused');
+      await click('gardening-cadence-edit-save');
+      expect(stub.forRoute('/api/cadences/cad_evening', 'PATCH')).toHaveLength(2);
+      expect(q('gardening-cadence-edit-line')?.textContent).toContain('edit refused');
+
+      await click('gardening-cadence-edit-cancel');
+      await click('gardening-cadence-panel-edit');
+      q('gardening-cadence-edit-name')!.dispatchEvent(new Event('blur'));
+      await settle(fixture, 12);
+      expect(q('gardening-cadence-edit-line')).toBeNull();
+    });
+
     it('ignores Escape while the save is in flight, so its refusal shows in the dialog still open', async () => {
       const { patch, release } = heldConflict();
       const { click, type, q, fixture } = await render({ cadences, patch });
@@ -245,6 +276,26 @@ describe('GardeningCadenceDetail', () => {
       await settle(fixture, 12);
       expect(q('gardening-cadence-edit-line')?.textContent).toContain('the cadence changed since it was read');
       expect((q('gardening-cadence-edit-cron') as HTMLInputElement).value).toBe('0 21 * * *');
+    });
+
+    it('keeps a late refusal of the previous cadence\'s save off the edit opened on the next cadence', async () => {
+      const { patch, release } = heldConflict();
+      const { click, type, q, fixture } = await render({ cadences: () => [read, MORNING], patch });
+
+      await click('gardening-cadence-panel-edit');
+      await type('gardening-cadence-edit-cron', '0 21 * * *');
+      q('gardening-cadence-edit-save')!.click();
+      await pump(fixture);
+      await TestBed.inject(Router).navigateByUrl('/gardening/cadences/morning');
+      await pump(fixture);
+      q('gardening-cadence-panel-edit')!.click();
+      await pump(fixture);
+      q('gardening-cadence-edit-name')!.dispatchEvent(new Event('blur'));
+
+      release();
+      await settle(fixture, 12);
+      expect(q('gardening-cadence-edit-dialog')).not.toBeNull();
+      expect(q('gardening-cadence-edit-line')).toBeNull();
     });
 
     it('refuses an invalid edit inline, sending nothing', async () => {
@@ -374,6 +425,26 @@ describe('GardeningCadenceDetail', () => {
       expect((q('gardening-chore-edit-odd-note') as HTMLInputElement).value).toBe('typed');
     });
 
+    it('keeps a late refusal of the previous cadence\'s chore save off the chore edit opened on the next cadence', async () => {
+      const { patch, release } = heldConflict();
+      const { click, type, q, fixture } = await render({ cadences: () => [EVENING, MORNING], patch });
+
+      await click('gardening-cadence-chore-edit-odd');
+      await type('gardening-chore-edit-odd-note', 'typed');
+      q('gardening-chore-edit-odd-save')!.click();
+      await pump(fixture);
+      await TestBed.inject(Router).navigateByUrl('/gardening/cadences/morning');
+      await pump(fixture);
+      q('gardening-cadence-chore-edit-odd')!.click();
+      await pump(fixture);
+      q('gardening-chore-edit-odd-note')!.dispatchEvent(new Event('blur'));
+
+      release();
+      await settle(fixture, 12);
+      expect(q('gardening-chore-edit-dialog-odd')).not.toBeNull();
+      expect(q('gardening-chore-edit-odd-line')).toBeNull();
+    });
+
     it('keeps an edit open with its draft on a raced save, sending once, and Cancel restarts from the read', async () => {
       const { click, type, q } = await render({
         patch: () => stubError(409, { type: 'urn:blizzard:problem:revision-conflict', detail: 'the cadence changed since it was read' }),
@@ -391,6 +462,26 @@ describe('GardeningCadenceDetail', () => {
       expect(q('gardening-chore-edit-odd')).toBeNull();
       await click('gardening-cadence-chore-edit-odd');
       expect((q('gardening-chore-edit-odd-note') as HTMLInputElement).value).toBe('');
+    });
+
+    it('sends a refused chore edit again unchanged, and reopens it with no old refusal', async () => {
+      const { click, type, q, fixture } = await render({
+        patch: () => stubError(409, { detail: 'chore refused' }),
+      });
+
+      await click('gardening-cadence-chore-edit-odd');
+      await type('gardening-chore-edit-odd-note', 'typed');
+      await click('gardening-chore-edit-odd-save');
+      expect(q('gardening-chore-edit-odd-line')?.textContent).toContain('chore refused');
+      await click('gardening-chore-edit-odd-save');
+      expect(stub.forRoute('/api/cadences/cad_evening', 'PATCH')).toHaveLength(2);
+      expect(q('gardening-chore-edit-odd-line')?.textContent).toContain('chore refused');
+
+      await click('gardening-chore-edit-odd-cancel');
+      await click('gardening-cadence-chore-edit-odd');
+      q('gardening-chore-edit-odd-note')!.dispatchEvent(new Event('blur'));
+      await settle(fixture, 12);
+      expect(q('gardening-chore-edit-odd-line')).toBeNull();
     });
 
     it("lands a hub refusal of the edited chore's routine on its field", async () => {

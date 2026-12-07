@@ -10,6 +10,7 @@ export {
   injectHubChunkDetailQuery,
   injectHubChunkWorkItemsQuery,
 } from '../lib/chunk/chunk-page/chunk-detail.query';
+export { injectChunkUrlSelection } from '../lib/chunk/chunk-page/chunk-url-selection';
 export { type ChunkPageActions, provideChunkPageDaemon } from '../lib/chunk/chunk-page/chunk-page-daemon';
 export {
   fromBounceView,

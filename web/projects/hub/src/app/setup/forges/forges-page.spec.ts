@@ -114,4 +114,23 @@ describe('ForgesPage create', () => {
     expect(q('admin-forges-create-dialog')).not.toBeNull();
     expect(q('admin-forges-create-field-apiBase')!.closest('fleet-kit-field')!.textContent).toContain('not an origin');
   });
+
+  it('sends a refused create again unchanged, and reopens New with no old refusal', async () => {
+    const { fixture, click, type, q } = await render(() => refuse(409, { detail: 'create refused' }));
+    await click('admin-forges-new');
+    await type('admin-forges-create-field-slug', 'ghe');
+    await type('admin-forges-create-field-kind', 'github');
+    await type('admin-forges-create-field-apiBase', 'https://a.test');
+    await click('kit-form-save');
+    expect(q('kit-form-line')?.textContent).toContain('create refused');
+    await click('kit-form-save');
+    expect(stub.forRoute('/api/forges', 'POST')).toHaveLength(2);
+    expect(q('kit-form-line')?.textContent).toContain('create refused');
+
+    await click('kit-form-cancel');
+    await click('admin-forges-new');
+    q('admin-forges-create-field-slug')!.dispatchEvent(new Event('blur'));
+    await settle(fixture, 12);
+    expect(q('kit-form-line')).toBeNull();
+  });
 });

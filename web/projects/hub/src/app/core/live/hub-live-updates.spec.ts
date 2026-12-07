@@ -1,4 +1,4 @@
-import { Component, afterRenderEffect, provideZonelessChangeDetection, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, afterRenderEffect, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { QueryClient, QueryObserver, provideTanStackQuery } from '@tanstack/angular-query-experimental';
 import { vi } from 'vitest';
@@ -12,9 +12,17 @@ import {
   type FleetEventSource,
   hubEventStreamUrl,
 } from 'fleet/sse';
+import { settle, stubHubClient } from 'fleet/testing';
 import { HUB_PROJECT_FILTER } from '../project-filter';
 import { hubBoardChunkWorkItemsKey, hubChunksKey, hubDecisionsKey, hubWorkItemsBatchKey } from '../query-keys';
+import { injectBoardWorkItemsQuery } from '../work-items/board-work-items.query';
 import { HubLiveUpdates } from './hub-live-updates';
+
+/** A board reading one chunk's work items through the real query, so its cache entries carry the query's own `meta`. */
+@Component({ selector: 'app-test-work-items-board', changeDetection: ChangeDetectionStrategy.OnPush, template: '' })
+class WorkItemsBoard {
+  readonly workItems = injectBoardWorkItemsQuery(() => ['ch_a'], () => []);
+}
 
 /** EventSource stand-in with named-listener support — jsdom ships none. */
 class FakeEventSource {
@@ -717,10 +725,22 @@ describe('HubLiveUpdates', () => {
     }
 
     it('does not throw NG0602 on render, and the reopens watcher still invalidates all but the board work-items cache', async () => {
+      // The board's entries are written by the real query, then the board goes: an observed batch would refetch out of
+      // its holds on the reopen and read as not invalidated again.
+      vi.useRealTimers();
+      const stub = stubHubClient({ 'GET /api/work-items': () => ({ chunks: { ch_a: [] } }) });
+      try {
+        const board = TestBed.createComponent(WorkItemsBoard);
+        await settle(board);
+        board.destroy();
+      } finally {
+        stub.restore();
+      }
       vi.useFakeTimers();
       try {
         const untouched = [hubWorkItemsBatchKey(['ch_a']), hubBoardChunkWorkItemsKey('ch_a')];
-        for (const key of [hubChunksKey, ...untouched]) queryClient.setQueryData(key, {});
+        expect(untouched.map((key) => queryClient.getQueryState(key)?.status)).toEqual(['success', 'success']);
+        queryClient.setQueryData(hubChunksKey, {});
         const fixture = TestBed.createComponent(Host);
 
         expect(() => fixture.detectChanges()).not.toThrow();

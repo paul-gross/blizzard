@@ -261,10 +261,10 @@ export function hubChunkWorkItemsKey(chunkId: string | null): readonly unknown[]
 
 /** The root of the board's own work-items cache — its batches and its per-chunk holds. Outside the `[hub, chunk, id]`
  * prefixes, so a chunk's own change does not re-run the batch holding it. */
-export const hubBoardWorkItemsKey: readonly unknown[] = ['hub', 'board-work-items'];
+const hubBoardWorkItemsKey: readonly unknown[] = ['hub', 'board-work-items'];
 
 /** The root of the board's per-chunk holds. */
-export const hubBoardChunkWorkItemsRootKey: readonly unknown[] = [...hubBoardWorkItemsKey, 'chunk'];
+const hubBoardChunkWorkItemsRootKey: readonly unknown[] = [...hubBoardWorkItemsKey, 'chunk'];
 
 /** One batch of the board's work-items read, keyed by its sorted chunk ids. */
 export function hubWorkItemsBatchKey(chunkIds: readonly string[]): readonly unknown[] {
