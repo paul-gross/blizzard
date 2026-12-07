@@ -8,6 +8,7 @@ replayed ``ON_ANSWER`` past the record wakes nothing. Each wake names its own cr
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -46,6 +47,7 @@ from tests.support.runner_fakes import (
     SqlAlchemyRunnerStore,
     make_context,
     make_store,
+    registered_identity,
     serving,
 )
 from tests.support.runner_mint import new_mint
@@ -203,6 +205,23 @@ def test_retries_exhausted_buffers_its_escalation_inside_the_closure(tmp_path: P
     assert payload["cause"] == "retries-exhausted"
     assert "--resume sess-a" in str(payload["takeover_command"])
     assert payload["wrapped_takeover_command"] == "blizzard runner takeover ch_1 --dir /tmp/runner-dir --runner r1"
+
+
+def test_the_escalating_write_ships_the_takeover_command_under_the_registered_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    store = _store(tmp_path)
+    _seed_lease(store)
+    calls = _spy_closures(store, monkeypatch)
+    lease = store.active_lease("lease_1")
+    assert lease is not None
+    ctx = replace(_ctx(store), identity=registered_identity(FIXTURE_RUNNER_ID, "still-the-old-name"))
+
+    Attempt(ctx, lease, braked=False).fail(reason=LeaseClosureReason.REAPED, via="test")
+
+    payload = _assert_one_escalating_closure(store, calls)
+    assert ctx.config.runner_name == "r1"
+    assert str(payload["wrapped_takeover_command"]).endswith("--runner still-the-old-name")
 
 
 def test_owner_unresolvable_buffers_its_escalation_inside_the_closure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

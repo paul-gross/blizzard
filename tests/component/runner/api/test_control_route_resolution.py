@@ -44,6 +44,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.standalone import standalone_child
+from tests.support.status_settings import fixed_status_settings
 
 _NOW = datetime(2026, 7, 19, 12, 0, 0, tzinfo=UTC)
 _RUNNERS = ("rn_a", "rn_b")
@@ -64,11 +65,9 @@ def _status(store: SqlAlchemyRunnerStore, config: RunnerConfig) -> RunnerStatusS
         identity_verdict=None,
         runner_name=config.name,
         home_workspace=lambda: config.home_workspace.id,
-        bindings=(),
-        agents=config.agents,
+        settings=fixed_status_settings(bindings=(), agents=config.agents, gates=()),
         hub_url=config.hub_url,
         workspaces=single_workspace(FakeProvider({}), workspace_id="ws-1"),
-        gates=(),
         runner_dir="",
         harnesses=HarnessRegistry({}),
     )

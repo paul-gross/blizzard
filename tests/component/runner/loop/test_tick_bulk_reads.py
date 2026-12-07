@@ -59,6 +59,7 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.runner_tick_engines import migrated_engine
+from tests.support.status_settings import fixed_status_settings
 from tests.support.takeover_unit import record_takeover_in_unit
 
 _NOW = datetime(2026, 9, 26, 12, 0, 0, tzinfo=UTC)
@@ -508,8 +509,7 @@ def _status_service(spawn_executor: Executor, store: SqlAlchemyRunnerStore) -> R
         identity=registered_identity("r1"),
         runner_name="r1",
         home_workspace=lambda: "ws1",
-        bindings=serving(),
-        agents=10,
+        settings=fixed_status_settings(bindings=serving(), agents=10),
         hub_url="http://hub",
         workspaces=single_workspace(FakeProvider({}), spawn_root="/ws"),
         harnesses=HarnessRegistry(

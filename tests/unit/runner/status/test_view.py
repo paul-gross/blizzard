@@ -17,6 +17,7 @@ from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
+from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.status.view import EscalationView, RunnerStatusService
 from tests.support.factory_fields import NewLeaseFields
@@ -29,6 +30,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.status_settings import fixed_status_settings
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 
@@ -53,6 +55,7 @@ def test_an_escalation_composes_its_commands_only_under_a_registered_owner(tmp_p
     """A registered owner composes the raw resume under the escalation's own stamps and its
     wrapped form; an owner this runner cannot resolve still lists the escalation, with neither."""
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
+    identity = registered_identity("rn_status")
     service = RunnerStatusService(
         FixedClock(_NOW),
         pause=store,
@@ -63,9 +66,10 @@ def test_an_escalation_composes_its_commands_only_under_a_registered_owner(tmp_p
         asks=store,
         takeover=store,
         escalations=store,
-        identity=registered_identity("rn_status"),
+        identity=identity,
         runner_name="runner-local",
         home_workspace=lambda: "workspace-local",
+        settings=fixed_status_settings(),
         hub_url="http://hub",
         workspaces=single_workspace(FakeProvider({})),
         runner_dir="/tmp/runner-dir",
@@ -90,6 +94,7 @@ def test_an_escalation_composes_its_commands_only_under_a_registered_owner(tmp_p
     )
     store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
     store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="escalated", closed_at=_NOW)
+    identity.hold(RunnerIdentity("rn_status", "renamed", _NOW))
 
     (escalation,) = service.escalations()
 
@@ -98,7 +103,7 @@ def test_an_escalation_composes_its_commands_only_under_a_registered_owner(tmp_p
         assert escalation.resume_command == "cd /ws/e1 && claude --resume sess-a --model stamped-model --effort high"
         assert (
             escalation.wrapped_takeover_command
-            == "blizzard runner takeover ch_1 --dir /tmp/runner-dir --runner runner-local"
+            == "blizzard runner takeover ch_1 --dir /tmp/runner-dir --runner renamed"
         )
     else:
         assert escalation.resume_command == ""
@@ -122,6 +127,7 @@ def test_an_escalation_view_carries_every_stamp_and_resumes_only_under_a_held_bi
         identity=registered_identity("rn_status"),
         runner_name="runner-local",
         home_workspace=lambda: "workspace-local",
+        settings=fixed_status_settings(),
         hub_url="http://hub",
         workspaces=single_workspace(FakeProvider({}), spawn_root="/ws"),
         runner_dir="/tmp/runner-dir",

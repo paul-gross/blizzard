@@ -55,6 +55,7 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import assert_all_timestamps_utc
+from tests.support.status_settings import fixed_status_settings
 from tests.support.takeover_unit import record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
@@ -97,11 +98,11 @@ def _app_with_status(
         hub_version=hub_version,
         runner_name=config.name,
         home_workspace=lambda: TEST_WORKSPACE_ID,
-        bindings=serving() if bindings is None else bindings,
-        agents=agents,
+        settings=fixed_status_settings(
+            bindings=serving() if bindings is None else bindings, agents=agents, gates=gates
+        ),
         hub_url=config.hub_url,
         workspaces=single_workspace(FakeProvider({env: f"/ws/{env}" for env in pool})),
-        gates=gates,
         runner_dir=runner_dir,
         harnesses=HarnessRegistry({CLAUDE_CODE_HARNESS_ID: HarnessBinding(adapter=_harness)}),
     )
@@ -719,6 +720,7 @@ def test_the_escalation_paste_string_carries_no_permission_mode_even_when_config
         identity=registered_identity("rn_status"),
         runner_name="runner-local",
         home_workspace=lambda: "workspace-local",
+        settings=fixed_status_settings(),
         hub_url="http://hub",
         workspaces=single_workspace(FakeProvider({}), spawn_root=workspace_root),
         harnesses=HarnessRegistry(

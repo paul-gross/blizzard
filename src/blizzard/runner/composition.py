@@ -164,6 +164,7 @@ from blizzard.runner.hub.identity import (
     IIdentityOnContact,
     RunnerIdentity,
     RunnerIdentityHolder,
+    live_runner_name,
 )
 from blizzard.runner.hub.identity_service import RetiredRunnerWatch
 from blizzard.runner.hub.internal.http_hub import (
@@ -1546,9 +1547,10 @@ _HOST_HUB_TIMEOUT_SECONDS = 10.0
 
 
 def _identity_remedy(config: RunnerConfig, runner_id: str) -> str:
-    """What restores a runner whose token resolves to another runner than the one configured, or is refused."""
+    """What restores a runner whose token resolves to another runner than the one configured, or is refused. The
+    command names the runner by id: this is composed as its child opens, and its name can change while it is served."""
     return (
-        f"set the token of runner {runner_id} with `blizzard runner token set --runner {config.name}`, "
+        f"set the token of runner {runner_id} with `blizzard runner token set --runner {runner_id}`, "
         f"or correct `[[runner]] id` in {HostLayout(config.root).config_path}"
     )
 
@@ -2031,7 +2033,7 @@ class RegistryServedRunners:
     def views(self) -> ServedRunnerViews:
         current = self._registry.current()
         served = tuple(
-            (ServedRunnerName(each.runner_id, each.name), view)
+            (ServedRunnerName(each.runner_id, live_runner_name(each.identity, each.name)), view)
             for each, view in _each_served(current, ServedRunnerView)
         )
         return ServedRunnerViews(served, current.halted)

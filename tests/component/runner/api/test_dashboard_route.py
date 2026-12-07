@@ -41,6 +41,7 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.status_settings import fixed_status_settings
 from tests.support.takeover_unit import record_takeover_in_unit
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
@@ -71,6 +72,7 @@ def _app_with_status(
         identity=registered_identity("rn_status", config.name),
         runner_name=config.name,
         home_workspace=lambda: config.home_workspace.id,
+        settings=fixed_status_settings(),
         hub_url=config.hub_url,
         workspaces=single_workspace(FakeProvider({})),
         harnesses=HarnessRegistry({CLAUDE_CODE_HARNESS_ID: HarnessBinding(adapter=harness)}),

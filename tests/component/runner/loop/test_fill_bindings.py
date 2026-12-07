@@ -58,6 +58,7 @@ from tests.support.runner_fakes import (
     registered_identity,
 )
 from tests.support.runner_mint import new_mint
+from tests.support.status_settings import fixed_status_settings
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)
@@ -494,7 +495,7 @@ def test_two_bindings_resolving_to_one_project_claim_nothing_and_status_names_bo
         served_projects=store,
         runner_name="r1",
         home_workspace=lambda: "ws_a",
-        bindings=bindings,
+        settings=fixed_status_settings(bindings=bindings),
         hub_url="http://hub",
         harnesses=HarnessRegistry(
             {CLAUDE_CODE_HARNESS_ID: HarnessBinding(adapter=FakeHarness(handle=_HANDLE, verdict=None))}
@@ -528,8 +529,7 @@ def test_status_counts_capacity_across_every_bound_workspace(tmp_path: Path) -> 
         served_projects=store,
         runner_name="r1",
         home_workspace=lambda: "ws_a",
-        bindings=_bindings(),
-        agents=2,
+        settings=fixed_status_settings(bindings=_bindings(), agents=2),
         hub_url="http://hub",
         harnesses=HarnessRegistry(
             {CLAUDE_CODE_HARNESS_ID: HarnessBinding(adapter=FakeHarness(handle=_HANDLE, verdict=None))}

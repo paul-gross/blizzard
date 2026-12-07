@@ -30,7 +30,7 @@ from blizzard.runner.hosting.service import (
     RunnerSettingsInvalid,
 )
 from blizzard.runner.hub.client import HostRunnerRetireRefused, HubClientError, RunnerAddRefused
-from blizzard.runner.hub.identity import served_runner_state
+from blizzard.runner.hub.identity import served_runner_state, unserved_runner_state
 from blizzard.wire.runner_host import (
     HostRunnerAddRequest,
     HostRunnerBindingView,
@@ -62,25 +62,29 @@ def list_runners(
     runner its identity verdict refuses — its token refused or naming another runner, or its hub not holding it under
     the host — is halted too, naming why."""
     held = runners.views()
+    reconciles = failures is not None
     items = [_served_view(served, view) for served, view in held.served]
     for halted in held.halted:
         failure = failures.of(halted.id) if failures is not None and halted.id is not None else None
+        state = unserved_runner_state(held_halted=True, start_failed=failure is not None, host_reconciles=reconciles)
+        if state is None:
+            continue
         items.append(
             HostRunnerView(
                 runner_id=halted.id,
                 name=halted.name,
-                state="start_failed" if failure is not None else "halted",
+                state=state,
                 halted_reasons=list(halted.errors),
                 start_failure=(
                     HostRunnerStartFailureView(step=failure.step, error=failure.error) if failure is not None else None
                 ),
             )
         )
-    # Only a host whose tick reconciles its hosted runners starts one the store holds and it does not run yet.
-    if failures is not None:
+    pending = unserved_runner_state(held_halted=False, start_failed=False, host_reconciles=reconciles)
+    if pending is not None:
         listed = {item.runner_id for item in items}
         items.extend(
-            HostRunnerView(runner_id=runner_id, name=name, state="starting")
+            HostRunnerView(runner_id=runner_id, name=name, state=pending)
             for runner_id, name in _active(hosted, stored)
             if runner_id not in listed
         )

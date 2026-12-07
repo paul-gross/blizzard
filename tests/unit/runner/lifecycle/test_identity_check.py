@@ -9,7 +9,13 @@ from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.runner.cli.control import echo_identity
 from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityAlreadyRecorded, adopted
 from blizzard.runner.hub.host_registration import HostRegistrationStatus
-from blizzard.runner.hub.identity import STANDING_STATES, IdentityVerdict, judged, served_runner_state
+from blizzard.runner.hub.identity import (
+    STANDING_STATES,
+    IdentityVerdict,
+    judged,
+    served_runner_state,
+    unserved_runner_state,
+)
 from blizzard.runner.lifecycle.identity_check import (
     ForeignStore,
     ForeignStoreKind,
@@ -126,6 +132,26 @@ def test_a_served_runner_whose_verdict_refuses_is_halted_naming_why() -> None:
     state, reasons = served_runner_state(_verdict(IdentityState.NOT_HELD, reason="not held at its hub"))
 
     assert (state, reasons) == ("halted", ["not held at its hub"])
+
+
+@pytest.mark.parametrize(
+    ("held_halted", "start_failed", "host_reconciles", "state"),
+    [
+        (True, True, True, "start_failed"),
+        (True, False, True, "halted"),
+        (True, False, False, "halted"),
+        (False, False, True, "starting"),
+        (False, False, False, None),
+    ],
+)
+def test_a_runner_the_host_does_not_serve_takes_its_state_from_how_the_host_holds_it(
+    held_halted: bool, start_failed: bool, host_reconciles: bool, state: str | None
+) -> None:
+    answered = unserved_runner_state(
+        held_halted=held_halted, start_failed=start_failed, host_reconciles=host_reconciles
+    )
+
+    assert answered == state
 
 
 # --- the status label: standing halts, the rest refuse ----------------------------------------------------------------

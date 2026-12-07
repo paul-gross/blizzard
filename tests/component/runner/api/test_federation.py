@@ -45,6 +45,7 @@ from tests.support.runner_fakes import (
     runner_store_errors,
     single_workspace,
 )
+from tests.support.status_settings import fixed_status_settings
 
 _KID = "hub-kid-1"
 _RUNNER_ID = "runner-a"
@@ -156,6 +157,7 @@ def _build_app(
         identity=identity,
         runner_name=name,
         home_workspace=lambda: "workspace-1",
+        settings=fixed_status_settings(),
         hub_url=config.hub_url,
         workspaces=single_workspace(FakeProvider({})),
         harnesses=HarnessRegistry({}),  # unused by the two routes this test drives

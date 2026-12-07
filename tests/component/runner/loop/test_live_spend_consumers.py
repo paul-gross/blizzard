@@ -12,18 +12,27 @@ from blizzard.foundation.declared_lever import DeclaredLever
 from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.foundation.sweep_passes import SweepPassOutcome
 from blizzard.runner.app import build_hosted_app
+from blizzard.runner.config import SubscriptionDeclaration
 from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSet, HarnessSets
 from blizzard.runner.harness.usage import UsageSample
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.lifecycle.spend_ceiling import SpendCeilingCheck
 from blizzard.runner.loop.context import LoopContext
+from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.stores import RunnerStores
 from blizzard.runner.throttle.gate import ThrottleGate
 from blizzard.runner.throttle.pause import USAGE_LIMIT_PARK_CAUSE, PausePark
 from blizzard.runner.throttle.release import releases_between_steps, releases_usage_limited
-from tests.support.composed_host import build_host_process, host_runners, open_host, runner_child, runner_get
+from tests.support.composed_host import (
+    build_host_process,
+    host_get,
+    host_runners,
+    open_host,
+    runner_child,
+    runner_get,
+)
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_runners
@@ -345,3 +354,38 @@ def test_live_throttle_levers_and_release_policies_change_at_pass_boundary(
         ((), False, False),
         (((DeclaredLever.PACE, False), (DeclaredLever.UTILIZATION, False)), True, True),
     ]
+
+
+def test_status_judges_the_subscription_the_host_declares_now(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
+    url = f"sqlite:///{tmp_path / 'runner.db'}"
+    write_minimal_host(
+        tmp_path,
+        top=f'db_url = "{url}"\n[[subscription]]\nslug = "plan-a"\nname = "Plan A"\nprovider = "anthropic"',
+        runner='subscription = "plan-a"\n[runner.throttle.utilization]\nbelow_pct = 50\n',
+    )
+    config = load_host_config(tmp_path)
+    store = make_store(url, TEST_RUNNER_ID)
+    RunnerIdentityStore(store.connections).record_runner_identity(
+        RunnerIdentity(TEST_RUNNER_ID, config.runners[0].name, datetime.now(UTC))
+    )
+    ready, halted = seed_runners(config, clock=SystemClock())
+    assert not halted
+    opened = open_host(config, ready)
+    hosted = build_hosted_app(config.host_view(), opened)
+    tick_in_force = host_get(opened.host, HostTickInForce[SubscriptionDeclaration])
+
+    try:
+        with TestClient(hosted.app) as client:
+
+            def levers() -> list[str]:
+                status = client.get(f"/runners/{TEST_RUNNER_ID}/api/runner").json()
+                return [lever["name"] for lever in status["throttle"]["levers"]]
+
+            assert levers() == ["utilization"]
+            tick, _ = tick_in_force.snapshot()
+            tick_in_force.hold(tick, ())
+            assert levers() == []
+    finally:
+        hosted.close()
+        opened.close()
