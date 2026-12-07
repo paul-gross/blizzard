@@ -22,7 +22,6 @@ import {
 import {
   hubActivityKey,
   hubBacklogKey,
-  hubBoardWorkItemsKey,
   hubChunkKey,
   hubChunksKey,
   hubEnvTimelineLiveKey,
@@ -37,12 +36,7 @@ import {
   hubRunnersKey,
 } from '../query-keys';
 import { HUB_PROJECT_FILTER } from '../project-filter';
-
-/** Whether a reconnect invalidates `queryKey`: everything but the board's work-items cache
- * ({@link hubBoardWorkItemsKey}). */
-function invalidatesOnReopen({ queryKey }: { readonly queryKey: readonly unknown[] }): boolean {
-  return !hubBoardWorkItemsKey.every((part, index) => queryKey[index] === part);
-}
+import { invalidatesOnReopen } from '../cache-lifetime';
 
 /**
  * The one shape the Activity feed reads a frame through, live or backfilled: the
