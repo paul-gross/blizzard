@@ -53,10 +53,10 @@ blizzard hub chunk set <chunk-id> --environments-wanted 3
 blizzard hub chunk get <chunk-id>
 ```
 
-The equivalent PATCH field is `environments_wanted`; zero, negative values and `null` are refused with 422. Omission
-leaves it unchanged, and a new chunk defaults to one. The set response and chunk detail report the demand, as do the
-chunk list and queue entries. Demand is distinct from the list's `environment_count`, which counts environments a live
-route currently holds and is zero when the chunk is unrouted.
+The equivalent PATCH field is `environments_wanted`; it accepts integers from 1 through 2,147,483,647. Values outside
+that range and `null` are refused with 422. Omission leaves it unchanged, and a new chunk defaults to one. The set
+response and chunk detail report the demand, as do the chunk list and queue entries. Demand is distinct from the list's
+`environment_count`, which counts environments a live route currently holds and is zero when the chunk is unrouted.
 
 ## Urgency
 

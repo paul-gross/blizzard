@@ -21,6 +21,20 @@ gh release view v0.2.0 --repo paul-gross/blizzard
 
 ## Upgrading to the next release
 
+### Environment demand and check directories
+
+Back up the hub store and configuration, then run `blizzard hub migrate` with the new release before starting the hub.
+Existing chunks receive an environment demand of one. Upgrade the hub before starting upgraded runners: an older hub
+does not report the route occupancy an upgraded runner needs, so that runner holds affected work rather than assuming
+one environment. Older host reports admit only demand one until the upgraded host reports its workspace limits.
+
+Before starting an upgraded runner, back up its host store and run `blizzard runner migrate --dir <host-directory>`.
+Check any workspace provider that supports multiple environments: it must report a nonempty spawn root or host
+configuration loading refuses it. Node checks now run from that spawn root when it is present, rather than the first
+environment workdir; review relative `checks_cwd` values and check commands for the new base. A provider without a spawn
+root still uses its single environment's workdir. See [worker spawn](./deployment/worker-spawn.md) and
+[runner settings](./deployment/runner-settings.md).
+
 ## Upgrading to 0.5.0
 
 ### Store baseline at 0.4.1

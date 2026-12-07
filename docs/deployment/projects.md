@@ -236,6 +236,11 @@ whose workspace is full never stands in front of another project's work. The env
 one pool, shared by every runner of the host that binds a project to it. Two entries that resolve to the same project
 leave the runner claiming nothing until one is removed; its status names both.
 
+A chunk's explicit environment demand must fit the bound workspace's per-claim limit. Basic supports one environment per
+claim; winter supports up to its configured pool size. A chunk above that limit is passed over even when queue policy
+holds on temporarily unavailable work. A host that has not reported a limit can receive demand-one work only. See
+[editing chunks](./chunk-operations/editing.md) to set demand and [runner settings](./runner-settings.md) for bindings.
+
 A binding carries no `agents` of its own: every binding shares `[[runner]] agents`. A host file that sets `agents` on a
 binding halts that runner at load, its error naming `[[runner]] agents`, and a runner with bindings and no effective
 `agents` setting halts the same way.
