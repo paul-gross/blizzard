@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261129_0900_subscription_fingerprint",
+  "head_revision": "20261207_0900_transition_finish_order_indexes",
   "store": "hub",
   "tables": {
     "answer_deliveries": {

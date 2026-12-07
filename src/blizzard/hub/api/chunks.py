@@ -277,8 +277,9 @@ def list_chunks(
     the page renders held live by a chunk outside it, or a dependent's prerequisite outside it,
     still resolves — the narrowing happens in the store, not by dropping the off-page side."""
     # ``board_window`` drops ``done`` chunks finished before the window, bar the floor of newest ones; a page
-    # can come back short. The floor is one extra statement returning at most ``BOARD_DONE_FLOOR`` ids, ranking
-    # the scope's done chunks by a derived instant no index orders — a fleet-sized walk by design.
+    # can come back short. The floor is one extra statement that reads finishing facts newest first and stops
+    # when full. A ``project`` with fewer done chunks than the floor reads on through the tenant's finishing
+    # facts, because no index orders them by project.
     done_since = clock.now() - BOARD_DONE_WINDOW if board_window else None
     done_floor = records.newest_done(limit=BOARD_DONE_FLOOR, project=project) if board_window else []
     names = GraphNames(graphs)

@@ -771,9 +771,9 @@ HUB_ALLOWED_SCANS: list[Allowance] = [
     IndexWalkAllowance(
         IReadChunkRecordRepository,
         "newest_done",
-        ("chunk_completed", "chunks"),
-        "the board's done floor ranks every `done` chunk of the scope by a derived completion instant no index "
-        "orders, and returns only the newest `BOARD_DONE_FLOOR` ids — a fleet-sized walk by design, one statement.",
+        ("chunk_completed",),
+        "the board's done floor reads completions newest first through `ix_chunk_completed_tenant_completed_at_id` "
+        "and stops at its `LIMIT`: an ordered walk of the tenant prefix, bounded by the rows it returns.",
     ),
     IndexWalkAllowance(IReadChunkRecordRepository, "list_page", ("chunks",), _PAGED_LISTING_REASON),
     IndexWalkAllowance(

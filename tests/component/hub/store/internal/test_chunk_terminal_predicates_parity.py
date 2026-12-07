@@ -31,13 +31,14 @@ from sqlalchemy import (
 from structlog import get_logger
 
 from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
-from blizzard.hub.domain.chunk.model import ChunkFacts
+from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts
 from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
 from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
+from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.errors import HubStoreErrorFactory
 from blizzard.hub.store.internal import chunk_rows
@@ -51,8 +52,26 @@ from blizzard.hub.store.internal.chunk_terminal_predicates import (
 from blizzard.hub.store.locking import lock_chunk_row
 from blizzard.hub.store.scoped import ScopedConnections
 from blizzard.hub.tenancy import StoreScope, TenantId
-from tests.support.chunk_world import every_branch, hub_with_graph
-from tests.support.scaffolding import HubHarness, hub_store_connections, stamp
+from tests.support.chunk_world import (
+    OLD,
+    complete,
+    done_by_transition,
+    every_branch,
+    hub_with_graph,
+    migration,
+    mint,
+    restart,
+    stop,
+    transition,
+)
+from tests.support.scaffolding import (
+    HubHarness,
+    chunk_stores,
+    hub_store_connections,
+    seed_chunk_record,
+    seed_project,
+    stamp,
+)
 
 _EPOCH = 99
 
@@ -140,25 +159,161 @@ def test_every_terminal_form_agrees_with_the_derived_status(tmp_path: Path) -> N
         assert _fence_refuses_as_terminal(hub, chunk_id, terminal=verdict) is verdict, chunk_id
 
 
+def _derived_newest_done(hub: HubHarness, project: ProjectId | None = None) -> list[str]:
+    """Every ``done`` chunk of the scope newest first, ranked the way :class:`ChunkFacts` derives it."""
+    visible = {
+        c.chunk_id
+        for c in hub.default_adapter(IReadChunkRecordRepository).list_all()
+        if project is None or c.project_id == project
+    }
+    ranked: list[tuple[datetime, str]] = []
+    for chunk_id, facts in hub.default_adapter(IReadChunkFactsRepository).load_all_facts().items():
+        completed_at = facts.completed_at()
+        # The tie residue the SQL form leaves live is not ranked.
+        if chunk_id not in visible or chunk_id.startswith("ch_mixed_tie_"):
+            continue
+        if facts.status() is ChunkStatus.DONE and completed_at is not None:
+            ranked.append((completed_at, chunk_id))
+    return [chunk_id for _, chunk_id in sorted(ranked, reverse=True)]
+
+
+def _assert_newest_done_is_derived(hub: HubHarness, project: ProjectId | None = None) -> list[str]:
+    expected = _derived_newest_done(hub, project)
+    record = hub.default_adapter(IReadChunkRecordRepository)
+    for limit in range(1, len(expected) + 3):
+        assert record.newest_done(limit=limit, project=project) == expected[:limit], limit
+    return expected
+
+
 def test_newest_done_ranks_by_the_derived_completion_instant(tmp_path: Path) -> None:
     hub = hub_with_graph(tmp_path)
     every_branch(hub)
-    visible = {c.chunk_id for c in hub.default_adapter(IReadChunkRecordRepository).list_all()}
-    ranked = sorted(
-        (
-            (f.completed_at(), chunk_id)
-            for chunk_id, f in hub.default_adapter(IReadChunkFactsRepository).load_all_facts().items()
-            if chunk_id in visible
-            and not chunk_id.startswith("ch_mixed_tie_")  # the tie residue the SQL form leaves live
-            and f.status() is ChunkStatus.DONE
-            and f.completed_at() is not None
-        ),
-        reverse=True,
-    )
-    expected = [chunk_id for _, chunk_id in ranked]
-    assert len(expected) > 2
-    for limit in (1, 2, len(expected), len(expected) + 5):
-        assert hub.default_adapter(IReadChunkRecordRepository).newest_done(limit=limit) == expected[:limit], limit
+    assert len(_assert_newest_done_is_derived(hub)) > 2
+
+
+def test_newest_done_ranks_a_chunk_once_by_the_fact_that_finished_it(tmp_path: Path) -> None:
+    hub = hub_with_graph(tmp_path)
+    hour = timedelta(hours=1)
+
+    # Completed before its terminal transition: it ranks by the completion, never the newer transition.
+    done_by_transition(hub, "ch_both", ago=1 * hour)
+    complete(hub, "ch_both", ago=6 * hour)
+
+    mint(hub, "ch_recompleted", ago=OLD)
+    for ago in (9 * hour, 2 * hour, 7 * hour):
+        complete(hub, "ch_recompleted", ago=ago)
+
+    mint(hub, "ch_stopped_then_completed", ago=OLD)
+    stop(hub, "ch_stopped_then_completed", ago=8 * hour)
+    complete(hub, "ch_stopped_then_completed", ago=3 * hour)
+
+    done_by_transition(hub, "ch_superseded", ago=1 * hour)
+    restart(hub, "ch_superseded", epoch=3, ago=timedelta(minutes=30))
+
+    mint(hub, "ch_finished_twice", ago=OLD)
+    transition(hub, "ch_finished_twice", RESERVED_TERMINAL, epoch=1, ago=10 * hour)
+    transition(hub, "ch_finished_twice", RESERVED_TERMINAL, epoch=2, ago=4 * hour)
+
+    # Terminal transitions tied on an instant at two epochs, a migration at that instant superseding the lower
+    # epoch only: the chunk is still done. Both id orders, so neither passes by the transition id alone.
+    for chunk_id, low, high in (("ch_epoch_tie_a", 1, 0), ("ch_epoch_tie_b", 0, 1)):
+        mint(hub, chunk_id, ago=OLD)
+        transition(hub, chunk_id, RESERVED_TERMINAL, epoch=1, ago=5 * hour, n=low)
+        transition(hub, chunk_id, RESERVED_TERMINAL, epoch=2, ago=5 * hour, n=high)
+        migration(hub, chunk_id, epoch=1, ago=5 * hour)
+
+    # One instant across both sides: ``chunk_id`` breaks the tie, whichever side holds it.
+    done_by_transition(hub, "ch_same_instant_a", ago=11 * hour)
+    mint(hub, "ch_same_instant_b", ago=OLD)
+    complete(hub, "ch_same_instant_b", ago=11 * hour)
+    done_by_transition(hub, "ch_same_instant_c", ago=11 * hour)
+
+    assert _assert_newest_done_is_derived(hub) == [
+        "ch_recompleted",
+        "ch_stopped_then_completed",
+        "ch_finished_twice",
+        "ch_epoch_tie_b",
+        "ch_epoch_tie_a",
+        "ch_both",
+        "ch_same_instant_c",
+        "ch_same_instant_b",
+        "ch_same_instant_a",
+    ]
+
+
+def test_newest_done_fills_the_limit_past_excluded_candidates(tmp_path: Path) -> None:
+    hub = hub_with_graph(tmp_path)
+    hour = timedelta(hours=1)
+    for n in range(2):
+        done_by_transition(hub, f"ch_kept_transition_{n}", ago=(20 + n) * hour)
+        mint(hub, f"ch_kept_completion_{n}", ago=OLD)
+        complete(hub, f"ch_kept_completion_{n}", ago=(30 + n) * hour)
+
+    # Newer than every kept chunk, more of each kind on each side than the limits below.
+    gone: dict[Table, list[str]] = {s.chunk_deleted: [], s.chunk_grouped: []}
+    for n in range(3):
+        for table, chunk_ids in gone.items():
+            done_by_transition(hub, f"ch_{table.name}_transition_{n}", ago=(1 + n) * hour)
+            mint(hub, f"ch_{table.name}_completion_{n}", ago=OLD)
+            complete(hub, f"ch_{table.name}_completion_{n}", ago=(1 + n) * hour)
+            chunk_ids += [f"ch_{table.name}_transition_{n}", f"ch_{table.name}_completion_{n}"]
+        done_by_transition(hub, f"ch_restarted_{n}", ago=(1 + n) * hour)
+        restart(hub, f"ch_restarted_{n}", epoch=3, ago=timedelta(minutes=1))
+        mint(hub, f"ch_completion_then_stopped_{n}", ago=OLD)
+        complete(hub, f"ch_completion_then_stopped_{n}", ago=(1 + n) * hour)
+        stop(hub, f"ch_completion_then_stopped_{n}", ago=timedelta(minutes=1))
+        done_by_transition(hub, f"ch_transition_then_stopped_{n}", ago=(1 + n) * hour)
+        stop(hub, f"ch_transition_then_stopped_{n}", ago=timedelta(minutes=1))
+    with hub.engine.begin() as conn:
+        for chunk_id in gone[s.chunk_deleted]:
+            conn.execute(
+                insert(s.chunk_deleted).values(
+                    stamp(s.chunk_deleted, chunk_id=chunk_id, deleted_at=hub.clock.now(), deleted_by="op")
+                )
+            )
+        for chunk_id in gone[s.chunk_grouped]:
+            conn.execute(
+                insert(s.chunk_grouped).values(
+                    stamp(
+                        s.chunk_grouped,
+                        chunk_id=chunk_id,
+                        grouped_into="ch_kept_transition_0",
+                        grouped_at=hub.clock.now(),
+                    )
+                )
+            )
+
+    assert _assert_newest_done_is_derived(hub) == [
+        "ch_kept_transition_0",
+        "ch_kept_transition_1",
+        "ch_kept_completion_0",
+        "ch_kept_completion_1",
+    ]
+
+
+def test_newest_done_narrows_both_sides_to_the_project(tmp_path: Path) -> None:
+    hub = hub_with_graph(tmp_path)
+    every_branch(hub)
+    other = seed_project(hub.engine, "other")
+    hour = timedelta(hours=1)
+    stores = chunk_stores(hub.engine, hub.clock)
+    for chunk_id in ("ch_other_transition", "ch_other_completion"):
+        chunk = Chunk(
+            chunk_id=chunk_id,
+            graph_id="gr_1",
+            work_refs=[],
+            minted_at=hub.clock.now() - OLD,
+            default_model=[],
+            project_id=other,
+        )
+        seed_chunk_record(stores, chunk)
+    transition(hub, "ch_other_transition", RESERVED_TERMINAL, epoch=1, ago=100 * hour)
+    complete(hub, "ch_other_completion", ago=101 * hour)
+
+    assert _assert_newest_done_is_derived(hub, other) == ["ch_other_transition", "ch_other_completion"]
+    projects = {c.project_id for c in hub.default_adapter(IReadChunkRecordRepository).list_all()} - {other}
+    (first,) = projects
+    assert "ch_other_transition" not in _assert_newest_done_is_derived(hub, first)
 
 
 # --- every nested statement is confined to the scope's tenant ------------------------------------
