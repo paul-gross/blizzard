@@ -170,13 +170,10 @@ class IRunnerTransfer(Protocol):
         bound_workspaces: Sequence[str] = (),
         arrival: RunnerArrival | None = None,
     ) -> None:
-        """Copy every runner-scoped row of the runner, its outbox rows under their own ``seq``s and each lane's counter
-        at the larger of the two stores', then merge the source's host rows and, given an ``arrival``, record its
-        ingest, host the runner and seal its token — all in one destination transaction, so a failure leaves the
-        destination as it was. ``workspace_ids`` renames a workspace id the copied rows name; an id it leaves out keeps
-        its name. The workspaces the host merge carries are the ``bound_workspaces`` the runner's ``[[runner]]`` binds,
-        each under its renamed id, and then the ones its rows name: a runner bound to a workspace that no row of it
-        names still carries that workspace's host-scoped rows."""
+        """Copy the runner's rows (outbox ``seq``s kept, each lane's counter the larger), the source's host rows and
+        what ``arrival`` records, in one destination transaction. ``workspace_ids`` renames the workspace ids the rows
+        name; one left out keeps its name. The host merge carries the ``bound_workspaces`` of the runner's
+        ``[[runner]]`` and those its rows name, so a bound workspace no row names still brings its host rows."""
         ...
 
 

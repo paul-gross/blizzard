@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock
+from blizzard.foundation.clock import FixedClock, IClock
 from blizzard.foundation.secrets.sealing import ISecretCipher, SealedSecret, SealedValue, SecretUnreadable
 from blizzard.foundation.secrets.value import SecretValue
 from blizzard.foundation.store.migrations import MigrationRunner
@@ -386,6 +386,7 @@ class IngestWorld:
     tokens: FakeTokenFiles
     ciphers: FakeHostCiphers
     records: FakeHereRecords = field(default_factory=lambda: FakeHereRecords())
+    clock: IClock = field(default_factory=lambda: FixedClock(T0))
 
     def ingest(self) -> RunnerIngest:
         return RunnerIngest(
@@ -406,7 +407,7 @@ class IngestWorld:
             hub=FakeHostRecordReader(),
             holder=_nothing_answers,
             files=self.files,
-            clock=FixedClock(T0),
+            clock=self.clock,
             migrations=_migrations,
             records=self.records,
         )

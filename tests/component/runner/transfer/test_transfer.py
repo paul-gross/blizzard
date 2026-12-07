@@ -7,7 +7,7 @@ Rows are read through reflected tables, outside the runner statement guard every
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
-from datetime import timedelta
+from datetime import UTC, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -287,7 +287,7 @@ def test_a_copy_records_the_ingest_and_the_hosting_it_was_given(stores: tuple[sa
     here, source = stores
     ingest = HostIngest(runner_id=_MOVING, source="/hosts/there", source_alive_at=None, ingested_at=T0)
 
-    hosting = HostingFact(actor="alice", door=API, at=T0)
+    hosting = HostingFact(actor="alice", door=API, at=T0 + timedelta(minutes=1))
 
     _transfer(source, here).copy_runner(arrival=RunnerArrival(ingest=ingest, hosting=hosting, hub_token=None))
 
@@ -296,6 +296,7 @@ def test_a_copy_records_the_ingest_and_the_hosting_it_was_given(stores: tuple[sa
     assert read.latest_host_ingest(_HERE) is None
     facts = _rows(here, "hosted_runner_facts", runner_id=_MOVING)
     assert [(f["op"], f["actor"], f["door"]) for f in facts] == [("added", "alice", API)]
+    assert [f["recorded_at"].replace(tzinfo=UTC) for f in facts] == [hosting.at]
 
 
 @pytest.mark.parametrize("keep_counters", [True, False])
