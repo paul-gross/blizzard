@@ -10309,7 +10309,7 @@
         ]
       },
       "post": {
-        "description": "Add a runner to this host: its settings judged as a write of them is, then minted at the hub under the host's\ntoken and written to the store in one transaction. The host starts it at its next tick.",
+        "description": "Add a runner to this host: its settings judged as a write of them is and the host's key checked, then minted at\nthe hub under the host's token and written to the store in one transaction. The host starts it at its next\ntick.",
         "operationId": "add_runner_api_host_runners_post",
         "requestBody": {
           "content": {
@@ -10343,7 +10343,7 @@
                 }
               }
             },
-            "description": "The host holds no host token, or its hub refused the add"
+            "description": "The host holds no host token, its key cannot seal the new token, or its hub refused the add"
           },
           "422": {
             "content": {

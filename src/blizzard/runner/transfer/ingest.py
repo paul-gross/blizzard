@@ -26,7 +26,13 @@ from blizzard.runner.hub.client import HostRecord, HostRefused, HubClientError, 
 from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityAlreadyRecorded, adopted
 from blizzard.runner.hub.host_registration import standing_of
 from blizzard.runner.hub.identity import HostStanding
-from blizzard.runner.hub.sealed_tokens import StoredTokenState, seal_token, token_set_command, unreadable_token
+from blizzard.runner.hub.sealed_tokens import (
+    StoredTokenState,
+    open_token,
+    seal_token,
+    token_set_command,
+    unreadable_token,
+)
 from blizzard.runner.transfer.host_files import IHostFiles, NotAStoreFile
 from blizzard.runner.transfer.hosts import (
     DeclaredBinding,
@@ -550,7 +556,7 @@ class RunnerIngest:
         if row is None:
             return self.tokens.held(root, source.token_variable(entry.name))
         for cipher in self.ciphers.source_ciphers(root):
-            stored = row.stored(cipher)
+            stored = open_token(cipher, row)
             if stored.state is StoredTokenState.OPENED:
                 return stored.value
         raise SourceTokenUnreadable(
@@ -565,7 +571,7 @@ class RunnerIngest:
         row = runner.sealed_hub_token(self.host.db_url)
         if row is None:
             return self.tokens.held(self.host.root, variable)
-        stored = row.stored(self.ciphers.cipher(self.host.root))
+        stored = open_token(self.ciphers.cipher(self.host.root), row)
         if stored.state is StoredTokenState.UNREADABLE:
             raise TokenConflict(
                 f"runner {entry.name}: {unreadable_token(stored.key_id)}; set it again with "

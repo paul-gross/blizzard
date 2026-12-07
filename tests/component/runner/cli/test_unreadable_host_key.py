@@ -8,12 +8,16 @@ from pathlib import Path
 import pytest
 
 from blizzard.cli.main import blizzard
-from blizzard.runner.config_table import ConfigError
+from blizzard.foundation.clock import SystemClock
+from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
+from blizzard.runner.store.wiring import build_host_stores
+from tests.support.config_inputs import load_host_config
 from tests.support.runner_add_retire import (
     _registered,  # pyright: ignore[reportPrivateUsage]
     _run,  # pyright: ignore[reportPrivateUsage]
 )
+from tests.support.runner_fakes import runner_store_errors
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
@@ -26,6 +30,15 @@ def _unreadable_key(tmp_path: Path, hub: FakeInitHub, monkeypatch: pytest.Monkey
     root = _registered(tmp_path, hub)
     monkeypatch.setenv(ENV_HOST_SECRET_KEY, "not base64!")
     return root
+
+
+def _hosted_runner_ids(root: Path) -> frozenset[str]:
+    engine = create_engine_from_url(load_host_config(root).db_url)
+    try:
+        stores = build_host_stores(engine, errors=runner_store_errors(), clock=SystemClock())
+        return stores.hosted_runners.hosted_runner_ids()
+    finally:
+        engine.dispose()
 
 
 @pytest.mark.parametrize(
@@ -84,14 +97,15 @@ def test_add_refuses_the_workspace_it_is_given_ahead_of_the_key(
     assert ENV_HOST_SECRET_KEY not in result.output
 
 
-def test_add_meets_the_key_only_as_it_seals_the_new_token(
+def test_add_refuses_the_key_in_one_line_with_nothing_minted_or_hosted(
     tmp_path: Path, fake_init_hub: FakeInitHub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = _unreadable_key(tmp_path, fake_init_hub, monkeypatch)
 
     result = _run(fake_init_hub, "add", "r2", "--project", "default", "--dir", str(root))
 
-    assert result.exit_code == 1
-    assert isinstance(result.exception, ConfigError)
-    assert str(result.exception) == f"{ENV_HOST_SECRET_KEY} is not valid base64"
-    assert fake_init_hub.admin.held == {"hs_init1": ["rn_init1", "rn_init2"]}
+    assert result.exit_code == 1, result.output
+    assert isinstance(result.exception, SystemExit)
+    assert f"Error: runner r2 was not added: {ENV_HOST_SECRET_KEY} is not valid base64\n" in result.output
+    assert fake_init_hub.admin.held == {"hs_init1": ["rn_init1"]}
+    assert _hosted_runner_ids(root) == {"rn_init1"}

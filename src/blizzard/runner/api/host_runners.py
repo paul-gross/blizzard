@@ -21,7 +21,7 @@ from blizzard.runner.api.settings import settings_problem
 from blizzard.runner.api.wiring import ServedRunners
 from blizzard.runner.auth.session import RunnerSession
 from blizzard.runner.hosting.model import API
-from blizzard.runner.hosting.ports import IReadHostedRunnerRepository
+from blizzard.runner.hosting.ports import HostKeyUnusable, IReadHostedRunnerRepository
 from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.service import (
     HostedRunnerService,
@@ -156,7 +156,11 @@ def _served_view(served: ServedRunnerName, view: ServedRunnerView) -> HostRunner
     response_model=HostRunnerView,
     responses={
         403: {"description": "Superuser required"},
-        409: {"description": "The host holds no host token, or its hub refused the add", "content": _PROBLEM},
+        409: {
+            "description": "The host holds no host token, its key cannot seal the new token, or its hub refused "
+            "the add",
+            "content": _PROBLEM,
+        },
         422: {"description": "The runner's settings would not resolve", "content": _SETTINGS_PROBLEM},
         503: {"description": "The hub could not be reached", "content": _PROBLEM},
     },
@@ -168,8 +172,9 @@ def add_runner(
     service: FromDishka[HostedRunnerService | None],
     workspaces: FromDishka[HostServedWorkspaces],
 ) -> HostRunnerView | JSONResponse:
-    """Add a runner to this host: its settings judged as a write of them is, then minted at the hub under the host's
-    token and written to the store in one transaction. The host starts it at its next tick."""
+    """Add a runner to this host: its settings judged as a write of them is and the host's key checked, then minted at
+    the hub under the host's token and written to the store in one transaction. The host starts it at its next
+    tick."""
     if service is None:
         return problem(409, "host_unregistered", "this host holds no host token, so it cannot add runners at its hub")
     new = NewRunner.of(
@@ -187,6 +192,8 @@ def add_runner(
             str(exc),
             errors=[{"key": key, "message": message} for key, message in exc.problems.items()],
         )
+    except HostKeyUnusable as exc:
+        return problem(409, "host_key_unusable", f"runner {body.name} was not added: {exc.reason}")
     except HostRunnerHubRefused as exc:
         return problem(409, "hub_refused", f"the hub refused this host's token: {exc.refused.detail}")
     except RunnerAddRefused as exc:

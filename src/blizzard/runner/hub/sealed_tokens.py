@@ -36,6 +36,17 @@ def seal_token(
     return cipher.seal(token, name=sealed_name(runner_id), revision=revision)
 
 
+def open_token(cipher: ISecretCipher | None, row: SealedHubToken) -> StoredToken:
+    """``row`` opened under ``cipher``; unreadable when it does not open, or with no cipher, a host holding no key."""
+    if cipher is None:
+        return StoredToken.unreadable(row.sealed.key_id, row.revision)
+    try:
+        value = cipher.open(row.secret())
+    except SecretUnreadable as exc:
+        return StoredToken.unreadable(exc.key_id, row.revision)
+    return StoredToken.opened(value.expose(), row.revision)
+
+
 class ITokenVerdict(Protocol):
     """A runner's held identity verdict, as far as replacing its token reads it."""
 
@@ -82,17 +93,6 @@ class SealedHubToken:
     def secret(self) -> SealedSecret:
         return SealedSecret(sealed_name(self.runner_id), self.revision, self.sealed)
 
-    def stored(self, cipher: ISecretCipher | None) -> StoredToken:
-        """The row opened under ``cipher``; unreadable when it does not open, or with no cipher, a host holding no
-        key."""
-        if cipher is None:
-            return StoredToken.unreadable(self.sealed.key_id, self.revision)
-        try:
-            value = cipher.open(self.secret())
-        except SecretUnreadable as exc:
-            return StoredToken.unreadable(exc.key_id, self.revision)
-        return StoredToken.opened(value.expose(), self.revision)
-
 
 class StoredTokenState(StrEnum):
     """What a runner's token row holds for the process that reads it."""
@@ -127,11 +127,6 @@ class StoredToken:
     @classmethod
     def absent(cls) -> StoredToken:
         return cls(StoredTokenState.ABSENT)
-
-    @classmethod
-    def of(cls, row: SealedHubToken | None, cipher: ISecretCipher | None) -> StoredToken:
-        """The outcome of reading ``row`` under ``cipher``; absent with no row."""
-        return cls.absent() if row is None else row.stored(cipher)
 
 
 class IReadHubTokenRepository(Protocol):
@@ -197,7 +192,7 @@ class HubTokens:
     def stored(self, runner_id: str) -> StoredToken:
         """The runner's stored-token outcome; never raises for a row that does not open."""
         row = self._repository.sealed(runner_id)
-        return StoredToken.absent() if row is None else row.stored(self._keys.opening())
+        return StoredToken.absent() if row is None else open_token(self._keys.opening(), row)
 
     def revision(self, runner_id: str) -> int | None:
         """The revision the runner's row is at, or ``None`` when it holds none — one primary-key read."""

@@ -26,7 +26,7 @@ from blizzard.runner.host_file_runners import HostFileRunners
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
 from blizzard.runner.hosting.model import CLI, OPERATOR
-from blizzard.runner.hosting.ports import IHostRunnerHub
+from blizzard.runner.hosting.ports import HostKeyUnusable, IHostRunnerHub
 from blizzard.runner.hosting.roster import IReadHostRoster
 from blizzard.runner.hosting.service import HostedRunnerService, HostRunnerHubRefused, NewRunner, RunnerSettingsInvalid
 from blizzard.runner.hub.client import HostRunnerRetireRefused, HubClientError, RunnerAddRefused
@@ -107,6 +107,8 @@ def add_on_stopped_host(
             added = host.service.add(new, actor=OPERATOR, door=CLI)
         except RunnerSettingsInvalid as exc:
             raise click.ClickException(f"runner {name} was not added: {problems(exc.problems)}") from exc
+        except HostKeyUnusable as exc:
+            raise click.ClickException(f"runner {name} was not added: {exc.reason}") from exc
         except HostRunnerHubRefused as exc:
             raise click.ClickException(host_refused(exc.refused, hub, f"add runner {name}")) from exc
         except RunnerAddRefused as exc:

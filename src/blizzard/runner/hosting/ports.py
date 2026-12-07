@@ -165,9 +165,23 @@ class IHostedRunnerNames(Protocol):
         ...
 
 
+class HostKeyUnusable(Exception):
+    """The host's key cannot seal a token. ``reason`` says why and never holds key material."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
 class IRunnerTokenSealer(Protocol):
     def seal_first(self, runner_id: str, token: str) -> SealedValue:
         """``token`` sealed as ``runner_id``'s first row."""
+        ...
+
+
+class IHostSealingKey(Protocol):
+    def ready(self) -> IRunnerTokenSealer:
+        """The sealer, its key resolved now; :class:`HostKeyUnusable` when the host's key cannot seal."""
         ...
 
 

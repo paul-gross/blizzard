@@ -19,9 +19,9 @@ from blizzard.runner.hosting.model import HostedRunner, HostedRunnerOp, HostingF
 from blizzard.runner.hosting.ports import (
     IHostedRunnerNames,
     IHostRunnerHub,
+    IHostSealingKey,
     INewRunnerSettings,
     IRunnerAdmissions,
-    IRunnerTokenSealer,
     IWriteHostedRunnerRepository,
 )
 from blizzard.runner.hub.client import HostRefused
@@ -123,15 +123,16 @@ class HostedRunnerService:
     admissions: IRunnerAdmissions
     settings: INewRunnerSettings
     names: IHostedRunnerNames
-    tokens: IRunnerTokenSealer
+    tokens: IHostSealingKey
     hub: IHostRunnerHub
     clock: IClock
     _adding: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False, compare=False)
 
     def add(self, new: NewRunner, *, actor: str, door: Door) -> AddedRunner:
-        """Validate ``new`` as a settings write is, ask the hub to mint it, then write its identity, first settings
-        revision, hosting and sealed token in one transaction. Adds run one at a time, so two adds of one name cannot
-        both pass its check. Raises :class:`RunnerSettingsInvalid` before the hub is asked,
+        """Validate ``new`` as a settings write is, ready the host's key, ask the hub to mint it, then write its
+        identity, first settings revision, hosting and sealed token in one transaction. Adds run one at a time, so two
+        adds of one name cannot both pass its check. Raises :class:`RunnerSettingsInvalid` and
+        :class:`~blizzard.runner.hosting.ports.HostKeyUnusable` before the hub is asked,
         :class:`HostRunnerHubRefused` on the hub's refusal of the host, and the hub client's own errors."""
         with self._adding:
             return self._add(new, actor=actor, door=door)
@@ -144,6 +145,8 @@ class HostedRunnerService:
             problems["name"] = f"{problems['name']}; {taken}" if "name" in problems else taken
         if problems:
             raise RunnerSettingsInvalid(problems)
+        # Ahead of the mint: a runner the hub minted but this host cannot seal a token for could never connect.
+        sealer = self.tokens.ready()
         answer = self.hub.add_runner(name, projects=new.projects)
         if isinstance(answer, HostRefused):
             raise HostRunnerHubRefused(answer)
@@ -157,7 +160,7 @@ class HostedRunnerService:
                 door=door,
                 at=at,
             ),
-            self.tokens.seal_first(answer.runner_id, answer.token),
+            sealer.seal_first(answer.runner_id, answer.token),
         )
         _CP_ADD_AFTER_ROWS.reached()
         _log.info("runner added", runner_id=answer.runner_id, door=door, actor=actor)

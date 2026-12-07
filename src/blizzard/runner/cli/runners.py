@@ -77,8 +77,9 @@ def add(
     """Add runner NAME to this registered host at its hub and record it in the host store, through a running host's
     socket or into a stopped host's store; neither `.env` nor the host file is written.
 
-    Refused, with nothing added, on a host holding no host token, when NAME is another runner's, or when a
-    --workspace is not one the host holds an active record of."""
+    Refused, with nothing added, on a host holding no host token, when NAME is another runner's, when a
+    --workspace is not one the host holds an active record of, or when the host's key cannot seal the runner's
+    token."""
     config = load_host(directory)
     token = _host_token(config)
     door = Door.of(ctx)

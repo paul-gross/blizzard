@@ -89,9 +89,10 @@ def test_a_sealed_token_opens_only_under_its_runner_and_revision(tmp_path: Path)
 def test_a_row_with_no_cipher_to_open_it_is_unreadable(tmp_path: Path) -> None:
     tokens, rows = _tokens(tmp_path)
     assert tokens.seal_if_absent("rn_a", SecretValue("tok-a"))
-    row = rows.rows["rn_a"]
-    assert StoredToken.of(row, None) == StoredToken.unreadable(row.sealed.key_id, 1)
-    assert StoredToken.of(None, None) == StoredToken.absent()
+    keyless = HubTokens(rows, host_token_keys({}, HostLayout(tmp_path), rows), FixedClock(_AT))
+
+    assert keyless.stored("rn_a") == StoredToken.unreadable(rows.rows["rn_a"].sealed.key_id, 1)
+    assert keyless.stored("rn_b") == StoredToken.absent()
 
 
 def test_seal_if_absent_never_overwrites(tmp_path: Path) -> None:

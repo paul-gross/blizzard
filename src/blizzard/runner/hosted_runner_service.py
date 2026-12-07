@@ -9,15 +9,16 @@ from dataclasses import dataclass
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.roles import collaborator
-from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.hosting.ports import (
+    HostKeyUnusable,
     IHostRunnerHub,
     IReadRunnerNames,
     IRunnerAdmissions,
+    IRunnerTokenSealer,
     IWriteHostedRunnerRepository,
 )
 from blizzard.runner.hosting.roster import recorded_name
@@ -62,12 +63,15 @@ class _NewRunnerSettings:
 @collaborator
 @dataclass(frozen=True)
 class _SealingTokens:
-    """Seals each added runner's token under the host's key, minting its first generation when it holds none."""
+    """The host's sealed tokens, their key resolved at each add, minting its first generation when it holds none."""
 
     tokens: Callable[[], HubTokens]
 
-    def seal_first(self, runner_id: str, token: str) -> SealedValue:
-        return self.tokens().seal_first(runner_id, token)
+    def ready(self) -> IRunnerTokenSealer:
+        try:
+            return self.tokens()
+        except ConfigError as exc:
+            raise HostKeyUnusable(str(exc)) from exc
 
 
 def hosted_runner_service(
@@ -83,7 +87,7 @@ def hosted_runner_service(
 ) -> HostedRunnerService:
     """The service adding and retiring ``host``'s runners under the host's token through ``hub``: each new runner
     judged against the host ``judged`` reads at the add, admitted through ``admissions``, its token sealed by
-    ``tokens`` readied as it seals."""
+    ``tokens``, whose key each add readies before the hub is asked."""
     return HostedRunnerService(
         hosted=hosted,
         admissions=admissions,
