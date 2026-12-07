@@ -280,6 +280,7 @@ def test_a_role_refuses_an_operation_its_forge_does_not_offer(tmp_path: Path, lo
         (forge.changes.merge(7, "h1", MergeMethod.SQUASH, "msg"), Capability.CHANGES_MERGE_SQUASH),
         (forge.checks.rerun_check("11"), Capability.CHECKS_RERUN),
         (forge.refs.branch_tip("main"), Capability.REFS_READ),
+        (forge.refs.branch_rules("main"), Capability.REFS_READ),
         (forge.refs.advance_ref("main", "a", "b"), Capability.REFS_ADVANCE),
         (forge.refs.merge_into("main", "b", "msg"), Capability.BRANCHES_MERGE),
         (forge.refs.create_ref("main", "b"), Capability.REFS_CREATE),

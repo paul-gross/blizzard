@@ -51,8 +51,12 @@ test('test_fast_forward_stands_when_second_forge_refuses_merge_method', async ({
   expect((await api.post('/api/graphs', { data: { definition_yaml: graph([first, second]) } })).status).toBe(201);
   const { chunk } = await issue('CROSS-FORGE.md', { repository: first });
   expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
-  const done = await stepUntil(host, () => detail(api, chunk.chunk_id), (row) => row.status === 'needs_human', { stallPasses: 80, progress: chunkProgress });
-  expect(done.escalation?.cause).toBe('merge-method-refused');
+  const done = await stepUntil(host, () => detail(api, chunk.chunk_id), (row) => row.bounces?.length > 0, { stallPasses: 80, progress: chunkProgress });
+  expect(done.bounces[0]!.cause).toBe('failure');
+  expect(done.escalation).toBeNull();
+  const findings = done.artifacts.find((artifact) => artifact.name === 'delivery-findings');
+  expect(findings).toBeDefined();
+  expect(findings!.content).toContain('Cause: `method-refused`');
   expect(done.landed_repos.map((row) => row.repo)).toEqual([fullName(first)]);
   expect(await host.originHead(first.name, 'main')).not.toBe(firstBase);
   expect(await host.originHead(second.name, 'main')).toBe(secondBase);

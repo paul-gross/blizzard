@@ -36,6 +36,7 @@ from blizzard.hub.forge.budget import (
 )
 from blizzard.hub.forge.landing import (
     OPERATION_CAPABILITY,
+    BranchRules,
     Change,
     ChangeListing,
     Check,
@@ -315,6 +316,10 @@ class RefsHandle:
     async def branch_tip(self, branch: str) -> str | None:
         _admit(self.offered, "branch_tip", self.gate, self.cut_off)
         return await self.gate.spending(self.adapter.branch_tip(branch))
+
+    async def branch_rules(self, branch: str) -> BranchRules:
+        _admit(self.offered, "branch_rules", self.gate, self.cut_off)
+        return await self.gate.spending(self.adapter.branch_rules(branch))
 
     async def compare(self, base: str, head: str) -> Comparison:
         _admit(self.offered, "compare", self.gate, self.cut_off)

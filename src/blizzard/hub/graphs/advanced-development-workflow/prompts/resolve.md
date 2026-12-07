@@ -5,34 +5,33 @@ that*. The change has already passed verify, review, and pre-release — preserv
 
 ## Diagnose before you touch anything
 
-Start with `blizzard runner artifact get delivery-findings --node deliver --content` and the `hub-log.land` log: the
-findings carry each check's state as the visit ended, the log the conflict or error that ended it. Then read the bounce
-envelope and the PRs and their checks on the forge. Check the state *now*, not as the bounce described it — it may have
-cleared, or an earlier attempt repaired a repo. Then establish which case applies:
+Start with `blizzard runner artifact get delivery-findings --node deliver --content` and the `hub-log.land` log. Each
+repo's findings name its `Cause:`; the cause table you were given maps each to its action, the cases below cover the
+rest. Then read the PRs and their checks on the forge *now* — the state may have cleared, or an earlier attempt repaired
+a repo.
 
 ### 1. Merge conflict or unlandable head
 
-The PR reads dirty, or the findings name `unrebaseable`. Bring the branch up to date with the base, not touching the
-base. The method follows the findings' `Allowed merge methods` and the workspace's delivery conventions:
+`merge-conflict`, `unrebaseable`, `branch-rule/linear-history`. Bring the branch up to date with the base, untouched.
+Method, by the findings' `Allowed merge methods` and the workspace's delivery conventions:
 
 - `merge` allowed and no convention requires a rebased branch: merge the base in (`Merge <base> into <branch>`), push.
-- Otherwise, or with no method list, rebase the chunk's own commits onto the base, dropping base merges, resolving in
-  the rebase; `git push --force-with-lease` to the chunk's own branch only.
+- Otherwise — always for the last two causes — rebase the chunk's own commits onto the base, dropping merge commits;
+  `git push --force-with-lease` to the chunk's own branch only.
 
 Track whether any hunk required a **semantic choice**.
 
 ### 2. Real defect
 
-A PR check is red that the base does not also fail (`deliver` already re-ran and excluded inherited ones). If it looks
-intermittent, it is case 4. Otherwise do not fix it here: capture which check failed and why in the `resolve-report`;
-your findings route back to build.
+`check-failed`: a check the base does not share is red. If it looks intermittent, case 4. Otherwise do not fix it here:
+capture which check failed and why in the `resolve-report`; your findings route back to build.
 
 ### 3. Foreign commit on the PR head
 
-`delivery-findings/foreign-head` (read it with `--node deliver`) says the PR head carries a commit beyond the one the
-chunk submitted and its own base merges, and names it. Never select `resolved` over it: the commit has not been through
-verify, review, or pre-release. Read what it changed. If it belongs to the change, adopt it — fetch, declare the head as
-the repo's tip, and select `substantive` so it earns verification. If it does not belong, select `broken`.
+`foreign-head`: `delivery-findings/foreign-head` (`--node deliver`) names a commit on the PR head beyond the submitted
+one and its base merges. Never select `resolved` over it: the commit has not been through verify, review, or
+pre-release. Read what it changed. If it belongs to the change, adopt it — fetch, declare the head as the repo's tip,
+and select `substantive` so it earns verification. If it does not belong, select `broken`.
 
 ### 4. Flaky or intermittent CI check
 
@@ -47,16 +46,14 @@ authorization.
 
 ### 5. Self-clearing state
 
-The land pass itself raised, a mergeability state was still computing, or the forge state was momentary. Re-read it now.
-Change nothing and say so — valid only once every repo's PR still open reads mergeable and no check on the head sha is
-red.
+`land-error`, `forge-silent`, `merge-undecided`. Re-read it now. Change nothing and say so — valid only once every
+repo's PR still open reads mergeable, or has only checks still running, and no check on its head is red.
 
 ## Declare every tip before you leave
 
 If anything you did moved a repo's branch, push it and re-declare the new tip:
-`blizzard runner artifact commit --repo <repo> --branch <branch> --commit <sha>` — `--env <id>` is added if the chunk
-holds more than one environment. Delivery opens its PR against the branch you declare, so declare even when you changed
-nothing — an undeclared repo never reaches delivery at all.
+`blizzard runner artifact commit --repo <repo> --branch <branch> --commit <sha>` (`--env <id>` if the chunk holds more
+than one environment). Declare even when you changed nothing — an undeclared repo never reaches delivery.
 
 Submit what you found, which case it was, and what you did per repo as the node's `resolve-report` asset before you
 declare done: run `blizzard runner artifact create --name resolve-report` with the content on stdin.

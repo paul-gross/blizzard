@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from blizzard.foundation.crash import crashpoint
 from blizzard.foundation.escalation_causes import EscalationCause
+from blizzard.hub.delivery.actions.landing.findings import DeliveryCause
 from blizzard.hub.delivery.actions.landing.merge_on_checks import pr_body, pr_title
 from blizzard.hub.delivery.actions.landing.no_code_proof import proves_no_code, record_no_code
 from blizzard.hub.delivery.actions.landing.repo import (
@@ -26,6 +27,7 @@ from blizzard.hub.domain.artifact.model import StoredArtifact
 from blizzard.hub.domain.chunk.pr_markers import (
     AWAITING_MARKER,
     awaiting_marker_name,
+    decode_pr_marker,
     latest_pr_marker,
     pr_marker_content,
     pr_marker_name,
@@ -95,9 +97,9 @@ class Park:
                 if change is None and marker.epoch != visit.epoch:
                     change = await repo.ask(repo.forge.changes.change(number))
             except (ForgeRejected, ForgeNotFound):
-                return marker, None, self._waiting(repo, number, marker)
+                return marker, None, self._waiting(repo, number, _marked_url(marker), marker)
             if change is None:
-                return marker, None, self._waiting(repo, number, marker)
+                return marker, None, self._waiting(repo, number, _marked_url(marker), marker)
             if change.state is ChangeState.CLOSED:
                 if (change.closed_at is not None and change.closed_at < visit.first_turn_at) or (
                     change.closed_at is None and marker.epoch != visit.epoch
@@ -112,7 +114,7 @@ class Park:
         try:
             closed = await repo.ask(repo.forge.changes.changes(ChangeListing.CLOSED, repo.base_branch, repo.branch))
         except (ForgeRejected, ForgeNotFound) as exc:
-            return None, None, Waiting(str(exc))
+            return None, None, Waiting(str(exc), DeliveryCause.MERGE_UNDECIDED, answer=str(exc))
         change = next(
             (
                 item
@@ -141,7 +143,7 @@ class Park:
                     )
                     _OPEN.reached()
             except (ForgeRejected, ForgeNotFound) as exc:
-                return Waiting(str(exc))
+                return Waiting(str(exc), DeliveryCause.MERGE_UNDECIDED, answer=str(exc))
         if change.state is ChangeState.MERGED:
             return await self._merged(repo, change, marker)
         if change.state is ChangeState.CLOSED:
@@ -152,12 +154,12 @@ class Park:
         self, repo: RepoLanding, change: Change, marker: StoredArtifact | None
     ) -> Landed | Waiting | NeedsPerson | AwaitingMerge:
         if change.base != repo.base_branch:
-            outcome = self._waiting(repo, change.number, marker)
+            outcome = self._waiting(repo, change.number, change.web_url, marker)
             if isinstance(outcome, AwaitingMerge):
                 await self._awaiting_marker(repo, outcome.change)
             return outcome
         if change.merged_revision is None:
-            return Waiting(f"{repo.repo}#{change.number} merged without a revision")
+            return Waiting(f"{repo.repo}#{change.number} merged without a revision", DeliveryCause.MERGE_UNDECIDED)
         _MERGED.reached()
         return Landed(change.merged_revision, lambda: self._annotate(repo, change, marker))
 
@@ -176,7 +178,7 @@ class Park:
                 pr_marker_content(repo.repo, change.number, change.web_url),
             )
         await self._awaiting_marker(repo, change.number)
-        return self._waiting(repo, change.number, marker)
+        return self._waiting(repo, change.number, change.web_url, marker)
 
     @staticmethod
     async def _awaiting_marker(repo: RepoLanding, number: int) -> None:
@@ -223,7 +225,9 @@ class Park:
             except NotRecorded as exc:
                 repo.run.say(f"{repo.repo}: {name} was not written (non-fatal): {exc}")
 
-    def _waiting(self, repo: RepoLanding, number: int, marker: StoredArtifact | None) -> AwaitingMerge | NeedsPerson:
+    def _waiting(
+        self, repo: RepoLanding, number: int, url: str, marker: StoredArtifact | None
+    ) -> AwaitingMerge | NeedsPerson:
         visit = repo.run.visit
         if marker is not None and marker.epoch == visit.epoch and marker.produced_at is not None:
             hours = repo.record.park_timeout_hours or DEFAULT_PARK_TIMEOUT_HOURS
@@ -231,6 +235,13 @@ class Park:
                 return NeedsPerson(
                     ActionEscalation(
                         EscalationCause.PARK_TIMEOUT, f"{repo.repo}#{number} exceeded its {hours} hour review timeout"
-                    )
+                    ),
+                    {"number": number, "url": url or "-"},
                 )
-        return AwaitingMerge(number)
+        return AwaitingMerge(number, url)
+
+
+def _marked_url(marker: StoredArtifact) -> str:
+    """Where the change ``marker`` names is read; empty when its payload does not say."""
+    decoded = decode_pr_marker(marker.name, marker.epoch, marker.data)
+    return decoded.url if decoded is not None else ""

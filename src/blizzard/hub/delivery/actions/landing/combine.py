@@ -2,17 +2,15 @@
 
 Repositories sort by the landing position their visit took at its first turn — :func:`landing_sort_key`, the one
 place the rule is written. The fold answers, in priority: a person's call; a foreign head's ``failure``; a
-``conflict``; the repositories' own check ``failure``; ``inherited-failure``; ``pending`` while any repository is
-not yet prepared. Only once every one is prepared does it land them, one at a time in order, each landing handed
-over before the next is taken — so a refusal after a landing leaves the landed repository standing. The fold
-names the repositories whose findings records decided its answer."""
+``conflict``; a check ``failure``; ``inherited-failure``; ``pending``. Once every one is prepared it lands them in
+order, each landing handed over before the next is taken, so a later refusal leaves the landed ones standing."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from typing import Any
 
-from blizzard.hub.delivery.actions.landing.checks import INHERITED_FAILURE, Findings
+from blizzard.hub.delivery.actions.landing.findings import INHERITED_FAILURE, DeliveryCause, Findings
 from blizzard.hub.delivery.actions.landing.repo import (
     PENDING,
     Admitted,
@@ -66,6 +64,7 @@ async def combine(run: LandingRun, stepped: Sequence[tuple[RepoLanding, RepoStat
             await run.settle(repo, state)
 
     if person := next((state for state in states if isinstance(state, NeedsPerson)), None):
+        run.decided_by(repo.repo for repo, state in ordered if state is person)
         run.say(f"escalated to a person: {person.escalation.detail}")
         return run.escalate(person.escalation)
     if foreign := _findings(state for state in states if isinstance(state, Failure) and state.foreign_head):
@@ -95,19 +94,26 @@ async def combine(run: LandingRun, stepped: Sequence[tuple[RepoLanding, RepoStat
     for repo, state in ordered:
         if not isinstance(state, Ready):
             continue
-        outcome = await state.land()
+        outcome = await run.step(repo.repo, state.land())
         if isinstance(outcome, Waiting):
+            run.note(repo.repo, outcome)
             run.decided_by((repo.repo,))
             run.say(outcome.reason)
             return run.answer(PENDING)
         if isinstance(outcome, NeedsPerson):
+            run.note(repo.repo, outcome)
+            run.decided_by((repo.repo,))
             return run.escalate(outcome.escalation)
         if isinstance(outcome, AwaitingMerge):
+            run.note(repo.repo, outcome)
             return run.answer("awaiting-merge")
-        if isinstance(outcome, Conflict):
+        if isinstance(outcome, Conflict | Failure):
             # Repositories landed earlier in this pass stay landed.
             run.note(repo.repo, outcome)
             run.decided_by((repo.repo,))
+            if isinstance(outcome, Failure):
+                run.say(f"{repo.repo}: the merge was refused for good ({outcome.cause})")
+                return run.answer(FAILURE)
             run.say(f"conflict: {outcome.detail}")
             return run.answer(CONFLICT)
         if isinstance(outcome, NoCode):
@@ -117,4 +123,9 @@ async def combine(run: LandingRun, stepped: Sequence[tuple[RepoLanding, RepoStat
 
 
 def _findings(states: Iterable[Failure | Inherited]) -> tuple[dict[str, Any], ...]:
-    return tuple(record for state in states for record in state.findings)
+    """Each state's records, naming the state's cause."""
+    return tuple(
+        {**record, "cause": str(state.cause if isinstance(state, Failure) else DeliveryCause.CHECK_INHERITED)}
+        for state in states
+        for record in state.findings
+    )

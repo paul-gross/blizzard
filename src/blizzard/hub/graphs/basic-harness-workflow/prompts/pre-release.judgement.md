@@ -11,11 +11,11 @@ again: the work came back here through the route that verdict picked, and that r
 carry the tips this node last declared and the base has not moved past them, there is nothing new to triage — rule on
 the checks alone.
 
-| Outcome         | Record it when                                                                                                      |
-| --------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `clean`         | The rebase applied with no conflicts, or only trivial mechanical ones, and the read-back holds.                     |
-| `insignificant` | Conflicts were resolved without semantic choices, and the read-back holds.                                          |
-| `significant`   | A resolution made a semantic choice, the rebase materially reshaped the change, or the read-back surfaced failures. |
+| Outcome         | Record it when                                                                                                                                              |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `clean`         | The rebase applied with no conflicts, or only trivial mechanical ones, and the read-back holds.                                                             |
+| `insignificant` | Conflicts were resolved without semantic choices, and the read-back holds.                                                                                  |
+| `significant`   | A resolution made a semantic choice, the rebase materially reshaped the change, or the read-back or a base still red (`check-inherited`) surfaced failures. |
 
 When torn between two severities, take the more cautious route: `significant` over `insignificant`, `insignificant` over
 `clean`.

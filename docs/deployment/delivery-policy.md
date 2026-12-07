@@ -39,11 +39,44 @@ hub bounces a PR it judged — dirty, unlandable, a foreign head, failing checks
 that read the PR, `delivery-findings` names the repository's allowed merge methods, so the repair can bring the branch
 up to date by a method that lands; a repair that finds no such line rebases.
 
-If no allowed method can be used, `merge-method-refused` names the allowed set and the individual refusals, or says that
-none are allowed. Inspect those details and the repository's GitHub settings before requeueing. Permission, protection,
-mergeability and conflict problems have their own diagnostics and are not treated as method fallback. After an
-interrupted update or merge, delivery recovers using durable evidence and verifies the head rather than assuming the
-operation succeeded. Inspect the PR and diagnostic before intervening.
+If no allowed method can be used, or none is allowed, the attempt ends at once with the cause `method-refused`, whose
+findings name the allowed set and each method's refusal; inspect them and the repository's GitHub settings. Earlier
+releases escalated this as `merge-method-refused`, which still appears on chunks escalated then. Permission, protection,
+mergeability and conflict problems have their own causes and are not treated as method fallback, except a linear-history
+refusal of a branch with no merge commit, which refuses only that method. After an interrupted update or merge, delivery
+recovers using durable evidence and verifies the head rather than assuming the operation succeeded. Inspect the PR and
+its findings before intervening.
+
+## Why an attempt did not land
+
+Every attempt that returns a chunk to an agent writes its own `delivery-findings`. Each repository that did not land has
+a section opening with one line, `` Cause: `<slug>` ``, followed by the forge's sanitized answer and links. The agent
+acts on that cause; some only a person can clear, and the agent asks one.
+
+| Cause                                              | Meaning                                                                                                      | The hub                                                                                                                  |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `merge-conflict`                                   | The change, its update, or its candidate merge conflicts with the base.                                      | Ends the attempt through `conflict`.                                                                                     |
+| `unrebaseable`                                     | The landing method cannot land the head; names the branch's merge commits when it read them all.             | Ends the attempt through `conflict`.                                                                                     |
+| `branch-rule/linear-history`                       | A linear-history rule refused a branch carrying merge commits, or whose commits could not be read in full.   | Ends the attempt through `conflict`; through `failure` when the refusal named no rule and the branch's rules explain it. |
+| `branch-rule/signatures`, `branch-rule/other`      | A signature rule, or another or unrecognised protection rule, refused the merge.                             | Ends the attempt through `failure`; a protected branch under `fast-forward` escalates `branch-protected`.                |
+| `method-refused`                                   | No allowed merge method is usable, or none is allowed.                                                       | Ends the attempt through `failure`.                                                                                      |
+| `check-failed`                                     | A check this change owns is red.                                                                             | Ends the attempt through `failure`.                                                                                      |
+| `check-inherited`                                  | A red check the base shares, including one whose re-run was refused.                                         | Re-runs it once, then `inherited-failure`; a refused re-run ends the attempt through `failure`.                          |
+| `foreign-head`                                     | The head carries a commit beyond the submitted one and its own base merges.                                  | Ends the attempt through `failure`.                                                                                      |
+| `visit-refused`                                    | A repository was unresolved, unlinked or ambiguous, its commits never converged, or its action unknown.      | Ends the attempt through `failure`.                                                                                      |
+| `credential`                                       | The forge refused the credential, or the credential or secret is unknown or retired.                         | Escalates if refused; `failure` if unavailable.                                                                          |
+| `land-error`                                       | The land pass raised, overran, or could not record.                                                          | Ends the attempt through `failure`.                                                                                      |
+| `branch-rule/review`, `branch-rule/required-check` | A required review, or a required check that never reported.                                                  | Waits; named if the poll timeout expires.                                                                                |
+| `checks-pending`                                   | Reported checks unfinished, or none reported yet.                                                            | Waits; named if the poll timeout expires.                                                                                |
+| `behind-base`, `merge-undecided`                   | Still behind the base; or a draft, mergeability not computed, or a refusal the hub cannot classify.          | Waits; named if the poll timeout expires.                                                                                |
+| `forge-silent`                                     | No answer from the forge.                                                                                    | Waits; named if the final pass gets no answer.                                                                           |
+| `held`                                             | Another repository decided the outcome, or its own escalation has no cause here (for example a closed park). | —                                                                                                                        |
+
+A refusal at merge ends the attempt on the pass that sees it when only a change to the branch or the repository's
+settings can clear it: the next poll could see nothing different. A linear-history refusal of a branch with no merge
+commit is a refusal of that method, so the next allowed method is tried; if the forge does not answer the read of the
+branch's commits, the attempt waits as `forge-silent`. A refusal naming several rules ends the attempt if any one of
+them would. Repositories already landed stay landed.
 
 ## Checks and missing CI
 
@@ -60,10 +93,11 @@ repository, policy, SHA and first observation time. A new SHA has its own grace 
 
 The node's overall pending deadline (`poll_timeout`) may expire first. Delivery then takes one final pass before giving
 up: checks that have turned green land, and a parked change waiting on a person is not timed out. Work still pending
-after that pass bounces as `poll-timeout`. The exception is an empty observation with no later read that found checks:
-it escalates `missing-checks`, naming that observation and saying the deadline expired before any check appeared. The
-final pass may not have read the forge again, so inspect the forge and token permissions before deciding whether CI is
-missing.
+after that pass bounces as `poll-timeout`, and its findings open with the time waited, then say that no check failed
+when that is what the pass read, or else which checks are red or that no check state was read, and list each unfinished
+check. The exception is an empty observation with no later read that found checks: it escalates `missing-checks`, naming
+that observation and saying the deadline expired before any check appeared. The final pass may not have read the forge
+again, so inspect the forge and token permissions before deciding whether CI is missing.
 
 For a repository intentionally without CI, explicitly opt in with `blizzard hub repo edit <repository> --allow-no-ci` or
 `allow_no_ci: true` in its configuration document. Reverse it with `--no-allow-no-ci` or `allow_no_ci: false`. This

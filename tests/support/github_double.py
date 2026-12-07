@@ -17,6 +17,7 @@ from blizzard.hub.domain.config.repositories import IReadRepositoryRecordReposit
 from blizzard.hub.forge.auth import IForgeAuthorizations
 from blizzard.hub.forge.budget import ForgeBudgets
 from blizzard.hub.forge.landing import (
+    BranchRules,
     Change,
     ChangeListing,
     ChangeState,
@@ -133,6 +134,8 @@ class DoubleRepo:
     #: Each ``(base, head)`` comparison; one not named here is a revision the forge does not know.
     compares: dict[tuple[str, str], Comparison] = field(default_factory=dict[tuple[str, str], Comparison])
     update: Update = field(default_factory=lambda: Update(UpdateOutcome.ACCEPTED, UpdateMethod.MERGE))
+    #: Each branch's rules; a branch not named here has none the forge reports.
+    branch_rules: dict[str, BranchRules] = field(default_factory=dict[str, BranchRules])
     #: Overrides by call name (``merge``, ``open_change``, …), each consumed in order; the last one stays.
     replies: dict[str, list[Override]] = field(default_factory=dict[str, list[Override]])
     #: Called with the change number as a merge lands, before it answers.
@@ -257,6 +260,12 @@ class _Adapter:
             return state.base_tip if branch == state.base_branch else state.heads.get(branch)
 
         return self._double.answer("branch_tip", self._repo, default, branch=branch)
+
+    async def branch_rules(self, branch: str) -> BranchRules:
+        def default() -> BranchRules:
+            return self._state.branch_rules.get(branch, BranchRules(required_checks=()))
+
+        return self._double.answer("branch_rules", self._repo, default, branch=branch)
 
     async def compare(self, base: str, head: str) -> Comparison:
         def default() -> Comparison:

@@ -16,6 +16,8 @@ from blizzard.hub.domain.config.forges import FORGE_KIND_CAPABILITIES
 from blizzard.hub.domain.kernel.forge_refusals import AuthRefusal
 from blizzard.hub.forge.internal.github_landing import ATTEMPT_TIMEOUT_SECONDS, GitHubLanding
 from blizzard.hub.forge.landing import (
+    BranchRule,
+    BranchRules,
     ChangeListing,
     ChangeState,
     CheckOutcome,
@@ -372,6 +374,171 @@ def test_merge_refused_is_rejected_with_the_forges_message_and_never_retried(sta
 
     assert raised.value.reason == "Pull Request is not mergeable"
     assert len(harness.recorded.requests) == 1
+
+
+_RULESET_REFUSAL = "Repository rule violations found\n\n"
+
+
+@pytest.mark.parametrize(
+    ("message", "rule"),
+    [
+        (f"{_RULESET_REFUSAL}This branch must not contain merge commits.", BranchRule.LINEAR_HISTORY),
+        (f"{_RULESET_REFUSAL}Commits must have verified signatures.", BranchRule.SIGNATURES),
+        ("At least 1 approving review is required by reviewers with write access.", BranchRule.REVIEW),
+        ("Review is required by reviewers with write access.", BranchRule.REVIEW),
+        ("Waiting on code owner review from acme/owners.", BranchRule.REVIEW),
+        ('Required status check "build" is expected.', BranchRule.REQUIRED_CHECK),
+        ("2 of 2 required status checks are expected.", BranchRule.REQUIRED_CHECK),
+    ],
+    ids=["linear-history", "signatures", "approving-review", "review-required", "code-owner", "check", "checks"],
+)
+@pytest.mark.parametrize("status", [405, 409, 422])
+def test_a_merge_refused_by_a_branch_rule_is_protected_naming_it(status: int, message: str, rule: BranchRule) -> None:
+    harness = Harness({("PUT", f"{REPO}/pulls/7/merge"): [reply(status, {"message": message})]})
+
+    with pytest.raises(ForgeRejected) as raised:
+        harness.run(lambda forge: forge.merge(7, "h1", MergeMethod.MERGE, "msg"))
+
+    assert (raised.value.reason, raised.value.rules) == (ForgeRejected.PROTECTED, (rule,))
+    assert raised.value.diagnostic is not None
+    assert (raised.value.diagnostic.operation, raised.value.diagnostic.status) == ("merge", status)
+    assert len(harness.recorded.requests) == 1
+
+
+def test_a_merge_refusal_naming_several_rules_names_each_once() -> None:
+    message = (
+        f"{_RULESET_REFUSAL}This branch must not contain merge commits.\nCommits must have verified signatures.\n"
+        'Required status check "build" is expected.\nRequired status check "lint" is expected.'
+    )
+    harness = Harness({("PUT", f"{REPO}/pulls/7/merge"): [reply(405, {"message": message})]})
+
+    with pytest.raises(ForgeRejected) as raised:
+        harness.run(lambda forge: forge.merge(7, "h1", MergeMethod.MERGE, "msg"))
+
+    assert raised.value.reason == ForgeRejected.PROTECTED
+    assert raised.value.rules == (BranchRule.LINEAR_HISTORY, BranchRule.SIGNATURES, BranchRule.REQUIRED_CHECK)
+
+
+@pytest.mark.parametrize(
+    "message",
+    [f"{_RULESET_REFUSAL}Some rule GitHub adds later.", "Protected branch update failed for refs/heads/main."],
+    ids=["ruleset", "classic"],
+)
+def test_a_protected_merge_refusal_naming_no_known_rule_names_none(message: str) -> None:
+    harness = Harness({("PUT", f"{REPO}/pulls/7/merge"): [reply(405, {"message": message})]})
+
+    with pytest.raises(ForgeRejected) as raised:
+        harness.run(lambda forge: forge.merge(7, "h1", MergeMethod.MERGE, "msg"))
+
+    assert (raised.value.reason, raised.value.rules) == (ForgeRejected.PROTECTED, ())
+    assert raised.value.diagnostic is not None
+
+
+@pytest.mark.parametrize(
+    ("status", "message"),
+    [
+        (409, "Head branch was modified. Review and try the merge again."),
+        (405, "Base branch was modified. Review and try the merge again."),
+    ],
+    ids=["head", "base"],
+)
+def test_a_merge_refused_because_a_branch_moved_is_stale(status: int, message: str) -> None:
+    harness = Harness({("PUT", f"{REPO}/pulls/7/merge"): [reply(status, {"message": message})]})
+
+    with pytest.raises(ForgeRejected) as raised:
+        harness.run(lambda forge: forge.merge(7, "h1", MergeMethod.MERGE, "msg"))
+
+    assert (raised.value.reason, raised.value.rules) == (ForgeRejected.STALE, ())
+
+
+def test_a_secret_in_a_merge_refusal_is_redacted() -> None:
+    message = f"{_RULESET_REFUSAL}Commits must have verified signatures. token ghp_leaked"
+    harness = Harness({("PUT", f"{REPO}/pulls/7/merge"): [reply(405, {"message": message})]})
+
+    with pytest.raises(ForgeRejected) as raised:
+        harness.run(lambda forge: forge.merge(7, "h1", MergeMethod.MERGE, "msg"))
+
+    assert raised.value.diagnostic is not None
+    assert raised.value.diagnostic.message.endswith("verified signatures. token [redacted]")
+    assert "ghp_leaked" not in str(raised.value)
+
+
+def test_a_refused_update_carries_the_forges_sanitized_answer() -> None:
+    message = "merge conflict between base and head ghs_secret"
+    harness = Harness({("PUT", f"{REPO}/pulls/7/update-branch"): [reply(422, {"message": message})]})
+
+    update = harness.run(lambda forge: forge.update_from_base(7, "h1"))
+
+    assert (update.outcome, update.detail) == (
+        UpdateOutcome.CONFLICT,
+        "HTTP 422: merge conflict between base and head [redacted]",
+    )
+
+
+# Branch rules
+
+_RULES = f"{REPO}/rules/branches/main"
+_BRANCH = f"{REPO}/branches/main"
+
+
+def test_branch_rules_fold_the_rulesets_and_the_classic_required_checks() -> None:
+    rulesets = [
+        {"type": "required_linear_history", "ruleset_id": 1},
+        {"type": "required_signatures", "ruleset_id": 1},
+        {"type": "pull_request", "parameters": {"required_approving_review_count": 1}},
+        {"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "build"}]}},
+        {"type": "deletion"},
+    ]
+    branch = {
+        "name": "main",
+        "protected": True,
+        "protection": {
+            "enabled": True,
+            "required_status_checks": {"contexts": ["lint", "build"], "checks": [{"context": "lint", "app_id": 1}]},
+        },
+    }
+    harness = Harness({("GET", _RULES): [reply(200, rulesets)], ("GET", _BRANCH): [reply(200, branch)]})
+
+    rules = harness.run(lambda forge: forge.branch_rules("main"))
+
+    assert rules == BranchRules(linear_history=True, signatures=True, review=True, required_checks=("build", "lint"))
+
+
+def test_branch_rules_of_an_unruled_branch_settle_only_the_required_checks() -> None:
+    harness = Harness(
+        {
+            ("GET", _RULES): [reply(200, [])],
+            ("GET", _BRANCH): [reply(200, {"name": "main", "protected": False})],
+        }
+    )
+
+    rules = harness.run(lambda forge: forge.branch_rules("main"))
+
+    assert rules == BranchRules(required_checks=())
+
+
+def test_a_review_rule_requiring_no_approval_requires_no_review() -> None:
+    rulesets = [{"type": "pull_request", "parameters": {"required_approving_review_count": 0}}]
+    harness = Harness({("GET", _RULES): [reply(200, rulesets)], ("GET", _BRANCH): [reply(200, {"name": "main"})]})
+
+    assert harness.run(lambda forge: forge.branch_rules("main")).review is None
+
+
+def test_an_unreadable_rules_answer_is_unavailable() -> None:
+    harness = Harness({("GET", _RULES): [reply(200, {"not": "a list"})], ("GET", _BRANCH): [reply(200, {})]})
+
+    with pytest.raises(ForgeUnavailable):
+        harness.run(lambda forge: forge.branch_rules("main"))
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_a_refused_rules_read_is_auth(status: int) -> None:
+    harness = Harness({("GET", _RULES): [reply(status, {"message": "Resource not accessible by integration"})]})
+
+    with pytest.raises(ForgeAuthRefused) as raised:
+        harness.run(lambda forge: forge.branch_rules("main"))
+
+    assert raised.value.diagnostic.endpoint == "GET /repos/{owner}/{repo}/rules/branches/{branch}"
 
 
 @pytest.mark.parametrize("answer", [{"merged": True}, {"merged": False, "sha": "other"}])

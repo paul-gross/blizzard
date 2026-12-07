@@ -129,12 +129,12 @@ def test_stale_advance_rechecks_moved_base_before_retrying():
     }
 
 
-def test_merge_method_refusal_escalates_instead_of_waiting():
+def test_merge_method_refusal_fails_instead_of_waiting():
     forge = _forge()
     forge.repo(_WIDGET).replies["merge"] = [ForgeRejected(ForgeRejected.METHOD)]
     answer, sink = _land(forge)
-    assert answer.escalation is not None
-    assert answer.escalation.cause == EscalationCause.MERGE_METHOD_REFUSED
+    assert answer.choice == "failure" and answer.escalation is None
+    assert "Cause: `method-refused`" in sink.markers()["delivery-findings"]
     assert not sink.landings()
 
 
@@ -324,4 +324,5 @@ def test_a_waiting_candidates_checks_are_listed_when_the_visit_ends_beside_it(
 
     assert answer.choice == "conflict"
     findings = sink.markers()["delivery-findings"]
-    assert f"## {_WIDGET}#- — feat/x\nChecks:\n  - {checks[0].name}: {checks[0].detail}" in findings
+    cause = "checks-pending" if checks[0].outcome is CheckOutcome.PENDING else "check-inherited"
+    assert f"## {_WIDGET}#- — feat/x\nCause: `{cause}`\nChecks:\n  - {checks[0].name}: {checks[0].detail}" in findings

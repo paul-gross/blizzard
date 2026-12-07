@@ -21,8 +21,11 @@ from blizzard.foundation.event_log import EventLogKind
 from blizzard.foundation.ids import Id, IdPrefix
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.wait_kinds import WaitKind
+from blizzard.hub.delivery.actions.landing.combine import FINDINGS_NAME
+from blizzard.hub.delivery.actions.landing.findings import DeliveryCause, unrouted_findings
 from blizzard.hub.domain.actions.declarations import GitCommits
 from blizzard.hub.domain.actions.effects import ActionEscalation, ForgeAuthReason, MissingCapability
+from blizzard.hub.domain.actions.visit import unlanded_repos
 from blizzard.hub.domain.artifact.model import StoredArtifact
 from blizzard.hub.domain.chunk.delivery_read import DeliveryRead, DeliverySources
 from blizzard.hub.domain.chunk.event_log import EventLogService, LoggedEvent, close_skipped_events
@@ -55,6 +58,7 @@ from blizzard.hub.domain.delivery.landing_projects import read_landing_project
 from blizzard.hub.domain.delivery.ports.flows import IHubStepRefusals
 from blizzard.hub.domain.execution.completion import Landing, MigrationTargets, UnresolvableTarget
 from blizzard.hub.domain.execution.gate_arrival import open_graph_gate_on_arrival
+from blizzard.hub.domain.graph.actions import LAND
 from blizzard.hub.domain.graph.model import (
     DEFAULT_BOUNCE_CAP,
     HUB_DEFAULT_FAILURE_CHOICE,
@@ -316,13 +320,15 @@ class HubNodeRouter:
         ending: ITurnEnd = NO_TURN,
         commits: list[dict[str, str]] | None = None,
         action: BouncedAction | None = None,
+        findings: str | None = None,
     ) -> None:
         """Route ``choice`` along its authored edge at ``epoch + 1``; a choice no edge routes, or one routed to a node
         the graph lacks, escalates. A delivery the markers say is incomplete bounces first, escalating past the
-        node's bounce cap."""
+        node's bounce cap. ``findings`` — the visit's ``delivery-findings`` its action could not write — ride on the
+        same transaction, at the visit's epoch, standing behind any the visit already wrote."""
         destination = self._destination(graph, node, choice)
         if not isinstance(destination, _Transition):
-            self._route_away(chunk, node, destination, epoch=epoch, choice=choice, ending=ending)
+            self._route_away(chunk, node, destination, epoch=epoch, choice=choice, ending=ending, findings=findings)
             return
         envelope: str | None = None
         # A delivery kick-back, detected from the landed-marker fact and never from the choice name.
@@ -342,7 +348,15 @@ class HubNodeRouter:
                     action=action,
                 ).serialize()
         self._commit(
-            graph, chunk, node, destination, epoch=epoch, choice=choice, bounce=(choice, envelope), ending=ending
+            graph,
+            chunk,
+            node,
+            destination,
+            epoch=epoch,
+            choice=choice,
+            bounce=(choice, envelope),
+            ending=ending,
+            findings=findings,
         )
 
     def _destination(self, graph: Graph, node: Node, choice: str) -> _Destination:
@@ -382,14 +396,19 @@ class HubNodeRouter:
         epoch: int,
         choice: str,
         ending: ITurnEnd,
+        findings: str | None = None,
     ) -> None:
-        """A choice that does not transition, each in its own transaction under the chunk's lock: a cross-graph
-        migration, which records the migration onto the target graph, opens the landed node's gate, and ends the
-        turn; an escalation; or an answer no edge routes."""
-        if isinstance(destination, _Escalate):
-            self.escalate(chunk, destination.escalation, epoch=epoch, ending=ending)
-            return
+        """A choice that does not transition, each in its own transaction under the chunk's lock with ``findings``: a
+        cross-graph migration, which records the migration onto the target graph, opens the landed node's gate, and
+        ends the turn; an escalation; or an answer no edge routes."""
         close_decision = self._close_decision(chunk)
+        if isinstance(destination, _Escalate):
+            with self._transactions.begin() as unit:
+                handle = unit.lock_set(chunks=[chunk.chunk_id])
+                logged = self._findings_on(handle, chunk, node, epoch=epoch, findings=findings, close=close_decision)
+                self._escalated_on(handle, chunk, destination.escalation, epoch=epoch, ending=ending)
+            self._events.publish(*logged)
+            return
         if isinstance(destination, _Unroutable):
             self._unroutable(
                 chunk,
@@ -399,11 +418,13 @@ class HubNodeRouter:
                 to_node=destination.to_node,
                 close=close_decision,
                 ending=ending,
+                findings=findings,
             )
             return
         with self._transactions.begin() as unit:
             handle = unit.lock_set(chunks=[chunk.chunk_id])
-            logged = self._migrate_on(
+            logged = self._findings_on(handle, chunk, node, epoch=epoch, findings=findings, close=close_decision)
+            logged += self._migrate_on(
                 handle,
                 chunk,
                 node,
@@ -426,13 +447,15 @@ class HubNodeRouter:
         choice: str,
         bounce: tuple[str, str | None],
         ending: ITurnEnd,
+        findings: str | None = None,
     ) -> None:
-        """One transaction: the bounce ``(cause, envelope)`` when there is an envelope — escalating past the cap —
-        else beside the transition its envelope rides on, and the turn's end."""
+        """One transaction: ``findings``, the bounce ``(cause, envelope)`` when there is an envelope — escalating past
+        the cap — else beside the transition its envelope rides on, and the turn's end."""
         close_decision = self._close_decision(chunk)
         with self._transactions.begin() as unit:
             handle = unit.lock_set(chunks=[chunk.chunk_id])
-            logged = self._commit_on(
+            logged = self._findings_on(handle, chunk, node, epoch=epoch, findings=findings, close=close_decision)
+            logged += self._commit_on(
                 handle,
                 graph,
                 chunk,
@@ -619,13 +642,13 @@ class HubNodeRouter:
         detail: str,
         resolution: RepositoryResolution | None = None,
         ending: ITurnEnd = NO_TURN,
+        findings: str | None = None,
     ) -> None:
-        """Record why the visit cannot run — its ``hub-log.<step>`` artifact, and the refusal's event the first time
-        — and route its failure choice, before any pass is taken. One transaction under the chunk's lock writes them
-        all with the turn's end, deciding from the chunk's facts and the visit's artifacts re-read there
-        (``bzh:write-reestablishes-read``): a chunk no longer delivering at the visit writes none of them, and only
-        the turn's end is written. The event is published once the transaction commits
-        (``bzh:publish-after-commit``)."""
+        """Record why the visit cannot run — its ``hub-log.<step>``, its ``delivery-findings`` at a landing node
+        (``findings``, else a ``visit-refused`` section per unlanded repository), and the refusal's event the first
+        time — and route its failure choice, in one transaction with the turn's end, re-reading the chunk there
+        (``bzh:write-reestablishes-read``); a chunk no longer delivering at the visit writes only the turn's end. The
+        event is published after commit (``bzh:publish-after-commit``)."""
         choice = HUB_DEFAULT_FAILURE_CHOICE
         destination = self._destination(graph, node, choice)
         close_decision = self._close_decision(chunk)
@@ -652,6 +675,13 @@ class HubNodeRouter:
                 transaction=handle,
             )
             logged.extend(close_skipped_events(written.close_skipped, chunk=chunk))
+            if findings is None and node.action == LAND.name:
+                qualified = resolution.qualified if resolution is not None else ()
+                repos = unlanded_repos(visit.artifacts, qualified)
+                findings = unrouted_findings(
+                    repos, DeliveryCause.VISIT_REFUSED, f"{step}: {detail}", markers=visit.artifacts
+                )
+            logged.extend(self._findings_on(handle, chunk, node, epoch=epoch, findings=findings, close=close_decision))
             if resolution is not None and (kind := REFUSAL_EVENT[resolution.outcome]) and visit.first(name):
                 logged.append(
                     self._events.record(
@@ -742,6 +772,35 @@ class HubNodeRouter:
         artifacts = self._artifacts.load_artifacts(chunk.chunk_id, transaction=handle)
         return _StandingVisit(node_id=node.node_id, epoch=epoch, artifacts=tuple(artifacts))
 
+    def _findings_on(
+        self,
+        handle: LockedTransaction,
+        chunk: Chunk,
+        node: Node,
+        *,
+        epoch: int,
+        findings: str | None,
+        close: CloseEnqueueDecision,
+    ) -> list[LoggedEvent]:
+        """The visit's ``delivery-findings`` on ``handle`` when ``findings`` is given — a hub artifact keeps its first
+        write per epoch, so findings the visit already wrote stand — and the close-skip events it wrote."""
+        if findings is None:
+            return []
+        written = self._artifacts.record_hub_artifact(
+            chunk.chunk_id,
+            node_id=node.node_id,
+            node_name=node.name,
+            epoch=epoch,
+            admission=EpochAdmission.AT_OR_ABOVE,
+            terminal=terminal_under_lock(self._facts, chunk.chunk_id, transaction=handle),
+            name=FINDINGS_NAME,
+            content=findings,
+            at=self._clock.now(),
+            close_decision=close,
+            transaction=handle,
+        )
+        return list(close_skipped_events(written.close_skipped, chunk=chunk))
+
     def record_wait(
         self,
         chunk: Chunk,
@@ -773,14 +832,22 @@ class HubNodeRouter:
             ending.end(handle, outcome=kind, closure=None)
 
     def route_pending_timeout(
-        self, chunk: Chunk, graph: Graph, node: Node, *, epoch: int, ending: ITurnEnd = NO_TURN
+        self,
+        chunk: Chunk,
+        graph: Graph,
+        node: Node,
+        *,
+        epoch: int,
+        ending: ITurnEnd = NO_TURN,
+        findings: str | None = None,
     ) -> None:
         """A pending node past its ``poll_timeout`` is a kick-back, not a plain failure: a bounce, an escalation past
-        the node's ``bounce_cap``, else the ``failure`` edge with the kick-back envelope riding along."""
+        the node's ``bounce_cap``, else the ``failure`` edge with the kick-back envelope riding along — and
+        ``findings``, as :meth:`route` writes them."""
         choice = HUB_DEFAULT_FAILURE_CHOICE
         destination = self._destination(graph, node, choice)
         if not isinstance(destination, _Transition):
-            self._route_away(chunk, node, destination, epoch=epoch, choice=choice, ending=ending)
+            self._route_away(chunk, node, destination, epoch=epoch, choice=choice, ending=ending, findings=findings)
             return
         rows = GitCommits.of(self._artifacts.load_artifacts(chunk.chunk_id))
         project = read_landing_project(chunk.project_id, projects=self._projects, links=self._links)
@@ -809,6 +876,7 @@ class HubNodeRouter:
             choice=choice,
             bounce=("poll-timeout", envelope),
             ending=ending,
+            findings=findings,
         )
 
     def escalate(self, chunk: Chunk, escalation: ActionEscalation, *, epoch: int, ending: ITurnEnd = NO_TURN) -> None:
@@ -1002,6 +1070,7 @@ class HubNodeRouter:
         to_node: str | None,
         close: CloseEnqueueDecision,
         ending: ITurnEnd,
+        findings: str | None = None,
     ) -> None:
         """An answer no edge routes is a fault in the graph: announce it once per visit, and escalate the chunk — one
         transaction under the chunk's lock, deciding from the facts and artifacts re-read there, as :meth:`refuse`
@@ -1012,7 +1081,8 @@ class HubNodeRouter:
             if visit is None:
                 ending.end(handle, outcome=_Unroutable(to_node).turn_outcome(choice), closure=None)
                 return
-            logged = self._unroutable_on(
+            logged = self._findings_on(handle, chunk, node, epoch=epoch, findings=findings, close=close)
+            logged += self._unroutable_on(
                 handle, visit, chunk, node, epoch=epoch, choice=choice, to_node=to_node, close=close, ending=ending
             )
         self._events.publish(*logged)

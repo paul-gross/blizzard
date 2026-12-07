@@ -35,6 +35,8 @@ from blizzard.hub.forge.internal.github_reads import KeptAnswer, KeptAnswers, Ke
 from blizzard.hub.forge.internal.github_refusals import CallCredential, classify_auth_refusal, diagnostic_of
 from blizzard.hub.forge.landing import (
     OPERATION_CAPABILITY,
+    BranchRule,
+    BranchRules,
     Change,
     ChangeListing,
     ChangeState,
@@ -98,6 +100,22 @@ _METHOD_PREFIXES = (
     "rebase merges are not allowed",
 )
 _UNREBASEABLE_PREFIXES = ("this branch can't be rebased",)
+#: How a merge refused because the head or base moved under it is worded.
+_STALE_MERGE_PHRASES = ("head branch was modified", "base branch was modified")
+#: The phrases naming each branch rule in a merge refusal, matched anywhere in it.
+_RULE_PHRASES: tuple[tuple[str, BranchRule], ...] = (
+    ("must not contain merge commits", BranchRule.LINEAR_HISTORY),
+    ("verified signatures", BranchRule.SIGNATURES),
+    ("approving review", BranchRule.REVIEW),
+    ("review is required", BranchRule.REVIEW),
+    ("code owner review", BranchRule.REVIEW),
+    ("required status check", BranchRule.REQUIRED_CHECK),
+)
+#: Each ruleset rule type :meth:`GitHubLanding.branch_rules` reads.
+_LINEAR_HISTORY_RULE = "required_linear_history"
+_SIGNATURES_RULE = "required_signatures"
+_REVIEW_RULE = "pull_request"
+_REQUIRED_CHECKS_RULE = "required_status_checks"
 
 _MERGEABILITY = {
     "clean": Mergeability.MERGEABLE,
@@ -127,6 +145,8 @@ class _Call(NamedTuple):
 
 _ROUTE = "/repos/{owner}/{repo}"
 _PROBE_ENDPOINT = f"GET {_ROUTE}"
+_BRANCH_RULESETS = _Call("branch_rules", f"GET {_ROUTE}/rules/branches/{{branch}}")
+_BRANCH_PROTECTION = _Call("branch_rules", f"GET {_ROUTE}/branches/{{branch}}")
 _BRANCH_TIP = _Call("branch_tip", f"GET {_ROUTE}/git/ref/heads/{{branch}}")
 _COMPARE = _Call("compare", f"GET {_ROUTE}/compare/{{basehead}}")
 _COMMIT_EXISTS = _Call("commit_exists", f"GET {_ROUTE}/commits/{{ref}}")
@@ -222,6 +242,43 @@ class GitHubLanding:
         ref = as_table(table.get("object") or {}) if table is not None else None
         sha = ref.get("sha") if ref is not None else None
         return self._text(sha, "branch tip")
+
+    async def branch_rules(self, branch: str) -> BranchRules:
+        """Folded from the branch's rulesets and its classic protection's required checks. A classic linear-history,
+        signature or review rule is not read here — the merge refusal names it — so those stay ``None`` unless a
+        ruleset requires them."""
+        rules: list[dict[str, object]] = []
+        for page in range(1, _PAGE_MAX + 1):
+            listed = as_list(
+                await self._read(
+                    "GET",
+                    f"{self._repo}/rules/branches/{branch}?per_page={_PAGE_SIZE}&page={page}",
+                    ForgeObject.BRANCH,
+                    _BRANCH_RULESETS,
+                )
+            )
+            tables = [table for item in listed or () if (table := as_table(item)) is not None]
+            if listed is None or len(tables) != len(listed):
+                raise ForgeUnavailable(f"unreadable rules of {branch}")
+            rules.extend(tables)
+            if len(listed) < _PAGE_SIZE:
+                break
+        else:
+            raise ForgeUnavailable(f"truncated rules of {branch}")
+        protection = await self._read("GET", f"{self._repo}/branches/{branch}", ForgeObject.BRANCH, _BRANCH_PROTECTION)
+        types = {rule.get("type") for rule in rules}
+        reviewed = any(
+            rule.get("type") == _REVIEW_RULE
+            and _count((as_table(rule.get("parameters")) or {}).get("required_approving_review_count")) > 0
+            for rule in rules
+        )
+        required = [*_ruleset_checks(rules), *_classic_checks(protection)]
+        return BranchRules(
+            linear_history=True if _LINEAR_HISTORY_RULE in types else None,
+            signatures=True if _SIGNATURES_RULE in types else None,
+            review=True if reviewed else None,
+            required_checks=tuple(dict.fromkeys(required)),
+        )
 
     async def compare(self, base: str, head: str) -> Comparison:
         fixed = is_object_id(base) and is_object_id(head)
@@ -467,9 +524,11 @@ class GitHubLanding:
             return Update(UpdateOutcome.ACCEPTED, UpdateMethod.MERGE)
         if status in (401, 403, 404):
             await self._fail(response, ForgeObject.CHANGE, _UPDATE_FROM_BASE)
-        if status == 422 and "conflict" in _message(response).lower():
-            return Update(UpdateOutcome.CONFLICT, UpdateMethod.MERGE)
-        return Update(UpdateOutcome.REFUSED, UpdateMethod.MERGE)
+        message = _message(response)
+        detail = f"HTTP {status}: {message}" if message else f"HTTP {status}"
+        if status == 422 and "conflict" in message.lower():
+            return Update(UpdateOutcome.CONFLICT, UpdateMethod.MERGE, detail)
+        return Update(UpdateOutcome.REFUSED, UpdateMethod.MERGE, detail)
 
     async def _rebase_from_base(self, number: int, expected_head: str) -> Update:
         pull = await self._read("GET", f"{self._repo}/pulls/{number}", ForgeObject.CHANGE, _CHANGE)
@@ -510,7 +569,7 @@ class GitHubLanding:
             if any(kind in {"INTERNAL_SERVER_ERROR", "SERVICE_UNAVAILABLE"} for kind in kinds):
                 raise ForgeUnavailable(message or "GraphQL rebase update unavailable")
             if "conflict" in lowered:
-                return Update(UpdateOutcome.CONFLICT, UpdateMethod.REBASE)
+                return Update(UpdateOutcome.CONFLICT, UpdateMethod.REBASE, message)
             if any(
                 phrase in lowered for phrase in ("expected head", "head oid", "head sha", "head branch was modified")
             ):
@@ -531,12 +590,8 @@ class GitHubLanding:
     async def merge(self, number: int, expected_head: str, method: MergeMethod, message: str) -> str:
         body = {"commit_message": message, "sha": expected_head, "merge_method": str(method), "user": _HUB_USER}
         response = await self._send("PUT", f"{self._repo}/pulls/{number}/merge", body, write=True)
-        if response.status_code == 405 and _has_prefix(_message(response), _METHOD_PREFIXES):
-            raise ForgeRejected(ForgeRejected.METHOD, _message(response), diagnostic=self._diagnostic(response, _MERGE))
-        if response.status_code == 405 and _has_prefix(_message(response), _UNREBASEABLE_PREFIXES):
-            raise ForgeRejected(
-                ForgeRejected.UNREBASEABLE, _message(response), diagnostic=self._diagnostic(response, _MERGE)
-            )
+        if response.status_code in (405, 409, 422):
+            self._refuse_merge(response)
         result = await self._answered(response, ForgeObject.CHANGE, _MERGE)
         merged = as_table(result)
         if merged is not None and merged.get("merged") and isinstance(sha := merged.get("sha"), str) and sha:
@@ -547,6 +602,22 @@ class GitHubLanding:
             _message(response) or f"pull request {number} merge response did not name a landed revision",
             diagnostic=self._diagnostic(response, _MERGE),
         )
+
+    def _refuse_merge(self, response: httpx2.Response) -> None:
+        """Raise the named reason a refused merge's message carries; return when it names none."""
+        message = _message(response)
+        lowered = message.lower()
+        if any(phrase in lowered for phrase in _STALE_MERGE_PHRASES):
+            raise ForgeRejected(ForgeRejected.STALE, message)
+        if response.status_code == 405 and _has_prefix(message, _METHOD_PREFIXES):
+            raise ForgeRejected(ForgeRejected.METHOD, message, diagnostic=self._diagnostic(response, _MERGE))
+        if response.status_code == 405 and _has_prefix(message, _UNREBASEABLE_PREFIXES):
+            raise ForgeRejected(ForgeRejected.UNREBASEABLE, message, diagnostic=self._diagnostic(response, _MERGE))
+        rules = tuple(dict.fromkeys(rule for phrase, rule in _RULE_PHRASES if phrase in lowered))
+        if rules or _has_prefix(message, _PROTECTED_PREFIXES):
+            raise ForgeRejected(
+                ForgeRejected.PROTECTED, message, diagnostic=self._diagnostic(response, _MERGE), rules=rules
+            )
 
     # IForgeChecks
 
@@ -907,6 +978,48 @@ def _check(run: dict[str, Any]) -> Check:
         detail=conclusion if isinstance(conclusion, str) else str(run.get("status") or ""),
         details_url=run.get("details_url") if isinstance(run.get("details_url"), str) else None,
     )
+
+
+def _count(value: object) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
+def _ruleset_checks(rules: list[dict[str, object]]) -> list[str]:
+    """Each check a ``required_status_checks`` ruleset rule names."""
+    names: list[str] = []
+    for rule in rules:
+        if rule.get("type") != _REQUIRED_CHECKS_RULE:
+            continue
+        parameters = as_table(rule.get("parameters"))
+        checks = as_list(parameters.get("required_status_checks")) if parameters is not None else None
+        for entry in checks or ():
+            context = (as_table(entry) or {}).get("context")
+            if not isinstance(context, str) or not context:
+                raise ForgeUnavailable("unreadable required status checks rule")
+            names.append(context)
+    return names
+
+
+def _classic_checks(branch: Any) -> list[str]:
+    """Each check the branch's classic protection requires; none when it is unprotected."""
+    table = as_table(branch)
+    if table is None:
+        raise ForgeUnavailable("unreadable branch")
+    protection = as_table(table.get("protection"))
+    if protection is None:
+        return []
+    required = as_table(protection.get("required_status_checks"))
+    if required is None:
+        return []
+    names: list[str] = []
+    for entry in as_list(required.get("checks")) or ():
+        context = (as_table(entry) or {}).get("context")
+        if isinstance(context, str) and context:
+            names.append(context)
+    for context in as_list(required.get("contexts")) or ():
+        if isinstance(context, str) and context:
+            names.append(context)
+    return names
 
 
 def _file_change(entry: dict[str, Any]) -> FileChange:

@@ -148,12 +148,19 @@ def test_a_bounce_cap_escalation_is_refused_behind_a_restart_or_stop(
     outcomes: list[BounceEscalationOutcome] = []
 
     def _after_the_writer(
-        self: HubNodeRouter, chunk: ChunkRecord, graph: Graph, node: Node, *, epoch: int, ending: ITurnEnd = NO_TURN
+        self: HubNodeRouter,
+        chunk: ChunkRecord,
+        graph: Graph,
+        node: Node,
+        *,
+        epoch: int,
+        ending: ITurnEnd = NO_TURN,
+        findings: str | None = None,
     ) -> None:
         with chunk_unit(hub_store_connections(hub.engine), [chunk_id]) as tx:
             writer(standing)(tx)
         landed.append(True)
-        return real_route(self, chunk, graph, node, epoch=epoch, ending=ending)
+        return real_route(self, chunk, graph, node, epoch=epoch, ending=ending, findings=findings)
 
     def _observed(
         self: ChunkEscalationsStore,

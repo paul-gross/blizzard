@@ -129,6 +129,29 @@ class CheckSource(StrEnum):
     STATUS = "status"
 
 
+class BranchRule(StrEnum):
+    """A branch rule a forge names when it refuses a change; ``other`` is one the seam has no word for."""
+
+    LINEAR_HISTORY = "linear-history"
+    SIGNATURES = "signatures"
+    REVIEW = "review"
+    REQUIRED_CHECK = "required-check"
+    OTHER = "other"
+
+
+@domain_model
+@dataclass(frozen=True)
+class BranchRules:
+    """What the forge says governs changes landing on one branch, read only to explain a refusal. Each field is
+    ``None`` when the forge's answer did not settle it: ``linear_history``, ``signatures`` and ``review`` are ``True``
+    when a rule requires them, and ``required_checks`` names every check a rule requires to pass."""
+
+    linear_history: bool | None = None
+    signatures: bool | None = None
+    review: bool | None = None
+    required_checks: tuple[str, ...] | None = None
+
+
 class ForgeObject(StrEnum):
     """What a :class:`ForgeNotFound` says does not exist."""
 
@@ -227,8 +250,12 @@ class Change:
 @domain_model
 @dataclass(frozen=True)
 class Update:
+    """The forge's answer to one update request. ``detail`` is the forge's own status and message, sanitized and
+    carried for display only; empty when it accepted."""
+
     outcome: UpdateOutcome
     method: UpdateMethod
+    detail: str = ""
 
 
 @domain_model
@@ -270,7 +297,8 @@ class ForgeNotFound(ForgeError):
 class ForgeRejected(ForgeError):
     """A refusal the forge explained: ``reason`` is one of the named reasons, or the forge's own message.
     ``diagnostic`` is the forge's sanitized answer, carried by a policy refusal — ``protected``, ``method``,
-    ``unrebaseable``, or one the forge's own message names — and ``None`` for any other."""
+    ``unrebaseable``, or one the forge's own message names — and ``None`` for any other.
+    ``rules`` are the branch rules a ``protected`` refusal names, empty when it names none the seam has a word for."""
 
     AUTH = "auth"
     CONFLICT = "conflict"
@@ -280,10 +308,18 @@ class ForgeRejected(ForgeError):
     #: The forge refused a rebase landing of this head, not the method (``LandingOptions.cannot_land``).
     UNREBASEABLE = "unrebaseable"
 
-    def __init__(self, reason: str, message: str = "", *, diagnostic: ForgeDiagnostic | None = None) -> None:
+    def __init__(
+        self,
+        reason: str,
+        message: str = "",
+        *,
+        diagnostic: ForgeDiagnostic | None = None,
+        rules: tuple[BranchRule, ...] = (),
+    ) -> None:
         super().__init__(f"{reason}: {message}" if message and message != reason else reason)
         self.reason = reason
         self.diagnostic = diagnostic
+        self.rules = rules
 
 
 class ForgeAuthRefused(ForgeRejected):
@@ -319,6 +355,7 @@ class ForgeCapabilityMissing(Exception):
 #: The capability each operation needs, by operation name; ``merge`` is keyed ``merge.<method>``.
 OPERATION_CAPABILITY: Mapping[str, Capability] = {
     "branch_tip": Capability.REFS_READ,
+    "branch_rules": Capability.REFS_READ,
     "compare": Capability.COMPARE,
     "commit_exists": Capability.COMMITS_READ,
     "commit_evidence": Capability.COMMITS_READ,
@@ -348,6 +385,10 @@ class IForgeRefs(Protocol):
 
     async def branch_tip(self, branch: str) -> str | None:
         """The revision ``branch`` points at, or ``None`` when it does not exist."""
+        ...
+
+    async def branch_rules(self, branch: str) -> BranchRules:
+        """The rules governing what lands on ``branch``, each ``None`` the forge's answer leaves unsettled."""
         ...
 
     async def compare(self, base: str, head: str) -> Comparison: ...
