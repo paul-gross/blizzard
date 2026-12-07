@@ -7,6 +7,7 @@ be this attempt's."""
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -123,7 +124,7 @@ def test_a_forge_silent_at_the_final_build_routes_findings_naming_it(
 
     findings = _newest(hub, chunk_id)
     assert findings.startswith("The poll timed out after waiting 3h 1m.\nNo check state was read for: acme/widget.")
-    assert "## acme/widget\nCause: `forge-silent`" in findings
+    assert re.search(r"## acme/widget#1 — \S+/pull/1\nCause: `forge-silent`", findings)
     assert "ReadTimeout" in findings
 
 
@@ -139,7 +140,7 @@ def test_an_overrun_final_pass_routes_findings_naming_it(tmp_path: Path, monkeyp
     _resolve_after(hub, chunk_id, "failure")
 
     findings = _newest(hub, chunk_id)
-    assert "## acme/widget\nCause: `land-error`" in findings
+    assert re.search(r"## acme/widget#1 — \S+/pull/1\nCause: `land-error`", findings)
     assert "overran its final pass bound" in findings and "No check state was read for: acme/widget." in findings
 
 

@@ -19,6 +19,7 @@ from blizzard.hub.delivery.actions.landing.findings import (
     INHERITED_FAILURE,
     DeliveryCause,
     Findings,
+    linked,
     timeout_opening,
     unread_record,
 )
@@ -86,7 +87,7 @@ class Land:
             for repo in visit.resolution.qualified
             if repo not in finished and repo not in run.records
         )
-        records = (*run.visit_records(), *unstepped)
+        records = linked((*run.visit_records(), *unstepped), visit.markers)
         if not visit.times_out(answer):
             return Findings(records)
         waited = visit.now - visit.pending_since if visit.pending_since is not None else None

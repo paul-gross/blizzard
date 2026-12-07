@@ -521,6 +521,16 @@ def _parked(visit: Visit, *, index: int = 0, age: int = 0) -> Visit:
     return replace(visit, resolution=replace(visit.resolution, targets=targets), markers=(marker,))
 
 
+def test_a_final_pass_that_cannot_read_a_change_still_links_the_one_an_earlier_pass_opened() -> None:
+    url = f"https://github.example/{_WIDGET}/pull/1"
+    marker = _row(ArtifactKind.ASSET, f"delivery-pr/{_WIDGET}/1", pr_marker_content(_WIDGET, 1, url))
+    double = _forge(replies={"change": [ForgeUnavailable("server error")]})
+
+    _, sink = _land(double, _final(replace(_visit(), markers=(marker,))))
+
+    assert f"## {_WIDGET}#1 — {url}\nCause: `forge-silent`" in _findings(sink)
+
+
 def test_a_parked_change_past_its_timeout_names_the_change_beside_its_escalation() -> None:
     double = _forge()
     double.repos[_WIDGET].changes[1] = change(_WIDGET, 1, branch="feat/x", sha=_SUBMITTED, base="main")

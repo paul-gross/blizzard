@@ -7,13 +7,15 @@ carries one fixed-form `` Cause: `<slug>` `` line, the line a reader parses."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
 from typing import Any, ClassVar
 
 from blizzard.foundation.roles import domain_model
+from blizzard.hub.domain.artifact.model import StoredArtifact
+from blizzard.hub.domain.chunk.pr_markers import decode_pr_marker, latest_pr_marker
 
 
 class DeliveryCause(StrEnum):
@@ -73,8 +75,28 @@ def unread_record(repo: str, cause: DeliveryCause, detail: str = "") -> dict[str
     return {**record, "detail": detail} if detail else record
 
 
+def linked(records: Iterable[dict[str, Any]], markers: Sequence[StoredArtifact]) -> tuple[dict[str, Any], ...]:
+    """``records``, each unlanded one that names no change given the newest ``delivery-pr/`` marker's — a change an
+    earlier pass opened stays linked when the pass ending the visit could not read it."""
+
+    def link(record: dict[str, Any]) -> dict[str, Any]:
+        if "number" in record or "cause" not in record:
+            return record
+        row = latest_pr_marker(markers, record["repo"])
+        marker = decode_pr_marker(row.name, row.epoch, row.data) if row else None
+        return record if marker is None else {**record, "number": marker.number, "url": marker.url}
+
+    return tuple(link(record) for record in records)
+
+
 def unrouted_findings(
-    repos: Iterable[str], cause: DeliveryCause, detail: str, *, waited: timedelta | None = None, timed_out: bool = False
+    repos: Iterable[str],
+    cause: DeliveryCause,
+    detail: str,
+    *,
+    markers: Sequence[StoredArtifact] = (),
+    waited: timedelta | None = None,
+    timed_out: bool = False,
 ) -> str:
     """The findings of a visit the turn ended for its action — a build or pass that raised or overran, a forge that
     went silent, a refused visit: one section per unlanded repository naming ``cause`` and ``detail``, opening, when
@@ -83,7 +105,7 @@ def unrouted_findings(
     records = tuple(unread_record(repo, cause, detail) for repo in repos) or (
         unread_record("every repository of this visit", cause, detail),
     )
-    return Findings(records, timeout_opening(waited, records) if timed_out else "").render()
+    return Findings(linked(records, markers), timeout_opening(waited, records) if timed_out else "").render()
 
 
 def _waited(span: timedelta) -> str:

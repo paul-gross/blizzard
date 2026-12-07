@@ -635,9 +635,12 @@ class TurnRunner:
         visit; ``None`` at any other node."""
         if at.node.action != LAND.name:
             return None
-        repos = unlanded_repos(self._artifacts.load_artifacts(at.chunk.chunk_id))
+        artifacts = tuple(self._artifacts.load_artifacts(at.chunk.chunk_id))
+        repos = unlanded_repos(artifacts)
         waited = self._clock.now() - pending_since if pending_since is not None else None
-        return unrouted_findings(repos, cause, detail, waited=waited, timed_out=pending_since is not None)
+        return unrouted_findings(
+            repos, cause, detail, markers=artifacts, waited=waited, timed_out=pending_since is not None
+        )
 
     def _stuck(self, node: Node) -> ActionEscalation:
         bound = self._passes.bound.deadline_seconds()

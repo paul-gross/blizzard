@@ -680,7 +680,9 @@ class HubNodeRouter:
             if findings is None and node.action == LAND.name:
                 qualified = resolution.qualified if resolution is not None else ()
                 repos = unlanded_repos(visit.artifacts, qualified)
-                findings = unrouted_findings(repos, DeliveryCause.VISIT_REFUSED, f"{step}: {detail}")
+                findings = unrouted_findings(
+                    repos, DeliveryCause.VISIT_REFUSED, f"{step}: {detail}", markers=visit.artifacts
+                )
             logged.extend(self._findings_on(handle, chunk, node, epoch=epoch, findings=findings, close=close_decision))
             if resolution is not None and (kind := REFUSAL_EVENT[resolution.outcome]) and visit.first(name):
                 logged.append(
