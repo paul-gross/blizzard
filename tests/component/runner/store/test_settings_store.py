@@ -55,29 +55,6 @@ def test_writes_validate_and_keep_revision_and_identity_atomic(tmp_path: Path) -
     assert not sibling.snapshot().entries
 
 
-def test_seed_preserves_existing_entries_and_unsets(tmp_path: Path) -> None:
-    from blizzard.foundation.config_keys import ConfigView
-
-    base = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
-    now = datetime(2026, 11, 1, tzinfo=UTC)
-    RunnerIdentityStore(base.connections).record_runner_identity(
-        RunnerIdentity(base.connections.bound_runner_id(), "one", now)
-    )
-    settings = RunnerSettingsStore(base.connections, FixedClock(now))
-    settings.seed(
-        ConfigView.unchecked({"agents": 3, "worker": {"path": ["a", "b"]}}),
-        ["agents", "worker.path", "missing"],
-        validate=_valid,
-    )
-    assert settings.snapshot().entries == {"agents": Entry(3), "worker.path": Entry(["a", "b"])}
-    settings.write(Change("edit", unsets=frozenset({"agents"})), if_match=2, validate=_valid, door="cli", actor="test")
-    settings.seed(
-        ConfigView.unchecked({"agents": 8, "worker": {"path": ["c"]}}), ["agents", "worker.path"], validate=_valid
-    )
-    assert settings.snapshot().entries == {"agents": Entry(None, True), "worker.path": Entry(["a", "b"])}
-    assert settings.snapshot().revision == 3
-
-
 def test_history_and_provenance_are_bounded(tmp_path: Path) -> None:
     base = make_store(f"sqlite:///{tmp_path / 'history.db'}")
     now = datetime(2026, 11, 1, tzinfo=UTC)

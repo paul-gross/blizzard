@@ -1,4 +1,4 @@
-"""Every store verb of the host runtime migrates through the migration runner it was handed."""
+"""The host runtime's init, migrate, downgrade and store reset go through the migration runner it was handed."""
 
 from __future__ import annotations
 
