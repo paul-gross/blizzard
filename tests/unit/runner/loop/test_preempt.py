@@ -439,7 +439,7 @@ def test_a_second_lease_at_the_forced_node_is_fresh_too(tmp_path: Path):
         project_id="project-fixture",
     )
     hub = _restarted_hub()
-    hub.chunks["ch_1"] = replace(_moved_chunk(epoch=3), restart_epochs=[2])
+    hub.chunks["ch_1"] = replace(_moved_chunk(epoch=3), route_id="route", restart_epochs=[2])
     handle = WorkerHandle(session_id="sess-c", pid=300, process_start_time="start-300", pgid=300)
     harness = FakeHarness(handle=handle, verdict=None)
 

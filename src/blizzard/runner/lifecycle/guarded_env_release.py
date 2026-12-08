@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from contextlib import ExitStack
 from typing import Protocol
 
-from blizzard.runner.environments.repository import HostEnvBinding, IReadEnvironmentRepository
+from blizzard.runner.environments.repository import EnvBinding, HostEnvBinding, IReadEnvironmentRepository
 from blizzard.runner.environments.workspaces import IWorkspaceAcquisition
 from blizzard.runner.hub.identity import ICurrentRunnerIdentity
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
@@ -24,6 +25,7 @@ def release_held(
     audit: GuardedReleaseAudit,
     identity: ICurrentRunnerIdentity,
     release: EnvironmentRelease,
+    may_release: Callable[[list[EnvBinding]], bool] | None = None,
 ) -> bool:
     """Return false without mutation when identity or any workspace lock is unavailable."""
     runner_id = registered_runner_id(identity)
@@ -43,6 +45,8 @@ def release_held(
         } != set(workspace_ids):
             return False
         if any(workspaces.provider(workspace_id) is None for workspace_id in workspace_ids):
+            return False
+        if may_release is not None and not may_release(current):
             return False
         held_elsewhere = frozenset(
             row.binding.environment_id

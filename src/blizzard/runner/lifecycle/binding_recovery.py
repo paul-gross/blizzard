@@ -187,16 +187,36 @@ def mismatched_active_chunks(ctx: MismatchContext) -> set[str]:
             and (view.status == ChunkStatus.READY or view.status in TERMINAL_STATUSES)
         ):
             continue
+        bindings = bindings_by_chunk.get(lease.chunk_id, [])
+        # Ownership reconciliation may abandon the old lease only when no held
+        # local environment can belong to the replacement route.
+        if (
+            view.route_runner_id is not None
+            and view.route_runner_id != runner_id
+            and view.route_id is not None
+            and view.route_workspace_id is not None
+            and view.route_environment_ids
+            and all(
+                binding.workspace_id is not None
+                and (
+                    binding.workspace_id != view.route_workspace_id
+                    or binding.environment_id not in view.route_environment_ids
+                )
+                for binding in bindings
+            )
+        ):
+            continue
         if (
             view.status != ChunkStatus.RUNNING
             or view.route_runner_id != runner_id
+            or (lease.pid is None and view.route_id is None)
             or view.route_workspace_id is None
             or view.route_environment_ids is None
+            or (lease.pid is None and (view.pause is not None or view.decision is not None))
         ):
             if lease.pid is None:
                 result.add(lease.chunk_id)
             continue
-        bindings = bindings_by_chunk.get(lease.chunk_id, [])
         if (
             not view.route_environment_ids
             or len(bindings) != len(view.route_environment_ids)

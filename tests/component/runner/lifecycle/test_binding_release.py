@@ -20,6 +20,7 @@ from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle import binding_recovery as recovery_module
 from blizzard.runner.lifecycle.advance import AdvanceSweep
 from blizzard.runner.lifecycle.binding_recovery import BindingRecoverySweep
+from blizzard.runner.lifecycle.ownership_reconcile import OwnershipReconcile
 from blizzard.runner.lifecycle.reap import ReapSweep
 from blizzard.runner.loop.steps import Fill
 from blizzard.runner.node_steps.chunk_state import ChunkGate, ChunkPause, ChunkState
@@ -28,6 +29,132 @@ from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_takeover_in_unit
 
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("status", [ChunkStatus.RUNNING, ChunkStatus.NEEDS_HUMAN])
+@pytest.mark.parametrize("paused", [False, True])
+@pytest.mark.parametrize(("route_envs", "released"), [(["new"], True), (["old"], False), (None, False)])
+def test_unspawned_replacement_route_reconciles_only_disjoint_occupancy(
+    tmp_path: Path, status: ChunkStatus, paused: bool, route_envs: list[str] | None, released: bool
+) -> None:
+    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
+    store.record_binding(chunk_id="ch", environment_id="old", workdir="/old", bound_at=_NOW, workspace_id="ws1")
+    store.record_binding(chunk_id="other", environment_id="other", workdir="/other", bound_at=_NOW, workspace_id="ws1")
+    store.record_mint(new_mint(NewLease("lease", "ch", "g", "n", "node", 1, 1, _NOW)))
+    hub = FakeHub()
+    hub.chunks["ch"] = ChunkState(
+        chunk_id="ch",
+        status=status,
+        route_runner_id="replacement-runner",
+        route_id="replacement",
+        route_workspace_id="ws1",
+        route_environment_ids=route_envs,
+        latest_epoch=2,
+        pause=ChunkPause(by="operator", set_at=_NOW.isoformat()) if paused else None,
+    )
+    provider = FakeProvider({"old": "/old", "new": "/new", "other": "/other"})
+    ctx = make_context(
+        store,
+        hub=hub,
+        provider=provider,
+        probe=FakeProbe(),
+        harness=FakeHarness(handle=WorkerHandle(session_id="s", pid=1, process_start_time="1", pgid=1), verdict=None),
+    )
+    OwnershipReconcile(ctx).run()
+    assert (store.active_lease_for_chunk("ch") is None) is released
+    assert bool(store.bindings_for_chunk("ch")) is not released
+    assert provider.released == (["old"] if released else [])
+    assert [binding.environment_id for binding in store.bindings_for_chunk("other")] == ["other"]
+    assert hub.chunks["ch"].route_id == "replacement"
+
+
+def test_replacement_occupancy_is_rechecked_under_workspace_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
+    store.record_binding(chunk_id="ch", environment_id="old", workdir="/old", bound_at=_NOW, workspace_id="ws1")
+    store.record_mint(new_mint(NewLease("lease", "ch", "g", "n", "node", 1, 1, _NOW)))
+    hub = FakeHub()
+    hub.chunks["ch"] = ChunkState(
+        chunk_id="ch",
+        status=ChunkStatus.RUNNING,
+        route_runner_id="other",
+        route_id="replacement",
+        route_workspace_id="ws1",
+        route_environment_ids=["new"],
+        latest_epoch=2,
+    )
+    provider = FakeProvider({"old": "/old", "new": "/new"})
+    ctx = make_context(
+        store,
+        hub=hub,
+        provider=provider,
+        probe=FakeProbe(),
+        harness=FakeHarness(handle=WorkerHandle(session_id="s", pid=1, process_start_time="1", pgid=1), verdict=None),
+    )
+    original_lock = ctx.workspaces.try_acquisition_lock
+
+    @contextmanager
+    def changed_after_scan(workspace_id: str):
+        with original_lock(workspace_id) as acquired:
+            hub.chunks["ch"] = replace(hub.chunks["ch"], route_environment_ids=["old"])
+            yield acquired
+
+    monkeypatch.setattr(ctx.workspaces, "try_acquisition_lock", changed_after_scan)
+    OwnershipReconcile(ctx).run()
+    assert store.active_lease_for_chunk("ch") is not None
+    assert len(store.bindings_for_chunk("ch")) == 1
+    assert provider.released == []
+
+
+@pytest.mark.parametrize(
+    "hold", ["paused", "decision", "needs-human", "missing-occupancy", "missing-route", "missing-workspace"]
+)
+def test_unspawned_same_runner_ambiguous_or_human_route_holds_until_actionable(tmp_path: Path, hold: str) -> None:
+    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
+    store.record_binding(chunk_id="ch", environment_id="old", workdir="/old", bound_at=_NOW, workspace_id="ws1")
+    store.record_mint(new_mint(NewLease("lease", "ch", "g", "n", "node", 1, 1, _NOW)))
+    hub = FakeHub()
+    hub.chunks["ch"] = ChunkState(
+        chunk_id="ch",
+        status=ChunkStatus.NEEDS_HUMAN if hold == "needs-human" else ChunkStatus.RUNNING,
+        route_runner_id=hub.default_runner_id,
+        route_id=None if hold == "missing-route" else "route",
+        route_workspace_id=None if hold == "missing-workspace" else "ws1",
+        route_environment_ids=None if hold == "missing-occupancy" else ["old"],
+        latest_epoch=1,
+        pause=ChunkPause("operator", _NOW.isoformat()) if hold == "paused" else None,
+        decision=ChunkGate("gate", "node", 1) if hold == "decision" else None,
+    )
+    provider = FakeProvider({"old": "/old", "new": "/new"})
+    ctx = make_context(
+        store,
+        hub=hub,
+        provider=provider,
+        probe=FakeProbe(),
+        harness=FakeHarness(handle=WorkerHandle(session_id="s", pid=1, process_start_time="1", pgid=1), verdict=None),
+    )
+    ReapSweep(ctx).run()
+    OwnershipReconcile(ctx).run()
+    BindingRecoverySweep(ctx).run()
+    assert store.active_lease_for_chunk("ch") is not None
+    assert len(store.bindings_for_chunk("ch")) == 1
+    assert provider.released == []
+    assert store.pending_binding_recoveries() == []
+
+    hub.chunks["ch"] = replace(
+        hub.chunks["ch"],
+        status=ChunkStatus.RUNNING,
+        route_id="route",
+        route_workspace_id="ws1",
+        route_environment_ids=["new"],
+        pause=None,
+        decision=None,
+    )
+    BindingRecoverySweep(ctx).run()
+    assert store.active_lease_for_chunk("ch") is None
+    assert store.bindings_for_chunk("ch") == []
+    assert provider.released == ["old"]
 
 
 @pytest.mark.parametrize("local", [(), ("one",), ("one", "two")])
