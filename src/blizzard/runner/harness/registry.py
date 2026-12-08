@@ -74,6 +74,10 @@ class IHarnessKnownRegistry(Protocol):
     def known_harnesses(self) -> tuple[str, ...]: ...
 
 
+class ICurrentHarnessRegistry(IHarnessKnownRegistry, Protocol):
+    """The ids in the currently published harness set."""
+
+
 class IHarnessLifecycleAndVerdictRegistry(Protocol):
     """The lifecycle-and-verdict slice of the registry."""
 

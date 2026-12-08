@@ -21,7 +21,7 @@ from blizzard.runner.api.hub_proxy import HubProxies, HubProxy
 from blizzard.runner.api.takeovers import open_takeover_list
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.harness.health_cache import IReadHarnessHealth
-from blizzard.runner.harness.registry import IHarnessKnownRegistry
+from blizzard.runner.harness.registry import ICurrentHarnessRegistry
 from blizzard.runner.leases.asks import IReadAskRepository
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.wire.fleet import FleetSummaryView
@@ -40,7 +40,7 @@ def get_dashboard(
     service: FromDishka[RunnerStatusService],
     asks: FromDishka[IReadAskRepository],
     environments: FromDishka[IReadEnvironmentRepository],
-    harnesses: FromDishka[IHarnessKnownRegistry],
+    harnesses: FromDishka[ICurrentHarnessRegistry],
     health: FromDishka[IReadHarnessHealth],
     hubs: FromDishka[HubProxies],
 ) -> DashboardView:

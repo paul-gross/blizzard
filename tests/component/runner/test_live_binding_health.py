@@ -9,7 +9,10 @@ import pytest
 import blizzard.runner.composition as composition
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.settings_record.vocabulary import Change
+from blizzard.runner.api.harness_health import harness_health_list
 from blizzard.runner.harness.harness_set import HarnessSets
+from blizzard.runner.harness.health_cache import IReadHarnessHealth
+from blizzard.runner.harness.registry import ICurrentHarnessRegistry, IHarnessKnownRegistry
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
@@ -70,6 +73,50 @@ def test_binding_change_rebuilds_health_probes_at_new_workspace_root(
         assert roots[-2:] == [("first",), ("second",)]
         assert after.harness_health is not before.harness_health
         assert runner_get(runner, HarnessSets).lookup("running") is held
+    finally:
+        stepper.close()
+        host.close()
+
+
+def test_health_listing_tracks_published_harnesses_after_settings_edits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
+    url = f"sqlite:///{tmp_path / 'runner.db'}"
+    write_minimal_host(tmp_path, top=f'db_url = "{url}"')
+    config = load_host_config(tmp_path)
+    store = make_store(url, TEST_RUNNER_ID)
+    RunnerIdentityStore(store.connections).record_runner_identity(
+        RunnerIdentity(TEST_RUNNER_ID, config.runners[0].name, datetime.now(UTC))
+    )
+    ready, halted = seed_runners(config, clock=SystemClock())
+    assert not halted
+    host = composed_host.build_host_process(config, ready)
+    runner = host_runners(host)[0]
+    stepper = stepper_of(runner)
+    reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
+    assert reader is not None
+    settings = runner_get(runner, RunnerStores).settings
+    current = runner_get(runner, ICurrentHarnessRegistry)
+    known = runner_get(runner, IHarnessKnownRegistry)
+    health = runner_get(runner, IReadHarnessHealth)
+
+    def ids() -> set[str]:
+        return {item.harness_id for item in harness_health_list(current, health).items}
+
+    try:
+        assert "opencode" in ids()
+        for enabled in (False, True):
+            settings.write(
+                Change("edit", sets={"opencode.enabled": enabled}),
+                if_match=settings.snapshot().revision,
+                validate=reader.validate,
+                door="api",
+                actor="test",
+            )
+            stepper._context()  # pyright: ignore[reportPrivateUsage]
+            assert ("opencode" in ids()) is enabled
+            assert "opencode" in known.known_harnesses
     finally:
         stepper.close()
         host.close()

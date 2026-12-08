@@ -51,6 +51,7 @@ from blizzard.runner.harness.opencode.section import OPENCODE_SECTION
 from blizzard.runner.harness.registry import (
     HarnessBinding,
     HarnessRegistry,
+    ICurrentHarnessRegistry,
     IHarnessKnownRegistry,
     IHarnessRegistry,
     IHarnessSelfTestRegistry,
@@ -439,6 +440,19 @@ class _CurrentHarnessHealth:
         return self._sets.current.health.admitted_range(harness_id)
 
 
+class _CurrentHarnessRegistry:
+    def __init__(self, sets: HarnessSets) -> None:
+        self._sets = sets
+
+    @property
+    def known_harnesses(self) -> tuple[str, ...]:
+        return self._sets.current.registry.known_harnesses
+
+
+def current_harnesses(sets: HarnessSets) -> ICurrentHarnessRegistry:
+    return _CurrentHarnessRegistry(sets)
+
+
 def known_harnesses(sets: HarnessSets) -> IHarnessKnownRegistry:
     """The harnesses a runner knows: its boot-selected set's registry, taken as its child opens."""
     return sets.current.registry
@@ -454,9 +468,9 @@ def current_harness_health(sets: HarnessSets) -> IReadHarnessHealth:
 
 
 def register_runner_services(registry: Registry) -> None:
-    """Each runner child's harness roles over its registered harness sets: the known and self-test registries, a
-    snapshot of the boot-selected set's, and the health of the set published now."""
+    """Each runner child's boot-selected registries and the registry and health of the set published now."""
     registry.factory(known_harnesses, lifetime=Lifetime.RUNNER)
+    registry.factory(current_harnesses, lifetime=Lifetime.RUNNER)
     registry.factory(self_test_harnesses, lifetime=Lifetime.RUNNER)
     registry.factory(current_harness_health, lifetime=Lifetime.RUNNER)
 
@@ -470,6 +484,10 @@ def registry_known_harnesses(harnesses: IHarnessRegistry) -> IHarnessKnownRegist
     return harnesses
 
 
+def registry_current_harnesses(harnesses: IHarnessRegistry) -> ICurrentHarnessRegistry:
+    return harnesses
+
+
 def registry_self_test_harnesses(harnesses: IHarnessRegistry) -> IHarnessSelfTestRegistry:
     return harnesses
 
@@ -479,6 +497,7 @@ def register_host_free(registry: Registry, results: Ref[IWriteSelfTestResultRepo
     none, no health cache, and the self-test results ``results`` names, ``None`` without a store."""
     registry.factory(no_harnesses, lifetime=Lifetime.RUNNER)
     registry.factory(registry_known_harnesses, lifetime=Lifetime.RUNNER)
+    registry.factory(registry_current_harnesses, lifetime=Lifetime.RUNNER)
     registry.factory(registry_self_test_harnesses, lifetime=Lifetime.RUNNER)
     registry.factory(unsupplied(IReadHarnessHealth, label=HARNESS_HEALTH_ABSENT), lifetime=Lifetime.RUNNER)
     registry.optional(port(IWriteSelfTestResultRepository), results, lifetime=Lifetime.RUNNER)
