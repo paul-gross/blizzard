@@ -26,14 +26,14 @@
               @if (canChangeRole(member)) {
                 <fleet-kit-select
                   class="role-select"
-                  [attr.title]="openWord(member.role)"
+                  [attr.title]="shownRole(member)"
                   [wrapOptions]="true"
                   [ariaLabel]="'Role for ' + member.username"
                   testid="members-list-role-select"
                   [options]="roleOptions(member)"
-                  [selectedValue]="openWord(member.role)"
+                  [value]="shownRole(member)"
                   [disabled]="isPending(member)"
-                  (choose)="onRoleChange(member, $event)"
+                  (valueChange)="onRoleChange(member, $event)"
                 />
               } @else {
                 <span class="role" data-testid="members-list-role-static">{{ openWord(member.role) }}</span>

@@ -8,15 +8,15 @@
     ariaLabel="Class"
     testid="gardening-proposal-class-filter"
     [options]="classChips()"
-    [selectedValue]="classChipValue()"
-    (choose)="onClassChoose($event)"
+    [value]="classChipValue()"
+    (valueChange)="onClassChoose($event)"
   />
   <fleet-kit-select
     ariaLabel="Routine"
     testid="gardening-proposal-routine-filter"
     [options]="routineChips()"
-    [selectedValue]="routineChipValue()"
-    (choose)="onRoutineChoose($event)"
+    [value]="routineChipValue()"
+    (valueChange)="onRoutineChoose($event)"
   />
 </div>
 

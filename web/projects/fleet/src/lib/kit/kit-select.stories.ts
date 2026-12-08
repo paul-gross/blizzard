@@ -5,6 +5,7 @@ import { moduleMetadata, type Meta, type StoryObj } from '@storybook/angular-vit
 import { fn } from 'storybook/test';
 
 import type { KitChipOption } from './kit-chips';
+import { KitField } from './kit-field';
 import { KitSelect, type KitSelectOption } from './kit-select';
 
 const OPTIONS: readonly KitChipOption[] = [
@@ -35,24 +36,35 @@ class SelectFormHost {
   readonly f = form(signal('b'), (p) => disabled(p, () => this.locked()));
 }
 
+@Component({
+  selector: 'fleet-story-select-field',
+  imports: [FormField, KitField, KitSelect],
+  templateUrl: './kit-select.field-story.html',
+})
+class SelectFieldHost {
+  readonly options = OPTIONS;
+  readonly f = form(signal('gardening'));
+}
+
 const meta: Meta<KitSelect> = {
   title: 'Kit/Select',
   component: KitSelect,
   args: {
     options: OPTIONS,
-    selectedValue: 'gardening',
+    value: 'gardening',
     disabled: false,
     wrapOptions: false,
     size: 'default',
     ariaLabel: 'Routine',
     label: null,
     testid: null,
-    choose: fn(),
+    valueChange: fn(),
+    touch: fn(),
   },
   argTypes: { size: { control: 'inline-radio', options: ['default', 'large'] } },
   render: (args) => ({
     props: args,
-    template: `<fleet-kit-select [size]="size" [options]="options" [selectedValue]="selectedValue" [disabled]="disabled" [wrapOptions]="wrapOptions" [ariaLabel]="ariaLabel" [label]="label" [testid]="testid" (choose)="choose($event)" />`,
+    template: `<fleet-kit-select [size]="size" [options]="options" [value]="value" [disabled]="disabled" [wrapOptions]="wrapOptions" [ariaLabel]="ariaLabel" [label]="label" [testid]="testid" (valueChange)="valueChange($event)" (touch)="touch()" />`,
   }),
 };
 export default meta;
@@ -66,10 +78,10 @@ export const Large: Story = {
   args: { size: 'large' },
   render: (args) => ({
     props: args,
-    template: `<fleet-kit-select style="--kit-select-min-width: 7rem" [size]="size" [options]="options" [selectedValue]="selectedValue" [disabled]="disabled" [ariaLabel]="ariaLabel" [testid]="testid" (choose)="choose($event)" />`,
+    template: `<fleet-kit-select style="--kit-select-min-width: 7rem" [size]="size" [options]="options" [value]="value" [disabled]="disabled" [ariaLabel]="ariaLabel" [testid]="testid" (valueChange)="valueChange($event)" (touch)="touch()" />`,
   }),
 };
-export const NoSelection: Story = { args: { selectedValue: null } };
+export const NoSelection: Story = { args: { value: '' } };
 export const Disabled: Story = { args: { disabled: true } };
 export const LongValueTruncating: Story = {
   args: {
@@ -81,13 +93,13 @@ export const LongValueTruncating: Story = {
           'A routine whose name runs well past the width the trigger is given here',
       },
     ],
-    selectedValue: 'long',
+    value: 'long',
   },
   render: (args) => ({
     props: args,
     template: `
       <div style="width: 180px">
-        <fleet-kit-select [options]="options" [selectedValue]="selectedValue" [disabled]="disabled" [wrapOptions]="wrapOptions" [ariaLabel]="ariaLabel" [label]="label" [testid]="testid" (choose)="choose($event)" />
+        <fleet-kit-select [options]="options" [value]="value" [disabled]="disabled" [wrapOptions]="wrapOptions" [ariaLabel]="ariaLabel" [label]="label" [testid]="testid" (valueChange)="valueChange($event)" (touch)="touch()" />
       </div>`,
   }),
 };
@@ -100,7 +112,7 @@ export const WrappedOptions: Story = {
       { value: 'long', label: 'A routine with a long name that needs to remain readable in the popup at narrow widths' },
       { value: 'unbroken', label: 'an-extremely-long-unbroken-option-name-that-must-also-remain-readable-within-the-viewport' },
     ],
-    selectedValue: 'long',
+    value: 'long',
   },
 };
 export const WrappedOptionsPhone: Story = {
@@ -113,7 +125,7 @@ export const WrappedOptionsPhoneSmall: Story = {
 };
 /** Open the list by hand: forty options scroll inside the popup. */
 export const ManyOptions: Story = {
-  args: { options: MANY, selectedValue: 'routine-7' },
+  args: { options: MANY, value: 'routine-7' },
 };
 
 const formBound = (locked: boolean): Story => ({
@@ -133,5 +145,11 @@ const SWATCHED: readonly KitSelectOption[] = [
 ];
 /** Options carrying a project swatch: open the list to see each, and the chosen one on the trigger. */
 export const SwatchedOptions: Story = {
-  args: { options: SWATCHED, selectedValue: 'b-gardening' },
+  args: { options: SWATCHED, value: 'b-gardening' },
+};
+
+/** Inside a field with no `ariaLabel`: the field label names the trigger (with its selection) and the listbox. */
+export const InAField: Story = {
+  decorators: [moduleMetadata({ imports: [SelectFieldHost] })],
+  render: () => ({ template: `<fleet-story-select-field />` }),
 };

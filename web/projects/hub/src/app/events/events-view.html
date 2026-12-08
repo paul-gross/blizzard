@@ -1,11 +1,11 @@
   <section class="body" aria-label="Events" data-testid="events-panel">
     <div class="filters" data-testid="events-filters">
       <fleet-kit-select ariaLabel="Severity" testid="events-severity-filter" [options]="severityOptions"
-        [selectedValue]="severity() ?? ''" (choose)="onChoose($event)" />
+        [value]="severity() ?? ''" (valueChange)="onChoose($event)" />
       <fleet-kit-select ariaLabel="Runner" testid="events-runner-filter" [options]="runnerFilterOptions()"
-        [selectedValue]="runner() ?? ''" (choose)="onRunnerChoose($event)" />
+        [value]="runner() ?? ''" (valueChange)="onRunnerChoose($event)" />
       <fleet-kit-select ariaLabel="Chunk" testid="events-chunk-filter" [options]="chunkFilterOptions()"
-        [selectedValue]="chunk() ?? ''" (choose)="onChunkChoose($event)" />
+        [value]="chunk() ?? ''" (valueChange)="onChunkChoose($event)" />
     </div>
     <fleet-kit-async-state [state]="state()" loadingMode="content" loadingTestid="events-loading"
       errorText="FAILED TO LOAD EVENTS" errorTestid="events-error" emptyText="NO EVENTS" emptyTestid="events-empty">

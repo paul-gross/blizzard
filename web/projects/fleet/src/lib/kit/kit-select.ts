@@ -1,5 +1,5 @@
+import { Listbox, Option } from '@angular/aria/listbox';
 import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
-import { CdkListbox, CdkOption } from '@angular/cdk/listbox';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -14,8 +14,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-
-import { FORM_FIELD, type FormValueControl } from '@angular/forms/signals';
+import type { FormValueControl } from '@angular/forms/signals';
 
 import { focusLeft } from './focus-leave';
 import type { KitChipOption } from './kit-chips';
@@ -36,17 +35,14 @@ export interface KitSelectOption extends KitChipOption {
  * has ever named), where a row of {@link KitChips} pills would wrap without
  * bound. `KitChips` stays the choice for a small closed set or a toggle.
  *
- * Takes the same {@link KitChipOption} list and emits `(choose)` with the same
- * value as `KitChips`, so a call site swaps only the element name. Like
- * `KitChips`, `(choose)` fires on **every** pick, re-picking the current option
- * included: the CDK listbox emits its own value change only when the selection
- * moved, so the pick is hooked at the option's click and Enter/Space instead.
+ * Takes the same {@link KitChipOption} list as `KitChips`, over one `value` model: `[value]`/`(valueChange)`, or a
+ * `[formField]`. `valueChange` fires only when the value changes, so re-picking the current option just closes the
+ * popup. A value matching no option shows as raw text; `''` matching none is "nothing selected".
  *
- * Built on `@angular/cdk/listbox` (option semantics, roving focus, arrow-key
- * navigation, typeahead) and `@angular/cdk/overlay` (the popup). The trigger
- * is a button carrying `aria-haspopup`/`aria-expanded`/`aria-controls`; opening
- * moves focus into the listbox with the current value active, and `Escape`, a
- * backdrop click, or a pick closes it and returns focus to the trigger.
+ * Built on `@angular/aria/listbox` (option semantics, roving focus, arrow-key navigation, typeahead) and
+ * `@angular/cdk/overlay` (the popup). The trigger is a button carrying
+ * `aria-haspopup`/`aria-expanded`/`aria-controls`; opening moves focus into the listbox with the current value active,
+ * and `Escape`, a backdrop click, or a pick closes it and returns focus to the trigger.
  *
  * The control is named by `label` or `ariaLabel`, else by the surrounding `fleet-kit-field`'s label; the trigger's
  * name carries the current selection either way.
@@ -54,7 +50,7 @@ export interface KitSelectOption extends KitChipOption {
 @Component({
   selector: 'fleet-kit-select',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CdkConnectedOverlay, CdkOverlayOrigin, CdkListbox, CdkOption, KitSwatch],
+  imports: [CdkConnectedOverlay, CdkOverlayOrigin, Listbox, Option, KitSwatch],
   host: { '[class.large]': "size() === 'large'", '(focusout)': 'onFocusOut($event)' },
   templateUrl: './kit-select.html',
   styleUrl: './kit-select.css',
@@ -64,20 +60,13 @@ export class KitSelect implements FormValueControl<string> {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly fieldLabel = inject(KIT_FIELD_LABEL, { optional: true });
 
-  /** Present when a `[formField]` binds this select; the bound `value` then wins over `selectedValue`. */
-  private readonly formField = inject(FORM_FIELD, {
-    optional: true,
-    self: true,
-  });
-
-  /** The picked value, for a `[formField]` binding (or a `[(value)]` caller). A pick always sets it. */
+  /** The selected option's `value`. */
   readonly value = model('');
 
   /** Emits on focus leaving the trigger and its popup together, so a bound field becomes touched. */
   readonly touch = output<void>();
 
   readonly options = input.required<readonly KitSelectOption[]>();
-  readonly selectedValue = input<string | null>(null);
   readonly disabled = input(false);
 
   /** `large` sizes the trigger up to sit beside body prose: a fixed 37px height, filling the host, with the value and
@@ -96,25 +85,18 @@ export class KitSelect implements FormValueControl<string> {
   /** The trigger button's `data-testid`, or `null` for none. */
   readonly testid = input<string | null>(null);
 
-  /** Emits the picked option's `value`, on every pick. */
-  readonly choose = output<string>();
-
   protected readonly open = signal(false);
   protected readonly listboxId = `fleet-kit-select-${nextId++}`;
   protected readonly triggerId = `${this.listboxId}-trigger`;
 
   private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('triggerEl');
 
-  /** The value on show: the bound field's when a `[formField]` binds this select, else the caller's `selectedValue`. */
-  protected readonly shown = computed<string | null>(() => (this.formField ? this.value() : this.selectedValue()));
-  /** The matched option's label, else the raw value (a stale URL value matches no option), else empty. */
-  protected readonly selectedLabel = computed(() => {
-    const value = this.shown();
-    return this.options().find((o) => o.value === value)?.label ?? value ?? '';
-  });
+  private readonly selectedOption = computed(() => this.options().find((o) => o.value === this.value()));
+  /** The matched option's label, else the raw value (a stale URL value matches no option). */
+  protected readonly selectedLabel = computed(() => this.selectedOption()?.label ?? this.value());
   /** The chosen option's swatch colour and label, when it carries one. */
   protected readonly selectedSwatch = computed(() => {
-    const option = this.options().find((o) => o.value === this.shown());
+    const option = this.selectedOption();
     return option?.swatchColor ? { color: option.swatchColor, label: option.swatchLabel ?? null } : null;
   });
   /** The name the caller gave: the `label` prefix, else `ariaLabel`. */
@@ -146,11 +128,8 @@ export class KitSelect implements FormValueControl<string> {
   protected readonly listboxLabelledBy = computed(() =>
     this.explicitName() ? null : (this.fieldLabel?.labelId ?? null),
   );
-  /** The listbox selection: the shown value, only while it is among the options (the listbox rejects any other). */
-  protected readonly selection = computed(() => {
-    const value = this.shown();
-    return value !== null && this.options().some((o) => o.value === value) ? [value] : [];
-  });
+  /** The listbox selection: the value, only while it is among the options (the listbox drops any other). */
+  protected readonly selection = computed(() => (this.selectedOption() ? [this.value()] : []));
 
   /** Focuses the trigger button. */
   focus(options?: FocusOptions): void {
@@ -189,10 +168,29 @@ export class KitSelect implements FormValueControl<string> {
     );
   }
 
-  protected pick(value: string): void {
-    if (this.disabled() || this.options().find((o) => o.value === value)?.disabled) return;
-    this.value.set(value);
-    this.choose.emit(value);
+  /*
+   * A pick is committed at the listbox, whose listeners run after the Aria listbox has handled the event: closing from
+   * an option's own handler would let Aria then focus that option and drop focus to the body. The picked option is the
+   * one the event targets, never Aria's value, which a re-pick of the current option empties.
+   */
+  protected onListClick(event: MouseEvent): void {
+    this.pickTargeted(event);
+  }
+
+  protected onListKeydown(event: KeyboardEvent, listbox: Listbox<string>): void {
+    if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    // A space typed while a type-ahead search runs belongs to the search.
+    if (event.key === 'Enter' || (event.key === ' ' && !listbox._pattern.listBehavior.isTyping())) {
+      event.preventDefault();
+      this.pickTargeted(event);
+    }
+  }
+
+  private pickTargeted(event: Event): void {
+    const value = (event.target as Element).closest<HTMLElement>('[role="option"]')?.dataset['value'];
+    const option = this.options().find((o) => o.value === value);
+    if (!option || option.disabled || this.disabled()) return;
+    this.value.set(option.value);
     this.close();
   }
 

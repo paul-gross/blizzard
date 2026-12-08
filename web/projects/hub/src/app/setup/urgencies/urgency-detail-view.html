@@ -16,7 +16,7 @@
     <p>{{ snapshot.openChunks }} open {{ snapshot.openChunks === 1 ? 'chunk' : 'chunks' }} will be affected.</p>
     @if (snapshot.needsDestination) {
       <p>Move open chunks to:</p>
-      <fleet-kit-select ariaLabel="Destination urgency" [options]="destinationOptions()" [selectedValue]="destination()" [disabled]="busy()" (choose)="destinationChange.emit($event)" />
+      <fleet-kit-select ariaLabel="Destination urgency" [options]="destinationOptions()" [value]="destination()" [disabled]="busy()" (valueChange)="destinationChange.emit($event)" />
     }
     @if (actionError(); as error) { <fleet-kit-error-line [message]="error" /> }
     <div fleetKitDialogFooter>

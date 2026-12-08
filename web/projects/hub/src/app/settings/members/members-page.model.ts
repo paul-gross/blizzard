@@ -13,6 +13,13 @@ export function pendingMemberIds(...pending: readonly (readonly { readonly userI
   return pending.flatMap((vars) => vars.map((v) => v.userId));
 }
 
+/** The role each in-flight role change gives, by user id (`bzh:frontend-pending-override`). */
+export function pendingRoleByUser(
+  pending: readonly { readonly userId: string; readonly role: MemberRole }[],
+): ReadonlyMap<string, MemberRole> {
+  return new Map(pending.map((vars) => [vars.userId, vars.role]));
+}
+
 /** The roles a member's selector offers: the roles the hub lets the actor give them, in the hub's order, with the role
  * they hold first when the hub does not list it. */
 export function roleChoices(member: Member): readonly MemberRole[] {

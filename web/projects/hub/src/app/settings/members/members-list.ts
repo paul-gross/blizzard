@@ -55,6 +55,9 @@ export class MembersList {
   /** The user ids a membership change is in flight for; each row's controls disable on its own id. */
   readonly pendingUserIds = input<readonly string[]>([]);
 
+  /** The role each in-flight change gives, by user id; its row's selector shows it until the change settles. */
+  readonly pendingRoles = input<ReadonlyMap<string, MemberRole>>(new Map());
+
   /** Fired with `{userId, role}` when a row's selector picks another role. */
   readonly changeRole = output<{ userId: string; role: MemberRole }>();
 
@@ -110,6 +113,11 @@ export class MembersList {
   }
 
   protected readonly openWord = openWord;
+
+  /** What the row's selector shows; which controls the row renders still follows the member's real role. */
+  protected shownRole(member: Member): string {
+    return this.pendingRoles().get(member.userId) ?? openWord(member.role);
+  }
 
   protected onRoleChange(member: Member, role: string): void {
     const chosen = roleChoices(member).find((r) => r === role);

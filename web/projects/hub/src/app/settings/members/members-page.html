@@ -5,6 +5,7 @@
   label="Members"
   [currentUserId]="currentUserId()"
   [pendingUserIds]="pendingUserIds()"
+  [pendingRoles]="pendingRoleChoices()"
   (changeRole)="onChangeRole($event)"
   (revoke)="onRevoke($event)"
 />

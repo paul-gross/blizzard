@@ -189,6 +189,28 @@ describe('MembersPage', () => {
     );
   });
 
+  it('shows the picked role while the save is in flight, and the previous one after a refusal', async () => {
+    let refuse!: () => void;
+    const held = new Promise<void>((resolve) => (refuse = resolve));
+    const { fixture, el } = await mount(ME_ADMIN, () => MEMBERS.map(memberWire), {
+      'PUT /api/members/{user_id}': async () => {
+        await held;
+        return stubError(409, { detail: 'refused' });
+      },
+    });
+    const select = () => el.querySelector<HTMLElement>('[data-user-id="usr_guest"] [data-testid="members-list-role-select"]')!;
+
+    await choose(fixture, el, 'usr_guest', 'contributor');
+    await vi.waitFor(() => expect(select().hasAttribute('disabled')).toBe(true));
+    expect(select().textContent).toContain('contributor');
+    expect(select().closest('fleet-kit-select')?.getAttribute('title')).toBe('contributor');
+
+    refuse();
+    await settle(fixture);
+    await vi.waitFor(() => expect(select().textContent).toContain('guest'));
+    expect(select().closest('fleet-kit-select')?.getAttribute('title')).toBe('guest');
+  });
+
   it('revokes with DELETE /api/members/{id} only once confirmed', async () => {
     const { fixture, el } = await mount(ME_ADMIN, () => MEMBERS.map(memberWire));
 

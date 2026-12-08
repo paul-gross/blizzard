@@ -1,9 +1,9 @@
 <section class="body" aria-label="Changes" data-testid="admin-changes">
   <div class="filters" data-testid="admin-changes-filters">
-    <fleet-kit-select ariaLabel="Kind" testid="changes-kind-filter" [options]="kindOptions()" [selectedValue]="selected().kind" (choose)="choose.emit({ field: 'kind', value: $event })" />
-    <fleet-kit-select ariaLabel="Actor" testid="changes-actor-filter" [options]="filterOptions().actor" [selectedValue]="selected().actor" (choose)="choose.emit({ field: 'actor', value: $event })" />
-    <fleet-kit-select ariaLabel="Door" testid="changes-door-filter" [options]="filterOptions().door" [selectedValue]="selected().door" (choose)="choose.emit({ field: 'door', value: $event })" />
-    <fleet-kit-select ariaLabel="Operation" testid="changes-op-filter" [options]="filterOptions().op" [selectedValue]="selected().op" (choose)="choose.emit({ field: 'op', value: $event })" />
+    <fleet-kit-select ariaLabel="Kind" testid="changes-kind-filter" [options]="kindOptions()" [value]="selected().kind" (valueChange)="choose.emit({ field: 'kind', value: $event })" />
+    <fleet-kit-select ariaLabel="Actor" testid="changes-actor-filter" [options]="filterOptions().actor" [value]="selected().actor" (valueChange)="choose.emit({ field: 'actor', value: $event })" />
+    <fleet-kit-select ariaLabel="Door" testid="changes-door-filter" [options]="filterOptions().door" [value]="selected().door" (valueChange)="choose.emit({ field: 'door', value: $event })" />
+    <fleet-kit-select ariaLabel="Operation" testid="changes-op-filter" [options]="filterOptions().op" [value]="selected().op" (valueChange)="choose.emit({ field: 'op', value: $event })" />
   </div>
   <fleet-kit-async-state [state]="state()" placement="inline" loadingText="Loading changes…" errorText="Failed to load the change log."
     [emptyText]="emptyText()" emptyTestid="admin-changes-empty" errorTestid="admin-changes-error">
