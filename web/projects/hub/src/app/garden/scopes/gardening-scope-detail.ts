@@ -45,7 +45,7 @@ import { scopeSwept } from './gardening-scopes-page.model';
  * scope-routines read returns into a name and its default-ness off this already-held
  * list — do not "clean up" what looks like an unused query.
  *
- * Scopes are editable, through the panel's dialog, and retire/enable-able, gated on `graph:edit` (the
+ * Scopes are editable and retire/enable-able, gated on `graph:edit` (the
  * same permission the hub's scope routes require) — `graph-detail.ts`'s
  * own `canEdit`/`actionError` shape, transliterated to scopes.
  */
@@ -159,7 +159,7 @@ export class GardeningScopeDetail {
   protected readonly scopeActionError = signal<string | null>(null);
 
   /** Whether a description edit is in flight for the selected scope, threaded to
-   * {@link FleetScopePanel}'s Set button — scoped to the selected slug, since this
+   * {@link FleetScopePanel}'s Save button — scoped to the selected slug, since this
    * detail persists across a scope-to-scope nav. */
   protected readonly editPending = computed(() =>
     isPendingFor(this.pendingScopeEdits(), (v) => this.isSelected(v.scope)),
@@ -189,7 +189,7 @@ export class GardeningScopeDetail {
   });
 
   private readonly injector = inject(Injector);
-  /** The editor the panel renders, replaced only when an edit opens while it is saving another scope. */
+  /** The editor the panel renders. */
   protected readonly editor = signal(createScopeDescriptionEditor(this.injector));
   /** The editors with a save in flight, by scope identity: reopening that scope finds its editor still submitting. */
   private readonly saving = new Map<string, ScopeDescriptionEditor>();
