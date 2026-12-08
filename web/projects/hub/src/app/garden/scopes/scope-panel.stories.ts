@@ -14,7 +14,7 @@ const VM: ScopePanelVm = {
 const meta: Meta<ScopePanelStoryHost> = {
   title: 'Hub garden/Scope panel', component: ScopePanelStoryHost,
   decorators: [moduleMetadata({ imports: [ScopePanelStoryHost] })],
-  args: { vm: VM, state: 'ready', relatedRoutinesState: 'ready', project: 'Blizzard' },
+  args: { vm: VM, state: 'ready', relatedRoutinesState: 'ready' },
 };
 export default meta;
 type Story = StoryObj<ScopePanelStoryHost>;

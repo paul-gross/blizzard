@@ -15,9 +15,8 @@ export interface ScopeEditVars {
 
 /**
  * `PATCH /api/projects/{project}/scopes/{slug}` with `{ description }`, inside the scope's own project — through the generated client
- * (bzh:generated-client), `injectSetChunkGraphMutation`'s own text-input-and-Set
- * shape. On success it re-reads the scope list, since it is every consumer's only
- * scope read today.
+ * (bzh:generated-client). On success it re-reads the scope list, since it is every
+ * consumer's only scope read today.
  */
 export function injectEditScopeMutation() {
   const queryClient = inject(QueryClient);

@@ -13,7 +13,7 @@ export interface Scope {
   readonly projectName: string | null;
 }
 
-/** A scope's description as its inline editor states it, as typed. */
+/** A scope's description as its editor states it, as typed. */
 export interface ScopeDescriptionDraft {
   readonly description: string;
 }

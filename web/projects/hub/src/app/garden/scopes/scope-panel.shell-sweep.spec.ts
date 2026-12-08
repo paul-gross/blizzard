@@ -10,9 +10,9 @@ import { SCOPE_DESCRIPTION_RULES } from './scope.form';
 /**
  * The gardening scope panel's layout (the tooled half of
  * `blizzard-context:/verification/blizzard.md`'s `web:shell-sweep` method) — a real, headless-Chromium proof that the
- * header holds the slug, the project chip, and Edit and Retire on one row at a desktop width and keeps them all on
- * screen at a phone width; that the Description and Last swept facts, the open description editor, and the "Tended by"
- * links stay inside the panel with no horizontal overflow; and that the loading, nothing-selected and no-tending-routine
+ * header reads the slug · its state with Edit and Retire on one row at a desktop width and keeps them all on screen at
+ * a phone width; that the Description and Last swept facts and the "Tended by" links stay inside the panel with no
+ * horizontal overflow; that the description's edit dialog, its text area and Save stay on screen; and that the loading, nothing-selected and no-tending-routine
  * states each render on their own at both widths.
  *
  * Excluded from the default `ng test hub` run (`angular.json`'s `test.exclude`) because it needs
@@ -41,7 +41,6 @@ async function render(inputs: { vm: ScopePanelVm | null; state: 'loading' | 'emp
   const fixture = TestBed.createComponent(FleetScopePanel);
   fixture.componentRef.setInput('state', inputs.state);
   fixture.componentRef.setInput('vm', inputs.vm);
-  fixture.componentRef.setInput('project', 'Blizzard');
   fixture.componentRef.setInput('hasProject', true);
   fixture.componentRef.setInput('relatedRoutinesState', inputs.vm?.relatedRoutines?.length ? 'ready' : 'empty');
   fixture.componentRef.setInput('sameSlugIn', ['Winter']);
@@ -92,18 +91,18 @@ describe('gardening scope panel layout shell sweep (web:shell-sweep)', () => {
       const panel = root.querySelector<HTMLElement>('[data-testid="gardening-scope-panel"]')!;
       const head = panel.querySelector<HTMLElement>('.sp-head')!;
       const slug = head.querySelector('h3')!;
-      const chip = head.querySelector('[data-testid="gardening-scope-panel-project"]');
+      const state = head.querySelector('[data-testid="gardening-scope-panel-state"]')!;
       const edit = head.querySelector('[data-testid="gardening-scope-panel-edit"]');
       const retire = head.querySelector('[data-testid="gardening-scope-panel-retire"]');
-      for (const [el, what] of [[slug, 'slug'], [chip, 'project chip'], [edit, 'Edit'], [retire, 'Retire']] as const) {
+      for (const [el, what] of [[slug, 'slug'], [state, 'state'], [edit, 'Edit'], [retire, 'Retire']] as const) {
         onScreen(el, width, what);
       }
       if (width >= 1280) {
         const top = slug.getBoundingClientRect().top;
-        for (const el of [chip!, edit!, retire!]) {
+        for (const el of [state, edit!, retire!]) {
           expect(Math.abs(el.getBoundingClientRect().top - top), 'the header is one row at a desktop width').toBeLessThan(12);
         }
-        expect(edit!.getBoundingClientRect().left).toBeGreaterThan(chip!.getBoundingClientRect().right);
+        expect(edit!.getBoundingClientRect().left).toBeGreaterThan(state.getBoundingClientRect().right);
       }
 
       expect(root.querySelector('[data-testid="gardening-scope-panel-description"]')?.textContent).toContain('monorepo');
@@ -113,13 +112,18 @@ describe('gardening scope panel layout shell sweep (web:shell-sweep)', () => {
       expect(root.querySelector('[data-testid="gardening-scope-panel-same-slug"]')).not.toBeNull();
       expect(panel.scrollWidth, `panel overflows at ${width}px`).toBeLessThanOrEqual(panel.clientWidth);
 
+      expect(getComputedStyle(state, '::before').content, 'a middle dot joins the slug and its state').toBe('"·"');
+
       (edit as HTMLButtonElement).click();
       fixture.componentRef.setInput('editing', true);
       await fixture.whenStable();
       await frame();
-      onScreen(root.querySelector('[data-testid="gardening-scope-panel-description-input"]'), width, 'description editor');
-      onScreen(root.querySelector('[data-testid="gardening-scope-panel-description-save"]'), width, 'Set');
-      expect(panel.scrollWidth, `panel overflows with the editor open at ${width}px`).toBeLessThanOrEqual(panel.clientWidth);
+      const dialog = root.querySelector<HTMLElement>('[data-testid="gardening-scope-edit-dialog"]')!;
+      onScreen(dialog, width, 'edit dialog');
+      expect(dialog.getBoundingClientRect().left, `edit dialog leaves the viewport at ${width}px`).toBeGreaterThanOrEqual(0);
+      onScreen(dialog.querySelector('textarea'), width, 'description text area');
+      onScreen(dialog.querySelector('[data-testid="gardening-scope-panel-description-save"]'), width, 'Save');
+      expect(dialog.scrollWidth, `edit dialog overflows at ${width}px`).toBeLessThanOrEqual(dialog.clientWidth);
     });
   });
 
@@ -177,7 +181,7 @@ describe('related routines async layout', () => {
 });
 
 describe('gardening scope panel project marker shell sweep (web:shell-sweep)', () => {
-  it.each([1280, 390, 320])('leads the header with the project swatch, beside the project chip, at %ipx', async (width) => {
+  it.each([1280, 390, 320])('leads the header with the project swatch at %ipx', async (width) => {
     await sweep(width, async () => {
       const { fixture, root } = await render({ vm: VM, state: 'ready' });
       fixture.componentRef.setInput('projectMarker', { color: '#336699', name: 'Platform engineering' });
@@ -187,6 +191,9 @@ describe('gardening scope panel project marker shell sweep (web:shell-sweep)', (
       const head = root.querySelector<HTMLElement>('.sp-head')!;
       const swatch = head.querySelector<HTMLElement>('[data-testid="gardening-project-swatch"] [role="img"]')!;
       onScreen(swatch, width, 'project swatch');
+      expect(swatch.getBoundingClientRect().right, 'the swatch leads the slug').toBeLessThanOrEqual(
+        head.querySelector('h3')!.getBoundingClientRect().left,
+      );
       expect(swatch.getAttribute('aria-label')).toBe('Platform engineering');
       expect(swatch.getAttribute('title')).toBe('Platform engineering');
       expect(head.scrollWidth, `the header overflows at ${width}px`).toBeLessThanOrEqual(head.clientWidth);

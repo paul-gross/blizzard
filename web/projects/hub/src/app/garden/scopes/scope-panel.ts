@@ -17,7 +17,7 @@ import {
   KitTextInput,
   KitSwatch,
 } from 'fleet/kit';
-import { KitConfirmDialog } from 'fleet/kit/dialog';
+import { KitConfirmDialog, KitDialog } from 'fleet/kit/dialog';
 import { AppLink } from 'fleet/shell';
 
 import { lifecycleTone } from '../../core/lifecycle-tone';
@@ -61,19 +61,19 @@ export interface ScopePanelVm {
 }
 
 /**
- * The gardening scope panel's single-scope detail — a header holding the slug, its project chip and lifecycle, with
+ * The gardening scope panel's single-scope detail — a header reading the slug · its lifecycle, with
  * Edit and Retire (or Re-enable) at its right; the description and when the scope was last swept as a fact list; the
  * routines that tend it, each a link to that routine and marked whether it defaults here; and a callout for each other
  * project holding a scope of the same slug. Presentational only: it renders exactly the view model it is handed and
  * injects no query.
  *
- * Edit opens the description in place on the form it is handed; Set emits a save, and the container closes the editor
- * once the hub accepts it, or answers a refusal as errors on the field. Retire and re-enable confirm, then emit.
+ * Edit opens a dialog over the description on the form it is handed; Save emits a save, and the container closes the
+ * dialog once the hub accepts it, or answers a refusal as errors on the form. Retire and re-enable confirm, then emit.
  */
 @Component({
   selector: 'app-scope-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitSwatch, FleetWhen, FormField, KitAsyncState, KitBadge, KitButton, KitConfirmDialog, KitErrorLine, KitField, KitForm, KitFactList, KitSectionHead, KitTextInput, AppLink, RouterLink],
+  imports: [KitSwatch, FleetWhen, FormField, KitAsyncState, KitBadge, KitButton, KitConfirmDialog, KitDialog, KitErrorLine, KitField, KitForm, KitFactList, KitSectionHead, KitTextInput, AppLink, RouterLink],
   templateUrl: './scope-panel.html',
   styleUrl: './scope-panel.css',
 })
@@ -86,9 +86,6 @@ export class FleetScopePanel {
    * shows only then. */
   readonly hasProject = input(false);
   readonly relatedRoutinesState = input<KitAsyncStateValue>('ready');
-
-  /** The project the scope belongs to, shown beside its slug; `null` until read. */
-  readonly project = input<string | null>(null);
 
   /** The other projects holding a scope of the same slug — different records that share a name. */
   readonly sameSlugIn = input<readonly string[]>([]);
@@ -103,10 +100,10 @@ export class FleetScopePanel {
   /** Set on a failed edit/retire/enable; rendered beside the controls that raise it. */
   readonly actionError = input<string | null>(null);
 
-  /** Whether the edit-description mutation is in flight — disables the Set button. */
+  /** Whether the edit-description mutation is in flight — disables the Save button. */
   readonly editPending = input(false);
 
-  /** Whether the description is open for editing in place. */
+  /** Whether the description’s edit dialog is open. */
   readonly editing = input(false);
 
   /** The description's draft; the container owns it, its rules, and a hub refusal, which arrive as errors on the tree. */
@@ -118,9 +115,9 @@ export class FleetScopePanel {
 
   /** Edit pressed — the container opens the draft on the scope's description. */
   readonly editStart = output<void>();
-  /** Cancel pressed on the open editor. */
+  /** Cancel or Escape on the open dialog. */
   readonly editCancel = output<void>();
-  /** Set pressed — the container validates and saves the draft. */
+  /** Save pressed — the container validates and saves the draft. */
   readonly saveDescription = output<void>();
   readonly retire = output<string>();
   readonly enable = output<string>();
@@ -152,6 +149,12 @@ export class FleetScopePanel {
   /** Emits the save unless one is already in flight. */
   protected onSaveDescription(): void {
     if (!this.editPending()) this.saveDescription.emit();
+  }
+
+  /** The dialog's close is ignored while the save is in flight, so a refusal lands on the form still shown. */
+  protected onEditClosed(): void {
+    if (this.descriptionForm()().submitting()) return;
+    this.editCancel.emit();
   }
 
   /** Open a confirmation, and emit `retire` once the operator confirms. */

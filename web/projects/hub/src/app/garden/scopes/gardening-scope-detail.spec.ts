@@ -223,7 +223,7 @@ describe('GardeningScopeDetail', () => {
     expect(stub.forRoute('/api/projects/winter/scopes/blizzard/routines', 'GET')).toHaveLength(1);
   });
 
-  it('names the scope’s own project on its chip, and the other projects holding its slug', async () => {
+  it('calls out the other projects holding the selected scope’s slug', async () => {
     const fixture = await render({
       params: { scopeSlug: 'blizzard' },
       routeOverride: {
@@ -235,7 +235,6 @@ describe('GardeningScopeDetail', () => {
     });
     const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelector('[data-testid="gardening-scope-panel-project"]')?.textContent).toContain('Acme');
     expect(el.querySelector('[data-testid="gardening-scope-panel-same-slug"]')?.textContent).toContain('Winter');
   });
 
@@ -323,7 +322,7 @@ describe('GardeningScopeDetail', () => {
       expect(button('description-cancel')?.disabled).toBe(false);
     });
 
-    it('leaves another scope’s description Set enabled while one scope’s edit is pending, and re-disables on re-select', async () => {
+    it('leaves another scope’s description Save enabled while one scope’s edit is pending, and re-disables on re-select', async () => {
       const fixture = await renderTwo();
       const el = fixture.nativeElement as HTMLElement;
       const submit = () =>
@@ -379,6 +378,75 @@ describe('GardeningScopeDetail', () => {
       release();
       await settle(fixture);
       expect(el.querySelector('[data-testid="gardening-scope-panel-description-input"]')).not.toBeNull();
+    });
+
+    /** Two scopes whose `blizzard` PATCH is held until released, then accepted or refused. */
+    async function renderHeld(answer: 'accepted' | 'refused') {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const fixture = await render({
+        me: OPERATOR_ME_RESPONSE,
+        scopes: [SCOPE, OTHER_SCOPE],
+        params: { scopeSlug: 'blizzard' },
+        routeOverride: {
+          'PATCH /api/projects/{project}/scopes/{slug}': async (_request, { slug }) => {
+            if (slug !== 'blizzard') return OTHER_SCOPE;
+            await held;
+            return answer === 'accepted' ? SCOPE : stubError(404, { detail: 'unknown scope blizzard' });
+          },
+        },
+      });
+      const el = fixture.nativeElement as HTMLElement;
+      const part = <T extends HTMLElement = HTMLButtonElement>(testid: string) =>
+        el.querySelector<T>(`[data-testid="gardening-scope-panel-${testid}"]`);
+      const edit = async () => {
+        part('edit')!.click();
+        await tick(fixture);
+      };
+      const save = async (text: string) => {
+        const input = part<HTMLTextAreaElement>('description-input')!;
+        input.value = text;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        part('description-save')!.click();
+        await tick(fixture);
+      };
+      return { fixture, release, part, edit, save };
+    }
+
+    it('saves another scope’s description while one scope’s save is in flight', async () => {
+      const { fixture, release, edit, save } = await renderHeld('accepted');
+      await edit();
+      await save('first');
+
+      await select(fixture, 'other');
+      await edit();
+      await save('second');
+
+      const calls = stub.forRoute('/api/projects/acme/scopes/other', 'PATCH');
+      expect(calls).toHaveLength(1);
+      expect(calls[0].body).toEqual({ description: 'second' });
+      release();
+      await settle(fixture);
+    });
+
+    it('reopens a saving scope on the save in flight, and shows its refusal', async () => {
+      const { fixture, release, part, edit, save } = await renderHeld('refused');
+      await edit();
+      await save('being saved');
+
+      await select(fixture, 'other');
+      expect(part('description-input')).toBeNull();
+      await select(fixture, 'blizzard');
+      await edit();
+
+      expect(part<HTMLTextAreaElement>('description-input')!.value).toBe('being saved');
+      expect(part('description-cancel')!.disabled).toBe(true);
+
+      release();
+      await settle(fixture);
+
+      expect(part('description-line')?.textContent).toContain('unknown scope blizzard');
+      expect(part<HTMLTextAreaElement>('description-input')!.value).toBe('being saved');
     });
   });
 
@@ -474,7 +542,7 @@ describe('GardeningScopeDetail', () => {
 
     expect(el.querySelector('[data-testid="gardening-scope-panel-description-line"]')?.textContent).toContain('unknown scope blizzard');
     expect(el.querySelector('[data-testid="gardening-scope-panel-error"]')?.textContent?.trim() ?? '').toBe('');
-    expect(el.querySelector('[data-testid="gardening-scope-panel-description-input"]')).toBeTruthy();
+    expect(el.querySelector('[role="dialog"] [data-testid="gardening-scope-panel-description-input"]')).toBeTruthy();
   });
 
   it('shows a refusal of the description at the field and keeps the draft', async () => {
@@ -496,7 +564,7 @@ describe('GardeningScopeDetail', () => {
     el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-save"]')?.click();
     await settle(fixture);
 
-    expect(el.querySelector('.edit-field')?.textContent).toContain('too long');
+    expect(el.querySelector('fleet-kit-dialog fleet-kit-field')?.textContent).toContain('too long');
     expect(el.querySelector<HTMLInputElement>('[data-testid="gardening-scope-panel-description-input"]')!.value).toBe('updated description');
   });
 
@@ -513,11 +581,11 @@ describe('GardeningScopeDetail', () => {
     await settle(fixture);
 
     expect(stub.forRoute('/api/projects/acme/scopes/blizzard', 'PATCH')).toHaveLength(0);
-    expect(el.querySelector('.edit-field')?.textContent).toContain('Enter a description');
+    expect(el.querySelector('fleet-kit-dialog fleet-kit-field')?.textContent).toContain('Enter a description');
     expect(el.querySelector('[data-testid="gardening-scope-panel-description-input"]')).toBeTruthy();
   });
 
-  it('closes the editor once the edit is saved', async () => {
+  it('closes the dialog once the edit is saved', async () => {
     const fixture = await render({ me: OPERATOR_ME_RESPONSE, params: { scopeSlug: 'blizzard' } });
     const el = fixture.nativeElement as HTMLElement;
 
@@ -526,6 +594,6 @@ describe('GardeningScopeDetail', () => {
     el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-description-save"]')?.click();
     await settle(fixture);
 
-    expect(el.querySelector('[data-testid="gardening-scope-panel-description-input"]')).toBeNull();
+    expect(el.querySelector('[role="dialog"]')).toBeNull();
   });
 });
