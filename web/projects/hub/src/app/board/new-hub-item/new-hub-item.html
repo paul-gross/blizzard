@@ -14,11 +14,11 @@
       </fleet-kit-field>
       @if (!lensSlug()) {
         <fleet-kit-field label="Project" [field]="f.project">
-          <fleet-kit-select [formField]="f.project" ariaLabel="Project" testid="new-hub-item-project" [options]="projectOptions()" />
+          <fleet-kit-select [formField]="f.project" testid="new-hub-item-project" [options]="projectOptions()" />
         </fleet-kit-field>
       }
       <fleet-kit-field label="Urgency" [field]="f.urgency">
-        <fleet-kit-select [formField]="f.urgency" ariaLabel="Urgency" testid="new-hub-item-urgency" [options]="urgencyOptions()" />
+        <fleet-kit-select [formField]="f.urgency" testid="new-hub-item-urgency" [options]="urgencyOptions()" />
       </fleet-kit-field>
     </fleet-kit-form>
   </fleet-kit-dialog>

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, model, output } from '@angular/core';
 import type { FormValueControl } from '@angular/forms/signals';
 
+import { focusLeft } from './focus-leave';
 import { KIT_FIELD_LABEL } from './kit-field-label';
 
 /**
@@ -50,9 +51,7 @@ export class KitOptionGroup implements FormValueControl<string> {
   }
 
   protected onFocusOut(event: FocusEvent): void {
-    const next = event.relatedTarget as Node | null;
-    if (next && this.host.nativeElement.contains(next)) return;
-    this.touch.emit();
+    if (focusLeft(event, this.host.nativeElement)) this.touch.emit();
   }
 }
 

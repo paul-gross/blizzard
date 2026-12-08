@@ -7,11 +7,12 @@
   aria-haspopup="listbox"
   [attr.aria-expanded]="open()"
   [attr.aria-controls]="open() ? listboxId : null"
+  [id]="triggerId"
   [attr.aria-label]="triggerName()"
+  [attr.aria-labelledby]="triggerLabelledBy()"
   [attr.data-testid]="testid()"
   [disabled]="disabled()"
   (click)="toggle()"
-  (focusout)="onTriggerFocusOut($event)"
 >
   @if (label(); as prefix) {
     <span class="prefix">{{ prefix }} ·</span>
@@ -40,9 +41,10 @@
     [class.wrap-options]="wrapOptions()"
     cdkListbox
     [id]="listboxId"
-    [attr.aria-label]="ariaLabel()"
+    [attr.aria-label]="listboxName()"
+    [attr.aria-labelledby]="listboxLabelledBy()"
     [cdkListboxValue]="selection()"
-    (focusout)="onPopupFocusOut($event)"
+    (focusout)="onFocusOut($event)"
   >
     @for (option of options(); track option.value) {
       <div

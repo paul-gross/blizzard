@@ -58,7 +58,7 @@ export class KitTextInput implements FormValueControl<string> {
 
   /** `password` for a value that must not echo. The single-line `<input>` takes it as
    * its type; a multiline control masks each character and keeps its line breaks. */
-  readonly type = input<'text' | 'password' | 'number'>('text');
+  readonly type = input<'text' | 'password'>('text');
 
   /** Emits on native blur, so a bound field becomes touched. */
   readonly touch = output<void>();

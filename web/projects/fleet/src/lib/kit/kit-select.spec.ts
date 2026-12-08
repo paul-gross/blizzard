@@ -1,7 +1,9 @@
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { form } from '@angular/forms/signals';
 
 import type { KitChipOption } from './kit-chips';
+import { KitField } from './kit-field';
 import { KitSelect, type KitSelectOption } from './kit-select';
 
 const OPTIONS: readonly KitChipOption[] = [
@@ -265,4 +267,118 @@ describe('KitSelect', () => {
     expect(document.body.querySelector('fleet-kit-swatch')).toBeNull();
     expect(trigger()?.querySelector('fleet-kit-swatch')).toBeNull();
   });
+});
+
+@Component({
+  selector: 'fleet-test-field-host',
+  imports: [KitSelect, KitField],
+  template: `<fleet-kit-field label="Urgency" [field]="f">
+      <fleet-kit-select
+        [ariaLabel]="ariaLabel()"
+        testid="the-select"
+        [options]="options"
+        [selectedValue]="selected()"
+        (touch)="touches = touches + 1"
+      />
+    </fleet-kit-field>
+    <button type="button" data-testid="outside">outside</button>`,
+})
+class FieldHost {
+  readonly f = form(signal(''));
+  readonly ariaLabel = signal<string | null>(null);
+  readonly selected = signal<string | null>('a');
+  readonly options = OPTIONS;
+  touches = 0;
+}
+
+describe('KitSelect in a field, and focus', () => {
+  let fixture: ReturnType<typeof TestBed.createComponent<FieldHost>>;
+  let root: HTMLElement;
+
+  const trigger = () => root.querySelector<HTMLButtonElement>('[data-testid="the-select"]')!;
+  const outside = () => root.querySelector<HTMLButtonElement>('[data-testid="outside"]')!;
+  /** The name an element's `aria-labelledby` spells, an id naming itself reading its own `aria-label`. */
+  const named = (el: Element) =>
+    el
+      .getAttribute('aria-labelledby')
+      ?.split(' ')
+      .map((id) => (id === el.id ? el.getAttribute('aria-label') : document.getElementById(id)?.textContent?.trim()))
+      .join(' ');
+  const open = async () => {
+    trigger().focus();
+    trigger().click();
+    await fixture.whenStable();
+    await fixture.whenStable();
+  };
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+    fixture = TestBed.createComponent(FieldHost);
+    root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    root.remove();
+  });
+
+  it('names the trigger by the field label and the selection, and the listbox by the label', async () => {
+    expect(named(trigger())).toBe('Urgency Alpha');
+    await open();
+    expect(named(inOverlay('[role="listbox"]')!)).toBe('Urgency');
+  });
+
+  it('names the trigger by the field label alone with nothing selected', async () => {
+    fixture.componentInstance.selected.set(null);
+    await fixture.whenStable();
+
+    expect(named(trigger())).toBe('Urgency');
+    expect(trigger().hasAttribute('aria-label')).toBe(false);
+  });
+
+  it('lets an explicit ariaLabel win over the field label', async () => {
+    fixture.componentInstance.ariaLabel.set('Priority');
+    await fixture.whenStable();
+
+    expect(trigger().getAttribute('aria-label')).toBe('Priority: Alpha');
+    expect(trigger().hasAttribute('aria-labelledby')).toBe(false);
+    await open();
+    expect(inOverlay('[role="listbox"]')?.getAttribute('aria-label')).toBe('Priority');
+    expect(inOverlay('[role="listbox"]')?.hasAttribute('aria-labelledby')).toBe(false);
+  });
+
+  it('touches nothing while focus moves from trigger to popup and back, and once on leaving', async () => {
+    await open();
+    expect(document.activeElement).toBe(inOverlay('[role="option"][aria-selected="true"]'));
+    keydown(inOverlay('[role="listbox"]'), 'Escape', 27);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(trigger());
+    expect(fixture.componentInstance.touches).toBe(0);
+
+    outside().focus();
+    expect(fixture.componentInstance.touches).toBe(1);
+  });
+
+  it('touches once when focus leaves from the popup', async () => {
+    await open();
+    outside().focus();
+
+    expect(fixture.componentInstance.touches).toBe(1);
+  });
+});
+
+it('names an unlabelled select outside a field by its selection alone', async () => {
+  TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+  const fixture = TestBed.createComponent(KitSelect);
+  fixture.componentRef.setInput('options', OPTIONS);
+  fixture.componentRef.setInput('selectedValue', 'a');
+  await fixture.whenStable();
+  const trigger = (fixture.nativeElement as HTMLElement).querySelector('button')!;
+
+  expect(trigger.getAttribute('aria-label')).toBe('Alpha');
+  fixture.componentRef.setInput('selectedValue', null);
+  await fixture.whenStable();
+  expect(trigger.hasAttribute('aria-label')).toBe(false);
 });
