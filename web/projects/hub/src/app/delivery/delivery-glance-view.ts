@@ -19,9 +19,9 @@ import { cardStageColor, cardStageLabel, deliveryHoverTitle, type DeliveryList, 
 type DeliveryFilter = 'delivering' | 'delivered';
 
 /**
- * The phone's Delivery list as compact cards — the chunks delivering above the chunks delivered — the
- * same delivered rows the desktop list shows — under a strip of their counts that narrows the list to one. Presentational: the list, its read state and
- * the reading clock come in; a card links to the chunk's own delivery screen (`/delivery/chunk/:chunkId`).
+ * The phone's Delivery list as compact cards — the chunks delivering above the chunks delivered, under a strip of their
+ * counts that narrows the list to one. Presentational: the list, its read state and the reading clock come in; a card
+ * links to the chunk's own delivery screen (`/delivery/chunk/:chunkId`).
  */
 @Component({
   selector: 'app-delivery-glance-view',
