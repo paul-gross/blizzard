@@ -16,6 +16,7 @@ from typing import Protocol, SupportsIndex, SupportsInt, TypeGuard
 
 from blizzard import __version__ as HUB_VERSION
 from blizzard.foundation.artifacts import ArtifactKind
+from blizzard.foundation.flow_outcomes import FlowOutcome
 from blizzard.foundation.graph_lifecycle import GraphLifecycle
 from blizzard.foundation.graph_targets import ChoiceTargetKind
 from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
@@ -150,7 +151,7 @@ class RetriesExhausted(StrEnum):
 # exit 0 -> success, nonzero -> failure. Reserved names whose edges a node authors:
 # every hub node authors `failure`, and `success` is opt-in.
 HUB_DEFAULT_SUCCESS_CHOICE = "success"
-HUB_DEFAULT_FAILURE_CHOICE = "failure"
+HUB_DEFAULT_FAILURE_CHOICE = FlowOutcome.FAILURE.value
 
 # The default kick-back cap a hub node omitting ``bounce_cap`` tolerates before the
 # chunk escalates (#64). Per-node, not global.

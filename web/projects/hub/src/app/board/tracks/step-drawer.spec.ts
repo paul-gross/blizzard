@@ -51,6 +51,7 @@ describe('StepDrawer', () => {
 
       expect(transcriptReads()).toHaveLength(1);
       expect(transcriptReads()[0].search).toContain('epoch=3');
+      expect(el.querySelector('.sd-transcript fleet-kit-async-state')).not.toBeNull();
       expect(el.querySelector('[data-testid="step-drawer-transcript-none"]')).toBeNull();
     });
 

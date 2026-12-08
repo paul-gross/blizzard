@@ -255,5 +255,5 @@ a picker listing All projects and each project — and today's spend. Its menu o
 for a user [allowed into it](#who-sees-setup-and-settings), Setup, and, for a member of more than one tenant, Switch
 tenant. The mobile board counts and lists the server-selected done chunks, including the newest floor as well as those
 inside the window ([observability.md](./observability.md#list-pagination)), each with when it finished and how long ago.
-The mobile Delivery tab lists the chunks delivering and the delivered chunks the desktop list does as cards, and tapping
-one opens that chunk's delivery on a screen of its own.
+The mobile Delivery tab shows a card for each chunk delivering and for each delivered chunk the desktop list shows, and
+tapping one opens that chunk's delivery on a screen of its own.

@@ -474,7 +474,7 @@ export type BounceCause = typeof BounceCause[keyof typeof BounceCause];
 /**
  * BounceView
  *
- * One recorded delivery kick-back (#64) — contention, not failure, and never itself a status.
+ * One recorded delivery kick-back — contention, not failure, and never itself a status.
  * ``envelope`` is the raw JSON kick-back payload verbatim.
  */
 export type BounceView = {

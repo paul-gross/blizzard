@@ -3,7 +3,6 @@ import type { WorkItem } from '../../chunk/chunk-detail/work-item.model';
 import type { ChunkEscalationState } from '../../chunk/chunk-detail/escalation.model';
 import type { ChunkDetail, ChunkDecision, ChunkQuestion, ChunkTransition, ChunkUsage, ChunkUsageTotal, ChunkPr, ChunkLandedRepo, ChunkRoute, ChunkWorkRef } from '../../chunk/chunk-page/chunk-detail.model';
 import { awaitingHuman } from '../../chunk/awaiting-human/awaiting-human.domain';
-import { fromBounceCause } from '../../chunk/chunk-page/chunk-wait.translate';
 import { fixtureInstant } from './clock';
 
 /** A chunk's artifact store for presentational components. */
@@ -57,7 +56,7 @@ export function domainWorkRef(overrides: Partial<ChunkWorkRef> = {}): ChunkWorkR
 }
 
 export function domainBounce(overrides: Partial<ChunkDetail['bounces'][number]> = {}): ChunkDetail['bounces'][number] {
-  return { cause: fromBounceCause('missing_artifact'), envelope: JSON.stringify({ cause: 'missing_artifact', detail: 'The step ended without declaring `commit`.' }),
+  return { cause: 'failure', envelope: JSON.stringify({ cause: 'failure', detail: 'The step ended without declaring `commit`.' }),
     recorded_at: fixtureInstant(-45), withdrawn: false, rework: false, ...overrides };
 }
 

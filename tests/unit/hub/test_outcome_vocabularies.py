@@ -6,7 +6,7 @@ from typing import get_args
 
 from blizzard.foundation.bounce_causes import BounceCause
 from blizzard.foundation.flow_outcomes import FlowOutcome
-from blizzard.hub.delivery.actions.landing.combine import FAILURE
+from blizzard.hub.delivery.actions.landing.combine import AWAITING_MERGE, FAILURE
 from blizzard.hub.delivery.actions.landing.findings import (
     CONFLICT_RECORD,
     ESCALATED_RECORD,
@@ -21,13 +21,16 @@ from blizzard.hub.domain.delivery.flows import (
     Withdrawal,
 )
 from blizzard.hub.domain.graph.actions import LAND, LANDED, RESERVED_WAITS
+from blizzard.hub.domain.graph.model import HUB_DEFAULT_FAILURE_CHOICE
 
 
 def test_every_landing_answer_turn_outcome_and_withdrawal_is_a_flow_outcome() -> None:
     spelled = {
         *LAND.answers,
         *RESERVED_WAITS,
+        AWAITING_MERGE,
         FAILURE,
+        HUB_DEFAULT_FAILURE_CHOICE,
         INHERITED_FAILURE,
         LANDED_RECORD,
         CONFLICT_RECORD,

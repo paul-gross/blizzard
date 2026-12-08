@@ -34,6 +34,7 @@ from blizzard.hub.domain.actions.effects import (
 )
 from blizzard.hub.domain.actions.visit import Visit
 from blizzard.hub.domain.config.repositories import ResolvedRepository
+from blizzard.hub.domain.graph.actions import RESERVED_WAITS
 from blizzard.hub.forge.landing import (
     Comparison,
     ComparisonStatus,
@@ -225,7 +226,7 @@ class LandingRun:
         return Pass(
             choice=choice,
             log=tuple(self.log),
-            next_poll_at=self.resume_at if choice in {PENDING, FlowOutcome.AWAITING_MERGE.value} else None,
+            next_poll_at=self.resume_at if choice in RESERVED_WAITS else None,
         )
 
     def escalate(self, escalation: ActionEscalation) -> Pass:

@@ -466,7 +466,7 @@ class ArtifactView(WireModel):
 
 
 class BounceView(WireModel):
-    """One recorded delivery kick-back (#64) — contention, not failure, and never itself a status.
+    """One recorded delivery kick-back — contention, not failure, and never itself a status.
     ``envelope`` is the raw JSON kick-back payload verbatim."""
 
     cause: Annotated[BounceCause | Unrecognized, OPEN]
@@ -729,7 +729,7 @@ class ChunkDetail(WireModel):
     # Informational, never a status (#63): true iff any repo has landed, whether or not delivery has
     # reached its terminal transition — "merged but stuck" reads honestly rather than hiding.
     landed: bool = False
-    # The chunk's recorded delivery kick-backs (#64), oldest first — informational, never a status:
+    # The chunk's recorded delivery kick-backs, oldest first — informational, never a status:
     # a bounce is contention, not failure.
     bounces: list[BounceView] = []
     escalation: ChunkEscalationView | None = None

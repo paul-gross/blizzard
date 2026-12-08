@@ -67,7 +67,10 @@ describe('DeliveryGlanceView', () => {
     expect(cards(el)).toEqual(['ch_pr', 'ch_bounced', 'ch_new', 'ch_old']);
     expect(el.querySelector('[data-testid="delivery-filter-delivering"] .cell-count')?.textContent).toBe('2');
     expect(el.querySelector('[data-testid="delivery-filter-delivered"] .cell-count')?.textContent).toBe('2');
-    expect(el.textContent).not.toContain('48');
+    expect(el.querySelector('[data-testid="delivery-filter-delivered"] .cell-caption')?.textContent?.trim()).toBe('delivered');
+    const divider = el.querySelector('.divider');
+    expect([...(divider?.querySelectorAll('span') ?? [])].map((span) => span.textContent?.trim()).filter(Boolean)).toEqual(['▲ Delivering', 'Delivered ▼']);
+    expect(divider?.getAttribute('aria-label')).toBe('Delivering above, delivered below');
     expect(el.querySelector('[data-chunk="ch_bounced"] .stage')?.textContent?.trim()).toBe('merge conflict');
   });
 

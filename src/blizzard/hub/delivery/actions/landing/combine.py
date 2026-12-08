@@ -33,6 +33,7 @@ from blizzard.hub.domain.config.landing_policies import landing_sort_key
 from blizzard.hub.domain.graph.actions import CONFLICT, LANDED
 
 FAILURE = FlowOutcome.FAILURE.value
+AWAITING_MERGE = FlowOutcome.AWAITING_MERGE.value
 
 #: The marker a visit's findings are written under, once, as the visit ends.
 FINDINGS_NAME = "delivery-findings"
@@ -89,7 +90,7 @@ async def combine(run: LandingRun, stepped: Sequence[tuple[RepoLanding, RepoStat
         return run.answer(PENDING)
 
     if any(isinstance(state, AwaitingMerge) for state in states):
-        return run.answer("awaiting-merge")
+        return run.answer(AWAITING_MERGE)
 
     # Every repository is prepared: land each in order, each durable before the next is touched.
     for repo, state in ordered:
@@ -107,7 +108,7 @@ async def combine(run: LandingRun, stepped: Sequence[tuple[RepoLanding, RepoStat
             return run.escalate(outcome.escalation)
         if isinstance(outcome, AwaitingMerge):
             run.note(repo.repo, outcome)
-            return run.answer("awaiting-merge")
+            return run.answer(AWAITING_MERGE)
         if isinstance(outcome, Conflict | Failure):
             # Repositories landed earlier in this pass stay landed.
             run.note(repo.repo, outcome)
