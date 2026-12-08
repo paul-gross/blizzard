@@ -7,16 +7,12 @@ from __future__ import annotations
 import click
 from pydantic import TypeAdapter
 
-from blizzard.runner.cli.daemon import DaemonDoor, runner_option
+from blizzard.runner.cli.daemon import DaemonDoor
 from blizzard.runner.cli.daemon_command import ContainerDaemonCommand
-from blizzard.runner.cli.env import DEFAULT_DIR, ENV_LOCAL_API_URL, ENV_RUNNER_DIR
 from blizzard.wire.lease import LeaseListResponse
 
 
 @click.command(cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
-@click.option("--dir", "directory", default=DEFAULT_DIR, envvar=ENV_RUNNER_DIR, help="Runner runtime directory.")
-@click.option("--runner-url", default=None, envvar=ENV_LOCAL_API_URL, help="Runner local API over TCP.")
-@runner_option
 def leases(directory: str, runner_url: str | None, runner: str | None, door: DaemonDoor) -> None:
     """List this runner's leases."""
     with door("leases") as daemon:

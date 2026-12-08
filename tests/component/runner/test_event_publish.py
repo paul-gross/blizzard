@@ -19,6 +19,7 @@ from blizzard.foundation.fact_kinds import (
     USAGE_RECORDED,
 )
 from blizzard.foundation.tokens import TokenHash
+from blizzard.runner.api.chunk_scope import takeover_close_scope
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.environments.provider import AcquiredEnvironment
 from blizzard.runner.events.broker import EventBroker, RunnerEventPublisher
@@ -123,9 +124,9 @@ def _open_scope(store: SqlAlchemyRunnerStore, chunk_id: str = "ch_1") -> Takeove
     )
 
 
-def _close_scope(store: SqlAlchemyRunnerStore, chunk_id: str = "ch_1") -> TakeoverCloseScope:
+def _close_scope(store: SqlAlchemyRunnerStore, takeover_id: str, chunk_id: str = "ch_1") -> TakeoverCloseScope:
     """The edge resolution `chunk_scope.takeover_close_scope` performs in production."""
-    return TakeoverCloseScope(chunk_id=chunk_id, open_takeover=store.open_takeover_for_chunk(chunk_id))
+    return takeover_close_scope(chunk_id, takeover_id, store)
 
 
 # --- lease-changed + environment-changed(bound) + fact-changed (mint) ------------------ #
@@ -556,7 +557,7 @@ def test_takeover_open_and_close_publish_takeover_changed(tmp_path: Path) -> Non
         }
     ]
 
-    service.close(_close_scope(store), opened.takeover_id)
+    service.close(_close_scope(store, opened.takeover_id), opened.takeover_id)
     all_frames = _frames(events, "takeover-changed")
     assert all_frames[-1] == {
         "chunk_id": "ch_1",

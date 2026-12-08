@@ -1,6 +1,40 @@
 id: bzh:cli-refusal-body-confined
 snapshots:
   ? |
+    def check(daemon):
+        with daemon.client:
+            resp = daemon.client.get("/invariants")
+        return resp.status_code in (409, 503)
+  : labels:
+    - source: resp.status_code in (409, 503)
+      style: primary
+      start: 102
+      end: 132
+    - source: resp.status_code
+      style: secondary
+      start: 102
+      end: 118
+    - source: resp
+      style: secondary
+      start: 51
+      end: 55
+    - source: daemon.client.get("/invariants")
+      style: secondary
+      start: 58
+      end: 90
+    - source: resp = daemon.client.get("/invariants")
+      style: secondary
+      start: 51
+      end: 90
+    - source: |-
+        def check(daemon):
+            with daemon.client:
+                resp = daemon.client.get("/invariants")
+            return resp.status_code in (409, 503)
+      style: secondary
+      start: 0
+      end: 132
+  ? |
     def check(resp):
         body = resp.json()
         return body.get("detail")
@@ -85,6 +119,78 @@ snapshots:
       start: 0
       end: 167
   ? |
+    def clear(self, door: DaemonDoor):
+        with door("clear-floor") as daemon:
+            resp = daemon.send("post", "/floor")
+            if resp.status_code == 409:
+                refusal_of(resp)
+  : labels:
+    - source: resp.status_code == 409
+      style: primary
+      start: 131
+      end: 154
+    - source: resp.status_code
+      style: secondary
+      start: 131
+      end: 147
+    - source: resp
+      style: secondary
+      start: 83
+      end: 87
+    - source: daemon.send("post", "/floor")
+      style: secondary
+      start: 90
+      end: 119
+    - source: resp = daemon.send("post", "/floor")
+      style: secondary
+      start: 83
+      end: 119
+    - source: |-
+        def clear(self, door: DaemonDoor):
+            with door("clear-floor") as daemon:
+                resp = daemon.send("post", "/floor")
+                if resp.status_code == 409:
+                    refusal_of(resp)
+      style: secondary
+      start: 0
+      end: 184
+  ? |
+    def clear(self, resp):
+        with RunnerDaemon.reach(self.path) as daemon:
+            resp = daemon.send("post", "/floor")
+            if resp.status_code == 409:
+                refusal_of(resp)
+  : labels:
+    - source: resp.status_code == 409
+      style: primary
+      start: 129
+      end: 152
+    - source: resp.status_code
+      style: secondary
+      start: 129
+      end: 145
+    - source: resp
+      style: secondary
+      start: 81
+      end: 85
+    - source: daemon.send("post", "/floor")
+      style: secondary
+      start: 88
+      end: 117
+    - source: resp = daemon.send("post", "/floor")
+      style: secondary
+      start: 81
+      end: 117
+    - source: |-
+        def clear(self, resp):
+            with RunnerDaemon.reach(self.path) as daemon:
+                resp = daemon.send("post", "/floor")
+                if resp.status_code == 409:
+                    refusal_of(resp)
+      style: secondary
+      start: 0
+      end: 182
+  ? |
     def mint(resp):
         if refusal_of(resp).type == INVALID:
             report = resp.json()
@@ -107,6 +213,78 @@ snapshots:
       style: secondary
       start: 20
       end: 85
+  ? |
+    def requeue(door: DaemonDoor):
+        with door("requeue") as daemon:
+            resp = daemon.send("post", "/requeues")
+            if resp.status_code == 409:
+                raise click.ClickException("refused")
+  : labels:
+    - source: resp.status_code == 409
+      style: primary
+      start: 126
+      end: 149
+    - source: resp.status_code
+      style: secondary
+      start: 126
+      end: 142
+    - source: resp
+      style: secondary
+      start: 75
+      end: 79
+    - source: daemon.send("post", "/requeues")
+      style: secondary
+      start: 82
+      end: 114
+    - source: resp = daemon.send("post", "/requeues")
+      style: secondary
+      start: 75
+      end: 114
+    - source: |-
+        def requeue(door: DaemonDoor):
+            with door("requeue") as daemon:
+                resp = daemon.send("post", "/requeues")
+                if resp.status_code == 409:
+                    raise click.ClickException("refused")
+      style: secondary
+      start: 0
+      end: 200
+  ? |
+    def tick(daemon, host):
+        resp = daemon.send_to_host("post", "/ticks") if host else daemon.send("post", "/ticks")
+        return resp.status_code != 200
+  : labels:
+    - source: resp.status_code != 200
+      style: primary
+      start: 127
+      end: 150
+    - source: resp.status_code
+      style: secondary
+      start: 127
+      end: 143
+    - source: resp
+      style: secondary
+      start: 28
+      end: 32
+    - source: daemon.send_to_host("post", "/ticks")
+      style: secondary
+      start: 35
+      end: 72
+    - source: daemon.send_to_host("post", "/ticks") if host else daemon.send("post", "/ticks")
+      style: secondary
+      start: 35
+      end: 115
+    - source: resp = daemon.send_to_host("post", "/ticks") if host else daemon.send("post", "/ticks")
+      style: secondary
+      start: 28
+      end: 115
+    - source: |-
+        def tick(daemon, host):
+            resp = daemon.send_to_host("post", "/ticks") if host else daemon.send("post", "/ticks")
+            return resp.status_code != 200
+      style: secondary
+      start: 0
+      end: 150
   ? |
     detail = resp.json().get("detail")
   : labels:

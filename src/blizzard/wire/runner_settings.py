@@ -3,7 +3,7 @@ outcome of applying it."""
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Final
 
 from pydantic import Field
 
@@ -119,3 +119,9 @@ class HostSettingsApplyResponse(WireModel):
     dry_run: bool
     apply_id: str | None = None
     outcomes: list[HostSettingsOutcome]
+
+
+SUBSCRIPTION_UNKNOWN: Final = "urn:blizzard:problem:subscription-unknown"
+
+
+RUNNER_SETTINGS_PROBLEM_TYPES: frozenset[str] = frozenset({SUBSCRIPTION_UNKNOWN})

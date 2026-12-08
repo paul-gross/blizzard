@@ -549,6 +549,11 @@ _MIGRATIONS = {
         "TraceReplayFailure",
         "urn:blizzard:problem:trace-replay-failed",
     ),
+    ("post", "/runners/{runner_id}/api/traces/replay", "502"): (
+        "RunnerTraceReplayFailure",
+        "RunnerTraceReplayFailure",
+        "urn:blizzard:problem:trace-replay-failed",
+    ),
 }
 
 

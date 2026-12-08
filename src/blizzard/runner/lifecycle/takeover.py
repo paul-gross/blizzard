@@ -73,6 +73,7 @@ __all__ = [
     "TakeoverCommand",
     "TakeoverDisplacement",
     "TakeoverError",
+    "TakeoverNotFound",
     "TakeoverOpenScope",
     "TakeoverOwnerUnresolvable",
     "TakeoverRecovery",
@@ -213,6 +214,8 @@ class TakeoverCloseScope:
 
     chunk_id: str
     open_takeover: OpenTakeover | None
+    #: Whether the takeover the close names was ever recorded for this chunk.
+    named_recorded: bool
 
 
 class IReadTakeoverRepository(Protocol):
@@ -232,6 +235,10 @@ class IReadTakeoverRepository(Protocol):
 
         At most one open takeover exists per chunk at a time. With ``unit`` the read joins the unit's
         transaction; without, it reads on its own connection."""
+        ...
+
+    def takeover_recorded(self, chunk_id: str, takeover_id: str) -> bool:
+        """Whether ``takeover_id`` was ever recorded for ``chunk_id``, open or ended."""
         ...
 
     def open_takeovers_for(self, chunk_ids: Iterable[str]) -> dict[str, OpenTakeover]:
@@ -428,7 +435,11 @@ class SubmissionPending(TakeoverError):
 
 
 class TakeoverEndedElsewhere(TakeoverError):
-    """No open takeover matches the given id — already closed, or never opened."""
+    """The named takeover was recorded for the chunk but has ended, and a different one holds it now."""
+
+
+class TakeoverNotFound(TakeoverError):
+    """No takeover of the given id was ever recorded for the chunk, and a different one holds it now."""
 
 
 @domain_model
@@ -504,6 +515,8 @@ def takeover_closing(scope: TakeoverCloseScope, takeover_id: str) -> OpenTakeove
     record = scope.open_takeover
     verb = TakeoverVerb.END_OWN if record is None or record.takeover_id == takeover_id else TakeoverVerb.END_OTHER
     verdict = TAKEOVER_TRANSITIONS[_state(record)][verb]
+    if verdict is TakeoverVerdict.REFUSE and not scope.named_recorded:
+        raise TakeoverNotFound(f"no takeover {takeover_id} was ever opened on chunk {scope.chunk_id}")
     if verdict is TakeoverVerdict.REFUSE:
         raise TakeoverEndedElsewhere(f"takeover {takeover_id} on chunk {scope.chunk_id} is not open")
     return record if verdict is TakeoverVerdict.APPLY else None

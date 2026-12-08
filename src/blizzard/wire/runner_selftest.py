@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Final
 
 from pydantic import BaseModel
 
@@ -30,3 +30,9 @@ class SelfTestView(WireModel):
     settled: bool
     checks: list[SelfTestCheckView]
     error: str | None = None
+
+
+UNKNOWN_HARNESS: Final = "urn:blizzard:problem:unknown-harness"
+
+
+RUNNER_SELFTEST_PROBLEM_TYPES: frozenset[str] = frozenset({UNKNOWN_HARNESS})

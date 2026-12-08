@@ -13,6 +13,7 @@ import pytest
 from click.testing import CliRunner, Result
 
 from blizzard.runner.cli import runner as runner_group
+from blizzard.wire.transcript_segment import TRANSCRIPT_OWNER_UNAVAILABLE, TRANSCRIPT_SEGMENT_NOT_FOUND
 from tests.support.transcript_bodies import content_body, index_body
 from tests.support.worker_http import Bound, bind_transport
 
@@ -20,7 +21,7 @@ _URL = "http://runner.local:8500"
 _RUNNERS = {"items": [{"name": "local", "runner_id": "rn_1", "state": "serving", "served": True}]}
 
 
-def _daemon(get_status: int = 200, detail: str = "") -> tuple[Bound, list[str]]:
+def _daemon(get_status: int = 200, detail: str = "", kind: str | None = None) -> tuple[Bound, list[str]]:
     seen: list[str] = []
 
     def handler(request: httpx2.Request) -> httpx2.Response:
@@ -33,7 +34,7 @@ def _daemon(get_status: int = 200, detail: str = "") -> tuple[Bound, list[str]]:
         if path == "/runners/rn_1/api/chunks/ch_1/transcripts/sg_1":
             if get_status == 200:
                 return httpx2.Response(200, json=content_body("sg_1"))
-            return httpx2.Response(get_status, json={"detail": detail})
+            return httpx2.Response(get_status, json={"detail": detail, **({"type": kind} if kind else {})})
         return httpx2.Response(404, json={"detail": "unknown segment"})
 
     return bind_transport(handler), seen
@@ -67,13 +68,25 @@ def test_get_renders_the_turns_and_show_resolves_to_it() -> None:
 
 
 def test_get_maps_an_absent_segment_and_an_unavailable_harness() -> None:
-    absent = _run(_daemon(404)[0], "get", "ch_1", "sg_1")
-    unavailable = _run(_daemon(503, "harness opencode is not installed")[0], "get", "ch_1", "sg_1")
+    absent = _run(_daemon(404, "unknown segment sg_1", TRANSCRIPT_SEGMENT_NOT_FOUND)[0], "get", "ch_1", "sg_1")
+    unavailable = _run(
+        _daemon(503, "harness opencode is not installed", TRANSCRIPT_OWNER_UNAVAILABLE)[0], "get", "ch_1", "sg_1"
+    )
 
-    assert absent.exit_code != 0
+    assert absent.exit_code == 1
     assert "holds no segment sg_1 for chunk ch_1" in absent.output
-    assert unavailable.exit_code != 0
-    assert "harness opencode is not installed" in unavailable.output
+    assert unavailable.exit_code == 1
+    assert "segment sg_1 cannot be read here: harness opencode is not installed" in unavailable.output
+
+
+@pytest.mark.parametrize("status", [404, 503])
+def test_get_shows_an_untyped_refusal_in_the_runners_own_words(status: int) -> None:
+    result = _run(_daemon(status, "the runner's reason")[0], "get", "ch_1", "sg_1")
+
+    assert result.exit_code == 1
+    assert "transcript get: the runner's reason" in result.output
+    assert "holds no segment" not in result.output
+    assert "cannot be read here" not in result.output
 
 
 @pytest.mark.skipif(not hasattr(click.exceptions, "NoSuchCommand"), reason="click suggests verbs from 8.4")

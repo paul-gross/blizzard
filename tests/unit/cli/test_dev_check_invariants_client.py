@@ -177,12 +177,22 @@ def test_a_hub_refusal_exits_one_naming_the_hub(answer: httpx2.Response, says: s
     assert "invariants hold" not in result.output
 
 
-def test_a_host_conflict_exits_one_naming_the_host() -> None:
-    result = bind_transport(
-        _daemons(host=lambda: httpx2.Response(409, json={"code": "invariants_in_progress"}))
-    ).runner.invoke(blizzard, ["dev", "check-invariants", "--runner-url", HOST])
+@pytest.mark.parametrize(
+    ("body", "says"),
+    [
+        (
+            {"type": INVARIANTS_IN_PROGRESS, "detail": "the host's reason"},
+            "another invariant check is running — try again when it finishes",
+        ),
+        ({"detail": "the host's reason"}, "check-invariants: the host's reason"),
+    ],
+)
+def test_a_host_conflict_exits_one_naming_the_host(body: dict[str, str], says: str) -> None:
+    result = bind_transport(_daemons(host=lambda: httpx2.Response(409, json=body))).runner.invoke(
+        blizzard, ["dev", "check-invariants", "--runner-url", HOST]
+    )
     assert result.exit_code == 1
-    assert f"runner host at {HOST}" in result.output
+    assert f"runner host at {HOST}: {says}" in result.output
     assert "invariants hold" not in result.output
 
 

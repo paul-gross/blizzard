@@ -358,11 +358,23 @@ def test_takeover_end_closes_a_stranded_takeover_without_starting_a_session(
     assert "no open takeover for chunk ch_1" in again.output
 
 
-def test_takeover_end_reports_a_takeover_ended_elsewhere(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A PATCH 404 is a clear message, not the generic could-not-reach-the-runner failure."""
+def _end_listing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, listed_id: str) -> Any:
+    """``takeover --end`` over a chunk whose open takeover ``tko_1`` replaced an ended ``tko_0``, with the open list
+    stale: it names ``listed_id`` instead of ``tko_1``."""
     root = init_runner_home(tmp_path)
     store = registered_store(root)
     _seed_escalated_lease(store)
+    record_takeover_in_unit(
+        store,
+        takeover_id="tko_0",
+        chunk_id="ch_1",
+        lease_id="lease_1",
+        workdir="/ws/e1",
+        fence_epoch=None,
+        opened_at=_NOW,
+        session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
+    )
+    store.record_takeover_end(takeover_id="tko_0", ended_at=_NOW)
     _open_stranded_takeover(store)
     real_get = RunnerDaemon.get
 
@@ -370,7 +382,7 @@ def test_takeover_end_reports_a_takeover_ended_elsewhere(tmp_path: Path, monkeyp
         resp = real_get(self, path, params=params)
         if path == "/api/takeovers":
             body = resp.json()
-            body["items"][0]["takeover_id"] = "tko_gone"
+            body["items"][0]["takeover_id"] = listed_id
             return httpx2.Response(200, json=body)
         return resp
 
@@ -379,11 +391,24 @@ def test_takeover_end_reports_a_takeover_ended_elsewhere(tmp_path: Path, monkeyp
     def exits_zero(command: str, shell: bool = False, cwd: str | None = None, env: dict[str, str] | None = None) -> int:
         return 0
 
-    runner = _foreground(exits_zero)
-
     with serve_local_api(root):
-        result = runner.invoke(runner_group, ["takeover", "ch_1", "--end", "--dir", str(root)])
+        return _foreground(exits_zero).invoke(runner_group, ["takeover", "ch_1", "--end", "--dir", str(root)])
+
+
+def test_takeover_end_reports_a_takeover_ended_elsewhere(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A takeover ended since it was listed is a clear message and exit 0, not a could-not-reach failure."""
+    result = _end_listing(tmp_path, monkeypatch, "tko_0")
 
     assert result.exit_code == 0, result.output
-    assert "already ended elsewhere" in result.output
+    assert "takeover tko_0 on chunk ch_1 was already ended elsewhere" in result.output
     assert "could not reach" not in result.output
+
+
+def test_takeover_end_refuses_a_takeover_never_opened_on_the_chunk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    result = _end_listing(tmp_path, monkeypatch, "tko_gone")
+
+    assert result.exit_code == 1, result.output
+    assert "takeover: chunk ch_1 has no takeover tko_gone: " in result.output
+    assert "already ended" not in result.output

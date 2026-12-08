@@ -26,6 +26,7 @@ from blizzard.runner.lifecycle.takeover import (
     TakeoverCloseScope,
     TakeoverEndedElsewhere,
     TakeoverError,
+    TakeoverNotFound,
     TakeoverOpenScope,
     TakeoverOwnerUnresolvable,
     TakeoverState,
@@ -177,12 +178,19 @@ def test_bounded_takeover_env() -> None:
     }
 
 
+def _close(open_takeover: OpenTakeover | None, *, named_recorded: bool) -> TakeoverCloseScope:
+    return TakeoverCloseScope(chunk_id="ch_1", open_takeover=open_takeover, named_recorded=named_recorded)
+
+
 def test_takeover_closing() -> None:
     open_one = _takeover()
-    assert takeover_closing(TakeoverCloseScope(chunk_id="ch_1", open_takeover=open_one), "tko_1") is open_one
-    assert takeover_closing(TakeoverCloseScope(chunk_id="ch_1", open_takeover=None), "tko_1") is None
+    assert takeover_closing(_close(open_one, named_recorded=True), "tko_1") is open_one
+    assert takeover_closing(_close(None, named_recorded=True), "tko_1") is None
+    assert takeover_closing(_close(None, named_recorded=False), "tko_unknown") is None
     with pytest.raises(TakeoverEndedElsewhere):
-        takeover_closing(TakeoverCloseScope(chunk_id="ch_1", open_takeover=open_one), "tko_other")
+        takeover_closing(_close(open_one, named_recorded=True), "tko_other")
+    with pytest.raises(TakeoverNotFound):
+        takeover_closing(_close(open_one, named_recorded=False), "tko_other")
 
 
 def test_takeover_transitions() -> None:

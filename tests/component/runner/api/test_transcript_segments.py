@@ -14,10 +14,12 @@ from pathlib import Path
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
+from blizzard.runner.harness.registry import UnavailableHarnessError
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.transcripts.archived_repository import ArchivedTranscript
 from blizzard.runner.transcripts.repository import Transcript, Turn
 from blizzard.runner.transcripts.service import TranscriptService
+from blizzard.wire.transcript_segment import TRANSCRIPT_OWNER_UNAVAILABLE, TRANSCRIPT_SEGMENT_NOT_FOUND
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
@@ -56,14 +58,26 @@ class RaisingArchivedTranscriptRepository:
         raise AssertionError("the runner-plane segment routes must never call the hub")
 
 
-def _app_with_segments(tmp_path: Path, *, repo: FakeTranscriptRepository | None = None):
+class _UnavailableOwnerResolver:
+    """An :class:`ITranscriptRepositoryResolver` whose every recorded owner is unavailable."""
+
+    def transcript_repository(self, harness_id: str) -> FakeTranscriptRepository:
+        raise UnavailableHarnessError(harness_id, "transcripts")
+
+
+def _app_with_segments(
+    tmp_path: Path,
+    *,
+    repo: FakeTranscriptRepository | None = None,
+    resolver: StaticTranscriptRepositoryResolver | _UnavailableOwnerResolver | None = None,
+):
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     config = RunnerConfig(root=tmp_path, db_url=f"sqlite:///{tmp_path / 'runner.db'}")
     service = TranscriptService(
         leases=store,
         transcript_ledger=store,
         environments=store,
-        transcripts=StaticTranscriptRepositoryResolver(repo or FakeTranscriptRepository()),
+        transcripts=resolver or StaticTranscriptRepositoryResolver(repo or FakeTranscriptRepository()),
         archived=RaisingArchivedTranscriptRepository(),
         workspaces=single_workspace(FakeProvider({})),
     )
@@ -304,6 +318,28 @@ def test_content_404s_for_an_unknown_segment_id(tmp_path: Path) -> None:
     resp = runner_client(app).get("/api/chunks/ch_1/transcripts/seg_nope")
 
     assert resp.status_code == 404
+    assert resp.headers["content-type"] == "application/problem+json"
+    assert (resp.json()["type"], resp.json()["detail"]) == (TRANSCRIPT_SEGMENT_NOT_FOUND, "unknown segment seg_nope")
+
+
+def test_content_is_503_transcript_owner_unavailable_when_the_recorded_owner_is_unavailable(tmp_path: Path) -> None:
+    app, store = _app_with_segments(tmp_path, resolver=_UnavailableOwnerResolver())
+    _mint(store)
+    store.record_spawn(
+        "lease_1",
+        pid=1,
+        process_start_time="1",
+        session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
+        spawned_at=_NOW,
+    )
+    [segment] = store.transcript_segments_for_chunk("ch_1")
+
+    resp = runner_client(app).get(f"/api/chunks/ch_1/transcripts/{segment.segment_id}")
+
+    assert resp.status_code == 503
+    assert resp.headers["content-type"] == "application/problem+json"
+    assert resp.json()["type"] == TRANSCRIPT_OWNER_UNAVAILABLE
+    assert resp.json()["detail"] == f"coding harness {CLAUDE_CODE_HARNESS_ID!r} is unavailable for transcripts"
 
 
 def test_content_404s_when_the_segment_belongs_to_a_different_chunk_in_the_url(tmp_path: Path) -> None:

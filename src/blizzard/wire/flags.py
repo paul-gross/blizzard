@@ -7,6 +7,7 @@ from typing import Final, Literal, Self
 
 from pydantic import BaseModel
 
+from blizzard.wire.base import WireModel
 from blizzard.wire.problem import CommonProblemMembers
 
 
@@ -17,7 +18,7 @@ class FlagsResponse(BaseModel):
     overridden: list[str]
 
 
-class FlagOff(BaseModel):
+class FlagOff(WireModel):
     """The ``detail`` of a ``404``: the route, field, command or option is held behind a flag that is off. ``flag``
     names the flag; ``message`` says so in the operator's words."""
 

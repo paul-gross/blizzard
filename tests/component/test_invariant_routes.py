@@ -221,7 +221,14 @@ def test_a_host_check_while_another_runs_answers_409(tmp_path: Path) -> None:
         held.release.set()
         running.join(timeout=10)
 
-    assert (refused.status_code, refused.json()) == (409, {"code": "invariants_in_progress"})
+    assert refused.status_code == 409
+    assert refused.headers["content-type"] == "application/problem+json"
+    body = refused.json()
+    assert (body["type"], body["code"], body["detail"]) == (
+        INVARIANTS_IN_PROGRESS,
+        "invariants_in_progress",
+        "an invariant check is in progress",
+    )
     assert client.get(_HOST_ROUTE).status_code == 200
 
 

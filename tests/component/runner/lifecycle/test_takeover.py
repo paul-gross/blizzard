@@ -22,6 +22,7 @@ from blizzard.foundation.fact_kinds import LEASE_MINTED
 from blizzard.foundation.harness_telemetry_outcome import HarnessTelemetryOutcome
 from blizzard.foundation.node_steps import SessionMode
 from blizzard.foundation.tokens import TokenHash
+from blizzard.runner.api.chunk_scope import takeover_close_scope
 from blizzard.runner.environments.provider import AcquiredEnvironment
 from blizzard.runner.environments.recovery import BindingRecovery, BindingRelease
 from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
@@ -44,6 +45,7 @@ from blizzard.runner.lifecycle.takeover import (
     SubmissionPending,
     TakeoverCloseScope,
     TakeoverEndedElsewhere,
+    TakeoverNotFound,
     TakeoverOpenScope,
     TakeoverRecovery,
     TakeoverService,
@@ -170,9 +172,9 @@ def _open_scope(store: SqlAlchemyRunnerStore, chunk_id: str = "ch_1") -> Takeove
     )
 
 
-def _close_scope(store: SqlAlchemyRunnerStore, chunk_id: str = "ch_1") -> TakeoverCloseScope:
+def _close_scope(store: SqlAlchemyRunnerStore, takeover_id: str, chunk_id: str = "ch_1") -> TakeoverCloseScope:
     """The edge resolution `chunk_scope.takeover_close_scope` performs in production."""
-    return TakeoverCloseScope(chunk_id=chunk_id, open_takeover=store.open_takeover_for_chunk(chunk_id))
+    return takeover_close_scope(chunk_id, takeover_id, store)
 
 
 def test_ask_waiting_on_recovery_admission_is_refused(tmp_path: Path, spawn_executor: Executor) -> None:
@@ -623,21 +625,51 @@ def test_takeover_close_marks_it_ended(tmp_path: Path) -> None:
     service = _service(store)
     opened = service.open(_open_scope(store), force=False)
 
-    service.close(_close_scope(store), opened.takeover_id)
+    service.close(_close_scope(store, opened.takeover_id), opened.takeover_id)
 
     assert store.open_takeover_for_chunk("ch_1") is None
     assert "ch_1" not in store.open_takeover_chunk_ids()
 
 
-def test_takeover_close_on_a_different_open_takeover_raises(tmp_path: Path) -> None:
+def test_takeover_close_of_an_id_never_opened_while_another_holds_the_chunk_is_not_found(tmp_path: Path) -> None:
     store = _store(tmp_path)
     _seed_lease(store)
     store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="qn_1", parked_at=_NOW)
     service = _service(store)
     service.open(_open_scope(store), force=False)
 
+    with pytest.raises(TakeoverNotFound):
+        service.close(_close_scope(store, "tko_bogus"), "tko_bogus")
+
+
+def test_takeover_close_of_an_ended_one_while_another_holds_the_chunk_is_ended_elsewhere(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_lease(store)
+    store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="qn_1", parked_at=_NOW)
+    service = _service(store)
+    first = service.open(_open_scope(store), force=False)
+    service.close(_close_scope(store, first.takeover_id), first.takeover_id)
+    second = service.open(_open_scope(store), force=False)
+
     with pytest.raises(TakeoverEndedElsewhere):
-        service.close(_close_scope(store), "tko_bogus")
+        service.close(_close_scope(store, first.takeover_id), first.takeover_id)
+    held = store.open_takeover_for_chunk("ch_1")
+    assert held is not None and held.takeover_id == second.takeover_id
+
+
+def test_takeover_close_of_another_chunks_takeover_while_one_holds_the_chunk_is_not_found(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_lease(store)
+    store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="qn_1", parked_at=_NOW)
+    _seed_lease(store, chunk="ch_2", lease="lease_2", pid=101, session="sess-b")
+    store.record_park(lease_id="lease_2", chunk_id="ch_2", question_id="qn_2", parked_at=_NOW)
+    service = _service(store)
+    other = service.open(_open_scope(store, "ch_2"), force=False)
+    service.close(_close_scope(store, other.takeover_id, "ch_2"), other.takeover_id)
+    service.open(_open_scope(store), force=False)
+
+    with pytest.raises(TakeoverNotFound):
+        service.close(_close_scope(store, other.takeover_id), other.takeover_id)
 
 
 def test_takeover_close_is_idempotent_once_already_ended(tmp_path: Path) -> None:
@@ -648,16 +680,16 @@ def test_takeover_close_is_idempotent_once_already_ended(tmp_path: Path) -> None
     store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="qn_1", parked_at=_NOW)
     service = _service(store)
     opened = service.open(_open_scope(store), force=False)
-    service.close(_close_scope(store), opened.takeover_id)
+    service.close(_close_scope(store, opened.takeover_id), opened.takeover_id)
 
-    service.close(_close_scope(store), opened.takeover_id)  # does not raise
+    service.close(_close_scope(store, opened.takeover_id), opened.takeover_id)  # does not raise
 
 
 def test_takeover_close_with_no_takeover_ever_opened_is_a_no_op(tmp_path: Path) -> None:
     store = _store(tmp_path)
     service = _service(store)
 
-    service.close(_close_scope(store), "tko_bogus")  # does not raise
+    service.close(_close_scope(store, "tko_bogus"), "tko_bogus")  # does not raise
 
 
 # The loop guard — REAP/ADVANCE skip a chunk under an open takeover

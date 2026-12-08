@@ -7,7 +7,8 @@ message: >-
   A refusal body is read only by blizzard.cli.refusal, the CLI trees' one problem-details adapter. A command asks
   `refusal_of(resp)` for the refusal's `type`, `message`, and `members`, and dispatches on the type
   (bzh:clients-read-problem-types) — it neither reads `detail` itself, nor re-reads the body with `resp.json()` inside a
-  `refusal_of` dispatch, nor reads the status code of a response it passed to `refusal_of`.
+  `refusal_of` dispatch, nor reads the status code of a response it passed to `refusal_of`, nor compares the status code
+  of a runner-local send's answer.
 files:
   - src/blizzard/cli/**
   - src/blizzard/hub/cli/**
@@ -28,9 +29,7 @@ rule:
               pattern: $BODY = $RESPONSE.json()
               stopBy: end
             stopBy: end
-    # The status code of a response the function also hands to the adapter. A runner-local send goes through
-    # RunnerDaemon.reach, or a `door: DaemonDoor` parameter that calls it, and answers no hub refusal, so it is not a
-    # match.
+    # The status code of a response the function also hands to the adapter.
     - all:
         - pattern: $R.status_code
         - inside:
@@ -39,29 +38,34 @@ rule:
               pattern: refusal_of($R)
               stopBy: end
             stopBy: end
-        - not:
-            inside:
-              kind: with_statement
-              has:
-                pattern: RunnerDaemon.reach($$$)
-                stopBy: end
+    # A comparison of the status code of a runner-local send's answer: the runner refuses with a problem type, so a
+    # verb dispatches on `refusal_of`'s, or the daemon's own reading's, type instead.
+    - all:
+        - kind: comparison_operator
+        - has:
+            pattern: $R.status_code
+        - inside:
+            kind: function_definition
+            has:
+              kind: assignment
+              all:
+                - has:
+                    field: left
+                    pattern: $R
+                - has:
+                    field: right
+                    any:
+                      - pattern: daemon.send($$$)
+                      - pattern: daemon.send_to_host($$$)
+                      - pattern: daemon.client.$M($$$)
+                      - has:
+                          any:
+                            - pattern: daemon.send($$$)
+                            - pattern: daemon.send_to_host($$$)
+                            - pattern: daemon.client.$M($$$)
+                          stopBy: end
               stopBy: end
-        - not:
-            all:
-              - inside:
-                  kind: with_statement
-                  has:
-                    pattern: door($$$)
-                    stopBy: end
-                  stopBy: end
-              - inside:
-                  kind: function_definition
-                  has:
-                    field: parameters
-                    has:
-                      kind: typed_parameter
-                      regex: "^door: DaemonDoor$"
-                  stopBy: end
+            stopBy: end
     # A raw re-read of a body inside an `if` whose condition dispatches on the adapter's reading.
     - all:
         - pattern: $R.json()

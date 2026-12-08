@@ -22,6 +22,8 @@ from blizzard.runner.stores import HostStores
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 from blizzard.runner.throttle.floor_clear import SubscriptionFloorClearService
 from blizzard.runner.throttle.usage_limits import FloorClear
+from blizzard.wire.floor import RUNNER_SPENDS_SUBSCRIPTION
+from blizzard.wire.runner_settings import SUBSCRIPTION_UNKNOWN
 from tests.support.composed_host import host_get
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import host_config_of
@@ -92,6 +94,9 @@ def test_an_undeclared_subscription_is_not_found(tmp_path: Path) -> None:
         resp = client.post("/api/host/subscriptions/nobody/floor/clear", json={})
 
         assert resp.status_code == 404, resp.text
+        assert resp.headers["content-type"] == "application/problem+json"
+        assert (resp.json()["type"], resp.json()["code"]) == (SUBSCRIPTION_UNKNOWN, "subscription_unknown")
+        assert resp.json()["detail"] == "no subscription nobody on this host"
         assert host_get(host, HostStores).usage_limits.latest_floor_clear("nobody") is None
 
 
@@ -138,6 +143,11 @@ def test_a_runner_spending_a_subscription_refuses_its_own_clear_naming_the_slug(
     resp = client.post(f"/runners/{config.served_id()}/api/runner/floor/clear", json={})
 
     assert resp.status_code == 409, resp.text
-    assert resp.json()["detail"]["slug"] == "team-plan"
+    assert resp.headers["content-type"] == "application/problem+json"
+    assert resp.json()["type"] == RUNNER_SPENDS_SUBSCRIPTION
+    assert resp.json()["detail"] == {
+        "slug": "team-plan",
+        "message": "the runner spends subscription 'team-plan'; clear that subscription's floor instead",
+    }
     assert store.latest_floor_clear() is None
     assert make_host_stores(store).usage_limits.latest_floor_clear("team-plan") is None

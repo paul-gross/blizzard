@@ -17,6 +17,8 @@ def host_flags(ctx: click.Context) -> Mapping[str, bool]:
     """The addressed host's flags answer; empty from a host too old to answer."""
     with RunnerDaemon.reach("flags", ctx.params["directory"], ctx.params.get("runner_url"), Door.of(ctx)) as daemon:
         resp = daemon.send_to_host("get", "/api/flags")
+    # A 404 is a host too old to serve /api/flags at all, not a refusal, so no problem type is there to read.
+    # ast-grep-ignore: bzh:cli-refusal-body-confined
     return {} if resp.status_code == HTTPStatus.NOT_FOUND else dict(resp.raise_for_status().json()["flags"])
 
 

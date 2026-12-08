@@ -5,10 +5,17 @@ Reached with local operator auth, like the pause brake; a worker's lease token i
 from __future__ import annotations
 
 from dishka.integrations.fastapi import FromDishka, inject_sync
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Request, status
 from fastapi.responses import JSONResponse
 
 from blizzard.foundation.instants import as_utc, iso_utc
+from blizzard.runner.api.problems import (
+    RUNNER_PROBLEM_MEDIA,
+    VALIDATION_ERROR_MEDIA,
+    problem,
+    problem_body,
+    problem_media,
+)
 from blizzard.runner.harness.telemetry_signals import TelemetrySignal
 from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayUnavailable, ReplayWindowRefused
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
@@ -19,7 +26,7 @@ from blizzard.wire.runner_traces import (
     RunnerTraceReplayResponse,
     RunnerTraceStatusResponse,
 )
-from blizzard.wire.traces import ReceiverStatus, TraceReplayRequest
+from blizzard.wire.traces import TRACE_REPLAY_FAILED, ReceiverStatus, TraceReplayRequest
 
 router = APIRouter(prefix="/api/traces", tags=["traces"])
 
@@ -69,11 +76,24 @@ def trace_status(reader: FromDishka[LeaseTraceStatusReader]) -> RunnerTraceStatu
 @router.post(
     "/replay",
     response_model=RunnerTraceReplayResponse,
-    responses={status.HTTP_502_BAD_GATEWAY: {"model": RunnerTraceReplayFailure}},
+    responses={
+        status.HTTP_409_CONFLICT: {
+            "description": "The replay must export while tracing is off, or the runner has not registered yet.",
+            "content": RUNNER_PROBLEM_MEDIA,
+        },
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "description": "The window is refused, or the request is invalid.",
+            "content": {**RUNNER_PROBLEM_MEDIA, **VALIDATION_ERROR_MEDIA},
+        },
+        status.HTTP_502_BAD_GATEWAY: {
+            "description": "The exporter refused a batch; the counts are what it accepted before.",
+            "content": problem_media(RunnerTraceReplayFailure),
+        },
+    },
 )
 @inject_sync
 def trace_replay(
-    body: TraceReplayRequest, replayer: FromDishka[LeaseTraceReplay]
+    request: Request, body: TraceReplayRequest, replayer: FromDishka[LeaseTraceReplay]
 ) -> RunnerTraceReplayResponse | JSONResponse:
     """Tell every lease closed in ``[since, until)`` again, inside the request, without moving the live cursor.
     A bad window is 422; a replay that must export while tracing is off, or any replay before the runner's first
@@ -81,17 +101,21 @@ def trace_replay(
     try:
         result = replayer.replay(as_utc(body.since), as_utc(body.until), dry_run=body.dry_run)
     except ReplayWindowRefused as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+        return problem(status.HTTP_422_UNPROCESSABLE_CONTENT, "trace_replay_window_refused", str(exc))
     except ReplayUnavailable as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+        return problem(status.HTTP_409_CONFLICT, "trace_replay_unavailable", str(exc))
     if result.failed:
         failure = RunnerTraceReplayFailure(
+            type=TRACE_REPLAY_FAILED,
+            title="Trace replay failed",
             detail="the trace exporter did not accept a batch; the replay stopped",
+            instance=request.url.path,
+            status=status.HTTP_502_BAD_GATEWAY,
             leases=result.leases,
             spans=result.spans,
             batches=result.batches,
         )
-        return JSONResponse(status_code=status.HTTP_502_BAD_GATEWAY, content=failure.model_dump())
+        return problem_body(failure, status.HTTP_502_BAD_GATEWAY)
     return RunnerTraceReplayResponse(
         leases=result.leases, spans=result.spans, batches=result.batches, dry_run=result.dry_run
     )

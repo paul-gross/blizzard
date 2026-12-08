@@ -6,9 +6,10 @@ from __future__ import annotations
 
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, status
-from fastapi.exceptions import HTTPException
+from fastapi.responses import JSONResponse
 
 from blizzard.foundation.instants import iso_utc
+from blizzard.runner.api.problems import RUNNER_PROBLEM_MEDIA, problem
 from blizzard.runner.api.transcript_rendering import turn_view
 from blizzard.runner.harness.registry import UnavailableHarnessError, UnknownHarnessError
 from blizzard.runner.transcripts.home import ResolvedSegmentContent
@@ -64,17 +65,20 @@ def list_transcript_segments(chunk_id: str, service: FromDishka[TranscriptServic
 @router.get(
     "/chunks/{chunk_id}/transcripts/{segment_id}",
     response_model=TranscriptSegmentContentView,
-    responses={503: {"description": "The recorded harness owner is unavailable."}},
+    responses={
+        404: {"description": "The chunk holds no segment of that id.", "content": RUNNER_PROBLEM_MEDIA},
+        503: {"description": "The recorded harness owner is unavailable.", "content": RUNNER_PROBLEM_MEDIA},
+    },
 )
 @inject_sync
 def get_transcript_segment(
     chunk_id: str, segment_id: str, service: FromDishka[TranscriptService]
-) -> TranscriptSegmentContentView:
+) -> TranscriptSegmentContentView | JSONResponse:
     """One segment's turns, local-only — 404 iff absent; 503 iff its owner is unavailable."""
     try:
         content = service.segment_content(chunk_id, segment_id)
     except (UnknownHarnessError, UnavailableHarnessError) as exc:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+        return problem(status.HTTP_503_SERVICE_UNAVAILABLE, "transcript_owner_unavailable", str(exc))
     if content is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown segment {segment_id}")
+        return problem(status.HTTP_404_NOT_FOUND, "transcript_segment_not_found", f"unknown segment {segment_id}")
     return _content_view(segment_id, content)

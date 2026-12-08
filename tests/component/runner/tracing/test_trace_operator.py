@@ -26,6 +26,7 @@ from blizzard.runner.tracing.receiver_limits import ReceiverCount, ReceiverCount
 from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayUnavailable, ReplayWindowRefused
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from blizzard.runner.tracing.sweep import LeaseTraceSweep
+from blizzard.wire.traces import TRACE_REPLAY_FAILED, TRACE_REPLAY_UNAVAILABLE, TRACE_REPLAY_WINDOW_REFUSED
 from tests.support import runner_trace_fixtures as fx
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import UntimedTestClient, runner_client
@@ -241,6 +242,46 @@ def test_the_routes_serve_and_refuse_an_unwired_runner(tmp_path: Path) -> None:
     unwired = runner_client(create_runner_app(_config(tmp_path)))
     assert unwired.get("/api/traces/status").status_code == 503
     assert unwired.post("/api/traces/replay", json=body).status_code == 503
+
+
+def test_the_replay_refuses_with_its_problem_types(tmp_path: Path) -> None:
+    runner = _Runner(tmp_path)
+    runner.close_lease()
+    runner.exporter.fail = True
+    since, until = runner.window()
+    (tmp_path / "off").mkdir()
+    off = _Runner(tmp_path / "off", on=False)
+    off_since, off_until = off.window()
+
+    with _routes(runner, tmp_path) as client:
+        failed = client.post("/api/traces/replay", json={"since": since.isoformat(), "until": until.isoformat()})
+        refused = client.post(
+            "/api/traces/replay",
+            json={"since": since.isoformat(), "until": (since + timedelta(days=2)).isoformat()},
+        )
+    with _routes(off, tmp_path / "off") as client:
+        unavailable = client.post(
+            "/api/traces/replay", json={"since": off_since.isoformat(), "until": off_until.isoformat()}
+        )
+
+    assert failed.status_code == 502
+    assert failed.headers["content-type"] == "application/problem+json"
+    failure = failed.json()
+    assert failure["type"] == TRACE_REPLAY_FAILED
+    assert (failure["detail"], failure["leases"], failure["spans"], failure["batches"]) == (
+        "the trace exporter did not accept a batch; the replay stopped",
+        0,
+        0,
+        0,
+    )
+    for response, status, kind in (
+        (refused, 422, TRACE_REPLAY_WINDOW_REFUSED),
+        (unavailable, 409, TRACE_REPLAY_UNAVAILABLE),
+    ):
+        assert response.status_code == status
+        assert response.headers["content-type"] == "application/problem+json"
+        assert response.json()["type"] == kind
+        assert isinstance(response.json()["detail"], str)
 
 
 def test_the_verbs_are_listed_under_runner_help() -> None:

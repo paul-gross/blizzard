@@ -84,7 +84,8 @@ def test_requeue_refuses_while_a_takeover_is_open(tmp_path: Path) -> None:
     with serve_local_api(root):
         result = bind_local_only().runner.invoke(runner_group, ["requeue", "ch_1", "--dir", str(root)])
 
-    assert result.exit_code != 0
+    assert result.exit_code == 1
+    assert "requeue: chunk ch_1 was not requeued: " in result.output
     assert "open takeover" in result.output
     assert store.pending_requeue_chunk_ids() == set()
 
@@ -110,7 +111,8 @@ def test_requeue_refuses_a_chunk_that_is_not_needs_human(tmp_path: Path) -> None
     with serve_local_api(root):
         result = bind_local_only().runner.invoke(runner_group, ["requeue", "ch_1", "--dir", str(root)])
 
-    assert result.exit_code != 0
+    assert result.exit_code == 1
+    assert "requeue: chunk ch_1 was not requeued: " in result.output
     assert "not needs_human" in result.output
 
 
@@ -123,5 +125,6 @@ def test_requeue_refuses_a_needs_human_chunk_holding_no_environment(tmp_path: Pa
     with serve_local_api(root):
         result = bind_local_only().runner.invoke(runner_group, ["requeue", "ch_1", "--dir", str(root)])
 
-    assert result.exit_code != 0
+    assert result.exit_code == 1
+    assert "requeue: chunk ch_1 was not requeued: " in result.output
     assert "requeue it at the hub" in result.output

@@ -159,5 +159,6 @@ class OwnershipReconcile:
                 _log.debug("takeover left open", chunk_id=takeover.chunk_id, hub_status=str(view.status))
                 continue
             TakeoverCloser(ctx.stores.takeover, ctx.clock, ctx.events).close(
-                TakeoverCloseScope(chunk_id=takeover.chunk_id, open_takeover=takeover), takeover.takeover_id
+                TakeoverCloseScope(chunk_id=takeover.chunk_id, open_takeover=takeover, named_recorded=True),
+                takeover.takeover_id,
             )

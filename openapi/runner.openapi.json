@@ -3162,6 +3162,70 @@
         "title": "FindingView",
         "type": "object"
       },
+      "FlagOff": {
+        "description": "The ``detail`` of a ``404``: the route, field, command or option is held behind a flag that is off. ``flag``\nnames the flag; ``message`` says so in the operator's words.",
+        "properties": {
+          "code": {
+            "const": "flag_off",
+            "default": "flag_off",
+            "title": "Code",
+            "type": "string"
+          },
+          "flag": {
+            "title": "Flag",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "flag",
+          "message"
+        ],
+        "title": "FlagOff",
+        "type": "object"
+      },
+      "FlagOffProblem": {
+        "additionalProperties": true,
+        "description": "The ``404`` of a route a flag holds, as a problem. Its ``detail`` stays the object the refusal has always\ncarried, which a client before problem details reads.",
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/FlagOff"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "urn:blizzard:problem:flag-off",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "detail",
+          "instance"
+        ],
+        "title": "FlagOffProblem",
+        "type": "object"
+      },
       "FlagsResponse": {
         "description": "An open map, so adding or retiring a flag never changes the OpenAPI document.",
         "properties": {
@@ -7648,6 +7712,63 @@
         "title": "RunnerProblem",
         "type": "object"
       },
+      "RunnerSpendsSubscription": {
+        "description": "The ``detail`` of a runner's refused floor clear: ``slug`` names the subscription whose floor to clear instead;\n``message`` says so in the operator's words.",
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "message"
+        ],
+        "title": "RunnerSpendsSubscription",
+        "type": "object"
+      },
+      "RunnerSpendsSubscriptionProblem": {
+        "additionalProperties": true,
+        "description": "The ``409`` of a runner's floor clear while it spends a subscription. Its ``detail`` stays the object the\nrefusal has always carried, which a client before problem details reads.",
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/RunnerSpendsSubscription"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "urn:blizzard:problem:runner-spends-subscription",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "detail",
+          "instance"
+        ],
+        "title": "RunnerSpendsSubscriptionProblem",
+        "type": "object"
+      },
       "RunnerStatusView": {
         "description": "``GET /api/runner`` \u2014 identity, pause states, capacities, hub connectivity, last tick.",
         "properties": {
@@ -7814,6 +7935,7 @@
         "type": "object"
       },
       "RunnerTraceReplayFailure": {
+        "additionalProperties": true,
         "description": "The exporter refused or raised: ``leases``, ``spans`` and ``batches`` count what it accepted before the\nreplay stopped. ``detail`` is fixed text, never the exporter's own error.",
         "properties": {
           "batches": {
@@ -7824,6 +7946,10 @@
             "title": "Detail",
             "type": "string"
           },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
           "leases": {
             "title": "Leases",
             "type": "integer"
@@ -7831,10 +7957,30 @@
           "spans": {
             "title": "Spans",
             "type": "integer"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "urn:blizzard:problem:trace-replay-failed",
+            "title": "Type",
+            "type": "string"
           }
         },
         "required": [
+          "type",
+          "title",
           "detail",
+          "instance",
           "leases",
           "spans",
           "batches"
@@ -10277,7 +10423,14 @@
             "description": "Successful Response"
           },
           "409": {
-            "description": "Another invariant check is running on this host: `{\"code\": \"invariants_in_progress\"}`."
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerProblem"
+                }
+              }
+            },
+            "description": "Another invariant check is running on this host."
           }
         },
         "summary": "Host Invariants",
@@ -11164,6 +11317,13 @@
             "description": "Successful Response"
           },
           "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerProblem"
+                }
+              }
+            },
             "description": "The host declares no such subscription."
           },
           "422": {
@@ -11264,7 +11424,14 @@
             "description": "Successful Response"
           },
           "409": {
-            "description": "A pass of the same lock is in progress, timed or requested: `{\"code\": \"tick_in_progress\"}`."
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerProblem"
+                }
+              }
+            },
+            "description": "A pass of the same lock is in progress, timed or requested."
           }
         },
         "summary": "Run Host Tick",
@@ -12270,6 +12437,16 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerProblem"
+                }
+              }
+            },
+            "description": "The chunk's takeover is still open, or it carries no open escalation."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -12453,6 +12630,16 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerProblem"
+                }
+              }
+            },
+            "description": "The chunk is not takeable here, a live worker runs without force, its attempt already submitted, or its session's owner is unavailable."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -12472,7 +12659,7 @@
     },
     "/runners/{runner_id}/api/chunks/{chunk_id}/takeovers/{takeover_id}": {
       "patch": {
-        "description": "Mark a takeover ended.",
+        "description": "Mark a takeover ended. Succeeds while none is open; refused while a different takeover holds the chunk.",
         "operationId": "end_takeover_runners__runner_id__api_chunks__chunk_id__takeovers__takeover_id__patch",
         "parameters": [
           {
@@ -12515,6 +12702,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerProblem"
+                }
+              }
+            },
+            "description": "A different takeover holds the chunk: the named one has ended, or was never opened on it."
           },
           "422": {
             "content": {
@@ -12633,6 +12830,16 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerProblem"
+                }
+              }
+            },
+            "description": "The chunk holds no segment of that id."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -12644,6 +12851,13 @@
             "description": "Validation Error"
           },
           "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerProblem"
+                }
+              }
+            },
             "description": "The recorded harness owner is unavailable."
           }
         },
@@ -16296,6 +16510,13 @@
             "description": "Successful Response"
           },
           "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerSpendsSubscriptionProblem"
+                }
+              }
+            },
             "description": "The runner spends a subscription; the detail names its slug, the floor to clear instead."
           },
           "422": {
@@ -16362,9 +16583,14 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerProblem"
+                }
               }
             },
-            "description": "Validation Error"
+            "description": "No configured coding harness has the requested id, or the request is invalid."
           },
           "503": {
             "description": "The requested harness is known but unavailable, or the runner's store is bound to no runner id to record the result for."
@@ -16706,7 +16932,14 @@
             "description": "Successful Response"
           },
           "409": {
-            "description": "A pass of the same lock is in progress, timed or requested: `{\"code\": \"tick_in_progress\"}`."
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerProblem"
+                }
+              }
+            },
+            "description": "A pass of the same lock is in progress, timed or requested."
           },
           "422": {
             "content": {
@@ -16763,25 +16996,40 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerProblem"
+                }
+              }
+            },
+            "description": "The replay must export while tracing is off, or the runner has not registered yet."
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerProblem"
+                }
               }
             },
-            "description": "Validation Error"
+            "description": "The window is refused, or the request is invalid."
           },
           "502": {
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/RunnerTraceReplayFailure"
                 }
               }
             },
-            "description": "Bad Gateway"
+            "description": "The exporter refused a batch; the counts are what it accepted before."
           }
         },
         "summary": "Trace Replay",

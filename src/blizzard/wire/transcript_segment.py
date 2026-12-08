@@ -186,4 +186,9 @@ class TranscriptSegmentNotFoundProblem(ProblemDetails[Literal["urn:blizzard:prob
     """The chunk holds no transcript segment of that id."""
 
 
-TRANSCRIPT_SEGMENT_PROBLEM_TYPES: frozenset[str] = frozenset({LEASE_OWNERSHIP, TRANSCRIPT_SEGMENT_NOT_FOUND})
+TRANSCRIPT_OWNER_UNAVAILABLE: Final = "urn:blizzard:problem:transcript-owner-unavailable"
+
+
+TRANSCRIPT_SEGMENT_PROBLEM_TYPES: frozenset[str] = frozenset(
+    {LEASE_OWNERSHIP, TRANSCRIPT_SEGMENT_NOT_FOUND, TRANSCRIPT_OWNER_UNAVAILABLE}
+)

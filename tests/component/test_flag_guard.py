@@ -19,7 +19,7 @@ from blizzard.runner.api.wiring import bind_runner
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.route_paths import RUNNER_ROUTE_PREFIX, runner_prefix
-from blizzard.wire.flags import FlagOff
+from blizzard.wire.flags import FLAG_OFF, FlagOff
 from tests.support.config_inputs import create_hub_app, create_runner_app
 from tests.support.flag_guard import REGISTRY
 from tests.support.flag_guard import flags_for as _flags
@@ -104,7 +104,8 @@ def _declared_path(app: FastAPI, path: str) -> str:
 def _declared_404(app: FastAPI) -> dict[str, Any]:
     document = app.openapi()
     held = document["paths"][_declared_path(app, "/api/held")]
-    schema = held["get"]["responses"]["404"]["content"]["application/json"]["schema"]
+    (media,) = held["get"]["responses"]["404"]["content"].values()
+    schema = media["schema"]
     response = document["components"]["schemas"][schema["$ref"].rsplit("/", 1)[-1]]
     return document["components"]["schemas"][response["properties"]["detail"]["$ref"].rsplit("/", 1)[-1]]
 
@@ -118,6 +119,8 @@ def test_a_held_route_is_declared_answers_404_with_the_flag_while_off_and_answer
     assert declared == _declared_404(build(_flags(side, **{flag: True})))
     served = TestClient(off).get(_path(off, "/api/held"))
     assert served.status_code == 404
+    assert served.headers["content-type"] == "application/problem+json"
+    assert served.json()["type"] == FLAG_OFF
     body = served.json()["detail"]
     assert body == FlagOff.of(flag).model_dump()
     assert set(body) == set(declared["properties"])

@@ -236,13 +236,14 @@ def _ask_host(door: DaemonDoor, directory: str | None, runner_url: str | None) -
     where = f"runner host at {peer_address(daemon.where)}"
     try:
         with daemon.client:
-            # The raw status is read: a 409 is the check already running, not a failed request.
+            # Sent raw, so the check already running is told by its refusal type, not taken as a failed request.
             resp = daemon.client.get(_HOST_PATH, timeout=CHECK_TIMEOUT)
-        if resp.status_code == HTTPStatus.CONFLICT:
-            raise click.ClickException(_RUNNING)
-        resp.raise_for_status()
+        if (reading := daemon.refusal(resp)) is not None:
+            if reading.type == INVARIANTS_IN_PROGRESS:
+                raise click.ClickException(_RUNNING)
+            raise daemon.refused(resp, reading)
     except HTTPError as exc:
-        raise click.ClickException(f"{where}: could not be reached or refused ({exc})") from exc
+        raise click.ClickException(f"{where}: could not be reached ({exc})") from exc
     except click.ClickException as exc:
         raise click.ClickException(f"{where}: {exc.message}") from exc
     _, parsed = decode_answer(
