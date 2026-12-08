@@ -22,7 +22,7 @@ test('stale release is a problem, malformed release is validation, and neither c
   expect((await api.post(`/api/chunks/${id}/promote`)).status).toBe(202);
   const runner = await fleet('release-problems');
   expect((await runner.post('/api/fleet/runners', { data: { version: RUNNER_VERSION, workspace_id: 'w1', capabilities: [{ harness_id: 'claude', default: true }] } })).status).toBe(201);
-  const claim = await runner.post('/api/fleet/routes', { data: { chunk_id: id, workspace_id: 'w1', environment_ids: [] } });
+  const claim = await runner.post('/api/fleet/routes', { data: { chunk_id: id, workspace_id: 'w1', environment_ids: ['e1'] } });
   expect(claim.status).toBe(201);
   const path = `/api/fleet/chunks/${id}/release`;
   const before = (await api.get(`/api/chunks/${id}`)).body;
