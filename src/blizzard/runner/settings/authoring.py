@@ -17,6 +17,7 @@ from blizzard.runner.settings.apply import (
     HostSettingsPlan,
     export_host_settings,
     plan_host_settings,
+    runner_unknown,
     stated_runners,
 )
 from blizzard.runner.settings.policy import check_host_keys, check_keys
@@ -168,7 +169,11 @@ class HostSettingsApplication:
 
         def validate_runner(runner_id: str) -> Validate:
             def validate(entries: Mapping[str, Entry]) -> Mapping[str, str]:
-                return self._judge.runner(runner_id, entries, host_entries=plan.entries, records=plan.records_after)
+                problems = self._judge.runner(runner_id, entries, host_entries=plan.entries, records=plan.records_after)
+                if problems is None:
+                    # Withdrawn since the apply read the served set: refused as the same document would be now.
+                    raise runner_unknown(runner_id)
+                return problems
 
             return validate
 

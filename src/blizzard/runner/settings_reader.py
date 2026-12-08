@@ -277,9 +277,12 @@ class HostApplyJudge:
         *,
         host_entries: Mapping[str, Entry],
         records: HostRecordsSnapshot,
-    ) -> Mapping[str, str]:
+    ) -> Mapping[str, str] | None:
+        entry = self._runners().get(runner_id)
+        if entry is None:
+            return None
         host = self._host.resolve_with(host_entries, records if self._host.pass_snapshot is not None else None)
-        return RunnerEntriesJudge(host, self._runners()[runner_id]).validate(entries)
+        return RunnerEntriesJudge(host, entry).validate(entries)
 
 
 _judge_conforms: type[IJudgeHostApply] = HostApplyJudge

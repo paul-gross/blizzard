@@ -170,6 +170,29 @@ def test_a_refused_entry_fails_the_whole_document_and_writes_nothing(
         assert _state(client) == before
 
 
+def test_a_runner_withdrawn_mid_apply_is_refused_and_nothing_is_written(
+    hosted: tuple[HostProcess, HostedApp, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    host, app, tmp_path = hosted
+    application = settings_application(host)
+    assert application is not None
+    with TestClient(app.app) as client:
+        before = _state(client)
+        # The apply's unit still locks the runner; by the time it is judged, the host serves none.
+        monkeypatch.setattr(application._judge, "_runners", dict)  # pyright: ignore[reportPrivateUsage]  # the window
+        refused = client.post(
+            _APPLY,
+            json={
+                "tick_seconds": 3,
+                "workspace": [_workspace(tmp_path, "ws_new")],
+                "runner": [{"id": TEST_RUNNER_ID, "agents": 3}],
+            },
+        )
+        problem = _problem(refused, "runner_unknown")
+        assert (problem.key, problem.record_kind, problem.record_key) == ("id", "runner", TEST_RUNNER_ID)
+        assert _state(client) == before
+
+
 def test_an_apply_that_writes_nothing_answers_no_apply_id(hosted: tuple[HostProcess, HostedApp, Path]) -> None:
     _, app, _ = hosted
     with TestClient(app.app) as client:

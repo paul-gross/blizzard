@@ -207,7 +207,9 @@ class IJudgeHostApply(Protocol):
         *,
         host_entries: Mapping[str, Entry],
         records: HostRecordsSnapshot,
-    ) -> Mapping[str, str]: ...
+    ) -> Mapping[str, str] | None:
+        """``None`` when the host no longer serves ``runner_id``, so there is nothing to judge it against."""
+        ...
 
 
 class IApplyHandle(Protocol):

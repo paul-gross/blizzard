@@ -45,6 +45,17 @@ class ApplyRefusal(SettingRefusal):
         self.record_key = record_key
 
 
+def runner_unknown(runner_id: str) -> ApplyRefusal:
+    """The refusal of a stated runner the host does not hold."""
+    return ApplyRefusal(
+        "runner_unknown",
+        _RUNNER_KEY,
+        f"no runner {runner_id!r} on this host",
+        record_kind=RUNNER_RECORD_KIND,
+        record_key=runner_id,
+    )
+
+
 class ApplyInvalid(SettingsInvalid):
     """A document whose shape, or one of whose entries' resolved values, fails; located as :class:`ApplyRefusal`
     is — ``record_kind`` is ``None`` for a malformed document."""
@@ -170,13 +181,7 @@ def plan_host_settings(
         stated.add(runner_id)
         runner = held.get(runner_id)
         if runner is None:
-            raise ApplyRefusal(
-                "runner_unknown",
-                _RUNNER_KEY,
-                f"no runner {runner_id!r} on this host",
-                record_kind=RUNNER_RECORD_KIND,
-                record_key=runner_id,
-            )
+            raise runner_unknown(runner_id)
         sets = _flatten({k: v for k, v in table.items() if k != _RUNNER_KEY}, (), writable)
         try:
             check_keys(registry, sets)
