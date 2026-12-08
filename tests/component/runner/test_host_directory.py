@@ -16,6 +16,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import MagicMock
+from unittest.mock import call as mock_call
 
 import pytest
 from click.testing import CliRunner
@@ -152,12 +153,17 @@ def test_a_store_left_with_no_config_beside_it_is_refused_naming_graduation_unle
 def test_adoption_passes_legacy_url_to_injected_migrations(tmp_path: Path) -> None:
     root = _pre_host(tmp_path)
     layout = HostLayout(root)
-    runner = MagicMock(spec=MigrationRunner, wraps=runner_store_migrations(sqlite_url(layout.legacy_store_path)))
-    factory = MagicMock(return_value=runner)
+    legacy_url = sqlite_url(layout.legacy_store_path)
+    runner = MagicMock(spec=MigrationRunner, wraps=runner_store_migrations(legacy_url))
+
+    def migrations(url: str) -> MigrationRunner:
+        return runner if url == legacy_url else runner_store_migrations(url)
+
+    factory = MagicMock(side_effect=migrations)
 
     host_runtime_of(root, migrations=factory).migrate()
 
-    factory.assert_called_once_with(sqlite_url(layout.legacy_store_path))
+    assert factory.call_args_list == [mock_call(legacy_url), mock_call(layout.default_db_url)]
     runner.refuse_below_floor.assert_called_once_with(store=str(layout.legacy_store_path))
     assert layout.store_path.is_file()
 

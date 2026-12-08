@@ -11,7 +11,7 @@ from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.settings_record.validator import Validate
-from blizzard.foundation.settings_record.vocabulary import Change, Door, Entry, FieldChange
+from blizzard.foundation.settings_record.vocabulary import Change, Door, Entry, FieldChange, Op
 from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordActor, RecordWrite
 
 if TYPE_CHECKING:
@@ -68,6 +68,34 @@ class HostSettingsChange(SettingsChange):
 
     record_kind: str
     record_key: str | None
+
+
+class ISettingsRows[C](Protocol):
+    """One settings record's rows, read and written on the locked transaction ``conn`` each call is handed."""
+
+    def revision(self, conn: C) -> int: ...
+
+    def entries(self, conn: C) -> Mapping[str, Entry]: ...
+
+    def bump_revision(self, conn: C) -> int: ...
+
+    def write_entries(self, conn: C, moved: Mapping[str, Entry], *, revision: int) -> None: ...
+
+
+class IAppendSettingsChange[C](Protocol):
+    """Appends the change row of one record's write."""
+
+    def __call__(
+        self,
+        conn: C,
+        *,
+        diff: Sequence[FieldChange],
+        op: Op,
+        door: Door,
+        actor: str,
+        apply_id: str | None,
+        revision: int,
+    ) -> None: ...
 
 
 class IReadRunnerSettings(Protocol):

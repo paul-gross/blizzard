@@ -4,19 +4,17 @@ Host-scoped: its statements carry no runner equality, and it names no runner-sco
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping, Sequence
+from functools import partial
 from typing import Any
 
-from sqlalchemy import Connection, and_, select
+from sqlalchemy import and_, select
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.host_record_kind import HOST_RECORD_KIND
-from blizzard.foundation.settings_record.decision import decide, plan_seed
-from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.foundation.settings_record.validator import Validate
-from blizzard.foundation.settings_record.vocabulary import SEED, Change, Door, Entry, FieldChange
+from blizzard.foundation.settings_record.vocabulary import Change, Door, FieldChange
 from blizzard.runner.settings.ports import (
     HostSettingsChange,
     IApplyHandle,
@@ -24,8 +22,10 @@ from blizzard.runner.settings.ports import (
     IWriteHostSettings,
     SettingsSnapshot,
 )
+from blizzard.runner.settings.writes import SettingsWrites
 from blizzard.runner.store.internal.apply_handle import apply_of
 from blizzard.runner.store.internal.host_settings_record import HostSettingsRecord
+from blizzard.runner.store.internal.settings_diff import change_diff
 from blizzard.runner.store.schema import host_setting_changes, host_setting_entries
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
@@ -34,6 +34,9 @@ class HostSettingsStore:
     def __init__(self, store: RunnerStoreConnections, clock: IClock) -> None:
         self._store = store
         self._record = HostSettingsRecord(clock)
+        self._writes = SettingsWrites(
+            self._record, partial(self._record.append_change, record_kind=HOST_RECORD_KIND, record_key=None)
+        )
 
     def snapshot(self) -> SettingsSnapshot:
         with self._store.read_transaction() as conn:
@@ -94,7 +97,7 @@ class HostSettingsStore:
         actor: str,
         apply_id: str | None,
     ) -> tuple[FieldChange, ...]:
-        return self._apply(
+        return self._writes.apply(
             apply_of(handle).conn,
             change,
             if_match=if_match,
@@ -104,58 +107,10 @@ class HostSettingsStore:
             apply_id=apply_id,
         )
 
-    def _apply(
-        self,
-        conn: Connection,
-        change: Change,
-        *,
-        if_match: int | None,
-        validate: Validate,
-        door: Door,
-        actor: str,
-        apply_id: str | None,
-    ) -> tuple[FieldChange, ...]:
-        """Decide, validate the whole candidate, then write only a moved diff, on the locked connection."""
-        decision = decide(self._record.revision(conn), self._record.entries(conn), change, if_match=if_match)
-        errors = validate(decision.candidate)
-        if errors:
-            raise SettingsInvalid(errors)
-        if not decision.diff:
-            return ()
-        revision = self._record.bump_revision(conn)
-        self._record.write_entries(conn, {field.key: field.new for field in decision.diff}, revision=revision)
-        self._record.append_change(
-            conn,
-            diff=decision.diff,
-            op=change.op,
-            door=door,
-            actor=actor,
-            apply_id=apply_id,
-            revision=revision,
-            record_kind=HOST_RECORD_KIND,
-            record_key=None,
-        )
-        return decision.diff
-
     def seed(self, source: ConfigView, keys: Sequence[str], *, validate: Validate) -> None:
         with self._store.begin() as conn:
             self._record.lock(conn)
-            # Validate the complete resulting seed, not transient prefixes: related keys can be valid only together.
-            plan = plan_seed(self._record.entries(conn), keys, source)
-
-            def validate_seed(entries: Mapping[str, Entry]) -> Mapping[str, str]:
-                return validate({**plan.pending, **entries})
-
-            for key, entry in plan.pending.items():
-                self._apply(
-                    conn,
-                    Change("seed", sets={key: entry.value}),
-                    if_match=self._record.revision(conn),
-                    validate=validate_seed,
-                    door=SEED,
-                    actor=SEED,
-                    apply_id=None,
-                )
+            self._writes.seed(conn, source, keys, validate=validate)
 
     def write(
         self,
@@ -169,7 +124,7 @@ class HostSettingsStore:
     ) -> tuple[FieldChange, ...]:
         with self._store.begin() as conn:
             self._record.lock(conn)
-            return self._apply(
+            return self._writes.apply(
                 conn, change, if_match=if_match, validate=validate, door=door, actor=actor, apply_id=apply_id
             )
 
@@ -179,14 +134,6 @@ _apply_member_conforms: type[IApplySettingsRecord] = HostSettingsStore
 
 
 def _change(row: Any) -> HostSettingsChange:
-    def entry(value: dict[str, Any] | None) -> Entry | None:
-        return Entry(**value) if value is not None else None
-
-    fields: list[FieldChange] = []
-    for field in json.loads(row.diff):
-        new = entry(field["new"])
-        assert new is not None
-        fields.append(FieldChange(field["key"], entry(field["old"]), new))
     return HostSettingsChange(
         row.id,
         row.recorded_at,
@@ -195,7 +142,7 @@ def _change(row: Any) -> HostSettingsChange:
         row.door,
         row.actor,
         row.apply_id,
-        tuple(fields),
+        change_diff(row.diff),
         row.record_kind,
         row.record_key,
     )

@@ -9,7 +9,6 @@ from typing import Any, cast
 
 from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.host_record_kind import RecordKind
-from blizzard.foundation.settings_record.decision import plan_seed
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.config_keys import HOST_REGISTRY
@@ -33,7 +32,7 @@ from blizzard.runner.settings.ports import (
     SettingsPair,
     SettingsSnapshot,
 )
-from blizzard.runner.settings.seed import RunnerSettingsSeed
+from blizzard.runner.settings.seed import RunnerSettingsSeed, plan_seed
 
 
 class RunnerEntriesJudge:

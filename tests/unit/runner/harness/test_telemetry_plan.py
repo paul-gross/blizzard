@@ -87,6 +87,14 @@ def test_every_signal_is_off_while_the_setting_is_off(tmp_path: Path) -> None:
     assert _plan(_config(tmp_path), enabled=False) == _all(OFF)
 
 
+def test_every_signal_is_off_when_the_caller_leaves_the_setting_unstated(tmp_path: Path) -> None:
+    config = _config(tmp_path, worker_settings_path=_settings(tmp_path, {}))
+    plan = combined_telemetry_plan(
+        config.harness_settings(NO_TRACING), selection=first_bindings(), runner_environ=RUNNER_ENV
+    )
+    assert plan == _all(OFF)
+
+
 def test_every_signal_is_captured_when_nothing_is_configured(tmp_path: Path) -> None:
     assert _plan(_config(tmp_path, worker_settings_path=_settings(tmp_path, {}))) == _all(CAPTURED)
 

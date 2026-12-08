@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -10,10 +9,8 @@ from sqlalchemy import Connection
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.config_keys import ConfigView
-from blizzard.foundation.settings_record.decision import decide, plan_seed
-from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.foundation.settings_record.validator import Validate
-from blizzard.foundation.settings_record.vocabulary import SEED, Change, Door, Entry, FieldChange
+from blizzard.foundation.settings_record.vocabulary import Change, Door, FieldChange
 from blizzard.runner.hosting.model import RunnerAdmission
 from blizzard.runner.hosting.ports import IAdmissionHandle, IWriteAdmittedSettings
 from blizzard.runner.settings.ports import (
@@ -23,8 +20,10 @@ from blizzard.runner.settings.ports import (
     SettingsChange,
     SettingsSnapshot,
 )
+from blizzard.runner.settings.writes import SettingsWrites
 from blizzard.runner.store.internal.admission_handle import admission_of
 from blizzard.runner.store.internal.apply_handle import apply_of
+from blizzard.runner.store.internal.settings_diff import change_diff
 from blizzard.runner.store.internal.settings_record import RunnerSettingsRecord
 from blizzard.runner.store.schema import runner_identity, runner_setting_changes, runner_setting_entries
 from blizzard.runner.store.scoped import RunnerStoreConnections
@@ -34,6 +33,7 @@ class RunnerSettingsStore:
     def __init__(self, store: RunnerStoreConnections, clock: IClock) -> None:
         self._store = store
         self._record = RunnerSettingsRecord(store, clock)
+        self._writes = SettingsWrites(self._record, self._record.append_change)
 
     def snapshot(self) -> SettingsSnapshot:
         with self._store.read_transaction() as conn:
@@ -100,7 +100,7 @@ class RunnerSettingsStore:
         actor: str,
         apply_id: str | None,
     ) -> tuple[FieldChange, ...]:
-        return self._apply(
+        return self._writes.apply(
             apply_of(handle).conn,
             change,
             if_match=if_match,
@@ -118,53 +118,12 @@ class RunnerSettingsStore:
         if not locked:
             raise ValueError("runner settings require a retained runner identity")
 
-    def _apply(
-        self,
-        conn: Connection,
-        change: Change,
-        *,
-        if_match: int | None,
-        validate: Validate,
-        door: Door,
-        actor: str,
-        apply_id: str | None,
-    ) -> tuple[FieldChange, ...]:
-        """Decide, validate the whole candidate, then write only a moved diff, on the locked connection."""
-        decision = decide(self._record.revision(conn), self._record.entries(conn), change, if_match=if_match)
-        errors = validate(decision.candidate)
-        if errors:
-            raise SettingsInvalid(errors)
-        if not decision.diff:
-            return ()
-        revision = self._record.bump_revision(conn)
-        self._record.write_entries(conn, {field.key: field.new for field in decision.diff}, revision=revision)
-        self._record.append_change(
-            conn, diff=decision.diff, op=change.op, door=door, actor=actor, apply_id=apply_id, revision=revision
-        )
-        return decision.diff
-
     def seed(
         self, file: ConfigView, keys: Sequence[str], *, validate: Validate, aliases: Mapping[str, str] | None = None
     ) -> None:
         with self._store.begin() as conn:
             self._lock_identity(conn)
-            # Validate the complete resulting file seed, not transient prefixes:
-            # related authored keys can be valid only when considered together.
-            plan = plan_seed(self._record.entries(conn), keys, file, aliases)
-
-            def validate_seed(entries: Mapping[str, Entry]) -> Mapping[str, str]:
-                return validate({**plan.pending, **entries})
-
-            for key, entry in plan.pending.items():
-                self._apply(
-                    conn,
-                    Change("seed", sets={key: entry.value}),
-                    if_match=self._record.revision(conn),
-                    validate=validate_seed,
-                    door=SEED,
-                    actor=SEED,
-                    apply_id=None,
-                )
+            self._writes.seed(conn, file, keys, validate=validate, aliases=aliases)
 
     def write(
         self,
@@ -179,7 +138,7 @@ class RunnerSettingsStore:
         with self._store.begin() as conn:
             # Serialize writers and identity removal, including before a settings row exists.
             self._lock_identity(conn)
-            return self._apply(
+            return self._writes.apply(
                 conn, change, if_match=if_match, validate=validate, door=door, actor=actor, apply_id=apply_id
             )
 
@@ -190,14 +149,6 @@ _apply_member_conforms: type[IApplySettingsRecord] = RunnerSettingsStore
 
 
 def _change(row: Any) -> SettingsChange:
-    def entry(value: dict[str, Any] | None) -> Entry | None:
-        return Entry(**value) if value is not None else None
-
-    fields: list[FieldChange] = []
-    for field in json.loads(row.diff):
-        new = entry(field["new"])
-        assert new is not None
-        fields.append(FieldChange(field["key"], entry(field["old"]), new))
     return SettingsChange(
-        row.id, row.recorded_at, row.revision, row.op, row.door, row.actor, row.apply_id, tuple(fields)
+        row.id, row.recorded_at, row.revision, row.op, row.door, row.actor, row.apply_id, change_diff(row.diff)
     )

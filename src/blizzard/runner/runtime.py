@@ -1,7 +1,7 @@
 """Offline store administration for the host directory (``bzh:manual-migrations``).
 
 The ``init``/``migrate``/``store reset`` verbs run while the host is **down** — the only carve-out
-to "only a daemon opens its own store". ``init`` is idempotent; ``Migrations.check_current``
+to "only a daemon opens its own store". ``init`` is idempotent; ``ensure_current_revision``
 is the startup guard that refuses to run on a schema mismatch. A store is never deleted: resetting
 one moves its files aside under a timestamped name and migrates a fresh one in their place. Resetting one runner
 extracts its rows into an archive store beside the host's, written whole before they are deleted.
@@ -64,21 +64,6 @@ class IStoreLocation(Protocol):
     def root(self) -> Path: ...
     @property
     def db_url(self) -> str: ...
-
-
-@dataclass(frozen=True)
-class Migrations:
-    """The runner's Alembic tree, bound to one host's store."""
-
-    location: IStoreLocation
-
-    @property
-    def runner(self) -> MigrationRunner:
-        return runner_store_migrations(self.location.db_url)
-
-    def check_current(self) -> None:
-        """Refuse to run on a store-revision mismatch, naming the migrate command."""
-        self.runner.check_current(store=STORE_NAME, remedy=migrate_remedy(self.location.root))
 
 
 class StoreResetRefused(Exception):
@@ -376,7 +361,7 @@ class Runtime:
 
     def _migrate_to_head(self, config: HostConfig) -> None:
         try:
-            Migrations(config).runner.upgrade("head")
+            self.migrations(config.db_url).upgrade("head")
         except MigrationConnectionError as exc:
             raise ConfigError(f"cannot open the runner store at {config.db_url}: {exc}") from exc
         except MigrationRefused as exc:
@@ -384,7 +369,7 @@ class Runtime:
 
     def _downgrade(self, config: HostConfig, revision: str) -> None:
         try:
-            Migrations(config).runner.downgrade(revision)
+            self.migrations(config.db_url).downgrade(revision)
         except MigrationRefused as exc:
             raise ConfigError(f"the runner store at {config.db_url} cannot be migrated: {exc}") from exc
 
@@ -432,7 +417,7 @@ _RUNNER_ID_PREFIX = "rn_"
 
 
 def migration_runner(location: IStoreLocation) -> MigrationRunner:
-    return Migrations(location).runner
+    return runner_store_migrations(location.db_url)
 
 
 def init_environment(
@@ -462,13 +447,13 @@ def migrate(
 
 
 def ensure_current_revision(location: IStoreLocation) -> None:
-    Migrations(location).check_current()
+    """Refuse to run on a store-revision mismatch, naming the migrate command."""
+    migration_runner(location).check_current(store=STORE_NAME, remedy=migrate_remedy(location.root))
 
 
 __all__ = [
     "MIGRATE_COMMAND",
     "STORE_RESET_COMMAND",
-    "Migrations",
     "RunnerArchive",
     "Runtime",
     "SetAsideStore",
