@@ -71,6 +71,10 @@ def takeover_open_scope(
     )
 
 
-def takeover_close_scope(chunk_id: str, takeover: IReadTakeoverRepository) -> TakeoverCloseScope:
-    """The :class:`TakeoverCloseScope` for ``chunk_id``."""
-    return TakeoverCloseScope(chunk_id=chunk_id, open_takeover=takeover.open_takeover_for_chunk(chunk_id))
+def takeover_close_scope(chunk_id: str, takeover_id: str, takeover: IReadTakeoverRepository) -> TakeoverCloseScope:
+    """The :class:`TakeoverCloseScope` for ending ``takeover_id`` on ``chunk_id``."""
+    return TakeoverCloseScope(
+        chunk_id=chunk_id,
+        open_takeover=takeover.open_takeover_for_chunk(chunk_id),
+        named_recorded=takeover.takeover_recorded(chunk_id, takeover_id),
+    )

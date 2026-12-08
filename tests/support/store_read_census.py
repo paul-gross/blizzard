@@ -1086,6 +1086,7 @@ RUNNER_CENSUS: dict[tuple[type, str], RunnerRecipe] = {
     (IReadPauseRepository, "open_pause_parks"): lambda w: w.read.pause.open_pause_parks(),
     (IReadTakeoverRepository, "lease_for_open_takeover"): lambda w: w.read.takeover.lease_for_open_takeover(w.lease_5),
     (IReadTakeoverRepository, "open_takeover_for_chunk"): lambda w: w.read.takeover.open_takeover_for_chunk(w.chunk_4),
+    (IReadTakeoverRepository, "takeover_recorded"): lambda w: w.read.takeover.takeover_recorded(w.chunk_4, "tko_1"),
     (IReadTakeoverRepository, "open_takeovers_for"): lambda w: w.read.takeover.open_takeovers_for(
         [w.chunk_3, w.chunk_4]
     ),

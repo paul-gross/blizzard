@@ -21,6 +21,7 @@ from blizzard.runner.lifecycle.takeover import (
     IReadTakeoverRepository,
     TakeoverEndedElsewhere,
     TakeoverError,
+    TakeoverNotFound,
     TakeoverService,
 )
 from blizzard.runner.status.view import RunnerStatusService
@@ -81,10 +82,10 @@ def end_takeover(
     takeover: FromDishka[IReadTakeoverRepository],
 ) -> TakeoverEndResponse:
     """Mark a takeover ended."""
-    scope = takeover_close_scope(chunk_id, takeover)
+    scope = takeover_close_scope(chunk_id, takeover_id, takeover)
     try:
         service.close(scope, takeover_id)
-    except TakeoverEndedElsewhere as exc:
+    except (TakeoverEndedElsewhere, TakeoverNotFound) as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return TakeoverEndResponse(takeover_id=takeover_id, ended=True)
 

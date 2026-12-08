@@ -237,6 +237,12 @@ class TakeoverStore:
                 result[str(r.chunk_id)] = self._row_to_takeover(r)
         return result
 
+    def takeover_recorded(self, chunk_id: str, takeover_id: str) -> bool:
+        stmt = self._store.select(takeovers, takeovers.c.takeover_id).where(
+            takeovers.c.chunk_id == chunk_id, takeovers.c.takeover_id == takeover_id
+        )
+        return bool(self._store.all(stmt))
+
     def open_takeover_chunk_ids(self) -> set[str]:
         stmt = self._store.select(takeovers, takeovers.c.chunk_id).where(_OPEN_TAKEOVER.clause(self._store)).distinct()
         return {str(r.chunk_id) for r in self._store.all(stmt)}
