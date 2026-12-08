@@ -69,10 +69,13 @@ from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettin
 from blizzard.runner.hosting.ports import IReadHostedRunnerRepository
 from blizzard.runner.hosting.reconcile import RunnerStartFailures
 from blizzard.runner.hosting.service import HostedRunnerService
-from blizzard.runner.hub.client import ITokenIdentityReader
+from blizzard.runner.hub.client import IHostFactPusher, IHostHubClient, IHostReporter, ITokenIdentityReader
 from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.hub.held_token import ICurrentHubToken
+from blizzard.runner.hub.host_registration import HostRegistration
 from blizzard.runner.hub.identity import ICurrentIdentityVerdict, IIdentityOnContact
+from blizzard.runner.hub.internal.host_infrastructure import HostHubTransport
+from blizzard.runner.hub.internal.http_hub import HttpHostHubClient
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.leases.activity import LocalLeaseService
@@ -83,6 +86,7 @@ from blizzard.runner.leases.operator_requests import IReadRequeueRepository
 from blizzard.runner.leases.session import LeaseSessionService
 from blizzard.runner.lifecycle.artifacts import IReadGraphArtifactRepository
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
+from blizzard.runner.lifecycle.host_lane_drain import HostLaneDrain
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.lifecycle.takeover import TakeoverService
@@ -118,7 +122,12 @@ from blizzard.runner.usage.external_usage_sample import (
     ExternalUsageSamplePass,
     SampledSubscription,
 )
-from blizzard.runner.usage.repository import IReadExternalUsageRepository, IReadHostLaneRepository, IReadUsageRepository
+from blizzard.runner.usage.repository import (
+    IReadExternalUsageRepository,
+    IReadHostLaneRepository,
+    IReadUsageRepository,
+    IWriteHostLaneMarkRepository,
+)
 from tests.support.composed_host import open_host
 from tests.support.container_guards import (
     alias_identity_violations,
@@ -214,7 +223,7 @@ _RUNNER_APP_EDGES: dict[object, Kind] = {
 #: The host-lifetime services the served app's host root registers beside its app services, by registration kind.
 _HOST_APP_EDGES: dict[object, Kind] = {
     ControlledClock: Kind.FACTORY,
-    ReadinessService | None: Kind.FACTORY,
+    ReadinessService | None: Kind.OPTIONAL,
     HostServedWorkspaces: Kind.FACTORY,
     HostDeclaredSubscriptions: Kind.FACTORY,
     HubTokens | None: Kind.FACTORY,
@@ -330,6 +339,22 @@ def test_production_host_graph_inventory_and_validation(
     assert [(entry.kind, entry.lifetime) for entry in registry.entries if entry.key is HostRunnerRoster] == [
         (Kind.CONTEXT, Lifetime.PROCESS)
     ]
+    switched: dict[object, Kind] = {
+        HostHubTransport: Kind.RESOURCE,
+        IHostHubClient: Kind.ALIAS,
+        IHostReporter: Kind.ALIAS,
+        IHostFactPusher: Kind.ALIAS,
+        HostRegistration: Kind.FACTORY,
+        HostLaneDrain: Kind.SERVICE,
+    }
+    assert {key: [entry.kind for entry in registry.entries if entry.key is key] for key in switched} == {
+        key: [kind if registered else Kind.ABSENT] for key, kind in switched.items()
+    }
+    for key in (HostHubTransport | None, IHostHubClient | None, HostRegistration | None, HostLaneDrain | None):
+        assert [entry.kind for entry in registry.entries if entry.key == key] == [Kind.OPTIONAL]
+    assert not any(entry.key == HttpHostHubClient | None for entry in registry.entries)
+    for key in (ReadinessService, IWriteHostLaneMarkRepository):
+        assert [entry.kind for entry in registry.entries if entry.key is key] == [Kind.ALIAS]
     assert _runner_lifetime_inventory(registry) == {
         key: [(kind, Lifetime.RUNNER)] for key, kind in _RUNNER_LIFETIME.items()
     }

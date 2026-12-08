@@ -16,7 +16,7 @@ from blizzard.foundation.crash import crashpoint
 from blizzard.foundation.logging import get_logger
 from blizzard.runner.hub.client import HostFactPushAck, HostRefused, HubClientError, IHostFactPusher, PushedFact
 from blizzard.runner.hub.host_registration import ICurrentHostRegistration
-from blizzard.runner.usage.repository import IWriteHostLaneMarkRepository, IWriteHostLaneRepository
+from blizzard.runner.usage.repository import IWriteHostLaneMarkRepository
 
 _log = get_logger("blizzard.runner.host")
 
@@ -31,7 +31,8 @@ _CP_AFTER_PUSH = crashpoint("hostlane.after-push.before-mark", "hub applied the 
 def host_lane_mark(ack: HostFactPushAck) -> int:
     """Advance past rejected facts so one bad fact cannot wedge the lane.
 
-    See ``test_host_lane_mark`` and ``src/blizzard/hub/domain/execution/host_facts.py``.
+    See ``tests/unit/runner/hub/test_host_pure_rules.py::test_host_lane_mark`` and
+    ``src/blizzard/hub/domain/execution/host_facts.py``.
     """
     return max([ack.high_water, *ack.rejected])
 
@@ -72,10 +73,3 @@ class HostLaneDrain:
             _log.error("hub rejected a buffered host fact", seq=seq)
         mark = host_lane_mark(ack)
         self.lane.record_host_high_water(seq=mark, at=self.clock.now())
-
-
-def host_lane_drain(
-    client: IHostFactPusher, lane: IWriteHostLaneRepository, registration: ICurrentHostRegistration, clock: IClock
-) -> HostLaneDrain:
-    """Construct the shared host lane drain over its wider host-store port."""
-    return HostLaneDrain(client, lane, registration, clock)

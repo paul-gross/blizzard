@@ -41,5 +41,6 @@ def test_status_after_refusal(reason: HostRefusalReason, state: HostRegistration
 
 @pytest.mark.parametrize(("rejected", "expected"), [([], 5), ([1, 4], 5), ([2, 8, 6], 8)])
 def test_host_lane_mark(rejected: list[int], expected: int) -> None:
+    """A rejected fact never applies on a retry, so the mark passes it or the lane wedges."""
     ack = HostFactPushAck(high_water=5, applied=[], already_applied=[], rejected=rejected)
     assert host_lane_mark(ack) == expected

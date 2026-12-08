@@ -39,6 +39,7 @@ from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, open_ch
 from blizzard.foundation.roles import collaborator, domain_model
 from blizzard.foundation.runner_start_step import RunnerStartStep
 from blizzard.foundation.store.readiness import Readiness, ReadinessService
+from blizzard.foundation.store.status import IStoreStatusReader
 from blizzard.foundation.trace_export.exporter import ITraceExporter
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.api.app_roles import (
@@ -209,6 +210,7 @@ from blizzard.runner.process.child_env import IToolProfile, ToolProfileHolder
 from blizzard.runner.process.child_processes import IChildProcesses
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.public_origins import HubOrigin
+from blizzard.runner.runtime import migration_runner
 from blizzard.runner.selftest.internal.subprocess_scratch_git import SubprocessScratchGit
 from blizzard.runner.selftest.service import SelfTestService
 from blizzard.runner.settings.authoring import HostSettingsApplication, RunnerSettingsAuthoring
@@ -337,11 +339,10 @@ class HostReadiness(ReadinessService):
         return replace(readiness, detail=detail)
 
 
-def host_readiness(readiness: ReadinessService, roster: HostRunnerRoster) -> HostReadiness:
-    """The store's readiness naming the roster's halted runners as each evaluation finds them."""
-    return HostReadiness(
-        reader=readiness.reader, expected_revision=readiness.expected_revision, halted=roster.halted_runners
-    )
+def host_readiness(reader: IStoreStatusReader, config: RunnerConfig, roster: HostRunnerRoster) -> HostReadiness:
+    """The store's readiness against this build's head revision, naming the roster's halted runners."""
+    head = migration_runner(config).script_head()
+    return HostReadiness(reader=reader, expected_revision=head, halted=roster.halted_runners)
 
 
 def bound_spawn_roots(config: RunnerConfig, workspaces: IWorkspaceSpawnRoots) -> tuple[str, ...]:
@@ -1603,9 +1604,8 @@ def runner_replay_tracing(built: BuiltRunner, in_force: HostSettingsInForce | No
 class RunnerHarnessAssembly:
     """How one runner's harness sets are assembled from its configuration, over the host's launch seams.
 
-    The store's readiness, read once as the runner's child opens, gates recovery of retained bindings on every
-    assembly. A supplied ``selection`` overrides selection on the first assembly; ``bzh:pluggable-seams`` owns binding
-    lifetime."""
+    Store readiness, read as the runner's child opens, gates recovery of retained bindings. A supplied ``selection``
+    overrides the first assembly's; ``bzh:pluggable-seams`` owns binding lifetime."""
 
     def __init__(
         self,
@@ -2219,11 +2219,6 @@ def app_controlled_clock(clock: IClock) -> ControlledClock:
     if not isinstance(clock, ControlledClock):
         raise ServiceAbsent(CONTROLLED_CLOCK_ABSENT)
     return clock
-
-
-def host_maybe_readiness(readiness: HostReadiness) -> ReadinessService | None:
-    """The host's own readiness, which names its halted runners — not the graph's :class:`ReadinessService`."""
-    return readiness
 
 
 def served_workspaces_of(registry: IWorkspaceEntries) -> tuple[ServedWorkspace, ...]:

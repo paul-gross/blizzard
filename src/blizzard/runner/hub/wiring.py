@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, ServiceAbsent, port, unsupplied
-from blizzard.runner.hub.client import IHostFactPusher, ITokenIdentityReader
+from blizzard.runner.hub.client import IHostFactPusher, IHostHubClient, IHostReporter, ITokenIdentityReader
 from blizzard.runner.hub.flags import borrowed_runner_flags
 from blizzard.runner.hub.held_token import HubTokenHolder, ICurrentHubToken
 from blizzard.runner.hub.host_identity import (
@@ -32,13 +32,17 @@ from blizzard.runner.hub.internal.host_infrastructure import (
     host_registration_holder,
     open_host_hub_transport,
 )
-from blizzard.runner.hub.internal.http_hub import HttpHostHubClient
 from blizzard.runner.hub.internal.runner_infrastructure import retired_runner_watch, runner_hub_token_source
 from blizzard.runner.hub.internal.token_file import DotenvTokenFiles
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository, IWriteOutboundRepository
 from blizzard.runner.hub.sealed_tokens import HubTokens, IReadHubTokenRepository, IWriteHubTokenRepository
 from blizzard.runner.hub.served_projects import IReadServedProjectsRepository, IWriteServedProjectsRepository
 from blizzard.runner.store_label import RUNNER_STORE
+
+#: What answers a resolution of the host's hub transport, client ports or registration step without a host token.
+HOST_HUB_TRANSPORT_ABSENT = "host hub transport"
+HOST_HUB_CLIENT_ABSENT = "host hub client"
+HOST_REGISTRATION_ABSENT = "host registration"
 
 
 def register_host_store_ports(
@@ -63,9 +67,9 @@ def register_host_tokens(registry: Registry) -> None:
     registry.service(HubTokens, lifetime=Lifetime.PROCESS)
 
 
-def register_host_infrastructure(registry: Registry, *, registered: bool) -> Ref[HttpHostHubClient] | None:
-    """The host identity holder, shared by readers and the registration step, and the host's one sealed hub tokens.
-    Answers the host hub client's ``Ref``, ``None`` unless ``registered``."""
+def register_host_infrastructure(registry: Registry, *, registered: bool) -> Ref[IHostHubClient] | None:
+    """The host identity and registration holders, the sealed hub tokens, and the host's transport, hub ports and
+    registration step, each absent unless ``registered``. Answers the hub client's ``Ref``, else ``None``."""
     register_host_tokens(registry)
     identity = registry.factory(seeded_host_identity, lifetime=Lifetime.PROCESS)
     registry.alias(port(ICurrentHostIdentity), identity)
@@ -77,10 +81,17 @@ def register_host_infrastructure(registry: Registry, *, registered: bool) -> Ref
     if registered:
         transport = registry.resource(open_host_hub_transport, lifetime=Lifetime.PROCESS)
         client = registry.factory(host_hub_client, lifetime=Lifetime.PROCESS)
+        registry.alias(port(IHostHubClient), client)
+        registry.alias(port(IHostReporter), client)
         registry.alias(port(IHostFactPusher), client)
         registration = registry.factory(host_registration, lifetime=Lifetime.PROCESS)
+    else:
+        registry.absent(port(HostHubTransport), lifetime=Lifetime.PROCESS, label=HOST_HUB_TRANSPORT_ABSENT)
+        for client_port in (IHostHubClient, IHostReporter, IHostFactPusher):
+            registry.absent(port(client_port), lifetime=Lifetime.PROCESS, label=HOST_HUB_CLIENT_ABSENT)
+        registry.absent(port(HostRegistration), lifetime=Lifetime.PROCESS, label=HOST_REGISTRATION_ABSENT)
     registry.optional(port(HostHubTransport), transport, lifetime=Lifetime.PROCESS)
-    registry.optional(port(HttpHostHubClient), client, lifetime=Lifetime.PROCESS)
+    registry.optional(port(IHostHubClient), client, lifetime=Lifetime.PROCESS)
     registry.optional(port(HostRegistration), registration, lifetime=Lifetime.PROCESS)
     return client
 
@@ -145,8 +156,8 @@ RUNNER_IDENTITY_ABSENT = "runner identity"
 
 
 def register_served(registry: Registry) -> None:
-    """The hub area's keys the served app reads over the host's: its tokens, ``None`` on a host without them, and each
-    runner child's held token and identity verdict."""
+    """The hub area's keys the served app reads over the host's: its tokens, and each runner child's held token and
+    identity verdict."""
     registry.factory(host_maybe_hub_tokens, lifetime=Lifetime.PROCESS)
     token = registry.factory(runner_current_hub_token, lifetime=Lifetime.RUNNER)
     registry.optional(port(ICurrentHubToken), token, lifetime=Lifetime.RUNNER)
