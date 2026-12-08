@@ -738,7 +738,7 @@ def test_requeue_at_a_node_the_graph_does_not_carry_opens_nothing_and_still_requ
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     hub = build_hub(tmp_path)
-    chunk_id, _ = _ingest(hub, _PLAIN_YAML)
+    chunk_id, _ = _ingest(hub, _ENTRY_GATE_YAML)  # an entry-node fallback would open a decision here
     _claim_and_lease(hub, chunk_id)
     assert report_escalation(hub, chunk_id, epoch=1, seq=2)["applied"] == [2]
 
@@ -760,7 +760,9 @@ def test_requeue_adds_no_decision_to_a_gate_visit_still_holding_one(tmp_path: Pa
     if resolved:
         _resolve(hub, first, "approve")
     hub.clock.advance(timedelta(seconds=1))
-    assert report_escalation(hub, chunk_id, epoch=1, seq=2)["applied"] == [2]
+    # A later epoch of the same visit, so only the visit rule — not the (node, epoch) key — withholds a second one.
+    report_lease(hub, chunk_id, epoch=2, seq=2)
+    assert report_escalation(hub, chunk_id, epoch=2, seq=3)["applied"] == [3]
 
     _requeue(hub, chunk_id)
 

@@ -42895,7 +42895,7 @@
     },
     "/api/chunks/{chunk_id}/requeues": {
       "post": {
-        "description": "Close an escalation by supersession: requeue at the current node, recording who requeued and the\noptional body's note. At a human-judged node the requeue opens its decision again.",
+        "description": "Close an escalation by supersession: requeue at the current node, recording who requeued and the\noptional body's note. At a human-judged node the requeue opens a decision unless the visit still holds one.",
         "operationId": "requeue_chunk_api_chunks__chunk_id__requeues_post",
         "parameters": [
           {

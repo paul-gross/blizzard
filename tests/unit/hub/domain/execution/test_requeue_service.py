@@ -70,7 +70,8 @@ def test_requeue_at_a_gate_reads_and_opens_in_the_locked_unit() -> None:
     at_gate = replace(arrived_at("nd_gate", epoch=1), escalations=[EscalationFact(epoch=1, recorded_at=T1)])
     facts, record, graphs, decisions = Mock(), Mock(), Mock(), Mock()
     facts.load_facts.return_value = at_gate
-    record.get.return_value = CHUNK
+    # Re-pinned since the caller loaded CHUNK: the gate resolves from the locked record.
+    record.get.return_value = replace(CHUNK, graph_id="gr_repinned")
     graphs.get.return_value = GRAPH
     decisions.record_decision.return_value = DecisionWrite(wrote=True)
 
@@ -79,7 +80,7 @@ def test_requeue_at_a_gate_reads_and_opens_in_the_locked_unit() -> None:
     transaction = facts.load_facts.call_args_list[0].kwargs["transaction"]
     assert all(call.kwargs["transaction"] is transaction for call in facts.load_facts.call_args_list)
     record.get.assert_called_once_with(CHUNK.chunk_id, transaction=transaction)
-    graphs.get.assert_called_once_with(CHUNK.graph_id)
+    graphs.get.assert_called_once_with("gr_repinned")
     written = decisions.record_decision.call_args.kwargs
     assert written["transaction"] is transaction
     assert (written["node_id"], written["epoch"], written["claimant"]) == ("nd_gate", 1, None)

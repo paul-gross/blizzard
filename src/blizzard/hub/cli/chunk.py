@@ -514,8 +514,8 @@ def chunk_release_dependency(cli: CliContext, chunk_id: str, prerequisite_chunk_
 def chunk_requeue(cli: CliContext, chunk_id: str, note: str | None) -> None:
     """Close CHUNK's open escalation and requeue it at its current node.
 
-    CHUNK returns to the queue; at a human gate it waits on a new decision instead. Refused when CHUNK has no
-    open escalation."""
+    CHUNK returns to the queue. At a graph-declared human gate it waits on a decision instead, opening one if the
+    visit holds none; a resolved one sends CHUNK to the queue. Refused when CHUNK has no open escalation."""
     resp = cli.post(
         f"/api/chunks/{chunk_id}/requeues",
         "POST /chunks/{id}/requeues",

@@ -7,7 +7,7 @@ Timestamps arrive already stamped (``bzh:injected-clock``)."""
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -238,12 +238,13 @@ class ChunkDecisionsStore:
         artifacts: list[StoredArtifact],
         imposed_by_runner_id: str | None,
         close_decision: CloseEnqueueDecision,
+        vacated: Collection[str] = (),
         transaction: LockedTransaction,
     ) -> DecisionWrite | FenceRefusal:
-        """A decision at ``(chunk_id, node_id, epoch)`` that no escalation closed — unclosed or closed by any
-        other fact — answers ``wrote`` ``False``, the lost-ack replay, nothing written; ``True`` is a fresh write."""
+        """A decision at ``(chunk_id, node_id, epoch)`` outside ``vacated`` answers ``wrote`` ``False`` — the
+        lost-ack replay, nothing written; ``True`` is a fresh write."""
         conn = connection_for(self._store, transaction, chunk=chunk_id)
-        if self._decision_blocks_key(conn, chunk_id, node_id=node_id, epoch=epoch):
+        if self._decision_exists(conn, chunk_id, node_id=node_id, epoch=epoch, vacated=vacated):
             return DecisionWrite(wrote=False)
         return self._record_decision_conn(
             conn,
@@ -314,15 +315,18 @@ class ChunkDecisionsStore:
         return DecisionWrite(wrote=True)
 
     @staticmethod
-    def _decision_blocks_key(conn: Connection, chunk_id: str, *, node_id: str, epoch: int) -> bool:
-        stmts = statements_of(conn)
+    def _decision_exists(
+        conn: Connection, chunk_id: str, *, node_id: str, epoch: int, vacated: Collection[str]
+    ) -> bool:
         return (
             conn.execute(
-                stmts.select(s.decisions, s.decisions.c.decision_id).where(
+                statements_of(conn)
+                .select(s.decisions, s.decisions.c.decision_id)
+                .where(
                     (s.decisions.c.chunk_id == chunk_id)
                     & (s.decisions.c.node_id == node_id)
                     & (s.decisions.c.epoch == epoch)
-                    & ~stmts.exists(s.escalations, s.escalations.c.decision_id == s.decisions.c.decision_id)
+                    & s.decisions.c.decision_id.not_in(list(vacated))
                 )
             ).first()
             is not None

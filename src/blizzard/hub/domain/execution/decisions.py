@@ -298,15 +298,10 @@ class RequeueService:
         self._events = events
 
     def requeue(self, chunk: Chunk, *, by: str, note: str | None = None) -> int:
-        """Supersede the open escalation, recording who requeued and their ``note``, and release the route so
-        the chunk re-derives ready — or, at a human-judged node, open its decision in the same unit
-        (:meth:`ChunkFacts.requeue_reopens_gate`) so it waits on a person instead.
-        Takes the loaded chunk (``bzh:domain-takes-objects``). Raises :class:`NotEscalated`
-        if the chunk is not ``needs_human`` — re-derived fresh under the row lock
-        (``bzh:store-exclusive-write``), never from a pre-lock snapshot, so a concurrent
-        requeue (or superseding fact) cannot be raced past this guard. Raises
-        :class:`ChunkNotFound` for a chunk gone under the lock. Returns the freshly-written
-        ``requeues.id``; the close-skip events a reopened gate wrote are published here."""
+        """Supersede the open escalation as ``by`` with ``note``, release the route, and reopen a human-judged node's
+        gate (:meth:`ChunkFacts.requeue_reopens_gate`), all in one locked unit. Raises :class:`NotEscalated` unless
+        ``needs_human`` under that lock (``bzh:store-exclusive-write``), and :class:`ChunkNotFound` for a chunk gone
+        there. Publishes the gate's close-skip events; returns the ``requeues.id``."""
         with self._transactions.begin() as unit:
             transaction = unit.lock_chunks([chunk.chunk_id])
             facts = self._facts.load_facts(chunk.chunk_id, transaction=transaction)

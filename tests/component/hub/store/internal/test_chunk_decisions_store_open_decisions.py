@@ -164,7 +164,14 @@ def test_the_runner_filter_leaves_out_a_resolved_decision(tmp_path: Path) -> Non
     assert _runner_imposed_ids(store, "rn_a") == []
 
 
+def _vacated(store: ChunkStores) -> frozenset[str]:
+    facts = store.facts.load_facts("ch_1")
+    assert facts is not None
+    return facts.vacated_decision_ids()
+
+
 def _open_at_the_key(store: ChunkStores, engine: Engine, decision_id: str, *, at: datetime) -> bool:
+    vacated = _vacated(store)
     with chunk_unit(hub_store_connections(engine), "ch_1") as tx:
         written = store.decisions.record_decision(
             imposed_by_runner_id=None,
@@ -179,6 +186,7 @@ def _open_at_the_key(store: ChunkStores, engine: Engine, decision_id: str, *, at
             close_decision=decide_close_enqueue([], lambda _: True),
             admission=EpochAdmission.AT_OR_ABOVE,
             terminal=False,
+            vacated=vacated,
             transaction=tx,
         )
     assert isinstance(written, DecisionWrite)

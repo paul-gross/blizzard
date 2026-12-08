@@ -201,8 +201,11 @@ def _load_batch(
             epoch_owners[owner.chunk_id].append(EpochOwnerFact(epoch=owner.epoch, runner_id=owner.runner_id))
 
     escalations: dict[str, list[EscalationFact]] = defaultdict(list)
+    escalated_decision_ids: set[str] = set()
     if "escalations" in families:
         for e in _rows(stmts, conn, s.escalations, batch):
+            if e.decision_id is not None:
+                escalated_decision_ids.add(e.decision_id)
             escalations[e.chunk_id].append(
                 EscalationFact(
                     epoch=e.epoch,
@@ -283,6 +286,7 @@ def _load_batch(
                     closed=d.decision_id in closed_ids,
                     node_id=d.node_id,
                     epoch=d.epoch,
+                    escalated=d.decision_id in escalated_decision_ids,
                 )
             )
 

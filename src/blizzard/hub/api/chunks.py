@@ -496,7 +496,7 @@ def requeue_chunk(
     request: ChunkRequeueRequest | None = None,
 ) -> ChunkSummary:
     """Close an escalation by supersession: requeue at the current node, recording who requeued and the
-    optional body's note. At a human-judged node the requeue opens its decision again."""
+    optional body's note. At a human-judged node the requeue opens a decision unless the visit still holds one."""
     chunk = records.get(chunk_id)
     if chunk is None:
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))

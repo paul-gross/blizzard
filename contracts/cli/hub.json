@@ -3249,7 +3249,7 @@
           "short_help": "Release CHUNK_ID's standing dependency on PREREQUISITE_CHUNK_ID."
         },
         "requeue": {
-          "help": "Close CHUNK's open escalation and requeue it at its current node.\n\nCHUNK returns to the queue; at a human gate it waits on a new decision instead. Refused when CHUNK has no\nopen escalation.",
+          "help": "Close CHUNK's open escalation and requeue it at its current node.\n\nCHUNK returns to the queue. At a graph-declared human gate it waits on a decision instead, opening one if the\nvisit holds none; a resolved one sends CHUNK to the queue. Refused when CHUNK has no open escalation.",
           "params": [
             {
               "hidden": false,
