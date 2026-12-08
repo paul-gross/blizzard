@@ -1,4 +1,4 @@
-import { openWord } from 'fleet/shell';
+import { openWord } from 'fleet/runner-shell';
 
 import type { KnownLeaseClosureReason, Lease } from './lease.domain';
 

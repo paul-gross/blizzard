@@ -1,5 +1,6 @@
 import type { ActivityView } from 'fleet/hub-api';
-import { HubEventKind, openLookup, translateCauseAndKind, type ActivityFact, type HubEventType } from 'fleet/shell';
+import { HubEventKind, openLookup, type ActivityFact, type HubEventType } from 'fleet/shell';
+import { translateCauseAndKind } from 'fleet/sse';
 
 const activityTypes = openLookup<ActivityView['type'], HubEventType>({
   'chunk-changed': HubEventKind.CHUNK_CHANGED,

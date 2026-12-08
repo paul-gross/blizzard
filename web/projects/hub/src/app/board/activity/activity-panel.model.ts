@@ -1,6 +1,7 @@
 import { asyncState, type AsyncStateQuery, compactRef, formatClockTime, openWord, runnerDisplayName } from 'fleet/core';
 import { type KitAsyncStateValue } from 'fleet/kit';
-import { HubChunkCauseKind, HubEventKind, HubRunnerKind, type ActivityFact, type HubRunnerChangeKind } from 'fleet/shell';
+import { HubChunkCauseKind, HubEventKind, type ActivityFact, type HubRunnerChangeKind } from 'fleet/shell';
+import { HubRunnerKind } from 'fleet/sse';
 import { type ActivityRow } from './activity-view';
 import { summarizeChunkChange } from './chunk-change-summary';
 import { type LoggedEvent } from '../../core/live/hub-live-updates';
