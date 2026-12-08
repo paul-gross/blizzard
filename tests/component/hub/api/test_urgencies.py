@@ -322,6 +322,41 @@ def test_reads_need_fleet_view_and_writes_config_edit(tmp_path: Path) -> None:
     assert hub.client.patch("/api/urgencies/nope", json={"name": "x"}, headers=admin).status_code == 404
 
 
+def test_each_view_answers_the_retire_refusal_a_retire_naming_no_destination_then_meets(hub: HubHarness) -> None:
+    loaded = _create(hub, "loaded")
+    _create(hub, "empty")
+    _carry(hub, loaded["urgency_id"], ingest(hub, [{"source": "default", "ref": "open"}]))
+    listed = {u["slug"]: u["retire_refusal"] for u in hub.client.get("/api/urgencies").json()["urgencies"]}
+    assert listed == {"standard": "is_default", "loaded": "in_use", "empty": None}
+    assert {slug: _show(hub, slug)["retire_refusal"] for slug in listed} == listed
+
+    answers = {slug: hub.client.post(f"/api/urgencies/{slug}/retire") for slug in listed}
+    assert answers["standard"].json()["type"] == "urn:blizzard:problem:urgency-is-default"
+    assert answers["loaded"].json()["type"] == "urn:blizzard:problem:urgency-in-use"
+    assert (answers["empty"].status_code, answers["empty"].json()["retire_refusal"]) == (200, None)
+    assert _show(hub, "empty")["retired"] is True
+
+
+def test_a_caller_who_may_not_move_open_work_reads_move_refused_where_an_admin_reads_in_use(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, auth_mode="oauth")
+    admin = {"Authorization": f"Bearer {seed_session(hub, seed_user(hub, username='ada', role=Role.ADMIN))}"}
+    guest = {"Authorization": f"Bearer {seed_session(hub, seed_user(hub, username='gus', role=Role.GUEST))}"}
+    hub.client.headers.update(admin)
+    loaded = _create(hub, "loaded")
+    _carry(hub, loaded["urgency_id"], ingest(hub, [{"source": "default", "ref": "open"}]))
+
+    def refusal(headers: dict[str, str]) -> tuple[str, str]:
+        (listed,) = [
+            u["retire_refusal"]
+            for u in hub.client.get("/api/urgencies", headers=headers).json()["urgencies"]
+            if u["slug"] == "loaded"
+        ]
+        return listed, hub.client.get("/api/urgencies/loaded", headers=headers).json()["retire_refusal"]
+
+    assert refusal(admin) == ("in_use", "in_use")
+    assert refusal(guest) == ("move_refused", "move_refused")
+
+
 def test_a_retire_moving_open_work_publishes_each_moved_chunks_frame_then_the_queues_change(hub: HubHarness) -> None:
     urgent = _create(hub, "urgent")
     open_ids = [ingest(hub, [{"source": "default", "ref": f"open-{n}"}]) for n in range(2)]

@@ -1,14 +1,13 @@
 import type { Urgency } from 'fleet/core';
-import { toDraft as urgencyFormValues } from './urgency.translate';
 import {
-  canMakeDefault, defaultDestination, effectiveDefaultId, retireSnapshot, urgencyActions, urgencyCliCommand, urgencyDestinations, urgencyLifecycleVars, urgencyRecordVm,
+  canMakeDefault, defaultDestination, effectiveDefaultId, retireSnapshot, toRetireSnapshot, urgencyActions, urgencyCliCommand, urgencyDestinations, urgencyLifecycleVars, urgencyRecordVm,
 } from './urgency-detail.model';
 
 const urgency: Urgency = {
   id: 'u', slug: 'soon', name: 'Soon', color: 'red', emoji: '🔥', icon: null,
   retired: false, default: false, revision: 2, openChunks: 3, place: 0, createdAt: '', createdBy: 'operator',
+  retireRefusal: null,
 };
-const image = { ...urgency, emoji: null, icon: { digest: 'abc', mediaType: 'image/png' } };
 
 describe('urgency detail model', () => {
   it('maps a record and its default, retired and count facts', () => {
@@ -21,21 +20,23 @@ describe('urgency detail model', () => {
     expect(urgencyRecordVm(urgency)?.note).toBeNull();
     expect(urgencyRecordVm(urgency)?.facts[3].value).toBe('No');
   });
-  it('waits for an authenticated image and preserves the chosen mark', () => {
-    expect(urgencyFormValues(undefined, null)).toBeNull();
-    expect(urgencyFormValues(image, undefined)).toBeNull();
-    expect(urgencyFormValues(image, 'data:image/png;base64,YQ==')?.['mark']).toBe('data:image/png;base64,YQ==');
-    expect(urgencyFormValues(urgency, null)?.['mark']).toBe('🔥');
-    expect(urgencyFormValues({ ...urgency, emoji: null }, null)?.['mark']).toBe('');
+  it('gates actions by viewport, permission and image readiness, and withholds Retire only on the hub\'s refusal', () => {
+    const draft = { slug: '', name: '', color: '', mark: '' };
+    expect(urgencyActions('mobile', true, urgency, draft)).toBeNull();
+    expect(urgencyActions('desktop', false, urgency, draft)).toBeNull();
+    expect(urgencyActions('desktop', true, undefined, draft)).toBeNull();
+    expect(urgencyActions('desktop', true, { ...urgency, retireRefusal: 'move_refused' }, null))
+      .toMatchObject({ edit: false, lifecycle: 'retire', retireBlocked: 'Moving open chunks requires chunk control.' });
+    expect(urgencyActions('desktop', true, { ...urgency, retireRefusal: 'is_default' }, draft))
+      .toMatchObject({ edit: true, retireBlocked: 'Choose another default before retiring this urgency.' });
+    expect(urgencyActions('desktop', true, { ...urgency, retireRefusal: 'in_use' }, draft)?.retireBlocked).toBeNull();
+    expect(urgencyActions('desktop', true, { ...urgency, retired: true, openChunks: 0 }, draft)).toMatchObject({ edit: true, lifecycle: 'enable', retireBlocked: null });
+    expect(urgencyActions('desktop', true, { ...urgency, retireRefusal: { kind: 'unknown', raw: 'frozen' } }, draft)?.retireBlocked).toBe('Refused (frozen)');
   });
-  it('gates actions by viewport and permissions, default, in-use and image readiness', () => {
-    expect(urgencyActions('mobile', true, true, urgency, { slug: "", name: "", color: "", mark: "" })).toBeNull();
-    expect(urgencyActions('desktop', false, true, urgency, { slug: "", name: "", color: "", mark: "" })).toBeNull();
-    expect(urgencyActions('desktop', true, true, undefined, { slug: "", name: "", color: "", mark: "" })).toBeNull();
-    expect(urgencyActions('desktop', true, false, urgency, null)).toMatchObject({ edit: false, lifecycle: 'retire', retireBlocked: 'Moving open chunks requires chunk control.' });
-    expect(urgencyActions('desktop', true, true, { ...urgency, default: true }, { slug: "", name: "", color: "", mark: "" })).toMatchObject({ edit: true, retireBlocked: 'Choose another default before retiring this urgency.' });
-    expect(urgencyActions('desktop', true, true, { ...urgency, retired: true, openChunks: 0 }, { slug: "", name: "", color: "", mark: "" })).toMatchObject({ edit: true, lifecycle: 'enable', retireBlocked: null });
-    expect(urgencyActions('desktop', true, false, { ...urgency, openChunks: 0 }, { slug: "", name: "", color: "", mark: "" })?.retireBlocked).toBeNull();
+  it('follows the hub\'s refusal over the default and open-chunk facts', () => {
+    expect(urgencyActions('desktop', true, { ...urgency, default: true, retireRefusal: null }, null)?.retireBlocked).toBeNull();
+    expect(urgencyActions('desktop', true, { ...urgency, default: false, openChunks: 0, retireRefusal: 'is_default' }, null)?.retireBlocked)
+      .toBe('Choose another default before retiring this urgency.');
   });
   it('offers only other live destinations in their original order', () => {
     const other = { ...urgency, id: 'other' };
@@ -43,10 +44,24 @@ describe('urgency detail model', () => {
     expect(urgencyDestinations([urgency, retired, other], 'u')).toEqual([other]);
     expect(urgencyDestinations([urgency, retired, other], undefined)).toEqual([urgency, other]);
   });
-  it('names the CLI edit command only for a phone with a record', () => {
+  it('names the CLI commands only for a phone with a record', () => {
     expect(urgencyCliCommand('desktop', urgency)).toBeNull();
     expect(urgencyCliCommand('mobile', undefined)).toBeNull();
-    expect(urgencyCliCommand('mobile', urgency)).toBe('blizzard hub urgency edit soon');
+    expect(urgencyCliCommand('mobile', urgency)).toEqual([
+      { label: 'Edit:', command: 'blizzard hub urgency edit soon --name "New name"' },
+      { label: 'Retire:', command: 'blizzard hub urgency retire soon' },
+      { label: 'Set default:', command: 'blizzard hub settings edit --default-urgency soon' },
+      { label: 'Move first:', command: 'blizzard hub urgency position soon --first' },
+    ]);
+    expect(urgencyCliCommand('mobile', { ...urgency, retired: true })?.map((hint) => hint.command)).toEqual([
+      'blizzard hub urgency edit soon --name "New name"', 'blizzard hub urgency enable soon',
+    ]);
+  });
+  it.each(['in_use', 'move_refused'] as const)('names a destination on the retire command when the hub answers %s', (refusal) => {
+    expect(urgencyCliCommand('mobile', { ...urgency, retireRefusal: refusal })?.[1].command).toBe('blizzard hub urgency retire soon --move-to <slug>');
+  });
+  it.each([null, 'is_default'] as const)('names no destination when the hub answers %s', (refusal) => {
+    expect(urgencyCliCommand('mobile', { ...urgency, retireRefusal: refusal })?.[1].command).toBe('blizzard hub urgency retire soon');
   });
 });
 
@@ -60,32 +75,34 @@ describe('urgency lifecycle', () => {
     expect(defaultDestination([])).toBe('');
   });
 
-  it('answers to the retire snapshot only while the dialog is open', () => {
-    const snapshot = { key: 'u', revision: 1, openChunks: 0 };
-    expect(retireSnapshot(true, snapshot)).toBe(snapshot);
-    expect(retireSnapshot(true, null)).toBeNull();
-    expect(retireSnapshot(false, snapshot)).toBeNull();
+  it('captures whether the hub asks for a destination, not the chunk count', () => {
+    expect(toRetireSnapshot({ ...urgency, retireRefusal: 'in_use' })).toEqual({ key: 'u', revision: 2, openChunks: 3, needsDestination: true });
+    expect(toRetireSnapshot({ ...urgency, retireRefusal: null })).toMatchObject({ needsDestination: false });
+  });
+
+  it('answers to the retire snapshot only while it names the shown record', () => {
+    const snapshot = { key: 'u', revision: 1, openChunks: 0, needsDestination: false };
+    expect(retireSnapshot(snapshot, 'u')).toBe(snapshot);
+    expect(retireSnapshot(snapshot, 'other')).toBeNull();
+    expect(retireSnapshot(snapshot, null)).toBeNull();
+    expect(retireSnapshot(null, 'u')).toBeNull();
   });
 
   it('enables against the record revision without moving chunks', () => {
-    expect(urgencyLifecycleVars(urgency, null, false, '', [])).toEqual({ key: 'u', revision: 2, retired: false });
+    expect(urgencyLifecycleVars(urgency, null, false, '')).toEqual({ key: 'u', revision: 2, retired: false });
   });
 
-  it('retires with a move when open chunks need an offered destination', () => {
-    expect(urgencyLifecycleVars(urgency, null, true, 'o', [other])).toEqual({ key: 'u', revision: 2, retired: true, moveTo: 'o' });
-    expect(urgencyLifecycleVars(urgency, null, true, 'x', [other])).toBeNull();
-    expect(urgencyLifecycleVars(urgency, null, true, '', [])).toBeNull();
+  it('sends a chosen destination when the snapshot asks for one, leaving the hub to judge it', () => {
+    const asks = { key: 'u', revision: 1, openChunks: 3, needsDestination: true };
+    expect(urgencyLifecycleVars(urgency, asks, true, 'o')).toEqual({ key: 'u', revision: 1, retired: true, moveTo: 'o' });
+    expect(urgencyLifecycleVars(urgency, asks, true, 'x')).toEqual({ key: 'u', revision: 1, retired: true, moveTo: 'x' });
+    expect(urgencyLifecycleVars(urgency, asks, true, '')).toBeNull();
   });
 
-  it('prefers the snapshot revision and chunk count, and refuses a snapshot of another record', () => {
-    expect(urgencyLifecycleVars(urgency, { key: 'u', revision: 1, openChunks: 0 }, true, '', [])).toEqual({ key: 'u', revision: 1, retired: true });
-    expect(urgencyLifecycleVars({ ...urgency, openChunks: 0 }, { key: 'u', revision: 1, openChunks: 4 }, true, 'o', [other]))
-      .toEqual({ key: 'u', revision: 1, retired: true, moveTo: 'o' });
-    expect(urgencyLifecycleVars(urgency, { key: 'z', revision: 1, openChunks: 0 }, false, '', [])).toBeNull();
-  });
-
-  it('retires without a move when nothing is open', () => {
-    expect(urgencyLifecycleVars({ ...urgency, openChunks: 0 }, null, true, 'x', [])).toEqual({ key: 'u', revision: 2, retired: true });
+  it('prefers the snapshot revision, and refuses a snapshot of another record', () => {
+    expect(urgencyLifecycleVars(urgency, { key: 'u', revision: 1, openChunks: 3, needsDestination: false }, true, 'o'))
+      .toEqual({ key: 'u', revision: 1, retired: true });
+    expect(urgencyLifecycleVars(urgency, { key: 'z', revision: 1, openChunks: 0, needsDestination: false }, false, '')).toBeNull();
   });
 });
 

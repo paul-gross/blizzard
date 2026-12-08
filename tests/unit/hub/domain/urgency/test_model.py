@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 import pytest
 
 from blizzard.foundation.project_colors import ProjectColor
+from blizzard.foundation.urgency_retire_refusal import UrgencyRetireRefusal
 from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, Door, RecordKind
 from blizzard.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
 from blizzard.hub.domain.urgency.mark import ICON_MAX_BYTES, IconMediaType, IconShape, UrgencyMarkConflict
@@ -27,6 +28,7 @@ from blizzard.hub.domain.urgency.model import (
     UrgencyUnknown,
     require_retirable,
     require_slug_free,
+    retire_refusal,
 )
 from blizzard.hub.domain.urgency.order import Placed, UrgencyOrder, UrgencyOrderIncomplete, order_change
 from blizzard.hub.domain.urgency.settings import TenantSettings
@@ -412,6 +414,25 @@ def test_every_refusal_outranks_the_permission_and_each_outranks_the_next() -> N
         retire(default=False, open_chunks=2, key="urgent", target=urgency)
     with pytest.raises(UrgencyMoveRefused):
         retire(default=False, open_chunks=2, key="standard", target=_new(UrgencyShape("standard")))
+
+
+def _refusal(
+    *, default: bool = False, open_chunks: int = 0, may_control: bool = True, retired: bool = False
+) -> UrgencyRetireRefusal | None:
+    urgency = replace(_new(UrgencyShape("urgent")), retired=retired)
+    return retire_refusal(urgency, default=default, open_chunks=open_chunks, may_control=may_control)
+
+
+def test_the_retire_refusal_names_the_default_then_open_work_by_whether_the_caller_may_move_it() -> None:
+    assert _refusal(default=True, open_chunks=2, may_control=False) is UrgencyRetireRefusal.IS_DEFAULT
+    assert _refusal(open_chunks=2) is UrgencyRetireRefusal.IN_USE
+    assert _refusal(open_chunks=2, may_control=False) is UrgencyRetireRefusal.MOVE_REFUSED
+    assert _refusal() is None
+    assert _refusal(may_control=False) is None
+
+
+def test_a_retired_urgency_answers_no_retire_refusal() -> None:
+    assert _refusal(open_chunks=2, retired=True) is None
 
 
 def test_a_retire_moves_a_live_urgency_and_is_a_no_op_on_a_retired_one() -> None:

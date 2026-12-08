@@ -31390,6 +31390,16 @@
         "title": "UrgencyRef",
         "type": "object"
       },
+      "UrgencyRetireRefusal": {
+        "description": "Why a retire by the reading caller, naming no destination, is refused. A view answers ``None`` when no retire\nrule refuses it; the permission a retire needs on its own is not part of the answer.",
+        "enum": [
+          "is_default",
+          "move_refused",
+          "in_use"
+        ],
+        "title": "UrgencyRetireRefusal",
+        "type": "string"
+      },
       "UrgencyRetireRequest": {
         "additionalProperties": false,
         "description": "Where the retiring urgency's open chunks go, by id or slug; ``null`` or absent when none carry it.",
@@ -31472,6 +31482,17 @@
             ],
             "title": "Place"
           },
+          "retire_refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UrgencyRetireRefusal",
+                "x-blizzard-open": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "retired": {
             "title": "Retired",
             "type": "boolean"
@@ -31503,6 +31524,7 @@
           "open_chunks",
           "created_at",
           "created_by",
+          "retire_refusal",
           "moved_chunks"
         ],
         "title": "UrgencyRetireView",
@@ -31566,6 +31588,17 @@
             ],
             "title": "Place"
           },
+          "retire_refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UrgencyRetireRefusal",
+                "x-blizzard-open": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "retired": {
             "title": "Retired",
             "type": "boolean"
@@ -31596,7 +31629,8 @@
           "revision",
           "open_chunks",
           "created_at",
-          "created_by"
+          "created_by",
+          "retire_refusal"
         ],
         "title": "UrgencyView",
         "type": "object"

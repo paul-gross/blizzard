@@ -19207,6 +19207,14 @@ export type UrgencyRef = {
 };
 
 /**
+ * UrgencyRetireRefusal
+ *
+ * Why a retire by the reading caller, naming no destination, is refused. A view answers ``None`` when no retire
+ * rule refuses it; the permission a retire needs on its own is not part of the answer.
+ */
+export type UrgencyRetireRefusal = 'is_default' | 'move_refused' | 'in_use';
+
+/**
  * UrgencyRetireRequest
  *
  * Where the retiring urgency's open chunks go, by id or slug; ``null`` or absent when none carry it.
@@ -19261,6 +19269,7 @@ export type UrgencyRetireView = {
      * Place
      */
     place: number | null;
+    retire_refusal: UrgencyRetireRefusal | null;
     /**
      * Retired
      */
@@ -19316,6 +19325,7 @@ export type UrgencyView = {
      * Place
      */
     place: number | null;
+    retire_refusal: UrgencyRetireRefusal | null;
     /**
      * Retired
      */

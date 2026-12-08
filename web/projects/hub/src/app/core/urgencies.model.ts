@@ -10,14 +10,20 @@ export function urgencyPill(chunk: { urgency: UrgencyReference | null; terminal:
   return chunk.terminal || urgency?.default !== false ? null : urgency;
 }
 
-/** The distinct image marks the chunks' banners show: each banner urgency without an emoji but with an icon. */
+/** The ref of the image mark the board shows for an urgency: a nondefault urgency with an icon and no emoji. */
+export function urgencyMarkIconRef(urgency: Urgency): UrgencyIconRef | null {
+  return urgency.default || urgency.emoji || !urgency.icon ? null : { key: urgency.id, digest: urgency.icon.digest };
+}
+
+/** The distinct image marks the chunks' banners show. */
 export function bannerUrgencyIcons(chunks: readonly { urgency?: UrgencyReference | null; terminal: boolean }[], urgencies: readonly Urgency[] | undefined): { key: string; digest: string }[] {
-  const icons = new Map<string, string>();
+  const icons = new Map<string, UrgencyIconRef>();
   for (const chunk of chunks) {
     const urgency = urgencyPill({ urgency: chunk.urgency ?? null, terminal: chunk.terminal }, urgencies);
-    if (urgency && !urgency.emoji && urgency.icon) icons.set(urgency.id, urgency.icon.digest);
+    const ref = urgency && urgencyMarkIconRef(urgency);
+    if (ref) icons.set(ref.key, ref);
   }
-  return [...icons].map(([key, digest]) => ({ key, digest }));
+  return [...icons.values()];
 }
 
 /** The ref an urgency's uploaded icon is read by, `null` when it has none. */

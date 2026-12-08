@@ -1,6 +1,7 @@
 import type { Urgency } from 'fleet/core';
 import type { KitChipOption } from 'fleet/kit/chips';
 import { filterByLifecycle, type LifecycleFilter } from '../config-filter.model';
+import type { CliHint } from '../config-cli.model';
 
 /** Keep the hub's live ordering; retired records follow the live set. */
 export function visibleUrgencies(records: readonly Urgency[], filter: LifecycleFilter): readonly Urgency[] {
@@ -33,3 +34,10 @@ export function overlayUrgencies(records: readonly Urgency[], moves: readonly Ur
 export function urgencyOptions(records: readonly Urgency[]): readonly KitChipOption[] {
   return buildUrgencyOptions(records, { key: 'id', retired: 'include' });
 }
+
+/** The commands a phone shows beside the list for the writes it cannot make there. */
+export const URGENCY_LIST_CLI_HINTS: readonly CliHint[] = [
+  { label: 'Create:', command: 'blizzard hub urgency create <slug>' },
+  { label: 'Set default:', command: 'blizzard hub settings edit --default-urgency <slug>' },
+  { label: 'Move first:', command: 'blizzard hub urgency position <slug> --first' },
+];

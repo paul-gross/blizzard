@@ -94,7 +94,7 @@ export function projectChunkDetail(detail: WireChunkDetail): ChunkDetail {
     status: laneStatus(detail.status),
     status_if_paused: detail.status_if_paused === null ? null : laneStatus(detail.status_if_paused),
     terminal: detail.terminal,
-    urgency: detail.urgency && { slug: detail.urgency.slug, urgency_id: detail.urgency.urgency_id },
+    urgency: detail.urgency && { id: detail.urgency.urgency_id, slug: detail.urgency.slug },
     usage: detail.usage.map((u) => ({ cache_create_tokens: u.cache_create_tokens, cache_read_tokens: u.cache_read_tokens,
       cost_partial: u.cost_partial, cost_usd: u.cost_usd, epoch: u.epoch, estimated_cost_usd: u.estimated_cost_usd,
       harness_id: u.harness_id, harness_version: u.harness_version, input_tokens: u.input_tokens, kind: fromUsageKind(u.kind), model: u.model,

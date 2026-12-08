@@ -45,12 +45,12 @@ const WIDTHS = [800, 390, 320];
 @Component({
   imports: [ChunkCard, ChunkUrgency],
   template: `<fleet-chunk-card [card]="card" (selectChunk)="selections.push($event)">
-    <fleet-chunk-urgency chunkCardUrgency [detail]="detail" [control]="control" [banner]="true" />
+    <fleet-chunk-urgency chunkCardUrgency [urgency]="urgency" [control]="control" [banner]="true" />
   </fleet-chunk-card>`,
 })
 class UrgencyCardHost {
   readonly card = boardCardView(CARD);
-  readonly detail = { chunk_id: CARD.chunkId, terminal: false, urgency: { urgency_id: 'urgent', slug: 'urgent' } };
+  readonly urgency = { id: 'urgent', slug: 'urgent' };
   readonly selections: string[] = [];
   readonly control = { ...chunkControlStub(), urgency: {
     values: signal([{ id: 'urgent', slug: 'urgent', name: 'Urgent', default: false, retired: false, place: 1, color: 'red', emoji: '🔥', icon: null } as Urgency]),

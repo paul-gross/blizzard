@@ -119,10 +119,8 @@
         @if (record.note; as note) {
           <p class="note">{{ note }}</p>
         }
-        @if (cliCommand(); as command) {
-          <p class="cli" [attr.data-testid]="testidPrefix() + '-cli'">
-            Change it with <code>{{ command }}</code>
-          </p>
+        @if (cliHints(); as hints) {
+          <app-config-cli-hints [hints]="hints" [testid]="testidPrefix() + '-cli'" />
         }
         @if (actions(); as write) {
           @if (write.retireBlocked; as blocked) {

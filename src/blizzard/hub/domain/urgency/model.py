@@ -16,6 +16,7 @@ from typing import NewType
 from blizzard.foundation.ids import Id, IdPrefix
 from blizzard.foundation.project_colors import HexColor, ProjectColor
 from blizzard.foundation.roles import domain_model
+from blizzard.foundation.urgency_retire_refusal import UrgencyRetireRefusal
 from blizzard.hub.domain.config import lifecycle
 from blizzard.hub.domain.config.changes import (
     RETIRED_FIELD,
@@ -361,6 +362,22 @@ class MoveTo:
     urgency: Urgency | None
 
 
+def retire_refusal(
+    urgency: Urgency, *, default: bool, open_chunks: int, may_control: bool
+) -> UrgencyRetireRefusal | None:
+    """Why a retire of ``urgency`` naming no destination is refused, ``None`` when no retire rule refuses it — a
+    retired urgency's included: :attr:`~UrgencyRetireRefusal.IS_DEFAULT` for the tenant's default, then, when open
+    chunks carry it, :attr:`~UrgencyRetireRefusal.MOVE_REFUSED` unless ``may_control`` and
+    :attr:`~UrgencyRetireRefusal.IN_USE` when it is. The order :func:`require_retirable` raises in."""
+    if urgency.retired:
+        return None
+    if default:
+        return UrgencyRetireRefusal.IS_DEFAULT
+    if open_chunks:
+        return UrgencyRetireRefusal.IN_USE if may_control else UrgencyRetireRefusal.MOVE_REFUSED
+    return None
+
+
 def require_retirable(
     urgency: Urgency,
     *,
@@ -370,21 +387,24 @@ def require_retirable(
     move_to: Urgency | None,
     may_control: bool,
 ) -> Urgency | None:
-    """The urgency ``urgency``'s open work moves to — ``None`` when the retire names none — once the retire clears its
-    refusals, in order: :class:`UrgencyIsDefault` for the tenant's default; :class:`UrgencyInUse` when open chunks carry
-    it and ``move_to_key`` is ``None``; :class:`UrgencyUnknown`, :class:`UrgencyRetired` or :class:`UrgencyMoveToSelf`
-    for a ``move_to_key`` naming no urgency (``move_to`` ``None``), a retired one, or this one. A retire that moves open
-    work is then :class:`UrgencyMoveRefused` unless ``may_control``."""
-    if urgency.urgency_id == default_id:
+    """The urgency open work moves to, ``None`` when the retire names none, once it clears these refusals in order:
+    :class:`UrgencyIsDefault` for the tenant's default; :class:`UrgencyInUse` when open chunks carry it and
+    ``move_to_key`` is ``None``; :class:`UrgencyUnknown`, :class:`UrgencyRetired` or :class:`UrgencyMoveToSelf` for a
+    ``move_to_key`` naming no urgency (``move_to`` ``None``), a retired one, or this one; then
+    :class:`UrgencyMoveRefused` for a retire moving open work unless ``may_control``."""
+    refusal = retire_refusal(
+        urgency, default=urgency.urgency_id == default_id, open_chunks=open_chunks, may_control=may_control
+    )
+    if refusal is UrgencyRetireRefusal.IS_DEFAULT:
         raise UrgencyIsDefault(urgency.slug)
     if move_to_key is None:
-        if open_chunks:
+        if refusal is not None:
             raise UrgencyInUse(urgency.slug, open_chunks)
         return None
     target = require_live("move_to", move_to_key, move_to)
     if target.urgency_id == urgency.urgency_id:
         raise UrgencyMoveToSelf(urgency.slug)
-    if open_chunks and not may_control:
+    if refusal is UrgencyRetireRefusal.MOVE_REFUSED:
         raise UrgencyMoveRefused(urgency.slug)
     return target
 

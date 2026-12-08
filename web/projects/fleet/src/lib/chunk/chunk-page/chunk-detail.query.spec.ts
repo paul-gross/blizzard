@@ -19,6 +19,11 @@ describe('projectChunkDetail', () => {
     expect(wire.neighborhood.prerequisites[0]).not.toHaveProperty('laneStatus');
   });
 
+  it('translates the urgency reference, keeping an absent one null', () => {
+    expect(projectChunkDetail(chunkDetail({ urgency: { urgency_id: 'urg_1', slug: 'soon' } })).urgency).toEqual({ id: 'urg_1', slug: 'soon' });
+    expect(projectChunkDetail(chunkDetail({ urgency: null })).urgency).toBeNull();
+  });
+
   it('copies artifact records and selects domain artifacts without changing the cache', () => {
     const artifact = assetArtifactView();
     const wire = chunkDetail({ artifacts: [artifact] });

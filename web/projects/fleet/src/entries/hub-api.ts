@@ -290,6 +290,7 @@ export {
   type UrgencyPatchRequest,
   type UrgencyPositionRequest,
   type UrgencyRef,
+  UrgencyRetireRefusal,
   type UrgencyView,
   type UseResultView,
   VersionRefusalReason,

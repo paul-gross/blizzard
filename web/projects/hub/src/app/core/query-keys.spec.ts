@@ -33,6 +33,7 @@ import {
   hubRunnersKey,
   hubScopesKey,
   hubSubscriptionsKey,
+  hubTenantSettingsKey,
   hubUrgenciesKey,
   hubBoardChunkWorkItemsKey,
   hubChunkKey,
@@ -98,6 +99,7 @@ describe('query key identity', () => {
   ['hubRunnersKey', hubRunnersKey, ['hub', 'runners']],
   ['hubSubscriptionsKey', hubSubscriptionsKey, ['hub', 'runners', 'subscriptions']],
   ['hubScopesKey', hubScopesKey, ['hub', 'scopes']],
+  ['hubTenantSettingsKey', hubTenantSettingsKey, ['hub', 'config', 'settings']],
   ['hubUrgenciesKey', hubUrgenciesKey, ['hub', 'config', 'urgencies']],
   ])('%s is a fixed literal', (_name, actual, expected) => {
     expect(actual).toEqual(expected);

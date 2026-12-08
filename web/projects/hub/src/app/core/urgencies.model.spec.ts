@@ -1,5 +1,5 @@
 import type { Urgency } from 'fleet/core';
-import { bannerUrgencyIcons, resolveUrgency, urgencyIconRef, urgencyPill } from './urgencies.model';
+import { bannerUrgencyIcons, resolveUrgency, urgencyIconRef, urgencyMarkIconRef, urgencyPill } from './urgencies.model';
 
 const urgent = { id: 'u', slug: 'urgent', default: false, retired: true } as Urgency;
 const normal = { id: 'n', slug: 'normal', default: true } as Urgency;
@@ -26,6 +26,20 @@ describe('urgency presentation', () => {
     const at = (id: string, terminal = false) => ({ urgency: { id: id, slug: id }, terminal });
     expect(bannerUrgencyIcons([at('i'), at('i'), at('e'), at('p'), at('n'), at('i', true), { urgency: null, terminal: false }], all)).toEqual([{ key: 'i', digest: 'd1' }]);
     expect(bannerUrgencyIcons([at('i')], undefined)).toEqual([]);
+  });
+});
+
+describe('urgencyMarkIconRef', () => {
+  const imaged = { id: 'i', slug: 'imaged', default: false, emoji: null, icon: { digest: 'd1', mediaType: 'image/png' } } as Urgency;
+  it('addresses a nondefault urgency with an icon and no emoji', () => {
+    expect(urgencyMarkIconRef(imaged)).toEqual({ key: 'i', digest: 'd1' });
+    expect(urgencyMarkIconRef({ ...imaged, emoji: '!' })).toBeNull();
+    expect(urgencyMarkIconRef({ ...imaged, icon: null })).toBeNull();
+  });
+  it('withholds a default urgency\'s mark, so no banner fetches its icon', () => {
+    const fallback = { ...imaged, default: true };
+    expect(urgencyMarkIconRef(fallback)).toBeNull();
+    expect(bannerUrgencyIcons([{ urgency: { id: 'i', slug: 'imaged' }, terminal: false }], [fallback])).toEqual([]);
   });
 });
 

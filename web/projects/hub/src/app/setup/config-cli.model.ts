@@ -1,5 +1,11 @@
 import type { ViewportMode } from 'fleet/viewport';
 
+/** One CLI command a phone shows in place of a write control, with the words that introduce it. */
+export interface CliHint {
+  readonly label: string;
+  readonly command: string;
+}
+
 /** The record kinds the Setup surfaces own — the ones a detail here shows a command for. */
 export type SetupRecordKind = 'work_source' | 'repository' | 'forge' | 'credential' | 'secret';
 
@@ -31,4 +37,11 @@ export function detailCliCommand(
   if (mode !== 'mobile' || !record) return null;
   if (typeof record === 'string') return cliChangeCommand(kind, record);
   return record.built_in ? null : cliChangeCommand(kind, record.name);
+}
+
+/** The hints a record detail renders: a lone command reads "Change it with …"; `null` or an empty list shows none. */
+export function cliHintsOf(command: string | readonly CliHint[] | null): readonly CliHint[] | null {
+  if (command === null) return null;
+  if (typeof command === 'string') return [{ label: 'Change it with', command }];
+  return command.length > 0 ? command : null;
 }

@@ -15,6 +15,7 @@ import { hubConfigKey } from '../../core/query-keys';
 
 export const urgencyPositionMutationKey = ['hub', 'urgencies', 'position'] as const;
 export const urgencyDefaultMutationKey = ['hub', 'urgencies', 'default'] as const;
+export const urgencyLifecycleMutationKey = ['hub', 'urgencies', 'lifecycle'] as const;
 
 export function injectCreateUrgencyMutation() {
   const client = inject(QueryClient);
@@ -43,6 +44,7 @@ export interface UrgencyLifecycleVars { readonly key: string; readonly revision:
 export function injectUrgencyLifecycleMutation() {
   const client = inject(QueryClient);
   return injectMutation(() => ({
+    mutationKey: urgencyLifecycleMutationKey,
     mutationFn: async (v: UrgencyLifecycleVars) => {
       const common = { path: { key: v.key }, headers: { 'if-match': v.revision }, throwOnError: false as const };
       const { error } = v.retired

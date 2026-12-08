@@ -18,7 +18,7 @@ import { UrgenciesList } from './urgencies/urgencies-list';
 import { UrgencyDetailView } from './urgencies/urgency-detail-view';
 import { EMPTY_URGENCY_DRAFT, type UrgencyDraft } from './urgencies/urgency.domain';
 import { urgencyCreateRules } from './urgencies/urgency.form';
-import { urgencyRecordVm } from './urgencies/urgency-detail.model';
+import { urgencyCliCommand, urgencyRecordVm } from './urgencies/urgency-detail.model';
 
 /**
  * The Setup config surfaces' real-render proof (the tooled half of
@@ -63,6 +63,7 @@ const REVISIONS: readonly RevisionRowVm[] = ['create', 'retire', 'enable'].map((
 const URGENCY: Urgency = {
   id: 'u1', slug: LONG_NAME, name: LONG_NAME, color: 'red', emoji: '🔥', icon: null,
   retired: false, default: false, revision: 2, openChunks: 3, place: 0, createdAt: '', createdBy: 'operator',
+  retireRefusal: null,
 };
 
 async function mountUrgenciesList() {
@@ -91,13 +92,11 @@ async function mountUrgencyDetail(retired: boolean) {
     providers: [provideZonelessChangeDetection(), provideRouter([])],
   }).compileComponents();
   const fixture = TestBed.createComponent(UrgencyDetailView);
-  const record = { ...URGENCY, retired };
+  const record: Urgency = { ...URGENCY, retired, retireRefusal: retired ? null : 'in_use' };
   fixture.componentRef.setInput('vm', urgencyRecordVm(record));
-  fixture.componentRef.setInput('record', record);
   fixture.componentRef.setInput('state', 'ready');
   fixture.componentRef.setInput('changesState', 'ready');
-  fixture.componentRef.setInput('mobile', true);
-  fixture.componentRef.setInput('cli', `blizzard hub urgency edit ${record.slug}`);
+  fixture.componentRef.setInput('cli', urgencyCliCommand('mobile', record));
   fixture.componentRef.setInput('destinationOptions', []);
   await fixture.whenStable();
   return fixture;
@@ -257,8 +256,8 @@ describe('Setup config surfaces shell sweep (web:shell-sweep)', () => {
     for (const retired of [false, true]) {
       await sweep(width, (root) => {
         for (const action of ['edit', 'replace', 'retire', 'enable']) expect(has(root, `admin-urgency-${action}`)).toBe(false);
-        const hints = root.querySelector<HTMLElement>('[data-testid="admin-urgency-cli-actions"]')!;
-        expect(hints.textContent).toContain(`blizzard hub urgency edit ${LONG_NAME}`);
+        const hints = root.querySelector<HTMLElement>('[data-testid="admin-urgency-cli"]')!;
+        expect(hints.textContent).toContain(`blizzard hub urgency edit ${LONG_NAME} --name "New name"`);
         expect(hints.textContent).toContain(`blizzard hub urgency ${retired ? 'enable' : 'retire'} ${LONG_NAME}`);
         if (!retired) {
           expect(hints.textContent).toContain('--move-to <slug>');
@@ -266,7 +265,7 @@ describe('Setup config surfaces shell sweep (web:shell-sweep)', () => {
           expect(hints.textContent).toContain('blizzard hub urgency position');
         }
         expectNoOverflow(root, 'admin-urgency-detail', width);
-        expectNoOverflow(root, 'admin-urgency-cli-actions', width);
+        expectNoOverflow(root, 'admin-urgency-cli', width);
         expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
       }, () => mountUrgencyDetail(retired));

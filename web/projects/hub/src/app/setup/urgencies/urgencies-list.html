@@ -6,11 +6,7 @@
     <fleet-kit-chips ariaLabel="Urgency lifecycle" [options]="options" [selectedValue]="lifecycle()" (choose)="filter.emit($event)" />
   </div>
   @if (mobile()) {
-    <section class="cli-hints" data-testid="admin-urgencies-cli">
-      <p>Create: <code>blizzard hub urgency create &lt;slug&gt;</code></p>
-      <p>Set default: <code>blizzard hub settings edit --default-urgency &lt;slug&gt;</code></p>
-      <p>Move first: <code>blizzard hub urgency position &lt;slug&gt; --first</code></p>
-    </section>
+    <app-config-cli-hints class="cli-hints" [hints]="cliHints" testid="admin-urgencies-cli" />
   }
   <fleet-kit-error-line [message]="error()" />
   <fleet-kit-async-state [state]="state()" placement="inline" loadingText="Loading urgencies…" errorText="Could not load urgencies." emptyText="No urgencies found.">

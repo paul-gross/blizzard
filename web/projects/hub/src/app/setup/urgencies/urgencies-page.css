@@ -15,7 +15,6 @@
 .sub { display: flex; align-items: baseline; gap: 10px; margin-top: 2px; color: var(--label); font-size: var(--fs-sm); min-width: 0; }
 .tags { display: flex; gap: 6px; flex: 1; min-width: 0; }
 .slug { flex: 0 1 auto; min-width: 0; font-size: var(--fs-label); overflow-wrap: anywhere; text-align: right; }
-.cli-hints { padding: 0.5rem; min-width: 0; overflow-wrap: anywhere; }
-.cli-hints p { margin: 0.25rem 0; }
+.cli-hints { margin: 0 8px 6px; }
 .split { --kit-master-detail-gap: 6px; --kit-master-detail-divider: none; }
 .detail-pane { flex: 1; min-width: 0; }

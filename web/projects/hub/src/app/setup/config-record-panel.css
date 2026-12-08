@@ -42,13 +42,6 @@
   color: var(--label);
   font-size: var(--fs-sm);
 }
-.cli {
-  margin: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  font-size: var(--fs-sm);
-  overflow-wrap: anywhere;
-}
 /* Linked records read as their type's card (`cards/`). */
 .links {
   list-style: none;

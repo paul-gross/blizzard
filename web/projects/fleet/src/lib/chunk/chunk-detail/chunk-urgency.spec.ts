@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import { chunkControlStub, domainChunkDetail as chunkDetail } from 'fleet/testing';
+import { chunkControlStub } from 'fleet/testing';
 import type { Urgency } from '../../core/urgency/urgency.domain';
 import { legibleOnDark, projectColorValue } from '../../kit/kit-swatch-color';
 import { ChunkUrgency } from './chunk-urgency';
@@ -14,9 +14,9 @@ describe('ChunkUrgency', () => {
     providers: [provideZonelessChangeDetection()],
   }));
 
-  async function mount(id: string, terminal = false) {
+  async function mount(id: string) {
     const fixture = TestBed.createComponent(ChunkUrgency);
-    fixture.componentRef.setInput('detail', chunkDetail({ terminal, urgency: { urgency_id: id, slug: id } }));
+    fixture.componentRef.setInput('urgency', { id, slug: id });
     fixture.componentRef.setInput('control', { ...chunkControlStub(), urgency: { values: signal([normal, urgent]), pending: () => null, set: vi.fn() } });
     await fixture.whenStable();
     return fixture;
@@ -30,8 +30,8 @@ describe('ChunkUrgency', () => {
     expect(root.querySelector('button, img, .mark, [data-testid="chunk-urgency-menu"]')).toBeNull();
   });
 
-  it('uses the historical slug for an unresolved terminal urgency', async () => {
-    const fixture = await mount('former', true);
+  it('uses the historical slug for an unresolved urgency', async () => {
+    const fixture = await mount('former');
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="chunk-urgency"]')?.textContent).toBe('former');
   });
 
@@ -47,7 +47,7 @@ describe('ChunkUrgency', () => {
 
   it('renders no urgency when the reference is absent', async () => {
     const fixture = TestBed.createComponent(ChunkUrgency);
-    fixture.componentRef.setInput('detail', chunkDetail({ urgency: null }));
+    fixture.componentRef.setInput('urgency', null);
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="chunk-urgency"]')).toBeNull();
   });

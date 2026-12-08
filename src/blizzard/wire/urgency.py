@@ -6,12 +6,15 @@ so a ``null`` that clears a mark is never mistaken for a field left alone."""
 
 from __future__ import annotations
 
-from typing import Final, Literal
+from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from blizzard.foundation.unrecognized import Unrecognized
+from blizzard.foundation.urgency_retire_refusal import UrgencyRetireRefusal
 from blizzard.wire.base import WireModel
 from blizzard.wire.problem import ProblemDetails
+from blizzard.wire.vocabulary import OPEN
 
 
 class UrgencyIconDocument(BaseModel):
@@ -99,6 +102,8 @@ class UrgencyView(WireModel):
     open_chunks: int
     created_at: str
     created_by: str
+    #: See :class:`UrgencyRetireRefusal`; ``None`` also from an older hub, which omits it.
+    retire_refusal: Annotated[UrgencyRetireRefusal | Unrecognized, OPEN] | None = None
 
 
 class UrgenciesListView(WireModel):

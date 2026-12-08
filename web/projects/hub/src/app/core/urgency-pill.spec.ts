@@ -2,6 +2,7 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
 import { type Urgency } from 'fleet/core';
+import { stubHubClient } from 'fleet/testing';
 import { vi } from 'vitest';
 import { TenantContext } from './auth/tenant-context';
 import { UrgencyPill } from './urgency-pill';
@@ -30,6 +31,19 @@ describe('UrgencyPill', () => {
     expect(revoke).toHaveBeenCalledWith('blob:two');
     create.mockRestore();
     revoke.mockRestore();
+    client.clear();
+  });
+
+  it('neither fetches nor draws the icon of a default urgency', async () => {
+    const stub = stubHubClient({ 'GET /api/urgencies/{key}/icon': () => new Blob(['one'], { type: 'image/png' }) });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    TestBed.configureTestingModule({ imports: [UrgencyPill], providers: [provideZonelessChangeDetection(), provideTanStackQuery(client), { provide: TenantContext, useValue: { current: signal('a') } }] });
+    const fixture = TestBed.createComponent(UrgencyPill);
+    fixture.componentRef.setInput('urgency', { ...urgency, default: true });
+    await fixture.whenStable();
+    expect(stub.forRoute('/api/urgencies/u/icon')).toHaveLength(0);
+    expect(fixture.nativeElement.querySelector('img')).toBeNull();
+    stub.restore();
     client.clear();
   });
 });

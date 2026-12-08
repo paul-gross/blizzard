@@ -1,18 +1,21 @@
+import { CdkDropList, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
 import { ViewportService } from 'fleet/viewport';
 import { OPERATOR_ME_RESPONSE, settle, stubError, stubHubClient, type RequestClientStub } from 'fleet/testing';
 import { UrgenciesPage } from './urgencies-page';
+import { urgencyDefaultMutationKey } from './urgencies.mutations';
 
 @Component({ selector: 'app-test-urgency', template: '' })
 class TestUrgency {}
 
-const first = { urgency_id: 'u1', slug: 'first', name: 'First', color: 'red', emoji: null, icon: null, retired: false, default: true, revision: 3, open_chunks: 0, place: 0, created_at: '2026-01-01T00:00:00Z', created_by: 'u' };
-const second = { ...first, urgency_id: 'u2', slug: 'second', name: 'Second', default: false, place: 1 };
+const first = { urgency_id: 'u1', slug: 'first', name: 'First', color: 'red', emoji: null, icon: null, retired: false, default: true, revision: 3, open_chunks: 0, place: 0, created_at: '2026-01-01T00:00:00Z', created_by: 'u', retire_refusal: 'is_default' as const };
+const second = { ...first, urgency_id: 'u2', slug: 'second', name: 'Second', default: false, place: 1, retire_refusal: null };
 describe('UrgenciesPage', () => {
   let stub: RequestClientStub;
   afterEach(() => { stub?.restore(); localStorage.clear(); });
@@ -20,7 +23,7 @@ describe('UrgenciesPage', () => {
     const retired = { ...second, urgency_id: 'u3', slug: 'old', name: 'Old', retired: true, open_chunks: 4, place: 2 };
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
-      'GET /api/urgencies': () => ({ urgencies: [first, { ...second, open_chunks: 5 }, retired] }),
+      'GET /api/urgencies': () => ({ urgencies: [first, { ...second, open_chunks: 5, retire_refusal: 'in_use' as const }, retired] }),
       'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
     });
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage }])] });
@@ -45,6 +48,51 @@ describe('UrgenciesPage', () => {
     expect(root.querySelector('[data-testid^="admin-urgencies-grip-"]')).toBeNull();
   });
 
+  it('keeps reordering open while a default change is pending, showing the pending default', async () => {
+    stub = stubHubClient({
+      'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
+      'GET /api/urgencies': () => ({ urgencies: [first, second] }),
+      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(client), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage }])] });
+    TestBed.inject(ViewportService).setOverride('desktop');
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/setup/urgencies'); await settle(harness.fixture);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const pending = client.getMutationCache().build(client, { mutationKey: urgencyDefaultMutationKey, mutationFn: () => held }).execute({ key: 'u2', revision: 8 });
+    await settle(harness.fixture);
+    const root = harness.routeNativeElement as HTMLElement;
+    expect(root.querySelector('[data-testid="admin-urgencies-row-second"] .tags')!.textContent!.trim()).toBe('[default]');
+    expect(root.querySelector('[data-testid="admin-urgencies-grip-first"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="admin-urgencies-grip-second"]')).not.toBeNull();
+    release(); await pending;
+  });
+
+  it('closes reordering while a reorder is pending', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    stub = stubHubClient({
+      'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
+      'GET /api/urgencies': () => ({ urgencies: [first, second] }),
+      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
+      'POST /api/urgencies/order/position': async () => { await held; return { urgencies: [second, first] }; },
+    });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage }])] });
+    TestBed.inject(ViewportService).setOverride('desktop');
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/setup/urgencies'); await settle(harness.fixture);
+    const list = harness.routeDebugElement!.query(By.directive(CdkDropList)).injector.get(CdkDropList);
+    list.dropped.emit({ previousIndex: 0, currentIndex: 1 } as CdkDragDrop<unknown>);
+    const root = harness.routeNativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      harness.fixture.detectChanges();
+      expect(stub.forRoute('/api/urgencies/order/position', 'POST')).toHaveLength(1);
+      expect(root.querySelector('[data-testid^="admin-urgencies-grip-"]')).toBeNull();
+    });
+    release(); await settle(harness.fixture);
+  });
   it('validates the typed create and maps a refused slug without closing the dialog', async () => {
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),

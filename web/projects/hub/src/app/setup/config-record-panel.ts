@@ -22,6 +22,8 @@ import {
 import { type KitTabOption, KitTabContent, KitTabGroup, KitTabPanel, KitTabs } from 'fleet/kit/tabs';
 
 import type { ConfigActionsVm } from './config-actions.model';
+import { ConfigCliHints } from './config-cli-hints';
+import { cliHintsOf, type CliHint } from './config-cli.model';
 import type { LastChangeVm, RevisionRowVm } from '../core/config-history/config-history.model';
 import { linkTabs, recordTabs } from './config-links.model';
 import type { ConfigBadgeVm } from './config-record-list';
@@ -87,7 +89,7 @@ export interface ConfigLockedVm {
 @Component({
   selector: 'app-config-record-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfigRevisions, FleetWhen, KitAsyncState, KitBadge, KitButton, KitErrorLine, KitFactList, KitTabContent, KitTabGroup, KitTabPanel, KitTabs, LinkedRecordCard, NgTemplateOutlet],
+  imports: [ConfigCliHints, ConfigRevisions, FleetWhen, KitAsyncState, KitBadge, KitButton, KitErrorLine, KitFactList, KitTabContent, KitTabGroup, KitTabPanel, KitTabs, LinkedRecordCard, NgTemplateOutlet],
   templateUrl: './config-record-panel.html',
   styleUrl: './config-record-panel.css',
 })
@@ -97,8 +99,8 @@ export class ConfigRecordPanel {
   readonly lastChange = input<LastChangeVm | null>(null);
   readonly revisions = input<readonly RevisionRowVm[]>([]);
   readonly revisionsState = input<KitAsyncStateValue>('loading');
-  /** The CLI command shown in place of write controls, or `null` for none. */
-  readonly cliCommand = input<string | null>(null);
+  /** The CLI command shown in place of write controls — one, or several labelled — or `null` for none. */
+  readonly cliCommand = input<string | readonly CliHint[] | null>(null);
   /** The rest-state copy while nothing is selected. */
   readonly emptyText = input.required<string>();
   readonly testidPrefix = input.required<string>();
@@ -118,6 +120,7 @@ export class ConfigRecordPanel {
 
   private readonly revisionTemplate = viewChild.required<TemplateRef<unknown>>('revisionFact');
 
+  protected readonly cliHints = computed(() => cliHintsOf(this.cliCommand()));
   protected readonly linkTabs = computed(() => linkTabs(this.vm()?.links ?? null, this.catalogues()));
   protected readonly tabs = computed(() => recordTabs(this.vm(), this.linkTabs(), this.testidPrefix()));
 

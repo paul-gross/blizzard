@@ -704,6 +704,7 @@ describe('GardeningRoutineDetail', () => {
       urgency_id: 'n', slug: 'normal', name: 'Normal', default: true, retired: false,
       color: '#888888', emoji: null, icon: null, place: 0, revision: 1,
       open_chunks: 0, created_at: '2026-01-01T00:00:00Z', created_by: 'operator',
+      retire_refusal: 'is_default' as const,
     };
     const fixture = await render({
       me: OPERATOR_ME_RESPONSE,
