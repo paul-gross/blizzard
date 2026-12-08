@@ -81,14 +81,14 @@ chunk. Nothing needs doing unless it recurs: the callers wait and resume on thei
 recorded.
 
 `owner-unresolvable` (critical): a runner reached an existing session whose recorded harness owner it cannot resolve
-right now. The runner binds every enabled declared harness ([worker-spawn.md](./worker-spawn.md) owns that binding).
-**Unknown** means the session's harness id is not bound on this runner, because it is disabled or this runner build does
-not support it. Enable it on the runner holding the chunk or run a version that supports it; never substitute another
-harness. **Unavailable** means a bound harness is missing the specific capability being asked of it. The chunk escalates
-in place with no takeover command, since no other runner can dispatch to that exact session either — but once the
-recorded harness is resolvable again on that runner, the operator can take the session over by hand
-([chunk-operations/takeover.md](./chunk-operations/takeover.md)) alongside that remedy; either way, clearing the
-escalation still takes one of the supersessions below.
+right now. The runner binds every enabled declared harness; it may also bind a disabled harness only for recovery of an
+active session ([worker-spawn.md](./worker-spawn.md#harness-identity) owns that distinction). **Unknown** means the
+session's harness id is not bound on this runner. Enable it on the runner holding the chunk or run a version that
+supports it; never substitute another harness. **Unavailable** means a bound harness is missing the specific capability
+being asked of it. The chunk escalates in place with no takeover command, since no other runner can dispatch to that
+exact session either — but once the recorded harness is resolvable again on that runner, the operator can take the
+session over by hand ([chunk-operations/takeover.md](./chunk-operations/takeover.md)) alongside that remedy; either way,
+clearing the escalation still takes one of the supersessions below.
 
 `no-acceptable-harness` (critical): distinct from `owner-unresolvable` above in reaching only a fresh mint, with no
 existing session to name — a retry or an interrupted-claim recovery whose prior owner is no longer a member of the set,

@@ -11,8 +11,8 @@ from collections.abc import Callable, Hashable, Iterator
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
 from datetime import tzinfo
-from functools import partial
-from typing import Protocol, TypeVar, cast
+from functools import cache, partial
+from typing import Protocol, TypeVar
 
 import httpx2
 
@@ -31,7 +31,7 @@ from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.events.publisher import IRunnerEventPublisher
 from blizzard.runner.harness.capability_snapshot import default_harness_id
 from blizzard.runner.harness.harness_set import (
-    HarnessAssemblyInputs,
+    RECOVERY_RETRY_SECONDS,
     HarnessAssemblyKey,
     HarnessSet,
     HarnessSets,
@@ -61,6 +61,7 @@ from blizzard.runner.leases.elicitation import IWriteElicitationRepository
 from blizzard.runner.leases.escalations import IReadEscalationRepository
 from blizzard.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
 from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository
+from blizzard.runner.leases.model import Lease
 from blizzard.runner.leases.overload import IReadOverloadRepository
 from blizzard.runner.leases.record import IReadChunkLeaseRepository, IReadLeaseRecordRepository
 from blizzard.runner.leases.resume_intent import IWriteLeaseResumeIntentRepository
@@ -587,9 +588,6 @@ def resume_marking(
     )
 
 
-_RECOVERY_RETRY_SECONDS = 30.0
-
-
 class RunnerStepper:
     """Own the timeout-keyed loop context and retire clients only when both passes are idle.
 
@@ -817,37 +815,30 @@ class RunnerStepper:
                 # Resolved before a harness set is selected, so a missing prompt file selects none.
                 runner_prompt = config.resolved_runner_prompt()
                 key = self._harness_key(config) if reader is not None and self._harness_key is not None else None
-                previous = self._ctx_harness_key
-                if (
-                    key is not None
-                    and previous is not None
-                    and key.values == previous.values
-                    and key.bundle_source_identity == previous.bundle_source_identity
-                ):
-                    inputs = cast(HarnessAssemblyInputs, key.values[0])
-                    enabled = {section.harness_id for section in inputs.sections if section.enabled}
-                    old_identities = dict(cast(tuple[tuple[str, object], ...], previous.binary_identities))
-                    identities = tuple(
-                        (harness_id, old_identities.get(harness_id, identity) if harness_id in enabled else identity)
-                        for harness_id, identity in cast(tuple[tuple[str, object], ...], key.binary_identities)
-                    )
-                    key = replace(key, binary_identities=identities, preserve_selection=True)
-                selected = self._harness_sets.prepare(key) if key is not None else self._harness_sets.current
-                now = self._monotonic_clock.monotonic()
-                if (
-                    key is not None
-                    and selected is self._ctx_harness_set
-                    and selected.pending_recovery
-                    and now >= self._next_recovery_retry
-                ):
-                    self._next_recovery_retry = now + _RECOVERY_RETRY_SECONDS
-                    active_ids = {
-                        lease.harness_id
+                if key is not None:
+                    key = self._harness_sets.recovery_key(key, self._ctx_harness_key)
+
+                @cache
+                def leases() -> list[Lease]:
+                    return [
+                        lease
                         for lease in self._lease_records.list_active_leases()
-                        if lease.session_id is not None
-                    }
-                    if not selected.pending_recovery.isdisjoint(active_ids):
-                        selected = self._harness_sets.retry_recovery(key)
+                        if lease.session_id is not None and lease.harness_id is not None
+                    ]
+
+                def active_ids() -> frozenset[str]:
+                    return frozenset(lease.harness_id for lease in leases() if lease.harness_id is not None)
+
+                selected = (
+                    self._harness_sets.prepare(key, active_ids) if key is not None else self._harness_sets.current
+                )
+                now = self._monotonic_clock.monotonic()
+                if key is not None:
+                    due, self._next_recovery_retry = self._harness_sets.recovery_retry_due(
+                        selected, self._ctx_harness_set, now, self._next_recovery_retry
+                    )
+                    if due and self._harness_sets.recovery_retry_matches(selected, active_ids()):
+                        selected = self._harness_sets.retry_recovery(key, active_ids)
                 if (
                     self._ctx is not None
                     and self._client_timeout == timeout
@@ -857,12 +848,8 @@ class RunnerStepper:
                     self.failed_revision = None
                     self.settings_failure = None
                     return self._ctx
-                leases = [
-                    lease
-                    for lease in self._lease_records.list_active_leases()
-                    if lease.session_id is not None and lease.harness_id is not None
-                ]
-                generations = self._liveness.lease_generations([lease.lease_id for lease in leases])
+                active_leases = leases()
+                generations = self._liveness.lease_generations([lease.lease_id for lease in active_leases])
                 if self._client is not None and self._client_timeout == timeout:
                     client = self._client
                 else:
@@ -904,7 +891,7 @@ class RunnerStepper:
                 return self._ctx
             if key is not None:
                 self._harness_sets.publish(key, selected)
-            for lease in leases:
+            for lease in active_leases:
                 assert lease.harness_id is not None
                 self._harness_sets.recover(
                     WorkerInvocation(lease.lease_id, generations.get(lease.lease_id, 0)), lease.harness_id, selected
@@ -916,7 +903,7 @@ class RunnerStepper:
             self._ctx = ctx
             self._ctx_harness_set = selected
             self._ctx_harness_key = key
-            self._next_recovery_retry = now + _RECOVERY_RETRY_SECONDS
+            self._next_recovery_retry = now + RECOVERY_RETRY_SECONDS
             self._config = config
             self._revision = (host_version, revision)
             if self.settings_in_force_revision != revision or self.settings_in_force_since is None:

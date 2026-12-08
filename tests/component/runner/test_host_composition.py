@@ -169,9 +169,16 @@ def test_production_set_reuses_last_key_and_rebuilds_for_changed_inputs(
     keys: list[HarnessAssemblyKey] = []
     select = HarnessSets.select
 
-    def capture(sets: HarnessSets, key: HarnessAssemblyKey) -> HarnessSet:
+    active_ids: Callable[[], frozenset[str]] | None = None
+
+    def capture(
+        sets: HarnessSets, key: HarnessAssemblyKey, supplier: Callable[[], frozenset[str]] | None = None
+    ) -> HarnessSet:
+        nonlocal active_ids
+        if supplier is not None:
+            active_ids = supplier
         keys.append(key)
-        return select(sets, key)
+        return select(sets, key, active_ids)
 
     monkeypatch.setattr(HarnessSets, "select", capture)
     host = _host(_config(tmp_path), "rn_a")
@@ -199,9 +206,16 @@ def test_stepper_rebinds_all_harness_consumers_without_replacing_hub_client(
     keys: list[HarnessAssemblyKey] = []
     select = HarnessSets.select
 
-    def capture(sets: HarnessSets, key: HarnessAssemblyKey) -> HarnessSet:
+    active_ids: Callable[[], frozenset[str]] | None = None
+
+    def capture(
+        sets: HarnessSets, key: HarnessAssemblyKey, supplier: Callable[[], frozenset[str]] | None = None
+    ) -> HarnessSet:
+        nonlocal active_ids
+        if supplier is not None:
+            active_ids = supplier
         keys.append(key)
-        return select(sets, key)
+        return select(sets, key, active_ids)
 
     monkeypatch.setattr(HarnessSets, "select", capture)
     config = _config(tmp_path)
@@ -242,9 +256,16 @@ def test_replacement_with_unchanged_bundle_keeps_snapshot_path(tmp_path: Path, m
     keys: list[HarnessAssemblyKey] = []
     select = HarnessSets.select
 
-    def capture(sets: HarnessSets, key: HarnessAssemblyKey) -> HarnessSet:
+    active_ids: Callable[[], frozenset[str]] | None = None
+
+    def capture(
+        sets: HarnessSets, key: HarnessAssemblyKey, supplier: Callable[[], frozenset[str]] | None = None
+    ) -> HarnessSet:
+        nonlocal active_ids
+        if supplier is not None:
+            active_ids = supplier
         keys.append(key)
-        return select(sets, key)
+        return select(sets, key, active_ids)
 
     monkeypatch.setattr(HarnessSets, "select", capture)
     built = BuiltRunner("rn_a", dataclasses.replace(config, runner_id="rn_a"))
@@ -287,9 +308,16 @@ def test_production_selection_health_and_capabilities_share_binary_evidence(
     keys: list[HarnessAssemblyKey] = []
     select = HarnessSets.select
 
-    def capture(sets: HarnessSets, key: HarnessAssemblyKey) -> HarnessSet:
+    active_ids: Callable[[], frozenset[str]] | None = None
+
+    def capture(
+        sets: HarnessSets, key: HarnessAssemblyKey, supplier: Callable[[], frozenset[str]] | None = None
+    ) -> HarnessSet:
+        nonlocal active_ids
+        if supplier is not None:
+            active_ids = supplier
         keys.append(key)
-        return select(sets, key)
+        return select(sets, key, active_ids)
 
     monkeypatch.setattr(HarnessSets, "select", capture)
     host = _host(config, "rn_a")
@@ -360,9 +388,16 @@ def test_worker_config_change_rebuilds_and_republishes_bundle(tmp_path: Path, mo
     keys: list[HarnessAssemblyKey] = []
     select = HarnessSets.select
 
-    def capture(sets: HarnessSets, key: HarnessAssemblyKey) -> HarnessSet:
+    active_ids: Callable[[], frozenset[str]] | None = None
+
+    def capture(
+        sets: HarnessSets, key: HarnessAssemblyKey, supplier: Callable[[], frozenset[str]] | None = None
+    ) -> HarnessSet:
+        nonlocal active_ids
+        if supplier is not None:
+            active_ids = supplier
         keys.append(key)
-        return select(sets, key)
+        return select(sets, key, active_ids)
 
     monkeypatch.setattr(HarnessSets, "select", capture)
     built = BuiltRunner("rn_a", dataclasses.replace(config, runner_id="rn_a"))

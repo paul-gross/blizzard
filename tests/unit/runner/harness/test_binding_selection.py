@@ -15,6 +15,7 @@ from blizzard.runner.harness.binding_selection import (
     probed_binary,
     select_bindings,
     select_declaration,
+    select_recovery_bindings,
 )
 from blizzard.runner.harness.capability_snapshot import BinaryVersionCache
 from blizzard.runner.harness.declaration import IHarnessDeclaration
@@ -124,3 +125,41 @@ def test_the_probed_binary_is_the_version_choosers_among_several_and_the_section
     assert probed_binary(families["opencode"], _sections().of("opencode")) == "chooser"
     claude = HarnessSections.defaults().of("claude_code")
     assert probed_binary(families["claude_code"], claude) == claude.binary
+
+
+@pytest.mark.parametrize(
+    ("output", "present", "expected", "pending"),
+    [
+        ("2.1.4", True, OPENCODE_V2_DECLARATION, False),
+        ("3.0.0", True, OPENCODE_DECLARATION, True),
+        (None, True, OPENCODE_DECLARATION, True),
+        ("2.1.4", False, OPENCODE_DECLARATION, False),
+    ],
+)
+def test_disabled_recovery_uses_admitted_chooser_evidence(
+    output: str | None, present: bool, expected: IHarnessDeclaration[Any], pending: bool
+) -> None:
+    families = harness_families()
+    sections = tuple(_sections(enabled=False))
+    ordinary = BindingSelection.first(families)
+    probe = _Counting(output, present=present)
+    result = select_recovery_bindings(families, sections, {"opencode"}, ordinary, probe)
+    assert result.selection.of("opencode") is expected
+    assert result.pending == (frozenset({"opencode"}) if pending else frozenset())
+    assert result.forget_binaries == (
+        frozenset({probed_binary(families["opencode"], sections[-1])}) if pending else frozenset()
+    )
+    assert bool(result.sections) is (present and not pending)
+    if result.sections:
+        assert next(section for section in result.sections if section.harness_id == "opencode").enabled
+        assert not next(section for section in sections if section.harness_id == "opencode").enabled
+
+
+def test_disabled_recovery_ignores_sections_without_active_sessions() -> None:
+    sections = tuple(_sections(enabled=False))
+    probe = _Counting("2.1.4")
+    result = select_recovery_bindings(
+        harness_families(), sections, set(), BindingSelection.first(harness_families()), probe
+    )
+    assert not result.sections and not result.pending and not result.forget_binaries
+    assert probe.probes == 0
