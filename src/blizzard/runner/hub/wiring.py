@@ -68,8 +68,8 @@ def register_host_tokens(registry: Registry) -> None:
 
 
 def register_host_infrastructure(registry: Registry, *, registered: bool) -> Ref[IHostHubClient] | None:
-    """The host identity and registration holders, the sealed hub tokens, and the host's transport, hub ports and
-    registration step, each absent unless ``registered``. Answers the hub client's ``Ref``, else ``None``."""
+    """The host identity and registration holders and the sealed hub tokens, on every host. The hub transport, client
+    ports and registration step are absent unless ``registered``. Answers the hub client's ``Ref``, else ``None``."""
     register_host_tokens(registry)
     identity = registry.factory(seeded_host_identity, lifetime=Lifetime.PROCESS)
     registry.alias(port(ICurrentHostIdentity), identity)
