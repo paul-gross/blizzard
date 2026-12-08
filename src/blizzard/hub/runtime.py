@@ -8,26 +8,21 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
-from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import cast
 
-from sqlalchemy import inspect, select
 from sqlalchemy.exc import OperationalError
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.flags import FlagRegistry
 from blizzard.foundation.logging import get_logger
-from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.migrations import MigrationConnectionError, MigrationRunner
 from blizzard.hub.config import CONFIG_FILENAME, ConfigError, HubConfig, bootstrap_document
 from blizzard.hub.config_keys import HUB_REGISTRY
 from blizzard.hub.domain.observability.hub_events import HubEventLogService
 from blizzard.hub.secrets import hub_key_provider
-from blizzard.hub.settings.footing import setting_keys
+from blizzard.hub.settings.footing import setting_keys, without_keys
 from blizzard.hub.store import MIGRATIONS_DIR, STORE_NAME
-from blizzard.hub.store.schema import hub_setting_entries
 
 MIGRATE_COMMAND = "blizzard hub migrate"
 
@@ -40,6 +35,9 @@ HubEventLogOpener = Callable[[HubConfig], AbstractContextManager[HubEventLogServ
 
 #: Builds the migration runner for a resolved config, stamping revisions that read a time from the clock.
 MigrationRunnerFactory = Callable[[HubConfig, IClock], MigrationRunner]
+
+#: The setting keys a config's store holds an entry for; ``()`` when the store or its entries table is absent.
+StoredSettingKeys = Callable[[HubConfig], tuple[str, ...]]
 
 _log = get_logger("blizzard.hub.runtime")
 
@@ -76,6 +74,8 @@ class Runtime:
     environ: Mapping[str, str] = field(kw_only=True)
     #: Opens the hub event log ``init`` and ``migrate`` record ``hub-migrated`` in.
     open_event_log: HubEventLogOpener = field(kw_only=True)
+    #: Reads which settings the store holds, so a load leaves the file's own value for those unread.
+    stored_setting_keys: StoredSettingKeys = field(kw_only=True)
     #: Builds the runner ``init`` and ``migrate`` move the store with.
     migration_runner: MigrationRunnerFactory = field(default=migration_runner, kw_only=True)
     allow_external_db: bool = False
@@ -106,35 +106,8 @@ class Runtime:
                 environ=self.environ,
             )
 
-        bootstrap = load(bootstrap_document(document))
-        engine = create_engine_from_url(bootstrap.db_url)
-        try:
-            with engine.connect() as conn:
-                keys = (
-                    tuple(conn.execute(select(hub_setting_entries.c.key)).scalars())
-                    if inspect(conn).has_table(hub_setting_entries.name)
-                    else ()
-                )
-        except OperationalError:
-            # Let the migration runner report an unavailable store through its normal error seam.
-            return load(document)
-        finally:
-            engine.dispose()
-        remaining: dict[str, object] = deepcopy(document)
-        live_keys = set(setting_keys(HUB_REGISTRY))
-        for key in keys:
-            if key not in live_keys:
-                continue
-            parts = key.split(".")
-            section: dict[str, object] = remaining
-            for part in parts[:-1]:
-                child = section.get(part)
-                if not isinstance(child, dict):
-                    break
-                section = cast(dict[str, object], child)
-            else:
-                section.pop(parts[-1], None)
-        return load(remaining)
+        stored = self.stored_setting_keys(load(bootstrap_document(document)))
+        return load(without_keys(document, set(stored) & set(setting_keys(HUB_REGISTRY))))
 
     def init(self) -> HubConfig:
         """Scaffold config + data dir + a migrated store + the secret key. Idempotent.
@@ -216,6 +189,7 @@ def _runtime_of(
     clock: IClock,
     environ: Mapping[str, str],
     open_event_log: HubEventLogOpener,
+    stored_setting_keys: StoredSettingKeys,
 ) -> Runtime:
     return Runtime(
         root,
@@ -223,6 +197,7 @@ def _runtime_of(
         allow_external_db,
         environ=environ,
         open_event_log=open_event_log,
+        stored_setting_keys=stored_setting_keys,
         flag_registry=flag_registry,
         strict=strict,
     )
@@ -237,9 +212,17 @@ def init_environment(
     clock: IClock,
     environ: Mapping[str, str],
     open_event_log: HubEventLogOpener,
+    stored_setting_keys: StoredSettingKeys,
 ) -> HubConfig:
     return _runtime_of(
-        root, allow_external_db, flag_registry, strict, clock=clock, environ=environ, open_event_log=open_event_log
+        root,
+        allow_external_db,
+        flag_registry,
+        strict,
+        clock=clock,
+        environ=environ,
+        open_event_log=open_event_log,
+        stored_setting_keys=stored_setting_keys,
     ).init()
 
 
@@ -253,9 +236,17 @@ def migrate(
     clock: IClock,
     environ: Mapping[str, str],
     open_event_log: HubEventLogOpener,
+    stored_setting_keys: StoredSettingKeys,
 ) -> None:
     _runtime_of(
-        root, allow_external_db, flag_registry, strict, clock=clock, environ=environ, open_event_log=open_event_log
+        root,
+        allow_external_db,
+        flag_registry,
+        strict,
+        clock=clock,
+        environ=environ,
+        open_event_log=open_event_log,
+        stored_setting_keys=stored_setting_keys,
     ).migrate(down=down)
 
 

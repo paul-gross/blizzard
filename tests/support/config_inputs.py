@@ -23,7 +23,7 @@ from blizzard.hub import app as hub_app
 from blizzard.hub import runtime as hub_runtime
 from blizzard.hub.cli import hub as hub_group
 from blizzard.hub.cli.local_collaborators import HubLocalCollaborators
-from blizzard.hub.cli.local_root import event_log_opener
+from blizzard.hub.cli.local_root import event_log_opener, stored_setting_keys_reader
 from blizzard.hub.config import HubConfig
 from blizzard.hub.domain.runners.version_window import VersionWindow
 from blizzard.runner import app as runner_app
@@ -128,6 +128,7 @@ def hub_runtime_of(root: Path, *, allow_external_db: bool = False) -> hub_runtim
         allow_external_db,
         environ=inputs.environ,
         open_event_log=event_log_opener(inputs),
+        stored_setting_keys=stored_setting_keys_reader(),
         flag_registry=FLAG_REGISTRY,
         strict=STRICT,
     )
@@ -144,6 +145,7 @@ def init_hub(root: Path, *, allow_external_db: bool = False) -> HubConfig:
         clock=inputs.clock,
         environ=inputs.environ,
         open_event_log=event_log_opener(inputs),
+        stored_setting_keys=stored_setting_keys_reader(),
     )
 
 
@@ -159,6 +161,7 @@ def migrate_hub(root: Path, *, down: str | None = None, allow_external_db: bool 
         clock=inputs.clock,
         environ=inputs.environ,
         open_event_log=event_log_opener(inputs),
+        stored_setting_keys=stored_setting_keys_reader(),
     )
 
 

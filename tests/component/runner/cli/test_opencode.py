@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+import httpx2
 import pytest
 from click.testing import CliRunner
 
@@ -33,8 +34,16 @@ from blizzard.runner.harness.opencode_v2.transport import (
 from blizzard.runner.process.child_env import ChildEnv
 from blizzard.runner.process.child_processes import ChildRun
 from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
-from tests.support.opencode_v2_session_service import REGISTRATION, Record, SessionService, SessionTransport
-from tests.support.worker_http import bind_local_only
+from tests.support.opencode_v2_session_service import (
+    REGISTRATION,
+    Record,
+    SessionService,
+    SessionTransport,
+    assistant,
+    idle,
+    tool,
+)
+from tests.support.worker_http import bind_local_only, bind_transport
 
 
 class _RefusingService:
@@ -232,6 +241,45 @@ def test_drive_measures_its_interrupt_grace_on_the_carriers_clock(
     assert result is not None and result.outcome is Outcome.INTERRUPTED
     assert clock.delays and set(clock.delays) == {0.2}
     assert clock.reading >= DEFAULT_GRACE_SECONDS > clock.reading - clock.delays[-1]
+
+
+def _finishes_after_a_tool(service: SessionService, session_id: str, body: Record) -> None:
+    del body
+    service.messages[session_id] += [assistant("msg_a", "done", tools=(tool("call_1"),)), idle("msg_i")]
+
+
+@pytest.mark.usefixtures("sigint")
+def test_drive_heartbeats_over_the_carriers_http_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _register_service(tmp_path, monkeypatch)
+    monkeypatch.setenv("BLIZZARD_RUNNER_URL", "http://runner.test")
+    monkeypatch.setenv("BLIZZARD_LEASE_ID", "lease_1")
+    monkeypatch.setenv("BLIZZARD_LEASE_TOKEN", "token_1")
+    monkeypatch.delenv("BLIZZARD_TRACEPARENT", raising=False)
+    received: list[httpx2.Request] = []
+
+    def runner_api(sent: httpx2.Request) -> httpx2.Response:
+        received.append(sent)
+        return httpx2.Response(204)
+
+    service = SessionTransport(SessionService(on_prompt=_finishes_after_a_tool))
+    carrier = replace(RunnerCliCollaborators.extending(bind_transport(runner_api).collaborators), service=service)
+    request = DriveRequest(
+        kind=DriveKind.SPAWN,
+        session_id="ses_1",
+        directory=str(tmp_path),
+        prompt="p",
+        runner_id="run_1",
+        lease_id="lease_1",
+        autonomy=Autonomy.Normal,
+    )
+    path = write_request(tmp_path / "requests", request)
+
+    answer = CliRunner().invoke(runner_group, ["opencode", "drive", "--request", str(path)], obj=carrier)
+
+    assert answer.exit_code == 0, answer.output
+    assert [(sent.url.path, json.loads(sent.content), sent.headers["X-Blizzard-Lease-Token"]) for sent in received] == [
+        ("/api/heartbeat", {"lease_id": "lease_1"}, "token_1")
+    ]
 
 
 def test_attend_measures_its_stop_grace_on_the_carriers_clock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

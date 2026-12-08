@@ -12,7 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from blizzard.foundation.roles import dto
 from blizzard.foundation.secrets.factories import secret_cipher
 from blizzard.foundation.secrets.rotation import RotationResult
-from blizzard.foundation.secrets.sealing import IResealSecretRepository
+from blizzard.foundation.secrets.sealing import IResealSecretRepository, IRotatableKeyProvider
 from blizzard.hub.config import ConfigError, HubConfig, StoreUrl
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.carry_over import ExistingConfig, ImportResult, IReadConfigImports
@@ -25,7 +25,6 @@ from blizzard.hub.domain.config.work_sources import IReadWorkSourceRepository
 from blizzard.hub.domain.projects.declarations import ImportLinks
 from blizzard.hub.domain.projects.model import IReadProjectRepository
 from blizzard.hub.scopes.environ import HubEnviron
-from blizzard.hub.secrets import hub_key_provider
 from blizzard.hub.secrets.rotation import rotate_keys
 from blizzard.hub.store.errors import HubStoreConnections
 from blizzard.hub.store.forge_check_reads import UnreadableStore, read_forge_addresses
@@ -103,15 +102,12 @@ class LegacyImport:
 class KeyRotation:
     """``secret rotate-key``: every open tenant's secrets re-sealed under the hub's current key."""
 
-    def __init__(self, tenants: RotationTenants, config: HubConfig, environ: HubEnviron) -> None:
+    def __init__(self, tenants: RotationTenants, keys: IRotatableKeyProvider) -> None:
         self._tenants = tenants
-        self._config = config
-        self._environ = environ
+        self._keys = keys
 
     def run(self) -> RotationResult:
-        sealed = list(self._tenants.sealed_secrets())
-        keys = hub_key_provider(self._environ.values, data_dir=self._config.data_dir)
-        return rotate_keys(sealed, keys, secret_cipher)
+        return rotate_keys(list(self._tenants.sealed_secrets()), self._keys, secret_cipher)
 
 
 def require_store(config: HubConfig) -> None:

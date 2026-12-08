@@ -78,7 +78,13 @@ class _FakeOpener:
 
 def _runtime(root: Path, opener: _FakeOpener) -> hub_runtime.Runtime:
     return hub_runtime.Runtime(
-        root, FixedClock(_AT), environ={}, open_event_log=opener, flag_registry=FLAG_REGISTRY, strict=STRICT
+        root,
+        FixedClock(_AT),
+        environ={},
+        open_event_log=opener,
+        stored_setting_keys=lambda _config: (),
+        flag_registry=FLAG_REGISTRY,
+        strict=STRICT,
     )
 
 
@@ -102,6 +108,7 @@ def test_an_init_whose_upgrade_fails_refuses_naming_the_upgrade_not_the_open(tmp
         FixedClock(_AT),
         environ={},
         open_event_log=_FakeOpener(),
+        stored_setting_keys=lambda _config: (),
         migration_runner=_upgrade_failing_runner,
         flag_registry=FLAG_REGISTRY,
         strict=STRICT,

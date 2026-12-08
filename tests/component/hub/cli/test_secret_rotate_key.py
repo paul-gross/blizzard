@@ -162,3 +162,14 @@ def test_the_verb_runs_offline_and_a_conflict_or_config_error_exits_non_zero(
     refused = runner.invoke(hub_group, ["secret", "rotate-key", "--dir", str(tmp_path / "hub")])
     assert refused.exit_code != 0
     assert _KEY_B not in refused.output
+
+
+def test_the_verb_refuses_a_key_source_it_cannot_build(
+    world: _World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(ENV_SECRET_KEY_PREVIOUS, _KEY_A)
+
+    refused = CliRunner().invoke(hub_group, ["secret", "rotate-key", "--dir", str(tmp_path / "hub")])
+
+    assert refused.exit_code == 1
+    assert refused.output == f"Error: {ENV_SECRET_KEY_PREVIOUS} is set without {ENV_SECRET_KEY}\n"

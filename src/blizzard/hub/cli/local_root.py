@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from blizzard.hub.cli.local_collaborators import HubLocalCollaborators
     from blizzard.hub.domain.observability.hub_events import HubEventLogService
     from blizzard.hub.process_root import HubProcess
+    from blizzard.hub.runtime import StoredSettingKeys
 
 #: Builds the values a store-backed graph's tenant accessor is supplied as, over the process read once it is open.
 type TenantBinding = Callable[[Callable[[], HubProcess]], ScopeValue[Any]]
@@ -169,6 +170,13 @@ def event_log_graph() -> tuple[GraphShape, dict[str, type[object]]]:
     from blizzard.hub.domain.observability.hub_events import HubEventLogService
 
     return StoreBacked(), {"events": HubEventLogService}
+
+
+def stored_setting_keys_reader() -> StoredSettingKeys:
+    """What ``init`` and ``migrate`` read the store's setting keys through, before the store has moved."""
+    from blizzard.hub.store.internal.hub_settings_store import read_stored_setting_keys
+
+    return read_stored_setting_keys
 
 
 def event_log_opener(

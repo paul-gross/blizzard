@@ -2,7 +2,7 @@
 
 from blizzard.foundation.registry.interface import Lifetime, Registry, port
 from blizzard.runner.cli.worker_call import WorkerPolicy, WorkerSession
-from blizzard.runner.cli.worker_dependencies import hook, operation, worker
+from blizzard.runner.cli.worker_dependencies import Heartbeat, hook, operation, worker
 
 SESSION = port(WorkerSession)
 POLICY = port(WorkerPolicy)
@@ -14,3 +14,4 @@ def register(registry: Registry) -> None:
     registry.factory(worker, lifetime=Lifetime.COMMAND)
     registry.factory(hook, lifetime=Lifetime.COMMAND)
     registry.factory(operation, lifetime=Lifetime.COMMAND)
+    registry.service(Heartbeat, lifetime=Lifetime.COMMAND)
