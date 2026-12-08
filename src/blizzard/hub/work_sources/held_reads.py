@@ -152,10 +152,6 @@ class HeldWorkSource:
         self._source_id = source_id
         self._generation = generation
 
-    @property
-    def adapter(self) -> IHoldableWorkSource:
-        return self._adapter
-
     def parse(self, token: str) -> WorkRef | None:
         return self._adapter.parse(token)
 

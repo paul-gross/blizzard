@@ -64,7 +64,7 @@ from tests.support.scaffolding import (
     seed_forge,
     tenant_live,
 )
-from tests.support.work_source_registry_ops import github_adapter
+from tests.support.work_source_registry_ops import annotator_of
 
 _NOW = datetime(2026, 11, 14, 12, 0, 0, tzinfo=UTC)
 _AUTHORITY = f"app/{APP_ID}/installation/{INSTALLATION_ID}"
@@ -185,7 +185,7 @@ class _World:
 
     def ingest(self) -> str:
         """The ``Authorization`` header the work source's next request carries."""
-        github_adapter(self.sources.get(WorkSourceId(self.source))).marked_refs()
+        annotator_of(self.sources, self.source).marked_refs()
         return self.github.sent[-1]
 
 

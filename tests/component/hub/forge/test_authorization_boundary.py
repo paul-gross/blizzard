@@ -20,12 +20,13 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.auth.users import IReadUserRepository
 from blizzard.hub.delivery.action_loop import ActionLoop
+from blizzard.hub.domain.chunk.ports.work_sources import IWorkAnnotator
 from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.credentials import CredentialDraft
 from blizzard.hub.domain.config.forges import FORGE_KIND_CAPABILITIES
 from blizzard.hub.domain.config.repositories import RepositoryDraft, RepositoryId
 from blizzard.hub.domain.config.secrets import SecretName
-from blizzard.hub.domain.config.work_sources import WorkSourceFields, WorkSourceId
+from blizzard.hub.domain.config.work_sources import WorkSourceFields
 from blizzard.hub.domain.garden.proposals.resolution import GardenProposalDeliveryResolution
 from blizzard.hub.domain.work_items.editing import WorkItemEditService
 from blizzard.hub.forge.auth import ForgeScope, ScopedAuthorizations
@@ -45,7 +46,6 @@ from blizzard.hub.tenancy import StoreScope
 from blizzard.hub.work_sources.held_reads import HeldReads
 from blizzard.hub.work_sources.internal.client import WorkSourceClient
 from blizzard.hub.work_sources.internal.factory import WorkSourceEntry
-from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
 from tests.support.scaffolding import (
     OP,
     config_authoring,
@@ -55,7 +55,7 @@ from tests.support.scaffolding import (
     seed_forge,
     tenant_live,
 )
-from tests.support.work_source_registry_ops import github_adapter
+from tests.support.work_source_registry_ops import annotator_of
 
 _NOW = datetime(2026, 11, 13, 12, 0, 0, tzinfo=UTC)
 _PULL = {
@@ -164,8 +164,8 @@ class _World:
         loop.submit(self.registry.changes(repository, priority=ForgePriority.LANDING).change(7)).result(5)
         return self.requests[-1]
 
-    def ingesting(self) -> GitHubWorkSource:
-        return github_adapter(self.sources.get(WorkSourceId(self.source)))
+    def ingesting(self) -> IWorkAnnotator:
+        return annotator_of(self.sources, self.source)
 
     def ingest(self) -> str:
         """The ``Authorization`` header the work source's next request carries."""
