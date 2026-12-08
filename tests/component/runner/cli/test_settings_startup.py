@@ -23,6 +23,7 @@ from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.leases.model import Lease, NewLease
 from blizzard.runner.lifecycle.registration import Registration
 from blizzard.runner.loop.context import LoopContext
+from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
@@ -477,7 +478,7 @@ def test_recovery_retries_unchanged_binary_version_after_transient_failure(
     monkeypatch.setattr(LeaseRecordStore, "list_active_leases", count_reads)
     graph = build_host_process(host, ready, monotonic_clock=clock)
     runner = host_runners(graph)[0]
-    stepper = stepper_of(runner)
+    stepper = runner_get(runner, RunnerStepper)
     try:
         assert reads == 1  # Ready startup assembly, including any recursive recovery assembly.
         reads = 0
@@ -497,9 +498,13 @@ def test_recovery_retries_unchanged_binary_version_after_transient_failure(
         if persistent:
             clock.advance(31)
             assert stepper._context() is first  # pyright: ignore[reportPrivateUsage]
+            assert reads == 1
             assert len(calls.read_text().splitlines()) == len(before) + 1
             assert runner_get(runner, HarnessSets).current is selected
             assert runner_get(runner, HarnessSets).find(WorkerInvocation("lease_a", 1)) is None
+            reads = 0
+            assert stepper._context() is first  # pyright: ignore[reportPrivateUsage]
+            assert reads == 0
 
         answer.write_text("2.1.0")
         clock.advance(31)
@@ -513,8 +518,10 @@ def test_recovery_retries_unchanged_binary_version_after_transient_failure(
         recovered = runner_get(runner, HarnessSets).lookup(WorkerInvocation("lease_a", 1))
         assert "opencode_v2" in type(recovered.selection.of("opencode")).__module__
         assert "opencode" not in runner_get(runner, HarnessSets).current.registry.known_harnesses
+        reads = 0
+        assert stepper._context() is second  # pyright: ignore[reportPrivateUsage]
+        assert reads == 0
     finally:
-        stepper.close()
         graph.close()
 
 

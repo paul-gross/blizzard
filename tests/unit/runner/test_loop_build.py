@@ -91,8 +91,8 @@ from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPI
 from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.tracing.bounded_export import BoundedTraceExporter
 from blizzard.runner.tracing.config import RunnerTracingConfig
-from blizzard.runner.tracing.internal import runner_tracing
 from blizzard.runner.tracing.runner_export import RunnerTraceExport
+from blizzard.runner.tracing.sweep import LeaseTraceSweep
 from blizzard.runner.transcripts.transcript_pump import TranscriptPump
 from tests.support import composed_host
 from tests.support.composed_host import host_get, host_runners
@@ -1495,12 +1495,13 @@ def test_process_graph_builds_the_trace_sweep_over_its_exporter_without_boot_tra
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     built: list[dict[str, object]] = []
+    original_init = LeaseTraceSweep.__init__
 
-    def record(**kwargs: object) -> object:
+    def record(self: LeaseTraceSweep, **kwargs: Any) -> None:
         built.append(kwargs)
-        return object()
+        original_init(self, **kwargs)
 
-    monkeypatch.setattr(runner_tracing, "LeaseTraceSweep", record)
+    monkeypatch.setattr(LeaseTraceSweep, "__init__", record)
 
     config = RunnerConfig(
         runner_id=FIXTURE_RUNNER_ID,
@@ -1541,14 +1542,15 @@ def test_host_runners_share_the_injected_exporter_guard(tmp_path: Path, monkeypa
             return True
 
     exporters: list[ITraceExporter] = []
+    original_init = LeaseTraceSweep.__init__
 
-    def record(**kwargs: object) -> object:
+    def record(self: LeaseTraceSweep, **kwargs: Any) -> None:
         exporter = kwargs["exporter"]
         assert isinstance(exporter, BoundedTraceExporter)
         exporters.append(exporter)
-        return object()
+        original_init(self, **kwargs)
 
-    monkeypatch.setattr(runner_tracing, "LeaseTraceSweep", record)
+    monkeypatch.setattr(LeaseTraceSweep, "__init__", record)
     config = RunnerConfig(root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     env = {"OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector:4318"}
     transport = HeldExporter()
