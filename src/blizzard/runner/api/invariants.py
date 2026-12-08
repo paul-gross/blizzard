@@ -10,6 +10,7 @@ from fastapi import APIRouter, status
 from fastapi.responses import JSONResponse
 
 from blizzard.foundation.invariants import InvariantsInProgress
+from blizzard.runner.api.problems import RUNNER_PROBLEM_MEDIA, problem
 from blizzard.runner.status.invariants import HostInvariantCheck
 from blizzard.wire.invariants import InvariantsResponse, InvariantViolation
 
@@ -17,7 +18,8 @@ router = APIRouter(prefix="/api/host/invariants", tags=["host"])
 
 _IN_PROGRESS: dict[int | str, dict[str, Any]] = {
     status.HTTP_409_CONFLICT: {
-        "description": 'Another invariant check is running on this host: `{"code": "invariants_in_progress"}`.'
+        "description": "Another invariant check is running on this host.",
+        "content": RUNNER_PROBLEM_MEDIA,
     }
 }
 
@@ -30,8 +32,8 @@ def host_invariants(check: FromDishka[HostInvariantCheck]) -> InvariantsResponse
     completed pass."""
     try:
         violations = check.run()
-    except InvariantsInProgress:
-        return JSONResponse(status_code=status.HTTP_409_CONFLICT, content={"code": "invariants_in_progress"})
+    except InvariantsInProgress as exc:
+        return problem(status.HTTP_409_CONFLICT, "invariants_in_progress", str(exc))
     return InvariantsResponse(
         violations=[InvariantViolation(invariant=v.invariant, detail=v.detail) for v in violations]
     )

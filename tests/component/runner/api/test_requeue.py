@@ -9,6 +9,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
+from httpx2 import Response
+
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.registry.internal.overrides import OverrideSet
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
@@ -17,6 +19,7 @@ from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.operator.requeue import RequeueService
+from blizzard.wire.requeue import CHUNK_NOT_REQUEUEABLE, REQUEUE_BLOCKED_BY_TAKEOVER
 from tests.support.config_inputs import create_runner_app
 from tests.support.registry_overrides import owned_ref
 from tests.support.runner_client import runner_client
@@ -71,6 +74,16 @@ def _seed_escalated_chunk(store: SqlAlchemyRunnerStore) -> None:
     store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="escalated", closed_at=_NOW)
 
 
+def _assert_refused(resp: Response, kind: str) -> None:
+    """A typed ``409`` that keeps the released string ``detail`` beside its ``code``."""
+    assert resp.status_code == 409, resp.text
+    assert resp.headers["content-type"] == "application/problem+json"
+    body = resp.json()
+    assert body["type"] == kind
+    assert body["code"] == kind.removeprefix("urn:blizzard:problem:").replace("-", "_")
+    assert isinstance(body["detail"], str)
+
+
 def test_503_when_requeue_service_unwired(tmp_path: Path) -> None:
     config = RunnerConfig(root=tmp_path, db_url="sqlite://")
     with runner_client(create_runner_app(config)) as client:
@@ -106,7 +119,7 @@ def test_requeue_while_a_takeover_is_open_is_409(tmp_path: Path) -> None:
     with runner_client(app) as client:
         resp = client.post("/api/chunks/ch_1/requeues")
 
-    assert resp.status_code == 409, resp.text
+    _assert_refused(resp, REQUEUE_BLOCKED_BY_TAKEOVER)
     assert store.pending_requeue_chunk_ids() == set()
 
 
@@ -130,7 +143,7 @@ def test_requeue_a_chunk_that_is_not_needs_human_is_409(tmp_path: Path) -> None:
     with runner_client(app) as client:
         resp = client.post("/api/chunks/ch_1/requeues")
 
-    assert resp.status_code == 409, resp.text
+    _assert_refused(resp, CHUNK_NOT_REQUEUEABLE)
 
 
 def test_requeue_a_needs_human_chunk_holding_no_environment_is_409(tmp_path: Path) -> None:
@@ -143,7 +156,7 @@ def test_requeue_a_needs_human_chunk_holding_no_environment_is_409(tmp_path: Pat
     with runner_client(app) as client:
         resp = client.post("/api/chunks/ch_1/requeues")
 
-    assert resp.status_code == 409, resp.text
+    _assert_refused(resp, CHUNK_NOT_REQUEUEABLE)
     assert "requeue it at the hub" in resp.json()["detail"]
     assert store.pending_requeue_chunk_ids() == set()
 

@@ -172,6 +172,9 @@ from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from blizzard.runner.tracing.sweep import RejectedTracingAnnouncement
 from blizzard.runner.transcripts.service import TranscriptService
 from blizzard.wire.components import RUNNER_SCHEMA_COMPONENTS
+from blizzard.wire.flags import FlagOffProblem
+from blizzard.wire.floor import RunnerSpendsSubscriptionProblem
+from blizzard.wire.runner_traces import RunnerTraceReplayFailure
 
 
 @collaborator
@@ -458,7 +461,16 @@ def create_app(
     # — the only browser-facing surface this daemon serves.
     Frontend.embedded("runner", app_name="blizzard-runner", is_api_path=is_api_path).mount(app)
     install_schema_components(
-        app, (*RUNNER_SCHEMA_COMPONENTS.models, SettingsProblem, RunnerProblem), RUNNER_SCHEMA_COMPONENTS.enums
+        app,
+        (
+            *RUNNER_SCHEMA_COMPONENTS.models,
+            SettingsProblem,
+            RunnerProblem,
+            RunnerSpendsSubscriptionProblem,
+            RunnerTraceReplayFailure,
+            FlagOffProblem,
+        ),
+        RUNNER_SCHEMA_COMPONENTS.enums,
     )
 
     log.info(

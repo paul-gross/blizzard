@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Final
+
 from pydantic import BaseModel
 
 from blizzard.wire.base import WireModel
@@ -31,3 +33,33 @@ class TakeoverEndResponse(BaseModel):
 
     takeover_id: str
     ended: bool
+
+
+CHUNK_NOT_TAKEABLE: Final = "urn:blizzard:problem:chunk-not-takeable"
+
+
+LIVE_WORKER_CONFLICT: Final = "urn:blizzard:problem:live-worker-conflict"
+
+
+SUBMISSION_PENDING: Final = "urn:blizzard:problem:submission-pending"
+
+
+TAKEOVER_OWNER_UNAVAILABLE: Final = "urn:blizzard:problem:takeover-owner-unavailable"
+
+
+TAKEOVER_ENDED: Final = "urn:blizzard:problem:takeover-ended"
+
+
+TAKEOVER_NOT_FOUND: Final = "urn:blizzard:problem:takeover-not-found"
+
+
+TAKEOVER_PROBLEM_TYPES: frozenset[str] = frozenset(
+    {
+        CHUNK_NOT_TAKEABLE,
+        LIVE_WORKER_CONFLICT,
+        SUBMISSION_PENDING,
+        TAKEOVER_OWNER_UNAVAILABLE,
+        TAKEOVER_ENDED,
+        TAKEOVER_NOT_FOUND,
+    }
+)

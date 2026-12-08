@@ -30,6 +30,7 @@ from blizzard.runner.route_paths import runner_prefix
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.stores import IRunnerBinding
 from blizzard.runner.throttle.usage_limits import FloorClear
+from blizzard.wire.runner_selftest import UNKNOWN_HARNESS
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import one_workspace
 from tests.support.runner_client import runner_client
@@ -271,7 +272,16 @@ def _app(tmp_path: Path, *, stores: bool = False, services: dict[Any, Any] | Non
             "/selftests",
             {"harness": "nope"},
             {IRunnerBinding | None: _Unbound()},
-            (422, {"detail": "unknown coding harness 'nope' — configured harnesses: (none configured)"}),
+            (
+                422,
+                {
+                    "type": UNKNOWN_HARNESS,
+                    "title": "unknown harness",
+                    "status": 422,
+                    "detail": "unknown coding harness 'nope' — configured harnesses: (none configured)",
+                    "code": "unknown_harness",
+                },
+            ),
         ),
     ],
 )

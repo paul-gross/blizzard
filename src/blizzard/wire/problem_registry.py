@@ -11,6 +11,7 @@ from blizzard.wire.egress import EGRESS_PROBLEM_TYPES
 from blizzard.wire.finding import FINDING_PROBLEM_TYPES
 from blizzard.wire.flags import FLAGS_PROBLEM_TYPES
 from blizzard.wire.fleet import FLEET_PROBLEM_TYPES
+from blizzard.wire.floor import FLOOR_PROBLEM_TYPES
 from blizzard.wire.flow import FLOW_PROBLEM_TYPES
 from blizzard.wire.flow_submissions import FLOW_SUBMISSIONS_PROBLEM_TYPES
 from blizzard.wire.forge import FORGE_PROBLEM_TYPES
@@ -29,13 +30,18 @@ from blizzard.wire.question import QUESTION_PROBLEM_TYPES
 from blizzard.wire.queue import QUEUE_PROBLEM_TYPES
 from blizzard.wire.release import RELEASE_PROBLEM_TYPES
 from blizzard.wire.repository import REPOSITORY_PROBLEM_TYPES
+from blizzard.wire.requeue import REQUEUE_PROBLEM_TYPES
 from blizzard.wire.route import ROUTE_PROBLEM_TYPES
 from blizzard.wire.routine import ROUTINE_PROBLEM_TYPES
 from blizzard.wire.runner import RUNNER_PROBLEM_TYPES
+from blizzard.wire.runner_selftest import RUNNER_SELFTEST_PROBLEM_TYPES
+from blizzard.wire.runner_settings import RUNNER_SETTINGS_PROBLEM_TYPES
 from blizzard.wire.scope import SCOPE_PROBLEM_TYPES
 from blizzard.wire.secret import SECRET_PROBLEM_TYPES
 from blizzard.wire.system_artifact import SYSTEM_ARTIFACT_PROBLEM_TYPES
+from blizzard.wire.takeover import TAKEOVER_PROBLEM_TYPES
 from blizzard.wire.tenant import TENANT_PROBLEM_TYPES
+from blizzard.wire.tick_passes import TICK_PASSES_PROBLEM_TYPES
 from blizzard.wire.traces import TRACES_PROBLEM_TYPES
 from blizzard.wire.transcript_segment import TRANSCRIPT_SEGMENT_PROBLEM_TYPES
 from blizzard.wire.urgency import URGENCY_PROBLEM_TYPES
@@ -84,4 +90,10 @@ ALL_PROBLEM_TYPES: frozenset[str] = (
     | URGENCY_PROBLEM_TYPES
     | USER_PROBLEM_TYPES
     | WORK_SOURCE_PROBLEM_TYPES
+    | FLOOR_PROBLEM_TYPES
+    | REQUEUE_PROBLEM_TYPES
+    | RUNNER_SELFTEST_PROBLEM_TYPES
+    | RUNNER_SETTINGS_PROBLEM_TYPES
+    | TAKEOVER_PROBLEM_TYPES
+    | TICK_PASSES_PROBLEM_TYPES
 )

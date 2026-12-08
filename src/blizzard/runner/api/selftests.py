@@ -10,8 +10,10 @@ from __future__ import annotations
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, status
 from fastapi.exceptions import HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from blizzard.runner.api.problems import RUNNER_PROBLEM_MEDIA, VALIDATION_ERROR_MEDIA, problem
 from blizzard.runner.api.wiring import require_bound
 from blizzard.runner.harness.registry import IHarnessSelfTestRegistry, UnavailableHarnessError, UnknownHarnessError
 from blizzard.runner.selftest.model import SelfTestRun
@@ -44,10 +46,14 @@ def _view(run: SelfTestRun) -> SelfTestView:
     response_model=SelfTestView,
     status_code=status.HTTP_201_CREATED,
     responses={
+        422: {
+            "description": "No configured coding harness has the requested id, or the request is invalid.",
+            "content": {**RUNNER_PROBLEM_MEDIA, **VALIDATION_ERROR_MEDIA},
+        },
         503: {
             "description": "The requested harness is known but unavailable, or the runner's store is bound to no"
             " runner id to record the result for."
-        }
+        },
     },
 )
 @inject_sync
@@ -56,16 +62,17 @@ def start_selftest(
     service: FromDishka[SelfTestService],
     harnesses: FromDishka[IHarnessSelfTestRegistry],
     binding: FromDishka[IRunnerBinding | None],
-) -> SelfTestView:
+) -> SelfTestView | JSONResponse:
     """Mint a selftest run against ``harness`` and begin it off the request thread."""
     try:
         adapter = harnesses.self_test(request_body.harness)
     except UnknownHarnessError as exc:
         known = ", ".join(exc.known) or "(none configured)"
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=f"unknown coding harness {exc.harness_id!r} — configured harnesses: {known}",
-        ) from exc
+        return problem(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "unknown_harness",
+            f"unknown coding harness {exc.harness_id!r} — configured harnesses: {known}",
+        )
     except UnavailableHarnessError as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
     require_bound(binding)

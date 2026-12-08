@@ -8,20 +8,25 @@ from __future__ import annotations
 
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, status
-from fastapi.exceptions import HTTPException
+from fastapi.responses import JSONResponse
 
 from blizzard.foundation.instants import iso_utc
 from blizzard.runner.api.chunk_scope import takeover_close_scope, takeover_open_scope
+from blizzard.runner.api.problems import RUNNER_PROBLEM_MEDIA, problem
 from blizzard.runner.environments.repository import IReadEnvironmentRepository, IReadIdentifiedBindings
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
 from blizzard.runner.leases.asks import IReadAskRepository
 from blizzard.runner.leases.operator_requests import IReadRequeueRepository
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.lifecycle.takeover import (
+    ChunkNotTakeable,
     IReadTakeoverRepository,
+    LiveWorkerConflict,
+    SubmissionPending,
     TakeoverEndedElsewhere,
     TakeoverError,
     TakeoverNotFound,
+    TakeoverOwnerUnresolvable,
     TakeoverService,
 )
 from blizzard.runner.status.view import RunnerStatusService
@@ -31,8 +36,27 @@ from blizzard.wire.takeover import TakeoverEndResponse, TakeoverOpenResponse, Ta
 
 router = APIRouter(prefix="/api", tags=["runner"])
 
+#: The problem code each refusal of a takeover's open answers with.
+_OPEN_REFUSALS: dict[type[TakeoverError], str] = {
+    ChunkNotTakeable: "chunk_not_takeable",
+    LiveWorkerConflict: "live_worker_conflict",
+    SubmissionPending: "submission_pending",
+    TakeoverOwnerUnresolvable: "takeover_owner_unavailable",
+}
 
-@router.post("/chunks/{chunk_id}/takeovers", response_model=TakeoverOpenResponse, status_code=status.HTTP_201_CREATED)
+
+@router.post(
+    "/chunks/{chunk_id}/takeovers",
+    response_model=TakeoverOpenResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        status.HTTP_409_CONFLICT: {
+            "description": "The chunk is not takeable here, a live worker runs without force, its attempt already"
+            " submitted, or its session's owner is unavailable.",
+            "content": RUNNER_PROBLEM_MEDIA,
+        }
+    },
+)
 @inject_sync
 def open_takeover(
     chunk_id: str,
@@ -45,7 +69,7 @@ def open_takeover(
     asks: FromDishka[IReadAskRepository],
     outbound: FromDishka[IReadOutboundRepository],
     requeue: FromDishka[IReadRequeueRepository],
-) -> TakeoverOpenResponse:
+) -> TakeoverOpenResponse | JSONResponse:
     """Open a takeover over a parked chunk with no running attempt (``409`` otherwise).
 
     ``force`` supersedes a live worker attempt instead of refusing, consuming no retry
@@ -62,8 +86,8 @@ def open_takeover(
     )
     try:
         opened = service.open(scope, force=request_body.force)
-    except TakeoverError as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except (ChunkNotTakeable, LiveWorkerConflict, SubmissionPending, TakeoverOwnerUnresolvable) as exc:
+        return problem(status.HTTP_409_CONFLICT, _OPEN_REFUSALS[type(exc)], str(exc))
     return TakeoverOpenResponse(
         takeover_id=opened.takeover_id,
         command=opened.command,
@@ -73,20 +97,31 @@ def open_takeover(
     )
 
 
-@router.patch("/chunks/{chunk_id}/takeovers/{takeover_id}", response_model=TakeoverEndResponse)
+@router.patch(
+    "/chunks/{chunk_id}/takeovers/{takeover_id}",
+    response_model=TakeoverEndResponse,
+    responses={
+        status.HTTP_404_NOT_FOUND: {
+            "description": "A different takeover holds the chunk: the named one has ended, or was never opened on it.",
+            "content": RUNNER_PROBLEM_MEDIA,
+        }
+    },
+)
 @inject_sync
 def end_takeover(
     chunk_id: str,
     takeover_id: str,
     service: FromDishka[TakeoverService],
     takeover: FromDishka[IReadTakeoverRepository],
-) -> TakeoverEndResponse:
-    """Mark a takeover ended."""
+) -> TakeoverEndResponse | JSONResponse:
+    """Mark a takeover ended; ending one already ended, or any while none is open, succeeds."""
     scope = takeover_close_scope(chunk_id, takeover_id, takeover)
     try:
         service.close(scope, takeover_id)
-    except (TakeoverEndedElsewhere, TakeoverNotFound) as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except TakeoverEndedElsewhere as exc:
+        return problem(status.HTTP_404_NOT_FOUND, "takeover_ended", str(exc))
+    except TakeoverNotFound as exc:
+        return problem(status.HTTP_404_NOT_FOUND, "takeover_not_found", str(exc))
     return TakeoverEndResponse(takeover_id=takeover_id, ended=True)
 
 

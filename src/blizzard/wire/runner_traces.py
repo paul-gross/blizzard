@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from blizzard.foundation.harness_telemetry_outcome import HarnessTelemetryOutcome
 from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.wire.traces import TraceStatusResponse
+from blizzard.wire.traces import RunnerTraceReplayFailure, TraceStatusResponse
 from blizzard.wire.vocabulary import OPEN
 
 __all__ = [
@@ -49,13 +49,3 @@ class RunnerTraceReplayResponse(BaseModel):
     spans: int
     batches: int
     dry_run: bool
-
-
-class RunnerTraceReplayFailure(BaseModel):
-    """The exporter refused or raised: ``leases``, ``spans`` and ``batches`` count what it accepted before the
-    replay stopped. ``detail`` is fixed text, never the exporter's own error."""
-
-    detail: str
-    leases: int
-    spans: int
-    batches: int

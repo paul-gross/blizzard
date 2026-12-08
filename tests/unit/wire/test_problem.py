@@ -47,6 +47,7 @@ from blizzard.wire.auth import (
 from blizzard.wire.chunk import CHUNK_NOT_FOUND, ChunkNotFoundProblem
 from blizzard.wire.config import CONFIG_DOCUMENT_INVALID, CONFIG_FIELD_INVALID
 from blizzard.wire.flags import FLAG_OFF
+from blizzard.wire.floor import RUNNER_SPENDS_SUBSCRIPTION
 from blizzard.wire.forge import FORGE_IN_USE, FORGE_ORIGIN_TAKEN, FORGE_REVISION_CONFLICT, FORGE_SLUG_TAKEN
 from blizzard.wire.problem import (
     ProblemDetails,
@@ -147,9 +148,11 @@ def test_problem_registry_has_unique_stable_uris() -> None:
         "CHUNK_NOT_GROUPABLE": "urn:blizzard:problem:chunk-not-groupable",
         "CHUNK_NOT_PAUSABLE": "urn:blizzard:problem:chunk-not-pausable",
         "CHUNK_NOT_PROMOTABLE": "urn:blizzard:problem:chunk-not-promotable",
+        "CHUNK_NOT_REQUEUEABLE": "urn:blizzard:problem:chunk-not-requeueable",
         "CHUNK_NOT_RESTARTABLE": "urn:blizzard:problem:chunk-not-restartable",
         "CHUNK_NOT_ROUTED": "urn:blizzard:problem:chunk-not-routed",
         "CHUNK_NOT_STOPPABLE": "urn:blizzard:problem:chunk-not-stoppable",
+        "CHUNK_NOT_TAKEABLE": "urn:blizzard:problem:chunk-not-takeable",
         "CLAIM_CONFLICT": "urn:blizzard:problem:claim-conflict",
         "CLAIM_DEPENDENCY": "urn:blizzard:problem:claim-dependency",
         "CLAIM_INCOMPATIBLE": "urn:blizzard:problem:claim-incompatible",
@@ -235,6 +238,7 @@ def test_problem_registry_has_unique_stable_uris() -> None:
         "LAST_HUB_ADMIN": "urn:blizzard:problem:last-hub-admin",
         "LAST_TENANT": "urn:blizzard:problem:last-tenant",
         "LEASE_OWNERSHIP": "urn:blizzard:problem:lease-ownership",
+        "LIVE_WORKER_CONFLICT": "urn:blizzard:problem:live-worker-conflict",
         "LOGIN_DISABLED": "urn:blizzard:problem:login-disabled",
         "LOGIN_FAILED": "urn:blizzard:problem:login-failed",
         "LOGIN_PROVIDER_UNKNOWN": "urn:blizzard:problem:login-provider-unknown",
@@ -270,6 +274,7 @@ def test_problem_registry_has_unique_stable_uris() -> None:
         "REPOSITORY_COORDINATE_TAKEN": "urn:blizzard:problem:repository-coordinate-taken",
         "REPOSITORY_NOT_FOUND": "urn:blizzard:problem:repository-not-found",
         "REPOSITORY_SLUG_TAKEN": "urn:blizzard:problem:repository-slug-taken",
+        "REQUEUE_BLOCKED_BY_TAKEOVER": "urn:blizzard:problem:requeue-blocked-by-takeover",
         "RESTART_GRAPH_PIN_CHANGED": "urn:blizzard:problem:restart-graph-pin-changed",
         "REVISION_CONFLICT": "urn:blizzard:problem:revision-conflict",
         "RE_DERIVE_SCOPE_REFUSED": "urn:blizzard:problem:re-derive-scope-refused",
@@ -294,6 +299,7 @@ def test_problem_registry_has_unique_stable_uris() -> None:
         "RUNNER_REINSTATE_INTERRUPTED": "urn:blizzard:problem:runner-reinstate-interrupted",
         "RUNNER_RETIRED": "urn:blizzard:problem:runner-retired",
         "RUNNER_RETIRE_INTERRUPTED": "urn:blizzard:problem:runner-retire-interrupted",
+        "RUNNER_SPENDS_SUBSCRIPTION": "urn:blizzard:problem:runner-spends-subscription",
         "RUNNER_VERSION": "urn:blizzard:problem:runner-version",
         "RUN_NOT_FOUND": "urn:blizzard:problem:run-not-found",
         "SCOPE_NOT_FOUND": "urn:blizzard:problem:scope-not-found",
@@ -311,19 +317,27 @@ def test_problem_registry_has_unique_stable_uris() -> None:
         "SPEND_INSTANT_INVALID": "urn:blizzard:problem:spend-instant-invalid",
         "SSO_REFUSED": "urn:blizzard:problem:sso-refused",
         "SUBMISSION_NOT_FOUND": "urn:blizzard:problem:submission-not-found",
+        "SUBMISSION_PENDING": "urn:blizzard:problem:submission-pending",
+        "SUBSCRIPTION_UNKNOWN": "urn:blizzard:problem:subscription-unknown",
         "SWEEP_NOT_FOUND": "urn:blizzard:problem:sweep-not-found",
         "SWEEP_SERVES_NO_TENANT": "urn:blizzard:problem:sweep-serves-no-tenant",
         "SYSTEM_ARTIFACT_NOT_FOUND": "urn:blizzard:problem:system-artifact-not-found",
+        "TAKEOVER_ENDED": "urn:blizzard:problem:takeover-ended",
+        "TAKEOVER_NOT_FOUND": "urn:blizzard:problem:takeover-not-found",
+        "TAKEOVER_OWNER_UNAVAILABLE": "urn:blizzard:problem:takeover-owner-unavailable",
         "TARGET_GRAPH_RETIRED": "urn:blizzard:problem:target-graph-retired",
         "TENANT_CREDENTIAL_MISMATCH": "urn:blizzard:problem:tenant-credential-mismatch",
         "TENANT_DELETED": "urn:blizzard:problem:tenant-deleted",
         "TENANT_NAME_REFUSED": "urn:blizzard:problem:tenant-name-refused",
         "TENANT_NOT_FOUND": "urn:blizzard:problem:tenant-not-found",
         "TENANT_REQUIRED": "urn:blizzard:problem:tenant-required",
+        "TICK_IN_PROGRESS": "urn:blizzard:problem:tick-in-progress",
         "TRACE_REPLAY_FAILED": "urn:blizzard:problem:trace-replay-failed",
         "TRACE_REPLAY_UNAVAILABLE": "urn:blizzard:problem:trace-replay-unavailable",
         "TRACE_REPLAY_WINDOW_REFUSED": "urn:blizzard:problem:trace-replay-window-refused",
+        "TRANSCRIPT_OWNER_UNAVAILABLE": "urn:blizzard:problem:transcript-owner-unavailable",
         "TRANSCRIPT_SEGMENT_NOT_FOUND": "urn:blizzard:problem:transcript-segment-not-found",
+        "UNKNOWN_HARNESS": "urn:blizzard:problem:unknown-harness",
         "UNKNOWN_PROJECT": "urn:blizzard:problem:unknown-project",
         "UNKNOWN_ROLE": "urn:blizzard:problem:unknown-role",
         "UNKNOWN_SERVED_PROJECT": "urn:blizzard:problem:unknown-served-project",
@@ -807,6 +821,7 @@ _STRUCTURED_DETAIL_TYPES: Final = frozenset(
         FORGE_REVISION_CONFLICT,
         FORGE_ORIGIN_TAKEN,
         FORGE_SLUG_TAKEN,
+        RUNNER_SPENDS_SUBSCRIPTION,
     }
 )
 

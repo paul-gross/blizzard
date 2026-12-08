@@ -1825,6 +1825,54 @@ export type FindingView = {
 };
 
 /**
+ * FlagOff
+ *
+ * The ``detail`` of a ``404``: the route, field, command or option is held behind a flag that is off. ``flag``
+ * names the flag; ``message`` says so in the operator's words.
+ */
+export type FlagOff = {
+    /**
+     * Code
+     */
+    code: 'flag_off';
+    /**
+     * Flag
+     */
+    flag: string;
+    /**
+     * Message
+     */
+    message: string;
+};
+
+/**
+ * FlagOffProblem
+ *
+ * The ``404`` of a route a flag holds, as a problem. Its ``detail`` stays the object the refusal has always
+ * carried, which a client before problem details reads.
+ */
+export type FlagOffProblem = {
+    detail: FlagOff;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Status
+     */
+    status?: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: 'urn:blizzard:problem:flag-off';
+    [key: string]: unknown;
+};
+
+/**
  * FlagsResponse
  *
  * An open map, so adding or retiring a flag never changes the OpenAPI document.
@@ -4542,6 +4590,50 @@ export type RunnerProblem = {
 };
 
 /**
+ * RunnerSpendsSubscription
+ *
+ * The ``detail`` of a runner's refused floor clear: ``slug`` names the subscription whose floor to clear instead;
+ * ``message`` says so in the operator's words.
+ */
+export type RunnerSpendsSubscription = {
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Slug
+     */
+    slug: string;
+};
+
+/**
+ * RunnerSpendsSubscriptionProblem
+ *
+ * The ``409`` of a runner's floor clear while it spends a subscription. Its ``detail`` stays the object the
+ * refusal has always carried, which a client before problem details reads.
+ */
+export type RunnerSpendsSubscriptionProblem = {
+    detail: RunnerSpendsSubscription;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Status
+     */
+    status?: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: 'urn:blizzard:problem:runner-spends-subscription';
+    [key: string]: unknown;
+};
+
+/**
  * RunnerStatusView
  *
  * ``GET /api/runner`` — identity, pause states, capacities, hub connectivity, last tick.
@@ -4614,6 +4706,10 @@ export type RunnerTraceReplayFailure = {
      */
     detail: string;
     /**
+     * Instance
+     */
+    instance: string;
+    /**
      * Leases
      */
     leases: number;
@@ -4621,6 +4717,19 @@ export type RunnerTraceReplayFailure = {
      * Spans
      */
     spans: number;
+    /**
+     * Status
+     */
+    status?: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: 'urn:blizzard:problem:trace-replay-failed';
+    [key: string]: unknown;
 };
 
 /**
@@ -6107,10 +6216,12 @@ export type HostInvariantsApiHostInvariantsGetData = {
 
 export type HostInvariantsApiHostInvariantsGetErrors = {
     /**
-     * Another invariant check is running on this host: `{"code": "invariants_in_progress"}`.
+     * Another invariant check is running on this host.
      */
-    409: unknown;
+    409: RunnerProblem;
 };
+
+export type HostInvariantsApiHostInvariantsGetError = HostInvariantsApiHostInvariantsGetErrors[keyof HostInvariantsApiHostInvariantsGetErrors];
 
 export type HostInvariantsApiHostInvariantsGetResponses = {
     /**
@@ -6637,7 +6748,7 @@ export type ClearSubscriptionFloorApiHostSubscriptionsSlugFloorClearPostErrors =
     /**
      * The host declares no such subscription.
      */
-    404: unknown;
+    404: RunnerProblem;
     /**
      * Validation Error
      */
@@ -6706,10 +6817,12 @@ export type RunHostTickApiHostTicksPostData = {
 
 export type RunHostTickApiHostTicksPostErrors = {
     /**
-     * A pass of the same lock is in progress, timed or requested: `{"code": "tick_in_progress"}`.
+     * A pass of the same lock is in progress, timed or requested.
      */
-    409: unknown;
+    409: RunnerProblem;
 };
+
+export type RunHostTickApiHostTicksPostError = RunHostTickApiHostTicksPostErrors[keyof RunHostTickApiHostTicksPostErrors];
 
 export type RunHostTickApiHostTicksPostResponses = {
     /**
@@ -7292,6 +7405,10 @@ export type RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostData = {
 
 export type RequeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPostErrors = {
     /**
+     * The chunk's takeover is still open, or it carries no open escalation.
+     */
+    409: RunnerProblem;
+    /**
      * Validation Error
      */
     422: HttpValidationError;
@@ -7388,6 +7505,10 @@ export type OpenTakeoverRunnersRunnerIdApiChunksChunkIdTakeoversPostData = {
 
 export type OpenTakeoverRunnersRunnerIdApiChunksChunkIdTakeoversPostErrors = {
     /**
+     * The chunk is not takeable here, a live worker runs without force, its attempt already submitted, or its session's owner is unavailable.
+     */
+    409: RunnerProblem;
+    /**
      * Validation Error
      */
     422: HttpValidationError;
@@ -7427,6 +7548,10 @@ export type EndTakeoverRunnersRunnerIdApiChunksChunkIdTakeoversTakeoverIdPatchDa
 };
 
 export type EndTakeoverRunnersRunnerIdApiChunksChunkIdTakeoversTakeoverIdPatchErrors = {
+    /**
+     * A different takeover holds the chunk: the named one has ended, or was never opened on it.
+     */
+    404: RunnerProblem;
     /**
      * Validation Error
      */
@@ -7504,13 +7629,17 @@ export type GetTranscriptSegmentRunnersRunnerIdApiChunksChunkIdTranscriptsSegmen
 
 export type GetTranscriptSegmentRunnersRunnerIdApiChunksChunkIdTranscriptsSegmentIdGetErrors = {
     /**
+     * The chunk holds no segment of that id.
+     */
+    404: RunnerProblem;
+    /**
      * Validation Error
      */
     422: HttpValidationError;
     /**
      * The recorded harness owner is unavailable.
      */
-    503: unknown;
+    503: RunnerProblem;
 };
 
 export type GetTranscriptSegmentRunnersRunnerIdApiChunksChunkIdTranscriptsSegmentIdGetError = GetTranscriptSegmentRunnersRunnerIdApiChunksChunkIdTranscriptsSegmentIdGetErrors[keyof GetTranscriptSegmentRunnersRunnerIdApiChunksChunkIdTranscriptsSegmentIdGetErrors];
@@ -9401,7 +9530,7 @@ export type ClearRunnerFloorRunnersRunnerIdApiRunnerFloorClearPostErrors = {
     /**
      * The runner spends a subscription; the detail names its slug, the floor to clear instead.
      */
-    409: unknown;
+    409: RunnerSpendsSubscriptionProblem;
     /**
      * Validation Error
      */
@@ -9439,9 +9568,9 @@ export type StartSelftestRunnersRunnerIdApiSelftestsPostData = {
 
 export type StartSelftestRunnersRunnerIdApiSelftestsPostErrors = {
     /**
-     * Validation Error
+     * No configured coding harness has the requested id, or the request is invalid.
      */
-    422: HttpValidationError;
+    422: HttpValidationError | RunnerProblem;
     /**
      * The requested harness is known but unavailable, or the runner's store is bound to no runner id to record the result for.
      */
@@ -9662,9 +9791,9 @@ export type RunTickRunnersRunnerIdApiTicksPostData = {
 
 export type RunTickRunnersRunnerIdApiTicksPostErrors = {
     /**
-     * A pass of the same lock is in progress, timed or requested: `{"code": "tick_in_progress"}`.
+     * A pass of the same lock is in progress, timed or requested.
      */
-    409: unknown;
+    409: RunnerProblem;
     /**
      * Validation Error
      */
@@ -9698,11 +9827,15 @@ export type TraceReplayRunnersRunnerIdApiTracesReplayPostData = {
 
 export type TraceReplayRunnersRunnerIdApiTracesReplayPostErrors = {
     /**
-     * Validation Error
+     * The replay must export while tracing is off, or the runner has not registered yet.
      */
-    422: HttpValidationError;
+    409: RunnerProblem;
     /**
-     * Bad Gateway
+     * The window is refused, or the request is invalid.
+     */
+    422: HttpValidationError | RunnerProblem;
+    /**
+     * The exporter refused a batch; the counts are what it accepted before.
      */
     502: RunnerTraceReplayFailure;
 };

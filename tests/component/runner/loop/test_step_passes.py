@@ -27,6 +27,7 @@ from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.loop.step_passes import HostPassStepper, PassResult, TickInProgress
 from blizzard.runner.loop_wiring import RunnerStepper
+from blizzard.wire.tick_passes import TICK_IN_PROGRESS
 from tests.support.composed_host import host_get, open_host
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import host_config_of, one_workspace
@@ -313,7 +314,10 @@ def test_a_held_lock_answers_409_tick_in_progress_on_both_routes(tmp_path: Path)
 
     for path in (f"/runners/{FIXTURE_RUNNER_ID}/api/ticks", "/api/host/ticks"):
         response = client.post(path)
-        assert (response.status_code, response.json()) == (409, {"code": "tick_in_progress"})
+        assert response.status_code == 409
+        assert response.headers["content-type"] == "application/problem+json"
+        assert (response.json()["type"], response.json()["code"]) == (TICK_IN_PROGRESS, "tick_in_progress")
+        assert isinstance(response.json()["detail"], str)
 
 
 def test_an_unknown_runner_is_404_and_starts_no_pass(served: tuple[TestClient, _Stepper, _Stepper]) -> None:

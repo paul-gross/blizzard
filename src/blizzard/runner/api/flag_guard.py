@@ -2,7 +2,7 @@
 (``bzh:flag-hides-behavior``).
 
 ``@router.get("/x", **flag_guard("name"))`` adds the dependency that raises while the flag is off and the ``404`` the
-route's OpenAPI entry declares; the app's one handler serves it as a :class:`~blizzard.wire.flags.FlagOff`."""
+route's OpenAPI entry declares; the app's one handler serves it as a :class:`~blizzard.wire.flags.FlagOffProblem`."""
 
 from __future__ import annotations
 
@@ -14,8 +14,9 @@ from fastapi import Depends, Request, status
 from fastapi.responses import JSONResponse
 
 from blizzard.foundation.flags import FlagOffError
+from blizzard.runner.api.problems import problem_body, problem_media
 from blizzard.runner.hub.flags import FlagsHolder
-from blizzard.wire.flags import FlagOff, FlagOffResponse
+from blizzard.wire.flags import FLAG_OFF, FlagOff, FlagOffProblem
 
 
 def flag_guard(
@@ -30,11 +31,25 @@ def flag_guard(
 
     return {
         "dependencies": [*dependencies, Depends(hold)],
-        "responses": {**(responses or {}), status.HTTP_404_NOT_FOUND: {"model": FlagOffResponse}},
+        "responses": {
+            **(responses or {}),
+            status.HTTP_404_NOT_FOUND: {
+                "description": "The route is held behind a flag that is off.",
+                "content": problem_media(FlagOffProblem),
+            },
+        },
     }
 
 
 def refuse_flag_off(request: Request, exc: Exception) -> JSONResponse:
-    """Answer a held route while its flag is off: ``404`` with the code ``flag_off`` naming the flag."""
+    """Answer a held route while its flag is off: a ``404`` problem whose ``detail`` is the ``flag_off`` object naming
+    the flag."""
     assert isinstance(exc, FlagOffError)
-    return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"detail": FlagOff.of(exc.flag).model_dump()})
+    refusal = FlagOffProblem(
+        type=FLAG_OFF,
+        title="Not available yet",
+        detail=FlagOff.of(exc.flag),
+        instance=request.url.path,
+        status=status.HTTP_404_NOT_FOUND,
+    )
+    return problem_body(refusal, status.HTTP_404_NOT_FOUND)
