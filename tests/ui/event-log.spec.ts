@@ -241,22 +241,53 @@ test.describe('on a fresh tenant', () => {
 test.describe('on a fresh hub', () => {
   test.use({ isolation: 'fresh-hub' });
 
-  test('test_the_rail_survives_a_reload_with_no_duplicate_or_missing_rows', async ({ page, api, fleet, issue, freshHub }) => {
+  test('test_the_rail_survives_a_reload_with_no_duplicate_or_missing_rows', async ({ page, api, fleet, issue, freshHub, mockRunner }) => {
+    /** Each rail row's text but its time, which is the browser's receipt time on a live row; sorted, repeats kept. */
+    const railRows = async (): Promise<string[]> => {
+      const rows = await page.getByTestId('activity-row').all();
+      const texts = await Promise.all(
+        rows.map(async (row) =>
+          [
+            ...(await row.getByTestId('activity-message').allTextContents()),
+            ...(await row.getByTestId('activity-detail').allTextContents()),
+          ]
+            .map((text) => text.trim())
+            .join(' | '),
+        ),
+      );
+      return texts.sort();
+    };
+    let backfillReads = 0;
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.endsWith('/api/activity')) backfillReads += 1;
+    });
+    expect((await api.post('/api/graphs', { data: { definition_yaml: GRAPH } })).status).toBe(201);
+    const backfilled = await activityCount(api);
+    const subscribed = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/api/events/stream'));
+    await page.goto('/board');
+    await subscribed;
+    // The backfill has settled before anything below happens, so every later row can only arrive over the stream.
+    await expect(page.getByTestId('activity-empty').or(page.getByTestId('activity-rows'))).toBeVisible();
+    await expect(page.getByTestId('activity-row')).toHaveCount(backfilled);
+
     const { chunk: chunkA } = await issue('reload seam A');
     await issue('reload seam B');
-    // Counted once both chunks are filed, their mints and the tenant's declaration rows among them.
-    const filed = await activityCount(api);
+    expect((await api.post(`/api/chunks/${chunkA.chunk_id}/promote`)).status).toBe(202);
+    const worker = await mockRunner('reload-seam-worker');
+    expect((await worker.drive('register')).body.status).toBe(201);
+    expect((await worker.drive('claim', { chunk_id: chunkA.chunk_id })).body.claimed).toBe(true);
+    expect((await worker.drive('complete', { chunk_id: chunkA.chunk_id, choice: 'pass' })).body.response?.outcome).toBe('next');
     const runner = await fleet('runner-reload-seam');
     await pushEvent(runner, { seq: 1, severity: 'warning', kind: 'attempt-failed', chunkId: chunkA.chunk_id, message: 'a probed operational event' });
 
-    await page.goto('/');
-    await expect(page.getByTestId('board-shell')).toBeVisible();
-    await expect(page.getByTestId('activity-panel')).toBeVisible();
-    // Facts already landed before this subscribes. The add of the runner that pushed the event has no durable row, so it
-    // never renders: the event is the one new row.
-    await expect(page.getByTestId('activity-row')).toHaveCount(filed + 1);
-    const firstLoad = await page.getByTestId('activity-message').allTextContents();
-    expect(firstLoad).toHaveLength(filed + 1);
+    // A runner's add has no durable row, so the rail drops it live too: the durable count is the live count.
+    const durable = await activityCount(api);
+    await expect(page.getByTestId('activity-row')).toHaveCount(durable);
+    const live = await railRows();
+    expect(backfillReads, 'the live rows were re-read rather than streamed').toBe(1);
+    expect(live.filter((row) => row.includes(' minted'))).toHaveLength(2);
+    expect(live.filter((row) => row.includes(' completed build → review'))).toHaveLength(1);
+    expect(live.filter((row) => row.includes('attempt-failed'))).toHaveLength(1);
 
     // The hub's facts are durable but its event broker's replay ring is not: the restarted hub starts a fresh, empty one
     // over the same store.
@@ -265,22 +296,7 @@ test.describe('on a fresh hub', () => {
     await page.reload();
     await expect(page.getByTestId('activity-panel')).toBeVisible();
     // The fresh broker's replay tail is empty: only the `GET /api/activity` backfill can repopulate these rows.
-    await expect(page.getByTestId('activity-row')).toHaveCount(filed + 1);
-    const reloaded = await page.getByTestId('activity-message').allTextContents();
-
-    // The event-logged row carries the same severity and kind whichever source renders it, so its text matches exactly.
-    const eventMessage = firstLoad.find((message) => message.includes('attempt-failed'));
-    expect(eventMessage).toBeDefined();
-    expect(reloaded.find((message) => message.includes('attempt-failed'))).toBe(eventMessage);
-
-    // Mint rows name their own cause both before and after the broker restart.
-    const mintRows = (messages: string[]): string[] =>
-      messages.filter((message) => message !== eventMessage);
-    const firstMints = mintRows(firstLoad);
-    const reloadMints = mintRows(reloaded);
-    expect(firstMints).toHaveLength(2);
-    expect(reloadMints).toHaveLength(2);
-    expect(firstMints.every((message) => message.endsWith(' minted'))).toBe(true);
-    expect(new Set(reloadMints)).toEqual(new Set(firstMints));
+    await expect(page.getByTestId('activity-row')).toHaveCount(durable);
+    await expect.poll(railRows).toEqual(live);
   });
 });

@@ -10,20 +10,20 @@ import { vi } from 'vitest';
 
 import { appConfig } from './app.config';
 
-/**
- * Proves `provideSessionRecovery()` is actually reachable through the runner
- * app's own production provider list — every other
- * `SessionRecovery` spec assembles its own providers (`session-recovery.spec.ts`),
- * which would stay green even if `app.config.ts` forgot to call
- * `provideSessionRecovery()`. no other tier pins this
- * (`bzh:gating-tier-pins-production-paths`), so this is the one `web:unit-test`
- * asserting against `appConfig.providers` itself rather than a hand-assembled list.
- */
 /** One macrotask turn: every microtask-chained recovery a sibling left in flight settles within it. */
 function drainLeakedRecovery(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+/**
+ * Proves `provideSessionRecovery()` is actually reachable through the runner
+ * app's own production provider list — every other
+ * `SessionRecovery` spec assembles its own providers (`session-recovery.spec.ts`),
+ * which would stay green even if `app.config.ts` forgot to call
+ * `provideSessionRecovery()`. No other tier pins this
+ * (`bzh:gating-tier-pins-production-paths`), so this is the one `web:unit-test`
+ * asserting against `appConfig.providers` itself rather than a hand-assembled list.
+ */
 describe('runner appConfig wires session recovery', () => {
   let stub: RequestClientStub;
 

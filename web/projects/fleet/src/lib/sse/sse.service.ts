@@ -277,9 +277,8 @@ export class SseService {
       source = es;
 
       es.onopen = () => {
-        // A confirmed reopen — not the drop that preceded it — is what `reopens`
-        // counts: the point a live view's whole-tree re-GET can trust the
-        // stream is actually back, rather than firing while it is still down.
+        // `reopens` counts confirmed reopens, not the drops that preceded them: it
+        // moves only once the stream is actually back, never while it is down.
         if (attempt > 0) reopens.update((n) => n + 1);
         attempt = 0;
         status.set('open');
