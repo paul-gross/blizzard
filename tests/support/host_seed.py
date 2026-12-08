@@ -11,11 +11,12 @@ from typing import cast
 from blizzard.foundation.clock import IClock
 from blizzard.runner.cli import runtime
 from blizzard.runner.cli.host_command_root import host_command_root
-from blizzard.runner.host_config import BuiltRunner, HaltedRunner, HostConfig
+from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_file_runners import HostedEntries, HostFileRunners
 from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
 from blizzard.runner.host_seeding import HostedRunnerSeeder
 from blizzard.runner.host_settings_reader import HostSettingsReader
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.settings.ports import IWriteHostSettings
 
 

@@ -21,24 +21,29 @@ from blizzard.runner import composition, edge_wiring
 from blizzard.runner.cli.runtime import host_tick_driver
 from blizzard.runner.composition import (
     HostProcess,
-    HostRunnerRoster,
-    IRunnerStart,
     RunnerCompose,
-    RunnerProcess,
-    StartupNote,
-    start_runner,
 )
+from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.binding_selection import BindingSelection
 from blizzard.runner.harness.bundle import BundleSnapshot
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import HostRoot, OpenedHost
 from blizzard.runner.host_root import open_host as open_production_host
 from blizzard.runner.host_settings_reader import HostSettingsInForce
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+    StartupNote,
+)
 from blizzard.runner.hosting.ports import (
     IHostRunnerHub,
     IReadRunnerNames,
     IRunnerAdmissions,
+    IRunnerStart,
     IWriteHostedRunnerRepository,
+)
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerRoster,
+    start_runner,
 )
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.sealed_tokens import HubTokens
@@ -67,6 +72,11 @@ def host_get[T](host: HostProcess, key: type[T]) -> T:
 def runner_get[T](runner: RunnerProcess, key: type[T]) -> T:
     """``key`` as the child ``runner`` was composed in resolves it."""
     return runner_child(runner).resolver.get(key)
+
+
+def config_of(runner: RunnerProcess) -> RunnerConfig:
+    """The config the child ``runner`` was composed in builds it from."""
+    return runner_get(runner, BuiltRunner).config
 
 
 def settings_application(host: composition.HostProcess) -> HostSettingsApplication | None:
@@ -172,6 +182,12 @@ class _QuietStart:
     def resume(self, runner: RunnerProcess, child: OwnedChild | None) -> FakeResume:
         return FakeResume()
 
+    def check_worker_shell(self, runner: RunnerProcess, child: OwnedChild | None) -> None:
+        return None
+
+    def announce_rejected_tracing(self, runner: RunnerProcess, child: OwnedChild | None) -> None:
+        return None
+
     def reconcile_scratch(self, runner_id: str) -> None:
         return None
 
@@ -188,7 +204,7 @@ def serving_root(
 
 def start_on(root: HostRoot[FakeWiring, FakeResume], built: BuiltRunner) -> RunnerProcess:
     """``built`` started on ``root`` as a reconcile starts one — its child opened and its runner composed and placed —
-    and never served. Raises :class:`~blizzard.runner.composition.RunnerStartFailed`."""
+    and never served. Raises :class:`~blizzard.runner.hosting.ports.RunnerStartFailed`."""
     start = cast("IRunnerStart[FakeWiring, FakeResume]", _QuietStart())
     live = start_runner(built, start, root.runners).live
     _remember_child(live.runner, live.child)

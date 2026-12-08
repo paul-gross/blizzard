@@ -16,7 +16,7 @@ from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.hub.sealed_tokens import StoredToken, StoredTokenState
 from blizzard.runner.lifecycle.identity_check import IdentityCheck, TickScope, tick_scope
-from tests.support.composed_host import build_host_process, host_runners, runner_get
+from tests.support.composed_host import build_host_process, config_of, host_runners, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_seed import seed_runners
 from tests.support.hub_tokens import host_hub_tokens
@@ -98,7 +98,7 @@ def test_a_renamed_runner_keeps_presenting_its_sealed_token(tmp_path: Path, monk
     assert built["rn_dot"].config.name == "r-renamed"
     graph = build_host_process(renamed, list(built.values()))
     try:
-        runner = next(runner for runner in host_runners(graph) if runner.config.runner_id == "rn_dot")
+        runner = next(runner for runner in host_runners(graph) if config_of(runner).runner_id == "rn_dot")
         assert runner_get(runner, HubTokenHolder).auth_headers() == {"Authorization": "Bearer tok-dot"}
     finally:
         graph.close()
@@ -139,7 +139,7 @@ def test_a_lost_key_leaves_each_runner_built_and_refusing_with_the_token_set_rem
         verdict = runner.identity_verdict.verdict()
         assert verdict.state is IdentityState.REFUSED
         assert verdict.reset_command is not None
-        assert f"blizzard runner token set --runner {runner.config.runner_id}`" in verdict.reset_command
+        assert f"blizzard runner token set --runner {config_of(runner).runner_id}`" in verdict.reset_command
         assert tick_scope(verdict, registration_checks=False) is TickScope.SKIP
     finally:
         graph.close()

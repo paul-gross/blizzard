@@ -28,12 +28,12 @@ from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.host_config import (
     GRADUATED_WORKSPACE_KEYS,
     RETIRED_KEYS,
-    HaltedRunner,
     HostConfigError,
     graduated_raw,
     parse,
 )
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.hosting.model import HaltedRunner
 from tests.support.config_inputs import FLAG_REGISTRY, load_host_config
 from tests.support.config_key_documents import document_carrying_every_key
 from tests.support.harness_sections import claude_code, opencode

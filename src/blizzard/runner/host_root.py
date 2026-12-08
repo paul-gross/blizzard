@@ -37,14 +37,10 @@ from blizzard.runner.auth import wiring as auth
 from blizzard.runner.composition import (
     HostAttachments,
     HostProcess,
-    HostRunnerRoster,
-    HostRunnerSet,
-    IRunnerResume,
-    IWiredRunner,
     RegistryOverrides,
     RunnerCompose,
     RunnerHarnessKey,
-    RunnerProcess,
+    ScopedRunnerChildren,
     build_host_of_one,
 )
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
@@ -61,6 +57,17 @@ from blizzard.runner.harness.registry import IHarnessKnownRegistry, IHarnessSelf
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_records import wiring as host_records
 from blizzard.runner.hosting import wiring as hosting
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
+from blizzard.runner.hosting.ports import (
+    IRunnerResume,
+    IWiredRunner,
+)
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerRoster,
+    HostRunnerSet,
+)
 from blizzard.runner.hub import wiring as hub
 from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.hub.held_token import HubTokenHolder
@@ -338,16 +345,16 @@ class _AttachedRoots:
     def __init__(self, owner: OwnedChild, attachments: HostAttachments) -> None:
         self.owner = owner
         self.attachments = attachments
-        self.sets: list[HostRunnerSet[Any, Any]] = []
+        self.sets: list[HostRunnerSet[Any, Any, Any]] = []
         self.closed = False
         self.owner_claimed = False
         self.condition = threading.Condition(attachments.roots_lock)
         self.closing: dict[int, int] = {}
-        self.closing_sets: dict[int, HostRunnerSet[Any, Any]] = {}
+        self.closing_sets: dict[int, HostRunnerSet[Any, Any, Any]] = {}
         self.owner_closing: int | None = None
         self.deferred_owner: int | None = None
 
-    def close(self, only: HostRunnerSet[Any, Any] | None = None) -> None:
+    def close(self, only: HostRunnerSet[Any, Any, Any] | None = None) -> None:
         thread = threading.get_ident()
         with self.condition:
             if only is None:
@@ -477,7 +484,7 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
     """The host's open process scope and the runner set that owns the runner scopes beneath it."""
 
     owner: OwnedChild
-    runners: HostRunnerSet[W, R]
+    runners: HostRunnerSet[BuiltRunner, W, R]
     owns_owner: bool
     _attached: _AttachedRoots = field(repr=False, compare=False)
 
@@ -536,12 +543,12 @@ class HostRoot[W: IWiredRunner, R: IRunnerResume]:
         already_attached = attachments.host is not None
         attachments.attach(host)
         runners = cast(
-            "HostRunnerSet[W, R]",
+            "HostRunnerSet[BuiltRunner, W, R]",
             HostRunnerSet(owner.resolver.get(HostRunnerRoster))
             if already_attached
-            else owner.resolver.get(HostRunnerSet[Any, Any]),
+            else owner.resolver.get(HostRunnerSet[Any, Any, Any]),
         )
-        runners.bind(owner, eager=eager, child_values=_child_values(compose))
+        runners.bind(ScopedRunnerChildren(owner, tuple(eager), _child_values(compose)))
         if owns_owner:
             attached.owner_claimed = True
             host.infrastructure_transferred = True

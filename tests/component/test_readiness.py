@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.foundation.store.status import StoreStatus
 from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_config import HaltedRunner
+from blizzard.runner.hosting.model import HaltedRunner
 from tests.support.config_inputs import create_runner_app
 from tests.support.daemons import Daemon
 

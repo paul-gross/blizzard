@@ -15,11 +15,19 @@ from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.cli.runtime import InitCollaborators
-from blizzard.runner.composition import HostProcess, HostRunnerSet, RunnerProcess
+from blizzard.runner.composition import (
+    HostProcess,
+)
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_root import HostRoot, StandaloneOptions, open_host_of_one
 from blizzard.runner.host_settings_reader import HostSettingsReader
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerSet,
+)
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.wiring import build_host_stores
@@ -44,14 +52,16 @@ class _RecordingOpener:
         #: Whether the runner's child is opening, so a fault meant for it spares the tick's seeding.
         self.opening = False
         serving = HostRoot[Any, Any].serving
-        open_composed = HostRunnerSet[Any, Any].open_composed
+        open_composed = HostRunnerSet[Any, Any, Any].open_composed
 
         def recording(*args: Any, **kwargs: Any) -> HostRoot[Any, Any]:
             root = serving(*args, **kwargs)
             self.roots.append(root)
             return root
 
-        def composing(runners: HostRunnerSet[Any, Any], *args: Any, **kwargs: Any) -> tuple[RunnerProcess, OwnedChild]:
+        def composing(
+            runners: HostRunnerSet[Any, Any, Any], *args: Any, **kwargs: Any
+        ) -> tuple[RunnerProcess, OwnedChild]:
             self.opening = True
             try:
                 runner, child = open_composed(runners, *args, **kwargs)

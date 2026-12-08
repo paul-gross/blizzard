@@ -86,6 +86,7 @@ from blizzard.runner.host_layout import (
 )
 from blizzard.runner.host_records.model import HostRecord
 from blizzard.runner.host_records.prompt import EffectiveWorkspacePrompt
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hosting.roster import HostRoster
 from blizzard.runner.hub.sealed_tokens import FIRST_REVISION, StoredToken, StoredTokenState
 from blizzard.runner.hub.token_file import ENV_FILENAME, assigned_token
@@ -267,21 +268,6 @@ class BuiltRunner:
     #: The entry it projected from — a ``[[runner]]``, or the store's for a runner no file names; its settings reader
     #: is built over it.
     entry: RunnerEntry | None = field(default=None, repr=False, compare=False)
-
-
-@domain_model
-@dataclass(frozen=True)
-class HaltedRunner:
-    """A runner left unbuilt by its own errors; the host serves without it."""
-
-    name: str
-    id: str | None
-    errors: tuple[str, ...]
-
-    def describe(self) -> str:
-        """The runner as the start-up report, ``/api/ready`` and ``runner status`` name it: its name, id, and errors."""
-        identity = self.id if self.id is not None else "no id"
-        return f"runner {self.name} ({identity}) is halted: {'; '.join(self.errors)}"
 
 
 @domain_model

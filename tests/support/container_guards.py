@@ -32,7 +32,12 @@ from blizzard.hub.process_root import HubProcess
 from blizzard.hub.scopes.tenants import TenantContainers
 from blizzard.hub.settings.graph import HubSettingsGraph
 from blizzard.runner.api.app_roles import ServedRunnerView
-from blizzard.runner.composition import HostProcess, RunnerProcess
+from blizzard.runner.composition import (
+    HostProcess,
+)
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.stores import HostReadStores, HostStores, RunnerStores
 

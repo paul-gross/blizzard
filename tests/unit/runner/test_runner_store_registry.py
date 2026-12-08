@@ -9,11 +9,13 @@ import pytest
 
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.runner.auth.tokens import IReadTokenRepository, IWriteTokenRepository
-from blizzard.runner.composition import RunnerProcess
 from blizzard.runner.environments.recovery import IReadBindingRecoveryRepository, IWriteBindingRecoveryRepository
 from blizzard.runner.environments.repository import IReadEnvironmentRepository, IWriteEnvironmentRepository
 from blizzard.runner.harness.selftest_result import IReadSelfTestResultRepository, IWriteSelfTestResultRepository
 from blizzard.runner.host_config import BuiltRunner
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
 from blizzard.runner.hub.identity import IReadRunnerIdentityRepository, IRunnerIdentityStore
 from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository, IWriteOutboundRepository
 from blizzard.runner.hub.served_projects import IReadServedProjectsRepository, IWriteServedProjectsRepository

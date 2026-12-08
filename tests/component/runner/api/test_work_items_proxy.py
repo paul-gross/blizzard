@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_config import HaltedRunner
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.route_paths import runner_prefix
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import runner_client, sole_runner_id

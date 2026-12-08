@@ -20,7 +20,12 @@ from blizzard.hub.domain.config_apply import wiring as config_apply_wiring
 from blizzard.hub.process_root import HubProcess
 from blizzard.hub.store.internal.finding_store import FindingStore
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
-from blizzard.runner.composition import HostProcess, RunnerProcess
+from blizzard.runner.composition import (
+    HostProcess,
+)
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
 from blizzard.runner.leases import wiring as leases_wiring
 from blizzard.runner.leases.liveness import IWriteLeaseLivenessRepository, LeaseLivenessService
 from blizzard.runner.stores import HostReadStores, HostStores, RunnerStores

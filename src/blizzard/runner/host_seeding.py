@@ -6,16 +6,23 @@ from __future__ import annotations
 import os
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from typing import Protocol
 
 from blizzard.foundation.roles import collaborator
 from blizzard.foundation.runner_token_names import hub_token_variable
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.runner.config_table import ConfigError
-from blizzard.runner.host_config import BuiltRunner, HaltedRunner, HostConfig, ResolvedToken, RunnerEntry, TokenSource
+from blizzard.runner.host_config import (
+    BuiltRunner,
+    HostConfig,
+    ResolvedToken,
+    RunnerEntry,
+    TokenSource,
+)
 from blizzard.runner.host_layout import HOST_CONFIG_FILENAME
 from blizzard.runner.host_settings_reader import HostSettingsReader
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hosting.names import stored_name
+from blizzard.runner.hosting.ports import IHostedRunnerSource
 from blizzard.runner.hub.identity import IRunnerIdentityStore
 from blizzard.runner.hub.sealed_tokens import (
     HubTokens,
@@ -81,12 +88,6 @@ class HostedRunnerSeeder:
         return projections
 
 
-class IHostedRunnerSource(Protocol):
-    """What starts a runner the store hosts: its seeded projection, read at the tick that starts it."""
-
-    def built(self, runner_id: str) -> BuiltRunner | HaltedRunner: ...
-
-
 def _print_warning(line: str) -> None:
     print(line, flush=True)
 
@@ -112,7 +113,7 @@ class StoreHostedRunners:
         return projection
 
 
-_hosted_runner_source_conforms: type[IHostedRunnerSource] = StoreHostedRunners
+_hosted_runner_source_conforms: type[IHostedRunnerSource[BuiltRunner]] = StoreHostedRunners
 
 
 def _import_token(

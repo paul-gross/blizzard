@@ -15,7 +15,7 @@ from blizzard.runner.app import HostedApp, build_hosted_app
 from blizzard.runner.composition import HostProcess, RegistryOverrides
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from tests.support.composed_host import open_host
+from tests.support.composed_host import config_of, open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_host, seed_runners
@@ -48,7 +48,7 @@ def seeded_host(
     assert not halted
     opened = open_host(config, ready, overrides=overrides)
     process = opened.host
-    app = build_hosted_app(opened.runners[0].config, opened)
+    app = build_hosted_app(config_of(opened.runners[0]), opened)
     try:
         yield process, app
     finally:

@@ -22,8 +22,8 @@ from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSets
 from blizzard.runner.harness.health import HarnessHealthResult
 from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
 from blizzard.runner.harness.registry import HarnessRegistry, IHarnessKnownRegistry, IHarnessSelfTestRegistry
-from blizzard.runner.host_config import HaltedRunner
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.lifecycle.takeover import TakeoverService
 from blizzard.runner.operator.requeue import RequeueService
 from blizzard.runner.route_paths import runner_prefix

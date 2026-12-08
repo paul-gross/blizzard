@@ -15,11 +15,16 @@ import blizzard.runner.composition as composition
 from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.foundation.secrets.value import SecretValue
-from blizzard.runner.composition import HostProcess, RunnerStartFailed
+from blizzard.runner.composition import (
+    HostProcess,
+)
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.hosting.ports import (
+    RunnerStartFailed,
+)
 from blizzard.runner.hosting.retirement import HubNoticedRetirement, RetirementNotices
 from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.hub.identity import RunnerIdentity

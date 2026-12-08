@@ -1,5 +1,5 @@
 """The runner's edge registrations: the providers that read a built runner, its compose options or the host's config,
-build a client, a thread pool or harnesses, or join two areas — the host's roster and live runner set, each runner
+build a client, a thread pool or harnesses, or join two areas — the host's roster, each runner
 child's edges, the served app's services, and the factories and absent declarations of the host's runner reconcile."""
 
 from __future__ import annotations
@@ -22,9 +22,6 @@ from blizzard.runner.api.app_roles import (
 )
 from blizzard.runner.composition import (
     HostAttachments,
-    HostRunnerReconcile,
-    HostRunnerRoster,
-    HostRunnerSet,
     RunnerCompose,
     app_controlled_clock,
     app_hub_auth_mode,
@@ -92,10 +89,17 @@ from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_pass import host_pass_stepper
 from blizzard.runner.host_records_live import HostRecordsReconcile
-from blizzard.runner.host_seeding import IHostedRunnerSource
 from blizzard.runner.host_settings_reader import HostSettingsInForce
-from blizzard.runner.hosting.ports import IReadHostedRunnerRepository
-from blizzard.runner.hosting.reconcile import RunnerStartFailures
+from blizzard.runner.hosting.ports import (
+    IHostedRunnerSource,
+    IReadHostedRunnerRepository,
+)
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerReconcile,
+    HostRunnerRoster,
+    HostRunnerSet,
+    RunnerStartFailures,
+)
 from blizzard.runner.hosting.retirement import RetirementNotices
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import ITokenIdentityReader
@@ -116,12 +120,6 @@ from blizzard.runner.store.runner_bound import RunnerStoreBinding
 from blizzard.runner.stores import IHeldSettingsRecords, IRunnerBinding
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
 
-
-def host_runner_set(roster: HostRunnerRoster) -> HostRunnerSet[Any, Any]:
-    """The host's live runner set over its roster — the set the first root attached to the host scope binds."""
-    return HostRunnerSet(roster)
-
-
 #: What answers a resolution of the runner reconcile on a host that starts no runner from its store.
 HOST_RUNNER_RECONCILE_ABSENT = "host runner reconcile"
 #: What answers a resolution of the running host's runner service on a host with no hub client of its own.
@@ -132,16 +130,15 @@ def runner_reconcile(
     roster: IReadHostedRunnerRepository,
     tokens: IWriteHubTokenRepository,
     tick_in_force: HostTickInForce[SubscriptionDeclaration],
-    runners: HostRunnerSet[Any, Any],
-    source: IHostedRunnerSource,
+    runners: HostRunnerSet[Any, Any, Any],
+    source: IHostedRunnerSource[BuiltRunner],
     failures: RunnerStartFailures,
-) -> HostRunnerReconcile[Any, Any]:
-    return HostRunnerReconcile(roster, tokens, tick_in_force, runners, source, failures)
+) -> HostRunnerReconcile[Any, Any, Any]:
+    def report() -> None:
+        # The tick in force is read at each report: the host holds its own only after this reconcile may be built.
+        tick_in_force.current().report()
 
-
-def reconciled_start_failures(reconcile: HostRunnerReconcile[Any, Any] | None) -> RunnerStartFailures | None:
-    """The runners whose latest start failed — ``None`` on a host whose tick starts no runner."""
-    return reconcile.failures if reconcile is not None else None
+    return HostRunnerReconcile(roster, tokens, report, runners, source, failures)
 
 
 def registered_host_pass_stepper(
@@ -150,7 +147,7 @@ def registered_host_pass_stepper(
     settings: HostSettingsInForce | None,
     records: HostRecordsReconcile | None,
     retirements: RetirementNotices,
-    reconcile: HostRunnerReconcile[Any, Any] | None,
+    reconcile: HostRunnerReconcile[Any, Any, Any] | None,
 ) -> HostPassStepper:
     return host_pass_stepper(
         tick_in_force,
@@ -168,19 +165,18 @@ def register_hosted_runners(registry: Registry, *, store_hosts: bool, registered
     which gives the host a hub client — and the host pass stepping both reconciles."""
     if store_hosts:
         reconcile = registry.factory(runner_reconcile, lifetime=Lifetime.PROCESS)
-        registry.optional(port(HostRunnerReconcile[Any, Any]), reconcile, lifetime=Lifetime.PROCESS)
+        registry.optional(port(HostRunnerReconcile[Any, Any, Any]), reconcile, lifetime=Lifetime.PROCESS)
     else:
         registry.absent(
-            port(HostRunnerReconcile[Any, Any]), lifetime=Lifetime.PROCESS, label=HOST_RUNNER_RECONCILE_ABSENT
+            port(HostRunnerReconcile[Any, Any, Any]), lifetime=Lifetime.PROCESS, label=HOST_RUNNER_RECONCILE_ABSENT
         )
-        registry.optional(port(HostRunnerReconcile[Any, Any]), None, lifetime=Lifetime.PROCESS)
+        registry.optional(port(HostRunnerReconcile[Any, Any, Any]), None, lifetime=Lifetime.PROCESS)
     if registered:
         service = registry.factory(running_host_runner_service, lifetime=Lifetime.PROCESS)
         registry.optional(port(HostedRunnerService), service, lifetime=Lifetime.PROCESS)
     else:
         registry.absent(port(HostedRunnerService), lifetime=Lifetime.PROCESS, label=HOSTED_RUNNER_SERVICE_ABSENT)
         registry.optional(port(HostedRunnerService), None, lifetime=Lifetime.PROCESS)
-    registry.factory(reconciled_start_failures, lifetime=Lifetime.PROCESS)
     registry.factory(registered_host_pass_stepper, lifetime=Lifetime.PROCESS)
 
 
@@ -342,12 +338,11 @@ def register_runner_route_edges(registry: Registry) -> None:
 
 
 def register_runner_children(registry: Registry) -> None:
-    """The host's root attachments, its roster — borrowed as the scope opens — its live runner set, the accessors
-    reaching each runner's retirement watch, attempt handle and event publisher through it, the one readiness naming
-    its halted runners, and each runner child's context, store binding, stores and edges."""
+    """The host's root attachments, its roster — borrowed as the scope opens — the accessors reaching each runner's
+    retirement watch, attempt handle and event publisher through its live runner set, the one readiness naming its
+    halted runners, and each runner child's context, store binding, stores and edges."""
     registry.service(HostAttachments, lifetime=Lifetime.PROCESS)
     registry.context(port(HostRunnerRoster), lifetime=Lifetime.PROCESS)
-    registry.factory(host_runner_set, lifetime=Lifetime.PROCESS)
     registry.factory(runner_retirements, lifetime=Lifetime.PROCESS)
     registry.factory(runner_attempt_records, lifetime=Lifetime.PROCESS)
     registry.factory(runner_event_publishers, lifetime=Lifetime.PROCESS)

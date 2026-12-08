@@ -8,10 +8,15 @@ from __future__ import annotations
 from blizzard.foundation.clock import IClock, IMonotonicClock
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.runner import wiring as runner_wiring
-from blizzard.runner.composition import HostRunnerRoster, build_host_process
+from blizzard.runner.composition import (
+    build_host_process,
+)
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_root import OpenedHost, open_host, open_host_infrastructure
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerRoster,
+)
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing

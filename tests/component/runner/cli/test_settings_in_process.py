@@ -22,7 +22,7 @@ from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
-from tests.support.composed_host import build_host_process, host_runners, open_host
+from tests.support.composed_host import build_host_process, config_of, host_runners, open_host
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_host, seed_runners
@@ -138,7 +138,7 @@ def test_cli_host_settings_round_trip_through_the_real_host_routes(
     assert not halted
     opened = open_host(host, ready)
     graph = opened.host
-    hosted = build_hosted_app(host_runners(graph)[0].config, opened)
+    hosted = build_hosted_app(config_of(host_runners(graph)[0]), opened)
     paths: list[str] = []
 
     class RecordingClient(TestClient):

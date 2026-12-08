@@ -16,7 +16,7 @@ from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.config_keys import host_config_registry
 from blizzard.runner.events.broker import EventBroker
-from blizzard.runner.host_config import HostConfig
+from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_file_runners import HostedEntries, HostFileRunners
 from blizzard.runner.host_keys import host_token_keys
 from blizzard.runner.host_layout import HostLayout
@@ -31,13 +31,15 @@ from blizzard.runner.host_records_live import (
 )
 from blizzard.runner.host_seeding import (
     HostedRunnerSeeder,
-    IHostedRunnerSource,
     RunnerSettingsStoreFactory,
     StoreHostedRunners,
 )
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosted_runner_service import stopped_host_runner_service
-from blizzard.runner.hosting.ports import IHostRunnerHub
+from blizzard.runner.hosting.ports import (
+    IHostedRunnerSource,
+    IHostRunnerHub,
+)
 from blizzard.runner.hub.client import IHostRecordReader, IHostReportSource
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.sealed_tokens import HubTokens, IHostTokenKeys, IReadHubTokenRepository
@@ -189,7 +191,7 @@ def register_hosted_runners(registry: Registry) -> None:
     """Declare the seeder of a runner the store comes to host, and the running host's source of such a runner."""
     register_hosted_runner_seeder(registry)
     source = registry.service(StoreHostedRunners, lifetime=Lifetime.PROCESS)
-    registry.alias(port(IHostedRunnerSource), source)
+    registry.alias(port(IHostedRunnerSource[BuiltRunner]), source)
 
 
 def host_hub_token_keys(

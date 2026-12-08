@@ -1,4 +1,4 @@
-"""A hosted runner and the append-only facts its state derives from."""
+"""A hosted runner and the append-only facts its state derives from, and a runner as the running host holds it."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from typing import Final, Literal
 
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.settings_record.vocabulary import Door, Entry, FieldChange
-from blizzard.runner.hub.identity import RunnerIdentity
+from blizzard.runner.hub.identity import IdentityVerdictHolder, RunnerIdentity, RunnerIdentityHolder
 
 #: Where a hosted-runner fact came in: the settings record's doors, plus ``hub`` for a retirement the host notices at
 #: its hub rather than one it performed.
@@ -143,3 +143,44 @@ class RunnerAdmission:
     def diff(self) -> tuple[FieldChange, ...]:
         """The ``create`` change: every entry moved from absent, in key order."""
         return tuple(FieldChange(key, None, self.entries[key]) for key in sorted(self.entries))
+
+
+@domain_model
+@dataclass(frozen=True)
+class HaltedRunner:
+    """A runner left unbuilt by its own errors; the host serves without it."""
+
+    name: str
+    id: str | None
+    errors: tuple[str, ...]
+
+    def describe(self) -> str:
+        """The runner as the start-up report, ``/api/ready`` and ``runner status`` name it: its name, id, and errors."""
+        identity = self.id if self.id is not None else "no id"
+        return f"runner {self.name} ({identity}) is halted: {'; '.join(self.errors)}"
+
+
+@domain_model
+@dataclass(frozen=True)
+class RunnerProcess:
+    """One runner's entry in its host's roster: its id and what the host's passes read of it. Its child
+    owns everything else it is composed from."""
+
+    #: The hub id this runner is configured with, which its stores are bound to.
+    runner_id: str
+    #: Who this runner is at its hub; seeded from the store at boot and refreshed by every registration.
+    identity: RunnerIdentityHolder
+    #: Whether this runner has verified its token names the configured runner — unchecked from start.
+    identity_verdict: IdentityVerdictHolder
+
+
+@domain_model
+@dataclass(frozen=True)
+class StartupNote:
+    """What one of a runner's startup steps did: its event, the runner, and how many it touched — the operator's
+    sentence in :attr:`message`, the fields a log consumer filters on in the rest."""
+
+    event: str
+    runner_id: str
+    count: int
+    message: str

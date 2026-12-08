@@ -9,7 +9,8 @@ from pathlib import Path
 import pytest
 
 from blizzard.runner.config import DEFAULT_RUNNER_NAME, SCAFFOLD_PROJECTS, ProjectBinding
-from blizzard.runner.host_config import BuiltRunner, HaltedRunner, HostConfig, HostConfigError
+from blizzard.runner.host_config import BuiltRunner, HostConfig, HostConfigError
+from blizzard.runner.hosting.model import HaltedRunner
 from tests.support import harness_sections
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host

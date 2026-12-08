@@ -35,10 +35,7 @@ from blizzard.foundation.trace_spans import FinishedSpan
 from blizzard.runner.app import HostedApp, build_hosted_app, build_hosted_app_over_process
 from blizzard.runner.composition import (
     HostProcess,
-    HostRunnerSet,
-    LiveRunner,
     RunnerCompose,
-    RunnerProcess,
     SpawnerExecutor,
 )
 from blizzard.runner.config import (
@@ -66,6 +63,13 @@ from blizzard.runner.harness.wiring import first_bindings, publish_harness_bundl
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.host_root import HostRoot
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerSet,
+    LiveRunner,
+)
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
 from blizzard.runner.leases.asks import AskService
@@ -738,12 +742,14 @@ def test_a_standalone_runner_closes_its_child_then_its_host_root_then_its_host_o
 ) -> None:
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
     closed: list[str] = []
-    close_graph, close_root = HostRunnerSet[Any, Any].close_graph, HostRoot[Any, Any].close
+    close_graph, close_root = HostRunnerSet[Any, Any, Any].close_graph, HostRoot[Any, Any].close
     close_host = HostProcess.close
 
     clients: list[httpx2.Client] = []
 
-    def graph_closing(runners: HostRunnerSet[Any, Any], runner: RunnerProcess | None, child: OwnedChild | None) -> None:
+    def graph_closing(
+        runners: HostRunnerSet[Any, Any, Any], runner: RunnerProcess | None, child: OwnedChild | None
+    ) -> None:
         closed.append("child")
         if child is not None:
             clients.append(_identity_client(child))
@@ -1510,11 +1516,11 @@ def test_process_graph_builds_the_trace_sweep_over_its_exporter_without_boot_tra
         runner_id=FIXTURE_RUNNER_ID,
     )
     try:
-        ((graph,), (child,)) = opened.runners, opened.children
+        (child,) = opened.children
         (kwargs,) = built
         # The sweep takes its tracing settings from each pass's snapshot, never from its construction.
         assert "config" not in kwargs
-        assert graph.config.tracing is config.tracing
+        assert child.resolver.get(BuiltRunner).config.tracing is config.tracing
         trace = child.resolver.get(RunnerTraceExport)
         assert trace.exporter is not None
         assert kwargs["exporter"] is trace.exporter

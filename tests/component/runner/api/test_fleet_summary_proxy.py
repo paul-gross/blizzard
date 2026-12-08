@@ -15,7 +15,8 @@ from structlog.testing import capture_logs
 
 from blizzard.runner.api.hub_proxy import HubProxies
 from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_config import BuiltRunner, HaltedRunner
+from blizzard.runner.host_config import BuiltRunner
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.route_paths import runner_prefix
 from tests.support.composed_host import open_host
 from tests.support.config_inputs import create_runner_app

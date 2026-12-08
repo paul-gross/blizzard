@@ -21,10 +21,12 @@ from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner import host_root
 from blizzard.runner.cli import host_command_root
-from blizzard.runner.composition import RunnerProcess
 from blizzard.runner.config import SubscriptionDeclaration
 from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
 from blizzard.runner.hosting.roster import IReadHostRoster
 from blizzard.runner.hub.client import HostRefusalReason, HostRefused
 from blizzard.runner.loop.host_tick import HostTickInForce

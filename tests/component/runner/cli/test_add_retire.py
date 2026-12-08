@@ -29,13 +29,15 @@ from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.cli.host_command_root import host_command_root
 from blizzard.runner.cli.store_guard import resolve_runner
-from blizzard.runner.composition import RunnerProcess
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_layout import HostLayout, HostLock
 from blizzard.runner.host_settings_reader import HostSettingsReader
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
 from blizzard.runner.hosting.roster import HostRoster, HostRosterReader, IReadHostRoster
 from blizzard.runner.hub.client import ClaimRequest, HostRunnerRetireRefused, QueueEntry, RouteClaimOutcome
 from blizzard.runner.hub.host_registration import HostRegistrationHolder
@@ -51,6 +53,7 @@ from blizzard.runner.stores import HostStores, RunnerStores
 from tests.support.child_launch import wait_for_exit
 from tests.support.composed_host import (
     build_host_process,
+    config_of,
     host_get,
     host_runners,
     hosted_runners_asking,
@@ -764,7 +767,7 @@ def test_tick_on_a_stopped_host_drives_a_runner_only_the_store_hosts(
     seen: list[tuple[str, str]] = []
 
     def tick_once(process: RunnerProcess) -> None:
-        seen.append((process.runner_id, process.config.name))
+        seen.append((process.runner_id, config_of(process).name))
 
     patch_tick(monkeypatch, tick_once)
 

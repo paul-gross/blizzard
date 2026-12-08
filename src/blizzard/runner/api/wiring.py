@@ -15,7 +15,8 @@ from fastapi.exceptions import HTTPException
 
 from blizzard.foundation.registry.scopes import OwnedChild, Resolver
 from blizzard.foundation.roles import collaborator, dto
-from blizzard.runner.host_config import BuiltRunner, HaltedRunner
+from blizzard.runner.host_config import BuiltRunner
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hub.identity import ICurrentRunnerIdentity
 from blizzard.runner.leases.record import IReadChunkLeaseRepository
 from blizzard.runner.leases.worker_lease import WorkerLease

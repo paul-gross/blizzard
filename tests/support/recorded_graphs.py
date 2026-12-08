@@ -42,11 +42,13 @@ from blizzard.runner.cli import local_root as runner_local_root
 from blizzard.runner.cli.command_base import SelectedCommand
 from blizzard.runner.cli.host_command_root import AREAS as HOST_COMMAND_AREAS
 from blizzard.runner.cli.store_file_roots import INGEST_AREAS, RESET_AREAS
-from blizzard.runner.composition import HostRunnerRoster
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_root import host_free_registered, register_host_infrastructure
 from blizzard.runner.hosting.ports import IHostRunnerHub
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerRoster,
+)
 from blizzard.runner.hub.client import IHostRecordReader
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.loop.host_tick import HostTickInForce

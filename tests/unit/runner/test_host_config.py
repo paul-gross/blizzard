@@ -16,7 +16,6 @@ from blizzard.runner.config import ConfigError
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.host_config import (
     BuiltRunner,
-    HaltedRunner,
     HostConfig,
     HostConfigError,
     ResolvedToken,
@@ -24,6 +23,7 @@ from blizzard.runner.host_config import (
     resolve_token,
 )
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hub.sealed_tokens import StoredToken
 from blizzard.runner.loop.mode import LoopMode
 from blizzard.runner.settings.ports import SettingsSnapshot

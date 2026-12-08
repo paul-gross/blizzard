@@ -19,7 +19,7 @@ from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.harness.wiring import declared_telemetry_names
-from blizzard.runner.host_config import HaltedRunner
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentity, RunnerIdentityHolder
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.route_paths import runner_prefix

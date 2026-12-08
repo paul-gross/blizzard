@@ -13,6 +13,7 @@ from blizzard.foundation.clock import IClock
 from blizzard.foundation.fact_kinds import EVENT_RECORDED
 from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.config import RunnerConfig
+from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.loop_wiring import tick_once
@@ -93,10 +94,10 @@ def test_an_endpoint_builds_a_sweep_over_the_injected_exporter(tmp_path: Path) -
         assert graph.get(TracingSettings).state == "enabled"
         sweep = graph.child.resolver.get(LeaseTraceSweep | None)
         assert isinstance(sweep, LeaseTraceSweep)
-        sweep.sweep(graph.config.tracing)  # the first pass opens the cursor at now
+        sweep.sweep(graph.get(BuiltRunner).config.tracing)  # the first pass opens the cursor at now
         now = graph.host_get(IClock).now()
         closed_lease(store, "lease-01", opened=now - timedelta(minutes=1), closed=now)
-        sweep.sweep(graph.config.tracing)
+        sweep.sweep(graph.get(BuiltRunner).config.tracing)
         assert len(exporter.batches) == 1
         assert _cursor_rows(store) == 2
     finally:

@@ -4,14 +4,16 @@ id: bzh:runtime-owner-params
 language: Python
 severity: error
 message: >-
-  HostProcess and RunnerProcess are lifecycle owners, held only by the host and runner roots; a consumer that takes one
-  reads services through it (bzh:dependency-injection). Declare the narrow capability the code reads as its own
-  parameter or field instead.
+  HostProcess and RunnerProcess are lifecycle owners, held only by the host's roots and its runner lifecycle; a
+  consumer that takes one reads services through it (bzh:dependency-injection). Declare the narrow capability the code
+  reads as its own parameter or field instead.
 files:
   - src/blizzard/**/*.py
 ignores:
   - src/blizzard/runner/composition.py
   - src/blizzard/runner/host_root.py
+  - src/blizzard/runner/hosting/ports.py
+  - src/blizzard/runner/hosting/reconcile.py
   - src/blizzard/runner/app.py
   - src/blizzard/runner/cli/runtime.py
 utils:

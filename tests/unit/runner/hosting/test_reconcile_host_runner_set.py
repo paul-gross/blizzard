@@ -15,22 +15,28 @@ import pytest
 
 import blizzard.runner.app as runner_app
 import blizzard.runner.composition as composition
+import blizzard.runner.hosting.reconcile as hosting_reconcile
 from blizzard.foundation.registry.interface import Lifetime, ScopeClosed
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues
-from blizzard.runner.composition import (
+from blizzard.runner.config import RunnerConfig
+from blizzard.runner.harness.harness_set import HarnessSets
+from blizzard.runner.host_config import BuiltRunner
+from blizzard.runner.host_root import open_host
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
+from blizzard.runner.hosting.ports import (
+    IRunnerStart,
+    RunnerStartFailed,
+)
+from blizzard.runner.hosting.reconcile import (
     HostRunnerRoster,
     HostRunnerSet,
-    IRunnerStart,
     LiveRunner,
-    RunnerProcess,
-    RunnerStartFailed,
     drain_runner,
     start_runner,
 )
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.harness_set import HarnessSets
-from blizzard.runner.host_root import open_host
 from blizzard.runner.hub.sealed_tokens import IWriteHubTokenRepository
 from tests.support.host_runner_graph import (
     FakeResume,
@@ -83,6 +89,15 @@ class _Start:
     def resume(self, runner: RunnerProcess, child: OwnedChild | None) -> FakeResume:
         return FakeResume()
 
+    def check_worker_shell(self, runner: RunnerProcess, child: OwnedChild | None) -> None:
+        return None
+
+    def announce_rejected_tracing(self, runner: RunnerProcess, child: OwnedChild | None) -> None:
+        return None
+
+    def reconcile_scratch(self, runner_id: str) -> None:
+        return None
+
     def withdraw(self, runner_id: str) -> None:
         self.journal.note(f"withdraw:{runner_id}")
 
@@ -128,7 +143,7 @@ def _no_startup_steps(monkeypatch: pytest.MonkeyPatch) -> None:
     def no_steps(live: LiveRunner[FakeWiring, FakeResume], start: IRunnerStart[FakeWiring, FakeResume]) -> None:
         return None
 
-    monkeypatch.setattr(composition, "run_startup_steps", no_steps)
+    monkeypatch.setattr(hosting_reconcile, "run_startup_steps", no_steps)
 
 
 def _start(rig: Rig, start: _Start) -> None:
@@ -228,8 +243,8 @@ def test_an_open_after_close_all_is_refused() -> None:
     rig.root.close()
 
 
-def test_a_set_bound_to_no_parent_scope_opens_no_child() -> None:
-    runners = HostRunnerSet[FakeWiring, FakeResume](HostRunnerRoster())
+def test_an_unbound_set_opens_no_child() -> None:
+    runners = HostRunnerSet[BuiltRunner, FakeWiring, FakeResume](HostRunnerRoster())
 
     assert runners.open_runner(built_runner("rn_1")) is None
 
@@ -305,7 +320,7 @@ def test_attached_sets_atomically_place_competing_ids_and_keep_different_ids() -
     other = rig.attach()
     barrier = threading.Barrier(2)
 
-    def place(runners: HostRunnerSet[FakeWiring, FakeResume]) -> bool:
+    def place(runners: HostRunnerSet[BuiltRunner, FakeWiring, FakeResume]) -> bool:
         live = LiveRunner[FakeWiring, FakeResume](cast("RunnerProcess", FakeRunner("rn_1")), FakeResume())
         barrier.wait()
         try:
@@ -505,6 +520,28 @@ def test_a_start_whose_eager_types_fail_fails_compose_and_places_nothing(monkeyp
 
     assert failed.value.step == "compose"
     assert rig.root.runners.live() == ()
+    assert rig.journal.of("rn_1") == ["child:rn_1"]
+    rig.root.close()
+
+
+def test_an_eager_failure_after_composition_closes_the_runner_with_its_child(monkeypatch: pytest.MonkeyPatch) -> None:
+    rig = host_rig(eager=(RunnerResource, RunnerProcess, _Bomb), extra=_with_bomb(_Fuse()))
+    no_harnesses(monkeypatch)
+    closed: list[str | None] = []
+    close_graph = rig.root.runners.close_graph
+
+    def recording(
+        runner: RunnerProcess | None, child: OwnedChild | None, *, exception: BaseException | None = None
+    ) -> None:
+        closed.append(None if runner is None else runner.runner_id)
+        close_graph(runner, child, exception=exception)
+
+    monkeypatch.setattr(rig.root.runners, "close_graph", recording)
+
+    with pytest.raises(RuntimeError, match="initialization failed"):
+        rig.root.runners.open_runner(built_runner("rn_1"))
+
+    assert closed == ["rn_1"]
     assert rig.journal.of("rn_1") == ["child:rn_1"]
     rig.root.close()
 
@@ -771,7 +808,7 @@ def test_shutdown_waits_for_boot_wiring() -> None:
     with ThreadPoolExecutor(2) as pool:
         boot = pool.submit(
             runner_app._serve_at_boot,  # pyright: ignore[reportPrivateUsage]
-            cast("HostRunnerSet[Any, Any]", rig.root.runners),
+            cast("HostRunnerSet[Any, Any, Any]", rig.root.runners),
             cast("runner_app.AppRunnerStart", BootStart(rig.journal)),
             graph,
             child,
