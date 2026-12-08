@@ -1,4 +1,3 @@
-import { computed, type Signal } from '@angular/core';
 import { readRefusal } from 'fleet/core';
 import { type SaveOutcome } from 'fleet/forms';
 
@@ -12,8 +11,6 @@ export type ScopeEditOutcome = SaveOutcome<ScopeDescriptionDraft>;
 
 /** Edits a scope's description from a draft: domain in, a {@link ScopeEditOutcome} out. */
 export interface ScopeService {
-  /** Whether an edit is in flight. */
-  readonly pending: Signal<boolean>;
   editDescription(scope: GardenRecordRef, draft: ScopeDescriptionDraft): Promise<ScopeEditOutcome>;
 }
 
@@ -25,7 +22,6 @@ export interface ScopeService {
 export function injectScopeService(): ScopeService {
   const mutation = injectEditScopeMutation();
   return {
-    pending: computed(() => mutation.isPending()),
     async editDescription(scope, draft) {
       try {
         await mutation.mutateAsync({ scope, ...toScopeDescriptionRequest(draft) });

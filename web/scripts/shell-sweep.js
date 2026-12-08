@@ -136,10 +136,10 @@
  *     with no horizontal overflow, and the last-swept table's own long
  *     revision hashes wrap inside their column rather than widening it.
  *   - projects/hub/src/app/garden/scopes/scope-panel.shell-sweep.spec.ts — the
- *     gardening scope panel: the description, lifecycle controls, and
- *     related-routines list genuinely stack at 1280/390/320px with no
- *     horizontal overflow, and a routine name long enough to wrap stays
- *     inside the list rather than widening the panel.
+ *     gardening scope panel: the dotted header, facts, and related-routines
+ *     list lay out at 1280/390/320px with no horizontal overflow, a routine
+ *     name long enough to wrap stays inside the list, and the description's
+ *     edit dialog, text area, and Save stay on screen.
  *   - projects/hub/src/app/garden/cadences/cadence-panel.shell-sweep.spec.ts —
  *     the gardening cadence panel: its rhythm, next moments, attention, and
  *     chores with their errands tables stack at 1280/390px with no horizontal
@@ -173,12 +173,11 @@
  *     genuinely different computed background/border-left color from a
  *     normal row at 390px, and `FleetRunDelta` genuinely stacks its
  *     finding-set blocks, and each set's added/observed/gone groups, with no
- *     overlap or horizontal overflow at 390px. Carries the two gardening panels
+ *     overlap or horizontal overflow at 390px. Carries a gardening panel
  *     too — `FleetFindingPanel`'s four CTA-sized triage buttons genuinely wrap
  *     onto more than one row at 320px rather than spilling into a horizontal
- *     scroll, and `FleetScopePanel`'s description editor holds the row's
- *     remaining width beside its actions — rather than a second sweep file of
- *     their own, which leaves `ng test fleet` hanging after a green suite.
+ *     scroll — rather than a second sweep file of its own, which leaves
+ *     `ng test fleet` hanging after a green suite.
  *   - projects/hub/src/app/garden/findings/finding-fact-timeline.shell-sweep.spec.ts —
  *     the finding detail panel's fact timeline (blizzard#487), mounted through
  *     the composed `FleetFindingPanel` rather than standalone: a genuinely

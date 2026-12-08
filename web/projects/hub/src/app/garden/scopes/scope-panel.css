@@ -9,7 +9,7 @@
   flex-direction: column;
   min-width: 0;
 }
-/* The detail header: the slug, its project chip and lifecycle, then the scope's own actions at the right. */
+/* The detail header: the slug · its lifecycle, then the scope's own actions at the right. */
 .sp-head {
   display: flex;
   flex-wrap: wrap;
@@ -27,6 +27,11 @@
   letter-spacing: 0.02em;
   overflow-wrap: anywhere;
 }
+.sp-head .sp-state::before {
+  content: '·';
+  margin-right: 10px;
+  color: var(--label);
+}
 .sp-actions {
   display: flex;
   flex-wrap: wrap;
@@ -43,6 +48,11 @@
 }
 .sp-description {
   overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+/* The edit dialog asks for room for its form; the kit still clamps to the viewport. */
+fleet-kit-dialog {
+  --kit-dialog-width: 640px;
 }
 .sp-unswept {
   color: var(--label);

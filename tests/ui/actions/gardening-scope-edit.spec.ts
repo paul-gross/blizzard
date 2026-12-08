@@ -1,6 +1,6 @@
 import { expect, test } from '../../harness/fixtures';
 
-// The gardening scope panel's inline description edit, on a form: a blank description is refused at the field before
+// The gardening scope panel's description edit, a form in a dialog: a blank description is refused at the field before
 // anything is sent and focuses it, and a valid one is saved through the hub and read back on the panel. It mints a
 // scope, so the test owns its tenant.
 test.use({ isolation: 'fresh-tenant' });
@@ -23,16 +23,16 @@ test('test_gardening_scope_edit_browser', async ({ api, page, project, wideViewp
   const input = page.getByTestId('gardening-scope-panel-description-input');
   await expect(input).toHaveValue('the original beds');
 
-  // A blank description is refused at the field, sends nothing, keeps the editor open and focuses the input.
+  // A blank description is refused at the field, sends nothing, keeps the dialog open and focuses the input.
   await input.fill('   ');
   await page.getByTestId('gardening-scope-panel-description-save').click();
-  await expect(page.locator('.edit-field')).toContainText('Enter a description');
+  await expect(page.getByTestId('gardening-scope-edit-dialog')).toContainText('Enter a description');
   await expect(input).toBeFocused();
   expect((await api.get('/api/scopes')).body.find((s: { slug: string }) => s.slug === slug).description).toBe(
     'the original beds',
   );
 
-  // A valid description saves, the editor closes, and the hub holds the trimmed text.
+  // A valid description saves, the dialog closes, and the hub holds the trimmed text.
   await input.fill('  the replanted beds  ');
   const written = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().includes('/scopes/'));
   await page.getByTestId('gardening-scope-panel-description-save').click();

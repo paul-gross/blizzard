@@ -10,8 +10,8 @@ import { SCOPE_DESCRIPTION_RULES } from './scope.form';
 
 /**
  * The scope panel over a description `form()` this host owns, as the scope detail container owns one: Edit opens the
- * draft on the scope's description, Cancel closes it, and Set validates and emits nothing further. `editing` opens the
- * editor from the start; `fieldError` and `formError` land a hub refusal on the description and on the form line.
+ * draft on the scope's description, Cancel closes it, and Save validates and emits nothing further. `editing` opens the
+ * dialog from the start; `fieldError` and `formError` land a hub refusal on the description and on the form line.
  */
 @Component({
   selector: 'app-story-scope-panel',
@@ -22,7 +22,6 @@ export class ScopePanelStoryHost {
   readonly vm = input<ScopePanelVm | null>(null);
   readonly state = input<KitAsyncStateValue>('ready');
   readonly relatedRoutinesState = input<KitAsyncStateValue>('ready');
-  readonly project = input<string | null>(null);
   readonly projectMarker = input<ProjectMarker | null>(null);
   readonly sameSlugIn = input<readonly string[]>([]);
   readonly canEdit = input(true);

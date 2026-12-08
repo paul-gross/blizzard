@@ -66,24 +66,27 @@ describe('FleetScopePanel', () => {
     expect(panel?.textContent).toContain('the blizzard monorepo');
   });
 
-  it('names the project beside the slug, and calls out another project holding the same slug', async () => {
+  it('reads the slug then its state in the header, with no project badge', async () => {
+    const el = (await mount({})).nativeElement as HTMLElement;
+    const slug = el.querySelector('.sp-head h3')!;
+
+    expect(slug.textContent?.trim()).toBe('blizzard');
+    expect(slug.nextElementSibling?.getAttribute('data-testid')).toBe('gardening-scope-panel-state');
+    expect(slug.nextElementSibling?.textContent?.trim()).toBe('enabled');
+    expect(el.querySelector('[data-testid="gardening-scope-panel-project"]')).toBeNull();
+  });
+
+  it('calls out another project holding the same slug, and says nothing without one', async () => {
     const fixture = await mount({});
-    fixture.componentRef.setInput('project', 'winter');
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="gardening-scope-panel-same-slug"]')).toBeNull();
+
     fixture.componentRef.setInput('sameSlugIn', ['blizzard']);
     await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelector('[data-testid="gardening-scope-panel-project"]')?.textContent).toContain('winter');
     const callout = el.querySelector('[data-testid="gardening-scope-panel-same-slug"]')?.textContent ?? '';
     expect(callout).toContain('blizzard also has a scope called');
     expect(callout).toContain('a different record');
-  });
-
-  it('shows no project chip or same-slug callout without them', async () => {
-    const el = (await mount({})).nativeElement as HTMLElement;
-
-    expect(el.querySelector('[data-testid="gardening-scope-panel-project"]')).toBeNull();
-    expect(el.querySelector('[data-testid="gardening-scope-panel-same-slug"]')).toBeNull();
   });
 
   it('marks a retired scope distinctly', async () => {
@@ -127,13 +130,13 @@ describe('FleetScopePanel', () => {
     expect(el.querySelector('[data-testid="gardening-scope-panel-description-input"]')).toBeNull();
   });
 
-  it('binds the editor to the description draft, and emits saveDescription on Set', async () => {
+  it('binds the editor to the description draft, and emits saveDescription on Save', async () => {
     const fixture = await mount({ canEdit: true, editing: true });
     const el = fixture.nativeElement as HTMLElement;
     let saves = 0;
     fixture.componentInstance.saveDescription.subscribe(() => saves++);
 
-    const input = el.querySelector<HTMLInputElement>('[data-testid="gardening-scope-panel-description-input"]')!;
+    const input = el.querySelector<HTMLTextAreaElement>('[data-testid="gardening-scope-panel-description-input"]')!;
     expect(input.value).toBe(VM.description);
     input.value = 'updated description';
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -162,7 +165,7 @@ describe('FleetScopePanel', () => {
     await submit(descriptionForm, async () => undefined);
     await fixture.whenStable();
 
-    expect(el.querySelector('.edit-field')?.textContent).toContain('Enter a description');
+    expect(el.querySelector('fleet-kit-dialog fleet-kit-field')?.textContent).toContain('Enter a description');
   });
 
   it('shows a refusal no field owns on the form line', async () => {
@@ -174,18 +177,35 @@ describe('FleetScopePanel', () => {
     expect(el.querySelector('[data-testid="gardening-scope-panel-description-line"]')?.textContent).toContain('Set description failed.');
   });
 
-  it('edits inside the description fact row, with no dialog, on a form whose Save reads "Set"', async () => {
+  it('edits in a dialog over a multi-line field, leaving the description fact read-only', async () => {
     const fixture = await mount({ canEdit: true, editing: true });
     const el = fixture.nativeElement as HTMLElement;
-    const row = el.querySelector('[data-testid="gardening-scope-panel-description"]')!;
+    const dialog = el.querySelector('[role="dialog"]')!;
+    const fact = el.querySelector('[data-testid="gardening-scope-panel-description"]')!;
 
-    expect(row.querySelector('fleet-kit-form [data-testid="gardening-scope-panel-description-input"]')).not.toBeNull();
-    expect(row.querySelector('[data-testid="gardening-scope-panel-description-save"]')?.textContent?.trim()).toBe('Set');
-    expect(row.querySelector('[data-testid="gardening-scope-panel-description-cancel"]')).not.toBeNull();
-    expect(el.querySelector('fleet-kit-dialog')).toBeNull();
+    expect(dialog.querySelector('textarea[data-testid="gardening-scope-panel-description-input"]')).not.toBeNull();
+    expect(dialog.querySelector('[data-testid="gardening-scope-panel-description-save"]')?.textContent?.trim()).toBe('Save');
+    expect(fact.querySelector('input, textarea')).toBeNull();
+    expect(fact.textContent).toContain('the blizzard monorepo');
   });
 
-  it('holds Set and Cancel off while the description is submitting', async () => {
+  it('cancels on Escape while idle, and ignores it while the description is submitting', async () => {
+    const fixture = await mount({ canEdit: true, editing: true });
+    const el = fixture.nativeElement as HTMLElement;
+    let cancels = 0;
+    fixture.componentInstance.editCancel.subscribe(() => cancels++);
+    const escape = () =>
+      el.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    escape();
+    expect(cancels).toBe(1);
+
+    void submit(descriptionForm, () => new Promise<undefined>(() => undefined));
+    escape();
+    expect(cancels).toBe(1);
+  });
+
+  it('holds Save and Cancel off while the description is submitting', async () => {
     const fixture = await mount({ canEdit: true, editing: true });
     const el = fixture.nativeElement as HTMLElement;
 
@@ -215,7 +235,7 @@ describe('FleetScopePanel', () => {
     expect(line()?.textContent).toContain('Root rule failed');
   });
 
-  it('disables Set while the edit mutation is pending, re-enabling once it settles', async () => {
+  it('disables Save while the edit mutation is pending, re-enabling once it settles', async () => {
     const fixture = await mount({ canEdit: true, editPending: true });
     const el = fixture.nativeElement as HTMLElement;
     await openEditor(fixture);

@@ -17,10 +17,7 @@
         />
         }
         <h3>{{ panel.slug }}</h3>
-        @if (project(); as projectName) {
-          <fleet-kit-badge tone="running" variant="soft" data-testid="gardening-scope-panel-project">{{ projectName }}</fleet-kit-badge>
-        }
-        <fleet-kit-badge data-testid="gardening-scope-panel-state" [tone]="lifecycleTone(panel.renderedRetired)">{{
+        <fleet-kit-badge class="sp-state" data-testid="gardening-scope-panel-state" [tone]="lifecycleTone(panel.renderedRetired)">{{
           panel.renderedRetired ? 'retired' : 'enabled'
         }}</fleet-kit-badge>
         <!-- The lifecycle control shown stays keyed off the real `panel.retired`, not
@@ -61,29 +58,37 @@
 
       <fleet-kit-error-line class="sp-error" [message]="actionError()" testid="gardening-scope-panel-error" />
 
-      <ng-template #descriptionFact>
-        @if (editing()) {
-          @let f = descriptionForm();
+      @if (editing()) {
+        @let f = descriptionForm();
+        <fleet-kit-dialog
+          [open]="true"
+          [ariaLabel]="'Edit ' + panel.slug"
+          testid="gardening-scope-edit-dialog"
+          (closed)="onEditClosed()"
+        >
+          <h2 fleetKitDialogHeader>Edit {{ panel.slug }}</h2>
           <fleet-kit-form
-            class="sp-edit"
             [form]="f"
-            saveLabel="Set"
             [saveDisabled]="editPending()"
             testid="gardening-scope-panel-description"
             (save)="onSaveDescription()"
             (cancel)="editCancel.emit()"
           >
-            <fleet-kit-field class="edit-field" label="Description" [field]="f.description">
+            <fleet-kit-field label="Description" [field]="f.description">
               <fleet-kit-text-input
                 [formField]="f.description"
+                multiline
+                [rows]="6"
                 testid="gardening-scope-panel-description-input"
                 [ariaLabel]="'Set description for scope ' + panel.slug"
               />
             </fleet-kit-field>
           </fleet-kit-form>
-        } @else {
-          <span class="sp-description">{{ panel.description || '—' }}</span>
-        }
+        </fleet-kit-dialog>
+      }
+
+      <ng-template #descriptionFact>
+        <span class="sp-description">{{ panel.description || '—' }}</span>
       </ng-template>
       <ng-template #lastSweptFact>
         @if (panel.swept; as swept) {

@@ -1,6 +1,5 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { form } from '@angular/forms/signals';
 import { provideRouter } from '@angular/router';
 import { commands, page } from 'vitest/browser';
 
@@ -9,8 +8,6 @@ import { FleetFindingPanel, type FindingPanelVm } from './findings/finding-panel
 import { FleetProposalPanel } from './proposals/proposal-panel';
 import { FleetRoutineProposalCounts, type ProposalCountsRowVm } from './routines/routine-proposal-counts';
 import { FleetRunDelta, type RunDeltaVm } from './runs/run-delta';
-import { FleetScopePanel, type ScopePanelVm } from './scopes/scope-panel';
-import { SCOPE_DESCRIPTION_RULES } from './scopes/scope.form';
 import { FleetRunList, type RunListRowVm } from './runs/run-list';
 
 /**
@@ -219,18 +216,6 @@ const PANEL_FINDING: FindingPanelVm = {
   raisedByChunkId: null,
 };
 
-const PANEL_SCOPE: ScopePanelVm = {
-  slug: 'blizzard',
-  description: 'the hub, runner, CLI and board — a long description that must wrap inside its own column',
-  retired: false,
-  renderedRetired: false,
-  relatedRoutines: [
-    { slug: 'nightly', name: 'nightly', isDefault: true },
-    { slug: 'weekly', name: 'weekly', isDefault: false },
-  ],
-  swept: { at: null, notSwept: 'not in 28 days' },
-};
-
 describe('gardening panels shell sweep (web:shell-sweep)', () => {
   it('caps populated proposal and finding prose at 1200px while filling narrower space', async () => {
     await TestBed.configureTestingModule({
@@ -345,45 +330,6 @@ describe('gardening panels shell sweep (web:shell-sweep)', () => {
     }
   });
 
-  it('keeps the scope panel description editor inside its column, at 1280/390/320px', async () => {
-    await TestBed.configureTestingModule({
-      imports: [FleetScopePanel],
-      providers: [provideZonelessChangeDetection(), provideRouter([])],
-    }).compileComponents();
-    const fixture = TestBed.createComponent(FleetScopePanel);
-    fixture.componentRef.setInput('vm', PANEL_SCOPE);
-    fixture.componentRef.setInput('state', 'ready');
-    fixture.componentRef.setInput('canEdit', true);
-    fixture.componentRef.setInput(
-      'descriptionForm',
-      TestBed.runInInjectionContext(() => form(signal({ description: PANEL_SCOPE.description ?? '' }), SCOPE_DESCRIPTION_RULES)),
-    );
-    const root = fixture.nativeElement as HTMLElement;
-    document.body.appendChild(root);
-    await fixture.whenStable();
-    root.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-edit"]')!.click();
-    fixture.componentRef.setInput('editing', true);
-    await fixture.whenStable();
-
-    try {
-      for (const width of [1280, 390, 320]) {
-        await page.viewport(width, 800);
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-        await fixture.whenStable();
-
-        // The inline form stays inside its column at every swept width.
-        const edit = root.querySelector<HTMLElement>('.sp-edit');
-        expect(edit, `${width}px: no .sp-edit form in the DOM`).not.toBeNull();
-        expect(
-          edit!.scrollWidth,
-          `${width}px: the edit form overflows its column`,
-        ).toBeLessThanOrEqual(edit!.clientWidth);
-      }
-    } finally {
-      root.remove();
-      await page.viewport(1280, 800);
-    }
-  });
 });
 
 const PROPOSAL_COUNTS_ROWS: readonly ProposalCountsRowVm[] = [

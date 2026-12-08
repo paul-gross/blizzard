@@ -45,7 +45,7 @@ import { scopeSwept } from './gardening-scopes-page.model';
  * scope-routines read returns into a name and its default-ness off this already-held
  * list — do not "clean up" what looks like an unused query.
  *
- * Scopes are editable in place and retire/enable-able, gated on `graph:edit` (the
+ * Scopes are editable, through the panel's dialog, and retire/enable-able, gated on `graph:edit` (the
  * same permission the hub's scope routes require) — `graph-detail.ts`'s
  * own `canEdit`/`actionError` shape, transliterated to scopes.
  */
@@ -63,9 +63,6 @@ export class GardeningScopeDetail {
   private readonly window = defaultRoutineWindow(inject(FLEET_CLOCK)());
   /** The runs window's read, the list beside this pane's own — for when the selected scope was last swept. */
   private readonly runsQuery = injectHubScopeSweepsQuery(() => this.window.since);
-
-  /** The project the scope itself belongs to, for the chip beside its slug. */
-  protected readonly projectName = computed(() => this.selectedScope()?.projectName ?? null);
 
   /** Whether the selected scope belongs to a project — the gate on the routines that tend it. */
   protected readonly selectedHasProject = computed(() => this.selectedRef()?.project != null);
@@ -192,12 +189,12 @@ export class GardeningScopeDetail {
   });
 
   private readonly injector = inject(Injector);
-  /** The editor the panel renders, replaced only when an edit opens while its own save is still in flight. */
+  /** The editor the panel renders, replaced only when an edit opens while it is saving another scope. */
   protected readonly editor = signal(createScopeDescriptionEditor(this.injector));
   /** The editors with a save in flight, by scope identity: reopening that scope finds its editor still submitting. */
   private readonly saving = new Map<string, ScopeDescriptionEditor>();
 
-  /** Picking another scope closes the editor and drops its draft, so coming back finds the saved description. */
+  /** Picking another scope closes the editor. */
   private readonly closeOnPick = effect(() => {
     const selected = this.selectedIdentity();
     untracked(() => {
@@ -205,8 +202,11 @@ export class GardeningScopeDetail {
     });
   });
 
+  /** Drops the draft, so reopening finds the saved description — unless its save is still in flight, which keeps the
+   * editor as it is until that save settles. */
   private closeEditor(): void {
     this.editingScope.set(null);
+    if (this.editor().form().submitting()) return;
     this.editor().refusal.clear();
     this.editor().draft.set(EMPTY_SCOPE_DESCRIPTION_DRAFT);
   }
@@ -215,18 +215,20 @@ export class GardeningScopeDetail {
     const scope = this.selectedScope();
     const identity = this.selectedIdentity();
     if (scope === null || identity === null) return;
-    const shown = this.editor();
-    // The editor still saving for this scope, else the shown one — unless that is mid-save for another scope.
-    let editor = this.saving.get(identity);
-    if (editor === undefined) {
-      editor = shown;
-      if (shown.form().submitting()) editor = createScopeDescriptionEditor(this.injector);
-    }
+    const inFlight = this.saving.get(identity);
+    if (inFlight === undefined) this.openFresh(scope);
+    else this.editor.set(inFlight);
+    this.editingScope.set(identity);
+  }
+
+  /** Opens a draft on the scope's description, on the shown editor unless that is mid-save for another scope. */
+  private openFresh(scope: Scope): void {
+    let editor = this.editor();
+    if (editor.form().submitting()) editor = createScopeDescriptionEditor(this.injector);
     editor.refusal.clear();
     editor.draft.set(scopeDescriptionDraft(scope));
     editor.form().reset();
     this.editor.set(editor);
-    this.editingScope.set(identity);
   }
 
   protected onEditCancel(): void {
@@ -236,7 +238,7 @@ export class GardeningScopeDetail {
   protected async onSaveDescription(): Promise<void> {
     const scope = this.selectedScope();
     const identity = this.selectedIdentity();
-    if (scope === null || identity === null || !this.isEditing() || this.scopeService.pending()) return;
+    if (scope === null || identity === null || !this.isEditing() || this.saving.has(identity)) return;
     const editor = this.editor();
     this.saving.set(identity, editor);
     const ok = await submitForm(
