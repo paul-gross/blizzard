@@ -362,7 +362,7 @@ def test_every_routes_container_dependencies_resolve_at_the_lifetime_it_runs_in(
     assert {(each.route, each.dependency) for each in _hub_routes} >= {
         ("GET /api/auth/authorize", SigningKeyService | None),
         ("GET /api/auth/jwks.json", SigningKeyService | None),
-        ("POST /api/auth/cli/token", AuthService | None),
+        ("POST /api/auth/cli/token", AuthService),
         ("POST /api/auth/rotate-signing-key", SigningKeyService | None),
         ("GET /api/auth/providers", IOAuthProviderRegistry | None),
         ("POST /api/auth/logout", IReadSessionRepository | None),

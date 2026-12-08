@@ -109,8 +109,3 @@ DIRECT_DISPATCH.update(
         for operation in (("GET", "/api/auth/authorize"), ("GET", "/api/auth/jwks.json"))
     }
 )
-DIRECT_DISPATCH[("GET", "/api/me")] = {
-    "blizzard.hub.api.resolution.refuse_absent_service": {
-        "blizzard.hub.api.me.me raises blizzard.foundation.registry.interface.ServiceAbsent"
-    }
-}

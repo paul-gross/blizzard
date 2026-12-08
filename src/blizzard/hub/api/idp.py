@@ -37,6 +37,7 @@ from blizzard.hub.api.auth import (
 from blizzard.hub.api.auth_session import require_hub, resolve_identity
 from blizzard.hub.api.problem_exceptions import ProblemHTTPException
 from blizzard.hub.api.problem_rendering import problem_response
+from blizzard.hub.api.resolution import present
 from blizzard.hub.auth.memberships import IReadMembershipRepository
 from blizzard.hub.auth.oauth.registry import IOAuthProviderRegistry
 from blizzard.hub.auth.service import CLI_CLIENT_ID, AuthService
@@ -81,12 +82,6 @@ class CliRedirect:
     @property
     def valid(self) -> bool:  # ast-grep-ignore: bzh:property-delegates
         return self.out_of_band or bool(_CLI_LOOPBACK_REDIRECT_RE.match(self.uri))
-
-
-def _required[T](service: T | None) -> T:
-    if service is None:
-        raise ProblemHTTPException(problems.hub_store_unavailable_problem)
-    return service
 
 
 @dto
@@ -229,7 +224,7 @@ def authorize(
 
     identity = resolve_identity(request, sessions, auth, config)
     if identity is None:
-        available_providers = _required(providers).list()
+        available_providers = present(providers, "OAuth provider registry").list()
         if not available_providers:
             return problem_response(problems.federation_no_provider_problem(instance=request.url.path))
         return_to = request.url.path
@@ -245,17 +240,19 @@ def authorize(
         # browser to a chooser carrying this pending request as its return target.
         return RedirectResponse(f"/login?return_to={quote(return_to, safe='')}")
 
-    user = _required(users).get(identity.user_id)
+    user = present(users, "user repository").get(identity.user_id)
     if is_cli:
         assert user is not None, f"resolved identity {identity.user_id!r} has no backing user row"
         assert code_challenge is not None  # already validated above
-        code = _required(auth).mint_cli_code(user, code_challenge=code_challenge, redirect_uri=redirect_uri)
+        code = present(auth, "authentication service").mint_cli_code(
+            user, code_challenge=code_challenge, redirect_uri=redirect_uri
+        )
         return Delivery.cli_code(redirect_uri=redirect_uri, code=code, state=state).response()
 
     assert federation_client is not None  # every client but cli resolved its runner or host above
     # The client's tenant settles the sign-in, never a header. Past the redirect and the membership, only a member can
     # tell a retired client apart (403, the app handler's).
-    role = _required(memberships).role_in(federation_client.tenant, identity.user_id)
+    role = present(memberships, "membership repository").role_in(federation_client.tenant, identity.user_id)
     try:
         role = federation_client.federate(redirect_uri, role=role)
     except UnknownFederationClient:
@@ -308,15 +305,13 @@ class CliTokenRequest(BaseModel):
 @router.post("/cli/token", response_model=CliTokenResponse)
 @inject_sync
 def cli_token(
-    request: Request, body: CliTokenRequest, auth: FromDishka[AuthService | None]
+    request: Request, body: CliTokenRequest, auth: FromDishka[AuthService]
 ) -> CliTokenResponse | JSONResponse:
     """Redeem a ``client=cli`` authorize code for a hub session token.
 
     Public plane — there is no session yet; this route is what mints one. One
     undifferentiated 400 covers every failure, telling a caller nothing about which."""
-    token = _required(auth).exchange_cli_code(
-        body.code, code_verifier=body.code_verifier, redirect_uri=body.redirect_uri
-    )
+    token = auth.exchange_cli_code(body.code, code_verifier=body.code_verifier, redirect_uri=body.redirect_uri)
     if token is None:
         return problem_response(problems.cli_token_refused_problem(instance=request.url.path))
     return CliTokenResponse(token=token)

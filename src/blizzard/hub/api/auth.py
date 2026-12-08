@@ -25,7 +25,7 @@ from blizzard.foundation.tokens import TokenHash
 from blizzard.hub.api import problems
 from blizzard.hub.api.bearer import presented_bearer
 from blizzard.hub.api.problem_exceptions import ProblemFactory, ProblemHTTPException
-from blizzard.hub.api.resolution import unavailable_service
+from blizzard.hub.api.resolution import present
 from blizzard.hub.auth.credential_reads import MachineCredentialReads
 from blizzard.hub.domain.observability.tracing.attributes import RUNNER_ID, RUNNER_NAME
 from blizzard.hub.domain.runners.host import Host, IReadHostRegistry
@@ -123,9 +123,7 @@ class MachineCredentials:
         return self._require_reads()
 
     def _require_reads(self) -> MachineCredentialReads:
-        if self.reads is None:
-            unavailable_service(STORE_UNAVAILABLE)
-        return self.reads
+        return present(self.reads, STORE_UNAVAILABLE)
 
     def runner(self, tenant: TenantId, runner_id: str) -> RunnerRegistration | None:
         try:

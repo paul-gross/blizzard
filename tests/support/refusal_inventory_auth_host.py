@@ -48,7 +48,6 @@ DIRECT_PRODUCERS = {
     },
     ("GET", "/api/auth/authorize"): {
         "idp.idp_enabled": {"ProblemHTTPException(problems.idp_disabled_problem)"},
-        "idp._required": {"ProblemHTTPException(problems.hub_store_unavailable_problem)"},
         "idp.authorize": {
             "problem_response(problems.idp_disabled_problem(instance=request.url.path))",
             "problem_response(problems.federation_response_mode_problem(response_mode, instance=request.url.path))",

@@ -27,7 +27,6 @@ from pydantic import BaseModel
 
 from blizzard.foundation.forwarded import TrustedProxies
 from blizzard.foundation.origin import Origin
-from blizzard.foundation.registry.interface import ServiceAbsent
 from blizzard.foundation.return_to import ReturnTo
 from blizzard.foundation.sign_in_refusal import SignInRefusal
 from blizzard.hub.api import problems
@@ -35,6 +34,7 @@ from blizzard.hub.api.auth_session import SESSION_COOKIE_NAME, PresentedSession
 from blizzard.hub.api.problem_exceptions import ProblemHTTPException
 from blizzard.hub.api.problem_rendering import problem_response
 from blizzard.hub.api.request_config import config_for_request
+from blizzard.hub.api.resolution import present
 from blizzard.hub.auth.facts import AuthFactsService
 from blizzard.hub.auth.invitations import InvitationToken
 from blizzard.hub.auth.oauth.provider import IOAuthProvider, OAuthExchangeError
@@ -140,9 +140,8 @@ def list_providers(
 ) -> list[ProviderSummary]:
     if config.auth.mode == AUTH_MODE_NONE:
         return []
-    if providers is None:
-        raise ServiceAbsent("OAuth provider registry")
-    return [ProviderSummary(name=p.name, display_name=p.display_name, type=p.type) for p in providers.list()]
+    registry = present(providers, "OAuth provider registry")
+    return [ProviderSummary(name=p.name, display_name=p.display_name, type=p.type) for p in registry.list()]
 
 
 @router.get("/{name}/authorize", response_model=None)
@@ -264,8 +263,8 @@ def logout(
     if mode != AUTH_MODE_NONE:
         id_hash = PresentedSession(request).id_hash
         if id_hash is not None:
-            if sessions is None or auth is None:
-                raise ServiceAbsent("session services")
+            sessions = present(sessions, "session services")
+            auth = present(auth, "session services")
             session = sessions.get_by_hash(id_hash)
             if session is not None:
                 auth.revoke(session)

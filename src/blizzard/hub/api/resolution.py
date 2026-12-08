@@ -70,3 +70,10 @@ async def refuse_absent_service(request: Request, exc: Exception) -> Response:
 def unavailable_service(label: str) -> NoReturn:
     """Refuse a branch that needs a service the process did not open."""
     raise ServiceAbsent(label)
+
+
+def present[T](service: T | None, label: str) -> T:
+    """``service``, or the store's unavailability when the process did not open it."""
+    if service is None:
+        unavailable_service(label)
+    return service
