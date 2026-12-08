@@ -168,6 +168,55 @@ def _peeked_projects(hub: FakeHub) -> list[list[str] | None]:
     return [call.projects for call in hub.peek_queue_requests]
 
 
+@pytest.mark.parametrize("pool_size", [1, 2])
+def test_shared_workspace_multi_demand_keeps_other_project_eligible(tmp_path: Path, pool_size: int) -> None:
+    store = _store(tmp_path)
+    provider = FakeProvider({f"a{i}": f"/root-a/a{i}" for i in range(pool_size)})
+    workspaces = WorkspaceRegistry([WorkspaceEntry("ws_a", provider, spawn_root="/root-a")])
+    bindings = (BindingDeclaration("pr_a", "ws_a"), BindingDeclaration("pr_b", "ws_a"))
+    hub = _Hub()
+    hub.queue = [
+        replace(_entry("ch_a", "pr_a", 0), environments_wanted=2),
+        _entry("ch_b", "pr_b", 1),
+    ]
+    ctx = _ctx(store, hub, bindings, workspaces=workspaces)
+
+    BindingFill(ctx).fill()
+
+    assert [claim.chunk_id for claim in hub.claims] == (["ch_b"] if pool_size == 1 else ["ch_a"])
+    assert len(store.bindings_for_chunk("ch_a")) == (0 if pool_size == 1 else 2)
+    if pool_size == 1:
+        assert _peeked_projects(hub) == [["pr_a", "pr_b"], ["pr_b"]]
+        # A full pool stops without retrying the unsatisfied head indefinitely.
+        BindingFill(ctx).fill()
+        assert len(hub.claims) == 1
+        assert len(hub.peek_queue_requests) == 2
+
+
+def test_shared_workspace_large_request_retries_after_capacity_returns(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    store.record_binding(
+        chunk_id="other", environment_id="a1", workdir="/root-a/a1", bound_at=_NOW, workspace_id="ws_a"
+    )
+    provider = FakeProvider({"a1": "/root-a/a1", "a2": "/root-a/a2"})
+    workspaces = WorkspaceRegistry([WorkspaceEntry("ws_a", provider, spawn_root="/root-a")])
+    bindings = (BindingDeclaration("pr_a", "ws_a"), BindingDeclaration("pr_b", "ws_a"))
+    hub = _Hub()
+    hub.queue = [
+        replace(_entry("ch_a", "pr_a"), environments_wanted=2),
+        _entry("ch_b", "pr_b", 1),
+    ]
+    ctx = _ctx(store, hub, bindings, agents=3, workspaces=workspaces)
+
+    BindingFill(ctx).fill()
+    assert [claim.chunk_id for claim in hub.claims] == ["ch_b"]
+    store.record_release(chunk_id="other", environment_id="a1", released_at=_NOW)
+    store.record_release(chunk_id="ch_b", environment_id="a2", released_at=_NOW)
+    BindingFill(ctx).fill()
+    assert [claim.chunk_id for claim in hub.claims] == ["ch_b", "ch_a"]
+    assert len(store.bindings_for_chunk("ch_a")) == 2
+
+
 @pytest.mark.parametrize("local_state", ["active", "tenure", "both"])
 def test_fresh_fill_never_reclaims_a_chunk_still_held_locally(tmp_path: Path, local_state: str) -> None:
     store = _store(tmp_path)

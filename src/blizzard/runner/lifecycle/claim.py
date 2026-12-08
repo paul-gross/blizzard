@@ -180,6 +180,8 @@ class ReadyQueue:
     _entries: list[QueueEntry] = field(default_factory=list[QueueEntry])
     #: The workspace the last ``claim_one()`` found out of environments, so the caller stops peeking for its projects.
     env_bound_workspace_id: str | None = None
+    #: A multi-environment request can fail while the pool still serves another project.
+    env_bound_project_id: str | None = None
     _binding: RoutedBinding | None = None
 
     @classmethod
@@ -210,6 +212,7 @@ class ReadyQueue:
         if entry.chunk_id in pending_recovery_chunks(self.ctx.stores.binding_recovery):
             return False
         self.env_bound_workspace_id = None
+        self.env_bound_project_id = None
         self._binding = next((b for b in self.bindings if b.project_id == entry.project_id), None)
         if self._binding is None:
             # Only a hub too old to narrow the peek answers a project outside the named ones; it would answer the
@@ -333,7 +336,10 @@ class ReadyQueue:
             return None
         except WorkspaceAcquisitionError:
             _log.info("acquire refused — env-bound this tick", chunk_id=entry.chunk_id)
-            self.env_bound_workspace_id = self._workspace_id()
+            if entry.environments_wanted <= 1:
+                self.env_bound_workspace_id = self._workspace_id()
+            else:
+                self.env_bound_project_id = entry.project_id
             return None  # env capacity exhausted; the chunk waits
 
     def _bind(self, entry: QueueEntry, acquired: list[AcquiredEnvironment]) -> None:
