@@ -12,10 +12,9 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from blizzard.hub.domain.chunk.ports.work_sources import IWorkAnnotator
 from blizzard.hub.domain.config.work_sources import IReadWorkSourceRepository
-from blizzard.hub.work_sources.held_reads import HeldWorkSource
-from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
-from blizzard.hub.work_sources.source import IWorkSource
+from blizzard.hub.work_sources.source import IWorkSourceRegistry
 from tests.support.scaffolding import (
     ForgeDouble,
     ForgeIssue,
@@ -51,12 +50,12 @@ def forge() -> Iterator[tuple[ForgeDouble, str]]:
         sock.close()
 
 
-def github_adapter(source: IWorkSource | None) -> GitHubWorkSource:
-    """The GitHub adapter behind a configured source's held binding."""
-    assert isinstance(source, HeldWorkSource)
-    adapter = source.adapter
-    assert isinstance(adapter, GitHubWorkSource)
-    return adapter
+def annotator_of(sources: IWorkSourceRegistry, source_id: str) -> IWorkAnnotator:
+    """A configured source's binding as its label sweep holds it; its ``marked_refs`` is never held, so every call
+    reaches the forge."""
+    annotator = sources.label_clearer(source_id)
+    assert annotator is not None
+    return annotator
 
 
 def create(

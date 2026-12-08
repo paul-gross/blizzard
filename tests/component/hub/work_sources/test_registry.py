@@ -17,7 +17,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.chunk.ports.work_sources import WorkAnnotateError
+from blizzard.hub.domain.chunk.ports.work_sources import IWorkAnnotator, WorkAnnotateError
 from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.changes import RecordKind
@@ -35,7 +35,7 @@ from blizzard.hub.domain.kernel.forge_refusals import AuthRefusal, ClassifiedRef
 from blizzard.hub.domain.observability.forge_status import AnnotationReconciler
 from blizzard.hub.live_config import ConfigObjectCache
 from blizzard.hub.store.internal.config_revisions_store import ConfigRevisionsStore
-from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
+from blizzard.hub.work_sources.internal.client import WorkSourceClient
 from blizzard.hub.work_sources.registry import BuiltWorkSource, StoreWorkSourceRegistry
 from blizzard.hub.work_sources.source import IWorkSourceRegistry, WorkSourceAuthRefused, WorkSourceError
 from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub
@@ -52,9 +52,9 @@ from tests.support.scaffolding import (
 from tests.support.work_source_registry_ops import (
     _id,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.work_source_registry_ops
     _ingest,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.work_source_registry_ops
+    annotator_of,
     create,
     forge,
-    github_adapter,
     promote,
 )
 
@@ -87,16 +87,15 @@ def _rename(app: FastAPI, source_id: str, slug: str) -> None:
     tenant_adapter_of(app, ConfigAuthoring).edit_work_source(record, WorkSourceEdit(slug=slug), OP)
 
 
-def _adapter(app: FastAPI) -> GitHubWorkSource:
-    return github_adapter(_sources(app).get(_id(app, "widget")))
+def _bound(app: FastAPI) -> IWorkAnnotator:
+    return annotator_of(_sources(app), _id(app, "widget"))
 
 
-def _sent_authorization(source: GitHubWorkSource) -> str:
-    """The ``Authorization`` header a read through ``source`` puts on the wire."""
+def _recorded(app: FastAPI) -> list[httpx2.Request]:
+    """Every request the tenant's one work-source client sends from here on."""
     sent: list[httpx2.Request] = []
-    source.client.event_hooks = {"request": [sent.append]}
-    source.marked_refs()
-    return sent[-1].headers["Authorization"]
+    tenant_adapter_of(app, WorkSourceClient).event_hooks = {"request": [sent.append]}
+    return sent
 
 
 def test_a_source_created_mid_run_claims_ingest_with_no_rebuild(
@@ -118,15 +117,17 @@ def test_a_secret_replace_reaches_the_next_get_over_the_same_client(
 ) -> None:
     client, app = hub
     create(client, app, forge[1])
-    before = _adapter(app)
-    assert _sent_authorization(before) == "token tok-a"
-    assert _adapter(app) is before  # a hit reuses the built adapter
+    sent = _recorded(app)
+    before = _bound(app)
+    before.marked_refs()
+    assert sent[-1].headers["Authorization"] == "token tok-a"
+    assert _bound(app) is before  # a hit reuses the built adapter
 
     assert client.put("/api/secrets/gh/value", json={"value": "tok-b"}).status_code == 200
 
-    after = _adapter(app)
-    assert _sent_authorization(after) == "token tok-b"
-    assert after.client is before.client
+    sent.clear()
+    _bound(app).marked_refs()
+    assert sent[-1].headers["Authorization"] == "token tok-b"
 
 
 def test_a_bound_adapter_stays_callable_across_two_rebuilds_of_its_source(
@@ -150,7 +151,7 @@ def test_a_forge_edit_rebuilds_the_adapter_of_every_source_naming_it(
 ) -> None:
     client, app = hub
     source_id = create(client, app, forge[1])
-    before = _adapter(app)
+    before = _bound(app)
     record = tenant_adapter_of(app, IReadWorkSourceRepository).get(WorkSourceId(source_id))
     assert record is not None
     named = tenant_adapter_of(app, IReadForgeRepository).get(record.fields.forge_id)
@@ -158,9 +159,11 @@ def test_a_forge_edit_rebuilds_the_adapter_of_every_source_naming_it(
 
     tenant_adapter_of(app, ConfigAuthoring).edit_forge(named, ForgeEdit(web_base="https://code.acme.example"), OP)
 
-    after = _adapter(app)
-    assert after is not before
-    assert after.web_base == "https://code.acme.example"
+    assert _bound(app) is not before
+    after = _sources(app).get(source_id)
+    assert after is not None
+    web_url = after.web_url(WorkRef(source=source_id, ref="1"), live_holder=None)
+    assert web_url == "https://code.acme.example/acme/widget/issues/1"
 
 
 def test_a_locator_edit_reaches_the_next_resolve(

@@ -60,7 +60,7 @@ from tests.support.scaffolding import (
     seed_forge,
     tenant_live,
 )
-from tests.support.work_source_registry_ops import github_adapter
+from tests.support.work_source_registry_ops import annotator_of
 
 
 @dataclass(frozen=True)
@@ -427,10 +427,8 @@ def test_two_sources_on_one_forge_send_their_own_credentials_over_the_shared_cli
         tokens={"tok-one": "token-one", "tok-two": "token-two"},
         client=client,
     )
-    source_one = github_adapter(registry.get(ids["one"]))
-    source_two = github_adapter(registry.get(ids["two"]))
-    assert source_one.client is client
-    assert source_two.client is client
+    source_one = annotator_of(registry, ids["one"])
+    source_two = annotator_of(registry, ids["two"])
 
     for source in (source_one, source_two, source_one):
         source.marked_refs()
