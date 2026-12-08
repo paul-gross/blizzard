@@ -411,6 +411,7 @@ def test_status_omits_an_unheld_pool_slot_from_held_environments(tmp_path: Path)
     unheld slot must not leak into the CLI's held-environments section."""
     root = init_runner_home(tmp_path)
     _edit_host_file(root, 'envs = ["e1"]', 'envs = ["e1", "e2"]')
+    _edit_host_file(root, 'root = ""\nprovider = "winter"', 'root = "/ws"\nprovider = "winter"')
     bound = _no_hub()
     store = registered_store(root)
     store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW)

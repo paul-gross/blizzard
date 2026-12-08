@@ -114,7 +114,7 @@ def _seed_running_lease(
         start_position=None,
         opened_at=_NOW,
     )
-    store.record_binding(chunk_id=chunk, environment_id="e1", workdir="/ws/e1", bound_at=_NOW)
+    store.record_binding(chunk_id=chunk, environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
 
 
 def _write_stdout(stdout_dir: Path, lease_id: str, generation: int, content: str = "<envelope>") -> None:

@@ -403,6 +403,7 @@ def test_a_tick_is_a_root_with_one_child_per_step_and_hub_calls_under_their_step
     assert names == [
         "IdentityCheck",
         "SpendCeiling",
+        "BindingRecovery",
         "Reap",
         "Resume",
         "Pull",
@@ -897,7 +898,9 @@ def test_a_buffered_decision_posts_under_its_attempt_step_root(tmp_path: Path) -
 
 
 def _held(ctx: LoopContext) -> None:
-    ctx.stores.environments.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW)
+    ctx.stores.environments.record_binding(
+        chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1"
+    )
 
 
 def test_a_resolved_gate_applies_under_its_gate_step_root(tmp_path: Path) -> None:
@@ -919,7 +922,12 @@ def test_a_resolved_gate_applies_under_its_gate_step_root(tmp_path: Path) -> Non
 def _advanced_to(epoch: int) -> FakeHub:
     hub = FakeHub()
     hub.chunks["ch_1"] = ChunkState(
-        chunk_id="ch_1", status=ChunkStatus.RUNNING, latest_epoch=epoch, route_runner_id=_RUNNER
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        latest_epoch=epoch,
+        route_runner_id=_RUNNER,
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
     )
     hub.envelopes["ch_1"] = make_envelope("ch_1", "verify", node_id="nd_verify", choices=[("pass", "done")])
     return hub

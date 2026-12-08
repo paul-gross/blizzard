@@ -584,6 +584,7 @@ def test_reap_orphan_requeue_respawn_suppressed_then_adopted_at_unpause(tmp_path
     store = _store(tmp_path)
     _seed_orphan_lease(store)
     hub = FakeHub()
+    hub.chunks["ch_1"] = replace(_running_chunk("ch_1"), route_id="route_1")
     hub.envelopes["ch_1"] = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES)
     harness = FakeHarness(
         handle=WorkerHandle(session_id="sess-b", pid=202, process_start_time="start-202", pgid=202), verdict="pass"
@@ -618,6 +619,7 @@ def test_hub_paused_only_reap_still_requeues(tmp_path: Path):
     store = _store(tmp_path)
     _seed_orphan_lease(store)
     hub = FakeHub()
+    hub.chunks["ch_1"] = replace(_running_chunk("ch_1"), route_id="route_1")
     hub.envelopes["ch_1"] = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES)
     harness = FakeHarness(
         handle=WorkerHandle(session_id="sess-b", pid=202, process_start_time="start-202", pgid=202), verdict="pass"
@@ -640,6 +642,7 @@ def test_reap_orphan_at_exhausted_retries_defers_escalation_while_locally_paused
     store = _store(tmp_path)
     _seed_orphan_lease(store, retries_max=0)  # exhausted on the very first attempt
     hub = FakeHub()
+    hub.chunks["ch_1"] = replace(_running_chunk("ch_1"), route_id="route_1")
     hub.envelopes["ch_1"] = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES)
     harness = FakeHarness(
         handle=WorkerHandle(session_id="sess-b", pid=202, process_start_time="start-202", pgid=202), verdict="pass"

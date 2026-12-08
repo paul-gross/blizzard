@@ -120,17 +120,19 @@ def _hub_rejects(
     assert hub.client.post("/api/graphs", json={"definition_yaml": yaml}).status_code == 201
     chunk_id = hub.client.post("/api/chunks", json={"tokens": [pointer_token(_POINTER)]}).json()["chunk_id"]
     make_ready(hub, chunk_id)
-    node_id = hub.client.post(
+    route = hub.client.post(
         "/api/fleet/routes",
         json={"chunk_id": chunk_id, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["e"]},
-    ).json()["envelope"]["node"]["node_id"]
-    report_lease(hub, chunk_id, epoch=1, seq=1)
+    ).json()
+    node_id = route["envelope"]["node"]["node_id"]
+    report_lease(hub, chunk_id, epoch=1, seq=1, route_token=route["route_token"])
     resp = hub.client.post(
         f"/api/fleet/chunks/{chunk_id}/completions",
         json={
             "choice": "pass",
             "epoch": 1,
             "runner_id": "r1",
+            "route_token": route["route_token"],
             "from_node_id": node_id,
             "check_results": [{"command": c, "passed": p} for c, p in results],
             "artifacts": [
@@ -172,7 +174,9 @@ def _runner_fails(tmp_path: Path, requires_checks: bool, results: list[tuple[str
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
         spawned_at=clock.now(),
     )
-    store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=clock.now())
+    store.record_binding(
+        chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=clock.now(), workspace_id="ws1"
+    )
 
     hub = FakeHub()
     hub.envelopes["ch_1"] = make_envelope(
