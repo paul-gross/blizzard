@@ -15,6 +15,7 @@ from blizzard.runner.host_records_live import credential_renewal_pass, pool_held
 from blizzard.runner.hosting.names import RecordedName
 from blizzard.runner.subscriptions.internal.anthropic_credential_renewer import AnthropicCredentialRenewer
 from blizzard.runner.subscriptions.internal.openai_credential_renewer import OpenAICredentialRenewer
+from blizzard.runner.subscriptions.internal.subprocess_one_shot_process import SubprocessOneShotProcess
 from blizzard.runner.subscriptions.internal.subscription_bindings import SubscriptionBindings
 from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
 from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, PROVIDER_OPENAI
@@ -24,7 +25,7 @@ _NOW = datetime(2026, 8, 1, 12, 0, tzinfo=UTC)
 
 
 def _bindings(clock: IClock) -> SubscriptionBindings:
-    return SubscriptionBindings(CHILDREN, LazyUsageHttpClient(), clock, tool_env())
+    return SubscriptionBindings(SubprocessOneShotProcess(CHILDREN), LazyUsageHttpClient(), clock, tool_env())
 
 
 def test_the_renewal_pass_pairs_each_renewable_subscription_with_its_slug_cadence_renewer_and_clock() -> None:

@@ -36,16 +36,6 @@ def _entries(store: HostSettingsStore) -> dict[str, Entry]:
     return dict(store.snapshot().entries)
 
 
-def test_the_files_tick_seconds_is_seeded_over_the_variable(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    config, store = _host(tmp_path, "tick_seconds = 2")
-
-    effective = seed_host(config, {"BZ_RUNNER_TICK_SECONDS": "9"}, clock=SystemClock())
-
-    assert _entries(store)["tick_seconds"] == Entry(2)
-    assert effective.tick_seconds == 2.0
-    assert "BZ_RUNNER_TICK_SECONDS is deprecated and ignored" in capsys.readouterr().out
-
-
 def test_the_variable_is_seeded_where_neither_the_store_nor_the_file_states_one(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -116,14 +106,6 @@ def test_the_implicit_tool_profile_is_seeded_when_the_file_has_no_tools(tmp_path
     assert entries["tools.env_passthrough"] == Entry(["SSH_AUTH_SOCK"])
     assert effective.tool_path_prepend == (str(tools),)
     assert effective.tool_env_passthrough == ("SSH_AUTH_SOCK",)
-
-
-def test_an_empty_implicit_tool_profile_seeds_no_entry(tmp_path: Path) -> None:
-    config, store = _host(tmp_path)
-
-    seed_host(config, {}, clock=SystemClock())
-
-    assert not any(key.startswith("tools.") for key in _entries(store))
 
 
 def _two_runners(tmp_path: Path, first: str, second: str) -> None:

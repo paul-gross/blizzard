@@ -31,6 +31,7 @@ from blizzard.runner.host_records_live import (
 )
 from blizzard.runner.host_seeding import (
     HostedRunnerSeeder,
+    HostSettingsSeeder,
     RunnerSettingsStoreFactory,
     StoreHostedRunners,
 )
@@ -56,7 +57,7 @@ from blizzard.runner.runner_ingest import (
     source_hosts,
 )
 from blizzard.runner.settings.authoring import HostSettingsValidator
-from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IWakeDrivers
+from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IWakeDrivers, IWriteHostSettings
 from blizzard.runner.store.runner_bound import RunnerSettingsAdapters
 from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
 from blizzard.runner.transfer.ingest import ITokenFiles
@@ -172,17 +173,30 @@ def hosted_runner_settings_stores(adapters: RunnerSettingsAdapters) -> RunnerSet
     return RunnerSettingsStoreFactory(adapters.stores)
 
 
+def host_settings_seeder(
+    config: HostConfig,
+    settings: IWriteHostSettings,
+    reader: HostSettingsReader,
+    records: HostRecordSeed,
+    options: HostRuntimeOptions,
+) -> HostSettingsSeeder:
+    return HostSettingsSeeder(config, settings, reader, records.seed, options.environ)
+
+
 def hosted_runner_seeder(
     config: HostConfig,
     host_settings: HostSettingsReader,
     tokens: HubTokens,
     settings_stores: RunnerSettingsStoreFactory,
+    options: HostRuntimeOptions,
 ) -> HostedRunnerSeeder:
-    return HostedRunnerSeeder(config, host_settings, tokens.ready_to_seal, settings_stores)
+    return HostedRunnerSeeder(config, host_settings, tokens.ready_to_seal, settings_stores, options.environ)
 
 
 def register_hosted_runner_seeder(registry: Registry) -> None:
-    """Declare the seeder of a runner the store comes to host, over the host's settings reader and sealed tokens."""
+    """Declare the seeder of the host's settings record, and the seeder of a runner the store comes to host, over the
+    host's settings reader and sealed tokens."""
+    registry.factory(host_settings_seeder, lifetime=Lifetime.PROCESS)
     registry.factory(hosted_runner_settings_stores, lifetime=Lifetime.PROCESS)
     registry.factory(hosted_runner_seeder, lifetime=Lifetime.PROCESS)
 

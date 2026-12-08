@@ -1,15 +1,18 @@
-"""The hosting area's edge: seeding a hosted runner — its token imported, its settings seeded, and the runner
-projected over its stored token — and the running host's source of a runner the store hosts."""
+"""The hosting area's edge: seeding the host's settings record from its file; seeding a hosted runner — its token
+imported, its settings seeded, and the runner projected over its stored token — and the running host's source of a
+runner the store hosts."""
 
 from __future__ import annotations
 
-import os
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from copy import deepcopy
 from dataclasses import dataclass, replace
 
-from blizzard.foundation.roles import collaborator
+from blizzard.foundation.config_keys import ConfigView
+from blizzard.foundation.roles import collaborator, domain_model
 from blizzard.foundation.runner_token_names import hub_token_variable
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
+from blizzard.runner.config import ENV_TICK_SECONDS, resolve_tick_seconds
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.host_config import (
     BuiltRunner,
@@ -32,16 +35,68 @@ from blizzard.runner.hub.sealed_tokens import (
     unreadable_token,
 )
 from blizzard.runner.hub.token_seed import import_hub_token
-from blizzard.runner.settings.ports import IWriteRunnerSettings
+from blizzard.runner.settings.ports import IWriteHostSettings, IWriteRunnerSettings
 from blizzard.runner.settings_reader import RunnerSettingsReader
 
 
 class SeedRefused(Exception):
-    """The host's token sealer cannot be built or readied, so no runner is seeded."""
+    """A seed the host refuses: its settings record cannot be seeded, or its token sealer cannot be built or
+    readied, so no runner is seeded."""
 
     def __init__(self, message: str) -> None:
         super().__init__(message)
         self.message = message
+
+
+@domain_model
+@dataclass(frozen=True)
+class SeededHost:
+    """The host configuration the seeded record and records resolve to, and the warning the seed owes."""
+
+    config: HostConfig
+    warning: str | None = None
+
+
+@dataclass(frozen=True)
+class HostSettingsSeeder:
+    """Seeds the host's record from its file, in one write, then its workspaces and subscriptions through
+    ``seed_records``. A key the store holds an entry for, an unset included, is never touched."""
+
+    config: HostConfig
+    settings: IWriteHostSettings
+    reader: HostSettingsReader
+    seed_records: Callable[[], None]
+    environ: Mapping[str, str]
+
+    def seed(self) -> SeededHost:
+        """``tick_seconds`` falls through to the deprecated variable where neither the store nor the file states one.
+        A file with no ``[tools]`` seeds the profile its runners agree on, while it is not empty; runners that
+        disagree raise :class:`SeedRefused` while the store holds no ``tools`` entry, as does a value that does not
+        read or validate."""
+        config = self.config
+        held = self.settings.snapshot().entries
+        tools = tuple(key for key in self.reader.keys if key.startswith("tools."))
+        if config.tool_profile_conflict is not None and not any(key in held for key in tools):
+            raise SeedRefused(config.tool_profile_conflict)
+        try:
+            tick = resolve_tick_seconds(
+                stored=held.get("tick_seconds"), stated=config.tick_seconds, environ=self.environ
+            )
+        except ValueError as exc:
+            raise SeedRefused(f"{ENV_TICK_SECONDS} is not a number of seconds: {exc}") from exc
+        source = deepcopy(dict(config.authored or {}))
+        if tick.seed is not None:
+            source["tick_seconds"] = tick.seed
+        profile = (config.tool_path_prepend, config.tool_env_passthrough)
+        if "tools" not in source and config.tool_profile_conflict is None and any(profile):
+            source["tools"] = {"path_prepend": list(profile[0]), "env_passthrough": list(profile[1])}
+        try:
+            self.settings.seed(ConfigView.unchecked(source), tuple(self.reader.keys), validate=self.reader.validate)
+            self.seed_records()
+            _, effective = self.reader.snapshot()
+        except (SettingsInvalid, ValueError) as exc:
+            raise SeedRefused(str(exc)) from exc
+        return SeededHost(effective, tick.warning)
 
 
 @collaborator
@@ -58,12 +113,14 @@ class RunnerSettingsStoreFactory:
 @dataclass(frozen=True)
 class HostedRunnerSeeder:
     """Seeds each hosted runner over the host's settings and sealed tokens. ``tokens`` builds and readies the
-    sealer; a refusal there raises :class:`SeedRefused` before any runner is seeded."""
+    sealer; a refusal there raises :class:`SeedRefused` before any runner is seeded. ``environ`` is the host's
+    environment, which each runner's token and projection read."""
 
     config: HostConfig
     host_settings: HostSettingsReader
     tokens: Callable[[], HubTokens]
     settings_stores: RunnerSettingsStoreFactory
+    environ: Mapping[str, str]
 
     def seed(
         self,
@@ -80,9 +137,11 @@ class HostedRunnerSeeder:
         projections: list[BuiltRunner | HaltedRunner] = []
         for entry in entries:
             assert entry.id is not None
-            stored = _import_token(self.config, entry, tokens, warn)
+            stored = _import_token(self.config, entry, tokens, self.environ, warn)
             identity, settings = self.settings_stores.stores(entry.id)
-            projections.append(_seed_runner(self.config, entry, stored, identity, settings, self.host_settings))
+            projections.append(
+                _seed_runner(self.config, entry, stored, identity, settings, self.host_settings, self.environ)
+            )
             if after_each is not None:
                 after_each()
         return projections
@@ -117,12 +176,16 @@ _hosted_runner_source_conforms: type[IHostedRunnerSource[BuiltRunner]] = StoreHo
 
 
 def _import_token(
-    config: HostConfig, entry: RunnerEntry, tokens: HubTokens, warn: Callable[[str], None]
+    config: HostConfig,
+    entry: RunnerEntry,
+    tokens: HubTokens,
+    environ: Mapping[str, str],
+    warn: Callable[[str], None],
 ) -> StoredToken:
     """One runner's deprecated-source token sealed unless it holds a row, warning when its row does not open or a
     deprecated source still holds a token the host no longer reads."""
     assert entry.id is not None
-    resolved = config.token_for(entry)
+    resolved = config.token_for(entry, environ)
     outcome = import_hub_token(tokens, entry.id, resolved.value)
     stored = outcome.stored
     remedy = f"set it with {token_set_command(entry.name)}"
@@ -147,6 +210,7 @@ def _seed_runner(
     identity: IRunnerIdentityStore,
     settings: IWriteRunnerSettings,
     host_settings: HostSettingsReader,
+    environ: Mapping[str, str],
 ) -> BuiltRunner | HaltedRunner:
     """One runner's settings seeded, then the runner projected over its stored token."""
     assert entry.id is not None
@@ -161,7 +225,7 @@ def _seed_runner(
             _, resolved = reader.snapshot()
     except (SettingsInvalid, ValueError) as exc:
         return HaltedRunner(entry.name, entry.id, (str(exc),))
-    projection = config.project(replace(entry, own=resolved, errors=()), stored, os.environ)
+    projection = config.project(replace(entry, own=resolved, errors=()), stored, environ)
     if isinstance(projection, HaltedRunner):
         return projection
     return replace(projection, config=replace(resolved, hub_token=stored.value), entry=entry)

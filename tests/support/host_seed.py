@@ -14,27 +14,16 @@ from blizzard.runner.cli.host_command_root import host_command_root
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_file_runners import HostedEntries, HostFileRunners
 from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
-from blizzard.runner.host_seeding import HostedRunnerSeeder
-from blizzard.runner.host_settings_reader import HostSettingsReader
+from blizzard.runner.host_seeding import HostedRunnerSeeder, HostSettingsSeeder
 from blizzard.runner.hosting.model import HaltedRunner
-from blizzard.runner.settings.ports import IWriteHostSettings
 
 
 def seed_host(config: HostConfig, environ: Mapping[str, str], *, clock: IClock) -> HostConfig:
     """:func:`runtime.seed_host` over a root of its own; the host configuration its record and records resolve to."""
     with host_command_root(
-        config,
-        clock=clock,
-        environ=environ,
-        collaborators={"settings": IWriteHostSettings, "reader": HostSettingsReader, "seed": HostRecordSeed},
+        config, clock=clock, environ=environ, collaborators={"seeder": HostSettingsSeeder}
     ) as opened:
-        return runtime.seed_host(
-            config,
-            environ,
-            settings=cast(IWriteHostSettings, opened["settings"]),
-            reader=cast(HostSettingsReader, opened["reader"]),
-            seed=cast(HostRecordSeed, opened["seed"]),
-        )
+        return runtime.seed_host(cast(HostSettingsSeeder, opened["seeder"]))
 
 
 def seed_runners(

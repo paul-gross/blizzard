@@ -9,7 +9,6 @@ import socket
 import types
 from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import AbstractContextManager, ExitStack, contextmanager
-from copy import deepcopy
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -31,7 +30,6 @@ from blizzard.cli.runtime import (
     run_migrate,
 )
 from blizzard.foundation.clock import IClock, IMonotonicClock
-from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.operator_sessions import IReadSessionStore
 from blizzard.foundation.operator_sessions.internal.session_file import SessionFile
@@ -70,10 +68,8 @@ from blizzard.runner.composition import (
 from blizzard.runner.config import (
     DEFAULT_RUNNER_NAME,
     DEFAULT_TICK_SECONDS,
-    ENV_TICK_SECONDS,
     RunnerConfig,
     SubscriptionDeclaration,
-    resolve_tick_seconds,
     worker_shell_refusal,
 )
 from blizzard.runner.config_table import ConfigError
@@ -102,7 +98,13 @@ from blizzard.runner.host_layout import (
 )
 from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
 from blizzard.runner.host_root import open_host_of_one
-from blizzard.runner.host_seeding import HostedRunnerSeeder, RunnerSettingsStoreFactory, SeedRefused, source_words
+from blizzard.runner.host_seeding import (
+    HostedRunnerSeeder,
+    HostSettingsSeeder,
+    RunnerSettingsStoreFactory,
+    SeedRefused,
+    source_words,
+)
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.hosting.model import (
     CLI,
@@ -194,7 +196,6 @@ from blizzard.runner.runtime import (
     reset_command,
     runner_store_migrations,
 )
-from blizzard.runner.settings.ports import IWriteHostSettings
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store import MIGRATIONS_DIR
 from blizzard.runner.store.runner_bound import RunnerAdmissions, RunnerLeaseRecords
@@ -1069,13 +1070,7 @@ def host(
                 config, clock=clock, environ=os.environ, collaborators=_SEED_ROOT_COLLABORATORS
             ) as opened:
                 verdict = judged_store(config, cast(IReadHostRoster, opened["roster"]), refuse_foreign=False)
-                config = seed_host(
-                    config,
-                    os.environ,
-                    settings=cast(IWriteHostSettings, opened["settings"]),
-                    reader=cast(HostSettingsReader, opened["reader"]),
-                    seed=cast(HostRecordSeed, opened["seed"]),
-                )
+                config = seed_host(cast(HostSettingsSeeder, opened["seeder"]))
             if verdict.foreign is not None:
                 # A store that is not the host's is left untouched: every runner the file names halts with the reason.
                 halted += [
@@ -1093,52 +1088,24 @@ def host(
             )
 
 
-#: What the host start's seed root yields: the roster it judges the store through, and the seed of the host's
+#: What the host start's seed root yields: the roster it judges the store through, and the seeder of the host's
 #: settings and records.
 _SEED_ROOT_COLLABORATORS: Mapping[str, type[object]] = {
     "roster": IReadHostRoster,
-    "settings": IWriteHostSettings,
-    "reader": HostSettingsReader,
-    "seed": HostRecordSeed,
+    "seeder": HostSettingsSeeder,
 }
 
 
-def seed_host(
-    config: HostConfig,
-    environ: Mapping[str, str],
-    *,
-    settings: IWriteHostSettings,
-    reader: HostSettingsReader,
-    seed: HostRecordSeed,
-) -> HostConfig:
-    """Seed the host's record from its file, in one write, through ``settings`` and ``reader``, then its workspaces and
-    subscriptions through ``seed``, after the store guard has passed and before any runner is built; returns the host
-    configuration the record and records resolve to. A key the store holds an entry for, an unset included, is never
-    touched. ``tick_seconds`` falls through to the deprecated variable where neither the store nor the file states
-    one. A file with no ``[tools]`` seeds the profile its runners agree on, while it is not empty."""
-    held = settings.snapshot().entries
-    tools = tuple(key for key in reader.keys if key.startswith("tools."))
-    if config.tool_profile_conflict is not None and not any(key in held for key in tools):
-        raise click.ClickException(f"host: {config.tool_profile_conflict}")
+def seed_host(seeder: HostSettingsSeeder) -> HostConfig:
+    """Seed the host's record and records through ``seeder``, after the store guard has passed and before any runner
+    is built; returns the host configuration they resolve to."""
     try:
-        tick = resolve_tick_seconds(stored=held.get("tick_seconds"), stated=config.tick_seconds, environ=environ)
-    except ValueError as exc:
-        raise click.ClickException(f"host: {ENV_TICK_SECONDS} is not a number of seconds: {exc}") from exc
-    source = deepcopy(dict(config.authored or {}))
-    if tick.seed is not None:
-        source["tick_seconds"] = tick.seed
-    profile = (config.tool_path_prepend, config.tool_env_passthrough)
-    if "tools" not in source and config.tool_profile_conflict is None and any(profile):
-        source["tools"] = {"path_prepend": list(profile[0]), "env_passthrough": list(profile[1])}
-    try:
-        settings.seed(ConfigView.unchecked(source), tuple(reader.keys), validate=reader.validate)
-        seed.seed()
-        _, effective = reader.snapshot()
-    except (SettingsInvalid, ValueError) as exc:
-        raise click.ClickException(f"host: {exc}") from exc
-    if tick.warning is not None:
-        click.echo(f"warning: {tick.warning}")
-    return effective
+        seeded = seeder.seed()
+    except SeedRefused as exc:
+        raise click.ClickException(f"host: {exc.message}") from exc
+    if seeded.warning is not None:
+        click.echo(f"warning: {seeded.warning}")
+    return seeded.config
 
 
 def seed_runners(
