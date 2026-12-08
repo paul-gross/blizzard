@@ -69,7 +69,7 @@ def runner_aliases(registry: ConfigRegistry) -> dict[str, RunnerAlias]:
 
 
 def displayed_runner_keys(registry: ConfigRegistry) -> dict[str, Lifetime]:
-    """The keys a runner's settings view shows: the writable ones, and the immutable ones beside them."""
+    """The keys a runner's settings view shows: the writable ones, and the immutable ones that are not deprecated."""
     keys = runner_keys(registry)
     keys.update(
         {

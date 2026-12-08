@@ -22,5 +22,6 @@ RUNNER_RECORD_KIND: Final = "runner"
 #: Every kind a host change row names: the host's own record, or one of its keyed records.
 type HostChangeKind = Literal["host"] | RecordKind
 
-#: Every kind an apply's outcome or refusal names. One flat ``Literal``: the released response field stays a string.
+#: Every kind an apply's outcome or refusal names. Its form is held by
+#: ``test_the_committed_runner_document_keeps_the_apply_kind_open``.
 type HostApplyKind = Literal["host", RecordKind.WORKSPACE, RecordKind.SUBSCRIPTION, "runner"]

@@ -1,4 +1,4 @@
-"""A host settings apply judges a stated runner against what the host serves when it is judged."""
+"""A runner's settings rows name its own file entry, and an apply judges it against what the host then serves."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from typing import cast
 import pytest
 
 from blizzard.foundation.clock import FixedClock
+from blizzard.foundation.config_keys import Lifetime
 from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.host_config import HostConfig, RunnerEntry
 from blizzard.runner.host_settings_reader import HostSettingsReader
@@ -22,7 +23,16 @@ from blizzard.runner.settings.ports import (
     PreparedApply,
     SettingsSnapshot,
 )
-from blizzard.runner.settings_reader import HostApplyJudge
+from blizzard.runner.settings_reader import HostApplyJudge, RunnerEntriesJudge
+
+
+def test_the_judge_shows_its_entrys_identity_beside_the_immutable_keys(tmp_path: Path) -> None:
+    judge = RunnerEntriesJudge(HostConfig(root=tmp_path, db_url="sqlite://"), RunnerEntry(name="held", id="runner-1"))
+
+    settings = judge.effective(SettingsSnapshot(1, {}))
+
+    assert (settings["id"].lifetime, settings["id"].identity_value) == (Lifetime.IMMUTABLE, "runner-1")
+    assert settings["name"].identity_value == "held"
 
 
 class _WithdrawingUnit:

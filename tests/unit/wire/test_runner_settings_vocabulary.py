@@ -1,4 +1,4 @@
-"""Runner settings history and apply responses carry the shared vocabularies open, and preserve what they do not know."""
+"""Runner settings history and apply responses carry shared vocabularies open, preserving what they do not know."""
 
 from __future__ import annotations
 
