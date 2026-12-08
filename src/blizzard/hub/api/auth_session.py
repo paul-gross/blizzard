@@ -31,7 +31,6 @@ from fastapi.routing import APIRoute
 
 from blizzard.auth_core import Permission, Role
 from blizzard.foundation.platform_tracing.attributes import Caller, annotate_caller, annotate_tenant
-from blizzard.foundation.registry.interface import ServiceAbsent
 from blizzard.foundation.roles import collaborator, dto
 from blizzard.hub.api import problems
 from blizzard.hub.api.auth import (
@@ -51,7 +50,7 @@ from blizzard.hub.api.problems import (
     authentication_unresolved_problem,
     tenant_not_found_problem,
 )
-from blizzard.hub.api.resolution import admit_tenant_scope, request_scope
+from blizzard.hub.api.resolution import admit_tenant_scope, present, request_scope
 from blizzard.hub.auth.hashing import SessionId
 from blizzard.hub.auth.memberships import IReadMembershipRepository
 from blizzard.hub.auth.models import ResolvedIdentity
@@ -152,8 +151,8 @@ def _resolve_session(
     id_hash = PresentedSession(request).id_hash
     if id_hash is None:
         return None
-    if sessions is None or auth is None:
-        raise ServiceAbsent("session services")
+    sessions = present(sessions, "session services")
+    auth = present(auth, "session services")
     session = sessions.get_by_hash(id_hash)
     if session is None:
         return None

@@ -12,7 +12,6 @@ REVIEWED = {
     ("GET", "/api/auth/authorize"): {
         _PROBLEM,
         ("blizzard.hub.api.idp.idp_enabled", "ProblemHTTPException(problems.idp_disabled_problem)"),
-        ("blizzard.hub.api.idp._required", "ProblemHTTPException(problems.hub_store_unavailable_problem)"),
         (
             "blizzard.hub.api.idp._unknown_client",
             "problem_response(problems.federation_client_refused_problem(instance=request.url.path))",

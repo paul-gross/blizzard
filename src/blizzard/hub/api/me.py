@@ -14,10 +14,10 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from blizzard.auth_core import Role
-from blizzard.foundation.registry.interface import ServiceAbsent
 from blizzard.hub.api.auth_session import TENANT_HEADER, implicit_operator, resolve_identity
 from blizzard.hub.api.problem_rendering import problem_response
 from blizzard.hub.api.problems import authentication_required_problem
+from blizzard.hub.api.resolution import present
 from blizzard.hub.auth.memberships import IReadMembershipRepository, Membership
 from blizzard.hub.auth.permissions import permissions_for
 from blizzard.hub.auth.service import ASSIGNABLE_ROLES, AuthService
@@ -45,8 +45,8 @@ def me(
     A header naming a tenant the caller cannot enter resolves no tenant — never a 404 here."""
     mode = config.auth.mode
     # An unwired store answers before anything is asked of the caller's session.
-    if mode != AUTH_MODE_NONE and memberships_reader is None:
-        raise ServiceAbsent("membership repository")
+    if mode != AUTH_MODE_NONE:
+        present(memberships_reader, "membership repository")
     identity = resolve_identity(request, sessions, auth, config)
     if identity is None:
         return problem_response(
@@ -58,9 +58,7 @@ def me(
     else:
         assert memberships_reader is not None  # oauth resolved the reader above
         memberships = memberships_reader.memberships_for(identity.user_id)
-        if open_tenants is None:
-            raise ServiceAbsent("open tenants")
-        tenants = _open(open_tenants, memberships, hub_admin=identity.hub_admin)
+        tenants = _open(present(open_tenants, "open tenants"), memberships, hub_admin=identity.hub_admin)
         # A headerless tenant route settles on the one membership in force, a closed tenant's counted.
         only = tenants[0] if len(memberships) == 1 and len(tenants) == 1 else None
     named = request.headers.get(TENANT_HEADER)
