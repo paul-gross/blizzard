@@ -10,6 +10,7 @@ import pytest
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.runner.auth.tokens import IReadTokenRepository, IWriteTokenRepository
 from blizzard.runner.composition import RunnerProcess
+from blizzard.runner.environments.recovery import IReadBindingRecoveryRepository, IWriteBindingRecoveryRepository
 from blizzard.runner.environments.repository import IReadEnvironmentRepository, IWriteEnvironmentRepository
 from blizzard.runner.harness.selftest_result import IReadSelfTestResultRepository, IWriteSelfTestResultRepository
 from blizzard.runner.host_config import BuiltRunner
@@ -63,6 +64,7 @@ _PORTS: dict[str, tuple[type[Any], ...]] = {
     "liveness": (IReadLeaseLivenessRepository, IWriteLeaseLivenessRepository),
     "resume_intent": (IReadLeaseResumeIntentRepository, IWriteLeaseResumeIntentRepository),
     "environments": (IReadEnvironmentRepository, IWriteEnvironmentRepository),
+    "binding_recovery": (IReadBindingRecoveryRepository, IWriteBindingRecoveryRepository),
     "transcript_ledger": (IReadTranscriptLedgerRepository, IWriteTranscriptLedgerRepository),
     "tokens": (IReadTokenRepository, IWriteTokenRepository),
     "outbound": (IReadOutboundRepository, IWriteOutboundRepository),

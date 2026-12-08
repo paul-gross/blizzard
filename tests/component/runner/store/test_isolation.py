@@ -313,7 +313,7 @@ def _check_recovery_lease_under_lock(w: RunnerWorld) -> None:
 def _record_binding_release(w: RunnerWorld) -> None:
     with w.stores.takeover.locked_takeover() as unit:
         w.stores.binding_recovery.record_binding_release(
-            BindingRelease(w.chunk_1, "route-release", 2, "workspace", ("env",), (1,), "throttled"),
+            BindingRelease(w.chunk_1, "route-release", 2, "workspace", ("env",), (1,), "throttled", "write"),
             recorded_at=_at(1),
             unit=unit,
         )
@@ -461,8 +461,9 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
         content="content-w",
         attached_at=_at(26),
     ),
+    # chunk_1 has pending recovery and release intents in the read census.
     (IWriteRequeueRepository, "record_requeue"): lambda w: w.stores.requeue.record_requeue(
-        chunk_id=w.chunk_1, at=_at(27)
+        chunk_id=w.chunk_3, at=_at(27)
     ),
     (IWriteOverloadRepository, "record_overload"): lambda w: w.stores.overload.record_overload(
         lease_id=w.lease_2,
@@ -675,18 +676,19 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     ),
     (IWriteBindingRecoveryRepository, "record_binding_recovery"): lambda w: (
         w.stores.binding_recovery.record_binding_recovery(
-            BindingRecovery(w.chunk_1, w.lease_2, "route", 2, "workspace", ("env",), (1,)), recorded_at=_at(1)
+            BindingRecovery(w.chunk_1, w.lease_2, "route", 2, "workspace", ("env",), (1,), "write"),
+            recorded_at=_at(1),
         )
     ),
     (IWriteBindingRecoveryRepository, "complete_binding_recovery"): lambda w: (
         w.stores.binding_recovery.complete_binding_recovery(
-            chunk_id=w.chunk_1, lease_id=w.lease_2, route_id="route", completed_at=_at(2)
+            chunk_id=w.chunk_1, lease_id=w.lease_2, route_id="route", attempt_id="write", completed_at=_at(2)
         )
     ),
     (IWriteBindingRecoveryRepository, "record_binding_release"): lambda w: _record_binding_release(w),
     (IWriteBindingRecoveryRepository, "complete_binding_release"): lambda w: (
         w.stores.binding_recovery.complete_binding_release(
-            chunk_id=w.chunk_1, route_id="route-release", epoch=2, completed_at=_at(2)
+            chunk_id=w.chunk_1, route_id="route-release", epoch=2, attempt_id="write", completed_at=_at(2)
         )
     ),
     (IWriteSelfTestResultRepository, "record_selftest_result"): lambda w: (

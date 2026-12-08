@@ -8,7 +8,9 @@ from typing import Any
 
 from sqlalchemy import Row, Select
 
+from blizzard.runner.leases.model import NewLease
 from blizzard.runner.store.internal.ask_store import AskStore
+from blizzard.runner.store.internal.lease_record_store import LeaseRecordStore
 from blizzard.runner.store.schema import lease_closures
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from tests.support.runner_fakes import (
@@ -18,6 +20,7 @@ from tests.support.runner_fakes import (
     runner_metadata,
     runner_store_errors,
 )
+from tests.support.runner_mint import new_mint
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HISTORY = 25
@@ -39,8 +42,27 @@ def test_open_asks_does_not_read_the_park_rows_of_closed_leases(tmp_path: Path) 
     create_all(runner_metadata, engine)
     counting = _RowCountingConnections(engine, runner_store_errors(), FIXTURE_RUNNER_ID)
     asks = AskStore(counting)
+    leases = LeaseRecordStore(counting)
+
+    def mint(lease_id: str, chunk_id: str) -> None:
+        leases.record_mint(
+            new_mint(
+                NewLease(
+                    lease_id=lease_id,
+                    chunk_id=chunk_id,
+                    graph_id="gr_1",
+                    node_id="nd",
+                    node_name="build",
+                    epoch=1,
+                    retries_max=2,
+                    created_at=_NOW,
+                )
+            )
+        )
+
     for i in range(_HISTORY):
         lease, question = f"lease_old_{i}", f"q_old_{i}"
+        mint(lease, "ch_old")
         asks.record_ask(
             lease_id=lease, chunk_id="ch_old", question_id=question, question="?", options=[], asked_at=_NOW
         )
@@ -57,10 +79,12 @@ def test_open_asks_does_not_read_the_park_rows_of_closed_leases(tmp_path: Path) 
                     closed_at=_NOW,
                 )
             )
+    mint("lease_live", "ch_live")
     asks.record_ask(
         lease_id="lease_live", chunk_id="ch_live", question_id="q_live", question="?", options=[], asked_at=_NOW
     )
     asks.record_park(lease_id="lease_live", chunk_id="ch_live", question_id="q_live", parked_at=_NOW)
+    counting.rows_read = 0
 
     open_asks = asks.open_asks()
 
