@@ -22,6 +22,7 @@ from blizzard.foundation.clock import IClock
 from blizzard.foundation.crash import crashpoint
 from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.foundation.event_log import EVENT_LOG_SEVERITY, EventLogKind
+from blizzard.foundation.flow_outcomes import FlowOutcome
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.platform_tracing.attributes import annotate
 from blizzard.foundation.platform_tracing.tracer import IPlatformTracer
@@ -125,7 +126,7 @@ _CP_FLOW_AFTER_POLL_BEFORE_TURN_END = crashpoint(
 _EVENT_ACTION_OVERRAN: EventLogKind = "hub-action-overran"
 _EVENT_TURN_INTERRUPTED: EventLogKind = "turn-interrupted"
 _FLOW_LANDED: EventLogKind = "flow-landed"
-_PENDING = "pending"
+_PENDING = FlowOutcome.PENDING.value
 # Why a fenced write answers `fenced`; a landing record, written regardless, answers the reason alone.
 _PAST_FENCE = "the chunk is terminal or has moved past this visit"
 _FENCED_DETAIL = f"not recorded: {_PAST_FENCE}"
