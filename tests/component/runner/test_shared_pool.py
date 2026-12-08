@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.node_steps import ApplyOutcome
 from blizzard.runner.composition import HostRunnerRoster
@@ -32,6 +33,7 @@ from blizzard.runner.lifecycle.claim import InterruptedClaims, ReadyQueue
 from blizzard.runner.lifecycle.held_chunk import HeldChunk
 from blizzard.runner.loop.context import LoopConfig
 from blizzard.runner.loop.tick import tick
+from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.stores import HostStores, RunnerStores
 from tests.support.composed_host import build_host_process, host_get, host_runners, runner_get
 from tests.support.host_files import host_config_of
@@ -220,7 +222,9 @@ def test_abandon_defers_closure_until_workspace_lock_is_available(
             )
         )
     )
-    ctx = _runner(store_a, "r_a", workspaces, "ch_a")
+    hub = FakeHub(default_runner_id="r_a")
+    hub.chunks["ch_a"] = ChunkState(chunk_id="ch_a", status=ChunkStatus.READY)
+    ctx = dataclasses.replace(_runner(store_a, "r_a", workspaces, "ch_a"), hub=hub)
     lease = store_a.active_lease("lease_a")
     assert lease is not None
 

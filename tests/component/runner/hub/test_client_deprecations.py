@@ -174,7 +174,23 @@ _HUB_CLIENT: dict[str, Callable[[HttpHubClient], object]] = {
     "fetch_runner_paused": lambda c: c.fetch_runner_paused("rn_1"),
     "identity": lambda c: c.identity(),
     "rekey_route_token": lambda c: c.rekey_route_token("ch_1"),
+    "chunk_definitively_missing": lambda c: c.chunk_definitively_missing("ch_1"),
+    "rekey_route_token_for_recovery": lambda c: c.rekey_route_token_for_recovery("ch_1", route_id="rt_1"),
     "release": lambda c: c.release("ch_1", epoch=1, route_token=None, reason="throttled"),
+    "release_incomplete_binding": lambda c: c.release_incomplete_binding(
+        "ch_1",
+        epoch=1,
+        route_token="token",
+        route_id="rt_1",
+        workspace_id="ws",
+        environment_ids=["env"],
+        local_environment_ids=["env"],
+        local_workspace_ids=["ws"],
+    ),
+    "release_active_dormant": lambda c: c.release_active_dormant(
+        "ch_1", epoch=1, route_id="rt_1", workspace_id="ws", environment_ids=["env"]
+    ),
+    "release_throttled": lambda c: c.release_throttled("ch_1", epoch=1, route_id="rt_1", route_token="token"),
 }
 _ADMIN: dict[str, Callable[[HttpHubRunnerAdmin], object]] = {
     "tenants": lambda a: a.tenants(),

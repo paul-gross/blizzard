@@ -118,8 +118,8 @@ def _seed_taken_over(store: SqlAlchemyRunnerStore, *, chunk: str, lease: str):
 def test_tick_primes_every_touched_chunk_in_one_batch_call(tmp_path: Path):
     """One tick, five distinct touched chunks — an active lease, an open escalation, an
     open takeover, a held lease-less chunk, and a held chunk the hub no longer knows —
-    costs exactly one ``chunk_statuses`` call naming all five, never a repeat read for any
-    one of them."""
+    primes one ``chunk_statuses`` call naming all five. Ownership safety checks read the
+    active lease separately, outside the cache."""
     store = _store(tmp_path)
     _seed_active_lease(store, chunk="ch_lease", lease="lease_1", pid=100, start="start-100")
     _seed_escalated(store, chunk="ch_esc", lease="lease_2")
@@ -146,8 +146,8 @@ def test_tick_primes_every_touched_chunk_in_one_batch_call(tmp_path: Path):
 
     tick(ctx)
 
-    assert len(hub.chunk_statuses_calls) == 1, hub.chunk_statuses_calls
     assert set(hub.chunk_statuses_calls[0]) == {"ch_lease", "ch_esc", "ch_tko", "ch_held", "ch_unknown"}
+    assert hub.chunk_statuses_calls[1:] == [["ch_lease"]] * 3
     # FILL's interrupted-claim reconciler releases the not-found id off the ONE cached absence above, stamped
     # after the binding even though this clock reads earlier than ``_NOW``, so ADVANCE releases nothing twice.
     assert provider.released == ["e_unknown"]
@@ -163,7 +163,14 @@ class _WriteReactingHub(FakeHub):
 
     def push_facts(self, facts: Sequence[PushedFact]) -> FactPushAck:
         ack = super().push_facts(facts)
-        self.chunks["ch_a"] = ChunkState(chunk_id="ch_a", status=ChunkStatus.RUNNING, route_runner_id="r1")
+        self.chunks["ch_a"] = ChunkState(
+            chunk_id="ch_a",
+            status=ChunkStatus.RUNNING,
+            route_runner_id="r1",
+            route_id="route_a",
+            route_workspace_id="ws1",
+            route_environment_ids=["e_a"],
+        )
         return ack
 
     def submit_completion(self, chunk_id: str, completion: Completion) -> ApplyReply:
