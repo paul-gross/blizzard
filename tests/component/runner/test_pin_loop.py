@@ -87,7 +87,7 @@ def test_the_resume_guard_fact_is_durable_before_the_resume_runs(tmp_path: Path)
     written first: recorded after the resume, a crash in between leaves recovery unable to
     tell "resumed, worker ignored it" from "never resumed"."""
     store = _store(tmp_path)
-    _seed_running_lease(store, lease="lease_r", node_id="nd_review")
+    _seed_running_lease(store, lease="lease_r", node_id="nd_review", workspace_id="ws1")
     hub = FakeHub()
     hub.envelopes["ch_1"] = make_envelope(
         "ch_1", "review", node_id="nd_review", choices=_CHOICES, produces=["review-findings"]
