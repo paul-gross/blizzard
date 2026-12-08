@@ -46,17 +46,17 @@
       }
       @case ('number') {
         <div class="number">
-          <fleet-kit-number-input [value]="f.draft.text" (valueChange)="setText($event)" [disabled]="disabled()"
+          <fleet-kit-number-input size="large" [value]="f.draft.text" (valueChange)="setText($event)" [disabled]="disabled()"
             [unit]="baseUnit()" [ariaLabel]="f.spec.title" [testid]="inputId()" />
           @if (unitOptions().length) {
-            <fleet-kit-select [options]="unitOptions()" [selectedValue]="'' + f.draft.unit" (choose)="setUnit($event)"
+            <fleet-kit-select size="large" [options]="unitOptions()" [selectedValue]="'' + f.draft.unit" (choose)="setUnit($event)"
               [disabled]="disabled()" [ariaLabel]="f.spec.title + ' unit'" [testid]="inputId() + '-unit'" />
           }
           @if (f.rawHint) { <span class="raw">{{ f.rawHint }}</span> }
         </div>
       }
       @default {
-        <fleet-kit-text-input class="text" [value]="f.draft.text" (valueChange)="setText($event)" [disabled]="disabled()"
+        <fleet-kit-text-input class="text" size="large" [value]="f.draft.text" (valueChange)="setText($event)" [disabled]="disabled()"
           [ariaLabel]="f.spec.title" [testid]="inputId()" />
       }
     }

@@ -2,7 +2,7 @@
   <!-- The chunk's identity, in the board's own vocabulary: the short name in gold,
        the work item it serves in cyan, and its state — with the node it currently
        sits at pushed to the far right. -->
-  <div class="d-title">
+  <div class="d-title" [class.wrapping]="wrapping()">
     <a
       class="id"
       data-testid="detail-id"
@@ -10,7 +10,7 @@
       [routerLink]="[...linkBase(), detail().chunk_id] | appLink"
       >{{ detail().chunk_id }}</a
     >
-    <span class="d-sub">
+    <span class="d-sub" [class.wrapping]="wrapping()">
       <!-- The project the chunk belongs to leads the line, its swatch beside its name. -->
       @if (detail().project_name; as projectName) {
       <span class="project" data-testid="detail-project" [title]="projectName">

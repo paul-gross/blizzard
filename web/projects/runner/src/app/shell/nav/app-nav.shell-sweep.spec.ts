@@ -122,6 +122,21 @@ describe('runner app-nav shell sweep (web:shell-sweep)', () => {
             filter.getBoundingClientRect().right,
             `${label}: the ${testid}'s right edge is past the viewport`,
           ).toBeLessThanOrEqual(window.innerWidth);
+
+          // A chip never gives: it keeps its whole content on one line, and the strip scrolls instead.
+          for (const host of Array.from(filter.querySelectorAll<HTMLElement>('fleet-kit-chip'))) {
+            const chip = host.querySelector<HTMLElement>('.chip')!;
+            const width_ = chip.getBoundingClientRect().width;
+            expect(getComputedStyle(host).flexShrink, `${label}: ${testid} chip can shrink`).toBe('0');
+            expect(getComputedStyle(chip).whiteSpace, `${label}: ${testid} chip can wrap`).toBe('nowrap');
+            chip.style.width = 'max-content';
+            const natural = chip.getBoundingClientRect().width;
+            chip.style.width = '';
+            expect(Math.abs(width_ - natural), `${label}: ${testid} chip is ${width_}px of ${natural}px`).toBeLessThanOrEqual(0.5);
+          }
+          if (width <= 390) {
+            expect(chips.scrollWidth, `${label}: ${testid} chips do not scroll`).toBeGreaterThan(chips.clientWidth);
+          }
         }
       }
     } finally {

@@ -5,11 +5,12 @@ import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-exper
 import { commands, page, userEvent } from 'vitest/browser';
 
 import { FLEET_CLOCK, formatAbsolute } from 'fleet/core';
-import { bounceView, chunkDetail, domainBounce, chunkSummary, FIXTURE_NOW, fixtureInstant, prView, settle, stubHubClient } from 'fleet/testing';
+import { bounceView, chunkDetail, domainBounce, domainChunkDetail, chunkSummary, FIXTURE_NOW, fixtureInstant, prView, settle, stubHubClient } from 'fleet/testing';
 import { DeliveryPage } from './delivery-page';
 import { DeliveryChunkPage } from './delivery-chunk-page';
 import { DeliveryGlanceView } from './delivery-glance-view';
 import { DeliveryChunk } from './delivery-chunk';
+import { DeliveryDrawerView } from './delivery-drawer-view';
 import { deliveryChunk } from './delivery.builders';
 import { deliveryList } from './delivery.model';
 
@@ -339,4 +340,77 @@ describe('Delivery drawer and full-screen scroll shell sweep (web:shell-sweep)',
       });
     }
   }
+});
+
+const longId = 'ch_01KXKVVF1J3D6H6VYZ3XYN3YJ901KXKVVF1J3D6H6VYZ3XYN3YJ9';
+
+describe('Delivery drawer header wrapping shell sweep (web:shell-sweep)', () => {
+  async function renderDrawer(width: number, closable: boolean) {
+    await page.viewport(width, 800);
+    TestBed.resetTestingModule();
+    const tokens = document.createElement('style');
+    tokens.textContent = await commands.readFile('projects/fleet/src/lib/core/design/tokens.css');
+    document.head.appendChild(tokens);
+    await TestBed.configureTestingModule({
+      imports: [DeliveryDrawerView],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(DeliveryDrawerView);
+    fixture.componentRef.setInput('chunkId', longId);
+    fixture.componentRef.setInput('state', 'loading');
+    fixture.componentRef.setInput('detail', domainChunkDetail({
+      chunk_id: longId, project_name: 'A Project With A Long Display Name', status: 'needs_human',
+      current_node_name: 'pre-release',
+    }));
+    fixture.componentRef.setInput('closable', closable);
+    const root = fixture.nativeElement as HTMLElement;
+    // `DeliveryDrawer` marks the phone's screen with this class.
+    root.classList.toggle('mobile', !closable);
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    const id = root.querySelector<HTMLElement>('[data-testid="detail-id"]')!;
+    const sub = root.querySelector<HTMLElement>('.d-sub')!;
+    const cleanup = () => { fixture.destroy(); root.remove(); tokens.remove(); };
+    return { root, id, sub, cleanup };
+  }
+
+  for (const width of [390, 320]) {
+    it(`wraps the full-page screen's sub-line and id with nothing clipped at ${width}px`, async () => {
+      const { root, id, sub, cleanup } = await renderDrawer(width, false);
+      try {
+        expect(getComputedStyle(sub).flexWrap).toBe('wrap');
+        expect(getComputedStyle(sub).rowGap).toBe('2px');
+        expect(getComputedStyle(id).whiteSpace).toBe('normal');
+        expect(getComputedStyle(id).overflowWrap).toBe('anywhere');
+        const small = document.createElement('span');
+        small.style.fontSize = 'var(--fs-sm)';
+        root.appendChild(small);
+        expect(getComputedStyle(id).fontSize).toBe(getComputedStyle(small).fontSize);
+        small.remove();
+        expect(id.getClientRects().length > 0 && id.scrollWidth <= id.clientWidth).toBe(true);
+        const range = document.createRange();
+        range.selectNodeContents(id);
+        expect(new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size, 'the id did not wrap').toBeGreaterThan(1);
+        const bounds = root.querySelector('.d-head')!.getBoundingClientRect();
+        for (const fact of [id, ...Array.from(sub.children) as HTMLElement[]]) {
+          expect(fact.getBoundingClientRect().right, fact.textContent ?? '').toBeLessThanOrEqual(bounds.right + 0.5);
+        }
+      } finally {
+        cleanup();
+      }
+    });
+  }
+
+  it('keeps the drawer\'s sub-line and id on one line each at 1280px', async () => {
+    const { id, sub, cleanup } = await renderDrawer(1280, true);
+    try {
+      expect(getComputedStyle(sub).flexWrap).toBe('nowrap');
+      expect(getComputedStyle(id).whiteSpace).toBe('nowrap');
+      const range = document.createRange();
+      range.selectNodeContents(id);
+      expect(new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size).toBe(1);
+    } finally {
+      cleanup();
+    }
+  });
 });

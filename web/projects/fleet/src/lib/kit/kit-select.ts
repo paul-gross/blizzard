@@ -50,6 +50,7 @@ export interface KitSelectOption extends KitChipOption {
   selector: 'fleet-kit-select',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CdkConnectedOverlay, CdkOverlayOrigin, CdkListbox, CdkOption, KitSwatch],
+  host: { '[class.large]': "size() === 'large'" },
   templateUrl: './kit-select.html',
   styleUrl: './kit-select.css',
 })
@@ -71,6 +72,10 @@ export class KitSelect implements FormValueControl<string> {
   readonly options = input.required<readonly KitSelectOption[]>();
   readonly selectedValue = input<string | null>(null);
   readonly disabled = input(false);
+
+  /** `large` sizes the trigger up to sit beside body prose: a fixed 37px height, filling the host, with the value and
+   * caret spread to its ends. */
+  readonly size = input<'default' | 'large'>('default');
 
   /** Wrap popup labels and keep the wider popup in the viewport, for values that must remain readable in full. */
   readonly wrapOptions = input(false);

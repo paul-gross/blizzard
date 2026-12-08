@@ -118,19 +118,6 @@
   justify-content: flex-end;
   gap: 8px;
 }
-.actions ::ng-deep .trigger {
-  box-sizing: border-box;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  font-size: var(--fs-lg);
-  border: 1px solid var(--line);
-  border-radius: 3px;
-}
 .action-dots {
   display: block;
   fill: currentColor;

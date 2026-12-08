@@ -3,18 +3,25 @@
   flex-direction: column;
   gap: 6px;
 }
-/* A neutral grey washed over whatever surface it sits on, with a brighter sweep across it — the
-   panel's own blues would melt the bar into the card beneath. */
 .bar {
   height: var(--kit-skeleton-height, 14px);
   border-radius: 2px;
+  overflow: hidden;
+}
+/* A neutral grey washed over whatever surface it sits on, with a brighter sweep across it — the
+   panel's own blues would melt the bar into the card beneath. The sweep is a layer four bars wide
+   sliding under the bar's clip: a `transform`, so the loop stays on the compositor. */
+.bar::before {
+  content: '';
+  display: block;
+  width: 400%;
+  height: 100%;
   background: linear-gradient(
     90deg,
     color-mix(in srgb, var(--label) 16%, transparent) 25%,
     color-mix(in srgb, var(--label) 34%, transparent) 37%,
     color-mix(in srgb, var(--label) 16%, transparent) 63%
   );
-  background-size: 400% 100%;
   animation: fleet-kit-skeleton-shimmer 1.4s ease infinite;
 }
 .bar.card {
@@ -22,14 +29,14 @@
 }
 @keyframes fleet-kit-skeleton-shimmer {
   0% {
-    background-position: 100% 50%;
+    transform: translateX(-75%);
   }
   100% {
-    background-position: 0 50%;
+    transform: translateX(0);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bar {
+  .bar::before {
     animation: none;
   }
 }

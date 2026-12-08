@@ -71,6 +71,9 @@
 fleet-kit-number-input {
   width: 140px;
 }
+fleet-kit-select {
+  --kit-select-min-width: 7rem;
+}
 fleet-kit-number-input:has(.unit) {
   width: 220px;
 }
@@ -128,24 +131,6 @@ fleet-kit-number-input:has(.unit) {
 .choice-desc {
   color: var(--label);
   font-size: var(--fs-sm);
-}
-/* Kit controls sized up to the prose: kit-button standard height (37px). */
-fleet-kit-number-input ::ng-deep .ctl,
-fleet-kit-text-input ::ng-deep .ctl {
-  height: 37px;
-  padding: 8px 12px;
-  font-size: var(--fs-md);
-}
-fleet-kit-number-input ::ng-deep .unit {
-  font-size: var(--fs-md);
-}
-fleet-kit-select ::ng-deep .trigger {
-  height: 37px;
-  padding: 8px 12px;
-  font-size: var(--fs-md);
-  letter-spacing: 0;
-  min-width: 7rem;
-  justify-content: space-between;
 }
 .raw {
   font-family: var(--mono);

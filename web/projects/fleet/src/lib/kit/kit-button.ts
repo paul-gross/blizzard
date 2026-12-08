@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 /**
- * The action button — a small bordered button in three variants. Wraps a real native `<button>` so type/disabled/keyboard
+ * The action button — a small bordered button, or a bare hit target. Wraps a real native `<button>` so type/disabled/keyboard
  * semantics stay native; the click event passes through by bubbling — a
  * caller binds `(click)` on `<fleet-kit-button>` directly, no `@Output`
  * needed. `:host { display: contents }` keeps the wrapper out of layout, so a
@@ -14,7 +14,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   styleUrl: './kit-button.css',
 })
 export class KitButton {
-  readonly variant = input<'default' | 'primary' | 'danger'>('default');
+  /** `bare` strips the chrome to a full-width hit target with an inset focus ring, for a button wrapped around content
+   * that draws its own look. */
+  readonly variant = input<'default' | 'primary' | 'danger' | 'bare'>('default');
   /** `default` is the board's standard action size; `compact` is the hairline chrome
    * for dense rows; `cta` is the larger, more emphatic call-to-action treatment;
    * `icon` is a fixed 30px square for a lone glyph. */

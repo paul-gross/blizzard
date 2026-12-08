@@ -43,14 +43,16 @@ const meta: Meta<KitSelect> = {
     selectedValue: 'gardening',
     disabled: false,
     wrapOptions: false,
+    size: 'default',
     ariaLabel: 'Routine',
     label: null,
     testid: null,
     choose: fn(),
   },
+  argTypes: { size: { control: 'inline-radio', options: ['default', 'large'] } },
   render: (args) => ({
     props: args,
-    template: `<fleet-kit-select [options]="options" [selectedValue]="selectedValue" [disabled]="disabled" [wrapOptions]="wrapOptions" [ariaLabel]="ariaLabel" [label]="label" [testid]="testid" (choose)="choose($event)" />`,
+    template: `<fleet-kit-select [size]="size" [options]="options" [selectedValue]="selectedValue" [disabled]="disabled" [wrapOptions]="wrapOptions" [ariaLabel]="ariaLabel" [label]="label" [testid]="testid" (choose)="choose($event)" />`,
   }),
 };
 export default meta;
@@ -59,6 +61,14 @@ type Story = StoryObj<KitSelect>;
 
 export const WithSelection: Story = {};
 export const WithLabelPrefix: Story = { args: { label: 'Routine' } };
+/** The tall trigger beside body prose, held to a floor width by `--kit-select-min-width`. */
+export const Large: Story = {
+  args: { size: 'large' },
+  render: (args) => ({
+    props: args,
+    template: `<fleet-kit-select style="--kit-select-min-width: 7rem" [size]="size" [options]="options" [selectedValue]="selectedValue" [disabled]="disabled" [ariaLabel]="ariaLabel" [testid]="testid" (choose)="choose($event)" />`,
+  }),
+};
 export const NoSelection: Story = { args: { selectedValue: null } };
 export const Disabled: Story = { args: { disabled: true } };
 export const LongValueTruncating: Story = {

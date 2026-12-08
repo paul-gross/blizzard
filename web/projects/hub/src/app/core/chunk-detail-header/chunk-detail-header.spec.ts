@@ -173,11 +173,7 @@ describe('ChunkDetailHeader', () => {
       close?.getAttribute('aria-label') ??
         close?.querySelector('[aria-label]')?.getAttribute('aria-label'),
     ).toBe('Close');
-    expect(
-      el.querySelector(
-        '[data-testid="chunk-actions-menu"] svg.glyph--dots, .actions svg.glyph--dots',
-      ),
-    ).not.toBeNull();
+    expect(el.querySelector('[data-testid="chunk-actions-menu"] svg.glyph--dots')).not.toBeNull();
   });
 
   it('draws no ⋮ actions menu without a control port', async () => {

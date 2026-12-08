@@ -19,6 +19,14 @@
      consumer that resizes vertically. */
   resize: vertical;
 }
+/* `large` — sized up to the prose around it; the textarea keeps the height its rows give it. */
+:host(.large) .ctl {
+  padding: 8px 12px;
+  font-size: var(--fs-md);
+}
+:host(.large) input.ctl {
+  height: 37px;
+}
 /* A `<textarea>` has no password type; Chromium and WebKit mask its characters with this. */
 .masked {
   -webkit-text-security: disc;

@@ -28,14 +28,16 @@ const meta: Meta<KitTextInput> = {
     multiline: false,
     rows: 3,
     type: 'text',
+    size: 'default',
     valueChange: fn(),
   },
   argTypes: {
     type: { control: 'inline-radio', options: ['text', 'password', 'number'] },
+    size: { control: 'inline-radio', options: ['default', 'large'] },
   },
   render: (args) => ({
     props: args,
-    template: `<fleet-kit-text-input [value]="value" [placeholder]="placeholder" [ariaLabel]="ariaLabel" [testid]="testid" [multiline]="multiline" [rows]="rows" [type]="type" (valueChange)="valueChange($event)" />`,
+    template: `<fleet-kit-text-input [value]="value" [placeholder]="placeholder" [ariaLabel]="ariaLabel" [testid]="testid" [multiline]="multiline" [rows]="rows" [type]="type" [size]="size" (valueChange)="valueChange($event)" />`,
   }),
 };
 export default meta;
@@ -44,6 +46,10 @@ type Story = StoryObj<KitTextInput>;
 
 export const EmptyWithPlaceholder: Story = {};
 export const Filled: Story = { args: { value: 'Use the hosted hub' } };
+export const Large: Story = { args: { value: 'Use the hosted hub', size: 'large' } };
+export const LargeMultiline: Story = {
+  args: { multiline: true, size: 'large', value: 'Sweep the kit for\nparts without a stories file.' },
+};
 export const Password: Story = {
   args: { value: 'hunter2-hunter2', type: 'password' },
 };

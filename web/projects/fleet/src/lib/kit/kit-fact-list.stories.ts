@@ -48,3 +48,10 @@ export const LongValue: Story = {
     ],
   },
 };
+/** `--kit-fact-value-color` repaints the values; unset, they read amber. */
+export const PlainValueColor: Story = {
+  render: (args) => ({
+    props: args,
+    template: `<fleet-kit-fact-list style="--kit-fact-value-color: var(--text)" [rows]="rows" [testid]="testid" />`,
+  }),
+};

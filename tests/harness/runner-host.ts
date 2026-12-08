@@ -24,6 +24,14 @@ import type { VendorUsage } from './vendor-usage';
 export const SOCKET_PATH_LIMIT = 107;
 /** The variable that arms the mock harness; the host's workers must carry it, and no `runnerEnv` may take it away. */
 export const FENCE_VAR = 'BLIZZARD_MOCK_HARNESS_FENCE';
+const TRACE_SEND_CAP_VAR = 'BLIZZARD_TRACE_SEND_CAP_MS';
+/**
+ * A worker CLI abandons its span send after a short cap, which a loaded test machine overruns, losing the span a test
+ * then waits for. The host carries this wider one for its workers.
+ */
+const TRACE_SEND_CAP_MS = '5000';
+/** What a mock worker is passed beyond the runner's own allowlist. */
+export const WORKER_ENV_PASSTHROUGH = [FENCE_VAR, 'BZ_TRANSCRIPTS_ROOT', TRACE_SEND_CAP_VAR];
 const FENCE_FILE = '.blizzard-mock-harness-fence';
 const PLACEHOLDERS = ['workspace', 'origins', 'forgeOrigins', 'mockBin', 'mockOpencode2', 'opencode', 'usageBase', 'bundle', 'stubs'];
 const RUNNER_BINARY = 'blizzard-runner';
@@ -664,7 +672,7 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
           transcripts_root: transcripts,
           claude_code: { binary: path.join(mockBinDir(), 'mock-claude-code') },
           opencode: { enabled: false },
-          worker: { env_passthrough: [FENCE_VAR, 'BZ_TRANSCRIPTS_ROOT'] },
+          worker: { env_passthrough: WORKER_ENV_PASSTHROUGH },
         })),
       };
       const mockOpencode2 = namesPlaceholder(profile, 'mockOpencode2') ? await emitMockOpencode2(path.join(root, 'opencode2'), options.runnerOpencode2Levers, run, home) : '';
@@ -711,6 +719,7 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
       // The host and the CLI that reaches it export to the sink; the commands that build the host do not.
       const hostEnv = (): NodeJS.ProcessEnv => ({
         BZ_TRANSCRIPTS_ROOT: transcriptsRoot(),
+        [TRACE_SEND_CAP_VAR]: TRACE_SEND_CAP_MS,
         ...env,
         ...(otlp === undefined && options.runnerTraceEndpoint === undefined ? {} : { OTEL_EXPORTER_OTLP_ENDPOINT: otlp?.endpoint ?? options.runnerTraceEndpoint }),
       });

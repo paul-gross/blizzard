@@ -1,4 +1,5 @@
 import type { MockChunkSpec } from './client/mock';
+import { WORKER_ENV_PASSTHROUGH } from './runner-host';
 
 // The priced OpenCode world: worker turns run under a subscription-billed `mock-opencode` (every step reports `cost: 0`)
 // and are priced off a `models.json` in the host's cache home, so each turn carries an estimate and no billed cost.
@@ -45,7 +46,7 @@ export function pricedProfile(settings: { cost?: Record<string, number>; throttl
       {
         name: 'runner-local',
         opencode: { enabled: true, binary: '${mockBin}/mock-opencode' },
-        worker: { env_passthrough: ['BLIZZARD_MOCK_HARNESS_FENCE', 'BZ_TRANSCRIPTS_ROOT', BILLED_ZERO_VAR, 'XDG_CACHE_HOME'] },
+        worker: { env_passthrough: [...WORKER_ENV_PASSTHROUGH, BILLED_ZERO_VAR, 'XDG_CACHE_HOME'] },
         ...(settings.cost === undefined ? {} : { cost: settings.cost }),
         ...(settings.throttle === undefined ? {} : { throttle: settings.throttle }),
       },

@@ -36,21 +36,6 @@
   flex: 1;
   min-height: 0;
 }
-/* KitBackBar owns the row's look and height; reset KitButton's native button
-   so its wrapper contributes only the hit target and focus ring. */
-:host ::ng-deep fleet-kit-button.back-row > button {
-  flex: none;
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: left;
-}
-:host ::ng-deep fleet-kit-button.back-row > button:focus-visible {
-  outline: 1px solid var(--cyan);
-  outline-offset: -1px;
-}
 /* A positioned box with real height for KitAsyncState's absolutely
    centered status line — these panes size to their content, so an empty
    one would otherwise collapse and paint its message over the pane below. */

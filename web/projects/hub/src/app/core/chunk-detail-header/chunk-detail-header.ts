@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  booleanAttribute,
   computed,
   input,
   output,
@@ -65,6 +66,9 @@ export class ChunkDetailHeader {
 
   /** Whether the header draws its close button — off where the screen has its own way back. */
   readonly closable = input(true);
+
+  /** Whether the identity wraps in full rather than clipping — for a header that has a screen's width and no more. */
+  readonly wrapping = input(false, { transform: booleanAttribute });
 
   /** Emitted when the operator dismisses the dock. */
   readonly dismiss = output<void>();

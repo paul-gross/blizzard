@@ -48,6 +48,10 @@ export class KitMenu {
    * that sits beside buttons and should read as one. */
   readonly bordered = input(false, { transform: booleanAttribute });
 
+  /** `icon` is {@link KitButton}'s fixed 30px square for a lone glyph, for a trigger that sits beside such buttons;
+   * `default` sizes to its content. */
+  readonly size = input<'default' | 'icon'>('default');
+
   readonly disabled = input(false, { transform: booleanAttribute });
 
   /** Which edge the panel lines up with the trigger on: `start` hangs it from the trigger's left edge, `end` from its

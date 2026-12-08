@@ -26,3 +26,12 @@
   font-size: var(--fs-sm);
   color: var(--label-dim);
 }
+/* `large` — sized up to the prose around it. */
+:host(.large) .ctl {
+  height: 37px;
+  padding: 8px 12px;
+  font-size: var(--fs-md);
+}
+:host(.large) .unit {
+  font-size: var(--fs-md);
+}

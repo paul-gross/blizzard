@@ -38,4 +38,12 @@ describe('KitSkeleton', () => {
 
     expect([...el.querySelectorAll('.bar')].every((bar) => bar.classList.contains('card'))).toBe(true);
   });
+
+  it('stills the shimmer for reduced motion', async () => {
+    const fixture = TestBed.createComponent(KitSkeleton);
+    await fixture.whenStable();
+
+    const css = [...document.querySelectorAll('style')].map((style) => style.textContent ?? '').join('\n');
+    expect(css).toMatch(/@media \(prefers-reduced-motion: ?reduce\)\s*\{\s*\.bar[^{]*::before\s*\{[^}]*animation: ?none/);
+  });
 });
