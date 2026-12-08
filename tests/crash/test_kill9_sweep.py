@@ -2723,6 +2723,8 @@ def test_kill9_at_release_crash_point(crash_env: CrashEnv, tmp_path: Path, point
     """A ``kill -9`` after the hub took a gate-parked chunk back, before the runner let go of it, converges: no lease,
     park, or environment kept that the hub no longer routes here, and the chunk lands once, cold, when its gate reopens."""
     usage_limited = point.startswith("release.usage-limited")
+    partial_release = point == "release.binding-after-release"
+    paths: dict[str, Path] = {}
     landed_file = f"LANDED-{point.replace('.', '_')}.md"
     hub_dir, runner_dir = tmp_path / "hub", tmp_path / "runner"
     marker = tmp_path / "release-marker"
@@ -2736,7 +2738,16 @@ def test_kill9_at_release_crash_point(crash_env: CrashEnv, tmp_path: Path, point
             graph = _release_graph_yaml(_usage_limited_once_build_script(landed_file, marker), review=False)
             throttle = ThrottleSettings(on_usage_limit=HoldOrRelease.RELEASE)
         else:
-            graph = _release_graph_yaml(_wait_then_build_script(landed_file, marker), review=True)
+            build = _wait_then_build_script(landed_file, marker)
+            if partial_release:
+                # The worker began in the original environment; disambiguate its
+                # declaration once the fixture adds another binding to the lease.
+                build = "import os\n" + build.replace(
+                    '"--repo", repo, "--branch", _branch, "--commit", _commit',
+                    '"--env", os.environ["BLIZZARD_ENV_IDS"].split(",")[0], '
+                    '"--repo", repo, "--branch", _branch, "--commit", _commit',
+                )
+            graph = _release_graph_yaml(build, review=True)
             throttle = ThrottleSettings(
                 utilization=UtilizationSettings(below_pct=_RELEASE_LINE_PCT), on_decline=HoldOrRelease.RELEASE
             )
@@ -2750,6 +2761,63 @@ def test_kill9_at_release_crash_point(crash_env: CrashEnv, tmp_path: Path, point
 
         assert wait_status(hub, chunk_id, {"running"}) == "running"
         lease_id, _epoch, _session, _pid = _lease_for_chunk(runner_dir, chunk_id)
+        if partial_release:
+            # The basic provider advertises a one-environment claim limit, so seed a
+            # second real basic allocation into the existing route while its worker
+            # is held at the marker. Stop only this fixture's runner during setup.
+            os.kill(runner_proc.pid, signal.SIGSTOP)
+            try:
+                store, engine = _runner_store(runner_dir)
+                try:
+                    bindings = store.bindings_for_chunk(chunk_id)
+                    assert len(bindings) == 1
+                    original = bindings[0]
+                    provider = BasicWorkspaceProvider(
+                        str(crash_env.workspace),
+                        repos=world_repos(crash_env.workspace),
+                        max_environments=2,
+                        git=env_git(),
+                    )
+                    second = provider.acquire(chunk_id, 1, [original.environment_id])[0]
+                    store.record_binding(
+                        chunk_id=chunk_id,
+                        environment_id=second.environment_id,
+                        workdir=second.workdir,
+                        bound_at=SystemClock().now(),
+                        workspace_id=original.workspace_id,
+                        project_id=original.project_id,
+                    )
+                finally:
+                    engine.dispose()
+                hub_engine = create_engine_from_url(load_hub_config(hub_dir).db_url)
+                try:
+                    with hub_engine.begin() as conn:
+                        tenant_id = conn.execute(select(hub_schema.tenants.c.tenant_id)).scalar_one()
+                        route = conn.execute(
+                            select(hub_schema.route_environments)
+                            .where(hub_schema.route_environments.c.environment_id == original.environment_id)
+                            .where(hub_schema.route_environments.c.tenant_id == tenant_id)
+                        ).one()
+                        conn.execute(
+                            insert(hub_schema.route_environments).values(
+                                route_id=route.route_id, tenant_id=route.tenant_id, environment_id=second.environment_id
+                            )
+                        )
+                finally:
+                    hub_engine.dispose()
+            finally:
+                os.kill(runner_proc.pid, signal.SIGCONT)
+            store, engine = _runner_store(runner_dir)
+            try:
+                bindings = store.bindings_for_chunk(chunk_id)
+            finally:
+                engine.dispose()
+            assert len(bindings) == 2
+            paths = {b.environment_id: Path(b.workdir) for b in bindings}
+            assert len(paths) == 2
+            assert all(
+                p.is_relative_to(crash_env.workspace) and (p / ".blizzard-active").exists() for p in paths.values()
+            )
         if not usage_limited:
             # The line is crossed while the first step runs; that step finishes, and its next node is declined.
             _utilization_sample(runner_dir, _OVER_LINE_PCT)
@@ -2764,6 +2832,30 @@ def test_kill9_at_release_crash_point(crash_env: CrashEnv, tmp_path: Path, point
             assert status == "ready", "the hub never took the chunk back"
         if point != "release.binding-after-release":
             assert _holds_environments(runner_dir, chunk_id), "the environments were let go before the crash point"
+        else:
+            with _audit_connection(runner_dir) as conn:
+                released = set(
+                    conn.execute(
+                        select(runner_schema.binding_releases.c.environment_id).where(
+                            runner_schema.binding_releases.c.chunk_id == chunk_id
+                        )
+                    ).scalars()
+                )
+                intent = conn.execute(
+                    select(runner_schema.binding_release_intents).where(
+                        runner_schema.binding_release_intents.c.chunk_id == chunk_id
+                    )
+                ).one()
+                completions = conn.execute(
+                    select(runner_schema.binding_release_completions).where(
+                        runner_schema.binding_release_completions.c.chunk_id == chunk_id
+                    )
+                ).all()
+            assert set(json.loads(intent.environment_ids)) == set(paths)
+            assert len(released) == 1 and released < set(paths)
+            assert not completions
+            assert all((p / ".blizzard-active").exists() == (env_id not in released) for env_id, p in paths.items())
+            assert _holds_environments(runner_dir, chunk_id), "the second binding did not survive the kill"
         _assert_invariants(runner_dir, hub_dir, when=f"immediately after kill at {point}", after_recovery=False)
 
         # Restart UNARMED, the gate still declining: a usage-limited lease is abandoned at once, and an interrupted
@@ -2780,6 +2872,27 @@ def test_kill9_at_release_crash_point(crash_env: CrashEnv, tmp_path: Path, point
         else:
             time.sleep(5.0)
             assert _closure_reason(runner_dir, lease_id) is not None, "the finished step's lease never closed"
+        if partial_release:
+            deadline = time.monotonic() + 30.0
+            while time.monotonic() < deadline and _holds_environments(runner_dir, chunk_id):
+                time.sleep(0.25)
+            assert not _holds_environments(runner_dir, chunk_id), "recovery left the second binding held"
+            assert all(not (p / ".blizzard-active").exists() for p in paths.values())
+            with _audit_connection(runner_dir) as conn:
+                released = set(
+                    conn.execute(
+                        select(runner_schema.binding_releases.c.environment_id).where(
+                            runner_schema.binding_releases.c.chunk_id == chunk_id
+                        )
+                    ).scalars()
+                )
+                completions = conn.execute(
+                    select(runner_schema.binding_release_completions).where(
+                        runner_schema.binding_release_completions.c.chunk_id == chunk_id
+                    )
+                ).all()
+            assert released == set(paths)
+            assert len(completions) == 1
         assert _open_pause_parks(runner_dir) == set(), "a park outlived the release"
         assert hub.get(f"/api/chunks/{chunk_id}").json()["status"] == "ready", "the declining runner claimed it back"
         assert len(leases_for_chunk(runner_dir, chunk_id)) == 1, "a node was entered while the gate declined"
