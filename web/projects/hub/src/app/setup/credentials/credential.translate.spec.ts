@@ -1,6 +1,6 @@
 import { type Credential, type CredentialBinding, settingDrafts } from './credential.domain';
-import type { CredentialCheckView } from 'fleet/hub-api';
-import { fromCredentialCheck, toCreateRequest, toDraft, toEditBaseline, toEditRequest } from './credential.translate';
+import type { CredentialBindingView, CredentialCheckView } from 'fleet/hub-api';
+import { fromCredentialBinding, fromCredentialCheck, toCreateRequest, toDraft, toEditBaseline, toEditRequest } from './credential.translate';
 import { credentialCheckVm } from './credentials.model';
 
 const bindings: readonly CredentialBinding[] = [
@@ -29,6 +29,10 @@ describe('credential translation', () => {
     const vm = credentialCheckVm(check);
     expect(vm.uses[1].heading).toBe('future-kind other');
     expect(vm.uses[1].operations[0]).toMatchObject({ outcome: 'future-outcome', tone: 'idle' });
+  });
+  it('keeps the raw word of an unforeseen binding setting kind', () => {
+    const wire: CredentialBindingView = { name: 'token', forge_kind: 'github', settings: [{ key: 'ttl', kind: 'future-kind' as 'choice', choices: [] }] };
+    expect(fromCredentialBinding(wire).settings[0].type).toEqual({ kind: 'unknown', raw: 'future-kind' });
   });
   it('sends only active settings and omits blank optional fields', () => {
     const draft = { ...toDraft(record, bindings), name: '', settings: settingDrafts(bindings).map((entry) => ({ ...entry, text: entry.binding === 'app' ? 'bad' : entry.key === 'ttl' ? '7' : '' })) };

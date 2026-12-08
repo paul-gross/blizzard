@@ -19,7 +19,7 @@ export function fromCredentialListItem(wire: WireListItem): CredentialListItem {
 export function fromCredentialDocument(wire: WireDocument): CredentialDocument { return { ...fromCredentialSummary(wire), referrers: wire.referrers.map((ref) => ({ kind: ref.kind, key: ref.key, label: ref.label })) }; }
 export function fromCredentialBinding(wire: CredentialBindingView): CredentialBinding {
   return { name: wire.name, forgeKind: wire.forge_kind, settings: wire.settings.map((setting) => {
-    const type: CredentialSettingKind = setting.kind === 'choice' ? { kind: 'choice', choices: [...setting.choices] } : setting.kind === 'positive-integer' ? { kind: 'positive-integer' } : { kind: 'unknown', raw: setting.kind };
+    const type: CredentialSettingKind = setting.kind === 'choice' ? { kind: 'choice', choices: [...setting.choices] } : setting.kind === 'positive-integer' ? { kind: 'positive-integer' } : openUnknown(setting.kind);
     return { key: setting.key, type };
   }) };
 }
