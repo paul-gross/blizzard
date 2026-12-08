@@ -530,8 +530,11 @@ def test_settings_mapping_annotations_require_unreassigned_receivers() -> None:
     )
     _, unknown = discover(changed, root)
     assert any("provenance.get" in item for item in unknown)
-    source = (root / "src/blizzard/runner/settings_reader.py").read_text()
-    changed = source.replace("def effective(self, snapshot: SettingsSnapshot)", "def effective(self, snapshot: object)")
+    source = (root / "src/blizzard/runner/settings/effective.py").read_text()
+    _, unknown = discover(source, root)
+    assert not any("snapshot.entries.get" in item for item in unknown)
+    changed = source.replace("snapshot: SettingsSnapshot", "snapshot: object")
+    assert changed != source
     _, unknown = discover(changed, root)
     assert any("snapshot.entries.get" in item for item in unknown)
 

@@ -22,6 +22,7 @@ from blizzard.runner.config_table import ConfigError
 from blizzard.runner.host_config import HostConfig, HostConfigError
 from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, key_name
 from blizzard.runner.process.child_env import ToolProfileHolder
+from blizzard.runner.settings.effective import EffectiveHostSetting, effective_host
 from blizzard.runner.settings.keys import host_keys
 from blizzard.runner.settings.ports import (
     HostSettingsChange,
@@ -89,6 +90,10 @@ class HostSettingsReader:
 
     def snapshot_with_provenance(self) -> tuple[SettingsSnapshot, Mapping[str, HostSettingsChange]]:
         return self.store.snapshot_with_provenance()
+
+    def effective(self, snapshot: SettingsSnapshot) -> Mapping[str, EffectiveHostSetting]:
+        """Each host setting's row as ``snapshot`` shows it."""
+        return effective_host(self.keys, snapshot)
 
     def changes(
         self, *, limit: int, before: int | None = None, record_kind: str | None = None, record_key: str | None = None
