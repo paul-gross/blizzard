@@ -5740,7 +5740,7 @@ export type AddRunnerApiHostRunnersPostErrors = {
      */
     403: unknown;
     /**
-     * The host holds no host token, or its hub refused the add
+     * The host holds no host token, its key cannot seal the new token, or its hub refused the add
      */
     409: RunnerProblem;
     /**
