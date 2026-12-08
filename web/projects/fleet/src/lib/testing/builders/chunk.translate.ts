@@ -138,6 +138,7 @@ export function chunkDetail(overrides: Partial<ChunkDetail> = {}): ChunkDetail {
     default_model: [],
     deletable: false,
     delete_refusal: null,
+    environments_wanted: 1,
     escalation: null,
     flow_places: [],
     flow_record: [],
@@ -287,7 +288,6 @@ export function chunkUsageView(overrides: Partial<ChunkUsageView> = {}): ChunkUs
 export function chunkNeighborhoodView(overrides: Partial<ChunkNeighborhoodView> = {}): ChunkNeighborhoodView {
   return { prerequisites: [], dependents: [], ...overrides };
 }
-
 /** A chunk accepted but not yet claimed: ready, with no history. */
 export function queuedChunkDetail(overrides: Partial<ChunkDetail> = {}): ChunkDetail {
   return chunkDetail({

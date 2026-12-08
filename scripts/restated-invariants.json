@@ -232,14 +232,14 @@
     },
     {
       "id": "crash-sweep-whole-process-case",
-      "statement": "A whole-process case is a crash-sweep case that signals a whole daemon process or process group rather than arming a single registry crash point; a graceful SIGTERM qualifies as readily as a kill -9.",
+      "statement": "The crash sweep kills an armed hub between two repository landings and checks recovery without duplicating either landing.",
       "owner": "blizzard-context:/verification/blizzard/commands/test-tiers/crash-sweep.md#blizzardcrash-sweep",
       "owner_kind": "doc-section",
       "owner_assert": {
-        "quote": "signal a whole daemon process or process group"
+        "quote": "an armed hub kill at `close.after-enqueue.before-drain` between two repository landings"
       },
       "markers": [
-        "signals a whole daemon process or process group"
+        "hub kill at close after enqueue before drain"
       ],
       "sites": []
     },

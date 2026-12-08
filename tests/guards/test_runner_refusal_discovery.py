@@ -91,8 +91,11 @@ EXPECTED_OPERATIONS = {
 /api/fleet/chunks/{chunk_id}/hub-advance
 /api/fleet/chunks/{chunk_id}/pause
 /api/fleet/chunks/{chunk_id}/release
+/api/fleet/chunks/{chunk_id}/release-incomplete-binding
+/api/fleet/chunks/{chunk_id}/release-throttled
 /api/fleet/chunks/{chunk_id}/resume
 /api/fleet/chunks/{chunk_id}/route-token
+/api/fleet/chunks/{chunk_id}/route-token/recovery
 /api/fleet/events
 /api/fleet/host
 /api/fleet/host/events
@@ -129,6 +132,19 @@ def test_planted_call_and_dynamic_call_are_visible() -> None:
     reaches, unresolved = discover('def call(self, path):\n self._get("/api/new")\n self._post(path, {})\n')
     assert missing_coverage(reaches, set())
     assert len(unresolved) == 1 and "path" in unresolved[0]
+
+
+def test_query_string_is_not_part_of_discovered_route() -> None:
+    reaches, unknown = discover(
+        "def call(self, chunk_id, query):\n"
+        ' self._get(f"/api/chunks/{chunk_id}?{query}")\n'
+        ' self._get("/api/fixed?state=ready")\n'
+    )
+    assert not unknown
+    assert {(reach.method, reach.path) for reach in reaches} == {
+        ("GET", "/api/chunks/{chunk_id}"),
+        ("GET", "/api/fixed"),
+    }
 
 
 def test_forwarded_transport_and_unknown_caller() -> None:

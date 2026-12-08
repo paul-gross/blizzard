@@ -210,13 +210,6 @@ def test_reassign_abandon_branch_emits_an_info_attempt_abandoned(tmp_path: Path)
     _seed_lease(store, retries_max=0)  # exhausted -> the reassign check runs
     hub = FakeHub()
     hub.envelopes = {"ch_1": make_envelope("ch_1", "build", node_id="nd_build", choices=[("pass", "ok")])}
-    # The hub now routes ch_1 to a DIFFERENT runner — a reassignment, not a detach.
-    hub.chunks["ch_1"] = ChunkState(
-        chunk_id="ch_1",
-        status=ChunkStatus.RUNNING,
-        latest_epoch=1,
-        route_runner_id="r2",
-    )
     ctx = make_context(
         store,
         hub=hub,
@@ -226,6 +219,16 @@ def test_reassign_abandon_branch_emits_an_info_attempt_abandoned(tmp_path: Path)
     )
 
     Advance(ctx).run()  # launches the detached elicitation
+    # Reassign after launch: a continuation cannot start against another runner's route.
+    hub.chunks["ch_1"] = ChunkState(
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        latest_epoch=1,
+        route_runner_id="r2",
+        route_id="route_other",
+        route_workspace_id="ws2",
+        route_environment_ids=["e2"],
+    )
     Advance(ctx).run()  # collects it — the fake pid reads dead by default
 
     events = _events(store)

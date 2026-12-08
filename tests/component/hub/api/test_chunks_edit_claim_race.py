@@ -136,6 +136,47 @@ def test_a_claim_blocks_while_an_edit_holds_the_shared_lock_mid_write(
     assert body["envelope"]["graph_id"] == alt_graph_id, body
 
 
+def test_claim_rechecks_demand_after_a_concurrent_edit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id = ingest(hub, [{"source": "default", "ref": "1"}])
+    entered = threading.Event()
+    release = threading.Event()
+    real_write = _writable_record(hub).set_environments_wanted
+
+    def blocking_write(cid: str, *, environments_wanted: int, transaction: LockedTransaction) -> None:
+        entered.set()
+        assert release.wait(timeout=5)
+        real_write(cid, environments_wanted=environments_wanted, transaction=transaction)
+
+    monkeypatch.setattr(_writable_record(hub), "set_environments_wanted", blocking_write)
+    result: dict[str, Any] = {}
+    edit = threading.Thread(
+        target=lambda: result.update(
+            edit=hub.client.patch(f"/api/chunks/{chunk_id}", json={"environments_wanted": 2}).status_code
+        )
+    )
+    edit.start()
+    assert entered.wait(timeout=5)
+
+    def claim() -> None:
+        response = hub.client.post("/api/fleet/routes", json=_claim_body(chunk_id))
+        result.update(status=response.status_code, body=response.json())
+
+    claimant = threading.Thread(target=claim)
+    claimant.start()
+    claimant.join(timeout=0.3)
+    try:
+        assert claimant.is_alive()
+    finally:
+        release.set()
+        edit.join(timeout=5)
+        claimant.join(timeout=5)
+    assert result["edit"] == 202
+    assert result["status"] == 409
+    assert result["body"]["reason"] == "environment"
+    assert hub.client.get(f"/api/chunks/{chunk_id}").json()["route"] is None
+
+
 def test_an_edit_is_refused_while_a_claim_holds_the_shared_lock_mid_route_creation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

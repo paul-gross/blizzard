@@ -80,4 +80,7 @@ WORKSPACE_PROVIDERS: Mapping[str, WorkspaceProviderBuilder] = {"basic": _build_b
 def build_workspace_provider(
     settings: WorkspaceSettings, *, launch: WorkspaceLaunch, held_ids: HeldIds = None
 ) -> IWorkspaceProvider:
-    return WORKSPACE_PROVIDERS[settings.provider](settings, held_ids, launch)
+    provider = WORKSPACE_PROVIDERS[settings.provider](settings, held_ids, launch)
+    if provider.claim_limit() > 1 and not provider.spawn_root():
+        raise ValueError("a workspace with a per-claim limit greater than one requires a shared spawn root")
+    return provider

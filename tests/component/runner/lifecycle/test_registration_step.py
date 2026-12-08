@@ -299,7 +299,7 @@ def _running_lease(store: SqlAlchemyRunnerStore, lease_id: str, chunk_id: str, *
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, f"sess-{pid}"),
         spawned_at=_NOW,
     )
-    store.record_binding(chunk_id=chunk_id, environment_id=env, workdir=f"/ws/{env}", bound_at=_NOW)
+    store.record_binding(chunk_id=chunk_id, environment_id=env, workdir=f"/ws/{env}", bound_at=_NOW, workspace_id="ws1")
 
 
 def test_reap_and_resume_wait_for_the_first_registration_then_proceed(tmp_path: Path) -> None:

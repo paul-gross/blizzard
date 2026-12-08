@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 import pytest
@@ -19,7 +19,11 @@ from blizzard.foundation.tokens import TokenHash
 from blizzard.hub.domain.chunk.model import (
     Chunk,
     ChunkFacts,
+    DecisionFact,
     EpochOwnerFact,
+    EscalationFact,
+    PauseFact,
+    QuestionFact,
     RouteCreatedFact,
     RouteReleaseCause,
     RouteTokenMintedFact,
@@ -143,6 +147,15 @@ def test_the_reason_is_recorded_as_given() -> None:
     assert repo.released[0][3] == "anything-a-new-caller-says"
 
 
+def test_fenced_release_refuses_a_replacement_route_under_the_lock() -> None:
+    service, repo, transactions = _service(route=replace(_ROUTE, route_id="replacement"))
+    with pytest.raises(ReleaseRefused) as refused:
+        _release(service, expected_route_id="observed")
+    assert refused.value.kind is ReleaseRefusalKind.STALE
+    assert repo.released == []
+    assert transactions.locked_ids == [["chk_1"]]
+
+
 @pytest.mark.parametrize(
     ("overrides", "kind"),
     [
@@ -161,6 +174,47 @@ def test_a_refused_release_writes_nothing(overrides: dict[str, Any], kind: Relea
     assert repo.released == []
 
 
+@pytest.mark.parametrize(
+    "change",
+    ["none", "holder", "missing", "route", "workspace", "occupancy", "epoch", "pause", "gate", "resolved-gate"],
+)
+def test_active_dormant_rechecks_locked_observation(change: str) -> None:
+    route: Route | None = replace(_ROUTE, route_id="route_1")
+    facts = _FACTS
+    args: dict[str, Any] = {
+        "runner_id": "rn_1",
+        "epoch": 1,
+        "route_id": "route_1",
+        "workspace_id": "ws_1",
+        "environment_ids": ["env_1"],
+    }
+    if change == "holder":
+        args["runner_id"] = "rn_2"
+    elif change == "missing":
+        route = None
+    elif change == "route":
+        route = replace(route, route_id="replacement")
+    elif change == "workspace":
+        route = replace(route, workspace_id="replacement")
+    elif change == "occupancy":
+        route = replace(route, environment_ids=["replacement"])
+    elif change == "epoch":
+        args["epoch"] = 0
+    elif change == "pause":
+        facts = replace(facts, pauses=[PauseFact(paused=True, set_at=_T0, set_by="op")])
+    elif change in ("gate", "resolved-gate"):
+        facts = replace(facts, decisions=[DecisionFact("d", _T0, resolved=change == "resolved-gate")])
+    service, repo, transactions = _service(route=route, facts=facts)
+    if change == "none":
+        assert service.release_active_dormant(_CHUNK, **args) == 7
+        assert repo.released == [("chk_1", _T0, RouteReleaseCause.RELEASE, "active-dormant")]
+    else:
+        with pytest.raises(ReleaseRefused):
+            service.release_active_dormant(_CHUNK, **args)
+        assert not repo.released
+    assert transactions.locked_ids == [["chk_1"]]
+
+
 def test_a_mismatched_route_token_is_refused_under_enforce() -> None:
     service, repo, _ = _service()
 
@@ -177,3 +231,65 @@ def test_a_mismatched_route_token_only_logs_under_warn() -> None:
     _release(service, route_token="not-the-token", route_token_mode=ROUTE_TOKEN_WARN)
 
     assert [cause for _, _, cause, _ in repo.released] == [RouteReleaseCause.RELEASE]
+
+
+@pytest.mark.parametrize(
+    "stale", ["none", "route-id", "route-set", "token", "epoch", "complete", "gate", "resolved-gate"]
+)
+def test_incomplete_release_rechecks_route_under_lock(stale: str) -> None:
+    route = replace(_ROUTE, route_id="route_1", environment_ids=["env_1", "env_2"])
+    facts = replace(_FACTS, escalations=[EscalationFact(epoch=1, recorded_at=_T0 + timedelta(seconds=1))])
+    if stale in ("gate", "resolved-gate"):
+        facts = replace(facts, decisions=[DecisionFact("d", _T0, resolved=stale == "resolved-gate")])
+    service, repo, transactions = _service(route=route, facts=facts)
+    args: dict[str, Any] = {
+        "runner_id": "rn_1",
+        "epoch": 1,
+        "route_token": _TOKEN,
+        "route_id": "route_1",
+        "workspace_id": "ws_1",
+        "environment_ids": ["env_1", "env_2"],
+        "local_environment_ids": ["env_1"],
+        "local_workspace_ids": ["ws_1"],
+    }
+    if stale == "route-id":
+        args["route_id"] = "route_old"
+    elif stale == "route-set":
+        args["environment_ids"] = ["env_1", "env_old"]
+    elif stale == "token":
+        args["route_token"] = "bad"
+    elif stale == "epoch":
+        args["epoch"] = 0
+    elif stale == "complete":
+        args["local_environment_ids"] = ["env_1", "env_2"]
+    if stale == "none":
+        assert service.release_incomplete_binding(_CHUNK, **args) == 7
+        assert len(repo.released) == 1
+    else:
+        with pytest.raises(ReleaseRefused):
+            service.release_incomplete_binding(_CHUNK, **args)
+        assert repo.released == []
+    assert transactions.locked_ids == [["chk_1"]]
+
+
+@pytest.mark.parametrize("holding", ["pause", "question"])
+def test_incomplete_release_does_not_override_other_human_holds(holding: str) -> None:
+    facts = replace(
+        _FACTS,
+        pauses=[PauseFact(paused=True, set_at=_T0, set_by="op")] if holding == "pause" else [],
+        questions=[QuestionFact("q1", _T0)] if holding == "question" else [],
+    )
+    service, repo, _ = _service(route=replace(_ROUTE, route_id="route_1"), facts=facts)
+    with pytest.raises(ReleaseRefused):
+        service.release_incomplete_binding(
+            _CHUNK,
+            runner_id="rn_1",
+            epoch=1,
+            route_token=_TOKEN,
+            route_id="route_1",
+            workspace_id="ws_1",
+            environment_ids=["env_1"],
+            local_environment_ids=[],
+            local_workspace_ids=[],
+        )
+    assert repo.released == []

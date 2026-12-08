@@ -1104,6 +1104,7 @@ chunks = Table(
     Column("project_id", String, ForeignKey("projects.project_id", name="fk_chunks_projects"), nullable=False),
     # The chunk's urgency, overwritten in place; nullable in the schema, filled on every row.
     Column("urgency_id", String, nullable=True),
+    Column("environments_wanted", Integer, nullable=False, server_default="1"),
 )
 # The open chunks carrying an urgency, counted and moved within the tenant.
 Index("ix_chunks_tenant_urgency_id", chunks.c.tenant_id, chunks.c.urgency_id)

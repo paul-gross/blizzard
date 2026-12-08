@@ -22,6 +22,6 @@ test('rekey without a route is refused without mutation and succeeds after a cla
   expect(after.latest_epoch).toBe(before.latest_epoch);
 
   expect((await runner.post('/api/fleet/runners', { data: { version: RUNNER_VERSION, workspace_id: 'w1', capabilities: [{ harness_id: 'claude', default: true }] } })).status).toBe(201);
-  expect((await runner.post('/api/fleet/routes', { data: { chunk_id: id, workspace_id: 'w1', environment_ids: [] } })).status).toBe(201);
+  expect((await runner.post('/api/fleet/routes', { data: { chunk_id: id, workspace_id: 'w1', environment_ids: ['e1'] } })).status).toBe(201);
   expect((await runner.post(path)).status).toBe(200);
 });

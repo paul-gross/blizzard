@@ -54,6 +54,11 @@ class ChunkPatchBody:
                 default_harnesses=self._default_harnesses(),
                 intended_migration=intended_migration,
                 urgency=self._urgency(),
+                environments_wanted=(
+                    self.request.environments_wanted
+                    if "environments_wanted" in self.request.model_fields_set
+                    else UNSET
+                ),
             )
         except BlankEditValue as exc:
             raise ProblemHTTPException(partial(problems_chunks.blank_edit_value_problem, str(exc))) from exc

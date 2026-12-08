@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261207_0900_transition_finish_order_indexes",
+  "head_revision": "20261206_0900_chunk_demand",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -1660,6 +1660,12 @@
           "nullable": true,
           "server_default": false,
           "type": "Text"
+        },
+        "environments_wanted": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": true,
+          "type": "Integer"
         },
         "graph_id": {
           "deprecated": null,

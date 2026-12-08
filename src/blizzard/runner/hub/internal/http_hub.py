@@ -16,6 +16,7 @@ from collections.abc import Callable, Generator, Iterable, Sequence
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Any
+from urllib.parse import urlencode
 
 import httpx2
 from pydantic import BaseModel, TypeAdapter, ValidationError
@@ -115,7 +116,7 @@ from blizzard.wire.host import (
 )
 from blizzard.wire.question import QuestionView
 from blizzard.wire.queue import QueuePeekRequest, QueuePeekResponse, RepositoryTarget
-from blizzard.wire.release import ReleaseRequest
+from blizzard.wire.release import IncompleteBindingReleaseRequest, ReleaseRequest
 from blizzard.wire.route import (
     ClaimedRepositoryTarget,
     RouteClaim,
@@ -552,9 +553,78 @@ class HttpHubClient:
         )
         return RouteTokenRekeyResponse.model_validate(resp.json()).route_token
 
+    def chunk_definitively_missing(self, chunk_id: str) -> bool:
+        path = f"{_FLEET_API}/chunks/{chunk_id}"
+        try:
+            resp = self._client.get(path)
+        except httpx2.HTTPError as exc:
+            raise self._wrap(exc, f"GET {path}") from exc
+        present, kind = _problem_type(resp)
+        if resp.status_code == HTTPStatus.NOT_FOUND and present and kind == chunk_wire.CHUNK_NOT_FOUND:
+            return True
+        self._raise_for_status(resp, f"GET {path}")
+        return False
+
+    def rekey_route_token_for_recovery(self, chunk_id: str, *, route_id: str) -> str:
+        query = urlencode({"route_id": route_id})
+        resp = self._post(
+            f"{_FLEET_API}/chunks/{chunk_id}/route-token/recovery?{query}",
+            None,
+            ended_conflict=route_wire.ROUTE_TERMINAL,
+            ended_not_found=route_wire.ROUTE_NOT_FOUND,
+        )
+        return RouteTokenRekeyResponse.model_validate(resp.json()).route_token
+
     def release(self, chunk_id: str, *, epoch: int, route_token: str | None, reason: str) -> bool:
         path = f"{_FLEET_API}/chunks/{chunk_id}/release"
         body = ReleaseRequest(epoch=epoch, route_token=route_token, reason=reason).model_dump(mode="json")
+        return self._release_request(chunk_id, path, body)
+
+    def release_incomplete_binding(
+        self,
+        chunk_id: str,
+        *,
+        epoch: int,
+        route_token: str,
+        route_id: str,
+        workspace_id: str,
+        environment_ids: list[str],
+        local_environment_ids: list[str],
+        local_workspace_ids: list[str | None],
+    ) -> bool:
+        path = f"{_FLEET_API}/chunks/{chunk_id}/release-incomplete-binding"
+        body = IncompleteBindingReleaseRequest(
+            epoch=epoch,
+            route_token=route_token,
+            route_id=route_id,
+            workspace_id=workspace_id,
+            environment_ids=environment_ids,
+            local_environment_ids=local_environment_ids,
+            local_workspace_ids=local_workspace_ids,
+        ).model_dump(mode="json")
+        return self._release_request(chunk_id, path, body)
+
+    def release_active_dormant(
+        self, chunk_id: str, *, epoch: int, route_id: str, workspace_id: str, environment_ids: list[str]
+    ) -> bool:
+        path = f"{_FLEET_API}/chunks/{chunk_id}/release-incomplete-binding"
+        return self._release_request(
+            chunk_id,
+            path,
+            {
+                "kind": "active-dormant",
+                "epoch": epoch,
+                "route_id": route_id,
+                "workspace_id": workspace_id,
+                "environment_ids": environment_ids,
+            },
+        )
+
+    def release_throttled(self, chunk_id: str, *, epoch: int, route_id: str, route_token: str) -> bool:
+        path = f"{_FLEET_API}/chunks/{chunk_id}/release-throttled"
+        return self._release_request(chunk_id, path, {"epoch": epoch, "route_id": route_id, "route_token": route_token})
+
+    def _release_request(self, chunk_id: str, path: str, body: dict[str, Any]) -> bool:
         try:
             resp = self._client.post(path, json=body)
         except httpx2.HTTPError as exc:
@@ -749,7 +819,8 @@ class HttpHostHubClient:
             redirect_uris=list(report.redirect_uris),
             urls=list(report.urls),
             workspaces=[
-                HostWorkspace(workspace_id=w.workspace_id, env_capacity=w.env_capacity) for w in report.workspaces
+                HostWorkspace(workspace_id=w.workspace_id, env_capacity=w.env_capacity, claim_limit=w.claim_limit)
+                for w in report.workspaces
             ],
             subscriptions=[
                 RunnerSubscriptionDeclaration(slug=d.slug, name=d.name, provider=d.provider)
@@ -1044,6 +1115,7 @@ def _queue(wire: QueuePeekResponse) -> list[QueueEntry]:
             chunk_id=e.chunk_id,
             graph_id=e.graph_id,
             position=e.position,
+            environments_wanted=e.environments_wanted,
             work_refs=[QueueWorkRef(source=r.source, ref=r.ref) for r in e.work_refs],
             blocked=QueueBlock(prerequisite_chunk_id=e.blocked.prerequisite_chunk_id, unmet_count=e.blocked.unmet_count)
             if e.blocked is not None
@@ -1074,6 +1146,10 @@ def chunk_state(wire: ChunkStatusView) -> ChunkState:
         chunk_id=wire.chunk_id,
         status=wire.status,
         route_runner_id=wire.route_runner_id,
+        route_id=wire.route_id,
+        route_environment_ids=wire.route_environment_ids,
+        route_workspace_id=wire.route_workspace_id,
+        environments_wanted=wire.environments_wanted,
         pause=ChunkPause(by=pause.by, set_at=pause.set_at) if pause is not None else None,
         latest_epoch=wire.latest_epoch,
         restart_epochs=list(wire.restart_epochs),

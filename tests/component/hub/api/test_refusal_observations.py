@@ -316,7 +316,7 @@ def test_claim_409_variants_are_all_observed(tmp_path: Path) -> None:
 
     def claim(runner: str, chunk_id: str = chunk) -> Response:
         return hub.client.post(
-            path, json={"chunk_id": chunk_id, "runner_id": runner, "workspace_id": "w1", "environment_ids": []}
+            path, json={"chunk_id": chunk_id, "runner_id": runner, "workspace_id": "w1", "environment_ids": ["env-1"]}
         )
 
     def observe(response: Response, model: type[BaseModel]) -> None:

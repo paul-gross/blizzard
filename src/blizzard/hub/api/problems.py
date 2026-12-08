@@ -691,6 +691,9 @@ def claim_incompatible_problem(
     elif exc.reason is ClaimDenialReason.TARGETS:
         reason = ClaimDenialReason.TARGETS
         detail = "runner prepared its environments at repository targets that are not the chunk's"
+    elif exc.reason is ClaimDenialReason.ENVIRONMENT:
+        reason = ClaimDenialReason.ENVIRONMENT
+        detail = "runner cannot satisfy the chunk's environment demand"
     else:
         reason = ClaimDenialReason.CAPABILITY
         detail = "runner capabilities no longer satisfy the chunk's reachable lineage"

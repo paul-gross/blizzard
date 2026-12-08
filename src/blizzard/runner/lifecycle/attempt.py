@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Protocol
 
+from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
 from blizzard.foundation.crash import crashpoint
 from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.foundation.event_log import EVENT_LOG_SEVERITY, EventLogKind
@@ -16,6 +17,7 @@ from blizzard.foundation.leases import LeaseClosureReason
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.runner_event_types import LeaseChangeCause
 from blizzard.foundation.trace_ids import StepKey, step_root
+from blizzard.runner.environments.repository import EnvBinding
 from blizzard.runner.harness.adapter import IHarnessWorkerLifecycle
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.registry import UnavailableHarnessError, UnknownHarnessError
@@ -26,6 +28,7 @@ from blizzard.runner.hub.outbound_buffer import escalation_payload
 from blizzard.runner.leases.closure import HARNESS_VERSION_REFUSED, NO_ACCEPTABLE_HARNESS_MINT
 from blizzard.runner.leases.model import Lease
 from blizzard.runner.leases.record import ClosureFact
+from blizzard.runner.lifecycle.guarded_env_release import release_held
 from blizzard.runner.lifecycle.model import (
     FailureMove,
     InPlaceEscalationMove,
@@ -206,12 +209,14 @@ class Attempt:
         if not bindings:
             _log.warning("requeue with no bound env — cannot re-spawn", chunk_id=lease.chunk_id)
             return
+        if not Spawner(self.ctx).route_matches(lease.chunk_id, Environments(bindings).acquired):
+            return
         try:
             with self.ctx.tracer.under(step_root(StepKey.attempt(lease.chunk_id, lease.epoch))):
                 envelope = self.ctx.hub.get_envelope(lease.chunk_id)  # idempotent re-read
         except (ChunkNotFoundError, ChunkEndedError):
             _log.warning("hub reports chunk unknown at requeue — releasing envs", chunk_id=lease.chunk_id)
-            self.ctx.env_release.release_chunk(lease.chunk_id)
+            self._release_environments()
             return
         except HubClientError:
             return  # the closed attempt is durable; FILL/ADVANCE re-drives next tick
@@ -489,7 +494,8 @@ class Attempt:
         now = self.ctx.clock.now()
         self._tear_down(kill_worker=not killed)
         _CP_ABANDON_AFTER_KILL.reached()  # recovery is the next tick's re-scan
-        self.ctx.env_release.release_chunk(lease.chunk_id)
+        if not self._release_environments(check_ownership=lease.pid is None):
+            return
         _CP_ABANDON_AFTER_RELEASE.reached()  # re-run releases nothing more, then records the closure
         park = self.ctx.stores.asks.open_park(lease.lease_id)
         if park is not None:
@@ -603,12 +609,14 @@ class Attempt:
         if not bindings:
             _log.warning("restart with no bound env — cannot re-enter", chunk_id=lease.chunk_id)
             return
+        if not Spawner(self.ctx).route_matches(lease.chunk_id, Environments(bindings).acquired):
+            return
         try:
             with self.ctx.tracer.under(step_root(StepKey.attempt(lease.chunk_id, lease.epoch))):
                 envelope = self.ctx.hub.get_envelope(lease.chunk_id)
         except (ChunkNotFoundError, ChunkEndedError):
             _log.warning("hub reports chunk unknown at restart — releasing envs", chunk_id=lease.chunk_id)
-            self.ctx.env_release.release_chunk(lease.chunk_id)
+            self._release_environments()
             return
         except HubClientError:
             # The closure is durable and the worker already dead, so say so: ADVANCE's held-chunk
@@ -617,6 +625,46 @@ class Attempt:
             return
         _log.info("re-entering node on an operator restart", chunk_id=lease.chunk_id, node=envelope.node.node_name)
         Spawner(self.ctx).enter_node(lease.chunk_id, envelope, Environments(bindings).acquired, via="restart")
+
+    def _release_environments(self, *, check_ownership: bool = False) -> bool:
+        return release_held(
+            self.lease.chunk_id,
+            environments=self.ctx.stores.environments,
+            workspaces=self.ctx.workspaces,
+            audit=self.ctx.host_stores.runner_audit,
+            identity=self.ctx.identity,
+            release=self.ctx.env_release,
+            may_release=self._unspawned_release_safe if check_ownership else None,
+        )
+
+    def _unspawned_release_safe(self, bindings: list[EnvBinding]) -> bool:
+        """Recheck the hub after locking all local workspaces, before returning any environment."""
+        runner_id = registered_runner_id(self.ctx.identity)
+        if runner_id is None:
+            return False
+        try:
+            view = self.ctx.hub.chunk_statuses([self.lease.chunk_id]).get(self.lease.chunk_id)
+            if view is None:
+                return self.ctx.hub.chunk_definitively_missing(self.lease.chunk_id)
+        except HubClientError:
+            return False
+        if view.route_id is None and view.route_runner_id is None:
+            return view.status == ChunkStatus.READY or view.status in TERMINAL_STATUSES
+        return (
+            view.route_id is not None
+            and view.route_runner_id is not None
+            and view.route_runner_id != runner_id
+            and view.route_workspace_id is not None
+            and bool(view.route_environment_ids)
+            and all(
+                binding.workspace_id is not None
+                and (
+                    binding.workspace_id != view.route_workspace_id
+                    or binding.environment_id not in view.route_environment_ids
+                )
+                for binding in bindings
+            )
+        )
 
     def detached(self) -> bool:
         """True iff the hub no longer routes this chunk here, or it is gone outright.

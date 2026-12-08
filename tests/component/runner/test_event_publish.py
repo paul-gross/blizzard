@@ -105,7 +105,7 @@ def _seed_lease(
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
         spawned_at=_NOW,
     )
-    store.record_binding(chunk_id=chunk, environment_id="e1", workdir="/ws/e1", bound_at=_NOW)
+    store.record_binding(chunk_id=chunk, environment_id="e1", workdir="/ws/e1", workspace_id="ws1", bound_at=_NOW)
 
 
 def _open_scope(store: SqlAlchemyRunnerStore, chunk_id: str = "ch_1") -> TakeoverOpenScope:
@@ -119,6 +119,7 @@ def _open_scope(store: SqlAlchemyRunnerStore, chunk_id: str = "ch_1") -> Takeove
         latest_epoch=store.latest_epoch(chunk_id),
         active_parked=_active_in(store, chunk_id, store.parked_lease_ids()),
         submission_pending=_active_in(store, chunk_id, store.pending_submission_lease_ids()),
+        binding_ids=store.held_binding_ids(chunk_id),
     )
 
 

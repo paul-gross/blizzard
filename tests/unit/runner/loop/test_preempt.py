@@ -70,7 +70,14 @@ def _seed_running_lease(
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
         spawned_at=_NOW,
     )
-    store.record_binding(chunk_id=chunk, environment_id="e1", workdir="/ws/e1", bound_at=_NOW)
+    store.record_binding(
+        chunk_id=chunk,
+        environment_id="e1",
+        workdir="/ws/e1",
+        bound_at=_NOW,
+        workspace_id="ws1",
+        project_id="project-fixture",
+    )
 
 
 def _moved_chunk(*, node_id: str = "nd_build", epoch: int = 2, chunk: str = "ch_1") -> ChunkState:
@@ -81,6 +88,8 @@ def _moved_chunk(*, node_id: str = "nd_build", epoch: int = 2, chunk: str = "ch_
         status=ChunkStatus.RUNNING,
         latest_epoch=epoch,
         route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
     )
 
 
@@ -421,9 +430,16 @@ def test_a_second_lease_at_the_forced_node_is_fresh_too(tmp_path: Path):
             )
         )
     )
-    store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW)
+    store.record_binding(
+        chunk_id="ch_1",
+        environment_id="e1",
+        workdir="/ws/e1",
+        bound_at=_NOW,
+        workspace_id="ws1",
+        project_id="project-fixture",
+    )
     hub = _restarted_hub()
-    hub.chunks["ch_1"] = replace(_moved_chunk(epoch=3), restart_epochs=[2])
+    hub.chunks["ch_1"] = replace(_moved_chunk(epoch=3), route_id="route", restart_epochs=[2])
     handle = WorkerHandle(session_id="sess-c", pid=300, process_start_time="start-300", pgid=300)
     harness = FakeHarness(handle=handle, verdict=None)
 

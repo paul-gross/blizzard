@@ -18,6 +18,7 @@ from blizzard.runner.lifecycle.registration import Registration
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.steps import (
     Advance,
+    BindingRecovery,
     CompleteHeldBindings,
     ContextSample,
     ExecutionObserve,
@@ -84,6 +85,7 @@ def _tick(ctx: LoopContext) -> None:
     # The spend-ceiling kill-switch — first, so it brakes the same tick it fires in.
     _traced(ctx, SpendCeiling)
     if scope is TickScope.RUN_ALL:
+        _traced(ctx, BindingRecovery)
         _traced(ctx, Reap)  # startup recovery IS reap running early
         _traced(ctx, Resume)  # before ADVANCE — else a killed-mid-work worker reads as done
         _traced(ctx, Pull)

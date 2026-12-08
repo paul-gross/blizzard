@@ -12,9 +12,26 @@ from sqlalchemy import Row
 
 from blizzard.foundation.logging import get_logger
 from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.asks import IWriteAskRepository, OpenAsk, QuestionPark, newest_unforwarded, open_asks_of
-from blizzard.runner.store.internal.base import Unclosed, Unsuperseded, pause_parked_lease_ids
-from blizzard.runner.store.schema import asks, lease_closures, park_facts, park_resumes
+from blizzard.runner.leases.asks import (
+    AskOnClosedLease,
+    IWriteAskRepository,
+    OpenAsk,
+    QuestionPark,
+    newest_unforwarded,
+    open_asks_of,
+)
+from blizzard.runner.store.internal.base import Unclosed, Unsuperseded, lock_identity_row, pause_parked_lease_ids
+from blizzard.runner.store.schema import (
+    asks,
+    binding_recoveries,
+    binding_recovery_completions,
+    binding_release_completions,
+    binding_release_intents,
+    lease_closures,
+    leases,
+    park_facts,
+    park_resumes,
+)
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
 # `bzh:open-facts-declare-closure`: a hub-terminal chunk retires its lease (`lease_closures`) without a resume,
@@ -133,6 +150,38 @@ class AskStore:
         session: SessionReference | None = None,
     ) -> None:
         with self._store.begin() as conn:
+            lock_identity_row(conn, self._store)
+            active = self._store.select(leases).where(
+                leases.c.lease_id == lease_id,
+                leases.c.chunk_id == chunk_id,
+                Unclosed(leases.c.lease_id, lease_closures.c.lease_id).clause(self._store),
+            )
+            completed = self._store.exists(
+                binding_recovery_completions,
+                binding_recovery_completions.c.chunk_id == binding_recoveries.c.chunk_id,
+                binding_recovery_completions.c.attempt_id == binding_recoveries.c.attempt_id,
+                binding_recovery_completions.c.lease_id == binding_recoveries.c.lease_id,
+                binding_recovery_completions.c.route_id == binding_recoveries.c.route_id,
+            )
+            pending = self._store.select(binding_recoveries).where(
+                binding_recoveries.c.chunk_id == chunk_id, ~completed
+            )
+            release_completed = self._store.exists(
+                binding_release_completions,
+                binding_release_completions.c.chunk_id == binding_release_intents.c.chunk_id,
+                binding_release_completions.c.attempt_id == binding_release_intents.c.attempt_id,
+                binding_release_completions.c.route_id == binding_release_intents.c.route_id,
+                binding_release_completions.c.epoch == binding_release_intents.c.epoch,
+            )
+            release_pending = self._store.select(binding_release_intents).where(
+                binding_release_intents.c.chunk_id == chunk_id, ~release_completed
+            )
+            if (
+                conn.execute(active).first() is None
+                or conn.execute(pending).first() is not None
+                or conn.execute(release_pending).first() is not None
+            ):
+                raise AskOnClosedLease(f"lease {lease_id} is closed or its binding recovery is pending")
             conn.execute(
                 self._store.insert(asks).values(
                     lease_id=lease_id,

@@ -161,6 +161,7 @@ class HostReportedWorkspace:
 
     workspace_id: str
     env_capacity: int | None = None
+    claim_limit: int = 1
 
 
 @domain_model
@@ -269,6 +270,7 @@ class QueueEntry:
     chunk_id: str
     graph_id: str
     position: int
+    environments_wanted: int = 1
     work_refs: list[QueueWorkRef] = field(default_factory=list[QueueWorkRef])
     blocked: QueueBlock | None = None
     #: The chunk's project, as the hub names it; ``None`` from a hub that does not say.
@@ -614,7 +616,36 @@ class IArtifactChecker(Protocol):
         ...
 
 
-class IHubClient(IChunkStatusReader, ITranscriptPusher, IArtifactChecker, Protocol):
+class IBindingRecoveryHub(Protocol):
+    """The route-fenced operations for incomplete-binding recovery."""
+
+    def chunk_definitively_missing(self, chunk_id: str) -> bool:
+        """A scoped, typed chunk-not-found response, never an outage or generic 404."""
+        ...
+
+    def release_throttled(self, chunk_id: str, *, epoch: int, route_id: str, route_token: str) -> bool: ...
+
+    def rekey_route_token_for_recovery(self, chunk_id: str, *, route_id: str) -> str: ...
+
+    def release_incomplete_binding(
+        self,
+        chunk_id: str,
+        *,
+        epoch: int,
+        route_token: str,
+        route_id: str,
+        workspace_id: str,
+        environment_ids: list[str],
+        local_environment_ids: list[str],
+        local_workspace_ids: list[str | None],
+    ) -> bool: ...
+
+    def release_active_dormant(
+        self, chunk_id: str, *, epoch: int, route_id: str, workspace_id: str, environment_ids: list[str]
+    ) -> bool: ...
+
+
+class IHubClient(IChunkStatusReader, ITranscriptPusher, IArtifactChecker, IBindingRecoveryHub, Protocol):
     """The runner's client of the hub API. Outbound-only."""
 
     def peek_queue(

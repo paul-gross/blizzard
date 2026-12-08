@@ -83,6 +83,9 @@ class WinterWorkspaceProvider:
     def capacity(self) -> int:
         return len(self._pool)
 
+    def claim_limit(self) -> int:
+        return len(self._pool)
+
     def pool(self) -> tuple[str, ...]:
         return self._pool
 

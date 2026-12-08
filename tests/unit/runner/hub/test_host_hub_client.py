@@ -68,7 +68,7 @@ def test_report_sends_the_hosts_facts_and_no_name_and_answers_its_record() -> No
         url="https://box.test",
         redirect_uris=("https://box.test/auth/callback",),
         urls=("https://box.test", "https://alt.test"),
-        workspaces=(HostReportedWorkspace("ws_1", 3),),
+        workspaces=(HostReportedWorkspace("ws_1", 3, 2),),
         subscriptions=(SubscriptionDeclaration(slug="anthropic", name="Claude", provider="anthropic"),),
     )
     answer = _host_client(_answering("POST", "/api/fleet/host", 200, _RECORD, seen)).report(report)
@@ -79,7 +79,7 @@ def test_report_sends_the_hosts_facts_and_no_name_and_answers_its_record() -> No
         "url": "https://box.test",
         "redirect_uris": ["https://box.test/auth/callback"],
         "urls": ["https://box.test", "https://alt.test"],
-        "workspaces": [{"workspace_id": "ws_1", "env_capacity": 3}],
+        "workspaces": [{"workspace_id": "ws_1", "env_capacity": 3, "claim_limit": 2}],
         "subscriptions": [{"slug": "anthropic", "name": "Claude", "provider": "anthropic"}],
         "version": __version__,
     }

@@ -31,6 +31,66 @@ from blizzard.foundation.store.utc import UtcDateTime
 
 metadata = MetaData()
 
+binding_release_intents = Table(
+    "binding_release_intents",
+    metadata,
+    Column("runner_id", String, nullable=False),
+    Column("chunk_id", String, nullable=False),
+    Column("attempt_id", String, nullable=False),
+    Column("route_id", String, nullable=False),
+    Column("epoch", Integer, nullable=False),
+    Column("workspace_id", String, nullable=False, info={"route_workspace": True}),
+    Column("environment_ids", Text, nullable=False),
+    Column("binding_ids", Text, nullable=False, info={"refers_to": "env_bindings.id", "reference_list": True}),
+    Column("kind", String, nullable=False),
+    Column("recorded_at", UtcDateTime, nullable=False),
+    PrimaryKeyConstraint("runner_id", "chunk_id", "attempt_id"),
+    info={"scope": "runner"},
+)
+
+binding_release_completions = Table(
+    "binding_release_completions",
+    metadata,
+    Column("runner_id", String, nullable=False),
+    Column("chunk_id", String, nullable=False),
+    Column("attempt_id", String, nullable=False),
+    Column("route_id", String, nullable=False),
+    Column("epoch", Integer, nullable=False),
+    Column("completed_at", UtcDateTime, nullable=False),
+    PrimaryKeyConstraint("runner_id", "chunk_id", "attempt_id"),
+    info={"scope": "runner"},
+)
+
+binding_recoveries = Table(
+    "binding_recoveries",
+    metadata,
+    Column("runner_id", String, nullable=False),
+    Column("chunk_id", String, nullable=False),
+    Column("attempt_id", String, nullable=False),
+    Column("lease_id", String, nullable=False),
+    Column("route_id", String, nullable=False),
+    Column("epoch", Integer, nullable=False),
+    Column("workspace_id", String, nullable=False, info={"route_workspace": True}),
+    Column("environment_ids", Text, nullable=False),
+    Column("binding_ids", Text, nullable=False, info={"refers_to": "env_bindings.id", "reference_list": True}),
+    Column("recorded_at", UtcDateTime, nullable=False),
+    PrimaryKeyConstraint("runner_id", "chunk_id", "attempt_id"),
+    info={"scope": "runner"},
+)
+
+binding_recovery_completions = Table(
+    "binding_recovery_completions",
+    metadata,
+    Column("runner_id", String, nullable=False),
+    Column("chunk_id", String, nullable=False),
+    Column("attempt_id", String, nullable=False),
+    Column("lease_id", String, nullable=False),
+    Column("route_id", String, nullable=False),
+    Column("completed_at", UtcDateTime, nullable=False),
+    PrimaryKeyConstraint("runner_id", "chunk_id", "attempt_id"),
+    info={"scope": "runner"},
+)
+
 runner_settings = Table(
     "runner_settings",
     metadata,

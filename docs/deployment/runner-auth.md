@@ -353,6 +353,10 @@ naming why, and its own views still read. A runner the store hosts that the host
 
 ### The host's workspaces and subscriptions
 
+A workspace reports both its total environment capacity and the maximum environments its provider can give one claim.
+The basic provider's per-claim limit is one; winter's is the number of named environments, including zero. A winter
+workspace with more than one environment must configure a shared workspace root.
+
 A host's workspaces and subscriptions are records in its store, each seeded once from the host file's `[[workspace]]`
 and `[[subscription]]` at the first start that finds no record of that key. From then on a file edit to a seeded one
 changes nothing; change it with `blizzard runner workspace` or `blizzard runner subscription` — `create`, `list`, `get`,

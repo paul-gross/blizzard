@@ -9,8 +9,25 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from blizzard.foundation.roles import collaborator
 from blizzard.runner.hub.client import ChunkNotFoundError, HubClientError, IChunkStatusReader
 from blizzard.runner.node_steps.chunk_state import ChunkState
+
+
+@collaborator
+@dataclass
+class MissingChunkCursor:
+    """Round-robin scoped confirmations for batch omissions, shared across loop steps."""
+
+    last: str = ""
+
+    def next(self, chunk_ids: list[str]) -> str | None:
+        if not chunk_ids:
+            return None
+        ordered = sorted(set(chunk_ids))
+        selected = next((chunk_id for chunk_id in ordered if chunk_id > self.last), ordered[0])
+        self.last = selected
+        return selected
 
 
 class IChunkViews(Protocol):

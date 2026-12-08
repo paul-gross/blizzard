@@ -134,8 +134,47 @@ class VerifiedHubClient:
     def rekey_route_token(self, chunk_id: str) -> str:
         return self._verified().rekey_route_token(chunk_id)
 
+    def rekey_route_token_for_recovery(self, chunk_id: str, *, route_id: str) -> str:
+        return self._verified().rekey_route_token_for_recovery(chunk_id, route_id=route_id)
+
+    def chunk_definitively_missing(self, chunk_id: str) -> bool:
+        return self._verified().chunk_definitively_missing(chunk_id)
+
+    def release_throttled(self, chunk_id: str, *, epoch: int, route_id: str, route_token: str) -> bool:
+        return self._verified().release_throttled(chunk_id, epoch=epoch, route_id=route_id, route_token=route_token)
+
     def release(self, chunk_id: str, *, epoch: int, route_token: str | None, reason: str) -> bool:
         return self._verified().release(chunk_id, epoch=epoch, route_token=route_token, reason=reason)
+
+    def release_incomplete_binding(
+        self,
+        chunk_id: str,
+        *,
+        epoch: int,
+        route_token: str,
+        route_id: str,
+        workspace_id: str,
+        environment_ids: list[str],
+        local_environment_ids: list[str],
+        local_workspace_ids: list[str | None],
+    ) -> bool:
+        return self._verified().release_incomplete_binding(
+            chunk_id,
+            epoch=epoch,
+            route_token=route_token,
+            route_id=route_id,
+            workspace_id=workspace_id,
+            environment_ids=environment_ids,
+            local_environment_ids=local_environment_ids,
+            local_workspace_ids=local_workspace_ids,
+        )
+
+    def release_active_dormant(
+        self, chunk_id: str, *, epoch: int, route_id: str, workspace_id: str, environment_ids: list[str]
+    ) -> bool:
+        return self._verified().release_active_dormant(
+            chunk_id, epoch=epoch, route_id=route_id, workspace_id=workspace_id, environment_ids=environment_ids
+        )
 
 
 _hub_client_conforms: type[IHubClient] = VerifiedHubClient

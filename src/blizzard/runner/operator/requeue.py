@@ -145,4 +145,7 @@ class RequeueService:
         mark = requeue_mark(scope, at=self._clock.now())
         if mark is None:
             return
-        self._store.record_requeue(chunk_id=mark.chunk_id, at=mark.at)
+        assert scope.open_escalation is not None
+        self._store.record_requeue(
+            chunk_id=mark.chunk_id, at=mark.at, escalation_lease_id=scope.open_escalation.lease_id
+        )

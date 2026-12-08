@@ -193,3 +193,35 @@ def test_with_duplicate_aliases_one_valid_matching_binding_is_enough() -> None:
 
     assert eligibility.admits_claim("prj_a", "ws-a")
     assert not eligibility.admits_claim("prj_a", "ws-x")
+
+
+def test_claim_limit_uses_the_bound_workspace_not_pool_capacity() -> None:
+    host = replace(
+        _host("ws-a", "ws-x"),
+        workspaces=(HostWorkspace("ws-a", env_capacity=99, claim_limit=2), HostWorkspace("ws-x", claim_limit=0)),
+    )
+    eligibility = WorkEligibility(_runner((_A, _X), served=_SERVED), host)
+    assert eligibility.admits_demand("prj_a", 2)
+    assert not eligibility.admits_demand("prj_a", 3)
+    assert not eligibility.admits_demand("prj_b", 1)
+
+
+def test_claim_limit_defaults_to_one_without_binding_or_host_evidence() -> None:
+    runner = _runner((_A,), served=_SERVED)
+    for eligibility in (
+        WorkEligibility(runner, None),
+        WorkEligibility(runner, _host("ws-a", reported=False)),
+        WorkEligibility(runner, _host("ws-x")),
+        WorkEligibility(_runner(None, served=_SERVED), _host("ws-a")),
+    ):
+        assert eligibility.admits_demand("prj_a", 1)
+        assert not eligibility.admits_demand("prj_a", 2)
+
+
+def test_duplicate_resolved_bindings_use_the_first_workspace_for_peek() -> None:
+    bindings = (RunnerBinding("alpha", "ws-a"), RunnerBinding("alias", "ws-x"))
+    served = (ServedEntry("alpha", "prj_a"), ServedEntry("alias", "prj_a"))
+    host = replace(_host("ws-a", "ws-x"), workspaces=(HostWorkspace("ws-a"), HostWorkspace("ws-x", claim_limit=3)))
+    eligibility = WorkEligibility(_runner(bindings, served=served), host)
+    assert not eligibility.admits_demand("prj_a", 2)
+    assert eligibility.admits_demand("prj_a", 2, "ws-x")

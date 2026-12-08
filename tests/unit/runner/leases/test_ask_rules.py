@@ -143,7 +143,9 @@ def test_only_an_unforwarded_ask_can_be_superseded() -> None:
 def test_unforwarded_ask_reads_a_flat_number_of_rows_whatever_the_ask_history(tmp_path: Path):
     from datetime import UTC, datetime
 
+    from blizzard.runner.leases.model import NewLease
     from tests.support.runner_fakes import make_store
+    from tests.support.runner_mint import new_mint
     from tests.support.scaffolding import count_rows_read
 
     at = datetime(2026, 7, 16, tzinfo=UTC)
@@ -151,6 +153,20 @@ def test_unforwarded_ask_reads_a_flat_number_of_rows_whatever_the_ask_history(tm
     def at_depth(depth: int, path: Path):
         path.mkdir()
         store = make_store(f"sqlite:///{path / 'runner.db'}")
+        store.record_mint(
+            new_mint(
+                NewLease(
+                    lease_id="lease_1",
+                    chunk_id="ch_1",
+                    graph_id="g",
+                    node_id="n",
+                    node_name="node",
+                    epoch=1,
+                    retries_max=1,
+                    created_at=at,
+                )
+            )
+        )
         for n in range(depth):
             store.record_ask(
                 lease_id="lease_1", chunk_id="ch_1", question_id=f"q{n}", question="?", options=[], asked_at=at

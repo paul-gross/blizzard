@@ -138,7 +138,7 @@ def register_runner_store_graph(registry: Registry) -> RunnerStoreRefs:
     and runner binding."""
     stores = register_runner_stores(registry)
     auth.register_runner_store_ports(registry, stores.tokens)
-    environments.register_runner_store_ports(registry, stores.environments)
+    environments.register_runner_store_ports(registry, stores.environments, stores.binding_recovery)
     harness.register_runner_store_ports(registry, stores.selftest_results)
     hub.register_runner_store_ports(registry, stores.identity, stores.outbound, stores.served_projects)
     leases.register_runner_store_ports(

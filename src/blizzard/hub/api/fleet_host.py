@@ -108,7 +108,9 @@ def report_host(
                 url=request.url,
                 redirect_uris=tuple(request.redirect_uris),
                 urls=origins_of(request.urls, request.url),
-                workspaces=tuple(HostWorkspace(w.workspace_id, w.env_capacity) for w in request.workspaces),
+                workspaces=tuple(
+                    HostWorkspace(w.workspace_id, w.env_capacity, w.claim_limit) for w in request.workspaces
+                ),
                 subscriptions=tuple(
                     DeclaredSubscription(slug=d.slug, name=d.name, provider=d.provider) for d in request.subscriptions
                 ),

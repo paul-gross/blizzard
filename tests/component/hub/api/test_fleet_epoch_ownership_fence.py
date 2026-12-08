@@ -59,7 +59,12 @@ class _Runner:
     def claim(self) -> int:
         resp = self.hub.client.post(
             "/api/fleet/routes",
-            json={"chunk_id": self.chunk_id, "runner_id": self.runner_id, "workspace_id": "w", "environment_ids": []},
+            json={
+                "chunk_id": self.chunk_id,
+                "runner_id": self.runner_id,
+                "workspace_id": "w",
+                "environment_ids": ["env-1"],
+            },
         )
         assert resp.status_code == 201, resp.text
         self.route_token = resp.json()["route_token"]

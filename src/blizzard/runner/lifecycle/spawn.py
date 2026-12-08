@@ -17,8 +17,8 @@ from blizzard.foundation.roles import domain_model
 from blizzard.foundation.trace_ids import step_traceparent
 from blizzard.runner.auth.tokens import IWriteTokenRepository
 from blizzard.runner.environments.provider import AcquiredEnvironment, target_naming
-from blizzard.runner.environments.repository import EnvBinding
-from blizzard.runner.environments.workspaces import IWorkspaceSessions
+from blizzard.runner.environments.repository import EnvBinding, IReadEnvironmentRepository
+from blizzard.runner.environments.workspaces import IWorkspaceAcquisition
 from blizzard.runner.harness.adapter import (
     DEFAULT_IDENTITY_AWAIT_TIMEOUT_SECONDS,
     HarnessSpawnError,
@@ -51,6 +51,7 @@ from blizzard.runner.leases.session import IWriteLeaseSessionRepository
 from blizzard.runner.leases.worker_stdout import IWorkerStdoutFiles
 from blizzard.runner.lifecycle.artifacts import IWriteGraphArtifactRepository, PinnedGraphArtifact
 from blizzard.runner.lifecycle.env_release import EnvironmentRelease
+from blizzard.runner.lifecycle.guarded_env_release import GuardedReleaseAudit
 from blizzard.runner.lifecycle.judgement.elicitation_files import IElicitationFiles
 from blizzard.runner.lifecycle.model import (
     CarriedOwnerMove,
@@ -146,6 +147,8 @@ class MintedLease:
 
 class SpawnStores(TranscriptPumpStores, GateStores, OrphanStores, Protocol):
     @property
+    def environments(self) -> IReadEnvironmentRepository: ...
+    @property
     def lease_record(self) -> IWriteLeaseRecordRepository: ...
     @property
     def liveness(self) -> IWriteLeaseLivenessRepository: ...
@@ -172,6 +175,8 @@ class SpawnHostStores(GateHostStores, Protocol):
 
     @property
     def graph_artifacts(self) -> IWriteGraphArtifactRepository: ...
+    @property
+    def runner_audit(self) -> GuardedReleaseAudit: ...
 
 
 class SpawnConfig(TranscriptPumpConfig, GateConfig, Protocol):
@@ -203,7 +208,7 @@ class SpawnContext(TranscriptPumpContext, GateContext, OrphanContext, Protocol):
     """What a spawn and an attempt read."""
 
     @property
-    def workspaces(self) -> IWorkspaceSessions: ...
+    def workspaces(self) -> IWorkspaceAcquisition: ...
     @property
     def process(self) -> IProcessProbe: ...
     @property
@@ -272,6 +277,25 @@ class Spawner:
     before any mutation — so a suppressed start writes no fact, kills no pid and mints no lease."""
 
     ctx: SpawnContext
+
+    def route_matches(self, chunk_id: str, environments: Sequence[AcquiredEnvironment]) -> bool:
+        """A continued launch needs the full binding named by the current route."""
+        try:
+            view = self.ctx.chunk_views.get(chunk_id)
+        except HubClientError:
+            return False
+        bindings = self.ctx.stores.environments.bindings_for_chunk(chunk_id)
+        runner_id = registered_runner_id(self.ctx.identity)
+        return (
+            runner_id is not None
+            and view.route_runner_id == runner_id
+            and view.route_workspace_id is not None
+            and view.route_environment_ids is not None
+            and bool(bindings)
+            and all(binding.workspace_id == view.route_workspace_id for binding in bindings)
+            and {binding.environment_id for binding in bindings} == set(view.route_environment_ids)
+            and {environment.environment_id for environment in environments} == set(view.route_environment_ids)
+        )
 
     def brakes(self) -> RunnerBrakes:
         """This runner's two brakes, read together."""

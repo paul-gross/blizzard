@@ -35,7 +35,8 @@ def test_release_refusals_leave_the_claim_unchanged(tmp_path: Path) -> None:
     seed_runner(hub, "r2")
     chunk = ingest(hub, [{"source": "default", "ref": "release-observation"}])
     claim = hub.client.post(
-        "/api/fleet/routes", json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": []}
+        "/api/fleet/routes",
+        json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["env-1"]},
     )
     assert claim.status_code == 201, claim.text
     token = claim.json()["route_token"]
@@ -59,7 +60,8 @@ def test_release_at_a_future_epoch_is_stale_and_leaves_the_route_held(tmp_path: 
     seed_runner(hub, "r1")
     chunk = ingest(hub, [{"source": "default", "ref": "future-release-observation"}])
     claim = hub.client.post(
-        "/api/fleet/routes", json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": []}
+        "/api/fleet/routes",
+        json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["env-1"]},
     )
     assert claim.status_code == 201, claim.text
     token = claim.json()["route_token"]
@@ -90,7 +92,7 @@ def test_other_runner_cannot_rekey_a_live_route(tmp_path: Path) -> None:
     chunk = ingest(hub, [{"source": "default", "ref": "rekey-observation"}])
     claim = hub.client.post(
         "/api/fleet/routes",
-        json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": []},
+        json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["env-1"]},
         headers=bearer(holder),
     )
     assert claim.status_code == 201, claim.text

@@ -6,6 +6,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
+
 from blizzard.foundation.clock import FixedClock
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
@@ -60,17 +62,19 @@ def _seed_exited_lease(
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
         spawned_at=_NOW,
     )
-    store.record_binding(chunk_id=chunk_id, environment_id="e1", workdir=workdir, bound_at=_NOW)
+    store.record_binding(chunk_id=chunk_id, environment_id="e1", workdir=workdir, bound_at=_NOW, workspace_id="ws1")
 
 
 # --- Unit: the check step in isolation, faked seam -----------------------------
 
 
-def _ctx_for_unit(store: SqlAlchemyRunnerStore, *, check_runner: FakeCheckRunner, clock: FixedClock):
+def _ctx_for_unit(
+    store: SqlAlchemyRunnerStore, *, check_runner: FakeCheckRunner, clock: FixedClock, spawn_root: str = ""
+):
     return make_context(
         store,
         hub=FakeHub(),
-        provider=FakeProvider({"e1": "/ws/e1"}),
+        provider=FakeProvider({"e1": "/ws/e1"}, spawn_root=spawn_root),
         harness=FakeHarness(handle=WorkerHandle(session_id="s", pid=1, process_start_time="t", pgid=1), verdict="pass"),
         probe=FakeProbe(),
         check_runner=check_runner,
@@ -117,15 +121,26 @@ def test_checks_is_idempotent_reading_back_without_rerunning(tmp_path: Path) -> 
     assert len(check_runner.calls) == 1, "a re-drive must read the recorded facts back, not re-run the checks"
 
 
-def test_checks_resolves_checks_cwd_relative_to_the_binding_workdir(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("spawn_root", "checks_cwd", "expected"),
+    [
+        ("", None, "/ws/e1"),
+        ("", "blizzard", "/ws/e1/blizzard"),
+        ("/workspace", None, "/workspace"),
+        ("/workspace", "blizzard", "/workspace/blizzard"),
+    ],
+)
+def test_checks_resolves_cwd_from_worker_spawn_root(
+    tmp_path: Path, spawn_root: str, checks_cwd: str | None, expected: str
+) -> None:
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     check_runner = FakeCheckRunner()
-    ctx = _ctx_for_unit(store, check_runner=check_runner, clock=FixedClock(_NOW))
-    lease, bindings, envelope = _lease_and_bindings(store, checks_cwd="blizzard", checks_timeout=42)
+    ctx = _ctx_for_unit(store, check_runner=check_runner, clock=FixedClock(_NOW), spawn_root=spawn_root)
+    lease, bindings, envelope = _lease_and_bindings(store, checks_cwd=checks_cwd, checks_timeout=42)
 
     Judgement(ctx, lease, envelope, bindings).checks()
 
-    assert check_runner.calls == [("mise run lint", "/ws/e1/blizzard", 42)]
+    assert check_runner.calls == [("mise run lint", expected, 42)]
 
 
 def test_checks_is_empty_and_runs_nothing_for_a_node_with_no_checks(tmp_path: Path) -> None:

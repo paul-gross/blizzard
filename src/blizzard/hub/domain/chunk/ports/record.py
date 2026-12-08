@@ -112,6 +112,12 @@ class IWriteChunkRecordRepository(IReadChunkRecordRepository, Protocol):
 
     def record_deleted(self, chunk_id: str, *, by: str, at: datetime, transaction: LockedTransaction) -> int: ...
 
+    def set_environments_wanted(
+        self, chunk_id: str, *, environments_wanted: int, transaction: LockedTransaction
+    ) -> None:
+        """Overwrite environments_wanted under the chunk row lock."""
+        ...
+
     def set_urgency(self, chunk_id: str, *, urgency_id: UrgencyId, transaction: LockedTransaction) -> None:
         """Overwrite a chunk's urgency in place, in ``transaction``, which locks the chunk's row and the
         urgency's key; its rank and every other column untouched."""

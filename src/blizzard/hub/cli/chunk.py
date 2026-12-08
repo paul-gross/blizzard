@@ -11,6 +11,7 @@ from pydantic import TypeAdapter
 from blizzard.cli.get_group import GetGroup
 from blizzard.cli.refusal import refusal_of
 from blizzard.cli.transcript_render import SegmentContentLines, SegmentIndexLines
+from blizzard.foundation.chunk_demand import MAX_ENVIRONMENTS_WANTED
 from blizzard.foundation.chunk_status import TERMINAL_STATUSES
 from blizzard.foundation.roles import dto
 from blizzard.hub.cli.command import FleetCommand
@@ -79,6 +80,7 @@ class ChunkDetailLines:
         yield f"  default model: {models}   default effort: {body.default_effort or '-'}"
         harnesses = ", ".join(body.default_harnesses) or "-"
         yield f"  default harnesses: {harnesses}"
+        yield f"  environments wanted: {body.environments_wanted}"
         if body.work_refs:
             labels = ", ".join(pointer_label(p) for p in body.work_refs)
             yield f"  pointers: {labels}"
@@ -266,6 +268,12 @@ def chunk_ingest(cli: CliContext, pointers: tuple[str, ...], project: str | None
 )
 @click.option("--default-effort", "default_effort", default=None, help="Repin CHUNK's default effort.")
 @click.option(
+    "--environments-wanted",
+    type=click.IntRange(min=1, max=MAX_ENVIRONMENTS_WANTED),
+    default=None,
+    help="Set CHUNK's environment demand.",
+)
+@click.option(
     "--default-harnesses",
     "default_harnesses",
     multiple=True,
@@ -289,16 +297,28 @@ def chunk_set(
     default_effort: str | None,
     default_harnesses: tuple[str, ...],
     urgency: str | None,
+    environments_wanted: int | None,
 ) -> None:
-    """Repin CHUNK's graph, default model/effort/harnesses, and/or urgency in one call.
+    """Repin CHUNK's graph, defaults, environment demand, and/or urgency in one call.
 
-    The fields apply together or not at all. Defaults are refused once CHUNK is claimed, ``--graph`` once it is
-    claimed or off its first node, ``--urgency`` once it is done or stopped or naming no live urgency."""
-    if graph_id is None and not default_model and default_effort is None and not default_harnesses and urgency is None:
+    The fields apply together or not at all. Defaults and environment demand are refused once CHUNK is claimed,
+    ``--graph`` once it is claimed or off its first node, ``--urgency`` once it is done or stopped or naming no live
+    urgency."""
+    if (
+        graph_id is None
+        and not default_model
+        and default_effort is None
+        and not default_harnesses
+        and urgency is None
+        and environments_wanted is None
+    ):
         raise click.UsageError(
-            "at least one of --graph/--default-model/--default-effort/--default-harnesses/--urgency is required"
+            "at least one of --graph/--default-model/--default-effort/--default-harnesses/"
+            "--urgency/--environments-wanted is required"
         )
     body: dict[str, object] = {}
+    if environments_wanted is not None:
+        body["environments_wanted"] = environments_wanted
     if graph_id is not None:
         body["graph_id"] = graph_id
     if default_model:
@@ -316,6 +336,8 @@ def chunk_set(
     )
     raw, view = cli.decode(resp, _PATCHED, "PATCH /chunks/{id}")
     parts: list[str] = []
+    if environments_wanted is not None:
+        parts.append(f"environments wanted → {view.environments_wanted}")
     if graph_id is not None:
         parts.append(f"graph → {view.graph_id}")
     if default_model:

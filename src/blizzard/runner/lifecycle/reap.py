@@ -8,11 +8,14 @@ from typing import Protocol
 from blizzard.foundation.crash import crashpoint
 from blizzard.foundation.leases import LeaseClosureReason
 from blizzard.foundation.logging import get_logger
+from blizzard.runner.environments.recovery import IReadBindingRecoveryRepository, pending_recovery_chunks
+from blizzard.runner.hub.chunk_status_cache import MissingChunkCursor
 from blizzard.runner.leases.activity import Liveness
 from blizzard.runner.leases.asks import IWriteAskRepository
 from blizzard.runner.leases.liveness import IWriteLeaseLivenessRepository
 from blizzard.runner.leases.record import IWriteLeaseRecordRepository
 from blizzard.runner.lifecycle.attempt import Attempt, AttemptContext
+from blizzard.runner.lifecycle.binding_recovery import mismatched_active_chunks
 from blizzard.runner.lifecycle.model import ReapMove, TakeoverHolds, reap_move
 from blizzard.runner.lifecycle.registration import registered_runner_id
 from blizzard.runner.lifecycle.spawn import Spawner, SpawnStores
@@ -26,6 +29,8 @@ _CP_REAP_AFTER = crashpoint("reap.after-expire", "REAP done; stale leases expire
 
 class ReapStores(SpawnStores, Protocol):
     @property
+    def binding_recovery(self) -> IReadBindingRecoveryRepository: ...
+    @property
     def asks(self) -> IWriteAskRepository: ...
     @property
     def takeover(self) -> IReadTakeoverRepository: ...
@@ -36,6 +41,8 @@ class ReapStores(SpawnStores, Protocol):
 
 
 class ReapContext(AttemptContext, Protocol):
+    @property
+    def missing_chunk_cursor(self) -> MissingChunkCursor: ...
     @property
     def stores(self) -> ReapStores: ...
 
@@ -58,10 +65,14 @@ class ReapSweep:
         parked = ctx.stores.asks.parked_lease_ids()
         takeovers = TakeoverHolds.of(ctx.stores.takeover.open_takeovers())
         active_leases = ctx.stores.lease_record.list_active_leases()
+        recovering = pending_recovery_chunks(ctx.stores.binding_recovery)
+        recovering |= mismatched_active_chunks(ctx)
         # One bulk read for every candidate's heartbeat/spawn/evidence (`bzh:bulk-reconstitution`).
         liveness_facts = ctx.stores.liveness.liveness_facts([lease.lease_id for lease in active_leases])
         deferred = 0
         for lease in active_leases:
+            if lease.chunk_id in recovering:
+                continue
             facts = liveness_facts.get(lease.lease_id)
             liveness = Liveness.of_facts(lease, facts)
             move = reap_move(

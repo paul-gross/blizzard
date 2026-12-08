@@ -15,7 +15,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Never, cast
 
 from blizzard.foundation.config_keys import ConfigRegistry, ConfigView, DurablePath, InvalidConfigValue
 from blizzard.foundation.flags import (
@@ -72,7 +72,7 @@ from blizzard.runner.config import (
 )
 from blizzard.runner.config_keys import HOST_REGISTRY, RUNNER_HOME_KEYS
 from blizzard.runner.config_table import ConfigError, Table, decode_host_text
-from blizzard.runner.environments.factory import WORKSPACE_PROVIDERS
+from blizzard.runner.environments.factory import WORKSPACE_PROVIDERS, WorkspaceLaunch, build_workspace_provider
 from blizzard.runner.harness.declaration import RunnerPathKey
 from blizzard.runner.harness.wiring import HARNESS_SECTION_KINDS, HarnessSections
 from blizzard.runner.host_layout import (
@@ -1159,7 +1159,21 @@ def _entries(document: ConfigView, table: str, errors: _Errors) -> list[ConfigVi
     return entries
 
 
+class _ValidationChildren:
+    """Provider configuration validation never starts a child."""
+
+    def run(self, *args: object, **kwargs: object) -> Never:
+        raise AssertionError("workspace validation cannot launch a child")
+
+    spawn = run
+    spawn_pty = run
+    run_foreground = run
+
+
 def _workspaces(document: ConfigView, *, root: Path, errors: _Errors) -> tuple[HostWorkspace, ...]:
+    from blizzard.runner.process.child_env import ChildEnv
+
+    launch = WorkspaceLaunch(children=_ValidationChildren(), env=ChildEnv(()))
     workspaces: list[HostWorkspace] = []
     for position, entry in enumerate(_entries(document, "workspace", errors), start=1):
         label = (
@@ -1167,6 +1181,11 @@ def _workspaces(document: ConfigView, *, root: Path, errors: _Errors) -> tuple[H
         )
         workspace = errors.attempt(label, lambda entry=entry: _workspace(entry), None)
         if workspace is None:
+            continue
+        try:
+            build_workspace_provider(workspace.settings(root), launch=launch)
+        except ValueError as exc:
+            errors.add(f"{label}: {exc}")
             continue
         if any(other.id == workspace.id for other in workspaces):
             errors.add(f"{label}: duplicate [[workspace]] id {workspace.id!r}")

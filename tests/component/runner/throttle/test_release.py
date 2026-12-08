@@ -5,6 +5,8 @@ usage-limited park."""
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -28,6 +30,7 @@ from blizzard.runner.loop.steps import Advance
 from blizzard.runner.node_steps.chunk_state import ChunkPause, ChunkState
 from blizzard.runner.throttle.pause import USAGE_LIMIT_PARK_CAUSE, RunnerBrakes
 from blizzard.runner.throttle.settings import HoldOrRelease, ThrottleSettings
+from blizzard.runner.throttle.usage_limits import FloorClear
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -126,7 +129,13 @@ def _advanced_chunk(store: SqlAlchemyRunnerStore, hub: FakeHub, *, first_node_ra
         )
     store.set_route_token("ch_1", token="rtok", at=_NOW)
     hub.chunks["ch_1"] = ChunkState(
-        chunk_id="ch_1", status=ChunkStatus.RUNNING, route_runner_id=FIXTURE_RUNNER_ID, latest_epoch=2
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        route_runner_id=FIXTURE_RUNNER_ID,
+        latest_epoch=2,
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
+        route_id="route_1",
     )
     hub.envelopes["ch_1"] = make_envelope("ch_1", "review", node_id="nd_review", choices=_CHOICES, epoch=2)
 
@@ -173,6 +182,25 @@ def test_a_braked_runner_set_to_release_holds_its_chunk() -> None:
     assert store.held_environment_ids() == ["e1"]
 
 
+def test_accepted_release_stops_spawn_even_when_local_cleanup_waits_for_lock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store, hub = make_store("sqlite://"), FakeHub()
+    ctx = _ctx(store, hub, _ON_DECLINE)
+    _advanced_chunk(store, hub)
+    _hold_floor(ctx)
+
+    @contextmanager
+    def unavailable(_workspace_id: str) -> Generator[bool, None, None]:
+        yield False
+
+    monkeypatch.setattr(ctx.workspaces, "try_acquisition_lock", unavailable)
+    assert offer_between_steps(ctx, "ch_1", epoch=2, via="advance") is True
+    assert hub.releases == [ReleaseCall("ch_1", 2, "rtok", "throttled")]
+    assert len(store.held_bindings()) == 1
+    assert hub.get_envelope_calls == []
+
+
 def test_an_admitted_step_on_a_runner_set_to_release_enters_its_node() -> None:
     store, hub = make_store("sqlite://"), FakeHub()
     ctx = _ctx(store, hub, _ON_DECLINE)
@@ -200,6 +228,22 @@ def test_a_refused_release_holds_and_the_step_waits_on_the_gate() -> None:
     assert store.list_active_leases() == []
 
 
+@pytest.mark.parametrize("status", [404, 409])
+def test_refused_release_unfences_step_when_floor_clears(status: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    store, hub = make_store("sqlite://"), FakeHub()
+    ctx = _ctx(store, hub, _ON_DECLINE)
+    _advanced_chunk(store, hub)
+    _hold_floor(ctx)
+    monkeypatch.setattr(hub, "release_throttled", _http(status).release_throttled)
+    HeldChunk(ctx, "ch_1").drive()
+    assert store.pending_binding_releases() == []
+    assert store.list_active_leases() == []
+
+    ctx.host_stores.usage_limits.record_floor_clear(_SLUG, FloorClear(cleared_at=_NOW, by="operator"))
+    Advance(ctx).run()
+    assert [lease.node_name for lease in store.list_active_leases()] == ["review"]
+
+
 @pytest.mark.parametrize("status", [404, 409, 403])
 def test_a_hub_answering_the_route_with_a_refusal_leaves_the_runner_holding(status: int) -> None:
     """A hub that predates the route answers it ``404``: the runner keeps its environments and runs no completion."""
@@ -208,7 +252,7 @@ def test_a_hub_answering_the_route_with_a_refusal_leaves_the_runner_holding(stat
     _advanced_chunk(store, hub)
     _hold_floor(ctx)
 
-    assert offer_between_steps(ctx, "ch_1", epoch=2, via="advance") is False
+    assert offer_between_steps(ctx, "ch_1", epoch=2, via="advance") is True
 
     assert store.held_environment_ids() == ["e1"]
 
@@ -270,7 +314,13 @@ def _parked_lease(
     store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
     store.set_route_token("ch_1", token="rtok", at=_NOW)
     hub.chunks["ch_1"] = ChunkState(
-        chunk_id="ch_1", status=ChunkStatus.RUNNING, route_runner_id=FIXTURE_RUNNER_ID, latest_epoch=1
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        route_runner_id=FIXTURE_RUNNER_ID,
+        latest_epoch=1,
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
+        route_id="route_1",
     )
     limit = UsageLimit(resets_at=_NOW + timedelta(hours=2), detail="limited")
     harness = FakeHarness(handle=_HANDLE, verdict="pass", usage_limit=limit, usage=_SAMPLE)

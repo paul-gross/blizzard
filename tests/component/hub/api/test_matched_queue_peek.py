@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.support.hub_request_auth import bearer, enroll_runner, register_runner
+from tests.support.multi_environment import admit_two_environments
 from tests.support.scaffolding import HubHarness, build_hub, count_queries
 
 
@@ -84,6 +85,38 @@ def test_hold_returns_a_usable_head_normally(tmp_path: Path) -> None:
     )
     assert resp.status_code == 200, resp.text
     assert [e["chunk_id"] for e in resp.json()["entries"]] == [workable]
+
+
+@pytest.mark.parametrize("policy", ["hold", "pass-over"])
+def test_matched_peek_skips_demand_above_unknown_limit(tmp_path: Path, policy: str) -> None:
+    hub = build_hub(tmp_path)
+    token = _token(hub)
+    chunk_id = _ingest(hub, "1")
+    patched = hub.client.patch(f"/api/chunks/{chunk_id}", json={"environments_wanted": 4})
+    assert patched.status_code == 202, patched.text
+    workable = _ingest(hub, "2")
+    resp = hub.client.post(
+        "/api/fleet/queue/peek", json={"capabilities": _DEFAULT_CAPABILITY, "policy": policy}, headers=bearer(token)
+    )
+    assert resp.status_code == 200, resp.text
+    assert [entry["chunk_id"] for entry in resp.json()["entries"]] == [workable]
+
+
+@pytest.mark.parametrize("policy", ["hold", "pass-over"])
+def test_matched_peek_skips_demand_above_reported_limit(tmp_path: Path, policy: str) -> None:
+    hub = build_hub(tmp_path)
+    excessive = _ingest(hub, "1")
+    admit_two_environments(hub, excessive)
+    assert hub.client.patch(f"/api/chunks/{excessive}", json={"environments_wanted": 4}).status_code == 202
+    workable = _ingest(hub, "2")
+    token = enroll_runner(hub, "r1")
+
+    resp = hub.client.post(
+        "/api/fleet/queue/peek", json={"capabilities": _DEFAULT_CAPABILITY, "policy": policy}, headers=bearer(token)
+    )
+
+    assert resp.status_code == 200, resp.text
+    assert [entry["chunk_id"] for entry in resp.json()["entries"]] == [workable]
 
 
 def test_an_unavailable_default_capability_is_treated_as_incompatible(tmp_path: Path) -> None:
@@ -197,11 +230,15 @@ def test_peek_query_count_is_independent_of_fleet_size(tmp_path: Path, extra: di
     small = build_hub(tmp_path / "small")
     small_token = _token(small)
     for i in range(3):
-        _ingest(small, str(i))
+        chunk_id = _ingest(small, str(i))
+        if i == 0:
+            assert small.client.patch(f"/api/chunks/{chunk_id}", json={"environments_wanted": 2}).status_code == 202
     large = build_hub(tmp_path / "large")
     large_token = _token(large)
     for i in range(9):  # 3x the small fleet, sharing the same default graph
-        _ingest(large, str(i))
+        chunk_id = _ingest(large, str(i))
+        if i < 4:
+            assert large.client.patch(f"/api/chunks/{chunk_id}", json={"environments_wanted": 2}).status_code == 202
 
     results: dict[str, int] = {}
 

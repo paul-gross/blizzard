@@ -42,7 +42,8 @@ class BindingFill:
     """Fill the runner's one agent count from the hub's ready queue. Each free agent sends one peek naming every
     routed project whose workspace has a free environment, and claims the returned chunk into that project's workspace;
     the hub's queue order alone picks the project. A workspace that proves out of environments drops its projects for
-    the rest of the tick. Nothing is claimed while two bindings resolve to one project."""
+    the rest of the tick; a larger unsatisfied request drops only its project. Nothing is claimed while two bindings
+    resolve to one project."""
 
     ctx: FillContext
 
@@ -69,5 +70,7 @@ class BindingFill:
                 agents_free -= 1
             elif queue.env_bound_workspace_id is not None:
                 active = tuple(b for b in active if b.workspace_id != queue.env_bound_workspace_id)
+            elif queue.env_bound_project_id is not None:
+                active = tuple(b for b in active if b.project_id != queue.env_bound_project_id)
             else:
                 return

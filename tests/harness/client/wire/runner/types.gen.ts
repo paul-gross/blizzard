@@ -665,6 +665,10 @@ export type ChunkDetail = {
      */
     deletable: boolean;
     delete_refusal: ChunkDeleteRefusal | null;
+    /**
+     * Environments Wanted
+     */
+    environments_wanted: number;
     escalation: ChunkEscalationView | null;
     /**
      * Flow Places
@@ -1011,6 +1015,10 @@ export type ChunkSummary = {
      * Environment Count
      */
     environment_count: number;
+    /**
+     * Environments Wanted
+     */
+    environments_wanted: number;
     /**
      * Flow Places
      */

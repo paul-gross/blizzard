@@ -43,6 +43,8 @@ def reflect(engine: sa.Engine) -> sa.MetaData:
 
 
 def _value_for(column: sa.Column[object]) -> object:
+    if column.name == "binding_ids":
+        return "[]"
     try:
         python_type = column.type.python_type
     except NotImplementedError:

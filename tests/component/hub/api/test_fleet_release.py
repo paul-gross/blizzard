@@ -5,17 +5,26 @@ route gives, the chunk re-deriving ``ready`` at its node after an accepted relea
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 
 import httpx2
 import pytest
 
+from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.hub_event_types import HubEventType
 from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_ENFORCE
-from blizzard.wire.chunk import CHUNK_NOT_FOUND
+from blizzard.runner.harness.adapter import WorkerHandle
+from blizzard.runner.hub.client import HubClientError
+from blizzard.runner.hub.internal.http_hub import chunk_state
+from blizzard.runner.loop.steps import BindingRecovery, Fill
+from blizzard.runner.node_steps.chunk_state import ChunkState
+from blizzard.wire.chunk import CHUNK_NOT_FOUND, ChunkStatusView
 from blizzard.wire.release import RELEASE_REFUSAL, ReleaseProblem
 from blizzard.wire.route import ROUTE_NOT_HELD, RouteNotHeldProblem
-from tests.support.scaffolding import HubHarness, build_hub, emitted_events, pointer_token
+from tests.support.runner_fakes import FakeHarness, FakeHub, FakeProbe, FakeProvider, make_context, make_store
+from tests.support.scaffolding import HubHarness, build_hub, emitted_events, pointer_token, report_escalation
 
 _GRAPH_YAML = """
 name: two-step
@@ -79,6 +88,199 @@ def _release(
 
 def _status(hub: HubHarness, chunk_id: str) -> str:
     return str(hub.client.get(f"/api/chunks/{chunk_id}").json()["status"])
+
+
+def test_throttled_release_fences_replacement_and_preserves_ordinary_admission(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id, token = _claimed(hub)
+    status = hub.client.get("/api/fleet/chunk-statuses", params={"chunk_id": [chunk_id]}).json()[0]
+    old_route = status["route_id"]
+    assert _release(hub, chunk_id, route_token=token).status_code == 200
+    claim = hub.client.post(
+        "/api/fleet/routes",
+        json={"chunk_id": chunk_id, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["e"]},
+    )
+    assert claim.status_code == 201, claim.text
+    status = hub.client.get("/api/fleet/chunk-statuses", params={"chunk_id": [chunk_id]}).json()[0]
+    path = f"/api/fleet/chunks/{chunk_id}/release-throttled"
+    body = {
+        "runner_id": "r1",
+        "epoch": status["latest_epoch"],
+        "route_id": old_route,
+        "route_token": claim.json()["route_token"],
+    }
+    assert hub.client.post(path, json=body).status_code == 409
+    assert _status(hub, chunk_id) == "running"
+    body["route_id"] = status["route_id"]
+    assert hub.client.post(path, json={**body, "route_token": "bad"}).status_code == 403
+    assert hub.client.post(path, json={**body, "runner_id": "r2"}).status_code == 403
+    assert hub.client.post(path, json={**body, "epoch": 0}).status_code == 409
+    response = hub.client.post(path, json=body)
+    assert response.status_code == 200, response.text
+    entry = next(
+        row
+        for row in hub.client.get("/api/activity").json()["activity"]
+        if row["key"] == f"route_released:{response.json()['released_id']}"
+    )
+    assert entry["reason"] == "throttled"
+    assert _status(hub, chunk_id) == "ready"
+
+
+def test_throttled_release_does_not_bypass_ordinary_human_hold(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id, token = _claimed(hub)
+    assert report_escalation(hub, chunk_id, epoch=1, seq=1)["applied"] == [1]
+    status = hub.client.get("/api/fleet/chunk-statuses", params={"chunk_id": [chunk_id]}).json()[0]
+    response = hub.client.post(
+        f"/api/fleet/chunks/{chunk_id}/release-throttled",
+        json={"runner_id": "r1", "epoch": 1, "route_id": status["route_id"], "route_token": token},
+    )
+    assert response.status_code == 409
+    assert _status(hub, chunk_id) == "needs_human"
+
+
+def test_active_dormant_wire_releases_only_observed_holder(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, route_token_mode=ROUTE_TOKEN_ENFORCE)
+    chunk_id, token = _claimed(hub)
+    status = hub.client.get("/api/fleet/chunk-statuses", params={"chunk_id": [chunk_id]}).json()[0]
+    path = f"/api/fleet/chunks/{chunk_id}/release-incomplete-binding"
+    body = {
+        "kind": "active-dormant",
+        "runner_id": "r1",
+        "epoch": 1,
+        "route_id": status["route_id"],
+        "workspace_id": "w1",
+        "environment_ids": ["e"],
+    }
+    assert hub.client.post(path, json={**body, "runner_id": "r2"}).status_code == 403
+    assert hub.client.post(path, json={**body, "route_id": "old"}).status_code == 409
+    assert _release(hub, chunk_id, route_token="bad").status_code == 403
+    assert hub.client.post(path, json=body).status_code == 200
+    assert _status(hub, chunk_id) == "ready"
+    assert token
+    operation = hub.client.get("/openapi.json").json()["paths"][
+        "/api/fleet/chunks/{chunk_id}/release-incomplete-binding"
+    ]["post"]
+    variants = operation["requestBody"]["content"]["application/json"]["schema"]["anyOf"]
+    assert {v["$ref"].split("/")[-1] for v in variants} == {
+        "IncompleteBindingReleaseRequest",
+        "ActiveDormantReleaseRequest",
+    }
+
+
+@pytest.mark.parametrize("refusal", ["none", "ordinary", "token", "route", "occupancy", "complete", "epoch"])
+def test_incomplete_recovery_fences_escalated_route_and_preserves_escalation(tmp_path: Path, refusal: str) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id, token = _claimed(hub)
+    assert report_escalation(hub, chunk_id, epoch=1, seq=1)["applied"] == [1]
+    assert _status(hub, chunk_id) == "needs_human"
+    status = hub.client.get("/api/fleet/chunk-statuses", params={"chunk_id": [chunk_id]}).json()[0]
+    body: dict[str, object] = {
+        "epoch": 1,
+        "route_token": token,
+        "runner_id": "r1",
+        "route_id": status["route_id"],
+        "workspace_id": "w1",
+        "environment_ids": ["e"],
+        "local_environment_ids": [],
+        "local_workspace_ids": [],
+    }
+    if refusal == "ordinary":
+        response = _release(hub, chunk_id, route_token=token)
+    else:
+        if refusal == "token":
+            body["route_token"] = "incorrect"
+        elif refusal == "route":
+            body["route_id"] = "stale-route"
+        elif refusal == "occupancy":
+            body["environment_ids"] = ["old"]
+        elif refusal == "complete":
+            body["local_environment_ids"] = ["e"]
+            body["local_workspace_ids"] = ["w1"]
+        elif refusal == "epoch":
+            body["epoch"] = 0
+        response = hub.client.post(f"/api/fleet/chunks/{chunk_id}/release-incomplete-binding", json=body)
+    assert response.status_code == (200 if refusal == "none" else (403 if refusal == "token" else 409)), response.text
+    assert _status(hub, chunk_id) == "needs_human"
+    after = hub.client.get("/api/fleet/chunk-statuses", params={"chunk_id": [chunk_id]}).json()[0]
+    assert (after["route_runner_id"] is None) == (refusal == "none")
+
+
+@pytest.mark.parametrize("lost_ack", [False, True])
+def test_requeued_incomplete_route_releases_hub_then_whole_local_set(tmp_path: Path, lost_ack: bool) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id, _token = _claimed(hub)
+    assert report_escalation(hub, chunk_id, epoch=1, seq=1)["applied"] == [1]
+
+    class Hub(FakeHub):
+        def chunk_statuses(self, chunk_ids: Iterable[str]) -> dict[str, ChunkState]:
+            response = hub.client.get("/api/fleet/chunk-statuses", params={"chunk_id": list(chunk_ids)})
+            return {row["chunk_id"]: chunk_state(ChunkStatusView.model_validate(row)) for row in response.json()}
+
+        def release_incomplete_binding(self, chunk_id: str, **kwargs: Any) -> bool:
+            response = hub.client.post(
+                f"/api/fleet/chunks/{chunk_id}/release-incomplete-binding", json={**kwargs, "runner_id": "r1"}
+            )
+            if lost_ack:
+                raise HubClientError("response lost")
+            return response.status_code == 200
+
+        def rekey_route_token_for_recovery(self, chunk_id: str, *, route_id: str) -> str:
+            response = hub.client.post(
+                f"/api/fleet/chunks/{chunk_id}/route-token/recovery", params={"route_id": route_id}
+            )
+            assert response.status_code == 200, response.text
+            return str(response.json()["route_token"])
+
+    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
+    now = hub.clock.now()
+    store.record_binding(
+        chunk_id=chunk_id, environment_id="local", workdir="/ws/local", bound_at=now, workspace_id="ws1"
+    )
+    store.record_requeue(chunk_id=chunk_id, at=now)
+    store.set_route_token(chunk_id, token="stale-token-from-previous-route", at=now)
+    harness = FakeHarness(
+        handle=WorkerHandle(session_id="s", pid=100, process_start_time="p", pgid=100), verdict="pass"
+    )
+    ctx = make_context(
+        store,
+        hub=Hub(),
+        provider=FakeProvider({"local": "/ws/local"}),
+        harness=harness,
+        probe=FakeProbe(),
+        clock=FixedClock(now),
+    )
+    Fill(ctx).run()
+    if lost_ack:
+        assert store.held_environment_ids() == ["local"]
+        BindingRecovery(ctx).run()
+    assert store.held_environment_ids() == []
+    assert harness.spawns == []
+    status = hub.client.get("/api/fleet/chunk-statuses", params={"chunk_id": [chunk_id]}).json()[0]
+    assert status["route_runner_id"] is None
+    assert status["status"] == "needs_human"
+
+
+def test_incomplete_recovery_declares_and_returns_problem_refusals(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    path = "/api/fleet/chunks/{chunk_id}/release-incomplete-binding"
+    operation = hub.client.get("/openapi.json").json()["paths"][path]["post"]
+    assert {"403", "404", "409"} <= set(operation["responses"])
+    response = hub.client.post(
+        "/api/fleet/chunks/ch_missing/release-incomplete-binding",
+        json={
+            "runner_id": "r1",
+            "epoch": 1,
+            "route_token": "token",
+            "route_id": "route",
+            "workspace_id": "ws",
+            "environment_ids": ["a", "b"],
+            "local_environment_ids": ["a"],
+            "local_workspace_ids": ["ws"],
+        },
+    )
+    assert response.status_code == 404
+    assert response.json()["type"] == CHUNK_NOT_FOUND
 
 
 def test_an_accepted_release_answers_200_and_the_chunk_reads_ready(tmp_path: Path) -> None:

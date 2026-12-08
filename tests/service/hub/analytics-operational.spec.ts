@@ -21,7 +21,7 @@ test('test_the_three_datasets_reflect_a_real_completed_step_over_a_live_hub', as
   });
   expect(registered.status).toBe(201);
   // The claim reserves epoch 1 for r1 — the epoch its mint and completion land at.
-  const claim = await runner.post('/api/fleet/routes', { data: { chunk_id: chunkId, workspace_id: 'w1', environment_ids: [] } });
+  const claim = await runner.post('/api/fleet/routes', { data: { chunk_id: chunkId, workspace_id: 'w1', environment_ids: ['e1'] } });
   expect(claim.status).toBe(201);
 
   const lease = await runner.post('/api/fleet/events', {

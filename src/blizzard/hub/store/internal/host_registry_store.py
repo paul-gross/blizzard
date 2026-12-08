@@ -217,7 +217,10 @@ class HostRegistryStore:
             "redirect_uris": json.dumps(list(report.redirect_uris)),
             "urls": json.dumps(list(report.urls)),
             "workspaces": json.dumps(
-                [{"workspace_id": w.workspace_id, "env_capacity": w.env_capacity} for w in report.workspaces]
+                [
+                    {"workspace_id": w.workspace_id, "env_capacity": w.env_capacity, "claim_limit": w.claim_limit}
+                    for w in report.workspaces
+                ]
             ),
             "subscriptions": json.dumps(
                 [{"slug": d.slug, "name": d.name, "provider": d.provider} for d in report.subscriptions]
@@ -405,7 +408,12 @@ class HostRegistryStore:
             redirect_uris=tuple(redirect_uris),
             urls=origins_of(json.loads(row.urls) if row.urls else None, row.url),
             workspaces=tuple(
-                HostWorkspace(workspace_id=w["workspace_id"], env_capacity=w.get("env_capacity")) for w in workspaces
+                HostWorkspace(
+                    workspace_id=w["workspace_id"],
+                    env_capacity=w.get("env_capacity"),
+                    claim_limit=w.get("claim_limit", 1),
+                )
+                for w in workspaces
             ),
             subscriptions=tuple(
                 DeclaredSubscription(slug=d["slug"], name=d["name"], provider=d["provider"]) for d in subscriptions

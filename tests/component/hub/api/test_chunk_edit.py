@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from tests.support.hub_request_auth import bearer
 from tests.support.scaffolding import HubHarness, build_hub, default_project, default_urgency, emitted_events, ingest
 
 _POINTER = {"source": "default", "ref": "12"}
@@ -110,6 +111,7 @@ def test_patch_applies_graph_id_and_both_defaults_together(tmp_path: Path) -> No
     assert resp.status_code == 202, resp.text
     assert resp.json() == {
         "chunk_id": chunk_id,
+        "environments_wanted": 1,
         "project_id": default_project(hub.engine),
         "project_slug": "default",
         "project_name": "Default",
@@ -125,6 +127,85 @@ def test_patch_applies_graph_id_and_both_defaults_together(tmp_path: Path) -> No
     # Order is the operator's priority order and survives the round trip.
     assert detail["default_model"] == ["blizzard:basic", "gpt-5.3-codex"]
     assert detail["default_effort"] == "medium"
+
+
+def test_environment_demand_storage_bound(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id = ingest(hub, [_POINTER], promote=False)
+    url = f"/api/chunks/{chunk_id}"
+    accepted = hub.client.patch(url, json={"environments_wanted": 2147483647})
+    assert accepted.status_code == 202, accepted.text
+    assert hub.client.get(url).json()["environments_wanted"] == 2147483647
+    refused = hub.client.patch(url, json={"environments_wanted": 2147483648, "default_effort": "high"})
+    assert refused.status_code == 422
+    detail = hub.client.get(url).json()
+    assert detail["environments_wanted"] == 2147483647
+    assert detail["default_effort"] != "high"
+
+
+def test_environment_demand_round_trips_through_chunk_and_queue_views(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id = ingest(hub, [_POINTER], promote=False)
+    assert hub.client.get(f"/api/chunks/{chunk_id}").json()["environments_wanted"] == 1
+    for value in (0, -1, None, True, 1.5, "3"):
+        assert hub.client.patch(f"/api/chunks/{chunk_id}", json={"environments_wanted": value}).status_code == 422
+    response = hub.client.patch(f"/api/chunks/{chunk_id}", json={"environments_wanted": 3})
+    assert response.status_code == 202, response.text
+    assert response.json()["environments_wanted"] == 3
+    unchanged = hub.client.patch(f"/api/chunks/{chunk_id}", json={"default_effort": "high"})
+    assert unchanged.status_code == 202, unchanged.text
+    assert unchanged.json()["environments_wanted"] == 3
+    assert hub.client.get(f"/api/chunks/{chunk_id}").json()["environments_wanted"] == 3
+    summary = next(c for c in hub.client.get("/api/chunks").json()["chunks"] if c["chunk_id"] == chunk_id)
+    assert summary["environments_wanted"] == 3
+    assert summary["environment_count"] == 0
+    backlog = hub.client.get("/api/backlog").json()["entries"]
+    assert next(e for e in backlog if e["chunk_id"] == chunk_id)["environments_wanted"] == 3
+    assert hub.client.post(f"/api/chunks/{chunk_id}/promote", json={}).status_code == 202
+    queue = hub.client.get("/api/queue").json()["entries"]
+    assert next(e for e in queue if e["chunk_id"] == chunk_id)["environments_wanted"] == 3
+    registered = hub.client.post(
+        "/api/fleet/runners",
+        json={"runner_id": "r1", "workspace_id": "w1", "capabilities": [{"harness_id": "claude", "default": True}]},
+    )
+    assert registered.status_code == 201, registered.text
+    host = hub.client.post("/api/hosts", json={"name": "multi-environment-host"}).json()
+    assert hub.client.post(f"/api/hosts/{host['host_id']}/adoptions", json={"runner_ids": ["r1"]}).status_code == 200
+    report = hub.client.post(
+        "/api/fleet/host",
+        json={"name": "multi-environment-host", "workspaces": [{"workspace_id": "w1", "claim_limit": 3}]},
+        headers=bearer(host["token"]),
+    )
+    assert report.status_code == 200, report.text
+    registered = hub.client.post(
+        "/api/fleet/runners",
+        json={
+            "runner_id": "r1",
+            "workspace_id": "w1",
+            "bindings": [{"project": "default", "workspace_id": "w1"}],
+            "capabilities": [{"harness_id": "claude", "default": True}],
+        },
+    )
+    assert registered.status_code == 201, registered.text
+    claim = hub.client.post(
+        "/api/fleet/routes",
+        json={"chunk_id": chunk_id, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["a", "b", "c"]},
+    )
+    assert claim.status_code == 201, claim.text
+    refused = hub.client.patch(f"/api/chunks/{chunk_id}", json={"environments_wanted": 4})
+    assert refused.status_code == 409
+    assert hub.client.get(f"/api/chunks/{chunk_id}").json()["environments_wanted"] == 3
+
+
+def test_environment_demand_edit_notifies_queue_readers(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id = ingest(hub, [_POINTER])
+    since = hub.events.latest_id()
+
+    response = hub.client.patch(f"/api/chunks/{chunk_id}", json={"environments_wanted": 2})
+
+    assert response.status_code == 202, response.text
+    assert [event["event"] for event in emitted_events(hub, since=since)] == ["chunk-changed", "queue-changed"]
 
 
 def test_patch_naming_one_default_leaves_the_other_untouched(tmp_path: Path) -> None:

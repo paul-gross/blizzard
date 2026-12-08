@@ -32,7 +32,7 @@ class IReadRequeueRepository(Protocol):
 class IWriteRequeueRepository(IReadRequeueRepository, Protocol):
     """Read-write requeue store — held only by the domain."""
 
-    def record_requeue(self, *, chunk_id: str, at: datetime) -> None:
+    def record_requeue(self, *, chunk_id: str, at: datetime, escalation_lease_id: str | None = None) -> None:
         """Append the clearing fact for a chunk's local needs_human hold.
 
         Recorded before anything else runs (``bzh:crash-exemptions-runner``): the fact alone is

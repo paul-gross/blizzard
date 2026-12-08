@@ -77,6 +77,26 @@ DIRECT_PRODUCERS = {
             "problem_response(refusal)",
         },
     },
+    ("POST", "/api/fleet/chunks/{chunk_id}/route-token/recovery"): {
+        "rekey_route_token_for_recovery": {
+            "problem_response(problems.rekey_not_holder_problem(exc, caller_id=fleet.caller_id(), instance=http_request.url.path))",
+            "problem_response(problems.rekey_terminal_problem(exc, instance=http_request.url.path))",
+        },
+    },
+    ("POST", "/api/fleet/chunks/{chunk_id}/release-incomplete-binding"): {
+        "release_incomplete_binding": {
+            "problem_response(problems.chunk_not_found_problem(chunk_id, instance=http_request.url.path))",
+            "problem_response(problems.release_not_holder_problem(exc, instance=http_request.url.path))",
+            "problem_response(refusal)",
+        },
+    },
+    ("POST", "/api/fleet/chunks/{chunk_id}/release-throttled"): {
+        "release_throttled": {
+            "problem_response(problems.chunk_not_found_problem(chunk_id, instance=http_request.url.path))",
+            "problem_response(problems.release_not_holder_problem(exc, instance=http_request.url.path))",
+            "problem_response(refusal)",
+        },
+    },
     ("POST", "/api/fleet/chunks/{chunk_id}/artifact-check"): {
         "check_artifact": {
             "ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))",

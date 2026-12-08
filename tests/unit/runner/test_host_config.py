@@ -645,6 +645,7 @@ def test_a_flat_runner_file_graduates_to_one_workspace_and_one_runner_under_the_
             "runner_id": "rn_graduated",
             "name": "box",
             "workspace_id": "ws-box",
+            "workspace_root": str(tmp_path / "workspace"),
             "workspace_envs": ["e1", "e2"],
             "max_environments": 3,
             "max_agents": 2,
@@ -684,6 +685,12 @@ def test_two_basic_workspaces_whose_roots_resolve_to_one_directory_are_refused_n
 
     assert "[[workspace]] 'w2'" in message and "workspace 'w1'" in message
     assert str((tmp_path / "host" / "pool").resolve()) in message
+
+
+def test_winter_workspace_with_multiple_environments_requires_a_spawn_root(tmp_path: Path) -> None:
+    message = _refusal(tmp_path, '[[workspace]]\nid = "w"\nenvs = ["e1", "e2"]\n')
+    assert "[[workspace]] 'w'" in message
+    assert "shared spawn root" in message
 
 
 def test_winter_workspaces_on_one_root_naming_disjoint_environments_load(tmp_path: Path) -> None:

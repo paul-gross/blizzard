@@ -12,6 +12,8 @@ from blizzard.foundation.trace_ids import StepKey, step_root
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.runner.environments.repository import EnvBinding
 from blizzard.runner.hub.client import ChunkEndedError, ChunkNotFoundError, HubClientError
+from blizzard.runner.lifecycle.binding_recovery import BindingRecoverySweep, RecoveryContext
+from blizzard.runner.lifecycle.guarded_env_release import release_held
 from blizzard.runner.lifecycle.model import (
     ApplyMove,
     HeldChunkMove,
@@ -24,15 +26,13 @@ from blizzard.runner.lifecycle.model import (
     spawn_hold,
 )
 from blizzard.runner.lifecycle.registration import registered_runner_id
-from blizzard.runner.lifecycle.spawn import Environments, SpawnContext, Spawner, SuppressionCause
+from blizzard.runner.lifecycle.spawn import Environments, Spawner, SuppressionCause
 from blizzard.runner.node_steps.chunk_state import ChunkGate, ChunkState
 from blizzard.runner.node_steps.envelope import Envelope
 from blizzard.runner.node_steps.submissions import Completion
 from blizzard.runner.throttle.gate import StartKind
 from blizzard.runner.throttle.release import (
-    Release,
     ReleaseContext,
-    ReleaseReason,
     releases_between_steps,
     releases_on_decline,
 )
@@ -40,13 +40,24 @@ from blizzard.runner.throttle.release import (
 _log = get_logger("blizzard.runner.loop")
 
 
-class HeldChunkContext(SpawnContext, ReleaseContext, Protocol): ...
+class HeldChunkContext(RecoveryContext, ReleaseContext, Protocol): ...
+
+
+def _release(ctx: HeldChunkContext, chunk_id: str) -> bool:
+    return release_held(
+        chunk_id,
+        environments=ctx.stores.environments,
+        workspaces=ctx.workspaces,
+        audit=ctx.host_stores.runner_audit,
+        identity=ctx.identity,
+        release=ctx.env_release,
+    )
 
 
 def offer_between_steps(ctx: HeldChunkContext, chunk_id: str, *, epoch: int, via: str) -> bool:
     """Give ``chunk_id`` back to the queue ahead of entering its next step, when the gate declines that step and the
-    runner is set to release on a decline; True when the hub took it and the runner let go of its environments. Asked
-    ahead of the envelope fetch, so a released chunk costs no read of a node this runner will not run."""
+    runner is set to release on a decline; True when the offer or its replay holds this node back. Asked ahead of the
+    envelope fetch, so a released chunk costs no read of a node this runner will not run."""
     if not releases_on_decline(ctx.config.throttle):
         return False
     suppression = Spawner(ctx).suppression(start=StartKind.STEP, via=via, chunk_id=chunk_id)
@@ -54,17 +65,13 @@ def offer_between_steps(ctx: HeldChunkContext, chunk_id: str, *, epoch: int, via
     if not releases_between_steps(ctx.config.throttle, declined=declined):
         return False
 
-    def let_go() -> None:
-        ctx.env_release.release_chunk(chunk_id)
-        ctx.chunk_views.invalidate(chunk_id)
-
-    return Release(ctx).offer(
-        chunk_id,
-        epoch=epoch,
-        route_token=ctx.stores.tokens.route_token(chunk_id),
-        reason=ReleaseReason.THROTTLED,
-        then=let_go,
-    )
+    try:
+        view = ctx.chunk_views.get(chunk_id)
+    except HubClientError:
+        return True
+    if (view.latest_epoch or 0) == epoch:
+        BindingRecoverySweep(ctx).begin_release(chunk_id, view, kind="throttled")
+    return True
 
 
 @dataclass(frozen=True)
@@ -83,6 +90,8 @@ class HeldChunk:
         hold = spawn_hold(view) if view is not None else None
         move = apply_move(outcome, next_envelope, hold=hold)
         if move is ApplyMove.ENTER_NEXT and next_envelope is not None:
+            if not Spawner(self.ctx).route_matches(self.chunk_id, Environments(bindings).acquired):
+                return
             Spawner(self.ctx).enter_node(
                 self.chunk_id, next_envelope, Environments(bindings).acquired, via="apply-response"
             )
@@ -101,9 +110,9 @@ class HeldChunk:
             # A cross-graph migration already released the route — tear the attempt down;
             # the chunk is claimed afresh under the new graph rather than continued in place.
             _log.info("chunk migrated to another graph — releasing envs", chunk_id=self.chunk_id)
-            self.ctx.env_release.release_chunk(self.chunk_id)
+            _release(self.ctx, self.chunk_id)
         elif move is ApplyMove.RELEASE_DONE:
-            self.ctx.env_release.release_chunk(self.chunk_id)
+            _release(self.ctx, self.chunk_id)
         elif move is ApplyMove.HOLD_AT_GATE:
             _log.info("chunk parked at human gate", chunk_id=self.chunk_id)  # waiting_on_human
         elif isinstance(outcome, Unrecognized):
@@ -119,7 +128,7 @@ class HeldChunk:
             view = self.ctx.chunk_views.get(self.chunk_id)
         except ChunkNotFoundError:
             _log.warning("hub reports held chunk unknown — releasing envs", chunk_id=self.chunk_id)
-            self.ctx.env_release.release_chunk(self.chunk_id)
+            _release(self.ctx, self.chunk_id)
             return
         except HubClientError:
             return
@@ -148,16 +157,18 @@ class HeldChunk:
         )
         if move is HeldChunkMove.RELEASE_DONE:
             _log.info("delivery landed — releasing envs", chunk_id=self.chunk_id)
-            self.ctx.env_release.release_chunk(self.chunk_id)
+            _release(self.ctx, self.chunk_id)
         elif move is HeldChunkMove.RELEASE_STOPPED:
             _log.info("held chunk stopped — releasing envs", chunk_id=self.chunk_id)
-            self.ctx.env_release.release_chunk(self.chunk_id)
+            _release(self.ctx, self.chunk_id)
         elif move is HeldChunkMove.RELEASE_DETACHED_GATE:
             _log.info("gate-parked chunk no longer routed here — releasing envs", chunk_id=self.chunk_id)
-            self.ctx.env_release.release_chunk(self.chunk_id)
+            _release(self.ctx, self.chunk_id)
         elif move is HeldChunkMove.RESOLVE_GATE and view.decision is not None:
             self._resolve_gate(view.decision, view.latest_epoch)
         elif move is HeldChunkMove.SPAWN_ADVANCED and view.latest_epoch is not None:
+            if not Spawner(self.ctx).route_matches(self.chunk_id, Environments(bindings).acquired):
+                return
             self._spawn_advanced_node(view.latest_epoch)
         elif move is HeldChunkMove.POLL_HUB_NODE:
             # A chunk parked at a hub node — drive it one step; a no-op leaves this binding
@@ -199,7 +210,7 @@ class HeldChunk:
                 envelope = self.ctx.hub.get_envelope(self.chunk_id)
         except (ChunkNotFoundError, ChunkEndedError):
             _log.warning("hub reports advanced chunk unknown — releasing envs", chunk_id=self.chunk_id)
-            self.ctx.env_release.release_chunk(self.chunk_id)
+            _release(self.ctx, self.chunk_id)
             return
         except HubClientError:
             return  # hub unreachable — the transition is durable at the hub; retry next tick

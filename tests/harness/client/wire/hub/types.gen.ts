@@ -33,6 +33,34 @@ export type AbsorberNotLiveProblem = {
     [key: string]: unknown;
 };
 
+/**
+ * ActiveDormantReleaseRequest
+ *
+ * Release an observed active route whose local worker is dormant.
+ */
+export type ActiveDormantReleaseRequest = {
+    /**
+     * Environment Ids
+     */
+    environment_ids: Array<string>;
+    /**
+     * Epoch
+     */
+    epoch: number;
+    /**
+     * Kind
+     */
+    kind: 'active-dormant';
+    /**
+     * Route Id
+     */
+    route_id: string;
+    /**
+     * Workspace Id
+     */
+    workspace_id: string;
+};
+
 export type ActivityChunkChangeCause = 'minted' | 'promoted' | 'demoted' | 'grouped' | 'claimed' | 'node-completed' | 'migrated' | 'decision-submitted' | 'decision-resolved' | 'question-asked' | 'question-answered' | 'escalated' | 'requeued' | 'restarted' | 'detached' | 'released' | 'paused' | 'resumed' | 'stopped' | 'completed' | 'hub-advanced' | 'deleted';
 
 export type ActivityHubEventType = 'chunk-changed' | 'event-logged' | 'runner-changed';
@@ -862,6 +890,10 @@ export type BacklogPeekEntry = {
      * Chunk Id
      */
     chunk_id: string;
+    /**
+     * Environments Wanted
+     */
+    environments_wanted: number;
     /**
      * Graph Id
      */
@@ -1988,6 +2020,10 @@ export type ChunkDetail = {
      */
     deletable: boolean;
     delete_refusal: ChunkDeleteRefusal | null;
+    /**
+     * Environments Wanted
+     */
+    environments_wanted: number;
     escalation: ChunkEscalationView | null;
     /**
      * Flow Places
@@ -2725,6 +2761,10 @@ export type ChunkPatchRequest = {
      */
     default_model?: Array<string> | null;
     /**
+     * Environments Wanted
+     */
+    environments_wanted?: number;
+    /**
      * Graph Id
      */
     graph_id?: string | null;
@@ -2759,6 +2799,10 @@ export type ChunkPatchResponse = {
      * Default Model
      */
     default_model: Array<string>;
+    /**
+     * Environments Wanted
+     */
+    environments_wanted: number;
     /**
      * Graph Id
      */
@@ -2906,6 +2950,10 @@ export type ChunkStatusView = {
     cost: ChunkUsageTotalView;
     decision: ChunkDecisionStatusView | null;
     /**
+     * Environments Wanted
+     */
+    environments_wanted: number | null;
+    /**
      * Latest Epoch
      */
     latest_epoch: number | null;
@@ -2927,9 +2975,21 @@ export type ChunkStatusView = {
      */
     restart_epochs: Array<number>;
     /**
+     * Route Environment Ids
+     */
+    route_environment_ids: Array<string> | null;
+    /**
+     * Route Id
+     */
+    route_id: string | null;
+    /**
      * Route Runner Id
      */
     route_runner_id: string | null;
+    /**
+     * Route Workspace Id
+     */
+    route_workspace_id: string | null;
     status: ChunkStatus;
 };
 
@@ -3002,6 +3062,10 @@ export type ChunkSummary = {
      * Environment Count
      */
     environment_count: number;
+    /**
+     * Environments Wanted
+     */
+    environments_wanted: number;
     /**
      * Flow Places
      */
@@ -3246,10 +3310,11 @@ export type ChunksPageView = {
  *
  * The closed set of reasons an incompatible-claim ``409`` names: ``capability``, the runner can no longer run
  * the chunk's reachable runner-owned lineages; ``project``, it does not serve the chunk's project; ``binding``, it
- * serves the project but not through the claimed workspace now; ``targets``, its environments stand at repository
- * targets that are not the chunk's.
+ * serves the project but not through the claimed workspace now; ``environment``, its workspace limit or route does
+ * not satisfy the chunk's demand; ``targets``, its environments stand at repository targets that are not the
+ * chunk's.
  */
-export type ClaimDenialReason = 'capability' | 'project' | 'binding' | 'targets';
+export type ClaimDenialReason = 'capability' | 'project' | 'binding' | 'environment' | 'targets';
 
 /**
  * ClaimPassReason
@@ -9913,6 +9978,10 @@ export type HostTokenRevocationResponse = {
  */
 export type HostWorkspace = {
     /**
+     * Claim Limit
+     */
+    claim_limit?: number;
+    /**
      * Env Capacity
      */
     env_capacity?: number | null;
@@ -10190,6 +10259,46 @@ export type IdpDisabledProblem = {
      */
     type: 'urn:blizzard:problem:idp-disabled';
     [key: string]: unknown;
+};
+
+/**
+ * IncompleteBindingReleaseRequest
+ *
+ * Release a route whose locally held environments cannot reconstruct it.
+ */
+export type IncompleteBindingReleaseRequest = {
+    /**
+     * Environment Ids
+     */
+    environment_ids: Array<string>;
+    /**
+     * Epoch
+     */
+    epoch: number;
+    /**
+     * Kind
+     */
+    kind?: 'incomplete-binding';
+    /**
+     * Local Environment Ids
+     */
+    local_environment_ids: Array<string>;
+    /**
+     * Local Workspace Ids
+     */
+    local_workspace_ids: Array<string | null>;
+    /**
+     * Route Id
+     */
+    route_id: string;
+    /**
+     * Route Token
+     */
+    route_token: string;
+    /**
+     * Workspace Id
+     */
+    workspace_id: string;
 };
 
 /**
@@ -12972,6 +13081,10 @@ export type QueuePeekEntry = {
      * Chunk Id
      */
     chunk_id: string;
+    /**
+     * Environments Wanted
+     */
+    environments_wanted: number;
     /**
      * Graph Id
      */
@@ -17861,6 +17974,26 @@ export type TenantView = {
      * Tenant Id
      */
     tenant_id: string;
+};
+
+/**
+ * ThrottleReleaseRequest
+ *
+ * Give back exactly the route observed by the throttled holder.
+ */
+export type ThrottleReleaseRequest = {
+    /**
+     * Epoch
+     */
+    epoch: number;
+    /**
+     * Route Id
+     */
+    route_id: string;
+    /**
+     * Route Token
+     */
+    route_token: string;
 };
 
 /**
@@ -27552,6 +27685,93 @@ export type ReleaseChunkApiFleetChunksChunkIdReleasePostResponses = {
 
 export type ReleaseChunkApiFleetChunksChunkIdReleasePostResponse = ReleaseChunkApiFleetChunksChunkIdReleasePostResponses[keyof ReleaseChunkApiFleetChunksChunkIdReleasePostResponses];
 
+export type ReleaseIncompleteBindingApiFleetChunksChunkIdReleaseIncompleteBindingPostData = {
+    /**
+     * Request
+     */
+    body: IncompleteBindingReleaseRequest | ActiveDormantReleaseRequest;
+    path: {
+        /**
+         * Chunk Id
+         */
+        chunk_id: string;
+    };
+    query?: never;
+    url: '/api/fleet/chunks/{chunk_id}/release-incomplete-binding';
+};
+
+export type ReleaseIncompleteBindingApiFleetChunksChunkIdReleaseIncompleteBindingPostErrors = {
+    /**
+     * Problem
+     */
+    403: RouteNotHeldProblem;
+    /**
+     * Problem
+     */
+    404: ChunkNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: ReleaseProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReleaseIncompleteBindingApiFleetChunksChunkIdReleaseIncompleteBindingPostError = ReleaseIncompleteBindingApiFleetChunksChunkIdReleaseIncompleteBindingPostErrors[keyof ReleaseIncompleteBindingApiFleetChunksChunkIdReleaseIncompleteBindingPostErrors];
+
+export type ReleaseIncompleteBindingApiFleetChunksChunkIdReleaseIncompleteBindingPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReleaseResponse;
+};
+
+export type ReleaseIncompleteBindingApiFleetChunksChunkIdReleaseIncompleteBindingPostResponse = ReleaseIncompleteBindingApiFleetChunksChunkIdReleaseIncompleteBindingPostResponses[keyof ReleaseIncompleteBindingApiFleetChunksChunkIdReleaseIncompleteBindingPostResponses];
+
+export type ReleaseThrottledApiFleetChunksChunkIdReleaseThrottledPostData = {
+    body: ThrottleReleaseRequest;
+    path: {
+        /**
+         * Chunk Id
+         */
+        chunk_id: string;
+    };
+    query?: never;
+    url: '/api/fleet/chunks/{chunk_id}/release-throttled';
+};
+
+export type ReleaseThrottledApiFleetChunksChunkIdReleaseThrottledPostErrors = {
+    /**
+     * Problem
+     */
+    403: RouteNotHeldProblem;
+    /**
+     * Problem
+     */
+    404: ChunkNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: ReleaseProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReleaseThrottledApiFleetChunksChunkIdReleaseThrottledPostError = ReleaseThrottledApiFleetChunksChunkIdReleaseThrottledPostErrors[keyof ReleaseThrottledApiFleetChunksChunkIdReleaseThrottledPostErrors];
+
+export type ReleaseThrottledApiFleetChunksChunkIdReleaseThrottledPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReleaseResponse;
+};
+
+export type ReleaseThrottledApiFleetChunksChunkIdReleaseThrottledPostResponse = ReleaseThrottledApiFleetChunksChunkIdReleaseThrottledPostResponses[keyof ReleaseThrottledApiFleetChunksChunkIdReleaseThrottledPostResponses];
+
 export type ResumeChunkApiFleetChunksChunkIdResumePostData = {
     body?: never;
     path: {
@@ -27655,6 +27875,65 @@ export type RekeyRouteTokenApiFleetChunksChunkIdRouteTokenPostResponses = {
 };
 
 export type RekeyRouteTokenApiFleetChunksChunkIdRouteTokenPostResponse = RekeyRouteTokenApiFleetChunksChunkIdRouteTokenPostResponses[keyof RekeyRouteTokenApiFleetChunksChunkIdRouteTokenPostResponses];
+
+export type RekeyRouteTokenForRecoveryApiFleetChunksChunkIdRouteTokenRecoveryPostData = {
+    body?: never;
+    path: {
+        /**
+         * Chunk Id
+         */
+        chunk_id: string;
+    };
+    query: {
+        /**
+         * Route Id
+         */
+        route_id: string;
+    };
+    url: '/api/fleet/chunks/{chunk_id}/route-token/recovery';
+};
+
+export type RekeyRouteTokenForRecoveryApiFleetChunksChunkIdRouteTokenRecoveryPostErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem | AuthenticationRevokedProblem | AuthenticationUnresolvedProblem;
+    /**
+     * Problem
+     */
+    403: RouteNotHeldProblem | RunnerRetiredProblem;
+    /**
+     * Problem
+     */
+    404: RouteNotFoundProblem | TenantNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: RouteTerminalProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type RekeyRouteTokenForRecoveryApiFleetChunksChunkIdRouteTokenRecoveryPostError = RekeyRouteTokenForRecoveryApiFleetChunksChunkIdRouteTokenRecoveryPostErrors[keyof RekeyRouteTokenForRecoveryApiFleetChunksChunkIdRouteTokenRecoveryPostErrors];
+
+export type RekeyRouteTokenForRecoveryApiFleetChunksChunkIdRouteTokenRecoveryPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: RouteTokenRekeyResponse;
+};
+
+export type RekeyRouteTokenForRecoveryApiFleetChunksChunkIdRouteTokenRecoveryPostResponse = RekeyRouteTokenForRecoveryApiFleetChunksChunkIdRouteTokenRecoveryPostResponses[keyof RekeyRouteTokenForRecoveryApiFleetChunksChunkIdRouteTokenRecoveryPostResponses];
 
 export type GetLeaseTranscriptSegmentsApiFleetChunksChunkIdTranscriptSegmentsGetData = {
     body?: never;

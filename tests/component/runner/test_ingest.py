@@ -969,7 +969,7 @@ def test_an_archive_carries_the_prompt_of_the_workspace_its_runner_is_bound_to_t
             )
         )
         shapes = reflect(there)
-        for table in ("binding_targets", "env_bindings"):
+        for table in ("binding_recoveries", "binding_release_intents", "binding_targets", "env_bindings"):
             conn.execute(sa.delete(shapes.tables[table]).where(sa.column("runner_id") == MOVING_ID))
     there.dispose()
 

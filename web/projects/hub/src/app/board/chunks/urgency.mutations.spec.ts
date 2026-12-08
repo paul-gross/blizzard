@@ -7,7 +7,7 @@ import { injectChunkUrgencyMutation } from './urgency.mutations';
 
 describe('chunk urgency mutation', () => {
   it('patches the chosen urgency and refreshes detail and both ranked lists', async () => {
-    const stub = stubHubClient({ 'PATCH /api/chunks/{chunk_id}': (_request, { chunk_id }) => ({ chunk_id, default_effort: null, default_harnesses: [], default_model: [], graph_id: 'gr_1', intended_migration: null, project_id: null, project_name: null, project_slug: null, urgency: { urgency_id: 'u', slug: 'urgent' } }) });
+    const stub = stubHubClient({ 'PATCH /api/chunks/{chunk_id}': (_request, { chunk_id }) => ({ chunk_id, default_effort: null, default_harnesses: [], default_model: [], environments_wanted: 1, graph_id: 'gr_1', intended_migration: null, project_id: null, project_name: null, project_slug: null, urgency: { urgency_id: 'u', slug: 'urgent' } }) });
     const client = new QueryClient();
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(client)] });
     const invalidated = vi.spyOn(client, 'invalidateQueries');

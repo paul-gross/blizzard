@@ -88,6 +88,23 @@ def _held_chunk(hub: HubHarness, runner_id: str) -> str:
     return str(chunk_id)
 
 
+def test_workspace_claim_limit_round_trips_and_old_reports_default_to_one(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    host = _add_host(hub)
+    headers = _bearer(host["token"])
+    report = {
+        **_REPORT,
+        "workspaces": [
+            {"workspace_id": "multi", "env_capacity": 4, "claim_limit": 3},
+            {"workspace_id": "empty", "env_capacity": 0, "claim_limit": 0},
+            {"workspace_id": "old", "env_capacity": 2},
+        ],
+    }
+    assert hub.client.post("/api/fleet/host", json=report, headers=headers).status_code == 200
+    workspaces = hub.client.get(f"/api/hosts/{host['host_id']}").json()["workspaces"]
+    assert [w["claim_limit"] for w in workspaces] == [3, 0, 1]
+
+
 def test_add_prints_a_prefixed_id_and_a_token_once_and_lists_the_host_never_connected(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
 

@@ -215,3 +215,19 @@ def test_queue_keys_reads_the_ephemeral_set_once_per_statement_not_once_per_memb
     plan = [row.detail for sql, parameters in statements for row in explain_query_plan(engine, sql, parameters)]
     assert any("chunk_deleted" in detail for detail in plan)
     assert not [detail for detail in plan if "CORRELATED" in detail]
+
+
+def test_environments_wanted_round_trips_all_record_reads(tmp_path: Path) -> None:
+    store, engine = _store(tmp_path)
+    seed_chunk_record(
+        store, Chunk(chunk_id="ch_demand", graph_id="gr_1", work_refs=[], minted_at=_T0, environments_wanted=3)
+    )
+    chunk = store.record.get("ch_demand")
+    assert chunk is not None and chunk.environments_wanted == 3
+    assert store.record.get_many(["ch_demand"])["ch_demand"].environments_wanted == 3
+    assert store.record.list_all()[0].environments_wanted == 3
+    assert store.record.list_page(limit=10).chunks[0].environments_wanted == 3
+    with chunk_unit(hub_store_connections(engine), ["ch_demand"]) as tx:
+        store.record.set_environments_wanted("ch_demand", environments_wanted=5, transaction=tx)
+    updated = store.record.get("ch_demand")
+    assert updated is not None and updated.environments_wanted == 5

@@ -14,6 +14,7 @@ from blizzard.foundation.declared_lever import DeclaredLever
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.logging import get_logger
 from blizzard.runner.lifecycle.advance import AdvanceSweep
+from blizzard.runner.lifecycle.binding_recovery import BindingRecoverySweep
 from blizzard.runner.lifecycle.claim import InterruptedClaims
 from blizzard.runner.lifecycle.context_sample import ContextSampleSweep
 from blizzard.runner.lifecycle.drain import OutboundDrain
@@ -34,6 +35,7 @@ from blizzard.runner.throttle.levers import LeverAnswer
 #: This module's public API — the loop steps it owns, in tick order.
 __all__ = [
     "Advance",
+    "BindingRecovery",
     "CompleteHeldBindings",
     "ContextSample",
     "ExecutionObserve",
@@ -48,8 +50,6 @@ __all__ = [
 
 _log = get_logger("blizzard.runner.loop")
 
-# The env count a chunk gets when nothing says otherwise.
-_DEFAULT_ENV_COUNT = 1
 
 # Crash points (``bzh:crash-point-registry``): armed, each SIGKILLs the tick subprocess at
 # the boundary it guards; unarmed, a module-global string compare and a no-op.
@@ -89,6 +89,11 @@ class Reap(Step):
         An exited session-bearing worker is ADVANCE's: exit is the done declaration, and the
         conservative staleness threshold is what keeps the two apart."""
         ReapSweep(self.ctx).run()
+
+
+class BindingRecovery(Step):
+    def run(self) -> None:
+        BindingRecoverySweep(self.ctx).run()
 
 
 class Resume(Step):

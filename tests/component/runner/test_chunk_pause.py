@@ -8,6 +8,7 @@ full composed tick since this subsystem's bugs are step-ordering bugs.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -129,6 +130,8 @@ def _paused_chunk(
         status=status,
         latest_epoch=1,
         route_runner_id=runner_id,
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
         pause=ChunkPause(by="operator", set_at="2026-07-16T12:00:00Z"),
     )
 
@@ -140,6 +143,8 @@ def _running_chunk(chunk: str = "ch_1", *, runner_id: str = "r1") -> ChunkState:
         status=ChunkStatus.RUNNING,
         latest_epoch=1,
         route_runner_id=runner_id,
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
     )
 
 
@@ -911,11 +916,34 @@ def _suppressed_chunk_paused(logs: list[EventDict], *, via: str) -> list[EventDi
     ]
 
 
-def test_a_reaped_orphan_on_a_paused_chunk_is_not_respawned_until_the_chunk_resumes(tmp_path: Path):
+def test_an_orphan_already_paused_at_recovery_is_held(tmp_path: Path):
     store = _store(tmp_path)
     _seed_orphan_lease(store)
     hub = FakeHub()
-    hub.chunks["ch_1"] = _paused_chunk()
+    hub.chunks["ch_1"] = replace(_paused_chunk(), route_id="route_1")
+    harness = FakeHarness(handle=_HANDLE, verdict="pass")
+    ctx = _make_ctx(store, hub, harness, FakeProbe())
+
+    Reap(ctx).run()
+
+    assert store.active_lease("lease_1") is not None
+    assert store.held_environment_ids() == ["e1"]
+
+
+def test_a_reaped_orphan_on_a_paused_chunk_is_not_respawned_until_the_chunk_resumes(tmp_path: Path):
+    store = _store(tmp_path)
+    _seed_orphan_lease(store)
+
+    class PausingHub(FakeHub):
+        def chunk_statuses(self, chunk_ids: Iterable[str]) -> dict[str, ChunkState]:
+            result = super().chunk_statuses(chunk_ids)
+            if len(self.chunk_statuses_calls) == 1:
+                self.chunks["ch_1"] = _paused_chunk()
+            return result
+
+    hub = PausingHub()
+    # Pause after recovery checks the route but before the requeue checks its spawn gate.
+    hub.chunks["ch_1"] = replace(_running_chunk(), route_id="route_1")
     hub.envelopes["ch_1"] = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES)
     harness = FakeHarness(
         handle=WorkerHandle(session_id="sess-b", pid=202, process_start_time="start-202", pgid=202), verdict="pass"
@@ -932,7 +960,7 @@ def test_a_reaped_orphan_on_a_paused_chunk_is_not_respawned_until_the_chunk_resu
     assert store.held_environment_ids() == ["e1"]
     assert _suppressed_chunk_paused(logs, via="requeue")
 
-    hub.chunks["ch_1"] = _running_chunk()
+    hub.chunks["ch_1"] = replace(_running_chunk(), route_id="route_1")
     ctx.chunk_views.invalidate("ch_1")
     Fill(ctx).run()
 

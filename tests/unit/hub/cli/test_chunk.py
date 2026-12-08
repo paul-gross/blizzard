@@ -285,6 +285,26 @@ def test_restart_maps_409_to_the_server_detail() -> None:
 # --------------------------------------------------------------------------- #
 
 
+def test_set_environment_demand_and_refuse_out_of_range() -> None:
+    calls: list[object] = []
+
+    def fake_patch(url: str, *, json: object, timeout: float) -> _FakeResponse:
+        calls.append(json)
+        return _FakeResponse(202, {"chunk_id": "ch_1", "graph_id": "gr_1", "environments_wanted": 3})
+
+    bound = bind_stubs(patch=fake_patch)
+    result = bound.runner.invoke(hub_group, ["chunk", "set", "ch_1", "--environments-wanted", "3"])
+    assert result.exit_code == 0, result.output
+    assert calls == [{"environments_wanted": 3}]
+    assert "environments wanted → 3" in result.output
+    result = bound.runner.invoke(hub_group, ["chunk", "set", "ch_1", "--environments-wanted", "0"])
+    assert result.exit_code != 0
+    result = bound.runner.invoke(hub_group, ["chunk", "set", "ch_1", "--environments-wanted", "2147483648"])
+    assert result.exit_code != 0
+    assert "2147483647" in result.output
+    assert len(calls) == 1
+
+
 def test_set_sends_repeated_default_model_flags_as_an_ordered_list() -> None:
     """`--default-model` is repeatable and ORDERED — the CLI must preserve the
     operator's flag order verbatim."""
@@ -409,6 +429,7 @@ def test_show_reads_both_defaults_back_in_text_mode() -> None:
                 "current_node_name": "build",
                 "default_model": ["blizzard:advanced", "blizzard:basic"],
                 "default_effort": "high",
+                "environments_wanted": 3,
                 "cost": _cost(),
             },
         )
@@ -418,6 +439,7 @@ def test_show_reads_both_defaults_back_in_text_mode() -> None:
 
     assert result.exit_code == 0, result.output
     assert "default model: blizzard:advanced, blizzard:basic" in result.output
+    assert "environments wanted: 3" in result.output
     assert "default effort: high" in result.output
 
 
@@ -989,6 +1011,7 @@ def test_a_bare_chunk_detail_falls_back_to_graph_id_and_dashes() -> None:
         "  node: -",
         "  default model: -   default effort: -",
         "  default harnesses: -",
+        "  environments wanted: 1",
         "  cost: $0.00",
     ]
 
@@ -1027,6 +1050,7 @@ def test_a_full_chunk_detail_renders_every_line_in_order() -> None:
         "  node: build",
         "  default model: opus, sonnet   default effort: high",
         "  default harnesses: claude_code, codex",
+        "  environments wanted: 1",
         "  pointers: Fix it, github#2, github#3",
         "  runner: rn_1  environments: 2",
         "  blocked: waiting on ch_0",

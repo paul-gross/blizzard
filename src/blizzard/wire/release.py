@@ -30,6 +30,37 @@ class ReleaseRequest(BaseModel):
     reason: str = Field(min_length=1, max_length=RELEASE_REASON_MAX_LENGTH)
 
 
+class ThrottleReleaseRequest(BaseModel):
+    """Give back exactly the route observed by the throttled holder."""
+
+    epoch: int
+    route_id: str
+    route_token: str
+
+
+class IncompleteBindingReleaseRequest(BaseModel):
+    """Release a route whose locally held environments cannot reconstruct it."""
+
+    kind: Literal["incomplete-binding"] = "incomplete-binding"
+    epoch: int
+    route_token: str
+    route_id: str
+    workspace_id: str
+    environment_ids: list[str]
+    local_environment_ids: list[str]
+    local_workspace_ids: list[str | None]
+
+
+class ActiveDormantReleaseRequest(BaseModel):
+    """Release an observed active route whose local worker is dormant."""
+
+    kind: Literal["active-dormant"]
+    epoch: int
+    route_id: str
+    workspace_id: str
+    environment_ids: list[str]
+
+
 class ReleaseResponse(WireModel):
     """The accepted release: the ``route_released`` row it wrote."""
 

@@ -24,7 +24,7 @@ class EnvironmentRelease:
     #: (``bzh:dependency-inversion``); ``None`` on a loop-only caller, a no-op there.
     events: IRunnerEventPublisher | None = None
 
-    def release_chunk(self, chunk_id: str) -> None:
+    def release_chunk(self, chunk_id: str, *, held_elsewhere: frozenset[str] = frozenset()) -> None:
         """Release every environment held at the chunk's tenure end; the lease's worker
         stdout/stderr is left in place. A binding naming no declared workspace has no provider to hand back to."""
         held = self.environments.bindings_for_chunk(chunk_id)
@@ -33,7 +33,7 @@ class EnvironmentRelease:
             held, [binding.environment_id for binding in held], self.clock.now()
         ):
             provider = self.workspaces.provider(workspace_of[environment_id])
-            if provider is not None:
+            if provider is not None and environment_id not in held_elsewhere:
                 provider.release(environment_id)
             self.environments.record_release(chunk_id=chunk_id, environment_id=environment_id, released_at=released_at)
             self._publish_released(chunk_id, environment_id)

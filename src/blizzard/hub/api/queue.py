@@ -77,6 +77,7 @@ from blizzard.hub.domain.projects.targets import (
     unoffered_without_targets,
     with_records,
 )
+from blizzard.hub.domain.runners.bindings import WorkEligibility
 from blizzard.hub.domain.runners.registration import RunnerCapability
 from blizzard.hub.domain.urgency.model import Urgency, UrgencyId
 from blizzard.hub.domain.urgency.services import UrgencyReading
@@ -238,6 +239,7 @@ def _entry_view[Entry: (QueuePeekEntry, BacklogPeekEntry)](
         chunk_id=chunk.chunk_id,
         graph_id=chunk.graph_id,
         position=entry.position,
+        environments_wanted=chunk.environments_wanted,
         work_refs=[WorkRefModel(source=p.source, ref=p.ref) for p in chunk.work_refs],
         blocked=blocked_view(markings.get(chunk.chunk_id)),
         **project_label_fields(chunk.project_id, project),
@@ -283,6 +285,17 @@ def _domain_capabilities(capabilities: Sequence[WireRunnerCapability]) -> tuple[
     )
 
 
+def _demand_exclusions(chunks: Sequence[Chunk], eligibility: WorkEligibility | None) -> frozenset[str]:
+    """Chunks the runner's workspace limits never offer to a matched walk."""
+    if eligibility is None:
+        return frozenset()
+    return frozenset(
+        chunk.chunk_id
+        for chunk in chunks
+        if chunk.project_id is not None and not eligibility.admits_demand(chunk.project_id, chunk.environments_wanted)
+    )
+
+
 @dto
 @dataclass(frozen=True)
 class WalkReads:
@@ -319,6 +332,7 @@ class MatchedPeek:
                     chunk_id=chunk.chunk_id,
                     graph_id=chunk.graph_id,
                     position=self.entry.position,
+                    environments_wanted=chunk.environments_wanted,
                     work_refs=[WorkRefModel(source=p.source, ref=p.ref) for p in chunk.work_refs],
                     # A matched entry is, by construction, never blocked (`select_matched_entry`'s own
                     # policy check covers that dimension too before one is ever selected).
@@ -494,6 +508,7 @@ class QueueViewAssembler:
         request: QueuePeekRequest,
         *,
         served: Collection[str],
+        eligibility: WorkEligibility | None = None,
     ) -> MatchedPeek:
         ordered = self._order.claim_ordered_ready(statuses=statuses)
         policy = queue_match_policy(request.policy)
@@ -502,6 +517,7 @@ class QueueViewAssembler:
             if request.repository_targets
             else unoffered_without_targets(self._served_targets(ordered, served))
         )
+        excluded |= _demand_exclusions(ordered, eligibility)
         per_project = request.projects is not None
         walk = self._walk_reads(
             statuses,
@@ -534,15 +550,17 @@ class QueueViewAssembler:
         *,
         served: Collection[str],
         capabilities: Sequence[RunnerCapability],
+        eligibility: WorkEligibility | None = None,
     ) -> NextClaim:
         """One runner's next claim; ``served`` and ``capabilities`` are what the hub holds of the runner."""
         chunks = self._order.claim_ordered_ready(statuses=statuses)
+        excluded = _demand_exclusions(chunks, eligibility)
         walk = self._walk_reads(
             statuses,
             matched_candidates(
                 chunks,
                 served=served,
-                excluded=frozenset(),
+                excluded=excluded,
                 policy=QueueMatchPolicy.PASS_OVER,
                 hold_per_project=False,
             ),
@@ -556,8 +574,8 @@ class QueueViewAssembler:
             capabilities=capabilities,
             blocked=walk.markings,
         )
-        explanation = explain()
-        without_targets = explain(excluded=unoffered_without_targets(self._served_targets(chunks, served)))
+        explanation = explain(excluded=excluded)
+        without_targets = explain(excluded=excluded | unoffered_without_targets(self._served_targets(chunks, served)))
         shown = [
             entry.chunk
             for explained in (explanation, without_targets)

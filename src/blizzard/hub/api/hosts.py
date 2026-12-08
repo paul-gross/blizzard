@@ -161,7 +161,10 @@ def registry_view(
         url=host.url,
         redirect_uris=list(host.redirect_uris),
         urls=list(host.urls),
-        workspaces=[HostWorkspace(workspace_id=w.workspace_id, env_capacity=w.env_capacity) for w in host.workspaces],
+        workspaces=[
+            HostWorkspace(workspace_id=w.workspace_id, env_capacity=w.env_capacity, claim_limit=w.claim_limit)
+            for w in host.workspaces
+        ],
         subscriptions=[
             RunnerSubscriptionDeclaration(slug=d.slug, name=d.name, provider=d.provider) for d in host.subscriptions
         ],

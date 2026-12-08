@@ -6,6 +6,7 @@ Rows are read through reflected tables, outside the runner statement guard every
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator, Mapping
 from datetime import UTC, timedelta
 from pathlib import Path
@@ -78,6 +79,11 @@ def _store(tmp_path: Path, name: str, runner_id: str, *, tag: str) -> sa.Engine:
         values={"failure_reason": None},
     )
     with engine.begin() as conn:
+        binding = shapes.tables["env_bindings"]
+        binding_id = conn.execute(sa.select(binding.c.id).where(binding.c.runner_id == runner_id)).scalar_one()
+        for name in ("binding_recoveries", "binding_release_intents"):
+            table = shapes.tables[name]
+            conn.execute(sa.update(table).where(table.c.runner_id == runner_id).values(binding_ids=f"[{binding_id}]"))
         for lane in _OUTBOX_LANES:
             conn.execute(sa.insert(shapes.tables["outbox_counters"]).values(runner_id=runner_id, lane=lane, last_seq=1))
     return engine
@@ -168,6 +174,16 @@ def test_a_copy_carries_every_row_and_reference_of_the_runner_and_leaves_the_sou
             for copied, original in zip(
                 _rows(here, table.name, **owner)[-1:], _rows(source, table.name)[-1:], strict=True
             ):
+                if column.info.get("reference_list"):
+                    copied_ids = json.loads(copied[column.name])
+                    original_ids = json.loads(original[column.name])
+                    assert len(copied_ids) == len(original_ids)
+                    for copied_id, original_id in zip(copied_ids, original_ids, strict=True):
+                        [referred] = _rows(here, target_table, **{target_column: copied_id})
+                        [was] = _rows(source, target_table, **{target_column: original_id})
+                        assert _content(target_table, referred) == _content(target_table, was), target
+                        assert referred["runner_id"] == _MOVING
+                    continue
                 [referred] = _rows(here, target_table, **{target_column: copied[column.name]})
                 [was] = _rows(source, target_table, **{target_column: original[column.name]})
                 assert _content(target_table, referred) == _content(target_table, was), target
@@ -327,6 +343,8 @@ def test_a_copy_carries_the_prompt_of_a_workspace_the_runner_is_bound_to_though_
     with source.begin() as conn:
         shapes = reflect(source)
         conn.execute(sa.delete(shapes.tables["binding_targets"]))
+        conn.execute(sa.delete(shapes.tables["binding_recoveries"]))
+        conn.execute(sa.delete(shapes.tables["binding_release_intents"]))
         conn.execute(sa.delete(shapes.tables["env_bindings"]))
 
     _transfer(source, here).copy_runner(workspace_ids={_WORKSPACE: "ws-new"}, bound_workspaces=[_WORKSPACE])
@@ -342,6 +360,8 @@ def test_a_copy_of_a_runner_with_no_binding_and_no_row_naming_a_workspace_carrie
     with source.begin() as conn:
         shapes = reflect(source)
         conn.execute(sa.delete(shapes.tables["binding_targets"]))
+        conn.execute(sa.delete(shapes.tables["binding_recoveries"]))
+        conn.execute(sa.delete(shapes.tables["binding_release_intents"]))
         conn.execute(sa.delete(shapes.tables["env_bindings"]))
     before = _rows(here, "workspace_prompt")
 

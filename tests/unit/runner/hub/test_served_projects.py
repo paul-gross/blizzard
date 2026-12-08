@@ -94,6 +94,7 @@ def test_a_registration_reads_the_answer_and_a_hub_answering_none() -> None:
         ({}, ClaimDenialReason.CAPABILITY),
         ({"reason": "capability"}, ClaimDenialReason.CAPABILITY),
         ({"reason": "project"}, ClaimDenialReason.PROJECT),
+        ({"reason": "environment"}, ClaimDenialReason.ENVIRONMENT),
     ],
 )
 def test_an_incompatible_claim_denial_with_or_without_a_reason_is_never_a_lost_race(

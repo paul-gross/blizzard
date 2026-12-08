@@ -3,10 +3,17 @@ for the chunk's newest held binding, and gone once that binding is released."""
 
 from __future__ import annotations
 
+import sqlite3
+from collections.abc import Sequence
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
-from blizzard.runner.environments.provider import WorktreeTarget
+import pytest
+
+from blizzard.runner.environments.provider import AcquiredEnvironment, WorktreeTarget
+from blizzard.runner.store.internal.environment_store import EnvironmentStore
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
 
 _T0 = datetime(2026, 11, 11, 12, 0, 0, tzinfo=UTC)
@@ -30,6 +37,57 @@ def _bind(store: SqlAlchemyRunnerStore, environment_id: str, targets: list[Workt
         project_id="p",
         targets=targets,
     )
+
+
+def test_batch_binding_rolls_back_all_bindings_and_targets_on_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = _store(tmp_path)
+    original = EnvironmentStore._insert_binding  # pyright: ignore[reportPrivateUsage]
+    calls = 0
+
+    def fail_second(
+        self: EnvironmentStore,
+        conn: Any,
+        chunk_id: str,
+        environment: AcquiredEnvironment,
+        bound_at: datetime,
+        workspace_id: str | None,
+        project_id: str | None,
+        targets: Sequence[WorktreeTarget],
+    ) -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise RuntimeError("injected failure")
+        original(self, conn, chunk_id, environment, bound_at, workspace_id, project_id, targets)
+
+    monkeypatch.setattr(EnvironmentStore, "_insert_binding", fail_second)
+    with pytest.raises(RuntimeError, match="injected failure"):
+        store.record_bindings(
+            chunk_id="ch_1",
+            environments=[AcquiredEnvironment("e1", "/ws/e1"), AcquiredEnvironment("e2", "/ws/e2")],
+            bound_at=_T0,
+            targets=[_target("api", "main")],
+        )
+    assert store.bindings_for_chunk("ch_1") == []
+    assert store.held_targets("ch_1") == ()
+    with closing(sqlite3.connect(tmp_path / "runner.db")) as db:
+        assert db.execute("SELECT count(*) FROM binding_targets").fetchone() == (0,)
+
+
+def test_batch_binding_persists_targets_for_every_environment(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    target = _target("api", "main")
+    store.record_bindings(
+        chunk_id="ch_1",
+        environments=[AcquiredEnvironment("e1", "/ws/e1"), AcquiredEnvironment("e2", "/ws/e2")],
+        bound_at=_T0,
+        targets=[target],
+    )
+    assert {b.environment_id for b in store.bindings_for_chunk("ch_1")} == {"e1", "e2"}
+    with closing(sqlite3.connect(tmp_path / "runner.db")) as db:
+        assert db.execute("SELECT count(*) FROM binding_targets").fetchone() == (2,)
 
 
 def test_a_binding_reads_back_the_targets_it_was_prepared_at_by_slug(tmp_path: Path) -> None:

@@ -200,6 +200,10 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
     "locked": Silent("opens the lease-locked unit; it writes no fact itself."),
     "locked_brakes": Silent("opens the locked brake transaction; it writes no fact itself."),
     "locked_takeover": Silent("opens the takeover-locked unit; it writes no fact itself."),
+    "binding_recovery_pending": Silent("reads pending recovery under the takeover lock."),
+    "takeover_scope_current": Silent("reads the current takeover scope under the takeover lock."),
+    "recovery_lease_ask_clear": Silent("reads the lease and ask state under the takeover lock."),
+    "lease_less_release_allowed": Silent("reads whether a lease-less release is allowed under the takeover lock."),
     "local_brake_locked": Silent("a read of the brake on a locked transaction."),
     "record_local_pause_locked": Published(
         RunnerEventType.FACT_CHANGED,
@@ -232,6 +236,13 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
     "record_binding": Published(
         RunnerEventType.ENVIRONMENT_CHANGED, "ReadyQueue._bind (runner/lifecycle/claim.py) — cause='bound'"
     ),
+    "record_bindings": Published(
+        RunnerEventType.ENVIRONMENT_CHANGED, "ReadyQueue._bind (runner/lifecycle/claim.py) — cause='bound' per binding"
+    ),
+    "record_binding_release": Silent(_INTERNAL_BOOKKEEPING + " (durable lease-less release intent)"),
+    "complete_binding_release": Silent(_INTERNAL_BOOKKEEPING + " (completes the lease-less release intent)"),
+    "record_binding_recovery": Silent(_INTERNAL_BOOKKEEPING + " (durable binding recovery intent)"),
+    "complete_binding_recovery": Silent(_INTERNAL_BOOKKEEPING + " (completes the binding recovery intent)"),
     "complete_bindings": Silent(
         "CompleteHeldBindings.run (runner/loop/steps.py) fills a held binding's workspace and project, which "
         "no panel read renders; no kind in the vocabulary represents it."

@@ -64,8 +64,11 @@ POST /api/fleet/chunks/{chunk_id}/decisions
 POST /api/fleet/chunks/{chunk_id}/hub-advance
 POST /api/fleet/chunks/{chunk_id}/pause
 POST /api/fleet/chunks/{chunk_id}/release
+POST /api/fleet/chunks/{chunk_id}/release-incomplete-binding
+POST /api/fleet/chunks/{chunk_id}/release-throttled
 POST /api/fleet/chunks/{chunk_id}/resume
 POST /api/fleet/chunks/{chunk_id}/route-token
+POST /api/fleet/chunks/{chunk_id}/route-token/recovery
 POST /api/fleet/events
 POST /api/fleet/host
 POST /api/fleet/host/events

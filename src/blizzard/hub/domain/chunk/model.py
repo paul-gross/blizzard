@@ -15,6 +15,7 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import Protocol
 
+from blizzard.foundation.chunk_demand import MAX_ENVIRONMENTS_WANTED
 from blizzard.foundation.chunk_migration import MigrationMode
 from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
 from blizzard.foundation.completion_gates import ChecksGate
@@ -33,6 +34,11 @@ from blizzard.hub.domain.runners.registration import RecordedPause
 from blizzard.hub.domain.urgency.model import UrgencyId
 
 # --- Domain objects ---------------------------------------------------------
+
+
+def validate_environments_wanted(value: int) -> None:
+    if type(value) is not int or not 1 <= value <= MAX_ENVIRONMENTS_WANTED:
+        raise ValueError(f"environments_wanted must be a positive integer no greater than {MAX_ENVIRONMENTS_WANTED}")
 
 
 def person_note(text: str | None) -> str | None:
@@ -246,6 +252,10 @@ class Chunk:
     # The chunk's urgency — the tenant's default at mint, overwritten in place by a retire's move. Every
     # mint names it and every read of a stored chunk fills it; ``None`` only on a record built by hand.
     urgency_id: UrgencyId | None = None
+    environments_wanted: int = 1
+
+    def __post_init__(self) -> None:
+        validate_environments_wanted(self.environments_wanted)
 
     def require_project(self) -> ProjectId:
         """The chunk's project — :class:`ChunkProjectMissing` on a record that carries none."""
@@ -273,6 +283,10 @@ class ChunkDraft:
     default_model: tuple[str, ...] = ()
     default_effort: str | None = None
     default_harnesses: tuple[str, ...] = ()
+    environments_wanted: int = 1
+
+    def __post_init__(self) -> None:
+        validate_environments_wanted(self.environments_wanted)
 
     def mint(self, urgency_id: UrgencyId) -> Chunk:
         """The resting chunk this draft mints, carrying ``urgency_id``."""
@@ -286,6 +300,7 @@ class ChunkDraft:
             default_harnesses=list(self.default_harnesses),
             project_id=self.project_id,
             urgency_id=urgency_id,
+            environments_wanted=self.environments_wanted,
         )
 
 

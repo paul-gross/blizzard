@@ -22,7 +22,7 @@ def test_missing_pinned_graph_refuses_runner_operation_without_mutation(
     chunk = ingest(hub, [{"source": "default", "ref": "missing-graph"}])
     claim = hub.client.post(
         "/api/fleet/routes",
-        json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": []},
+        json={"chunk_id": chunk, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["env-1"]},
         headers=bearer(token),
     )
     assert claim.status_code == 201, claim.text

@@ -105,7 +105,9 @@ def _seed_lease(
         spawned_at=_NOW,
         transcripts_root=transcripts_root,
     )
-    store.record_binding(chunk_id=chunk_id, environment_id=f"e-{lease_id}", workdir=f"/ws/{lease_id}", bound_at=_NOW)
+    store.record_binding(
+        chunk_id=chunk_id, environment_id=f"e-{lease_id}", workdir=f"/ws/{lease_id}", bound_at=_NOW, workspace_id="ws1"
+    )
 
 
 def _two_harness_registry(harness_a: FakeHarness, harness_b: FakeHarness) -> HarnessRegistry:
@@ -156,8 +158,22 @@ def test_restart_resume_dispatches_each_lease_to_its_own_harness_never_the_sibli
     ResumeIntents(make_stores(store)).mark_graceful(now=_NOW)
 
     hub = FakeHub()
-    hub.chunks["ch_a"] = ChunkState(chunk_id="ch_a", status=ChunkStatus.RUNNING, latest_epoch=1, route_runner_id="r1")
-    hub.chunks["ch_b"] = ChunkState(chunk_id="ch_b", status=ChunkStatus.RUNNING, latest_epoch=1, route_runner_id="r1")
+    hub.chunks["ch_a"] = ChunkState(
+        chunk_id="ch_a",
+        status=ChunkStatus.RUNNING,
+        latest_epoch=1,
+        route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e-lease_a"],
+    )
+    hub.chunks["ch_b"] = ChunkState(
+        chunk_id="ch_b",
+        status=ChunkStatus.RUNNING,
+        latest_epoch=1,
+        route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e-lease_b"],
+    )
 
     handle_a = WorkerHandle(session_id=_SHARED_SESSION_ID, pid=100, process_start_time="start-100", pgid=100)
     handle_b = WorkerHandle(session_id=_SHARED_SESSION_ID, pid=200, process_start_time="start-200", pgid=200)
@@ -205,8 +221,22 @@ def test_restart_resume_owner_failure_escalates_only_the_affected_lease(tmp_path
     ResumeIntents(make_stores(store)).mark_graceful(now=_NOW)
 
     hub = FakeHub()
-    hub.chunks["ch_a"] = ChunkState(chunk_id="ch_a", status=ChunkStatus.RUNNING, latest_epoch=1, route_runner_id="r1")
-    hub.chunks["ch_b"] = ChunkState(chunk_id="ch_b", status=ChunkStatus.RUNNING, latest_epoch=1, route_runner_id="r1")
+    hub.chunks["ch_a"] = ChunkState(
+        chunk_id="ch_a",
+        status=ChunkStatus.RUNNING,
+        latest_epoch=1,
+        route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e-lease_a"],
+    )
+    hub.chunks["ch_b"] = ChunkState(
+        chunk_id="ch_b",
+        status=ChunkStatus.RUNNING,
+        latest_epoch=1,
+        route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e-lease_b"],
+    )
 
     handle_a = WorkerHandle(session_id=_SHARED_SESSION_ID, pid=100, process_start_time="start-100", pgid=100)
     harness_a = FakeHarness(handle=handle_a, verdict=None)
@@ -757,7 +787,14 @@ def test_restart_continues_after_failed_drain(tmp_path: Path, monkeypatch: pytes
     _seed_lease(store, lease_id="lease_a", chunk_id="ch_a", harness_id=CLAUDE_CODE_HARNESS_ID, pid=100)
     ResumeIntents(make_stores(store)).mark_graceful(now=_NOW)
     hub = FakeHub()
-    hub.chunks["ch_a"] = ChunkState(chunk_id="ch_a", status=ChunkStatus.RUNNING, latest_epoch=1, route_runner_id="r1")
+    hub.chunks["ch_a"] = ChunkState(
+        chunk_id="ch_a",
+        status=ChunkStatus.RUNNING,
+        latest_epoch=1,
+        route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e-lease_a"],
+    )
     handle = WorkerHandle(session_id=_SHARED_SESSION_ID, pid=100, process_start_time="start-100", pgid=100)
     harness = FakeHarness(handle=handle, verdict=None)
     probe = FakeProbe(alive={(100, "start-100")})
@@ -868,6 +905,7 @@ def _open_scope(store: SqlAlchemyRunnerStore, chunk_id: str) -> TakeoverOpenScop
         latest_epoch=store.latest_epoch(chunk_id),
         active_parked=_active_in(store, chunk_id, store.parked_lease_ids()),
         submission_pending=_active_in(store, chunk_id, store.pending_submission_lease_ids()),
+        binding_ids=store.held_binding_ids(chunk_id),
     )
 
 

@@ -15,13 +15,18 @@ _IHUBCLIENT_ENDPOINTS: dict[str, tuple[str, str]] = {
     "push_transcripts": ("POST", "/api/fleet/transcripts"),
     "get_envelope": ("GET", "/api/fleet/chunks/{chunk_id}/envelope"),
     "chunk_statuses": ("GET", "/api/fleet/chunk-statuses"),
+    "chunk_definitively_missing": ("GET", "/api/fleet/chunks/{chunk_id}"),
     "hub_advance": ("POST", "/api/fleet/chunks/{chunk_id}/hub-advance"),
     "check_artifact": ("POST", "/api/fleet/chunks/{chunk_id}/artifact-check"),
     "get_question": ("GET", "/api/fleet/questions/{question_id}"),
     "register_runner": ("POST", "/api/fleet/runners"),
     "fetch_runner_paused": ("GET", "/api/fleet/runners/{runner_id}"),
     "rekey_route_token": ("POST", "/api/fleet/chunks/{chunk_id}/route-token"),
+    "rekey_route_token_for_recovery": ("POST", "/api/fleet/chunks/{chunk_id}/route-token/recovery"),
     "release": ("POST", "/api/fleet/chunks/{chunk_id}/release"),
+    "release_throttled": ("POST", "/api/fleet/chunks/{chunk_id}/release-throttled"),
+    "release_incomplete_binding": ("POST", "/api/fleet/chunks/{chunk_id}/release-incomplete-binding"),
+    "release_active_dormant": ("POST", "/api/fleet/chunks/{chunk_id}/release-incomplete-binding"),
 }
 
 

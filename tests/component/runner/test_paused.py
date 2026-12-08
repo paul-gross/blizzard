@@ -82,7 +82,7 @@ from tests.support.runner_mint import new_mint
 
 
 class _BlipOnceHub(FakeHub):
-    """A ``FakeHub`` whose first ``chunk_statuses`` raises, then serves normally.
+    """A ``FakeHub`` whose ownership check raises once, then serves normally.
 
     ``FakeHub.down`` is all-or-nothing, which cannot express RESUME's ownership check
     failing while ADVANCE's envelope fetch, a moment later, succeeds."""
@@ -93,7 +93,7 @@ class _BlipOnceHub(FakeHub):
 
     def chunk_statuses(self, chunk_ids: Iterable[str]) -> dict[str, ChunkState]:
         self.get_chunk_calls += 1
-        if self.get_chunk_calls == 1:
+        if self.get_chunk_calls == 2:
             raise HubClientError("transient blip during the ownership check")
         return super().chunk_statuses(chunk_ids)
 
@@ -466,6 +466,8 @@ def test_apply_response_next_spawn_suppressed_then_entered_by_advance_at_unpause
         status=ChunkStatus.RUNNING,
         latest_epoch=2,
         route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
     )
     hub.envelopes["ch_1"] = next_env
     Fill(ctx).run()
@@ -582,6 +584,7 @@ def test_reap_orphan_requeue_respawn_suppressed_then_adopted_at_unpause(tmp_path
     store = _store(tmp_path)
     _seed_orphan_lease(store)
     hub = FakeHub()
+    hub.chunks["ch_1"] = replace(_running_chunk("ch_1"), route_id="route_1")
     hub.envelopes["ch_1"] = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES)
     harness = FakeHarness(
         handle=WorkerHandle(session_id="sess-b", pid=202, process_start_time="start-202", pgid=202), verdict="pass"
@@ -616,6 +619,7 @@ def test_hub_paused_only_reap_still_requeues(tmp_path: Path):
     store = _store(tmp_path)
     _seed_orphan_lease(store)
     hub = FakeHub()
+    hub.chunks["ch_1"] = replace(_running_chunk("ch_1"), route_id="route_1")
     hub.envelopes["ch_1"] = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES)
     harness = FakeHarness(
         handle=WorkerHandle(session_id="sess-b", pid=202, process_start_time="start-202", pgid=202), verdict="pass"
@@ -638,6 +642,7 @@ def test_reap_orphan_at_exhausted_retries_defers_escalation_while_locally_paused
     store = _store(tmp_path)
     _seed_orphan_lease(store, retries_max=0)  # exhausted on the very first attempt
     hub = FakeHub()
+    hub.chunks["ch_1"] = replace(_running_chunk("ch_1"), route_id="route_1")
     hub.envelopes["ch_1"] = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES)
     harness = FakeHarness(
         handle=WorkerHandle(session_id="sess-b", pid=202, process_start_time="start-202", pgid=202), verdict="pass"
@@ -1293,7 +1298,12 @@ def test_a_mark_written_earlier_in_the_pass_keeps_a_later_pause_parked_lease_asl
             chunk_id=f"ch_{i}", environment_id=f"e{i}", workdir=f"/ws/e{i}", bound_at=_NOW, workspace_id="ws1"
         )
         hub.chunks[f"ch_{i}"] = ChunkState(
-            chunk_id=f"ch_{i}", status=ChunkStatus.RUNNING, latest_epoch=1, route_runner_id="r1"
+            chunk_id=f"ch_{i}",
+            status=ChunkStatus.RUNNING,
+            latest_epoch=1,
+            route_runner_id="r1",
+            route_workspace_id="ws1",
+            route_environment_ids=[f"e{i}"],
         )
         hub.envelopes[f"ch_{i}"] = make_envelope(f"ch_{i}", "build", node_id="nd_build", choices=_CHOICES)
     for i in (1, 3):
@@ -1442,7 +1452,11 @@ def _ctx_with_a_crash_left_binding(tmp_path: Path, *, route_runner_id: str | Non
     store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
     hub = FakeHub()
     hub.chunks["ch_1"] = ChunkState(
-        chunk_id="ch_1", status=ChunkStatus.READY, latest_epoch=1, route_runner_id=route_runner_id
+        chunk_id="ch_1",
+        status=ChunkStatus.READY,
+        latest_epoch=1,
+        route_runner_id=route_runner_id,
+        environments_wanted=1,
     )
     env = make_envelope("ch_1", "build", node_id="nd_build", choices=_CHOICES)
     hub.claim_outcome = claimed_outcome("ch_1", env)

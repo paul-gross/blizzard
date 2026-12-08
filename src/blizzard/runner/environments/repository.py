@@ -13,14 +13,17 @@ from posixpath import normpath
 from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
-from blizzard.runner.environments.provider import WorktreeTarget
+from blizzard.runner.environments.provider import AcquiredEnvironment, WorktreeTarget
+from blizzard.runner.environments.recovery import IRecoveryUnit
 
 __all__ = [
     "BindingCompletion",
     "EnvBinding",
     "EnvironmentHeldError",
     "IReadEnvironmentRepository",
+    "IReadIdentifiedBindings",
     "IWriteEnvironmentRepository",
+    "IdentifiedBinding",
     "IncompleteBinding",
     "OpenLeaseHold",
     "binding_completion",
@@ -62,6 +65,24 @@ class EnvBinding:
         binding itself — a release stamped before ``bound_at`` (a clock stepped back) would not
         supersede the binding, leaving it held forever."""
         return max(now, self.bound_at)
+
+
+@domain_model
+@dataclass(frozen=True)
+class IdentifiedBinding:
+    """A held binding and the stable identity of the exact row it was read from."""
+
+    binding_id: int
+    binding: EnvBinding
+
+
+@domain_model
+@dataclass(frozen=True)
+class HostEnvBinding:
+    """A held binding paired with its owning runner on the shared host."""
+
+    runner_id: str
+    binding: EnvBinding
 
 
 @domain_model
@@ -179,7 +200,25 @@ def group_bindings_by_chunk(bindings: Sequence[EnvBinding]) -> dict[str, list[En
     return by_chunk
 
 
-class IReadEnvironmentRepository(Protocol):
+class IReadIdentifiedBindings(Protocol):
+    """A snapshot of one chunk's exact held binding rows."""
+
+    def held_binding_ids(self, chunk_id: str) -> tuple[int, ...]:
+        """Stable row identities of the chunk's currently held bindings."""
+        ...
+
+    def identified_held_bindings(
+        self, chunk_id: str, *, unit: IRecoveryUnit | None = None
+    ) -> tuple[IdentifiedBinding, ...]:
+        """The chunk's held rows and identities from one query, ordered by row id."""
+        ...
+
+    def identified_held_bindings_for(self, chunk_ids: Iterable[str]) -> dict[str, tuple[IdentifiedBinding, ...]]:
+        """Held binding identities for a set of chunks, ordered by row id."""
+        ...
+
+
+class IReadEnvironmentRepository(IReadIdentifiedBindings, Protocol):
     """Read-only environment-binding queries."""
 
     def held_environment_ids(self) -> list[str]:
@@ -239,6 +278,19 @@ class IReadEnvironmentRepository(Protocol):
 
 class IWriteEnvironmentRepository(IReadEnvironmentRepository, Protocol):
     """Read-write environment-binding store."""
+
+    def record_bindings(
+        self,
+        *,
+        chunk_id: str,
+        environments: Sequence[AcquiredEnvironment],
+        bound_at: datetime,
+        workspace_id: str | None = None,
+        project_id: str | None = None,
+        targets: Sequence[WorktreeTarget] = (),
+    ) -> None:
+        """Persist the entire acquired set and its targets in one transaction."""
+        ...
 
     def record_binding(
         self,

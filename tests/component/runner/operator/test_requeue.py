@@ -8,15 +8,18 @@ FILL against a pending mark spawns a fresh attempt — new lease, epoch, carried
 from __future__ import annotations
 
 from collections.abc import Sequence
+from concurrent.futures import Executor
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import Event
 
 import pytest
 from sqlalchemy import Row, Select, create_engine, select
 
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import FixedClock
+from blizzard.runner.environments.recovery import BindingRecovery
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
@@ -102,11 +105,41 @@ def _seed_escalated_chunk(
         session=SessionReference(harness_id, "sess-a"),
         spawned_at=_NOW,
     )
-    store.record_binding(chunk_id=chunk, environment_id="e1", workdir="/ws/e1", bound_at=_NOW)
+    store.record_binding(chunk_id=chunk, environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
     store.record_closure(lease_id=lease, chunk_id=chunk, node_id=node_id, reason="escalated", closed_at=_NOW)
 
 
 # The domain service — happy path, the two 409s, and the pasted-command flow
+
+
+def test_requeue_rechecks_stale_escalation_scope(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_escalated_chunk(store)
+    stale = _scope(store)
+    store.record_escalation_closure(chunk_id="ch_1", reason="superseded", at=_LATER)
+    with pytest.raises(ChunkNotRequeueable):
+        _service(store).requeue(stale)
+    assert "ch_1" not in store.pending_requeue_chunk_ids()
+
+
+def test_stale_requeue_waiting_for_recovery_is_refused(tmp_path: Path, spawn_executor: Executor) -> None:
+    store = _store(tmp_path)
+    _seed_escalated_chunk(store)
+    stale = _scope(store)
+    started = Event()
+
+    def requeue() -> None:
+        started.set()
+        _service(store).requeue(stale)
+
+    intent = BindingRecovery("ch_1", "lease_1", "route", 2, "ws", ("other",), store.held_binding_ids("ch_1"))
+    with store.locked_takeover() as unit:
+        future = spawn_executor.submit(requeue)
+        assert started.wait(5)
+        store.record_binding_recovery(intent, recorded_at=_NOW, unit=unit)
+    with pytest.raises(ChunkNotRequeueable):
+        future.result(timeout=5)
+    assert "ch_1" not in store.pending_requeue_chunk_ids()
 
 
 def test_requeue_appends_a_clearing_fact_and_leaves_the_escalation_open(tmp_path: Path) -> None:

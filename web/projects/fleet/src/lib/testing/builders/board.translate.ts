@@ -54,6 +54,7 @@ export function chunkSummary(
     default_harnesses: [],
     default_model: [],
     environment_count: 0,
+    environments_wanted: 1,
     flow_places: [],
     graph_name: null,
     graph_progress: [],

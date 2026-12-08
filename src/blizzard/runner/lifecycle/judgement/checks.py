@@ -27,7 +27,7 @@ class CheckPlan:
 
     @classmethod
     def of(cls, node: EnvelopeNode, workdir: str) -> CheckPlan:
-        """The plan for ``node`` in the leased worktree ``workdir``: ``checks_cwd`` joined
+        """The plan for ``node`` at the worker's spawn cwd: ``checks_cwd`` joined
         onto it when the node names one, and the node's ``checks_timeout`` or the default."""
         return cls(
             commands=tuple(node.checks),

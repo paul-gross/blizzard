@@ -40,6 +40,7 @@ def _seed_running_lease(  # pyright: ignore[reportUnusedFunction]
     chunk: str = "ch_1",
     node_id: str = "nd_build",
     epoch: int = 1,
+    workspace_id: str | None = None,
 ) -> None:
     store.record_mint(
         new_mint(
@@ -62,4 +63,6 @@ def _seed_running_lease(  # pyright: ignore[reportUnusedFunction]
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
         spawned_at=_NOW,
     )
-    store.record_binding(chunk_id=chunk, environment_id="e1", workdir="/ws/e1", bound_at=_NOW)
+    store.record_binding(
+        chunk_id=chunk, environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id=workspace_id
+    )

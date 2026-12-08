@@ -185,6 +185,7 @@ def insert_chunk_rows(conn: Connection, chunk: Chunk) -> None:
             # none, and the scoped insert decides what an unnamed project means.
             **({"project_id": chunk.project_id} if chunk.project_id is not None else {}),
             urgency_id=chunk.urgency_id,
+            environments_wanted=chunk.environments_wanted,
         )
     )
     for pointer in chunk.work_refs:
@@ -688,6 +689,7 @@ def chunk_row(conn: Connection, row: Row[Any]) -> Chunk:
         intended_migration=INTENDED_MIGRATION.decode(row.intended_migration),
         project_id=row.project_id,
         urgency_id=row.urgency_id,
+        environments_wanted=row.environments_wanted,
     )
 
 

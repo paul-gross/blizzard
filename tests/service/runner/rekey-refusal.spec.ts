@@ -14,6 +14,6 @@ test('rekey without a route is refused before a claim and succeeds after one', a
   expect((await runner.get(`/api/fleet/chunks/${id}`)).body.status).toBe('ready');
 
   expect((await runner.post('/api/fleet/runners', { data: { workspace_id: 'w1', capabilities: [{ harness_id: 'claude', default: true }] } })).status).toBe(201);
-  expect((await runner.post('/api/fleet/routes', { data: { chunk_id: id, workspace_id: 'w1', environment_ids: [] } })).status).toBe(201);
+  expect((await runner.post('/api/fleet/routes', { data: { chunk_id: id, workspace_id: 'w1', environment_ids: ['e1'] } })).status).toBe(201);
   expect((await runner.post(path)).status).toBe(200);
 });

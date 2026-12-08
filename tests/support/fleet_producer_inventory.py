@@ -177,10 +177,25 @@ _MODELS = {
     ("POST", "/api/fleet/chunks/{chunk_id}/release"): {
         ("blizzard.hub.api.fleet.release_chunk", "ReleaseResponse(chunk_id=chunk_id, released_id=released_id)")
     },
+    ("POST", "/api/fleet/chunks/{chunk_id}/release-incomplete-binding"): {
+        (
+            "blizzard.hub.api.fleet.release_incomplete_binding",
+            "ReleaseResponse(chunk_id=chunk_id, released_id=released_id)",
+        )
+    },
+    ("POST", "/api/fleet/chunks/{chunk_id}/release-throttled"): {
+        ("blizzard.hub.api.fleet.release_throttled", "ReleaseResponse(chunk_id=chunk_id, released_id=released_id)")
+    },
     ("POST", "/api/fleet/chunks/{chunk_id}/route-token"): {
         (
             "blizzard.hub.api.fleet.rekey_route_token",
             "RouteTokenRekeyResponse(chunk_id=chunk_id, route_token=route_token)",
+        )
+    },
+    ("POST", "/api/fleet/chunks/{chunk_id}/route-token/recovery"): {
+        (
+            "blizzard.hub.api.fleet.rekey_route_token_for_recovery",
+            "RouteTokenRekeyResponse(chunk_id=chunk_id, route_token=token)",
         )
     },
     ("POST", "/api/fleet/runners"): {

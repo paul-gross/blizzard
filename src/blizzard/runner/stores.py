@@ -22,8 +22,10 @@ from typing import Any, Protocol
 from blizzard.foundation.host_record_kind import RecordKind
 from blizzard.runner.auth.jti_cache import IJtiCache
 from blizzard.runner.auth.tokens import IReadTokenRepository, IWriteTokenRepository
+from blizzard.runner.environments.recovery import IReadBindingRecoveryRepository, IWriteBindingRecoveryRepository
 from blizzard.runner.environments.repository import (
     EnvBinding,
+    HostEnvBinding,
     IReadEnvironmentRepository,
     IWriteEnvironmentRepository,
 )
@@ -131,6 +133,7 @@ class IRunnerBinding(Protocol):
 
 
 class IReadRunnerStore(
+    IReadBindingRecoveryRepository,
     IReadChunkLeaseRepository,
     IReadLeaseSessionRepository,
     IReadLeaseLivenessRepository,
@@ -163,6 +166,7 @@ class IReadRunnerStore(
 
 
 class IWriteRunnerStore(
+    IWriteBindingRecoveryRepository,
     IWriteLeaseRecordRepository,
     IWriteLeaseSessionRepository,
     IWriteLeaseLivenessRepository,
@@ -205,6 +209,7 @@ class RunnerStores:
     liveness: IWriteLeaseLivenessRepository
     resume_intent: IWriteLeaseResumeIntentRepository
     environments: IWriteEnvironmentRepository
+    binding_recovery: IWriteBindingRecoveryRepository
     transcript_ledger: IWriteTranscriptLedgerRepository
     tokens: IWriteTokenRepository
     outbound: IWriteOutboundRepository
@@ -243,6 +248,7 @@ class RunnerReadStores:
     liveness: IReadLeaseLivenessRepository
     resume_intent: IReadLeaseResumeIntentRepository
     environments: IReadEnvironmentRepository
+    binding_recovery: IReadBindingRecoveryRepository
     transcript_ledger: IReadTranscriptLedgerRepository
     tokens: IReadTokenRepository
     outbound: IReadOutboundRepository
@@ -276,6 +282,7 @@ class RunnerReadStores:
             liveness=stores.liveness,
             resume_intent=stores.resume_intent,
             environments=stores.environments,
+            binding_recovery=stores.binding_recovery,
             transcript_ledger=stores.transcript_ledger,
             tokens=stores.tokens,
             outbound=stores.outbound,
@@ -338,6 +345,10 @@ class IRunnerAudit(Protocol):
     def held_workspace_bindings(self, workspace_id: str) -> list[EnvBinding]:
         """Every runner's held bindings in the workspace's pool, plus every held binding naming no workspace (an
         unknown row only shrinks a pool), oldest first."""
+        ...
+
+    def held_workspace_bindings_with_runner(self, workspace_id: str) -> list[HostEnvBinding]:
+        """Host-wide held bindings, retaining their runner identities."""
         ...
 
 

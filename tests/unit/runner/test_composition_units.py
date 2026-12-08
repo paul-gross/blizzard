@@ -10,7 +10,7 @@ from typing import Any
 
 from blizzard.foundation.clock import IClock, SystemClock
 from blizzard.runner.config import SubscriptionDeclaration
-from blizzard.runner.environments.repository import EnvBinding
+from blizzard.runner.environments.repository import EnvBinding, HostEnvBinding
 from blizzard.runner.host_records_live import credential_renewal_pass, pool_held_ids
 from blizzard.runner.hosting.names import RecordedName
 from blizzard.runner.subscriptions.internal.anthropic_credential_renewer import AnthropicCredentialRenewer
@@ -86,6 +86,9 @@ class _Audit:
     def held_workspace_bindings(self, workspace_id: str) -> list[EnvBinding]:
         self.asked.append(workspace_id)
         return [_binding("e2"), _binding("e1"), _binding("e2")]
+
+    def held_workspace_bindings_with_runner(self, workspace_id: str) -> list[HostEnvBinding]:
+        raise NotImplementedError
 
 
 def _binding(environment_id: str) -> EnvBinding:

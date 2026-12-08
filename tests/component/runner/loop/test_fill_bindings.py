@@ -10,6 +10,7 @@ sqlite) runner store with fakes at the seams."""
 from __future__ import annotations
 
 from collections.abc import Sequence
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,22 +19,32 @@ from typing import Any
 import pytest
 
 import blizzard.runner.loop_wiring as loop_wiring
+from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import FixedClock, SystemClock
+from blizzard.foundation.node_steps import ApplyOutcome
 from blizzard.foundation.settings_record.vocabulary import Change
 from blizzard.foundation.sweep_passes import SweepPassOutcome
+from blizzard.runner.environments.internal.winter_provider import WinterWorkspaceProvider
 from blizzard.runner.environments.provider import AcquiredEnvironment, WorkspaceAcquisitionError, WorktreeTarget
+from blizzard.runner.environments.recovery import BindingRecovery
 from blizzard.runner.environments.workspaces import IWorkspaces, WorkspaceEntry, WorkspaceRegistry
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
 from blizzard.runner.harness.usage import UsageSample
 from blizzard.runner.hub.client import BindingDeclaration, ClaimRequest, HubClientError, QueueEntry, RouteClaimOutcome
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.hub.served_projects import ServedProject
 from blizzard.runner.leases.model import NewLease
+from blizzard.runner.lifecycle.attempt import Attempt
+from blizzard.runner.lifecycle.dormant import DormantSession
+from blizzard.runner.lifecycle.fill import BindingFill
+from blizzard.runner.lifecycle.held_chunk import HeldChunk
 from blizzard.runner.lifecycle.routing import RoutingConflict
 from blizzard.runner.loop.context import LoopConfig, LoopContext
-from blizzard.runner.loop.steps import Fill
+from blizzard.runner.loop.steps import Advance, Fill
+from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.status.view import RunnerStatusService
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
@@ -59,6 +70,8 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.status_settings import fixed_status_settings
+from tests.support.takeover_unit import record_takeover_in_unit
+from tests.support.winter_provider_fakes import FakeGit, FakeWinter
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)
@@ -153,6 +166,386 @@ def _hold_open_lease(
 
 def _peeked_projects(hub: FakeHub) -> list[list[str] | None]:
     return [call.projects for call in hub.peek_queue_requests]
+
+
+@pytest.mark.parametrize("pool_size", [1, 2])
+def test_shared_workspace_multi_demand_keeps_other_project_eligible(tmp_path: Path, pool_size: int) -> None:
+    store = _store(tmp_path)
+    provider = FakeProvider({f"a{i}": f"/root-a/a{i}" for i in range(pool_size)})
+    workspaces = WorkspaceRegistry([WorkspaceEntry("ws_a", provider, spawn_root="/root-a")])
+    bindings = (BindingDeclaration("pr_a", "ws_a"), BindingDeclaration("pr_b", "ws_a"))
+    hub = _Hub()
+    hub.queue = [
+        replace(_entry("ch_a", "pr_a", 0), environments_wanted=2),
+        _entry("ch_b", "pr_b", 1),
+    ]
+    ctx = _ctx(store, hub, bindings, workspaces=workspaces)
+
+    BindingFill(ctx).fill()
+
+    assert [claim.chunk_id for claim in hub.claims] == (["ch_b"] if pool_size == 1 else ["ch_a"])
+    assert len(store.bindings_for_chunk("ch_a")) == (0 if pool_size == 1 else 2)
+    if pool_size == 1:
+        assert _peeked_projects(hub) == [["pr_a", "pr_b"], ["pr_b"]]
+        # A full pool stops without retrying the unsatisfied head indefinitely.
+        BindingFill(ctx).fill()
+        assert len(hub.claims) == 1
+        assert len(hub.peek_queue_requests) == 2
+
+
+def test_shared_workspace_large_request_retries_after_capacity_returns(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    store.record_binding(
+        chunk_id="other", environment_id="a1", workdir="/root-a/a1", bound_at=_NOW, workspace_id="ws_a"
+    )
+    provider = FakeProvider({"a1": "/root-a/a1", "a2": "/root-a/a2"})
+    workspaces = WorkspaceRegistry([WorkspaceEntry("ws_a", provider, spawn_root="/root-a")])
+    bindings = (BindingDeclaration("pr_a", "ws_a"), BindingDeclaration("pr_b", "ws_a"))
+    hub = _Hub()
+    hub.queue = [
+        replace(_entry("ch_a", "pr_a"), environments_wanted=2),
+        _entry("ch_b", "pr_b", 1),
+    ]
+    ctx = _ctx(store, hub, bindings, agents=3, workspaces=workspaces)
+
+    BindingFill(ctx).fill()
+    assert [claim.chunk_id for claim in hub.claims] == ["ch_b"]
+    store.record_release(chunk_id="other", environment_id="a1", released_at=_NOW)
+    store.record_release(chunk_id="ch_b", environment_id="a2", released_at=_NOW)
+    BindingFill(ctx).fill()
+    assert [claim.chunk_id for claim in hub.claims] == ["ch_b", "ch_a"]
+    assert len(store.bindings_for_chunk("ch_a")) == 2
+
+
+@pytest.mark.parametrize("local_state", ["active", "tenure", "both"])
+def test_fresh_fill_never_reclaims_a_chunk_still_held_locally(tmp_path: Path, local_state: str) -> None:
+    store = _store(tmp_path)
+    if local_state in ("active", "both"):
+        _hold_open_lease(store, "ch_a", workspace_id="ws_a", project_id="pr_a")
+        if local_state == "active":
+            store.record_release(chunk_id="ch_a", environment_id="a1", released_at=_NOW)
+    else:
+        store.record_binding(
+            chunk_id="ch_a",
+            environment_id="a1",
+            workdir="/root-a/a1",
+            bound_at=_NOW,
+            workspace_id="ws_a",
+            project_id="pr_a",
+        )
+    hub = _Hub()
+    hub.queue = [_entry("ch_a", "pr_a")]
+    before = store.bindings_for_chunk("ch_a")
+
+    # The hub offers the chunk after a detach following PULL, before local cleanup.
+    BindingFill(_ctx(store, hub, _bindings())).fill()
+
+    assert hub.claims == []
+    assert store.bindings_for_chunk("ch_a") == before
+    assert hub.peek_queue_calls == 1  # no repeated peek of the same unclaimable head
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_fresh_fill_honors_queue_policy_when_snapshot_contains_locally_held_head(tmp_path: Path, strict: bool) -> None:
+    store = _store(tmp_path)
+    _hold_open_lease(store, "ch_a", workspace_id="ws_a", project_id="pr_a")
+    hub = _Hub()
+    hub.queue_responses = [[_entry("ch_a", "pr_a"), _entry("ch_b", "pr_b")], []]
+    ctx = _ctx(store, hub, _bindings())
+    BindingFill(replace(ctx, config=replace(ctx.config, queue_strict=strict))).fill()
+    assert [claim.chunk_id for claim in hub.claims] == ([] if strict else ["ch_b"])
+    assert {b.chunk_id for b in store.held_bindings()} == ({"ch_a"} if strict else {"ch_a", "ch_b"})
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_fresh_fill_honors_queue_policy_for_pending_recovery_in_snapshot(tmp_path: Path, strict: bool) -> None:
+    store = _store(tmp_path)
+    store.record_binding_recovery(
+        BindingRecovery("ch_a", "lease_old", "route_old", 1, "ws_a", ("a1",), ()), recorded_at=_NOW
+    )
+    hub = _Hub()
+    hub.queue_responses = [[_entry("ch_a", "pr_a"), _entry("ch_b", "pr_b")], []]
+    ctx = _ctx(store, hub, _bindings())
+    BindingFill(replace(ctx, config=replace(ctx.config, queue_strict=strict))).fill()
+    assert [claim.chunk_id for claim in hub.claims] == ([] if strict else ["ch_b"])
+
+
+def test_single_pending_recovery_peek_does_not_spin(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    store.record_binding_recovery(
+        BindingRecovery("ch_a", "lease_old", "route_old", 1, "ws_a", ("a1",), ()), recorded_at=_NOW
+    )
+    hub = _Hub()
+    hub.queue = [_entry("ch_a", "pr_a")]
+    BindingFill(_ctx(store, hub, _bindings())).fill()
+    assert hub.peek_queue_calls == 1
+    assert hub.claims == []
+
+
+@pytest.mark.parametrize("demand", [2, 4])
+@pytest.mark.parametrize("exhausted", [False, True])
+def test_fill_uses_winter_provider_for_queue_demand(tmp_path: Path, demand: int, exhausted: bool) -> None:
+    store = _store(tmp_path)
+    pool = [f"e{i}" for i in range(demand - int(exhausted))]
+    winter = FakeWinter()
+    root = str(tmp_path / "workspace")
+    provider = WinterWorkspaceProvider(root, env_pool=pool, spawn_root=root, winter=winter, git=FakeGit())
+    hub = _Hub()
+    hub.queue = [QueueEntry(chunk_id="ch_a", graph_id="gr_1", position=0, environments_wanted=demand)]
+    harness = FakeHarness(handle=_HANDLE, verdict="pass")
+    ctx = make_context(store, hub=hub, provider=provider, harness=harness, probe=FakeProbe())
+    Fill(ctx).run()
+    if exhausted:
+        assert store.held_environment_ids() == []
+        assert hub.claims == []
+        assert harness.spawns == []
+        assert winter.runs == []
+        return
+    assert set(store.held_environment_ids()) == set(pool)
+    assert set(hub.claims[0].environment_ids) == set(pool)
+    assert len(harness.spawns) == 1
+    preamble = harness.spawns[0][1]
+    assert preamble.workspace_root == root
+    assert {env.environment_id for env in preamble.environments} == set(pool)
+    assert {env.workdir for env in preamble.environments} == {str(Path(root) / env) for env in pool}
+
+
+@pytest.mark.parametrize("outcome", ["accepted", "refused", "ambiguous"])
+def test_incomplete_route_never_spawns_and_only_releases_after_hub_accepts(tmp_path: Path, outcome: str) -> None:
+    store = _store(tmp_path)
+    store.record_binding(
+        chunk_id="ch_a",
+        environment_id="a1",
+        workdir="/root-a/a1",
+        bound_at=_NOW,
+        workspace_id="ws_a",
+        project_id="pr_a",
+    )
+
+    class Hub(_Hub):
+        def release(self, chunk_id: str, *, epoch: int, route_token: str | None, reason: str) -> bool:
+            if outcome == "ambiguous":
+                raise HubClientError("lost response")
+            return outcome == "accepted"
+
+    hub = Hub()
+    hub.chunks["ch_a"] = ChunkState(
+        chunk_id="ch_a",
+        status=ChunkStatus.RUNNING,
+        route_runner_id=FIXTURE_RUNNER_ID,
+        route_workspace_id="ws_a",
+        route_id="route_a",
+        route_environment_ids=["a1", "a2"],
+        environments_wanted=2,
+        latest_epoch=2,
+    )
+    ctx = _ctx(store, hub, _bindings())
+    Fill(ctx).run()
+    Advance(ctx).run()
+    assert store.list_active_leases() == []
+    assert store.held_environment_ids() == ([] if outcome == "accepted" else ["a1"])
+
+
+def test_incomplete_unclaimed_set_is_not_reclaimed(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    store.record_binding(
+        chunk_id="ch_a",
+        environment_id="a1",
+        workdir="/root-a/a1",
+        bound_at=_NOW,
+        workspace_id="ws_a",
+        project_id="pr_a",
+    )
+    hub = _Hub()
+    hub.chunks["ch_a"] = ChunkState(chunk_id="ch_a", status=ChunkStatus.READY, environments_wanted=2)
+    Fill(_ctx(store, hub, _bindings())).run()
+    assert hub.claims == []
+    assert store.held_environment_ids() == []
+
+
+def test_unclaimed_set_spanning_workspaces_is_not_reclaimed(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    for environment_id, workspace_id in (("a1", "ws_a"), ("b1", "ws_b")):
+        store.record_binding(
+            chunk_id="ch_a",
+            environment_id=environment_id,
+            workdir=f"/{workspace_id}/{environment_id}",
+            bound_at=_NOW,
+            workspace_id=workspace_id,
+            project_id="pr_a",
+        )
+    hub = _Hub()
+    hub.chunks["ch_a"] = ChunkState(chunk_id="ch_a", status=ChunkStatus.READY, environments_wanted=2)
+    Fill(_ctx(store, hub, _bindings())).run()
+    assert hub.claims == []
+    assert store.held_environment_ids() == []
+
+
+def test_unknown_route_occupancy_holds_even_one_local_environment(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    store.record_binding(
+        chunk_id="ch_a",
+        environment_id="a1",
+        workdir="/root-a/a1",
+        bound_at=_NOW,
+        workspace_id="ws_a",
+        project_id="pr_a",
+    )
+    hub = _Hub()
+    hub.chunks["ch_a"] = ChunkState(chunk_id="ch_a", status=ChunkStatus.RUNNING, route_runner_id=FIXTURE_RUNNER_ID)
+    Fill(_ctx(store, hub, _bindings())).run()
+    assert store.list_active_leases() == []
+    assert store.held_environment_ids() == ["a1"]
+    assert hub.releases == []
+
+
+def test_incomplete_binding_cleanup_waits_for_workspace_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    store = _store(tmp_path)
+    store.record_binding(
+        chunk_id="ch_a",
+        environment_id="a1",
+        workdir="/root-a/a1",
+        bound_at=_NOW,
+        workspace_id="ws_a",
+        project_id="pr_a",
+    )
+    hub = _Hub()
+    hub.chunks["ch_a"] = ChunkState(chunk_id="ch_a", status=ChunkStatus.READY, environments_wanted=2)
+    ctx = _ctx(store, hub, _bindings())
+
+    @contextmanager
+    def busy(_workspace_id: str):
+        yield False
+
+    with monkeypatch.context() as patch:
+        patch.setattr(ctx.workspaces, "try_acquisition_lock", busy)
+        Fill(ctx).run()
+        assert store.held_environment_ids() == ["a1"]
+    Fill(ctx).run()
+    assert store.held_environment_ids() == []
+
+
+def test_requeued_nonrunning_mismatched_route_is_held_on_hub_refusal(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    store.record_binding(
+        chunk_id="ch_a",
+        environment_id="a1",
+        workdir="/root-a/a1",
+        bound_at=_NOW,
+        workspace_id="ws_a",
+        project_id="pr_a",
+    )
+    store.record_requeue(chunk_id="ch_a", at=_NOW)
+    hub = _Hub()
+    hub.release_refused.add("ch_a")
+    hub.chunks["ch_a"] = ChunkState(
+        chunk_id="ch_a",
+        status=ChunkStatus.NEEDS_HUMAN,
+        route_runner_id=FIXTURE_RUNNER_ID,
+        route_id="route_a",
+        route_workspace_id="ws_a",
+        route_environment_ids=["a1", "a2"],
+        environments_wanted=2,
+    )
+    Fill(_ctx(store, hub, _bindings())).run()
+    assert len(hub.releases) == 1
+    assert store.list_active_leases() == []
+    assert store.held_environment_ids() == ["a1"]
+
+
+def test_incomplete_route_blocks_apply_continuation(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    store.record_binding(
+        chunk_id="ch_a",
+        environment_id="a1",
+        workdir="/root-a/a1",
+        bound_at=_NOW,
+        workspace_id="ws_a",
+        project_id="pr_a",
+    )
+    hub = _Hub()
+    hub.chunks["ch_a"] = ChunkState(
+        chunk_id="ch_a",
+        status=ChunkStatus.RUNNING,
+        route_runner_id=FIXTURE_RUNNER_ID,
+        route_workspace_id="ws_a",
+        route_environment_ids=["a1", "a2"],
+    )
+    ctx = _ctx(store, hub, _bindings())
+    HeldChunk(ctx, "ch_a").apply(
+        ApplyOutcome.NEXT,
+        make_envelope("ch_a", "build", node_id="nd_build", choices=_CHOICES),
+        store.bindings_for_chunk("ch_a"),
+    )
+    assert store.list_active_leases() == []
+
+
+@pytest.mark.parametrize("path", ["retry", "restart", "wake"])
+def test_incomplete_route_blocks_attempt_and_dormant_launches(tmp_path: Path, path: str) -> None:
+    store = _store(tmp_path)
+    _hold_open_lease(store, "ch_a", workspace_id="ws_a", project_id="pr_a")
+    hub = _Hub()
+    hub.chunks["ch_a"] = ChunkState(
+        chunk_id="ch_a",
+        status=ChunkStatus.RUNNING,
+        route_runner_id=FIXTURE_RUNNER_ID,
+        route_workspace_id="ws_a",
+        route_environment_ids=["a1", "a2"],
+    )
+    ctx = _ctx(store, hub, _bindings())
+    lease = store.latest_lease_for_chunk("ch_a")
+    assert lease is not None
+    if path == "retry":
+        Attempt(ctx, lease).requeue()
+    elif path == "restart":
+        Attempt(ctx, lease).reenter()
+    else:
+        harness = FakeHarness(handle=_HANDLE, verdict="pass")
+        assert (
+            DormantSession(ctx, lease)._wake(  # pyright: ignore[reportPrivateUsage]
+                "resume", store.bindings_for_chunk("ch_a"), harness=harness
+            )
+            is None
+        )
+        assert harness.spawns == [] and harness.resumed_identity == []
+    latest = store.latest_lease_for_chunk("ch_a")
+    assert latest is not None and latest.lease_id == lease.lease_id
+    assert hub.get_envelope_calls == []
+
+
+def test_requeued_incomplete_route_does_not_disturb_open_takeover(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    store.record_binding(
+        chunk_id="ch_a",
+        environment_id="a1",
+        workdir="/root-a/a1",
+        bound_at=_NOW,
+        workspace_id="ws_a",
+        project_id="pr_a",
+    )
+    store.record_requeue(chunk_id="ch_a", at=_NOW)
+    record_takeover_in_unit(
+        store,
+        takeover_id="tko_1",
+        chunk_id="ch_a",
+        lease_id=None,
+        session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess"),
+        workdir="/root-a/a1",
+        fence_epoch=None,
+        opened_at=_NOW,
+    )
+    hub = _Hub()
+    hub.chunks["ch_a"] = ChunkState(
+        chunk_id="ch_a",
+        status=ChunkStatus.NEEDS_HUMAN,
+        route_runner_id=FIXTURE_RUNNER_ID,
+        route_id="route_a",
+        route_workspace_id="ws_a",
+        route_environment_ids=["a1", "a2"],
+    )
+    Fill(_ctx(store, hub, _bindings())).run()
+    assert hub.releases == []
+    assert store.held_environment_ids() == ["a1"]
 
 
 class _StaleHintProvider(FakeProvider):

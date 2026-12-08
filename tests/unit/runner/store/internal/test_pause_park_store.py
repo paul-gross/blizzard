@@ -143,6 +143,7 @@ def test_an_ask_park_on_a_closed_lease_is_not_open(tmp_path: Path):
     """A hub-terminal chunk closes its lease with the ask park never resumed — the closure closes the ask park
     across every read that hands it out."""
     store = _store(tmp_path)
+    _seed_spawned_lease(store)
     store.record_ask(lease_id="lease_1", chunk_id="ch_1", question_id="q_1", question="?", options=[], asked_at=_NOW)
     store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="q_1", parked_at=_NOW)
     assert store.ask_parked_lease_ids() == {"lease_1"}

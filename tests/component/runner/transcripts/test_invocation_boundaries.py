@@ -80,7 +80,7 @@ def _seed_exited_lease(
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, session),
         spawned_at=_NOW,
     )
-    store.record_binding(chunk_id=chunk, environment_id="e1", workdir="/ws/e1", bound_at=_NOW)
+    store.record_binding(chunk_id=chunk, environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
 
 
 def test_fresh_spawn_opens_a_spawn_boundary_at_generation_one(tmp_path: Path) -> None:
@@ -119,7 +119,14 @@ def test_graceful_restart_resume_opens_a_resume_boundary_from_the_tail(tmp_path:
     ResumeIntents(make_stores(store)).mark_graceful(now=_NOW)
 
     hub = FakeHub()
-    hub.chunks["ch_1"] = ChunkState(chunk_id="ch_1", status=ChunkStatus.RUNNING, latest_epoch=1, route_runner_id="r1")
+    hub.chunks["ch_1"] = ChunkState(
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        latest_epoch=1,
+        route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
+    )
     tail = TranscriptPosition(token='{"main": 4096, "sidecars": {}}')
     transcript_source = FakeTranscriptSource(tail_positions_by_session={"sess-a": tail})
     harness = FakeHarness(

@@ -791,7 +791,12 @@ def _reconcile_statements(tmp_path: Path, n: int) -> list[str]:
         _seed_escalated_lease(store, i, at=_NOW)
         _open_takeover(store, f"tko_{i}", f"ch_{i}", at=_NOW)
         hub.chunks[f"ch_{i}"] = ChunkState(
-            chunk_id=f"ch_{i}", status=ChunkStatus.RUNNING, route_runner_id="r1", latest_epoch=1
+            chunk_id=f"ch_{i}",
+            status=ChunkStatus.RUNNING,
+            route_runner_id="r1",
+            latest_epoch=1,
+            route_workspace_id="ws1",
+            route_environment_ids=[f"e{i}"],
         )
     ctx = make_context(
         store,
@@ -818,7 +823,7 @@ def test_reconcile_reads_takeovers_and_escalations_once_across_1_and_4_held_chun
 
 
 def test_reconcile_issues_the_same_statement_count_across_1_and_4_chunks_held_in_adopt(tmp_path: Path) -> None:
-    assert len(_reconcile_statements(tmp_path / "one", 1)) == len(_reconcile_statements(tmp_path / "four", 4)) == 8
+    assert len(_reconcile_statements(tmp_path / "one", 1)) == len(_reconcile_statements(tmp_path / "four", 4)) == 10
 
 
 def _closed_lease(store: SqlAlchemyRunnerStore, chunk_id: str, epoch: int, *, at: datetime) -> None:
@@ -841,10 +846,17 @@ def test_reconcile_decides_each_held_chunk_by_its_own_epoch_and_binding_tenure(t
     }
     for chunk_id, (env, epoch, bound_at, hub_epoch) in chunks.items():
         _closed_lease(store, chunk_id, epoch, at=earlier)
-        store.record_binding(chunk_id=chunk_id, environment_id=env, workdir=f"/ws/{env}", bound_at=bound_at)
+        store.record_binding(
+            chunk_id=chunk_id, environment_id=env, workdir=f"/ws/{env}", bound_at=bound_at, **_COMPLETE
+        )
         store.set_route_token(chunk_id, token="rtok", at=_NOW)
         hub.chunks[chunk_id] = ChunkState(
-            chunk_id=chunk_id, status=ChunkStatus.RUNNING, route_runner_id="r1", latest_epoch=hub_epoch
+            chunk_id=chunk_id,
+            status=ChunkStatus.RUNNING,
+            route_runner_id="r1",
+            latest_epoch=hub_epoch,
+            route_workspace_id="ws1",
+            route_environment_ids=[env],
         )
         hub.envelopes[chunk_id] = make_envelope(
             chunk_id, "build", node_id="nd_build", choices=[("pass", "ok")], epoch=hub_epoch

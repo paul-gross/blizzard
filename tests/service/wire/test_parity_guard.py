@@ -107,6 +107,9 @@ _EXPECTED_DRIVE_VERBS: dict[str, str] = {
     "peek": "GET /api/fleet/queue/peek — the hub's unmatched peek, which no IHubClient operation calls",
     "peek-matched": "IHubClient.peek_queue — POST /api/fleet/queue/peek — the capability-matched verb",
     "claim": "IHubClient.claim_route — POST /api/fleet/routes (+ the lease-minted fact's /events push)",
+    "release-incomplete-binding": "IHubClient.release_incomplete_binding — release a mismatched held route",
+    "rekey-for-recovery": "IHubClient.rekey_route_token_for_recovery — rekey an observed route",
+    "release-throttled": "IHubClient.release_throttled — release the exact throttled route",
     "claim-next": (
         "IHubClient.peek_queue + IHubClient.claim_route (blizzard#459) — peek, select, and "
         "claim in one call, taking strictness per call so one driver exercises both policies"

@@ -569,7 +569,12 @@ def test_hub_advanced_runner_entry_resolves_its_declared_session(tmp_path: Path,
     Pull(middle).run()
     assert store.active_lease_for_chunk("ch_1") is None
     hub.chunks["ch_1"] = ChunkState(
-        chunk_id="ch_1", status=ChunkStatus.RUNNING, route_runner_id="r1", latest_epoch=prior.epoch + 2
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
+        latest_epoch=prior.epoch + 2,
     )
     hub.envelopes["ch_1"] = next_node
     next_harness = FakeHarness(
@@ -611,10 +616,15 @@ def test_rebound_claim_with_same_clock_instant_adopts_despite_old_lease(tmp_path
         lease_id=previous.lease_id, chunk_id="ch_1", node_id="nd_build", reason="released", closed_at=_NOW
     )
     store.record_release(chunk_id="ch_1", environment_id="e1", released_at=_NOW)
-    store.record_binding(chunk_id="ch_1", environment_id="e2", workdir="/ws/e2", bound_at=_NOW)
+    store.record_binding(chunk_id="ch_1", environment_id="e2", workdir="/ws/e2", bound_at=_NOW, workspace_id="ws1")
     hub.queue = []
     hub.chunks["ch_1"] = ChunkState(
-        chunk_id="ch_1", status=ChunkStatus.RUNNING, route_runner_id="r1", latest_epoch=previous.epoch + 1
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e2"],
+        latest_epoch=previous.epoch + 1,
     )
     hub.envelopes["ch_1"] = old
     recovered = FakeHarness(
@@ -652,7 +662,12 @@ def test_adopting_after_a_self_loop_transition_enters_the_node_again(
 
         def pause_as_the_step_completes(chunk_id: str, completion: Completion) -> ApplyReply:
             hub.chunks[chunk_id] = ChunkState(
-                chunk_id=chunk_id, status=ChunkStatus.PAUSED, route_runner_id="r1", latest_epoch=prior.epoch
+                chunk_id=chunk_id,
+                status=ChunkStatus.PAUSED,
+                route_runner_id="r1",
+                route_workspace_id="ws1",
+                route_environment_ids=["e1"],
+                latest_epoch=prior.epoch,
             )
             return submit(chunk_id, completion)
 
@@ -672,7 +687,12 @@ def test_adopting_after_a_self_loop_transition_enters_the_node_again(
     assert store.active_lease_for_chunk("ch_1") is None
     assert store.closure_reason(prior.lease_id) == LeaseClosureReason.TRANSITIONED
     hub.chunks["ch_1"] = ChunkState(
-        chunk_id="ch_1", status=ChunkStatus.RUNNING, route_runner_id="r1", latest_epoch=prior.epoch
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
+        latest_epoch=prior.epoch,
     )
     again = FakeHarness(
         handle=WorkerHandle(session_id="unused", pid=200, process_start_time="t2", pgid=200), verdict="pass"
@@ -710,7 +730,12 @@ def test_adopting_after_a_failed_attempt_at_the_same_node_mints_fresh(tmp_path: 
     hub.queue = []
     hub.envelopes["ch_1"] = build
     hub.chunks["ch_1"] = ChunkState(
-        chunk_id="ch_1", status=ChunkStatus.RUNNING, route_runner_id="r1", latest_epoch=prior.epoch
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
+        latest_epoch=prior.epoch,
     )
     again = FakeHarness(
         handle=WorkerHandle(session_id="sess-new", pid=200, process_start_time="t2", pgid=200), verdict="pass"
@@ -1458,7 +1483,7 @@ def test_the_escalation_mints_never_spawned_lease_costs_a_later_real_attempt_no_
     store.record_closure(
         lease_id="lease_head", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
     )
-    store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW)
+    store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
 
     default = FakeHarness(
         handle=WorkerHandle(session_id="default", pid=100, process_start_time="default", pgid=100), verdict="pass"
@@ -1510,6 +1535,14 @@ def test_the_escalation_mints_never_spawned_lease_costs_a_later_real_attempt_no_
         process_start_time="t5",
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-real"),
         spawned_at=now2,
+    )
+    hub.chunks["ch_1"] = ChunkState(
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        route_runner_id="r1",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
+        latest_epoch=mint.epoch + 1,
     )
     real_lease = store.active_lease("lease_real")
     assert real_lease is not None

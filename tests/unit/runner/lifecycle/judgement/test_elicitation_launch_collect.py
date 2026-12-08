@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import FixedClock
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
@@ -32,6 +33,7 @@ from blizzard.runner.lifecycle.judgement.judgement import Judgement, KnownElicit
 from blizzard.runner.lifecycle.spawn import Spawner
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.steps import Advance
+from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.throttle.usage_limits import FloorClear
 from tests.support.runner_fakes import (
     FakeHarness,
@@ -90,7 +92,7 @@ def _seed_running_lease(
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, session),
         spawned_at=_NOW,
     )
-    store.record_binding(chunk_id=chunk, environment_id="e1", workdir="/ws/e1", bound_at=_NOW)
+    store.record_binding(chunk_id=chunk, environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="default")
 
 
 def _ctx(
@@ -128,6 +130,55 @@ def test_advance_launches_then_collects_across_two_passes(tmp_path: Path):
     assert store.in_flight_elicitation("lease_1", 1) is None
     kinds = [b.kind for b in store.pending_outbound()]
     assert "completion.submitted" in kinds
+
+
+@pytest.mark.parametrize(
+    ("workspace", "environments", "launches"),
+    [
+        ("default", ["e1"], True),
+        ("default", ["e1", "e2"], False),
+        ("other", ["e1"], False),
+        ("default", None, False),
+        (None, ["e1"], False),
+    ],
+)
+def test_judge_launch_requires_the_complete_authoritative_route(
+    tmp_path: Path, workspace: str | None, environments: list[str] | None, launches: bool
+) -> None:
+    store = _store(tmp_path)
+    _seed_running_lease(store)
+    harness = FakeHarness(handle=_HANDLE, verdict="pass")
+    hub = FakeHub()
+    hub.envelopes["ch_1"] = _build_envelope()
+    hub.chunks["ch_1"] = ChunkState(
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        route_runner_id="r1",
+        route_workspace_id=workspace,
+        route_environment_ids=environments,
+        latest_epoch=1,
+    )
+    ctx = make_context(store, hub=hub, provider=FakeProvider({"e1": "/ws/e1"}), harness=harness, probe=FakeProbe())
+
+    Advance(ctx).run()
+
+    assert bool(harness.judged) is launches
+    assert (store.in_flight_elicitation("lease_1", 1) is not None) is launches
+
+
+def test_judge_launch_waits_when_route_is_unreadable(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_running_lease(store)
+    harness = FakeHarness(handle=_HANDLE, verdict="pass")
+    hub = FakeHub()
+    hub.envelopes["ch_1"] = _build_envelope()
+    hub.down = True
+    ctx = make_context(store, hub=hub, provider=FakeProvider({"e1": "/ws/e1"}), harness=harness, probe=FakeProbe())
+
+    Advance(ctx).run()
+
+    assert not harness.judged
+    assert store.in_flight_elicitation("lease_1", 1) is None
 
 
 def test_a_started_record_write_that_raises_kills_the_still_unconfirmed_elicitation(
@@ -198,6 +249,32 @@ def test_lost_elicitation_relaunches_without_consuming_a_retry(tmp_path: Path):
     assert elicitation.first_launched_at == _NOW  # the baseline never resets
     # No retry consumed: still the one and only attempt for this lease/node.
     assert store.attempt_count("ch_1", "nd_build") == 1
+
+
+def test_lost_judge_waits_without_relaunch_writes_when_route_becomes_incomplete(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_running_lease(store)
+    harness = FakeHarness(handle=_HANDLE, verdict="pass", judge_output="")
+    hub = FakeHub()
+    hub.envelopes["ch_1"] = _build_envelope()
+    ctx = make_context(store, hub=hub, provider=FakeProvider({"e1": "/ws/e1"}), harness=harness, probe=FakeProbe())
+    Advance(ctx).run()
+    before = store.in_flight_elicitation("lease_1", 1)
+    assert before is not None
+    hub.chunks["ch_1"] = ChunkState(
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        route_runner_id="r1",
+        route_workspace_id="default",
+        route_environment_ids=["e1", "e2"],
+        latest_epoch=1,
+    )
+    ctx.chunk_views.invalidate("ch_1")
+
+    Advance(ctx).run()
+
+    assert len(harness.judged) == 1
+    assert store.in_flight_elicitation("lease_1", 1) == before
 
 
 def test_elicitation_past_staleness_bound_fails_the_attempt(tmp_path: Path):

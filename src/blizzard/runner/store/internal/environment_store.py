@@ -10,15 +10,17 @@ from sqlalchemy import Row, Subquery, bindparam, func, or_
 
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.batching import id_batches
-from blizzard.runner.environments.provider import WorktreeTarget
+from blizzard.runner.environments.provider import AcquiredEnvironment, WorktreeTarget
+from blizzard.runner.environments.recovery import IRecoveryUnit
 from blizzard.runner.environments.repository import (
     BindingCompletion,
     EnvBinding,
+    IdentifiedBinding,
     IncompleteBinding,
     IWriteEnvironmentRepository,
     OpenLeaseHold,
 )
-from blizzard.runner.store.internal.base import HELD_BINDING, Unclosed, insert_fact_row
+from blizzard.runner.store.internal.base import HELD_BINDING, Unclosed, insert_fact_row, recovery_unit_conn
 from blizzard.runner.store.schema import binding_releases, binding_targets, env_bindings, lease_closures, leases
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
@@ -30,6 +32,40 @@ class EnvironmentStore:
 
     def __init__(self, store: RunnerStoreConnections) -> None:
         self._store = store
+
+    def held_binding_ids(self, chunk_id: str) -> tuple[int, ...]:
+        stmt = (
+            self._store.select(env_bindings, env_bindings.c.id)
+            .where(env_bindings.c.chunk_id == chunk_id, HELD_BINDING.clause(self._store))
+            .order_by(env_bindings.c.id)
+        )
+        return tuple(int(row.id) for row in self._store.all(stmt))
+
+    def identified_held_bindings(
+        self, chunk_id: str, *, unit: IRecoveryUnit | None = None
+    ) -> tuple[IdentifiedBinding, ...]:
+        stmt = (
+            self._store.select(env_bindings)
+            .where(env_bindings.c.chunk_id == chunk_id, HELD_BINDING.clause(self._store))
+            .order_by(env_bindings.c.id)
+        )
+        rows = self._store.all(stmt) if unit is None else recovery_unit_conn(self._store, unit).execute(stmt).all()
+        return tuple(IdentifiedBinding(int(row.id), self._row_to_binding(row)) for row in rows)
+
+    def identified_held_bindings_for(self, chunk_ids: Iterable[str]) -> dict[str, tuple[IdentifiedBinding, ...]]:
+        held: dict[str, list[IdentifiedBinding]] = {}
+        with self._store.connect() as conn:
+            for batch in id_batches(sorted(set(chunk_ids))):
+                stmt = (
+                    self._store.select(env_bindings)
+                    .where(env_bindings.c.chunk_id.in_(batch), HELD_BINDING.clause(self._store))
+                    .order_by(env_bindings.c.id)
+                )
+                for row in conn.execute(stmt):
+                    held.setdefault(str(row.chunk_id), []).append(
+                        IdentifiedBinding(int(row.id), self._row_to_binding(row))
+                    )
+        return {chunk_id: tuple(rows) for chunk_id, rows in held.items()}
 
     def held_environment_ids(self) -> list[str]:
         stmt = (
@@ -132,40 +168,75 @@ class EnvironmentStore:
         project_id: str | None = None,
         targets: Sequence[WorktreeTarget] = (),
     ) -> None:
+        self.record_bindings(
+            chunk_id=chunk_id,
+            environments=[AcquiredEnvironment(environment_id=environment_id, workdir=workdir)],
+            bound_at=bound_at,
+            workspace_id=workspace_id,
+            project_id=project_id,
+            targets=targets,
+        )
+
+    def record_bindings(
+        self,
+        *,
+        chunk_id: str,
+        environments: Sequence[AcquiredEnvironment],
+        bound_at: datetime,
+        workspace_id: str | None = None,
+        project_id: str | None = None,
+        targets: Sequence[WorktreeTarget] = (),
+    ) -> None:
         with self._store.begin() as conn:
-            seq = insert_fact_row(
-                self._store,
-                conn,
-                env_bindings,
-                chunk_id=chunk_id,
-                environment_id=environment_id,
-                workdir=workdir,
-                bound_at=bound_at,
-                workspace_id=workspace_id,
-                project_id=project_id,
+            for environment in environments:
+                self._insert_binding(conn, chunk_id, environment, bound_at, workspace_id, project_id, targets)
+        for environment in environments:
+            _log.info(
+                "env bound", chunk_id=chunk_id, environment_id=environment.environment_id, workdir=environment.workdir
             )
-            if targets:
-                binding_id = conn.execute(
-                    self._store.select(env_bindings, env_bindings.c.id).where(env_bindings.c.seq == seq)
-                ).scalar_one()
-                conn.execute(
-                    self._store.insert_rows(
-                        binding_targets,
-                        [
-                            {
-                                "binding_id": binding_id,
-                                "repository_id": target.repository_id,
-                                "repository_slug": target.repository_slug,
-                                "owner": target.owner,
-                                "repo": target.repo,
-                                "base_branch": target.base_branch,
-                                "inherited": target.inherited,
-                            }
-                            for target in targets
-                        ],
-                    )
+
+    def _insert_binding(
+        self,
+        conn: Any,
+        chunk_id: str,
+        environment: AcquiredEnvironment,
+        bound_at: datetime,
+        workspace_id: str | None,
+        project_id: str | None,
+        targets: Sequence[WorktreeTarget],
+    ) -> None:
+        seq = insert_fact_row(
+            self._store,
+            conn,
+            env_bindings,
+            chunk_id=chunk_id,
+            environment_id=environment.environment_id,
+            workdir=environment.workdir,
+            bound_at=bound_at,
+            workspace_id=workspace_id,
+            project_id=project_id,
+        )
+        if targets:
+            binding_id = conn.execute(
+                self._store.select(env_bindings, env_bindings.c.id).where(env_bindings.c.seq == seq)
+            ).scalar_one()
+            conn.execute(
+                self._store.insert_rows(
+                    binding_targets,
+                    [
+                        {
+                            "binding_id": binding_id,
+                            "repository_id": target.repository_id,
+                            "repository_slug": target.repository_slug,
+                            "owner": target.owner,
+                            "repo": target.repo,
+                            "base_branch": target.base_branch,
+                            "inherited": target.inherited,
+                        }
+                        for target in targets
+                    ],
                 )
-        _log.info("env bound", chunk_id=chunk_id, environment_id=environment_id, workdir=workdir)
+            )
 
     def incomplete_held_bindings(self) -> list[IncompleteBinding]:
         stmt = (

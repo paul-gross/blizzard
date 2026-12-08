@@ -14,7 +14,13 @@ from blizzard.foundation.chunk_migration import MigrationMode
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.chunk.errors import ChunkNotFound
-from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, ChunkVerb, IntendedMigration
+from blizzard.hub.domain.chunk.model import (
+    Chunk,
+    ChunkFacts,
+    ChunkVerb,
+    IntendedMigration,
+    validate_environments_wanted,
+)
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.record import IWriteChunkRecordRepository
 from blizzard.hub.domain.graph.harnesses import validated_harnesses
@@ -35,6 +41,7 @@ _FIELD_VERB: Mapping[str, ChunkVerb] = MappingProxyType(
         "default_harnesses": ChunkVerb.EDIT_DEFAULTS,
         "intended_migration": ChunkVerb.EDIT_INTENDED_MIGRATION,
         "urgency": ChunkVerb.EDIT_URGENCY,
+        "environments_wanted": ChunkVerb.EDIT_DEFAULTS,
     }
 )
 
@@ -130,6 +137,7 @@ class ChunkEdit:
     default_harnesses: list[str] | UnsetType = field(default=UNSET)
     intended_migration: IntendedMigration | None | UnsetType = field(default=UNSET)
     urgency: Urgency | UnsetType = field(default=UNSET)
+    environments_wanted: int | UnsetType = field(default=UNSET)
 
     def supplies_defaults(self) -> bool:
         """Whether any of the default trio is supplied."""
@@ -158,6 +166,7 @@ class EditPlan:
     intended_migration: IntendedMigration | None | UnsetType
     #: The urgency to write; ``None`` when not supplied or naming the one the chunk already carries.
     urgency_id: UrgencyId | None = None
+    environments_wanted: int | UnsetType = UNSET
 
 
 def _require_editable(chunk_id: str, facts: ChunkFacts, field_name: str) -> None:
@@ -227,6 +236,9 @@ def plan_edit(
         and chunk.intended_migration.graph_id == effective_pin
     ):
         raise MigrationTargetIsCurrentPin(effective_pin)
+    if edit.environments_wanted is not UNSET:
+        _require_editable(chunk.chunk_id, facts, "environments_wanted")
+        validate_environments_wanted(edit.environments_wanted)
     urgency_id: UrgencyId | None = None
     if edit.urgency is not UNSET:
         _require_editable(chunk.chunk_id, facts, "urgency")
@@ -240,6 +252,7 @@ def plan_edit(
         defaults=edit.defaults_over(chunk, harnesses=harnesses) if edit.supplies_defaults() else None,
         intended_migration=edit.intended_migration,
         urgency_id=urgency_id,
+        environments_wanted=edit.environments_wanted,
     )
 
 
@@ -337,6 +350,10 @@ class EditService:
             if plan.intended_migration is not UNSET:
                 self._record.set_intended_migration(
                     chunk.chunk_id, intended=plan.intended_migration, transaction=transaction
+                )
+            if plan.environments_wanted is not UNSET:
+                self._record.set_environments_wanted(
+                    chunk.chunk_id, environments_wanted=plan.environments_wanted, transaction=transaction
                 )
             if plan.urgency_id is not None:
                 self._record.set_urgency(chunk.chunk_id, urgency_id=plan.urgency_id, transaction=transaction)

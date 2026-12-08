@@ -17,7 +17,7 @@ test('releasing a dependency removes the block and permits a claim', async ({ ap
 
   const runner = await fleet('dependency-release');
   expect((await runner.post('/api/fleet/runners', { data: { version: RUNNER_VERSION, workspace_id: 'w1', capabilities: [{ harness_id: 'claude', default: true }] } })).status).toBe(201);
-  const claim = () => runner.post('/api/fleet/routes', { data: { chunk_id: dependent, workspace_id: 'w1', environment_ids: [] } });
+  const claim = () => runner.post('/api/fleet/routes', { data: { chunk_id: dependent, workspace_id: 'w1', environment_ids: ['e1'] } });
   const blocked = await claim();
   expect(blocked.status).toBe(409);
   expect(blocked.headers['content-type']).toContain('application/problem+json');

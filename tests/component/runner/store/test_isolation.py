@@ -34,6 +34,8 @@ from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.settings_record.vocabulary import Change, Entry
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.auth.tokens import IWriteTokenRepository
+from blizzard.runner.environments.provider import AcquiredEnvironment
+from blizzard.runner.environments.recovery import BindingRecovery, BindingRelease, IWriteBindingRecoveryRepository
 from blizzard.runner.environments.repository import BindingCompletion, IWriteEnvironmentRepository
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.fingerprint import PreambleFingerprint
@@ -74,7 +76,7 @@ from blizzard.runner.lifecycle.artifacts import IWriteGraphArtifactRepository
 from blizzard.runner.lifecycle.daemon_liveness import IWriteDaemonLivenessRepository
 from blizzard.runner.lifecycle.judgement.checks import ExecutedCheck, IWriteCheckRepository
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
-from blizzard.runner.lifecycle.takeover import IWriteTakeoverRepository
+from blizzard.runner.lifecycle.takeover import IWriteTakeoverRepository, TakeoverOpenScope
 from blizzard.runner.settings.ports import IWriteHostSettings, IWriteRunnerSettings
 from blizzard.runner.store import schema
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
@@ -282,6 +284,46 @@ def _lock_takeover(w: RunnerWorld) -> None:
         w.stores.takeover.open_takeover_for_chunk(w.chunk_4, unit=unit)
 
 
+def _check_recovery_under_lock(w: RunnerWorld) -> None:
+    with w.stores.takeover.locked_takeover() as unit:
+        w.stores.takeover.binding_recovery_pending(w.chunk_1, unit=unit)
+
+
+def _check_takeover_scope_under_lock(w: RunnerWorld) -> None:
+    scope = TakeoverOpenScope(
+        chunk_id=w.chunk_1,
+        open_takeover=None,
+        bindings=[],
+        active_lease=None,
+        latest_lease_with_session=None,
+        latest_epoch=0,
+        binding_ids=(),
+    )
+    with w.stores.takeover.locked_takeover() as unit:
+        w.stores.takeover.takeover_scope_current(scope, unit=unit)
+
+
+def _check_recovery_lease_under_lock(w: RunnerWorld) -> None:
+    lease = w.stores.lease_record.active_lease(w.lease_2)
+    if lease is not None:
+        with w.stores.takeover.locked_takeover() as unit:
+            w.stores.takeover.recovery_lease_ask_clear(lease, unit=unit)
+
+
+def _record_binding_release(w: RunnerWorld) -> None:
+    with w.stores.takeover.locked_takeover() as unit:
+        w.stores.binding_recovery.record_binding_release(
+            BindingRelease(w.chunk_1, "route-release", 2, "workspace", ("env",), (1,), "throttled", "write"),
+            recorded_at=_at(1),
+            unit=unit,
+        )
+
+
+def _check_lease_less_under_lock(w: RunnerWorld) -> None:
+    with w.stores.takeover.locked_takeover() as unit:
+        w.stores.takeover.lease_less_release_allowed(w.chunk_1, unit=unit)
+
+
 def _engage_under_lock(w: RunnerWorld) -> None:
     """One locked brake transaction over the world's runner alone: its brake read and its fact written on the handle."""
     with w.stores.pause.locked_brakes() as locked:
@@ -350,6 +392,9 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     (IWriteEnvironmentRepository, "record_binding"): lambda w: w.stores.environments.record_binding(
         chunk_id=w.chunk_3, environment_id="env-1", workdir="/ws/env-1", bound_at=_at(12)
     ),
+    (IWriteEnvironmentRepository, "record_bindings"): lambda w: w.stores.environments.record_bindings(
+        chunk_id=w.chunk_3, environments=[AcquiredEnvironment("env-1", "/ws/env-1")], bound_at=_at(12)
+    ),
     (IWriteEnvironmentRepository, "complete_bindings"): lambda w: w.stores.environments.complete_bindings(
         [
             BindingCompletion(binding_id=b.binding_id, workspace_id="ws-a", project_id="pr-a")
@@ -384,7 +429,7 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
         RunnerIdentity(RUNNER_A, "runner-renamed", _at(20))
     ),
     (IWriteAskRepository, "record_ask"): lambda w: w.stores.asks.record_ask(
-        lease_id=w.lease_2, chunk_id=w.chunk_1, question_id="qn_w", question="?", options=[], asked_at=_at(21)
+        lease_id=w.lease_3, chunk_id=w.chunk_2, question_id="qn_w", question="?", options=[], asked_at=_at(21)
     ),
     (IWriteAskRepository, "record_park"): lambda w: w.stores.asks.record_park(
         lease_id=w.lease_2, chunk_id=w.chunk_1, question_id="qn_open1", parked_at=_at(22)
@@ -416,8 +461,9 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
         content="content-w",
         attached_at=_at(26),
     ),
+    # chunk_1 has pending recovery and release intents in the read census.
     (IWriteRequeueRepository, "record_requeue"): lambda w: w.stores.requeue.record_requeue(
-        chunk_id=w.chunk_1, at=_at(27)
+        chunk_id=w.chunk_3, at=_at(27)
     ),
     (IWriteOverloadRepository, "record_overload"): lambda w: w.stores.overload.record_overload(
         lease_id=w.lease_2,
@@ -483,6 +529,10 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     (IWriteLeaseLock, "locked"): lambda w: _lock_lease(w),
     (IWritePauseRepository, "locked_brakes"): lambda w: _engage_under_lock(w),
     (IWriteTakeoverRepository, "locked_takeover"): lambda w: _lock_takeover(w),
+    (IWriteTakeoverRepository, "binding_recovery_pending"): lambda w: _check_recovery_under_lock(w),
+    (IWriteTakeoverRepository, "takeover_scope_current"): lambda w: _check_takeover_scope_under_lock(w),
+    (IWriteTakeoverRepository, "recovery_lease_ask_clear"): lambda w: _check_recovery_lease_under_lock(w),
+    (IWriteTakeoverRepository, "lease_less_release_allowed"): lambda w: _check_lease_less_under_lock(w),
     (IWritePauseRepository, "local_brake_locked"): lambda w: _engage_under_lock(w),
     (IWritePauseRepository, "record_local_pause_locked"): lambda w: _engage_under_lock(w),
     (IWritePauseRepository, "record_pause_park"): lambda w: w.stores.pause.record_pause_park(
@@ -622,6 +672,23 @@ WRITE_CENSUS: dict[tuple[type, str], WriteRecipe] = {
     (IWriteExternalUsageAttemptRepository, "record_external_usage_attempt"): lambda w: (
         w.host.external_usage.record_external_usage_attempt(
             slug=w.usage_slug, sampled_at=_at(51), payload="{}", report_kind="usage.sampled", report_payload="{}"
+        )
+    ),
+    (IWriteBindingRecoveryRepository, "record_binding_recovery"): lambda w: (
+        w.stores.binding_recovery.record_binding_recovery(
+            BindingRecovery(w.chunk_1, w.lease_2, "route", 2, "workspace", ("env",), (1,), "write"),
+            recorded_at=_at(1),
+        )
+    ),
+    (IWriteBindingRecoveryRepository, "complete_binding_recovery"): lambda w: (
+        w.stores.binding_recovery.complete_binding_recovery(
+            chunk_id=w.chunk_1, lease_id=w.lease_2, route_id="route", attempt_id="write", completed_at=_at(2)
+        )
+    ),
+    (IWriteBindingRecoveryRepository, "record_binding_release"): lambda w: _record_binding_release(w),
+    (IWriteBindingRecoveryRepository, "complete_binding_release"): lambda w: (
+        w.stores.binding_recovery.complete_binding_release(
+            chunk_id=w.chunk_1, route_id="route-release", epoch=2, attempt_id="write", completed_at=_at(2)
         )
     ),
     (IWriteSelfTestResultRepository, "record_selftest_result"): lambda w: (

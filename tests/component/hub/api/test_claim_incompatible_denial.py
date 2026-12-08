@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from pydantic import BaseModel
 
 from blizzard.foundation.claim_denials import ClaimDenialReason
@@ -76,6 +77,31 @@ def test_claim_allowed_when_capabilities_satisfy_the_chunk(tmp_path: Path) -> No
 
     assert resp.status_code == 201, resp.text
     assert hub.client.get(f"/api/chunks/{chunk_id}").json()["status"] == "running"
+
+
+@pytest.mark.parametrize("environment_ids", [[], [""], ["a", "a"], ["a", "b"]])
+def test_invalid_route_environment_ids_are_refused(tmp_path: Path, environment_ids: list[str]) -> None:
+    hub = build_hub(tmp_path)
+    _register(hub, capabilities=_MATCHING_CAPABILITY)
+    chunk_id = _ingest(hub, "1")
+    body = _claim_body(chunk_id)
+    body["environment_ids"] = environment_ids
+    resp = hub.client.post("/api/fleet/routes", json=body)
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["reason"] == "environment"
+    assert hub.client.get(f"/api/chunks/{chunk_id}").json()["route"] is None
+
+
+def test_unknown_workspace_limit_refuses_multi_environment_demand(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    _register(hub, capabilities=_MATCHING_CAPABILITY)
+    chunk_id = _ingest(hub, "1")
+    assert hub.client.patch(f"/api/chunks/{chunk_id}", json={"environments_wanted": 2}).status_code == 202
+    body = _claim_body(chunk_id)
+    body["environment_ids"] = ["a", "b"]
+    resp = hub.client.post("/api/fleet/routes", json=body)
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["reason"] == "environment"
 
 
 def test_registration_with_no_capabilities_is_refused(tmp_path: Path) -> None:

@@ -102,6 +102,26 @@ class WorkEligibility:
         }
         return any(entry.project_id == project_id and entry.entry in admitting for entry in registration.served)
 
+    def claim_limit(self, project_id: str, workspace_id: str | None = None) -> int:
+        """Per-claim environment limit for the project's binding, or one without host evidence."""
+        if self.registration.bindings is None or self.host is None or self.host.never_connected():
+            return 1
+        entries = {entry.entry for entry in self.registration.served if entry.project_id == project_id}
+        binding = next(
+            (
+                b
+                for b in self.registration.bindings
+                if b.project in entries and (workspace_id is None or b.workspace_id == workspace_id)
+            ),
+            None,
+        )
+        if binding is None:
+            return 1
+        return next((w.claim_limit for w in self.host.workspaces if w.workspace_id == binding.workspace_id), 1)
+
+    def admits_demand(self, project_id: str, demand: int, workspace_id: str | None = None) -> bool:
+        return demand <= self.claim_limit(project_id, workspace_id)
+
 
 def offered_projects(
     registration: RunnerRegistration,
