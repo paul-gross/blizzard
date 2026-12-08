@@ -512,9 +512,10 @@ def chunk_release_dependency(cli: CliContext, chunk_id: str, prerequisite_chunk_
 @click.argument("chunk_id")
 @click.option("--note", default=None, help="A note binding every later session on the chunk, as an answer does.")
 def chunk_requeue(cli: CliContext, chunk_id: str, note: str | None) -> None:
-    """Close CHUNK's open escalation and return it to the queue at its current node.
+    """Close CHUNK's open escalation and requeue it at its current node.
 
-    Refused when CHUNK has no open escalation."""
+    CHUNK returns to the queue; at a human gate it waits on a new decision instead. Refused when CHUNK has no
+    open escalation."""
     resp = cli.post(
         f"/api/chunks/{chunk_id}/requeues",
         "POST /chunks/{id}/requeues",
@@ -522,7 +523,7 @@ def chunk_requeue(cli: CliContext, chunk_id: str, note: str | None) -> None:
     )
     cli.finish(
         resp,
-        f"requeued {chunk_id} — re-leasable at its current node",
+        f"requeued {chunk_id} at its current node",
         "POST /chunks/{id}/requeues",
         answer=_SUMMARY,
     )

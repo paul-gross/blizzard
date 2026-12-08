@@ -2,7 +2,7 @@
 
 Both services hold the **write** seams their writes land on (``bzh:controller-read-only``)
 and stamp time from the injected clock: :class:`DecisionService` gates a runner-configured
-node and resolves first-write-wins; :class:`RequeueService` closes an escalation.
+node and resolves first-write-wins; :class:`RequeueService` closes an escalation, reopening a human gate.
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ from blizzard.hub.domain.chunk.ports.decisions import IWriteChunkDecisionsReposi
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.fence import Claimant, EpochAdmission, FenceRefusal
 from blizzard.hub.domain.chunk.ports.movement import IWriteChunkMovementRepository
+from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IWriteChunkRouteRepository
 from blizzard.hub.domain.execution.auth.commit_pointer import CommitPointerPolicy
 from blizzard.hub.domain.execution.auth.produces import PRODUCES_WARN, Produces
@@ -45,9 +46,10 @@ from blizzard.hub.domain.execution.completion import (
     refuse_unconsumed_gate,
     stored_artifacts,
 )
+from blizzard.hub.domain.execution.gate_arrival import open_graph_gate_on_arrival
 from blizzard.hub.domain.execution.submissions import CompletionArtifact, GateSubmission
-from blizzard.hub.domain.graph.model import Graph, Node
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, Transaction
+from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository, Node
+from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
 from blizzard.hub.domain.runners.registration import RetiredRunnerGuard
 
 
@@ -158,7 +160,7 @@ class DecisionService:
         if detail is not None:
             return DecisionSubmitResult.failure(detail)
 
-        # Idempotent replay: a decision already open at this (node, epoch) — a
+        # Idempotent replay: a decision already recorded at this (node, epoch) — a
         # lost-ack re-submission — returns the parked outcome without a second row.
         if self._decisions.find_decision(chunk.chunk_id, node_id=node.node_id, epoch=submission.epoch) is not None:
             return DecisionSubmitResult.parked(node)
@@ -190,6 +192,9 @@ class DecisionService:
                 self._refuse_competing_gate(locked, node, epoch=submission.epoch, transaction=transaction)
             except CompletionRefused as refused:
                 return DecisionSubmitResult.failure(refused.detail)
+            # A duplicate that landed since the probe above replays, whatever closed its decision since.
+            if locked.decided_at(node.node_id, epoch=submission.epoch):
+                return DecisionSubmitResult.parked(node)
             recorded = self._decisions.record_decision(
                 decision_id=decision_id,
                 chunk_id=chunk.chunk_id,
@@ -265,7 +270,7 @@ class DecisionService:
 
 
 class RequeueService:
-    """Close an open escalation by supersession — ``blizzard hub requeue``."""
+    """Close an open escalation by supersession — ``blizzard hub requeue`` — reopening a human-judged node's gate."""
 
     def __init__(
         self,
@@ -273,24 +278,35 @@ class RequeueService:
         movement: IWriteChunkMovementRepository,
         route: IWriteChunkRouteRepository,
         facts: IReadChunkFactsRepository,
+        decisions: IWriteChunkDecisionsRepository,
+        record: IReadChunkRecordRepository,
+        graphs: IReadGraphRepository,
         transactions: IHubTransactions,
         clock: IClock,
+        closer_available: Callable[[str], bool],
+        events: EventLogService,
     ) -> None:
         self._movement = movement
         self._route = route
         self._facts = facts
+        self._decisions = decisions
+        self._record = record
+        self._graphs = graphs
         self._transactions = transactions
         self._clock = clock
+        self._closer_available = closer_available
+        self._events = events
 
     def requeue(self, chunk: Chunk, *, by: str, note: str | None = None) -> int:
         """Supersede the open escalation, recording who requeued and their ``note``, and release the route so
-        the chunk re-derives ready.
+        the chunk re-derives ready — or, at a human-judged node, open its decision in the same unit
+        (:meth:`ChunkFacts.requeue_reopens_gate`) so it waits on a person instead.
         Takes the loaded chunk (``bzh:domain-takes-objects``). Raises :class:`NotEscalated`
         if the chunk is not ``needs_human`` — re-derived fresh under the row lock
         (``bzh:store-exclusive-write``), never from a pre-lock snapshot, so a concurrent
         requeue (or superseding fact) cannot be raced past this guard. Raises
         :class:`ChunkNotFound` for a chunk gone under the lock. Returns the freshly-written
-        ``requeues.id``."""
+        ``requeues.id``; the close-skip events a reopened gate wrote are published here."""
         with self._transactions.begin() as unit:
             transaction = unit.lock_chunks([chunk.chunk_id])
             facts = self._facts.load_facts(chunk.chunk_id, transaction=transaction)
@@ -307,4 +323,29 @@ class RequeueService:
                 self._route.record_route_released(
                     chunk.chunk_id, at=now, cause=RouteReleaseCause.REQUEUE, transaction=transaction
                 )  # -> ready, re-leasable
-            return requeue_id
+            # Re-read under the lock, so a re-pin that landed since the caller's load names the right graph.
+            current = self._record.get(chunk.chunk_id, transaction=transaction)
+            if current is None:
+                raise ChunkNotFound(chunk.chunk_id)
+            close_skipped = self._reopen_gate(current, facts, transaction)
+        self._events.publish(*close_skipped_events(close_skipped, chunk=current))
+        return requeue_id
+
+    def _reopen_gate(self, chunk: Chunk, facts: ChunkFacts, transaction: LockedTransaction) -> tuple[int, ...]:
+        """Open the current node's gate at the epoch the chunk stands at, with no claimant. A node the pinned
+        graph does not carry opens nothing and refuses nothing."""
+        graph = self._graphs.get(chunk.graph_id)
+        node = facts.current_node(graph) if graph is not None else None
+        if graph is None or node is None or not facts.requeue_reopens_gate(node.node_id):
+            return ()
+        return open_graph_gate_on_arrival(
+            self._decisions,
+            self._facts,
+            transaction,
+            self._clock,
+            chunk_id=chunk.chunk_id,
+            graph=graph,
+            node_id=node.node_id,
+            epoch=facts.epoch_floor(),
+            close_decision=decide_close_enqueue(chunk.work_refs, self._closer_available),
+        )

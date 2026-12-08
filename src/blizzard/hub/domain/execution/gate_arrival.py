@@ -1,4 +1,5 @@
-"""A graph gate opens one decision for each landed (chunk, node, epoch)."""
+"""A graph gate opens a decision as a chunk lands on it, and a requeue reopens one at the (chunk, node, epoch) an
+escalation closed."""
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.ids import Id, IdPrefix
@@ -25,10 +26,10 @@ def open_graph_gate_on_arrival(
     close_decision: CloseEnqueueDecision,
     claimant: Claimant | None = None,
 ) -> tuple[int, ...]:
-    """Join the landing write's lock and transaction; hub-owned restarts have no claimant. Answers the ids of the
-    ``work-item-close-skipped`` event rows the decision wrote, for the unit's owner to publish once it commits.
-    The decision's terminal verdict is read fresh in ``transaction``, after the movement this unit already wrote
-    (``bzh:write-reestablishes-read``)."""
+    """Join the landing or requeue write's lock and transaction; hub-owned restarts and requeues have no claimant.
+    Answers the ids of the ``work-item-close-skipped`` event rows the decision wrote, for the unit's owner to publish
+    once it commits. The decision's terminal verdict is read fresh in ``transaction``, after what this unit already
+    wrote (``bzh:write-reestablishes-read``)."""
     step = NextStep.of(graph, node_id)
     if step.kind is not NextStepKind.GATE or step.node is None:
         return ()

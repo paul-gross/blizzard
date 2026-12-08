@@ -138,6 +138,11 @@ transition and parks the chunk `needs_human` with an `escalate-choice` escalatio
 by a worker's judgement or a gate's resolution. Requeue the chunk to re-run that node at a fresh epoch, with a note that
 settles what led to the escalation; stop it to end it. It is legal on runner nodes only.
 
+At a graph-declared human gate no worker re-runs: the requeue opens a new decision, and the chunk waits
+`waiting_on_human` until you resolve it with `decision resolve` or on the board. The earlier decision's resolution
+cannot advance it. A gate your runner configuration imposes on a worker node is different: a requeue re-runs the worker
+there.
+
 `chunk stop` is CLI/API only (`POST /api/chunks/{id}/stop`) — no board control, unlike Pause, Detach, and Complete. stop
 is refused (409) only on a chunk already `done` or `stopped`; it is not retroactive un-delivery and not a lever for
 clearing a `delivering`, `waiting_on_human`, or `needs_human` chunk back to fresh — only for ending it.

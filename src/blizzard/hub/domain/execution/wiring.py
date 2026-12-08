@@ -32,6 +32,7 @@ from blizzard.hub.domain.execution.host_facts import HostFactIngestService
 from blizzard.hub.domain.execution.host_retirement import HostRetirementService
 from blizzard.hub.domain.execution.questions import QuestionService
 from blizzard.hub.domain.execution.release import ReleaseService
+from blizzard.hub.domain.graph.model import IReadGraphRepository
 from blizzard.hub.domain.kernel.transactions import IHubTransactions
 from blizzard.hub.domain.projects.bulk_resolve import BulkProjectResolver
 from blizzard.hub.domain.runners.host import IReadHostRegistry
@@ -133,6 +134,33 @@ def decision_service(
     )
 
 
+def requeue_service(
+    movement: IWriteChunkMovementRepository,
+    route: IWriteChunkRouteRepository,
+    facts: IReadChunkFactsRepository,
+    decisions: IWriteChunkDecisionsRepository,
+    record: IReadChunkRecordRepository,
+    graphs: IReadGraphRepository,
+    transactions: IHubTransactions,
+    clock: IClock,
+    closers: IWorkClosers,
+    events: EventLogService,
+) -> RequeueService:
+    """The tenant's requeue, its source closers judged against the tenant's configured work sources."""
+    return RequeueService(
+        movement=movement,
+        route=route,
+        facts=facts,
+        decisions=decisions,
+        record=record,
+        graphs=graphs,
+        transactions=transactions,
+        clock=clock,
+        closer_available=lambda source: closers.closer(source) is not None,
+        events=events,
+    )
+
+
 def register(registry: Registry, *, versions: Ref[IVersionWindow] | None) -> None:
     """Declare the fleet services once per tenant, and the version window's port over the window handed in — absent
     when the root supplies none."""
@@ -144,7 +172,7 @@ def register(registry: Registry, *, versions: Ref[IVersionWindow] | None) -> Non
     registry.service(ClaimService, lifetime=Lifetime.TENANT)
     registry.factory(apply_service, lifetime=Lifetime.TENANT)
     registry.factory(decision_service, lifetime=Lifetime.TENANT)
-    registry.service(RequeueService, lifetime=Lifetime.TENANT)
+    registry.factory(requeue_service, lifetime=Lifetime.TENANT)
     registry.service(ReleaseService, lifetime=Lifetime.TENANT)
     registry.service(QuestionService, lifetime=Lifetime.TENANT)
     registry.service(FactIngestService, lifetime=Lifetime.TENANT)

@@ -3249,7 +3249,7 @@
           "short_help": "Release CHUNK_ID's standing dependency on PREREQUISITE_CHUNK_ID."
         },
         "requeue": {
-          "help": "Close CHUNK's open escalation and return it to the queue at its current node.\n\nRefused when CHUNK has no open escalation.",
+          "help": "Close CHUNK's open escalation and requeue it at its current node.\n\nCHUNK returns to the queue; at a human gate it waits on a new decision instead. Refused when CHUNK has no\nopen escalation.",
           "params": [
             {
               "hidden": false,
@@ -3312,7 +3312,7 @@
             }
           ],
           "path": "hub chunk requeue",
-          "short_help": "Close CHUNK's open escalation and return it to the queue at its current node."
+          "short_help": "Close CHUNK's open escalation and requeue it at its current node."
         },
         "restart": {
           "help": "Force CHUNK onto a node now, on a freshly minted session.\n\nThe move has happened when the command returns: the running worker is stopped and the chunk\nre-enters at the node, where ``migrate`` only takes effect at the next transition. Refused when\nCHUNK is done or stopped, the node is not on the graph, or ``--to-graph`` names CHUNK's own\ngraph or a retired one.",
