@@ -387,12 +387,11 @@ def require_retirable(
     move_to: Urgency | None,
     may_control: bool,
 ) -> Urgency | None:
-    """The urgency ``urgency``'s open work moves to — ``None`` when the retire names none — once the retire clears what
-    :func:`retire_refusal` answers, in order: :class:`UrgencyIsDefault` for the tenant's default;
-    :class:`UrgencyInUse` when open chunks carry it and ``move_to_key`` is ``None``; :class:`UrgencyUnknown`,
-    :class:`UrgencyRetired` or :class:`UrgencyMoveToSelf` for a ``move_to_key`` naming no urgency (``move_to``
-    ``None``), a retired one, or this one. A retire that moves open work is then :class:`UrgencyMoveRefused` unless
-    ``may_control``."""
+    """The urgency open work moves to, ``None`` when the retire names none, once it clears these refusals in order:
+    :class:`UrgencyIsDefault` for the tenant's default; :class:`UrgencyInUse` when open chunks carry it and
+    ``move_to_key`` is ``None``; :class:`UrgencyUnknown`, :class:`UrgencyRetired` or :class:`UrgencyMoveToSelf` for a
+    ``move_to_key`` naming no urgency (``move_to`` ``None``), a retired one, or this one; then
+    :class:`UrgencyMoveRefused` for a retire moving open work unless ``may_control``."""
     refusal = retire_refusal(
         urgency, default=urgency.urgency_id == default_id, open_chunks=open_chunks, may_control=may_control
     )

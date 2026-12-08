@@ -4,7 +4,7 @@ import { KitUrgencyPill } from 'fleet/kit/tooltip';
 import { urgencyMarkIconRef } from './urgencies.model';
 import { injectUrgencyIconUrl } from './urgency-icon.query';
 
-/** Presents an urgency using the authenticated icon when it has no emoji. */
+/** Presents an urgency, drawing the authenticated icon its board mark calls for. */
 @Component({
   selector: 'app-urgency-pill',
   imports: [KitUrgencyPill],

@@ -102,8 +102,7 @@ class UrgencyView(WireModel):
     open_chunks: int
     created_at: str
     created_by: str
-    #: Why a retire by this caller naming no destination is refused, ``None`` when no retire rule refuses it — the
-    #: permission the retire itself needs aside. Absent from an older hub.
+    #: See :class:`UrgencyRetireRefusal`; ``None`` also from an older hub, which omits it.
     retire_refusal: Annotated[UrgencyRetireRefusal | Unrecognized, OPEN] | None = None
 
 

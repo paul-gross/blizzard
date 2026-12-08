@@ -36,7 +36,7 @@ describe('urgencyMarkIconRef', () => {
     expect(urgencyMarkIconRef({ ...imaged, emoji: '!' })).toBeNull();
     expect(urgencyMarkIconRef({ ...imaged, icon: null })).toBeNull();
   });
-  it('agrees with the banners on a default urgency: neither the pill nor a banner fetches its icon', () => {
+  it('withholds a default urgency\'s mark, so no banner fetches its icon', () => {
     const fallback = { ...imaged, default: true };
     expect(urgencyMarkIconRef(fallback)).toBeNull();
     expect(bannerUrgencyIcons([{ urgency: { id: 'i', slug: 'imaged' }, terminal: false }], [fallback])).toEqual([]);
