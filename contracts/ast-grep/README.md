@@ -14,10 +14,11 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
 
 - **`bzh:cli-refusal-body-confined`** (`rules/cli-refusal-body-confined.yml`) — a CLI command reads a refusal's `detail`
   only through `blizzard.cli.refusal`, never directly from `resp.json()` or from a variable assigned that result in the
-  same function. It also fails two shapes beside `refusal_of`: a `$R.status_code` read in a function that passes `$R` to
-  `refusal_of` (a status read under `RunnerDaemon.reach`, or under a `door: DaemonDoor` parameter's call, which answers
-  no hub refusal, is excluded), and a `$R.json()` re-read inside an `if` whose condition calls `refusal_of($R)`. Scoped
-  to the three CLI trees, with the adapter module ignored. Its prose home is
+  same function. It also fails three shapes beside `refusal_of`: a `$R.status_code` read in a function that passes `$R`
+  to `refusal_of`; a comparison of `$R.status_code` in a function that assigns `$R` from `daemon.send(…)`,
+  `daemon.send_to_host(…)` or `daemon.client.$M(…)`, a conditional expression included, since the runner's local API
+  refuses with a problem type too; and a `$R.json()` re-read inside an `if` whose condition calls `refusal_of($R)`.
+  Scoped to the three CLI trees, with the adapter module ignored. Its prose home is
   `blizzard-context:/architecture/system-shape/fleet-wire.md`.
 - **`bzh:hub-cli-answer-decoded`** (`rules/hub-cli-answer-decoded.yml`) — a hub CLI verb reads the hub's success answer
   through the tree's decoder, validated against the route's response model, and never calls `.json()` itself. Scoped to
