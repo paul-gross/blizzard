@@ -6,10 +6,10 @@ refuses it."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence, Set
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any, Protocol, cast
 
-from blizzard.foundation.roles import collaborator
+from blizzard.foundation.roles import collaborator, domain_model
 from blizzard.runner.harness.capability_snapshot import BinaryVersionCache
 from blizzard.runner.harness.declaration import HarnessSection, IHarnessDeclaration, IVersionSelectedDeclaration
 
@@ -83,10 +83,10 @@ def _admitted_declaration(
     return next((item for item in family if cast(IVersionSelectedDeclaration[Any], item).admits_version(raw)), None)
 
 
+@domain_model
 @dataclass(frozen=True)
 class RecoverySelection:
-    selection: BindingSelection
-    sections: tuple[HarnessSection, ...]
+    declaration_indexes: Mapping[str, int]
     pending: frozenset[str]
     forget_binaries: frozenset[str]
 
@@ -95,12 +95,10 @@ def select_recovery_bindings(
     families: HarnessFamilies,
     sections: Sequence[HarnessSection],
     active_ids: Set[str],
-    ordinary: BindingSelection,
     versions: IVersionProbe,
 ) -> RecoverySelection:
     """Select available disabled bindings for active sessions without changing the ordinary sections."""
-    chosen = dict(ordinary.chosen)
-    recovery_ids: set[str] = set()
+    chosen: dict[str, int] = {}
     pending: set[str] = set()
     forget: set[str] = set()
     for section in sections:
@@ -111,25 +109,16 @@ def select_recovery_bindings(
         binary = probed_binary(family, section)
         if not versions.binary_present(binary):
             continue
-        declaration = family[0]
+        index = 0
         if len(family) > 1:
             admitted = _admitted_declaration(family, versions.observe_version(binary))
             if admitted is None:
                 pending.add(harness_id)
                 forget.add(binary)
                 continue
-            declaration = admitted
-        chosen[harness_id] = declaration
-        recovery_ids.add(harness_id)
-    projection = (
-        tuple(
-            replace(cast(Any, section), enabled=True) if section.harness_id in recovery_ids else section
-            for section in sections
-        )
-        if recovery_ids
-        else ()
-    )
-    return RecoverySelection(BindingSelection(chosen), projection, frozenset(pending), frozenset(forget))
+            index = next(i for i, declaration in enumerate(family) if declaration is admitted)
+        chosen[harness_id] = index
+    return RecoverySelection(chosen, frozenset(pending), frozenset(forget))
 
 
 def select_bindings(

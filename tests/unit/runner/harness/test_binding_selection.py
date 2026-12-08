@@ -141,25 +141,22 @@ def test_disabled_recovery_uses_admitted_chooser_evidence(
 ) -> None:
     families = harness_families()
     sections = tuple(_sections(enabled=False))
-    ordinary = BindingSelection.first(families)
     probe = _Counting(output, present=present)
-    result = select_recovery_bindings(families, sections, {"opencode"}, ordinary, probe)
-    assert result.selection.of("opencode") is expected
+    result = select_recovery_bindings(families, sections, {"opencode"}, probe)
+    if present and not pending:
+        assert families["opencode"][result.declaration_indexes["opencode"]] is expected
+    else:
+        assert not result.declaration_indexes
     assert result.pending == (frozenset({"opencode"}) if pending else frozenset())
     assert result.forget_binaries == (
         frozenset({probed_binary(families["opencode"], sections[-1])}) if pending else frozenset()
     )
-    assert bool(result.sections) is (present and not pending)
-    if result.sections:
-        assert next(section for section in result.sections if section.harness_id == "opencode").enabled
-        assert not next(section for section in sections if section.harness_id == "opencode").enabled
+    assert not next(section for section in sections if section.harness_id == "opencode").enabled
 
 
 def test_disabled_recovery_ignores_sections_without_active_sessions() -> None:
     sections = tuple(_sections(enabled=False))
     probe = _Counting("2.1.4")
-    result = select_recovery_bindings(
-        harness_families(), sections, set(), BindingSelection.first(harness_families()), probe
-    )
-    assert not result.sections and not result.pending and not result.forget_binaries
+    result = select_recovery_bindings(harness_families(), sections, set(), probe)
+    assert not result.declaration_indexes and not result.pending and not result.forget_binaries
     assert probe.probes == 0

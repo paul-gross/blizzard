@@ -799,8 +799,25 @@ class RunnerHarnessAssembly:
         recovery_sections: tuple[Any, ...] = ()
         pending_recovery: frozenset[str] = frozenset()
         if not recovering and self._ready:
-            recovery = select_recovery_bindings(harness_families(), tuple(sections), active_ids, chosen, versions)
-            chosen, recovery_sections, pending_recovery = recovery.selection, recovery.sections, recovery.pending
+            families = harness_families()
+            recovery = select_recovery_bindings(families, tuple(sections), active_ids, versions)
+            pending_recovery = recovery.pending
+            if recovery.declaration_indexes:
+                chosen = BindingSelection(
+                    {
+                        **chosen.chosen,
+                        **{
+                            harness_id: families[harness_id][index]
+                            for harness_id, index in recovery.declaration_indexes.items()
+                        },
+                    }
+                )
+                recovery_sections = tuple(
+                    replace(cast(Any, section), enabled=True)
+                    if section.harness_id in recovery.declaration_indexes
+                    else section
+                    for section in sections
+                )
             for binary in recovery.forget_binaries:
                 self._binary_versions.forget(binary)
         if current is not None and key.retry_unresolved and frozenset(pending_recovery) == current.pending_recovery:
