@@ -9,10 +9,12 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from blizzard.foundation.roles import collaborator
 from blizzard.runner.hub.client import ChunkNotFoundError, HubClientError, IChunkStatusReader
 from blizzard.runner.node_steps.chunk_state import ChunkState
 
 
+@collaborator
 @dataclass
 class MissingChunkCursor:
     """Round-robin scoped confirmations for batch omissions, shared across loop steps."""
