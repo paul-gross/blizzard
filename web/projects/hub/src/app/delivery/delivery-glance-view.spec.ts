@@ -61,26 +61,27 @@ describe('DeliveryGlanceView', () => {
     expect(list.delivering[0].bounce?.compact).toEqual({ identity: null, reason: 'poll-timeout', full: 'poll-timeout' });
   });
 
-  it('cards the chunks delivering over those delivered in the done window, counting each', async () => {
+  it('cards the chunks delivering over every delivered chunk, one older than 48 hours too, counting each', async () => {
     const { el } = await render('ready');
 
-    expect(cards(el)).toEqual(['ch_pr', 'ch_bounced', 'ch_new']);
+    expect(cards(el)).toEqual(['ch_pr', 'ch_bounced', 'ch_new', 'ch_old']);
     expect(el.querySelector('[data-testid="delivery-filter-delivering"] .cell-count')?.textContent).toBe('2');
-    expect(el.querySelector('[data-testid="delivery-filter-recent"] .cell-count')?.textContent).toBe('1');
+    expect(el.querySelector('[data-testid="delivery-filter-delivered"] .cell-count')?.textContent).toBe('2');
+    expect(el.textContent).not.toContain('48');
     expect(el.querySelector('[data-chunk="ch_bounced"] .stage')?.textContent?.trim()).toBe('merge conflict');
   });
 
   it('narrows to one group on its tile, and back on a second press', async () => {
     const { el, fixture } = await render('ready');
-    const tile = el.querySelector<HTMLButtonElement>('[data-testid="delivery-filter-recent"]')!;
+    const tile = el.querySelector<HTMLButtonElement>('[data-testid="delivery-filter-delivered"]')!;
 
     tile.click();
     await settle(fixture);
-    expect(cards(el)).toEqual(['ch_new']);
+    expect(cards(el)).toEqual(['ch_new', 'ch_old']);
 
     tile.click();
     await settle(fixture);
-    expect(cards(el)).toEqual(['ch_pr', 'ch_bounced', 'ch_new']);
+    expect(cards(el)).toEqual(['ch_pr', 'ch_bounced', 'ch_new', 'ch_old']);
   });
 
   it('draws its read state through the kit: a skeleton, the error, or the empty copy', async () => {

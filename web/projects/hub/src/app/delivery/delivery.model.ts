@@ -3,7 +3,6 @@ import { compactBounce } from 'fleet/chunk-detail';
 import { ageMs, asyncStateOf, type AsyncStateQuery, compactRef, domainChunkLane, domainStatusTone, formatAbsolute, formatWhenParts, type LaneStatus, openWord, runnerBoardLabel, runnerBoardParts, shortCommitHash } from 'fleet/core';
 import { type KitAsyncStateValue, projectTint, toneColor, type Tone } from 'fleet/kit';
 
-import { withinDoneWindow } from '../core/done-window';
 import { ordinal, placeInLine } from '../core/flow-place.model';
 import { graphStepLabel, STEP_RUNNER_SEP } from '../core/step-label';
 import { deliveryDiagnostic, deliveryFailureLabel } from './delivery-failure-label.model';
@@ -347,11 +346,6 @@ export function findRow(list: DeliveryList, chunkId: string | null): DeliveryRow
 /** The selection a row's pick leaves: the row, or nothing when it was already selected. */
 export function toggledSelection(current: string | null, picked: string): string | null {
   return current === picked ? null : picked;
-}
-
-/** The delivered rows a phone lists: those delivered within the board's own done window, rolling with the clock. */
-export function deliveredRecently(list: DeliveryList, now: number): readonly DeliveryRow[] {
-  return list.delivered.filter((row) => withinDoneWindow(row.at, now));
 }
 
 /** The stage a phone's card names: a bounce, its place in line, or the furthest stage reached. */

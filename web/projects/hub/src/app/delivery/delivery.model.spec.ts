@@ -10,7 +10,6 @@ import {
   stageTone,
   cardStageLabel,
   chunkLine,
-  deliveredRecently,
   deliveryChunkIds,
   type DeliveryInputs,
   deliveryHoverTitle,
@@ -260,16 +259,6 @@ describe('the list\'s read state', () => {
 });
 
 describe('the phone\'s cards', () => {
-  it('keeps the delivered rows within the board\'s done window', () => {
-    const list = deliveryList(
-      inputs([
-        chunk('ch_new', { landed: true, status: 'done', completed_at: fixtureInstant(-2 * HOUR) }),
-        chunk('ch_old', { landed: true, status: 'done', completed_at: fixtureInstant(-49 * HOUR) }),
-      ]),
-    );
-    expect(deliveredRecently(list, FIXTURE_NOW).map((row) => row.chunk.chunkId)).toEqual(['ch_new']);
-  });
-
   it('names a bounce, a place in line, or the furthest stage, and colours it', () => {
     const bounce = only(inputs([chunk('ch_1', { open_prs: [domainPr()], latest_bounce: domainBounce({ cause: 'conflict', recorded_at: fixtureInstant(-MIN) }), bounce_count: 1 })]));
     const inLine = only(inputs([chunk('ch_1', { flow_places: [place('fl_a', 2)] })]));

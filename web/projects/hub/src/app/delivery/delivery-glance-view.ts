@@ -13,14 +13,14 @@ import {
   KitSkeleton,
 } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
-import { cardStageColor, cardStageLabel, deliveredRecently, deliveryHoverTitle, type DeliveryList, type DeliveryRow } from './delivery.model';
+import { cardStageColor, cardStageLabel, deliveryHoverTitle, type DeliveryList, type DeliveryRow } from './delivery.model';
 
 /** The phone list's two groups. */
-type DeliveryFilter = 'delivering' | 'recent';
+type DeliveryFilter = 'delivering' | 'delivered';
 
 /**
- * The phone's Delivery list as compact cards — the chunks delivering above the chunks delivered in the board's done
- * window, under a strip of their counts that narrows the list to one. Presentational: the list, its read state and
+ * The phone's Delivery list as compact cards — the chunks delivering above the chunks delivered — the
+ * same delivered rows the desktop list shows — under a strip of their counts that narrows the list to one. Presentational: the list, its read state and
  * the reading clock come in; a card links to the chunk's own delivery screen (`/delivery/chunk/:chunkId`).
  */
 @Component({
@@ -36,7 +36,7 @@ export class DeliveryGlanceView {
   readonly now = input.required<number>();
 
   protected readonly loadingDelivering = this.loadingRows(Math.floor(Math.random() * 3));
-  protected readonly loadingRecent = this.loadingRows(1 + Math.floor(Math.random() * 6));
+  protected readonly loadingDelivered = this.loadingRows(1 + Math.floor(Math.random() * 6));
 
   private loadingRows(count: number): readonly number[] {
     return Array.from({ length: count }, () => 1 + Math.floor(Math.random() * 3));
@@ -48,16 +48,13 @@ export class DeliveryGlanceView {
     return 3 + hash;
   }
 
-  /** The delivered rows delivered recently ({@link deliveredRecently}). */
-  protected readonly recent = computed(() => deliveredRecently(this.list(), this.now()));
-
   /** The group the list is narrowed to, or `null` for both. A tile toggles, as the board glance's vitals do. */
   protected readonly filter = signal<DeliveryFilter | null>(null);
 
   /** The filter strip's two tiles: each group's count over its caption. */
   protected readonly filterCells = computed<readonly KitCountCell[]>(() => [
     { key: 'delivering', count: this.list().delivering.length, caption: 'delivering', testid: 'delivery-filter-delivering', selectable: true },
-    { key: 'recent', count: this.recent().length, caption: 'delivered 48h', testid: 'delivery-filter-recent', selectable: true },
+    { key: 'delivered', count: this.list().delivered.length, caption: 'delivered', testid: 'delivery-filter-delivered', selectable: true },
   ]);
 
   /** Takes a {@link filterCells} key, so always a {@link DeliveryFilter}. */
