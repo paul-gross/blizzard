@@ -20,11 +20,11 @@ import { SETUP_ENTRY } from './navigation.model';
  * `../../../docs/designs/mobile/core-flows.html`) — the app root's mobile
  * counterpart to the desktop {@link BoardHeader} bar and `SideNav`.
  *
- * A thin wrapper around the shared {@link FleetMobileTitlebar}. This
- * layer only passes the hub's {@link live} input through and declares the
- * shell menu's panel — the appearance switcher (a CDK-menu
- * submenu), declared here rather than projected
- * because a `CdkMenu` cannot see items across an `<ng-content>` boundary.
+ * A wrapper around the shared {@link FleetMobileTitlebar}. This layer passes the
+ * hub's {@link live} input through, supplies the project-lens link and the
+ * spend-today readout, and declares the shell menu's panel — its appearance
+ * switcher a CDK-menu submenu, declared here rather than projected because a
+ * `CdkMenu` cannot see items across an `<ng-content>` boundary.
  * No board/graphs tabs here; navigation lives in the
  * bottom {@link MobileTabBar}. The fleet component's default `testid`
  * (`'mobile-titlebar'`) is used as-is.

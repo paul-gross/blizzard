@@ -94,7 +94,7 @@ async function mount(width: number) {
   return { fixture, root };
 }
 
-describe('GardeningRunDialogView shell sweep (web:shell-sweep, blizzard#399 D6)', () => {
+describe('GardeningRunDialogView shell sweep (web:shell-sweep)', () => {
   for (const width of [390, 1024]) {
     it(`stacks the scope field's options and the action row's buttons sit side by side at ${width}px`, async () => {
       const { root } = await mount(width);

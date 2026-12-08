@@ -89,7 +89,7 @@ const DELTA_VM: RunDeltaVm = {
   ],
 };
 
-describe('FleetRunList escalated row shell sweep (web:shell-sweep, blizzard#401 Phase 3)', () => {
+describe('FleetRunList escalated row shell sweep (web:shell-sweep)', () => {
   it('gives an escalated row’s body a genuinely different computed background than a normal row’s, on top of whichever background the shared kit row itself is painting', async () => {
     await loadDesignTokens();
     await TestBed.configureTestingModule({
@@ -141,7 +141,7 @@ describe('FleetRunList escalated row shell sweep (web:shell-sweep, blizzard#401 
   });
 });
 
-describe('FleetRunDelta stacking shell sweep (web:shell-sweep, blizzard#401 Phase 3)', () => {
+describe('FleetRunDelta stacking shell sweep (web:shell-sweep)', () => {
   it('stacks every finding set, and each set’s added/observed/gone groups, with no overlap at 390px', async () => {
     await TestBed.configureTestingModule({
       imports: [FleetRunDelta],
@@ -361,7 +361,7 @@ const PROPOSAL_COUNTS_ROWS: readonly ProposalCountsRowVm[] = [
  * horizontal scroll (`bzh:visual-change-needs-a-render`); and the empty state renders
  * distinctly through `fleet-kit-async-state` rather than a blank table.
  */
-describe('FleetRoutineProposalCounts layout shell sweep (web:shell-sweep, blizzard#547)', () => {
+describe('FleetRoutineProposalCounts layout shell sweep (web:shell-sweep)', () => {
   it('keeps the counts table inside its own column with no horizontal overflow at 390px', async () => {
     await TestBed.configureTestingModule({
       imports: [FleetRoutineProposalCounts],
