@@ -1,7 +1,7 @@
-"""QueueService (unit tier) — the ready-queue/backlog sort key, facts only
+"""QueueOrder and QueueService (unit tier) — the ready-queue/backlog sort key, facts only
 (``bzh:ranking-is-per-list``).
 
-:meth:`QueueService.ordered` and :meth:`place` share one sort key across both lists
+:meth:`QueueOrder.ordered` and :meth:`QueueService.place` share one sort key across both lists
 — proven by driving each through :data:`QueueList.READY` and :data:`.NOT_READY` alike,
 against a fake chunk repository (``bzh:repository-split``), zero store."""
 
@@ -23,6 +23,7 @@ from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.queue import (
     BACKLOG_RANKING_LOCK,
     READY_RANKING_LOCK,
+    IReadChunkQueueRepository,
     IWriteChunkQueueRepository,
     QueueList,
 )
@@ -35,13 +36,14 @@ from blizzard.hub.domain.operations.queue import (
     PlaceFront,
     PlaceInGap,
     PlacementGapNotAdjacent,
+    QueueOrder,
     QueueRanking,
     QueueService,
 )
 from blizzard.hub.domain.urgency.ports import IReadUrgencyOrder
 
 _NO_STATUSES: dict[str, ChunkStatus] = {}
-"""The fake repo below pre-filters `ready`/`not_ready` itself, so `QueueService` never
+"""The fake repo below pre-filters `ready`/`not_ready` itself, so neither service
 actually reads this map — it exists only to satisfy the now-required keyword."""
 
 
@@ -87,13 +89,13 @@ def test_ordering_by_effective_position_places_a_late_promoted_old_mint_chunk_la
     assert [c.chunk_id for c in ordered] == ["chk_b", "chk_a"]
 
 
-# --- QueueService.ordered/place — the shared implementation path over either list
+# --- QueueOrder.ordered/QueueService.place — the shared implementation path over either list
 # -------------------------------------------------------------------------------
 
 
 @dataclass
 class _FakeChunkRepo:
-    """Only the members :class:`QueueService`'s reads and writes touch are live, the unit it
+    """Only the members :class:`QueueOrder`'s reads and :class:`QueueService`'s writes touch are live, the unit it
     opens included; anything else is a bug. ``ready``/``not_ready`` are independent candidate
     sets — never merged — mirroring the two lists :class:`QueueList` names
     (``bzh:ranking-is-per-list``). ``locks`` records each unit's one lock declaration."""
@@ -156,18 +158,26 @@ class _FakeChunkRepo:
             self.positions[chunk_id] = position
 
     def __getattr__(self, name: str) -> Any:
-        raise NotImplementedError(f"QueueService should not touch {name!r}")
+        raise NotImplementedError(f"the queue services should not touch {name!r}")
+
+
+def _order(repo: _FakeChunkRepo) -> QueueOrder:
+    """A :class:`QueueOrder` over ``repo`` standing behind every port it consumes."""
+    return QueueOrder(
+        queue=cast(IReadChunkQueueRepository, repo),
+        record=cast(IReadChunkRecordRepository, repo),
+        urgency_order=cast(IReadUrgencyOrder, repo),
+    )
 
 
 def _service(repo: _FakeChunkRepo) -> QueueService:
     """A :class:`QueueService` over ``repo`` standing behind every port it consumes."""
     return QueueService(
         queue=cast(IWriteChunkQueueRepository, repo),
-        record=cast(IReadChunkRecordRepository, repo),
         facts=cast(IReadChunkFactsRepository, repo),
         transactions=cast(IHubTransactions, repo),
         clock=FixedClock(instant=_T0),
-        urgency_order=cast(IReadUrgencyOrder, repo),
+        order=_order(repo),
     )
 
 
@@ -178,21 +188,21 @@ def test_ordered_not_ready_sorts_by_newest_explicit_position_else_mint_instant()
     b = _chunk("chk_b", minted_at=datetime(2025, 1, 1, tzinfo=UTC))  # minted first, unordered
     c = _chunk("chk_c", minted_at=datetime(2025, 9, 1, tzinfo=UTC))
     repo = _FakeChunkRepo(not_ready=[a, b, c], positions={"chk_c": -1.0})  # c explicitly pinned to the top
-    service = _service(repo)
+    order = _order(repo)
 
-    ordered = service.ordered_not_ready(statuses=_NO_STATUSES)
+    ordered = order.ordered_not_ready(statuses=_NO_STATUSES)
 
     assert [chunk.chunk_id for chunk in ordered] == ["chk_c", "chk_b", "chk_a"]
-    assert service.ordered(QueueList.NOT_READY, statuses=_NO_STATUSES) == ordered
+    assert order.ordered(QueueList.NOT_READY, statuses=_NO_STATUSES) == ordered
 
 
 def test_ordered_not_ready_never_reads_the_ready_candidate_set() -> None:
     ready_only = _chunk("chk_ready")
     repo = _FakeChunkRepo(ready=[ready_only], not_ready=[])
-    service = _service(repo)
+    order = _order(repo)
 
-    assert service.ordered_not_ready(statuses=_NO_STATUSES) == []
-    assert service.ordered_ready(statuses=_NO_STATUSES) == [ready_only]
+    assert order.ordered_not_ready(statuses=_NO_STATUSES) == []
+    assert order.ordered_ready(statuses=_NO_STATUSES) == [ready_only]
 
 
 @pytest.mark.parametrize("list_", [QueueList.READY, QueueList.NOT_READY])
@@ -201,7 +211,7 @@ def test_page_reconstitutes_only_the_paged_members_of_its_own_list(list_: QueueL
     repo = _FakeChunkRepo(positions={"chk_a": 2.0, "chk_b": 0.0, "chk_c": 1.0})
     (repo.ready if list_ is QueueList.READY else repo.not_ready).extend([a, b, c])
 
-    page = _service(repo).page(list_, statuses=_NO_STATUSES, limit=2)
+    page = _order(repo).page(list_, statuses=_NO_STATUSES, limit=2)
 
     assert [(e.chunk, e.position) for e in page.entries] == [(b, 0), (c, 1)]
     assert repo.reconstituted == [["chk_b", "chk_c"]]

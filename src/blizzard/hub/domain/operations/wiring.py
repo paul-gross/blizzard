@@ -27,7 +27,7 @@ from blizzard.hub.domain.operations.demote import DemoteService
 from blizzard.hub.domain.operations.edit import EditService
 from blizzard.hub.domain.operations.pause import PauseService
 from blizzard.hub.domain.operations.promote import PromoteService
-from blizzard.hub.domain.operations.queue import GroupService, QueueService
+from blizzard.hub.domain.operations.queue import GroupService, QueueOrder, QueueService
 from blizzard.hub.domain.operations.restart import RestartService
 from blizzard.hub.domain.operations.stop import StopService
 from blizzard.hub.tenancy import STORE_UNAVAILABLE
@@ -91,6 +91,7 @@ _SERVICES: tuple[type[Any], ...] = (
     StopService,
     EditService,
     DeleteService,
+    QueueOrder,
     QueueService,
     GroupService,
 )

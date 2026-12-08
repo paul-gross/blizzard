@@ -20,7 +20,7 @@ from blizzard.hub.domain.operations.demote import DemoteService
 from blizzard.hub.domain.operations.edit import EditService
 from blizzard.hub.domain.operations.pause import PauseService
 from blizzard.hub.domain.operations.promote import PromoteService
-from blizzard.hub.domain.operations.queue import GroupService, QueueService
+from blizzard.hub.domain.operations.queue import GroupService, QueueOrder, QueueService
 from blizzard.hub.domain.operations.restart import RestartService
 from blizzard.hub.domain.operations.stop import StopService
 from blizzard.hub.domain.work_items.editing import WorkItemEditService
@@ -64,6 +64,7 @@ def _shared(hub: HubHarness, tenant: StoreScope) -> dict[str, list[object]]:
             scope.get(IReadChunkQueueRepository),
             scope.get(IWriteChunkQueueRepository),
             scope.get(QueueService)._queue,  # pyright: ignore[reportPrivateUsage]
+            scope.get(QueueOrder)._queue,  # pyright: ignore[reportPrivateUsage]
         ],
         "work items": [
             scope.get(WorkItemStore),
@@ -93,6 +94,10 @@ def _shared(hub: HubHarness, tenant: StoreScope) -> dict[str, list[object]]:
         "edit": [scope.get(EditService)],
         "dependencies": [scope.get(DependencyService)],
         "queue": [scope.get(QueueService)],
+        "queue order": [
+            scope.get(QueueOrder),
+            scope.get(QueueService)._order,  # pyright: ignore[reportPrivateUsage]
+        ],
         "group": [scope.get(GroupService)],
         "work item edits": [scope.get(WorkItemEditService)],
     }
