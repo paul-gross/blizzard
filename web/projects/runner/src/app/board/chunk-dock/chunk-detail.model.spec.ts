@@ -1,4 +1,4 @@
-import { compactRef } from 'fleet/core';
+import { compactRef, openUnknown } from 'fleet/core';
 import { runnerClient } from 'fleet/runner-api';
 
 import type { PanelLease } from '../../core/panel-reads.model';
@@ -101,7 +101,7 @@ describe('heartbeatLabel', () => {
     expect(heartbeatLabel(null, NOW)).toBe('—');
     expect(heartbeatLabel(lease({ state: 'closed', liveness: 'ended' }), NOW)).toBe('—');
     expect(heartbeatLabel(lease({ state: 'exited', liveness: 'ended' }), NOW)).toBe('—');
-    expect(heartbeatLabel(lease({ liveness: 'unknown' }), NOW)).toBe('-34s');
+    expect(heartbeatLabel(lease({ liveness: openUnknown('undead') }), NOW)).toBe('-34s');
   });
 
   it('renders an em dash before the first beat or past the skew bound', () => {

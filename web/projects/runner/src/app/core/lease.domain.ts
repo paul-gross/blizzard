@@ -8,8 +8,9 @@ export type KnownLeaseDisplayStatus = 'human-in-session' | 'needs-human' | 'wait
 /** What a lease displays as — an open takeover, escalation, or ask outranks its own state. */
 export type LeaseDisplayStatus = Open<KnownLeaseDisplayStatus>;
 
-/** Whether a lease's worker is still part of the fleet's work; `unknown` is a reading this build cannot name. */
-export type LeaseLiveness = 'live' | 'ended' | 'unknown';
+export type KnownLeaseLiveness = 'live' | 'ended';
+/** Whether a lease's worker is still part of the fleet's work; an unknown one is a reading this build cannot name. */
+export type LeaseLiveness = Open<KnownLeaseLiveness>;
 
 export type KnownLeaseClosureReason = 'transitioned' | 'reaped' | 'failed' | 'escalated' | 'parked' | 'released' | 'preempted';
 export type LeaseClosureReason = Open<KnownLeaseClosureReason>;

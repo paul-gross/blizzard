@@ -1,3 +1,4 @@
+import { openUnknown } from 'fleet/core';
 import {
   anyHubReachable,
   attributedProject,
@@ -248,7 +249,7 @@ describe('mergeLeases', () => {
     const merged = mergeLeases([
       [
         panelLease({ lease_id: 'closed', state: 'closed', liveness: 'ended', created_at: '2026-07-16T12:00:00+00:00' }, R1, null),
-        panelLease({ lease_id: 'unknown', liveness: 'unknown', created_at: '2026-07-16T09:00:00+00:00' }, R1, null),
+        panelLease({ lease_id: 'unknown', liveness: openUnknown('undead'), created_at: '2026-07-16T09:00:00+00:00' }, R1, null),
       ],
     ]);
 

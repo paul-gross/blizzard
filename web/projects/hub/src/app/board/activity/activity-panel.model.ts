@@ -1,6 +1,6 @@
-import { asyncState, type AsyncStateQuery, compactRef, formatClockTime, runnerDisplayName } from 'fleet/core';
+import { asyncState, type AsyncStateQuery, compactRef, formatClockTime, openWord, runnerDisplayName } from 'fleet/core';
 import { type KitAsyncStateValue } from 'fleet/kit';
-import { HubChunkCauseKind, HubEventKind, HubRunnerKind, hubEventTypeName, type ActivityFact, type HubRunnerChangeKind } from 'fleet/shell';
+import { HubChunkCauseKind, HubEventKind, HubRunnerKind, type ActivityFact, type HubRunnerChangeKind } from 'fleet/shell';
 import { type ActivityRow } from './activity-view';
 import { summarizeChunkChange } from './chunk-change-summary';
 import { type LoggedEvent } from '../../core/live/hub-live-updates';
@@ -77,7 +77,7 @@ function summarize(event: LoggedEvent, hostNames: ReadonlyMap<string, string>): 
         message: `${chunk || (event.data.runner_id ? runnerDisplayName(event.data.runner_id, event.data.runner_name, hostNames.get(event.data.runner_id)) : '—')} · ${event.data.severity ?? '—'} ${event.data.kind ?? '—'}`,
       };
     default:
-      return { message: hubEventTypeName(event.type) };
+      return { message: openWord(event.type) };
   }
 }
 
@@ -129,7 +129,7 @@ export function activityRows(merged: readonly LoggedEvent[], hostNames: Readonly
   return merged
     .map((event) => ({
       seq: event.seq,
-      type: hubEventTypeName(event.type),
+      type: openWord(event.type),
       time: formatClockTime(event.at),
       ...summarize(event, hostNames),
     }))

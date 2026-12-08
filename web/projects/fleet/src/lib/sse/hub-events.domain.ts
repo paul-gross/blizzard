@@ -1,3 +1,5 @@
+import type { Open } from '../core/open-vocabulary.domain';
+
 /** Hub stream vocabulary, independent of the generated transport types. */
 export const HubEventKind = {
   CHUNK_CHANGED: 'chunk-changed', QUESTION_ASKED: 'question-asked', QUESTION_ANSWERED: 'question-answered',
@@ -7,11 +9,7 @@ export const HubEventKind = {
 export type HubEventKind = typeof HubEventKind[keyof typeof HubEventKind];
 
 /** Known event kinds are distinct from an unforeseen wire name. */
-export type HubEventType = HubEventKind | { readonly kind: 'unknown'; readonly raw: string };
-
-export function hubEventTypeName(type: HubEventType): string {
-  return typeof type === 'string' ? type : type.raw;
-}
+export type HubEventType = Open<HubEventKind>;
 
 /** Every known cause of a chunk change. */
 export const HubChunkCauseKind = {
@@ -42,7 +40,7 @@ export const HubChunkCauseKind = {
 export type HubChunkCauseKind = typeof HubChunkCauseKind[keyof typeof HubChunkCauseKind];
 
 /** A known cause, or an unforeseen one carrying its raw value. */
-export type HubChunkCause = HubChunkCauseKind | { readonly kind: 'unknown'; readonly raw: string };
+export type HubChunkCause = Open<HubChunkCauseKind>;
 
 /** Every known kind of runner change. */
 export const HubRunnerKind = {
@@ -61,7 +59,7 @@ export const HubRunnerKind = {
 export type HubRunnerKind = typeof HubRunnerKind[keyof typeof HubRunnerKind];
 
 /** A known runner change kind, or an unforeseen one carrying its raw value. */
-export type HubRunnerChangeKind = HubRunnerKind | { readonly kind: 'unknown'; readonly raw: string };
+export type HubRunnerChangeKind = Open<HubRunnerKind>;
 
 /** One event's payload; a field is absent where its source did not send it. */
 export interface HubEventData {

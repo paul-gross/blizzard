@@ -12,8 +12,9 @@ export type Executor = Open<'runner' | 'hub'>;
 /** Who issues a node's exit judgement. */
 export type JudgedBy = Open<'worker' | 'human'>;
 
+export type KnownGraphLifecycle = 'effective' | 'superseded' | 'retired';
 /** A graph version's standing within its name's lineage. */
-export type GraphLifecycle = Open<'effective' | 'superseded' | 'retired'>;
+export type GraphLifecycle = Open<KnownGraphLifecycle>;
 
 /** One minted graph version, as the graph list summarizes it. */
 export interface GraphSummary {
