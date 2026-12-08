@@ -9,8 +9,8 @@
   cursor: pointer;
   /* The board's standard action size. Tunable by a consumer through the same
      override-custom-property idiom `--kit-panel-bg` and `--kit-dialog-width` use, for
-     a surface whose buttons want a size between the named ones; `compact`, `cta`, and
-     `icon` below win over the hooks outright. */
+     a surface whose buttons want a size between the named ones; `compact`, `cta`, `icon`,
+     and the `bare` variant below win over whichever of the hooks they set. */
   padding: var(--kit-button-pad, 10px 14px);
   font-size: var(--kit-button-fs, var(--fs-sm));
   /* A consumer's hook for a button that fills its slot — a phone-width action row. */

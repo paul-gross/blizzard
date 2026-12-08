@@ -382,6 +382,11 @@ describe('Delivery drawer header wrapping shell sweep (web:shell-sweep)', () => 
         expect(getComputedStyle(sub).rowGap).toBe('2px');
         expect(getComputedStyle(id).whiteSpace).toBe('normal');
         expect(getComputedStyle(id).overflowWrap).toBe('anywhere');
+        const small = document.createElement('span');
+        small.style.fontSize = 'var(--fs-sm)';
+        root.appendChild(small);
+        expect(getComputedStyle(id).fontSize).toBe(getComputedStyle(small).fontSize);
+        small.remove();
         expect(id.getClientRects().length > 0 && id.scrollWidth <= id.clientWidth).toBe(true);
         const range = document.createRange();
         range.selectNodeContents(id);

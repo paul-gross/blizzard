@@ -116,14 +116,21 @@ function assertDeepSelectorDetectorWorks() {
   /** @type {readonly Exemption[]} */
   const slot = [DEEP_SELECTOR_EXEMPT[0]];
   const slotRule = `${slot[0].selector} {\n  margin: 0;\n}\n`;
-  /** @type {{ name: string, files: [string, string][], exempt?: readonly Exemption[], violations: number, stale: number }[]} */
+  /** @type {{ name: string, files: [string, string][], exempt?: readonly Exemption[], violations: number, stale: number,
+   *   first?: string }[]} */
   const cases = [
     { name: 'a deep rule in an app file', files: [[app, '.a ::ng-deep .b { color: red; }']], violations: 1, stale: 0 },
-    { name: 'a deep rule in a non-exempt kit file', files: [[kit, ':host ::ng-deep .b {}']], violations: 1, stale: 0 },
+    { name: 'the exempt selector in another kit file', files: [[kit, slotRule]], exempt: slot, violations: 1, stale: 1 },
     { name: 'the >>> alias', files: [[app, '.a >>> .b {}']], violations: 1, stale: 0 },
     { name: 'the /deep/ alias', files: [[app, '.a /deep/ .b {}']], violations: 1, stale: 0 },
     { name: 'a deep rule nested in @media', files: [[app, '@media (x) {\n  .a ::ng-deep .b {}\n}']], violations: 1, stale: 0 },
-    { name: 'a deep selector after a plain one', files: [[app, '.a,\n.b ::ng-deep .c {}']], violations: 1, stale: 0 },
+    {
+      name: 'the line of a deep selector below a comment and a plain selector',
+      files: [[app, '/* one\n   two */\n.a,\n.b ::ng-deep .c {}']],
+      violations: 1,
+      stale: 0,
+      first: `  ${app}:4: .b ::ng-deep .c`,
+    },
     {
       name: 'another selector in the exempt file',
       files: [[KIT_DIALOG, `${slotRule}:host ::ng-deep .b {}`]],
@@ -136,13 +143,16 @@ function assertDeepSelectorDetectorWorks() {
     { name: 'a comment mention', files: [[app, '/* no ::ng-deep, >>> or /deep/ */\n.a {}']], violations: 0, stale: 0 },
     { name: 'a quoted mention', files: [[app, '.a::after { content: ">>> {"; }']], violations: 0, stale: 0 },
   ];
-  for (const { name, files, exempt = [], violations, stale } of cases) {
+  for (const { name, files, exempt = [], violations, stale, first } of cases) {
     const found = deepSelectorFindings(files, exempt);
     if (found.violations.length !== violations || found.stale.length !== stale) {
       throw new Error(
         `structural-gate: the deep-selector detector misread ${name}: ` +
           `${found.violations.length} violation(s) and ${found.stale.length} stale, expected ${violations} and ${stale}`,
       );
+    }
+    if (first !== undefined && found.violations[0] !== first) {
+      throw new Error(`structural-gate: the deep-selector detector misreported ${name}: ${found.violations[0]}`);
     }
   }
 }
