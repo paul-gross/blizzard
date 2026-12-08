@@ -77,9 +77,12 @@ fi
 # version is identical to every other local build, so the daemon it installs
 # cannot say which commit it is running and a redeploy is indistinguishable from
 # a no-op at every HTTP surface. The dogfood runner is installed exactly this
-# way. A PEP 440 local segment (`+<sha>`) carries the commit without disturbing
+# way. A PEP 440 local segment (`+g<sha>`) carries the commit without disturbing
 # the release version it is built from, and `.dirty` marks a tree with
-# uncommitted changes so a stamp never claims a commit it is not.
+# uncommitted changes so a stamp never claims a commit it is not. The `g` keeps
+# the segment non-numeric: PEP 440 reads an all-digit one as a number, so a sha
+# with a leading zero would lose it from the wheel filename but not from the
+# installed metadata.
 EFFECTIVE_VERSION="${BLIZZARD_VERSION:-}"
 # Metadata readers return the literal Version field, while wheel filenames
 # normalize prereleases. Stamp the PEP 440 spelling so the running daemon and
@@ -87,7 +90,11 @@ EFFECTIVE_VERSION="${BLIZZARD_VERSION:-}"
 EFFECTIVE_VERSION="${EFFECTIVE_VERSION/-rc./rc}"
 if [ -z "$EFFECTIVE_VERSION" ] && git rev-parse --git-dir >/dev/null 2>&1; then
   BASE_VERSION="$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")"
-  LOCAL_SEGMENT="$(git rev-parse --short=9 HEAD 2>/dev/null || echo unknown)"
+  if SHA="$(git rev-parse --short=9 HEAD 2>/dev/null)"; then
+    LOCAL_SEGMENT="g${SHA}"
+  else
+    LOCAL_SEGMENT=unknown
+  fi
   if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
     LOCAL_SEGMENT="${LOCAL_SEGMENT}.dirty"
   fi

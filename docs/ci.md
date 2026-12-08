@@ -413,7 +413,7 @@ conditions: a hotfix that changes a store revision still runs the store baseline
 the rehearsal. `push.yml` runs its gate and tiers on the landed commit either way.
 
 [`.github/workflows/push.yml`](../.github/workflows/push.yml) (push to `master`) runs the gate, the service tier and the
-bounded crash sweep, and alongside them uploads a dev-build wheel versioned `X.(Y+1).0.dev<run>+<9-char-sha>` from the
+bounded crash sweep, and alongside them uploads a dev-build wheel versioned `X.(Y+1).0.dev<run>+g<9-char-sha>` from the
 most recently cut `X.Y.Z` as a workflow artifact and publishes `ghcr.io/paul-gross/blizzard-hub` under two dev tags,
 multi-arch like the release image: `edge`, mutable — the newest proven `master` image — and `sha-<full-git-sha>`,
 immutable. `edge` is the dogfooding pointer; `latest` never follows `master` and moves only on a stable release cut —

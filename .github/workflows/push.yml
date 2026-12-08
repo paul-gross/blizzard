@@ -83,7 +83,7 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: compute dev version X.(Y+1).0.dev<run>+<sha>
+      - name: compute dev version X.(Y+1).0.dev<run>+g<sha>
         id: ver
         run: |
           # pyproject.toml names the release most recently cut on this branch;
@@ -104,7 +104,8 @@ jobs:
           # operator already has (`GET /api/health`), and it matches what
           # scripts/build-wheel.sh stamps onto a local build, so both kinds of
           # build name their commit the same way. Tag releases deliberately do
-          # NOT get this — a release version is the tag, exactly.
+          # NOT get this — a release version is the tag, exactly. The `g` keeps an
+          # all-digit sha from being read as a number (build-wheel.sh says why).
           #
           # While src/blizzard/wire/window.toml sets `opening = "X"`, master is
           # the open major: it builds toward X.0.0 instead of the next minor.
@@ -116,7 +117,7 @@ jobs:
           else
             TRAIN="${MAJOR}.$((MINOR + 1)).0"
           fi
-          DEV="${TRAIN}.dev${{ github.run_number }}+${GITHUB_SHA:0:9}"
+          DEV="${TRAIN}.dev${{ github.run_number }}+g${GITHUB_SHA:0:9}"
           echo "version=$DEV" >> "$GITHUB_OUTPUT"
           echo "Dev build version: $DEV"
       - name: build the dev wheel (embedded frontend + node-free install proof)
