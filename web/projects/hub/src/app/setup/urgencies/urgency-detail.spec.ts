@@ -399,3 +399,50 @@ describe('UrgencyDetail retire', () => {
     expect(dialog().textContent).toContain('destination retired');
   });
 });
+
+describe('UrgencyDetail lifecycle scope', () => {
+  let stub: RequestClientStub;
+  afterEach(() => { stub?.restore(); localStorage.clear(); });
+
+  it('keeps another urgency live mid-retire, and shows the first retire\'s refusal only on its own record', async () => {
+    const other = { ...urgency, urgency_id: 'o', slug: 'later', name: 'Later' };
+    let refuse!: () => void;
+    const held = new Promise<void>((resolve) => { refuse = resolve; });
+    stub = stubHubClient({
+      'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit', 'chunk:control'] }),
+      'GET /api/urgencies': () => ({ urgencies: [urgency, other] }),
+      'GET /api/urgencies/{key}': (_request, { key }) => key === 'o' ? other : urgency,
+      'GET /api/config/changes': () => configChangesPage(),
+      'POST /api/urgencies/{key}/retire': async () => { await held; return stubError(409, { detail: 'retire refused' }); },
+    });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })), provideRouter([{ path: 'setup/urgencies/:key', component: UrgencyDetail }])] });
+    TestBed.inject(ViewportService).setOverride('desktop');
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/setup/urgencies/u');
+    await settle(harness.fixture);
+    const root = () => harness.routeNativeElement as HTMLElement;
+    const control = (action: string) => root().querySelector<HTMLButtonElement>(`[data-testid="admin-urgency-${action}"]`)!;
+    const dialog = () => document.querySelector('[data-testid="admin-urgency-retire-dialog"]');
+
+    control('retire').click();
+    await settle(harness.fixture);
+    [...dialog()!.querySelectorAll<HTMLButtonElement>('fleet-kit-button button')].find((b) => b.textContent?.trim() === 'Retire')!.click();
+    await vi.waitFor(() => { harness.fixture.detectChanges(); expect(stub.forRoute('/api/urgencies/u/retire', 'POST')).toHaveLength(1); });
+    expect(control('retire').disabled).toBe(true);
+
+    void harness.navigateByUrl('/setup/urgencies/o');
+    await vi.waitFor(() => { harness.fixture.detectChanges(); expect(root().querySelector('h2')?.textContent).toContain('Later'); });
+    expect(control('retire').disabled).toBe(false);
+    expect(control('edit').disabled).toBe(false);
+    expect(dialog()).toBeNull();
+
+    refuse();
+    await settle(harness.fixture);
+    expect(root().textContent).not.toContain('retire refused');
+    expect(dialog()).toBeNull();
+
+    await harness.navigateByUrl('/setup/urgencies/u');
+    await settle(harness.fixture);
+    expect(dialog()?.textContent).toContain('retire refused');
+  });
+});

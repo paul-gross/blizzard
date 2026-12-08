@@ -7,6 +7,7 @@ import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-exper
 import { ViewportService } from 'fleet/viewport';
 import { OPERATOR_ME_RESPONSE, settle, stubError, stubHubClient, type RequestClientStub } from 'fleet/testing';
 import { UrgenciesPage } from './urgencies-page';
+import { urgencyDefaultMutationKey } from './urgencies.mutations';
 
 @Component({ selector: 'app-test-urgency', template: '' })
 class TestUrgency {}
@@ -45,6 +46,27 @@ describe('UrgenciesPage', () => {
     expect(root.querySelector('[data-testid^="admin-urgencies-grip-"]')).toBeNull();
   });
 
+  it('keeps reordering open while a default change is pending, showing the pending default', async () => {
+    stub = stubHubClient({
+      'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
+      'GET /api/urgencies': () => ({ urgencies: [first, second] }),
+      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(client), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage }])] });
+    TestBed.inject(ViewportService).setOverride('desktop');
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/setup/urgencies'); await settle(harness.fixture);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const pending = client.getMutationCache().build(client, { mutationKey: urgencyDefaultMutationKey, mutationFn: () => held }).execute({ key: 'u2', revision: 8 });
+    await settle(harness.fixture);
+    const root = harness.routeNativeElement as HTMLElement;
+    expect(root.querySelector('[data-testid="admin-urgencies-row-second"] .tags')!.textContent!.trim()).toBe('[default]');
+    expect(root.querySelector('[data-testid="admin-urgencies-grip-first"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="admin-urgencies-grip-second"]')).not.toBeNull();
+    release(); await pending;
+  });
   it('validates the typed create and maps a refused slug without closing the dialog', async () => {
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),

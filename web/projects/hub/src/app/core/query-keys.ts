@@ -81,6 +81,9 @@ export function hubConfigHistoryKey(recordKind: string, recordKey: string | null
 }
 /** The unfiltered change log — `GET /api/config/changes`, paged newest first. */
 export const hubConfigChangesKey = [...hubConfigKey, 'changes'] as const;
+/** The tenant settings read (`GET /api/settings`) — under {@link hubConfigKey}, so every urgency write refreshes the
+ * default it names. Not {@link hubSettingsKey}, which caches another route's response. */
+export const hubTenantSettingsKey = [...hubConfigKey, 'settings'] as const;
 /** Every project of the tenant — `GET /api/projects`. Under {@link hubConfigKey}: a project is a configured record,
  * so every config write refreshes the list, and a project write invalidates the change log with it. */
 export const hubUrgenciesKey = [...hubConfigKey, 'urgencies'] as const;

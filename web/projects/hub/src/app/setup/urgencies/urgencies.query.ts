@@ -5,6 +5,7 @@ import {
   getSettingsApiSettingsGet,
   type SettingsView,
 } from 'fleet/hub-api';
+import { hubConfigRecordKey, hubTenantSettingsKey } from '../../core/query-keys';
 import { URGENCIES_POLL_MS } from '../../core/urgencies.query';
 import { fromSettingsView } from './urgency.translate';
 import { fromUrgencyView } from '../../core/urgency.translate';
@@ -29,11 +30,10 @@ export function injectDomainUrgencyQuery(key: () => string | null) {
   return injectQuery(() => domainUrgencyQueryOptions(key()));
 }
 
-import { hubConfigRecordKey } from '../../core/query-keys';
 
 export function injectSettingsQuery() {
   return injectQuery(() => ({
-    queryKey: ['hub', 'config', 'settings'],
+    queryKey: hubTenantSettingsKey,
     select: fromSettingsView,
     refetchInterval: URGENCIES_POLL_MS, refetchOnWindowFocus: true, refetchOnReconnect: true,
     queryFn: async (): Promise<SettingsView> => {

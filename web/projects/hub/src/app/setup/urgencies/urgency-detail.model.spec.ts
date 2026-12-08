@@ -1,5 +1,4 @@
 import type { Urgency } from 'fleet/core';
-import { toDraft as urgencyFormValues } from './urgency.translate';
 import {
   canMakeDefault, defaultDestination, effectiveDefaultId, retireSnapshot, toRetireSnapshot, urgencyActions, urgencyCliCommand, urgencyDestinations, urgencyLifecycleVars, urgencyRecordVm,
 } from './urgency-detail.model';
@@ -9,7 +8,6 @@ const urgency: Urgency = {
   retired: false, default: false, revision: 2, openChunks: 3, place: 0, createdAt: '', createdBy: 'operator',
   retireRefusal: null,
 };
-const image = { ...urgency, emoji: null, icon: { digest: 'abc', mediaType: 'image/png' } };
 
 describe('urgency detail model', () => {
   it('maps a record and its default, retired and count facts', () => {
@@ -21,13 +19,6 @@ describe('urgency detail model', () => {
     });
     expect(urgencyRecordVm(urgency)?.note).toBeNull();
     expect(urgencyRecordVm(urgency)?.facts[3].value).toBe('No');
-  });
-  it('waits for an authenticated image and preserves the chosen mark', () => {
-    expect(urgencyFormValues(undefined, null)).toBeNull();
-    expect(urgencyFormValues(image, undefined)).toBeNull();
-    expect(urgencyFormValues(image, 'data:image/png;base64,YQ==')?.['mark']).toBe('data:image/png;base64,YQ==');
-    expect(urgencyFormValues(urgency, null)?.['mark']).toBe('🔥');
-    expect(urgencyFormValues({ ...urgency, emoji: null }, null)?.['mark']).toBe('');
   });
   it('gates actions by viewport, permission and image readiness, and withholds Retire only on the hub\'s refusal', () => {
     const draft = { slug: '', name: '', color: '', mark: '' };
@@ -53,10 +44,24 @@ describe('urgency detail model', () => {
     expect(urgencyDestinations([urgency, retired, other], 'u')).toEqual([other]);
     expect(urgencyDestinations([urgency, retired, other], undefined)).toEqual([urgency, other]);
   });
-  it('names the CLI edit command only for a phone with a record', () => {
+  it('names the CLI commands only for a phone with a record', () => {
     expect(urgencyCliCommand('desktop', urgency)).toBeNull();
     expect(urgencyCliCommand('mobile', undefined)).toBeNull();
-    expect(urgencyCliCommand('mobile', urgency)).toBe('blizzard hub urgency edit soon');
+    expect(urgencyCliCommand('mobile', urgency)).toEqual([
+      { label: 'Edit:', command: 'blizzard hub urgency edit soon --name "New name"' },
+      { label: 'Retire:', command: 'blizzard hub urgency retire soon' },
+      { label: 'Set default:', command: 'blizzard hub settings edit --default-urgency soon' },
+      { label: 'Move first:', command: 'blizzard hub urgency position soon --first' },
+    ]);
+    expect(urgencyCliCommand('mobile', { ...urgency, retired: true })?.map((hint) => hint.command)).toEqual([
+      'blizzard hub urgency edit soon --name "New name"', 'blizzard hub urgency enable soon',
+    ]);
+  });
+  it.each(['in_use', 'move_refused'] as const)('names a destination on the retire command when the hub answers %s', (refusal) => {
+    expect(urgencyCliCommand('mobile', { ...urgency, retireRefusal: refusal })?.[1].command).toBe('blizzard hub urgency retire soon --move-to <slug>');
+  });
+  it.each([null, 'is_default'] as const)('names no destination when the hub answers %s', (refusal) => {
+    expect(urgencyCliCommand('mobile', { ...urgency, retireRefusal: refusal })?.[1].command).toBe('blizzard hub urgency retire soon');
   });
 });
 
@@ -75,11 +80,12 @@ describe('urgency lifecycle', () => {
     expect(toRetireSnapshot({ ...urgency, retireRefusal: null })).toMatchObject({ needsDestination: false });
   });
 
-  it('answers to the retire snapshot only while the dialog is open', () => {
+  it('answers to the retire snapshot only while it names the shown record', () => {
     const snapshot = { key: 'u', revision: 1, openChunks: 0, needsDestination: false };
-    expect(retireSnapshot(true, snapshot)).toBe(snapshot);
-    expect(retireSnapshot(true, null)).toBeNull();
-    expect(retireSnapshot(false, snapshot)).toBeNull();
+    expect(retireSnapshot(snapshot, 'u')).toBe(snapshot);
+    expect(retireSnapshot(snapshot, 'other')).toBeNull();
+    expect(retireSnapshot(snapshot, null)).toBeNull();
+    expect(retireSnapshot(null, 'u')).toBeNull();
   });
 
   it('enables against the record revision without moving chunks', () => {

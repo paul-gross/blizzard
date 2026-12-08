@@ -49,7 +49,7 @@ export class UrgenciesPage {
   private readonly overlaid = computed(() => overlayUrgencies(this.query.data() ?? [], this.pendingMoves(), this.pendingDefaults()));
   protected readonly rows = computed(() => visibleUrgencies(this.overlaid(), this.lifecycle()));
   protected readonly state = computed(() => asyncState(this.query, this.rows().length === 0));
-  protected readonly pending = computed(() => this.pendingDefaults().length > 0 || this.positionMutation.isPending());
+  protected readonly pending = computed(() => this.positionMutation.isPending());
   protected onFilter(value: string): void { this.filters.patch({ [LIFECYCLE_FILTER_PARAM]: lifecycleFilterParam(value) }); }
   protected onPick(key: string): void { void this.router.navigate(this.lens.link(['/setup', 'urgencies', key]), { queryParamsHandling: 'preserve' }); }
   protected onBack(): void { void this.router.navigate(this.lens.link(['/setup', 'urgencies']), { queryParamsHandling: 'preserve' }); }

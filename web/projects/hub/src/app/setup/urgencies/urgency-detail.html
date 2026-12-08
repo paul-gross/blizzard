@@ -1,6 +1,6 @@
 <app-urgency-detail-view [vm]="vm()" [state]="state()" [lastChange]="lastChange()" [changes]="changes()" [changesState]="changesState()"
-  [cli]="cli()" [actions]="actions()" [busy]="busy()" [actionError]="actionError()" [mobile]="mobile()" [canMakeDefault]="canMakeDefault()" [defaultBusy]="defaultBusy()" [record]="record()"
-  [imageError]="imageError()" [editOpen]="editOpen() && editRevision()?.id === record()?.id" [editForm]="editForm" [editBaseline]="editRevision()?.draft ?? null"
-  [retireSnapshot]="retireOpen() ? retireRevision() : null" [destination]="destination()" [destinationOptions]="destinationOptions()"
+  [cli]="cli()" [actions]="actions()" [busy]="busy()" [actionError]="actionError()" [canMakeDefault]="canMakeDefault()" [defaultBusy]="defaultBusy()"
+  [imageError]="imageError()" [editOpen]="editOpen() && editRevision()?.id === recordId()" [editForm]="editForm" [editBaseline]="editRevision()?.draft ?? null"
+  [retireSnapshot]="retireDialog()" [destination]="destination()" [destinationOptions]="destinationOptions()"
   (makeDefault)="onMakeDefault()" (edit)="onEdit()" (lifecycle)="onLifecycle($event)" (save)="onSave()" (closeEdit)="editOpen.set(false)"
-  (closeRetire)="retireOpen.set(false)" (retire)="submitLifecycle(true)" (destinationChange)="setDestination($event)" />
+  (closeRetire)="closeRetire()" (retire)="submitLifecycle(true)" (destinationChange)="setDestination($event)" />

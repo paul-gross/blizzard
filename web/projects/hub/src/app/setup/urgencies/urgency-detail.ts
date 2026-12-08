@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { apply, form } from '@angular/forms/signals';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { asyncState, errorMessage, injectPendingMutationVariables, restingAsyncState } from 'fleet/core';
+import { asyncState, errorMessage, injectPendingMutationVariables, isPendingFor, restingAsyncState } from 'fleet/core';
 import { createRefusalState, submitForm, type EditBaseline } from 'fleet/forms';
 import { ViewportService } from 'fleet/viewport';
 import { map } from 'rxjs';
@@ -15,7 +15,10 @@ import { injectUrgencyService } from './urgency.service';
 import { lastChange, revisionRows } from '../../core/config-history/config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
 import { urgencyOptions } from './urgencies.model';
-import { injectDefaultUrgencyMutation, injectUrgencyLifecycleMutation, urgencyDefaultMutationKey } from './urgencies.mutations';
+import {
+  injectDefaultUrgencyMutation, injectUrgencyLifecycleMutation, urgencyDefaultMutationKey, urgencyLifecycleMutationKey, type UrgencyLifecycleVars,
+} from './urgencies.mutations';
+import { type ConfigFailure, failureFor } from '../config-actions.model';
 import {
   canMakeDefault, defaultDestination, effectiveDefaultId, retireSnapshot, toRetireSnapshot, urgencyActions, urgencyCliCommand, urgencyDestinations, urgencyImageError, urgencyImageUrl,
   urgencyLifecycleVars, urgencyRecordVm, type UrgencyRetireSnapshot,
@@ -44,6 +47,8 @@ export class UrgencyDetail {
     apply(p, this.editRefusal.schema);
   });
   private readonly lifecycleMutation = injectUrgencyLifecycleMutation();
+  private readonly pendingLifecycles = injectPendingMutationVariables<UrgencyLifecycleVars>(urgencyLifecycleMutationKey);
+  protected readonly recordId = computed(() => this.query.data()?.id ?? null);
   private readonly settings = injectSettingsQuery();
   private readonly defaultMutation = injectDefaultUrgencyMutation();
   private readonly pendingDefaults = injectPendingMutationVariables<{ key: string; revision: number }>(urgencyDefaultMutationKey);
@@ -53,9 +58,10 @@ export class UrgencyDetail {
   protected readonly defaultBusy = computed(() => this.pendingDefaults().length > 0 || !this.settings.data());
   protected readonly editOpen = signal(false);
   protected readonly editRevision = signal<EditBaseline<UrgencyDraft> | null>(null);
-  protected readonly retireOpen = signal(false);
-  protected readonly retireRevision = signal<UrgencyRetireSnapshot | null>(null);
-  protected readonly actionError = signal<string | null>(null);
+  private readonly retireRevision = signal<UrgencyRetireSnapshot | null>(null);
+  protected readonly retireDialog = computed(() => retireSnapshot(this.retireRevision(), this.recordId()));
+  private readonly failure = signal<ConfigFailure | null>(null);
+  protected readonly actionError = computed(() => failureFor(this.failure(), this.recordId()));
   protected readonly destination = signal('');
   protected readonly vm = computed(() => urgencyRecordVm(this.query.data()));
   protected readonly shown = computed(() => toDraft(this.query.data(), urgencyImageUrl(this.image())));
@@ -65,19 +71,18 @@ export class UrgencyDetail {
   protected readonly imageError = computed(() => urgencyImageError(this.query.data(), this.actions(), this.image()));
   protected readonly destinations = computed(() => urgencyDestinations(this.all.data() ?? [], this.query.data()?.id));
   protected readonly destinationOptions = computed(() => urgencyOptions(this.destinations()));
-  protected readonly busy = computed(() => this.lifecycleMutation.isPending());
+  protected readonly busy = computed(() => isPendingFor(this.pendingLifecycles(), (vars) => vars.key === this.recordId()));
   protected readonly state = computed(() => restingAsyncState(this.key() === null, this.query, this.vm() === null));
   protected readonly changes = computed(() => revisionRows(this.history.data()));
   protected readonly changesState = computed(() => asyncState(this.history, this.changes().length === 0));
   protected readonly lastChange = computed(() => lastChange(this.history.data()));
-  protected readonly record = computed(() => this.query.data());
-  protected readonly mobile = computed(() => this.viewport.mode() === 'mobile');
   protected readonly cli = computed(() => urgencyCliCommand(this.viewport.mode(), this.query.data()));
   protected onMakeDefault(): void {
     const record = this.query.data(); const settings = this.settings.data();
     if (!this.canMakeDefault() || this.defaultBusy() || !record || !settings) return;
-    this.actionError.set(null);
-    this.defaultMutation.mutate({ key: record.id, revision: settings.revision }, { onError: (e) => this.actionError.set(errorMessage(e, 'Default change failed.')) });
+    this.failure.set(null);
+    void this.defaultMutation.mutateAsync({ key: record.id, revision: settings.revision })
+      .catch((e: unknown) => this.failure.set({ key: record.id, message: errorMessage(e, 'Default change failed.') }));
   }
   protected onEdit(): void {
     const record = this.query.data(); const shown = this.shown();
@@ -98,21 +103,23 @@ export class UrgencyDetail {
     const record = this.query.data(); const actions = this.actions();
     if (!record || !actions || this.busy() || (verb === 'retire' && actions.retireBlocked)) return;
     if (verb === 'retire') {
-      this.retireRevision.set(toRetireSnapshot(record));
       this.destination.set(defaultDestination(this.destinations()));
-      this.actionError.set(null);
-      this.retireOpen.set(true);
+      this.failure.set(null);
+      this.retireRevision.set(toRetireSnapshot(record));
     } else this.submitLifecycle(false);
   }
   protected submitLifecycle(retired: boolean): void {
     const record = this.query.data(); const actions = this.actions();
     if (!record || !actions || this.busy() || (retired && actions.retireBlocked)) return;
-    const vars = urgencyLifecycleVars(record, retireSnapshot(this.retireOpen(), this.retireRevision()), retired, this.destination());
+    const snapshot = this.retireDialog();
+    const vars = urgencyLifecycleVars(record, snapshot, retired, this.destination());
     if (!vars) return;
-    this.actionError.set(null);
-    this.lifecycleMutation.mutate(vars, {
-      onSuccess: () => this.retireOpen.set(false), onError: (e) => this.actionError.set(errorMessage(e, 'Lifecycle change failed.')),
-    });
+    this.failure.set(null);
+    void this.lifecycleMutation.mutateAsync(vars).then(
+      () => { if (snapshot !== null && this.retireRevision() === snapshot) this.retireRevision.set(null); },
+      (e: unknown) => this.failure.set({ key: vars.key, message: errorMessage(e, 'Lifecycle change failed.') }),
+    );
   }
+  protected closeRetire(): void { this.retireRevision.set(null); }
   protected setDestination(value: string): void { this.destination.set(value); }
 }

@@ -1,0 +1,9 @@
+:host { display: block; min-width: 0; }
+.cli {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+.cli p { margin: 0; }
+.cli p + p { margin-top: 4px; }

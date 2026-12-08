@@ -14,21 +14,8 @@ describe('visibleUrgencies', () => {
 });
 
 import { urgencyPosition } from './urgencies.model';
-import { toCreateRequest as urgencyCreate, toEditRequest as urgencyEdit } from './urgency.translate';
 
-describe('urgency writes', () => {
-  const image = 'data:image/png;base64,YWJj';
-  it('creates one mark and omits an unchosen color', () => {
-    expect(urgencyCreate({ slug: 'now', name: 'Now', color: '', mark: image })).toEqual({ slug: 'now', name: 'Now', icon: { media_type: 'image/png', data: 'YWJj' } });
-    expect(urgencyCreate({ slug: 'now', name: 'Now', color: 'red', mark: '🔥' })).toEqual({ slug: 'now', name: 'Now', color: 'red', emoji: '🔥' });
-  });
-  it('preserves an unchanged image, and clears the other mark when switching', () => {
-    const shown = { slug: 'now', name: 'Now', color: 'red', mark: image };
-    expect(urgencyEdit(shown, { ...shown, name: 'Next', slug: 'ignored' })).toEqual({ name: 'Next' });
-    expect(urgencyEdit(shown, { ...shown, mark: '🔥' })).toEqual({ emoji: '🔥', icon: null });
-    expect(urgencyEdit({ ...shown, mark: '🔥' }, { ...shown, mark: image })).toEqual({ emoji: null, icon: { media_type: 'image/png', data: 'YWJj' } });
-    expect(urgencyEdit(shown, { ...shown, mark: '' })).toEqual({ emoji: null, icon: null });
-  });
+describe('urgency moves', () => {
   it('resolves one move to the new predecessor', () => {
     expect(urgencyPosition([first, second, retired], 0, 2)).toEqual({ urgency: 'first', after: 'retired' });
     expect(urgencyPosition([first, second, retired], 2, 0)).toEqual({ urgency: 'retired', after: null });

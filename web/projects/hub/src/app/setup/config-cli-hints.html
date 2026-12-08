@@ -1,0 +1,5 @@
+<div class="cli" [attr.data-testid]="testid()">
+  @for (hint of hints(); track hint.command) {
+    <p>{{ hint.label }} <code>{{ hint.command }}</code></p>
+  }
+</div>

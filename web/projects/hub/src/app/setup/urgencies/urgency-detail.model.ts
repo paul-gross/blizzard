@@ -4,6 +4,7 @@ import type { ViewportMode } from 'fleet/viewport';
 import { configActions, type ConfigActionsVm } from '../config-actions.model';
 import type { UrgencyDraft } from './urgency.domain';
 import type { ConfigRecordVm } from '../config-record-panel';
+import type { CliHint } from '../config-cli.model';
 import type { UrgencyLifecycleVars } from './urgencies.mutations';
 
 export function urgencyRecordVm(urgency: Urgency | undefined): ConfigRecordVm | null {
@@ -43,8 +44,21 @@ export function urgencyDestinations(records: readonly Urgency[], urgencyId: stri
   return records.filter((record) => !record.retired && record.id !== urgencyId);
 }
 
-export function urgencyCliCommand(mode: ViewportMode, urgency: Urgency | undefined): string | null {
-  return mode === 'mobile' && urgency ? `blizzard hub urgency edit ${urgency.slug}` : null;
+/**
+ * The commands a phone shows for the shown urgency's actions, or `null` off a phone or with no record. Retire names a
+ * destination when the hub refuses a retire that names none for open chunks.
+ */
+export function urgencyCliCommand(mode: ViewportMode, urgency: Urgency | undefined): readonly CliHint[] | null {
+  if (mode !== 'mobile' || !urgency) return null;
+  const edit = { label: 'Edit:', command: `blizzard hub urgency edit ${urgency.slug} --name "New name"` };
+  if (urgency.retired) return [edit, { label: 'Enable:', command: `blizzard hub urgency enable ${urgency.slug}` }];
+  const moving = urgency.retireRefusal === 'in_use' || urgency.retireRefusal === 'move_refused';
+  return [
+    edit,
+    { label: 'Retire:', command: `blizzard hub urgency retire ${urgency.slug}${moving ? ' --move-to <slug>' : ''}` },
+    { label: 'Set default:', command: `blizzard hub settings edit --default-urgency ${urgency.slug}` },
+    { label: 'Move first:', command: `blizzard hub urgency position ${urgency.slug} --first` },
+  ];
 }
 
 /** A draft may use only a completed conversion of the currently addressed icon. */
@@ -73,9 +87,10 @@ export function defaultDestination(destinations: readonly Urgency[]): string {
   return destinations.find((u) => u.default)?.id ?? '';
 }
 
-/** The captured record a lifecycle change answers to: the retire dialog's while it is open, else none. */
-export function retireSnapshot(open: boolean, revision: UrgencyRetireSnapshot | null): UrgencyRetireSnapshot | null {
-  return open ? revision : null;
+/** The retire dialog's snapshot while it names the shown record, else none — the route can move to another record
+ * while a dialog is open. */
+export function retireSnapshot(snapshot: UrgencyRetireSnapshot | null, recordId: string | null): UrgencyRetireSnapshot | null {
+  return snapshot !== null && snapshot.key === recordId ? snapshot : null;
 }
 
 /**

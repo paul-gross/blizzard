@@ -250,8 +250,8 @@ describe('Setup → Urgencies shell sweep', () => {
     }
     expect(root.querySelector('[data-testid="admin-urgency-edit"]')).toBeNull();
     expect(root.querySelector('[data-testid="admin-urgency-retire"]')).toBeNull();
-    const hints = root.querySelector<HTMLElement>('[data-testid="admin-urgency-cli-actions"]')!;
-    expect(hints.textContent).toContain(`urgency edit ${slug}`);
+    const hints = root.querySelector<HTMLElement>('[data-testid="admin-urgency-cli"]')!;
+    expect(hints.textContent).toContain(`urgency edit ${slug} --name "New name"`);
     expect(hints.textContent).toContain(`urgency retire ${slug} --move-to <slug>`);
     expect(hints.textContent).toContain(`settings edit --default-urgency ${slug}`);
     expect(hints.textContent).toContain(`urgency position ${slug} --first`);
@@ -261,11 +261,11 @@ describe('Setup → Urgencies shell sweep', () => {
   it.each([320, 390])('offers the enable CLI example for a retired urgency at %ipx', async (width) => {
     const { harness, root } = await openUrgencies(width);
     await TestBed.inject(Router).navigateByUrl('/setup/urgencies/urg_retired');
-    for (let i = 0; i < 100 && !root.querySelector('[data-testid="admin-urgency-cli-actions"]')?.textContent?.includes('urgency enable'); i++) {
+    for (let i = 0; i < 100 && !root.querySelector('[data-testid="admin-urgency-cli"]')?.textContent?.includes('urgency enable'); i++) {
       harness.fixture.detectChanges();
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    const retiredHints = root.querySelector<HTMLElement>('[data-testid="admin-urgency-cli-actions"]')!;
+    const retiredHints = root.querySelector<HTMLElement>('[data-testid="admin-urgency-cli"]')!;
     expect(retiredHints.textContent).toContain(`urgency enable ${slug}`);
     expect(root.querySelector('[data-testid="admin-urgency-enable"]')).toBeNull();
     fits(retiredHints);
@@ -283,7 +283,7 @@ describe('Setup → Urgencies shell sweep', () => {
     }
     expect(root.querySelector('[data-testid="admin-urgency-edit"]')).not.toBeNull();
     expect(root.querySelector('[data-testid="admin-urgency-retire"]')).not.toBeNull();
-    expect(root.querySelector('[data-testid="admin-urgency-cli-actions"]')).toBeNull();
+    expect(root.querySelector('[data-testid="admin-urgency-cli"]')).toBeNull();
     fits(root.querySelector<HTMLElement>('.kmd-list')!);
     fits(root.querySelector<HTMLElement>('.kmd-detail')!);
   });

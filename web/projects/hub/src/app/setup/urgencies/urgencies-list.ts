@@ -7,13 +7,15 @@ import { KitSelectList, KitSelectRow } from 'fleet/kit/select-list';
 import { ReorderGrip } from '../../core/reorder-grip/reorder-grip';
 import { LIFECYCLE_FILTER_OPTIONS, type LifecycleFilter } from '../config-filter.model';
 import { type FieldTree } from '@angular/forms/signals';
+import { ConfigCliHints } from '../config-cli-hints';
 import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
+import { URGENCY_LIST_CLI_HINTS } from './urgencies.model';
 import type { UrgencyDraft } from './urgency.domain';
 import { URGENCY_FIELDS } from './urgency.form';
 
 @Component({
   selector: 'app-urgencies-list', changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CdkDrag, CdkDropList, ConfigFieldTreeDialog, KitAsyncState, KitButton, KitChips, KitErrorLine, KitPanel, KitSelectList, KitSelectRow, KitSwatch, ReorderGrip],
+  imports: [CdkDrag, CdkDropList, ConfigCliHints, ConfigFieldTreeDialog, KitAsyncState, KitButton, KitChips, KitErrorLine, KitPanel, KitSelectList, KitSelectRow, KitSwatch, ReorderGrip],
   templateUrl: './urgencies-list.html', styleUrl: './urgencies-page.css',
 })
 export class UrgenciesList {
@@ -35,5 +37,6 @@ export class UrgenciesList {
   readonly reorder = output<CdkDragDrop<readonly Urgency[]>>();
   protected readonly options = LIFECYCLE_FILTER_OPTIONS;
   protected readonly fields = URGENCY_FIELDS;
+  protected readonly cliHints = URGENCY_LIST_CLI_HINTS;
   protected readonly draggable = computed(() => this.canEdit() && this.lifecycle() === 'active' && !this.pending());
 }

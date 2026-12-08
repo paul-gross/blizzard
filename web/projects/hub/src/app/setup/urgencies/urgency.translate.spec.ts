@@ -41,6 +41,10 @@ describe('toCreateRequest', () => {
     expect(toCreateRequest({ slug: ' soon ', name: ' Soon ', color: '  ', mark: '  ' })).toEqual({ slug: 'soon', name: 'Soon' });
   });
 
+  it('sends an image without an unchosen color', () => {
+    expect(toCreateRequest({ ...DRAFT, color: '', mark: PNG })).toEqual({ slug: 'soon', name: 'Soon', icon: { media_type: 'image/png', data: 'YQ==' } });
+  });
+
   it('sends a trimmed color and emoji, without an icon', () => {
     expect(toCreateRequest({ ...DRAFT, color: ' red ', mark: ' 🔥 ' })).toEqual({ slug: 'soon', name: 'Soon', color: 'red', emoji: '🔥' });
   });
@@ -60,6 +64,11 @@ describe('toEditRequest', () => {
   it('compares trimmed values, ignores slug and sends no unchanged fields', () => {
     expect(toEditRequest(DRAFT, { slug: 'another', name: ' Soon ', color: ' red ', mark: ' 🔥 ' })).toEqual({});
     expect(toEditRequest({ ...DRAFT, name: ' Soon ', color: ' red ', mark: ' 🔥 ' }, DRAFT)).toEqual({});
+  });
+
+  it('preserves an unchanged image mark beside a changed name', () => {
+    const shown = { ...DRAFT, mark: PNG };
+    expect(toEditRequest(shown, { ...shown, name: 'Later', slug: 'ignored' })).toEqual({ name: 'Later' });
   });
 
   it('sends only changed editable text, including a cleared color', () => {
