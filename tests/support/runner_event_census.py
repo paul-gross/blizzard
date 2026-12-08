@@ -321,7 +321,7 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
         "which no runner's board or SSE stream carries."
     ),
     "seed": Silent(
-        "the host record's seed at a host's start (runner/cli/runtime.py::seed_host), before any runner is built — "
+        "the host record's seed at a host's start (HostSettingsSeeder, runner/host_seeding.py), before any runner is built — "
         "the host's own settings, which no runner's board or SSE stream carries."
     ),
     "write": Silent(
