@@ -16,5 +16,11 @@ class RecordKind(StrEnum):
 #: The ``record_kind`` the change rows of the host's own record carry.
 HOST_RECORD_KIND: Final = "host"
 
+#: The ``record_kind`` an apply's outcomes and refusals name for a runner's record; no host change row carries it.
+RUNNER_RECORD_KIND: Final = "runner"
+
 #: Every kind a host change row names: the host's own record, or one of its keyed records.
 type HostChangeKind = Literal["host"] | RecordKind
+
+#: Every kind an apply's outcome or refusal names. One flat ``Literal``: the released response field stays a string.
+type HostApplyKind = Literal["host", RecordKind.WORKSPACE, RecordKind.SUBSCRIPTION, "runner"]

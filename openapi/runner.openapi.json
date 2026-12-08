@@ -4186,6 +4186,15 @@
         "title": "HistoryRowView",
         "type": "object"
       },
+      "HostApplyKind": {
+        "enum": [
+          "host",
+          "workspace",
+          "subscription",
+          "runner"
+        ],
+        "type": "string"
+      },
       "HostChangeKind": {
         "anyOf": [
           {
@@ -4926,7 +4935,7 @@
         "type": "object"
       },
       "HostSettingsOutcome": {
-        "description": "One entry's outcome: ``kind`` ``host``, ``runner``, ``workspace`` or ``subscription``; ``key`` the host key,\nrunner id, workspace id or subscription slug; ``op`` ``create``, ``edit`` or ``enable`` for a change written and\n``unchanged`` for one that needed none.",
+        "description": "One entry's outcome: ``kind`` the sort of record; ``key`` the host key, runner id, workspace id or\nsubscription slug; ``op`` ``create``, ``edit`` or ``enable`` for a change written and ``unchanged`` for one that\nneeded none.",
         "properties": {
           "diff": {
             "items": {
@@ -4940,8 +4949,8 @@
             "type": "string"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/HostApplyKind",
+            "x-blizzard-open": true
           },
           "op": {
             "enum": [

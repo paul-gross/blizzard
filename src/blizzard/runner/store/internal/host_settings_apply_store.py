@@ -10,13 +10,11 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 
-from blizzard.foundation.host_record_kind import RecordKind
+from blizzard.foundation.host_record_kind import HOST_RECORD_KIND, RUNNER_RECORD_KIND, RecordKind
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.runner.host_records.model import RecordActor
 from blizzard.runner.settings.apply import (
-    HOST_KIND,
-    RUNNER_KIND,
     ApplyInvalid,
     HeldHostState,
     HeldRunner,
@@ -106,7 +104,7 @@ class HostSettingsApplyStore:
                             apply_id=by.apply_id,
                         )
                     except SettingsInvalid as exc:
-                        raise ApplyInvalid(exc.errors, record_kind=HOST_KIND) from exc
+                        raise ApplyInvalid(exc.errors, record_kind=HOST_RECORD_KIND) from exc
                 for write in plan.records:
                     self._records[write.record.kind].apply_locked(handle, write, actor)
                 for runner in plan.runners:
@@ -121,7 +119,9 @@ class HostSettingsApplyStore:
                             apply_id=by.apply_id,
                         )
                     except SettingsInvalid as exc:
-                        raise ApplyInvalid(exc.errors, record_kind=RUNNER_KIND, record_key=runner.runner_id) from exc
+                        raise ApplyInvalid(
+                            exc.errors, record_kind=RUNNER_RECORD_KIND, record_key=runner.runner_id
+                        ) from exc
                 if dry_run:
                     raise _DryRun(plan)
         except _DryRun as preview:

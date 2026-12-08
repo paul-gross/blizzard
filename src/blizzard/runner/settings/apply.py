@@ -11,7 +11,7 @@ from typing import Any, Final, cast
 
 from blizzard.foundation.config_apply_op import ConfigApplyOp
 from blizzard.foundation.config_keys import ConfigRegistry
-from blizzard.foundation.host_record_kind import RecordKind
+from blizzard.foundation.host_record_kind import HOST_RECORD_KIND, RUNNER_RECORD_KIND, HostApplyKind, RecordKind
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.settings_record.decision import decide
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
@@ -27,10 +27,6 @@ from blizzard.runner.settings.keys import host_keys, runner_keys
 from blizzard.runner.settings.policy import SettingRefusal, check_host_keys, check_keys
 from blizzard.runner.settings.ports import SettingsSnapshot
 
-#: The ``record_kind`` an outcome or refusal of the host's own entries, or of a runner's, names.
-HOST_KIND: Final = "host"
-RUNNER_KIND: Final = "runner"
-
 #: The document's arrays of tables, each one record per table.
 _RECORD_ARRAYS: Final = {"workspace": RecordKind.WORKSPACE, "subscription": RecordKind.SUBSCRIPTION}
 _RUNNER_ARRAY: Final = "runner"
@@ -38,10 +34,12 @@ _RUNNER_KEY: Final = "id"
 
 
 class ApplyRefusal(SettingRefusal):
-    """A document entry the apply refuses whole, located by the record it names: ``record_kind`` ``host``,
-    ``runner``, ``workspace`` or ``subscription``, and ``record_key`` within it (``None`` for the host's own)."""
+    """A document entry the apply refuses whole, located by the record it names: its ``record_kind``, and
+    ``record_key`` within it (``None`` for the host's own)."""
 
-    def __init__(self, code: str, key: str, message: str, *, record_kind: str, record_key: str | None) -> None:
+    def __init__(
+        self, code: str, key: str, message: str, *, record_kind: HostApplyKind, record_key: str | None
+    ) -> None:
         super().__init__(code, key, message)
         self.record_kind = record_kind
         self.record_key = record_key
@@ -52,7 +50,7 @@ class ApplyInvalid(SettingsInvalid):
     is — ``record_kind`` is ``None`` for a malformed document."""
 
     def __init__(
-        self, errors: Mapping[str, str], *, record_kind: str | None = None, record_key: str | None = None
+        self, errors: Mapping[str, str], *, record_kind: HostApplyKind | None = None, record_key: str | None = None
     ) -> None:
         super().__init__(errors)
         self.record_kind = record_kind
@@ -88,7 +86,7 @@ class HeldHostState:
 class DocumentOutcome:
     """One entry's outcome: which record, what the apply does to it, and each key it moves."""
 
-    kind: str
+    kind: HostApplyKind
     key: str
     op: ConfigApplyOp
     diff: tuple[FieldChange, ...] = ()
@@ -134,7 +132,7 @@ def plan_host_settings(
     try:
         check_host_keys(registry, host_sets)
     except SettingRefusal as exc:
-        raise ApplyRefusal(exc.code, exc.key, str(exc), record_kind=HOST_KIND, record_key=None) from exc
+        raise ApplyRefusal(exc.code, exc.key, str(exc), record_kind=HOST_RECORD_KIND, record_key=None) from exc
     outcomes: list[DocumentOutcome] = []
     host_change: Change | None = None
     decision = decide(
@@ -144,7 +142,9 @@ def plan_host_settings(
     for key in host_sets:
         moved_key = moved.get(key)
         outcomes.append(
-            DocumentOutcome(HOST_KIND, key, "edit" if moved_key else "unchanged", (moved_key,) if moved_key else ())
+            DocumentOutcome(
+                HOST_RECORD_KIND, key, "edit" if moved_key else "unchanged", (moved_key,) if moved_key else ()
+            )
         )
     if moved:
         host_change = Change("edit", sets={key: host_sets[key] for key in moved})
@@ -174,20 +174,22 @@ def plan_host_settings(
                 "runner_unknown",
                 _RUNNER_KEY,
                 f"no runner {runner_id!r} on this host",
-                record_kind=RUNNER_KIND,
+                record_kind=RUNNER_RECORD_KIND,
                 record_key=runner_id,
             )
         sets = _flatten({k: v for k, v in table.items() if k != _RUNNER_KEY}, (), writable)
         try:
             check_keys(registry, sets)
         except SettingRefusal as exc:
-            raise ApplyRefusal(exc.code, exc.key, str(exc), record_kind=RUNNER_KIND, record_key=runner_id) from exc
+            raise ApplyRefusal(
+                exc.code, exc.key, str(exc), record_kind=RUNNER_RECORD_KIND, record_key=runner_id
+            ) from exc
         change = Change("edit", sets=sets)
         diff = decide(runner.snapshot.revision, runner.snapshot.entries, change, if_match=runner.snapshot.revision).diff
         if diff:
             moved_sets = {item.key: sets[item.key] for item in diff}
             runners.append(RunnerWrite(runner_id, Change("edit", sets=moved_sets), runner.snapshot.revision))
-        outcomes.append(DocumentOutcome(RUNNER_KIND, runner_id, "edit" if diff else "unchanged", diff))
+        outcomes.append(DocumentOutcome(RUNNER_RECORD_KIND, runner_id, "edit" if diff else "unchanged", diff))
 
     workspaces = sorted(after[RecordKind.WORKSPACE].values(), key=lambda record: record.key)
     subscriptions = sorted(after[RecordKind.SUBSCRIPTION].values(), key=lambda record: record.key)
@@ -272,11 +274,11 @@ def _plan_record(
         try:
             write = HostRecord.created(kind, key, settings)
         except SettingsInvalid as exc:
-            raise ApplyInvalid(exc.errors, record_kind=str(kind), record_key=key) from exc
-        return (write,), DocumentOutcome(str(kind), key, "create", write.diff)
+            raise ApplyInvalid(exc.errors, record_kind=kind, record_key=key) from exc
+        return (write,), DocumentOutcome(kind, key, "create", write.diff)
     for name in sorted(immutable_settings(kind) & settings.keys()):
         if settings[name] != record.setting(name):
-            raise ApplyRefusal("setting_immutable", name, f"{name} is immutable", record_kind=str(kind), record_key=key)
+            raise ApplyRefusal("setting_immutable", name, f"{name} is immutable", record_kind=kind, record_key=key)
         del settings[name]
     writes: list[RecordWrite] = []
     current = record
@@ -289,7 +291,7 @@ def _plan_record(
         writes.append(edit)
     diff = edit.diff if edit is not None else ()
     op: ConfigApplyOp = "enable" if enable is not None else "edit" if edit is not None else "unchanged"
-    return tuple(writes), DocumentOutcome(str(kind), key, op, diff)
+    return tuple(writes), DocumentOutcome(kind, key, op, diff)
 
 
 def stated_runners(document: Mapping[str, object]) -> tuple[str, ...]:
