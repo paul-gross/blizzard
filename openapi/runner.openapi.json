@@ -12659,7 +12659,7 @@
     },
     "/runners/{runner_id}/api/chunks/{chunk_id}/takeovers/{takeover_id}": {
       "patch": {
-        "description": "Mark a takeover ended; ending one already ended, or any while none is open, succeeds.",
+        "description": "Mark a takeover ended. Succeeds while none is open; refused while a different takeover holds the chunk.",
         "operationId": "end_takeover_runners__runner_id__api_chunks__chunk_id__takeovers__takeover_id__patch",
         "parameters": [
           {

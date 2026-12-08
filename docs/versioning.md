@@ -214,8 +214,8 @@ fields and their meanings remain in the response, including nullable fields. Unk
 `detail` the `tenant-not-found` problem names in [`src/blizzard/wire/tenant.py`](../src/blizzard/wire/tenant.py).
 Authentication and throttling responses preserve applicable headers, including `WWW-Authenticate` and `Retry-After`.
 
-A runner's local API refuses with the same registered `urn:blizzard:problem:<refusal-name>` types: opening, ending and
-requeueing past a takeover, clearing a usage-limit floor, starting a selftest, replaying traces, reading a transcript
+A runner's local API refuses with the same registered `urn:blizzard:problem:<refusal-name>` types: opening and ending a
+takeover, requeueing a chunk, clearing a usage-limit floor, starting a selftest, replaying traces, reading a transcript
 segment, stepping a pass, checking the host's invariants, and a route held behind a flag that is off. Each keeps the
 `detail` and other members it released. The runner floor refusal, `runner-spends-subscription`, keeps its object
 `detail` of `slug` and `message`, and a failed trace replay keeps `leases`, `spans` and `batches`. The runner verbs

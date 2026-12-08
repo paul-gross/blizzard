@@ -114,7 +114,7 @@ def end_takeover(
     service: FromDishka[TakeoverService],
     takeover: FromDishka[IReadTakeoverRepository],
 ) -> TakeoverEndResponse | JSONResponse:
-    """Mark a takeover ended; ending one already ended, or any while none is open, succeeds."""
+    """Mark a takeover ended. Succeeds while none is open; refused while a different takeover holds the chunk."""
     scope = takeover_close_scope(chunk_id, takeover_id, takeover)
     try:
         service.close(scope, takeover_id)

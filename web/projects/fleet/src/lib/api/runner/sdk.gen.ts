@@ -426,7 +426,7 @@ export const openTakeoverRunnersRunnerIdApiChunksChunkIdTakeoversPost = <ThrowOn
 /**
  * End Takeover
  *
- * Mark a takeover ended; ending one already ended, or any while none is open, succeeds.
+ * Mark a takeover ended. Succeeds while none is open; refused while a different takeover holds the chunk.
  */
 export const endTakeoverRunnersRunnerIdApiChunksChunkIdTakeoversTakeoverIdPatch = <ThrowOnError extends boolean = false>(options: Options<EndTakeoverRunnersRunnerIdApiChunksChunkIdTakeoversTakeoverIdPatchData, ThrowOnError>): RequestResult<EndTakeoverRunnersRunnerIdApiChunksChunkIdTakeoversTakeoverIdPatchResponses, EndTakeoverRunnersRunnerIdApiChunksChunkIdTakeoversTakeoverIdPatchErrors, ThrowOnError> => (options.client ?? client).patch<EndTakeoverRunnersRunnerIdApiChunksChunkIdTakeoversTakeoverIdPatchResponses, EndTakeoverRunnersRunnerIdApiChunksChunkIdTakeoversTakeoverIdPatchErrors, ThrowOnError>({ url: '/runners/{runner_id}/api/chunks/{chunk_id}/takeovers/{takeover_id}', ...options });
 
