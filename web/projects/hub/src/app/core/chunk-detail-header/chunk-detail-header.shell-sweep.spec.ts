@@ -28,7 +28,7 @@ const DETAIL: ChunkDetail = chunkDetail({
   chunk_id: 'ch_01dockwidth0000000000000000',
   graph_id: 'gr_1',
   status: 'ready',
-  urgency: { urgency_id: 'normal', slug: 'normal' },
+  urgency: { id: 'normal', slug: 'normal' },
   pausable: true,
   completable: true,
   deletable: true,

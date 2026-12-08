@@ -347,3 +347,55 @@ describe('UrgencyDetail make default', () => {
     expect(root.querySelector('app-config-revisions')).not.toBeNull();
   });
 });
+
+describe('UrgencyDetail retire', () => {
+  let stub: RequestClientStub;
+  afterEach(() => { stub?.restore(); localStorage.clear(); });
+  type Shown = Partial<Omit<typeof urgency, 'retire_refusal'>> & { retire_refusal?: 'is_default' | 'move_refused' | 'in_use' | null };
+  async function open(shown: Shown, refuse = false) {
+    const other = { ...urgency, urgency_id: 'o', slug: 'later', default: true };
+    stub = stubHubClient({
+      'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit', 'chunk:control'] }),
+      'GET /api/urgencies': () => ({ urgencies: [{ ...urgency, ...shown }, other] }),
+      'GET /api/urgencies/{key}': () => ({ ...urgency, ...shown }),
+      'GET /api/config/changes': () => configChangesPage(),
+      'POST /api/urgencies/{key}/retire': () => refuse ? stubError(409, { detail: 'destination retired' }) : { ...urgency, retired: true, moved_chunks: 0 },
+    });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })), provideRouter([{ path: 'setup/urgencies/:key', component: UrgencyDetail }])] });
+    TestBed.inject(ViewportService).setOverride('desktop');
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/setup/urgencies/u');
+    await settle(harness.fixture);
+    return harness;
+  }
+  const retireButton = (harness: RouterTestingHarness) =>
+    (harness.routeNativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="admin-urgency-retire"]')!;
+
+  it('withholds Retire with the hub\'s reason even when the urgency is neither default nor in use', async () => {
+    const harness = await open({ default: false, open_chunks: 0, retire_refusal: 'is_default' });
+    expect(retireButton(harness).disabled).toBe(true);
+    expect(harness.routeNativeElement?.textContent).toContain('Choose another default before retiring this urgency.');
+  });
+
+  it('offers Retire when the hub refuses nothing, even on the default with open chunks', async () => {
+    const harness = await open({ default: true, open_chunks: 2, retire_refusal: null });
+    expect(retireButton(harness).disabled).toBe(false);
+    retireButton(harness).click();
+    await settle(harness.fixture);
+    const dialog = document.querySelector('[data-testid="admin-urgency-retire-dialog"]')!;
+    expect(dialog.querySelector('fleet-kit-select')).toBeNull();
+  });
+
+  it('asks for a destination on in_use and shows the hub\'s refusal of the write in the dialog', async () => {
+    const harness = await open({ open_chunks: 2, retire_refusal: 'in_use' }, true);
+    expect(retireButton(harness).disabled).toBe(false);
+    retireButton(harness).click();
+    await settle(harness.fixture);
+    const dialog = () => document.querySelector('[data-testid="admin-urgency-retire-dialog"]')!;
+    expect(dialog().querySelector('fleet-kit-select')).not.toBeNull();
+    [...dialog().querySelectorAll<HTMLButtonElement>('fleet-kit-button button')].find((b) => b.textContent?.trim() === 'Retire')!.click();
+    await settle(harness.fixture);
+    expect(stub.forRoute('/api/urgencies/u/retire', 'POST')[0].body).toEqual({ move_to: 'o' });
+    expect(dialog().textContent).toContain('destination retired');
+  });
+});

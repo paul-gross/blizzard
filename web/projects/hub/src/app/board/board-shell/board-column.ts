@@ -75,10 +75,6 @@ export class BoardColumn {
   /** Each banner urgency's image-mark URL by urgency id, read by the page. */
   readonly urgencyIconUrls = input<Readonly<Record<string, string | undefined>>>({});
   readonly chunkControl = input<ChunkControl | null>(null);
-  protected urgencyDetail(chunkId: string) {
-    const card = this.cardsById().get(chunkId)!;
-    return { chunk_id: chunkId, terminal: card.terminal, urgency: card.urgency ? { urgency_id: card.urgency.id, slug: card.urgency.slug } : null };
-  }
   protected urgencyFor(chunkId: string): Urgency | null {
     const card = this.cardsById().get(chunkId);
     return card ? urgencyPill({ urgency: card.urgency ?? null, terminal: card.terminal }, this.urgencies()) : null;

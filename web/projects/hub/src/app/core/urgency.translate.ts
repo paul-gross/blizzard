@@ -1,5 +1,9 @@
-import type { Urgency, UrgencyReference } from 'fleet/core';
-import type { UrgencyRef, UrgencyView } from 'fleet/hub-api';
+import { openLookup, openUnknown, type Urgency, type UrgencyReference } from 'fleet/core';
+import type { UrgencyRef, UrgencyRetireRefusal as WireUrgencyRetireRefusal, UrgencyView } from 'fleet/hub-api';
+
+const fromUrgencyRetireRefusal = openLookup<WireUrgencyRetireRefusal, NonNullable<Urgency['retireRefusal']>>({
+  is_default: 'is_default', move_refused: 'move_refused', in_use: 'in_use',
+}, openUnknown);
 
 export function fromUrgencyRef(wire: UrgencyRef): UrgencyReference {
   return { id: wire.urgency_id, slug: wire.slug };
@@ -18,6 +22,7 @@ export function fromUrgencyView(wire: UrgencyView): Urgency {
     place: wire.place,
     revision: wire.revision,
     openChunks: wire.open_chunks,
+    retireRefusal: wire.retire_refusal === null ? null : fromUrgencyRetireRefusal(wire.retire_refusal),
     createdAt: wire.created_at,
     createdBy: wire.created_by,
   };

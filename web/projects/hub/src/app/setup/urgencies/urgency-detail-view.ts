@@ -6,6 +6,7 @@ import { KitSelect } from 'fleet/kit/select';
 import type { ConfigActionsVm } from '../config-actions.model';
 import type { FieldTree } from '@angular/forms/signals';
 import type { UrgencyDraft } from './urgency.domain';
+import type { UrgencyRetireSnapshot } from './urgency-detail.model';
 import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
 import type { LastChangeVm, RevisionRowVm } from '../../core/config-history/config-history.model';
 import { ConfigRecordPanel, type ConfigRecordVm } from '../config-record-panel';
@@ -30,7 +31,7 @@ export class UrgencyDetailView {
   readonly editForm = input.required<FieldTree<UrgencyDraft>>();
   readonly editBaseline = input<UrgencyDraft | null>(null);
   readonly editOpen = input(false);
-  readonly retireSnapshot = input<{ key: string; revision: number; openChunks: number } | null>(null);
+  readonly retireSnapshot = input<UrgencyRetireSnapshot | null>(null);
   readonly destination = input('');
   readonly destinationOptions = input.required<readonly { value: string; label: string }[]>();
   readonly canMakeDefault = input(false);

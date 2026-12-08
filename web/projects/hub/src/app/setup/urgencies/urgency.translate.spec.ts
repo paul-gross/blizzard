@@ -10,6 +10,7 @@ const WEBP = 'data:image/webp;base64,Yg==';
 const URGENCY: Urgency = {
   id: 'urg_1', slug: 'soon', name: 'Soon', color: 'red', emoji: '🔥', icon: null,
   retired: false, default: false, revision: 7, openChunks: 0, place: 0, createdAt: '', createdBy: 'operator',
+  retireRefusal: null,
 };
 
 describe('toDraft and toEditBaseline', () => {

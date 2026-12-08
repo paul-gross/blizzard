@@ -107,7 +107,7 @@ describe('ChunkActionsMenu', () => {
 
   it('keeps chunk actions without offering urgency edits', async () => {
     const fixture = TestBed.createComponent(ChunkActionsMenu);
-    fixture.componentRef.setInput('detail', { ...ISSUE_DETAIL, urgency: { urgency_id: 'normal', slug: 'normal' }, terminal: false });
+    fixture.componentRef.setInput('detail', { ...ISSUE_DETAIL, urgency: { id: 'normal', slug: 'normal' }, terminal: false });
     mount(fixture);
     await fixture.whenStable();
     await openMenu(fixture);

@@ -26,14 +26,14 @@
   <fleet-kit-dialog [open]="true" ariaLabel="Retire urgency" testid="admin-urgency-retire-dialog" (closed)="!busy() && closeRetire.emit()">
     <h2 fleetKitDialogHeader>Retire urgency</h2>
     <p>{{ snapshot.openChunks }} open {{ snapshot.openChunks === 1 ? 'chunk' : 'chunks' }} will be affected.</p>
-    @if (snapshot.openChunks > 0) {
+    @if (snapshot.needsDestination) {
       <p>Move open chunks to:</p>
       <fleet-kit-select ariaLabel="Destination urgency" [options]="destinationOptions()" [selectedValue]="destination()" [disabled]="busy()" (choose)="destinationChange.emit($event)" />
     }
     @if (actionError(); as error) { <fleet-kit-error-line [message]="error" /> }
     <div fleetKitDialogFooter>
       <fleet-kit-button [disabled]="busy()" (click)="closeRetire.emit()">Cancel</fleet-kit-button>
-      <fleet-kit-button [disabled]="busy() || (snapshot.openChunks > 0 && !destination())" (click)="retire.emit()">Retire</fleet-kit-button>
+      <fleet-kit-button [disabled]="busy() || (snapshot.needsDestination && !destination())" (click)="retire.emit()">Retire</fleet-kit-button>
     </div>
   </fleet-kit-dialog>
 }

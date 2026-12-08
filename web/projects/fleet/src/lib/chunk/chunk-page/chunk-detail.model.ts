@@ -1,4 +1,5 @@
 import type { Open } from '../../core/open-vocabulary.domain';
+import type { UrgencyReference } from '../../core/urgency/urgency.domain';
 import type { LaneStatus } from '../../core/chunk-lanes';
 import type { TranscriptContext } from '../../transcripts/transcript-turn';
 import type { AwaitingHuman } from '../awaiting-human/awaiting-human.domain';
@@ -82,6 +83,6 @@ export interface ChunkDetail {
     from_node_id: string | null; from_node_name: string | null; graph_id: string; graph_name: string | null;
     note: string | null; recorded_at: string; restarted_by: string; to_node_id: string; to_node_name: string | null }[];
   route: ChunkRoute | null; status: ChunkStatus; status_if_paused: ChunkStatus | null; terminal: boolean;
-  urgency: { slug: string; urgency_id: string } | null; usage: ChunkUsage[]; work_refs: ChunkWorkRef[];
+  urgency: UrgencyReference | null; usage: ChunkUsage[]; work_refs: ChunkWorkRef[];
   awaitingHuman: AwaitingHuman; transcriptContext: TranscriptContext;
 }

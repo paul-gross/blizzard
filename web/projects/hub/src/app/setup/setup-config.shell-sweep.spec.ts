@@ -63,6 +63,7 @@ const REVISIONS: readonly RevisionRowVm[] = ['create', 'retire', 'enable'].map((
 const URGENCY: Urgency = {
   id: 'u1', slug: LONG_NAME, name: LONG_NAME, color: 'red', emoji: '🔥', icon: null,
   retired: false, default: false, revision: 2, openChunks: 3, place: 0, createdAt: '', createdBy: 'operator',
+  retireRefusal: null,
 };
 
 async function mountUrgenciesList() {

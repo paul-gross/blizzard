@@ -17,7 +17,7 @@ import { injectConfigHistoryQuery } from '../config-history.query';
 import { urgencyOptions } from './urgencies.model';
 import { injectDefaultUrgencyMutation, injectUrgencyLifecycleMutation, urgencyDefaultMutationKey } from './urgencies.mutations';
 import {
-  canMakeDefault, defaultDestination, effectiveDefaultId, retireSnapshot, urgencyActions, urgencyCliCommand, urgencyDestinations, urgencyImageError, urgencyImageUrl,
+  canMakeDefault, defaultDestination, effectiveDefaultId, retireSnapshot, toRetireSnapshot, urgencyActions, urgencyCliCommand, urgencyDestinations, urgencyImageError, urgencyImageUrl,
   urgencyLifecycleVars, urgencyRecordVm, type UrgencyRetireSnapshot,
 } from './urgency-detail.model';
 import { injectDomainUrgencyQuery, injectSettingsQuery } from './urgencies.query';
@@ -60,8 +60,7 @@ export class UrgencyDetail {
   protected readonly vm = computed(() => urgencyRecordVm(this.query.data()));
   protected readonly shown = computed(() => toDraft(this.query.data(), urgencyImageUrl(this.image())));
   protected readonly actions = computed(() => urgencyActions(
-    this.viewport.mode(), hasPermission(this.me.data(), 'config:edit'), hasPermission(this.me.data(), 'chunk:control'),
-    this.query.data(), this.shown(),
+    this.viewport.mode(), hasPermission(this.me.data(), 'config:edit'), this.query.data(), this.shown(),
   ));
   protected readonly imageError = computed(() => urgencyImageError(this.query.data(), this.actions(), this.image()));
   protected readonly destinations = computed(() => urgencyDestinations(this.all.data() ?? [], this.query.data()?.id));
@@ -99,7 +98,7 @@ export class UrgencyDetail {
     const record = this.query.data(); const actions = this.actions();
     if (!record || !actions || this.busy() || (verb === 'retire' && actions.retireBlocked)) return;
     if (verb === 'retire') {
-      this.retireRevision.set({ key: record.id, revision: record.revision, openChunks: record.openChunks });
+      this.retireRevision.set(toRetireSnapshot(record));
       this.destination.set(defaultDestination(this.destinations()));
       this.actionError.set(null);
       this.retireOpen.set(true);
@@ -108,7 +107,7 @@ export class UrgencyDetail {
   protected submitLifecycle(retired: boolean): void {
     const record = this.query.data(); const actions = this.actions();
     if (!record || !actions || this.busy() || (retired && actions.retireBlocked)) return;
-    const vars = urgencyLifecycleVars(record, retireSnapshot(this.retireOpen(), this.retireRevision()), retired, this.destination(), this.destinations());
+    const vars = urgencyLifecycleVars(record, retireSnapshot(this.retireOpen(), this.retireRevision()), retired, this.destination());
     if (!vars) return;
     this.actionError.set(null);
     this.lifecycleMutation.mutate(vars, {
