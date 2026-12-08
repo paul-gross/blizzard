@@ -10,5 +10,9 @@ the chunk PATCH API. Chunk and queue reads report the demand separately from the
 by a route.
 
 Workspace providers report a per-claim limit: basic supports one and winter supports its pool size. Node checks use the
-provider's spawn root when available. Multi-environment providers without a spawn root are refused at host load. Run the
-hub and runner migrations before starting the new release; existing chunks retain demand one.
+provider's spawn root when available. Multi-environment providers without a spawn root are refused at host load.
+
+## Upgrade
+
+Migrate the hub before upgrading runners, and migrate each runner host store before starting it. Review
+multi-environment provider spawn roots and relative check directories before upgrading.
