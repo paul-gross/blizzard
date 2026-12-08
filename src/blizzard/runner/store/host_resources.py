@@ -10,9 +10,8 @@ from blizzard.foundation.registry.interface import Lifetime, Registry, port
 from blizzard.foundation.registry.scopes import ScopeValue, supply
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.factories import store_status_reader
-from blizzard.foundation.store.readiness import ReadinessService
+from blizzard.foundation.store.status import IStoreStatusReader
 from blizzard.runner.config import RunnerConfig
-from blizzard.runner.runtime import migration_runner
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.scoped import RunnerStoreConnections
 
@@ -41,17 +40,15 @@ def connections(engine: Engine, errors: RunnerStoreErrorFactory) -> RunnerStoreC
     return RunnerStoreConnections(engine, errors)
 
 
-def readiness(engine: Engine, config: RunnerConfig) -> ReadinessService:
-    return ReadinessService(
-        reader=store_status_reader(engine), expected_revision=migration_runner(config).script_head()
-    )
+def status_reader(engine: Engine) -> IStoreStatusReader:
+    return store_status_reader(engine)
 
 
 def register(registry: Registry) -> None:
     registry.resource(open_engine, lifetime=Lifetime.PROCESS)
     registry.factory(store_errors, lifetime=Lifetime.PROCESS)
     registry.factory(connections, lifetime=Lifetime.PROCESS)
-    registry.factory(readiness, lifetime=Lifetime.PROCESS)
+    registry.factory(status_reader, lifetime=Lifetime.PROCESS)
 
 
 def handed_engine(engine: Engine) -> ScopeValue[Engine]:

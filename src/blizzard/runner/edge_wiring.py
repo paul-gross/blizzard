@@ -41,7 +41,6 @@ from blizzard.runner.composition import (
     host_free_selftests,
     host_free_sign_in,
     host_free_tool_profile,
-    host_maybe_readiness,
     host_readiness,
     host_served_workspaces,
     host_sign_in,
@@ -201,14 +200,12 @@ def register_app_edges(registry: Registry) -> None:
 
 def register_host_app(registry: Registry) -> None:
     """The served app's services over the host's own keys, at process lifetime for its host routes and at runner
-    lifetime for each runner child; a ``maybe`` read is ``None`` on a host without what it reads, so its routes
-    degrade rather than the graph refusing."""
+    lifetime for each runner child."""
     registry.resource(open_app_hub_client, lifetime=Lifetime.PROCESS)
     registry.factory(system_hub_retry_clock, lifetime=Lifetime.PROCESS)
     registry.factory(served_runner_registry, lifetime=Lifetime.PROCESS)
     registry.factory(served_runners, lifetime=Lifetime.PROCESS)
     registry.factory(host_sign_in, lifetime=Lifetime.PROCESS)
-    registry.factory(host_maybe_readiness, lifetime=Lifetime.PROCESS)
     registry.factory(host_served_workspaces, lifetime=Lifetime.PROCESS)
     registry.factory(host_declared_subscriptions, lifetime=Lifetime.PROCESS)
     register_app_edges(registry)
@@ -348,15 +345,17 @@ def register_runner_route_edges(registry: Registry) -> None:
 
 def register_runner_children(registry: Registry) -> None:
     """The host's root attachments, its roster — borrowed as the scope opens — its live runner set, the accessors
-    reaching each runner's retirement watch, attempt handle and event publisher through it, and readiness over it, and
-    each runner child's context, store binding, stores and edges."""
+    reaching each runner's retirement watch, attempt handle and event publisher through it, the one readiness naming
+    its halted runners, and each runner child's context, store binding, stores and edges."""
     registry.service(HostAttachments, lifetime=Lifetime.PROCESS)
     registry.context(port(HostRunnerRoster), lifetime=Lifetime.PROCESS)
     registry.factory(host_runner_set, lifetime=Lifetime.PROCESS)
     registry.factory(runner_retirements, lifetime=Lifetime.PROCESS)
     registry.factory(runner_attempt_records, lifetime=Lifetime.PROCESS)
     registry.factory(runner_event_publishers, lifetime=Lifetime.PROCESS)
-    registry.factory(host_readiness, lifetime=Lifetime.PROCESS)
+    readiness = registry.factory(host_readiness, lifetime=Lifetime.PROCESS)
+    registry.alias(port(ReadinessService), readiness)
+    registry.optional(port(ReadinessService), readiness, lifetime=Lifetime.PROCESS)
     registry.context(port(BuiltRunner), lifetime=Lifetime.RUNNER)
     registry.context(port(RunnerCompose), lifetime=Lifetime.RUNNER)
     registry.factory(settings_seed_clock, lifetime=Lifetime.PROCESS)

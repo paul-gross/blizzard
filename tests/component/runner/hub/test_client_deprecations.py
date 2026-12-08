@@ -30,6 +30,7 @@ from blizzard.runner.hub.client import (
 from blizzard.runner.hub.internal.http_hub import HttpHostHubClient, HttpHubClient, HttpHubRunnerAdmin
 from blizzard.runner.node_steps.submissions import Completion, GateSubmission
 from tests.support.repo_files import repo_root
+from tests.support.runner_refusal_discovery import hub_proxies_parameters
 
 _ROOT = repo_root()
 _SPEC: dict[str, Any] = json.loads((_ROOT / "openapi" / "hub.openapi.json").read_text())
@@ -255,11 +256,10 @@ def _template(node: ast.expr) -> str | None:
 def _hub_proxies(tree: ast.AST) -> set[str]:
     """The parameters a runner's ``HubProxies`` is declared through, whose ``.named(...)`` builds a channel."""
     return {
-        node.arg
+        name
         for node in ast.walk(tree)
-        if isinstance(node, ast.arg)
-        and node.annotation is not None
-        and ast.unparse(node.annotation) in ("HubProxies", "FromDishka[HubProxies]")
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+        for name in hub_proxies_parameters(node)
     }
 
 

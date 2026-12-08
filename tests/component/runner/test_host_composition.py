@@ -23,11 +23,11 @@ import blizzard.runner.loop_wiring as loop_wiring
 from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
 from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
 from blizzard.foundation.registry.interface import ScopeClosed
+from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.runner import host_records_live
 from blizzard.runner.app import build_hosted_app_over_process
 from blizzard.runner.composition import (
     HostProcess,
-    HostReadiness,
     HostRunnerRoster,
     HostRunnerSet,
     RunnerProcess,
@@ -508,7 +508,9 @@ def test_the_readiness_names_each_halted_runner_and_keeps_meaning_the_stores(tmp
     halted = HaltedRunner("r-broken", "rn_c", ("has no hub token",))
     host = _host(_config(tmp_path), "rn_a", halted=(halted,))
     try:
-        readiness = host_get(host, HostReadiness).evaluate()
+        service = host_get(host, ReadinessService)
+        assert host.infrastructure.resolver.get(ReadinessService | None) is service
+        readiness = service.evaluate()
         assert readiness.ready is True
         assert halted.describe() in readiness.detail
         assert "r-broken" in readiness.detail and "rn_c" in readiness.detail and "has no hub token" in readiness.detail

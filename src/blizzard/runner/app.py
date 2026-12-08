@@ -271,8 +271,6 @@ async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 def create_app(
     config: RunnerConfig,
     *,
-    clock: IClock | None = None,
-    platform_tracing: IPlatformTracing | None = None,
     host_resolver: Resolver,
 ) -> FastAPI: ...
 
@@ -315,10 +313,10 @@ def create_app(
     overrides: RegistryOverrides | None = None,
 ) -> FastAPI:
     """The host's app: its own routes at the root, and each runner it serves under its id; ``halted`` are the runners
-    it holds unbuilt. Host routes resolve through ``host_resolver``, the host root's process scope, else through a
-    host-free graph closed with the app, serving ``runners`` — or ``config`` alone — over the leaf values and
-    ``flags`` handed here, its stores over ``engine``: a service it lacks answers 503, and ``overrides`` replaces its
-    registrations before it is validated."""
+    it holds unbuilt. Host routes resolve through ``host_resolver``, the host root's process scope — which also supplies
+    the clock and platform tracing — else through a host-free graph closed with the app, serving ``runners`` — or
+    ``config`` alone — over the leaf values and ``flags`` handed here, its stores over ``engine``: a service it lacks
+    answers 503, and ``overrides`` replaces its registrations before it is validated."""
     if host_resolver is not None and (
         runners is not None
         or halted
@@ -327,10 +325,15 @@ def create_app(
         or flags is not None
         or overrides is not None
         or engine is not None
+        or clock is not None
+        or platform_tracing is not None
         or any(each is not None for each in (hub_http_client, hub_proxy_client, hub_retry_clock))
     ):
         raise TypeError("an app over a host root takes its runners and host-free collaborators from it")
     log = get_logger("blizzard.runner")
+    if host_resolver is not None:
+        clock = host_resolver.get(IClock)
+        platform_tracing = host_resolver.get(IPlatformTracing)
     clock = clock or SystemClock()
     # No framework exporters: tests/component/test_apps.py::test_an_otlp_endpoint_installs_no_framework_exporters.
     app = FastAPI(
@@ -748,12 +751,7 @@ def _wire_hosted_app(
     )
     if reconcile is not None:
         reconcile.bind(start, runners)
-    app = create_app(
-        config,
-        platform_tracing=resolver.get(IPlatformTracing),
-        clock=resolver.get(IClock),
-        host_resolver=resolver,
-    )
+    app = create_app(config, host_resolver=resolver)
     return HostedApp(app, root, start, opened_host)
 
 

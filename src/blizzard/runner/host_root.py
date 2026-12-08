@@ -176,7 +176,7 @@ def register_runner_child_graph(registry: Registry) -> None:
 
 
 def register_served_areas(registry: Registry) -> None:
-    """Register each area's keys the served app reads over the host's, ``None`` where a host lacks them."""
+    """Register each area's keys the served app reads over the host's."""
     hub.register_served(registry)
     status.register_served(registry)
     register_store_served_areas(registry)
@@ -246,7 +246,7 @@ HOST_EAGER: tuple[Any, ...] = (
     Flags,
     HostRegistrationHolder,
     hub.HostHubTransport | None,
-    hub.HttpHostHubClient | None,
+    hub.IHostHubClient | None,
     HostRegistration | None,
     lifecycle.HostLaneDrain | None,
     TelemetryReceiver,

@@ -1,12 +1,12 @@
-"""The lifecycle area's aliases onto the host store adapters it is handed, and each runner child's environment
-release."""
+"""The lifecycle area's aliases onto the host store adapters it is handed, the host's lane drain, present or absent,
+and each runner child's environment release."""
 
 from __future__ import annotations
 
 from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port, unsupplied
 from blizzard.runner.lifecycle.artifacts import IReadGraphArtifactRepository, IWriteGraphArtifactRepository
 from blizzard.runner.lifecycle.daemon_liveness import IReadDaemonLivenessRepository, IWriteDaemonLivenessRepository
-from blizzard.runner.lifecycle.host_lane_drain import HostLaneDrain, host_lane_drain
+from blizzard.runner.lifecycle.host_lane_drain import HostLaneDrain
 from blizzard.runner.lifecycle.internal.runner_release import environment_release
 from blizzard.runner.lifecycle.judgement.checks import IReadCheckRepository, IWriteCheckRepository
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import (
@@ -16,9 +16,16 @@ from blizzard.runner.lifecycle.judgement.git_commit_declaration import (
 from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, IWriteTakeoverRepository, TakeoverService
 from blizzard.runner.store_label import RUNNER_STORE
 
+#: What answers a resolution of the lane drain on a host with no hub client of its own.
+HOST_LANE_DRAIN_ABSENT = "host lane drain"
+
 
 def register_host_infrastructure(registry: Registry, *, registered: bool) -> None:
-    drain = registry.factory(host_lane_drain, lifetime=Lifetime.PROCESS) if registered else None
+    drain = None
+    if registered:
+        drain = registry.service(HostLaneDrain, lifetime=Lifetime.PROCESS)
+    else:
+        registry.absent(port(HostLaneDrain), lifetime=Lifetime.PROCESS, label=HOST_LANE_DRAIN_ABSENT)
     registry.optional(port(HostLaneDrain), drain, lifetime=Lifetime.PROCESS)
 
 

@@ -10,6 +10,7 @@ from blizzard.runner.usage.repository import (
     IReadUsageRepository,
     IWriteExternalUsageAttemptRepository,
     IWriteExternalUsageRepository,
+    IWriteHostLaneMarkRepository,
     IWriteHostLaneRepository,
     IWriteUsageRepository,
 )
@@ -25,6 +26,7 @@ def register_host_store_ports(
     registry.alias(port(IWriteExternalUsageRepository), external_usage)
     registry.alias(port(IReadHostLaneRepository), host_lane)
     registry.alias(port(IWriteHostLaneRepository), host_lane)
+    registry.alias(port(IWriteHostLaneMarkRepository), host_lane)
 
 
 def register_runner_store_ports(

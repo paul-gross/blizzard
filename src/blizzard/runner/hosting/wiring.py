@@ -1,4 +1,4 @@
-"""The hosting area's aliases onto the host store adapters it is handed."""
+"""The hosting area's aliases onto the host store adapters and the host hub client it is handed."""
 
 from __future__ import annotations
 
