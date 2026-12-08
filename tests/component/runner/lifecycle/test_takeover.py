@@ -657,6 +657,21 @@ def test_takeover_close_of_an_ended_one_while_another_holds_the_chunk_is_ended_e
     assert held is not None and held.takeover_id == second.takeover_id
 
 
+def test_takeover_close_of_another_chunks_takeover_while_one_holds_the_chunk_is_not_found(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _seed_lease(store)
+    store.record_park(lease_id="lease_1", chunk_id="ch_1", question_id="qn_1", parked_at=_NOW)
+    _seed_lease(store, chunk="ch_2", lease="lease_2", pid=101, session="sess-b")
+    store.record_park(lease_id="lease_2", chunk_id="ch_2", question_id="qn_2", parked_at=_NOW)
+    service = _service(store)
+    other = service.open(_open_scope(store, "ch_2"), force=False)
+    service.close(_close_scope(store, other.takeover_id, "ch_2"), other.takeover_id)
+    service.open(_open_scope(store), force=False)
+
+    with pytest.raises(TakeoverNotFound):
+        service.close(_close_scope(store, other.takeover_id), other.takeover_id)
+
+
 def test_takeover_close_is_idempotent_once_already_ended(tmp_path: Path) -> None:
     """Ending an already-ended takeover is the desired state, not an error —
     the shape the CLI's own end-PATCH ``finally`` needs when ``Pull`` closes it first."""

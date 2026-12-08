@@ -11,6 +11,7 @@ from typing import Any, Literal
 import click
 from pydantic import TypeAdapter
 
+from blizzard.cli.answer import peer_address
 from blizzard.cli.collaborators import CliCollaborators, Client, ClientFactory, ConnectError, HTTPError, Response
 from blizzard.cli.operator_trace import ITraceHeaders, OperatorTrace
 from blizzard.cli.param_rank import ParamSource
@@ -172,7 +173,7 @@ class RunnerDaemon:
         if reading.message:
             return click.ClickException(f"{self.verb}: {reading.message}")
         return click.ClickException(
-            f"{self.verb}: the runner at {self.where} refused the request "
+            f"{self.verb}: the runner at {peer_address(self.where)} refused the request "
             f"({response.status_code} {response.reason_phrase})"
         )
 
