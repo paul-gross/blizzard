@@ -35,11 +35,7 @@ from blizzard.runner.app import HostedApp, build_hosted_app_over_process
 from blizzard.runner.composition import (
     HostProcess,
     HostReadiness,
-    HostRunnerRoster,
-    HostRunnerSet,
-    LiveRunner,
     RunnerCompose,
-    RunnerProcess,
     SpawnerExecutor,
     _each_served,  # pyright: ignore[reportPrivateUsage]
 )
@@ -47,10 +43,32 @@ from blizzard.runner.config import SubscriptionDeclaration
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import HostRoot
-from blizzard.runner.host_seeding import HostedRunnerSeeder, IHostedRunnerSource, StoreHostedRunners
+from blizzard.runner.host_seeding import (
+    HostedRunnerSeeder,
+    StoreHostedRunners,
+)
 from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.hosting.model import CLI, OPERATOR, HostedRunnerOp, HostingFact, RunnerAdmission
-from blizzard.runner.hosting.reconcile import RunnerStartFailures
+from blizzard.runner.hosting.model import (
+    CLI,
+    OPERATOR,
+    HostedRunnerOp,
+    HostingFact,
+    RunnerAdmission,
+    RunnerProcess,
+)
+from blizzard.runner.hosting.ports import (
+    IHostedRunnerSource,
+    IRunnerDrivers,
+    RunnerStartFailed,
+)
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerReconcile,
+    HostRunnerRoster,
+    HostRunnerSet,
+    LiveRunner,
+    NoDrivers,
+    RunnerStartFailures,
+)
 from blizzard.runner.hosting.retirement import HubNoticedRetirement
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.host_registration import IRunnerRetirements
@@ -245,7 +263,7 @@ def test_a_foreign_reconciler_leaves_claimed_runner_routes_and_token_alone(world
     original = _reconcile(world.hosted)
     assert original is not None
     root = HostRoot[Any, Any].attach(world.host.infrastructure, world.host, world.config, eager=())
-    foreign = composition.HostRunnerReconcile(
+    foreign = HostRunnerReconcile(
         original.roster,
         original.tokens,
         original.report,
@@ -258,9 +276,7 @@ def test_a_foreign_reconciler_leaves_claimed_runner_routes_and_token_alone(world
     foreign.bind(world.hosted.start, root.runners)
     try:
         foreign.run()
-        cast(Any, foreign)._failed(
-            TEST_RUNNER_ID, composition.RunnerStartFailed(TEST_RUNNER_ID, "compose", "collision")
-        )
+        cast(Any, foreign)._failed(TEST_RUNNER_ID, RunnerStartFailed(TEST_RUNNER_ID, "compose", "collision"))
         assert not any(halted.id == TEST_RUNNER_ID for halted in host_get(world.host, HostRunnerRoster).halted)
         assert world.resolves(TEST_RUNNER_ID) == 200
         sealed = world.sealed(TEST_RUNNER_ID)
@@ -282,7 +298,7 @@ def test_the_hosted_app_serves_the_registered_hosted_runner_objects(
     _, host, hosted = _boot(tmp_path)
     try:
         resolver = host.infrastructure.resolver
-        reconcile = resolver.get(composition.HostRunnerReconcile[Any, Any, Any] | None)
+        reconcile = resolver.get(HostRunnerReconcile[Any, Any, Any] | None)
         service = resolver.get(HostedRunnerService | None)
         assert reconcile is not None and service is not None
         assert hosted.root.owner is host.infrastructure
@@ -551,7 +567,7 @@ def test_retiring_the_first_runner_leaves_the_host_page_served(world: _World) ->
 def test_a_hub_side_retirement_stops_the_runners_threads_in_the_tick_that_notices_it(world: _World) -> None:
     host = world.host
 
-    def drivers(stepper: RunnerStepper) -> composition.IRunnerDrivers:
+    def drivers(stepper: RunnerStepper) -> IRunnerDrivers:
         return runner_threads(host, stepper)
 
     world.hosted.start.serving(drivers=drivers, scratch=lambda _runner_id: None, said=lambda _note: None)
@@ -609,7 +625,7 @@ def _record_closes(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
 def test_abandoning_a_start_that_failed_after_placement_closes_the_child_before_the_wiring(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def refuse(stepper: RunnerStepper) -> composition.IRunnerDrivers:
+    def refuse(stepper: RunnerStepper) -> IRunnerDrivers:
         raise RuntimeError("no drivers")
 
     world.hosted.start.serving(drivers=refuse, scratch=lambda _runner_id: None, said=lambda _note: None)
@@ -641,11 +657,11 @@ def test_host_stop_closes_each_runners_child_before_its_wiring(world: _World, mo
 def test_a_failing_abandon_keeps_the_start_failure_and_its_sibling_still_starts(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def drivers(stepper: RunnerStepper) -> composition.IRunnerDrivers:
+    def drivers(stepper: RunnerStepper) -> IRunnerDrivers:
         added = world.hosted.runners.get(_ADDED)
         if added is not None and added.wired is not None and added.wired.stepper is stepper:
             raise RuntimeError("no drivers")
-        return composition.NoDrivers()
+        return NoDrivers()
 
     world.hosted.start.serving(drivers=drivers, scratch=lambda _runner_id: None, said=lambda _note: None)
     wired_type = cast(Any, runner_app)._WiredRunner
@@ -730,10 +746,10 @@ def test_a_failed_start_leaves_no_open_child_and_the_next_reconcile_opens_a_new_
         monkeypatch.setattr(composition.RunnerHarnessAssembly, "__init__", refusing_compose)
     else:
 
-        def drivers(stepper: RunnerStepper) -> composition.IRunnerDrivers:
+        def drivers(stepper: RunnerStepper) -> IRunnerDrivers:
             if failing.is_set():
                 raise RuntimeError("no drivers")
-            return composition.NoDrivers()
+            return NoDrivers()
 
         world.hosted.start.serving(drivers=drivers, scratch=lambda _runner_id: None, said=lambda _note: None)
     opened = _record_children(monkeypatch)
@@ -856,6 +872,6 @@ def test_a_child_closing_during_the_identity_stamp_is_stamped_from_its_entry_not
     assert (response.status_code, response.json()) == (404, {"detail": f"no runner {_ADDED} on this host"})
 
 
-def _reconcile(hosted: HostedApp) -> composition.HostRunnerReconcile[Any, Any, Any] | None:
+def _reconcile(hosted: HostedApp) -> HostRunnerReconcile[Any, Any, Any] | None:
     """The host tick's reconcile of ``hosted``'s live runners, as its process scope resolves it."""
-    return hosted.root.owner.resolver.get(composition.HostRunnerReconcile[Any, Any, Any] | None)
+    return hosted.root.owner.resolver.get(HostRunnerReconcile[Any, Any, Any] | None)

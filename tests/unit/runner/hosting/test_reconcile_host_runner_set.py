@@ -15,23 +15,28 @@ import pytest
 
 import blizzard.runner.app as runner_app
 import blizzard.runner.composition as composition
+import blizzard.runner.hosting.reconcile as hosting_reconcile
 from blizzard.foundation.registry.interface import Lifetime, ScopeClosed
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues
-from blizzard.runner.composition import (
-    HostRunnerRoster,
-    HostRunnerSet,
-    IRunnerStart,
-    LiveRunner,
-    RunnerProcess,
-    RunnerStartFailed,
-    drain_runner,
-    start_runner,
-)
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_root import open_host
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
+from blizzard.runner.hosting.ports import (
+    IRunnerStart,
+    RunnerStartFailed,
+)
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerRoster,
+    HostRunnerSet,
+    LiveRunner,
+    drain_runner,
+    start_runner,
+)
 from blizzard.runner.hub.sealed_tokens import IWriteHubTokenRepository
 from tests.support.host_runner_graph import (
     FakeResume,
@@ -138,7 +143,7 @@ def _no_startup_steps(monkeypatch: pytest.MonkeyPatch) -> None:
     def no_steps(live: LiveRunner[FakeWiring, FakeResume], start: IRunnerStart[FakeWiring, FakeResume]) -> None:
         return None
 
-    monkeypatch.setattr(composition, "run_startup_steps", no_steps)
+    monkeypatch.setattr(hosting_reconcile, "run_startup_steps", no_steps)
 
 
 def _start(rig: Rig, start: _Start) -> None:

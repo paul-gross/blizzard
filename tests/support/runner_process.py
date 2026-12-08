@@ -7,9 +7,14 @@ from dataclasses import dataclass, field, fields
 from typing import Unpack
 
 from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.runner.composition import HostProcess, RunnerProcess
+from blizzard.runner.composition import (
+    HostProcess,
+)
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import StandaloneOptions, open_standalone
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
 from tests.support.composed_host import remember_child
 
 

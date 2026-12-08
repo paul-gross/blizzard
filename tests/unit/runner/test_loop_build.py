@@ -35,10 +35,7 @@ from blizzard.foundation.trace_spans import FinishedSpan
 from blizzard.runner.app import HostedApp, build_hosted_app, build_hosted_app_over_process
 from blizzard.runner.composition import (
     HostProcess,
-    HostRunnerSet,
-    LiveRunner,
     RunnerCompose,
-    RunnerProcess,
     SpawnerExecutor,
 )
 from blizzard.runner.config import (
@@ -66,6 +63,13 @@ from blizzard.runner.harness.wiring import first_bindings, publish_harness_bundl
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.host_root import HostRoot
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerSet,
+    LiveRunner,
+)
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
 from blizzard.runner.leases.asks import AskService

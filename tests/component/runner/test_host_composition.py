@@ -28,9 +28,6 @@ from blizzard.runner import host_records_live
 from blizzard.runner.app import build_hosted_app_over_process
 from blizzard.runner.composition import (
     HostProcess,
-    HostRunnerRoster,
-    HostRunnerSet,
-    RunnerProcess,
     SpawnerExecutor,
 )
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
@@ -53,7 +50,14 @@ from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.host_records_live import HostRecordsReconcile
 from blizzard.runner.host_root import open_host_of_one, open_standalone_runner
 from blizzard.runner.host_settings_reader import HostSettingsInForce
-from blizzard.runner.hosting.model import HaltedRunner
+from blizzard.runner.hosting.model import (
+    HaltedRunner,
+    RunnerProcess,
+)
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerRoster,
+    HostRunnerSet,
+)
 from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder
 from blizzard.runner.hub.identity import IdentityVerdictHolder, RunnerIdentity, RunnerIdentityHolder

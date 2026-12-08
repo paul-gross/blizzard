@@ -22,11 +22,13 @@ from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.auth.session import RunnerSession, SessionCookie
-from blizzard.runner.composition import RunnerProcess
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
 from blizzard.runner.hub.client import TokenIdentity, TokenRefusal
 from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.hub.sealed_tokens import HubTokens, StoredToken

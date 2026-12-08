@@ -64,14 +64,8 @@ from blizzard.runner.cli.store_guard import (
 )
 from blizzard.runner.composition import (
     HostProcess,
-    HostRunnerRoster,
-    IRunnerDrivers,
-    NoDrivers,
     RunnerCompose,
-    RunnerStartFailed,
-    StartupNote,
     build_host_process,
-    run_startup_steps,
 )
 from blizzard.runner.config import (
     DEFAULT_RUNNER_NAME,
@@ -110,7 +104,22 @@ from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
 from blizzard.runner.host_root import open_host_of_one
 from blizzard.runner.host_seeding import HostedRunnerSeeder, RunnerSettingsStoreFactory, SeedRefused, source_words
 from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.hosting.model import CLI, JOIN, HaltedRunner, HostingFact
+from blizzard.runner.hosting.model import (
+    CLI,
+    JOIN,
+    HaltedRunner,
+    HostingFact,
+    StartupNote,
+)
+from blizzard.runner.hosting.ports import (
+    IRunnerDrivers,
+    RunnerStartFailed,
+)
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerRoster,
+    NoDrivers,
+    run_startup_steps,
+)
 from blizzard.runner.hosting.roster import HostRoster, IReadHostRoster
 from blizzard.runner.hub.bootstrap import (
     BootstrapStop,

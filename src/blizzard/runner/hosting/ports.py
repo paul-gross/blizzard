@@ -1,20 +1,25 @@
-"""The hosted-runner repository and admission seams."""
+"""The hosted-runner repository and admission seams, and the seams a host starts a runner through."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from typing import Protocol
 
+from blizzard.foundation.registry.scopes import OwnedChild
+from blizzard.foundation.runner_start_step import RunnerStartStep
 from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.runner.hosting.model import (
+    HaltedRunner,
     HostedRoster,
     HostedRunner,
     HostedRunnerFact,
     HostedRunnerOp,
     HostingFact,
     RunnerAdmission,
+    RunnerProcess,
+    StartupNote,
 )
 from blizzard.runner.hosting.names import RecordedName
 from blizzard.runner.hub.client import IHostRunnerAdder, IHostRunnerRetirer
@@ -194,3 +199,108 @@ class IHostSealingKey(Protocol):
 
 class IHostRunnerHub(IHostRunnerAdder, IHostRunnerRetirer, Protocol):
     """The host's hub calls that add and retire its runners."""
+
+
+class IRunnerResume(Protocol):
+    """One runner's restart-resume hooks, over its own store."""
+
+    def on_startup(self) -> int: ...
+    def recover_takeovers(self) -> int: ...
+    def reconcile_sessions(self) -> int: ...
+    def on_shutdown(self) -> int: ...
+
+
+class IWiredRunner(Protocol):
+    """One runner's served routes and stepper, as the app wired them."""
+
+    def quiesce(self) -> None:
+        """Wait out the runner's in-flight pass."""
+        ...
+
+    def close(self) -> None:
+        """Close its stepper and the hub clients its routes own."""
+        ...
+
+
+class IRunnerDrivers(Protocol):
+    """One runner's timed drivers — none on a ``stepped`` host."""
+
+    def start(self) -> None: ...
+    def stop(self) -> None: ...
+
+
+class IRunnerStart[W: IWiredRunner, R: IRunnerResume](Protocol):
+    """The seams starting a runner reaches beyond composition: the app's wiring and registry, and the loop's resume
+    hooks, scratch reconcile and drivers — injected, since composition imports neither."""
+
+    def resume(self, runner: RunnerProcess, child: OwnedChild | None) -> R:
+        """``runner``'s restart-resume hooks, resolved from ``child``."""
+        ...
+
+    def check_worker_shell(self, runner: RunnerProcess, child: OwnedChild | None) -> None:
+        """Refuse to start ``runner`` when the shell its workers run under is missing."""
+        ...
+
+    def announce_rejected_tracing(self, runner: RunnerProcess, child: OwnedChild | None) -> None:
+        """Announce any tracing settings of ``runner``'s that were rejected."""
+        ...
+
+    def reconcile_scratch(self, runner_id: str) -> None:
+        """Reconcile ``runner_id``'s worker scratch before it can spawn."""
+        ...
+
+    def announce(self, note: StartupNote) -> None:
+        """Tell the operator what a startup step did."""
+        ...
+
+    def wire(self, runner: RunnerProcess, child: OwnedChild | None) -> W:
+        """Wire ``runner``'s routes and its stepper, resolved from ``child``, not yet served."""
+        ...
+
+    def serve(self, runner: RunnerProcess, wired: W) -> None:
+        """Serve ``wired`` in the app's registry."""
+        ...
+
+    def withdraw(self, runner_id: str) -> None:
+        """Stop serving ``runner_id``, which then answers ``404``."""
+        ...
+
+    def halt(self, runner: HaltedRunner) -> None:
+        """Hold ``runner`` halted in the app's registry, its routes answering ``503`` with its reasons."""
+        ...
+
+    def drive(self, runner: RunnerProcess, wired: W) -> IRunnerDrivers:
+        """Start ``runner``'s drivers; none on a ``stepped`` host."""
+        ...
+
+
+class IRunnerChildren[B: StartableRunner](Protocol):
+    """Opens runner children and builds what each holds. Whoever opens one tracks and closes it."""
+
+    def open(self, built: B) -> OwnedChild:
+        """A new child for ``built``, owned by its runner id, with nothing of it built yet."""
+        ...
+
+    def build_eager(self, child: OwnedChild, composed: Callable[[RunnerProcess], None]) -> None:
+        """Build ``child``'s eager types in order, handing ``composed`` its runner as soon as it is composed."""
+        ...
+
+    def compose(self, child: OwnedChild) -> RunnerProcess:
+        """The runner ``child`` composes."""
+        ...
+
+
+class RunnerStartFailed(Exception):
+    """A runner's start failed at ``step``; nothing of it is served."""
+
+    def __init__(self, runner_id: str, step: RunnerStartStep, error: str) -> None:
+        super().__init__(f"runner {runner_id}: {step}: {error}")
+        self.runner_id = runner_id
+        self.step: RunnerStartStep = step
+        self.error = error
+
+
+class IHostedRunnerSource[B: StartableRunner](Protocol):
+    """What starts a runner the store hosts: its seeded projection, read at the tick that starts it."""
+
+    def built(self, runner_id: str) -> B | HaltedRunner: ...

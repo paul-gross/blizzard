@@ -12,10 +12,20 @@ import pytest
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.app import AppRunnerStart
-from blizzard.runner.composition import IRunnerStart, LiveRunner, RunnerProcess, RunnerStartFailed, run_startup_steps
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.host_config import BuiltRunner
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
+from blizzard.runner.hosting.ports import (
+    IRunnerStart,
+    RunnerStartFailed,
+)
+from blizzard.runner.hosting.reconcile import (
+    LiveRunner,
+    run_startup_steps,
+)
 from blizzard.runner.loop_wiring import ResumeMarking
 from tests.support.host_runner_graph import FakeRunner, FakeWiring, Rig, host_rig
 

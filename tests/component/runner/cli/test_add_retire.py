@@ -29,13 +29,15 @@ from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.cli.host_command_root import host_command_root
 from blizzard.runner.cli.store_guard import resolve_runner
-from blizzard.runner.composition import RunnerProcess
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
 from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_layout import HostLayout, HostLock
 from blizzard.runner.host_settings_reader import HostSettingsReader
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
 from blizzard.runner.hosting.roster import HostRoster, HostRosterReader, IReadHostRoster
 from blizzard.runner.hub.client import ClaimRequest, HostRunnerRetireRefused, QueueEntry, RouteClaimOutcome
 from blizzard.runner.hub.host_registration import HostRegistrationHolder

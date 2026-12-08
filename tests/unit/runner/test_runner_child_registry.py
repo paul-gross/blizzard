@@ -20,7 +20,6 @@ from blizzard.runner.composition import (
     RunnerCompose,
     RunnerHarnessAssembly,
     RunnerHarnessKey,
-    RunnerProcess,
     SpawnerExecutor,
     runner_settings_reader,
     runner_settings_seed,
@@ -32,6 +31,9 @@ from blizzard.runner.host_config import BuiltRunner, HostConfig, RunnerEntry
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.host_root import register_host_infrastructure
 from blizzard.runner.host_settings_reader import HostSettingsReader
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
 from blizzard.runner.hosting.retirement import HubNoticedRetirement
 from blizzard.runner.hub import wiring as hub_wiring
 from blizzard.runner.hub.flags import FlagsHolder

@@ -37,14 +37,9 @@ from blizzard.runner.auth import wiring as auth
 from blizzard.runner.composition import (
     HostAttachments,
     HostProcess,
-    HostRunnerRoster,
-    HostRunnerSet,
-    IRunnerResume,
-    IWiredRunner,
     RegistryOverrides,
     RunnerCompose,
     RunnerHarnessKey,
-    RunnerProcess,
     ScopedRunnerChildren,
     build_host_of_one,
 )
@@ -62,6 +57,17 @@ from blizzard.runner.harness.registry import IHarnessKnownRegistry, IHarnessSelf
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_records import wiring as host_records
 from blizzard.runner.hosting import wiring as hosting
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
+from blizzard.runner.hosting.ports import (
+    IRunnerResume,
+    IWiredRunner,
+)
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerRoster,
+    HostRunnerSet,
+)
 from blizzard.runner.hub import wiring as hub
 from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.hub.held_token import HubTokenHolder

@@ -12,7 +12,12 @@ import pytest
 
 from blizzard.foundation.registry.interface import Lifetime, ScopeClosed
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.runner.composition import HostRunnerSet, ScopedRunnerChildren
+from blizzard.runner.composition import (
+    ScopedRunnerChildren,
+)
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerSet,
+)
 from tests.support.host_runner_graph import HostResource, RunnerService, host_rig
 
 

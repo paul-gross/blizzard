@@ -19,17 +19,23 @@ from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.scopes import OwnedChild
 from blizzard.runner.composition import (
     HostProcess,
-    HostRunnerRoster,
-    IRunnerDrivers,
-    LiveRunner,
     RunnerCompose,
-    RunnerProcess,
     build_host_of_one,
 )
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSet
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import HostRoot
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
+from blizzard.runner.hosting.ports import (
+    IRunnerDrivers,
+)
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerRoster,
+    LiveRunner,
+)
 
 
 @dataclass

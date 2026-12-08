@@ -31,13 +31,15 @@ from blizzard.runner.host_records_live import (
 )
 from blizzard.runner.host_seeding import (
     HostedRunnerSeeder,
-    IHostedRunnerSource,
     RunnerSettingsStoreFactory,
     StoreHostedRunners,
 )
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosted_runner_service import stopped_host_runner_service
-from blizzard.runner.hosting.ports import IHostRunnerHub
+from blizzard.runner.hosting.ports import (
+    IHostedRunnerSource,
+    IHostRunnerHub,
+)
 from blizzard.runner.hub.client import IHostRecordReader, IHostReportSource
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.sealed_tokens import HubTokens, IHostTokenKeys, IReadHubTokenRepository

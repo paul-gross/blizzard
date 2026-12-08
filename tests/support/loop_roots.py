@@ -14,12 +14,21 @@ from blizzard.foundation.platform_tracing.tracer import IPlatformTracer
 from blizzard.foundation.registry.scopes import OwnedChild, Resolver
 from blizzard.runner.cli import runtime as cli_runtime
 from blizzard.runner.cli import tick_stopped
-from blizzard.runner.composition import HostProcess, IRunnerDrivers, RunnerHarnessKey, RunnerProcess
+from blizzard.runner.composition import (
+    HostProcess,
+    RunnerHarnessKey,
+)
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.environments.workspaces import HostWorkspaces
 from blizzard.runner.harness.harness_set import HarnessSet, HarnessSets
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_settings_reader import HostSettingsReader
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
+from blizzard.runner.hosting.ports import (
+    IRunnerDrivers,
+)
 from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.loop import context as loop
 from blizzard.runner.loop.wake import WakeSignals

@@ -13,9 +13,6 @@ from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, supply
 from blizzard.runner.composition import (
-    HostRunnerRoster,
-    LiveRunner,
-    RunnerProcess,
     build_host_of_one,
     build_host_process,
 )
@@ -23,6 +20,13 @@ from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_root import HostRoot, open_host_infrastructure, register_host_infrastructure
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerRoster,
+    LiveRunner,
+)
 from blizzard.runner.hub.host_identity import IReadHostIdentityRepository, IWriteHostIdentityRepository
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.internal.host_infrastructure import HostHubTransport

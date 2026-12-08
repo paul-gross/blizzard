@@ -10,10 +10,15 @@ from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
 from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, port
 from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
 from blizzard.foundation.trace_spans import FinishedSpan
-from blizzard.runner.composition import HostRunnerRoster, RunnerCompose
+from blizzard.runner.composition import (
+    RunnerCompose,
+)
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import open_host_infrastructure
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerRoster,
+)
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.tracing.host_options import HostTracingOptions

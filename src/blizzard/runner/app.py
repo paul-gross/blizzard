@@ -119,18 +119,8 @@ from blizzard.runner.api.workspace_prompt import router as workspace_prompt_rout
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.composition import (
     HostProcess,
-    HostRunnerReconcile,
-    HostRunnerSet,
-    IRunnerDrivers,
-    IRunnerStart,
-    IWiredRunner,
-    LiveRunner,
-    NoDrivers,
     RegistryOverrides,
     RunnerCompose,
-    RunnerProcess,
-    StartupNote,
-    close_after,
     hermetic_hub_proxy_client,
 )
 from blizzard.runner.config import HostWorkspace, RunnerConfig, SubscriptionDeclaration, worker_shell_refusal
@@ -139,7 +129,23 @@ from blizzard.runner.environments.workspaces import IWorkspaces
 from blizzard.runner.harness.health_cache import IReadHarnessHealth
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import HostRoot, OpenedHost, open_host_free
-from blizzard.runner.hosting.model import HaltedRunner
+from blizzard.runner.hosting.model import (
+    HaltedRunner,
+    RunnerProcess,
+    StartupNote,
+)
+from blizzard.runner.hosting.ports import (
+    IRunnerDrivers,
+    IRunnerStart,
+    IWiredRunner,
+)
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerReconcile,
+    HostRunnerSet,
+    LiveRunner,
+    NoDrivers,
+    close_after,
+)
 from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken
 from blizzard.runner.hub.identity import (

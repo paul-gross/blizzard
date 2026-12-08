@@ -2482,7 +2482,7 @@ def test_store_bundle_check_admits_the_edges_and_driver(tmp_path: Path) -> None:
     "statement",
     [
         "import blizzard.runner.composition",
-        "from blizzard.runner.composition import RunnerProcess",
+        "from blizzard.runner.composition import HostProcess",
         "from blizzard.runner import composition",
         "from .. import composition",
     ],

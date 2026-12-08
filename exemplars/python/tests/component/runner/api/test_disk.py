@@ -19,8 +19,10 @@ from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing
 from blizzard.runner import composition, wiring
 from blizzard.runner.api.resolution import host_request
 from blizzard.runner.app import HostedApp, Lane, build_hosted_app
-from blizzard.runner.composition import HostRunnerRoster
 from blizzard.runner.config import RunnerConfig
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerRoster,
+)
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing

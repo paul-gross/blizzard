@@ -27,11 +27,16 @@ from blizzard.runner.cli.runtime import (
     reconcile_host_scratch,
     reconcile_scratch_roots,
 )
-from blizzard.runner.composition import HostProcess, RunnerProcess
+from blizzard.runner.composition import (
+    HostProcess,
+)
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_layout import WORKER_SCRATCH_DIRNAME, HostLayout
 from blizzard.runner.host_root import OpenedHost
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs

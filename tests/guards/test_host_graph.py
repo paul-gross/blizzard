@@ -46,12 +46,8 @@ from blizzard.runner.auth.jti_cache import IJtiCache
 from blizzard.runner.auth.jwks_cache import IJwksCache
 from blizzard.runner.composition import (
     HostReadiness,
-    HostRunnerReconcile,
-    HostRunnerRoster,
-    HostRunnerSet,
     RunnerHarnessAssembly,
     RunnerHarnessKey,
-    RunnerProcess,
     SpawnerExecutor,
 )
 from blizzard.runner.config import RunnerConfig
@@ -66,8 +62,16 @@ from blizzard.runner.host_records_live import HostRecordsReconcile, HostReportSo
 from blizzard.runner.host_root import HOST_EAGER
 from blizzard.runner.host_seeding import HostedRunnerSeeder, StoreHostedRunners
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
+from blizzard.runner.hosting.model import (
+    RunnerProcess,
+)
 from blizzard.runner.hosting.ports import IReadHostedRunnerRepository
-from blizzard.runner.hosting.reconcile import RunnerStartFailures
+from blizzard.runner.hosting.reconcile import (
+    HostRunnerReconcile,
+    HostRunnerRoster,
+    HostRunnerSet,
+    RunnerStartFailures,
+)
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.client import IHostFactPusher, IHostHubClient, IHostReporter, ITokenIdentityReader
 from blizzard.runner.hub.flags import FlagsHolder
