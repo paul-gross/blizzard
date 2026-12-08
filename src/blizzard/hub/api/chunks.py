@@ -496,7 +496,7 @@ def requeue_chunk(
     request: ChunkRequeueRequest | None = None,
 ) -> ChunkSummary:
     """Close an escalation by supersession: requeue at the current node, recording who requeued and the
-    optional body's note."""
+    optional body's note. At a human-judged node the requeue opens a decision unless the visit still holds one."""
     chunk = records.get(chunk_id)
     if chunk is None:
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
@@ -508,6 +508,7 @@ def requeue_chunk(
     except NotEscalated as exc:
         raise ProblemHTTPException(partial(problems_chunks.chunk_not_escalated_problem, str(exc))) from exc
     facts = change.publish(cause="requeued", key=f"requeues:{requeue_id}")
+    OpenDecision(events).publish(chunk_id, facts, chunk)
     events.publish_queue_changed()  # requeue can re-admit the chunk to the queue
     return views.view(chunk, facts=facts).summary()
 

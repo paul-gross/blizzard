@@ -7,7 +7,7 @@ Timestamps arrive already stamped (``bzh:injected-clock``)."""
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -59,11 +59,14 @@ class ChunkDecisionsStore:
     def find_decision(self, chunk_id: str, *, node_id: str, epoch: int) -> GateDecision | None:
         with self._store.read("find_decision") as conn:
             row = conn.execute(
-                self._store.select(s.decisions).where(
+                self._store.select(s.decisions)
+                .where(
                     (s.decisions.c.chunk_id == chunk_id)
                     & (s.decisions.c.node_id == node_id)
                     & (s.decisions.c.epoch == epoch)
                 )
+                .order_by(s.decisions.c.submitted_at.desc(), s.decisions.c.decision_id.desc())
+                .limit(1)
             ).one_or_none()
             return self._decision_row(conn, row) if row is not None else None
 
@@ -235,12 +238,13 @@ class ChunkDecisionsStore:
         artifacts: list[StoredArtifact],
         imposed_by_runner_id: str | None,
         close_decision: CloseEnqueueDecision,
+        vacated: Collection[str] = (),
         transaction: LockedTransaction,
     ) -> DecisionWrite | FenceRefusal:
-        """A decision already open at ``(chunk_id, node_id, epoch)``
-        answers ``wrote`` ``False`` — the lost-ack replay, nothing written; ``True`` is a fresh write."""
+        """A decision at ``(chunk_id, node_id, epoch)`` outside ``vacated`` answers ``wrote`` ``False`` — the
+        lost-ack replay, nothing written; ``True`` is a fresh write."""
         conn = connection_for(self._store, transaction, chunk=chunk_id)
-        if self._decision_exists(conn, chunk_id, node_id=node_id, epoch=epoch):
+        if self._decision_exists(conn, chunk_id, node_id=node_id, epoch=epoch, vacated=vacated):
             return DecisionWrite(wrote=False)
         return self._record_decision_conn(
             conn,
@@ -311,7 +315,9 @@ class ChunkDecisionsStore:
         return DecisionWrite(wrote=True)
 
     @staticmethod
-    def _decision_exists(conn: Connection, chunk_id: str, *, node_id: str, epoch: int) -> bool:
+    def _decision_exists(
+        conn: Connection, chunk_id: str, *, node_id: str, epoch: int, vacated: Collection[str]
+    ) -> bool:
         return (
             conn.execute(
                 statements_of(conn)
@@ -320,6 +326,7 @@ class ChunkDecisionsStore:
                     (s.decisions.c.chunk_id == chunk_id)
                     & (s.decisions.c.node_id == node_id)
                     & (s.decisions.c.epoch == epoch)
+                    & s.decisions.c.decision_id.not_in(list(vacated))
                 )
             ).first()
             is not None

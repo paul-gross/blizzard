@@ -4,7 +4,7 @@ closed undecided, or whose chunk is stopped or done, has left the open list (com
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -19,6 +19,7 @@ from blizzard.hub.domain.chunk.model import (
     decide_close_enqueue,
     verb_legal_from,
 )
+from blizzard.hub.domain.chunk.ports.decisions import DecisionWrite
 from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
 from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
 from tests.support.chunk_stores import ChunkStores
@@ -161,3 +162,64 @@ def test_the_runner_filter_leaves_out_a_resolved_decision(tmp_path: Path) -> Non
         )
 
     assert _runner_imposed_ids(store, "rn_a") == []
+
+
+def _vacated(store: ChunkStores) -> frozenset[str]:
+    facts = store.facts.load_facts("ch_1")
+    assert facts is not None
+    return facts.vacated_decision_ids()
+
+
+def _open_at_the_key(store: ChunkStores, engine: Engine, decision_id: str, *, at: datetime) -> bool:
+    vacated = _vacated(store)
+    with chunk_unit(hub_store_connections(engine), "ch_1") as tx:
+        written = store.decisions.record_decision(
+            imposed_by_runner_id=None,
+            decision_id=decision_id,
+            chunk_id="ch_1",
+            node_id="nd_1",
+            node_name="n",
+            epoch=1,
+            choices=[DecisionChoice(name="ok", description="d")],
+            at=at,
+            artifacts=[],
+            close_decision=decide_close_enqueue([], lambda _: True),
+            admission=EpochAdmission.AT_OR_ABOVE,
+            terminal=False,
+            vacated=vacated,
+            transaction=tx,
+        )
+    assert isinstance(written, DecisionWrite)
+    return written.wrote
+
+
+def test_an_unclosed_or_transition_closed_decision_blocks_its_key(tmp_path: Path) -> None:
+    store, engine = _gate(tmp_path, "ch_1", imposed_by_runner_id=None)
+    assert _open_at_the_key(store, engine, "dec_2", at=_T0) is False
+
+    _transition(store, engine, to_node_id="nd_1", decision_id="dec_1")
+
+    assert _open_at_the_key(store, engine, "dec_2", at=_T0) is False
+
+
+def test_an_escalation_closed_decision_frees_its_key_and_the_newest_is_found(tmp_path: Path) -> None:
+    store, engine = _gate(tmp_path, "ch_1", imposed_by_runner_id=None)
+    with chunk_unit(hub_store_connections(engine), "ch_1") as tx:
+        store.escalations.record_escalation(
+            "ch_1",
+            epoch=1,
+            takeover_command="resume",
+            wrapped_takeover_command="",
+            cause="escalate-choice",
+            detail="stuck",
+            decision_id="dec_1",
+            at=_T0,
+            admission=EpochAdmission.AT_OR_ABOVE,
+            terminal=False,
+            transaction=tx,
+        )
+
+    assert _open_at_the_key(store, engine, "dec_2", at=_T0 + timedelta(seconds=1)) is True
+
+    found = store.decisions.find_decision("ch_1", node_id="nd_1", epoch=1)
+    assert found is not None and found.decision_id == "dec_2"

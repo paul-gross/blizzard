@@ -5,10 +5,12 @@ from typing import Any
 
 import pytest
 
+from blizzard.hub.domain.chunk.model import ChunkFacts
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 from blizzard.hub.domain.execution import apply as apply_module
+from blizzard.hub.domain.execution import decisions as decisions_module
 from blizzard.hub.domain.execution.decisions import RequeueService
 from tests.support.gate_decisions import (
     _open_decision,  # pyright: ignore[reportPrivateUsage]  # shared test helper
@@ -61,6 +63,33 @@ def test_requeue_rolls_back_when_route_release_fails(tmp_path: Path, monkeypatch
     monkeypatch.setattr(hub.default_adapter(IReadChunkRouteRepository), "record_route_released", fail)
     with pytest.raises(RuntimeError, match="release failure"):
         hub.default_adapter(RequeueService).requeue(chunk, by="operator")
+    assert hub.default_adapter(IReadChunkFactsRepository).load_facts(chunk_id) == before
+    assert hub.default_adapter(IReadChunkRouteRepository).route_of(chunk_id) is not None
+
+
+def test_requeue_rolls_back_when_the_gate_open_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    hub = build_hub(tmp_path)
+    decision_id = _open_decision(hub)
+    [open_decision] = hub.client.get("/api/decisions").json()["decisions"]
+    chunk_id = open_decision["chunk_id"]
+    assert open_decision["decision_id"] == decision_id
+    assert report_escalation(hub, chunk_id, epoch=1, seq=2)["applied"] == [2]
+    before = hub.default_adapter(IReadChunkFactsRepository).load_facts(chunk_id)
+    chunk = hub.default_adapter(IReadChunkRecordRepository).get(chunk_id)
+    assert chunk is not None
+
+    def fail(*args: Any, **kwargs: Any) -> tuple[int, ...]:
+        raise RuntimeError("gate failure")
+
+    # The visit still holds its decision; answer as though it held none, so the open is attempted.
+    def reopens(_facts: ChunkFacts, _node_id: str) -> bool:
+        return True
+
+    monkeypatch.setattr(ChunkFacts, "requeue_reopens_gate", reopens)
+    monkeypatch.setattr(decisions_module, "open_graph_gate_on_arrival", fail)
+    with pytest.raises(RuntimeError, match="gate failure"):
+        hub.default_adapter(RequeueService).requeue(chunk, by="operator")
+
     assert hub.default_adapter(IReadChunkFactsRepository).load_facts(chunk_id) == before
     assert hub.default_adapter(IReadChunkRouteRepository).route_of(chunk_id) is not None
 

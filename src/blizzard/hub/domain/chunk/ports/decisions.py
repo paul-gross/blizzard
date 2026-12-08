@@ -3,7 +3,7 @@ decision and its first-write-wins resolution."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -26,7 +26,7 @@ from blizzard.hub.domain.projects.model import ProjectId
 @dataclass(frozen=True)
 class DecisionWrite:
     """What opening a gate decision past the fence did: whether it wrote — ``False`` for the lost-ack replay that
-    found the decision open — and the ids of the ``work-item-close-skipped`` event rows it wrote."""
+    found its row — and the ids of the ``work-item-close-skipped`` event rows it wrote."""
 
     wrote: bool
     close_skipped: tuple[int, ...] = ()
@@ -53,7 +53,7 @@ class IReadChunkDecisionsRepository(Protocol):
         ...
 
     def find_decision(self, chunk_id: str, *, node_id: str, epoch: int) -> GateDecision | None:
-        """The decision already open for a (chunk, node, epoch) — the idempotency probe
+        """The newest decision at a (chunk, node, epoch), closed or not — the idempotency probe
         for a re-submitted runner-config gate decision (a lost-ack replay)."""
         ...
 
@@ -106,16 +106,12 @@ class IWriteChunkDecisionsRepository(IReadChunkDecisionsRepository, Protocol):
         artifacts: list[StoredArtifact],
         imposed_by_runner_id: str | None,
         close_decision: CloseEnqueueDecision,
+        vacated: Collection[str] = (),
         transaction: LockedTransaction,
     ) -> DecisionWrite | FenceRefusal:
-        """Open a gate decision, committing any step artifacts atomically, behind the write fence
-        (``bzh:epoch-fencing``), in ``transaction``, a unit that locks ``chunk_id``
-        (``bzh:transaction-participation``), so the caller's guard reads and this write share one lock.
-
-        A graph gate passes no artifacts; a runner-config gate carries them here, with ``imposed_by_runner_id``
-        naming the runner — ``None`` for a graph gate. A decision already open at ``(chunk_id, node_id, epoch)``
-        answers ``wrote`` ``False`` — the lost-ack replay, nothing written; ``True`` is a fresh write; a refusal
-        writes nothing."""
+        """Open a gate decision and its step artifacts behind the write fence (``bzh:epoch-fencing``), in
+        ``transaction``, which locks ``chunk_id``. A decision at ``(chunk_id, node_id, epoch)`` outside ``vacated``
+        answers ``wrote`` ``False``, writing nothing. ``imposed_by_runner_id`` is ``None`` for a graph gate."""
         ...
 
     def record_decision_resolution(

@@ -1,12 +1,12 @@
-"""A graph gate opens one decision for each landed (chunk, node, epoch)."""
+"""A graph gate opens a decision as a chunk lands on it, and a requeue reopens one at the (chunk, node, epoch) an
+escalation closed."""
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.hub.domain.chunk.model import CloseEnqueueDecision
+from blizzard.hub.domain.chunk.model import ChunkFacts, CloseEnqueueDecision
 from blizzard.hub.domain.chunk.ports.decisions import IWriteChunkDecisionsRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.fence import Claimant, EpochAdmission, FenceRefusal
-from blizzard.hub.domain.chunk.terminal import terminal_under_lock
 from blizzard.hub.domain.execution.completion import NextStep, NextStepKind, decision_choices
 from blizzard.hub.domain.graph.model import Graph
 from blizzard.hub.domain.kernel.transactions import LockedTransaction
@@ -25,13 +25,13 @@ def open_graph_gate_on_arrival(
     close_decision: CloseEnqueueDecision,
     claimant: Claimant | None = None,
 ) -> tuple[int, ...]:
-    """Join the landing write's lock and transaction; hub-owned restarts have no claimant. Answers the ids of the
-    ``work-item-close-skipped`` event rows the decision wrote, for the unit's owner to publish once it commits.
-    The decision's terminal verdict is read fresh in ``transaction``, after the movement this unit already wrote
-    (``bzh:write-reestablishes-read``)."""
+    """Join the landing or requeue write's unit, claimant-less for a restart or requeue. Answers the
+    ``work-item-close-skipped`` event ids for the unit's owner to publish. The terminal verdict and vacated keys are
+    read in ``transaction``, after what the unit already wrote (``bzh:write-reestablishes-read``)."""
     step = NextStep.of(graph, node_id)
     if step.kind is not NextStepKind.GATE or step.node is None:
         return ()
+    current = facts.load_facts(chunk_id, transaction=transaction)
     result = decisions.record_decision(
         decision_id=Id.mint(IdPrefix.DECISION, clock).value,
         chunk_id=chunk_id,
@@ -39,13 +39,14 @@ def open_graph_gate_on_arrival(
         node_name=step.node.name,
         epoch=epoch,
         admission=EpochAdmission.CURRENT,
-        terminal=terminal_under_lock(facts, chunk_id, transaction=transaction),
+        terminal=ChunkFacts.terminal_verdict(current),
         claimant=claimant,
         choices=decision_choices(step.node),
         at=clock.now(),
         artifacts=[],
         imposed_by_runner_id=None,
         close_decision=close_decision,
+        vacated=ChunkFacts.or_default(current).vacated_decision_ids(),
         transaction=transaction,
     )
     if isinstance(result, FenceRefusal):

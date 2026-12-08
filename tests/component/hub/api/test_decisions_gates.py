@@ -8,6 +8,7 @@ first-write-wins, and ``requeue`` closes an escalation by supersession.
 from __future__ import annotations
 
 import contextlib
+import json
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -15,12 +16,16 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
+from blizzard.hub.domain.chunk.model import ChunkFacts
 from blizzard.hub.domain.execution import apply
+from blizzard.hub.domain.graph.model import Graph
 from blizzard.hub.store import schema as s
 from tests.support.scaffolding import (
     HubHarness,
     assert_all_timestamps_utc,
     build_hub,
+    chunk_rows,
+    emitted_events,
     hub_scoped,
     pointer_token,
     report_escalation,
@@ -592,3 +597,194 @@ def test_a_decisions_choices_say_whether_taking_them_would_override_a_red_check(
 
     assert red == {"pass": True, "fail": False}
     assert green == {"pass": False, "fail": False}
+
+
+# --------------------------------------------------------------------------- #
+# Requeue at a human gate
+
+
+_ESCALATING_GATE_YAML = _GATE_YAML.replace(
+    "        reject:\n          description: Send it back to build.\n          to: build\n",
+    "        reject:\n          description: Send it back to build.\n          to: build\n"
+    "        stuck:\n          description: No one can decide yet.\n          to: escalate\n",
+)
+
+_ENTRY_GATE_YAML = """
+name: default-delivery
+entry: signoff
+nodes:
+  signoff:
+    executor: runner
+    judgement:
+      by: human
+      choices:
+        approve:
+          description: Approved.
+          to: done
+        reject:
+          description: Rejected.
+          to: signoff
+"""
+
+
+def _detail(hub: HubHarness, chunk_id: str) -> dict[str, Any]:
+    return hub.client.get(f"/api/chunks/{chunk_id}").json()
+
+
+def _claim(hub: HubHarness, chunk_id: str) -> Any:
+    return hub.client.post(
+        "/api/fleet/routes",
+        json={"chunk_id": chunk_id, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["e"]},
+    )
+
+
+def _requeue(hub: HubHarness, chunk_id: str) -> None:
+    hub.clock.advance(timedelta(seconds=1))
+    response = hub.client.post(f"/api/chunks/{chunk_id}/requeues")
+    assert response.status_code == 202, response.text
+
+
+def _resolve(hub: HubHarness, decision_id: str, choice: str) -> None:
+    hub.clock.advance(timedelta(seconds=1))
+    response = hub.client.post(f"/api/decisions/{decision_id}/resolutions", json={"choice": choice})
+    assert response.status_code == 200, response.text
+
+
+def _carry(hub: HubHarness, chunk_id: str, node_id: str, decision_id: str, *, choice: str, epoch: int) -> Any:
+    return hub.client.post(
+        f"/api/fleet/chunks/{chunk_id}/completions",
+        json=_completion(node_id, choice=choice, epoch=epoch, decision_id=decision_id),
+    ).json()
+
+
+def _arrive_at_gate(hub: HubHarness) -> tuple[str, dict[str, Any], str]:
+    """Drive a chunk to the escalating gate; (chunk_id, nodes, the arrival's decision id)."""
+    chunk_id, nodes = _ingest(hub, _ESCALATING_GATE_YAML)
+    _claim_and_lease(hub, chunk_id)
+    hub.client.post(f"/api/fleet/chunks/{chunk_id}/completions", json=_completion(nodes["build"], choice="pass"))
+    return chunk_id, nodes, _detail(hub, chunk_id)["decision"]["decision_id"]
+
+
+def _escalate_gate(hub: HubHarness, chunk_id: str, nodes: dict[str, Any], decision_id: str, *, epoch: int) -> None:
+    _resolve(hub, decision_id, "stuck")
+    carried = _carry(hub, chunk_id, nodes["approve-gate"], decision_id, choice="stuck", epoch=epoch)
+    assert carried["outcome"] == "parked_at_gate", carried
+    assert _detail(hub, chunk_id)["status"] == "needs_human"
+
+
+def _assert_waiting_on_a_new_decision(hub: HubHarness, chunk_id: str, node_id: str, *, old: str, epoch: int) -> str:
+    detail = _detail(hub, chunk_id)
+    assert detail["status"] == "waiting_on_human"
+    assert detail.get("escalation") is None
+    decision_id = detail["decision"]["decision_id"]
+    assert decision_id != old
+    [listed] = hub.client.get("/api/decisions").json()["decisions"]
+    assert (listed["decision_id"], listed["node_id"], listed["epoch"]) == (decision_id, node_id, epoch)
+    assert all(e["chunk_id"] != chunk_id for e in hub.client.get("/api/queue").json()["entries"])
+    assert _claim(hub, chunk_id).status_code == 409
+    return decision_id
+
+
+def test_requeue_at_an_escalated_gate_reopens_its_decision_and_resolving_it_moves_the_chunk_on(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id, nodes, first = _arrive_at_gate(hub)
+    _escalate_gate(hub, chunk_id, nodes, first, epoch=1)
+    since = hub.events.latest_id()
+
+    _requeue(hub, chunk_id)
+
+    second = _assert_waiting_on_a_new_decision(hub, chunk_id, nodes["approve-gate"], old=first, epoch=1)
+    [opened] = [e for e in emitted_events(hub, since=since) if e["event"] == "decision-opened"]
+    assert json.loads(opened["data"])["decision_id"] == second
+
+    _resolve(hub, second, "approve")
+    claim = _claim(hub, chunk_id)
+    assert claim.status_code == 201, claim.text
+    stale = _carry(hub, chunk_id, nodes["approve-gate"], first, choice="stuck", epoch=2)
+    assert stale["outcome"] == "failure", stale
+    carried = _carry(hub, chunk_id, nodes["approve-gate"], second, choice="approve", epoch=2)
+    assert carried["outcome"] != "failure", carried
+    assert _detail(hub, chunk_id)["current_node_id"] == nodes["deliver"]
+
+
+def test_a_second_escalate_and_requeue_round_reopens_the_gate_again(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id, nodes, first = _arrive_at_gate(hub)
+    _escalate_gate(hub, chunk_id, nodes, first, epoch=1)
+    _requeue(hub, chunk_id)
+    second = _detail(hub, chunk_id)["decision"]["decision_id"]
+    _resolve(hub, second, "stuck")
+    assert _claim(hub, chunk_id).status_code == 201
+    assert _carry(hub, chunk_id, nodes["approve-gate"], second, choice="stuck", epoch=2)["outcome"] != "failure"
+    assert _detail(hub, chunk_id)["status"] == "needs_human"
+
+    _requeue(hub, chunk_id)
+
+    _assert_waiting_on_a_new_decision(hub, chunk_id, nodes["approve-gate"], old=second, epoch=2)
+
+
+def test_requeue_of_a_never_moved_chunk_escalated_at_a_human_entry_node_opens_its_decision(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id, nodes = _ingest(hub, _ENTRY_GATE_YAML)
+    _claim_and_lease(hub, chunk_id)
+    assert report_escalation(hub, chunk_id, epoch=1, seq=2)["applied"] == [2]
+
+    _requeue(hub, chunk_id)
+
+    _assert_waiting_on_a_new_decision(hub, chunk_id, nodes["signoff"], old="", epoch=1)
+
+
+def test_requeue_at_a_node_the_graph_does_not_carry_opens_nothing_and_still_requeues(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id, _ = _ingest(hub, _ENTRY_GATE_YAML)  # an entry-node fallback would open a decision here
+    _claim_and_lease(hub, chunk_id)
+    assert report_escalation(hub, chunk_id, epoch=1, seq=2)["applied"] == [2]
+
+    def nowhere(_facts: ChunkFacts, _graph: Graph) -> None:
+        return None
+
+    monkeypatch.setattr(ChunkFacts, "current_node", nowhere)
+
+    _requeue(hub, chunk_id)
+
+    assert _detail(hub, chunk_id)["status"] == "ready"
+    assert hub.client.get("/api/decisions").json()["decisions"] == []
+
+
+@pytest.mark.parametrize("resolved", [False, True])
+def test_requeue_adds_no_decision_to_a_gate_visit_still_holding_one(tmp_path: Path, resolved: bool) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id, _, first = _arrive_at_gate(hub)
+    if resolved:
+        _resolve(hub, first, "approve")
+    hub.clock.advance(timedelta(seconds=1))
+    # A later epoch of the same visit, so only the visit rule — not the (node, epoch) key — withholds a second one.
+    report_lease(hub, chunk_id, epoch=2, seq=2)
+    assert report_escalation(hub, chunk_id, epoch=2, seq=3)["applied"] == [3]
+
+    _requeue(hub, chunk_id)
+
+    assert chunk_rows(hub, s.decisions, chunk_id) == 1
+    assert _detail(hub, chunk_id)["status"] == ("ready" if resolved else "waiting_on_human")
+
+
+def test_requeue_after_a_runner_gate_chose_escalate_opens_no_decision_at_the_worker_node(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    yaml_body = _PLAIN_YAML.replace(
+        "        fail:\n          description: Incomplete.\n          to: build\n  deliver:",
+        "        fail:\n          description: Incomplete.\n          to: escalate\n  deliver:",
+    )
+    chunk_id, nodes = _ingest(hub, yaml_body)
+    _claim_and_lease(hub, chunk_id)
+    body = {"from_node_id": nodes["build"], "epoch": 1, "runner_id": "r1", "artifacts": [_BUILD_ARTIFACT]}
+    assert hub.client.post(f"/api/fleet/chunks/{chunk_id}/decisions", json=body).status_code == 200
+    decision_id = _detail(hub, chunk_id)["decision"]["decision_id"]
+    _resolve(hub, decision_id, "fail")
+    assert _carry(hub, chunk_id, nodes["build"], decision_id, choice="fail", epoch=1)["outcome"] != "failure"
+
+    _requeue(hub, chunk_id)
+
+    assert _detail(hub, chunk_id)["status"] == "ready"
+    assert chunk_rows(hub, s.decisions, chunk_id) == 1

@@ -32,7 +32,7 @@ _CLOSE = decide_close_enqueue([WorkRef("default", "1")], lambda _: True)
 
 
 def _never_found(*_args: object, **_kwargs: object) -> None:
-    """A pre-lock replay probe that finds nothing, so a replay meets the store's own probe under the lock."""
+    """A pre-lock replay probe that finds nothing, so a replay meets the check under the lock."""
 
 
 def _verdict(chunk: Chunk, tx: LockedTransaction) -> bool:

@@ -524,6 +524,8 @@ class DecisionFact:
     closed: bool = False
     node_id: str = ""
     epoch: int = 0
+    # Closed by an escalation, which gives up its (node, epoch) key.
+    escalated: bool = False
 
 
 @domain_model
@@ -1638,6 +1640,22 @@ class ChunkFacts:
             for d in self.decisions
             if d.node_id == node_id and not d.closed and (arrival is None or d.epoch >= arrival)
         ]
+
+    def requeue_reopens_gate(self, node_id: str) -> bool:
+        """Whether a requeue at the human-judged ``node_id`` opens a decision: only while the current visit holds
+        no unclosed one. A second member would make the visit ambiguous (:meth:`visit_decisions`), so an unresolved
+        decision keeps waiting and a resolved one is carried by the next claimant."""
+        return not self.visit_decisions(node_id)
+
+    def decided_at(self, node_id: str, *, epoch: int) -> bool:
+        """Whether any decision, closed or not, was opened at ``(node_id, epoch)`` — the key a re-submitted
+        runner gate decision replays on."""
+        return any(d.node_id == node_id and d.epoch == epoch for d in self.decisions)
+
+    def vacated_decision_ids(self) -> frozenset[str]:
+        """The decisions that no longer hold their ``(node, epoch)`` key, so a gate may open there again: those an
+        escalation closed. Any other decision, closed or not, still holds it — a same-epoch self-loop's among them."""
+        return frozenset(d.decision_id for d in self.decisions if d.escalated)
 
     def current_visit_decision(self) -> DecisionFact | None:
         """The decision a reader of the chunk's current visit reports, or ``None`` — the one member of
