@@ -949,6 +949,87 @@ def test_host_store_check_admits_its_own_doors(tmp_path: Path, rel: str, text: s
     assert _plant_host_store(tmp_path, rel, text) == []
 
 
+_HOST_ADAPTER_PREFIX = "blizzard.runner.store.internal.host_"
+
+
+def _host_construction_breaches(src_root: Path) -> list[str]:
+    """Each place ``src/blizzard/runner/store/wiring.py`` builds a host adapter around ``HostStores``: a class of a
+    ``store/internal/host_*`` module constructed outside ``host_stores`` and the functions the module registers as
+    providers, or ``build_runner_audit``, itself a provider, called outside ``host_stores``."""
+    path = src_root / "runner" / "store" / "wiring.py"
+    tree = ast.parse(path.read_text(), filename=str(path))
+    bindings = _wiring_bindings(path, src_root, tree)
+    providers = {
+        node.args[0].id
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in _REGISTERED_BUILDERS
+        and node.args
+        and isinstance(node.args[0], ast.Name)
+    }
+    breaches: list[str] = []
+    for statement in tree.body:
+        owner = statement.name if isinstance(statement, ast.FunctionDef) else None
+        if owner == "host_stores":
+            continue
+        for node in ast.walk(statement):
+            if not isinstance(node, ast.Call):
+                continue
+            if isinstance(node.func, ast.Name) and node.func.id == "build_runner_audit":
+                breaches.append(f"{owner}:{node.lineno} calls build_runner_audit")
+                continue
+            target = _wiring_target(node.func, bindings) or ""
+            name = target.rpartition(".")[2]
+            if target.startswith(_HOST_ADAPTER_PREFIX) and name[:1].isupper() and owner not in providers:
+                breaches.append(f"{owner}:{node.lineno} constructs {name}")
+    return breaches
+
+
+def test_the_store_wiring_takes_host_members_from_the_host_stores() -> None:
+    breaches = _host_construction_breaches(_SRC_DIR)
+    assert not breaches, f"bzh:host-stores-confined — a host member built around HostStores: {breaches}"
+
+
+_PLANTED_HOST_IMPORTS = (
+    "from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore\n"
+    "from blizzard.runner.store.internal import host_hub_token_store\n"
+)
+
+
+def _plant_store_wiring(tmp_path: Path, text: str) -> list[str]:
+    src = tmp_path / "blizzard"
+    (src / "runner" / "store").mkdir(parents=True)
+    (src / "runner" / "store" / "wiring.py").write_text(_PLANTED_HOST_IMPORTS + text)
+    return _host_construction_breaches(src)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "def runner_admission_store(c):\n    return Admission(c, hosted=HostHostedRunnerStore(c))\n",
+        "def runner_admission_store(c):\n    return host_hub_token_store.HostHubTokenStore(c)\n",
+        "def runner_transfer_store(c):\n    return Transfer(build_runner_audit(c).named_runners)\n",
+        "registry.factory(build, lifetime=x)\ndef build(c):\n    return build_runner_audit(c)\n",
+        "TOKENS = HostHostedRunnerStore(None)\n",
+    ],
+)
+def test_host_construction_check_catches_a_member_built_around_the_bundle(tmp_path: Path, text: str) -> None:
+    assert _plant_store_wiring(tmp_path, text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "def host_stores(c):\n    return HostStores(HostHostedRunnerStore(c), build_runner_audit(c))\n",
+        "def bound(c):\n    return HostHostedRunnerStore(c)\nregistry.factory(bound, lifetime=x)\n",
+        "def register(registry):\n    registry.service(HostHostedRunnerStore, lifetime=x)\n",
+    ],
+)
+def test_host_construction_check_admits_the_bundle_builder_and_providers(tmp_path: Path, text: str) -> None:
+    assert _plant_store_wiring(tmp_path, text) == []
+
+
 #: ``(importing module, imported module)`` pairs of runner-store adapters admitted to import one another, each a declared
 #: exception of ``bzh:sibling-adapter-independence``. None is admitted.
 _SIBLING_ADAPTER_IMPORTS: frozenset[tuple[str, str]] = frozenset()
@@ -1304,7 +1385,6 @@ _SQLALCHEMY_EXCEPTIONS: dict[Path, tuple[str, ...] | None] = {
     _RUNNER_COMPOSITION_FILE: ("Engine",),
     _RUNNER_APP_FILE: ("Engine",),
     _RUNNER_DIR / "store" / "wiring.py": ("Engine",),
-    _RUNNER_DIR / "store" / "host_resources.py": ("Engine",),
     _RUNNER_DIR / "store" / "store_files.py": ("Engine",),
     # IntegrityError only, for the replay-check catch: the collision itself IS the
     # business-logic check, so this one name stays local instead of the table-bound form.
@@ -2138,7 +2218,9 @@ _LOOP_DIR = _RUNNER_DIR / "loop"
 _LOOP_DRIVER = frozenset({_LOOP_DIR / "context.py", _LOOP_DIR / "tick.py"})
 _LOOP_STEPS = _LOOP_DIR / "steps.py"
 _RUNNER_EDGES = (_RUNNER_DIR / "api", _RUNNER_DIR / "cli")
-_STORE_BUNDLES = frozenset({"RunnerStores", "RunnerReadStores", "IReadRunnerStore", "IWriteRunnerStore"})
+_STORE_BUNDLES = frozenset(
+    {"RunnerStores", "RunnerReadStores", "IReadRunnerStore", "IWriteRunnerStore", "HostStores", "HostReadStores"}
+)
 _LOOP_CONTEXT = frozenset({"LoopContext"})
 
 
@@ -2206,7 +2288,7 @@ def test_only_the_loop_driver_and_composition_roots_name_loop_context() -> None:
 
 
 def test_only_the_roots_driver_and_edges_name_a_runner_store_bundle() -> None:
-    # The store wiring assembles the bundle out of each runner's registered adapters.
+    # The store wiring assembles the bundles out of the registered adapters.
     exempt = _LOOP_DRIVER | _COMPOSITION_ROOTS | {_RUNNER_DIR / "stores.py", _RUNNER_DIR / "store" / "wiring.py"}
     violations = _naming_sites(_RUNNER_DIR, _STORE_BUNDLES, exempt=exempt, exempt_dirs=_RUNNER_EDGES)
     assert not violations, f"bzh:narrow-seams — a runner core module takes individual store seams: {violations}"
@@ -4178,14 +4260,6 @@ def _registered_store_acquisitions(src_root: Path) -> list[str]:
         for scope in scopes:
             for node in ast.walk(scope):
                 if isinstance(node, ast.Call) and _wiring_target(node.func, bindings) in _STORE_ACQUISITIONS:
-                    if (
-                        relative == Path("runner/store/host_resources.py")
-                        and isinstance(scope, ast.FunctionDef)
-                        and scope.name == "open_engine"
-                        and _wiring_target(node.func, bindings)
-                        == "blizzard.foundation.store.engine.create_engine_from_url"
-                    ):
-                        continue
                     owner = "a wiring module" if wiring else f"the registered {getattr(scope, 'name', '')}"
                     breaches.append(f"{relative}:{node.lineno} acquires a store inside {owner}")
     return breaches

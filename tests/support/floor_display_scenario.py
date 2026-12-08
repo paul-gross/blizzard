@@ -31,6 +31,7 @@ from blizzard.runner.events.broker import EventBroker
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_root import OpenedHost
 from blizzard.runner.hub.sealed_tokens import StoredToken
+from blizzard.runner.loop.wake import WakeSignal
 from blizzard.runner.loop_wiring import PeriodicDriver
 from blizzard.runner.stores import HostStores, RunnerStores
 from blizzard.runner.subscriptions.internal import subscription_bindings
@@ -183,7 +184,8 @@ def main() -> None:
                 check("before")
                 steppers = [stepper_of(r) for r in host_runners(host)]
                 drivers = [
-                    PeriodicDriver(stepper, interval=lambda: 8, clock=SystemMonotonicClock()) for stepper in steppers
+                    PeriodicDriver(stepper, interval=lambda: 8, signal=WakeSignal(), clock=SystemMonotonicClock())
+                    for stepper in steppers
                 ]
                 host_driver = host_tick_of(host, interval=lambda: 8)
                 started: list[PeriodicDriver] = []

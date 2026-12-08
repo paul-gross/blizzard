@@ -2,8 +2,8 @@
 host's store graph, beside the verb's own areas.
 
 It composes the store engine, the host store graph, the host's settings reader and record services, the seed of its
-records and their reads, its sealed hub tokens and their keys, the runner settings adapters stamped by the borrowed
-wall clock, the hosted-runner seeder and the host's roster. It composes areas and registers nothing itself."""
+records and their reads, its sealed hub tokens and their keys, the runner settings adapters, the hosted-runner seeder
+and the host's roster. It composes areas and registers nothing itself."""
 
 from __future__ import annotations
 
@@ -24,7 +24,6 @@ from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_root import register_host_store_graph
 from blizzard.runner.hub import wiring as hub
 from blizzard.runner.process import wiring as process
-from blizzard.runner.store import host_resources
 from blizzard.runner.store import wiring as store
 
 #: The owner id of a stopped host's command container.
@@ -39,14 +38,13 @@ def _store_graph_area(registry: Registry) -> None:
 AREAS: tuple[command_root.Area, ...] = (
     runner_wiring.register_store_host_contexts,
     platform_tracing.register,
-    host_resources.register,
+    store.register_host_infrastructure,
     process.register_process_probe,
     _store_graph_area,
     runner_wiring.register_host_settings,
     hub.register_host_tokens,
     runner_wiring.register_host_token_keys,
     store.register_runner_settings_adapters,
-    store.register_wall_clock_seeding,
     runner_wiring.register_hosted_runner_seeder,
 )
 

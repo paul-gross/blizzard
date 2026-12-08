@@ -16,7 +16,7 @@ from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.runner.cli import runtime as runner_runtime
 from blizzard.runner.composition import HostProcess, build_host_process
 from blizzard.runner.config import ENV_TICK_SECONDS, RunnerConfig
-from blizzard.runner.store import host_resources
+from blizzard.runner.store import wiring as store_wiring
 from tests.support.runner_init_fakes import init_runner
 
 
@@ -27,7 +27,7 @@ def _started_host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[list
     root = tmp_path / "runner"
     assert runner.invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0
     events: list[str] = []
-    original_open = host_resources.open_engine
+    original_open = store_wiring.open_engine
 
     def open_engine(config: RunnerConfig, tracing: IPlatformTracing) -> Iterator[Engine]:
         opened = original_open(config, tracing)
@@ -46,7 +46,7 @@ def _started_host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[list
     def served(*args: object, **kwargs: object) -> None:
         events.append("served")
 
-    monkeypatch.setattr(host_resources, "open_engine", open_engine)
+    monkeypatch.setattr(store_wiring, "open_engine", open_engine)
     monkeypatch.setattr(runner_runtime, "_serve_host", served)
     collaborators = replace(
         runner_runtime.InitCollaborators(runner.hub.clients, runner.hub.host_clients, runner.sessions),

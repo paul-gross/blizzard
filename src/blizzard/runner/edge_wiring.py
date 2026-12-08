@@ -86,7 +86,6 @@ from blizzard.runner.composition import (
     served_runner_registry,
     served_runner_view,
     served_runners,
-    settings_seed_clock,
     system_hub_retry_clock,
 )
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
@@ -274,9 +273,8 @@ def register_host_free_unbound(registry: Registry) -> None:
 
 
 def register_host_free_stores(registry: Registry) -> None:
-    """The store edges of a host-free graph handed an engine: the clock the settings it seeds are stamped by, each
-    runner child's binding from its :class:`BuiltRunner`, and its floor clears over its usage limits."""
-    registry.factory(settings_seed_clock, lifetime=Lifetime.PROCESS)
+    """The store edges of a host-free graph handed an engine: each runner child's binding from its
+    :class:`BuiltRunner`, and its floor clears over its usage limits."""
     registry.factory(runner_store_binding, lifetime=Lifetime.RUNNER)
     floor_clears = registry.factory(runner_floor_clears, lifetime=Lifetime.RUNNER)
     registry.optional(port(RunnerFloorClearService), floor_clears, lifetime=Lifetime.RUNNER)
@@ -358,6 +356,5 @@ def register_runner_children(registry: Registry) -> None:
     registry.optional(port(ReadinessService), readiness, lifetime=Lifetime.PROCESS)
     registry.context(port(BuiltRunner), lifetime=Lifetime.RUNNER)
     registry.context(port(RunnerCompose), lifetime=Lifetime.RUNNER)
-    registry.factory(settings_seed_clock, lifetime=Lifetime.PROCESS)
     registry.factory(runner_store_binding, lifetime=Lifetime.RUNNER)
     register_runner_edges(registry)

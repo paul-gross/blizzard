@@ -14,7 +14,7 @@ from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub import composition as hub_composition
 from blizzard.hub.config import HubConfig
 from blizzard.hub.store import schema as hub_schema
-from blizzard.runner.store import host_resources
+from blizzard.runner.store.internal import host_infrastructure
 from tests.support.scaffolding import stamp
 
 
@@ -44,7 +44,7 @@ def watch_engines(monkeypatch: pytest.MonkeyPatch) -> Engines:
 
         return opened
 
-    monkeypatch.setattr(host_resources, "create_engine_from_url", watched("runner", create_engine_from_url))
+    monkeypatch.setattr(host_infrastructure, "create_engine_from_url", watched("runner", create_engine_from_url))
     monkeypatch.setattr(hub_composition, "open_hub_engine", watched("hub", hub_composition.open_hub_engine))
     return seen
 

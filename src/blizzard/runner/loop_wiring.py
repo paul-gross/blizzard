@@ -936,14 +936,14 @@ class PeriodicDriver:
         stepper: RunnerStepper,
         *,
         interval: Callable[[], float],
-        signal: WakeSignal | None = None,
+        signal: WakeSignal,
         clock: IMonotonicClock,
         wait: Wait | None = None,
     ) -> None:
         self._stepper = stepper
         self._clock = clock
         self._waits = IntervalWait(
-            interval, signal=signal or WakeSignal(), clock=self._clock, log=_log, label="reconciliation loop", wait=wait
+            interval, signal=signal, clock=self._clock, log=_log, label="reconciliation loop", wait=wait
         )
         self._thread = threading.Thread(target=self._run, name="blizzard-runner-loop", daemon=True)
 

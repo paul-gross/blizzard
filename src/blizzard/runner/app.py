@@ -156,7 +156,6 @@ from blizzard.runner.operator.requeue import RequeueService
 from blizzard.runner.route_paths import RUNNER_ROUTE_PREFIX, RUNNERS_SEGMENT, is_api_path
 from blizzard.runner.selftest.service import SelfTestService
 from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.store import host_resources
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
 from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.tracing.exclusion import is_excluded
@@ -506,7 +505,7 @@ def _open_host_free(
         declared_subscriptions=HostDeclaredSubscriptions(declared_subscriptions),
         flags=flags,
         tracing=TracingSettings.of(os.environ),
-        engine=host_resources.handed_engine(engine) if engine is not None else None,
+        engine=supply(port(Engine), engine) if engine is not None else None,
         overrides=overrides,
     )
 

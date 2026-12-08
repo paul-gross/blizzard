@@ -82,15 +82,18 @@ from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.settings import wiring as settings
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.status import wiring as status
-from blizzard.runner.store import host_resources
 from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.store.wiring import (
     HostStoreRefs,
     RunnerStoreRefs,
+    register_handed_engine,
     register_host_settings_apply,
     register_host_stores,
     register_runner_admissions,
     register_runner_stores,
+)
+from blizzard.runner.store.wiring import (
+    register_host_infrastructure as register_store_infrastructure,
 )
 from blizzard.runner.stores import HostStores, RunnerStores
 from blizzard.runner.subscriptions import wiring as subscriptions
@@ -203,7 +206,7 @@ def register_host_infrastructure(
     """Register infrastructure over borrowed config, clocks and platform tracing; ``store_hosts`` registers the
     reconcile starting each runner the store comes to host, else absent. Settings in force always bring the reconcile
     of the host's records; without them, only ``records_reconcile`` registers it."""
-    host_resources.register(registry)
+    register_store_infrastructure(registry)
     process.register_host_infrastructure(registry)
     subscriptions.register_host_infrastructure(registry)
     tracing.register_host_infrastructure(registry)
@@ -704,7 +707,7 @@ def host_free_registered(*, stored: bool) -> RecordingRegistry:
     settings.register_authoring_none(registry)
     runner_wiring.register_host_settings_absent(registry)
     if stored:
-        host_resources.register_handed_engine(registry)
+        register_handed_engine(registry)
         edge_wiring.register_host_free_stores(registry)
         register_host_store_graph(registry)
         stores = register_runner_store_graph(registry)

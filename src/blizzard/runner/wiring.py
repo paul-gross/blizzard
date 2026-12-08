@@ -42,7 +42,7 @@ from blizzard.runner.hub.client import IHostRecordReader, IHostReportSource
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.sealed_tokens import HubTokens, IHostTokenKeys, IReadHubTokenRepository
 from blizzard.runner.listeners import Listeners
-from blizzard.runner.loop.host_tick import HostTickInForce, register_host_tick
+from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.process.child_env import ToolProfileHolder
 from blizzard.runner.runner_ingest import (
@@ -272,4 +272,4 @@ def register_infrastructure_contexts(registry: Registry) -> None:
         IAttemptLaneRoster,
     ):
         registry.context(port(key), lifetime=Lifetime.PROCESS)
-    register_host_tick(registry, HostTickInForce[SubscriptionDeclaration])
+    registry.context(port(HostTickInForce[SubscriptionDeclaration]), lifetime=Lifetime.PROCESS)

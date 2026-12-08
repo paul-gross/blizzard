@@ -18,7 +18,6 @@ from blizzard.runner import wiring as runner_wiring
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.process import wiring as process
 from blizzard.runner.status import wiring as status
-from blizzard.runner.store import host_resources
 from blizzard.runner.store import wiring as store
 
 
@@ -31,7 +30,7 @@ def _checker_area(registry: Registry) -> None:
 AREAS: tuple[command_root.Area, ...] = (
     runner_wiring.register_config_context,
     platform_tracing.register,
-    host_resources.register,
+    store.register_host_infrastructure,
     process.register_process_probe,
     _checker_area,
 )

@@ -3,14 +3,14 @@
 from typing import cast
 
 from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.registry.interface import port
+from blizzard.foundation.registry.interface import Lifetime, port
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
 from blizzard.foundation.registry.scopes import ScopeValues, supply
 from blizzard.runner.config import SubscriptionDeclaration
 from blizzard.runner.host_pass import host_pass_stepper
 from blizzard.runner.hosting.retirement import RetirementNotices
-from blizzard.runner.loop.host_tick import HostTick, HostTickInForce, register_host_tick
+from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.usage.credential_renewal import CredentialRenewalPass
 
 
@@ -27,7 +27,7 @@ def test_process_scope_supplies_one_holder_without_registering_its_tick() -> Non
     original = (SubscriptionDeclaration("team", "Team", "anthropic"),)
     holder = HostTickInForce(initial, original)
     registry = RecordingRegistry()
-    register_host_tick(registry, HostTickInForce[SubscriptionDeclaration])
+    registry.context(port(HostTickInForce[SubscriptionDeclaration]), lifetime=Lifetime.PROCESS)
     owner = build_container(
         registry,
         HOST_LIFETIMES,

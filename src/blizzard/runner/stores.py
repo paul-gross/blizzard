@@ -34,7 +34,12 @@ from blizzard.runner.harness.selftest_result import (
 from blizzard.runner.harness.workspace_prompts import IReadWorkspacePromptRepository, IWriteWorkspacePromptRepository
 from blizzard.runner.host_records.ports import IReadHostRecordRepository, IWriteHostRecordRepository
 from blizzard.runner.hosting.names import RecordedName
-from blizzard.runner.hosting.ports import IReadHostedRunnerRepository, IWriteHostedRunnerRepository
+from blizzard.runner.hosting.ports import (
+    IReadHostedRunnerRepository,
+    IWriteAdmittedHosting,
+    IWriteAdmittedHubToken,
+    IWriteHostedRunnerRepository,
+)
 from blizzard.runner.hub.host_identity import IReadHostIdentityRepository, IWriteHostIdentityRepository
 from blizzard.runner.hub.identity import (
     IReadRunnerIdentityRepository,
@@ -89,7 +94,14 @@ from blizzard.runner.transcripts.invocation_boundaries import (
     IWriteInvocationBoundaryRepository,
 )
 from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository, IWriteTranscriptLedgerRepository
-from blizzard.runner.transfer.rows import IReadHostIngestRepository, IWriteHostIngestRepository
+from blizzard.runner.transfer.rows import (
+    IReadHostIngestRepository,
+    IWriteCarriedHosting,
+    IWriteCarriedHubTokenRepository,
+    IWriteHostIngestRepository,
+    IWriteRemovedHostingRepository,
+    IWriteRemovedHubTokenRepository,
+)
 from blizzard.runner.usage.repository import (
     IReadExternalUsageRepository,
     IReadHostLaneRepository,
@@ -101,6 +113,7 @@ from blizzard.runner.usage.repository import (
 
 __all__ = [
     "HostReadStores",
+    "HostRecordFileReads",
     "HostStores",
     "IReadRunnerStore",
     "IRunnerAudit",
@@ -329,6 +342,27 @@ class IRunnerAudit(Protocol):
         ...
 
 
+class IWriteHostedRunnerRows(
+    IWriteHostedRunnerRepository,
+    IWriteAdmittedHosting,
+    IWriteCarriedHosting,
+    IWriteRemovedHostingRepository,
+    Protocol,
+):
+    """The hosted runners, with the host half an admission, a copy and a removal each write on their own
+    transaction."""
+
+
+class IWriteHubTokenRows(
+    IWriteHubTokenRepository,
+    IWriteAdmittedHubToken,
+    IWriteCarriedHubTokenRepository,
+    IWriteRemovedHubTokenRepository,
+    Protocol,
+):
+    """The sealed hub tokens, with the row an admission, a copy and a removal each write on their own transaction."""
+
+
 @dataclass(frozen=True)
 class HostStores:
     """The wired host-scoped collaborators, each typed to its write Protocol, bar the read-only ``pass_snapshot``, plus
@@ -344,9 +378,9 @@ class HostStores:
     #: The host half of a runner transfer into this store, and the ingests it recorded.
     host_ingests: IWriteHostIngestRepository
     #: Each runner's hub token, sealed under the host's key; every statement names its runner.
-    hub_tokens: IWriteHubTokenRepository
+    hub_tokens: IWriteHubTokenRows
     #: The runners this host holds and the facts each one's state derives from; every statement names its runner.
-    hosted_runners: IWriteHostedRunnerRepository
+    hosted_runners: IWriteHostedRunnerRows
     #: Each subscription's usage-limit marks and floor clears, shared by every runner spending it.
     usage_limits: IWriteSubscriptionUsageLimitRepository
     #: The host's own settings record: its host-level pass and session keys.
@@ -408,3 +442,14 @@ class HostReadStores:
             subscriptions=stores.subscriptions,
             pass_snapshot=stores.pass_snapshot,
         )
+
+
+@dataclass(frozen=True)
+class HostRecordFileReads:
+    """What a store file holds of its host's records and settings that an offline verb reads."""
+
+    workspaces: IReadHostRecordRepository
+    subscriptions: IReadHostRecordRepository
+    workspace_prompt: IReadWorkspacePromptRepository
+    settings: IReadHostSettings
+    pass_snapshot: IReadHostPassSnapshot
