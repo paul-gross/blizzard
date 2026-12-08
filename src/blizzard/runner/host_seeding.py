@@ -7,11 +7,13 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, replace
+from typing import Any
 
 from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.roles import collaborator, domain_model
 from blizzard.foundation.runner_token_names import hub_token_variable
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
+from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.runner.config import ENV_TICK_SECONDS, resolve_tick_seconds
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.host_config import (
@@ -57,6 +59,37 @@ class SeededHost:
     warning: str | None = None
 
 
+@domain_model
+@dataclass(frozen=True)
+class HostSeedSource:
+    """The table the host's record is seeded from, and the warning the seed owes."""
+
+    table: Mapping[str, Any]
+    warning: str | None = None
+
+
+def host_seed_source(
+    config: HostConfig, held: Mapping[str, Entry], keys: Sequence[str], environ: Mapping[str, str]
+) -> HostSeedSource:
+    """The host file's table, ``tick_seconds`` falling through to the deprecated variable and a file with no
+    ``[tools]`` taking the profile its runners agree on, while it is not empty. Raises :class:`SeedRefused` where the
+    runners disagree while ``held`` has no ``tools`` entry, and where the variable is not a number."""
+    tools = tuple(key for key in keys if key.startswith("tools."))
+    if config.tool_profile_conflict is not None and not any(key in held for key in tools):
+        raise SeedRefused(config.tool_profile_conflict)
+    try:
+        tick = resolve_tick_seconds(stored=held.get("tick_seconds"), stated=config.tick_seconds, environ=environ)
+    except ValueError as exc:
+        raise SeedRefused(f"{ENV_TICK_SECONDS} is not a number of seconds: {exc}") from exc
+    table = deepcopy(dict(config.authored or {}))
+    if tick.seed is not None:
+        table["tick_seconds"] = tick.seed
+    profile = (config.tool_path_prepend, config.tool_env_passthrough)
+    if "tools" not in table and config.tool_profile_conflict is None and any(profile):
+        table["tools"] = {"path_prepend": list(profile[0]), "env_passthrough": list(profile[1])}
+    return HostSeedSource(table, tick.warning)
+
+
 @dataclass(frozen=True)
 class HostSettingsSeeder:
     """Seeds the host's record from its file, in one write, then its workspaces and subscriptions through
@@ -69,34 +102,17 @@ class HostSettingsSeeder:
     environ: Mapping[str, str]
 
     def seed(self) -> SeededHost:
-        """``tick_seconds`` falls through to the deprecated variable where neither the store nor the file states one.
-        A file with no ``[tools]`` seeds the profile its runners agree on, while it is not empty; runners that
-        disagree raise :class:`SeedRefused` while the store holds no ``tools`` entry, as does a value that does not
-        read or validate."""
-        config = self.config
-        held = self.settings.snapshot().entries
-        tools = tuple(key for key in self.reader.keys if key.startswith("tools."))
-        if config.tool_profile_conflict is not None and not any(key in held for key in tools):
-            raise SeedRefused(config.tool_profile_conflict)
+        """Raises :class:`SeedRefused` as :func:`host_seed_source` does, and for a value that does not read or
+        validate."""
+        keys = tuple(self.reader.keys)
+        source = host_seed_source(self.config, self.settings.snapshot().entries, keys, self.environ)
         try:
-            tick = resolve_tick_seconds(
-                stored=held.get("tick_seconds"), stated=config.tick_seconds, environ=self.environ
-            )
-        except ValueError as exc:
-            raise SeedRefused(f"{ENV_TICK_SECONDS} is not a number of seconds: {exc}") from exc
-        source = deepcopy(dict(config.authored or {}))
-        if tick.seed is not None:
-            source["tick_seconds"] = tick.seed
-        profile = (config.tool_path_prepend, config.tool_env_passthrough)
-        if "tools" not in source and config.tool_profile_conflict is None and any(profile):
-            source["tools"] = {"path_prepend": list(profile[0]), "env_passthrough": list(profile[1])}
-        try:
-            self.settings.seed(ConfigView.unchecked(source), tuple(self.reader.keys), validate=self.reader.validate)
+            self.settings.seed(ConfigView.unchecked(source.table), keys, validate=self.reader.validate)
             self.seed_records()
             _, effective = self.reader.snapshot()
         except (SettingsInvalid, ValueError) as exc:
             raise SeedRefused(str(exc)) from exc
-        return SeededHost(effective, tick.warning)
+        return SeededHost(effective, source.warning)
 
 
 @collaborator

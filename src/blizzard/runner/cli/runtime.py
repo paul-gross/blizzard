@@ -1088,8 +1088,7 @@ def host(
             )
 
 
-#: What the host start's seed root yields: the roster it judges the store through, and the seeder of the host's
-#: settings and records.
+#: The host start's seed root: the roster that judges the store, and the host's seeder.
 _SEED_ROOT_COLLABORATORS: Mapping[str, type[object]] = {
     "roster": IReadHostRoster,
     "seeder": HostSettingsSeeder,

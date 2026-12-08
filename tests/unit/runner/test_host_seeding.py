@@ -1,4 +1,4 @@
-"""What the host settings seeder writes, warns and refuses, over a loaded host file and a store of plain entries
+"""What a host's seed source carries, warns and refuses, by value, and the order the host settings seeder writes in
 (unit tier)."""
 
 from __future__ import annotations
@@ -14,9 +14,11 @@ from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.foundation.settings_record.validator import Validate
 from blizzard.foundation.settings_record.vocabulary import Change, Door, Entry, FieldChange
+from blizzard.runner.config_keys import HOST_REGISTRY
 from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_seeding import HostSettingsSeeder, SeedRefused
+from blizzard.runner.host_seeding import HostSeedSource, HostSettingsSeeder, SeedRefused, host_seed_source
 from blizzard.runner.host_settings_reader import HostSettingsReader
+from blizzard.runner.settings.keys import host_keys
 from blizzard.runner.settings.ports import HostSettingsChange, SettingsSnapshot
 from tests.support.config_inputs import FLAG_REGISTRY, STRICT
 from tests.support.host_files import write_minimal_host
@@ -89,6 +91,12 @@ def _config(root: Path, top: str = "") -> HostConfig:
     return HostConfig.load(root, flag_registry=FLAG_REGISTRY, strict=STRICT, defer_tool_agreement=True)
 
 
+def _source(
+    config: HostConfig, *, held: Mapping[str, Entry] | None = None, environ: Mapping[str, str] | None = None
+) -> HostSeedSource:
+    return host_seed_source(config, held or {}, tuple(host_keys(HOST_REGISTRY)), environ or {})
+
+
 def _profiled(config: HostConfig) -> HostConfig:
     return replace(config, tool_path_prepend=("/opt/tools",), tool_env_passthrough=("SSH_AUTH_SOCK",))
 
@@ -96,88 +104,75 @@ def _profiled(config: HostConfig) -> HostConfig:
 _VARIABLE = "BZ_RUNNER_TICK_SECONDS"
 
 
-def test_the_record_is_seeded_before_the_records(tmp_path: Path) -> None:
-    host = _Host(_config(tmp_path))
+def test_a_file_stating_neither_tick_nor_profile_adds_neither(tmp_path: Path) -> None:
+    source = _source(_config(tmp_path))
 
-    seeded = host.seeder.seed()
-
-    assert host.calls == ["settings", "records"]
-    assert seeded.warning is None
-    assert "tick_seconds" not in host.settings.seeded
-    assert "tools" not in host.settings.seeded
+    assert source.warning is None
+    assert "tick_seconds" not in source.table
+    assert "tools" not in source.table
 
 
 def test_the_variable_is_seeded_where_neither_the_store_nor_the_file_states_a_tick(tmp_path: Path) -> None:
+    source = _source(_config(tmp_path), environ={_VARIABLE: "0.5"})
+
+    assert source.table["tick_seconds"] == 0.5
+    assert source.warning is not None and "seeded as tick_seconds = 0.5" in source.warning
+
+
+def test_the_files_tick_is_seeded_over_the_variable(tmp_path: Path) -> None:
+    source = _source(_config(tmp_path, "tick_seconds = 2"), environ={_VARIABLE: "9"})
+
+    assert source.table["tick_seconds"] == 2
+    assert source.warning is not None and "the host file states tick_seconds" in source.warning
+
+
+def test_the_stores_tick_leaves_the_variable_unseeded(tmp_path: Path) -> None:
+    source = _source(_config(tmp_path), held={"tick_seconds": Entry(4)}, environ={_VARIABLE: "9"})
+
+    assert "tick_seconds" not in source.table
+    assert source.warning is not None and "the store holds tick_seconds" in source.warning
+
+
+def test_a_variable_that_is_no_number_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(SeedRefused, match=f"^{_VARIABLE} is not a number of seconds: "):
+        _source(_config(tmp_path), environ={_VARIABLE: "soon"})
+
+
+def test_a_file_with_no_tools_takes_the_runners_profile(tmp_path: Path) -> None:
+    source = _source(_profiled(_config(tmp_path)))
+
+    assert source.table["tools"] == {"path_prepend": ["/opt/tools"], "env_passthrough": ["SSH_AUTH_SOCK"]}
+
+
+def test_a_files_tools_table_stands_as_stated(tmp_path: Path) -> None:
+    source = _source(_profiled(_config(tmp_path, '[tools]\nenv_passthrough = ["HOME"]')))
+
+    assert source.table["tools"] == {"env_passthrough": ["HOME"]}
+
+
+def test_disagreeing_runners_are_refused_while_the_store_holds_no_tools_entry(tmp_path: Path) -> None:
+    with pytest.raises(SeedRefused) as refused:
+        _source(replace(_config(tmp_path), tool_profile_conflict="runners disagree"))
+
+    assert refused.value.message == "runners disagree"
+
+
+def test_a_stored_tools_entry_passes_disagreeing_runners_and_takes_no_profile(tmp_path: Path) -> None:
+    config = replace(_profiled(_config(tmp_path)), tool_profile_conflict="runners disagree")
+
+    source = _source(config, held={"tools.env_passthrough": Entry(["HOME"])})
+
+    assert "tools" not in source.table
+
+
+def test_the_seeder_writes_the_record_then_the_records(tmp_path: Path) -> None:
     host = _Host(_config(tmp_path), environ={_VARIABLE: "0.5"})
 
     seeded = host.seeder.seed()
 
+    assert host.calls == ["settings", "records"]
     assert host.settings.seeded["tick_seconds"] == 0.5
     assert seeded.warning is not None and "seeded as tick_seconds = 0.5" in seeded.warning
-
-
-def test_the_files_tick_is_seeded_over_the_variable(tmp_path: Path) -> None:
-    host = _Host(_config(tmp_path, "tick_seconds = 2"), environ={_VARIABLE: "9"})
-
-    seeded = host.seeder.seed()
-
-    assert host.settings.seeded["tick_seconds"] == 2
-    assert seeded.warning is not None and "the host file states tick_seconds" in seeded.warning
-
-
-def test_the_stores_tick_leaves_the_variable_unseeded(tmp_path: Path) -> None:
-    host = _Host(_config(tmp_path), held={"tick_seconds": Entry(4)}, environ={_VARIABLE: "9"})
-
-    seeded = host.seeder.seed()
-
-    assert "tick_seconds" not in host.settings.seeded
-    assert seeded.config.tick_seconds == 4.0
-    assert seeded.warning is not None and "the store holds tick_seconds" in seeded.warning
-
-
-def test_a_variable_that_is_no_number_is_refused_before_any_write(tmp_path: Path) -> None:
-    host = _Host(_config(tmp_path), environ={_VARIABLE: "soon"})
-
-    with pytest.raises(SeedRefused, match=f"^{_VARIABLE} is not a number of seconds: "):
-        host.seeder.seed()
-
-    assert host.calls == []
-
-
-def test_a_file_with_no_tools_seeds_the_runners_profile(tmp_path: Path) -> None:
-    host = _Host(_profiled(_config(tmp_path)))
-
-    host.seeder.seed()
-
-    assert host.settings.seeded["tools"] == {"path_prepend": ["/opt/tools"], "env_passthrough": ["SSH_AUTH_SOCK"]}
-
-
-def test_a_files_tools_table_is_seeded_as_stated(tmp_path: Path) -> None:
-    config = _config(tmp_path, '[tools]\nenv_passthrough = ["HOME"]')
-    host = _Host(_profiled(config))
-
-    host.seeder.seed()
-
-    assert host.settings.seeded["tools"] == {"env_passthrough": ["HOME"]}
-
-
-def test_disagreeing_runners_are_refused_while_the_store_holds_no_tools_entry(tmp_path: Path) -> None:
-    host = _Host(replace(_config(tmp_path), tool_profile_conflict="runners disagree"))
-
-    with pytest.raises(SeedRefused) as refused:
-        host.seeder.seed()
-
-    assert refused.value.message == "runners disagree"
-    assert host.calls == []
-
-
-def test_a_stored_tools_entry_passes_disagreeing_runners_and_seeds_no_profile(tmp_path: Path) -> None:
-    config = replace(_profiled(_config(tmp_path)), tool_profile_conflict="runners disagree")
-    host = _Host(config, held={"tools.env_passthrough": Entry(["HOME"])})
-
-    host.seeder.seed()
-
-    assert "tools" not in host.settings.seeded
 
 
 @pytest.mark.parametrize("refusal", [SettingsInvalid({"tick_seconds": "too small"}), ValueError("unreadable")])
