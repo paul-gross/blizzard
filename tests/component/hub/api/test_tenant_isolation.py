@@ -457,9 +457,24 @@ _PROBES: dict[tuple[str, str], _Probe] = {
     ("POST", "/api/fleet/chunks/{chunk_id}/release"): _f(
         {"epoch": 1, "route_token": "{route_token}", "reason": "throttled"}
     ),
+    ("POST", "/api/fleet/chunks/{chunk_id}/release-incomplete-binding"): _f(
+        {
+            "epoch": 1,
+            "route_token": "{route_token}",
+            "route_id": "observed-route",
+            "workspace_id": "w1",
+            "environment_ids": ["env-a"],
+            "local_environment_ids": [],
+            "local_workspace_ids": [],
+        }
+    ),
+    ("POST", "/api/fleet/chunks/{chunk_id}/release-throttled"): _f(
+        {"epoch": 1, "route_token": "{route_token}", "route_id": "observed-route"}
+    ),
     ("GET", "/api/fleet/chunks/{chunk_id}/pm-items"): _f(),
     ("POST", "/api/fleet/chunks/{chunk_id}/resume"): _f(),
     ("POST", "/api/fleet/chunks/{chunk_id}/route-token"): _f(),
+    ("POST", "/api/fleet/chunks/{chunk_id}/route-token/recovery"): _f(params={"route_id": "observed-route"}),
     ("GET", "/api/fleet/chunks/{chunk_id}/transcript-segments"): _f(
         status=200, params=_SEGMENT, reason="segments are read by their key: an unknown chunk's read is empty"
     ),
