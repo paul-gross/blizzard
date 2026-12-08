@@ -20,7 +20,7 @@ from blizzard.runner.cli.answer import decode_answer
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.route_paths import runner_prefix
 from blizzard.wire.flags import FLAG_OFF
-from blizzard.wire.problem_reading import is_kind
+from blizzard.wire.problem_reading import ProblemReading, is_kind
 from blizzard.wire.runner_host import HostRunnerListResponse, HostRunnerView
 
 # A machine-local round trip, so a hook-scale budget rather than the hub-client one.
@@ -162,6 +162,20 @@ class RunnerDaemon:
             self._runner["id"] = self._resolve_runner_id()
         return self._runner["id"]
 
+    def refusal(self, response: Response) -> ProblemReading | None:
+        """The refusal ``response`` carries, read for its problem ``type``; ``None`` when it is a success answer."""
+        return None if response.is_success else refusal_of(response)
+
+    def refused(self, response: Response, reading: ProblemReading) -> click.ClickException:
+        """The one exit for a refusal a verb does not know by its ``type``: the host's own message, else the HTTP
+        error it answered with."""
+        if reading.message:
+            return click.ClickException(f"{self.verb}: {reading.message}")
+        return click.ClickException(
+            f"{self.verb}: the runner at {self.where} refused the request "
+            f"({response.status_code} {response.reason_phrase})"
+        )
+
     def decode_answer[T](self, response: Response, adapter: TypeAdapter[T]) -> tuple[Any, T]:
         """Decode an answer naming the host this verb reached."""
         return decode_answer(response, adapter, verb=self.verb, where=self.where)
@@ -218,15 +232,15 @@ class RunnerDaemon:
         if params is not None:
             kwargs["params"] = params
         resp = getattr(self.client, method)(path, **kwargs)
-        if resp.status_code == HTTPStatus.NOT_FOUND and (words := _flag_off(resp)) is not None:
+        if not resp.is_success and (words := _flag_off(resp)) is not None:
             raise click.ClickException(words)
         resp.raise_for_status()
         return resp
 
 
 def _flag_off(resp: Response) -> str | None:
-    """The host's own words when a ``404`` is its ``flag-off`` refusal — the route is held behind a flag that is off.
-    The host's refusal carries no ``type``, so its ``detail.code`` is read."""
+    """The host's own words when a refusal is its ``flag-off`` one — the route is held behind a flag that is off. An
+    older host's refusal carries no ``type``, so its ``detail.code`` is read."""
     reading = refusal_of(resp)
     if is_kind(reading, FLAG_OFF, "flag_off"):
         return reading.message

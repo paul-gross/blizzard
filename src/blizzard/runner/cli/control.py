@@ -11,7 +11,6 @@ import click
 from pydantic import TypeAdapter
 
 from blizzard.cli.json_output import emit_json, json_errors
-from blizzard.cli.refusal import refusal_of
 from blizzard.foundation.clock import IMonotonicClock
 from blizzard.foundation.credential_renewal import RenewalFailureReason, RenewalResult
 from blizzard.foundation.escalation_causes import EscalationCause
@@ -33,11 +32,14 @@ from blizzard.runner.hub.identity import IdentityVerdict
 from blizzard.runner.subscriptions.credential_renewer import RENEWAL_FAILURE_TEXT
 from blizzard.runner.subscriptions.subscription_sampler import MISS_REASON_TEXT
 from blizzard.wire.decision import DecisionView, OpenDecisionsResponse
+from blizzard.wire.floor import RUNNER_SPENDS_SUBSCRIPTION
 from blizzard.wire.lease import LeaseListResponse
+from blizzard.wire.requeue import CHUNK_NOT_REQUEUEABLE, REQUEUE_BLOCKED_BY_TAKEOVER
 from blizzard.wire.runner import UnenforceableGateView
 from blizzard.wire.runner_control import RunnerControlView
 from blizzard.wire.runner_host import HostEnvironmentListResponse, HostSubscriptionListResponse, HostSubscriptionView
-from blizzard.wire.runner_selftest import SelfTestView
+from blizzard.wire.runner_selftest import UNKNOWN_HARNESS, SelfTestView
+from blizzard.wire.runner_settings import SUBSCRIPTION_UNKNOWN
 from blizzard.wire.runner_status import (
     AskListResponse,
     EscalationListResponse,
@@ -395,18 +397,21 @@ def clear_floor(
             resp = daemon.send_to_host(
                 "post", f"/api/host/subscriptions/{subscription}/floor/clear", json_body={"by": by}
             )
-            if resp.status_code == 404:
-                raise click.ClickException(f"clear-floor: the host declares no subscription {subscription!r}")
+            if (reading := daemon.refusal(resp)) is not None:
+                if reading.type == SUBSCRIPTION_UNKNOWN:
+                    raise click.ClickException(f"clear-floor: the host declares no subscription {subscription!r}")
+                raise daemon.refused(resp, reading)
         else:
             resp = daemon.send("post", "/api/runner/floor/clear", json_body={"by": by})
-            if resp.status_code == 409:
-                held = refusal_of(resp).detail
-                slug = cast(dict[str, object], held).get("slug") if isinstance(held, dict) else None
-                raise click.ClickException(
-                    f"clear-floor: runner {runner} spends subscription {slug!r} — its floor is that subscription's;"
-                    f" clear it with `blizzard runner clear-floor --subscription {slug}`"
-                )
-        resp.raise_for_status()
+            if (reading := daemon.refusal(resp)) is not None:
+                if reading.type == RUNNER_SPENDS_SUBSCRIPTION:
+                    held = reading.detail
+                    slug = cast(dict[str, object], held).get("slug") if isinstance(held, dict) else None
+                    raise click.ClickException(
+                        f"clear-floor: runner {runner} spends subscription {slug!r} — its floor is that "
+                        f"subscription's; clear it with `blizzard runner clear-floor --subscription {slug}`"
+                    )
+                raise daemon.refused(resp, reading)
     target = f"subscription {subscription}" if subscription is not None else f"runner {runner}"
     click.echo(f"cleared the usage-limit floor of {target} — held starts go ahead on their next ask")
 
@@ -420,9 +425,10 @@ def requeue(chunk_id: str, directory: str, runner_url: str | None, runner: str |
     this runner holds no environment for it; repeating a pending requeue changes nothing."""
     with door("requeue") as daemon:
         resp = daemon.send("post", f"/api/chunks/{chunk_id}/requeues")
-        if resp.status_code == 409:
-            raise click.ClickException(f"requeue: {resp.json().get('detail', 'chunk is not requeueable')}")
-        resp.raise_for_status()
+        if (reading := daemon.refusal(resp)) is not None:
+            if reading.type in (REQUEUE_BLOCKED_BY_TAKEOVER, CHUNK_NOT_REQUEUEABLE):
+                raise click.ClickException(f"requeue: chunk {chunk_id} was not requeued: {reading.message}")
+            raise daemon.refused(resp, reading)
     click.echo(f"requeued chunk {chunk_id} — a fresh attempt will spawn at its current node")
 
 
@@ -442,9 +448,10 @@ def selftest(
     unknown coding harness."""
     with door("selftest") as daemon:
         resp = daemon.send("post", "/api/selftests", json_body={"harness": coding_harness})
-        if resp.status_code == 422:
-            raise click.ClickException(resp.json().get("detail", "unknown coding harness"))
-        resp.raise_for_status()
+        if (reading := daemon.refusal(resp)) is not None:
+            if reading.type == UNKNOWN_HARNESS:
+                raise click.ClickException(f"selftest: no coding harness {coding_harness!r}: {reading.message}")
+            raise daemon.refused(resp, reading)
         _, answer = daemon.decode_answer(resp, TypeAdapter(SelfTestView))
         run = answer
         deadline = monotonic_clock.monotonic() + _SELFTEST_POLL_TIMEOUT

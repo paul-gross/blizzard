@@ -849,7 +849,12 @@ def _tick_on_running_host(tmp_path: Path, args: list[str], *replies: bytes) -> t
 _HEALTH = _json_reply("200 OK", "{}")
 _COMPLETED = _json_reply("200 OK", '{"started_at":"a","finished_at":"b","outcome":"completed","error":null}')
 _FAILED = _json_reply("200 OK", '{"started_at":"a","finished_at":"b","outcome":"failed","error":"hub unreachable"}')
-_BUSY = _json_reply("409 Conflict", '{"code":"tick_in_progress"}')
+_BUSY = _json_reply(
+    "409 Conflict",
+    '{"type":"urn:blizzard:problem:tick-in-progress","title":"tick in progress","status":409,'
+    '"detail":"a pass of the same lock is in progress","code":"tick_in_progress"}',
+)
+_UNTYPED_BUSY = _json_reply("409 Conflict", '{"detail":"held by another pass"}')
 
 
 @pytest.mark.usefixtures("short_host_sockets")
@@ -884,6 +889,15 @@ def test_tick_refuses_host_and_runner_together_without_running_work(tmp_path: Pa
 
     assert code == 2
     assert "mutually exclusive" in output
+
+
+@pytest.mark.usefixtures("short_host_sockets")
+def test_tick_shows_an_untyped_refusal_in_the_hosts_own_words(tmp_path: Path) -> None:
+    code, output = _tick_on_running_host(tmp_path, [], _HEALTH, _RUNNERS, _UNTYPED_BUSY)
+
+    assert code == 1
+    assert "tick: held by another pass" in output
+    assert "already in progress" not in output
 
 
 def test_tick_host_is_refused_with_no_host_running(tmp_path: Path) -> None:

@@ -3,7 +3,6 @@ else run here on a host of one (:mod:`blizzard.runner.cli.tick_stopped`, importe
 
 from __future__ import annotations
 
-from http import HTTPStatus
 from pathlib import Path
 
 import click
@@ -13,7 +12,7 @@ from blizzard.foundation.sweep_passes import SweepPassOutcome
 from blizzard.runner.cli.daemon import Door, RunnerDaemon, host_answers, runner_option
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
 from blizzard.runner.host_layout import HostLayout
-from blizzard.wire.tick_passes import TickPassResponse
+from blizzard.wire.tick_passes import TICK_IN_PROGRESS, TickPassResponse
 
 
 @click.command("tick")
@@ -58,10 +57,10 @@ def _tick_running_host(directory: str, door: Door, runner: str | None, host_pass
     outcome but ``completed``."""
     with RunnerDaemon.reach("tick", directory, None, door, runner) as daemon:
         response = daemon.send_to_host("post", "/api/host/ticks") if host_pass else daemon.send("post", "/api/ticks")
-    if response.status_code == HTTPStatus.CONFLICT:
-        raise click.ClickException("tick: a pass is already in progress on the host, so none was started")
-    if response.status_code != HTTPStatus.OK:
-        raise click.ClickException(f"tick: the host refused the pass ({response.status_code}): {response.text}")
+    if (reading := daemon.refusal(response)) is not None:
+        if reading.type == TICK_IN_PROGRESS:
+            raise click.ClickException("tick: a pass is already in progress on the host, so none was started")
+        raise daemon.refused(response, reading)
     _, answer = daemon.decode_answer(response, TypeAdapter(TickPassResponse))
     if answer.outcome != SweepPassOutcome.COMPLETED:
         raise click.ClickException(f"tick {answer.outcome}: {answer.error or 'no reason reported'}")

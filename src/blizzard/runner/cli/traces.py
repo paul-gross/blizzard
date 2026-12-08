@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from http import HTTPStatus
 
 import click
 from pydantic import TypeAdapter
@@ -21,9 +20,12 @@ from blizzard.wire.runner_traces import (
     RunnerTraceReplayResponse,
     RunnerTraceStatusResponse,
 )
+from blizzard.wire.traces import TRACE_REPLAY_FAILED, TRACE_REPLAY_UNAVAILABLE, TRACE_REPLAY_WINDOW_REFUSED
 
 #: A replay runs inside the request, and a week-long window outlasts the default local-client timeout.
 _REPLAY_TIMEOUT = 600.0
+#: The replay refusals named by their reason; any other is shown in the runner's own words.
+_REPLAY_REFUSALS = {TRACE_REPLAY_UNAVAILABLE: "replay unavailable", TRACE_REPLAY_WINDOW_REFUSED: "window refused"}
 
 _COLLECTOR_HINT = "point the runner at an OpenTelemetry Collector that receives OTLP over HTTP, and fan out from there"
 
@@ -141,7 +143,8 @@ def traces_replay(
                 resp = daemon.client.post(daemon.runner_path("/api/traces/replay"), json=body, timeout=_REPLAY_TIMEOUT)
             except HTTPError as exc:
                 raise click.ClickException(f"{daemon.unreachable(exc).message} ({where})") from exc
-            if resp.status_code == HTTPStatus.BAD_GATEWAY:
+            reading = daemon.refusal(resp)
+            if reading is not None and reading.type == TRACE_REPLAY_FAILED:
                 try:
                     _, failure = daemon.decode_answer(resp, TypeAdapter(RunnerTraceReplayFailure))
                 except click.ClickException as exc:
@@ -150,13 +153,11 @@ def traces_replay(
                     f"{failure.detail} (told {failure.leases} leases, {failure.spans} spans "
                     f"in {failure.batches} batches before it stopped; {where})"
                 )
-            if resp.status_code in (HTTPStatus.CONFLICT, HTTPStatus.UNPROCESSABLE_ENTITY):
-                reason = "replay unavailable" if resp.status_code == HTTPStatus.CONFLICT else "window refused"
-                raise click.ClickException(f"{reason}: {resp.json().get('detail', '')} ({where})")
-            try:
-                resp.raise_for_status()
-            except HTTPError as exc:
-                raise click.ClickException(f"{daemon.unreachable(exc).message} ({where})") from exc
+            if reading is not None:
+                reason = _REPLAY_REFUSALS.get(reading.type or "")
+                if reason is not None:
+                    raise click.ClickException(f"{reason}: {reading.message} ({where})")
+                raise click.ClickException(f"{daemon.refused(resp, reading).message} ({where})")
             try:
                 _, result = daemon.decode_answer(resp, TypeAdapter(RunnerTraceReplayResponse))
             except click.ClickException as exc:

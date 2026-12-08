@@ -236,9 +236,9 @@ def _ask_host(door: DaemonDoor, directory: str | None, runner_url: str | None) -
     where = f"runner host at {peer_address(daemon.where)}"
     try:
         with daemon.client:
-            # The raw status is read: a 409 is the check already running, not a failed request.
+            # Sent raw, so the check already running is told by its refusal type, not taken as a failed request.
             resp = daemon.client.get(_HOST_PATH, timeout=CHECK_TIMEOUT)
-        if resp.status_code == HTTPStatus.CONFLICT:
+        if (reading := daemon.refusal(resp)) is not None and reading.type == INVARIANTS_IN_PROGRESS:
             raise click.ClickException(_RUNNING)
         resp.raise_for_status()
     except HTTPError as exc:

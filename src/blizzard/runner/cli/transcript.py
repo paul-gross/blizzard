@@ -4,7 +4,6 @@ its local API. ``reship`` and ``backfill`` load from :mod:`blizzard.runner.cli.t
 from __future__ import annotations
 
 import json
-from http import HTTPStatus
 from typing import Any
 
 import click
@@ -15,7 +14,12 @@ from blizzard.cli.lazy_group import LazyGroup
 from blizzard.cli.transcript_render import SegmentContentLines, SegmentIndexLines
 from blizzard.runner.cli.daemon import DaemonDoor
 from blizzard.runner.cli.daemon_command import ContainerDaemonCommand
-from blizzard.wire.transcript_segment import TranscriptSegmentContentView, TranscriptSegmentIndexView
+from blizzard.wire.transcript_segment import (
+    TRANSCRIPT_OWNER_UNAVAILABLE,
+    TRANSCRIPT_SEGMENT_NOT_FOUND,
+    TranscriptSegmentContentView,
+    TranscriptSegmentIndexView,
+)
 
 _SEGMENTS = TypeAdapter(TranscriptSegmentIndexView)
 _SEGMENT = TypeAdapter(TranscriptSegmentContentView)
@@ -95,12 +99,11 @@ def transcript_get(
     installed here."""
     with door("transcript get") as daemon:
         resp = daemon.send("get", f"/api/chunks/{chunk_id}/transcripts/{segment_id}")
-    if resp.status_code == HTTPStatus.NOT_FOUND:
-        raise click.ClickException(f"this runner holds no segment {segment_id} for chunk {chunk_id}")
-    if resp.status_code == HTTPStatus.SERVICE_UNAVAILABLE:
-        raise click.ClickException(
-            f"segment {segment_id} cannot be read here: {resp.json().get('detail', 'unavailable')}"
-        )
-    resp.raise_for_status()
+    if (reading := daemon.refusal(resp)) is not None:
+        if reading.type == TRANSCRIPT_SEGMENT_NOT_FOUND:
+            raise click.ClickException(f"this runner holds no segment {segment_id} for chunk {chunk_id}")
+        if reading.type == TRANSCRIPT_OWNER_UNAVAILABLE:
+            raise click.ClickException(f"segment {segment_id} cannot be read here: {reading.message}")
+        raise daemon.refused(resp, reading)
     raw, body = daemon.decode_answer(resp, _SEGMENT)
     _show(raw, as_json, SegmentContentLines(body))

@@ -16,6 +16,8 @@ from blizzard.runner.cli import runner as runner_group
 from blizzard.runner.throttle.floor import RunnerFloorClearRefused
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService, SubscriptionFloorClearService
 from blizzard.runner.throttle.usage_limits import FloorClear
+from blizzard.wire.floor import RUNNER_SPENDS_SUBSCRIPTION
+from blizzard.wire.runner_settings import SUBSCRIPTION_UNKNOWN
 from tests.support.worker_http import Bound, bind_transport
 
 _NOW = datetime(2026, 10, 22, 12, 0, 0, tzinfo=UTC)
@@ -76,7 +78,11 @@ def test_a_runner_clear_reaches_that_runner_with_who_cleared_it() -> None:
 
 
 def test_an_undeclared_subscription_is_named() -> None:
-    bound, _ = _host(lambda _request: httpx2.Response(404, json={"detail": "no subscription nobody on this host"}))
+    bound, _ = _host(
+        lambda _request: httpx2.Response(
+            404, json={"type": SUBSCRIPTION_UNKNOWN, "detail": "no subscription nobody on this host"}
+        )
+    )
 
     result = _clear_floor(bound, "--subscription", "nobody")
 
@@ -86,13 +92,34 @@ def test_an_undeclared_subscription_is_named() -> None:
 
 def test_a_runner_spending_a_subscription_is_refused_naming_the_subscription_to_clear() -> None:
     bound, _ = _host(
-        lambda _request: httpx2.Response(409, json={"detail": {"slug": "team-plan", "message": "spends team-plan"}}),
+        lambda _request: httpx2.Response(
+            409,
+            json={"type": RUNNER_SPENDS_SUBSCRIPTION, "detail": {"slug": "team-plan", "message": "spends team-plan"}},
+        ),
     )
 
     result = _clear_floor(bound, "--runner", "alpha")
 
     assert result.exit_code == 1, result.output
     assert "clear-floor --subscription team-plan" in result.output
+
+
+@pytest.mark.parametrize(
+    ("argv", "status", "detail"),
+    [
+        (("--subscription", "nobody"), 404, "no subscription nobody on this host"),
+        (("--runner", "alpha"), 409, {"slug": "team-plan", "message": "spends team-plan"}),
+    ],
+)
+def test_an_untyped_refusal_is_shown_in_the_hosts_own_words(argv: tuple[str, str], status: int, detail: object) -> None:
+    bound, _ = _host(lambda _request: httpx2.Response(status, json={"detail": detail}))
+
+    result = _clear_floor(bound, *argv)
+
+    assert result.exit_code == 1, result.output
+    assert "declares no subscription" not in result.output
+    assert "--subscription team-plan" not in result.output
+    assert result.output.startswith("Error: clear-floor: ")
 
 
 class _RunnerClears:
