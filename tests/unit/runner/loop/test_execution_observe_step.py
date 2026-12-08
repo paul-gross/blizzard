@@ -8,9 +8,10 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest.mock import Mock
 
+from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.fact_kinds import EVENT_RECORDED
 from blizzard.runner.harness.adapter import WorkerHandle
@@ -28,6 +29,7 @@ from blizzard.runner.leases.activity import HEARTBEAT_STALENESS_THRESHOLD, NO_PR
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.steps import ExecutionObserve, Reap
+from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.node_steps.envelope import Envelope
 from tests.support.runner_fakes import (
     FakeHarness,
@@ -261,6 +263,16 @@ def test_an_unspawned_lease_is_not_observed_and_is_still_reaped(tmp_path: Path) 
     _seed(store, spawned=False)
     clock = FixedClock(_NOW + _MINUTE)
     ctx, harness = _ctx(store, clock)
+    hub = cast(FakeHub, ctx.hub)
+    hub.chunks["ch_1"] = ChunkState(
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        latest_epoch=1,
+        route_runner_id=hub.default_runner_id,
+        route_id="route",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
+    )
 
     ExecutionObserve(ctx).run()
     Reap(ctx).run()

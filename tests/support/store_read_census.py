@@ -267,7 +267,8 @@ from blizzard.hub.tenancy import TenantId
 from blizzard.hub.work_sources.source import IWorkSourceRegistry
 from blizzard.runner.auth.tokens import IReadTokenRepository
 from blizzard.runner.environments.provider import WorktreeTarget
-from blizzard.runner.environments.repository import IReadEnvironmentRepository
+from blizzard.runner.environments.recovery import BindingRecovery, BindingRelease, IReadBindingRecoveryRepository
+from blizzard.runner.environments.repository import IReadEnvironmentRepository, IReadIdentifiedBindings
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.fingerprint import PreambleFingerprint
 from blizzard.runner.harness.health_cache import IReadHarnessHealth
@@ -889,6 +890,18 @@ def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorl
         stores.usage_limits.record_floor_clear(FloorClear(cleared_at=at, by="operator"))
 
     read = RunnerReadStores.of(stores)
+    binding_ids = stores.environments.held_binding_ids(chunk_1)
+    with stores.takeover.locked_takeover() as unit:
+        stores.binding_recovery.record_binding_recovery(
+            BindingRecovery(chunk_1, lease_1, "route-1", 1, "ws_1", ("env-1",), binding_ids),
+            recorded_at=_t(6),
+            unit=unit,
+        )
+        stores.binding_recovery.record_binding_release(
+            BindingRelease(chunk_1, "route-1", 1, "ws_1", ("env-1",), binding_ids, "throttled"),
+            recorded_at=_t(6),
+            unit=unit,
+        )
     return RunnerWorld(
         engine=engine,
         stores=stores,
@@ -986,6 +999,19 @@ RUNNER_CENSUS: dict[tuple[type, str], RunnerRecipe] = {
         w.read.resume_intent.resume_intent_lease_ids()
     ),
     (IReadEnvironmentRepository, "held_environment_ids"): lambda w: w.read.environments.held_environment_ids(),
+    (IReadIdentifiedBindings, "held_binding_ids"): lambda w: w.read.environments.held_binding_ids(w.chunk_1),
+    (IReadIdentifiedBindings, "identified_held_bindings"): lambda w: w.read.environments.identified_held_bindings(
+        w.chunk_1
+    ),
+    (IReadIdentifiedBindings, "identified_held_bindings_for"): lambda w: (
+        w.read.environments.identified_held_bindings_for([w.chunk_1])
+    ),
+    (IReadBindingRecoveryRepository, "pending_binding_recoveries"): lambda w: (
+        w.read.binding_recovery.pending_binding_recoveries()
+    ),
+    (IReadBindingRecoveryRepository, "pending_binding_releases"): lambda w: (
+        w.read.binding_recovery.pending_binding_releases()
+    ),
     (IReadEnvironmentRepository, "bindings_for_chunk"): lambda w: w.read.environments.bindings_for_chunk(w.chunk_1),
     (IReadEnvironmentRepository, "newest_binding_for_chunk"): lambda w: w.read.environments.newest_binding_for_chunk(
         w.chunk_1

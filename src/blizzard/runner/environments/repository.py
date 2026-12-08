@@ -213,6 +213,10 @@ class IReadIdentifiedBindings(Protocol):
         """The chunk's held rows and identities from one query, ordered by row id."""
         ...
 
+    def identified_held_bindings_for(self, chunk_ids: Iterable[str]) -> dict[str, tuple[IdentifiedBinding, ...]]:
+        """Held binding identities for a set of chunks, ordered by row id."""
+        ...
+
 
 class IReadEnvironmentRepository(IReadIdentifiedBindings, Protocol):
     """Read-only environment-binding queries."""

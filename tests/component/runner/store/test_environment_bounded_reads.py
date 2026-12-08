@@ -92,6 +92,18 @@ def test_empty_and_duplicate_ids(tmp_path: Path) -> None:
     assert len(store.held_bindings_for(["ch_1", "ch_1"])["ch_1"]) == 1
 
 
+def test_identified_bindings_bulk_matches_singular_and_has_bounded_queries(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    chunks = [f"ch_{i}" for i in range(20)]
+    _seed(store, chunks, 2)
+    _bind(store, chunks[0], 2)
+    expected = {chunk: store.identified_held_bindings(chunk) for chunk in chunks}
+    assert store.identified_held_bindings_for([*chunks, chunks[0], "missing"]) == expected
+    assert count_queries(store.engine, lambda: store.identified_held_bindings_for([])) == 0
+    assert count_queries(store.engine, lambda: store.identified_held_bindings_for(chunks[:1])) == 1
+    assert count_queries(store.engine, lambda: store.identified_held_bindings_for(chunks)) == 1
+
+
 def test_plurals_equal_the_singulars_per_chunk(tmp_path: Path) -> None:
     store = _store(tmp_path)
     # ch_1: released then rebound at the same instant; ch_2: released only; ch_3: two held.

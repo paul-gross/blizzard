@@ -9,6 +9,7 @@ from blizzard.foundation.crash import crashpoint
 from blizzard.foundation.leases import LeaseClosureReason
 from blizzard.foundation.logging import get_logger
 from blizzard.runner.environments.recovery import IReadBindingRecoveryRepository, pending_recovery_chunks
+from blizzard.runner.hub.chunk_status_cache import MissingChunkCursor
 from blizzard.runner.leases.activity import Liveness
 from blizzard.runner.leases.asks import IWriteAskRepository
 from blizzard.runner.leases.liveness import IWriteLeaseLivenessRepository
@@ -40,6 +41,8 @@ class ReapStores(SpawnStores, Protocol):
 
 
 class ReapContext(AttemptContext, Protocol):
+    @property
+    def missing_chunk_cursor(self) -> MissingChunkCursor: ...
     @property
     def stores(self) -> ReapStores: ...
 

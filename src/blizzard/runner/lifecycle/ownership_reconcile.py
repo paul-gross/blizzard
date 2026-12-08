@@ -9,7 +9,7 @@ from blizzard.foundation.clock import IClock
 from blizzard.foundation.logging import get_logger
 from blizzard.runner.environments.recovery import IReadBindingRecoveryRepository, pending_recovery_chunks
 from blizzard.runner.events.publisher import IRunnerEventPublisher
-from blizzard.runner.hub.chunk_status_cache import IChunkViews
+from blizzard.runner.hub.chunk_status_cache import IChunkViews, MissingChunkCursor
 from blizzard.runner.hub.client import ChunkNotFoundError, HubClientError
 from blizzard.runner.hub.identity import RunnerIdentityHolder
 from blizzard.runner.leases.escalations import IWriteEscalationRepository
@@ -42,6 +42,8 @@ class OwnershipReconcileStores(SpawnStores, Protocol):
 class OwnershipReconcileContext(AttemptContext, Protocol):
     """What the ownership reconcile reads: an attempt's context, and the stores it reads itself."""
 
+    @property
+    def missing_chunk_cursor(self) -> MissingChunkCursor: ...
     @property
     def stores(self) -> OwnershipReconcileStores: ...
     @property

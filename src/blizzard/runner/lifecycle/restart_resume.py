@@ -7,6 +7,7 @@ from typing import Protocol
 
 from blizzard.foundation.crash import crashpoint
 from blizzard.runner.environments.recovery import IReadBindingRecoveryRepository, pending_recovery_chunks
+from blizzard.runner.hub.chunk_status_cache import MissingChunkCursor
 from blizzard.runner.lifecycle.attempt import Attempt
 from blizzard.runner.lifecycle.binding_recovery import mismatched_active_chunks
 from blizzard.runner.lifecycle.dormant import DormantContext, DormantSession, DormantStores
@@ -26,6 +27,8 @@ class RestartResumeStores(DormantStores, Protocol):
 class RestartResumeContext(DormantContext, Protocol):
     """What the Resume dispatch reads: a dormant session's context."""
 
+    @property
+    def missing_chunk_cursor(self) -> MissingChunkCursor: ...
     @property
     def stores(self) -> RestartResumeStores: ...
 

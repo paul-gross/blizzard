@@ -883,7 +883,11 @@ class RunnerStepper:
                     config=replace(ctx.config, runner_settings_revision=revision, host_settings_revision=host_revision),
                 )
                 if self._ctx is not None:
-                    ctx = replace(ctx, retention_passes=self._ctx.retention_passes)
+                    ctx = replace(
+                        ctx,
+                        retention_passes=self._ctx.retention_passes,
+                        missing_chunk_cursor=self._ctx.missing_chunk_cursor,
+                    )
             except Exception as exc:
                 if new_client and client is not None:
                     client.close()

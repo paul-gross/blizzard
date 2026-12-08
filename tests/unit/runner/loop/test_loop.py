@@ -2703,6 +2703,15 @@ def test_reap_orphan_requeues(tmp_path: Path):
     store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
     hub = FakeHub()
     hub.envelopes["ch_1"] = _build_envelope()
+    hub.chunks["ch_1"] = ChunkState(
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        route_runner_id=hub.default_runner_id,
+        route_id="route",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
+        latest_epoch=1,
+    )
     harness = FakeHarness(
         handle=WorkerHandle(session_id="sess-b", pid=202, process_start_time="start-202", pgid=202), verdict="pass"
     )
@@ -2738,6 +2747,15 @@ def test_reap_orphan_requeue_removes_the_failed_leases_scratch_directory_and_cre
     store.record_binding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
     hub = FakeHub()
     hub.envelopes["ch_1"] = _build_envelope()
+    hub.chunks["ch_1"] = ChunkState(
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        route_runner_id=hub.default_runner_id,
+        route_id="route",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
+        latest_epoch=1,
+    )
     harness = FakeHarness(
         handle=WorkerHandle(session_id="sess-b", pid=202, process_start_time="start-202", pgid=202), verdict="pass"
     )

@@ -36,7 +36,11 @@ class BindingRecoveryStore:
             binding_release_completions.c.route_id == binding_release_intents.c.route_id,
             binding_release_completions.c.epoch == binding_release_intents.c.epoch,
         )
-        rows = self._store.all(self._store.select(binding_release_intents).where(~closed))
+        rows = self._store.all(
+            self._store.select(binding_release_intents)
+            .where(~closed)
+            .order_by(binding_release_intents.c.chunk_id, binding_release_intents.c.attempt_id)
+        )
         return [
             BindingRelease(
                 chunk_id=row.chunk_id,

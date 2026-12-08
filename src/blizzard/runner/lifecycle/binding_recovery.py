@@ -15,12 +15,13 @@ from blizzard.runner.environments.recovery import BindingRecovery, BindingReleas
 from blizzard.runner.environments.repository import (
     EnvBinding,
     HostEnvBinding,
+    IdentifiedBinding,
     IReadEnvironmentRepository,
     IWriteEnvironmentRepository,
     group_bindings_by_chunk,
 )
 from blizzard.runner.environments.workspaces import IWorkspaceAcquisition
-from blizzard.runner.hub.chunk_status_cache import IChunkViews
+from blizzard.runner.hub.chunk_status_cache import IChunkViews, MissingChunkCursor
 from blizzard.runner.hub.client import HubClientError, IBindingRecoveryHub, IHubClient
 from blizzard.runner.hub.identity import ICurrentRunnerIdentity
 from blizzard.runner.leases.model import Lease
@@ -147,6 +148,10 @@ class MismatchContext(Protocol):
     def identity(self) -> ICurrentRunnerIdentity: ...
     @property
     def chunk_views(self) -> IChunkViews: ...
+    @property
+    def hub(self) -> IHubClient: ...
+    @property
+    def missing_chunk_cursor(self) -> MissingChunkCursor: ...
 
 
 def mismatched_active_chunks(ctx: MismatchContext) -> set[str]:
@@ -156,10 +161,31 @@ def mismatched_active_chunks(ctx: MismatchContext) -> set[str]:
         return set()
     result: set[str] = set()
     bindings_by_chunk = group_bindings_by_chunk(ctx.stores.environments.held_bindings())
-    for lease in ctx.stores.lease_record.list_active_leases():
+    leases = ctx.stores.lease_record.list_active_leases()
+    try:
+        views = ctx.hub.chunk_statuses([lease.chunk_id for lease in leases]) if leases else {}
+    except HubClientError:
+        return {lease.chunk_id for lease in leases if lease.pid is None}
+    missing = [lease.chunk_id for lease in leases if lease.pid is None and lease.chunk_id not in views]
+    selected = ctx.missing_chunk_cursor.next(missing)
+    confirmed = None
+    if selected is not None:
         try:
-            view = ctx.chunk_views.get(lease.chunk_id)
+            if ctx.hub.chunk_definitively_missing(selected):
+                confirmed = selected
         except HubClientError:
+            pass
+    for lease in leases:
+        view = views.get(lease.chunk_id)
+        if view is None:
+            if lease.pid is None and lease.chunk_id != confirmed:
+                result.add(lease.chunk_id)
+            continue
+        if (
+            view.route_id is None
+            and view.route_runner_id is None
+            and (view.status == ChunkStatus.READY or view.status in TERMINAL_STATUSES)
+        ):
             continue
         if (
             view.status != ChunkStatus.RUNNING
@@ -167,10 +193,15 @@ def mismatched_active_chunks(ctx: MismatchContext) -> set[str]:
             or view.route_workspace_id is None
             or view.route_environment_ids is None
         ):
+            if lease.pid is None:
+                result.add(lease.chunk_id)
             continue
         bindings = bindings_by_chunk.get(lease.chunk_id, [])
-        if set(view.route_environment_ids) != {row.environment_id for row in bindings} or any(
-            row.workspace_id != view.route_workspace_id for row in bindings
+        if (
+            not view.route_environment_ids
+            or len(bindings) != len(view.route_environment_ids)
+            or set(view.route_environment_ids) != {row.environment_id for row in bindings}
+            or any(row.workspace_id != view.route_workspace_id for row in bindings)
         ):
             result.add(lease.chunk_id)
     return result
@@ -233,7 +264,9 @@ class BindingRecoverySweep:
         judges = ctx.stores.elicitations.in_flight_elicitations_by_lease()
         takeovers = ctx.stores.takeover.open_takeover_chunk_ids()
         escalations = ctx.stores.escalations.open_escalation_chunk_ids()
-        for lease in ctx.stores.lease_record.list_active_leases():
+        leases = ctx.stores.lease_record.list_active_leases()
+        eligible: list[Lease] = []
+        for lease in leases:
             if (
                 lease.chunk_id in pending
                 or lease.lease_id in parked
@@ -245,7 +278,14 @@ class BindingRecoverySweep:
                 or not self._dormant(lease)
             ):
                 continue
-            item = self._candidate(lease, runner_id)
+            eligible.append(lease)
+        identified = ctx.stores.environments.identified_held_bindings_for(lease.chunk_id for lease in eligible)
+        try:
+            views = ctx.hub.chunk_statuses([lease.chunk_id for lease in eligible]) if eligible else {}
+        except HubClientError:
+            views = {}
+        for lease in eligible:
+            item = self._candidate(lease, runner_id, identified.get(lease.chunk_id, ()), views.get(lease.chunk_id))
             if item is not None and self._admit(item, lease):
                 _CP_INTENT.reached()
                 pending[item.chunk_id] = item
@@ -482,22 +522,21 @@ class BindingRecoverySweep:
         return True
 
     def _dormant(self, lease: Lease) -> bool:
+        if lease.pid is None and lease.process_start_time is None and lease.pgid is None:
+            return True
         if lease.pid is None or lease.process_start_time is None or lease.pgid is None:
             return False
         return not (
             self.ctx.process.is_alive(lease.pid, lease.process_start_time) or self.ctx.process.group_alive(lease.pgid)
         )
 
-    def _candidate(self, lease: Lease, runner_id: str) -> BindingRecovery | None:
+    def _candidate(
+        self, lease: Lease, runner_id: str, identified: tuple[IdentifiedBinding, ...], view: ChunkState | None
+    ) -> BindingRecovery | None:
         ctx = self.ctx
-        identified = ctx.stores.environments.identified_held_bindings(lease.chunk_id)
         bindings = [row.binding for row in identified]
         ids = tuple(row.binding_id for row in identified)
-        if not bindings or any(b.workspace_id is None for b in bindings):
-            return None
-        try:
-            view = ctx.hub.chunk_statuses([lease.chunk_id]).get(lease.chunk_id)
-        except HubClientError:
+        if any(b.workspace_id is None for b in bindings):
             return None
         if (
             view is None
@@ -511,8 +550,11 @@ class BindingRecoverySweep:
             or view.decision is not None
         ):
             return None
-        if set(view.route_environment_ids) == {b.environment_id for b in bindings} and all(
-            b.workspace_id == view.route_workspace_id for b in bindings
+        if (
+            view.route_environment_ids
+            and len(bindings) == len(view.route_environment_ids)
+            and set(view.route_environment_ids) == {b.environment_id for b in bindings}
+            and all(b.workspace_id == view.route_workspace_id for b in bindings)
         ):
             return None
         return BindingRecovery(

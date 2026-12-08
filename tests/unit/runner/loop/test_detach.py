@@ -363,7 +363,15 @@ def test_reap_still_escalates_an_exhausted_lease_that_is_still_ours(tmp_path: Pa
     store = _store(tmp_path)
     _seed_orphan_lease(store, retries_max=0)
     hub = FakeHub()
-    hub.chunks["ch_1"] = _routed_chunk(status=ChunkStatus.RUNNING)  # still ours
+    hub.chunks["ch_1"] = ChunkState(
+        chunk_id="ch_1",
+        status=ChunkStatus.RUNNING,
+        latest_epoch=1,
+        route_runner_id=hub.default_runner_id,
+        route_id="route",
+        route_workspace_id="ws1",
+        route_environment_ids=["e1"],
+    )
     provider = FakeProvider({"e1": "/ws/e1"})
     probe = FakeProbe()
     ctx = _ctx(store, hub, provider=provider, probe=probe)

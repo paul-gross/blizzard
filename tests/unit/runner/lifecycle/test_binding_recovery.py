@@ -9,6 +9,8 @@ import pytest
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.runner.environments.recovery import BindingRecovery
 from blizzard.runner.environments.repository import EnvBinding, HostEnvBinding, IdentifiedBinding
+from blizzard.runner.hub.chunk_status_cache import MissingChunkCursor
+from blizzard.runner.hub.client import HubClientError
 from blizzard.runner.leases.model import Lease
 from blizzard.runner.lifecycle.binding_recovery import (
     BindingRecoverySweep,
@@ -46,7 +48,9 @@ def test_candidate_captures_newer_route_epoch_not_old_lease_epoch() -> None:
         hub=SimpleNamespace(chunk_statuses=Mock(return_value={"c": view})),
         clock=SimpleNamespace(now=Mock(return_value=lease.created_at)),
     )
-    candidate = BindingRecoverySweep(cast(RecoveryContext, ctx))._candidate(lease, "runner")  # pyright: ignore[reportPrivateUsage]
+    candidate = BindingRecoverySweep(cast(RecoveryContext, ctx))._candidate(  # pyright: ignore[reportPrivateUsage]
+        lease, "runner", (IdentifiedBinding(42, binding),), view
+    )
     assert candidate is not None
     assert candidate.epoch == 4
     assert candidate.lease_id == "old"
@@ -68,62 +72,53 @@ def test_live_mismatched_lease_is_held_even_without_recovery_intent() -> None:
     )
     ctx = SimpleNamespace(
         identity=object(),
+        missing_chunk_cursor=MissingChunkCursor(),
         stores=SimpleNamespace(
             lease_record=SimpleNamespace(list_active_leases=Mock(return_value=[lease])),
             environments=SimpleNamespace(held_bindings=Mock(return_value=[binding])),
         ),
-        chunk_views=SimpleNamespace(get=Mock(return_value=view)),
+        hub=SimpleNamespace(chunk_statuses=Mock(return_value={"c": view})),
     )
     with patch("blizzard.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"):
         assert mismatched_active_chunks(cast(MismatchContext, ctx)) == {"c"}
 
 
-@pytest.mark.parametrize(
-    ("view", "cleaned"),
-    [
-        (ChunkState(chunk_id="c", status=ChunkStatus.READY), True),
-        (ChunkState(chunk_id="c", status=ChunkStatus.DONE), True),
-        (ChunkState(chunk_id="c", status=ChunkStatus.STOPPED), True),
-        (
-            ChunkState(chunk_id="c", status=ChunkStatus.DONE, route_runner_id="runner", route_id="route"),
-            True,
-        ),
-        (
-            ChunkState(chunk_id="c", status=ChunkStatus.RUNNING, route_runner_id="runner", route_id="newer"),
-            False,
-        ),
-        (
-            ChunkState(
-                chunk_id="c",
-                status=ChunkStatus.RUNNING,
-                route_runner_id="other",
-                route_id="other",
-                route_workspace_id="workspace",
-                route_environment_ids=["other-env"],
-            ),
-            True,
-        ),
-    ],
-)
-def test_replay_requires_no_replacement_route(view: ChunkState, cleaned: bool) -> None:
-    intent = BindingRecovery("c", "old", "route", 4, "workspace", ("env",), (42,))
-    stores = SimpleNamespace(
-        lease_record=SimpleNamespace(
-            active_lease_for_chunk=Mock(return_value=None), closure_reason=Mock(return_value="released")
-        ),
-        environments=SimpleNamespace(
-            held_binding_ids=Mock(return_value=(42,)), identified_held_bindings=Mock(return_value=[])
-        ),
-        takeover=SimpleNamespace(open_takeover_chunk_ids=Mock(return_value=set())),
-    )
+def test_mismatch_scan_batches_hub_read() -> None:
+    at = datetime(2026, 1, 1, tzinfo=UTC)
+    leases = [Lease(str(i), str(i), "g", "n", "node", 1, 2, at) for i in range(20)]
+    hub = SimpleNamespace(chunk_statuses=Mock(return_value={}), chunk_definitively_missing=Mock(return_value=False))
     ctx = SimpleNamespace(
-        stores=stores,
-        hub=SimpleNamespace(chunk_statuses=Mock(return_value={"c": view})),
-        chunk_views=SimpleNamespace(invalidate=Mock()),
+        identity=object(),
+        hub=hub,
+        missing_chunk_cursor=MissingChunkCursor(),
+        stores=SimpleNamespace(
+            lease_record=SimpleNamespace(list_active_leases=Mock(return_value=leases)),
+            environments=SimpleNamespace(held_bindings=Mock(return_value=[])),
+        ),
     )
-    with patch.object(BindingRecoverySweep, "_cleanup") as cleanup:
-        BindingRecoverySweep(cast(RecoveryContext, ctx))._replay(intent, "runner")  # pyright: ignore[reportPrivateUsage]
-    assert cleanup.called is cleaned
+    with patch("blizzard.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"):
+        assert mismatched_active_chunks(cast(MismatchContext, ctx)) == {str(i) for i in range(20)}
+    hub.chunk_statuses.assert_called_once_with([str(i) for i in range(20)])
+    hub.chunk_definitively_missing.assert_called_once()
+    hub.chunk_definitively_missing.reset_mock()
+    hub.chunk_definitively_missing.side_effect = HubClientError("indeterminate")
+    with patch("blizzard.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"):
+        assert mismatched_active_chunks(cast(MismatchContext, ctx)) == {str(i) for i in range(20)}
+    hub.chunk_definitively_missing.assert_called_once()
+    hub.chunk_definitively_missing.reset_mock()
+
+    def definitively_missing(chunk: str) -> bool:
+        return chunk == "1"
+
+    hub.chunk_definitively_missing.side_effect = definitively_missing
+    with patch("blizzard.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"):
+        for _ in range(20):
+            held = mismatched_active_chunks(cast(MismatchContext, ctx))
+            if "1" not in held:
+                break
+        else:
+            pytest.fail("round-robin confirmation starved the definitive 404")
+    assert hub.chunk_definitively_missing.call_count <= 20
 
 
 @pytest.mark.parametrize("definitive", [False, True])

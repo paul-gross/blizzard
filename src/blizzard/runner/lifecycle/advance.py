@@ -7,6 +7,7 @@ from typing import Protocol
 
 from blizzard.runner.environments.recovery import IWriteBindingRecoveryRepository, pending_recovery_chunks
 from blizzard.runner.environments.repository import EnvBinding, IWriteEnvironmentRepository, group_bindings_by_chunk
+from blizzard.runner.hub.chunk_status_cache import MissingChunkCursor
 from blizzard.runner.hub.outbound_buffer import IWriteOutboundRepository
 from blizzard.runner.leases.asks import IWriteAskRepository
 from blizzard.runner.leases.elicitation import IWriteElicitationRepository, PendingElicitation
@@ -80,6 +81,8 @@ class AdvanceStores(DormantStores, RecoveryStores, Protocol):
 class AdvanceContext(JudgementContext, HeldChunkContext, Protocol):
     """What the ADVANCE sweep reads: every collaborator's context, and the stores it reads itself."""
 
+    @property
+    def missing_chunk_cursor(self) -> MissingChunkCursor: ...
     @property
     def stores(self) -> AdvanceStores: ...
 

@@ -13,6 +13,21 @@ from blizzard.runner.hub.client import ChunkNotFoundError, HubClientError, IChun
 from blizzard.runner.node_steps.chunk_state import ChunkState
 
 
+@dataclass
+class MissingChunkCursor:
+    """Round-robin scoped confirmations for batch omissions, shared across loop steps."""
+
+    last: str = ""
+
+    def next(self, chunk_ids: list[str]) -> str | None:
+        if not chunk_ids:
+            return None
+        ordered = sorted(set(chunk_ids))
+        selected = next((chunk_id for chunk_id in ordered if chunk_id > self.last), ordered[0])
+        self.last = selected
+        return selected
+
+
 class IChunkViews(Protocol):
     """One tick's (or one step's, standalone) view onto the hub's chunk statuses."""
 

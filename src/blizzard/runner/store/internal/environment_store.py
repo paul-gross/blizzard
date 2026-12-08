@@ -52,6 +52,21 @@ class EnvironmentStore:
         rows = self._store.all(stmt) if unit is None else recovery_unit_conn(self._store, unit).execute(stmt).all()
         return tuple(IdentifiedBinding(int(row.id), self._row_to_binding(row)) for row in rows)
 
+    def identified_held_bindings_for(self, chunk_ids: Iterable[str]) -> dict[str, tuple[IdentifiedBinding, ...]]:
+        held: dict[str, list[IdentifiedBinding]] = {}
+        with self._store.connect() as conn:
+            for batch in id_batches(sorted(set(chunk_ids))):
+                stmt = (
+                    self._store.select(env_bindings)
+                    .where(env_bindings.c.chunk_id.in_(batch), HELD_BINDING.clause(self._store))
+                    .order_by(env_bindings.c.id)
+                )
+                for row in conn.execute(stmt):
+                    held.setdefault(str(row.chunk_id), []).append(
+                        IdentifiedBinding(int(row.id), self._row_to_binding(row))
+                    )
+        return {chunk_id: tuple(rows) for chunk_id, rows in held.items()}
+
     def held_environment_ids(self) -> list[str]:
         stmt = (
             self._store.select(env_bindings, env_bindings.c.environment_id)

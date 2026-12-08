@@ -37,7 +37,7 @@ from blizzard.runner.harness.registry import (
 )
 from blizzard.runner.harness.spawn_cwd import SpawnCwd
 from blizzard.runner.harness.transcript import IHarnessTranscriptSource, IRootedTranscriptSource
-from blizzard.runner.hub.chunk_status_cache import IChunkViews
+from blizzard.runner.hub.chunk_status_cache import IChunkViews, MissingChunkCursor
 from blizzard.runner.hub.client import BindingDeclaration, IHubClient, ITokenIdentityReader
 from blizzard.runner.hub.flags import FlagsHolder
 from blizzard.runner.hub.held_token import HubTokenHolder
@@ -234,6 +234,7 @@ class LoopContext:
     check_runner: ICheckRunner | None = None
     #: The release offers the hub refused, so a declining gate does not re-ask every tick.
     release_refusals: ReleaseRefusals = field(default_factory=ReleaseRefusals)
+    missing_chunk_cursor: MissingChunkCursor = field(default_factory=MissingChunkCursor)
     #: Coarse "any transcript source wired" flag; a read still resolves per-owner via ``transcript_source_for``.
     transcripts_wired: bool = False
     #: The SSE publish seam, typed against the Protocol
