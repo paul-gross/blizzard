@@ -22,6 +22,7 @@ from blizzard.runner.hosting.model import (
     HostingFact,
     RunnerAdmission,
 )
+from blizzard.runner.hosting.ports import HostKeyUnusable
 from blizzard.runner.hosting.service import (
     HostedRunnerService,
     HostRunnerHubRefused,
@@ -121,6 +122,14 @@ class _Names:
 
 
 class _Sealer:
+    def __init__(self, unusable: str | None = None) -> None:
+        self.unusable = unusable
+
+    def ready(self) -> _Sealer:
+        if self.unusable is not None:
+            raise HostKeyUnusable(self.unusable)
+        return self
+
     def seal_first(self, runner_id: str, token: str) -> SealedValue:
         return _SEALED
 
@@ -140,14 +149,18 @@ class _Hub:
 
 
 def _service(
-    hosted: _Hosted, hub: _Hub, admissions: _Admissions | None = None, settings: _Settings | None = None
+    hosted: _Hosted,
+    hub: _Hub,
+    admissions: _Admissions | None = None,
+    settings: _Settings | None = None,
+    sealer: _Sealer | None = None,
 ) -> HostedRunnerService:
     return HostedRunnerService(
         hosted=hosted,
         admissions=admissions or _Admissions(),
         settings=settings or _Settings(),
         names=_Names(),
-        tokens=_Sealer(),
+        tokens=sealer or _Sealer(),
         hub=hub,
         clock=FixedClock(_AT),
     )
@@ -254,6 +267,19 @@ def test_an_add_whose_settings_would_not_resolve_names_every_key_and_asks_nothin
         )
     assert refused.value.problems == {"agents": "must be a positive integer"}
     assert (hub.calls, admissions.admitted) == ([], [])
+
+
+def test_an_add_whose_host_key_cannot_seal_asks_the_hub_nothing_and_admits_nothing() -> None:
+    hub, admissions = _Hub(), _Admissions()
+    with pytest.raises(HostKeyUnusable):
+        _service(_Hosted(), hub, admissions, sealer=_Sealer("bad key")).add(_new(), actor="alice", door=API)
+    assert (hub.calls, admissions.admitted) == ([], [])
+
+
+def test_settings_are_refused_ahead_of_an_unusable_host_key() -> None:
+    settings = _Settings({"agents": "must be a positive integer"})
+    with pytest.raises(RunnerSettingsInvalid):
+        _service(_Hosted(), _Hub(), settings=settings, sealer=_Sealer("bad key")).add(_new(), actor="alice", door=API)
 
 
 def test_the_hubs_refusal_of_the_host_admits_nothing() -> None:

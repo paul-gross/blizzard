@@ -34,7 +34,8 @@ The host serves one origin. What belongs to the host answers at the root:
   `blizzard runner token set` ([runner-auth.md](./runner-auth.md#the-hosts-token-store)); and `POST /api/host/runners`,
   which adds a runner from `{name, projects, settings}` — `settings` names its `agents` — under the host's token and
   answers its view as `starting`, or `422 settings_invalid` with every failing key, `409 host_unregistered` on a host
-  holding no host token, `409 hub_refused` naming the hub's refusal, and `503 hub_unreachable`; and
+  holding no host token, `409 host_key_unusable` when the [host's key](./runner-auth.md#the-hosts-key) cannot seal the
+  new token, `409 hub_refused` naming the hub's refusal, and `503 hub_unreachable`; and
   `POST /api/host/runners/{runner_id}/retire`, which retires one from `{force}` and answers its view as `retired` with
   `released_chunk_ids` and `already`, true for a runner already retired, of which nothing is written; or
   `404 runner_unknown`, `409 host_unregistered`, `409 hub_refused` and `503 hub_unreachable` — both need superuser

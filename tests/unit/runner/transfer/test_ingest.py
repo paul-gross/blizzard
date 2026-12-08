@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -52,6 +53,17 @@ def _resuming(world: IngestWorld) -> None:
     world.stores.ingests[HERE_URL] = HostIngest(RUNNER_ID, str(THERE), T0, T0)
 
 
+class _TickingClock:
+    """Answers a later instant at each read."""
+
+    def __init__(self) -> None:
+        self.at = T0
+
+    def now(self) -> datetime:
+        self.at += timedelta(seconds=1)
+        return self.at
+
+
 def test_the_source_is_resolved_through_the_port_and_the_resolved_path_drives_the_ingest() -> None:
     world = _host_directory(runners=(RUNNER_ID, "rn_other"))
 
@@ -63,6 +75,16 @@ def test_the_source_is_resolved_through_the_port_and_the_resolved_path_drives_th
     assert ("open_host", THERE) in world.journal
     assert ("copy_runner", str(THERE)) in world.journal
     assert world.stores.ingests[HERE_URL].source == str(THERE)
+
+
+def test_an_ingest_stamps_its_record_and_the_added_fact_with_one_instant() -> None:
+    world = _host_directory(runners=(RUNNER_ID, "rn_other"))
+    world.clock = _TickingClock()
+
+    world.ingest().run(IngestRequest(LINK, RUNNER))
+
+    arrival = world.stores.arrivals[HERE_URL]
+    assert arrival.hosting.at == arrival.ingest.ingested_at
 
 
 def test_a_source_resolving_to_this_host_is_refused_before_any_hold() -> None:

@@ -1,7 +1,7 @@
 {
   "commands": {
     "add": {
-      "help": "Add runner NAME to this registered host at its hub and record it in the host store, through a running host's\nsocket or into a stopped host's store; neither `.env` nor the host file is written.\n\nRefused, with nothing added, on a host holding no host token, when NAME is another runner's, or when a\n--workspace is not one the host holds an active record of.",
+      "help": "Add runner NAME to this registered host at its hub and in its store, running or stopped; neither `.env` nor the\nhost file is written.\n\nRefused, with nothing added, with no host token, a NAME another runner holds, a --workspace with no active record,\nor a host key that cannot seal.",
       "params": [
         {
           "hidden": false,
@@ -64,7 +64,7 @@
         }
       ],
       "path": "runner add",
-      "short_help": "Add runner NAME to this registered host at its hub and record it in the host store, through a running host's socket or into a stopped host's store; neither `.env` nor the host file is written."
+      "short_help": "Add runner NAME to this registered host at its hub and in its store, running or stopped; neither `.env` nor the host file is written."
     },
     "analytics": {
       "commands": {

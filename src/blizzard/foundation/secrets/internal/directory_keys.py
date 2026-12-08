@@ -12,6 +12,7 @@ import os
 import secrets
 import tempfile
 from pathlib import Path
+from typing import cast
 
 from blizzard.foundation.secrets.internal.key_material import KEY_BYTES, generation_of
 from blizzard.foundation.secrets.sealing import IRotatableKeyProvider, KeyGeneration
@@ -88,7 +89,13 @@ class DirectoryKeyProvider:
                 path.unlink()
 
     def _read_meta(self) -> dict[str, str | None]:
-        return json.loads(self._meta_path.read_text())
+        try:
+            meta = json.loads(self._meta_path.read_text())
+        except ValueError:
+            meta = None
+        if not isinstance(meta, dict) or "current" not in meta:
+            raise self._config_error(f"{self._meta_path} does not name a current secret key generation")
+        return cast("dict[str, str | None]", meta)
 
     def _write_meta(self, *, current: str, previous: str | None) -> None:
         fd, pending = tempfile.mkstemp(dir=self._dir, prefix=f"{_META_FILENAME}.", suffix=".tmp")

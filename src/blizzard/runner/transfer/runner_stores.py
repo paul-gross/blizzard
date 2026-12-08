@@ -11,10 +11,9 @@ from datetime import datetime
 from typing import Protocol
 
 from blizzard.foundation.roles import domain_model
-from blizzard.foundation.secrets.sealing import SealedValue
 from blizzard.runner.environments.repository import EnvBinding
 from blizzard.runner.hub.sealed_tokens import SealedHubToken
-from blizzard.runner.transfer.rows import HostIngest
+from blizzard.runner.transfer.rows import HostIngest, RunnerArrival
 
 __all__ = [
     "HeldBinding",
@@ -78,11 +77,10 @@ class IRunnerBoundStores(IRunnerBoundReads, Protocol):
         *,
         workspace_ids: Mapping[str, str] | None = None,
         bound_workspaces: Sequence[str] = (),
-        ingest: HostIngest | None = None,
-        hub_token: SealedValue | None = None,
+        arrival: RunnerArrival | None = None,
     ) -> None:
         """Copy the runner's rows from the store at ``source_url`` into the one at ``destination_url``, in one
-        destination transaction, with ``ingest``'s record and ``hub_token``'s seal; the source is only read
+        destination transaction, with what ``arrival`` records of it there; the source is only read
         (:meth:`IRunnerTransfer.copy_runner`)."""
         ...
 

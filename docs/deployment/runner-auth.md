@@ -168,12 +168,12 @@ The key has two sources; the first that applies wins:
    malformed value, or `_PREVIOUS` without the current key, fails the host's start naming the variable, never its
    content.
 2. **`data/secret-keys/`** in the host directory otherwise: `0700`, each key file `0600`. The first verb that seals
-   mints it — a host start, an offline `tick`, `runner token set` on a stopped host, or an `ingest` into the host.
-   `host --check` and reading an ingest's source never mint one.
+   mints it — a host start, an offline `tick`, `runner token set` or `runner add` on a stopped host, or an `ingest` into
+   the host. `host --check` and reading an ingest's source never mint one.
 
-Run `runner token set` on a stopped host, and `ingest`, with the environment the host's service runs with: they resolve
-the key as it does, and `token set` prints where it sealed. Either refuses to seal under a `BZ_HOST_SECRET_KEY` while
-the host's stored tokens are sealed under its `data/secret-keys/` instead.
+Run `runner token set` and `runner add` on a stopped host, and `ingest`, with the environment the host's service runs
+with: they resolve the key as it does, and `token set` prints where it sealed. Each refuses to seal under a
+`BZ_HOST_SECRET_KEY` while the host's stored tokens are sealed under its `data/secret-keys/` instead.
 
 Back the key up with the store ([backup.md](../backup.md#the-runner-host)): a sealed token is useless without it. A host
 whose key no longer opens a runner's token — the directory lost, or `BZ_HOST_SECRET_KEY` swapped — still starts. Each
@@ -308,12 +308,13 @@ the host's, and neither verb below writes `.env` or `blizzard-host.toml`, nor cr
 
 `blizzard runner add <name> --project <p>` adds a runner to a registered host under the host's own token, with no hub
 sign-in. It first judges the name, projects and settings as a settings write would, and refuses every failing key before
-the hub is asked. A name another of the host's active runners holds is refused the same way. The hub then mints the
-runner under the host (`POST /api/fleet/host/runners`), and `add` writes its identity, first settings revision, hosted
-row, `added` fact and sealed token in one store transaction. `--project` repeats; `--workspace` names the host's
-workspace each project runs in — once for all, or once per `--project` — and defaults to the host's only one; `--agents`
-likewise, defaulting to `1`. A `--workspace` the host does not hold as an active workspace record refuses the add before
-it reaches the hub.
+the hub is asked. A name another of the host's active runners holds is refused the same way. It then checks that the
+[host's key](#the-hosts-key) can seal, and refuses before the hub is asked when it cannot. The hub then mints the runner
+under the host (`POST /api/fleet/host/runners`), and `add` writes its identity, first settings revision, hosted row,
+`added` fact and sealed token in one store transaction. `--project` repeats; `--workspace` names the host's workspace
+each project runs in — once for all, or once per `--project` — and defaults to the host's only one; `--agents` likewise,
+defaulting to `1`. A `--workspace` the host does not hold as an active workspace record refuses the add before it
+reaches the hub.
 
 `blizzard runner retire --runner <name|id>` retires the runner at the hub under the host's token, with `--force`
 releasing the chunks it holds, then records the `retired` fact. Without `--force`, a runner still holding chunks is

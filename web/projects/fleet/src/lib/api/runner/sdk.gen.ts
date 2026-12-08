@@ -95,8 +95,9 @@ export const listRunnersApiHostRunnersGet = <ThrowOnError extends boolean = fals
 /**
  * Add Runner
  *
- * Add a runner to this host: its settings judged as a write of them is, then minted at the hub under the host's
- * token and written to the store in one transaction. The host starts it at its next tick.
+ * Add a runner to this host: its settings judged as a write of them is and the host's key checked, then minted at
+ * the hub under the host's token and written to the store in one transaction. The host starts it at its next
+ * tick.
  */
 export const addRunnerApiHostRunnersPost = <ThrowOnError extends boolean = false>(options: Options<AddRunnerApiHostRunnersPostData, ThrowOnError>): RequestResult<AddRunnerApiHostRunnersPostResponses, AddRunnerApiHostRunnersPostErrors, ThrowOnError> => (options.client ?? client).post<AddRunnerApiHostRunnersPostResponses, AddRunnerApiHostRunnersPostErrors, ThrowOnError>({
     url: '/api/host/runners',

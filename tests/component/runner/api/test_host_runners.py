@@ -175,6 +175,22 @@ def test_an_add_binds_a_workspace_the_host_took_up_live_and_refuses_a_retired_on
     assert hub.added == [("night-1", ("default",))]
 
 
+def test_an_add_whose_host_key_cannot_seal_is_refused_with_nothing_minted_or_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = _host(tmp_path, monkeypatch)
+    hub = _Hub()
+    with _served(config, hub) as client:
+        # Set once the host serves: a start under it would refuse before any add.
+        monkeypatch.setenv(ENV_HOST_SECRET_KEY, "not base64!")
+        status, problem = _add(client)
+
+    assert (status, problem["code"]) == (409, "host_key_unusable"), problem
+    assert problem["detail"] == f"runner night-1 was not added: {ENV_HOST_SECRET_KEY} is not valid base64"
+    assert hub.added == []
+    assert _hosted(config) == ((_RUNNER,), frozenset())
+
+
 def test_an_unregistered_host_refuses_an_add(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config = _host(tmp_path, monkeypatch, registered=False)
     with _served(config, _Hub()) as client:

@@ -7,7 +7,7 @@ Rows are read through reflected tables, outside the runner statement guard every
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
-from datetime import timedelta
+from datetime import UTC, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -17,13 +17,14 @@ import sqlalchemy as sa
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.utc import UtcDateTime
+from blizzard.runner.hosting.model import API, HostingFact
 from blizzard.runner.store import schema
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
 from blizzard.runner.store.internal.host_ingest_store import HostIngestStore
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.store.wiring import runner_row_removal_store, runner_transfer_store
-from blizzard.runner.transfer.rows import HostIngest, WorkspacePromptConflict
+from blizzard.runner.transfer.rows import HostIngest, RunnerArrival, WorkspacePromptConflict
 from blizzard.tools.invariants import runner_invariants
 from tests.support.config_inputs import init_host
 from tests.support.runner_fakes import FakeProbe
@@ -282,15 +283,20 @@ def test_a_different_prompt_for_one_workspace_refuses_the_copy_naming_both_and_c
     assert _everything(here) == before
 
 
-def test_a_copy_records_the_ingest_it_was_given(stores: tuple[sa.Engine, sa.Engine]) -> None:
+def test_a_copy_records_the_ingest_and_the_hosting_it_was_given(stores: tuple[sa.Engine, sa.Engine]) -> None:
     here, source = stores
     ingest = HostIngest(runner_id=_MOVING, source="/hosts/there", source_alive_at=None, ingested_at=T0)
 
-    _transfer(source, here).copy_runner(ingest=ingest)
+    hosting = HostingFact(actor="alice", door=API, at=T0 + timedelta(minutes=1))
+
+    _transfer(source, here).copy_runner(arrival=RunnerArrival(ingest=ingest, hosting=hosting, hub_token=None))
 
     read = HostIngestStore(RunnerStoreConnections(here, _errors()))
     assert read.latest_host_ingest(_MOVING) == ingest
     assert read.latest_host_ingest(_HERE) is None
+    facts = _rows(here, "hosted_runner_facts", runner_id=_MOVING)
+    assert [(f["op"], f["actor"], f["door"]) for f in facts] == [("added", "alice", API)]
+    assert [f["recorded_at"].replace(tzinfo=UTC) for f in facts] == [hosting.at]
 
 
 @pytest.mark.parametrize("keep_counters", [True, False])

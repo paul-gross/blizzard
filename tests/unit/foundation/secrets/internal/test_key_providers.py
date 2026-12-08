@@ -193,3 +193,13 @@ def test_an_interrupt_landing_after_the_meta_rename_propagates_unmasked(
     monkeypatch.undo()
 
     assert json.loads((keys_dir / "meta.json").read_text())["current"] == second.key_id
+
+
+@pytest.mark.parametrize("meta", ["not json", "[]", "{}"])
+def test_a_meta_naming_no_current_generation_is_refused_as_configuration(tmp_path: Path, meta: str) -> None:
+    keys_dir = tmp_path / "secret-keys"
+    provider = DirectoryKeyProvider(keys_dir, config_error=ConfigError)
+    (keys_dir / "meta.json").write_text(meta)
+
+    with pytest.raises(ConfigError, match="does not name a current secret key generation"):
+        provider.current()

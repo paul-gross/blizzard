@@ -17,7 +17,7 @@ from blizzard.runner.hosting.model import (
     RunnerAdmission,
 )
 from blizzard.runner.hosting.names import RecordedName
-from blizzard.runner.hub.client import HostRefused, IHostRunnerAdder, RetiredHostRunner
+from blizzard.runner.hub.client import IHostRunnerAdder, IHostRunnerRetirer
 from blizzard.runner.hub.identity import RunnerIdentity
 
 
@@ -165,18 +165,23 @@ class IHostedRunnerNames(Protocol):
         ...
 
 
+class HostKeyUnusable(Exception):
+    """The host's key cannot seal a token. ``reason`` says why and never holds key material."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
 class IRunnerTokenSealer(Protocol):
     def seal_first(self, runner_id: str, token: str) -> SealedValue:
         """``token`` sealed as ``runner_id``'s first row."""
         ...
 
 
-class IHostRunnerRetirer(Protocol):
-    """The runner retire under the host's token alone."""
-
-    def retire_runner(self, runner_id: str, *, force: bool = False) -> RetiredHostRunner | HostRefused:
-        """Retire a runner under the host; a refusal while it holds chunks raises
-        :class:`~blizzard.runner.hub.client.HostRunnerRetireRefused`."""
+class IHostSealingKey(Protocol):
+    def ready(self) -> IRunnerTokenSealer:
+        """The sealer, its key resolved now; :class:`HostKeyUnusable` when the host's key cannot seal."""
         ...
 
 
