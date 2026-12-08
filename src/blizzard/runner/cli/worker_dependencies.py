@@ -12,6 +12,31 @@ class WorkerHook:
     call: WorkerCall | None
 
 
+HEARTBEAT_POLICY = WorkerPolicy("heartbeat", soft=True, traced=False)
+
+
+class Heartbeat:
+    """Reports this worker alive under :data:`HEARTBEAT_POLICY`, whatever the policy of the command sending it."""
+
+    def __init__(self, session: WorkerSession, client_factory: ClientFactory, trace_headers: ITraceHeaders) -> None:
+        self._session = session
+        self._client_factory = client_factory
+        self._trace_headers = trace_headers
+
+    def send(self) -> None:
+        """One report, failing soft: a missing identity or an unreachable runner is said on stderr only."""
+        worker = WorkerCall.select(
+            self._session,
+            HEARTBEAT_POLICY,
+            client_factory=self._client_factory,
+            trace_headers=self._trace_headers,
+        )
+        if worker is not None:
+            worker.soft_post(
+                "/api/heartbeat", failure="could not reach the runner", json_body={"lease_id": worker.lease_id}
+            )
+
+
 @dataclass(frozen=True)
 class WorkerOperation:
     session: WorkerSession
