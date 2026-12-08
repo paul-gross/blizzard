@@ -9,7 +9,7 @@ from pydantic import Field
 
 from blizzard.foundation.config_apply_op import ConfigApplyOp
 from blizzard.foundation.config_keys import Lifetime
-from blizzard.foundation.host_record_kind import HostChangeKind
+from blizzard.foundation.host_record_kind import HostApplyKind, HostChangeKind
 from blizzard.foundation.runner_setting_source import RunnerSettingSource
 from blizzard.foundation.settings_record.vocabulary import Door, Op
 from blizzard.foundation.unrecognized import Unrecognized
@@ -102,11 +102,11 @@ class AppliedFieldChange(WireModel):
 
 
 class HostSettingsOutcome(WireModel):
-    """One entry's outcome: ``kind`` ``host``, ``runner``, ``workspace`` or ``subscription``; ``key`` the host key,
-    runner id, workspace id or subscription slug; ``op`` ``create``, ``edit`` or ``enable`` for a change written and
-    ``unchanged`` for one that needed none."""
+    """One entry's outcome: ``kind`` the sort of record; ``key`` the host key, runner id, workspace id or
+    subscription slug; ``op`` ``create``, ``edit`` or ``enable`` for a change written and ``unchanged`` for one that
+    needed none."""
 
-    kind: str
+    kind: Annotated[HostApplyKind | Unrecognized, OPEN]
     key: str
     op: Annotated[ConfigApplyOp | Unrecognized, OPEN]
     diff: list[AppliedFieldChange] = Field(default_factory=list[AppliedFieldChange])

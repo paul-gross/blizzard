@@ -2496,6 +2496,15 @@ export type HistoryRowView = {
     to_node: string | null;
 };
 
+export const HostApplyKind = {
+    HOST: 'host',
+    WORKSPACE: 'workspace',
+    SUBSCRIPTION: 'subscription',
+    RUNNER: 'runner'
+} as const;
+
+export type HostApplyKind = typeof HostApplyKind[keyof typeof HostApplyKind];
+
 export type HostChangeKind = 'host' | RecordKind;
 
 /**
@@ -2894,9 +2903,9 @@ export type HostSettingsApplyResponse = {
 /**
  * HostSettingsOutcome
  *
- * One entry's outcome: ``kind`` ``host``, ``runner``, ``workspace`` or ``subscription``; ``key`` the host key,
- * runner id, workspace id or subscription slug; ``op`` ``create``, ``edit`` or ``enable`` for a change written and
- * ``unchanged`` for one that needed none.
+ * One entry's outcome: ``kind`` the sort of record; ``key`` the host key, runner id, workspace id or
+ * subscription slug; ``op`` ``create``, ``edit`` or ``enable`` for a change written and ``unchanged`` for one that
+ * needed none.
  */
 export type HostSettingsOutcome = {
     /**
@@ -2907,10 +2916,7 @@ export type HostSettingsOutcome = {
      * Key
      */
     key: string;
-    /**
-     * Kind
-     */
-    kind: string;
+    kind: HostApplyKind;
     /**
      * Op
      */

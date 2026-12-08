@@ -16,8 +16,9 @@ from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.foundation.toml_emit import toml_document
 from blizzard.runner.api.settings import SettingsProblem
 from blizzard.runner.app import HostedApp, build_hosted_app
-from blizzard.runner.composition import HostProcess
+from blizzard.runner.composition import HostProcess, ServedApplyTargets
 from blizzard.runner.config_table import decode_host_text
+from blizzard.runner.host_config import RunnerEntry
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
@@ -167,6 +168,31 @@ def test_a_refused_entry_fails_the_whole_document_and_writes_nothing(
         # A dry run reaches the resolved validation a real apply reaches.
         invalid = client.post(f"{_APPLY}?dry_run=true", json={"tracing": {"batch_limit": 0}})
         assert [error.key for error in _problem(invalid, "settings_invalid").errors or []] == ["tracing.batch_limit"]
+        assert _state(client) == before
+
+
+def test_a_runner_withdrawn_mid_apply_is_refused_and_nothing_is_written(
+    hosted: tuple[HostProcess, HostedApp, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, app, tmp_path = hosted
+    # The apply's unit still reads and locks the runner; by the time it is judged, the host serves none.
+
+    def withdrawn(_: ServedApplyTargets) -> dict[str, RunnerEntry]:
+        return {}
+
+    monkeypatch.setattr(ServedApplyTargets, "entries", withdrawn)
+    with TestClient(app.app) as client:
+        before = _state(client)
+        refused = client.post(
+            _APPLY,
+            json={
+                "tick_seconds": 3,
+                "workspace": [_workspace(tmp_path, "ws_new")],
+                "runner": [{"id": TEST_RUNNER_ID, "agents": 3}],
+            },
+        )
+        problem = _problem(refused, "runner_unknown")
+        assert (problem.key, problem.record_kind, problem.record_key) == ("id", "runner", TEST_RUNNER_ID)
         assert _state(client) == before
 
 

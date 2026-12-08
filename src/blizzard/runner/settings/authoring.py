@@ -5,18 +5,19 @@ from typing import Protocol
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.config_keys import ConfigRegistry
+from blizzard.foundation.host_record_kind import HOST_RECORD_KIND
 from blizzard.foundation.ids import Id, IdPrefix
 from blizzard.foundation.settings_record.refusals import SettingsInvalid
 from blizzard.foundation.settings_record.validator import Validate
 from blizzard.foundation.settings_record.vocabulary import Change, Door, Entry, FieldChange
 from blizzard.runner.host_records.model import RecordFactOp
 from blizzard.runner.settings.apply import (
-    HOST_KIND,
     ApplyInvalid,
     HeldHostState,
     HostSettingsPlan,
     export_host_settings,
     plan_host_settings,
+    runner_unknown,
     stated_runners,
 )
 from blizzard.runner.settings.policy import check_host_keys, check_keys
@@ -142,7 +143,9 @@ class HostSettingsApplication:
             by=ApplyBy(actor=actor, apply_id=apply_id, at=self._clock.now()),
             dry_run=dry_run,
         )
-        moved = {outcome.key for outcome in plan.outcomes if outcome.kind == HOST_KIND and outcome.op != "unchanged"}
+        moved = {
+            outcome.key for outcome in plan.outcomes if outcome.kind == HOST_RECORD_KIND and outcome.op != "unchanged"
+        }
         if not dry_run and self._drivers is not None and moved & INTERVAL_KEYS:
             self._drivers.wake()
         return (apply_id if plan.writes() else None), plan
@@ -159,14 +162,18 @@ class HostSettingsApplication:
                 continue
             problems = self._judge.record(write.record.kind, write.record, plan.entries, plan.records_after)
             if problems:
-                raise ApplyInvalid(problems, record_kind=str(write.record.kind), record_key=write.record.key)
+                raise ApplyInvalid(problems, record_kind=write.record.kind, record_key=write.record.key)
 
         def validate_host(entries: Mapping[str, Entry]) -> Mapping[str, str]:
             return self._judge.host(entries, plan.records_after)
 
         def validate_runner(runner_id: str) -> Validate:
             def validate(entries: Mapping[str, Entry]) -> Mapping[str, str]:
-                return self._judge.runner(runner_id, entries, host_entries=plan.entries, records=plan.records_after)
+                problems = self._judge.runner(runner_id, entries, host_entries=plan.entries, records=plan.records_after)
+                if problems is None:
+                    # Withdrawn since the apply read the served set: refused as the same document would be now.
+                    raise runner_unknown(runner_id)
+                return problems
 
             return validate
 

@@ -5,13 +5,10 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping
 from copy import deepcopy
-from dataclasses import dataclass
-from typing import Any, Literal, cast
+from typing import Any, cast
 
-from blizzard.foundation.config_keys import ConfigView, Lifetime
+from blizzard.foundation.config_keys import ConfigView
 from blizzard.foundation.host_record_kind import RecordKind
-from blizzard.foundation.roles import domain_model
-from blizzard.foundation.runner_setting_source import RunnerSettingSource
 from blizzard.foundation.settings_record.decision import plan_seed
 from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.runner.config import RunnerConfig
@@ -21,6 +18,12 @@ from blizzard.runner.host_config import HostConfig, RunnerEntry, parse_runner_en
 from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
+from blizzard.runner.settings.effective import (
+    EffectiveRunnerSetting,
+    displayed_runner_keys,
+    effective_runner,
+    runner_aliases,
+)
 from blizzard.runner.settings.keys import runner_keys
 from blizzard.runner.settings.ports import (
     IJudgeHostApply,
@@ -33,32 +36,6 @@ from blizzard.runner.settings.ports import (
 from blizzard.runner.settings.seed import RunnerSettingsSeed
 
 
-@domain_model
-@dataclass(frozen=True)
-class EffectiveRunnerSetting:
-    """A setting's selected record entry and the origin of its displayed value."""
-
-    lifetime: Lifetime
-    entry: Entry | None
-    provenance_key: str
-    source: RunnerSettingSource
-    value_from: Literal["entry", "resolved", "identity"]
-    identity_value: object = None
-
-
-@domain_model
-@dataclass(frozen=True)
-class RunnerAlias:
-    """A legacy spelling and whether its entry substitutes for the replacement on reads."""
-
-    replacement: str
-    substitutes: bool = True
-
-
-# Permission mode is a separate harness override, not a value of autonomy.
-_ALIAS_SUBSTITUTION = {"harness_permission_mode": False}
-
-
 class RunnerEntriesJudge:
     """Judges a runner's settings entries laid over its file entry — reading no stored record, so a runner with none
     yet is judged the same as one with its record."""
@@ -67,52 +44,18 @@ class RunnerEntriesJudge:
         self.host = host
         self.entry = entry
         self.keys = runner_keys(HOST_REGISTRY)
-        prefix = "runner[]."
-        self.alias_metadata = {
-            key.path.removeprefix(prefix): RunnerAlias(
-                key.replaced_by.removeprefix(prefix), _ALIAS_SUBSTITUTION.get(key.path.removeprefix(prefix), True)
-            )
-            for key in HOST_REGISTRY.keys
-            if key.deprecated
-            and key.path.startswith(prefix)
-            and key.replaced_by is not None
-            and key.replaced_by.startswith(prefix)
-            and "[]" not in key.path.removeprefix(prefix)
-            and key.replaced_by.removeprefix(prefix) in self.keys
-        }
+        self.alias_metadata = runner_aliases(HOST_REGISTRY)
         self.aliases = {alias: metadata.replacement for alias, metadata in self.alias_metadata.items()}
 
     def effective(self, snapshot: SettingsSnapshot) -> Mapping[str, EffectiveRunnerSetting]:
         """Select visible settings and their record provenance from one snapshot."""
-        keys = dict(self.keys)
-        keys.update(
-            {
-                key.path.removeprefix("runner[]."): key.lifetime
-                for key in HOST_REGISTRY.keys
-                if key.path.startswith("runner[].") and key.lifetime == Lifetime.IMMUTABLE and not key.deprecated
-            }
+        return effective_runner(
+            displayed_runner_keys(HOST_REGISTRY),
+            self.alias_metadata,
+            snapshot,
+            runner_id=self.entry.id,
+            runner_name=self.entry.name,
         )
-        result: dict[str, EffectiveRunnerSetting] = {}
-        for key, lifetime in keys.items():
-            selected = key
-            entry = snapshot.entries.get(key)
-            if entry is None:
-                for alias, metadata in self.alias_metadata.items():
-                    if metadata.replacement == key and metadata.substitutes and alias in snapshot.entries:
-                        selected = alias
-                        entry = snapshot.entries[alias]
-                        break
-            source: RunnerSettingSource = "entry" if entry is not None and not entry.at_default else "default"
-            value_from: Literal["entry", "resolved", "identity"] = (
-                "entry" if source == "entry" and selected == key else "resolved"
-            )
-            identity_value: object = None
-            if key == "id":
-                value_from, identity_value = "identity", self.entry.id
-            elif key == "name" and source == "default":
-                value_from, identity_value = "identity", self.entry.name
-            result[key] = EffectiveRunnerSetting(lifetime, entry, selected, source, value_from, identity_value)
-        return result
 
     def seeder(self, store: IWriteRunnerSettings) -> RunnerSettingsSeed:
         """The seed of this entry's record into ``store``, judged by :meth:`seed_validate`."""
@@ -334,9 +277,12 @@ class HostApplyJudge:
         *,
         host_entries: Mapping[str, Entry],
         records: HostRecordsSnapshot,
-    ) -> Mapping[str, str]:
+    ) -> Mapping[str, str] | None:
+        entry = self._runners().get(runner_id)
+        if entry is None:
+            return None
         host = self._host.resolve_with(host_entries, records if self._host.pass_snapshot is not None else None)
-        return RunnerEntriesJudge(host, self._runners()[runner_id]).validate(entries)
+        return RunnerEntriesJudge(host, entry).validate(entries)
 
 
 _judge_conforms: type[IJudgeHostApply] = HostApplyJudge

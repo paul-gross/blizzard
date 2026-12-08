@@ -79,16 +79,19 @@ def _view(held: HostSettingsInForce) -> SettingsView:
     except ValueError as exc:
         return SettingsView(revision=snapshot.revision, in_force=in_force, settings=[], settings_error=str(exc))
     rows: list[SettingRow] = []
-    for key, lifetime in reader.keys.items():
-        entry = snapshot.entries.get(key)
+    for key, selection in reader.effective(snapshot).items():
         change = provenance.get(key)
-        stated = entry is not None and not entry.at_default
+        if selection.value_from == "entry":
+            assert selection.entry is not None
+            value = selection.entry.value
+        else:
+            value = values[key]
         rows.append(
             SettingRow(
                 key=key,
-                value=entry.value if entry is not None and stated else values[key],
-                source="entry" if stated else "default",
-                lifetime=lifetime,
+                value=value,
+                source=selection.source,
+                lifetime=selection.lifetime,
                 revision=change.revision if change else None,
                 written_at=iso_utc(change.recorded_at) if change else None,
                 written_by=change.actor if change else None,
