@@ -132,15 +132,11 @@ class _CountingFactsStore(ChunkFactsStore):
 
 
 def _wire_counting_facts(hub: HubHarness, monkeypatch: pytest.MonkeyPatch) -> _CountingFactsStore:
-    """Swap the hub's facts seam for a counting one, wiring the queue order's own
-    record store and the queue service's facts seam over the same counting instance — `list_ready`/`list_not_ready` no
-    longer touch facts at all (they take an already-derived ``statuses`` map), but the
-    route itself derives that map from the facts seam once per request, and
-    `_blocked_markings` no longer touches facts either."""
+    """Swap the hub's facts seam for a counting one: the route's facts key, the queue view assembler and the queue
+    service all get the same instance."""
     counting = _CountingFactsStore(hub_store_connections(hub.engine), hub.clock)
     record = ChunkRecordStore(hub_store_connections(hub.engine), hub.clock)
     assert hub.app is not None
-    # The peek reads through the queue order's own store handle, not only the route's facts seam.
     order = QueueOrder(
         queue=hub.default_adapter(IReadChunkQueueRepository),
         record=record,
