@@ -76,10 +76,8 @@ from blizzard.runner.auth.jwks_cache import IJwksCache
 from blizzard.runner.config import (
     RunnerConfig,
     SubscriptionDeclaration,
-    worker_shell_refusal,
 )
 from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.config_table import ConfigError
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
 from blizzard.runner.environments.workspaces import (
     HostWorkspaces,
@@ -114,12 +112,7 @@ from blizzard.runner.harness.wiring import (
     publish_harness_bundle,
     select_harness_bindings,
 )
-from blizzard.runner.host_config import (
-    BuiltRunner,
-    HaltedRunner,
-    HostConfig,
-    RunnerEntry,
-)
+from blizzard.runner.host_config import BuiltRunner, HostConfig, RunnerEntry
 from blizzard.runner.host_layout import (
     HostLayout,
 )
@@ -136,12 +129,14 @@ from blizzard.runner.host_settings_reader import (
     HostSettingsReader,
 )
 from blizzard.runner.hosted_runner_service import hosted_runner_service
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hosting.ports import (
     IHostRunnerHub,
     IReadHostedRunnerRepository,
     IReadRunnerNames,
     IRunnerAdmissions,
     IWriteHostedRunnerRepository,
+    StartableRunner,
 )
 from blizzard.runner.hosting.reconcile import RunnerStartFailure, RunnerStartFailures, reconcile
 from blizzard.runner.hosting.service import HostedRunnerService
@@ -238,7 +233,6 @@ from blizzard.runner.tracing.receiving import ReceiverTracing, ReceiverTracingIn
 from blizzard.runner.tracing.replay import ReplayTracingConfig
 from blizzard.runner.tracing.repository import IReadLeaseTraces
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
-from blizzard.runner.tracing.sweep import RejectedTracingAnnouncement
 from blizzard.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
 from blizzard.runner.transcripts.internal.http_archived_transcript_repository import HttpArchivedTranscriptRepository
 from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository
@@ -306,13 +300,11 @@ class HostProcess:
 @domain_model
 @dataclass(frozen=True)
 class RunnerProcess:
-    """One runner's entry in its host's roster: its id, its config, and what the host's passes read of it. Its child
+    """One runner's entry in its host's roster: its id and what the host's passes read of it. Its child
     owns everything else it is composed from."""
 
     #: The hub id this runner is configured with, which its stores are bound to.
     runner_id: str
-    #: The configuration this runner was built from.
-    config: RunnerConfig
     #: Who this runner is at its hub; seeded from the store at boot and refreshed by every registration.
     identity: RunnerIdentityHolder
     #: Whether this runner has verified its token names the configured runner — unchecked from start.
@@ -599,6 +591,14 @@ class IRunnerStart[W: IWiredRunner, R: IRunnerResume](Protocol):
         """``runner``'s restart-resume hooks, resolved from ``child``."""
         ...
 
+    def check_worker_shell(self, runner: RunnerProcess, child: OwnedChild | None) -> None:
+        """Refuse to start ``runner`` when the shell its workers run under is missing."""
+        ...
+
+    def announce_rejected_tracing(self, runner: RunnerProcess, child: OwnedChild | None) -> None:
+        """Announce any tracing settings of ``runner``'s that were rejected."""
+        ...
+
     def reconcile_scratch(self, runner_id: str) -> None:
         """Reconcile ``runner_id``'s worker scratch before it can spawn."""
         ...
@@ -626,6 +626,52 @@ class IRunnerStart[W: IWiredRunner, R: IRunnerResume](Protocol):
     def drive(self, runner: RunnerProcess, wired: W) -> IRunnerDrivers:
         """Start ``runner``'s drivers; none on a ``stepped`` host."""
         ...
+
+
+class IRunnerChildren[B: StartableRunner](Protocol):
+    """Opens runner children and builds what each holds. Whoever opens one tracks and closes it."""
+
+    def open(self, built: B) -> OwnedChild:
+        """A new child for ``built``, owned by its runner id, with nothing of it built yet."""
+        ...
+
+    def build_eager(self, child: OwnedChild, composed: Callable[[RunnerProcess], None]) -> None:
+        """Build ``child``'s eager types in order, handing ``composed`` its runner as soon as it is composed."""
+        ...
+
+    def compose(self, child: OwnedChild) -> RunnerProcess:
+        """The runner ``child`` composes."""
+        ...
+
+
+@collaborator
+@dataclass(frozen=True)
+class ScopedRunnerChildren:
+    """Runner children opened beneath the borrowed ``parent``, each building ``eager`` as it opens."""
+
+    parent: OwnedChild
+    eager: tuple[Any, ...] = ()
+    values: ScopeValues = field(default_factory=ScopeValues)
+
+    def open(self, built: BuiltRunner) -> OwnedChild:
+        return open_child(
+            self.parent,
+            lifetime=Lifetime.RUNNER,
+            owner=built.id,
+            values=ScopeValues((supply(port(BuiltRunner), built), *self.values.items)),
+        )
+
+    def build_eager(self, child: OwnedChild, composed: Callable[[RunnerProcess], None]) -> None:
+        for dependency_type in self.eager:
+            dependency = child.resolver.get(dependency_type)
+            if dependency_type is RunnerProcess:
+                composed(dependency)
+
+    def compose(self, child: OwnedChild) -> RunnerProcess:
+        return child.resolver.get(RunnerProcess)
+
+
+_runner_children_conforms: type[IRunnerChildren[BuiltRunner]] = ScopedRunnerChildren
 
 
 @collaborator
@@ -679,20 +725,18 @@ class HostAttachments:
         self.host = host
 
 
-class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
+class HostRunnerSet[B: StartableRunner, W: IWiredRunner, R: IRunnerResume]:
     """The host's live runners. Every change to the roster's runners, the app's registry and each runner's drivers
     and clients goes through here, under one lock, so the host tick and a request never see a runner half-placed.
 
-    It alone opens and closes runner children. Bound to no parent scope, it opens none."""
+    It alone opens and closes runner children. Bound to no :class:`IRunnerChildren`, it opens none."""
 
     def __init__(self, roster: HostRunnerRoster) -> None:
         self._lock = threading.RLock()
         self._roster = roster
         self._roster_lock = self._roster.lock
         self._live: dict[str, LiveRunner[W, R]] = {}
-        self._parent: OwnedChild | None = None
-        self._eager: tuple[Any, ...] = ()
-        self._child_values = ScopeValues()
+        self._opener: IRunnerChildren[B] | None = None
         self._closed = False
         self._closed_graphs: dict[int, weakref.ReferenceType[RunnerProcess]] = {}
         self._children: dict[int, tuple[OwnedChild, RunnerProcess | None]] = {}
@@ -705,17 +749,9 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
         self._closing_all: int | None = None
         self._stopping: int | None = None
 
-    def bind(
-        self,
-        parent: OwnedChild,
-        *,
-        eager: Sequence[Any] = (),
-        child_values: ScopeValues | None = None,
-    ) -> None:
-        """Open runner children beneath the borrowed ``parent`` from now on, building ``eager`` as each opens."""
-        self._parent = parent
-        self._eager = tuple(eager)
-        self._child_values = child_values or ScopeValues()
+    def bind(self, children: IRunnerChildren[B]) -> None:
+        """Open runner children through ``children`` from now on."""
+        self._opener = children
 
     def active_on_this_thread(self) -> bool:
         """Whether closing the parent here would run ahead of this thread's own set operation."""
@@ -742,7 +778,7 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
             claim = self._roster.claims.get(runner_id)
             return claim.child if claim is not None else None
 
-    def open_runner(self, built: BuiltRunner) -> OwnedChild | None:
+    def open_runner(self, built: B) -> OwnedChild | None:
         """A new child scope for ``built``, owned by its runner id, with the eager types built; ``None`` when unbound.
 
         A child whose eager types fail is closed before the failure is raised. Refused after :meth:`close_all`."""
@@ -750,24 +786,21 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
         with self._condition:
             if self._closed:
                 raise RuntimeError(f"runner {built.id}: the host's runners are closed")
-            if self._parent is None:
+            opener = self._opener
+            if opener is None:
                 return None
             self._opening[thread] = self._opening.get(thread, 0) + 1
         try:
-            child = open_child(
-                self._parent,
-                lifetime=Lifetime.RUNNER,
-                owner=built.id,
-                values=ScopeValues((supply(port(BuiltRunner), built), *self._child_values.items)),
-            )
+            child = opener.open(built)
             with self._lock:
                 self._children[id(child)] = (child, None)
+
+            def composed(runner: RunnerProcess) -> None:
+                with self._lock:
+                    self._children[id(child)] = (child, runner)
+
             try:
-                for dependency_type in self._eager:
-                    dependency = child.resolver.get(dependency_type)
-                    if dependency_type is RunnerProcess:
-                        with self._lock:
-                            self._children[id(child)] = (child, dependency)
+                opener.build_eager(child, composed)
             except BaseException as failure:
                 with self._lock:
                     _, runner = self._children.get(id(child), (child, None))
@@ -781,9 +814,7 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
                     del self._opening[thread]
                 self._condition.notify_all()
 
-    def open_composed(
-        self, built: BuiltRunner, *, reservation: _RunnerClaim | None = None
-    ) -> tuple[RunnerProcess, OwnedChild]:
+    def open_composed(self, built: B, *, reservation: _RunnerClaim | None = None) -> tuple[RunnerProcess, OwnedChild]:
         """Open ``built``'s child and read the runner it composes; a failure closes the child. Refused unbound."""
         thread = threading.get_ident()
         with self._condition:
@@ -801,12 +832,13 @@ class HostRunnerSet[W: IWiredRunner, R: IRunnerResume]:
                     raise RuntimeError(f"runner {built.id}: already held by the host")
                 claim.opening = True
             child = self.open_runner(built)
-            if child is None:
+            opener = self._opener
+            if child is None or opener is None:
                 raise RuntimeError(f"runner {built.id}: the host's runners open no child")
             with self._roster_lock:
                 claim.child = child
             try:
-                runner = child.resolver.get(RunnerProcess)
+                runner = opener.compose(child)
                 with self._roster_lock:
                     claim.runner = runner
                 with self._lock:
@@ -1217,15 +1249,11 @@ def run_startup_steps[W: IWiredRunner, R: IRunnerResume](live: LiveRunner[W, R],
     """``live``'s per-runner startup steps, in the boot's order: the worker-shell refusal, the rejected-tracing
     announcement, its worker-scratch reconcile, then crash-orphan marking, takeover recovery and session reconcile —
     all before any of its passes or requests can begin. Raises :class:`RunnerStartFailed` naming the step."""
-    runner_id, child = live.runner_id, live.child
+    runner_id = live.runner_id
     with _start_step(runner_id, "worker_shell"):
-        if child is None:
-            raise RuntimeError(f"runner {runner_id}: its startup steps need the runner's child")
-        config = child.resolver.get(BuiltRunner).config
-        if refusal := worker_shell_refusal(config.worker_shell):
-            raise ConfigError(f"runner {config.name}: {refusal}")
+        start.check_worker_shell(live.runner, live.child)
     with _start_step(runner_id, "tracing"):
-        child.resolver.get(RejectedTracingAnnouncement).announce()
+        start.announce_rejected_tracing(live.runner, live.child)
     with _start_step(runner_id, "worker_scratch"):
         start.reconcile_scratch(runner_id)
     with _start_step(runner_id, "resume"):
@@ -1263,8 +1291,8 @@ def run_startup_steps[W: IWiredRunner, R: IRunnerResume](live: LiveRunner[W, R],
             )
 
 
-def serve_runner[W: IWiredRunner, R: IRunnerResume](
-    live: LiveRunner[W, R], runners: HostRunnerSet[W, R], start: IRunnerStart[W, R]
+def serve_runner[B: StartableRunner, W: IWiredRunner, R: IRunnerResume](
+    live: LiveRunner[W, R], runners: HostRunnerSet[B, W, R], start: IRunnerStart[W, R]
 ) -> None:
     """Serve a started ``live`` runner: wire its routes and stepper, register it, and start its drivers."""
     with _start_step(live.runner_id, "serve"):
@@ -1273,13 +1301,13 @@ def serve_runner[W: IWiredRunner, R: IRunnerResume](
 
 @collaborator
 @dataclass(frozen=True)
-class StartingRunner[W: IWiredRunner, R: IRunnerResume]:
+class StartingRunner[B: StartableRunner, W: IWiredRunner, R: IRunnerResume]:
     """A runner composed, its startup steps run and placed among the host's runners, not yet served: the caller
     reports the host once between preparing a batch and running it, so a runner the hub released is told so before its
     first tick."""
 
     live: LiveRunner[W, R]
-    runners: HostRunnerSet[W, R]
+    runners: HostRunnerSet[B, W, R]
     start: IRunnerStart[W, R]
 
     @property
@@ -1291,9 +1319,9 @@ class StartingRunner[W: IWiredRunner, R: IRunnerResume]:
         serve_runner(self.live, self.runners, self.start)
 
 
-def start_runner[W: IWiredRunner, R: IRunnerResume](
-    built: BuiltRunner, start: IRunnerStart[W, R], runners: HostRunnerSet[W, R]
-) -> StartingRunner[W, R]:
+def start_runner[B: StartableRunner, W: IWiredRunner, R: IRunnerResume](
+    built: B, start: IRunnerStart[W, R], runners: HostRunnerSet[B, W, R]
+) -> StartingRunner[B, W, R]:
     """Open ``built``'s child, which composes its runner, run its startup steps, and place it among the host's
     runners. Raises :class:`RunnerStartFailed` naming the step, with nothing of the runner left behind."""
     with runners.starting() as admitted:
@@ -1312,8 +1340,8 @@ def start_runner[W: IWiredRunner, R: IRunnerResume](
         return StartingRunner(live, runners, start)
 
 
-def drain_runner[W: IWiredRunner, R: IRunnerResume](
-    tokens: IWriteHubTokenRepository, runners: HostRunnerSet[W, R], start: IRunnerStart[W, R], runner_id: str
+def drain_runner[B: StartableRunner, W: IWiredRunner, R: IRunnerResume](
+    tokens: IWriteHubTokenRepository, runners: HostRunnerSet[B, W, R], start: IRunnerStart[W, R], runner_id: str
 ) -> bool:
     """Remove one retired runner, touching no other: withdraw its routes, stop its drivers, wait out its in-flight
     pass, mark and drain its workers, close its graph then its wiring, drop it from the host's runners, then delete its
@@ -1340,7 +1368,7 @@ def drain_runner[W: IWiredRunner, R: IRunnerResume](
 
 
 @dataclass
-class HostRunnerReconcile[W: IWiredRunner, R: IRunnerResume]:
+class HostRunnerReconcile[B: StartableRunner, W: IWiredRunner, R: IRunnerResume]:
     """The host tick's reconcile of its live runners against the store's hosted ones: it starts each active runner not
     running — retrying a failed start — and drains each retired runner still running; a retired runner's leftover
     sealed token is deleted. A runner that fails to start is held in ``failures`` and left unstarted, and its
@@ -1348,14 +1376,15 @@ class HostRunnerReconcile[W: IWiredRunner, R: IRunnerResume]:
 
     roster: IReadHostedRunnerRepository
     tokens: IWriteHubTokenRepository
-    tick_in_force: HostTickInForce[SubscriptionDeclaration]
-    runners: HostRunnerSet[W, R]
-    source: IHostedRunnerSource
+    #: Reports the host to its hub, as the host tick in force at the call does.
+    report: Callable[[], None]
+    runners: HostRunnerSet[B, W, R]
+    source: IHostedRunnerSource[B]
     failures: RunnerStartFailures
     _start: IRunnerStart[W, R] | None = field(default=None, init=False, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
 
-    def bind(self, start: IRunnerStart[W, R], runners: HostRunnerSet[W, R]) -> None:
+    def bind(self, start: IRunnerStart[W, R], runners: HostRunnerSet[B, W, R]) -> None:
         """Start and withdraw runners through ``start``, the serving app's, from now on; bound once. ``runners`` is
         that app's set, refused unless it is the one this reconcile drains."""
         if runners is not self.runners:
@@ -1403,7 +1432,7 @@ class HostRunnerReconcile[W: IWiredRunner, R: IRunnerResume]:
             if not starting:
                 return
             # One report between preparing the batch and running it: a runner the hub released claims nothing.
-            self.tick_in_force.current().report()
+            self.report()
             for prepared in starting:
                 try:
                     prepared.run()
@@ -1419,7 +1448,7 @@ class HostRunnerReconcile[W: IWiredRunner, R: IRunnerResume]:
                     self.failures.clear(prepared.runner_id)
                     get_logger("blizzard.runner.host").info("started a hosted runner", runner_id=prepared.runner_id)
 
-    def _prepare(self, runner_id: str) -> StartingRunner[W, R] | None:
+    def _prepare(self, runner_id: str) -> StartingRunner[B, W, R] | None:
         if self.runners.claimed(runner_id):
             return None
         try:
@@ -1893,14 +1922,14 @@ def runner_process(
     identity_verdict: IdentityVerdictHolder,
 ) -> RunnerProcess:
     """A runner child's roster entry over the holders its child registers."""
-    return RunnerProcess(runner_id=built.id, config=built.config, identity=identity, identity_verdict=identity_verdict)
+    return RunnerProcess(runner_id=built.id, identity=identity, identity_verdict=identity_verdict)
 
 
 class RunnerServices[T]:
     """Each of the host's runners' ``key``, resolved from its child at each read: ``None`` for a runner it holds no
     child of, or whose child is closing."""
 
-    def __init__(self, runners: HostRunnerSet[Any, Any], key: type[T]) -> None:
+    def __init__(self, runners: HostRunnerSet[Any, Any, Any], key: type[T]) -> None:
         self._runners = runners
         self._key = key
 
@@ -1916,15 +1945,15 @@ class RunnerServices[T]:
             return None
 
 
-def runner_retirements(runners: HostRunnerSet[Any, Any]) -> IRunnerRetirements:
+def runner_retirements(runners: HostRunnerSet[Any, Any, Any]) -> IRunnerRetirements:
     return RunnerServices[IWatchRetiredRunner](runners, RetiredRunnerWatch)
 
 
-def runner_attempt_records(runners: HostRunnerSet[Any, Any]) -> IRunnerAttemptRecords:
+def runner_attempt_records(runners: HostRunnerSet[Any, Any, Any]) -> IRunnerAttemptRecords:
     return RunnerServices(runners, IWriteExternalUsageAttemptRepository)
 
 
-def runner_event_publishers(runners: HostRunnerSet[Any, Any]) -> IRunnerEventPublishers:
+def runner_event_publishers(runners: HostRunnerSet[Any, Any, Any]) -> IRunnerEventPublishers:
     return RunnerServices(runners, cast("type[IRunnerEventPublisher]", IRunnerEventPublisher | None))
 
 

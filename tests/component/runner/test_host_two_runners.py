@@ -47,7 +47,7 @@ from blizzard.runner.tracing.platform import (
 )
 from blizzard.runner.tracing.received_export import IReceivedTelemetryExport, build_received_telemetry_export
 from tests.support import claude_code_telemetry
-from tests.support.composed_host import build_host_process, host_get, host_runners, open_host, runner_get
+from tests.support.composed_host import build_host_process, config_of, host_get, host_runners, open_host, runner_get
 from tests.support.host_files import host_config_of
 from tests.support.loop_roots import loop_context_of, tracer_of
 from tests.support.runner_fakes import REGISTERED_AT, FakeHub, migrated_store_at
@@ -180,11 +180,11 @@ def _stamp(span: ReadableSpan) -> object:
 def test_every_runners_graph_reads_the_hosts_one_host_stores(tmp_path: Path) -> None:
     opened = _opened(tmp_path, _Exports())
     host = opened.host
-    hosted = build_hosted_app(host_runners(host)[0].config, opened)
+    hosted = build_hosted_app(config_of(host_runners(host)[0]), opened)
     try:
         for runner in host_runners(host):
             assert not hasattr(runner, "host_stores")
-            ctx = loop_context_of(runner, runner.config, FakeHub())
+            ctx = loop_context_of(runner, config_of(runner), FakeHub())
             assert ctx.host_stores is host_get(host, HostStores)
         assert [resume.daemon_liveness for resume in hosted.resumes] == [
             host_get(host, HostStores).daemon_liveness
@@ -202,7 +202,7 @@ def test_each_runners_worker_exports_and_platform_spans_carry_that_runners_ident
     exports = _Exports()
     opened = _opened(tmp_path, exports)
     host = opened.host
-    hosted = build_hosted_app(host_runners(host)[0].config, opened)
+    hosted = build_hosted_app(config_of(host_runners(host)[0]), opened)
     try:
         for runner in host_runners(host):
             _register_with_a_lease(runner)
@@ -256,14 +256,14 @@ def test_one_runners_start_sweep_leaves_the_other_runners_live_scratch(tmp_path:
     host = _host(tmp_path, _Exports())
     try:
         first, second = host_runners(host)
-        first_ctx = loop_context_of(first, first.config, FakeHub())
+        first_ctx = loop_context_of(first, config_of(first), FakeHub())
         live = Path(
             first_ctx.worker_scratch.ensure("lease_live_on_first")
         )  # a lease only the first runner's store holds
 
         reconcile_scratch_roots(
             tmp_path,
-            first.config.root / WORKER_SCRATCH_DIRNAME,
+            config_of(first).root / WORKER_SCRATCH_DIRNAME,
             {second.runner_id: runner_get(second, RunnerStores).lease_record},
             scratch_factory=WorkerScratchDirs,
         )
@@ -302,7 +302,7 @@ def test_a_pre_upgrade_flat_entry_is_removed_only_when_the_sweeping_runner_holds
         )
 
         second = host_runners(host)[1]
-        scratch_root = first.config.root / WORKER_SCRATCH_DIRNAME
+        scratch_root = config_of(first).root / WORKER_SCRATCH_DIRNAME
         reconcile_scratch_roots(
             tmp_path,
             scratch_root,
@@ -332,8 +332,8 @@ def test_runner_does_not_adopt_or_remove_another_runners_flat_legacy_payload(tmp
         flat = tmp_path / "worker-tmp" / lease
         flat.mkdir(parents=True)
         (flat / "sentinel").write_text("first")
-        first_scratch = loop_context_of(first, first.config, FakeHub()).worker_scratch
-        second_scratch = loop_context_of(second, second.config, FakeHub()).worker_scratch
+        first_scratch = loop_context_of(first, config_of(first), FakeHub()).worker_scratch
+        second_scratch = loop_context_of(second, config_of(second), FakeHub()).worker_scratch
         assert first_scratch.ensure(lease) == str(flat)
         assert second_scratch.ensure(lease) != str(flat)
         second_scratch.remove(lease)
@@ -386,10 +386,10 @@ def test_root_change_checks_stored_runner_removed_from_config(tmp_path: Path) ->
     try:
         first, removed = host_runners(host)
         old, new = tmp_path / "old", tmp_path / "new"
-        old_config = dataclasses.replace(first.config, worker_scratch_root=old)
+        old_config = dataclasses.replace(config_of(first), worker_scratch_root=old)
         _reconcile_scratch(host, old_config, [first.runner_id])
         _register_with_a_lease(removed)
-        new_config = dataclasses.replace(first.config, worker_scratch_root=new)
+        new_config = dataclasses.replace(config_of(first), worker_scratch_root=new)
         with pytest.raises(RuntimeError, match="drain leases"):
             _reconcile_scratch(host, new_config, [first.runner_id])
         runner_get(removed, RunnerStores).lease_record.record_closure(

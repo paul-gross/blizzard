@@ -22,9 +22,10 @@ from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.auth.session import RunnerSession, SessionCookie
-from blizzard.runner.host_config import HaltedRunner, HostConfig
+from blizzard.runner.host_config import HostConfig
 from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hosting.reconcile import RunnerStartFailure, RunnerStartFailures
 from blizzard.runner.hub.client import (
     HostRefused,

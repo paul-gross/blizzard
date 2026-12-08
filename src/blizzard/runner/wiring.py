@@ -16,7 +16,7 @@ from blizzard.foundation.trace_export.settings import TracingSettings
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.config_keys import host_config_registry
 from blizzard.runner.events.broker import EventBroker
-from blizzard.runner.host_config import HostConfig
+from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_file_runners import HostedEntries, HostFileRunners
 from blizzard.runner.host_keys import host_token_keys
 from blizzard.runner.host_layout import HostLayout
@@ -189,7 +189,7 @@ def register_hosted_runners(registry: Registry) -> None:
     """Declare the seeder of a runner the store comes to host, and the running host's source of such a runner."""
     register_hosted_runner_seeder(registry)
     source = registry.service(StoreHostedRunners, lifetime=Lifetime.PROCESS)
-    registry.alias(port(IHostedRunnerSource), source)
+    registry.alias(port(IHostedRunnerSource[BuiltRunner]), source)
 
 
 def host_hub_token_keys(

@@ -92,7 +92,6 @@ from blizzard.runner.harness.internal.version_probe import VersionProbe
 from blizzard.runner.harness.wiring import HarnessSections, publish_harness_bundle, select_harness_bindings
 from blizzard.runner.host_config import (
     BuiltRunner,
-    HaltedRunner,
     HostConfig,
     HostConfigError,
     ResolvedToken,
@@ -111,7 +110,7 @@ from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
 from blizzard.runner.host_root import open_host_of_one
 from blizzard.runner.host_seeding import HostedRunnerSeeder, RunnerSettingsStoreFactory, SeedRefused, source_words
 from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.hosting.model import CLI, JOIN, HostingFact
+from blizzard.runner.hosting.model import CLI, JOIN, HaltedRunner, HostingFact
 from blizzard.runner.hosting.roster import HostRoster, IReadHostRoster
 from blizzard.runner.hub.bootstrap import (
     BootstrapStop,

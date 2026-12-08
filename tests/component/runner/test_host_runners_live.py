@@ -140,6 +140,11 @@ class _World:
     def runner(self, runner_id: str) -> RunnerProcess:
         return next(runner for runner in host_runners(self.host) if runner.runner_id == runner_id)
 
+    def built(self, runner_id: str) -> BuiltRunner:
+        child = self.hosted.runners.child_of(runner_id)
+        assert child is not None
+        return child.resolver.get(BuiltRunner)
+
     def live(self, runner_id: str) -> LiveRunner[Any, Any]:
         live = self.hosted.runners.get(runner_id)
         assert live is not None
@@ -243,7 +248,7 @@ def test_a_foreign_reconciler_leaves_claimed_runner_routes_and_token_alone(world
     foreign = composition.HostRunnerReconcile(
         original.roster,
         original.tokens,
-        original.tick_in_force,
+        original.report,
         root.runners,
         original.source,
         RunnerStartFailures(),
@@ -277,7 +282,7 @@ def test_the_hosted_app_serves_the_registered_hosted_runner_objects(
     _, host, hosted = _boot(tmp_path)
     try:
         resolver = host.infrastructure.resolver
-        reconcile = resolver.get(composition.HostRunnerReconcile[Any, Any] | None)
+        reconcile = resolver.get(composition.HostRunnerReconcile[Any, Any, Any] | None)
         service = resolver.get(HostedRunnerService | None)
         assert reconcile is not None and service is not None
         assert hosted.root.owner is host.infrastructure
@@ -286,7 +291,7 @@ def test_the_hosted_app_serves_the_registered_hosted_runner_objects(
         assert routes.get(HostedRunnerService | None) is service
         assert reconcile.runners is hosted.root.runners
         assert reconcile.start is hosted.start
-        source = resolver.get(IHostedRunnerSource)
+        source = resolver.get(IHostedRunnerSource[BuiltRunner])
         assert reconcile.source is source is resolver.get(StoreHostedRunners)
         assert cast(StoreHostedRunners, source).seeder is resolver.get(HostedRunnerSeeder)
         assert resolver.get(HostedRunnerSeeder).host_settings is resolver.get(HostSettingsReader)
@@ -330,7 +335,7 @@ def test_an_added_runner_starts_at_the_next_tick_and_its_neighbour_keeps_ticking
     world.tick(TEST_RUNNER_ID)
     assert world.ticks.of(world.runner(TEST_RUNNER_ID)) == 2
     assert world.ticks.of(world.runner(_ADDED)) == 1
-    assert world.runner(_ADDED).config.name == "night-1"
+    assert world.built(_ADDED).config.name == "night-1"
     assert world.resolves(_ADDED) == 200
 
 
@@ -851,6 +856,6 @@ def test_a_child_closing_during_the_identity_stamp_is_stamped_from_its_entry_not
     assert (response.status_code, response.json()) == (404, {"detail": f"no runner {_ADDED} on this host"})
 
 
-def _reconcile(hosted: HostedApp) -> composition.HostRunnerReconcile[Any, Any] | None:
+def _reconcile(hosted: HostedApp) -> composition.HostRunnerReconcile[Any, Any, Any] | None:
     """The host tick's reconcile of ``hosted``'s live runners, as its process scope resolves it."""
-    return hosted.root.owner.resolver.get(composition.HostRunnerReconcile[Any, Any] | None)
+    return hosted.root.owner.resolver.get(composition.HostRunnerReconcile[Any, Any, Any] | None)

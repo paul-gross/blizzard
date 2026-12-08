@@ -21,6 +21,13 @@ from blizzard.runner.hub.client import IHostRunnerAdder, IHostRunnerRetirer
 from blizzard.runner.hub.identity import RunnerIdentity
 
 
+class StartableRunner(Protocol):
+    """A runner as built for its start: all the host's runner set reads of it is its id."""
+
+    @property
+    def id(self) -> str: ...
+
+
 class IReadHostedRunnerRepository(Protocol):
     """Which runners the host holds, and the facts each one's state derives from."""
 

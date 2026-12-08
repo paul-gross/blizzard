@@ -44,14 +44,16 @@ class _RecordingOpener:
         #: Whether the runner's child is opening, so a fault meant for it spares the tick's seeding.
         self.opening = False
         serving = HostRoot[Any, Any].serving
-        open_composed = HostRunnerSet[Any, Any].open_composed
+        open_composed = HostRunnerSet[Any, Any, Any].open_composed
 
         def recording(*args: Any, **kwargs: Any) -> HostRoot[Any, Any]:
             root = serving(*args, **kwargs)
             self.roots.append(root)
             return root
 
-        def composing(runners: HostRunnerSet[Any, Any], *args: Any, **kwargs: Any) -> tuple[RunnerProcess, OwnedChild]:
+        def composing(
+            runners: HostRunnerSet[Any, Any, Any], *args: Any, **kwargs: Any
+        ) -> tuple[RunnerProcess, OwnedChild]:
             self.opening = True
             try:
                 runner, child = open_composed(runners, *args, **kwargs)

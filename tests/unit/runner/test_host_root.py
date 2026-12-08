@@ -12,8 +12,7 @@ import pytest
 
 from blizzard.foundation.registry.interface import Lifetime, ScopeClosed
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.runner.composition import HostRunnerSet
+from blizzard.runner.composition import HostRunnerSet, ScopedRunnerChildren
 from tests.support.host_runner_graph import HostResource, RunnerService, host_rig
 
 
@@ -118,8 +117,8 @@ def _open_stubborn() -> Iterator[_Stubborn]:
 
 
 def test_a_failing_cleanup_does_not_mask_the_failure_to_open(monkeypatch: pytest.MonkeyPatch) -> None:
-    def refuse(runners: object, parent: OwnedChild, *, eager: object, child_values: object) -> None:
-        parent.resolver.get(_Stubborn)
+    def refuse(runners: object, children: ScopedRunnerChildren) -> None:
+        children.parent.resolver.get(_Stubborn)
         raise ValueError("no bind")
 
     monkeypatch.setattr(HostRunnerSet, "bind", refuse)

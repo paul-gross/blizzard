@@ -23,8 +23,7 @@ from blizzard.foundation.web import Frontend
 from blizzard.runner.api.wiring import ServedWorkspace
 from blizzard.runner.config import ProjectBinding, RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.harness.registry import HarnessRegistry
-from blizzard.runner.host_config import HaltedRunner
-from blizzard.runner.hosting.model import SEED, HostingFact
+from blizzard.runner.hosting.model import SEED, HaltedRunner, HostingFact
 from blizzard.runner.hub.client import BindingDeclaration
 from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder, ICurrentHostIdentity
 from blizzard.runner.hub.host_registration import (

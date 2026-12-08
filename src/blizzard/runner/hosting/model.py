@@ -143,3 +143,18 @@ class RunnerAdmission:
     def diff(self) -> tuple[FieldChange, ...]:
         """The ``create`` change: every entry moved from absent, in key order."""
         return tuple(FieldChange(key, None, self.entries[key]) for key in sorted(self.entries))
+
+
+@domain_model
+@dataclass(frozen=True)
+class HaltedRunner:
+    """A runner left unbuilt by its own errors; the host serves without it."""
+
+    name: str
+    id: str | None
+    errors: tuple[str, ...]
+
+    def describe(self) -> str:
+        """The runner as the start-up report, ``/api/ready`` and ``runner status`` name it: its name, id, and errors."""
+        identity = self.id if self.id is not None else "no id"
+        return f"runner {self.name} ({identity}) is halted: {'; '.join(self.errors)}"

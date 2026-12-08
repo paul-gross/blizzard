@@ -18,12 +18,13 @@ from blizzard.runner.cli.runtime import InitCollaborators, reconcile_host_scratc
 from blizzard.runner.cli.store_guard import judged_store, resolve_runner, store_held
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.harness.harness_set import HarnessSets
-from blizzard.runner.host_config import BuiltRunner, HaltedRunner, HostConfig, RunnerEntry
+from blizzard.runner.host_config import BuiltRunner, HostConfig, RunnerEntry
 from blizzard.runner.host_file_runners import HostedEntries, HostFileRunners
 from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
 from blizzard.runner.host_records_live import HostRecordsReconcile
 from blizzard.runner.host_root import open_standalone_runner
 from blizzard.runner.host_seeding import HostedRunnerSeeder, SeedRefused
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hosting.roster import IReadHostRoster
 from blizzard.runner.hub.token_seed import RUNNER_SEEDED
 from blizzard.runner.loop_wiring import tick_once

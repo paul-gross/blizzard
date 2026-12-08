@@ -48,11 +48,12 @@ from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.opencode.section import OpenCodeSection
 from blizzard.runner.harness.registry import HarnessRegistry
 from blizzard.runner.harness.wiring import first_bindings
-from blizzard.runner.host_config import BuiltRunner, HaltedRunner, ResolvedToken, TokenSource
+from blizzard.runner.host_config import BuiltRunner, ResolvedToken, TokenSource
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.host_records_live import HostRecordsReconcile
 from blizzard.runner.host_root import open_host_of_one, open_standalone_runner
 from blizzard.runner.host_settings_reader import HostSettingsInForce
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hub.held_token import HubTokenHolder
 from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder
 from blizzard.runner.hub.identity import IdentityVerdictHolder, RunnerIdentity, RunnerIdentityHolder

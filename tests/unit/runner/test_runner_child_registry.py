@@ -133,7 +133,7 @@ def _child(tmp_path: Path) -> Iterator[tuple[RunnerProcess, OwnedChild]]:
 def test_the_runner_carries_the_childs_holders(_child: tuple[RunnerProcess, OwnedChild]) -> None:
     runner, child = _child
     resolver = child.resolver
-    assert (runner.runner_id, runner.config) == (resolver.get(BuiltRunner).id, resolver.get(BuiltRunner).config)
+    assert runner.runner_id == resolver.get(BuiltRunner).id
     assert resolver.get(ICurrentRunnerIdentity) is runner.identity
     assert runner.identity is resolver.get(RunnerIdentityHolder)
     assert runner.identity_verdict is resolver.get(IdentityVerdictHolder)

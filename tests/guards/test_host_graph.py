@@ -332,7 +332,7 @@ def test_production_host_graph_inventory_and_validation(
         CredentialRenewalPass,
     )
     assert not any(entry.key in rebuilt for entry in registry.entries)
-    for key in (HostRunnerSet[Any, Any], HostReadiness):
+    for key in (HostRunnerSet[Any, Any, Any], HostReadiness):
         assert [(entry.kind, entry.lifetime) for entry in registry.entries if entry.key == key] == [
             (Kind.FACTORY, Lifetime.PROCESS)
         ]

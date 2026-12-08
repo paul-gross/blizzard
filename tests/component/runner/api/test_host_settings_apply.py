@@ -28,7 +28,7 @@ from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.stores import HostStores, RunnerStores
-from tests.support.composed_host import host_get, host_runners, open_host, runner_get, settings_application
+from tests.support.composed_host import config_of, host_get, host_runners, open_host, runner_get, settings_application
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, TEST_WORKSPACE_ID, write_minimal_host
 from tests.support.host_seed import seed_host, seed_runners
@@ -54,7 +54,7 @@ def hosted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[tuple[H
     assert not halted
     opened = open_host(config, ready)
     host = opened.host
-    app = build_hosted_app(host_runners(host)[0].config, opened)
+    app = build_hosted_app(config_of(host_runners(host)[0]), opened)
     try:
         yield host, app, tmp_path
     finally:

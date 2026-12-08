@@ -24,7 +24,7 @@ from blizzard.runner.loop.step_passes import HostPassStepper
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.schema import host_setting_changes, runner_setting_changes
-from tests.support.composed_host import host_runners, open_host
+from tests.support.composed_host import config_of, host_runners, open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_host, seed_runners
@@ -56,7 +56,7 @@ def hosted(
     assert not halted
     opened = open_host(config, ready, overrides=sign_in.overrides)
     host = opened.host
-    app = build_hosted_app(host_runners(host)[0].config, opened)
+    app = build_hosted_app(config_of(host_runners(host)[0]), opened)
     try:
         yield host, app
     finally:

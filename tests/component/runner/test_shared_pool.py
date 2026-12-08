@@ -25,7 +25,8 @@ from blizzard.runner.config import RunnerConfig
 from blizzard.runner.environments.provider import AcquiredEnvironment, WorktreeTarget
 from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
 from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.host_config import BuiltRunner, HaltedRunner
+from blizzard.runner.host_config import BuiltRunner
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hub.client import ClaimConflict, ClaimRequest, HubClientError, QueueEntry, RouteClaimOutcome
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.lifecycle.attempt import Attempt

@@ -39,6 +39,7 @@ from blizzard.runner.tracing.receiving import TelemetryReceiver
 from blizzard.runner.tracing.replay import LeaseTraceReplay
 from tests.support.composed_host import (
     build_host_process,
+    config_of,
     host_get,
     host_runners,
     host_tick_of,
@@ -97,7 +98,7 @@ def test_an_apply_committed_while_a_pass_takes_its_snapshot_is_not_seen_in_part(
 ) -> None:
     opened = _opened(tmp_path, monkeypatch)
     host = opened.host
-    hosted = build_hosted_app(host_runners(host)[0].config, opened)
+    hosted = build_hosted_app(config_of(host_runners(host)[0]), opened)
     reader = host.infrastructure.resolver.get(HostSettingsReader)
     application = settings_application(host)
     assert application is not None
@@ -131,7 +132,7 @@ def test_a_transcripts_or_worker_stdout_write_reaches_the_next_runner_tick(
 ) -> None:
     opened = _opened(tmp_path, monkeypatch, "[worker_stdout]\nretention_days = 3")
     host = opened.host
-    hosted = build_hosted_app(host_runners(host)[0].config, opened)
+    hosted = build_hosted_app(config_of(host_runners(host)[0]), opened)
     seen: list[tuple[int | None, int, int | None]] = []
 
     def observe(ctx: LoopContext) -> None:
@@ -172,7 +173,7 @@ def test_a_tracing_write_reaches_the_next_sweep_and_not_the_running_one(
     runner = host_runners(host)[0]
     during: list[object] = [lambda: _write(host, tracing__batch_limit=20, tracing__sweep_seconds=2)]
     spy = _SweepSpy(during)
-    stepper = stepper_of(runner, runner.config, trace_sweep=cast(Any, spy))
+    stepper = stepper_of(runner, config_of(runner), trace_sweep=cast(Any, spy))
     try:
         stepper.timed_trace_sweep()
         assert (spy.seen[-1].batch_limit, spy.seen[-1].sweep_seconds) == (10, 60)
@@ -190,7 +191,7 @@ def test_a_trace_sweep_keeps_its_last_good_tracing_when_a_revision_does_not_reso
     host = _host(tmp_path, monkeypatch, "[tracing]\nbatch_limit = 10")
     runner = host_runners(host)[0]
     spy = _SweepSpy([])
-    stepper = stepper_of(runner, runner.config, trace_sweep=cast(Any, spy))
+    stepper = stepper_of(runner, config_of(runner), trace_sweep=cast(Any, spy))
     reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
     try:
@@ -247,7 +248,7 @@ def test_a_tools_write_reaches_the_next_host_tool_child_and_not_a_running_one(
     monkeypatch.setenv("BZ_TOOL_PROFILE_PROBE", "on")
     opened = _opened(tmp_path, monkeypatch)
     host = opened.host
-    hosted = build_hosted_app(host_runners(host)[0].config, opened)
+    hosted = build_hosted_app(config_of(host_runners(host)[0]), opened)
     try:
         assert hosted.root.owner.resolver.get(HostPassStepper) is not None
         running = host_get(host, ToolProfileHolder).current()
@@ -278,7 +279,7 @@ def test_an_edited_seeded_host_key_in_the_file_changes_nothing_after_a_restart(
     restarted = build_host_process(config, ready)
     try:
         assert config.worker_stdout.retention_days == 3
-        assert host_runners(restarted)[0].config.worker_stdout_retention_days == 3
+        assert config_of(host_runners(restarted)[0]).worker_stdout_retention_days == 3
     finally:
         restarted.close()
 
@@ -288,7 +289,7 @@ def test_a_tick_seconds_write_from_an_hour_to_a_second_takes_hold_without_waitin
 ) -> None:
     opened = _opened(tmp_path, monkeypatch, "tick_seconds = 3600")
     host = opened.host
-    hosted = build_hosted_app(host_runners(host)[0].config, opened)
+    hosted = build_hosted_app(config_of(host_runners(host)[0]), opened)
     held = host.infrastructure.resolver.get(HostSettingsInForce)
     wakes = host.infrastructure.resolver.get(WakeSignals)
     assert hosted.root.owner.resolver.get(HostPassStepper) is not None
@@ -384,7 +385,7 @@ def test_one_reader_and_one_wake_registry_serve_the_daemon_graph(
 ) -> None:
     opened = _opened(tmp_path, monkeypatch)
     host = opened.host
-    hosted = build_hosted_app(host_runners(host)[0].config, opened)
+    hosted = build_hosted_app(config_of(host_runners(host)[0]), opened)
     try:
         resolver = host.infrastructure.resolver
         reader = resolver.get(HostSettingsReader)
@@ -425,7 +426,7 @@ def test_a_committed_interval_write_wakes_every_driver(
 ) -> None:
     opened = _opened(tmp_path, monkeypatch)
     host = opened.host
-    hosted = build_hosted_app(host_runners(host)[0].config, opened)
+    hosted = build_hosted_app(config_of(host_runners(host)[0]), opened)
     wakes = host.infrastructure.resolver.get(WakeSignals)
     signals: list[WakeSignal] = []
     new_signal = wakes.signal
@@ -464,7 +465,7 @@ def test_a_host_revision_that_does_not_resolve_keeps_the_last_in_force_and_is_re
 ) -> None:
     opened = _opened(tmp_path, monkeypatch, "tick_seconds = 5")
     host = opened.host
-    hosted = build_hosted_app(host_runners(host)[0].config, opened)
+    hosted = build_hosted_app(config_of(host_runners(host)[0]), opened)
     try:
         assert hosted.root.owner.resolver.get(HostPassStepper) is not None
         in_force = host.infrastructure.resolver.get(HostSettingsInForce)

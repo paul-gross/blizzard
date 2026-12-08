@@ -23,8 +23,9 @@ from blizzard.runner.app import build_hosted_app_over_process
 from blizzard.runner.auth.session import CookieNames
 from blizzard.runner.composition import HostProcess
 from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_config import HaltedRunner, HostConfig, ResolvedToken, TokenSource
+from blizzard.runner.host_config import HostConfig, ResolvedToken, TokenSource
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder
 from blizzard.runner.hub.host_registration import HostRegistrationHolder, HostRegistrationStatus
 from tests.support.composed_host import build_host_process, host_get

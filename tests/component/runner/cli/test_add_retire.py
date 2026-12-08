@@ -51,6 +51,7 @@ from blizzard.runner.stores import HostStores, RunnerStores
 from tests.support.child_launch import wait_for_exit
 from tests.support.composed_host import (
     build_host_process,
+    config_of,
     host_get,
     host_runners,
     hosted_runners_asking,
@@ -764,7 +765,7 @@ def test_tick_on_a_stopped_host_drives_a_runner_only_the_store_hosts(
     seen: list[tuple[str, str]] = []
 
     def tick_once(process: RunnerProcess) -> None:
-        seen.append((process.runner_id, process.config.name))
+        seen.append((process.runner_id, config_of(process).name))
 
     patch_tick(monkeypatch, tick_once)
 

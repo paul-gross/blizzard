@@ -26,7 +26,7 @@ from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.listeners import AdoptedTcp, Listeners, Uds
 from blizzard.runner.process.child_env import AllowlistedEnv
-from tests.support.composed_host import build_host_process, host_get, host_runners
+from tests.support.composed_host import build_host_process, config_of, host_get, host_runners
 from tests.support.host_files import host_config_of
 from tests.support.loop_roots import loop_context_of
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, FakeHub, migrated_store_at
@@ -162,7 +162,7 @@ def test_a_host_composed_on_a_bound_port_zero_derives_every_runner_url_from_the_
         try:
             (runner,) = host_runners(host)
             expected = f"http://{_HOST}:{port}/runners/{runner.runner_id}"
-            assert runner.config.local_api_url == expected
+            assert config_of(runner).local_api_url == expected
 
             assert isinstance(host_get(host, Listeners).tcp, AdoptedTcp)
             sockets = host_get(host, Listeners).bound()
@@ -170,9 +170,9 @@ def test_a_host_composed_on_a_bound_port_zero_derives_every_runner_url_from_the_
                 assert sockets[1] is sock
             finally:
                 sockets[0].close()
-                Uds(runner.config.socket_path).unlink()
+                Uds(config_of(runner).socket_path).unlink()
 
-            ctx = loop_context_of(runner, runner.config, FakeHub())
+            ctx = loop_context_of(runner, config_of(runner), FakeHub())
             assert ctx.config.local_api_url == expected
             preamble = WorkerPreamble(environments=[], lease_id="lease_1", local_api_url=ctx.config.local_api_url)
             env = build_identity_env(preamble, "ch_1", "sess", AllowlistedEnv.of(()))

@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.host_config import BuiltRunner, HaltedRunner, throttle_toml
+from blizzard.runner.host_config import BuiltRunner, throttle_toml
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.throttle.settings import (
     BudgetSettings,
     HoldOrRelease,

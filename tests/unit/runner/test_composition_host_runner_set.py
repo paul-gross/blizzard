@@ -30,6 +30,7 @@ from blizzard.runner.composition import (
 )
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.harness_set import HarnessSets
+from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_root import open_host
 from blizzard.runner.hub.sealed_tokens import IWriteHubTokenRepository
 from tests.support.host_runner_graph import (
@@ -82,6 +83,15 @@ class _Start:
 
     def resume(self, runner: RunnerProcess, child: OwnedChild | None) -> FakeResume:
         return FakeResume()
+
+    def check_worker_shell(self, runner: RunnerProcess, child: OwnedChild | None) -> None:
+        return None
+
+    def announce_rejected_tracing(self, runner: RunnerProcess, child: OwnedChild | None) -> None:
+        return None
+
+    def reconcile_scratch(self, runner_id: str) -> None:
+        return None
 
     def withdraw(self, runner_id: str) -> None:
         self.journal.note(f"withdraw:{runner_id}")
@@ -229,7 +239,7 @@ def test_an_open_after_close_all_is_refused() -> None:
 
 
 def test_a_set_bound_to_no_parent_scope_opens_no_child() -> None:
-    runners = HostRunnerSet[FakeWiring, FakeResume](HostRunnerRoster())
+    runners = HostRunnerSet[BuiltRunner, FakeWiring, FakeResume](HostRunnerRoster())
 
     assert runners.open_runner(built_runner("rn_1")) is None
 
@@ -305,7 +315,7 @@ def test_attached_sets_atomically_place_competing_ids_and_keep_different_ids() -
     other = rig.attach()
     barrier = threading.Barrier(2)
 
-    def place(runners: HostRunnerSet[FakeWiring, FakeResume]) -> bool:
+    def place(runners: HostRunnerSet[BuiltRunner, FakeWiring, FakeResume]) -> bool:
         live = LiveRunner[FakeWiring, FakeResume](cast("RunnerProcess", FakeRunner("rn_1")), FakeResume())
         barrier.wait()
         try:
@@ -771,7 +781,7 @@ def test_shutdown_waits_for_boot_wiring() -> None:
     with ThreadPoolExecutor(2) as pool:
         boot = pool.submit(
             runner_app._serve_at_boot,  # pyright: ignore[reportPrivateUsage]
-            cast("HostRunnerSet[Any, Any]", rig.root.runners),
+            cast("HostRunnerSet[Any, Any, Any]", rig.root.runners),
             cast("runner_app.AppRunnerStart", BootStart(rig.journal)),
             graph,
             child,

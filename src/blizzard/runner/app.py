@@ -133,11 +133,13 @@ from blizzard.runner.composition import (
     close_after,
     hermetic_hub_proxy_client,
 )
-from blizzard.runner.config import HostWorkspace, RunnerConfig, SubscriptionDeclaration
+from blizzard.runner.config import HostWorkspace, RunnerConfig, SubscriptionDeclaration, worker_shell_refusal
+from blizzard.runner.config_table import ConfigError
 from blizzard.runner.environments.workspaces import IWorkspaces
 from blizzard.runner.harness.health_cache import IReadHarnessHealth
-from blizzard.runner.host_config import BuiltRunner, HaltedRunner, HostConfig
+from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import HostRoot, OpenedHost, open_host_free
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hub.client import ITokenIdentityReader
 from blizzard.runner.hub.held_token import ICurrentHubToken
 from blizzard.runner.hub.identity import (
@@ -161,6 +163,7 @@ from blizzard.runner.throttle.pause import PauseService
 from blizzard.runner.tracing.exclusion import is_excluded
 from blizzard.runner.tracing.platform import identity_stamp
 from blizzard.runner.tracing.status import LeaseTraceStatusReader
+from blizzard.runner.tracing.sweep import RejectedTracingAnnouncement
 from blizzard.runner.transcripts.service import TranscriptService
 from blizzard.wire.components import RUNNER_SCHEMA_COMPONENTS
 
@@ -592,7 +595,7 @@ class HostedApp:
     opened: OpenedHost | None = None
 
     @property
-    def runners(self) -> HostRunnerSet[_WiredRunner, ResumeMarking]:
+    def runners(self) -> HostRunnerSet[BuiltRunner, _WiredRunner, ResumeMarking]:
         """Every live runner, its wiring and drivers; a runner added or retired while the host runs moves through
         it."""
         return self.root.runners
@@ -617,7 +620,7 @@ class HostedApp:
         (self.opened.close if self.opened is not None else self.root.close)()
 
 
-def _served(runners: HostRunnerSet[_WiredRunner, ResumeMarking]) -> tuple[_WiredRunner, ...]:
+def _served(runners: HostRunnerSet[BuiltRunner, _WiredRunner, ResumeMarking]) -> tuple[_WiredRunner, ...]:
     """Each live runner's wiring, for those served, in the host's runner order."""
     return tuple(live.wired for live in runners.live() if live.wired is not None)
 
@@ -650,6 +653,15 @@ class AppRunnerStart:
 
     def resume(self, runner: RunnerProcess, child: OwnedChild | None) -> ResumeMarking:
         return _runner_child(runner, child, "its resume hooks need").resolver.get(ResumeMarking)
+
+    def check_worker_shell(self, runner: RunnerProcess, child: OwnedChild | None) -> None:
+        config = _runner_child(runner, child, "its startup steps need").resolver.get(BuiltRunner).config
+        if refusal := worker_shell_refusal(config.worker_shell):
+            raise ConfigError(f"runner {config.name}: {refusal}")
+
+    def announce_rejected_tracing(self, runner: RunnerProcess, child: OwnedChild | None) -> None:
+        resolver = _runner_child(runner, child, "its startup steps need").resolver
+        resolver.get(RejectedTracingAnnouncement).announce()
 
     def reconcile_scratch(self, runner_id: str) -> None:
         self.scratch(runner_id)
@@ -745,8 +757,8 @@ def _wire_hosted_app(
             # Composed as the child opens: a bad entry raises, its child closed.
             _serve_at_boot(runners, start, *runners.open_composed(built, reservation=claims[built.id]))
     reconcile = cast(
-        "HostRunnerReconcile[_WiredRunner, ResumeMarking] | None",
-        resolver.get(HostRunnerReconcile[Any, Any] | None),
+        "HostRunnerReconcile[BuiltRunner, _WiredRunner, ResumeMarking] | None",
+        resolver.get(HostRunnerReconcile[Any, Any, Any] | None),
     )
     if reconcile is not None:
         reconcile.bind(start, runners)
@@ -755,7 +767,7 @@ def _wire_hosted_app(
 
 
 def _serve_at_boot(
-    runners: HostRunnerSet[_WiredRunner, ResumeMarking],
+    runners: HostRunnerSet[BuiltRunner, _WiredRunner, ResumeMarking],
     start: AppRunnerStart,
     graph: RunnerProcess,
     child: OwnedChild,
@@ -812,9 +824,8 @@ def _wire_runner(graph: RunnerProcess, child: OwnedChild) -> _WiredRunner:
     stepper = resolver.get(RunnerStepper)
     for key in _SERVED:
         resolver.get(key)
-    served = ServedRunner(
-        graph.runner_id, graph.config.name, child=child, built=resolver.get(BuiltRunner), identity=graph.identity
-    )
+    built = resolver.get(BuiltRunner)
+    served = ServedRunner(graph.runner_id, built.config.name, child=child, built=built, identity=graph.identity)
     return _WiredRunner(served, stepper)
 
 

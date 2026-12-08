@@ -15,7 +15,7 @@ from blizzard.foundation.roles import collaborator, dto
 from blizzard.runner.api.wiring import HostRunnerRegistry, ServedWorkspace
 from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
-from blizzard.runner.host_config import HaltedRunner
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hub.identity import ICurrentIdentityVerdict
 from blizzard.runner.status.view import RunnerStatusService
 

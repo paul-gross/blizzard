@@ -117,7 +117,7 @@ from blizzard.runner.stores import IHeldSettingsRecords, IRunnerBinding
 from blizzard.runner.throttle.floor_clear import RunnerFloorClearService
 
 
-def host_runner_set(roster: HostRunnerRoster) -> HostRunnerSet[Any, Any]:
+def host_runner_set(roster: HostRunnerRoster) -> HostRunnerSet[Any, Any, Any]:
     """The host's live runner set over its roster — the set the first root attached to the host scope binds."""
     return HostRunnerSet(roster)
 
@@ -132,14 +132,18 @@ def runner_reconcile(
     roster: IReadHostedRunnerRepository,
     tokens: IWriteHubTokenRepository,
     tick_in_force: HostTickInForce[SubscriptionDeclaration],
-    runners: HostRunnerSet[Any, Any],
-    source: IHostedRunnerSource,
+    runners: HostRunnerSet[Any, Any, Any],
+    source: IHostedRunnerSource[BuiltRunner],
     failures: RunnerStartFailures,
-) -> HostRunnerReconcile[Any, Any]:
-    return HostRunnerReconcile(roster, tokens, tick_in_force, runners, source, failures)
+) -> HostRunnerReconcile[Any, Any, Any]:
+    def report() -> None:
+        # The tick in force is read at each report: the host holds its own only after this reconcile may be built.
+        tick_in_force.current().report()
+
+    return HostRunnerReconcile(roster, tokens, report, runners, source, failures)
 
 
-def reconciled_start_failures(reconcile: HostRunnerReconcile[Any, Any] | None) -> RunnerStartFailures | None:
+def reconciled_start_failures(reconcile: HostRunnerReconcile[Any, Any, Any] | None) -> RunnerStartFailures | None:
     """The runners whose latest start failed — ``None`` on a host whose tick starts no runner."""
     return reconcile.failures if reconcile is not None else None
 
@@ -150,7 +154,7 @@ def registered_host_pass_stepper(
     settings: HostSettingsInForce | None,
     records: HostRecordsReconcile | None,
     retirements: RetirementNotices,
-    reconcile: HostRunnerReconcile[Any, Any] | None,
+    reconcile: HostRunnerReconcile[Any, Any, Any] | None,
 ) -> HostPassStepper:
     return host_pass_stepper(
         tick_in_force,
@@ -168,12 +172,12 @@ def register_hosted_runners(registry: Registry, *, store_hosts: bool, registered
     which gives the host a hub client — and the host pass stepping both reconciles."""
     if store_hosts:
         reconcile = registry.factory(runner_reconcile, lifetime=Lifetime.PROCESS)
-        registry.optional(port(HostRunnerReconcile[Any, Any]), reconcile, lifetime=Lifetime.PROCESS)
+        registry.optional(port(HostRunnerReconcile[Any, Any, Any]), reconcile, lifetime=Lifetime.PROCESS)
     else:
         registry.absent(
-            port(HostRunnerReconcile[Any, Any]), lifetime=Lifetime.PROCESS, label=HOST_RUNNER_RECONCILE_ABSENT
+            port(HostRunnerReconcile[Any, Any, Any]), lifetime=Lifetime.PROCESS, label=HOST_RUNNER_RECONCILE_ABSENT
         )
-        registry.optional(port(HostRunnerReconcile[Any, Any]), None, lifetime=Lifetime.PROCESS)
+        registry.optional(port(HostRunnerReconcile[Any, Any, Any]), None, lifetime=Lifetime.PROCESS)
     if registered:
         service = registry.factory(running_host_runner_service, lifetime=Lifetime.PROCESS)
         registry.optional(port(HostedRunnerService), service, lifetime=Lifetime.PROCESS)

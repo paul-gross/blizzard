@@ -22,7 +22,7 @@ from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from blizzard.runner.stores import RunnerStores
-from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
+from tests.support.composed_host import build_host_process, config_of, host_runners, runner_child, runner_get
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, UnresolvableSettings, write_minimal_host
 from tests.support.host_seed import seed_runners
@@ -61,7 +61,7 @@ def test_first_registration_seeds_settings_for_http_without_another_tick(
     runner = host_runners(graph)[0]
     stepper = stepper_of(runner)
     app = create_runner_app(
-        runner.config,
+        config_of(runner),
         services={
             RunnerSettingsReader | None: runner_child(runner).resolver.get(RunnerSettingsReader | None),
             RunnerStepper | None: stepper,

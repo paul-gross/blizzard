@@ -28,6 +28,7 @@ from blizzard.runner.composition import (
     StartupNote,
     start_runner,
 )
+from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.binding_selection import BindingSelection
 from blizzard.runner.harness.bundle import BundleSnapshot
 from blizzard.runner.host_config import BuiltRunner, HostConfig
@@ -67,6 +68,11 @@ def host_get[T](host: HostProcess, key: type[T]) -> T:
 def runner_get[T](runner: RunnerProcess, key: type[T]) -> T:
     """``key`` as the child ``runner`` was composed in resolves it."""
     return runner_child(runner).resolver.get(key)
+
+
+def config_of(runner: RunnerProcess) -> RunnerConfig:
+    """The config the child ``runner`` was composed in builds it from."""
+    return runner_get(runner, BuiltRunner).config
 
 
 def settings_application(host: composition.HostProcess) -> HostSettingsApplication | None:
@@ -171,6 +177,12 @@ class _QuietStart:
 
     def resume(self, runner: RunnerProcess, child: OwnedChild | None) -> FakeResume:
         return FakeResume()
+
+    def check_worker_shell(self, runner: RunnerProcess, child: OwnedChild | None) -> None:
+        return None
+
+    def announce_rejected_tracing(self, runner: RunnerProcess, child: OwnedChild | None) -> None:
+        return None
 
     def reconcile_scratch(self, runner_id: str) -> None:
         return None

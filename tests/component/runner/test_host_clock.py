@@ -17,7 +17,7 @@ from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import BuiltRunner
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.host_root import OpenedHost
-from tests.support.composed_host import host_get, open_host, runner_get
+from tests.support.composed_host import config_of, host_get, open_host, runner_get
 from tests.support.host_files import host_config_of
 from tests.support.runner_fakes import migrated_store_at
 from tests.support.standalone import standalone_runner
@@ -56,7 +56,7 @@ def test_an_unfenced_host_runs_on_the_system_clock_and_has_no_clock_route(
 ) -> None:
     opened = _host(tmp_path, environ)
     host = opened.host
-    hosted = build_hosted_app(opened.runners[0].config, opened)
+    hosted = build_hosted_app(config_of(opened.runners[0]), opened)
     try:
         assert isinstance(host_get(host, IClock), SystemClock)
         with TestClient(hosted.app) as client:
@@ -73,7 +73,7 @@ def test_an_unfenced_host_runs_on_the_system_clock_and_has_no_clock_route(
 def test_a_fenced_host_shares_one_controlled_clock_across_its_runners_and_its_routes(tmp_path: Path) -> None:
     opened = _host(tmp_path, _FENCED)
     host = opened.host
-    hosted = build_hosted_app(opened.runners[0].config, opened)
+    hosted = build_hosted_app(config_of(opened.runners[0]), opened)
     try:
         assert isinstance(host_get(host, IClock), ControlledClock)
         assert all(runner_get(runner, IClock) is host_get(host, IClock) for runner in opened.runners)
@@ -97,7 +97,7 @@ def test_a_fenced_host_shares_one_controlled_clock_across_its_runners_and_its_ro
 
 def test_the_clock_routes_set_forward_and_refuse_the_rest(tmp_path: Path) -> None:
     opened = _host(tmp_path, _FENCED)
-    hosted = build_hosted_app(opened.runners[0].config, opened)
+    hosted = build_hosted_app(config_of(opened.runners[0]), opened)
     try:
         with TestClient(hosted.app) as client:
             now = datetime.fromisoformat(client.get("/api/host/clock").json()["now"])

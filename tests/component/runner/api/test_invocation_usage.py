@@ -20,9 +20,9 @@ from blizzard.runner.api.wiring import HostRunnerRegistry
 from blizzard.runner.app import build_hosted_app
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.harness.usage import UsageSample
-from blizzard.runner.host_config import HaltedRunner
 from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
 from blizzard.runner.host_layout import HostLayout
+from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.store.runner_bound import RunnerBoundConnections
 from blizzard.runner.stores import IRunnerBinding
 from blizzard.runner.usage.repository import InvocationCost, IReadUsageRepository
