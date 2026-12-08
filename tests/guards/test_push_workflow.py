@@ -12,6 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from packaging.version import Version
 
 from tests.support.ci_workflows import Job, Step, load_workflow
 from tests.support.repo_files import repo_root
@@ -88,17 +89,17 @@ def test_the_dev_version_carries_the_commit_it_was_built_from() -> None:
     compute = next(s for s in steps if s.get("id") == "ver")
     assert "GITHUB_SHA" in compute["run"], (
         "the dev version must embed the commit sha as a PEP 440 local segment "
-        "(X.(Y+1).0.dev<run>+<sha>) — see the step's own comment for why"
+        "(X.(Y+1).0.dev<run>+g<sha>) — see the step's own comment for why"
     )
 
 
 @pytest.mark.parametrize("cut_version, expected", [("0.1.0", "0.2.0"), ("0.2.0", "0.3.0")])
 def test_dev_version_targets_the_next_minor_train(tmp_path: Path, cut_version: str, expected: str) -> None:
-    assert _dev_version(tmp_path, cut_version, 'floor = "0.2"\n') == f"{expected}.dev42+abcdef123"
+    assert _dev_version(tmp_path, cut_version, 'floor = "0.2"\n') == f"{expected}.dev42+gabcdef123"
 
 
 def test_an_open_major_builds_toward_its_first_release(tmp_path: Path) -> None:
-    assert _dev_version(tmp_path, "0.2.0", 'floor = "0.2"\nopening = "1"\n') == "1.0.0.dev42+abcdef123"
+    assert _dev_version(tmp_path, "0.2.0", 'floor = "0.2"\nopening = "1"\n') == "1.0.0.dev42+gabcdef123"
 
 
 def test_a_missing_window_file_fails_the_version_step(tmp_path: Path) -> None:
@@ -115,7 +116,12 @@ def test_a_missing_window_file_fails_the_version_step(tmp_path: Path) -> None:
     assert result.returncode != 0
 
 
-def _dev_version(tmp_path: Path, cut_version: str, window: str) -> str:
+def test_a_dev_version_from_an_all_digit_sha_is_already_normalized(tmp_path: Path) -> None:
+    version = _dev_version(tmp_path, "0.2.0", 'floor = "0.2"\n', sha="039102013456789")
+    assert str(Version(version)) == version
+
+
+def _dev_version(tmp_path: Path, cut_version: str, window: str, *, sha: str = "abcdef123456789") -> str:
     compute = next(s for s in _jobs()["dev-build"]["steps"] if s.get("id") == "ver")
     (tmp_path / "pyproject.toml").write_text(f'[project]\nversion = "{cut_version}"\n')
     (tmp_path / "src" / "blizzard" / "wire").mkdir(parents=True)
@@ -125,7 +131,7 @@ def _dev_version(tmp_path: Path, cut_version: str, window: str) -> str:
     result = subprocess.run(
         ["bash", "-e", "-c", script],
         cwd=tmp_path,
-        env={**os.environ, "GITHUB_SHA": "abcdef123456789", "GITHUB_OUTPUT": str(output)},
+        env={**os.environ, "GITHUB_SHA": sha, "GITHUB_OUTPUT": str(output)},
         capture_output=True,
         text=True,
     )

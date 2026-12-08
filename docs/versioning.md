@@ -245,8 +245,8 @@ before building anything. The one exception is a `vX.0.0-rc.K` candidate on `mas
 trains. A cut commit carrying `Release-Cut: X.Y.Z` moves it to `X.Y.Z`. Candidate `vX.Y.Z-rc.N` and stable `vX.Y.Z` tags
 can point to that same commit: [`scripts/check-version-tag.sh`](../scripts/check-version-tag.sh) strips the candidate
 suffix when checking against `pyproject.toml`, while the release wheel stamps the full tag version. On `master`, dev
-wheels and images target the *next* minor as `X.(Y+1).0.dev<run>+<sha>`; while the window sets `opening = "X"`, they
-target the open major as `X.0.0.dev<run>+<sha>`.
+wheels and images target the *next* minor as `X.(Y+1).0.dev<run>+g<sha>`; while the window sets `opening = "X"`, they
+target the open major as `X.0.0.dev<run>+g<sha>`.
 
 Release notes are assembled from the tag's `changes/<X.Y.Z>/` notes and the Conventional Commits since the previous tag
 by [`blizzard-change-notes render`](../changes/README.md#cutting-and-rendering). A line-opening release leads with
