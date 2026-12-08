@@ -243,7 +243,7 @@ def test_an_open_after_close_all_is_refused() -> None:
     rig.root.close()
 
 
-def test_a_set_bound_to_no_parent_scope_opens_no_child() -> None:
+def test_an_unbound_set_opens_no_child() -> None:
     runners = HostRunnerSet[BuiltRunner, FakeWiring, FakeResume](HostRunnerRoster())
 
     assert runners.open_runner(built_runner("rn_1")) is None
@@ -520,6 +520,28 @@ def test_a_start_whose_eager_types_fail_fails_compose_and_places_nothing(monkeyp
 
     assert failed.value.step == "compose"
     assert rig.root.runners.live() == ()
+    assert rig.journal.of("rn_1") == ["child:rn_1"]
+    rig.root.close()
+
+
+def test_an_eager_failure_after_composition_closes_the_runner_with_its_child(monkeypatch: pytest.MonkeyPatch) -> None:
+    rig = host_rig(eager=(RunnerResource, RunnerProcess, _Bomb), extra=_with_bomb(_Fuse()))
+    no_harnesses(monkeypatch)
+    closed: list[str | None] = []
+    close_graph = rig.root.runners.close_graph
+
+    def recording(
+        runner: RunnerProcess | None, child: OwnedChild | None, *, exception: BaseException | None = None
+    ) -> None:
+        closed.append(None if runner is None else runner.runner_id)
+        close_graph(runner, child, exception=exception)
+
+    monkeypatch.setattr(rig.root.runners, "close_graph", recording)
+
+    with pytest.raises(RuntimeError, match="initialization failed"):
+        rig.root.runners.open_runner(built_runner("rn_1"))
+
+    assert closed == ["rn_1"]
     assert rig.journal.of("rn_1") == ["child:rn_1"]
     rig.root.close()
 

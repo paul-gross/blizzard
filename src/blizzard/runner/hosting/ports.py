@@ -27,7 +27,7 @@ from blizzard.runner.hub.identity import RunnerIdentity
 
 
 class StartableRunner(Protocol):
-    """A runner as built for its start: all the host's runner set reads of it is its id."""
+    """A runner built and not yet started. ``id`` is its runner id, the one it is claimed and held under."""
 
     @property
     def id(self) -> str: ...
@@ -230,15 +230,15 @@ class IRunnerDrivers(Protocol):
 
 
 class IRunnerStart[W: IWiredRunner, R: IRunnerResume](Protocol):
-    """The seams starting a runner reaches beyond composition: the app's wiring and registry, and the loop's resume
-    hooks, scratch reconcile and drivers — injected, since composition imports neither."""
+    """One runner's start and removal, step by step: its resume hooks, startup checks, scratch reconcile and notes, and
+    its wiring, serving, halting, withdrawal and drivers."""
 
     def resume(self, runner: RunnerProcess, child: OwnedChild | None) -> R:
         """``runner``'s restart-resume hooks, resolved from ``child``."""
         ...
 
     def check_worker_shell(self, runner: RunnerProcess, child: OwnedChild | None) -> None:
-        """Refuse to start ``runner`` when the shell its workers run under is missing."""
+        """Refuse to start ``runner`` when the shell its workers run under is missing or not executable."""
         ...
 
     def announce_rejected_tracing(self, runner: RunnerProcess, child: OwnedChild | None) -> None:

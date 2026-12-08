@@ -131,7 +131,7 @@ class LiveRunner[W: IWiredRunner, R: IRunnerResume]:
     resume: R
     wired: W | None = None
     drivers: IRunnerDrivers | None = None
-    #: Its child scope; ``None`` under a set bound to no parent scope.
+    #: Its child scope; ``None`` under a set bound to no :class:`IRunnerChildren`.
     child: OwnedChild | None = None
     #: Whether its startup steps ran, so its shutdown marks its in-flight leases.
     started_up: bool = False
