@@ -113,7 +113,6 @@ from blizzard.runner.usage.repository import (
 
 __all__ = [
     "HostReadStores",
-    "HostRecordFileReads",
     "HostStores",
     "IReadRunnerStore",
     "IRunnerAudit",
@@ -442,14 +441,3 @@ class HostReadStores:
             subscriptions=stores.subscriptions,
             pass_snapshot=stores.pass_snapshot,
         )
-
-
-@dataclass(frozen=True)
-class HostRecordFileReads:
-    """What a store file holds of its host's records and settings that an offline verb reads."""
-
-    workspaces: IReadHostRecordRepository
-    subscriptions: IReadHostRecordRepository
-    workspace_prompt: IReadWorkspacePromptRepository
-    settings: IReadHostSettings
-    pass_snapshot: IReadHostPassSnapshot

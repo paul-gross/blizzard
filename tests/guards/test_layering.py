@@ -954,8 +954,9 @@ _HOST_ADAPTER_PREFIX = "blizzard.runner.store.internal.host_"
 
 def _host_construction_breaches(src_root: Path) -> list[str]:
     """Each place ``src/blizzard/runner/store/wiring.py`` builds a host adapter around ``HostStores``: a class of a
-    ``store/internal/host_*`` module constructed outside ``host_stores`` and the functions the module registers as
-    providers, or ``build_runner_audit``, itself a provider, called outside ``host_stores``."""
+    ``store/internal/host_*`` module constructed outside ``host_stores`` and the registered provider of that one class
+    (the one annotated to return it), or ``build_runner_audit``, itself such a provider, called outside
+    ``host_stores``."""
     path = src_root / "runner" / "store" / "wiring.py"
     tree = ast.parse(path.read_text(), filename=str(path))
     bindings = _wiring_bindings(path, src_root, tree)
@@ -973,6 +974,11 @@ def _host_construction_breaches(src_root: Path) -> list[str]:
         owner = statement.name if isinstance(statement, ast.FunctionDef) else None
         if owner == "host_stores":
             continue
+        provided = (
+            _wiring_target(statement.returns, bindings)
+            if isinstance(statement, ast.FunctionDef) and owner in providers and statement.returns
+            else None
+        )
         for node in ast.walk(statement):
             if not isinstance(node, ast.Call):
                 continue
@@ -981,7 +987,7 @@ def _host_construction_breaches(src_root: Path) -> list[str]:
                 continue
             target = _wiring_target(node.func, bindings) or ""
             name = target.rpartition(".")[2]
-            if target.startswith(_HOST_ADAPTER_PREFIX) and name[:1].isupper() and owner not in providers:
+            if target.startswith(_HOST_ADAPTER_PREFIX) and name[:1].isupper() and target != provided:
                 breaches.append(f"{owner}:{node.lineno} constructs {name}")
     return breaches
 
@@ -1012,6 +1018,10 @@ def _plant_store_wiring(tmp_path: Path, text: str) -> list[str]:
         "def runner_transfer_store(c):\n    return Transfer(build_runner_audit(c).named_runners)\n",
         "registry.factory(build, lifetime=x)\ndef build(c):\n    return build_runner_audit(c)\n",
         "TOKENS = HostHostedRunnerStore(None)\n",
+        "def admissions(c) -> Admissions:\n    return Admissions(lambda r: HostHostedRunnerStore(c))\n"
+        "registry.factory(admissions, lifetime=x)\n",
+        "def hosted(c) -> HostHostedRunnerStore:\n    return host_hub_token_store.HostHubTokenStore(c)\n"
+        "registry.factory(hosted, lifetime=x)\n",
     ],
 )
 def test_host_construction_check_catches_a_member_built_around_the_bundle(tmp_path: Path, text: str) -> None:
@@ -1022,11 +1032,14 @@ def test_host_construction_check_catches_a_member_built_around_the_bundle(tmp_pa
     "text",
     [
         "def host_stores(c):\n    return HostStores(HostHostedRunnerStore(c), build_runner_audit(c))\n",
-        "def bound(c):\n    return HostHostedRunnerStore(c)\nregistry.factory(bound, lifetime=x)\n",
+        "def bound(c) -> HostHostedRunnerStore:\n    return HostHostedRunnerStore(c)\n"
+        "registry.factory(bound, lifetime=x)\n",
         "def register(registry):\n    registry.service(HostHostedRunnerStore, lifetime=x)\n",
     ],
 )
-def test_host_construction_check_admits_the_bundle_builder_and_providers(tmp_path: Path, text: str) -> None:
+def test_host_construction_check_admits_the_bundle_builder_and_a_members_own_provider(
+    tmp_path: Path, text: str
+) -> None:
     assert _plant_store_wiring(tmp_path, text) == []
 
 
@@ -4235,31 +4248,46 @@ _STORE_ACQUISITIONS = frozenset(
 
 
 def _registered_store_acquisitions(src_root: Path) -> list[str]:
-    """Store acquisitions inside a wiring module, or inside a function some module registers with the container: the
-    container borrows the store's connections, and never opens or builds them."""
-    breaches: list[str] = []
+    """Store acquisitions inside a wiring module, or inside a function some module registers with the container, its
+    own or another: the container borrows the store's connections, and never opens or builds them. The one exception is
+    the host's engine resource, ``open_engine``, opening its engine."""
+    modules: list[tuple[Path, ast.Module, dict[str, str]]] = []
     for path in sorted(src_root.rglob("*.py")):
         tree = ast.parse(path.read_text(), filename=str(path))
-        bindings = _wiring_bindings(path, src_root, tree)
-        registered = {
-            node.args[0].id
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and node.func.attr in _REGISTERED_BUILDERS
-            and node.args
-            and isinstance(node.args[0], ast.Name)
-        }
+        modules.append((path, tree, _wiring_bindings(path, src_root, tree)))
+    registered = {
+        _wiring_target(node.args[0], bindings)
+        for _, tree, bindings in modules
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in _REGISTERED_BUILDERS
+        and node.args
+    }
+    breaches: list[str] = []
+    for path, tree, bindings in modules:
+        module = ".".join(path.relative_to(src_root.parent).with_suffix("").parts)
         wiring = path.name == "wiring.py"
         scopes: list[ast.AST] = (
             [tree]
             if wiring
-            else [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in registered]
+            else [
+                node
+                for node in tree.body
+                if isinstance(node, ast.FunctionDef) and f"{module}.{node.name}" in registered
+            ]
         )
         relative = path.relative_to(src_root)
         for scope in scopes:
             for node in ast.walk(scope):
                 if isinstance(node, ast.Call) and _wiring_target(node.func, bindings) in _STORE_ACQUISITIONS:
+                    if (
+                        relative == Path("runner/store/internal/host_infrastructure.py")
+                        and getattr(scope, "name", "") == "open_engine"
+                        and _wiring_target(node.func, bindings)
+                        == "blizzard.foundation.store.engine.create_engine_from_url"
+                    ):
+                        continue
                     owner = "a wiring module" if wiring else f"the registered {getattr(scope, 'name', '')}"
                     breaches.append(f"{relative}:{node.lineno} acquires a store inside {owner}")
     return breaches
@@ -4370,6 +4398,36 @@ def test_hub_store_wiring_catches_a_registered_store_acquisition(tmp_path: Path,
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(source)
     assert _registered_store_acquisitions(src)
+
+
+_PLANTED_PROVIDERS = "runner/store/internal/host_infrastructure.py"
+_PLANTED_REGISTRARS = (
+    "from blizzard.runner.store.internal.host_infrastructure import open_engine, connections as unbound\n"
+    "def register(registry):\n    registry.resource(open_engine, lifetime=x)\n    registry.factory(unbound, lifetime=x)\n",
+    "from blizzard.runner.store.internal import host_infrastructure as infra\n"
+    "def register(registry):\n    registry.resource(infra.open_engine, lifetime=x)\n"
+    "    registry.factory(infra.connections, lifetime=x)\n",
+)
+
+
+def _plant_cross_module_registration(tmp_path: Path, registrar: str, providers: str) -> list[str]:
+    src = tmp_path / "blizzard"
+    (src / _PLANTED_PROVIDERS).parent.mkdir(parents=True)
+    (src / _PLANTED_PROVIDERS).write_text(_RUNNER_OPEN.format(alias="") + providers)
+    (src / "runner" / "host_root.py").write_text(registrar)
+    return _registered_store_acquisitions(src)
+
+
+@pytest.mark.parametrize("registrar", _PLANTED_REGISTRARS, ids=["by-name", "by-module"])
+def test_store_acquisition_check_follows_a_registration_into_another_module(tmp_path: Path, registrar: str) -> None:
+    providers = "def connections(url):\n    return create_engine_from_url(url)\n"
+    assert _plant_cross_module_registration(tmp_path, registrar, providers)
+
+
+@pytest.mark.parametrize("registrar", _PLANTED_REGISTRARS, ids=["by-name", "by-module"])
+def test_store_acquisition_check_admits_the_engine_resource_opening_its_engine(tmp_path: Path, registrar: str) -> None:
+    providers = "def open_engine(config):\n    yield create_engine_from_url(config)\n"
+    assert _plant_cross_module_registration(tmp_path, registrar, providers) == []
 
 
 def test_hub_store_wiring_passes_a_registered_builder_over_borrowed_connections(tmp_path: Path) -> None:

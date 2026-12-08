@@ -12,13 +12,15 @@ from sqlalchemy import Engine
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.engine import create_engine_from_url
+from blizzard.runner.harness.workspace_prompts import IReadWorkspacePromptRepository
+from blizzard.runner.host_records.ports import IReadHostRecordRepository
 from blizzard.runner.hub.host_identity import HostIdentity
 from blizzard.runner.hub.sealed_tokens import SealedHubToken
 from blizzard.runner.hub.served_projects import ServedProjectsAnswer
+from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings
 from blizzard.runner.store import wiring
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.stores import HostRecordFileReads
 from blizzard.runner.transfer.ingest import IIngestStores
 from blizzard.runner.transfer.rows import HostIngest, RunnerArrival
 from blizzard.runner.transfer.runner_stores import HeldBinding, IRunnerBoundStores, RunnerStoreView
@@ -31,6 +33,17 @@ def _engine(url: str) -> Generator[Engine]:
         yield engine
     finally:
         engine.dispose()
+
+
+@dataclass(frozen=True)
+class HostRecordFileReads:
+    """What a store file holds of its host's records and settings that an offline verb reads."""
+
+    workspaces: IReadHostRecordRepository
+    subscriptions: IReadHostRecordRepository
+    workspace_prompt: IReadWorkspacePromptRepository
+    settings: IReadHostSettings
+    pass_snapshot: IReadHostPassSnapshot
 
 
 @dataclass(frozen=True)
@@ -75,7 +88,14 @@ class RunnerStoreFiles:
     def host_reads(self, url: str) -> Generator[HostRecordFileReads]:
         """The host record reads of the store at ``url``, over an engine disposed of when the block ends."""
         with _engine(url) as engine:
-            yield wiring.host_record_file_reads(RunnerStoreConnections(engine, self.errors), self.clock)
+            host = wiring.build_host_stores(engine, errors=self.errors, clock=self.clock)
+            yield HostRecordFileReads(
+                workspaces=host.workspaces,
+                subscriptions=host.subscriptions,
+                workspace_prompt=host.workspace_prompt,
+                settings=host.settings,
+                pass_snapshot=host.pass_snapshot,
+            )
 
 
 @dataclass(frozen=True)

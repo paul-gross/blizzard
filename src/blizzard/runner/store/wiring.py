@@ -72,7 +72,6 @@ from blizzard.runner.store.runner_bound import (
 )
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.stores import (
-    HostRecordFileReads,
     HostStores,
     IHeldSettingsRecords,
     IRunnerAudit,
@@ -137,7 +136,7 @@ def assemble_host_stores(
 
 
 def host_stores(connections: RunnerStoreConnections, clock: IClock) -> HostStores:
-    """Compatibility builder using the same adapter constructors as the registry."""
+    """The host members over ``connections`` as one bundle: the one place outside the registry that builds them."""
     return assemble_host_stores(
         workspace_prompt=WorkspacePromptStore(connections),
         graph_artifacts=GraphArtifactStore(connections),
@@ -594,18 +593,6 @@ def runner_file_reads(connections: RunnerStoreConnections) -> RunnerFileReads:
         takeover=TakeoverStore(connections),
         environments=EnvironmentStore(connections),
         served_projects=ServedProjectsStore(connections),
-    )
-
-
-def host_record_file_reads(connections: RunnerStoreConnections, clock: IClock) -> HostRecordFileReads:
-    """The host's records and settings reads over ``connections``."""
-    host = host_stores(connections, clock)
-    return HostRecordFileReads(
-        workspaces=host.workspaces,
-        subscriptions=host.subscriptions,
-        workspace_prompt=host.workspace_prompt,
-        settings=host.settings,
-        pass_snapshot=host.pass_snapshot,
     )
 
 
