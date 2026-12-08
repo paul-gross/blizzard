@@ -35,3 +35,8 @@ export const InvalidTextPhoneSm: Story = {
   ...InvalidText,
   globals: { viewport: { value: 'phone-sm', isRotated: false } },
 };
+/** `large`, with its unit text sized to match. */
+export const Large: Story = {
+  decorators: [moduleMetadata({ imports: [KitNumberInput] })],
+  render: () => ({ template: `<fleet-kit-number-input size="large" value="30" unit="seconds" ariaLabel="Timeout" />` }),
+};

@@ -126,6 +126,10 @@ describe('machine detail header shell sweep (web:shell-sweep)', () => {
         expect(menu.height).toBe(30);
         expect(close.width).toBe(30);
         expect(close.height).toBe(30);
+        // The ⋯ trigger is bordered chrome, yet takes the close button's rounded corners.
+        for (const testid of ['chunk-actions-menu', 'detail-close']) {
+          expect(getComputedStyle(root.querySelector(`[data-testid="${testid}"]`)!).borderRadius, `width ${width}: ${testid}`).toBe('3px');
+        }
         expect(Math.abs((menu.top + menu.height / 2) - (close.top + close.height / 2))).toBeLessThanOrEqual(1);
         const workerFacts = root.querySelector<HTMLElement>('.worker-line .facts')!;
         expect(getComputedStyle(workerFacts).whiteSpace).toBe('normal');

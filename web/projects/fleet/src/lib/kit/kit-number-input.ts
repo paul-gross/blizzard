@@ -20,6 +20,7 @@ import { KIT_FIELD_LABEL } from './kit-field-label';
 @Component({
   selector: 'fleet-kit-number-input',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.large]': "size() === 'large'" },
   templateUrl: './kit-number-input.html',
   styleUrl: './kit-number-input.css',
 })
@@ -30,6 +31,8 @@ export class KitNumberInput implements FormValueControl<string> {
   readonly placeholder = input<string | null>(null);
   readonly ariaLabel = input<string | null>(null);
   readonly testid = input<string | null>(null);
+  /** `large` sizes the control and its unit up to sit beside body prose, at a fixed 37px height. */
+  readonly size = input<'default' | 'large'>('default');
   /** Emits on native blur, so a bound field becomes touched. */
   readonly touch = output<void>();
 

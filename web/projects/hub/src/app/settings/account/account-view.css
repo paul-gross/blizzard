@@ -1,7 +1,6 @@
 :host { display: flex; flex-direction: column; gap: 12px; font-size: var(--fs-sm); line-height: 1.4; }
-.facts { padding: 10px 12px; }
-/* Profile values read as plain text in the page's own font, not the kit's amber fact values. */
-:host .facts ::ng-deep .kv dd { color: var(--text); font-family: inherit; }
+/* Profile values read as plain text, not the kit's amber fact values. */
+.facts { padding: 10px 12px; --kit-fact-value-color: var(--text); }
 .dim { color: var(--label-dim); }
 .tenants { list-style: none; margin: 0; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .tenants li { font-size: var(--fs-base); display: flex; align-items: center; gap: 10px; }

@@ -24,6 +24,19 @@
 .trigger.bordered:hover {
   border-color: var(--cyan);
 }
+/* `icon` — `KitButton`'s 30px icon square. It follows `bordered`, so its radius wins over that rule's square corners. */
+.trigger.icon {
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-size: var(--fs-lg);
+  border-radius: 3px;
+}
 .trigger:hover {
   color: var(--cyan);
   border-color: var(--line);

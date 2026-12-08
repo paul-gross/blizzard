@@ -34,9 +34,8 @@
   width: 0;
   height: 0;
 }
-:host ::ng-deep fleet-kit-chip > .chip {
+fleet-kit-chip {
   flex: none;
-  white-space: nowrap;
 }
 /* A braked runner's glyph after its name — amber for its own pause, red for the hub's, as on the board rail. */
 .brake {

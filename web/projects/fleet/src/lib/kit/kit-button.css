@@ -54,6 +54,20 @@
   font-size: var(--fs-lg);
   border-radius: 3px;
 }
+/* `bare` — no chrome of its own: the projected content is the look, the button only the hit target and focus ring. */
+.act.bare {
+  flex: none;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.act.bare:focus-visible {
+  outline: 1px solid var(--cyan);
+  outline-offset: -1px;
+}
 .act:hover:not(:disabled) {
   border-color: var(--cyan);
 }

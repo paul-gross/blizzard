@@ -63,7 +63,8 @@
  *     three lanes stack, a five-work-item card's per-line
  *     `-webkit-line-clamp: 2` lines genuinely stack (distinct
  *     `getBoundingClientRect().top`s), and no card overflows, at 390px and
- *     320px beneath the persistent mobile bottom tab bar.
+ *     320px beneath the persistent mobile bottom tab bar. With a chunk open, the back
+ *     row is a bare full-width target and keyboard focus draws its inset ring.
  *   - projects/runner/src/app/board/app-panel-layout.shell-sweep.spec.ts — the
  *     runner's desktop board (`LocalPanelLayout`): the lanes and the right rail
  *     sit side by side, the rail's panels stack, and nothing overflows at 1280px
@@ -97,7 +98,8 @@
  *     horizontal overflow at phone widths.
  *   - projects/runner/src/app/shell/nav/app-nav.shell-sweep.spec.ts — the runner
  *     shell's own top tab strip (`AppNav`): the Board/Events/Host tabs and the
- *     Runner and Project filters never force the strip to overflow its own width.
+ *     Runner and Project filters never force the strip to overflow its own width,
+ *     each chip on one line at its content width while its filter scrolls.
  *   - projects/runner/src/app/host/host-page.shell-sweep.spec.ts — the host page:
  *     each runner's facts sit beside its held chunks when wide and stack under
  *     them at 900px and below, and its runner rows and environment lines never
@@ -291,12 +293,14 @@
  *     dock header's action row with every in-flow control live at once (Pause, the
  *     `⋯` overflow trigger, close): none of them overflows the header's own edge, at
  *     800px and at 390/320px. A second case per width opens the trigger's menu and
- *     sweeps its own panel items (Detach, Complete, Delete) on-viewport.
+ *     sweeps its own panel items (Detach, Complete, Delete) on-viewport. At 800px and
+ *     390px the trigger and close button are equal 30px squares with a 3px radius.
  *   - projects/runner/src/app/board/chunk-dock/machine-detail-header.shell-sweep.spec.ts — the
  *     machine detail dock's own header: a real pointer hover on Pause/Resume opens
  *     the wired `KitTooltip` naming the claiming runner, and the header's two
  *     clusters never overflow with a long chunk id and runner name live at once, at
- *     390/320px (the mobile shell) and at a `LocalPanelLayout` desktop width.
+ *     390/320px (the mobile shell) and at a `LocalPanelLayout` desktop width, its ⋯
+ *     trigger and close button equal 30px squares with a 3px radius.
  *   - projects/fleet/src/lib/chunk/chunk-detail/chunk-artifact-structured.shell-sweep.spec.ts —
  *     the two structured artifact readings (`FindingDelta`, `FindingSurvey`) inside a
  *     height-capped page: each genuinely bounds itself at the cap and scrolls its own
@@ -360,6 +364,8 @@
  *   - projects/hub/src/app/delivery/delivery-layout.shell-sweep.spec.ts — the routed
  *     Delivery drawer and full-screen detail keep repositories/history bounded and
  *     the last history entry scrollable and hit-testable at 1280/901/900/390/320px.
+ *     The full-page screen's header wraps its sub-line and id whole at 390/320px;
+ *     the 1280px drawer keeps one line each.
  *   - projects/runner/src/app/board/chunk-dock/chunk-detail-view-provenance.shell-sweep.spec.ts — the
  *     escalation resume box's harness-provenance badge (blizzard#441) renders beside the
  *     resume command with no horizontal overflow at 390px.
@@ -374,6 +380,13 @@
  *     step drawer's Transcript section head labels an executor the client does not
  *     list by its raw value, inside the head with no horizontal overflow, at
  *     1280/1024px — the drawer is desktop-only.
+ *   - projects/hub/src/app/settings/hub-settings/hub-setting-field.shell-sweep.spec.ts — a hub
+ *     setting's text, number and unit-select controls stand 37px tall at `--fs-md`, the unit
+ *     trigger at least 7rem wide, with no overflow at 1280/390/320px.
+ *   - projects/hub/src/app/settings/account/account-view.shell-sweep.spec.ts — the account page's
+ *     profile values read in `--text` while a fact list setting no value colour keeps `--amber`.
+ *   - projects/fleet/src/lib/kit/kit-skeleton.shell-sweep.spec.ts — the skeleton's shimmer animates
+ *     only `transform`, on a layer its bar clips.
  */
 
 const { spawnSync } = require('node:child_process');
@@ -413,6 +426,9 @@ const SWEEPS = [
   { project: 'hub', spec: 'projects/hub/src/app/garden/cadences/cadence-panel.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/setup/setup-config.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/settings/members/members-list.shell-sweep.spec.ts' },
+  { project: 'hub', spec: 'projects/hub/src/app/settings/hub-settings/hub-setting-field.shell-sweep.spec.ts' },
+  { project: 'hub', spec: 'projects/hub/src/app/settings/account/account-view.shell-sweep.spec.ts' },
+  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-skeleton.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/setup/projects/projects-table.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/setup/setup-shell.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/setup/projects/project-detail.shell-sweep.spec.ts' },

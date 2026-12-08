@@ -13,7 +13,7 @@ import {
   stubRunnerClient,
   workItemEntry,
 } from 'fleet/testing';
-import { commands, page } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 
 import { type MachineChunkRow, machineChunkRows } from '../core/chunk-rows.model';
 import type { PanelLease } from '../core/panel-reads.model';
@@ -283,6 +283,47 @@ describe('runner mobile board shell sweep (web:shell-sweep)', () => {
           `width ${width}: mobile shell overflows horizontally (${root.scrollWidth} > ${root.clientWidth})`,
         ).toBeLessThanOrEqual(root.clientWidth);
       } finally {
+        root.remove();
+        stub.restore();
+      }
+    });
+  }
+
+  for (const width of WIDTHS) {
+    it(`draws the open chunk's back row as a bare full-width target with an inset focus ring at width ${width}`, async () => {
+      await loadDesignTokens();
+      const { fixture, stub } = await render();
+      fixture.componentRef.setInput('selectedChunkLeases', [LEASE()]);
+      await settle(fixture);
+      const root = fixture.nativeElement as HTMLElement;
+      document.body.appendChild(root);
+      const margin = document.body.style.margin;
+      document.body.style.margin = '0';
+      await fixture.whenStable();
+
+      try {
+        await page.viewport(width, 800);
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+
+        const back = root.querySelector<HTMLButtonElement>('[data-testid="mobile-detail-back"]')!;
+        expect(back.getBoundingClientRect().left).toBe(0);
+        expect(back.getBoundingClientRect().width).toBe(width);
+        const style = getComputedStyle(back);
+        expect(style.padding).toBe('0px');
+        expect(style.borderTopWidth).toBe('0px');
+        expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+        expect(style.textAlign).toBe('left');
+        expect(style.flexShrink).toBe('0');
+
+        await userEvent.tab();
+        expect(document.activeElement).toBe(back);
+        const focused = getComputedStyle(back);
+        expect(focused.outlineStyle).toBe('solid');
+        expect(focused.outlineWidth).toBe('1px');
+        expect(focused.outlineOffset).toBe('-1px');
+        expect(focused.outlineColor).toBe(tokenColor('--cyan'));
+      } finally {
+        document.body.style.margin = margin;
         root.remove();
         stub.restore();
       }

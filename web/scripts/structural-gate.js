@@ -18,6 +18,10 @@
  * `.html` outside the kit hand-rolling `KitFactList`'s own `<dl class="kv">` grid.
  * A site that should not convert is named in `KIT_FLOOR_EXEMPT_SITES` with its reason.
  *
+ * Also the deep-selector sweep (`deep-selector-sweep.js`, `bzh:frontend-own-styles`): no `.css` under
+ * `projects/` holds `::ng-deep`, or its `>>>` and `/deep/` spellings, outside the selectors its
+ * `DEEP_SELECTOR_EXEMPT` lists with their reason; an entry that excuses nothing fails as stale.
+ *
  * Also the kit's stories sweep (`bzh:frontend-kit-stories`): every class the `fleet/kit` entry points
  * (`fleet/src/entries/kit.ts` and `entries/kit/*.ts`) export as a `@Component` or `@Directive` needs a `*.stories.ts` beside it whose default-exported meta
  * names that very class — resolved through imports and re-exports, not matched by name — as `component`.
@@ -78,6 +82,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 const { assertRetirementCensusWorks, retirementViolations } = require('./retirement-census');
+const { assertDeepSelectorDetectorWorks, sweepDeepSelectors } = require('./deep-selector-sweep');
 const { assertPlacementDetectorWorks, placementViolations, workspacePaths } = require('./placement-sweep');
 const { assertDisjointDiffsDetectorWorks, disjointDiffsViolations } = require('./disjoint-diffs-sweep');
 const {
@@ -1340,6 +1345,7 @@ function assertPackageLayersDetectorWorks() {
 function main() {
   assertRealTimerDetectorWorks();
   assertKitFloorDetectorWorks();
+  assertDeepSelectorDetectorWorks();
   assertKitStoriesDetectorWorks();
   assertRetirementCensusWorks();
   assertBoardControlDetectorWorks();
@@ -1426,6 +1432,7 @@ function main() {
   }
 
   const retirementLines = retirementViolations();
+  const deepSelectors = sweepDeepSelectors();
   const placementLines = placementViolations();
   const disjointDiffsLines = disjointDiffsViolations();
   const backendCitationLines = backendCitationViolations();
@@ -1449,6 +1456,8 @@ function main() {
     retirementLines.length > 0 ||
     realTimerViolations.length > 0 ||
     kitFloorViolations.length > 0 ||
+    deepSelectors.violations.length > 0 ||
+    deepSelectors.stale.length > 0 ||
     kitStories.unstoried.length > 0 ||
     kitStories.stale.length > 0 ||
     boardControlViolations.length > 0 ||
@@ -1487,6 +1496,19 @@ function main() {
         '\nCompose the shared kit (`KitPanel`/`KitAsyncState`/`KitFactList`, from `fleet/kit`) instead of a re-typed ' +
           'copy; a site that genuinely should not convert goes in KIT_FLOOR_EXEMPT_SITES with a one-line reason.',
       );
+    }
+    if (deepSelectors.violations.length > 0) {
+      console.error('structural-gate: deep selectors reaching into another component:\n');
+      for (const line of deepSelectors.violations) console.error(line);
+      console.error(
+        '\nA stylesheet styles only what its own template renders ([bzh:frontend-own-styles]): restyle a child ' +
+          'through its input, a custom property it reads, or its host.',
+      );
+    }
+    if (deepSelectors.stale.length > 0) {
+      console.error('structural-gate: stale DEEP_SELECTOR_EXEMPT entries:\n');
+      for (const line of deepSelectors.stale) console.error(line);
+      console.error('\nAn exemption no selector matches is deleted.');
     }
     if (kitStories.unstoried.length > 0) {
       console.error('structural-gate: kit parts with no stories in fleet/lib/kit/:\n');
@@ -1632,6 +1654,7 @@ function main() {
   console.log('structural-gate: retirement census clean.');
   console.log('structural-gate: real-timer sweep clean.');
   console.log('structural-gate: kit floor clean.');
+  console.log('structural-gate: deep-selector sweep clean.');
   console.log('structural-gate: kit-stories sweep clean.');
   console.log('structural-gate: retired board-control census clean.');
   console.log('structural-gate: retired dock-control census clean.');

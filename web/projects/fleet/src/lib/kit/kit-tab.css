@@ -40,7 +40,7 @@
   color: var(--text);
   background: var(--surface-hover);
 }
-/* Inset, like app-panel-mobile.ts's .back-row: the strip's own
+/* Inset, like KitButton's `bare` variant: the strip's own
    overflow-y: hidden (see KitTabStrip) clips an outline drawn outside
    the border box, so the ring has to live inside it instead. */
 :host(:focus-visible) {

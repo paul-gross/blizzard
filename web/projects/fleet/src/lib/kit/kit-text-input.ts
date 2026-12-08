@@ -25,6 +25,7 @@ import { KIT_FIELD_LABEL } from './kit-field-label';
 @Component({
   selector: 'fleet-kit-text-input',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.large]': "size() === 'large'" },
   templateUrl: './kit-text-input.html',
   styleUrl: './kit-text-input.css',
 })
@@ -43,6 +44,9 @@ export class KitTextInput implements FormValueControl<string> {
   readonly ariaLabel = input<string | null>(null);
 
   readonly testid = input<string | null>(null);
+
+  /** `large` sizes the control up to sit beside body prose; a single-line control takes a fixed 37px height. */
+  readonly size = input<'default' | 'large'>('default');
 
   /** Renders a `<textarea>` instead of a single-line `<input>` — the gardening run
    * dialog's charge note is the one multi-line consumer today. */

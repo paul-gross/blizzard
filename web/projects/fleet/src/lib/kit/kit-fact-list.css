@@ -25,6 +25,7 @@
 }
 .kv dd {
   margin: 0;
-  color: var(--amber);
+  /* A consumer's hook for values that read as plain text rather than the amber fact colour. */
+  color: var(--kit-fact-value-color, var(--amber));
   overflow-wrap: anywhere;
 }

@@ -2,6 +2,7 @@
   type="button"
   class="trigger"
   [class.bordered]="bordered()"
+  [class.icon]="size() === 'icon'"
   [disabled]="disabled()"
   [cdkMenuTriggerFor]="menu()"
   [cdkMenuPosition]="positions()"

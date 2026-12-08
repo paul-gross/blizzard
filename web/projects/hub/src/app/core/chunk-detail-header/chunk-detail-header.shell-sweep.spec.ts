@@ -202,6 +202,23 @@ describe('chunk detail header action row shell sweep (web:shell-sweep)', () => {
     });
   }
 
+  // Desktop and a typical phone: at 320px this header's long fixture squeezes the close button.
+  for (const width of [800, 390]) {
+    it(`draws the ⋮ trigger and the close button as equal rounded squares at width ${width}`, async () => {
+      const { root } = await renderHeader(width);
+      try {
+        for (const testid of SWEPT) {
+          const control = root.querySelector<HTMLElement>(`[data-testid="${testid}"]`)!;
+          const rect = control.getBoundingClientRect();
+          expect([rect.width, rect.height], `width ${width}: ${testid}`).toEqual([30, 30]);
+          expect(getComputedStyle(control).borderRadius, `width ${width}: ${testid}`).toBe('3px');
+        }
+      } finally {
+        root.remove();
+      }
+    });
+  }
+
   it('shows a typical display name whole on the claim line at width 800', async () => {
     const { root } = await renderHeader(800, TYPICAL_NAME_DETAIL);
     try {

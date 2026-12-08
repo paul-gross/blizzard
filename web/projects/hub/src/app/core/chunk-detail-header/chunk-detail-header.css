@@ -34,6 +34,16 @@
     min-width: 8ch;
   }
 }
+/* `wrapping` — the identity shown whole: the facts take as many lines as they need and the id breaks anywhere. */
+.d-sub.wrapping {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.d-title.wrapping .id {
+  font-size: var(--fs-sm);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .d-meta {
   display: flex;
   flex-wrap: wrap;
