@@ -6,6 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Unpack
 
+import httpx2
 import pytest
 
 from blizzard.cli.main import blizzard
@@ -20,6 +21,7 @@ from blizzard.runner.composition import (
 )
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_config import HostConfig
+from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.host_root import HostRoot, StandaloneOptions, open_host_of_one
 from blizzard.runner.host_settings_reader import HostSettingsReader
 from blizzard.runner.hosting.model import (
@@ -37,6 +39,7 @@ from tests.support.loop_roots import patch_tick
 from tests.support.runner_fakes import runner_store_errors
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
 from tests.support.session_store_fakes import InMemorySessionStore
+from tests.support.worker_http import bind_transport
 
 
 class _RecordingOpener:
@@ -164,3 +167,29 @@ def test_tick_layers_the_stored_host_record_over_its_runners_settings_through_th
 
     assert result.exit_code == 0, result.output
     assert seen == [(9, True)]
+
+
+@pytest.mark.parametrize(("args", "path"), [([], "/runners/rn_1/api/ticks"), (["--host"], "/api/host/ticks")])
+def test_a_running_hosts_malformed_pass_answer_exits_1_naming_it_unreadable(
+    tmp_path: Path, args: list[str], path: str
+) -> None:
+    HostLayout(tmp_path).socket_path.parent.mkdir(parents=True, exist_ok=True)
+    HostLayout(tmp_path).socket_path.touch()
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        if request.url.path == "/api/health":
+            return httpx2.Response(200, json={})
+        if request.url.path == "/api/host/runners":
+            return httpx2.Response(
+                200, json={"items": [{"runner_id": "rn_1", "name": "r", "state": "serving", "served": True}]}
+            )
+        assert request.url.path == path
+        return httpx2.Response(200, json={"outcome": "completed", "secret": "do-not-print"})
+
+    bound = bind_transport(answer)
+    result = bound.runner.invoke(blizzard, ["runner", "tick", "--dir", str(tmp_path), *args])
+
+    assert result.exit_code == 1, result.output
+    assert "tick: unreadable answer from the runner at" in result.output
+    assert "Traceback" not in result.output
+    assert "do-not-print" not in result.output

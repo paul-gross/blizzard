@@ -57,7 +57,7 @@ _ROUTES: list[tuple[str, str, dict[str, object]]] = [
     ("POST", "/api/host/runners", {**_RUNNER, "runner_id": "rn_probe", "name": "probe"}),
     ("POST", f"/runners/{TEST_RUNNER_ID}/retire", {**_RUNNER, "state": "retired"}),
     ("PUT", "/token", {}),
-    ("POST", "/ticks", {"outcome": "completed"}),
+    ("POST", "/ticks", {"started_at": "t0", "finished_at": "t1", "outcome": "completed", "error": None}),
     ("DELETE", "/prompt", {"prompt": ""}),
     ("GET", f"/workspaces/{TEST_WORKSPACE_ID}", _WORKSPACE),
     ("GET", "/subscriptions/plan", _SUBSCRIPTION),

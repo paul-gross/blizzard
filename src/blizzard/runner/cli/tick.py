@@ -7,11 +7,13 @@ from http import HTTPStatus
 from pathlib import Path
 
 import click
+from pydantic import TypeAdapter
 
 from blizzard.foundation.sweep_passes import SweepPassOutcome
 from blizzard.runner.cli.daemon import Door, RunnerDaemon, host_answers, runner_option
 from blizzard.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
 from blizzard.runner.host_layout import HostLayout
+from blizzard.wire.tick_passes import TickPassResponse
 
 
 @click.command("tick")
@@ -60,7 +62,7 @@ def _tick_running_host(directory: str, door: Door, runner: str | None, host_pass
         raise click.ClickException("tick: a pass is already in progress on the host, so none was started")
     if response.status_code != HTTPStatus.OK:
         raise click.ClickException(f"tick: the host refused the pass ({response.status_code}): {response.text}")
-    outcome = response.json()
-    if outcome["outcome"] != SweepPassOutcome.COMPLETED:
-        raise click.ClickException(f"tick {outcome['outcome']}: {outcome.get('error') or 'no reason reported'}")
+    _, answer = daemon.decode_answer(response, TypeAdapter(TickPassResponse))
+    if answer.outcome != SweepPassOutcome.COMPLETED:
+        raise click.ClickException(f"tick {answer.outcome}: {answer.error or 'no reason reported'}")
     click.echo("tick complete")
