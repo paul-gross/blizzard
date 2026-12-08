@@ -16,10 +16,10 @@ from blizzard.foundation.clock import IClock
 from blizzard.hub.api.queue import QueueViewAssembler
 from blizzard.hub.domain.chunk.model import ChunkFacts
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.queue import IWriteChunkQueueRepository
+from blizzard.hub.domain.chunk.ports.queue import IReadChunkQueueRepository, IWriteChunkQueueRepository
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.kernel.transactions import Transaction
-from blizzard.hub.domain.operations.queue import QueueService
+from blizzard.hub.domain.operations.queue import QueueOrder, QueueService
 from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
 from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
 from blizzard.hub.store.internal.urgency_store import UrgencyOrderStore
@@ -132,22 +132,26 @@ class _CountingFactsStore(ChunkFactsStore):
 
 
 def _wire_counting_facts(hub: HubHarness, monkeypatch: pytest.MonkeyPatch) -> _CountingFactsStore:
-    """Swap the hub's facts seam for a counting one, wiring the queue service's own
-    record store over the same counting instance — `list_ready`/`list_not_ready` no
+    """Swap the hub's facts seam for a counting one, wiring the queue order's own
+    record store and the queue service's facts seam over the same counting instance — `list_ready`/`list_not_ready` no
     longer touch facts at all (they take an already-derived ``statuses`` map), but the
     route itself derives that map from the facts seam once per request, and
     `_blocked_markings` no longer touches facts either."""
     counting = _CountingFactsStore(hub_store_connections(hub.engine), hub.clock)
     record = ChunkRecordStore(hub_store_connections(hub.engine), hub.clock)
     assert hub.app is not None
-    # The peek reads through the queue service's own store handle, not only the route's facts seam.
-    order = QueueService(
-        queue=hub.default_adapter(IWriteChunkQueueRepository),
+    # The peek reads through the queue order's own store handle, not only the route's facts seam.
+    order = QueueOrder(
+        queue=hub.default_adapter(IReadChunkQueueRepository),
         record=record,
+        urgency_order=UrgencyOrderStore(hub_store_connections(hub.engine)),
+    )
+    service = QueueService(
+        queue=hub.default_adapter(IWriteChunkQueueRepository),
         facts=counting,
         transactions=HubTransactions(hub_store_connections(hub.engine)),
         clock=hub.clock,
-        urgency_order=UrgencyOrderStore(hub_store_connections(hub.engine)),
+        order=order,
     )
     queues = rebuilt_default_service(hub, QueueViewAssembler, facts=counting, order=order)
     resolve_default_tenant_with(
@@ -157,7 +161,8 @@ def _wire_counting_facts(hub: HubHarness, monkeypatch: pytest.MonkeyPatch) -> _C
             QueueViewAssembler: queues,
             IReadChunkFactsRepository: counting,
             IReadChunkRecordRepository: record,
-            QueueService: order,
+            QueueOrder: order,
+            QueueService: service,
         },
     )
     return counting

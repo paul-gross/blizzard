@@ -281,7 +281,7 @@ class FoldWouldCloseCycle(Exception):
 
 
 def _decode_queue_cursor(cursor: str) -> tuple[float, str]:
-    """``QueueService.page``'s whole cursor format: an effective-position/chunk_id pair."""
+    """``QueueOrder.page``'s whole cursor format: an effective-position/chunk_id pair."""
     parts = decode_cursor(cursor)
     if (
         len(parts) != 2
@@ -306,7 +306,7 @@ class QueueEntry:
 @domain_model
 @dataclass(frozen=True)
 class QueuePage:
-    """A bounded, keyset-paginated page of :meth:`QueueService.page` —
+    """A bounded, keyset-paginated page of :meth:`QueueOrder.page` —
     ``next_cursor`` is ``None`` exactly when this page is the last one."""
 
     entries: list[QueueEntry]
@@ -796,32 +796,26 @@ def read_ranking(
     )
 
 
-class QueueService:
-    """Reorder the ``ready`` queue and the ``not_ready`` list, each as its own explicit
-    hub-side property, ranked independently (``bzh:ranking-is-per-list``)."""
+class QueueOrder:
+    """Read the ``ready`` queue and the ``not_ready`` list in their orders, each ranked
+    independently (``bzh:ranking-is-per-list``)."""
 
     def __init__(
         self,
         *,
-        queue: IWriteChunkQueueRepository,
+        queue: IReadChunkQueueRepository,
         record: IReadChunkRecordRepository,
-        facts: IReadChunkFactsRepository,
-        transactions: IHubTransactions,
-        clock: IClock,
         urgency_order: IReadUrgencyOrder,
     ) -> None:
-        self._urgency_order = urgency_order
         self._queue = queue
         self._record = record
-        self._facts = facts
-        self._transactions = transactions
-        self._clock = clock
+        self._urgency_order = urgency_order
 
     def ordered(self, list_: QueueList, *, statuses: Mapping[str, ChunkStatus]) -> list[Chunk]:
         """``list_``'s chunks in order — ascending by effective position, ``chunk_id``
         breaking a same-instant tie. ``statuses`` is the caller's own
         already-derived live fleet statuses (``load_live_statuses()``), never re-derived here."""
-        candidates = self._candidates(list_, statuses=statuses)
+        candidates = self.candidates(list_, statuses=statuses)
         return read_ranking(self._queue, candidates).ordered(candidates)
 
     def page(
@@ -853,6 +847,36 @@ class QueueService:
     def ordered_not_ready(self, *, statuses: Mapping[str, ChunkStatus]) -> list[Chunk]:
         """``not_ready`` chunks in backlog order — ascending by effective position."""
         return self.ordered(QueueList.NOT_READY, statuses=statuses)
+
+    def candidates(
+        self, list_: QueueList, *, statuses: Mapping[str, ChunkStatus], transaction: Transaction | None = None
+    ) -> list[Chunk]:
+        """``list_``'s members, unranked, read in ``transaction`` when one is given — the one place
+        that picks which of the two independently-ranked lists (``bzh:ranking-is-per-list``)
+        candidates are read from."""
+        if list_ is QueueList.READY:
+            return self._record.list_ready(statuses=statuses, transaction=transaction)
+        return self._record.list_not_ready(statuses=statuses, transaction=transaction)
+
+
+class QueueService:
+    """Reorder the ``ready`` queue and the ``not_ready`` list, each as its own explicit
+    hub-side property, ranked independently (``bzh:ranking-is-per-list``)."""
+
+    def __init__(
+        self,
+        *,
+        queue: IWriteChunkQueueRepository,
+        facts: IReadChunkFactsRepository,
+        transactions: IHubTransactions,
+        clock: IClock,
+        order: QueueOrder,
+    ) -> None:
+        self._queue = queue
+        self._facts = facts
+        self._transactions = transactions
+        self._clock = clock
+        self._order = order
 
     def reorder(self, list_: QueueList, chunks: Sequence[Chunk]) -> RankedOrder:
         """Replace ``list_``'s whole order with the named ``chunks`` first, then every unnamed member
@@ -901,17 +925,7 @@ class QueueService:
     ) -> tuple[dict[str, ChunkStatus], list[Chunk]]:
         """The live statuses and ``list_``'s members, both read in ``transaction``."""
         statuses = self._facts.load_live_statuses(transaction=transaction)
-        return statuses, self._candidates(list_, statuses=statuses, transaction=transaction)
-
-    def _candidates(
-        self, list_: QueueList, *, statuses: Mapping[str, ChunkStatus], transaction: Transaction | None = None
-    ) -> list[Chunk]:
-        """``list_``'s repository read — the one place :meth:`ordered`/:meth:`place`
-        pick which of the two independently-ranked lists (``bzh:ranking-is-per-list``)
-        they read candidates from."""
-        if list_ is QueueList.READY:
-            return self._record.list_ready(statuses=statuses, transaction=transaction)
-        return self._record.list_not_ready(statuses=statuses, transaction=transaction)
+        return statuses, self._order.candidates(list_, statuses=statuses, transaction=transaction)
 
 
 @domain_model
