@@ -40,6 +40,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const {
   entryFileCosts,
+  inPackage,
   lazyEntries,
   lightKitViolations,
   median,
@@ -63,7 +64,8 @@ const SHARED_FORBIDDEN = [
   },
   {
     name: '@angular/cdk menu/overlay/listbox',
-    test: (f) => f.startsWith('node_modules/@angular/cdk/') && (f.includes('menu') || f.includes('overlay') || f.includes('listbox')),
+    // The names are read from the package segment on: a directory above an outside `node_modules` is no match.
+    test: (f) => inPackage(f, '@angular/cdk') && /menu|overlay|listbox/.test(f.slice(f.lastIndexOf('@angular/cdk/'))),
   },
 ];
 
@@ -79,7 +81,7 @@ const APPS = [
       { name: 'hub chunk-dock/', test: (f) => f.startsWith('projects/hub/src/app/board/chunk-dock/') },
       { name: 'hub garden/', test: (f) => f.startsWith('projects/hub/src/app/garden/') },
       { name: 'hub graphs/', test: (f) => f.startsWith('projects/hub/src/app/graphs/') },
-      { name: '@dagrejs/*', test: (f) => f.startsWith('node_modules/@dagrejs/') },
+      { name: '@dagrejs/*', test: (f) => inPackage(f, '@dagrejs') },
     ],
   },
   { name: 'runner', main: 'projects/runner/src/main.ts', requiresLightKit: false, forbidden: SHARED_FORBIDDEN },
@@ -209,6 +211,7 @@ function assertBundleCompositionDetectorWorks() {
     throw new Error(`bundle-composition detector attributed the wrong importer: ${hit?.importer}`);
   }
   assertEagerEntryDetectorWorks();
+  assertEagerPackageDetectorWorks();
   assertLightKitDetectorWorks();
   assertRootReachDetectorWorks();
 }
@@ -241,6 +244,24 @@ function assertEagerEntryDetectorWorks() {
       .join();
     if (found !== [entry, root].join()) {
       throw new Error(`bundle-composition detector misjudged the eager ${app.name} fleet imports: ${found}`);
+    }
+  }
+}
+
+/** The eager package condition: CDK menu/overlay/listbox in either app and `@dagrejs` in the hub are caught wherever
+ * `node_modules` resolves; another CDK module passes, whatever the directories above it are named. */
+function assertEagerPackageDetectorWorks() {
+  for (const root of ['', '../shared/']) {
+    const cdk = ['menu', 'overlay', 'listbox'].map((part) => `${root}node_modules/@angular/cdk/fesm2022/${part}.mjs`);
+    const dagre = `${root}node_modules/@dagrejs/dagre/dist/dagre.js`;
+    const passing = `../menu/node_modules/@angular/cdk/fesm2022/a11y.mjs`;
+    const files = new Set([...cdk, dagre, passing]);
+    for (const app of APPS) {
+      const found = findViolations(files, new Map(), app.forbidden).map((v) => v.file);
+      const expected = app.name === 'hub' ? [...cdk, dagre] : cdk;
+      if (found.join() !== expected.join()) {
+        throw new Error(`bundle-composition detector misjudged the eager ${app.name} packages: ${JSON.stringify(found)}`);
+      }
     }
   }
 }

@@ -738,7 +738,7 @@ import { injectRowsQuery } from './rows.query';
   template: \`
     @let st = 1; {{ st }} <input #ref /> {{ ref.value }}
     @for (row of rows; track row; let i = $index) { {{ row }} {{ i }} }
-    @if (rows; as found) { {{ found }} } <ng-template let-item="x">{{ item }} {{ this.own }}</ng-template>
+    @if (rows; as found) { {{ found }} } <ng-template let-item="x" let-own="y">{{ item }} {{ this.own }}</ng-template>
   \`,
 })
 export class Locals {
@@ -963,6 +963,12 @@ function assertContainersComposeDetectorWorks() {
         (missed.length > 0 && extra.length > 0 ? '\n' : '') +
         extra.map((line) => `  extra:${line}`).join('\n'),
     );
+  }
+  // The `this.own` must-catch holds only while a template local shares the name: read bare, it must be shadowed.
+  const locals = 'app/src/locals.ts';
+  const bare = new Map(sources).set(locals, /** @type {string} */ (sources.get(locals)).replace('this.own', 'own'));
+  if (derivingContainerLines(bare).some((line) => line.includes(' template own:'))) {
+    throw new Error('containers-compose sweep seed has no template local shadowing `own`');
   }
   const helpers = queryBearingHelpers(
     new Map([...sources].filter(([rel]) => rel.endsWith('.ts')).map(([rel, s]) => [rel, parse(rel, s)])),

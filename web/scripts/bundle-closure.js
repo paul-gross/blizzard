@@ -50,7 +50,7 @@ function sourceClosure(meta, start) {
   return { visited, parent };
 }
 
-/** Is `file` a module of the package `pkg`. The metafile names a `node_modules` that resolves outside `web/` with a
+/** Is `file` a module of the package, or `@` scope, `pkg`. The metafile names a `node_modules` that resolves outside `web/` with a
  * leading path, so the segment is matched anywhere.
  * @param {string} file
  * @param {string} pkg */
@@ -193,6 +193,7 @@ function rootReachViolations(meta, initialOutputs) {
 module.exports = {
   HEAVY_PACKAGES,
   entryFileCosts,
+  inPackage,
   lazyEntries,
   lightKitViolations,
   median,
