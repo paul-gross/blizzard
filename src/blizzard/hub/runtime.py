@@ -36,8 +36,7 @@ HubEventLogOpener = Callable[[HubConfig], AbstractContextManager[HubEventLogServ
 #: Builds the migration runner for a resolved config, stamping revisions that read a time from the clock.
 MigrationRunnerFactory = Callable[[HubConfig, IClock], MigrationRunner]
 
-#: The setting keys the store of a resolved config holds an entry for — ``()`` when the store or its entries table is
-#: absent, since ``init`` and ``migrate`` read it before moving the store.
+#: The setting keys a config's store holds an entry for; ``()`` when the store or its entries table is absent.
 StoredSettingKeys = Callable[[HubConfig], tuple[str, ...]]
 
 _log = get_logger("blizzard.hub.runtime")
