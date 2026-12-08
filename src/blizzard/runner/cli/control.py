@@ -19,9 +19,8 @@ from blizzard.foundation.roles import dto
 from blizzard.foundation.runner_identity_state import IdentityState
 from blizzard.foundation.subscription_miss import SampleMissReason
 from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.runner.cli.daemon import DaemonDoor, runner_option
+from blizzard.runner.cli.daemon import DaemonDoor
 from blizzard.runner.cli.daemon_command import ContainerDaemonCommand
-from blizzard.runner.cli.env import DEFAULT_DIR, ENV_LOCAL_API_URL, ENV_RUNNER_DIR
 from blizzard.runner.cli.status_view import (
     Ok,
     RunnerStatus,
@@ -184,21 +183,6 @@ class SessionLabel:
 
 
 @click.command(cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
-@click.option(
-    "--dir",
-    "directory",
-    default=DEFAULT_DIR,
-    envvar=ENV_RUNNER_DIR,
-    help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-)
-@click.option(
-    "--runner-url",
-    "runner_url",
-    default=None,
-    envvar=ENV_LOCAL_API_URL,
-    help="Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-)
-@runner_option
 @click.option("--json", "as_json", is_flag=True, default=False, help=STATUS_JSON_HELP)
 def status(directory: str, runner_url: str | None, runner: str | None, as_json: bool, door: DaemonDoor) -> None:
     """The machine-local view: capacities, held environments, open asks, escalations, open takeovers.
@@ -365,21 +349,6 @@ def _render_status(status: RunnerStatus) -> None:
 
 
 @click.command(cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
-@click.option(
-    "--dir",
-    "directory",
-    default=DEFAULT_DIR,
-    envvar=ENV_RUNNER_DIR,
-    help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-)
-@click.option(
-    "--runner-url",
-    "runner_url",
-    default=None,
-    envvar=ENV_LOCAL_API_URL,
-    help="Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-)
-@runner_option
 @click.option("--by", "by", default="operator", help="Who is pausing, recorded as the actor.")
 def pause(directory: str, runner_url: str | None, runner: str | None, by: str, door: DaemonDoor) -> None:
     """Pause this runner: it starts no new workers until ``blizzard runner start``, and works with the hub
@@ -390,21 +359,6 @@ def pause(directory: str, runner_url: str | None, runner: str | None, by: str, d
 
 
 @click.command(cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
-@click.option(
-    "--dir",
-    "directory",
-    default=DEFAULT_DIR,
-    envvar=ENV_RUNNER_DIR,
-    help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-)
-@click.option(
-    "--runner-url",
-    "runner_url",
-    default=None,
-    envvar=ENV_LOCAL_API_URL,
-    help="Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-)
-@runner_option
 @click.option("--by", "by", default="operator", help="Who is starting, recorded as the actor.")
 def start(directory: str, runner_url: str | None, runner: str | None, by: str, door: DaemonDoor) -> None:
     """Clear the pause ``blizzard runner pause`` set: this runner starts new workers again.
@@ -421,21 +375,6 @@ def start(directory: str, runner_url: str | None, runner: str | None, by: str, d
     default=None,
     help="The declared subscription whose usage-limit floor to open, for every runner spending it.",
 )
-@click.option(
-    "--dir",
-    "directory",
-    default=DEFAULT_DIR,
-    envvar=ENV_RUNNER_DIR,
-    help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-)
-@click.option(
-    "--runner-url",
-    "runner_url",
-    default=None,
-    envvar=ENV_LOCAL_API_URL,
-    help="Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-)
-@runner_option
 @click.option("--by", "by", default="operator", help="Who is clearing, recorded as the actor.")
 def clear_floor(
     subscription: str | None,
@@ -474,21 +413,6 @@ def clear_floor(
 
 @click.command(cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
 @click.argument("chunk_id")
-@click.option(
-    "--dir",
-    "directory",
-    default=DEFAULT_DIR,
-    envvar=ENV_RUNNER_DIR,
-    help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-)
-@click.option(
-    "--runner-url",
-    "runner_url",
-    default=None,
-    envvar=ENV_LOCAL_API_URL,
-    help="Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-)
-@runner_option
 def requeue(chunk_id: str, directory: str, runner_url: str | None, runner: str | None, door: DaemonDoor) -> None:
     """Hand a needs_human chunk back to this runner after a human has worked it: one more try at its current
     node, with its retry budget carried over. The runner keeps its claim, so the chunk never returns to the
@@ -504,21 +428,6 @@ def requeue(chunk_id: str, directory: str, runner_url: str | None, runner: str |
 
 @click.command(cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor, "monotonic_clock": IMonotonicClock})
 @click.argument("coding_harness")
-@click.option(
-    "--dir",
-    "directory",
-    default=DEFAULT_DIR,
-    envvar=ENV_RUNNER_DIR,
-    help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-)
-@click.option(
-    "--runner-url",
-    "runner_url",
-    default=None,
-    envvar=ENV_LOCAL_API_URL,
-    help="Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-)
-@runner_option
 def selftest(
     coding_harness: str,
     directory: str,

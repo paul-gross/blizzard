@@ -45,14 +45,13 @@ class Door:
         )
 
 
+#: ``--runner``'s help, wherever a verb declares it.
+RUNNER_HELP = "The host's runner to address, by name or id; may be omitted on a host of one runner."
+
+
 def runner_option(command: Any) -> Any:
     """``--runner``: which of the host's runners a verb addresses, by name or id."""
-    return click.option(
-        "--runner",
-        "runner",
-        default=None,
-        help="The host's runner to address, by name or id; may be omitted on a host of one runner.",
-    )(command)
+    return click.option("--runner", "runner", default=None, help=RUNNER_HELP)(command)
 
 
 @collaborator

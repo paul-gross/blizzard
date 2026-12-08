@@ -13,9 +13,8 @@ from pydantic import TypeAdapter
 from blizzard.cli.get_group import GetGroup
 from blizzard.cli.lazy_group import LazyGroup
 from blizzard.cli.transcript_render import SegmentContentLines, SegmentIndexLines
-from blizzard.runner.cli.daemon import DaemonDoor, runner_option
+from blizzard.runner.cli.daemon import DaemonDoor
 from blizzard.runner.cli.daemon_command import ContainerDaemonCommand
-from blizzard.runner.cli.env import DEFAULT_DIR, ENV_LOCAL_API_URL, ENV_RUNNER_DIR
 from blizzard.wire.transcript_segment import TranscriptSegmentContentView, TranscriptSegmentIndexView
 
 _SEGMENTS = TypeAdapter(TranscriptSegmentIndexView)
@@ -52,24 +51,6 @@ def transcript_group() -> None:
     """Operator: read this runner's recorded transcripts, and maintain its own transcript lane."""
 
 
-def _daemon_options(command: Any) -> Any:
-    command = runner_option(command)
-    command = click.option(
-        "--runner-url",
-        "runner_url",
-        default=None,
-        envvar=ENV_LOCAL_API_URL,
-        help="Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-    )(command)
-    return click.option(
-        "--dir",
-        "directory",
-        default=DEFAULT_DIR,
-        envvar=ENV_RUNNER_DIR,
-        help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-    )(command)
-
-
 def _show(body: Any, as_json: bool, view: SegmentIndexLines | SegmentContentLines) -> None:
     if as_json:
         click.echo(json.dumps(body, indent=2))
@@ -81,7 +62,6 @@ def _show(body: Any, as_json: bool, view: SegmentIndexLines | SegmentContentLine
 @transcript_group.command("list", cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
 @click.argument("chunk_id")
 @click.option("--json", "as_json", is_flag=True, default=False, help="Print the response body as JSON.")
-@_daemon_options
 def transcript_list(
     chunk_id: str, as_json: bool, directory: str, runner_url: str | None, runner: str | None, door: DaemonDoor
 ) -> None:
@@ -99,7 +79,6 @@ def transcript_list(
 @click.argument("chunk_id")
 @click.argument("segment_id")
 @click.option("--json", "as_json", is_flag=True, default=False, help="Print the response body as JSON.")
-@_daemon_options
 def transcript_get(
     chunk_id: str,
     segment_id: str,

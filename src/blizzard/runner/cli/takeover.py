@@ -8,9 +8,8 @@ from pydantic import TypeAdapter
 from blizzard.cli import command_root
 from blizzard.foundation.registry.scopes import ScopeValues, supply
 from blizzard.runner.cli.children import RunnerCliCollaborators
-from blizzard.runner.cli.daemon import DaemonDoor, runner_option
+from blizzard.runner.cli.daemon import DaemonDoor
 from blizzard.runner.cli.daemon_command import ContainerDaemonCommand
-from blizzard.runner.cli.env import DEFAULT_DIR, ENV_LOCAL_API_URL, ENV_RUNNER_DIR
 from blizzard.runner.process import wiring as process_wiring
 from blizzard.runner.process.child_env import ChildEnv
 from blizzard.runner.process.child_processes import IChildProcesses, ShellCommand
@@ -43,21 +42,6 @@ class ContainerTakeoverCommand(ContainerDaemonCommand):
     "The runner resumes driving the chunk's session, and `runner requeue` is no longer refused for a takeover. "
     "Reports nothing open, exiting 0, when none is.",
 )
-@click.option(
-    "--dir",
-    "directory",
-    default=DEFAULT_DIR,
-    envvar=ENV_RUNNER_DIR,
-    help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-)
-@click.option(
-    "--runner-url",
-    "runner_url",
-    default=None,
-    envvar=ENV_LOCAL_API_URL,
-    help="Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-)
-@runner_option
 def takeover(
     chunk_id: str,
     force: bool,

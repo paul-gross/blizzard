@@ -15,9 +15,8 @@ from blizzard.cli.collaborators import Response
 from blizzard.cli.get_group import GetGroup
 from blizzard.cli.refusal import refusal_of
 from blizzard.foundation.toml_emit import toml_document
-from blizzard.runner.cli.daemon import DaemonDoor, RunnerDaemon, runner_option
+from blizzard.runner.cli.daemon import DaemonDoor, RunnerDaemon
 from blizzard.runner.cli.daemon_command import ContainerDaemonCommand
-from blizzard.runner.cli.env import DEFAULT_DIR, ENV_LOCAL_API_URL, ENV_RUNNER_DIR
 from blizzard.runner.config_table import ConfigError, decode_host_text
 from blizzard.wire.runner_settings import (
     ChangesPage,
@@ -29,15 +28,8 @@ from blizzard.wire.runner_settings import (
 
 
 def _options(command: Any) -> Any:
-    command = click.option(
-        "--host", "host", is_flag=True, default=False, help="The host's own settings record, not a runner's."
-    )(command)
-    command = runner_option(command)
-    command = click.option("--runner-url", default=None, envvar=ENV_LOCAL_API_URL, help="Runner local API over TCP.")(
-        command
-    )
     return click.option(
-        "--dir", "directory", default=DEFAULT_DIR, envvar=ENV_RUNNER_DIR, help="Runner runtime directory."
+        "--host", "host", is_flag=True, default=False, help="The host's own settings record, not a runner's."
     )(command)
 
 
@@ -157,19 +149,9 @@ def changes_settings(directory: str, runner_url: str | None, runner: str | None,
         _echo(raw)
 
 
-def _document_options(command: Any) -> Any:
-    command = click.option("--runner-url", default=None, envvar=ENV_LOCAL_API_URL, help="Runner local API over TCP.")(
-        command
-    )
-    return click.option(
-        "--dir", "directory", default=DEFAULT_DIR, envvar=ENV_RUNNER_DIR, help="Runner runtime directory."
-    )(command)
-
-
-@settings_group.command("apply", cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
+@settings_group.command("apply", cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor}, runner=False)
 @click.argument("file", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--dry-run", is_flag=True, help="Show what would change and write nothing.")
-@_document_options
 def apply_settings(file: Path, dry_run: bool, directory: str, runner_url: str | None, door: DaemonDoor) -> None:
     """Apply a host settings document FILE, shaped like blizzard-host.toml, to the host whole."""
     try:
@@ -182,8 +164,7 @@ def apply_settings(file: Path, dry_run: bool, directory: str, runner_url: str | 
         _echo(_answer(daemon, daemon.send_to_host("post", path, json_body=document), _APPLIED)[0])
 
 
-@settings_group.command("export", cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
-@_document_options
+@settings_group.command("export", cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor}, runner=False)
 def export_settings(directory: str, runner_url: str | None, door: DaemonDoor) -> None:
     """Print the host settings document, every entry not at its default, as TOML that applies back unchanged."""
     with door("settings export") as daemon:

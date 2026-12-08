@@ -147,7 +147,7 @@ def test_replay_rejects_unusable_window_width(width: int) -> None:
     result = _invoke(Invalid(), ["replay", "--since", "2020-01-01T00:00:00Z", "--until", "2020-01-02T00:00:00Z"])
     assert result.exit_code != 0
     assert result.stdout == ""
-    assert "unreadable answer" in result.stderr
+    assert f"the server reports a replay window of {width}s; it must be at least 1s" in result.stderr
 
 
 @pytest.mark.parametrize("status_code", [200, 502])

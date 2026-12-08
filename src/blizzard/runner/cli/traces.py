@@ -5,18 +5,16 @@ from __future__ import annotations
 import json
 from datetime import datetime
 from http import HTTPStatus
-from typing import Annotated, Any
 
 import click
-from pydantic import Field, TypeAdapter
+from pydantic import TypeAdapter
 
 from blizzard.cli.collaborators import HTTPError
 from blizzard.cli.window import refuse_bad_window, replay_windows, resume_since, since_option, until_option
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.instants import iso_utc
-from blizzard.runner.cli.daemon import DaemonDoor, runner_option
+from blizzard.runner.cli.daemon import DaemonDoor
 from blizzard.runner.cli.daemon_command import ContainerDaemonCommand
-from blizzard.runner.cli.env import DEFAULT_DIR, ENV_LOCAL_API_URL, ENV_RUNNER_DIR
 from blizzard.wire.runner_traces import (
     HarnessTelemetryStatus,
     RunnerTraceReplayFailure,
@@ -28,28 +26,6 @@ from blizzard.wire.runner_traces import (
 _REPLAY_TIMEOUT = 600.0
 
 _COLLECTOR_HINT = "point the runner at an OpenTelemetry Collector that receives OTLP over HTTP, and fan out from there"
-
-
-class _ReplayStatus(RunnerTraceStatusResponse):
-    replay_max_window_seconds: Annotated[int, Field(gt=0)] | None = None
-
-
-def _daemon_options(command: Any) -> Any:
-    command = runner_option(command)
-    command = click.option(
-        "--runner-url",
-        "runner_url",
-        default=None,
-        envvar=ENV_LOCAL_API_URL,
-        help="Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-    )(command)
-    return click.option(
-        "--dir",
-        "directory",
-        default=DEFAULT_DIR,
-        envvar=ENV_RUNNER_DIR,
-        help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-    )(command)
 
 
 _OUTCOME_TEXT = {
@@ -115,7 +91,6 @@ def traces_group() -> None:
 
 @traces_group.command("status", cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
 @click.option("--json", "as_json", is_flag=True, default=False, help="Print the response body as JSON.")
-@_daemon_options
 def traces_status(as_json: bool, directory: str, runner_url: str | None, runner: str | None, door: DaemonDoor) -> None:
     """Whether tracing is on, the endpoint's origin, the cursor and its lag, the last export, and the
     last error. A credential in the endpoint is never shown."""
@@ -136,7 +111,6 @@ def traces_status(as_json: bool, directory: str, runner_url: str | None, runner:
 @until_option(required=True)
 @click.option("--dry-run", is_flag=True, default=False, help="Count what would be told; export nothing.")
 @click.option("--json", "as_json", is_flag=True, default=False, help="Print the response body as JSON.")
-@_daemon_options
 def traces_replay(
     since: datetime,
     until: datetime,
@@ -157,7 +131,7 @@ def traces_replay(
     with door("traces replay") as daemon:
         _, status = daemon.decode_answer(
             daemon.get("/api/traces/status"),
-            TypeAdapter(_ReplayStatus),
+            TypeAdapter(RunnerTraceStatusResponse),
         )
         windows = replay_windows(since, until, status.replay_max_window_seconds)
         for number, (start, stop) in enumerate(windows, 1):

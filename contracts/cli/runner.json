@@ -677,6 +677,18 @@
           "type": "text"
         },
         {
+          "help": "Who is clearing, recorded as the actor.",
+          "hidden": false,
+          "kind": "option",
+          "name": "by",
+          "opts": [
+            "--by"
+          ],
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
           "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
           "hidden": false,
           "kind": "option",
@@ -707,18 +719,6 @@
           "name": "runner",
           "opts": [
             "--runner"
-          ],
-          "required": false,
-          "secondary_opts": [],
-          "type": "text"
-        },
-        {
-          "help": "Who is clearing, recorded as the actor.",
-          "hidden": false,
-          "kind": "option",
-          "name": "by",
-          "opts": [
-            "--by"
           ],
           "required": false,
           "secondary_opts": [],
@@ -1310,6 +1310,18 @@
       "help": "Pause this runner: it starts no new workers until ``blizzard runner start``, and works with the hub\nunreachable. Running workers are left alone \u2014 this is not a drain \u2014 but while paused a stalled worker is not\nkilled and an exhausted retry budget does not escalate. Separate from a pause set at the hub; each is cleared\nwhere it was set.",
       "params": [
         {
+          "help": "Who is pausing, recorded as the actor.",
+          "hidden": false,
+          "kind": "option",
+          "name": "by",
+          "opts": [
+            "--by"
+          ],
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
           "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
           "hidden": false,
           "kind": "option",
@@ -1340,18 +1352,6 @@
           "name": "runner",
           "opts": [
             "--runner"
-          ],
-          "required": false,
-          "secondary_opts": [],
-          "type": "text"
-        },
-        {
-          "help": "Who is pausing, recorded as the actor.",
-          "hidden": false,
-          "kind": "option",
-          "name": "by",
-          "opts": [
-            "--by"
           ],
           "required": false,
           "secondary_opts": [],
@@ -1789,7 +1789,7 @@
               "type": "boolean"
             },
             {
-              "help": "Runner runtime directory.",
+              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -1801,7 +1801,7 @@
               "type": "text"
             },
             {
-              "help": "Runner local API over TCP.",
+              "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
               "hidden": false,
               "kind": "option",
               "name": "runner_url",
@@ -1820,7 +1820,19 @@
           "help": "Read the settings change history.",
           "params": [
             {
-              "help": "Runner runtime directory.",
+              "help": "The host's own settings record, not a runner's.",
+              "hidden": false,
+              "kind": "option",
+              "name": "host",
+              "opts": [
+                "--host"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "boolean"
+            },
+            {
+              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -1832,7 +1844,7 @@
               "type": "text"
             },
             {
-              "help": "Runner local API over TCP.",
+              "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
               "hidden": false,
               "kind": "option",
               "name": "runner_url",
@@ -1854,18 +1866,6 @@
               "required": false,
               "secondary_opts": [],
               "type": "text"
-            },
-            {
-              "help": "The host's own settings record, not a runner's.",
-              "hidden": false,
-              "kind": "option",
-              "name": "host",
-              "opts": [
-                "--host"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "boolean"
             }
           ],
           "path": "runner settings changes",
@@ -1875,7 +1875,7 @@
           "help": "Print the host settings document, every entry not at its default, as TOML that applies back unchanged.",
           "params": [
             {
-              "help": "Runner runtime directory.",
+              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -1887,7 +1887,7 @@
               "type": "text"
             },
             {
-              "help": "Runner local API over TCP.",
+              "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
               "hidden": false,
               "kind": "option",
               "name": "runner_url",
@@ -1917,7 +1917,19 @@
               "type": "text"
             },
             {
-              "help": "Runner runtime directory.",
+              "help": "The host's own settings record, not a runner's.",
+              "hidden": false,
+              "kind": "option",
+              "name": "host",
+              "opts": [
+                "--host"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "boolean"
+            },
+            {
+              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -1929,7 +1941,7 @@
               "type": "text"
             },
             {
-              "help": "Runner local API over TCP.",
+              "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
               "hidden": false,
               "kind": "option",
               "name": "runner_url",
@@ -1951,18 +1963,6 @@
               "required": false,
               "secondary_opts": [],
               "type": "text"
-            },
-            {
-              "help": "The host's own settings record, not a runner's.",
-              "hidden": false,
-              "kind": "option",
-              "name": "host",
-              "opts": [
-                "--host"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "boolean"
             }
           ],
           "path": "runner settings get",
@@ -1994,7 +1994,19 @@
               "type": "text"
             },
             {
-              "help": "Runner runtime directory.",
+              "help": "The host's own settings record, not a runner's.",
+              "hidden": false,
+              "kind": "option",
+              "name": "host",
+              "opts": [
+                "--host"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "boolean"
+            },
+            {
+              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -2006,7 +2018,7 @@
               "type": "text"
             },
             {
-              "help": "Runner local API over TCP.",
+              "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
               "hidden": false,
               "kind": "option",
               "name": "runner_url",
@@ -2028,18 +2040,6 @@
               "required": false,
               "secondary_opts": [],
               "type": "text"
-            },
-            {
-              "help": "The host's own settings record, not a runner's.",
-              "hidden": false,
-              "kind": "option",
-              "name": "host",
-              "opts": [
-                "--host"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "boolean"
             }
           ],
           "path": "runner settings set",
@@ -2060,7 +2060,19 @@
               "type": "text"
             },
             {
-              "help": "Runner runtime directory.",
+              "help": "The host's own settings record, not a runner's.",
+              "hidden": false,
+              "kind": "option",
+              "name": "host",
+              "opts": [
+                "--host"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "boolean"
+            },
+            {
+              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -2072,7 +2084,7 @@
               "type": "text"
             },
             {
-              "help": "Runner local API over TCP.",
+              "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
               "hidden": false,
               "kind": "option",
               "name": "runner_url",
@@ -2094,18 +2106,6 @@
               "required": false,
               "secondary_opts": [],
               "type": "text"
-            },
-            {
-              "help": "The host's own settings record, not a runner's.",
-              "hidden": false,
-              "kind": "option",
-              "name": "host",
-              "opts": [
-                "--host"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "boolean"
             }
           ],
           "path": "runner settings unset",
@@ -2121,6 +2121,18 @@
       "help": "Clear the pause ``blizzard runner pause`` set: this runner starts new workers again.\n\nWorks with the hub unreachable. A runner also paused at the hub stays paused until\n``blizzard hub runner resume <runner_id>`` clears that one too.",
       "params": [
         {
+          "help": "Who is starting, recorded as the actor.",
+          "hidden": false,
+          "kind": "option",
+          "name": "by",
+          "opts": [
+            "--by"
+          ],
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
           "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
           "hidden": false,
           "kind": "option",
@@ -2151,18 +2163,6 @@
           "name": "runner",
           "opts": [
             "--runner"
-          ],
-          "required": false,
-          "secondary_opts": [],
-          "type": "text"
-        },
-        {
-          "help": "Who is starting, recorded as the actor.",
-          "hidden": false,
-          "kind": "option",
-          "name": "by",
-          "opts": [
-            "--by"
           ],
           "required": false,
           "secondary_opts": [],
@@ -2176,6 +2176,18 @@
       "help": "The machine-local view: capacities, held environments, open asks, escalations, open takeovers.\nEvery section is this runner's own local read, so the view renders fully with the\nhub unreachable; hub reachability is itself reported, not assumed.",
       "params": [
         {
+          "help": "Print the view as one JSON object, or on failure one error object, instead of text; the exit code is the same.",
+          "hidden": false,
+          "kind": "option",
+          "name": "as_json",
+          "opts": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        },
+        {
           "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
           "hidden": false,
           "kind": "option",
@@ -2210,18 +2222,6 @@
           "required": false,
           "secondary_opts": [],
           "type": "text"
-        },
-        {
-          "help": "Print the view as one JSON object, or on failure one error object, instead of text; the exit code is the same.",
-          "hidden": false,
-          "kind": "option",
-          "name": "as_json",
-          "opts": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_opts": [],
-          "type": "boolean"
         }
       ],
       "path": "runner status",

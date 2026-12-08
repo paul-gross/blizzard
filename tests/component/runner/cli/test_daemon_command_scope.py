@@ -125,9 +125,7 @@ def test_a_shared_carrier_alone_builds_the_production_launcher_over_its_monotoni
     resolved: list[IChildProcesses] = []
 
     @click.command(cls=ContainerTakeoverCommand, collaborators={"children": IChildProcesses})
-    @click.option("--dir", "directory", default=".")
-    @click.option("--runner-url", default=None)
-    def probe(directory: str, runner_url: str | None, children: IChildProcesses) -> None:
+    def probe(directory: str, runner_url: str | None, runner: str | None, children: IChildProcesses) -> None:
         resolved.append(children)
         children.run(ShellCommand("true"), cwd=None, env=ChildEnv.operator_shell({}), timeout=30.0)
 
@@ -161,9 +159,9 @@ def test_the_command_container_closes_however_the_command_ends(ending: str, monk
         registry.resource(open_resource, lifetime=Lifetime.COMMAND)
 
     @click.command(cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor, "resource": _Resource}, area=area)
-    @click.option("--dir", "directory", default=".")
-    @click.option("--runner-url", default=None)
-    def probe(directory: str, runner_url: str | None, door: DaemonDoor, resource: _Resource) -> None:
+    def probe(
+        directory: str, runner_url: str | None, runner: str | None, door: DaemonDoor, resource: _Resource
+    ) -> None:
         with door("probe") as daemon:
             daemon.get_from_host("/api/host/runners")
             events.append("invoke")
@@ -178,3 +176,33 @@ def test_the_command_container_closes_however_the_command_ends(ending: str, monk
         assert "probe: could not reach the runner at http://host" in result.output
     assert events[0] == "open" and events[-1] == "close"
     assert [client.is_closed for client in bound.built] == [True]
+
+
+def test_a_command_declaring_no_options_reaches_the_target_the_family_declares(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bound = _host([])
+    reached: list[str] = []
+
+    @click.command(cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})
+    def probe(door: DaemonDoor, **target: str | None) -> None:
+        with door("probe") as daemon:
+            reached.append(daemon.runner_id())
+
+    monkeypatch.setitem(runner.commands, "probe", probe)
+    result = bound.runner.invoke(runner, ["probe", *_URL, "--runner", "alpha"])
+
+    assert result.exit_code == 0, result.output
+    assert reached == ["rn_a"]
+
+
+def test_a_command_without_runner_refuses_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    @click.command(cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor}, runner=False)
+    def probe(door: DaemonDoor, **target: str | None) -> None:
+        raise AssertionError("not reached")
+
+    monkeypatch.setitem(runner.commands, "probe", probe)
+    result = _host([]).runner.invoke(runner, ["probe", *_URL, "--runner", "alpha"])
+
+    assert result.exit_code == 2
+    assert "No such option '--runner'" in result.output
