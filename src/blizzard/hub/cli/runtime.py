@@ -42,6 +42,7 @@ from blizzard.hub.domain.observability.tracing.attributes import (
 from blizzard.hub.domain.runners.version_window import VersionWindow, VersionWindowError, check_own_floor
 from blizzard.hub.runtime import (
     HubEventLogOpener,
+    StoredSettingKeys,
     ensure_current_revision,
     init_environment,
     migrate,
@@ -77,7 +78,11 @@ def packaged_version_window() -> VersionWindow:
 @click.argument("directory", default=DEFAULT_DIR, envvar=ENV_HUB_DIR)
 @click.option("--allow-external-db", "allow_external_db", is_flag=True, default=False, help=_ALLOW_EXTERNAL_DB_HELP)
 def init(
-    directory: str, allow_external_db: bool, inputs: HubLocalCollaborators, open_event_log: HubEventLogOpener
+    directory: str,
+    allow_external_db: bool,
+    inputs: HubLocalCollaborators,
+    open_event_log: HubEventLogOpener,
+    stored_setting_keys: StoredSettingKeys,
 ) -> None:
     """Scaffold config + data dir + a migrated store under DIRECTORY. Idempotent.
 
@@ -93,6 +98,7 @@ def init(
             clock=inputs.clock,
             environ=inputs.environ,
             open_event_log=open_event_log,
+            stored_setting_keys=stored_setting_keys,
         ),
         migration_runner=partial(migration_runner, clock=inputs.clock),
         config_error=ConfigError,
@@ -115,6 +121,7 @@ def migrate_cmd(
     allow_external_db: bool,
     inputs: HubLocalCollaborators,
     open_event_log: HubEventLogOpener,
+    stored_setting_keys: StoredSettingKeys,
 ) -> None:
     """Apply or reverse migrations, or inspect this build's migration tree."""
     run_migrate(
@@ -131,6 +138,7 @@ def migrate_cmd(
             clock=inputs.clock,
             environ=inputs.environ,
             open_event_log=open_event_log,
+            stored_setting_keys=stored_setting_keys,
         ),
         config_error=ConfigError,
     )

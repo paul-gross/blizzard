@@ -14,6 +14,7 @@ from blizzard.hub.settings.footing import (
     require_settable,
     setting_keys,
     validate_document_values,
+    without_keys,
 )
 
 REGISTRY = ConfigRegistry(
@@ -75,3 +76,12 @@ def test_document_values_reject_nonfinite_and_cycles_but_allow_shared_values() -
     for value in (float("nan"), {"nested": [float("inf")]}, cycle):
         with pytest.raises(ConfigError):
             validate_document_values({"value": value})
+
+
+def test_without_keys_removes_each_path_that_exists_from_a_copy() -> None:
+    document: dict[str, object] = {"live": 2, "group": {"child": 3, "kept": 4}, "scalar": 5}
+
+    remaining = without_keys(document, ["live", "group.child", "missing.child", "scalar.child", "group.absent"])
+
+    assert remaining == {"group": {"kept": 4}, "scalar": 5}
+    assert document == {"live": 2, "group": {"child": 3, "kept": 4}, "scalar": 5}

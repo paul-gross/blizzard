@@ -8,7 +8,8 @@ from datetime import datetime
 from types import MappingProxyType
 from typing import cast
 
-from sqlalchemy import Connection, delete, insert, select, true, update
+from sqlalchemy import Connection, delete, insert, inspect, select, true, update
+from sqlalchemy.exc import OperationalError
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.config_keys import ConfigView
@@ -17,6 +18,8 @@ from blizzard.foundation.settings_record.decision import decide, seed_choice
 from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
 from blizzard.foundation.settings_record.validator import Validate
 from blizzard.foundation.settings_record.vocabulary import SEED, Change, Door, Entry, FieldChange, Op
+from blizzard.foundation.store.engine import create_engine_from_url
+from blizzard.hub.config import HubConfig
 from blizzard.hub.settings.model import HubSettingsChangeEntry, HubSettingsSnapshot
 from blizzard.hub.settings.values import freeze
 from blizzard.hub.store.errors import HubStoreConnections
@@ -122,6 +125,22 @@ def _apply(
 def _lock(conn: Connection) -> None:
     """Take the singleton row's write lock before reading the revision and entries."""
     conn.execute(update(hub_settings).where(hub_settings.c.id == 1).values(revision=hub_settings.c.revision))
+
+
+def read_stored_setting_keys(config: HubConfig) -> tuple[str, ...]:
+    """The keys the store at ``config.db_url`` holds an entry for, over an engine of its own that asks nothing of the
+    store's revision: ``()`` when the store cannot be opened or has no entries table."""
+    engine = create_engine_from_url(config.db_url)
+    try:
+        with engine.connect() as conn:
+            if not inspect(conn).has_table(hub_setting_entries.name):
+                return ()
+            return tuple(conn.execute(select(hub_setting_entries.c.key)).scalars())
+    except OperationalError:
+        # An unavailable store has no keys to give; whoever opens it next reports the fault.
+        return ()
+    finally:
+        engine.dispose()
 
 
 class HubSettingsStore:

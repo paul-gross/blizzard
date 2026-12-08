@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import cast
 
@@ -18,7 +19,7 @@ from blizzard.hub.egress.factory import egress_boot
 from blizzard.hub.process_root import open_store_backed
 from blizzard.hub.settings.graph import HubSettingsGraph
 from blizzard.hub.store.errors import HubStoreConnections
-from blizzard.hub.store.internal.hub_settings_store import HubSettingsStore
+from blizzard.hub.store.internal.hub_settings_store import HubSettingsStore, read_stored_setting_keys
 from tests.support.config_inputs import hub_runtime_of, init_hub
 from tests.support.scaffolding import TEST_HUB_ACTIONS
 
@@ -360,3 +361,12 @@ def test_host_instruments_shared_settings_before_seed(tmp_path: Path, monkeypatc
     )
     assert any("hub_settings" in statement.lower() and "update" in statement.lower() for statement in sql)
     assert any("settings" in statement.lower() and "select" in statement.lower() for statement in sql)
+
+
+@pytest.mark.parametrize("database", ["empty.db", "missing/hub.db"])
+def test_a_store_with_no_entries_table_or_no_reachable_file_holds_no_setting_keys(
+    tmp_path: Path, database: str
+) -> None:
+    config = replace(init_hub(tmp_path / "hub"), db_url=f"sqlite:///{tmp_path / database}")
+
+    assert read_stored_setting_keys(config) == ()

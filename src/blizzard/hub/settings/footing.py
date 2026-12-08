@@ -74,6 +74,22 @@ def _put(document: dict[str, object], path: str, value: object) -> None:
     table[parts[-1]] = thaw(value)
 
 
+def without_keys(document: Mapping[str, object], keys: Iterable[str]) -> dict[str, object]:
+    """A deep copy of ``document`` with each dotted ``key`` removed where its path exists."""
+    remaining: dict[str, object] = deepcopy(dict(document))
+    for key in keys:
+        parts = key.split(".")
+        table = remaining
+        for part in parts[:-1]:
+            child = table.get(part)
+            if not isinstance(child, dict):
+                break
+            table = cast(dict[str, object], child)
+        else:
+            table.pop(parts[-1], None)
+    return remaining
+
+
 def export_document(registry: ConfigRegistry, entries: Mapping[str, Entry]) -> dict[str, object]:
     """Every settable key whose entry is off its default, as the nested document apply accepts."""
     settable = {key.path for key in settable_declarations(registry)}
@@ -133,17 +149,7 @@ class HubSettingsFooting:
 
     def resolve(self, entries: Mapping[str, Entry]) -> HubConfig:
         allowed = set(setting_keys(self.key_registry))
-        document: dict[str, object] = deepcopy(dict(self.document or {}))
-        for key in allowed:
-            parts = key.split(".")
-            table = document
-            for part in parts[:-1]:
-                child = table.get(part)
-                if not isinstance(child, dict):
-                    break
-                table = cast(dict[str, object], child)
-            else:
-                table.pop(parts[-1], None)
+        document = without_keys(self.document or {}, allowed)
         for key, entry in entries.items():
             if key not in allowed:
                 declared = self.key_registry.key(key)

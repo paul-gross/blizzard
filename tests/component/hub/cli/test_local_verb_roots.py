@@ -21,7 +21,6 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.registry.internal import translation
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub import process_root
-from blizzard.hub import runtime as hub_runtime
 from blizzard.hub.cli import hub as hub_group
 from blizzard.hub.cli import local_root, local_services
 from blizzard.hub.config import HubConfig
@@ -29,6 +28,7 @@ from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.observability.hub_events import HubEventLogService
 from blizzard.hub.secrets import ENV_SECRET_KEY, ENV_SECRET_KEY_PREVIOUS, secret_keys_dir
 from blizzard.hub.store import schema
+from blizzard.hub.store.internal import hub_settings_store
 from tests.support.config_inputs import hub_local_inputs, hub_migration_runner, init_hub, run_hub_verb
 from tests.support.hub_event_rows import hub_event_kinds
 from tests.support.scaffolding import hub_scoped
@@ -330,7 +330,7 @@ def test_inspecting_the_migration_tree_opens_no_store(
     flags: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(local_root, "open_hub_store", _fail)
-    monkeypatch.setattr(hub_runtime, "create_engine_from_url", _fail)
+    monkeypatch.setattr(hub_settings_store, "create_engine_from_url", _fail)
 
     result = run_hub_verb(["migrate", "--dir", str(tmp_path / "absent"), *flags])
 
