@@ -1,12 +1,38 @@
-"""The whole seed of one runner's settings record, as a write-side step apart from every read."""
+"""The whole seed of a settings record: what a file would put in it, and the write-side step that seeds one runner's."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 
 from blizzard.foundation.config_keys import ConfigView
+from blizzard.foundation.roles import domain_model
+from blizzard.foundation.settings_record.decision import seed_choice
 from blizzard.foundation.settings_record.validator import Validate
+from blizzard.foundation.settings_record.vocabulary import Entry
 from blizzard.runner.settings.ports import IWriteRunnerSettings
+
+
+@domain_model
+@dataclass(frozen=True)
+class SeedPlan:
+    """What a whole seed would take from the file: the keys still open to it, and every entry it would make."""
+
+    keys: tuple[str, ...]
+    pending: Mapping[str, Entry]
+
+
+def plan_seed(
+    existing: Mapping[str, Entry], keys: Sequence[str], file: ConfigView, aliases: Mapping[str, str] | None = None
+) -> SeedPlan:
+    """Plan the whole seed of ``keys``; ``aliases`` maps a legacy spelling to its replacement.
+
+    An alias and its replacement are one authored setting: once either has an entry, neither spelling is seeded."""
+    if aliases:
+        blocked = {alias for alias, key in aliases.items() if key in existing}
+        blocked.update(key for alias, key in aliases.items() if alias in existing)
+        keys = [key for key in keys if key not in blocked]
+    return SeedPlan(tuple(keys), {key: Entry(value) for key, value in seed_choice(existing, keys, file).items()})
 
 
 class RunnerSettingsSeed:
