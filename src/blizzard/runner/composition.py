@@ -23,7 +23,6 @@ from blizzard.foundation.clock import (
     ControlledClock,
     IClock,
     IMonotonicClock,
-    SystemClock,
     SystemMonotonicClock,
     resolve_clock,
 )
@@ -222,7 +221,6 @@ from blizzard.runner.settings.ports import (
 )
 from blizzard.runner.settings_reader import HostApplyJudge, RunnerSettingsReader
 from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.store.runner_bound import SettingsSeedClock
 from blizzard.runner.store.runner_guard import install_runner_guard
 from blizzard.runner.stores import (
     IHeldSettingsRecords,
@@ -2207,11 +2205,6 @@ def served_runner_view(
 
 #: What answers a resolution of the controlled clock on a host running any other.
 CONTROLLED_CLOCK_ABSENT = "controlled clock"
-
-
-def settings_seed_clock() -> SettingsSeedClock:
-    """The system clock, under the role the settings seeded for a named runner are stamped by."""
-    return SettingsSeedClock(SystemClock())
 
 
 def app_controlled_clock(clock: IClock) -> ControlledClock:

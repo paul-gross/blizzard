@@ -74,6 +74,7 @@ from blizzard.runner.lifecycle.shutdown_drain import SHUTDOWN_DRAIN_DEADLINE
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.loop.tick import tick
+from blizzard.runner.loop.wake import WakeSignal
 from blizzard.runner.loop_wiring import LoopContextFactory, PeriodicDriver, ResumeMarking
 from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from blizzard.runner.stores import HostStores, RunnerReadStores, RunnerStores
@@ -602,7 +603,7 @@ def test_periodic_driver_instruments_its_own_hub_client_before_ticking(
     monkeypatch.setattr(graph.host_get(IPlatformTracing), "instrument_client", instrumented.append)
     stepper = stepper_of(graph, config)
     try:
-        driver = PeriodicDriver(stepper, interval=lambda: 30.0, clock=SystemMonotonicClock())
+        driver = PeriodicDriver(stepper, interval=lambda: 30.0, signal=WakeSignal(), clock=SystemMonotonicClock())
         driver.start()
         assert ticked.wait(10)
         driver.stop()

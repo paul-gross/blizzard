@@ -26,12 +26,12 @@ from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettin
 from blizzard.runner.hub.host_identity import IReadHostIdentityRepository, IWriteHostIdentityRepository
 from blizzard.runner.hub.host_options import HostHubOptions
 from blizzard.runner.hub.internal.host_infrastructure import HostHubTransport
-from blizzard.runner.loop.host_tick import HostTick, HostTickInForce, register_host_tick
+from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.loop.wake import WakeSignals
 from blizzard.runner.settings.authoring import HostSettingsAuthoring, HostSettingsValidator
 from blizzard.runner.settings.ports import IWakeDrivers
 from blizzard.runner.settings.wiring import HOST_SETTINGS_AUTHORING_ABSENT
-from blizzard.runner.store.host_resources import open_engine
+from blizzard.runner.store.internal.host_infrastructure import open_engine
 from blizzard.runner.stores import HostStores
 from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
 from blizzard.runner.tracing.bounded_export import BoundedTraceExporters
@@ -71,7 +71,7 @@ def test_infrastructure_graph_builds_and_shares_host_store_ports(
         IAttemptLaneRoster,
     ):
         registry.context(port(key), lifetime=Lifetime.PROCESS)
-    register_host_tick(registry, HostTickInForce[SubscriptionDeclaration])
+    registry.context(port(HostTickInForce[SubscriptionDeclaration]), lifetime=Lifetime.PROCESS)
     register_host_infrastructure(registry, registered=registered, settings_in_force=settings_in_force)
     values = ScopeValues(
         (
@@ -143,7 +143,7 @@ def test_engine_is_disposed_if_instrumentation_fails(tmp_path: Path, monkeypatch
     def create_engine(url: str) -> Engine:
         return engine
 
-    monkeypatch.setattr("blizzard.runner.store.host_resources.create_engine_from_url", create_engine)
+    monkeypatch.setattr("blizzard.runner.store.internal.host_infrastructure.create_engine_from_url", create_engine)
     opening = open_engine(RunnerConfig(root=tmp_path, db_url="sqlite://"), cast(IPlatformTracing, Tracing()))
     with pytest.raises(ValueError, match="instrumentation refused"):
         next(opening)
@@ -234,7 +234,7 @@ def test_settings_initialization_failure_closes_engine_and_preserves_primary(
         return engine
 
     monkeypatch.setattr(engine, "dispose", dispose)
-    monkeypatch.setattr("blizzard.runner.store.host_resources.create_engine_from_url", open_test_engine)
+    monkeypatch.setattr("blizzard.runner.store.internal.host_infrastructure.create_engine_from_url", open_test_engine)
     monkeypatch.setattr("blizzard.runner.host_settings_reader.HostSettingsInForce.__init__", fail_settings)
     config = RunnerConfig(root=tmp_path, db_url="sqlite://")
     with pytest.raises(ValueError, match="settings refused") as failure:

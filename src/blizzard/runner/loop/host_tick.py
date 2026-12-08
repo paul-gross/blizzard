@@ -9,7 +9,6 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from blizzard.foundation.registry.interface import Lifetime, Registry, port
 from blizzard.runner.hub.host_registration import HostRegistration
 from blizzard.runner.lifecycle.host_lane_drain import HostLaneDrain
 from blizzard.runner.usage.credential_renewal import CredentialRenewalPass
@@ -66,8 +65,3 @@ class HostTickInForce[T]:
     def hold(self, tick: HostTick, subscriptions: tuple[T, ...]) -> None:
         with self._lock:
             self._state = (tick, subscriptions)
-
-
-def register_host_tick[T](registry: Registry, key: type[HostTickInForce[T]]) -> None:
-    """Declare the supplied host-lifetime holder under its subscription type."""
-    registry.context(port(key), lifetime=Lifetime.PROCESS)

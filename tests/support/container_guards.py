@@ -175,12 +175,31 @@ _RUNNER_STORE_LABEL = "blizzard.runner.store_label"
 _DOMAIN_WIRING_REACH = ("blizzard.hub.domain.", "blizzard.foundation.", "blizzard.hub.tenancy")
 
 
+#: The registry interface's names a module registers with. ``Lifetime`` and ``ServiceAbsent`` alone register nothing.
+_REGISTRATION_NAMES = frozenset({"Registry", "Ref", "port"})
+
+
+def _imports_registration_names(path: Path) -> bool:
+    """Whether ``path`` imports a registration name from the registry interface, or the interface module whole."""
+    package, _, module = _INTERFACE.rpartition(".")
+    for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
+        if isinstance(node, ast.Import) and any(alias.name == _INTERFACE for alias in node.names):
+            return True
+        if isinstance(node, ast.ImportFrom) and node.level == 0:
+            names = {alias.name for alias in node.names}
+            if node.module == _INTERFACE and names & (_REGISTRATION_NAMES | {"*"}):
+                return True
+            if node.module == package and module in names:
+                return True
+    return False
+
+
 def wiring_boundary_violations(source_root: Path, *, roots: frozenset[Path] = PROCESS_ROOTS) -> list[str]:
     """Wiring modules (those importing the registry interface) that reach another area's wiring or an adapter; domain
     wiring reaching beyond the domain, the foundation and the tenancy vocabulary; and runner area wiring, a module named
     ``wiring`` or ``*_wiring``, reaching beyond the registry interface, the store-refusal label and its own package, except the process command
-    wiring's clock role. An adapter package's own wiring may import its ``internal/``; the process ``roots`` are
-    exempt."""
+    wiring's clock role; and any other runner module importing a registration name. An adapter package's own wiring may
+    import its ``internal/``; the process ``roots`` are exempt."""
     problems: list[str] = []
     for path in sorted(source_root.rglob("*.py")):
         relative = path.relative_to(source_root)
@@ -190,6 +209,12 @@ def wiring_boundary_violations(source_root: Path, *, roots: frozenset[Path] = PR
         if _INTERFACE not in imports:
             continue
         own_area = _module(relative).rpartition(".")[0]
+        if (
+            relative.parts[0] == "runner"
+            and not _is_area_wiring(_module(relative))
+            and _imports_registration_names(path)
+        ):
+            problems.append(f"{relative}: imports a registration name outside area wiring and the process roots")
         reported: set[str] = set()
         for name in sorted(imports):
             if not name.startswith("blizzard."):

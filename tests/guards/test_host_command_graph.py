@@ -24,7 +24,7 @@ from blizzard.runner.hosting.roster import IReadHostRoster
 from blizzard.runner.hosting.service import HostedRunnerService
 from blizzard.runner.hub.sealed_tokens import HubTokens
 from blizzard.runner.process.child_env import ToolProfileHolder
-from blizzard.runner.store.runner_bound import RunnerSettingsAdapters, SettingsSeedClock
+from blizzard.runner.store.runner_bound import RunnerSettingsAdapters
 from tests.support.container_guards import (
     alias_identity_violations,
     default_factory_violations,
@@ -44,7 +44,6 @@ _COMPOSED: tuple[object, ...] = (
     HostRecordSeed,
     HubTokens,
     RunnerSettingsAdapters,
-    SettingsSeedClock,
     HostedRunnerSeeder,
     IReadHostRoster,
 )

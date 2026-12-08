@@ -18,7 +18,7 @@ from blizzard.foundation.platform_tracing.handle import IPlatformTracing
 from blizzard.runner.config import RunnerConfig
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.runtime import Runtime, SetAsideStore, sqlite_store_file
-from blizzard.runner.store import host_resources
+from blizzard.runner.store import wiring as store_wiring
 from tests.support.config_inputs import load_host_config
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
 
@@ -43,7 +43,7 @@ def test_a_readd_setting_the_store_aside_after_a_root_read_it_records_the_identi
     HostLayout(root).config_path.unlink()
     (root / ".env").write_text("")
     events: list[str] = []
-    original_open = host_resources.open_engine
+    original_open = store_wiring.open_engine
     original_reset = Runtime.reset_store
 
     def open_engine(config: RunnerConfig, tracing: IPlatformTracing) -> Iterator[Engine]:
@@ -60,7 +60,7 @@ def test_a_readd_setting_the_store_aside_after_a_root_read_it_records_the_identi
         events.append("set aside")
         return original_reset(self, now=now)
 
-    monkeypatch.setattr(host_resources, "open_engine", open_engine)
+    monkeypatch.setattr(store_wiring, "open_engine", open_engine)
     monkeypatch.setattr(Runtime, "reset_store", reset_store)
 
     readded = _init(fake_init_hub, root, "--allow-readd")

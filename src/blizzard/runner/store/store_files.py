@@ -12,13 +12,15 @@ from sqlalchemy import Engine
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.engine import create_engine_from_url
+from blizzard.runner.harness.workspace_prompts import IReadWorkspacePromptRepository
+from blizzard.runner.host_records.ports import IReadHostRecordRepository
 from blizzard.runner.hub.host_identity import HostIdentity
 from blizzard.runner.hub.sealed_tokens import SealedHubToken
 from blizzard.runner.hub.served_projects import ServedProjectsAnswer
+from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings
 from blizzard.runner.store import wiring
 from blizzard.runner.store.errors import RunnerStoreErrorFactory
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.stores import HostReadStores
 from blizzard.runner.transfer.ingest import IIngestStores
 from blizzard.runner.transfer.rows import HostIngest, RunnerArrival
 from blizzard.runner.transfer.runner_stores import HeldBinding, IRunnerBoundStores, RunnerStoreView
@@ -31,6 +33,17 @@ def _engine(url: str) -> Generator[Engine]:
         yield engine
     finally:
         engine.dispose()
+
+
+@dataclass(frozen=True)
+class HostRecordFileReads:
+    """What a store file holds of its host's records and settings that an offline verb reads."""
+
+    workspaces: IReadHostRecordRepository
+    subscriptions: IReadHostRecordRepository
+    workspace_prompt: IReadWorkspacePromptRepository
+    settings: IReadHostSettings
+    pass_snapshot: IReadHostPassSnapshot
 
 
 @dataclass(frozen=True)
@@ -52,12 +65,13 @@ class RunnerStoreFiles:
             return wiring.build_host_stores(engine, errors=self.errors, clock=self.clock).runner_audit.named_runners()
 
     def host_identity(self, url: str) -> HostIdentity | None:
-        with self.host_reads(url) as stores:
-            return stores.host_identity.host_identity()
+        with _engine(url) as engine:
+            host = wiring.build_host_stores(engine, errors=self.errors, clock=self.clock)
+            return host.host_identity.host_identity()
 
     def sealed_key_ids(self, url: str) -> frozenset[str]:
-        with self.host_reads(url) as stores:
-            return stores.hub_tokens.key_ids()
+        with _engine(url) as engine:
+            return wiring.build_host_stores(engine, errors=self.errors, clock=self.clock).hub_tokens.key_ids()
 
     def held_bindings(self, url: str) -> tuple[HeldBinding, ...]:
         with _engine(url) as engine:
@@ -71,10 +85,17 @@ class RunnerStoreFiles:
             )
 
     @contextlib.contextmanager
-    def host_reads(self, url: str) -> Generator[HostReadStores]:
-        """The read-only host stores of the store at ``url``, over an engine disposed of when the block ends."""
+    def host_reads(self, url: str) -> Generator[HostRecordFileReads]:
+        """The host record reads of the store at ``url``, over an engine disposed of when the block ends."""
         with _engine(url) as engine:
-            yield HostReadStores.of(wiring.build_host_stores(engine, errors=self.errors, clock=self.clock))
+            host = wiring.build_host_stores(engine, errors=self.errors, clock=self.clock)
+            yield HostRecordFileReads(
+                workspaces=host.workspaces,
+                subscriptions=host.subscriptions,
+                workspace_prompt=host.workspace_prompt,
+                settings=host.settings,
+                pass_snapshot=host.pass_snapshot,
+            )
 
 
 @dataclass(frozen=True)
@@ -104,7 +125,7 @@ class RunnerBoundStoreFiles:
     def remove_runner_rows(self, url: str, *, keep_counters: bool, drop_host: bool = False) -> None:
         with _engine(url) as engine:
             wiring.runner_row_removal_store(
-                RunnerStoreConnections(engine, self.files.errors, self.runner_id)
+                RunnerStoreConnections(engine, self.files.errors, self.runner_id), self.files.clock
             ).remove_runner_rows(keep_counters=keep_counters, drop_host=drop_host)
 
     def runner_view(self, url: str) -> RunnerStoreView:
@@ -124,12 +145,14 @@ class RunnerBoundStoreFiles:
             )
 
     def latest_host_ingest(self, url: str) -> HostIngest | None:
-        with self.files.host_reads(url) as stores:
-            return stores.host_ingests.latest_host_ingest(self.runner_id)
+        with _engine(url) as engine:
+            host = wiring.build_host_stores(engine, errors=self.files.errors, clock=self.files.clock)
+            return host.host_ingests.latest_host_ingest(self.runner_id)
 
     def sealed_hub_token(self, url: str) -> SealedHubToken | None:
-        with self.files.host_reads(url) as stores:
-            return stores.hub_tokens.sealed(self.runner_id)
+        with _engine(url) as engine:
+            host = wiring.build_host_stores(engine, errors=self.files.errors, clock=self.files.clock)
+            return host.hub_tokens.sealed(self.runner_id)
 
 
 def _served_slugs(answer: ServedProjectsAnswer | None) -> tuple[str, ...]:

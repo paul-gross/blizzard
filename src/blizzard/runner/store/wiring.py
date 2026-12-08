@@ -28,6 +28,8 @@ from blizzard.runner.store.internal.host_graph_artifact_store import GraphArtifa
 from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
 from blizzard.runner.store.internal.host_hub_token_store import HostHubTokenStore
 from blizzard.runner.store.internal.host_identity_store import HostIdentityStore
+from blizzard.runner.store.internal.host_infrastructure import connections as unbound_connections
+from blizzard.runner.store.internal.host_infrastructure import open_engine, status_reader, store_errors
 from blizzard.runner.store.internal.host_ingest_store import HostIngestStore
 from blizzard.runner.store.internal.host_jti_cache_store import JtiCacheRepository
 from blizzard.runner.store.internal.host_lane_store import HostLaneStore
@@ -67,10 +69,31 @@ from blizzard.runner.store.runner_bound import (
     RunnerLeaseRecords,
     RunnerSettingsAdapters,
     RunnerStoreBinding,
-    SettingsSeedClock,
 )
 from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.stores import HostStores, IHeldSettingsRecords, IRunnerAudit, IRunnerBinding, RunnerStores
+from blizzard.runner.stores import (
+    HostStores,
+    IHeldSettingsRecords,
+    IRunnerAudit,
+    IRunnerBinding,
+    RunnerStores,
+)
+
+
+def register_host_infrastructure(registry: Registry) -> None:
+    """Declare the host's engine, closed with the process, and its store errors, unbound connections and status
+    reader."""
+    registry.resource(open_engine, lifetime=Lifetime.PROCESS)
+    registry.factory(store_errors, lifetime=Lifetime.PROCESS)
+    registry.factory(unbound_connections, lifetime=Lifetime.PROCESS)
+    registry.factory(status_reader, lifetime=Lifetime.PROCESS)
+
+
+def register_handed_engine(registry: Registry) -> None:
+    """The host's connections and store errors over the engine its opener hands it."""
+    registry.context(port(Engine), lifetime=Lifetime.PROCESS)
+    registry.factory(store_errors, lifetime=Lifetime.PROCESS)
+    registry.factory(unbound_connections, lifetime=Lifetime.PROCESS)
 
 
 def assemble_host_stores(
@@ -113,7 +136,7 @@ def assemble_host_stores(
 
 
 def host_stores(connections: RunnerStoreConnections, clock: IClock) -> HostStores:
-    """Compatibility builder using the same adapter constructors as the registry."""
+    """The host members over ``connections`` as one bundle: the one place outside the registry that builds them."""
     return assemble_host_stores(
         workspace_prompt=WorkspacePromptStore(connections),
         graph_artifacts=GraphArtifactStore(connections),
@@ -348,18 +371,11 @@ def settings_adapters(
     return RunnerIdentityStore(connections), RunnerSettingsStore(connections, clock)
 
 
-def runner_settings_adapters(
-    engine: Engine, errors: RunnerStoreErrorFactory, seeding: SettingsSeedClock
-) -> RunnerSettingsAdapters:
+def runner_settings_adapters(engine: Engine, errors: RunnerStoreErrorFactory, clock: IClock) -> RunnerSettingsAdapters:
     """The identity and settings adapters of whichever runner a caller names, over the borrowed engine."""
     return RunnerSettingsAdapters(
-        lambda runner_id: settings_adapters(RunnerStoreConnections(engine, errors, runner_id), seeding.clock)
+        lambda runner_id: settings_adapters(RunnerStoreConnections(engine, errors, runner_id), clock)
     )
-
-
-def wall_clock_seeding(clock: IClock) -> SettingsSeedClock:
-    """The borrowed wall clock, under the role the settings seeded for a named runner are stamped by."""
-    return SettingsSeedClock(clock)
 
 
 def register_runner_settings_adapters(registry: Registry) -> None:
@@ -377,12 +393,6 @@ def runner_admissions(engine: Engine, errors: RunnerStoreErrorFactory, clock: IC
 def register_runner_admissions(registry: Registry) -> Ref[RunnerAdmissions]:
     """Declare the admission of each runner the hub mints, over the host's engine and clock, answering its ``Ref``."""
     return registry.factory(runner_admissions, lifetime=Lifetime.PROCESS)
-
-
-def register_wall_clock_seeding(registry: Registry) -> None:
-    """Declare the settings seeded for a named runner stamped by the borrowed wall clock, for a root that composes no
-    runner child."""
-    registry.factory(wall_clock_seeding, lifetime=Lifetime.PROCESS)
 
 
 def runner_lease_records(engine: Engine, errors: RunnerStoreErrorFactory) -> RunnerLeaseRecords:
@@ -527,42 +537,40 @@ def register_runner_stores(registry: Registry) -> RunnerStoreRefs:
     )
 
 
-def hub_token_store(connections: RunnerStoreConnections) -> HostHubTokenStore:
-    """The sealed-token adapter over ``connections``, for an edge that holds no host graph."""
-    return HostHubTokenStore(connections)
-
-
 def runner_admission_store(connections: RunnerStoreConnections, clock: IClock) -> RunnerAdmissionStore:
     """The admission of the runner ``connections`` is bound to."""
     identity, settings = settings_adapters(connections, clock)
+    host = host_stores(connections, clock)
     return RunnerAdmissionStore(
         connections,
         identity=identity,
         settings=settings,
-        hosted=HostHostedRunnerStore(connections),
-        hub_tokens=hub_token_store(connections),
-        named_runners=build_runner_audit(connections).named_runners,
+        hosted=host.hosted_runners,
+        hub_tokens=host.hub_tokens,
+        named_runners=host.runner_audit.named_runners,
     )
 
 
 def runner_transfer_store(
     source: RunnerStoreConnections, into: RunnerStoreConnections, clock: IClock
 ) -> RunnerTransferStore:
-    """The copy of one runner from ``source`` into ``into``, both bound to it, ``into``'s host member running the host
+    """The copy of one runner from ``source`` into ``into``, both bound to it, ``into``'s host members running the host
     half on the copy's transaction."""
+    host = host_stores(into, clock)
     return RunnerTransferStore(
         source,
         into,
-        host_stores(into, clock).host_ingests,
-        HostHostedRunnerStore(into),
-        hub_token_store(into),
-        build_runner_audit(into).named_runners,
+        host.host_ingests,
+        host.hosted_runners,
+        host.hub_tokens,
+        host.runner_audit.named_runners,
     )
 
 
-def runner_row_removal_store(connections: RunnerStoreConnections) -> RunnerRowRemovalStore:
+def runner_row_removal_store(connections: RunnerStoreConnections, clock: IClock) -> RunnerRowRemovalStore:
     """The removal of the rows of the runner ``connections`` is bound to."""
-    return RunnerRowRemovalStore(connections, HostHostedRunnerStore(connections), hub_token_store(connections))
+    host = host_stores(connections, clock)
+    return RunnerRowRemovalStore(connections, host.hosted_runners, host.hub_tokens)
 
 
 @dataclass(frozen=True)

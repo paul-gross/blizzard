@@ -60,6 +60,7 @@ from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
+from blizzard.runner.loop.wake import WakeSignal
 from blizzard.runner.loop_wiring import PeriodicDriver
 from blizzard.runner.node_steps.envelope import EnvelopeNode
 from blizzard.runner.store.runner_bound import RunnerBoundConnections
@@ -465,7 +466,10 @@ def test_one_runners_blocked_tick_delays_neither_the_other_runner_nor_the_host_t
         HostTick(credential_renewal=renewal), host_get(host, HostTickInForce[SubscriptionDeclaration]).subscriptions()
     )
     steppers = [stepper_of(runner, config) for runner in (blocked, free)]
-    drivers = [PeriodicDriver(stepper, interval=lambda: 0.01, clock=SystemMonotonicClock()) for stepper in steppers]
+    drivers = [
+        PeriodicDriver(stepper, interval=lambda: 0.01, signal=WakeSignal(), clock=SystemMonotonicClock())
+        for stepper in steppers
+    ]
     host_tick = host_tick_of(host, interval=lambda: 0.01)
     assert not isinstance(renewal, CredentialRenewalPass)  # a counting double stands in for the renewal pass
     try:

@@ -9,7 +9,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from blizzard.foundation.clock import IClock
 from blizzard.foundation.roles import adapter_model, collaborator
 from blizzard.runner.hosting.ports import IRunnerAdmission
 from blizzard.runner.hub.identity import IRunnerIdentityStore
@@ -28,13 +27,6 @@ class RunnerStoreBinding:
     """The runner a runner scope's stores are bound to."""
 
     runner_id: str
-
-
-@dataclass(frozen=True)
-class SettingsSeedClock:
-    """The wall clock the settings a caller seeds for a named runner are stamped by, apart from the host's clock."""
-
-    clock: IClock
 
 
 @collaborator

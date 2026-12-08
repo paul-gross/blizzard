@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
+from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.foundation.store.utc import UtcDateTime
@@ -117,7 +118,7 @@ def _transfer(source: sa.Engine, destination: sa.Engine):
 
 
 def _removal(engine: sa.Engine):
-    return runner_row_removal_store(RunnerStoreConnections(engine, _errors(), _MOVING))
+    return runner_row_removal_store(RunnerStoreConnections(engine, _errors(), _MOVING), SystemClock())
 
 
 class _Clock:

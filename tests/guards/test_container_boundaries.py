@@ -5,6 +5,8 @@ Both gates run over the real source and over planted trees, where each helper fa
 from pathlib import Path
 from typing import Protocol
 
+import pytest
+
 from blizzard.foundation.registry.interface import Lifetime, port
 from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES, HUB_LIFETIMES
@@ -169,6 +171,39 @@ def test_the_wiring_gate_holds_a_suffixed_runner_wiring_to_its_own_package(tmp_p
     assert wiring_boundary_violations(root) == [
         "runner/cli/daemon_wiring.py: imports blizzard.runner.leases.takeover from outside its own package"
     ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "from blizzard.foundation.registry.interface import Registry\n",
+        "from blizzard.foundation.registry.interface import Lifetime, Ref\n",
+        "from blizzard.foundation.registry.interface import port as role\n",
+        "from blizzard.foundation.registry.interface import *\n",
+        "from blizzard.foundation.registry import interface\n",
+        "import blizzard.foundation.registry.interface\n",
+    ],
+)
+def test_the_wiring_gate_fails_a_runner_module_registering_outside_wiring(tmp_path: Path, text: str) -> None:
+    root = _plant(tmp_path, {"runner/loop/host_tick.py": text})
+    assert wiring_boundary_violations(root) == [
+        "runner/loop/host_tick.py: imports a registration name outside area wiring and the process roots"
+    ]
+
+
+def test_the_wiring_gate_admits_registration_names_in_wiring_and_roots_and_the_rest_anywhere(tmp_path: Path) -> None:
+    root = _plant(
+        tmp_path,
+        {
+            "runner/loop/wiring.py": "from blizzard.foundation.registry.interface import Registry, port\n",
+            "runner/cli/daemon_wiring.py": "from blizzard.foundation.registry.interface import Registry\n",
+            "runner/host_root.py": "from blizzard.foundation.registry.interface import Registry\n",
+            "runner/api/resolution.py": (
+                "from blizzard.foundation.registry.interface import Lifetime, ServiceAbsent\n"
+            ),
+        },
+    )
+    assert wiring_boundary_violations(root) == []
 
 
 def test_process_command_wiring_may_use_the_foundation_clock_role(tmp_path: Path) -> None:

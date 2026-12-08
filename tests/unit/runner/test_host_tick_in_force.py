@@ -10,8 +10,9 @@ from blizzard.foundation.registry.scopes import ScopeValues, supply
 from blizzard.runner.config import SubscriptionDeclaration
 from blizzard.runner.host_pass import host_pass_stepper
 from blizzard.runner.hosting.retirement import RetirementNotices
-from blizzard.runner.loop.host_tick import HostTick, HostTickInForce, register_host_tick
+from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
 from blizzard.runner.usage.credential_renewal import CredentialRenewalPass
+from blizzard.runner.wiring import register_infrastructure_contexts
 
 
 class _Count:
@@ -27,7 +28,7 @@ def test_process_scope_supplies_one_holder_without_registering_its_tick() -> Non
     original = (SubscriptionDeclaration("team", "Team", "anthropic"),)
     holder = HostTickInForce(initial, original)
     registry = RecordingRegistry()
-    register_host_tick(registry, HostTickInForce[SubscriptionDeclaration])
+    register_infrastructure_contexts(registry)
     owner = build_container(
         registry,
         HOST_LIFETIMES,
