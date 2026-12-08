@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/angular-vite';
+import { openUnknown } from 'fleet/core';
 import { fn } from 'storybook/test';
 
 import { gardenCadence, gardenCadenceAttention, gardenChore } from '../core/cadence.builders';
@@ -18,7 +19,7 @@ const ROWS = cadenceRows([
     schedule: { cron: '30 4 * * 1', zone: 'America/Argentina/ComodRivadavia' },
     spacingMinutes: 90,
     anchor: 'finished',
-    chores: [gardenChore({ mode: { kind: 'unknown', raw: 'sampled' } })],
+    chores: [gardenChore({ mode: openUnknown('sampled') })],
     attention: [gardenCadenceAttention(), gardenCadenceAttention({ scope: 'other' })],
   }),
   gardenCadence({ slug: 'paused', retired: true, nextMoments: [], schedule: null, chores: [gardenChore()] }),

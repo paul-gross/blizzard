@@ -35,7 +35,7 @@ describe('fromLeaseView', () => {
     });
     expect(lease.state).toEqual({ kind: 'unknown', raw: 'hibernating' });
     expect(lease.display_status).toEqual({ kind: 'unknown', raw: 'dreaming' });
-    expect(lease.liveness).toBe('unknown');
+    expect(lease.liveness).toEqual({ kind: 'unknown', raw: 'undead' });
     expect(lease.closure_reason).toEqual({ kind: 'unknown', raw: 'evicted' });
   });
 

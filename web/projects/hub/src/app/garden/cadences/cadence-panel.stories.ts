@@ -1,4 +1,5 @@
 import { moduleMetadata, type Meta, type StoryObj } from '@storybook/angular-vite';
+import { openUnknown } from 'fleet/core';
 import { fn } from 'storybook/test';
 
 import {
@@ -23,7 +24,7 @@ const CADENCE = gardenCadence({
       key: 'samples',
       routine: 'a-routine-with-a-rather-long-slug-for-wrapping',
       scopes: ['web', 'hub', 'gone'],
-      mode: { kind: 'unknown', raw: 'sampled' },
+      mode: openUnknown('sampled'),
       promote: false,
     }),
   ],

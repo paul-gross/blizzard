@@ -1,11 +1,12 @@
 import type { ActivityView } from 'fleet/hub-api';
-import { HubEventKind, openLookup, translateCauseAndKind, type ActivityFact, type HubEventType } from 'fleet/shell';
+import { HubEventKind, openLookup, openUnknown, type ActivityFact, type HubEventType } from 'fleet/shell';
+import { translateCauseAndKind } from 'fleet/sse';
 
 const activityTypes = openLookup<ActivityView['type'], HubEventType>({
   'chunk-changed': HubEventKind.CHUNK_CHANGED,
   'runner-changed': HubEventKind.RUNNER_CHANGED,
   'event-logged': HubEventKind.EVENT_LOGGED,
-}, (raw) => ({ kind: 'unknown', raw }));
+}, openUnknown);
 
 /** Translate a durable activity row into the same facts the live feed uses. */
 export function translateActivityRow(row: ActivityView): ActivityFact {

@@ -32,7 +32,7 @@ const displayStatusOf = openLookup<runnerApi.LeaseDisplayStatus, LeaseDisplaySta
   openUnknown,
 );
 
-const livenessOf = openLookup<runnerApi.LeaseLiveness, LeaseLiveness>({ live: 'live', ended: 'ended' }, () => 'unknown');
+const livenessOf = openLookup<runnerApi.LeaseLiveness, LeaseLiveness>({ live: 'live', ended: 'ended' }, openUnknown);
 
 const closureReasonOf = openLookup<runnerApi.LeaseClosureReason, LeaseClosureReason>(
   {

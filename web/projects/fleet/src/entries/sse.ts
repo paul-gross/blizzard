@@ -9,7 +9,6 @@ export {
   HubRunnerKind,
   type HubRunnerChangeKind,
   type HubEventType,
-  hubEventTypeName,
 } from '../lib/sse/hub-events.domain';
 export { HUB_EVENT_TYPES, translateCauseAndKind, translateChunkCause, translateHubEvent, translateRunnerKind } from '../lib/sse/hub-events.translate';
 export { HUB_EVENT_STREAM_URL, hubEventStreamUrl } from '../lib/sse/hub-events';

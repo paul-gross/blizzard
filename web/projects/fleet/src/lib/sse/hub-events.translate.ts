@@ -3,6 +3,7 @@ import {
 } from './hub-events.domain';
 import { type ChunkChangeCause, type HubEventType as WireHubEventType, type RunnerChangeKind } from '../api/hub';
 import { openLookup } from '../core/open-lookup';
+import { openUnknown } from '../core/open-vocabulary.domain';
 
 const kinds = openLookup<WireHubEventType, HubEventKind | null>({
   'chunk-changed': HubEventKind.CHUNK_CHANGED,
@@ -40,7 +41,7 @@ const chunkCauses = openLookup<ChunkChangeCause, HubChunkCause>({
   'hub-advanced': HubChunkCauseKind.HUB_ADVANCED,
   'deleted': HubChunkCauseKind.DELETED,
   'edited': HubChunkCauseKind.EDITED,
-}, (raw) => ({ kind: 'unknown', raw }));
+}, openUnknown);
 const runnerKinds = openLookup<RunnerChangeKind, HubRunnerChangeKind>({
   'paused': HubRunnerKind.PAUSED,
   'resumed': HubRunnerKind.RESUMED,
@@ -53,7 +54,7 @@ const runnerKinds = openLookup<RunnerChangeKind, HubRunnerChangeKind>({
   'retired': HubRunnerKind.RETIRED,
   'reinstated': HubRunnerKind.REINSTATED,
   'token-revoked': HubRunnerKind.TOKEN_REVOKED,
-}, (raw) => ({ kind: 'unknown', raw }));
+}, openUnknown);
 
 /** A chunk change's wire cause as the domain names it; an unlisted value is unknown, carrying it raw. */
 export function translateChunkCause(raw: string): HubChunkCause {
@@ -76,7 +77,7 @@ export function translateCauseAndKind(
 /** Every known wire name is subscribed; the table is exhaustive over the generated boundary. */
 export const HUB_EVENT_TYPES: readonly string[] = kinds.keys;
 export function translateHubEventType(type: string): HubEventType {
-  return kinds(type) ?? { kind: 'unknown', raw: type };
+  return kinds(type) ?? openUnknown(type);
 }
 const fields = ['key', 'chunk_id', 'runner_id', 'runner_name', 'host_id', 'host_name', 'question_id', 'decision_id',
   'flow_id', 'submission_id', 'project_id', 'graph_id', 'status', 'prev_status', 'node', 'prev_node', 'transition_from', 'transition_to',

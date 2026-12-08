@@ -16,13 +16,13 @@ export {
 export { INVALIDATION_COALESCE_WINDOW_MS, LiveInvalidationSpine } from './lib/sse/live-invalidation-spine';
 export { HUB_EVENT_TYPES, hubEventStreamUrl } from './lib/sse/hub-events';
 export {
-  HubChunkCauseKind, HubEventKind, HubRunnerKind, hubEventTypeName,
+  HubChunkCauseKind, HubEventKind,
   type ActivityFact, type HubChunkCause, type HubEventData, type HubEventType, type HubRunnerChangeKind,
 } from './lib/sse/hub-events.domain';
-export { translateCauseAndKind, translateChunkCause, translateHubEvent, translateRunnerKind } from './lib/sse/hub-events.translate';
+export { translateChunkCause, translateHubEvent, translateRunnerKind } from './lib/sse/hub-events.translate';
 export { ActivityChunkChangeCause, ActivityRunnerChangeKind } from './lib/api/hub/types.gen';
 export { openLookup } from './lib/core/open-lookup';
-export { openUnknown, openWord } from './lib/core/open-vocabulary.domain';
+export { openUnknown } from './lib/core/open-vocabulary.domain';
 export { chunkDetailKey, chunkWorkItemsKey } from './lib/core/query-keys';
 export { FLEET_CLOCK, injectNowSignal } from './lib/core/now-signal/now-signal';
 export { RUNNER_HOST_NAMES, RUNNER_NAMES } from './lib/core/runner-display-name';

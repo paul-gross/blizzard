@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/angular-vite';
+import { openUnknown } from 'fleet/core';
 import { fn } from 'storybook/test';
 
 import { selftestRun } from './selftest.builders';
@@ -35,7 +36,7 @@ export const Failed: Story = { args: { rows: [row({ run: run('failed', {
   checks: [...CHECKS.slice(0, 3), { name: 'resume', passed: false, detail: 'no session to resume' }],
   error: 'the resume check failed',
 }) })] } };
-export const UnknownStatus: Story = { args: { rows: [row({ run: run({ kind: 'unknown', raw: 'queued' }, { settled: false }), busy: true })] } };
+export const UnknownStatus: Story = { args: { rows: [row({ run: run(openUnknown('queued'), { settled: false }), busy: true })] } };
 export const StartError: Story = { args: { rows: [row({ error: 'harness claude_code is unavailable' })] } };
 export const NoHarness: Story = { args: { rows: [], state: 'empty' } };
 export const Phone: Story = { args: Failed.args, globals: { viewport: { value: 'phone', isRotated: false } } };

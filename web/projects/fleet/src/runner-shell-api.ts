@@ -20,6 +20,7 @@ export { type SlotBarSlot } from './lib/kit/kit-slot-bar';
 export { type Tone } from './lib/kit/tone';
 export { compactRef } from './lib/core/compact-ref';
 export { unlisted } from './lib/core/open-lookup';
+export { openWord } from './lib/core/open-vocabulary.domain';
 export { RUNNER_LIVE_COVERED_POLL_BACKSTOP_MS } from './lib/core/polling/polling';
 
 export * as runnerApi from './lib/api/runner';

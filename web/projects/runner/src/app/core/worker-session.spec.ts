@@ -1,4 +1,5 @@
 
+import { openUnknown } from 'fleet/core';
 import { hasEnded, isLiveLease, sessionEnding } from './worker-session';
 import type { Lease } from './lease.domain';
 
@@ -45,7 +46,7 @@ describe('sessionEnding', () => {
   });
 
   it('is null for a liveness this build does not recognize', () => {
-    expect(sessionEnding(lease({ state: 'exited', liveness: 'unknown' }))).toBeNull();
+    expect(sessionEnding(lease({ state: 'exited', liveness: openUnknown('undead') }))).toBeNull();
   });
 });
 
@@ -53,7 +54,7 @@ describe('hasEnded / isLiveLease', () => {
   it('ends a lease only on a positive ended reading', () => {
     expect([hasEnded(lease()), isLiveLease(lease())]).toEqual([false, true]);
     expect([hasEnded(lease({ liveness: 'ended' })), isLiveLease(lease({ liveness: 'ended' }))]).toEqual([true, false]);
-    const unknown = lease({ liveness: 'unknown' });
+    const unknown = lease({ liveness: openUnknown('undead') });
     expect([hasEnded(unknown), isLiveLease(unknown)]).toEqual([false, true]);
   });
 });

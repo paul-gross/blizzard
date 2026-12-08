@@ -1,6 +1,6 @@
-import { type Open, readWholeNumber } from 'fleet/core';
+import { type Open, readWholeNumber, type Unknown } from 'fleet/core';
 
-export type CredentialSettingKind = { readonly kind: 'choice'; readonly choices: readonly string[] } | { readonly kind: 'positive-integer' } | { readonly kind: 'unknown'; readonly raw: string };
+export type CredentialSettingKind = { readonly kind: 'choice'; readonly choices: readonly string[] } | { readonly kind: 'positive-integer' } | Unknown;
 export interface CredentialSettingDefinition { readonly key: string; readonly type: CredentialSettingKind }
 export interface CredentialBinding { readonly name: string; readonly forgeKind: string; readonly settings: readonly CredentialSettingDefinition[] }
 export interface CredentialForgeBindings { readonly forgeId: string; readonly bindings: readonly string[] }
