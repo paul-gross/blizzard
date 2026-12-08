@@ -95,7 +95,8 @@ describe('step drawer unlisted executor shell sweep (web:shell-sweep)', () => {
       expect(labelBox.right).toBeLessThanOrEqual(headBox.right + 0.5);
       expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
       expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
-      expect(root.querySelector('fleet-transcript-viewer')).not.toBeNull();
+      expect(root.querySelector('fleet-transcript-viewer')).toBeNull();
+      expect(root.querySelector('[data-testid="step-drawer-transcript-none"]')).not.toBeNull();
     } finally {
       root.remove();
       fixture.destroy();

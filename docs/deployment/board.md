@@ -47,9 +47,10 @@ held.
 
 Selecting a block opens the step drawer. It names where the step ran — the host, workspace, environment and runner —
 when it began and ended and how long it held, its spend with tokens, and the harness and model its session ran on. It
-lists the step's escalations, the artifacts the node recorded during the step, and the session's transcript, which keeps
-growing while the step runs. Last comes the chunk's path: every step it took, across every environment, on one strip,
-with the waits between them; selecting a step there moves the drawer to it.
+lists the step's escalations, the artifacts the node recorded during the step, and, for a step known to have run on a
+runner, the session's transcript, which keeps growing while the step runs. Last comes the chunk's path: every step it
+took, across every environment, on one strip, with the waits between them; selecting a step there moves the drawer to
+it.
 
 The layout lives in the URL as `?layout=list` or `?layout=tracks`, beside the open chunk's `?chunk=` and under either
 lens, so a reload or a shared link keeps it. With no `layout` the board opens on the grid. Under Tracks the open step
