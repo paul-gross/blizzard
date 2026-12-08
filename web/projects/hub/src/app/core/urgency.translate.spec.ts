@@ -5,6 +5,7 @@ const wire: UrgencyView = {
   urgency_id: 'urg-1', slug: 'now', name: 'Now', color: 'red', emoji: null,
   icon: { media_type: 'image/png', digest: 'sha256:123' }, retired: true, default: true,
   place: null, revision: 7, open_chunks: 3, created_at: '2026-01-02T00:00:00Z', created_by: 'operator',
+  retire_refusal: null,
 };
 
 describe('urgency translation', () => {

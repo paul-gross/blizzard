@@ -7,7 +7,7 @@ import { vi } from 'vitest';
 import { injectCreateUrgencyMutation, injectDefaultUrgencyMutation, injectEditUrgencyMutation, injectPositionUrgencyMutation, injectUrgencyLifecycleMutation } from './urgencies.mutations';
 import { hubConfigKey } from '../../core/query-keys';
 
-const urgency: UrgencyView = { urgency_id: 'u', slug: 'soon', name: 'Soon', color: 'red', emoji: null, icon: null, retired: false, default: false, revision: 1, open_chunks: 0, place: 0, created_at: '2026-01-01T00:00:00Z', created_by: 'u' };
+const urgency: UrgencyView = { urgency_id: 'u', slug: 'soon', name: 'Soon', color: 'red', emoji: null, icon: null, retired: false, default: false, revision: 1, open_chunks: 0, place: 0, created_at: '2026-01-01T00:00:00Z', created_by: 'u', retire_refusal: null };
 
 describe('urgency mutations', () => {
   let stub: RequestClientStub;

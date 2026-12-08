@@ -11,8 +11,8 @@ import { UrgenciesPage } from './urgencies-page';
 @Component({ selector: 'app-test-urgency', template: '' })
 class TestUrgency {}
 
-const first = { urgency_id: 'u1', slug: 'first', name: 'First', color: 'red', emoji: null, icon: null, retired: false, default: true, revision: 3, open_chunks: 0, place: 0, created_at: '2026-01-01T00:00:00Z', created_by: 'u' };
-const second = { ...first, urgency_id: 'u2', slug: 'second', name: 'Second', default: false, place: 1 };
+const first = { urgency_id: 'u1', slug: 'first', name: 'First', color: 'red', emoji: null, icon: null, retired: false, default: true, revision: 3, open_chunks: 0, place: 0, created_at: '2026-01-01T00:00:00Z', created_by: 'u', retire_refusal: 'is_default' as const };
+const second = { ...first, urgency_id: 'u2', slug: 'second', name: 'Second', default: false, place: 1, retire_refusal: null };
 describe('UrgenciesPage', () => {
   let stub: RequestClientStub;
   afterEach(() => { stub?.restore(); localStorage.clear(); });
@@ -20,7 +20,7 @@ describe('UrgenciesPage', () => {
     const retired = { ...second, urgency_id: 'u3', slug: 'old', name: 'Old', retired: true, open_chunks: 4, place: 2 };
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
-      'GET /api/urgencies': () => ({ urgencies: [first, { ...second, open_chunks: 5 }, retired] }),
+      'GET /api/urgencies': () => ({ urgencies: [first, { ...second, open_chunks: 5, retire_refusal: 'in_use' as const }, retired] }),
       'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
     });
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage }])] });

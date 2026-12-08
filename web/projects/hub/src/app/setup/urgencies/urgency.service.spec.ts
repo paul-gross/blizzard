@@ -53,7 +53,7 @@ describe('urgency service', () => {
   });
 
   it('sends a valid PNG exactly at the decoded limit', async () => {
-    const view = { urgency_id: 'u', slug: 'soon', name: 'Soon', color: 'red', emoji: null, icon: null, retired: false, default: false, revision: 1, open_chunks: 0, place: 0, created_at: '2026-01-01T00:00:00Z', created_by: 'u' };
+    const view = { urgency_id: 'u', slug: 'soon', name: 'Soon', color: 'red', emoji: null, icon: null, retired: false, default: false, revision: 1, open_chunks: 0, place: 0, created_at: '2026-01-01T00:00:00Z', created_by: 'u', retire_refusal: null };
     const service = setup({ 'POST /api/urgencies': () => view, 'PATCH /api/urgencies/{key}': () => view });
     const png = '\x89PNG\r\n\x1a\n';
     const data = btoa(png + 'x'.repeat(32768 - png.length));
@@ -67,7 +67,7 @@ describe('urgency service', () => {
   });
 
   it('creates slash marks and permits name-only edits with an existing slash mark', async () => {
-    const view = { urgency_id: 'u', slug: 'soon', name: 'Soon', color: 'red', emoji: '/', icon: null, retired: false, default: false, revision: 1, open_chunks: 0, place: 0, created_at: '2026-01-01T00:00:00Z', created_by: 'u' };
+    const view = { urgency_id: 'u', slug: 'soon', name: 'Soon', color: 'red', emoji: '/', icon: null, retired: false, default: false, revision: 1, open_chunks: 0, place: 0, created_at: '2026-01-01T00:00:00Z', created_by: 'u', retire_refusal: null };
     const service = setup({ 'POST /api/urgencies': () => view, 'PATCH /api/urgencies/{key}': () => view });
     for (const mark of ['/', '/🔥']) {
       const existing = { ...draft, mark };

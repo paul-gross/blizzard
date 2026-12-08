@@ -35,8 +35,9 @@ const NORMAL = {
   place: 0,
   created_at: '2026-01-01T00:00:00Z',
   created_by: 'u',
+  retire_refusal: 'is_default' as const,
 };
-const URGENCIES = { urgencies: [NORMAL, { ...NORMAL, urgency_id: 'u', slug: 'urgent', name: 'Urgent', default: false, place: 1 }] };
+const URGENCIES = { urgencies: [NORMAL, { ...NORMAL, urgency_id: 'u', slug: 'urgent', name: 'Urgent', default: false, place: 1, retire_refusal: null }] };
 
 async function mount(routes: Parameters<typeof stubHubClient>[0]) {
   const stub = stubHubClient(routes);

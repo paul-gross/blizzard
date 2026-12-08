@@ -82,8 +82,9 @@ nosniff`, so a browser draws it and never runs it; it answers `304` when `If-Non
 the digest, and `404` for an urgency carrying no icon.
 
 A view of an urgency, from `GET /api/urgencies` or `GET /api/urgencies/{key}`, adds its `place` in the live order (`1`
-the most urgent, `null` once retired), whether it is the `default`, its `revision`, and `open_chunks`, how many chunks
-not yet done or stopped carry it. `{key}` is an urgency's id or its slug.
+the most urgent, `null` once retired), whether it is the `default`, its `revision`, `open_chunks`, how many chunks not
+yet done or stopped carry it, and `retire_refusal`, why a retire by the reader would be refused
+([Retiring](#retiring-with-work-moved-and-enabling)). `{key}` is an urgency's id or its slug.
 
 ```yaml
 urgencies:
@@ -117,6 +118,12 @@ chain. A retire is refused, in this order:
 A retire that moves open chunks needs `chunk:control` beside `config:edit`, and is refused `403` without it. Retiring a
 retired urgency writes nothing. The retire's change row lists `move_to` and `moved_chunks` beside the flip of `retired`
 ([config-changes.md](./config-changes.md)).
+
+A view's `retire_refusal` says why a retire naming no `move_to`, by the caller reading the view, is refused, and is
+`null` when no rule above refuses it, a retired urgency's included. It depends on who reads: `is_default` for the
+tenant's default; `in_use` when open chunks carry it and the reader holds `chunk:control`, so naming a `move_to` clears
+it; `move_refused` when open chunks carry it and the reader lacks `chunk:control`, which no `move_to` cures. It leaves
+out the `config:edit` every retire needs.
 
 Enabling brings a retired urgency back at its standing place in the order. It moves no chunk back and restores no
 cleared routine default or chore override. Enabling a live urgency writes nothing.

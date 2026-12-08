@@ -10,7 +10,7 @@ import { configChangesPage, OPERATOR_ME_RESPONSE, settle, stubError, stubHubClie
 import { UrgencyDetail } from './urgency-detail';
 import { hubConfigRecordKey, hubUrgencyIconKey } from '../../core/query-keys';
 
-const urgency = { urgency_id: 'u', slug: 'soon', name: 'Soon', color: 'red', emoji: null, icon: null, retired: false, default: false, revision: 7, open_chunks: 0, place: 0, created_at: '2026-01-01T00:00:00Z', created_by: 'u' };
+const urgency = { urgency_id: 'u', slug: 'soon', name: 'Soon', color: 'red', emoji: null, icon: null, retired: false, default: false, revision: 7, open_chunks: 0, place: 0, created_at: '2026-01-01T00:00:00Z', created_by: 'u', retire_refusal: null };
 describe('UrgencyDetail writes', () => {
   let stub: RequestClientStub;
   afterEach(() => { stub?.restore(); localStorage.clear(); });

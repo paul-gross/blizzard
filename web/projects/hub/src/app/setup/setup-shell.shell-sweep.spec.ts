@@ -184,9 +184,9 @@ describe('Setup → Urgencies shell sweep', () => {
   const urgency = {
     urgency_id: 'urg_test', slug, name: 'A long urgency name for the phone', color: 'red', emoji: '🔥', icon: null,
     retired: false, default: false, revision: 3, open_chunks: 4, place: 0,
-    created_at: '2026-01-01T00:00:00Z', created_by: 'operator',
+    created_at: '2026-01-01T00:00:00Z', created_by: 'operator', retire_refusal: 'in_use' as const,
   };
-  const defaultUrgency = { ...urgency, urgency_id: 'urg_default', slug: 'normal', name: 'Normal', default: true, open_chunks: 0, place: 1 };
+  const defaultUrgency = { ...urgency, urgency_id: 'urg_default', slug: 'normal', name: 'Normal', default: true, open_chunks: 0, place: 1, retire_refusal: 'is_default' as const };
 
   async function openUrgencies(width: number) {
     await page.viewport(width, 800);

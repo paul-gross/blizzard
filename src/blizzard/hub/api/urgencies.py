@@ -41,6 +41,7 @@ from blizzard.hub.domain.urgency.model import (
     UrgencyRetired,
     UrgencyShape,
     UrgencyUnknown,
+    retire_refusal,
 )
 from blizzard.hub.domain.urgency.services import UrgencyAuthoring, UrgencyLifecycle, UrgencyOrdering, UrgencyReading
 from blizzard.hub.domain.urgency.services import UrgencyView as UrgencyRead
@@ -72,6 +73,7 @@ Frames = FromDishka[ChunkFrameLoader]
 Events = FromDishka[EventBroker]
 
 _VIEW = [Depends(require(Permission.FLEET_VIEW))]
+Viewer = Annotated[ResolvedIdentity, Depends(require(Permission.FLEET_VIEW))]
 Editor = Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))]
 
 #: An icon is served so a browser draws it and never runs it.
@@ -107,7 +109,7 @@ def stated_urgency(key: str | None, reading: UrgencyReading) -> Urgency | None:
         raise urgency_refusal(exc) from exc
 
 
-def _view(read: UrgencyRead) -> UrgencyView:
+def _view(read: UrgencyRead, caller: ResolvedIdentity) -> UrgencyView:
     urgency = read.urgency
     return UrgencyView(
         urgency_id=urgency.urgency_id,
@@ -125,15 +127,21 @@ def _view(read: UrgencyRead) -> UrgencyView:
         open_chunks=read.open_chunks,
         created_at=iso_utc(urgency.created_at),
         created_by=urgency.created_by,
+        retire_refusal=retire_refusal(
+            urgency,
+            default=read.default,
+            open_chunks=read.open_chunks,
+            may_control=may_edit_chunks(caller.permissions),
+        ),
     )
 
 
-def _shown(urgency: Urgency, reading: UrgencyReading) -> UrgencyView:
-    return _view(reading.view(urgency))
+def _shown(urgency: Urgency, reading: UrgencyReading, caller: ResolvedIdentity) -> UrgencyView:
+    return _view(reading.view(urgency), caller)
 
 
-def _listing(reading: UrgencyReading, *, include_retired: bool = False) -> UrgenciesListView:
-    return UrgenciesListView(urgencies=[_view(read) for read in reading.list(include_retired=include_retired)])
+def _listing(reading: UrgencyReading, caller: ResolvedIdentity, *, include_retired: bool = False) -> UrgenciesListView:
+    return UrgenciesListView(urgencies=[_view(read, caller) for read in reading.list(include_retired=include_retired)])
 
 
 def _icon(document: UrgencyIconDocument | None) -> IconShape | None:
@@ -150,12 +158,12 @@ def _revision_conflict(exc: ConfigRevisionConflict) -> ProblemHTTPException:
     return ProblemHTTPException(partial(problems.revision_conflict_problem, str(exc)))
 
 
-@router.get("", response_model=UrgenciesListView, dependencies=_VIEW)
+@router.get("", response_model=UrgenciesListView)
 @inject_sync
-def list_urgencies(reading: Reading, retired: bool = False) -> UrgenciesListView:
+def list_urgencies(identity: Viewer, reading: Reading, retired: bool = False) -> UrgenciesListView:
     """The live urgencies in order, most urgent first, the default marked; with `retired=true`, the retired ones
     too, each at its standing place."""
-    return _listing(reading, include_retired=retired)
+    return _listing(reading, identity, include_retired=retired)
 
 
 @router.post("", response_model=UrgencyView, status_code=status.HTTP_201_CREATED)
@@ -181,7 +189,7 @@ def create_urgency(
         created = authoring.create(shape, change_context(identity, door), after=after)
     except ConfigFieldError as exc:
         raise _unprocessable(exc) from exc
-    return _shown(created, reading)
+    return _shown(created, reading, identity)
 
 
 @router.put("/order", response_model=UrgenciesListView)
@@ -205,7 +213,7 @@ def put_urgency_order(
         raise _unprocessable(exc) from exc
     if moved:
         events.publish_queue_changed()
-    return _listing(reading)
+    return _listing(reading, identity)
 
 
 @router.post("/order/position", response_model=UrgenciesListView)
@@ -228,14 +236,14 @@ def position_urgency(
         raise _unprocessable(exc) from exc
     if moved:
         events.publish_queue_changed()
-    return _listing(reading)
+    return _listing(reading, identity)
 
 
-@router.get("/{key}", response_model=UrgencyView, dependencies=_VIEW)
+@router.get("/{key}", response_model=UrgencyView)
 @inject_sync
-def get_urgency(urgency: PathUrgency, reading: Reading) -> UrgencyView:
+def get_urgency(identity: Viewer, urgency: PathUrgency, reading: Reading) -> UrgencyView:
     """Show an urgency by id or slug."""
-    return _shown(urgency, reading)
+    return _shown(urgency, reading, identity)
 
 
 @router.patch("/{key}", response_model=UrgencyView)
@@ -266,7 +274,7 @@ def patch_urgency(
         raise _unprocessable(exc) from exc
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
-    return _shown(edited, reading)
+    return _shown(edited, reading, identity)
 
 
 @router.post("/{key}/retire", response_model=UrgencyRetireView)
@@ -315,7 +323,7 @@ def retire_urgency(
                 state, cause="edited"
             )
         events.publish_queue_changed()
-    view = _shown(retired.urgency, reading)
+    view = _shown(retired.urgency, reading, identity)
     return UrgencyRetireView(**view.model_dump(), moved_chunks=len(retired.moved))
 
 
@@ -335,7 +343,7 @@ def enable_urgency(
         enabled = lifecycle.enable(urgency, change_context(identity, door), if_match=if_match)
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
-    return _shown(enabled, reading)
+    return _shown(enabled, reading, identity)
 
 
 @router.get(
