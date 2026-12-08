@@ -98,3 +98,10 @@ test('the host process exports the transcripts root its runner reads', async ({ 
   const environ = fs.readFileSync(`/proc/${runnerHost.pid}/environ`, 'utf8').split('\0');
   expect(environ).toContain(`BZ_TRANSCRIPTS_ROOT=${transcripts}`);
 });
+
+test('the host process carries a wide span send cap and passes it to its workers', async ({ runnerHost }) => {
+  const worker = (hostFile(runnerHost.dir).runner as Table[])[0]!.worker as Table;
+  expect(worker.env_passthrough).toContain('BLIZZARD_TRACE_SEND_CAP_MS');
+  const environ = fs.readFileSync(`/proc/${runnerHost.pid}/environ`, 'utf8').split('\0');
+  expect(environ).toContain('BLIZZARD_TRACE_SEND_CAP_MS=5000');
+});
