@@ -1,6 +1,7 @@
 import type { ChunkDetail } from '../chunk-page/chunk-detail.model';
 import { domainBounce as bounceView, domainChunkDetail as chunkDetail, domainTransition as transitionView } from 'fleet/testing';
 import { deriveActiveRow, deriveHistoryRows, deriveMultiGraph, rowChoice, rowMark, usageForStep } from './chunk-timeline-rows';
+import { openUnknown } from '../../core/open-vocabulary.domain';
 
 const BASE: ChunkDetail = chunkDetail({
   chunk_id: 'ch_01rows00000000000000000000000',
@@ -32,7 +33,7 @@ const BASE: ChunkDetail = chunkDetail({
       to_graph_name: null,
     },
   ],
-  bounces: [{ cause: 'schema-mismatch', envelope: '{"cause":"schema-mismatch","detail":"verdict `???` is not a choice"}', recorded_at: '2026-07-13T00:00:02Z', withdrawn: false, rework: false }],
+  bounces: [{ cause: openUnknown('schema-mismatch'), envelope: '{"cause":"schema-mismatch","detail":"verdict `???` is not a choice"}', recorded_at: '2026-07-13T00:00:02Z', withdrawn: false, rework: false }],
   restarts: [
     {
       epoch: 3,
@@ -86,7 +87,7 @@ describe('deriveHistoryRows', () => {
 
   it('preserves a nonempty unknown JSON diagnostic in the bounce and its title', () => {
     const raw = '{"error":"permission denied","code":403}';
-    const detail = { ...BASE, bounces: [{ cause: 'x', envelope: raw, recorded_at: '2026-07-13T00:00:02Z' }] } as ChunkDetail;
+    const detail = { ...BASE, bounces: [{ cause: openUnknown('x'), envelope: raw, recorded_at: '2026-07-13T00:00:02Z', withdrawn: false, rework: false }] } as ChunkDetail;
     const bounce = deriveHistoryRows(detail, NOW).find((r) => r.kind === 'bounce')!;
     expect(bounce.title).toBe(raw);
     expect(bounce.bounce).toEqual({ identity: null, reason: raw, full: raw });

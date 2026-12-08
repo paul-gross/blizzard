@@ -101,7 +101,7 @@ class _BounceEntry(_HistoryEntry):
 
     def view(self) -> HistoryRowView:
         b = self.fact
-        return HistoryRowView(kind="bounce", cause=b.cause, detail=b.envelope, recorded_at=b.recorded_at)
+        return HistoryRowView(kind="bounce", cause=str(b.cause), detail=b.envelope, recorded_at=b.recorded_at)
 
 
 @dto

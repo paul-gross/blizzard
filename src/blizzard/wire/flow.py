@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Final, Literal
 
+from blizzard.foundation.flow_outcomes import FlowOutcome
 from blizzard.foundation.flow_place_state import FlowPlaceState
 from blizzard.foundation.flow_verdict import FlowVerdict
 from blizzard.foundation.hub_event_types import FlowChangeKind
@@ -24,7 +25,7 @@ class FlowFactView(WireModel):
     kind: Annotated[FlowChangeKind | Unrecognized, OPEN]
     at: str
     #: A ``turn-ended`` entry's outcome, or why a ``withdrawn`` one left; ``None`` for every other kind.
-    outcome: str | None = None
+    outcome: Annotated[FlowOutcome | Unrecognized, OPEN] | None = None
     #: The revision a ``landed`` entry left its branch at; ``None`` for every other kind.
     revision: str | None = None
     #: A ``turn-ended`` entry's verdict on its submission — it landed, or it was sent back; ``None`` for a turn that

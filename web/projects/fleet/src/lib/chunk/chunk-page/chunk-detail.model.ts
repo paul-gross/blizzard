@@ -13,6 +13,15 @@ export type UsageKind = Open<'spawn' | 'resume' | 'judge'>;
 export type FlowState = Open<'landing' | 'next' | 'waiting' | 'polling' | 'awaiting-merge' | 'passed-over'>;
 export type FlowFactKind = Open<'submitted' | 'turn-started' | 'turn-ended' | 'landed' | 'withdrawn'>;
 export type FlowVerdict = Open<'landed' | 'bounced'>;
+/** The causes the hub records a bounce for. */
+export type KnownBounceCause = 'conflict' | 'failure' | 'inherited-failure' | 'poll-timeout';
+/** Why a bounce sent its chunk back. */
+export type BounceCause = Open<KnownBounceCause>;
+/** How a flow turn ended, or why a submission left its flows. */
+export type FlowOutcome = Open<
+  | 'landed' | 'conflict' | 'failure' | 'inherited-failure' | 'pending' | 'awaiting-merge' | 'interrupted' | 'cut-off'
+  | 'escalated' | 'superseded' | 'stopped' | 'restarted' | 'completed'
+>;
 
 export interface ChunkTransition {
   choice_name: string | null; epoch: number; from_node_id: string | null; from_node_name: string | null;
@@ -58,7 +67,7 @@ export interface ChunkMigration {
 }
 export interface ChunkDetail {
   artifacts: ChunkArtifact[]; awaiting_external_merge: boolean; blocked: { prerequisite_chunk_id: string; unmet_count: number } | null;
-  bounces: { cause: string; envelope: string; recorded_at: string; rework: boolean; withdrawn: boolean }[];
+  bounces: { cause: BounceCause; envelope: string; recorded_at: string; rework: boolean; withdrawn: boolean }[];
   chunk_id: string; closed_prs: ChunkPr[]; completable: boolean; cost: ChunkUsageTotal; current_node_id: string | null;
   current_node_name: string | null; current_node_terminal: boolean; default_effort: string | null;
   default_harnesses: string[]; default_model: string[]; deletable: boolean; delete_refusal: ChunkDeleteRefusal | null;
@@ -67,7 +76,7 @@ export interface ChunkDetail {
     repository_name: string | null; repository_slug: string | null; resource: string;
     state: FlowState }[];
   flow_record: { at: string; chunk_id: string; flow_id: string; id: number;
-    kind: FlowFactKind; outcome: string | null;
+    kind: FlowFactKind; outcome: FlowOutcome | null;
     revision: string | null; rework: boolean; submission_id: string; verdict: FlowVerdict | null; wait: boolean }[];
   graph_created_at: string | null; graph_editable: boolean; graph_id: string; graph_name: string | null;
   history: ChunkTransition[]; intended_migration: { graph_id: string; graph_name: string | null; mode: MigrationMode; node_name: string | null } | null;

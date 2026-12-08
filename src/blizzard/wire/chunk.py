@@ -9,6 +9,7 @@ from typing import Annotated, Final, Literal
 from pydantic import BaseModel, Field
 
 from blizzard.foundation.artifacts import ArtifactKind
+from blizzard.foundation.bounce_causes import BounceCause
 from blizzard.foundation.chunk_demand import MAX_ENVIRONMENTS_WANTED
 from blizzard.foundation.chunk_migration import MigrationMode
 from blizzard.foundation.chunk_status import ChunkDeleteRefusal, ChunkStatus
@@ -468,7 +469,7 @@ class BounceView(WireModel):
     """One recorded delivery kick-back (#64) — contention, not failure, and never itself a status.
     ``envelope`` is the raw JSON kick-back payload verbatim."""
 
-    cause: str
+    cause: Annotated[BounceCause | Unrecognized, OPEN]
     envelope: str
     recorded_at: str
     #: Whether the turn the bounce ended withdrew its submission from its flows.

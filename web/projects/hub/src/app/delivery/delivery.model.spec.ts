@@ -51,16 +51,16 @@ const JUDGED: Readonly<Record<string, Pick<DeliveryFlowFact, 'verdict' | 'wait' 
   conflict: { verdict: 'bounced', wait: false, rework: true },
 };
 type KnownFactKind = Extract<DeliveryFlowFact['kind'], string>;
-const judged = (kind: KnownFactKind, outcome: string | null | undefined): Pick<DeliveryFlowFact, 'verdict' | 'wait' | 'rework'> => {
+const judged = (kind: KnownFactKind, outcome: DeliveryFlowFact['outcome'] | undefined): Pick<DeliveryFlowFact, 'verdict' | 'wait' | 'rework'> => {
   if (kind !== 'turn-ended') return { verdict: null, wait: false, rework: false };
-  const judgement = outcome ? JUDGED[outcome] : undefined;
+  const judgement = typeof outcome === 'string' ? JUDGED[outcome] : undefined;
   if (judgement === undefined) throw new Error(`no hub judgement for the turn outcome ${String(outcome)}`);
   return judgement;
 };
 
 let factId = 0;
 /** A flow fact `secondsAgo` before the fixture's now. */
-const fact = (flowId: string, chunkId: string, kind: KnownFactKind, secondsAgo: number, outcome: string | null = null): DeliveryFlowFact =>
+const fact = (flowId: string, chunkId: string, kind: KnownFactKind, secondsAgo: number, outcome: DeliveryFlowFact['outcome'] = null): DeliveryFlowFact =>
   deliveryFlowFact({
     id: ++factId,
     flow_id: flowId,

@@ -197,12 +197,13 @@ function flowEntries(facts: readonly FlowFactView[], repo: string | null, now: n
       out.push(draft(`f-${fact.id}`, fact.at, now, repo, 'landed · no changes', historyTone('landed')));
     } else if (fact.kind === 'turn-ended') {
       const withdrawn = withdrawnAfter(facts, fact);
-      const outcome = fact.verdict === 'bounced' ? deliveryFailureLabel(fact.outcome) : fact.outcome;
-      out.push({ ...draft(`f-${fact.id}`, fact.at, now, repo, `landing attempt ${outcome}${withdrawn ? ' · withdrawn' : ''}`, historyTone('turn-ended', fact.rework)), rawOutcome: fact.outcome });
+      const rawOutcome = fact.outcome === null ? null : openWord(fact.outcome);
+      const outcome = fact.verdict === 'bounced' ? deliveryFailureLabel(fact.outcome) : rawOutcome;
+      out.push({ ...draft(`f-${fact.id}`, fact.at, now, repo, `landing attempt ${outcome}${withdrawn ? ' · withdrawn' : ''}`, historyTone('turn-ended', fact.rework)), rawOutcome });
     } else if (fact.kind === 'withdrawn') {
       const prev = facts[index - 1];
       if (prev?.submission_id === fact.submission_id && (prev.kind === 'landed' || (prev.kind === 'turn-ended' && !prev.wait))) return;
-      out.push(draft(`f-${fact.id}`, fact.at, now, repo, `withdrawn${fact.outcome ? ` (${fact.outcome})` : ''}`, historyTone('withdrawn')));
+      out.push(draft(`f-${fact.id}`, fact.at, now, repo, `withdrawn${fact.outcome ? ` (${openWord(fact.outcome)})` : ''}`, historyTone('withdrawn')));
     } else out.push(draft(`f-${fact.id}`, fact.at, now, repo, openWord(fact.kind), null));
   });
   flushPolls();
@@ -230,10 +231,11 @@ function logKey(detail: ChunkDetail, name: string | null, at: string): string | 
 
 function bounceEntry(detail: ChunkDetail, bounce: ChunkDetail['bounces'][number], index: number, now: number): Draft {
   const envelope = parseBounceEnvelope(bounce.envelope);
-  const compact = compactBounce(bounce.envelope, bounce.cause);
+  const cause = openWord(bounce.cause);
+  const compact = compactBounce(bounce.envelope, cause);
   return {
     ...draft(`b-${index}`, bounce.recorded_at, now, null, `bounced · ${deliveryFailureLabel(bounce.cause)}`, historyTone('bounced', bounce.rework)),
-    bounce: { ...compact, full: deliveryDiagnostic(compact.full, bounce.cause) },
+    bounce: { ...compact, full: deliveryDiagnostic(compact.full, cause) },
     repos: unlandedOf(envelope).map((each) => shortName(each.repo)),
     detail: envelope?.diagnostic ? envelope.diagnostic : envelope?.diagnostic === undefined && envelope?.detail ? bounceReason(bounce.envelope) : null,
     logKey: logKey(detail, envelope?.action?.log_artifact ?? null, bounce.recorded_at),
@@ -331,7 +333,7 @@ function repoBlock(detail: ChunkDetail, forge: string, forges: ReadonlyMap<strin
     prs: [...openPrs, ...closedPrs].map((pr) => ({ text: `#${pr.number}`, url: pr.url })),
     branch: unlanded[unlanded.length - 1]?.branch ?? committed?.branch_name ?? null,
     commit: landed ? { text: shortCommitHash(landed.commit_hash), url: landed.url } : null,
-    lastAttempt: settled ? { outcome: settled.outcome ?? '', tone: verdictTone(settled), age: formatSeenTag(settled.at, now), title: formatAbsolute(settled.at) } : null,
+    lastAttempt: settled ? { outcome: settled.outcome === null ? '' : openWord(settled.outcome), tone: verdictTone(settled), age: formatSeenTag(settled.at, now), title: formatAbsolute(settled.at) } : null,
   };
 }
 

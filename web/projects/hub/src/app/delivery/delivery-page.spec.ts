@@ -44,7 +44,7 @@ const CHUNKS = [
   chunkSummary({ chunk_id: IDLE, graph_id: 'gr_1', status: 'ready' }),
 ];
 
-const fact = (id: number, chunkId: string, kind: NonNullable<Parameters<typeof flowFactView>[0]>['kind'], secondsAgo: number, outcome: string | null = null) =>
+const fact = (id: number, chunkId: string, kind: NonNullable<Parameters<typeof flowFactView>[0]>['kind'], secondsAgo: number, outcome: NonNullable<Parameters<typeof flowFactView>[0]>['outcome'] = null) =>
   flowFactView({
     id,
     flow_id: 'fl_a',

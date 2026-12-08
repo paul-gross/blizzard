@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from typing import Any
 
+from blizzard.foundation.flow_outcomes import FlowOutcome
 from blizzard.hub.delivery.actions.landing.findings import INHERITED_FAILURE, DeliveryCause, Findings
 from blizzard.hub.delivery.actions.landing.repo import (
     PENDING,
@@ -31,7 +32,7 @@ from blizzard.hub.domain.actions.effects import Pass
 from blizzard.hub.domain.config.landing_policies import landing_sort_key
 from blizzard.hub.domain.graph.actions import CONFLICT, LANDED
 
-FAILURE = "failure"
+FAILURE = FlowOutcome.FAILURE.value
 
 #: The marker a visit's findings are written under, once, as the visit ends.
 FINDINGS_NAME = "delivery-findings"

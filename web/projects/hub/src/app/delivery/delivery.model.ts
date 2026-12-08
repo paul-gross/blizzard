@@ -186,17 +186,18 @@ function chunkBounce(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryBoun
   const footprint = chunk.open_prs.length > 0 || chunk.awaiting_external_merge;
   const age = ageMs(latest.recorded_at, inputs.now);
   if (!footprint && (age === null || age >= BOUNCE_WINDOW_MS)) return null;
-  const compact = compactBounce(latest.envelope, latest.cause);
+  const cause = openWord(latest.cause);
+  const compact = compactBounce(latest.envelope, cause);
   const reason = compact.reason;
   return {
     compact,
     label: deliveryFailureLabel(latest.cause),
-    cause: latest.cause,
+    cause,
     withdrawn: latest.withdrawn,
     reason,
     count: chunk.bounce_count,
     at: latest.recorded_at,
-    title: [deliveryDiagnostic(compact.full, latest.cause), latest.withdrawn ? 'withdrawn' : null, formatAbsolute(latest.recorded_at)].filter((part) => part !== null).join('\n'),
+    title: [deliveryDiagnostic(compact.full, cause), latest.withdrawn ? 'withdrawn' : null, formatAbsolute(latest.recorded_at)].filter((part) => part !== null).join('\n'),
   };
 }
 

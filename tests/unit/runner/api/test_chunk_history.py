@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pytest
 
+from blizzard.foundation.bounce_causes import BounceCause
 from blizzard.foundation.migration_source import MigrationSource
 from blizzard.runner.api.history import rows
 from blizzard.wire.chunk import BounceView, MigrationView, TransitionView
@@ -32,13 +33,25 @@ def test_a_bounced_attempt_with_no_artifact_is_still_a_row() -> None:
     detail = ChunkHistoryView(
         history=[],
         migrations=[],
-        bounces=[BounceView(cause="conflict", envelope="{}", recorded_at="2026-07-21T11:00:00+00:00")],
+        bounces=[BounceView(cause=BounceCause.CONFLICT, envelope="{}", recorded_at="2026-07-21T11:00:00+00:00")],
     )
     views = rows(detail)
     assert len(views) == 1
     assert views[0].kind == "bounce"
     assert views[0].cause == "conflict"
     assert views[0].from_node is None and views[0].to_node is None
+
+
+def test_a_bounce_cause_outside_the_vocabulary_reads_as_its_plain_word() -> None:
+    detail = ChunkHistoryView.model_validate(
+        {
+            "history": [],
+            "migrations": [],
+            "bounces": [{"cause": "checks", "envelope": "{}", "recorded_at": "2026-07-21T11:00:00+00:00"}],
+        }
+    )
+    views = rows(detail)
+    assert [(r.kind, r.cause) for r in views] == [("bounce", "checks")]
 
 
 def test_a_migration_becomes_its_own_row_with_a_graph_hop_label() -> None:

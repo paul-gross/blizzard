@@ -6,6 +6,7 @@ import { commands, page } from 'vitest/browser';
 import type { ChunkDetail } from '../chunk-page/chunk-detail.model';
 import { domainBounce as bounceView, domainChunkDetail as chunkDetail, domainTransition as transitionView } from 'fleet/testing';
 import { ChunkTimeline } from './chunk-timeline';
+import { openUnknown } from '../../core/open-vocabulary.domain';
 
 /**
  * The node-history timeline's bounce and restart rows, the tooled half of
@@ -33,7 +34,7 @@ const DETAIL: ChunkDetail = chunkDetail({
   ],
   bounces: [
     {
-      cause: 'result-envelope-failed-schema-validation',
+      cause: openUnknown('result-envelope-failed-schema-validation'),
       envelope: '{"verdict":"maybe","notes":"' + 'x'.repeat(400) + '"}',
       recorded_at: '2026-08-09T00:00:02Z',
       withdrawn: false,

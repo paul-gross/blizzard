@@ -1098,6 +1098,13 @@ export type BounceAction = {
 };
 
 /**
+ * BounceCause
+ *
+ * Why a bounce sent its chunk back: a landing answer that sends work back, or a poll that ran out its time.
+ */
+export type BounceCause = 'conflict' | 'failure' | 'inherited-failure' | 'poll-timeout';
+
+/**
  * BounceEnvelope
  *
  * Why delivery did not complete: the ``cause``, the repositories not yet landed, and the ``action`` whose pass
@@ -1172,10 +1179,7 @@ export type BounceUnlandedRepo = {
  * ``envelope`` is the raw JSON kick-back payload verbatim.
  */
 export type BounceView = {
-    /**
-     * Cause
-     */
-    cause: string;
+    cause: BounceCause;
     /**
      * Envelope
      */
@@ -7409,10 +7413,7 @@ export type FlowFactView = {
      */
     id: number;
     kind: FlowFactKind;
-    /**
-     * Outcome
-     */
-    outcome: string | null;
+    outcome: FlowOutcome | null;
     /**
      * Revision
      */
@@ -7472,6 +7473,13 @@ export type FlowNotFoundProblem = {
     type: 'urn:blizzard:problem:flow-not-found';
     [key: string]: unknown;
 };
+
+/**
+ * FlowOutcome
+ *
+ * A ``turn-ended`` entry's outcome, or a ``withdrawn`` entry's reason for leaving.
+ */
+export type FlowOutcome = 'landed' | 'conflict' | 'failure' | 'inherited-failure' | 'pending' | 'awaiting-merge' | 'interrupted' | 'cut-off' | 'escalated' | 'superseded' | 'stopped' | 'restarted' | 'completed';
 
 /**
  * FlowPlaceState

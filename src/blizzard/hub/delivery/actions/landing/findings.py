@@ -13,6 +13,7 @@ from datetime import timedelta
 from enum import StrEnum
 from typing import Any, ClassVar
 
+from blizzard.foundation.flow_outcomes import FlowOutcome
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.domain.artifact.model import StoredArtifact
 from blizzard.hub.domain.chunk.pr_markers import decode_pr_marker, latest_pr_marker
@@ -60,13 +61,13 @@ class DeliveryCause(StrEnum):
 WAIT = "wait"
 FAILED = "failed"
 FOREIGN = "foreign-head"
-INHERITED_FAILURE = "inherited-failure"
-LANDED_RECORD = "landed"
-CONFLICT_RECORD = "conflict"
+INHERITED_FAILURE = FlowOutcome.INHERITED_FAILURE.value
+LANDED_RECORD = FlowOutcome.LANDED.value
+CONFLICT_RECORD = FlowOutcome.CONFLICT.value
 #: A merge the forge refused for good, at the head the change still carries.
 REFUSED_RECORD = "refused"
 #: A repository whose step asked for a person.
-ESCALATED_RECORD = "escalated"
+ESCALATED_RECORD = FlowOutcome.ESCALATED.value
 
 
 def unread_record(repo: str, cause: DeliveryCause, detail: str = "") -> dict[str, Any]:

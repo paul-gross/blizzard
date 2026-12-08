@@ -1,4 +1,4 @@
-import { fromChunkDeleteRefusal, fromChunkWaitKind, fromMigrationMode, fromMigrationSource, fromUsageKind, fromFlowState, fromFlowFactKind, fromFlowVerdict, fromFlowFactView, fromChunkFlowPlaceView, fromBounceView } from './chunk-wait.translate';
+import { fromChunkDeleteRefusal, fromChunkWaitKind, fromMigrationMode, fromMigrationSource, fromUsageKind, fromFlowState, fromFlowFactKind, fromFlowVerdict, fromFlowFactView, fromChunkFlowPlaceView, fromBounceView, fromBounceCause, fromFlowOutcome } from './chunk-wait.translate';
 
 describe('fromChunkWaitKind', () => {
   it('translates known waits and retains an unknown spelling', () => {
@@ -30,6 +30,15 @@ describe('migration and usage vocabularies', () => {
   });
 });
 
+describe('bounce cause and flow outcome vocabularies', () => {
+  it('translates every known value to itself and keeps a newer one raw', () => {
+    for (const cause of ['conflict', 'failure', 'inherited-failure', 'poll-timeout'] as const) expect(fromBounceCause(cause)).toEqual(cause);
+    expect(fromBounceCause('checks')).toEqual({ kind: 'unknown', raw: 'checks' });
+    expect(fromFlowOutcome('superseded')).toEqual('superseded');
+    expect(fromFlowOutcome('master-moved')).toEqual({ kind: 'unknown', raw: 'master-moved' });
+  });
+});
+
 describe('fromChunkDeleteRefusal', () => {
   it('preserves known refusals and unrecognized reasons', () => {
     expect(fromChunkDeleteRefusal('status')).toEqual('status');
@@ -39,11 +48,15 @@ describe('fromChunkDeleteRefusal', () => {
 });
 
 describe('fromFlowFactView', () => {
-  const wire = { at: 't', chunk_id: 'ch', flow_id: 'fl', id: 7, kind: 'landed', outcome: 'ok', revision: 'abc',
+  const wire = { at: 't', chunk_id: 'ch', flow_id: 'fl', id: 7, kind: 'landed', outcome: 'landed', revision: 'abc',
     rework: false, submission_id: 's1', verdict: 'bounced', wait: null } as never;
   it('carries every field and opens kind and verdict', () => {
-    expect(fromFlowFactView(wire)).toEqual({ at: 't', chunk_id: 'ch', flow_id: 'fl', id: 7, kind: 'landed', outcome: 'ok',
+    expect(fromFlowFactView(wire)).toEqual({ at: 't', chunk_id: 'ch', flow_id: 'fl', id: 7, kind: 'landed', outcome: 'landed',
       revision: 'abc', rework: false, submission_id: 's1', verdict: 'bounced', wait: null });
+  });
+  it('keeps an unforeseen outcome raw and a null outcome', () => {
+    expect(fromFlowFactView({ ...(wire as object), outcome: 'future-outcome' } as never).outcome).toEqual({ kind: 'unknown', raw: 'future-outcome' });
+    expect(fromFlowFactView({ ...(wire as object), outcome: null } as never).outcome).toBeNull();
   });
   it('keeps an unforeseen kind or verdict and a null verdict', () => {
     const f = fromFlowFactView({ ...(wire as object), kind: 'new-kind', verdict: 'new-verdict' } as never);
@@ -67,5 +80,9 @@ describe('fromBounceView', () => {
   it('carries every field', () => {
     expect(fromBounceView({ cause: 'conflict', envelope: '{}', recorded_at: 't', rework: true, withdrawn: false } as never))
       .toEqual({ cause: 'conflict', envelope: '{}', recorded_at: 't', rework: true, withdrawn: false });
+  });
+  it('keeps an unforeseen cause raw', () => {
+    expect(fromBounceView({ cause: 'checks', envelope: '{}', recorded_at: 't', rework: false, withdrawn: false } as never).cause)
+      .toEqual({ kind: 'unknown', raw: 'checks' });
   });
 });
