@@ -354,7 +354,7 @@ def test_node_resume_reads_and_stamps_prior_launch_root(tmp_path: Path) -> None:
     tail = TranscriptPosition(token='{"main": 777, "sidecars": {}}')
 
     class RootedSource(FakeTranscriptSource):
-        def at_root(self, root: str) -> FakeTranscriptSource:
+        def at_root(self, root: str | None) -> FakeTranscriptSource:
             assert root == "/old/root"
             return FakeTranscriptSource(tail_positions_by_session={"sess-prior": tail})
 

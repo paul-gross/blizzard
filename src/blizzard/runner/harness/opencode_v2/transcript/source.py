@@ -116,6 +116,9 @@ class OpenCodeTwoTranscriptSource:
 
     # -- the seam ---------------------------------------------------------------------------------------------------
 
+    def at_root(self, root: str | None) -> OpenCodeTwoTranscriptSource:
+        return self
+
     def turns_since(
         self, session_id: str, *, spawn_cwd: str | None, since: TranscriptPosition | None
     ) -> TranscriptBatch:

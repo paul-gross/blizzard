@@ -159,6 +159,9 @@ class OpenCodeTranscriptSource:
             return raw
         return self._fetch(session_id)
 
+    def at_root(self, root: str | None) -> OpenCodeTranscriptSource:
+        return self
+
     def turns_since(
         self, session_id: str, *, spawn_cwd: str | None, since: TranscriptPosition | None
     ) -> TranscriptBatch:

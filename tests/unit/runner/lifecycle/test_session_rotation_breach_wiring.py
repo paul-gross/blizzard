@@ -18,7 +18,7 @@ from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.fingerprint import PreambleFingerprint
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.registry import UnavailableHarnessError, UnknownHarnessError
-from blizzard.runner.harness.transcript import TranscriptBatch, TranscriptPosition
+from blizzard.runner.harness.transcript import IHarnessTranscriptSource, TranscriptBatch, TranscriptPosition
 from blizzard.runner.leases.model import Lease, PoolHead
 from blizzard.runner.lifecycle.session import SessionResolver
 from blizzard.runner.node_steps.envelope import EnvelopeNode, RotateBounds
@@ -69,6 +69,9 @@ class _Source:
     def size_bytes(self, session_id: str, *, spawn_cwd: str | None) -> int | None:
         self.calls.append(("size_bytes", session_id, spawn_cwd))
         return self.size
+
+    def at_root(self, root: str | None) -> IHarnessTranscriptSource:
+        return self
 
     def turns_since(
         self, session_id: str, *, spawn_cwd: str | None, since: TranscriptPosition | None

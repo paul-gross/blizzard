@@ -36,7 +36,7 @@ from blizzard.runner.harness.registry import (
     UnknownHarnessError,
 )
 from blizzard.runner.harness.spawn_cwd import SpawnCwd
-from blizzard.runner.harness.transcript import IHarnessTranscriptSource, IRootedTranscriptSource
+from blizzard.runner.harness.transcript import IHarnessTranscriptSource
 from blizzard.runner.hub.chunk_status_cache import IChunkViews, MissingChunkCursor
 from blizzard.runner.hub.client import BindingDeclaration, IHubClient, ITokenIdentityReader
 from blizzard.runner.hub.flags import FlagsHolder
@@ -79,10 +79,7 @@ def lease_transcript_source(
 def transcript_source_at_root(
     registry: IHarnessRegistry, session: SessionReference, root: str | None
 ) -> IHarnessTranscriptSource:
-    source = registry.transcript_source(session.harness_id)
-    if root and isinstance(source, IRootedTranscriptSource):
-        return source.at_root(root)
-    return source
+    return registry.transcript_source(session.harness_id).at_root(root)
 
 
 @domain_model

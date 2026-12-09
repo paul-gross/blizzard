@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
@@ -471,14 +471,16 @@ class Spawner:
             if resumed is not None and resumed.lease is not None:
                 prior_id = resumed.lease.lease_id
                 origin_owner = owners.worker_for_lease(prior_id) if owners is not None else None
-                if origin_owner is not None:
-                    origin = origin_owner.registry.lifecycle(owner).launch_settings(
+                origin = (
+                    origin_owner.registry.lifecycle(owner).launch_settings(
                         lease.model, lease.effort, lease.compaction_window
                     )
-                    settings = settings.for_session(origin)
-                stamp = self.ctx.stores.liveness.latest_spawn_settings([prior_id]).get(prior_id)
-                if stamp is not None and stamp.transcripts_root:
-                    settings = replace(settings, transcript_root=stamp.transcripts_root)
+                    if origin_owner is not None
+                    else None
+                )
+                liveness = self.ctx.stores.liveness
+                stamp = liveness.spawn_settings(prior_id, liveness.lease_generation(prior_id))
+                settings = settings.resumed(origin, stamp.transcripts_root if stamp is not None else None)
             pending, version = self.launching(
                 owner,
                 harness.observe_version,

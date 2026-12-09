@@ -20,6 +20,7 @@ from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.json_value import JsonValue
 from blizzard.runner.harness.transcript import (
+    IHarnessTranscriptSource,
     LateToolOutput,
     NormalizedTurn,
     SidechainConversation,
@@ -1138,6 +1139,9 @@ class _RaisingTranscriptSource:
     exception-isolation case, which no fixture can script through
     :class:`FakeTranscriptSource` alone."""
 
+    def at_root(self, root: str | None) -> _RaisingTranscriptSource:
+        return self
+
     def turns_since(self, session_id: str, *, spawn_cwd: str | None, since: TranscriptPosition | None):
         raise RuntimeError("transcript source unavailable (scripted)")
 
@@ -1239,6 +1243,9 @@ class _PartiallyRaisingTranscriptSource:
     def __init__(self, *, raising_session: str, batch: TranscriptBatch) -> None:
         self._raising_session = raising_session
         self._batch = batch
+
+    def at_root(self, root: str | None) -> IHarnessTranscriptSource:
+        return self
 
     def turns_since(self, session_id: str, *, spawn_cwd: str | None, since: TranscriptPosition | None):
         if session_id == self._raising_session:
@@ -1551,6 +1558,9 @@ class _SequencedTranscriptSource:
         self._batches = list(batches)
         self.turns_since_calls: list[tuple[str, str | None, TranscriptPosition | None]] = []
 
+    def at_root(self, root: str | None) -> IHarnessTranscriptSource:
+        return self
+
     def turns_since(
         self, session_id: str, *, spawn_cwd: str | None, since: TranscriptPosition | None
     ) -> TranscriptBatch:
@@ -1669,6 +1679,9 @@ class _ClockAdvancingAfterNCallsSource:
     jump: timedelta
     after: int
 
+    def at_root(self, root: str | None) -> IHarnessTranscriptSource:
+        return self
+
     def turns_since(
         self, session_id: str, *, spawn_cwd: str | None, since: TranscriptPosition | None
     ) -> TranscriptBatch:
@@ -1756,6 +1769,9 @@ class _AdvanceClockAfterSessionSource:
     turns_since_calls: list[tuple[str, str | None, TranscriptPosition | None]] = field(
         default_factory=list[tuple[str, str | None, TranscriptPosition | None]]
     )
+
+    def at_root(self, root: str | None) -> IHarnessTranscriptSource:
+        return self
 
     def turns_since(
         self, session_id: str, *, spawn_cwd: str | None, since: TranscriptPosition | None

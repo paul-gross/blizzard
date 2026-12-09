@@ -1189,6 +1189,9 @@ class FakeTranscriptSource:
         """Answer ``tail_position`` for ``session_id`` with ``position`` from now on."""
         self._tail_positions[session_id] = position
 
+    def at_root(self, root: str | None) -> IHarnessTranscriptSource:
+        return self
+
     def turns_since(
         self, session_id: str, *, spawn_cwd: str | None, since: TranscriptPosition | None
     ) -> TranscriptBatch:

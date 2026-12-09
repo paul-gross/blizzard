@@ -255,8 +255,10 @@ class ClaudeCodeTranscriptSource:
         # could legitimately appear later), so it is re-globbed on every call.
         self._resolved: OrderedDict[tuple[str, str | None], Path] = OrderedDict()
 
-    def at_root(self, root: str) -> ClaudeCodeTranscriptSource:
-        """Reconstitute a source at the invocation's recorded projects root."""
+    def at_root(self, root: str | None) -> ClaudeCodeTranscriptSource:
+        """Reconstitute a source at the invocation's recorded projects root; with none recorded, itself."""
+        if not root:
+            return self
         return ClaudeCodeTranscriptSource(root, self._errors)
 
     @staticmethod
