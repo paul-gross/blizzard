@@ -750,10 +750,7 @@ describe('GardeningRoutineDetail', () => {
     expect(el.querySelector('[data-testid="gardening-routine-panel-retire"]')).toBeTruthy();
   });
 
-  it.each([
-    { verb: 'retire', retired: false },
-    { verb: 'enable', retired: true },
-  ])('sends $verb against the revision captured when the confirmation opened, not the one read at confirm', async ({ verb, retired }) => {
+  it.each([{ verb: 'retire', retired: false }, { verb: 'enable', retired: true }])('sends $verb against the revision captured when the confirmation opened, not the one read at confirm', async ({ verb, retired }) => {
     let revision = 1;
     const fixture = await render({
       me: OPERATOR_ME_RESPONSE,
