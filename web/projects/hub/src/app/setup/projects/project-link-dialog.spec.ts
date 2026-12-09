@@ -14,7 +14,7 @@ describe('ProjectLinkDialog', () => {
         validate(p, () => (options.rootError ? { kind: 'root', message: 'Root rule failed' } : null));
       }),
     );
-    for (const [key, value] of Object.entries({ heading: 'Link', fieldLabel: 'Repository', choices: [{ value: 'one', label: 'One' }], note: 'Note', noneText: 'None', form: tree, choiceField: tree.choice, testidPrefix: 'link' })) fixture.componentRef.setInput(key, value);
+    for (const [key, value] of Object.entries({ heading: 'Link', fieldLabel: 'Repository', state: 'ready', choices: [{ value: 'one', label: 'One' }], note: 'Note', noneText: 'None', form: tree, choiceField: tree.choice, testidPrefix: 'link' })) fixture.componentRef.setInput(key, value);
     const emitted = { submitted: 0, closed: 0 };
     fixture.componentInstance.submitted.subscribe(() => (emitted.submitted += 1));
     fixture.componentInstance.closed.subscribe(() => (emitted.closed += 1));
@@ -46,6 +46,7 @@ describe('ProjectLinkDialog', () => {
   it('cannot submit with no choices, saying so and keeping Cancel', async () => {
     const { fixture, emitted, q, button } = await render();
 
+    fixture.componentRef.setInput('state', 'empty');
     fixture.componentRef.setInput('choices', []);
     await fixture.whenStable();
 
@@ -54,6 +55,20 @@ describe('ProjectLinkDialog', () => {
     button('save').click();
     button('cancel').click();
     expect(emitted).toEqual({ submitted: 0, closed: 1 });
+  });
+
+  it.each(['loading', 'error'] as const)('says nothing is left to link only once its reads answer, holding Link off while %s', async (state) => {
+    const { fixture, emitted, q, button } = await render();
+
+    fixture.componentRef.setInput('state', state);
+    await fixture.whenStable();
+
+    expect(q('none')).toBeNull();
+    expect(q(state)).not.toBeNull();
+    expect(q('choice')).toBeNull();
+    expect(button('save').disabled).toBe(true);
+    button('save').click();
+    expect(emitted.submitted).toBe(0);
   });
 
   it('holds Link and Cancel off while submitting', async () => {

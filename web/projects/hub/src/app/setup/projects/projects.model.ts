@@ -1,3 +1,4 @@
+import { asyncStateOf, type AsyncStateQuery } from 'fleet/core';
 import type { KitAsyncStateValue, Tone } from 'fleet/kit';
 
 import type { Project } from '../../core/project.domain';
@@ -8,7 +9,8 @@ import { workSourceKey, workSourceSlug } from '../work-sources/work-sources.mode
 import type { Repository } from '../repositories/repository.domain';
 import { recordRoute } from '../config-links.model';
 import { repositoryCard, type RepositoryCardVm, workSourceCard, type WorkSourceCardVm } from '../cards/record-cards.model';
-import type { ProjectLinkKind, ProjectLinkVars } from './projects.mutations';
+import type { ProjectLinkVars } from './projects.mutations';
+import { missingWiring, takesNewLink, type ProjectLinkKind } from './project-link.domain';
 import type { ProjectFigures, ProjectRepositoryLink, ProjectSourceLink } from './project-read.domain';
 
 /** Resolve the selected lens against the settled project read. */
@@ -215,8 +217,7 @@ export interface LinkChoiceVm {
   readonly label: string;
 }
 
-/** The live records of a kind the project does not link yet — a retired record takes no new link
- * from the board, and the built-in source is linked already. */
+/** The records of a kind that take a new link, labelled and in key order. */
 export function linkChoices(
   records: readonly {
     readonly key: string;
@@ -228,26 +229,12 @@ export function linkChoices(
   describe: (key: string) => string,
 ): readonly LinkChoiceVm[] {
   return records
-    .filter((record) => !record.retired && !record.builtIn && !linked.has(record.key))
+    .filter((record) => takesNewLink(record, linked.has(record.key)))
     .map((record) => {
       const detail = describe(record.key);
       return { value: record.key, label: detail ? `${record.name} — ${detail}` : record.name };
     })
     .sort((a, b) => a.value.localeCompare(b.value));
-}
-
-/** What a project still lacks to take work in, land it and get it done — the wiring the
- * overview calls out. The built-in source alone draws nothing from a tracker. */
-export function missingWiring(
-  sourceLinks: readonly ProjectSourceLink[],
-  repositoryLinks: readonly ProjectRepositoryLink[],
-  served: boolean,
-): readonly string[] {
-  const missing: string[] = [];
-  if (!sourceLinks.some((link) => link.linked && !link.built_in)) missing.push('work source');
-  if (!repositoryLinks.some((link) => link.linked)) missing.push('repository');
-  if (!served) missing.push('runner');
-  return missing;
 }
 
 /** The overview's callout for what a project lacks, or `null` when it is wired. With no runner it says how many of
@@ -318,6 +305,17 @@ export function repositoryChoices(
     linkedKeys(links ?? []),
     (id) => repositoryDetail(byId.get(id)),
   );
+}
+
+/** A link dialog's state over its kind's links and catalogue reads: empty only once both have answered and it offers
+ * nothing. */
+export function linkDialogState(
+  kind: ProjectLinkKind | null,
+  sourceReads: readonly AsyncStateQuery[],
+  repositoryReads: readonly AsyncStateQuery[],
+  choices: readonly LinkChoiceVm[],
+): KitAsyncStateValue {
+  return asyncStateOf(kind === 'source' ? sourceReads : repositoryReads, choices.length === 0);
 }
 
 /** A tenant list's state under the lens: the lensed links' failure or wait first, then the list's own. */

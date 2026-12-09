@@ -11,9 +11,9 @@ import {
   lensedListState,
   listedProjects,
   linkChoices,
+  linkDialogState,
   linkBranch,
   linkedKeys,
-  missingWiring,
   pendingUnlinkNames,
   projectLightTone,
   projectIdForSlug,
@@ -267,22 +267,29 @@ describe('projects model', () => {
     expect(rows.map((row) => row.name)).toEqual(['web', 'api', 'cli']);
   });
 
-  it('offers only the live records the project does not link yet', () => {
-    const linked = linkedKeys([
-      sourceLink({ name: 'jira', linked: true, revision: 1 }),
-      sourceLink({ name: 'gh', linked: false, revision: 2 }),
-    ]);
+  it('labels the records that take a new link and orders them by key', () => {
     const choices = linkChoices(
       [
         { key: 'jira', name: 'jira' },
         { key: 'gh', name: 'gh' },
         { key: 'retired', name: 'retired', retired: true },
-        { key: 'hub', name: 'hub', builtIn: true },
       ],
-      linked,
+      linkedKeys([sourceLink({ name: 'jira', linked: false, revision: 2 })]),
       (name) => (name === 'gh' ? 'github' : ''),
     );
-    expect(choices).toEqual([{ value: 'gh', label: 'gh — github' }]);
+    expect(choices).toEqual([
+      { value: 'gh', label: 'gh — github' },
+      { value: 'jira', label: 'jira' },
+    ]);
+  });
+
+  it("judges a link dialog by its own kind's reads, empty only once they answer with nothing to offer", () => {
+    const read = (pending: boolean, error = false) => ({ isPending: () => pending, isError: () => error });
+    const choice = [{ value: 'gh', label: 'gh' }];
+    expect(linkDialogState('source', [read(false), read(true)], [read(false)], [])).toBe('loading');
+    expect(linkDialogState('source', [read(false), read(false, true)], [read(false)], [])).toBe('error');
+    expect(linkDialogState('repository', [read(true)], [read(false), read(false)], [])).toBe('empty');
+    expect(linkDialogState('source', [read(false), read(false)], [read(true)], choice)).toBe('ready');
   });
 
   it('labels the work sources a project may link, never the built-in source', () => {
@@ -320,10 +327,7 @@ describe('projects model', () => {
   });
 
   it('calls out what a project lacks, and nothing for a wired one', () => {
-    const builtInOnly = [sourceLink({ name: 'hub', linked: true, built_in: true })];
-    const missing = missingWiring(builtInOnly, [], false);
-    expect(missing).toEqual(['work source', 'repository', 'runner']);
-    expect(wiringCallout(missing)).toBe(
+    expect(wiringCallout(['work source', 'repository', 'runner'])).toBe(
       'This project has no work source and no repository and no runner yet. Its ready work waits in the queue until a runner serves it.',
     );
     expect(wiringCallout(['runner'], 2)).toBe(
@@ -333,12 +337,7 @@ describe('projects model', () => {
       'This project has no runner yet. Its 1 ready chunk waits in the queue until a runner serves it.',
     );
     expect(wiringCallout(['repository'], 4)).toBe('This project has no repository yet.');
-    const wired = missingWiring(
-      [sourceLink({ name: 'jira', linked: true, revision: 1 })],
-      [{ project_id: 'proj_b', repository_id: 'repo_b', slug: 'blizzard', name: 'Blizzard', linked: true, revision: 1, position: null, base_branch: null, effective_base_branch: 'main' }],
-      true,
-    );
-    expect(wiringCallout(wired)).toBeNull();
+    expect(wiringCallout([])).toBeNull();
   });
 
   it("tones a project's light by its wiring", () => {

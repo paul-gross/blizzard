@@ -9,15 +9,22 @@
     (save)="onSubmit()"
     (cancel)="onClosed()"
   >
-    @if (choices().length > 0) {
+    <fleet-kit-async-state
+      [state]="state()"
+      placement="inline"
+      loadingText="Loading…"
+      errorText="Failed to load what this project may link."
+      [emptyText]="noneText()"
+      [loadingTestid]="testidPrefix() + '-loading'"
+      [errorTestid]="testidPrefix() + '-error'"
+      [emptyTestid]="testidPrefix() + '-none'"
+    >
       <div class="field">
         <fleet-kit-field [label]="fieldLabel()" [field]="choiceField()">
           <fleet-kit-select [options]="choices()" [formField]="choiceField()" [testid]="testidPrefix() + '-choice'" />
         </fleet-kit-field>
       </div>
       <p class="note">{{ note() }}</p>
-    } @else {
-      <p class="note" [attr.data-testid]="testidPrefix() + '-none'">{{ noneText() }}</p>
-    }
+    </fleet-kit-async-state>
   </fleet-kit-form>
 </fleet-kit-dialog>
