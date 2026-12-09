@@ -134,7 +134,10 @@ def test_submit_and_visit_standing_batch_work(world: _World, monkeypatch: pytest
 
             writes = count_queries(world.engine, submit)
         assert len(submitted[0].flows) == size
-        assert len(world.flows.facts_of(submitted[0].submission_id)) == size
+        assert [flow.resource for flow in submitted[0].flows] == [resource.resource for resource in resources]
+        assert [fact.flow_id for fact in world.flows.facts_of(submitted[0].submission_id)] == [
+            flow.flow_id for flow in submitted[0].flows
+        ]
         reads = count_queries(
             world.engine, lambda: world.flows.visit_standing(f"ch_{size}", node_id="nd_deliver", epoch=1)
         )
