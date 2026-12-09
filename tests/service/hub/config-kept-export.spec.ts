@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { expect, test, type Wire } from '../../harness/fixtures';
 
 // A version-2 export kept from a hub that still took the address fields — two forges, one with no web origin, and
-// records on both, some first written through those fields — applies to a running hub unrefused and unwarned, and
+// records on both, some first written through those fields — applies to a running hub unrefused — answering a deprecation for each old secret field it still leans on — and
 // exports with current defaults, beside the tenant's own `standard` urgency. It declares the tenant's own project, so it owns its tenant.
 test.use({ isolation: 'fresh-tenant' });
 
@@ -16,7 +16,11 @@ test('test_a_kept_transition_era_export_applies_cleanly_and_exports_with_default
   }
   const applied = await api.post<Wire.ConfigApplyResponse>('/api/config/apply', { data: kept });
   expect(applied.status, JSON.stringify(applied.body)).toBe(200);
-  expect(applied.body.warnings).toEqual([]);
+  // The kept document still names the old secret fields, so the apply answers each as the repository route does.
+  const warnings = applied.body.warnings;
+  expect(warnings.length).toBeGreaterThan(0);
+  expect(new Set(warnings.map((w) => w.field))).toEqual(new Set(['secret', 'secret_name']));
+  expect(new Set(warnings.map((w) => w.forge_slug))).toEqual(new Set(['enterprise', 'internal']));
   const exported = await api.get<Wire.ConfigDocumentV2>('/api/config/export');
   expect(exported.status).toBe(200);
   // The export also carries the sections a kept document predates: the tenant's seeded `standard` urgency, its
