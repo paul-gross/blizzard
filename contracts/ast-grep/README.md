@@ -154,9 +154,8 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
   parameter or holds one as a field. The rule's prose home is `bzh:dependency-injection` in
   `blizzard-context:/architecture/clean-architecture.md`; this file states none of that prose, only what the rule
   mechanically checks.
-  - Scoped to `src/blizzard/**/*.py`, ignoring the lifecycle roots — `runner/composition.py`, `runner/host_root.py`,
-    `runner/app.py` and `runner/cli/runtime.py` — and the runner lifecycle's `runner/hosting/ports.py` and
-    `runner/hosting/reconcile.py`.
+  - Scoped to `src/blizzard/**/*.py`, ignoring the host's lifecycle roots and its runner lifecycle; the rule file's
+    `ignores` is the one list of them.
   - Matches a typed parameter (with or without a default) or an annotated assignment (a dataclass field, a class or
     module attribute) whose annotation names `HostProcess` or `RunnerProcess` anywhere — bare, in a union or a generic,
     or inside a string annotation. Naming either outside an annotation, such as `resolver.get(HostProcess)`, is
@@ -220,7 +219,7 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
     `from . import x_store`. Shared plumbing modules (`chunk_rows`, `newest_fact`, `store.locking`,
     `store.transactions`) are not adapters and do not match.
   - A remaining import carries a reasoned `ast-grep-ignore` at the site naming what it does: a read, a shared helper, or
-    a declared exception of `engineering:adapters-stay-apart`. A new one without that reasoning fails the gate.
+    a declared exception of `bzh:sibling-adapter-independence`. A new one without that reasoning fails the gate.
 
 - **`bzh:store-no-for-update`** (`rules/store-no-for-update.yml`) — a guarded write never takes its lock with
   `.with_for_update()`: it renders nothing on SQLite. The prose home is the `bzh:store-exclusive-write` rule's **Do** in
