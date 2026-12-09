@@ -1,11 +1,11 @@
 import { asyncState, isPendingFor, type AsyncStateQuery, openWord } from 'fleet/core';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import type { Finding } from '../core/finding.domain';
-import type { Proposal, ProposalClosure } from '../core/proposal.domain';
+import type { AcceptedItemPointer, Proposal, ProposalClosure } from '../core/proposal.domain';
 import type { Routine } from '../core/routine.domain';
 import type { WorkItem } from '../core/work-item.domain';
 import { type FindingExitVars } from '../core/finding.mutations';
-import { recordRef } from '../core/garden-record';
+import { recordRef } from '../core/garden-record.domain';
 import { routineDisplayName } from '../core/routine-display-name';
 import {
   type ProposalClosureVm,
@@ -14,12 +14,6 @@ import {
   type ProposalPanelVm,
   type ProposalWorkItemVm,
 } from './proposal-panel';
-
-/** The (source, ref) pair naming an accepted-and-minted proposal's linked work item. */
-export interface AcceptedItemPointer {
-  readonly source: string;
-  readonly ref: string;
-}
 
 /** The routed proposal's own full record — already carried by the one list read, so
  * this is a lookup, never a second fetch. `null` on the bare route or an id the
@@ -39,16 +33,6 @@ export function proposalPanelState(
   query: AsyncStateQuery,
 ): KitAsyncStateValue {
   return selected === null ? asyncState(query, true) : 'ready';
-}
-
-/** The pointer to an accepted-and-minted proposal's linked work item — `null` for a
- * waiting, passed, or accepted-and-declined proposal, so the work-item query stays
- * disabled for all three. */
-export function acceptedItemPointer(
-  closure: ProposalClosure | null | undefined,
-): AcceptedItemPointer | null {
-  if (closure?.kind !== 'accepted' || closure.itemOutcome !== 'minted') return null;
-  return { source: closure.source!, ref: closure.ref! };
 }
 
 /** The accepted-and-minted work item, resolved for display — `null` while the

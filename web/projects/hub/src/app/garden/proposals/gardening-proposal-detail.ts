@@ -5,7 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { injectPendingMutationVariables, compactRef, errorMessage, restingAsyncState } from 'fleet/core';
 import { type KitAsyncStateValue, KitErrorLine } from 'fleet/kit';
 import type { Finding } from '../core/finding.domain';
-import type { Proposal } from '../core/proposal.domain';
+import { type AcceptedItemPointer, type Proposal, acceptedItemPointer } from '../core/proposal.domain';
 import { FleetProposalPanel, type ProposalEvidenceRowVm, type ProposalEvidenceTriage, type ProposalEvidenceVerb, type ProposalPanelVm, type ProposalWorkItemVm } from './proposal-panel';
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { injectHubFindingsQuery } from '../core/finding.query';
@@ -20,13 +20,11 @@ import { GardeningProposalAcceptDialog } from './gardening-proposal-accept-dialo
 import { GardeningProposalPassDialog } from './gardening-proposal-pass-dialog';
 import { GardeningProposalsState } from './gardening-proposals-state';
 import {
-  acceptedItemPointer,
   proposalById,
   proposalEvidenceRows,
   proposalPanelState,
   proposalPanelVm,
   proposalWorkItemVm,
-  type AcceptedItemPointer,
 } from './gardening-proposal-detail.model';
 
 /**

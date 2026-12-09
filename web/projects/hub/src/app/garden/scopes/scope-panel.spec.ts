@@ -276,17 +276,17 @@ describe('FleetScopePanel', () => {
     expect(el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-enable"]')?.disabled).toBe(false);
   });
 
-  it('emits retire with the slug once the operator confirms', async () => {
+  it('emits retire once the operator confirms', async () => {
     const fixture = await mount({ canEdit: true });
     const el = fixture.nativeElement as HTMLElement;
-    let emitted: string | undefined;
-    fixture.componentInstance.retire.subscribe((slug) => (emitted = slug));
+    let emitted = false;
+    fixture.componentInstance.retire.subscribe(() => (emitted = true));
 
     el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-retire"]')?.click();
     await fixture.whenStable();
     el.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-confirm"]')?.click();
 
-    expect(emitted).toBe('blizzard');
+    expect(emitted).toBe(true);
   });
 
   it('emits nothing when the operator cancels the retire confirm', async () => {
@@ -302,17 +302,17 @@ describe('FleetScopePanel', () => {
     expect(emitted).toBe(false);
   });
 
-  it('emits enable with the slug once the operator confirms', async () => {
+  it('emits enable once the operator confirms', async () => {
     const fixture = await mount({ vm: { ...VM, retired: true, renderedRetired: true }, canEdit: true });
     const el = fixture.nativeElement as HTMLElement;
-    let emitted: string | undefined;
-    fixture.componentInstance.enable.subscribe((slug) => (emitted = slug));
+    let emitted = false;
+    fixture.componentInstance.enable.subscribe(() => (emitted = true));
 
     el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-enable"]')?.click();
     await fixture.whenStable();
     el.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-confirm"]')?.click();
 
-    expect(emitted).toBe('blizzard');
+    expect(emitted).toBe(true);
   });
 
   it('lists the routines related to this scope, marking the one that defaults here', async () => {

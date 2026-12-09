@@ -250,6 +250,52 @@ describe('GardeningScopeDetail', () => {
     expect(stub.forRoute('/api/projects/acme/scopes/blizzard/retire', 'POST')).toHaveLength(1);
   });
 
+  it.each([
+    { verb: 'retire', retired: false },
+    { verb: 'enable', retired: true },
+  ])('sends $verb against the revision captured when the confirmation opened, not the one read at confirm', async ({ verb, retired }) => {
+    let revision = 1;
+    const fixture = await render({
+      me: OPERATOR_ME_RESPONSE,
+      params: { scopeSlug: 'blizzard' },
+      routeOverride: { 'GET /api/projects/{project}/scopes': () => [{ ...SCOPE, retired, revision }] },
+    });
+    const el = fixture.nativeElement as HTMLElement;
+
+    el.querySelector<HTMLButtonElement>(`[data-testid="gardening-scope-panel-${verb}"]`)!.click();
+    await fixture.whenStable();
+    revision = 2;
+    await TestBed.inject(QueryClient).invalidateQueries({ queryKey: ['hub', 'scopes'] });
+    await settle(fixture);
+    el.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-confirm"]')!.click();
+    await settle(fixture);
+
+    expect(stub.forRoute(`/api/projects/acme/scopes/blizzard/${verb}`, 'POST')[0].headers['if-match']).toBe('1');
+  });
+
+  it('sends nothing when another project’s same-slug scope is selected under an open confirmation', async () => {
+    const project = signal('acme');
+    const fixture = await render({
+      me: OPERATOR_ME_RESPONSE,
+      params: { scopeSlug: 'blizzard' },
+      project,
+      routeOverride: {
+        'GET /api/projects/{project}/scopes': (_request, { project: slug }) => [{ ...SCOPE, project_id: `proj_${slug}`, project_slug: slug }],
+      },
+    });
+    const el = fixture.nativeElement as HTMLElement;
+
+    el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-retire"]')!.click();
+    await fixture.whenStable();
+    project.set('winter');
+    await settle(fixture);
+    el.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-confirm"]')!.click();
+    await settle(fixture);
+
+    expect(stub.forRoute('/api/projects/winter/scopes/blizzard/retire', 'POST')).toHaveLength(0);
+    expect(stub.forRoute('/api/projects/acme/scopes/blizzard/retire', 'POST')).toHaveLength(0);
+  });
+
   describe('pending scoped to the selected scope', () => {
     const OTHER_SCOPE = { ...SCOPE, slug: 'other', description: 'another scope' };
 

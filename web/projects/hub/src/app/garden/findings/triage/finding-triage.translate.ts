@@ -21,7 +21,7 @@ const FIELD_BY_PATH: Readonly<Record<string, keyof FindingTriageDraft>> = {
 /** The hub's finding refusals that concern one field. Ambiguous or whole-request ones (`finding-not-found`, a
  * refused transition, contention, a duplicate id) have no field and land on the form line. */
 export const FINDING_TRIAGE_REFUSALS: RefusalMap<FindingTriageDraft> = {
-  field: (path) => FIELD_BY_PATH[path] ?? null,
+  field: (path) => (Object.hasOwn(FIELD_BY_PATH, path) ? FIELD_BY_PATH[path] : null),
   kinds: {
     'urn:blizzard:problem:finding-note-required': 'note',
     'urn:blizzard:problem:finding-supersedes-itself': 'supersededBy',

@@ -1,16 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, effect, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { injectProjectMarkerOf } from '../core/project-marker';
 import { apply, form } from '@angular/forms/signals';
-import { errorMessage, injectPendingMutationVariables, isPendingFor, restingAsyncState } from 'fleet/core';
+import { FLEET_CLOCK, errorMessage, injectPendingMutationVariables, isPendingFor, restingAsyncState, zoneOptions } from 'fleet/core';
 import { createRefusalState, type EditBaseline, refusalLine, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
+import type { ComboOption } from 'fleet/kit/combobox';
 
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { cadenceLifecycleMutationKey, editCadenceMutationKey } from '../../core/mutation-keys';
 import { injectDomainUrgenciesQuery } from '../../core/urgencies.query';
 import { injectHubCadenceErrandsQuery, injectHubCadencesQuery } from '../core/cadences.query';
 import { injectHubRoutineScopesQuery, injectHubRoutinesQuery } from '../core/routines.query';
-import { qualifierOf, refOfRecord } from '../core/garden-record';
+import { qualifierOf, refOfRecord } from '../core/garden-record.domain';
 import { injectOwnRecordRef, injectRecordsQualified } from '../core/garden-record.route';
 import { type Cadence, type CadenceDraft, type ChoreDraft, EMPTY_CADENCE_DRAFT, EMPTY_CHORE_DRAFT } from '../core/cadence.domain';
 import { toChoreDraft, toChoresBaseline, toEditBaseline } from '../core/cadence.translate';
@@ -24,6 +25,7 @@ import { type CadencePanelVm, FleetCadencePanel } from './cadence-panel';
 import {
   cadenceByRef,
   cadenceChore,
+  cadenceLifecycleCapture,
   cadenceOverrideRetired,
   cadencePanelVm,
   type ChoreSession,
@@ -49,7 +51,8 @@ import {
  * It owns one chore session the same way: a chore edit captures the chores and revision it started from, and
  * Save sends the whole chore list rebuilt from that capture, so a cadence changed since is refused, not merged. A
  * remove captures them when its confirm opens. The chore form, the remove confirm, and the cadence edit are open one
- * at a time. A retire or enable is sent against the revision the cadence now reads at.
+ * at a time. A retire or enable is sent against the revision read when its confirmation opened, and only while that
+ * cadence is still the one selected.
  */
 @Component({
   selector: 'app-gardening-cadence-detail',
@@ -121,6 +124,10 @@ export class GardeningCadenceDetail {
   /** The edit's field tree while an edit is under way. */
   protected readonly editForm = computed(() => whileEditing(this.editBaseline(), this.editTree));
 
+  private readonly clock = inject(FLEET_CLOCK);
+  /** The zones the edit offers, with their offsets as of opening it. */
+  protected readonly zones = signal<readonly ComboOption[]>([]);
+
   protected onStartEdit(): void {
     const cadence = this.selected();
     if (cadence === null) return;
@@ -128,6 +135,7 @@ export class GardeningCadenceDetail {
     this.endForms();
     this.editRefusal.clear();
     this.editTree().reset({ ...baseline.draft });
+    this.zones.set(zoneOptions(this.clock()));
     this.editBaseline.set(baseline);
   }
 
@@ -244,12 +252,20 @@ export class GardeningCadenceDetail {
     });
   }
 
+  /** The cadence and revision the open retire or enable confirmation acts on, captured as it opened. */
+  private lifecycleCapture: { readonly cadenceId: string; readonly revision: number } | null = null;
+
+  protected onConfirmOpened(): void {
+    this.lifecycleCapture = cadenceLifecycleCapture(this.selected());
+  }
+
+  /** Sends the retire or enable against the revision its confirmation captured, never one read at confirm time. */
   private lifecycle(retired: boolean, fallback: string): void {
-    const cadence = this.selected();
-    if (cadence === null) return;
+    const capture = this.lifecycleCapture;
+    if (capture === null || capture.cadenceId !== this.selected()?.id) return;
     this.actionError.set(null);
     this.lifecycleMutation.mutate(
-      { cadenceId: cadence.id, revision: cadence.revision, retired },
+      { cadenceId: capture.cadenceId, revision: capture.revision, retired },
       { onError: (error: unknown) => this.actionError.set(errorMessage(error, fallback)) },
     );
   }

@@ -1,10 +1,5 @@
 // bzh:frontend-domain-boundary — the routine as the hub reads it; no wire, no Angular.
-
-/** An urgency as a routine names it: its id and the slug it reads as. */
-export interface RoutineUrgency {
-  readonly id: string;
-  readonly slug: string;
-}
+import type { UrgencyReference } from 'fleet/core';
 
 /** One cadence chore keeping a routine, with the moment it is next due. */
 export interface RoutineKeeper {
@@ -26,7 +21,7 @@ export interface Routine {
   /** The urgency id the routine states, or `null` for the tenant default. */
   readonly defaultUrgency: string | null;
   /** The urgency the routine runs at once the tenant default is applied, when the hub says. */
-  readonly effectiveUrgency: RoutineUrgency | null;
+  readonly effectiveUrgency: UrgencyReference | null;
   readonly defaultModel: readonly string[];
   readonly defaultEffort: string | null;
   readonly defaultHarnesses: readonly string[];

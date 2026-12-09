@@ -3,6 +3,7 @@ import { injectHubGardenProposalsQuery } from '../proposals/garden-proposals.que
 import { injectHubWorkItemsQuery, type WorkItemPointer } from '../core/work-item.query';
 import { type ProposalWorkItemVm } from '../proposals/proposal-panel';
 import type { WorkItem } from '../core/work-item.domain';
+import { acceptedItemPointer } from '../core/proposal.domain';
 
 /** A finding id's own resolved work item, or `null` while no accepted-and-minted
  * proposal names it. */
@@ -24,9 +25,8 @@ export function injectFindingWorkItemLookup(): FindingWorkItemLookup {
   const findingWorkItemPointers = computed<ReadonlyMap<string, WorkItemPointer>>(() => {
     const map = new Map<string, WorkItemPointer>();
     for (const proposal of proposalsQuery.data() ?? []) {
-      const closure = proposal.closure;
-      if (closure?.kind !== 'accepted' || closure.itemOutcome !== 'minted') continue;
-      const pointer: WorkItemPointer = { source: closure.source!, ref: closure.ref! };
+      const pointer: WorkItemPointer | null = acceptedItemPointer(proposal.closure);
+      if (pointer === null) continue;
       for (const findingId of proposal.findingIds) map.set(findingId, pointer);
     }
     return map;

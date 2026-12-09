@@ -14,7 +14,7 @@ import {
 } from 'fleet/hub-api';
 import type { ScopeRoutine } from './scope.domain';
 import { fromRoutineView as toScopeRoutine } from './scope.translate';
-import type { GardenRecordRef } from './garden-record';
+import type { GardenRecordRef } from './garden-record.domain';
 import { type GardenProjectSelection, injectSelectedProject } from './project-selection';
 import {
   lensedKey,

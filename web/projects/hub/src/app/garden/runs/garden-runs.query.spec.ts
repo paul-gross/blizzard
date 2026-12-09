@@ -50,7 +50,7 @@ describe('injectHubRunRowsQuery', () => {
     await settle(fixture);
 
     expect(fixture.componentInstance.list.data()).toMatchObject([{ chunkId: 'ch_1', laneStatus: 'done' }]);
-    expect(fixture.componentInstance.sweeps.data()).toEqual([{ scopeSlug: 'blizzard', project: null, mintedAt: '2026-01-10T00:00:00Z' }]);
+    expect(fixture.componentInstance.sweeps.data()).toEqual([{ scopeSlug: 'blizzard', projectId: null, projectSlug: null, mintedAt: '2026-01-10T00:00:00Z' }]);
     const calls = stub.forRoute('/api/runs', 'GET');
     expect(calls).toHaveLength(1);
   });

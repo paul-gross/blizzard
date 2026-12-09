@@ -16,12 +16,13 @@ import {
   type Tone,
   KitSwatch,
 } from 'fleet/kit';
+import type { ComboOption } from 'fleet/kit/combobox';
 import { KitConfirmDialog, KitDialog } from 'fleet/kit/dialog';
 import { AppLink } from 'fleet/shell';
 
 import { lifecycleTone } from '../../core/lifecycle-tone';
 import type { CadenceDraft, ChoreDraft } from '../core/cadence.domain';
-import { recordCommands } from '../core/garden-record';
+import { recordCommands } from '../core/garden-record.domain';
 import { FleetCadenceForm } from './cadence-form';
 import { FleetChoreForm } from './chore-form';
 import type { ProjectMarker } from '../core/project-marker';
@@ -144,6 +145,8 @@ export class FleetCadencePanel {
   readonly recordProject = input<string | null>(null);
   /** The cadence edit's field tree while an edit is under way, `null` otherwise. */
   readonly editForm = input<FieldTree<CadenceDraft> | null>(null);
+  /** The zones the edit form's Zone field offers. */
+  readonly zones = input<readonly ComboOption[]>([]);
   /** The chore edit under way, `null` otherwise. */
   readonly choreForm = input<ChoreFormVm | null>(null);
   /** The key of the chore whose removal awaits confirmation, `null` otherwise. */
@@ -165,6 +168,8 @@ export class FleetCadencePanel {
   readonly startRemoveChore = output<string>();
   readonly confirmRemoveChore = output<void>();
   readonly cancelRemoveChore = output<void>();
+  /** A retire or enable confirmation opened: the container captures the revision it will act on. */
+  readonly confirmOpened = output<void>();
   readonly retire = output<void>();
   readonly enable = output<void>();
 
@@ -193,6 +198,7 @@ export class FleetCadencePanel {
   }
 
   protected onRetire(panel: CadencePanelVm): void {
+    this.confirmOpened.emit();
     this.confirm({
       heading: `Retire cadence ${panel.slug}`,
       message: `Retire cadence ${panel.slug}? It mints nothing until it is re-enabled, and its errands all stop.`,
@@ -203,6 +209,7 @@ export class FleetCadencePanel {
   }
 
   protected onEnable(panel: CadencePanelVm): void {
+    this.confirmOpened.emit();
     this.confirm({
       heading: `Re-enable cadence ${panel.slug}`,
       message: `Re-enable cadence ${panel.slug}? Its errands come due on its rhythm again.`,

@@ -25,7 +25,7 @@ import { AppLink } from 'fleet/shell';
 
 import { lifecycleTone } from '../../core/lifecycle-tone';
 import { defaultUrgencyName, urgencyOptions } from '../../core/urgency-options.model';
-import { recordCommands } from '../core/garden-record';
+import { recordCommands } from '../core/garden-record.domain';
 import type { RoutineEditDraft } from '../core/routine.domain';
 import type { ProjectMarker } from '../core/project-marker';
 

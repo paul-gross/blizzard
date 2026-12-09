@@ -1,5 +1,6 @@
-import { Component, input, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { form, submit } from '@angular/forms/signals';
+import { FLEET_CLOCK, zoneOptions } from 'fleet/core';
 
 import { type CadenceDraft, EMPTY_CADENCE_DRAFT } from '../core/cadence.domain';
 import { cadenceEditRules } from './cadence.form';
@@ -21,6 +22,8 @@ export class CadenceFormStoryHost {
 
   private readonly model = signal<CadenceDraft>(EMPTY_CADENCE_DRAFT);
   protected readonly editForm = form(this.model, cadenceEditRules);
+  /** The zones the form offers, as its container computes them on opening. */
+  protected readonly zones = zoneOptions(inject(FLEET_CLOCK)());
 
   constructor() {
     queueMicrotask(() => this.seed());

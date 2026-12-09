@@ -1,5 +1,5 @@
 import type { Scope, ScopeSweep } from '../core/scope.domain';
-import { type GardenRecordRef, recordKey, recordRef, rowKeyOf } from '../core/garden-record';
+import { type GardenRecordRef, recordKey, recordRef, rowKeyOf } from '../core/garden-record.domain';
 import type { RoutineWindow } from '../core/routine-window';
 import type { ScopeRowVm, ScopeSweptVm } from './scope-list';
 import type { ProjectMarkerOf } from '../core/project-marker';
@@ -16,7 +16,7 @@ export function presentScopeKey(key: string | null, scopes: readonly Scope[], qu
 function lastSweptByScope(runs: readonly ScopeSweep[]): ReadonlyMap<string, string> {
   const lastSwept = new Map<string, string>();
   for (const run of runs) {
-    const key = recordKey({ project: run.project, slug: run.scopeSlug });
+    const key = recordKey(recordRef(run, run.scopeSlug));
     const seen = lastSwept.get(key);
     if (seen === undefined || Date.parse(run.mintedAt) > Date.parse(seen)) lastSwept.set(key, run.mintedAt);
   }

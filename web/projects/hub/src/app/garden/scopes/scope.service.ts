@@ -1,7 +1,7 @@
 import { readRefusal } from 'fleet/core';
 import { type SaveOutcome } from 'fleet/forms';
 
-import type { GardenRecordRef } from '../core/garden-record';
+import type { GardenRecordRef } from '../core/garden-record.domain';
 import type { ScopeDescriptionDraft } from '../core/scope.domain';
 import { SCOPE_DESCRIPTION_REFUSALS, toScopeDescriptionRequest } from '../core/scope.translate';
 import { injectEditScopeMutation } from './scope-edit.mutations';

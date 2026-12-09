@@ -2,6 +2,7 @@ import { Component, provideZonelessChangeDetection, signal } from '@angular/core
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, RouterOutlet } from '@angular/router';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
+import { FLEET_CLOCK } from 'fleet/core';
 import {
   OPERATOR_ME_RESPONSE,
   gardenCadenceErrandView,
@@ -53,6 +54,7 @@ describe('GardeningCadenceDetail', () => {
       ])) as never,
       'PATCH /api/cadences/{cadence_id}': (opts.patch ?? (() => EVENING)) as never,
       'POST /api/cadences/{cadence_id}/retire': () => ({ ...EVENING, retired: true }),
+      'POST /api/cadences/{cadence_id}/enable': () => EVENING,
       'GET /api/projects/{project}/routines': () => [gardenRoutineView({ routine_id: 'rtn_docs', name: 'Docs', slug: 'docs' })],
       'GET /api/routines/{routine_id}/scopes': (opts.routineScopes ?? (() => ['api', 'web'])) as never,
     });
@@ -170,14 +172,33 @@ describe('GardeningCadenceDetail', () => {
     expect(q('gardening-cadence-panel-error')?.textContent).toContain('Remove chore failed.');
   });
 
-  it('retires against the read revision', async () => {
-    const { click } = await render();
+  it.each([
+    { verb: 'retire', retired: false },
+    { verb: 'enable', retired: true },
+  ])('sends $verb against the revision captured when the confirmation opened, not the one read at confirm', async ({ verb, retired }) => {
+    let read = { ...EVENING, retired };
+    const { click, queryClient, fixture } = await render({ cadences: () => [read] });
 
-    await click('gardening-cadence-panel-retire');
+    await click(`gardening-cadence-panel-${verb}`);
+    read = { ...read, revision: 8 };
+    await queryClient.invalidateQueries({ queryKey: ['hub', 'cadences'] });
+    await settle(fixture, 12);
     await click('confirm-dialog-confirm');
 
-    const [call] = stub.forRoute('/api/cadences/cad_evening/retire', 'POST');
+    const [call] = stub.forRoute(`/api/cadences/cad_evening/${verb}`, 'POST');
     expect(call.headers['if-match']).toBe('7');
+  });
+
+  it('sends nothing when another cadence is selected under an open confirmation', async () => {
+    const { click, fixture } = await render({ cadences: () => [EVENING, MORNING] });
+
+    await click('gardening-cadence-panel-retire');
+    await TestBed.inject(Router).navigateByUrl('/gardening/cadences/morning');
+    await settle(fixture, 12);
+    await click('confirm-dialog-confirm');
+
+    expect(stub.forRoute('/api/cadences/cad_evening/retire', 'POST')).toHaveLength(0);
+    expect(stub.forRoute('/api/cadences/cad_morning/retire', 'POST')).toHaveLength(0);
   });
 
   describe('the cadence edit', () => {
@@ -296,6 +317,21 @@ describe('GardeningCadenceDetail', () => {
       await settle(fixture, 12);
       expect(q('gardening-cadence-edit-dialog')).not.toBeNull();
       expect(q('gardening-cadence-edit-line')).toBeNull();
+    });
+
+    it('offers the zones with their offsets as of opening the edit', async () => {
+      let now = Date.UTC(2026, 0, 15, 12);
+      TestBed.overrideProvider(FLEET_CLOCK, { useValue: () => now });
+      const { click, type } = await render();
+
+      now = Date.UTC(2026, 6, 15, 12);
+      await click('gardening-cadence-panel-edit');
+      await type('gardening-cadence-edit-zone', 'America/Chicago');
+
+      const row = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find(
+        (r) => r.querySelector('.label')?.textContent?.trim() === 'America/Chicago',
+      );
+      expect(row?.querySelector('.meta')?.textContent?.trim()).toBe('GMT-5');
     });
 
     it('refuses an invalid edit inline, sending nothing', async () => {

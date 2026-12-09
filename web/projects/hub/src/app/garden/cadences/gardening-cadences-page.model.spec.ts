@@ -19,18 +19,18 @@ describe('spacingText', () => {
 });
 
 describe('rhythmText', () => {
-  it('states the schedule then the spacing', () => {
-    expect(rhythmText(gardenCadence({ slug: 'evening' }))).toBe('0 20 * * * America/Chicago, at least 10 days apart');
+  it('states the schedule then the spacing and its anchor', () => {
+    expect(rhythmText(gardenCadence({ slug: 'evening' }))).toBe('0 20 * * * America/Chicago, at least 10 days apart from started');
   });
 
-  it('names an anchor other than the start', () => {
+  it('names every anchor the read carries, an unknown one raw, and none when the read carries none', () => {
+    expect(rhythmText({ schedule: null, spacingMinutes: 60, anchor: 'started' })).toBe('at least 1 hour apart from started');
     expect(rhythmText({ schedule: null, spacingMinutes: 60, anchor: 'finished' })).toBe('at least 1 hour apart from finished');
-    expect(rhythmText({ schedule: null, spacingMinutes: 60, anchor: 'started' })).toBe('at least 1 hour apart');
-    expect(rhythmText({ schedule: null, spacingMinutes: 60, anchor: null })).toBe('at least 1 hour apart');
     expect(rhythmText({ schedule: null, spacingMinutes: 60, anchor: 'scheduled' })).toBe('at least 1 hour apart from scheduled');
     expect(rhythmText({ schedule: null, spacingMinutes: 60, anchor: { kind: 'unknown', raw: 'sideways' } })).toBe(
       'at least 1 hour apart from sideways',
     );
+    expect(rhythmText({ schedule: null, spacingMinutes: 60, anchor: null })).toBe('at least 1 hour apart');
   });
 
   it('states a schedule alone, and says when there is no rhythm', () => {

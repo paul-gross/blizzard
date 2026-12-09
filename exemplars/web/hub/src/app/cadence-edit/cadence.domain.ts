@@ -22,7 +22,7 @@ export interface Cadence {
   readonly name: string;
   readonly schedule: CadenceSchedule | null;
   readonly spacingMinutes: number | null;
-  /** What the spacing counts from; `null` when unstated. */
+  /** What the spacing counts from; `null` when the cadence has no spacing. */
   readonly anchor: Open<CadenceAnchor> | null;
 }
 

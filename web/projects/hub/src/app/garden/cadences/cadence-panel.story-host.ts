@@ -1,5 +1,6 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { form } from '@angular/forms/signals';
+import { FLEET_CLOCK, zoneOptions } from 'fleet/core';
 
 import { gardenCadence, gardenChore } from '../core/cadence.builders';
 import { type CadenceDraft, type ChoreDraft, EMPTY_CHORE_DRAFT } from '../core/cadence.domain';
@@ -17,6 +18,8 @@ import { choreEditRules } from './chore.form';
 export class CadencePanelEditingStoryHost {
   readonly vm = input.required<CadencePanelVm | null>();
   protected readonly tree = form(signal<CadenceDraft>(toDraft(gardenCadence({ slug: 'evening', name: 'Evening sweep' }))), cadenceEditRules);
+  /** The zones the edit offers, as the detail container computes them on opening. */
+  protected readonly zones = zoneOptions(inject(FLEET_CLOCK)());
 }
 
 /** The panel editing its first chore, over a `form()` this host owns. */

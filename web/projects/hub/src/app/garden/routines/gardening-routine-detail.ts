@@ -4,7 +4,7 @@ import { apply, form } from '@angular/forms/signals';
 import { FLEET_CLOCK, asyncState, errorMessage, injectPendingMutationVariables, isPendingFor } from 'fleet/core';
 import { createRefusalState, type EditBaseline, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
-import { type GardenRecordRef, ownerOf, qualifierOf, refOfRecord } from '../core/garden-record';
+import { type GardenRecordRef, ownerOf, qualifierOf, refOfRecord } from '../core/garden-record.domain';
 import { injectOwnRecordRef, injectRecordsQualified } from '../core/garden-record.route';
 import { defaultRoutineWindow } from '../core/routine-window';
 import { FleetRoutinePanel, type LastSweptRowVm, type MeasurementReadingVm, type RelatedScopeVm, type RoutinePanelVm, type StrategyStepVm } from './routine-panel';

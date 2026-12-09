@@ -1,4 +1,4 @@
-import { type GardenRecordRef, recordKey, recordMatches, recordRef } from '../core/garden-record';
+import { type GardenRecordRef, recordKey, recordMatches, recordRef } from '../core/garden-record.domain';
 import type { Scope, ScopeRoutine } from '../core/scope.domain';
 import type { ScopeLifecycleVars } from './scope-lifecycle.mutations';
 import type { ScopeSweptVm } from './scope-list';
@@ -73,8 +73,10 @@ export function scopeIdentity(scope: Scope | null): string | null {
   return scope === null ? null : `${scope.projectId ?? ''}/${scope.slug}`;
 }
 
-/** The reference the panel's scope `slug` goes by: the selected scope's own — its project and slug — when `slug` names
- * it, else a bare slug that no by-name call will accept. */
-export function scopeRefNamed(selected: GardenRecordRef | null, slug: string): GardenRecordRef {
-  return selected !== null && selected.slug === slug ? selected : { project: null, slug };
+/** The scope and revision a retire or enable confirmation acts on, captured as it opens: the scope's whole reference,
+ * since its bare slug can name a scope in each project. `null` with no scope. */
+export function scopeLifecycleCapture(
+  scope: Scope | null,
+): { readonly scope: GardenRecordRef; readonly revision: number | null } | null {
+  return scope === null ? null : { scope: recordRef(scope, scope.slug), revision: scope.revision };
 }

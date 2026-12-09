@@ -61,7 +61,7 @@ export interface Cadence {
   readonly projectSlug: string | null;
   readonly schedule: CadenceSchedule | null;
   readonly spacingMinutes: number | null;
-  /** What the spacing counts from; `null` when unstated, read as `started`. */
+  /** What the spacing counts from; `null` when the cadence has no spacing. */
   readonly anchor: Open<CadenceAnchor> | null;
   readonly chores: readonly Chore[];
   readonly attention: readonly CadenceAttention[];

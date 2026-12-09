@@ -30,6 +30,10 @@ describe('finding triage vars', () => {
 describe('FINDING_TRIAGE_REFUSALS', () => {
   const read = (error: unknown) => readRefusal(error, FINDING_TRIAGE_REFUSALS, 'resolve failed.');
 
+  it('names no field for a path inherited from Object.prototype', () => {
+    expect(FINDING_TRIAGE_REFUSALS.field('constructor')).toBeNull();
+  });
+
   it('lands the note and superseded_by validation paths on their fields', () => {
     const out = read({
       detail: [

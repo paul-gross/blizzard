@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { defaultRoutineWindow } from '../core/routine-window';
 import { notSweptLabel, presentScopeKey, scopeRows, scopeSwept } from './gardening-scopes-page.model';
 
-const BLIZZARD: Scope = { slug: 'blizzard', description: 'The whole repo', retired: false, projectId: null, projectSlug: null, projectName: null };
-const DOCS: Scope = { slug: 'docs', description: 'Docs only', retired: true, projectId: null, projectSlug: null, projectName: null };
+const BLIZZARD: Scope = { slug: 'blizzard', description: 'The whole repo', retired: false, revision: 1, projectId: null, projectSlug: null, projectName: null };
+const DOCS: Scope = { slug: 'docs', description: 'Docs only', retired: true, revision: 1, projectId: null, projectSlug: null, projectName: null };
 
 describe('presentScopeKey', () => {
   it('answers null on the bare child route', () => {
@@ -30,7 +30,7 @@ describe('presentScopeKey', () => {
 });
 
 function run(scopeSlug: string, mintedAt: string): ScopeSweep {
-  return { scopeSlug, project: null, mintedAt };
+  return { scopeSlug, projectId: null, projectSlug: null, mintedAt };
 }
 
 const WINDOW = defaultRoutineWindow(Date.parse('2026-03-10T00:00:00Z'));
@@ -77,8 +77,8 @@ describe('scopeSwept', () => {
 
   it("keeps two projects' same-slug scopes apart", () => {
     const runs: ScopeSweep[] = [
-      { scopeSlug: 'blizzard', project: 'acme', mintedAt: '2026-03-01T00:00:00Z' },
-      { scopeSlug: 'blizzard', project: 'winter', mintedAt: '2026-03-04T00:00:00Z' },
+      { scopeSlug: 'blizzard', projectId: 'p_acme', projectSlug: 'acme', mintedAt: '2026-03-01T00:00:00Z' },
+      { scopeSlug: 'blizzard', projectId: 'p_winter', projectSlug: 'winter', mintedAt: '2026-03-04T00:00:00Z' },
     ];
     expect(scopeSwept({ project: 'acme', slug: 'blizzard' }, runs, WINDOW)?.at).toBe('2026-03-01T00:00:00Z');
     expect(scopeSwept({ project: 'winter', slug: 'blizzard' }, runs, WINDOW)?.at).toBe('2026-03-04T00:00:00Z');

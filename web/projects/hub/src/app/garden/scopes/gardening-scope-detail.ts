@@ -11,7 +11,7 @@ import {
 import { submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { FleetScopePanel, type RelatedRoutineVm, type ScopePanelVm } from './scope-panel';
-import { relatedRoutineRows, sameSlugProjects, scopeByRef, scopeRefNamed, scopeIdentity, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
+import { relatedRoutineRows, sameSlugProjects, scopeByRef, scopeIdentity, scopeLifecycleCapture, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { type ScopeEditVars } from './scope-edit.mutations';
 import { EMPTY_SCOPE_DESCRIPTION_DRAFT, type Scope, scopeDescriptionDraft } from '../core/scope.domain';
@@ -19,7 +19,7 @@ import { createScopeDescriptionEditor, type ScopeDescriptionEditor } from './sco
 import { injectScopeService } from './scope.service';
 import { injectHubRoutinesAsScopeRoutinesQuery } from '../core/routines.query';
 import { injectHubScopesQuery, injectHubScopeRoutinesQuery } from '../core/scopes.query';
-import { type GardenRecordRef, qualifierOf, recordKey, recordRef, refOfRecord } from '../core/garden-record';
+import { type GardenRecordRef, qualifierOf, recordKey, recordRef, refOfRecord } from '../core/garden-record.domain';
 import { injectOwnRecordRef, injectRecordsQualified } from '../core/garden-record.route';
 import { injectScopeLifecycleMutation, type ScopeLifecycleVars } from './scope-lifecycle.mutations';
 import { editScopeMutationKey, scopeLifecycleMutationKey } from '../../core/mutation-keys';
@@ -250,19 +250,30 @@ export class GardeningScopeDetail {
     if (ok) this.closeEditor();
   }
 
-  protected onRetireScope(slug: string): void {
-    this.scopeActionError.set(null);
-    this.scopeLifecycleMutation.mutate(
-      { scope: scopeRefNamed(this.selectedRef(), slug), retired: true },
-      { onError: (error: unknown) => this.scopeActionError.set(errorMessage(error, 'Retire failed.')) },
-    );
+  /** The scope and revision the open retire or enable confirmation acts on, captured as it opened. */
+  private lifecycleCapture: { readonly scope: GardenRecordRef; readonly revision: number | null } | null = null;
+
+  protected onConfirmOpened(): void {
+    this.lifecycleCapture = scopeLifecycleCapture(this.selectedScope());
   }
 
-  protected onEnableScope(slug: string): void {
+  protected onRetireScope(): void {
+    this.lifecycle(true, 'Retire failed.');
+  }
+
+  protected onEnableScope(): void {
+    this.lifecycle(false, 'Enable failed.');
+  }
+
+  /** Sends the retire or enable against the revision its confirmation captured, and only while that scope is still the
+   * one selected. */
+  private lifecycle(retired: boolean, fallback: string): void {
+    const capture = this.lifecycleCapture;
+    if (capture === null || !this.isSelected(capture.scope)) return;
     this.scopeActionError.set(null);
     this.scopeLifecycleMutation.mutate(
-      { scope: scopeRefNamed(this.selectedRef(), slug), retired: false },
-      { onError: (error: unknown) => this.scopeActionError.set(errorMessage(error, 'Enable failed.')) },
+      { scope: capture.scope, revision: capture.revision, retired },
+      { onError: (error: unknown) => this.scopeActionError.set(errorMessage(error, fallback)) },
     );
   }
 }

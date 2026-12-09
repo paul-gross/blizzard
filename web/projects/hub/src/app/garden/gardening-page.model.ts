@@ -1,6 +1,6 @@
 import type { Proposal } from './core/proposal.domain';
 
-import { isGardenProposalWaiting } from './proposals/gardening-proposals-page.model';
+import { isGardenProposalWaiting } from './core/proposal.domain';
 
 /** How many proposals are waiting on a person — the gardening strip's one urgent count. */
 export function waitingProposalCount(proposals: readonly Proposal[]): number {

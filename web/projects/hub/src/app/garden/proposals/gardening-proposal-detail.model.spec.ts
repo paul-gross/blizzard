@@ -7,7 +7,6 @@ import { gardenProposal, gardenProposalClosure } from '../core/proposal.builders
 import { gardenRoutine } from '../core/routine.builders';
 
 import {
-  acceptedItemPointer,
   proposalById,
   proposalClosureVm,
   proposalEvidenceRows,
@@ -80,25 +79,6 @@ describe('proposalPanelState', () => {
     expect(proposalPanelState(null, query(true))).toBe('loading');
     expect(proposalPanelState(null, query(false, true))).toBe('error');
     expect(proposalPanelState(null, query(false))).toBe('empty');
-  });
-});
-
-describe('acceptedItemPointer', () => {
-  it('reads null with no closure', () => {
-    expect(acceptedItemPointer(null)).toBeNull();
-    expect(acceptedItemPointer(undefined)).toBeNull();
-  });
-
-  it('reads null for a passed proposal', () => {
-    expect(acceptedItemPointer(closure({ kind: 'passed', itemOutcome: null }))).toBeNull();
-  });
-
-  it('reads null for an accepted proposal whose item was not minted', () => {
-    expect(acceptedItemPointer(closure({ itemOutcome: 'declined' }))).toBeNull();
-  });
-
-  it('names the minted item by source and ref', () => {
-    expect(acceptedItemPointer(closure())).toEqual({ source: 'blizzard', ref: 'ch_7' });
   });
 });
 

@@ -67,6 +67,7 @@
           <app-cadence-form
             testid="gardening-cadence-edit"
             [form]="edit"
+            [zones]="zones()"
             (save)="saveEdit.emit()"
             (cancel)="cancelEdit.emit()"
           />

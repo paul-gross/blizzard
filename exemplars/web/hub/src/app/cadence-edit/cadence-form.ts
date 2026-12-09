@@ -9,7 +9,7 @@ import { KitSelect } from 'fleet/kit/select';
 import { CADENCE_ANCHORS, type CadenceDraft } from './cadence.domain';
 
 const ANCHOR_OPTIONS: readonly KitChipOption[] = [
-  { value: 'unstated', label: 'unstated (started)' },
+  { value: 'unstated', label: 'unstated' },
   ...CADENCE_ANCHORS.map((anchor) => ({ value: anchor, label: anchor })),
 ];
 

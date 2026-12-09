@@ -21,7 +21,7 @@ import { KitConfirmDialog, KitDialog } from 'fleet/kit/dialog';
 import { AppLink } from 'fleet/shell';
 
 import { lifecycleTone } from '../../core/lifecycle-tone';
-import { recordCommands } from '../core/garden-record';
+import { recordCommands } from '../core/garden-record.domain';
 import type { ScopeDescriptionDraft } from '../core/scope.domain';
 import type { ScopeSweptVm } from './scope-list';
 import type { ProjectMarker } from '../core/project-marker';
@@ -119,8 +119,10 @@ export class FleetScopePanel {
   readonly editCancel = output<void>();
   /** Save pressed — the container validates and saves the draft. */
   readonly saveDescription = output<void>();
-  readonly retire = output<string>();
-  readonly enable = output<string>();
+  /** A retire or enable confirmation opened: the container captures the revision it will act on. */
+  readonly confirmOpened = output<void>();
+  readonly retire = output<void>();
+  readonly enable = output<void>();
 
   /** The lifecycle badge's tone, from the hub's one lifecycle owner. */
   protected readonly lifecycleTone = lifecycleTone;
@@ -161,12 +163,13 @@ export class FleetScopePanel {
   protected onRetire(): void {
     const slug = this.vm()?.slug;
     if (slug === undefined) return;
+    this.confirmOpened.emit();
     this.pendingConfirm.set({
       heading: `Retire scope ${slug}`,
       message: `Retire scope ${slug}? It is removed from every picker; its findings stay live, queryable, and attributable.`,
       confirmLabel: 'Retire',
       variant: 'danger',
-      run: () => this.retire.emit(slug),
+      run: () => this.retire.emit(),
     });
   }
 
@@ -174,12 +177,13 @@ export class FleetScopePanel {
   protected onEnable(): void {
     const slug = this.vm()?.slug;
     if (slug === undefined) return;
+    this.confirmOpened.emit();
     this.pendingConfirm.set({
       heading: `Re-enable scope ${slug}`,
       message: `Re-enable scope ${slug}? It resumes appearing in every picker.`,
       confirmLabel: 'Re-enable',
       variant: 'primary',
-      run: () => this.enable.emit(slug),
+      run: () => this.enable.emit(),
     });
   }
 

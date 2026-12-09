@@ -12,7 +12,6 @@ import {
   classChipValue,
   classParam,
   filterProposals,
-  isGardenProposalWaiting,
   pendingClosureIds,
   proposalClassChips,
   proposalListRows,
@@ -42,16 +41,6 @@ function proposal(overrides: Partial<Proposal> = {}): Proposal {
 const PASSED = gardenProposalClosure({ closedBy: 'op', reason: null });
 
 const NO_FILTERS: ProposalFilters = { waitingOnly: false, cls: null, routine: null, closing: new Set() };
-
-describe('isGardenProposalWaiting', () => {
-  it('is waiting when the proposal carries no closure', () => {
-    expect(isGardenProposalWaiting(proposal({ closure: null }))).toBe(true);
-  });
-
-  it('is not waiting once a closure is recorded', () => {
-    expect(isGardenProposalWaiting(proposal({ closure: PASSED }))).toBe(false);
-  });
-});
 
 describe('pendingClosureIds', () => {
   it('collects the proposal ids of every pending pass and accept', () => {
@@ -189,6 +178,11 @@ describe('filterProposals', () => {
 
   it('narrows to one routine', () => {
     expect(ids(filterProposals(docket, { ...NO_FILTERS, routine: { project: null, slug: 'comments' } }))).toEqual(['gp_1', 'gp_2', 'gp_3']);
+  });
+
+  it('keeps no proposal that names no routine once a routine is chosen', () => {
+    const operator = proposal({ id: 'gp_op', routineSlug: null });
+    expect(ids(filterProposals([operator], { ...NO_FILTERS, routine: { project: null, slug: 'comments' } }))).toEqual([]);
   });
 
   describe("over two projects' same-slug routines", () => {

@@ -9,6 +9,7 @@
   [editPending]="editPending()"
   [lifecyclePending]="lifecyclePending()"
   [editForm]="editForm()"
+  [zones]="zones()"
   [choreForm]="choreForm()"
   [removing]="removing()"
   (startEdit)="onStartEdit()"
@@ -20,6 +21,7 @@
   (startRemoveChore)="onStartRemoveChore($event)"
   (confirmRemoveChore)="onConfirmRemoveChore()"
   (cancelRemoveChore)="onCancelRemoveChore()"
+  (confirmOpened)="onConfirmOpened()"
   (retire)="onRetire()"
   (enable)="onEnable()"
 />

@@ -109,7 +109,7 @@ describe('fromCadenceView', () => {
   });
 
   it('reads no schedule and no anchor as null', () => {
-    const cadence = fromCadenceView(gardenCadenceView({ slug: 'bare', schedule: null, spacing_minutes: null }));
+    const cadence = fromCadenceView(gardenCadenceView({ slug: 'bare', schedule: null, spacing_minutes: null, anchor: null }));
     expect(cadence.schedule).toBeNull();
     expect(cadence.spacingMinutes).toBeNull();
     expect(cadence.anchor).toBeNull();
@@ -158,7 +158,7 @@ describe('toDraft', () => {
   });
 
   it('opens an unstated or unlisted anchor as unstated, and no schedule blank', () => {
-    expect(toDraft(held).anchor).toBe('unstated');
+    expect(toDraft({ ...held, anchor: null }).anchor).toBe('unstated');
     expect(toDraft({ ...held, anchor: { kind: 'unknown', raw: 'sometime' } }).anchor).toBe('unstated');
     expect(toDraft({ ...held, schedule: null, spacingMinutes: null })).toMatchObject({ cron: '', zone: '', spacing: '' });
   });

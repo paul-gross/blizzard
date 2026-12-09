@@ -9,7 +9,7 @@ import {
 import type { Scope } from './scope.domain';
 import { fromScopeView } from './scope.translate';
 import { hubScopeRoutinesKey, hubScopesKey, lensedKey } from '../../core/query-keys';
-import { type GardenRecordRef, recordProject } from './garden-record';
+import { type GardenRecordRef, recordProject } from './garden-record.domain';
 import { type GardenProjectSelection, injectSelectedProject } from './project-selection';
 
 /**

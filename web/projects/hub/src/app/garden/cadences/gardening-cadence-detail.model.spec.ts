@@ -11,6 +11,7 @@ import {
 import {
   cadenceByRef,
   cadenceChore,
+  cadenceLifecycleCapture,
   cadenceOverrideRetired,
   cadencePanelVm,
   choreFormVm,
@@ -238,5 +239,12 @@ describe('cadenceChore', () => {
     expect(cadenceChore(cadence, NIGHTLY.key)?.key).toBe(NIGHTLY.key);
     expect(cadenceChore(cadence, 'gone')).toBeNull();
     expect(cadenceChore(null, NIGHTLY.key)).toBeNull();
+  });
+});
+
+describe('cadenceLifecycleCapture', () => {
+  it('captures the cadence id and its revision, and nothing with no cadence', () => {
+    expect(cadenceLifecycleCapture(gardenCadence({ slug: 'evening', revision: 4 }))).toEqual({ cadenceId: 'cad_evening', revision: 4 });
+    expect(cadenceLifecycleCapture(null)).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { ownerOf, parseRecordKey, recordCommands, recordKey, recordMatches, recordProject, recordRef, rowKeyOf, sameRecord } from './garden-record';
+import { ownerOf, parseRecordKey, recordCommands, recordKey, recordMatches, recordProject, recordRef, rowKeyOf, sameRecord } from './garden-record.domain';
 
 describe('garden record references', () => {
   it('addresses a record by its project’s slug, else its id', () => {
