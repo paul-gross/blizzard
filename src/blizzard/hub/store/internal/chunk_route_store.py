@@ -88,6 +88,33 @@ class ChunkRouteStore:
             routes = self._routes(conn, chunk_ids)
         return sorted((r for r in routes.values() if r.runner_id == runner_id), key=lambda r: r.chunk_id)
 
+    def live_routes_of_runners(self, runner_ids: Iterable[str]) -> dict[str, list[Route]]:
+        """See :meth:`~blizzard.hub.domain.chunk.ports.route.IReadChunkRouteRepository.live_routes_of_runners` —
+        :meth:`live_routes_of_runner`'s shape over a set: one candidate read per runner batch, then one
+        :meth:`_routes` pass over the union, each route kept only under the asked runner that still holds it."""
+        asked = set(runner_ids)
+        if not asked:
+            return {}
+        with self._store.read("live_routes_of_runners") as conn:
+            candidates: set[str] = set()
+            for batch in id_batches(sorted(asked)):
+                candidates.update(
+                    row.chunk_id
+                    for row in conn.execute(
+                        self._store.select(s.route_created, s.route_created.c.chunk_id)
+                        .where(s.route_created.c.runner_id.in_(batch))
+                        .distinct()
+                    ).all()
+                )
+            if not candidates:
+                return {}
+            routes = self._routes(conn, sorted(candidates))
+        held: dict[str, list[Route]] = {}
+        for route in sorted(routes.values(), key=lambda r: r.chunk_id):
+            if route.runner_id in asked:
+                held.setdefault(route.runner_id, []).append(route)
+        return held
+
     def _routes(self, conn: Connection, chunk_ids: list[str] | None) -> dict[str, Route]:
         """:meth:`load_all_routes`/:meth:`routes_for`'s shared entry — ``chunk_ids=None``
         reads fleet-wide in one pass; otherwise batches through :func:`id_batches`

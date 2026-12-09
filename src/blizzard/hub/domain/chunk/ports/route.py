@@ -40,6 +40,11 @@ class IReadChunkRouteRepository(Protocol):
         each carrying its environments. Not a hot-path read."""
         ...
 
+    def live_routes_of_runners(self, runner_ids: Iterable[str]) -> dict[str, list[Route]]:
+        """:meth:`live_routes_of_runner` over a set, keyed by runner, each list ordered by chunk id. A runner
+        holding no live route is absent; an unknown runner id is dropped; empty input issues no statement."""
+        ...
+
     def runner_high_water(self, runner_id: str) -> int:
         """The greatest per-runner seq the hub has already applied, or 0."""
         ...

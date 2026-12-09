@@ -405,10 +405,14 @@ class ConfigApplication:
         if not entries.credentials and not named:
             return _Credentials()
         by_slug = {c.slug: c for c in held.all()}
-        former: dict[str, ConfiguredCredential] = {}
-        for value in sorted({e.slug for e in entries.credentials} - by_slug.keys()):
-            if (slug := CredentialSlug.of(value)) is not None and (left := self._credentials.get_by_former_slug(slug)):
-                former[value] = left
+        held_ids = {c.credential_id for c in held.all()}
+        declared_new = {e.slug for e in entries.credentials} - by_slug.keys()
+        asked = declared_new | {v for v in named if v not in held_ids and v not in by_slug}
+        parsed = {value: slug for value in sorted(asked) if (slug := CredentialSlug.of(value)) is not None}
+        left_by = self._credentials.get_by_former_slugs(parsed.values())
+        former: dict[str, ConfiguredCredential] = {
+            value: left_by[parsed[value]] for value in sorted(declared_new) if parsed.get(value) in left_by
+        }
         at = self._clock.now()
         projected = {c.credential_id: c for c in held.all()}
         declarations: list[CredentialDeclaration] = []
@@ -423,8 +427,8 @@ class ConfigApplication:
         for value in sorted(set(named)):
             if any(value in (c.credential_id, c.slug) for c in projected.values()) or value in former:
                 continue
-            if (slug := CredentialSlug.of(value)) is not None and (left := self._credentials.get_by_former_slug(slug)):
-                former[value] = left
+            if (slug := parsed.get(value)) is not None and slug in left_by:
+                former[value] = left_by[slug]
         return _Credentials(
             declarations=tuple(declarations),
             planned=PlannedCredentials(tuple(projected.values()), former),

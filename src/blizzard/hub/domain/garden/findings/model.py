@@ -7,7 +7,7 @@ reversible); `class_`/`locus` are opaque to the hub, same doc."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
@@ -730,6 +730,11 @@ class IReadFindingSetRepository(Protocol):
         """One entry per scope `routine_name` has swept — the newest set for each,
         `newest_for_routine_scope`'s own batched sibling. A scope this routine has never
         swept is simply absent, never a `None` placeholder."""
+        ...
+
+    def newest_by_scope_for_routines(self, keys: Iterable[tuple[str, str]]) -> dict[tuple[str, str], list[FindingSet]]:
+        """`newest_by_scope_for_routine` for a set of `(project_id, routine_name)` pairs, in one batched read.
+        A pair with no sets is absent; empty input reads nothing."""
         ...
 
 

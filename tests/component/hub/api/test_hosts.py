@@ -6,6 +6,7 @@ every other ``/api/fleet`` route refuses a host's. The operator verbs live under
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ from blizzard.hub.config_defaults import DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
 from blizzard.hub.domain.execution.fleet import FleetService
 from blizzard.hub.domain.runners.host import IReadHostRegistry
 from blizzard.hub.domain.runners.lifecycle_version import HostLifecycleVersion
+from blizzard.hub.domain.runners.route import Route
 from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
 from tests.support.scaffolding import (
     HubHarness,
@@ -560,14 +562,13 @@ def test_a_runner_gaining_a_route_after_the_check_is_a_409_and_the_committed_hos
     hub.client.post(f"/api/hosts/{host_id}/adoptions", json={"runner_ids": ["rn_a"]})
     chunk_id = _held_chunk(hub, "rn_a")
     fleet = hub.default_adapter(FleetService)
-    real = fleet.holdings
-    reads: list[str] = []
+    real = fleet.holdings_of
 
-    def stale_first(runner_id: str):
-        reads.append(runner_id)
-        return [] if len(reads) == 1 else real(runner_id)
+    def stale_first(runner_ids: Iterable[str]) -> dict[str, list[Route]]:
+        # The host's own read, taken before the runner gained its route; the runner's retire reads ``holdings`` live.
+        return {runner_id: [] for runner_id in real(runner_ids)}
 
-    monkeypatch.setattr(fleet, "holdings", stale_first)
+    monkeypatch.setattr(fleet, "holdings_of", stale_first)
     since = _last_event_id(hub)
 
     refused = hub.client.post(f"/api/hosts/{host_id}/retire", json={"by": "op"})

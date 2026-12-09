@@ -269,9 +269,9 @@ def test_a_roster_runner_retired_before_the_loop_reaches_it_interrupts_the_retir
     hub: HubHarness, hosted: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     retire_runner = lambda: _ok(hub.client.post("/api/runners/rn_a/retire", json={}))  # noqa: E731
-    # The host's own holdings read is the first; the second is the loop's retire of rn_a deciding, just before it
-    # writes.
-    _once_before(monkeypatch, hub.default_adapter(FleetService), "holdings", retire_runner, nth=2)
+    # The host's own read goes through ``holdings_of``; the first per-runner ``holdings`` read is the loop's retire of
+    # rn_a deciding, just before it writes.
+    _once_before(monkeypatch, hub.default_adapter(FleetService), "holdings", retire_runner)
     since = _last_event_id(hub)
 
     interrupted = _retire_host(hub, hosted)

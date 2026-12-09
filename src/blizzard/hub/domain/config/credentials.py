@@ -7,7 +7,7 @@ create and edit, never taken from a caller; two credentials of a tenant never sh
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Protocol
@@ -581,6 +581,11 @@ class IReadCredentialRepository(Protocol):
 
     def get_by_former_slug(self, slug: CredentialSlug) -> ConfiguredCredential | None:
         """The credential that left ``slug``, while no credential holds it again."""
+        ...
+
+    def get_by_former_slugs(self, slugs: Iterable[CredentialSlug]) -> dict[CredentialSlug, ConfiguredCredential]:
+        """``get_by_former_slug`` for a set of slugs in a fixed number of statements per batch; a slug no credential
+        left is absent."""
         ...
 
     def resolve(self, value: str) -> ConfiguredCredential | None:

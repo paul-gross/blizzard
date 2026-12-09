@@ -84,15 +84,19 @@ class RoutineBaselineService:
 
     def baselines_for(self, routine: Routine) -> list[RoutineBaseline]:
         """Newest-swept-first. Takes the already-resolved routine
-        (`bzh:domain-takes-objects`)."""
+        (`bzh:domain-takes-objects`). One landings read covers every scope and repo."""
         sets = self._finding_sets.newest_by_scope_for_routine(routine.project_id, routine.slug)
-        return newest_swept_first([self._baseline_of(finding_set) for finding_set in sets])
-
-    def _baseline_of(self, finding_set: FindingSet) -> RoutineBaseline:
-        recorded_at = recorded_at_of(finding_set)
-        # Deferred: N here is a routine's own repo count, each with its own `since`, not
-        # the fleet's — small and bounded regardless of fleet size.
-        landed_since = {
-            repo: self._delivery.count_landed_since(repo, recorded_at) for repo in sorted(finding_set.revisions)
-        }
-        return RoutineBaseline.of(finding_set, recorded_at=recorded_at, landed_since=landed_since)
+        recorded = {finding_set.finding_set_id: recorded_at_of(finding_set) for finding_set in sets}
+        landed = self._delivery.count_landed_since_for(
+            {(repo, recorded[fs.finding_set_id]) for fs in sets for repo in fs.revisions}
+        )
+        return newest_swept_first(
+            [
+                RoutineBaseline.of(
+                    fs,
+                    recorded_at=recorded[fs.finding_set_id],
+                    landed_since={repo: landed[(repo, recorded[fs.finding_set_id])] for repo in fs.revisions},
+                )
+                for fs in sets
+            ]
+        )

@@ -12,6 +12,7 @@ domain's judgment; this adapter refuses only a slug or an authority another cred
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from datetime import datetime
 from typing import Any
 
@@ -273,6 +274,32 @@ class CredentialRecordStore:
                 self._store.select(left, *credentials.c).where(credential_former_slugs.c.slug == slug.value)
             ).first()
             return None if row is None else _reconstituted(conn, row)
+
+    def get_by_former_slugs(self, slugs: Iterable[CredentialSlug]) -> dict[CredentialSlug, ConfiguredCredential]:
+        wanted = list(dict.fromkeys(slugs))
+        if not wanted:
+            return {}
+        left = self._store.scope_join(
+            credential_former_slugs,
+            credentials,
+            credential_former_slugs.c.credential_id == credentials.c.credential_id,
+        )
+        found: dict[CredentialSlug, ConfiguredCredential] = {}
+        with self._store.read("get_by_former_slugs") as conn:
+            for batch in id_batches(wanted):
+                rows = conn.execute(
+                    self._store.select(left, credential_former_slugs.c.slug.label("former_slug"), *credentials.c).where(
+                        credential_former_slugs.c.slug.in_([slug.value for slug in batch])
+                    )
+                ).all()
+                retired = _retired_ids(conn, [CredentialId(row.credential_id) for row in rows])
+                found.update(
+                    {
+                        CredentialSlug.parse(row.former_slug): _of(row, retired=row.credential_id in retired)
+                        for row in rows
+                    }
+                )
+        return found
 
     def resolve(self, value: str) -> ConfiguredCredential | None:
         return resolve_credential_reference(value, self)

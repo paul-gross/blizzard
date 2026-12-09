@@ -10,10 +10,12 @@ never a second connection."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import datetime
 
-from sqlalchemy import case, func
+from sqlalchemy import and_, case, func
 
+from blizzard.foundation.store.batching import id_batches
 from blizzard.hub.domain.chunk.close_read import CloseAttempt, CloseClosure, CloseIntent
 from blizzard.hub.domain.chunk.delivery_read import LandingFact
 from blizzard.hub.domain.chunk.model import (
@@ -108,6 +110,26 @@ class ChunkDeliveryStore:
                     s.delivery_repo_landed.c.repo == repo, s.delivery_repo_landed.c.landed_at > since
                 )
             ).scalar_one()
+
+    def count_landed_since_for(self, pairs: Iterable[tuple[str, datetime]]) -> dict[tuple[str, datetime], int]:
+        """`count_landed_since` for a set of ``(repo, since)`` pairs — one statement per batch, a conditional
+        aggregate per pair over the batch's repos. Every requested pair answers, 0 when nothing landed."""
+        wanted = sorted(set(pairs))
+        counts: dict[tuple[str, datetime], int] = {}
+        if not wanted:
+            return counts
+        landed = s.delivery_repo_landed
+        with self._store.read("count_landed_since_for") as conn:
+            for batch in id_batches(wanted):
+                columns = [
+                    func.count(case((and_(landed.c.repo == repo, landed.c.landed_at > since), 1))).label(f"p{i}")
+                    for i, (repo, since) in enumerate(batch)
+                ]
+                row = conn.execute(
+                    self._store.select(landed, *columns).where(landed.c.repo.in_({repo for repo, _ in batch}))
+                ).one()
+                counts.update(zip(batch, row, strict=True))
+        return counts
 
     def pending_close_intents(self) -> list[PendingCloseIntent]:
         """Every pending, non-ephemeral intent's own backoff history in one flat, outer-

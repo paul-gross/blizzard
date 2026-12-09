@@ -2966,6 +2966,9 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadChunkDeliveryRepository, "count_landed_since"): lambda w: w.read.delivery.count_landed_since(
         "acme/widget", _HUB_BASE
     ),
+    (IReadChunkDeliveryRepository, "count_landed_since_for"): lambda w: w.read.delivery.count_landed_since_for(
+        [("acme/widget", _HUB_BASE)]
+    ),
     (IReadChunkDeliveryRepository, "pending_close_intents"): lambda w: w.read.delivery.pending_close_intents(),
     (IReadChunkDependenciesRepository, "list_standing_edges"): lambda w: w.read.dependencies.list_standing_edges(),
     (IReadChunkDependenciesRepository, "standing_edge"): lambda w: w.read.dependencies.standing_edge(
@@ -3114,6 +3117,9 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadChunkRouteRepository, "routes_for"): lambda w: w.read.route.routes_for([w.chunk_route_a, w.chunk_route_b]),
     (IReadChunkRouteRepository, "runner_high_water"): lambda w: w.read.route.runner_high_water(HUB_RUNNER_ID),
     (IReadChunkRouteRepository, "live_routes_of_runner"): lambda w: w.read.route.live_routes_of_runner(HUB_RUNNER_ID),
+    (IReadChunkRouteRepository, "live_routes_of_runners"): lambda w: w.read.route.live_routes_of_runners(
+        [HUB_RUNNER_ID]
+    ),
     (IReadChunkUsageRepository, "usage_total_since"): lambda w: (
         w.read.usage.usage_total_since(_HUB_BASE),
         w.read.usage.usage_total_since(_HUB_BASE, project=w.project_id),
@@ -3175,6 +3181,9 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadFindingSetRepository, "newest_by_scope_for_routine"): lambda w: w.hub.default_adapter(
         FindingSetStore
     ).newest_by_scope_for_routine(w.project_id, "gardening"),
+    (IReadFindingSetRepository, "newest_by_scope_for_routines"): lambda w: w.hub.default_adapter(
+        FindingSetStore
+    ).newest_by_scope_for_routines([(w.project_id, "gardening")]),
     (IReadGardenProposalClosureRepository, "get"): lambda w: w.hub.default_adapter(
         IReadGardenProposalClosureRepository
     ).get(w.garden_proposal_1),
@@ -3427,6 +3436,9 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadCredentialRepository, "get_by_former_slug"): lambda w: w.hub.default_adapter(
         IReadCredentialRepository
     ).get_by_former_slug(CredentialSlug.parse("census-cred")),
+    (IReadCredentialRepository, "get_by_former_slugs"): lambda w: w.hub.default_adapter(
+        IReadCredentialRepository
+    ).get_by_former_slugs([CredentialSlug.parse("census-cred")]),
     (IReadCredentialRepository, "resolve"): lambda w: w.hub.default_adapter(IReadCredentialRepository).resolve(
         "census-cred"
     ),
