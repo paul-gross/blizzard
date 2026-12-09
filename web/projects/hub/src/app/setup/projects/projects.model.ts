@@ -222,8 +222,8 @@ export function linkChoices(
   records: readonly {
     readonly key: string;
     readonly name: string;
-    readonly retired?: boolean | null;
-    readonly builtIn?: boolean | null;
+    readonly retired: boolean;
+    readonly builtIn: boolean;
   }[],
   linked: ReadonlySet<string>,
   describe: (key: string) => string,
@@ -301,7 +301,7 @@ export function repositoryChoices(
 ): readonly LinkChoiceVm[] {
   const byId = new Map((repositories ?? []).map((repository) => [repository.id, repository]));
   return linkChoices(
-    (repositories ?? []).map((repository) => ({ ...repository, key: repository.id, name: repository.slug })),
+    (repositories ?? []).map((repository) => ({ ...repository, builtIn: false, key: repository.id, name: repository.slug })),
     linkedKeys(links ?? []),
     (id) => repositoryDetail(byId.get(id)),
   );
@@ -309,13 +309,8 @@ export function repositoryChoices(
 
 /** A link dialog's state over its kind's links and catalogue reads: empty only once both have answered and it offers
  * nothing. */
-export function linkDialogState(
-  kind: ProjectLinkKind | null,
-  sourceReads: readonly AsyncStateQuery[],
-  repositoryReads: readonly AsyncStateQuery[],
-  choices: readonly LinkChoiceVm[],
-): KitAsyncStateValue {
-  return asyncStateOf(kind === 'source' ? sourceReads : repositoryReads, choices.length === 0);
+export function linkDialogState(reads: readonly AsyncStateQuery[], choices: readonly LinkChoiceVm[]): KitAsyncStateValue {
+  return asyncStateOf(reads, choices.length === 0);
 }
 
 /** A tenant list's state under the lens: the lensed links' failure or wait first, then the list's own. */

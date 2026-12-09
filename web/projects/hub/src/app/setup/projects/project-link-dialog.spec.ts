@@ -43,11 +43,10 @@ describe('ProjectLinkDialog', () => {
     expect(emitted.submitted).toBe(0);
   });
 
-  it('cannot submit with no choices, saying so and keeping Cancel', async () => {
+  it('cannot submit once its reads answer with nothing to offer, saying so and keeping Cancel', async () => {
     const { fixture, emitted, q, button } = await render();
 
     fixture.componentRef.setInput('state', 'empty');
-    fixture.componentRef.setInput('choices', []);
     await fixture.whenStable();
 
     expect(q('none')?.textContent).toContain('None');

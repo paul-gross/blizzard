@@ -270,9 +270,9 @@ describe('projects model', () => {
   it('labels the records that take a new link and orders them by key', () => {
     const choices = linkChoices(
       [
-        { key: 'jira', name: 'jira' },
-        { key: 'gh', name: 'gh' },
-        { key: 'retired', name: 'retired', retired: true },
+        { key: 'jira', name: 'jira', retired: false, builtIn: false },
+        { key: 'gh', name: 'gh', retired: false, builtIn: false },
+        { key: 'retired', name: 'retired', retired: true, builtIn: false },
       ],
       linkedKeys([sourceLink({ name: 'jira', linked: false, revision: 2 })]),
       (name) => (name === 'gh' ? 'github' : ''),
@@ -283,13 +283,13 @@ describe('projects model', () => {
     ]);
   });
 
-  it("judges a link dialog by its own kind's reads, empty only once they answer with nothing to offer", () => {
+  it('judges a link dialog by its reads, empty only once they answer with nothing to offer', () => {
     const read = (pending: boolean, error = false) => ({ isPending: () => pending, isError: () => error });
     const choice = [{ value: 'gh', label: 'gh' }];
-    expect(linkDialogState('source', [read(false), read(true)], [read(false)], [])).toBe('loading');
-    expect(linkDialogState('source', [read(false), read(false, true)], [read(false)], [])).toBe('error');
-    expect(linkDialogState('repository', [read(true)], [read(false), read(false)], [])).toBe('empty');
-    expect(linkDialogState('source', [read(false), read(false)], [read(true)], choice)).toBe('ready');
+    expect(linkDialogState([read(false), read(true)], [])).toBe('loading');
+    expect(linkDialogState([read(false), read(false, true)], [])).toBe('error');
+    expect(linkDialogState([read(false), read(false)], [])).toBe('empty');
+    expect(linkDialogState([read(false), read(false)], choice)).toBe('ready');
   });
 
   it('labels the work sources a project may link, never the built-in source', () => {

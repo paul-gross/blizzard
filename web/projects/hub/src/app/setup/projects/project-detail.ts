@@ -29,8 +29,9 @@ import { injectWorkSourcesQuery } from '../work-sources/work-sources.query';
 import { lensFollowsRename, projectDraft, type ProjectDraft } from './project.domain';
 import { PROJECT_EDIT_FIELDS } from './project-fields';
 import {
-  projectLinkChoices,
+  forLinkKind,
   projectLinkDraft,
+  projectLinkError,
   type ProjectLinkDraft,
   type ProjectLinkKind,
 } from './project-link.domain';
@@ -85,7 +86,8 @@ interface LinkOpening {
   readonly kind: ProjectLinkKind;
   readonly projectId: string;
   readonly key: string | null;
-  /** Settles, as a discarded outcome, once the opening ends. */
+  /** Settles `{ ok: true }` once the opening ends. The outcome is discarded only because the submit checks the opening
+   * is still current before it acts on success. */
   readonly ended: Promise<SaveOutcome<ProjectLinkDraft>>;
   readonly end: () => void;
 }
@@ -253,20 +255,22 @@ export class ProjectDetail {
     repositoryChoices(this.repositoriesQuery.data(), this.repositoryLinksQuery.data()),
   );
 
-  private readonly linkChoices = computed(() => projectLinkChoices(this.linkOpen(), this.sourceChoices(), this.repositoryChoices()));
+  private readonly linkChoices = computed(() =>
+    forLinkKind(this.linkOpen(), { source: this.sourceChoices(), repository: this.repositoryChoices() }, []),
+  );
   protected readonly linkState = computed<KitAsyncStateValue>(() =>
     linkDialogState(
-      this.linkOpen(),
-      [this.sourceLinksQuery, this.sourcesQuery],
-      [this.repositoryLinksQuery, this.repositoriesQuery],
+      forLinkKind(this.linkOpen(), { source: [this.sourceLinksQuery, this.sourcesQuery], repository: [this.repositoryLinksQuery, this.repositoriesQuery] }, []),
       this.linkChoices(),
     ),
   );
 
   constructor() {
-    // Until both reads answer every live record looks eligible, so the first choice waits for them.
+    // Until both reads answer every live record looks eligible, so the first choice waits for them; a choice a refetch
+    // takes off the offer is replaced rather than left for Save to refuse.
     effect(() => {
-      if (this.linkOpening() === null || this.linkState() !== 'ready' || this.linkForm.name().value() !== '') return;
+      if (this.linkOpening() === null || this.linkState() !== 'ready') return;
+      if (projectLinkError({ name: this.linkForm.name().value() }, this.linkChoices()) === null) return;
       this.linkForm().reset(projectLinkDraft(this.linkChoices()));
     });
     effect(() => {

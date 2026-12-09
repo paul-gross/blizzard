@@ -8,7 +8,7 @@ export type ProjectLinkKind = 'source' | 'repository';
 
 /** Whether a record may take a new link: a retired record takes none from the board, the built-in source is linked
  * already, and a record the project links takes no second link. */
-export function takesNewLink(record: { readonly retired?: boolean | null; readonly builtIn?: boolean | null }, linked: boolean): boolean {
+export function takesNewLink(record: { readonly retired: boolean; readonly builtIn: boolean }, linked: boolean): boolean {
   return !record.retired && !record.builtIn && !linked;
 }
 
@@ -30,8 +30,9 @@ export function projectLinkDraft(choices: readonly ProjectLinkChoice[]): Project
   return { name: choices[0]?.value ?? '' };
 }
 
-export function projectLinkChoices(kind: ProjectLinkKind | null, sources: readonly ProjectLinkChoice[], repositories: readonly ProjectLinkChoice[]): readonly ProjectLinkChoice[] {
-  return kind === 'source' ? sources : repositories;
+/** The one of `byKind` that belongs to `kind`, or `none` while no kind is open. */
+export function forLinkKind<T>(kind: ProjectLinkKind | null, byKind: Readonly<Record<ProjectLinkKind, T>>, none: T): T {
+  return kind === null ? none : byKind[kind];
 }
 
 export function projectLinkError(draft: ProjectLinkDraft, choices: readonly ProjectLinkChoice[]): string | null {

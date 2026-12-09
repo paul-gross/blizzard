@@ -19,11 +19,10 @@ const REPOSITORY_LINK: ProjectRepositoryLink = {
 
 describe('takesNewLink', () => {
   it('lets only a live, tenant-made record the project does not link take a new link', () => {
-    expect(takesNewLink({}, false)).toBe(true);
-    expect(takesNewLink({ retired: false, builtIn: null }, false)).toBe(true);
-    expect(takesNewLink({ retired: true }, false)).toBe(false);
-    expect(takesNewLink({ builtIn: true }, false)).toBe(false);
-    expect(takesNewLink({}, true)).toBe(false);
+    expect(takesNewLink({ retired: false, builtIn: false }, false)).toBe(true);
+    expect(takesNewLink({ retired: true, builtIn: false }, false)).toBe(false);
+    expect(takesNewLink({ retired: false, builtIn: true }, false)).toBe(false);
+    expect(takesNewLink({ retired: false, builtIn: false }, true)).toBe(false);
   });
 });
 

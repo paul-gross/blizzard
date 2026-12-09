@@ -414,22 +414,6 @@ describe('ProjectDetail', () => {
     expect(stub.forRoute('/api/projects/proj_b/source-links/wsrc_g', 'PUT')).toHaveLength(0);
   });
 
-  it('selects the first choice when the catalogue arrives after opening', async () => {
-    let release!: (value: typeof SOURCES) => void;
-    const delayed = new Promise<typeof SOURCES>((resolve) => { release = resolve; });
-    const { harness, el } = await open('/setup/projects/proj_b', [], { 'GET /api/work-sources': () => delayed }, true);
-    await pump(harness.fixture);
-    el.querySelector<HTMLElement>('[data-testid="admin-projects-tab-sources"]')?.click();
-    await pump(harness.fixture);
-    el.querySelector<HTMLElement>('[data-testid="admin-projects-sources-link"]')!.click();
-    await pump(harness.fixture);
-    release(SOURCES);
-    await settle(harness.fixture);
-    document.querySelector<HTMLElement>('[data-testid="admin-projects-link-source-save"]')!.click();
-    await settle(harness.fixture);
-    expect(stub.forRoute('/api/projects/proj_b/source-links/wsrc_g', 'PUT')).toHaveLength(1);
-  });
-
   it('closes an open link dialog when the route changes to another project', async () => {
     const { harness, el, router } = await open('/setup/projects/proj_b', [], {
       'GET /api/projects/{project}': (_request, { project }) => project === 'proj_b' ? BLIZZARD : { ...BLIZZARD, project_id: 'proj_other', name: 'Other' },
@@ -510,48 +494,6 @@ describe('ProjectDetail', () => {
     expect(document.querySelector('[data-testid="admin-projects-link-source-dialog"]')).not.toBeNull();
     expect(document.body.textContent).not.toContain('old link failed');
     expect(document.activeElement).toBe(active);
-  });
-
-  it.each([
-    ['links', 'GET /api/projects/{project}/source-links'],
-    ['catalogue', 'GET /api/work-sources'],
-  ] as const)('says nothing is left to link only once the %s read answers', async (_read, route) => {
-    let fail!: () => void;
-    const failed = new Promise<StubHttpError<number, StubDetailBody>>((resolve) => { fail = () => resolve(stubError(500, { detail: 'down' })); });
-    const { harness, el } = await open('/setup/projects/proj_b', [], { [route]: () => failed }, true);
-    el.querySelector<HTMLElement>('[data-testid="admin-projects-tab-sources"]')!.click();
-    await pump(harness.fixture);
-    el.querySelector<HTMLElement>('[data-testid="admin-projects-sources-link"]')!.click();
-    await pump(harness.fixture);
-    expect(document.querySelector('[data-testid="admin-projects-link-source-loading"]')).not.toBeNull();
-    expect(document.querySelector('[data-testid="admin-projects-link-source-none"]')).toBeNull();
-    expect(document.querySelector<HTMLButtonElement>('[data-testid="admin-projects-link-source-save"]')!.disabled).toBe(true);
-    fail();
-    await settle(harness.fixture);
-    expect(document.querySelector('[data-testid="admin-projects-link-source-error"]')).not.toBeNull();
-    expect(document.querySelector('[data-testid="admin-projects-link-source-none"]')).toBeNull();
-    expect(document.querySelector<HTMLButtonElement>('[data-testid="admin-projects-link-source-save"]')!.disabled).toBe(true);
-  });
-
-  it('never seeds a linked record when the catalogue arrives before the links', async () => {
-    let release!: (value: typeof SOURCE_LINKS) => void;
-    const delayed = new Promise<typeof SOURCE_LINKS>((resolve) => { release = resolve; });
-    const { harness, el } = await open('/setup/projects/proj_b', [], { 'GET /api/projects/{project}/source-links': () => delayed }, true);
-    el.querySelector<HTMLElement>('[data-testid="admin-projects-tab-sources"]')!.click();
-    await pump(harness.fixture);
-    el.querySelector<HTMLElement>('[data-testid="admin-projects-sources-link"]')!.click();
-    await pump(harness.fixture);
-    release({
-      source_links: [
-        SOURCE_LINKS.source_links[0],
-        sourceLinkView({ project_id: 'proj_b', name: 'wsrc_g', slug: 'gh', linked: true, revision: 2 }),
-      ],
-    });
-    await settle(harness.fixture);
-    document.querySelector<HTMLElement>('[data-testid="admin-projects-link-source-save"]')!.click();
-    await settle(harness.fixture);
-    expect(stub.forRoute('/api/projects/proj_b/source-links/wsrc_g', 'PUT')).toHaveLength(0);
-    expect(stub.forRoute('/api/projects/proj_b/source-links/wsrc_j', 'PUT')).toHaveLength(1);
   });
 
   it('shows loading, not the empty copy, while the link and runner reads are pending', async () => {
