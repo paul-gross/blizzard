@@ -3114,6 +3114,9 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadChunkRouteRepository, "routes_for"): lambda w: w.read.route.routes_for([w.chunk_route_a, w.chunk_route_b]),
     (IReadChunkRouteRepository, "runner_high_water"): lambda w: w.read.route.runner_high_water(HUB_RUNNER_ID),
     (IReadChunkRouteRepository, "live_routes_of_runner"): lambda w: w.read.route.live_routes_of_runner(HUB_RUNNER_ID),
+    (IReadChunkRouteRepository, "live_routes_of_runners"): lambda w: w.read.route.live_routes_of_runners(
+        [HUB_RUNNER_ID]
+    ),
     (IReadChunkUsageRepository, "usage_total_since"): lambda w: (
         w.read.usage.usage_total_since(_HUB_BASE),
         w.read.usage.usage_total_since(_HUB_BASE, project=w.project_id),

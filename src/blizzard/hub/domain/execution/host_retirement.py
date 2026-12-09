@@ -65,7 +65,7 @@ class HostRetirementService:
         second host fact and re-runs each runner's retire, which finishes it."""
         now = self._clock.now()
         under = self._runners.list_runners(include_retired=True, host_id=host.host_id)
-        holdings = {r.runner_id: self._fleet.holdings(r.runner_id) for r in under if not r.retired}
+        holdings = self._fleet.holdings_of([r.runner_id for r in under if not r.retired])
         fact = host.retire(holdings, force=force, by=by, at=now)
         fact_id, revocation_id = self._hosts.record_retirement(
             HostLifecycleVersion(host.host_id, host.lifecycle_version), fact=fact, at=now, by=by

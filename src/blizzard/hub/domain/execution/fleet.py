@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -337,6 +337,15 @@ class FleetService:
         routes = self._routes.live_routes_of_runner(runner_id)
         facts = self._facts.status_facts_for([route.chunk_id for route in routes])
         return held_routes(routes, {chunk_id: f.status() for chunk_id, f in facts.items()})
+
+    def holdings_of(self, runner_ids: Iterable[str]) -> dict[str, list[Route]]:
+        """:meth:`holdings` over a set of runners, keyed by runner id — one route read and one status read for all
+        of them. A runner holding nothing maps to an empty list."""
+        ids = list(runner_ids)
+        routes = self._routes.live_routes_of_runners(ids)
+        facts = self._facts.status_facts_for([route.chunk_id for held in routes.values() for route in held])
+        statuses = {chunk_id: f.status() for chunk_id, f in facts.items()}
+        return {runner_id: held_routes(routes.get(runner_id, []), statuses) for runner_id in ids}
 
     def _release_pass(
         self, runner: RunnerLifecycleVersion

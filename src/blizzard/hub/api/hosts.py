@@ -431,7 +431,9 @@ def retire_host(
     reads = HostReads(hosts, registry, clock, cutoff.threshold())
     host = reads.host(host_id)
     under = registry.list_runners(include_retired=True, host_id=host_id)
-    held = [route for r in under for route in routes.live_routes_of_runner(r.runner_id)]
+    held = [
+        route for held_by in routes.live_routes_of_runners(r.runner_id for r in under).values() for route in held_by
+    ]
     changes = chunk_events.ChunkChanged.before_many(frames, [r.chunk_id for r in held])
     try:
         outcome = retirement.retire(host, by=identity.username, force=request.force)
