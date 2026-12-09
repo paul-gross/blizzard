@@ -4,10 +4,11 @@ import { SCOPE_DESCRIPTION_REFUSALS, fromRoutineView, fromScopeView, toScopeDesc
 
 describe('fromScopeView', () => {
   it('reads a scope, naming its project by name and falling back to its slug', () => {
-    expect(fromScopeView(gardenScopeView({ slug: 'web', description: 'Web', retired: true, project_id: 'p_1', project_slug: 'blizzard', project_name: 'Blizzard' }))).toEqual({
+    expect(fromScopeView(gardenScopeView({ slug: 'web', description: 'Web', retired: true, revision: 3, project_id: 'p_1', project_slug: 'blizzard', project_name: 'Blizzard' }))).toEqual({
       slug: 'web',
       description: 'Web',
       retired: true,
+      revision: 3,
       projectId: 'p_1',
       projectSlug: 'blizzard',
       projectName: 'Blizzard',

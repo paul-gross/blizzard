@@ -170,14 +170,30 @@ describe('GardeningCadenceDetail', () => {
     expect(q('gardening-cadence-panel-error')?.textContent).toContain('Remove chore failed.');
   });
 
-  it('retires against the read revision', async () => {
-    const { click } = await render();
+  it('retires against the revision captured when the confirmation opened, not the one read at confirm', async () => {
+    let read = EVENING;
+    const { click, queryClient, fixture } = await render({ cadences: () => [read] });
 
     await click('gardening-cadence-panel-retire');
+    read = { ...EVENING, revision: 8 };
+    await queryClient.invalidateQueries({ queryKey: ['hub', 'cadences'] });
+    await settle(fixture, 12);
     await click('confirm-dialog-confirm');
 
     const [call] = stub.forRoute('/api/cadences/cad_evening/retire', 'POST');
     expect(call.headers['if-match']).toBe('7');
+  });
+
+  it('sends nothing when another cadence is selected under an open confirmation', async () => {
+    const { click, fixture } = await render({ cadences: () => [EVENING, MORNING] });
+
+    await click('gardening-cadence-panel-retire');
+    await TestBed.inject(Router).navigateByUrl('/gardening/cadences/morning');
+    await settle(fixture, 12);
+    await click('confirm-dialog-confirm');
+
+    expect(stub.forRoute('/api/cadences/cad_evening/retire', 'POST')).toHaveLength(0);
+    expect(stub.forRoute('/api/cadences/cad_morning/retire', 'POST')).toHaveLength(0);
   });
 
   describe('the cadence edit', () => {

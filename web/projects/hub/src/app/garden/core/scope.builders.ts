@@ -4,5 +4,5 @@ import type { Scope } from './scope.domain';
 
 /** A live scope under no project, described by its slug. */
 export function gardenScope(overrides: Pick<Scope, 'slug'> & Partial<Scope>): Scope {
-  return { description: overrides.slug, retired: false, projectId: null, projectSlug: null, projectName: null, ...overrides };
+  return { description: overrides.slug, retired: false, revision: 1, projectId: null, projectSlug: null, projectName: null, ...overrides };
 }

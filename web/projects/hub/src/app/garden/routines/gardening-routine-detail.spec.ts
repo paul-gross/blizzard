@@ -772,6 +772,24 @@ describe('GardeningRoutineDetail', () => {
     expect(stub.forRoute('/api/routines/rtn_1/retire', 'POST')[0].headers['if-match']).toBe('1');
   });
 
+  it('sends nothing when another routine is selected under an open confirmation', async () => {
+    const fixture = await render({
+      me: OPERATOR_ME_RESPONSE,
+      routines: [ROUTINE, { ...ROUTINE, routine_id: 'rtn_2', slug: 'weekly', name: 'weekly' }],
+      params: { routineSlug: 'nightly' },
+    });
+    const el = fixture.nativeElement as HTMLElement;
+
+    await open('gardening-routine-panel-retire', el, fixture);
+    paramMap$.next(convertToParamMap({ routineSlug: 'weekly' }));
+    await settle(fixture);
+    el.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-confirm"]')!.click();
+    await settle(fixture);
+
+    expect(stub.forRoute('/api/routines/rtn_1/retire', 'POST')).toHaveLength(0);
+    expect(stub.forRoute('/api/routines/rtn_2/retire', 'POST')).toHaveLength(0);
+  });
+
   it('withholds Edit from an identity without graph:edit', async () => {
     const fixture = await render({ params: { routineSlug: 'nightly' } });
     const el = fixture.nativeElement as HTMLElement;

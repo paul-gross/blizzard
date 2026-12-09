@@ -148,3 +148,8 @@ export function cadenceChore(cadence: Cadence | null, key: string): Chore | null
 export function baselineChore(baseline: ChoresBaseline, key: string): Chore | null {
   return baseline.draft.find((chore) => chore.key === key) ?? null;
 }
+
+/** The cadence and revision a retire or enable confirmation acts on, captured as it opens; `null` with no cadence. */
+export function cadenceLifecycleCapture(cadence: Cadence | null): { readonly cadenceId: string; readonly revision: number } | null {
+  return cadence === null ? null : { cadenceId: cadence.id, revision: cadence.revision };
+}

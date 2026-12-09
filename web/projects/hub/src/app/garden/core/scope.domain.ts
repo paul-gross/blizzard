@@ -7,6 +7,8 @@ export interface Scope {
   readonly slug: string;
   readonly description: string;
   readonly retired: boolean;
+  /** The revision a retire or enable is guarded with; `null` when the hub serves none. */
+  readonly revision: number | null;
   /** The owning project's id; `null` when the hub names none. */
   readonly projectId: string | null;
   /** The owning project's slug; `null` when the hub names none. */

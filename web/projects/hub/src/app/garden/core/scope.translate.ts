@@ -10,6 +10,7 @@ export function fromScopeView(wire: ScopeView): Scope {
     slug: wire.slug,
     description: wire.description,
     retired: wire.retired ?? false,
+    revision: wire.revision,
     projectId: wire.project_id ?? null,
     projectSlug: wire.project_slug ?? null,
     projectName: wire.project_name ?? wire.project_slug ?? null,

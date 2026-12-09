@@ -119,6 +119,8 @@ export class FleetScopePanel {
   readonly editCancel = output<void>();
   /** Save pressed — the container validates and saves the draft. */
   readonly saveDescription = output<void>();
+  /** A retire or enable confirmation opened: the container captures the revision it will act on. */
+  readonly confirmOpened = output<void>();
   readonly retire = output<string>();
   readonly enable = output<string>();
 
@@ -161,6 +163,7 @@ export class FleetScopePanel {
   protected onRetire(): void {
     const slug = this.vm()?.slug;
     if (slug === undefined) return;
+    this.confirmOpened.emit();
     this.pendingConfirm.set({
       heading: `Retire scope ${slug}`,
       message: `Retire scope ${slug}? It is removed from every picker; its findings stay live, queryable, and attributable.`,
@@ -174,6 +177,7 @@ export class FleetScopePanel {
   protected onEnable(): void {
     const slug = this.vm()?.slug;
     if (slug === undefined) return;
+    this.confirmOpened.emit();
     this.pendingConfirm.set({
       heading: `Re-enable scope ${slug}`,
       message: `Re-enable scope ${slug}? It resumes appearing in every picker.`,

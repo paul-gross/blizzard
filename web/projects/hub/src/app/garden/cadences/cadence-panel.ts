@@ -165,6 +165,8 @@ export class FleetCadencePanel {
   readonly startRemoveChore = output<string>();
   readonly confirmRemoveChore = output<void>();
   readonly cancelRemoveChore = output<void>();
+  /** A retire or enable confirmation opened: the container captures the revision it will act on. */
+  readonly confirmOpened = output<void>();
   readonly retire = output<void>();
   readonly enable = output<void>();
 
@@ -193,6 +195,7 @@ export class FleetCadencePanel {
   }
 
   protected onRetire(panel: CadencePanelVm): void {
+    this.confirmOpened.emit();
     this.confirm({
       heading: `Retire cadence ${panel.slug}`,
       message: `Retire cadence ${panel.slug}? It mints nothing until it is re-enabled, and its errands all stop.`,
@@ -203,6 +206,7 @@ export class FleetCadencePanel {
   }
 
   protected onEnable(panel: CadencePanelVm): void {
+    this.confirmOpened.emit();
     this.confirm({
       heading: `Re-enable cadence ${panel.slug}`,
       message: `Re-enable cadence ${panel.slug}? Its errands come due on its rhythm again.`,

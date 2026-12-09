@@ -1,10 +1,10 @@
 import type { Scope, ScopeRoutine } from '../core/scope.domain';
 import { describe, expect, it } from 'vitest';
 
-import { relatedRoutineRows, sameSlugProjects, scopeByRef, scopeIdentity, scopeRefNamed, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
+import { relatedRoutineRows, sameSlugProjects, scopeByRef, scopeIdentity, scopeLifecycleCapture, scopeOverrideRetired, scopePanelVm } from './gardening-scope-detail.model';
 
-const BLIZZARD: Scope = { slug: 'blizzard', description: 'The whole repo', retired: false, projectId: null, projectSlug: null, projectName: null };
-const DOCS: Scope = { slug: 'docs', description: 'Docs only', retired: false, projectId: null, projectSlug: null, projectName: null };
+const BLIZZARD: Scope = { slug: 'blizzard', description: 'The whole repo', retired: false, revision: 1, projectId: null, projectSlug: null, projectName: null };
+const DOCS: Scope = { slug: 'docs', description: 'Docs only', retired: false, revision: 1, projectId: null, projectSlug: null, projectName: null };
 
 const NIGHTLY: ScopeRoutine = { routineId: 'rtn_1', slug: 'nightly', name: 'Nightly sweep', defaultScopeSlug: 'blizzard' };
 const WEEKLY: ScopeRoutine = { routineId: 'rtn_2', slug: 'weekly', name: 'Weekly sweep', defaultScopeSlug: 'docs' };
@@ -67,16 +67,16 @@ describe('relatedRoutineRows', () => {
 
 describe('scopeOverrideRetired', () => {
   it('answers null with no scope', () => {
-    expect(scopeOverrideRetired(null, [{ scope: { project: null, slug: 'blizzard' }, retired: true }])).toBeNull();
+    expect(scopeOverrideRetired(null, [{ scope: { project: null, slug: 'blizzard' }, revision: 1, retired: true }])).toBeNull();
   });
 
   it('answers null when nothing is pending for the scope', () => {
-    expect(scopeOverrideRetired(BLIZZARD, [{ scope: { project: null, slug: 'docs' }, retired: true }])).toBeNull();
+    expect(scopeOverrideRetired(BLIZZARD, [{ scope: { project: null, slug: 'docs' }, revision: 1, retired: true }])).toBeNull();
   });
 
   it("answers the pending mutation's retired flag", () => {
-    expect(scopeOverrideRetired(BLIZZARD, [{ scope: { project: null, slug: 'blizzard' }, retired: true }])).toBe(true);
-    expect(scopeOverrideRetired(BLIZZARD, [{ scope: { project: null, slug: 'blizzard' }, retired: false }])).toBe(false);
+    expect(scopeOverrideRetired(BLIZZARD, [{ scope: { project: null, slug: 'blizzard' }, revision: 1, retired: true }])).toBe(true);
+    expect(scopeOverrideRetired(BLIZZARD, [{ scope: { project: null, slug: 'blizzard' }, revision: 1, retired: false }])).toBe(false);
   });
 });
 
@@ -110,6 +110,7 @@ describe('sameSlugProjects', () => {
     slug,
     description: '',
     retired: false,
+    revision: 1,
     projectId,
     projectSlug: projectName,
     projectName,
@@ -128,11 +129,11 @@ describe('sameSlugProjects', () => {
   });
 });
 
-describe('scopeRefNamed', () => {
-  it('goes by the selected scope’s own project when the slug names it, else by no project', () => {
-    const selected = { project: 'winter', slug: 'blizzard' };
-    expect(scopeRefNamed(selected, 'blizzard')).toBe(selected);
-    expect(scopeRefNamed(selected, 'docs')).toEqual({ project: null, slug: 'docs' });
-    expect(scopeRefNamed(null, 'docs')).toEqual({ project: null, slug: 'docs' });
+describe('scopeLifecycleCapture', () => {
+  it("captures the scope's own project and slug with its revision, and nothing with no scope", () => {
+    const winter: Scope = { ...BLIZZARD, projectId: 'p_w', projectSlug: 'winter', revision: null };
+    expect(scopeLifecycleCapture(winter)).toEqual({ scope: { project: 'winter', slug: 'blizzard' }, revision: null });
+    expect(scopeLifecycleCapture(BLIZZARD)).toEqual({ scope: { project: null, slug: 'blizzard' }, revision: 1 });
+    expect(scopeLifecycleCapture(null)).toBeNull();
   });
 });

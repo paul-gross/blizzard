@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { defaultRoutineWindow } from '../core/routine-window';
 import { notSweptLabel, presentScopeKey, scopeRows, scopeSwept } from './gardening-scopes-page.model';
 
-const BLIZZARD: Scope = { slug: 'blizzard', description: 'The whole repo', retired: false, projectId: null, projectSlug: null, projectName: null };
-const DOCS: Scope = { slug: 'docs', description: 'Docs only', retired: true, projectId: null, projectSlug: null, projectName: null };
+const BLIZZARD: Scope = { slug: 'blizzard', description: 'The whole repo', retired: false, revision: 1, projectId: null, projectSlug: null, projectName: null };
+const DOCS: Scope = { slug: 'docs', description: 'Docs only', retired: true, revision: 1, projectId: null, projectSlug: null, projectName: null };
 
 describe('presentScopeKey', () => {
   it('answers null on the bare child route', () => {

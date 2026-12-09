@@ -206,8 +206,11 @@ with a table of its errands: the scope, the errand's state and why it is stopped
 when it is next due. The detail's actions are **Edit**, **Retire** or **Re-enable**, and each chore's **Edit** and
 **Remove**; editing opens a dialog, and retiring, re-enabling and removing a chore ask first. A chore's edit dialog
 chooses its scopes as the routine's default, all of the routine's scopes, or the scopes picked from a list. Each edit
-carries the revision the detail read, so one made against a cadence someone else has since changed is refused and says
-so rather than overwriting it.
+carries the revision the detail read, and a retire or re-enable the revision read when its confirmation opened, so one
+made against a cadence someone else has since changed is refused and says so rather than overwriting it.
+
+A scope's detail retires and re-enables the scope the same way: each carries the revision read when its confirmation
+opened, so one made against a scope someone else has since changed is refused and says so.
 
 A routine's detail shows its graph, linked, and its default urgency, and edits both in one dialog opened from **Edit**;
 it also retires and re-enables the routine. Each carries the revision the detail read when the edit or the confirmation
