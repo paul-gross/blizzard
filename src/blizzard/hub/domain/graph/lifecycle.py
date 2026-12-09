@@ -8,15 +8,20 @@ its ``definition_yaml`` are never touched — this is append-only, not a mutatio
 from __future__ import annotations
 
 from blizzard.foundation.clock import IClock
-from blizzard.hub.domain.graph.model import Graph, GraphLifecycleFact, IWriteGraphRepository
+from blizzard.hub.domain.graph.model import Graph, IWriteGraphRepository, graph_name_lock
+from blizzard.hub.domain.kernel.transactions import IHubTransactions
 
 
 class GraphLifecycleService:
-    """Set or clear a graph's retired brake without touching its immutable row."""
+    """Set or clear a graph's retired brake without touching its immutable row.
 
-    def __init__(self, *, graphs: IWriteGraphRepository, clock: IClock) -> None:
+    Retire and enable each record their fact in a unit holding :func:`graph_name_lock` of the graph's name — the lock
+    reconciliation's mint and the default-graph mint decide under — so a mint decision never straddles a brake."""
+
+    def __init__(self, *, graphs: IWriteGraphRepository, clock: IClock, transactions: IHubTransactions) -> None:
         self._graphs = graphs
         self._clock = clock
+        self._transactions = transactions
 
     def retire(self, graph: Graph, *, by: str) -> None:
         """Append ``graph.retired`` — excludes ``graph.graph_id`` from name resolution.
@@ -24,7 +29,7 @@ class GraphLifecycleService:
         Idempotent: retiring an already-retired graph just appends another
         ``retired=True`` fact, a harmless no-op via newest-fact-wins.
         """
-        self._record(graph.lifecycle_fact(retired=True, at=self._clock.now(), by=by))
+        self._record(graph, retired=True, by=by)
 
     def enable(self, graph: Graph, *, by: str) -> None:
         """Append ``graph.enabled`` — restores normal newest-per-name derivation.
@@ -32,7 +37,7 @@ class GraphLifecycleService:
         Idempotent: enabling an already-enabled graph (or one with no lifecycle fact at
         all) just appends another ``retired=False`` fact, a harmless no-op.
         """
-        self._record(graph.lifecycle_fact(retired=False, at=self._clock.now(), by=by))
+        self._record(graph, retired=False, by=by)
 
     def set_follow_latest(self, graph: Graph, *, follow_latest: bool | None, by: str) -> None:
         """Append this graph's follow-latest policy — the tri-state.
@@ -43,5 +48,10 @@ class GraphLifecycleService:
         fact = graph.policy_fact(follow_latest=follow_latest, at=self._clock.now(), by=by)
         self._graphs.record_policy(fact.graph_id, follow_latest=fact.follow_latest, at=fact.at, by=fact.by)
 
-    def _record(self, fact: GraphLifecycleFact) -> None:
-        self._graphs.record_lifecycle(fact.graph_id, retired=fact.retired, at=fact.at, by=fact.by)
+    def _record(self, graph: Graph, *, retired: bool, by: str) -> None:
+        fact = graph.lifecycle_fact(retired=retired, at=self._clock.now(), by=by)
+        with self._transactions.begin() as transaction:
+            locked = transaction.lock_set(keys=[graph_name_lock(graph.name)])
+            self._graphs.record_lifecycle(
+                fact.graph_id, retired=fact.retired, at=fact.at, by=fact.by, transaction=locked
+            )

@@ -17,7 +17,7 @@ from structlog.contextvars import bound_contextvars
 from blizzard.foundation.logging import get_logger
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.documents.codec import ConfigDecodeError, IConfigCodec
-from blizzard.hub.domain.graph.authoring import GraphMintService, UnreadableDefinitionHeld, reconciliation_basis
+from blizzard.hub.domain.graph.authoring import GraphMintService, UnreadableDefinitionHeld
 from blizzard.hub.domain.graph.legacy_run import translated
 from blizzard.hub.domain.graph.model import GraphDoc, GraphParseError, IReadGraphRepository
 from blizzard.hub.domain.graph.validation import GraphValidationError
@@ -79,18 +79,8 @@ class GraphReconciliation:
             _log.warning("packaged graph failed to load", path=str(path), error=str(exc))
             return GraphSyncOutcome(name=path.parent.name, status=GraphSyncStatus.FAILED, detail=str(exc))
 
-        stored = self.graphs.newest_definition_yaml(doc.name)
-        minted = self.parsed(stored, doc.name)
-        unreadable = stored is not None and minted is None
         try:
-            basis = reconciliation_basis(
-                doc.name,
-                minted=minted,
-                unreadable=unreadable,
-                # The name has a stored mint here, so no enabled one means every mint is retired.
-                every_mint_retired=unreadable and self.graphs.graph_id_of_enabled_name(doc.name) is None,
-            )
-            graph = self.mint_service.mint_if_changed(doc, definition_yaml=definition_yaml, minted=basis)
+            reconciled = self.mint_service.reconcile(doc, definition_yaml=definition_yaml, parse=self.parsed)
         except UnreadableDefinitionHeld as exc:
             _log.warning("retired graph held: its stored definition no longer parses", graph=doc.name)
             return GraphSyncOutcome(name=doc.name, status=GraphSyncStatus.FAILED, detail=str(exc))
@@ -98,9 +88,12 @@ class GraphReconciliation:
             _log.warning("packaged graph failed validation", graph=doc.name, error=str(exc))
             return GraphSyncOutcome(name=doc.name, status=GraphSyncStatus.FAILED, detail="; ".join(exc.result.errors))
 
+        graph = reconciled.graph
         if graph is None:
             return GraphSyncOutcome(name=doc.name, status=GraphSyncStatus.UP_TO_DATE)
-        reason = "first of its name" if stored is None else "packaged definition differs from the newest mint"
+        reason = (
+            "packaged definition differs from the newest mint" if reconciled.had_prior_mint else "first of its name"
+        )
         _log.info("graph minted by reconciliation", graph=doc.name, graph_id=graph.graph_id, reason=reason)
         return GraphSyncOutcome(name=doc.name, status=GraphSyncStatus.MINTED, graph_id=graph.graph_id, detail=reason)
 

@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
+import sqlalchemy as sa
 import yaml
 from structlog.contextvars import merge_contextvars
 from structlog.testing import capture_logs
@@ -21,7 +23,8 @@ from blizzard.hub.domain.graph.lifecycle import GraphLifecycleService
 from blizzard.hub.domain.graph.model import GraphArtifact, GraphDoc, IReadGraphRepository
 from blizzard.hub.graph_sync import GraphReconciliation, GraphSyncOutcome, GraphSyncStatus, reconcile_open_tenants
 from blizzard.hub.graphs import PACKAGED, PackagedGraphs
-from tests.support.scaffolding import HubHarness, build_hub, default_tenant
+from blizzard.hub.store import schema as s
+from tests.support.scaffolding import HubHarness, build_hub, default_tenant, hub_scoped
 
 _GRAPH_YAML = """
 name: {name}
@@ -515,6 +518,60 @@ def test_reconciling_an_enabled_name_whose_stored_definition_no_longer_parses_mi
 
     assert _statuses(outcomes) == [("unreadable", "minted")]
     assert outcomes[0].graph_id != seeded
+
+
+def test_a_retire_landing_after_the_unlocked_read_is_not_lifted_by_the_mint(tmp_path: Path) -> None:
+    """The mint decision is made again under the name lock: a retire that lands between reconciliation's first
+    read of the name's enabled mint and its mint leaves the name held, not freshly minted."""
+    hub = build_hub(tmp_path)
+    path = _packaged(tmp_path, "raced")
+    seeded = _seed_unreadable(hub, path)
+    hub.clock.advance(timedelta(minutes=1))
+    store: Any = hub.default_adapter(GraphMintService).graphs
+    real = store.graph_id_of_enabled_name
+
+    def _retiring_after_the_read(name: str, *, transaction: Any = None) -> str | None:
+        answer = real(name, transaction=transaction)
+        if transaction is None:
+            store.graph_id_of_enabled_name = real
+            _retire_all(hub, name)
+        return answer
+
+    store.graph_id_of_enabled_name = _retiring_after_the_read
+
+    outcomes = _sync(hub, _written(tmp_path))
+
+    assert _statuses(outcomes) == [("raced", "failed")]
+    assert outcomes[0].graph_id is None
+    assert outcomes[0].detail is not None
+    assert "no longer parses" in outcomes[0].detail
+    assert [g["graph_id"] for g in hub.client.get("/api/graphs").json()] == [seeded]
+    assert hub.default_adapter(IReadGraphRepository).get_enabled_by_name("raced") is None
+
+
+def test_retire_and_enable_each_take_the_graph_name_lock(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    _packaged(tmp_path, "locked")
+    _sync(hub, _written(tmp_path))
+    graph = hub.default_adapter(IReadGraphRepository).get_enabled_by_name("locked")
+    assert graph is not None
+    lifecycle = hub.resolve(default_tenant(hub.engine), GraphLifecycleService)
+
+    def _locked_names() -> list[str]:
+        with hub.engine.connect() as conn:
+            rows = conn.execute(
+                hub_scoped(sa.select(s.keyed_locks.c.key).where(s.keyed_locks.c.namespace == "graph_name"))
+            ).all()
+        return [row.key for row in rows]
+
+    lifecycle.retire(graph, by="operator")
+    after_retire = _locked_names()
+    with hub.engine.begin() as conn:
+        conn.execute(hub_scoped(sa.delete(s.keyed_locks).where(s.keyed_locks.c.namespace == "graph_name")))
+    lifecycle.enable(graph, by="operator")
+
+    assert after_retire == ["locked"]
+    assert _locked_names() == ["locked"]
 
 
 #: The step each packaged action stood for before the packaged graphs named actions.

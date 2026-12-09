@@ -373,10 +373,10 @@ class GraphStore:
                 found[str(name)].add(Executor(executor))
         return {name: frozenset(executors) for name, executors in found.items()}
 
-    def graph_id_of_enabled_name(self, name: str) -> str | None:
+    def graph_id_of_enabled_name(self, name: str, *, transaction: ReadTransaction | None = None) -> str | None:
         """``get_enabled_by_name``'s narrow sibling — the same select, naming only ``graph_id`` and
         never reifying a row."""
-        with self._store.read("graph_id_of_enabled_name") as conn:
+        with connection_in(self._store, transaction, "graph_id_of_enabled_name") as conn:
             return conn.execute(self._enabled_by_name_select(name, graphs.c.graph_id)).scalar_one_or_none()
 
     def _enabled_by_name_select(self, name: str, *columns: Column[Any]) -> Select[Any]:
@@ -520,10 +520,10 @@ class GraphStore:
                     result.setdefault(row.graph_id, {})[row.node_id] = row.name
         return result
 
-    def newest_definition_yaml(self, name: str) -> str | None:
+    def newest_definition_yaml(self, name: str, *, transaction: ReadTransaction | None = None) -> str | None:
         # Same ordering as get_enabled_by_name, minus the retired filter — see the
         # protocol docstring for why reconciliation compares against the newest *minted*.
-        with self._store.read("newest_definition_yaml") as conn:
+        with connection_in(self._store, transaction, "newest_definition_yaml") as conn:
             row = conn.execute(
                 self._store.select(graphs, graphs.c.definition_yaml)
                 .where(graphs.c.name == name)
@@ -588,9 +588,11 @@ class GraphStore:
                 ).scalars()
             )
 
-    def record_lifecycle(self, graph_id: str, *, retired: bool, at: datetime, by: str) -> None:
+    def record_lifecycle(
+        self, graph_id: str, *, retired: bool, at: datetime, by: str, transaction: Transaction | None = None
+    ) -> None:
         """Append a ``graph.retired``/``graph.enabled`` fact — newest-fact-wins."""
-        with self._store.write("record_lifecycle") as conn:
+        with connection_in(self._store, transaction, "record_lifecycle", write=True) as conn:
             conn.execute(
                 self._store.insert(graph_lifecycle_facts).values(
                     graph_id=graph_id, retired=retired, set_at=at, set_by=by

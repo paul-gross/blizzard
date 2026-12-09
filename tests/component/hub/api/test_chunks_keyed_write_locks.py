@@ -19,14 +19,23 @@ import sqlalchemy as sa
 
 from blizzard.hub.domain.chunk.model import Chunk
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.graph.authoring import DefaultGraphService, GraphMintService
-from blizzard.hub.domain.graph.model import Graph
+from blizzard.hub.domain.graph.authoring import DefaultGraphRetired, DefaultGraphService, GraphMintService
+from blizzard.hub.domain.graph.lifecycle import GraphLifecycleService
+from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
 from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
 from blizzard.hub.domain.operations.promote import ChunkNotPromotable, PromoteService
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 from blizzard.hub.store import schema as s
 from tests.support.packaged_graphs import packaged_default_yaml
-from tests.support.scaffolding import HubHarness, build_hub, hub_scoped, ingest, pointer_token, with_test_lock_wait
+from tests.support.scaffolding import (
+    HubHarness,
+    build_hub,
+    default_tenant,
+    hub_scoped,
+    ingest,
+    pointer_token,
+    with_test_lock_wait,
+)
 
 
 def _live_chunks_holding(hub: HubHarness, source: str, ref: str) -> list[str]:
@@ -151,6 +160,24 @@ def test_two_concurrent_first_default_graph_resolutions_mint_it_once(tmp_path: P
             hub_scoped(sa.select(s.graphs.c.graph_id).where(s.graphs.c.name == PACKAGED_GRAPHS.default.doc.name))
         ).all()
     assert [row.graph_id for row in minted] == [ids["first"]]
+
+
+def test_retiring_the_default_graph_makes_the_default_mint_refuse_rather_than_mint_again(tmp_path: Path) -> None:
+    """The default-graph mint decides under the name lock retire now takes too: a retired name reads
+    minted-but-retired, and ``ensure_default`` refuses rather than minting over the brake."""
+    hub = build_hub(tmp_path)
+    doc = PACKAGED_GRAPHS.default.doc
+    service = hub.default_adapter(DefaultGraphService)
+    first = service.ensure_default(doc, definition_yaml=packaged_default_yaml())
+    hub.resolve(default_tenant(hub.engine), GraphLifecycleService).retire(first, by="operator")
+
+    with pytest.raises(DefaultGraphRetired):
+        service.ensure_default(doc, definition_yaml=packaged_default_yaml())
+
+    assert hub.default_adapter(IReadGraphRepository).get_enabled_by_name(doc.name) is None
+    with hub.engine.connect() as conn:
+        minted = conn.execute(hub_scoped(sa.select(s.graphs.c.graph_id).where(s.graphs.c.name == doc.name))).all()
+    assert [row.graph_id for row in minted] == [first.graph_id]
 
 
 def test_a_chunk_stopped_after_its_caller_resolved_it_is_not_promoted(tmp_path: Path) -> None:

@@ -3,7 +3,8 @@ reconciliation, and the reconciliation accessor the root supplies. The store-fre
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Generator, Sequence
+from contextlib import contextmanager
 from typing import Any, cast
 
 from blizzard.foundation.clock import IClock
@@ -12,10 +13,27 @@ from blizzard.hub.documents.codec import IConfigCodec
 from blizzard.hub.domain.graph.actions import HubActionCatalogue
 from blizzard.hub.domain.graph.authoring import GraphMintService
 from blizzard.hub.domain.graph.model import IReadGraphRepository, IWriteGraphRepository
+from blizzard.hub.domain.kernel.locks import HubLock, LockKey
+from blizzard.hub.domain.kernel.transactions import IHubTransactions, Transaction
 from blizzard.hub.domain.tenancy.administration import PackagedGraphMint
 from blizzard.hub.graph_sync import GraphReconciliation, GraphReconciliations, GraphSyncOutcome
 from blizzard.hub.graphs import PackagedGraphs
 from blizzard.hub.tenancy import STORE_UNAVAILABLE
+
+
+class _CreationUnits:
+    """The units a new tenant's creation mints in: none of its own. The creation's one transaction already holds the
+    tenant exclusively — nothing can retire a graph of a tenant not yet committed — and its graphs are bound to that
+    transaction, so a mint decides and writes through them with no token of its own."""
+
+    @contextmanager
+    def begin(self) -> Generator[Transaction]:
+        yield cast(Transaction, _CreationUnit())
+
+
+class _CreationUnit:
+    def lock_set(self, *, chunks: Sequence[str] = (), keys: Sequence[LockKey] = (), hub: Sequence[HubLock] = ()) -> Any:
+        return None
 
 
 def packaged_minter(
@@ -26,7 +44,12 @@ def packaged_minter(
 
     def mint(graphs: IWriteGraphRepository) -> list[GraphSyncOutcome]:
         return GraphReconciliation(
-            GraphMintService(graphs=graphs, clock=clock, catalogue=catalogue), graphs, yaml, packaged
+            GraphMintService(
+                graphs=graphs, clock=clock, catalogue=catalogue, transactions=cast(IHubTransactions, _CreationUnits())
+            ),
+            graphs,
+            yaml,
+            packaged,
         ).outcomes()
 
     return mint

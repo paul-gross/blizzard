@@ -1042,7 +1042,7 @@ class IReadGraphRepository(IReadManyGraphs, Protocol):
         name."""
         ...
 
-    def newest_definition_yaml(self, name: str) -> str | None:
+    def newest_definition_yaml(self, name: str, *, transaction: ReadTransaction | None = None) -> str | None:
         """The newest-minted graph of ``name``'s source YAML, ``None`` if never minted.
 
         Newest-*minted*, not newest-enabled: retirement does not change what was minted,
@@ -1096,7 +1096,7 @@ class IReadGraphRepository(IReadManyGraphs, Protocol):
         summary needs off the ``graphs`` table itself, with no per-graph fan-out."""
         ...
 
-    def graph_id_of_enabled_name(self, name: str) -> str | None:
+    def graph_id_of_enabled_name(self, name: str, *, transaction: ReadTransaction | None = None) -> str | None:
         """:meth:`get_enabled_by_name`'s narrow sibling — just the ``graph_id`` of the
         newest non-retired graph with ``name``, without reifying it."""
         ...
@@ -1115,8 +1115,10 @@ class IWriteGraphRepository(IReadGraphRepository, Protocol):
         """Persist a reified, immutable graph and its source YAML — in ``transaction`` when given one."""
         ...
 
-    def record_lifecycle(self, graph_id: str, *, retired: bool, at: datetime, by: str) -> None:
-        """Append a ``graph.retired``/``graph.enabled`` fact — newest-fact-wins.
+    def record_lifecycle(
+        self, graph_id: str, *, retired: bool, at: datetime, by: str, transaction: Transaction | None = None
+    ) -> None:
+        """Append a ``graph.retired``/``graph.enabled`` fact — newest-fact-wins — in ``transaction`` when given one.
 
         Never touches the ``graphs`` row itself — it stays insert-only and immutable.
         """
