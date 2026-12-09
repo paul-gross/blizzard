@@ -64,6 +64,15 @@ class IReadLeaseRecordRepository(Protocol):
         """
         ...
 
+    def leases_for(self, lease_ids: Collection[str]) -> dict[str, Lease]:
+        """:meth:`lease` over many ids, keyed by lease id; an id that resolves to no lease is omitted."""
+        ...
+
+    def active_leases_for(self, lease_ids: Collection[str]) -> dict[str, Lease]:
+        """:meth:`active_lease` over many ids, keyed by lease id; an id with no lease, or whose lease is
+        closed, is omitted."""
+        ...
+
     def list_closed_leases(self, limit: int) -> list[ClosedLease]:
         """The most recently closed leases, newest first.
 

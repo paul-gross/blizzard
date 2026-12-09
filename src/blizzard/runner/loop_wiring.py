@@ -530,7 +530,7 @@ class ResumeMarking:
 
     def _drain(self) -> None:
         marked_ids = self.stores.resume_intent.resume_intent_lease_ids()
-        leases = [lease for lease in self.stores.lease_record.list_active_leases() if lease.lease_id in marked_ids]
+        leases = list(self.stores.lease_record.active_leases_for(marked_ids).values())
         orphan = partial(
             orphan_session, _OrphanScope(self.harnesses, self.stores, self.invocation_harnesses), via="shutdown"
         )

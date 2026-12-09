@@ -41,6 +41,7 @@ from tests.support.runner_fakes import FIXTURE_RUNNER_ID, FakeProbe
 from tests.support.scaffolding import (
     add_tenant,
     close_tenant,
+    count_rows_read,
     default_project,
     default_tenant,
     hub_level_connections,
@@ -1686,6 +1687,34 @@ def test_a_same_instant_double_open_after_a_resume_is_a_violation(tmp_path: Path
         conn.execute(insert(runner.pause_parks).values(lease_id="lease_a", chunk_id="ch_1", parked_at=NOW, seq=4))
     slugs = {v.invariant for v in runner_invariants(engine).run()}
     assert "runner:one-open-pause-park-per-lease" in slugs
+
+
+def test_a_null_seq_park_stays_open(tmp_path: Path) -> None:
+    """A park with no ``seq`` is closed by no resume, so beside a second park it is still a double open."""
+    engine = _runner_engine(tmp_path)
+    with engine.begin() as conn:
+        conn.execute(insert(runner.pause_parks).values(lease_id="lease_a", chunk_id="ch_1", parked_at=NOW, seq=None))
+        conn.execute(insert(runner.pause_park_resumes).values(lease_id="lease_a", resumed_at=NOW, seq=5))
+        conn.execute(insert(runner.pause_parks).values(lease_id="lease_a", chunk_id="ch_1", parked_at=NOW, seq=6))
+    slugs = {v.invariant for v in runner_invariants(engine).run()}
+    assert "runner:one-open-pause-park-per-lease" in slugs
+
+
+def _open_pause_park_rows_read(tmp_path: Path, history: int) -> int:
+    engine = _runner_engine(tmp_path / f"history-{history}")
+    with engine.begin() as conn:
+        # Older pause/resume cycles on other leases: resume history the check need not read.
+        for index in range(history):
+            lease_id = f"lease_old_{index}"
+            conn.execute(insert(runner.pause_parks).values(lease_id=lease_id, chunk_id="ch_0", parked_at=NOW, seq=1))
+            conn.execute(insert(runner.pause_park_resumes).values(lease_id=lease_id, resumed_at=NOW, seq=2))
+        conn.execute(insert(runner.pause_parks).values(lease_id="lease_a", chunk_id="ch_1", parked_at=NOW, seq=3))
+    return count_rows_read(engine, runner_invariants(engine, process=FakeProbe()).run)
+
+
+def test_the_open_pause_park_check_reads_flat_across_resume_history(tmp_path: Path) -> None:
+    """The open parks are selected in SQL, so the check's rows read do not grow with the resume history."""
+    assert _open_pause_park_rows_read(tmp_path, 1) == _open_pause_park_rows_read(tmp_path, 20)
 
 
 def test_a_same_instant_pause_resume_repause_is_not_a_violation(tmp_path: Path) -> None:

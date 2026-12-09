@@ -25,6 +25,7 @@ from blizzard.runner.store.runner_guard import GUARD_ENVIRONMENT_VARIABLE, insta
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.store.wiring import runner_admission_store
 from tests.support.runner_fakes import make_store, runner_store_errors
+from tests.support.scaffolding import capture_statements
 from tests.support.straddle import read_straddling
 
 _AT = datetime(2026, 11, 19, tzinfo=UTC)
@@ -227,3 +228,27 @@ def test_the_audit_reads_recorded_names_unjudged(tmp_path: Path) -> None:
 
     assert recorded == {"rn_blank": RecordedName("  ", "  "), "rn_named": RecordedName("named", "named")}
     assert _reader_roster(url).name_of("rn_blank") == "rn_blank"
+
+
+def _hosting_statements(tmp_path: Path, size: int, *, hosted_first: bool) -> tuple[int, int]:
+    """The reads and the writes hosting ``size`` runners issues — every one already hosted, or none."""
+    store = make_store(f"sqlite:///{tmp_path / f'hosting-{size}-{hosted_first}.db'}")
+    hosted = HostHostedRunnerStore(store.connections)
+    runner_ids = [f"rn_{n}" for n in range(size)]
+    if hosted_first:
+        hosted.host(runner_ids, _SEEDED)
+    with capture_statements(store.engine) as statements:
+        hosted.host(runner_ids, _SEEDED)
+    writes = sum(1 for sql, _ in statements if sql.lstrip().upper().startswith("INSERT"))
+    return len(statements) - writes, writes
+
+
+def test_hosting_already_hosted_runners_issues_a_flat_statement_count(tmp_path: Path) -> None:
+    assert _hosting_statements(tmp_path, 1, hosted_first=True) == _hosting_statements(tmp_path, 8, hosted_first=True)
+
+
+def test_hosting_new_runners_keeps_its_reads_flat_and_grows_only_its_writes(tmp_path: Path) -> None:
+    few_reads, few_writes = _hosting_statements(tmp_path, 1, hosted_first=False)
+    many_reads, many_writes = _hosting_statements(tmp_path, 8, hosted_first=False)
+    assert few_reads == many_reads
+    assert (few_writes, many_writes) == (2, 16)

@@ -5,11 +5,14 @@ equality. Its runner-scoped twin, for a runner spending no subscription, is ``us
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import Connection, Table, and_, func, select
+from sqlalchemy import Connection, Row, Table, and_, func, select
 
 from blizzard.foundation.logging import get_logger
+from blizzard.foundation.store.batching import id_batches
 from blizzard.runner.store.internal.usage_limit_rows import (
     USAGE_LIMIT_RETENTION_WINDOW,
     clear_of,
@@ -46,6 +49,38 @@ class SubscriptionUsageLimitStore:
             .limit(1)
         )
         return clear_of(rows[0]) if rows else None
+
+    def latest_usage_limit_marks_by_slug(self, slugs: Sequence[str]) -> dict[str, UsageLimitMark]:
+        newest = self._newest_by_slug(subscription_usage_limits, "marked_at", slugs)
+        return {slug: mark_of(row) for slug, row in newest.items()}
+
+    def latest_floor_clears_by_slug(self, slugs: Sequence[str]) -> dict[str, FloorClear]:
+        newest = self._newest_by_slug(subscription_floor_clears, "cleared_at", slugs)
+        return {slug: clear_of(row) for slug, row in newest.items()}
+
+    def _newest_by_slug(self, table: Table, at: str, slugs: Sequence[str]) -> dict[str, Row[Any]]:
+        """Each slug's newest ``table`` row by ``at`` — the singulars' ``(at, id)`` order, kept portable by joining each
+        slug's ``max(at)`` back and breaking a same-instant tie on ``id`` in the statement's own order."""
+        newest: dict[str, Row[Any]] = {}
+        if not slugs:
+            return newest
+        with self._store.connect() as conn:
+            for batch in id_batches(slugs):
+                latest = (
+                    select(table.c.slug, func.max(table.c[at]).label("at"))
+                    .where(table.c.slug.in_(batch))
+                    .group_by(table.c.slug)
+                    .subquery()
+                )
+                stmt = (
+                    select(table)
+                    .join(latest, and_(table.c.slug == latest.c.slug, table.c[at] == latest.c.at))
+                    .order_by(table.c.id.desc())
+                )
+                for row in conn.execute(stmt):
+                    # Highest id first, so a slug's first row is its same-instant tie's winner.
+                    newest.setdefault(str(row.slug), row)
+        return newest
 
     def record_usage_limit_mark(self, slug: str, mark: UsageLimitMark) -> bool:
         marks = subscription_usage_limits

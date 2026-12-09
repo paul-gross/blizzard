@@ -6,11 +6,11 @@ Either fires once: the attempt it records, a miss included, is then the newest."
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
-from blizzard.runner.throttle.floor import FloorHold
-from blizzard.runner.throttle.gate import floor_from_mark
+from blizzard.runner.throttle.floor import FloorHold, floor_answer
 from blizzard.runner.throttle.usage_limits import IReadSubscriptionUsageLimitRepository, UsageLimitMark
 from blizzard.runner.usage.external_usage_sample import IEarlySampleTriggers
 from blizzard.runner.usage.repository import IReadExternalUsageRepository
@@ -32,26 +32,48 @@ def early_sample_due(
 @dataclass(frozen=True)
 class FloorResampleTriggers:
     """A slug is due early when its newest mark is newer than its newest attempt, or when its standing hold's expected
-    reset has passed with no attempt since — read only for a slug the pass samples."""
+    reset has passed with no attempt since — each fact read once for all the slugs the pass samples."""
 
     usage_limits: IReadSubscriptionUsageLimitRepository
     external_usage: IReadExternalUsageRepository
 
-    def due_early(self, slug: str, *, last_attempt_at: datetime | None, now: datetime) -> bool:
-        mark = self.usage_limits.latest_usage_limit_mark(slug)
-        if early_sample_due(mark, None, last_attempt_at=last_attempt_at, now=now):
-            return True
-        sample = self.external_usage.latest_external_usage_samples_by_slug((slug,)).get(slug)
-        floor = floor_from_mark(
-            slug,
-            sampled=True,
-            mark=mark,
-            sample=sample,
-            usage_limits=self.usage_limits,
-            external_usage=self.external_usage,
-            now=now,
+    def due_early(self, last_attempt_at_by_slug: Mapping[str, datetime | None], *, now: datetime) -> frozenset[str]:
+        slugs = list(last_attempt_at_by_slug)
+        marks = self.usage_limits.latest_usage_limit_marks_by_slug(slugs)
+        due = {
+            slug
+            for slug, last in last_attempt_at_by_slug.items()
+            if early_sample_due(marks.get(slug), None, last_attempt_at=last, now=now)
+        }
+        rest = [slug for slug in slugs if slug not in due]
+        if not rest:
+            return frozenset(due)
+        samples = self.external_usage.latest_external_usage_samples_by_slug(rest)
+        clears = self.usage_limits.latest_floor_clears_by_slug(rest)
+        # The sample standing at the clear, for a slug sampled since its clear — the windows the clear set aside.
+        clear_samples = self.external_usage.external_usage_samples_at_by_slug(
+            {
+                slug: clear.cleared_at
+                for slug in rest
+                if (clear := clears.get(slug)) is not None
+                and (sample := samples.get(slug)) is not None
+                and sample.sampled_at > clear.cleared_at
+            }
         )
-        return early_sample_due(mark, floor.hold, last_attempt_at=last_attempt_at, now=now)
+        for slug in rest:
+            mark = marks.get(slug)
+            floor = floor_answer(
+                slug=slug,
+                sampled=True,
+                mark=mark,
+                sample=samples.get(slug),
+                clear=clears.get(slug),
+                clear_sample=clear_samples.get(slug),
+                now=now,
+            )
+            if early_sample_due(mark, floor.hold, last_attempt_at=last_attempt_at_by_slug[slug], now=now):
+                due.add(slug)
+        return frozenset(due)
 
 
 _floor_resample_triggers_conforms: type[IEarlySampleTriggers] = FloorResampleTriggers

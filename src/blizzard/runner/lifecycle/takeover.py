@@ -606,8 +606,9 @@ class TakeoverRecovery:
     def run(self) -> int:
         """End each interrupted takeover; answer how many."""
         interrupted = [t for t in self.takeover.open_takeovers() if t.interrupted()]
+        leases = self.leases.leases_for({t.lease_id for t in interrupted if t.lease_id is not None})
         for record in interrupted:
-            lease = self.leases.lease(record.lease_id) if record.lease_id is not None else None
+            lease = leases.get(record.lease_id) if record.lease_id is not None else None
             if lease is not None:
                 TakeoverDisplacement(self.process, self.elicitations).run(lease)
             self.takeover.record_takeover_end(takeover_id=record.takeover_id, ended_at=self.clock.now())

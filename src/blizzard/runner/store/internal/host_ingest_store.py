@@ -7,12 +7,13 @@ declarations put them; no list of them is kept here."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
-from sqlalchemy import Connection, Table, and_, select
+from sqlalchemy import Connection, Table, and_, or_, select
 
 from blizzard.foundation.logging import get_logger
+from blizzard.foundation.store.batching import id_batches
 from blizzard.foundation.store.utc import UtcDateTime
 from blizzard.runner.store import schema
 from blizzard.runner.store.internal.row_transfer import (
@@ -74,16 +75,19 @@ class HostIngestStore:
         for table in _CARRIED:
             treatment = table.info["transfer"]
             rows = source_rows(table, select(table), copy.source)
-            if treatment == schema.HOST_TRANSFER_MERGE:
-                carried += sum(_merge_by_key(copy.destination, table, row) for row in rows)
-            elif treatment == schema.HOST_TRANSFER_APPEND:
-                carried += sum(_append(copy, table, row) for row in rows)
-            elif treatment == schema.HOST_TRANSFER_WORKSPACE:
-                carried += sum(
-                    _carry_workspace_row(copy.destination, table, {**row, WORKSPACE_COLUMN: workspaces[old]})
+            if treatment == schema.HOST_TRANSFER_WORKSPACE:
+                rows = [
+                    {**row, WORKSPACE_COLUMN: workspaces[old]}
                     for row in rows
                     if (old := row[WORKSPACE_COLUMN]) in workspaces
-                )
+                ]
+            for batch in id_batches(rows):
+                if treatment == schema.HOST_TRANSFER_MERGE:
+                    carried += _merge_by_key(copy.destination, table, batch)
+                elif treatment == schema.HOST_TRANSFER_APPEND:
+                    carried += _append(copy, table, batch)
+                elif treatment == schema.HOST_TRANSFER_WORKSPACE:
+                    carried += _carry_workspace_rows(copy.destination, table, batch)
         _log.info("host rows merged", runner_id=copy.runner_id, rows=carried)
 
     def record_host_ingest_locked(self, handle: IRunnerTransferHandle, ingest: HostIngest) -> None:
@@ -104,45 +108,83 @@ def _matching(table: Table, row: Mapping[str, Any]) -> Any:
     return and_(*(table.c[name].is_(None) if value is None else table.c[name] == value for name, value in row.items()))
 
 
-def _merge_by_key(destination: Connection, table: Table, row: Mapping[str, Any]) -> bool:
-    """Insert ``row`` unless the destination holds a row under its primary key; whether it was inserted."""
-    key = {column.name: row[column.name] for column in table.primary_key.columns}
-    if destination.execute(select(*table.primary_key.columns).where(_matching(table, key))).first() is not None:
-        return False
-    destination.execute(table.insert().values(**row))
-    return True
+def _held(
+    destination: Connection, table: Table, names: Sequence[str], batch: Sequence[Mapping[str, Any]], *extra: Any
+) -> list[dict[str, Any]]:
+    """Every destination row matching some row of ``batch`` on ``names`` — one read, narrowed by the batch's values,
+    never the whole table; ``extra`` columns are read beside ``names``."""
+    restrictions = {_identity(names, row): _matching(table, {n: row[n] for n in names}) for row in batch}
+    if not restrictions:
+        return []
+    query = select(*(table.c[n] for n in names), *extra).where(or_(*restrictions.values()))
+    return [dict(row) for row in destination.execute(query).mappings()]
 
 
-def _append(copy: TransferHandle, table: Table, row: Mapping[str, Any]) -> bool:
-    """Append ``row`` under a key the destination issues, its references rewritten, unless the destination holds a row
-    identical to it apart from that key; record which destination row stands for it, and whether it was appended."""
+def _identity(names: Sequence[str], row: Mapping[str, Any]) -> tuple[Any, ...]:
+    return tuple(row[n] for n in names)
+
+
+def _merge_by_key(destination: Connection, table: Table, batch: Sequence[Mapping[str, Any]]) -> int:
+    """Insert each row of ``batch`` unless the destination holds a row under its primary key; how many were
+    inserted."""
+    names = [column.name for column in table.primary_key.columns]
+    held = {_identity(names, row) for row in _held(destination, table, names, batch)}
+    inserted = 0
+    for row in batch:
+        key = _identity(names, row)
+        if key in held:
+            continue
+        destination.execute(table.insert().values(**row))
+        held.add(key)
+        inserted += 1
+    return inserted
+
+
+def _append(copy: TransferHandle, table: Table, batch: Sequence[Mapping[str, Any]]) -> int:
+    """Append each row of ``batch`` under a key the destination issues, its references rewritten, unless the
+    destination holds a row identical to it apart from that key — the lowest such key standing for it, a row appended
+    earlier in the batch included; record which destination row stands for each, and how many were appended."""
     key = surrogate_key(table)
     assert key is not None, f"{table.name} declares an appended transfer but has no surrogate key"
-    values = {name: value for name, value in remapped(table, row, copy).items() if name != key.name}
+    names = [column.name for column in table.columns if column.name != key.name]
     issued = copy.issued.setdefault(table.name, {})
-    held = copy.destination.execute(select(key).where(_matching(table, values)).order_by(key).limit(1)).scalar()
-    if held is not None:
-        issued[row[key.name]] = held
-        return False
-    inserted = copy.destination.execute(table.insert().values(**values)).inserted_primary_key
-    assert inserted is not None
-    issued[row[key.name]] = int(inserted[0])
-    return True
+    values = [{n: v for n, v in remapped(table, row, copy).items() if n != key.name} for row in batch]
+    held: dict[tuple[Any, ...], int] = {}
+    for row in _held(copy.destination, table, names, values, key):
+        identity = _identity(names, row)
+        held[identity] = min(held.get(identity, row[key.name]), row[key.name])
+    appended = 0
+    for row, carried in zip(batch, values, strict=True):
+        identity = _identity(names, carried)
+        if identity not in held:
+            inserted = copy.destination.execute(table.insert().values(**carried)).inserted_primary_key
+            assert inserted is not None
+            held[identity] = int(inserted[0])
+            appended += 1
+        issued[row[key.name]] = held[identity]
+    return appended
 
 
-def _carry_workspace_row(destination: Connection, table: Table, row: Mapping[str, Any]) -> bool:
-    """Insert ``row`` unless the destination holds a row for its workspace: that row's content must equal ``row``'s,
-    its instants aside, or the transfer refuses. Whether it was inserted."""
-    key = {WORKSPACE_COLUMN: row[WORKSPACE_COLUMN]}
-    held = destination.execute(select(table).where(_matching(table, key))).mappings().first()
-    if held is None:
-        destination.execute(table.insert().values(**row))
-        return True
+def _carry_workspace_rows(destination: Connection, table: Table, batch: Sequence[Mapping[str, Any]]) -> int:
+    """Insert each row of ``batch`` unless the destination holds a row for its workspace: that row's content must
+    equal the row's, its instants aside, or the transfer refuses. How many were inserted."""
     content = [c.name for c in table.columns if c.name != WORKSPACE_COLUMN and not isinstance(c.type, UtcDateTime)]
-    theirs, ours = {n: row[n] for n in content}, {n: held[n] for n in content}
-    if theirs != ours:
-        raise WorkspacePromptConflict(str(row[WORKSPACE_COLUMN]), held=_shown(ours), offered=_shown(theirs))
-    return False
+    held = {
+        row[WORKSPACE_COLUMN]: row
+        for row in _held(destination, table, [WORKSPACE_COLUMN], batch, *(table.c[n] for n in content))
+    }
+    inserted = 0
+    for row in batch:
+        ours = held.get(row[WORKSPACE_COLUMN])
+        if ours is None:
+            destination.execute(table.insert().values(**row))
+            held[row[WORKSPACE_COLUMN]] = dict(row)
+            inserted += 1
+            continue
+        theirs, mine = {n: row[n] for n in content}, {n: ours[n] for n in content}
+        if theirs != mine:
+            raise WorkspacePromptConflict(str(row[WORKSPACE_COLUMN]), held=_shown(mine), offered=_shown(theirs))
+    return inserted
 
 
 def _shown(content: Mapping[str, Any]) -> str:

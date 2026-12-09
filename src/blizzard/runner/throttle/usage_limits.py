@@ -7,6 +7,7 @@ nothing new."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -63,6 +64,16 @@ class IReadSubscriptionUsageLimitRepository(Protocol):
     def latest_floor_clear(self, slug: str) -> FloorClear | None:
         """The subscription's newest clear by ``cleared_at``, a same-instant tie going to the later row; ``None`` if it
         holds none."""
+        ...
+
+    def latest_usage_limit_marks_by_slug(self, slugs: Sequence[str]) -> dict[str, UsageLimitMark]:
+        """:meth:`latest_usage_limit_mark` for every slug in ``slugs``, in one batched read
+        (`bzh:bulk-reconstitution`). A slug holding no mark is absent, which the caller reads as ``None``."""
+        ...
+
+    def latest_floor_clears_by_slug(self, slugs: Sequence[str]) -> dict[str, FloorClear]:
+        """:meth:`latest_floor_clear` for every slug in ``slugs``, in one batched read (`bzh:bulk-reconstitution`). A
+        slug holding no clear is absent, which the caller reads as ``None``."""
         ...
 
 

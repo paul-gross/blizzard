@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Protocol
@@ -461,6 +461,14 @@ class IReadExternalUsageRepository(IReadCredentialRenewalRepository, Protocol):
         """This ``slug``'s newest sampled snapshot taken at or before ``at``, a same-instant tie going to the later
         row — what the subscription looked like at that instant. A failed attempt never masks it; ``None`` when no
         sample of the slug is that old."""
+        ...
+
+    def external_usage_samples_at_by_slug(
+        self, at_by_slug: Mapping[str, datetime]
+    ) -> dict[str, ExternalUsageSampleSummary]:
+        """:meth:`external_usage_sample_at` for every slug in ``at_by_slug`` at that slug's own instant, in one batched
+        read (`bzh:bulk-reconstitution`). A slug with no sample that old is absent, which the caller reads as
+        ``None``."""
         ...
 
     def latest_external_usage_attempt(self, slug: str) -> ExternalUsageAttemptSummary | None:

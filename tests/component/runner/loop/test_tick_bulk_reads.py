@@ -945,3 +945,61 @@ def test_crash_marking_read_count_grows_per_batch_not_per_lease(
     # Two batches instead of one: the liveness read repeats per batch (three grouped reads each —
     # heartbeat, spawn, execution evidence).
     assert batched == unbatched + 3
+
+
+# --- leases_for / active_leases_for -------------------------------------------------------
+
+
+def _mint_leases(store: SqlAlchemyRunnerStore, ids: list[str]) -> None:
+    for index, lease_id in enumerate(ids):
+        store.record_mint(
+            new_mint(
+                NewLease(
+                    lease_id=lease_id,
+                    chunk_id=f"ch_{index}",
+                    graph_id="gr_1",
+                    node_id="nd_build",
+                    node_name="build",
+                    epoch=1,
+                    retries_max=2,
+                    created_at=_NOW,
+                )
+            )
+        )
+
+
+def test_lease_plurals_match_their_singulars_and_drop_an_unknown_id(tmp_path: Path) -> None:
+    store, _ = _store(tmp_path)
+    _mint_leases(store, ["lease_1", "lease_2"])
+    store.record_closure(lease_id="lease_2", chunk_id="ch_1", node_id="nd_build", reason="completed", closed_at=_NOW)
+    ids = ["lease_1", "lease_2", "unknown"]
+
+    every = store.leases_for(ids)
+    active = store.active_leases_for(ids)
+
+    assert set(every) == {"lease_1", "lease_2"}
+    assert set(active) == {"lease_1"}
+    for lease_id in ids:
+        assert every.get(lease_id) == store.lease(lease_id)
+        assert active.get(lease_id) == store.active_lease(lease_id)
+
+
+def test_lease_plurals_match_across_a_batch_boundary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(batching_module, "BATCH_SIZE", 3)
+    store, _ = _store(tmp_path)
+    ids = [f"lease_{i}" for i in range(7)]
+    _mint_leases(store, ids)
+
+    assert store.leases_for(ids) == {lease_id: store.lease(lease_id) for lease_id in ids}
+    assert store.active_leases_for(ids) == {lease_id: store.active_lease(lease_id) for lease_id in ids}
+
+
+def test_lease_plurals_statement_count_is_flat_across_id_set_sizes(tmp_path: Path) -> None:
+    store, engine = _store(tmp_path)
+    ids = [f"lease_{i}" for i in range(10)]
+    _mint_leases(store, ids)
+
+    for plural in (store.leases_for, store.active_leases_for):
+        one = support.count_queries(engine, lambda plural=plural: plural(ids[:1]))
+        ten = support.count_queries(engine, lambda plural=plural: plural(ids))
+        assert one == ten

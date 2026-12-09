@@ -28,7 +28,8 @@ _ACCEPTED_VIOLATIONS: set[str] = {
     "IReadFlows",
     # 13: one aggregate's store, widened by the plural a bounded read needs (``get_enabled_by_names``).
     "IReadGraphRepository",
-    # 14: one aggregate's store, widened by ``latest_epochs`` and ``leases_in_binding_tenure``.
+    # 16: one aggregate's store, widened by the plurals ``latest_epochs``, ``leases_in_binding_tenure``,
+    # ``leases_for`` and ``active_leases_for``.
     "IReadLeaseRecordRepository",
 }
 

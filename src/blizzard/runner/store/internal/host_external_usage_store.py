@@ -8,11 +8,11 @@ runner's builders in the sample's own transaction."""
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, Row, and_, func, select
+from sqlalchemy import ColumnElement, Row, and_, func, or_, select
 
 from blizzard.foundation.credential_renewal import RenewalFailureReason, RenewalResult
 from blizzard.foundation.instants import as_utc
@@ -45,9 +45,10 @@ _CREDENTIAL_RENEWAL_RETENTION_WINDOW = timedelta(days=1)
 
 
 def _decode_windows(payload: str | None) -> tuple[ExternalSubscriptionUsageWindow, ...]:
-    if not payload:
-        return ()
-    decoded = json.loads(payload)
+    return _windows_of(json.loads(payload)) if payload else ()
+
+
+def _windows_of(decoded: dict[str, Any]) -> tuple[ExternalSubscriptionUsageWindow, ...]:
     return tuple(
         ExternalSubscriptionUsageWindow(
             window=window["window"],
@@ -60,11 +61,11 @@ def _decode_windows(payload: str | None) -> tuple[ExternalSubscriptionUsageWindo
 
 
 def _sample_summary(slug: str, row: Row[Any]) -> ExternalUsageSampleSummary:
-    decoded: dict[str, list[object]] = json.loads(row.payload) if row.payload else {}
+    decoded: dict[str, Any] = json.loads(row.payload) if row.payload else {}
     return ExternalUsageSampleSummary(
         slug=slug,
         sampled_at=as_utc(row.sampled_at),
-        windows=_decode_windows(row.payload),
+        windows=_windows_of(decoded),
         unlimited=tuple(str(label) for label in decoded.get("unlimited", [])),
     )
 
@@ -137,6 +138,34 @@ class ExternalUsageStore:
         if row is None:
             return None
         return _sample_summary(slug, row)
+
+    def external_usage_samples_at_by_slug(
+        self, at_by_slug: Mapping[str, datetime]
+    ) -> dict[str, ExternalUsageSampleSummary]:
+        samples = external_usage_samples
+        newest: dict[str, Row[Any]] = {}
+        with self._store.connect() as conn:
+            for batch in id_batches(list(at_by_slug)):
+                # Each slug bounded by its own instant; the newest per slug as `_newest_rows_by_slug` picks it.
+                bounded = and_(
+                    or_(*(and_(samples.c.slug == slug, samples.c.sampled_at <= at_by_slug[slug]) for slug in batch)),
+                    samples.c.payload.is_not(None),
+                )
+                latest = (
+                    select(samples.c.slug, func.max(samples.c.sampled_at).label("sampled_at"))
+                    .where(bounded)
+                    .group_by(samples.c.slug)
+                    .subquery()
+                )
+                stmt = (
+                    select(samples.c.slug, samples.c.sampled_at, samples.c.payload)
+                    .join(latest, and_(samples.c.slug == latest.c.slug, samples.c.sampled_at == latest.c.sampled_at))
+                    .where(samples.c.payload.is_not(None))
+                    .order_by(samples.c.id.desc())
+                )
+                for row in conn.execute(stmt):
+                    newest.setdefault(str(row.slug), row)
+        return {slug: _sample_summary(slug, row) for slug, row in newest.items()}
 
     def latest_external_usage_attempt(self, slug: str) -> ExternalUsageAttemptSummary | None:
         stmt = (

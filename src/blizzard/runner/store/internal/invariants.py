@@ -388,18 +388,13 @@ class OneOpenPauseParkPerLease(QueryCheck):
         ordering (a resume closes only a park appended before it, so a same-instant
         re-pause stays open), same per-lease correlation, and the same exclusion of a
         closed lease's park."""
-        closed = {row[0] for row in self.conn.execute(select(runner.lease_closures.c.lease_id))}
-        resumes: dict[str, list[int]] = {}
-        for lease_id, seq in self.conn.execute(
-            select(runner.pause_park_resumes.c.lease_id, runner.pause_park_resumes.c.seq)
-        ):
-            if seq is not None:
-                resumes.setdefault(lease_id, []).append(seq)
-        return [
-            lease_id
-            for lease_id, seq in self.conn.execute(select(runner.pause_parks.c.lease_id, runner.pause_parks.c.seq))
-            if lease_id not in closed and not (seq is not None and any(r > seq for r in resumes.get(lease_id, ())))
-        ]
+        parks, resumes, closures = runner.pause_parks, runner.pause_park_resumes, runner.lease_closures
+        # A NULL seq on either side compares unknown, so a NULL-seq park stays open and a NULL-seq resume
+        # closes nothing.
+        resumed = select(resumes.c.lease_id).where(resumes.c.lease_id == parks.c.lease_id, resumes.c.seq > parks.c.seq)
+        closed = select(closures.c.lease_id).where(closures.c.lease_id == parks.c.lease_id)
+        stmt = select(parks.c.lease_id).where(~resumed.exists(), ~closed.exists())
+        return [row[0] for row in self.conn.execute(stmt)]
 
 
 class UsageAttributedOnce(QueryCheck):

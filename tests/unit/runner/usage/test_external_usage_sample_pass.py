@@ -23,6 +23,7 @@ from blizzard.runner.subscriptions.subscription_sampler import (
     ExternalSubscriptionUsageWindow,
 )
 from blizzard.runner.throttle.resample import FloorResampleTriggers
+from blizzard.runner.throttle.usage_limits import FloorClear
 from blizzard.runner.usage.external_usage_sample import ExternalUsageSamplePass, SampledSubscription
 from tests.support.runner_fakes import (
     FakeSubscriptionSampler,
@@ -31,6 +32,7 @@ from tests.support.runner_fakes import (
     make_store,
     usage_limit_mark,
 )
+from tests.support.scaffolding import count_queries
 
 _NOW = datetime(2026, 8, 1, 12, 0, 0, tzinfo=UTC)
 _SAMPLED_KIND = "external_subscription_usage.sampled"
@@ -605,3 +607,77 @@ def test_a_missed_early_sample_counts_as_the_attempt_and_falls_back_to_the_caden
     clock.advance(timedelta(minutes=5))
     ctx.run()
     assert sampler.sample_calls == 3  # both misses were attempts: back on the hour's cadence
+
+
+# The pass's due decision — read once per pass, whatever the declared subscriptions.
+# --------------------------------------------------------------------------- #
+
+
+def _attempt(store: SqlAlchemyRunnerStore, slug: str, at: datetime) -> None:
+    store.record_external_usage_attempt(
+        slug=slug,
+        sampled_at=at,
+        payload=json.dumps({"windows": []}),
+        report_kind="",
+        report_payload="",
+        miss_reason=None,
+    )
+
+
+@pytest.mark.parametrize("declared", [1, 4])
+def test_a_pass_with_nothing_due_reads_a_flat_statement_count(tmp_path: Path, declared: int) -> None:
+    """Every slug holds a mark, a clear after it, and a sample newer than the clear — so the at-clear read runs — and
+    none is due; the pass's reads do not grow with the declared subscriptions."""
+    store = _store(tmp_path)
+    limits = make_host_stores(store).usage_limits
+    slugs = [f"sub-{i}" for i in range(declared)]
+    samplers: list[FakeSubscriptionSampler] = []
+    for i, slug in enumerate(slugs):
+        limits.record_usage_limit_mark(slug, usage_limit_mark(_NOW - timedelta(minutes=30), generation=i + 1))
+        limits.record_floor_clear(slug, FloorClear(cleared_at=_NOW - timedelta(minutes=20), by="op"))
+        _attempt(store, slug, _NOW - timedelta(minutes=10))
+        samplers.append(FakeSubscriptionSampler(snapshot=_snapshot()))
+    ctx = _pass(
+        store,
+        FixedClock(_NOW),
+        *(
+            _declared(slug, interval_seconds=3600, sampler=sampler)
+            for slug, sampler in zip(slugs, samplers, strict=True)
+        ),
+    )
+
+    count = count_queries(store.engine, ctx.run)
+
+    assert all(sampler.sample_calls == 0 for sampler in samplers)
+    assert count == 5  # the anchors, then the marks, the samples, the clears and the samples at the clears
+
+
+def test_one_pass_samples_exactly_the_slugs_each_rule_selects(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    limits = make_host_stores(store).usage_limits
+    hour = timedelta(hours=1)
+    _attempt(store, "cadence", _NOW - 2 * hour)
+    _attempt(store, "fresh-mark", _NOW - timedelta(minutes=10))
+    limits.record_usage_limit_mark("fresh-mark", usage_limit_mark(_NOW - timedelta(minutes=5), generation=1))
+    limits.record_usage_limit_mark(
+        "passed-reset", usage_limit_mark(_NOW - timedelta(minutes=30), resets_in=timedelta(minutes=10), generation=2)
+    )
+    _attempt(store, "passed-reset", _NOW - timedelta(minutes=25))
+    _attempt(store, "quiet", _NOW - timedelta(minutes=10))
+    samplers = {
+        slug: FakeSubscriptionSampler(snapshot=_snapshot())
+        for slug in ("cadence", "fresh-mark", "passed-reset", "quiet")
+    }
+    ctx = _pass(
+        store,
+        FixedClock(_NOW),
+        *(_declared(slug, interval_seconds=3600, sampler=sampler) for slug, sampler in samplers.items()),
+    )
+
+    ctx.run()
+
+    assert {slug for slug, sampler in samplers.items() if sampler.sample_calls} == {
+        "cadence",
+        "fresh-mark",
+        "passed-reset",
+    }

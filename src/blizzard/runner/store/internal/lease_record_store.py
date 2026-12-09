@@ -100,6 +100,27 @@ class LeaseRecordStore:
         rows = self._store.all(stmt)
         return row_to_lease(rows[0]) if rows else None
 
+    def leases_for(self, lease_ids: Collection[str]) -> dict[str, Lease]:
+        return self._leases_by_id(lease_ids, open_only=False)
+
+    def active_leases_for(self, lease_ids: Collection[str]) -> dict[str, Lease]:
+        return self._leases_by_id(lease_ids, open_only=True)
+
+    def _leases_by_id(self, lease_ids: Collection[str], *, open_only: bool) -> dict[str, Lease]:
+        keys = sorted(set(lease_ids))
+        result: dict[str, Lease] = {}
+        if not keys:
+            return result
+        with self._store.connect() as conn:
+            for batch in id_batches(keys):
+                stmt = lease_select(self._store).where(leases.c.lease_id.in_(batch))
+                if open_only:
+                    stmt = stmt.where(_OPEN_LEASE.clause(self._store))
+                for row in conn.execute(stmt):
+                    lease = row_to_lease(row)
+                    result[lease.lease_id] = lease
+        return result
+
     def closed_lease_ids(self, lease_ids: Collection[str]) -> set[str]:
         result: set[str] = set()
         for batch in id_batches(list(lease_ids)):

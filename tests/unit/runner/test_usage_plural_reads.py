@@ -168,3 +168,41 @@ def test_the_sample_at_an_instant_skips_a_miss_and_is_none_before_any_sample(tmp
     assert at is not None and at.sampled_at == _NOW
     assert store.external_usage_sample_at("own", _NOW - timedelta(seconds=1)) is None
     assert store.external_usage_sample_at("unsampled", _NOW) is None
+
+
+def test_the_samples_at_their_instants_answer_each_slug_as_its_singular_does(tmp_path: Path) -> None:
+    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
+    _record(store, "own", 0, payload=_payload(100.0, resets_in=timedelta(hours=4)))
+    _record(store, "own", 10, payload=_payload(20.0, resets_in=timedelta(hours=9)))
+    _record(store, "tied", 0, payload=_payload(30.0))
+    _record(store, "tied", 0, payload=_payload(60.0))  # a same-instant tie
+    _record(store, "missed", 0, payload=_payload(50.0))
+    _record(store, "missed", 1, payload=None, miss_reason="credential_lapsed")
+    _record(store, "late", 5, payload=_payload(10.0))
+    at_by_slug = {
+        "own": _NOW + timedelta(minutes=9),
+        "tied": _NOW,
+        "missed": _NOW + timedelta(minutes=1),
+        "late": _NOW,
+        "unsampled": _NOW,
+    }
+
+    plural = store.external_usage_samples_at_by_slug(at_by_slug)
+
+    assert plural == {s: a for s, at in at_by_slug.items() if (a := store.external_usage_sample_at(s, at)) is not None}
+    assert set(plural) == {"own", "tied", "missed"}
+    assert [w.utilization_pct for w in plural["tied"].windows] == [60.0]
+    assert store.external_usage_samples_at_by_slug({}) == {}
+
+
+@pytest.mark.parametrize("declared", [1, 3])
+def test_the_samples_at_their_instants_are_one_statement_whatever_the_slugs(tmp_path: Path, declared: int) -> None:
+    store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
+    for i in range(declared):
+        _record(store, f"sub-{i}", 0, payload=_payload(100.0))
+
+    count = count_queries(
+        store.engine, lambda: store.external_usage_samples_at_by_slug({f"sub-{i}": _NOW for i in range(declared)})
+    )
+
+    assert count == 1
