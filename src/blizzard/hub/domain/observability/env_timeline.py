@@ -41,6 +41,7 @@ class RouteCreated:
     environment_ids: tuple[str, ...]
     created_at: datetime
     seq: int
+    route_id: str
 
 
 @domain_model
@@ -62,6 +63,7 @@ class RouteSpan:
     environment_ids: tuple[str, ...]
     created_at: datetime
     released_at: datetime | None
+    route_id: str
 
 
 @domain_model
@@ -340,6 +342,7 @@ def route_spans(created: Iterable[RouteCreated], released: Iterable[RouteRelease
                 environment_ids=c.environment_ids,
                 created_at=c.created_at,
                 released_at=after.released_at if after is not None else None,
+                route_id=c.route_id,
             )
         )
     return spans
@@ -753,6 +756,16 @@ class IReadEnvTimelineFacts(Protocol):
         ``project`` narrow to one chunk's routes, or one project's chunks'."""
         ...
 
+    def newest_routes(
+        self, *, since: datetime, until: datetime, project: str | None, excluding: Collection[str]
+    ) -> tuple[list[RouteCreated], list[RouteReleased]]:
+        """As :meth:`routes` over the window, but only the newest route — by ``(created_at, route_id)`` — of each
+        ``(runner, workspace, environment)`` among those whose id is not in ``excluding``, with every release of
+        those routes' chunks. ``excluding`` holds the routes a present read already picked: at most one per
+        environment per look-back round, so it is bounded by the environment count times :data:`LATEST_ROUNDS`,
+        never by route history."""
+        ...
+
     def chunk_facts(self, chunk_ids: Sequence[str]) -> dict[str, ChunkTimelineFacts]:
         """Each listed chunk's transitions and cross-graph moves, mints — runner leases and the hub's own, told apart
         by the epoch's owner —,
@@ -782,16 +795,26 @@ class EnvTimelineReading:
         self._clock = clock
 
     def _timeline_facts(
-        self, spans: Sequence[RouteSpan], chunks: Mapping[str, ChunkTimelineFacts], roster: Roster
+        self,
+        spans: Sequence[RouteSpan],
+        chunks: Mapping[str, ChunkTimelineFacts],
+        roster: Roster,
+        carried: tuple[dict[str, Graph], set[str]] | None = None,
     ) -> EnvTimelineFacts:
+        """``carried`` — the graphs an earlier read of the same pass holds, and every id it already asked for — is
+        reused rather than read again, and extended with this read's."""
+        held, asked = carried if carried is not None else ({}, set[str]())
         graph_ids = sorted(
             {g for c in chunks.values() for t in c.transitions for g in (t.graph_id, t.from_graph_id) if g}
             | {g for c in chunks.values() for m in c.migrations for g in (m.from_graph_id, m.to_graph_id)}
             | {c.graph_id for c in chunks.values() if c.graph_id}
         )
-        return EnvTimelineFacts(
-            routes=tuple(spans), chunks=chunks, roster=roster, graphs=self._graphs.get_many(graph_ids)
-        )
+        unread = [g for g in graph_ids if g not in asked]
+        if unread:
+            held.update(self._graphs.get_many(unread))
+            asked.update(unread)
+        graphs = {g: held[g] for g in graph_ids if g in held}
+        return EnvTimelineFacts(routes=tuple(spans), chunks=chunks, roster=roster, graphs=graphs)
 
     def read(self, *, since: datetime, until: datetime | None, project: str | None = None) -> EnvTimeline:
         """Every node step a routed chunk spent in an environment within ``[since, until)`` — ``until`` defaults to
@@ -810,28 +833,31 @@ class EnvTimelineReading:
         """Each environment's newest step since ``since``, narrowed by :func:`window_start` — what it holds now, or
         what it last held. Only the route that last held each environment is read in depth; an environment its newest
         route left bare — re-routed before it moved — looks one route further back, :data:`LATEST_ROUNDS` times at
-        most."""
+        most. Each round reads only each runner's newest route per environment not yet picked, and the chunks and
+        graphs no earlier round read."""
         now = self._clock.now()
         start = window_start(since, now)
-        created, released = self._facts.routes(since=start, until=now, project=project)
         roster = self._facts.roster()
-        remaining = overlapping(route_spans(created, released), start, now)
         chosen: list[RouteSpan] = []
+        picked_ids: set[str] = set()
         chunks: dict[str, ChunkTimelineFacts] = {}
+        carried: tuple[dict[str, Graph], set[str]] = ({}, set())
         wanted: set[EnvKey] | None = None
         timeline = EnvTimeline(since=start, until=now, generated_at=now)
         for _ in range(LATEST_ROUNDS):
-            newest = newest_per_environment(remaining, roster)
+            created, released = self._facts.newest_routes(since=start, until=now, project=project, excluding=picked_ids)
+            newest = newest_per_environment(overlapping(route_spans(created, released), start, now), roster)
             if wanted is not None:
                 newest = {k: v for k, v in newest.items() if k in wanted}
             if not newest:
                 break
-            picked = {id(s): s for s in newest.values()}
+            picked = {s.route_id: s for s in newest.values()}
             chosen.extend(picked.values())
-            remaining = [s for s in remaining if id(s) not in picked]
+            picked_ids |= picked.keys()
             unread = sorted({s.chunk_id for s in picked.values()} - chunks.keys())
             chunks.update(self._facts.chunk_facts(unread))
-            timeline = env_timeline(self._timeline_facts(chosen, chunks, roster), since=start, until=now, now=now)
+            facts = self._timeline_facts(chosen, chunks, roster, carried)
+            timeline = env_timeline(facts, since=start, until=now, now=now)
             wanted = set(newest) - held_environments(timeline)
             if not wanted:
                 break

@@ -3585,6 +3585,9 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadEnvTimelineFacts, "routes"): lambda w: EnvTimelineStore(w.store_connections).routes(
         since=_ht(0), until=_ht(1000), project=w.project_id
     ),
+    (IReadEnvTimelineFacts, "newest_routes"): lambda w: EnvTimelineStore(w.store_connections).newest_routes(
+        since=_ht(0), until=_ht(1000), project=w.project_id, excluding=()
+    ),
     (IReadEnvTimelineFacts, "chunk_facts"): lambda w: EnvTimelineStore(w.store_connections).chunk_facts(
         [w.chunk_route_a]
     ),

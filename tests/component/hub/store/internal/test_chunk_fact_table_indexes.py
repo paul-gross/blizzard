@@ -520,7 +520,33 @@ _TERMINAL_PROBE_READS: dict[str, Callable[[Engine], object]] = {
     "env_timeline_routes": lambda e: EnvTimelineStore(hub_store_connections(e)).routes(
         since=_NOW, until=_NOW + timedelta(days=1), project=None
     ),
+    "env_timeline_newest_routes": lambda e: _newest_routes(e),
 }
+
+
+def _newest_routes(engine: Engine) -> object:
+    return EnvTimelineStore(hub_store_connections(engine)).newest_routes(
+        since=_NOW, until=_NOW + timedelta(days=1), project="proj_1", excluding=["rt_picked"]
+    )
+
+
+def test_the_newest_route_rival_seeks_newer_routes_by_recency(tmp_path: Path) -> None:
+    """The rival probe reads only routes after its candidate, through the recency index, and joins each one's
+    environments by route — never a runner's or tenant's whole route history per candidate."""
+    engine = _engine(tmp_path)
+    ((_, plan),) = [
+        (sql, plan) for sql, plan in _issued_plans(engine, lambda: _newest_routes(engine)) if "rival" in sql
+    ]
+    rival = [row[3] for row in plan if re.search(r"\b(?:SEARCH|SCAN) rival_", row[3])]
+    assert any(
+        "rival_created USING INDEX ix_route_created_tenant_created_at_route_id (tenant_id=? AND created_at>?" in d
+        for d in rival
+    ), plan
+    assert any(
+        "rival_env USING INDEX ix_route_environments_tenant_route_id (tenant_id=? AND route_id=?)" in d for d in rival
+    ), plan
+    assert not any(d.startswith("SCAN") for d in rival), plan
+
 
 # A probe naming the node reached: a terminal alias, or a ``transitions`` seek covered by its index.
 _TERMINAL_PROBE = re.compile(r"SEARCH (?:terminal_transition|ranked_terminal) |SEARCH transitions USING COVERING ")

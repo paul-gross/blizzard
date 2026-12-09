@@ -19,6 +19,7 @@ from tests.support.scaffolding import (
     SeedingTranscriptSegmentStore,
     build_hub,
     count_queries,
+    count_rows_read,
     hub_store_connections,
     mint_graph,
     only_tenant_subquery,
@@ -504,3 +505,75 @@ def test_the_transcript_of_an_unknown_chunk_is_not_found(tmp_path: Path) -> None
     body = _problem(_transcript(hub, chunk_id="ch_nope"), "chunk-not-found")
 
     assert (body["detail"], body["instance"]) == ("unknown chunk ch_nope", "/api/env-timeline/step/transcript")
+
+
+def _deep_history(tmp_path: Path, older: int) -> HubHarness:
+    """Three environments of runner ``rn_1``, each now holding a chunk that moved on to review, and each held
+    before that by ``older`` routes, released within the window."""
+    tmp_path.mkdir()
+    hub = build_hub(tmp_path)
+    t0 = hub.clock.now()
+    mint_graph(hub.engine, "gr_1", name="flow", nodes={"nd_build": "build", "nd_review": "review"}, at=t0)
+    _insert(hub, s.runner_registrations, runner_id="rn_1", name="alpha", added_at=t0)
+    for env in ("env_0", "env_1", "env_2"):
+        for k in range(older):
+            chunk_id, created = f"ch_{env}_old_{k}", t0 - timedelta(hours=k + 1)
+            with hub.engine.begin() as conn:
+                seed_chunk(conn, chunk_id, graph_id="gr_1", at=created)
+            route_id = f"rt_{chunk_id}"
+            _insert(
+                hub,
+                s.route_created,
+                route_id=route_id,
+                chunk_id=chunk_id,
+                runner_id="rn_1",
+                workspace_id="w1",
+                created_at=created,
+                seq=1,
+            )
+            _insert(hub, s.route_environments, route_id=route_id, environment_id=env)
+            _insert(hub, s.route_released, chunk_id=chunk_id, released_at=created + timedelta(minutes=30), seq=2)
+        chunk_id = f"ch_{env}"
+        with hub.engine.begin() as conn:
+            seed_chunk(conn, chunk_id, graph_id="gr_1", at=t0)
+        _insert(
+            hub,
+            s.route_created,
+            route_id=f"rt_{env}",
+            chunk_id=chunk_id,
+            runner_id="rn_1",
+            workspace_id="w1",
+            created_at=t0,
+            seq=1,
+        )
+        _insert(hub, s.route_environments, route_id=f"rt_{env}", environment_id=env)
+        _insert(
+            hub,
+            s.transitions,
+            transition_id=f"tr_{env}",
+            chunk_id=chunk_id,
+            graph_id="gr_1",
+            from_node_id="nd_build",
+            to_node_id="nd_review",
+            choice_name="ok",
+            epoch=1,
+            runner_id="rn_1",
+            recorded_at=t0 + timedelta(minutes=5),
+        )
+    hub.clock.advance(timedelta(minutes=10))
+    return hub
+
+
+def test_the_latest_read_costs_the_same_however_deep_each_environments_route_history(tmp_path: Path) -> None:
+    shallow, deep = _deep_history(tmp_path / "shallow", 1), _deep_history(tmp_path / "deep", 12)
+    since = iso_utc(shallow.clock.now() - timedelta(days=13))
+
+    def read(hub: HubHarness) -> Any:
+        resp = hub.client.get("/api/env-timeline", params={"since": since, "latest": "true"})
+        assert resp.status_code == 200
+        return resp.json()
+
+    assert read(shallow) == read(deep)
+    assert {b["chunk_id"] for b in _block(deep, latest="true")} == {"ch_env_0", "ch_env_1", "ch_env_2"}
+    assert count_queries(shallow.engine, lambda: read(shallow)) == count_queries(deep.engine, lambda: read(deep))
+    assert count_rows_read(shallow.engine, lambda: read(shallow)) == count_rows_read(deep.engine, lambda: read(deep))
