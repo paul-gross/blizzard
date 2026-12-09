@@ -13,7 +13,7 @@ from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Delete, Insert, Row, Select, func
+from sqlalchemy import Delete, Insert, Select, func
 
 from blizzard.foundation.store.batching import id_batches
 from blizzard.hub.domain.observability.analytics.events import (
@@ -189,6 +189,12 @@ def delete_marker_stmt(stmts: ScopedStatements, segment_id: str, extractor_versi
 def drop_identities_stmt(stmts: ScopedStatements, segment_ids: Sequence[str]) -> Select[Any]:
     """The chunk, epoch, and spawn generation a drop fact records — ordered so the first
     row per segment is the one :func:`segment_contexts_stmt` takes its context from."""
+    earlier = s.transcript_segments.alias("earlier")
+    has_earlier = stmts.exists(
+        earlier,
+        earlier.c.segment_id == s.transcript_segments.c.segment_id,
+        earlier.c.turn_range_start < s.transcript_segments.c.turn_range_start,
+    )
     return (
         stmts.select(
             s.transcript_segments,
@@ -198,6 +204,7 @@ def drop_identities_stmt(stmts: ScopedStatements, segment_ids: Sequence[str]) ->
             s.transcript_segments.c.spawn_generation,
         )
         .where(s.transcript_segments.c.segment_id.in_(segment_ids))
+        .where(~has_earlier)
         .order_by(s.transcript_segments.c.segment_id, s.transcript_segments.c.turn_range_start)
     )
 
@@ -500,21 +507,19 @@ class TranscriptEventStore:
         with self._store.write("drop_segments") as conn:
             for batch in itertools.batched(segment_ids, _DROP_SEGMENTS_BATCH_SIZE):
                 # A segment with no stored record writes no drop fact: nothing to record it against.
-                first_by_segment: dict[str, Row[Any]] = {}
-                for row in conn.execute(drop_identities_stmt(self._store, batch)).all():
-                    first_by_segment.setdefault(row.segment_id, row)
-                if first_by_segment:
+                identities = conn.execute(drop_identities_stmt(self._store, batch)).all()
+                if identities:
                     conn.execute(
                         insert_drops_stmt(self._store),
                         [
                             {
-                                "segment_id": segment_id,
+                                "segment_id": row.segment_id,
                                 "chunk_id": row.chunk_id,
                                 "epoch": row.epoch,
                                 "spawn_generation": row.spawn_generation,
                                 "dropped_at": at,
                             }
-                            for segment_id, row in first_by_segment.items()
+                            for row in identities
                         ],
                     )
                 conn.execute(delete_all_events_for_segments_stmt(self._store, batch))

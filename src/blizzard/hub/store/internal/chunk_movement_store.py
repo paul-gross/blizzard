@@ -19,6 +19,7 @@ from sqlalchemy import Connection
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.ids import Id, IdPrefix
 from blizzard.foundation.migration_source import MigrationSource
+from blizzard.foundation.store.batching import id_batches
 from blizzard.hub.domain.artifact.model import StoredArtifact
 from blizzard.hub.domain.chunk.flow_writes import LeverWrite
 from blizzard.hub.domain.chunk.model import CloseEnqueueDecision, RouteReleaseCause
@@ -289,18 +290,21 @@ class ChunkMovementStore:
         conn = connection_for(self._store, transaction, chunk=chunk_id)
         withdrawn = withdraw_waiting(conn, waiting, outcome="restarted", at=at)
         epoch = latest_epoch(conn, chunk_id) + 1
-        for question_id in answered_question_ids:
-            already = conn.execute(
-                self._store.select(s.question_answers, s.question_answers.c.question_id).where(
-                    s.question_answers.c.question_id == question_id
-                )
-            ).first()
-            if already is None:
+        for batch in id_batches(list(dict.fromkeys(answered_question_ids))):
+            already = set(
                 conn.execute(
-                    self._store.insert(s.question_answers).values(
-                        question_id=question_id, answer=answer, answered_by=by, answered_at=at
+                    self._store.select(s.question_answers, s.question_answers.c.question_id).where(
+                        s.question_answers.c.question_id.in_(batch)
                     )
-                )
+                ).scalars()
+            )
+            missing = [
+                {"question_id": question_id, "answer": answer, "answered_by": by, "answered_at": at}
+                for question_id in batch
+                if question_id not in already
+            ]
+            if missing:
+                conn.execute(self._store.insert(s.question_answers), missing)
         from_graph_id = graph_id_of(conn, chunk_id)
         if to_graph_id is not None:
             self._repin_by_restart(

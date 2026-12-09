@@ -85,17 +85,21 @@ def write_facts(
 ) -> tuple[FlowFactWritten, ...]:
     """One fact per flow, so each flow's record stands alone; answers the facts it wrote."""
     stmts = statements_of(conn)
-    for flow in flows:
+    if flows:
         conn.execute(
-            stmts.insert(s.flow_facts).values(
-                flow_id=flow.flow_id,
-                submission_id=submission_id,
-                chunk_id=chunk_id,
-                kind=kind,
-                outcome=outcome,
-                revision=revision,
-                at=at,
-            )
+            stmts.insert(s.flow_facts),
+            [
+                {
+                    "flow_id": flow.flow_id,
+                    "submission_id": submission_id,
+                    "chunk_id": chunk_id,
+                    "kind": kind,
+                    "outcome": outcome,
+                    "revision": revision,
+                    "at": at,
+                }
+                for flow in flows
+            ],
         )
     return FlowFactWritten.each(
         (flow.flow_id for flow in flows), kind=kind, submission_id=submission_id, chunk_id=chunk_id, outcome=outcome
@@ -177,10 +181,59 @@ def withdraw_waiting(
 ) -> tuple[FlowFactWritten, ...]:
     """Close ``outcome`` each of ``submission_ids``, in the order given — a lever's withdrawal of the submissions its
     caller named waiting. Answers the ``withdrawn`` facts it wrote."""
+    stmts = statements_of(conn)
+    ids = list(dict.fromkeys(submission_ids))
+    closed: set[str] = set()
+    chunks: dict[str, str] = {}
+    for batch in id_batches(ids):
+        closed.update(
+            conn.execute(
+                stmts.select(_closures, _closures.c.submission_id).where(_closures.c.submission_id.in_(batch))
+            ).scalars()
+        )
+        chunks.update(
+            (row.submission_id, row.chunk_id)
+            for row in conn.execute(
+                stmts.select(_sub, _sub.c.submission_id, _sub.c.chunk_id).where(_sub.c.submission_id.in_(batch))
+            )
+        )
+    pending = [submission_id for submission_id in ids if submission_id not in closed]
+    if not pending:
+        return ()
+    # Preserve the singular helper's refusal of a nonexistent submission.
+    for submission_id in pending:
+        if submission_id not in chunks:
+            conn.execute(stmts.select(_sub, _sub.c.chunk_id).where(_sub.c.submission_id == submission_id)).scalar_one()
+    held = flows_held(conn, pending)
+    conn.execute(
+        stmts.insert(_closures),
+        [{"submission_id": submission_id, "outcome": outcome, "closed_at": at} for submission_id in pending],
+    )
+    rows = [
+        {
+            "flow_id": flow.flow_id,
+            "submission_id": submission_id,
+            "chunk_id": chunks[submission_id],
+            "kind": FlowChangeKind.WITHDRAWN,
+            "outcome": outcome,
+            "revision": None,
+            "at": at,
+        }
+        for submission_id in pending
+        for flow in held.get(submission_id, ())
+    ]
+    if rows:
+        conn.execute(stmts.insert(s.flow_facts), rows)
     return tuple(
         fact
-        for submission_id in submission_ids
-        for fact in close_submission(conn, submission_id, outcome=outcome, at=at) or ()
+        for submission_id in pending
+        for fact in FlowFactWritten.each(
+            (flow.flow_id for flow in held.get(submission_id, ())),
+            kind=FlowChangeKind.WITHDRAWN,
+            submission_id=submission_id,
+            chunk_id=chunks[submission_id],
+            outcome=outcome,
+        )
     )
 
 

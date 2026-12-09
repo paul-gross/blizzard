@@ -16,6 +16,7 @@ from typing import TypedDict, Unpack
 
 import pytest
 from sqlalchemy import Engine, select
+from sqlalchemy.exc import IntegrityError
 
 from blizzard.foundation.store.engine import create_engine_from_url
 from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door, RecordKind
@@ -26,10 +27,17 @@ from blizzard.hub.domain.kernel.transactions import Transaction
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.finding_store import FindingStore
 from blizzard.hub.store.internal.routine_scope_store import RoutineScopeStore
-from blizzard.hub.store.internal.routine_store import RoutineStore
+from blizzard.hub.store.internal.routine_store import RoutineStore, set_linked_scopes
 from blizzard.hub.store.internal.scope_store import ScopeStore
 from blizzard.hub.store.transactions import HubTransactions
-from tests.support.scaffolding import default_project, hub_scoped, hub_store_connections, migrated_hub_at, stamp
+from tests.support.scaffolding import (
+    count_queries,
+    default_project,
+    hub_scoped,
+    hub_store_connections,
+    migrated_hub_at,
+    stamp,
+)
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 
@@ -411,6 +419,77 @@ def test_unlink_removes_the_link(tmp_path: Path) -> None:
 
     assert store.list_scopes("rtn_1") == ["blizzard"]
     assert len(_changes(engine)) == 3
+
+
+@pytest.mark.parametrize("size", [2, 20])
+def test_set_linked_scopes_has_bounded_statement_count(tmp_path: Path, size: int) -> None:
+    store, engine = _store_and_engine(tmp_path)
+    routine = _create(store, _routine(default_project(engine)))
+    old = [f"old-{i}" for i in range(size)]
+    new = [f"new-{i}" for i in range(size)]
+    with engine.begin() as conn:
+        for slug in old + new:
+            conn.execute(s.scopes.insert().values(stamp(s.scopes, slug=slug, description="", created_at=_NOW)))
+    connections = hub_store_connections(engine)
+    with connections.write("seed") as conn:
+        set_linked_scopes(
+            conn,
+            replace(routine, revision=2),
+            ["blizzard", *old],
+            from_revision=1,
+            change=_change(replace(routine, revision=2), ChangeOp.EDIT),
+        )
+    moved = replace(routine, revision=3)
+
+    def write() -> None:
+        with connections.write("replace") as conn:
+            set_linked_scopes(conn, moved, ["blizzard", *new], from_revision=2, change=_change(moved, ChangeOp.EDIT))
+
+    assert count_queries(engine, write) == 8
+    assert set(RoutineScopeStore(connections).list_scopes(routine.routine_id)) == {"blizzard", *new}
+    assert _changes(engine)[-1] == ("routine", "nightly", 3, "edit")
+
+
+def test_set_linked_scopes_missing_scope_rolls_back_revision_and_links(tmp_path: Path) -> None:
+    store, routine, engine = _routine_scope_store(tmp_path)
+    moved = replace(routine, revision=2)
+    with (
+        pytest.raises(IntegrityError),
+        hub_store_connections(engine).write("replace", expect=(IntegrityError,)) as conn,
+    ):
+        set_linked_scopes(conn, moved, ["missing"], from_revision=1, change=_change(moved, ChangeOp.EDIT))
+
+    assert store.list_scopes(routine.routine_id) == ["blizzard"]
+    assert store.routines.get(routine.routine_id) == routine
+    assert len(_changes(engine)) == 1
+
+
+def test_set_linked_scopes_batches_and_preserves_retained_stamp(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import blizzard.foundation.store.batching as batching
+
+    monkeypatch.setattr(batching, "BATCH_SIZE", 2)
+    store, engine = _store_and_engine(tmp_path)
+    routine = _create(store, _routine(default_project(engine)))
+    old = [f"old-{i}" for i in range(5)]
+    new = [f"new-{i}" for i in range(5)]
+    with engine.begin() as conn:
+        for slug in old + new:
+            conn.execute(s.scopes.insert().values(stamp(s.scopes, slug=slug, description="", created_at=_NOW)))
+    connections = hub_store_connections(engine)
+    second = replace(routine, revision=2)
+    with connections.write("seed") as conn:
+        set_linked_scopes(conn, second, ["blizzard", *old], from_revision=1, change=_change(second, ChangeOp.EDIT))
+    third = replace(routine, revision=3)
+    later = _NOW + timedelta(hours=1)
+    change = ConfigChange.of(_CTX, RecordKind.ROUTINE, third.name, 3, ChangeOp.EDIT, (), later)
+    with connections.write("replace") as conn:
+        set_linked_scopes(conn, third, ["blizzard", *new], from_revision=2, change=change)
+
+    assert _linked_at(engine) == {"blizzard": _NOW, **dict.fromkeys(new, later)}
+    assert store.get("rtn_1") == third
+    assert _changes(engine)[-1] == ("routine", "nightly", 3, "edit")
 
 
 def test_link_from_a_moved_revision_conflicts_and_links_nothing(tmp_path: Path) -> None:

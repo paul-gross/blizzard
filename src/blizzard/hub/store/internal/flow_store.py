@@ -246,19 +246,21 @@ class FlowStore:
             return None
         with self._store.read("visit_standing") as conn:
             joined = self._store.scope_join(_held, _sub, _held.c.submission_id == _sub.c.submission_id)
-            ahead = tuple(
-                int(
-                    conn.execute(
-                        self._store.select(joined, func.count()).where(
-                            _held.c.flow_id == flow.flow_id,
+            counts: dict[str, int] = {}
+            for batch in id_batches([flow.flow_id for flow in submission.flows]):
+                counts.update(
+                    (row.flow_id, row.ahead_count)
+                    for row in conn.execute(
+                        self._store.select(joined, _held.c.flow_id, func.count().label("ahead_count"))
+                        .where(
+                            _held.c.flow_id.in_(batch),
                             _sub.c.arrival < submission.arrival,
                             ~self._store.exists(_closures, _closures.c.submission_id == _sub.c.submission_id),
                         )
-                    ).scalar()
-                    or 0
+                        .group_by(_held.c.flow_id)
+                    )
                 )
-                for flow in submission.flows
-            )
+            ahead = tuple(counts.get(flow.flow_id, 0) for flow in submission.flows)
             return VisitStanding(
                 submission=submission, turning=has_open_turn(conn, submission.submission_id), ahead=ahead
             )
@@ -398,9 +400,12 @@ class FlowStore:
                 submitted_at=at,
             )
         )
-        flows = tuple(self._flow_for(conn, resource, at=at) for resource in dict.fromkeys(resources))
-        for flow in flows:
-            conn.execute(self._store.insert(_held).values(submission_id=submission_id, flow_id=flow.flow_id))
+        flows = self._flows_for(conn, resources, at=at)
+        if flows:
+            conn.execute(
+                self._store.insert(_held),
+                [{"submission_id": submission_id, "flow_id": flow.flow_id} for flow in flows],
+            )
         write_facts(conn, flows, submission_id, chunk_id, kind=FlowChangeKind.SUBMITTED, outcome=None, at=at)
         return Submission(
             submission_id=submission_id,
@@ -716,27 +721,41 @@ class FlowStore:
             ).scalars()
         )
 
-    def _flow_for(self, conn: Connection, resource: FlowResource, *, at: datetime) -> Flow:
-        """The tenant's flow on ``resource``, made now when none is."""
-        row = conn.execute(self._store.select(s.flows).where(s.flows.c.resource == resource.resource)).first()
-        if row is not None:
-            return flow_of(row)
-        flow = Flow(
-            flow_id=Id.mint(IdPrefix.FLOW, self._clock).value,
-            repository_id=resource.repository_id,
-            branch=resource.branch,
-            created_at=at,
-        )
-        conn.execute(
-            self._store.insert(s.flows).values(
-                flow_id=flow.flow_id,
-                resource=flow.resource,
-                repository_id=flow.repository_id,
-                branch=flow.branch,
-                created_at=at,
+    def _flows_for(self, conn: Connection, resources: Sequence[FlowResource], *, at: datetime) -> tuple[Flow, ...]:
+        """Resolve distinct resources in input order, creating missing flows under the tenant lock."""
+        unique = list(dict.fromkeys(resources))
+        existing: dict[str, Flow] = {}
+        for batch in id_batches(list(dict.fromkeys(resource.resource for resource in unique))):
+            existing.update(
+                (row.resource, flow_of(row))
+                for row in conn.execute(self._store.select(s.flows).where(s.flows.c.resource.in_(batch)))
             )
-        )
-        return flow
+        created: list[Flow] = []
+        for resource in unique:
+            if resource.resource not in existing:
+                flow = Flow(
+                    flow_id=Id.mint(IdPrefix.FLOW, self._clock).value,
+                    repository_id=resource.repository_id,
+                    branch=resource.branch,
+                    created_at=at,
+                )
+                existing[resource.resource] = flow
+                created.append(flow)
+        if created:
+            conn.execute(
+                self._store.insert(s.flows),
+                [
+                    {
+                        "flow_id": f.flow_id,
+                        "resource": f.resource,
+                        "repository_id": f.repository_id,
+                        "branch": f.branch,
+                        "created_at": at,
+                    }
+                    for f in created
+                ],
+            )
+        return tuple(existing[resource.resource] for resource in unique)
 
     def _submissions(
         self, conn: Connection, rows: Sequence[Row[Any]], *, closed: dict[str, str | None]
