@@ -12,5 +12,5 @@ Another chunk blocked on the same base failure may repair it first — that race
 repair commit later rebases to empty at pre-release because the fix already landed, that is a success.
 
 **Loop bound.** Read `blizzard runner chunk history` first. If `deliver` has already routed here on this exact signature
-— the same repo, check, and head sha on a check's `identity` line in `delivery-findings`, with no `git_commit` artifact declared since —
-repairing again will not help: escalate with `blizzard runner ask` instead of repeating the attempt.
+— the same repo, check, and head sha on a check's `identity` line in `delivery-findings`, with no `git_commit` artifact
+declared since — repairing again will not help: escalate with `blizzard runner ask` instead of repeating the attempt.
