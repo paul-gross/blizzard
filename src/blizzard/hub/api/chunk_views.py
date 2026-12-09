@@ -36,7 +36,7 @@ from blizzard.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
 from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
 from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.config.repositories import CommitOrigin, RepositoryId, resolve_origin_record
+from blizzard.hub.domain.config.repositories import CommitOrigin, RepositoryId
 from blizzard.hub.domain.delivery.declarations import declaring_chunks, delivery_declarations_for
 from blizzard.hub.domain.delivery.flows import (
     SubmissionRecord,
@@ -54,7 +54,7 @@ from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
 from blizzard.hub.domain.runners.route import Route
 from blizzard.hub.domain.urgency.model import Urgency, UrgencyId
 from blizzard.hub.domain.urgency.services import UrgencyReading
-from blizzard.hub.forge.web import web_links
+from blizzard.hub.forge.origin_links import origin_links
 from blizzard.hub.work_sources.source import IWorkSourceBindings, IWorkSourceRegistry
 from blizzard.wire.chunk import (
     BlockedView,
@@ -448,13 +448,9 @@ def branch_links(chunk: Chunk, config: ProjectRepoConfig) -> Callable[[StoredArt
     minted_at = chunk.minted_at
 
     def link(row: StoredArtifact, commit: GitCommitArtifact) -> str | None:
-        forges = config.read_forges()
         origin = CommitOrigin.of(commit.forge or None, commit.repo or row.name)
-        record = resolve_origin_record(origin, records, forges.values(), minted_at=minted_at, linked=linked)
-        if record is None:
-            return None
-        links = web_links(forges[record.fields.forge_id])
-        return links.branch_url(record.fields, commit.branch_name) if links is not None else None
+        resolved = origin_links(origin, records, config, minted_at=minted_at, linked=linked)
+        return resolved[1].branch_url(resolved[0], commit.branch_name) if resolved is not None else None
 
     return link
 

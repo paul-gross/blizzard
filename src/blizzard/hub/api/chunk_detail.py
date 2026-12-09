@@ -3,9 +3,8 @@ alone."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from functools import partial
 
 from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkDeleteRefusal, ChunkStatus
 from blizzard.foundation.ids import Id
@@ -131,6 +130,42 @@ class ChunkDetailInputs:
     flow_record: Sequence[FlowFact]
 
 
+@dto
+@dataclass(frozen=True)
+class _DetailRead:
+    """What one read unit yields: each work ref's live holder, and every part of :class:`ChunkDetailInputs` but the
+    work refs' views, which resolve once the unit has closed."""
+
+    holders: dict[WorkRef, str]
+    chunk: Chunk
+    facts: ChunkFacts
+    #: The summaries and node names of every graph the chunk's history names, by graph id.
+    graph_summaries: Mapping[str, GraphSummary]
+    node_names: Mapping[str, Mapping[str, str]]
+    #: The chunk's pinned graph, read only while a hub node's poll is pending and no escalation is open.
+    pending_graph: Graph | None
+    blocked: BlockedView | None
+    neighborhood: ChunkNeighborhoodView
+    delete_refusal: ChunkDeleteRefusal | None
+    route: Route | None
+    #: The names of the runners the detail shows — the route's, the gate's, each asker's — by id.
+    runner_names: Mapping[str, str]
+    decision: GateDecision | None
+    resolutions: Sequence[GateResolution]
+    questions: Sequence[NodeQuestion]
+    artifacts: Sequence[StoredArtifact]
+    project: Project | None
+    urgencies: Mapping[UrgencyId, Urgency]
+    delivery: DeliveryRead
+    captured: Targets
+    #: The chunk's project's repository config, its captured repositories' records included.
+    repo_config: ProjectRepoConfig
+    #: The chunk's submissions, read only when it has bounced.
+    submissions: Sequence[SubmissionRecord]
+    flow_places: Sequence[ChunkFlowPlaceView]
+    flow_record: Sequence[FlowFact]
+
+
 class ChunkDetailLoader:
     """Loads one chunk's :class:`ChunkDetailInputs`: every chunk-data read on one read unit, each optional read made
     only when a value already read calls for it, and the work-source bindings resolved after the unit closes."""
@@ -185,15 +220,37 @@ class ChunkDetailLoader:
             read = self._read(chunk_id, transaction)
         if read is None:
             return None
-        chunk, holders, inputs = read
+        chunk = read.chunk
         sources = self._work_sources.bindings(pointer.source for pointer in chunk.work_refs)
-        return inputs(work_refs=tuple(pointer_views(chunk.work_refs, sources, holders)))
+        return ChunkDetailInputs(
+            work_refs=tuple(pointer_views(chunk.work_refs, sources, read.holders)),
+            chunk=read.chunk,
+            facts=read.facts,
+            graph_summaries=read.graph_summaries,
+            node_names=read.node_names,
+            pending_graph=read.pending_graph,
+            blocked=read.blocked,
+            neighborhood=read.neighborhood,
+            delete_refusal=read.delete_refusal,
+            route=read.route,
+            runner_names=read.runner_names,
+            decision=read.decision,
+            resolutions=read.resolutions,
+            questions=read.questions,
+            artifacts=read.artifacts,
+            project=read.project,
+            urgencies=read.urgencies,
+            delivery=read.delivery,
+            captured=read.captured,
+            repo_config=read.repo_config,
+            submissions=read.submissions,
+            flow_places=read.flow_places,
+            flow_record=read.flow_record,
+        )
 
-    def _read(
-        self, chunk_id: str, transaction: ReadTransaction
-    ) -> tuple[Chunk, dict[WorkRef, str], Callable[..., ChunkDetailInputs]] | None:
-        """The chunk, each of its work refs' live holder, and its inputs awaiting only the work refs' views — all read
-        on ``transaction``."""
+    def _read(self, chunk_id: str, transaction: ReadTransaction) -> _DetailRead | None:
+        """The chunk, each of its work refs' live holder, and every other part of its inputs — all read on
+        ``transaction``."""
         chunk = self._records.get(chunk_id, transaction=transaction)
         if chunk is None:
             return None
@@ -254,8 +311,8 @@ class ChunkDetailLoader:
             transaction=transaction,
             known=LineKnown(chunks={chunk_id: (chunk, facts)}, repositories=config.records),
         )
-        inputs = partial(
-            ChunkDetailInputs,
+        return _DetailRead(
+            holders=holders,
             chunk=chunk,
             facts=facts,
             graph_summaries=names.summaries(),
@@ -279,7 +336,6 @@ class ChunkDetailLoader:
             flow_places=tuple(places.get(chunk_id, [])),
             flow_record=tuple(self._flow_views.chunk_records([chunk_id], transaction=transaction).get(chunk_id, [])),
         )
-        return chunk, holders, inputs
 
 
 def _neighbor_of(chunk_id: str, edge: DependencyEdge) -> str:

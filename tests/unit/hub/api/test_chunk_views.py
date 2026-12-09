@@ -8,6 +8,7 @@ from blizzard.hub.api.chunk_views import branch_links, repository_target_views
 from blizzard.hub.domain.artifact.model import GitCommitArtifact, Provenance, StoredArtifact
 from blizzard.hub.domain.chunk.model import Chunk
 from blizzard.hub.domain.projects.targets import BranchTarget
+from blizzard.hub.forge.commit_links import LandedCommitLinks
 from blizzard.wire.chunk import ChunkRepositoryTargetView
 from tests.support.repo_configs import AT, PROJECT, config, forge, link, repository
 
@@ -50,3 +51,13 @@ def test_repository_targets_render_a_captured_unlinked_repository_beside_the_liv
             captured_at="2026-11-11T09:00:00+00:00",
         ),
     ]
+
+
+def test_the_branch_link_and_the_landed_commit_link_resolve_a_record_through_one_forge() -> None:
+    read = config({PROJECT.project_id: [link(_WIDGET)]}, [_WIDGET, _GIZMO], [forge()])
+
+    branch = branch_links(_chunk(), read)(*_commit("widget"))
+    commit = LandedCommitLinks().for_chunks([_chunk()], read)["ch_1"]("acme/widget", "abc")
+
+    assert branch is not None and commit is not None
+    assert branch.removesuffix("/tree/feat/x") == commit.removesuffix("/commit/abc")

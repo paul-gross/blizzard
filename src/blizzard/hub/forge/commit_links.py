@@ -10,10 +10,9 @@ from blizzard.hub.domain.config.repositories import (
     CommitOrigin,
     ConfiguredRepository,
     RepositoryId,
-    resolve_origin_record,
 )
 from blizzard.hub.domain.projects.repo_config import ProjectRepoConfig
-from blizzard.hub.forge.web import web_links
+from blizzard.hub.forge.origin_links import origin_links
 
 
 class LandedCommitLinks:
@@ -40,13 +39,7 @@ def _lookup(
     config: ProjectRepoConfig,
 ) -> CommitLink:
     def link(repo: str, sha: str) -> str | None:
-        forges = config.read_forges()
-        record = resolve_origin_record(
-            CommitOrigin.of(None, repo), records, forges.values(), minted_at=chunk.minted_at, linked=linked
-        )
-        if record is None:
-            return None
-        links = web_links(forges[record.fields.forge_id])
-        return links.commit_url(record.fields, sha) if links is not None else None
+        resolved = origin_links(CommitOrigin.of(None, repo), records, config, minted_at=chunk.minted_at, linked=linked)
+        return resolved[1].commit_url(resolved[0], sha) if resolved is not None else None
 
     return link
