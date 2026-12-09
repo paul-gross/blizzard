@@ -3430,6 +3430,9 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadCredentialRepository, "get_by_former_slug"): lambda w: w.hub.default_adapter(
         IReadCredentialRepository
     ).get_by_former_slug(CredentialSlug.parse("census-cred")),
+    (IReadCredentialRepository, "get_by_former_slugs"): lambda w: w.hub.default_adapter(
+        IReadCredentialRepository
+    ).get_by_former_slugs([CredentialSlug.parse("census-cred")]),
     (IReadCredentialRepository, "resolve"): lambda w: w.hub.default_adapter(IReadCredentialRepository).resolve(
         "census-cred"
     ),

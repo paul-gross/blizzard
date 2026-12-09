@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import replace
 from datetime import UTC, datetime
 
@@ -64,6 +65,9 @@ class _Credentials:
 
     def get_by_former_slug(self, slug: CredentialSlug) -> ConfiguredCredential | None:
         return None
+
+    def get_by_former_slugs(self, slugs: Iterable[CredentialSlug]) -> dict[CredentialSlug, ConfiguredCredential]:
+        return {}
 
     def resolve(self, value: str) -> ConfiguredCredential | None:
         return self._held.get(CredentialId(value))
