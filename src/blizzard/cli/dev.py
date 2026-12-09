@@ -102,13 +102,13 @@ def check_invariants_cmd(
         if ctx.get_parameter_source(param) == ParameterSource.COMMANDLINE
     ]
     if offline:
-        if runner_dir is None and hub_dir is None:
-            raise click.UsageError("--allow-external-db needs a store to check: pass --runner-dir and/or --hub-dir")
         if client_on_commandline:
             raise click.UsageError(
                 f"{', '.join(client_on_commandline)} ask running daemons and cannot be mixed with "
                 "--runner-dir, --hub-dir or --allow-external-db, which read stopped stores"
             )
+        if runner_dir is None and hub_dir is None:
+            raise click.UsageError("--allow-external-db needs a store to check: pass --runner-dir and/or --hub-dir")
         _check_offline(ctx, runner_dir, hub_dir, allow_external_db)
         return
     if hub_url is None and directory is None and runner_url is None:
