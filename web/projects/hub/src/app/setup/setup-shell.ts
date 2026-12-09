@@ -12,7 +12,7 @@ import { injectConfigChangesQuery } from './changes/changes.query';
 import { injectCredentialsQuery } from './credentials/credentials.query';
 import { injectForgeListQuery } from './forges/forges.query';
 import { injectLensLinks } from './projects/lens-links';
-import { injectRepositoriesQuery } from './repositories/repositories.query';
+import { injectRepositoryListQuery } from './repositories/repositories.query';
 import { injectSecretsQuery } from './secrets/secrets.query';
 import { injectWorkSourcesQuery } from './work-sources/work-sources.query';
 import { workSourceKey } from './work-sources/work-sources.model';
@@ -34,7 +34,7 @@ export class SetupShell {
   private readonly projectsQuery = injectProjectDomainsQuery();
   private readonly urgenciesQuery = injectDomainUrgenciesQuery();
   private readonly sourcesQuery = injectWorkSourcesQuery(() => false);
-  private readonly repositoriesQuery = injectRepositoriesQuery(() => false);
+  private readonly repositoriesQuery = injectRepositoryListQuery(() => false);
   private readonly forgesQuery = injectForgeListQuery(() => false);
   private readonly credentialsQuery = injectCredentialsQuery(() => false);
   private readonly secretsQuery = injectSecretsQuery(() => false);
@@ -49,7 +49,7 @@ export class SetupShell {
     projects: tabCount(this.projectsQuery.data()),
     urgencies: liveUrgencyCount(this.urgenciesQuery.data()),
     'work-sources': linkedTabCount(this.sourcesQuery.data(), workSourceKey, this.sourceLinks.names()),
-    repositories: linkedTabCount(this.repositoriesQuery.data(), (repository) => repository.repository_id, this.repositoryLinks.names()),
+    repositories: linkedTabCount(this.repositoriesQuery.data(), (repository) => repository.id, this.repositoryLinks.names()),
     forges: tabCount(this.forgesQuery.data()),
     credentials: tabCount(this.credentialsQuery.data()?.credentials),
     secrets: tabCount(this.secretsQuery.data()),

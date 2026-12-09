@@ -414,22 +414,6 @@ describe('ProjectDetail', () => {
     expect(stub.forRoute('/api/projects/proj_b/source-links/wsrc_g', 'PUT')).toHaveLength(0);
   });
 
-  it('selects the first choice when the catalogue arrives after opening', async () => {
-    let release!: (value: typeof SOURCES) => void;
-    const delayed = new Promise<typeof SOURCES>((resolve) => { release = resolve; });
-    const { harness, el } = await open('/setup/projects/proj_b', [], { 'GET /api/work-sources': () => delayed }, true);
-    await pump(harness.fixture);
-    el.querySelector<HTMLElement>('[data-testid="admin-projects-tab-sources"]')?.click();
-    await pump(harness.fixture);
-    el.querySelector<HTMLElement>('[data-testid="admin-projects-sources-link"]')!.click();
-    await pump(harness.fixture);
-    release(SOURCES);
-    await settle(harness.fixture);
-    document.querySelector<HTMLElement>('[data-testid="admin-projects-link-source-save"]')!.click();
-    await settle(harness.fixture);
-    expect(stub.forRoute('/api/projects/proj_b/source-links/wsrc_g', 'PUT')).toHaveLength(1);
-  });
-
   it('closes an open link dialog when the route changes to another project', async () => {
     const { harness, el, router } = await open('/setup/projects/proj_b', [], {
       'GET /api/projects/{project}': (_request, { project }) => project === 'proj_b' ? BLIZZARD : { ...BLIZZARD, project_id: 'proj_other', name: 'Other' },

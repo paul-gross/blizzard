@@ -13,7 +13,7 @@ import { ProjectLinkPanel } from './project-link-panel';
 import { ProjectOverviewCard } from './project-overview-card';
 import { projectFacts } from './project-facts';
 import type { OverviewLineVm, ProjectTab } from './project-overview.model';
-import type { ProjectLinkKind } from './projects.mutations';
+import type { ProjectLinkKind } from './project-link.domain';
 import type { ProjectLinkRowVm } from './projects.model';
 
 /** An Unlink asked for on one row of one kind's panel. */

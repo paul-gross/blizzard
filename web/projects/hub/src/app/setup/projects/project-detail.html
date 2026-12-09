@@ -39,31 +39,33 @@
       (editBranch)="onBranchOpen($event)"
     />
 
-    @if (linkOpen() === 'source' && key() === linkOpeningKey()) {
+    @if (linkOpen() === 'source' && key() === linkOpening()?.key) {
       <app-project-link-dialog
         [heading]="'Link a work source to ' + p.name"
         fieldLabel="Work source"
+        [state]="linkState()"
         [choices]="sourceChoices()"
         note="Linking changes nothing in the source and nothing already ingested."
         noneText="This project links every work source in the tenant. Add one under Work sources."
         [form]="linkForm"
         [choiceField]="linkForm.name"
         testidPrefix="admin-projects-link-source"
-        (closed)="linkOpen.set(null)"
+        (closed)="endLinkOpening()"
         (submitted)="onLink()"
       />
     }
-    @if (linkOpen() === 'repository' && key() === linkOpeningKey()) {
+    @if (linkOpen() === 'repository' && key() === linkOpening()?.key) {
       <app-project-link-dialog
         [heading]="'Link a repository to ' + p.name"
         fieldLabel="Repository"
+        [state]="linkState()"
         [choices]="repositoryChoices()"
         note="Linking lets this project's chunks land here, on the repository's branch until the link names its own. Projects landing on the same branch of a repository take turns."
         noneText="This project links every repository in the tenant. Add one under Repositories."
         [form]="linkForm"
         [choiceField]="linkForm.name"
         testidPrefix="admin-projects-link-repository"
-        (closed)="linkOpen.set(null)"
+        (closed)="endLinkOpening()"
         (submitted)="onLink()"
       />
     }

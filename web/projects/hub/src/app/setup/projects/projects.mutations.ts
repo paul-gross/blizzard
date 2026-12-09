@@ -23,6 +23,7 @@ import {
   repositoryBranchMutationKey,
 } from '../../core/mutation-keys';
 import type { LandingPositionVars } from './project-landing-order.model';
+import type { ProjectLinkKind } from './project-link.domain';
 import { hubConfigKey, hubProjectLinksKey } from '../../core/query-keys';
 
 /** A project edit — the sparse patch against the shown `revision`. */
@@ -31,9 +32,6 @@ export interface ProjectEditVars {
   readonly revision: number;
   readonly body: ProjectPatchRequest;
 }
-
-/** What a project links: the work sources it draws from, or the repositories it may land in. */
-export type ProjectLinkKind = 'source' | 'repository';
 
 /** Link or unlink one record. `revision` is the link's own, sent as `If-Match` on an unlink;
  * a first link has none. */

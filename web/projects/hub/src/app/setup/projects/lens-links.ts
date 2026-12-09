@@ -2,7 +2,7 @@ import { computed, inject, type Signal } from '@angular/core';
 
 import { injectLensedProject } from '../../core/lensed-project';
 import { ProjectLens } from '../../core/project-lens';
-import type { ProjectLinkKind } from './projects.mutations';
+import type { ProjectLinkKind } from './project-link.domain';
 import { linkedKeys } from './projects.model';
 import { injectProjectRepositoryLinksQuery, injectProjectSourceLinksQuery } from './projects.query';
 

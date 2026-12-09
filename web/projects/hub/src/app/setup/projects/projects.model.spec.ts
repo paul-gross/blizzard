@@ -1,7 +1,8 @@
 import type { Project } from '../../core/project.domain';
 import type { ProjectRunner } from '../../core/runners.domain';
 import type { ConfigChange, ConfigFieldChange } from '../../core/config-history/config-history.domain';
-import type { ProjectRepository } from '../repositories/repositories.domain';
+import { repository } from '../repositories/repository.builders';
+import { builtInWorkSource, workSource } from '../work-sources/work-source.builders';
 import type { ProjectChunkCounts, ProjectRepositoryLink, ProjectSourceLink } from './project-read.domain';
 
 import {
@@ -10,16 +11,18 @@ import {
   lensedListState,
   listedProjects,
   linkChoices,
+  linkDialogState,
   linkBranch,
   linkedKeys,
-  missingWiring,
   pendingUnlinkNames,
   projectLightTone,
   projectIdForSlug,
   projectRows,
+  repositoryChoices,
   repositoryLinkFor,
   repositoryLinkRows,
   servedProjectIds,
+  sourceChoices,
   sourceLinkRows,
   wiringCallout,
 } from './projects.model';
@@ -185,9 +188,7 @@ describe('projects model', () => {
       ['hub', 'hub', true, 'work_source', ['/setup', 'work-sources', 'hub']],
       ['wsrc_j', 'jira', false, 'work_source', ['/setup', 'work-sources', 'wsrc_j']],
     ]);
-    const repositories = [
-      { repository_id: 'repo_b', slug: 'blizzard', name: 'Blizzard', owner: 'acme', repo: 'blizzard', base_branch: 'main', retired: false },
-    ] satisfies ProjectRepository[];
+    const repositories = [repository({ id: 'repo_b', slug: 'blizzard', name: 'Blizzard', owner: 'acme', baseBranch: 'main' })];
     expect(
       repositoryLinkRows(
         [{ project_id: 'proj_b', repository_id: 'repo_b', slug: 'blizzard', name: 'Blizzard', linked: true, revision: 3, position: null, base_branch: null, effective_base_branch: 'main' }],
@@ -205,8 +206,8 @@ describe('projects model', () => {
           name: 'blizzard',
           route: ['/setup', 'repositories', 'repo_b'],
           retired: false,
-          locator: null,
-          forge: null,
+          locator: 'acme/blizzard',
+          forge: 'github',
           branch: { name: 'main', marker: 'inherited' },
         },
       },
@@ -236,7 +237,7 @@ describe('projects model', () => {
       base_branch: 'rust-rewrite',
       effective_base_branch: 'rust-rewrite',
     };
-    expect(linkBranch(link, { repository_id: 'repo_b', slug: 'blizzard', name: 'Blizzard', owner: 'acme', repo: 'blizzard', base_branch: 'main', retired: false })).toEqual({
+    expect(linkBranch(link, repository({ id: 'repo_b', baseBranch: 'main' }))).toEqual({
       name: 'rust-rewrite',
       marker: 'override',
       override: 'rust-rewrite',
@@ -266,22 +267,50 @@ describe('projects model', () => {
     expect(rows.map((row) => row.name)).toEqual(['web', 'api', 'cli']);
   });
 
-  it('offers only the live records the project does not link yet', () => {
-    const linked = linkedKeys([
-      sourceLink({ name: 'jira', linked: true, revision: 1 }),
-      sourceLink({ name: 'gh', linked: false, revision: 2 }),
-    ]);
+  it('labels the records that take a new link and orders them by key', () => {
     const choices = linkChoices(
       [
-        { key: 'jira', name: 'jira' },
-        { key: 'gh', name: 'gh' },
-        { key: 'retired', name: 'retired', retired: true },
-        { key: 'hub', name: 'hub', built_in: true },
+        { key: 'jira', name: 'jira', retired: false, builtIn: false },
+        { key: 'gh', name: 'gh', retired: false, builtIn: false },
+        { key: 'retired', name: 'retired', retired: true, builtIn: false },
       ],
-      linked,
+      linkedKeys([sourceLink({ name: 'jira', linked: false, revision: 2 })]),
       (name) => (name === 'gh' ? 'github' : ''),
     );
-    expect(choices).toEqual([{ value: 'gh', label: 'gh — github' }]);
+    expect(choices).toEqual([
+      { value: 'gh', label: 'gh — github' },
+      { value: 'jira', label: 'jira' },
+    ]);
+  });
+
+  it('judges a link dialog by its reads, empty only once they answer with nothing to offer', () => {
+    const read = (pending: boolean, error = false) => ({ isPending: () => pending, isError: () => error });
+    const choice = [{ value: 'gh', label: 'gh' }];
+    expect(linkDialogState([read(false), read(true)], [])).toBe('loading');
+    expect(linkDialogState([read(false), read(false, true)], [])).toBe('error');
+    expect(linkDialogState([read(false), read(false)], [])).toBe('empty');
+    expect(linkDialogState([read(false), read(false)], choice)).toBe('ready');
+  });
+
+  it('labels the work sources a project may link, never the built-in source', () => {
+    const sources = [
+      builtInWorkSource(),
+      workSource({ id: 'wsrc_j', slug: 'jira', name: 'Jira board', provider: 'jira', locator: 'ACME' }),
+      workSource({ id: 'wsrc_g', slug: 'gh', name: 'gh', provider: 'github', locator: null }),
+      workSource({ id: 'wsrc_l', slug: 'linked', name: 'linked' }),
+    ];
+    expect(sourceChoices(sources, [sourceLink({ name: 'wsrc_l', linked: true, revision: 1 })])).toEqual([
+      { value: 'wsrc_g', label: 'gh — github' },
+      { value: 'wsrc_j', label: 'jira — Jira board · jira · ACME' },
+    ]);
+  });
+
+  it('labels the repositories a project may link with the branch a new link inherits', () => {
+    const repositories = [
+      repository({ id: 'repo_b', slug: 'blizzard', name: 'Blizzard', owner: 'acme', repo: 'blizzard', baseBranch: 'main' }),
+      repository({ id: 'repo_r', slug: 'old', retired: true }),
+    ];
+    expect(repositoryChoices(repositories, [])).toEqual([{ value: 'repo_b', label: 'blizzard — Blizzard · acme/blizzard · main' }]);
   });
 
   it('holds a failure against its own panel only', () => {
@@ -298,10 +327,7 @@ describe('projects model', () => {
   });
 
   it('calls out what a project lacks, and nothing for a wired one', () => {
-    const builtInOnly = [sourceLink({ name: 'hub', linked: true, built_in: true })];
-    const missing = missingWiring(builtInOnly, [], false);
-    expect(missing).toEqual(['work source', 'repository', 'runner']);
-    expect(wiringCallout(missing)).toBe(
+    expect(wiringCallout(['work source', 'repository', 'runner'])).toBe(
       'This project has no work source and no repository and no runner yet. Its ready work waits in the queue until a runner serves it.',
     );
     expect(wiringCallout(['runner'], 2)).toBe(
@@ -311,12 +337,7 @@ describe('projects model', () => {
       'This project has no runner yet. Its 1 ready chunk waits in the queue until a runner serves it.',
     );
     expect(wiringCallout(['repository'], 4)).toBe('This project has no repository yet.');
-    const wired = missingWiring(
-      [sourceLink({ name: 'jira', linked: true, revision: 1 })],
-      [{ project_id: 'proj_b', repository_id: 'repo_b', slug: 'blizzard', name: 'Blizzard', linked: true, revision: 1, position: null, base_branch: null, effective_base_branch: 'main' }],
-      true,
-    );
-    expect(wiringCallout(wired)).toBeNull();
+    expect(wiringCallout([])).toBeNull();
   });
 
   it("tones a project's light by its wiring", () => {

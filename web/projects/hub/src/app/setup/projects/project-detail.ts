@@ -10,7 +10,7 @@ import {
   injectPendingMutationVariables,
   restingAsyncState,
 } from 'fleet/core';
-import { createRefusalState, submitForm, type EditBaseline } from 'fleet/forms';
+import { createRefusalState, submitForm, type EditBaseline, type SaveOutcome } from 'fleet/forms';
 import { type KitAsyncStateValue, KitAsyncState } from 'fleet/kit';
 import { type KitTabOption } from 'fleet/kit/tabs';
 import { ViewportService } from 'fleet/viewport';
@@ -24,13 +24,18 @@ import { injectProjectRunnersQuery } from '../../core/runners.query';
 import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
 import { lastChange, revisionRows } from '../../core/config-history/config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
-import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
-import { injectProjectRepositoriesQuery } from '../repositories/repositories.query';
-import { injectProjectWorkSourcesQuery } from '../work-sources/work-sources.query';
+import { injectRepositoryListQuery } from '../repositories/repositories.query';
+import { injectWorkSourcesQuery } from '../work-sources/work-sources.query';
 import { lensFollowsRename, projectDraft, type ProjectDraft } from './project.domain';
 import { PROJECT_EDIT_FIELDS } from './project-fields';
-import { projectLinkChoices, projectLinkDraft } from './project-link.domain';
-import { injectProjectLinkFormFactory } from './project-link-state';
+import {
+  forLinkKind,
+  projectLinkDraft,
+  projectLinkError,
+  type ProjectLinkDraft,
+  type ProjectLinkKind,
+} from './project-link.domain';
+import { projectLinkSchema } from './project-link.form';
 import { injectProjectLinkService } from './project-link.service';
 import { projectBranchBaseline, type ProjectBranchBaseline, type ProjectBranchDraft } from './project-branch.domain';
 import { injectProjectBranchService } from './project-branch.service';
@@ -50,11 +55,11 @@ import { ProjectRecordPanel, type ProjectUnlinkEvent } from './project-record-pa
 import {
   injectLandingPositionMutation,
   injectProjectLinkMutation,
-  type ProjectLinkKind,
   type ProjectLinkVars,
 } from './projects.mutations';
 import {
   failureFor,
+  linkDialogState,
   formerSlugs,
   overviewCallout,
   pendingUnlinkNames,
@@ -74,6 +79,24 @@ import {
   injectProjectRepositoryLinksQuery,
   injectProjectSourceLinksQuery,
 } from './projects.query';
+
+/** One opening of the link dialog: what it links, to which project, from which route. A new opening is a new value,
+ * so a submit compares identity to know it still belongs to the dialog on screen. */
+interface LinkOpening {
+  readonly kind: ProjectLinkKind;
+  readonly projectId: string;
+  readonly key: string | null;
+  /** Settles `{ ok: true }` once the opening ends. The outcome is discarded only because the submit checks the opening
+   * is still current before it acts on success. */
+  readonly ended: Promise<SaveOutcome<ProjectLinkDraft>>;
+  readonly end: () => void;
+}
+
+function startLinkOpening(kind: ProjectLinkKind, projectId: string, key: string | null): LinkOpening {
+  let end!: () => void;
+  const ended = new Promise<SaveOutcome<ProjectLinkDraft>>((resolve) => (end = () => resolve({ ok: true })));
+  return { kind, projectId, key, ended, end };
+}
 
 @Component({
   selector: 'app-project-detail',
@@ -104,9 +127,8 @@ export class ProjectDetail {
 
   private readonly sourceLinksQuery = injectProjectSourceLinksQuery(() => this.projectId());
   private readonly repositoryLinksQuery = injectProjectRepositoryLinksQuery(() => this.projectId());
-  private readonly sourcesQuery = injectProjectWorkSourcesQuery(() => true);
-  private readonly repositoriesQuery = injectProjectRepositoriesQuery(() => true);
-  private readonly cardCatalogues = injectRecordCardCatalogues(['repositories', 'workSources']);
+  private readonly sourcesQuery = injectWorkSourcesQuery(() => true);
+  private readonly repositoriesQuery = injectRepositoryListQuery(() => true);
   private readonly runnersQuery = injectProjectRunnersQuery();
   private readonly historyQuery = injectConfigHistoryQuery('project', () => this.projectId());
   private readonly now = injectNowSignal();
@@ -126,10 +148,10 @@ export class ProjectDetail {
   );
 
   protected readonly sourceRows = computed(() =>
-    sourceLinkRows(this.sourceLinksQuery.data() ?? [], this.cardCatalogues().workSources),
+    sourceLinkRows(this.sourceLinksQuery.data() ?? [], this.sourcesQuery.data()),
   );
   protected readonly repositoryRows = computed(() =>
-    repositoryLinkRows(this.repositoryLinksQuery.data() ?? [], this.repositoriesQuery.data() ?? [], this.cardCatalogues().repositories),
+    repositoryLinkRows(this.repositoryLinksQuery.data() ?? [], this.repositoriesQuery.data()),
   );
   private readonly pendingPositions = injectPendingMutationVariables<LandingPositionVars>(landingPositionMutationKey);
   protected readonly landingOrder = computed(() =>
@@ -184,13 +206,13 @@ export class ProjectDetail {
   private readonly positionMutation = injectLandingPositionMutation();
   protected readonly linkService = injectProjectLinkService();
   protected readonly branchService = injectProjectBranchService();
-  private readonly createLinkForm = injectProjectLinkFormFactory();
-  private linkState = this.createLinkForm(() => []);
-  protected linkForm = this.linkState.form;
-  private readonly linkProjectId = signal<string | null>(null);
-  protected readonly linkOpeningKey = signal<string | null>(null);
-  private linkOpening = 0;
-  private linkChoiceInitialized = false;
+  protected readonly linkOpening = signal<LinkOpening | null>(null);
+  private readonly linkDraft = signal<ProjectLinkDraft>({ name: '' });
+  private readonly linkRefusal = createRefusalState<ProjectLinkDraft>();
+  protected readonly linkForm = form(this.linkDraft, (p) => {
+    apply(p, projectLinkSchema(() => this.linkChoices()));
+    apply(p, this.linkRefusal.schema);
+  });
   private readonly branchDraft = signal<ProjectBranchDraft>({ baseBranch: '' });
   private readonly inheriting = signal(false);
   private readonly branchRefusal = createRefusalState<ProjectBranchDraft>();
@@ -211,7 +233,7 @@ export class ProjectDetail {
   protected readonly editBaseline = signal<EditBaseline<ProjectDraft> | null>(null);
   protected readonly editOpen = signal(false);
 
-  protected readonly linkOpen = signal<ProjectLinkKind | null>(null);
+  protected readonly linkOpen = computed(() => this.linkOpening()?.kind ?? null);
   private readonly linkFailure = signal<PanelFailure<ProjectLinkKind> | null>(null);
   private readonly pendingLinks = injectPendingMutationVariables<ProjectLinkVars>(projectLinkMutationKey);
   protected readonly pendingSourceKeys = computed(() =>
@@ -233,20 +255,29 @@ export class ProjectDetail {
     repositoryChoices(this.repositoriesQuery.data(), this.repositoryLinksQuery.data()),
   );
 
-  private readonly linkChoices = computed(() => projectLinkChoices(this.linkOpen(), this.sourceChoices(), this.repositoryChoices()));
+  private readonly linkChoices = computed(() =>
+    forLinkKind(this.linkOpen(), { source: this.sourceChoices(), repository: this.repositoryChoices() }, []),
+  );
+  protected readonly linkState = computed<KitAsyncStateValue>(() =>
+    linkDialogState(
+      forLinkKind(this.linkOpen(), { source: [this.sourceLinksQuery, this.sourcesQuery], repository: [this.repositoryLinksQuery, this.repositoriesQuery] }, []),
+      this.linkChoices(),
+    ),
+  );
 
   constructor() {
+    // Until both reads answer every live record looks eligible, so the first choice waits for them; a choice a refetch
+    // takes off the offer is replaced rather than left for Save to refuse.
     effect(() => {
-      const choices = this.linkChoices();
-      if (this.linkOpen() && !this.linkChoiceInitialized && choices.length > 0) {
-        this.linkChoiceInitialized = true;
-        if (!this.linkForm().value().name) this.linkForm().reset(projectLinkDraft(choices));
-      }
+      if (this.linkOpening() === null || this.linkState() !== 'ready') return;
+      if (projectLinkError({ name: this.linkForm.name().value() }, this.linkChoices()) === null) return;
+      this.linkForm().reset(projectLinkDraft(this.linkChoices()));
     });
     effect(() => {
-      const key = this.key();
-      if (this.linkOpen() && key !== this.linkOpeningKey()) this.linkOpen.set(null);
+      const opening = this.linkOpening();
+      if (opening !== null && this.key() !== opening.key) this.endLinkOpening();
     });
+    this.destroyRef.onDestroy(() => this.linkOpening()?.end());
     // A slug or former slug in the URL opens the project; the URL then names it by id.
     effect(() => {
       const project = this.project();
@@ -287,25 +318,26 @@ export class ProjectDetail {
   protected onLinkOpen(kind: ProjectLinkKind): void {
     const id = this.projectId();
     if (id === null || !this.canEdit()) return;
-    this.linkOpening += 1;
-    this.linkProjectId.set(id);
-    this.linkOpeningKey.set(this.key());
-    this.linkOpen.set(kind);
-    const choices = this.linkChoices();
-    this.linkChoiceInitialized = choices.length > 0;
-    this.linkState = this.createLinkForm(() => this.linkChoices());
-    this.linkForm = this.linkState.form;
+    this.endLinkOpening();
+    this.linkRefusal.clear();
+    this.linkForm().reset({ name: '' });
+    this.linkOpening.set(startLinkOpening(kind, id, this.key()));
+  }
+
+  protected endLinkOpening(): void {
+    this.linkOpening()?.end();
+    this.linkOpening.set(null);
   }
 
   protected async onLink(): Promise<void> {
-    const id = this.linkProjectId();
-    const kind = this.linkOpen();
-    if (id === null || kind === null || this.key() !== this.linkOpeningKey() || !this.canEdit()) return;
-    const opening = this.linkOpening;
-    const openingKey = this.linkOpeningKey();
-    const isCurrent = () => !this.destroyRef.destroyed && opening === this.linkOpening && this.key() === openingKey && this.linkOpen() === kind;
-    const ok = await submitForm(this.linkForm, (draft) => this.linkService.link(id, kind, draft, this.linkChoices()), { refusalState: this.linkState.refusal, isCurrent });
-    if (ok && isCurrent()) this.linkOpen.set(null);
+    const opening = this.linkOpening();
+    if (opening === null || this.key() !== opening.key || !this.canEdit()) return;
+    const isCurrent = () => !this.destroyRef.destroyed && this.linkOpening() === opening;
+    // An ended opening settles the save at once, so a reopened dialog's form is free before the old request answers.
+    const save = (draft: ProjectLinkDraft) =>
+      Promise.race([this.linkService.link(opening.projectId, opening.kind, draft, this.linkChoices()), opening.ended]);
+    const ok = await submitForm(this.linkForm, save, { refusalState: this.linkRefusal, isCurrent });
+    if (ok && isCurrent()) this.endLinkOpening();
   }
 
   protected async onUnlink({ kind, row }: ProjectUnlinkEvent): Promise<void> {
