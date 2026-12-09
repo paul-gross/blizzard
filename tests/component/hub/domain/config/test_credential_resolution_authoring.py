@@ -16,9 +16,10 @@ from sqlalchemy import Engine
 from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.landing_policy import LandingPolicy
 from blizzard.foundation.store.engine import create_engine_from_url
+from blizzard.hub.domain.config.apply import ConfigDeclaration, DeclaredOldField, RepositoryDeclaration, StoredConfig
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, Door, FieldChange, RecordKind
-from blizzard.hub.domain.config.credential_naming import CredentialConflict, CredentialUnavailable
+from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, Door, FieldChange, RecordKind, RecordState
+from blizzard.hub.domain.config.credential_naming import CredentialConflict, CredentialId, CredentialUnavailable
 from blizzard.hub.domain.config.credential_resolution import CredentialChoice
 from blizzard.hub.domain.config.credentials import (
     ConfiguredCredential,
@@ -27,7 +28,13 @@ from blizzard.hub.domain.config.credentials import (
 )
 from blizzard.hub.domain.config.forge_resolution import ForgeChoice
 from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields
-from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryDraft, RepositoryEdit
+from blizzard.hub.domain.config.repositories import (
+    ConfiguredRepository,
+    RepositoryDraft,
+    RepositoryEdit,
+    RepositoryFields,
+    RepositoryId,
+)
 from blizzard.hub.domain.config.secrets import SecretName
 from blizzard.hub.domain.config.work_sources import WorkSourceDraft
 from blizzard.hub.secrets import hub_key_provider
@@ -204,6 +211,42 @@ def test_two_resolutions_of_one_new_authority_leave_one_credential_both_naming_i
     assert blind["lost"] == 1
     assert loser.record.fields.credential_id == winner.fields.credential_id == credential.credential_id
     assert [use.credential for use in loser.old_fields] == [credential]
+    assert world.violations() == []
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_an_apply_run_again_for_a_credential_created_first_answers_each_old_field_once(
+    world: _World, dry_run: bool
+) -> None:
+    """The second old field's planned credential lost to one created since the edge read it, so the apply runs again
+    naming it; only the committing run's resolutions answer — the first old field's resolved once, not per run."""
+    taken = world.credential(slug="gh2", secret="gh2")
+    planned = {"gh": CredentialId("cred_planned_gh"), "gh2": CredentialId("cred_planned_gh2")}
+
+    def entry(index: int, secret: str) -> tuple[RepositoryDeclaration, DeclaredOldField]:
+        slug = f"demo{index}"
+        fields = RepositoryFields(world.forge.forge_id, "acme", slug, "main", secret, credential_id=planned[secret])
+        declared = RepositoryDeclaration(slug, None, fields, RepositoryEdit(), RepositoryId(f"repo_{slug}"))
+        old = DeclaredOldField(
+            "repositories", index, "secret_name", world.forge.forge_id, secret, planned[secret], record=slug
+        )
+        return declared, old
+
+    (first, first_old), (second, second_old) = entry(0, "gh"), entry(1, "gh2")
+    declaration = ConfigDeclaration(
+        secrets=("gh", "gh2"), repositories=(first, second), old_fields=(first_old, second_old)
+    )
+    stored = StoredConfig(
+        work_sources={}, repositories={}, secrets=dict.fromkeys(declaration.secrets, RecordState.ACTIVE)
+    )
+
+    applied = world.authoring.apply(declaration, stored, _API, dry_run=dry_run)
+
+    assert [(old.record, old.use.field, old.use.credential.credential_id) for old in applied.old_fields] == [
+        ("demo0", "secret_name", planned["gh"]),
+        ("demo1", "secret_name", taken.credential_id),
+    ]
+    assert len(world.repositories.list_all(include_retired=True)) == (0 if dry_run else 2)
     assert world.violations() == []
 
 
