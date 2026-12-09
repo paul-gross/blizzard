@@ -9,11 +9,15 @@ import { FleetCadenceForm } from './cadence-form';
 @Component({
   selector: 'app-test-cadence-form-host',
   imports: [FleetCadenceForm],
-  template: `<app-cadence-form [form]="f" (save)="saves = saves + 1" (cancel)="cancels = cancels + 1" />`,
+  template: `<app-cadence-form [form]="f" [zones]="zones" (save)="saves = saves + 1" (cancel)="cancels = cancels + 1" />`,
 })
 class Host {
   readonly draft = signal<CadenceDraft>(EMPTY_CADENCE_DRAFT);
   readonly f = form(this.draft, cadenceEditRules);
+  readonly zones = [
+    { value: 'America/Chicago', label: 'America/Chicago', meta: 'GMT-6' },
+    { value: 'UTC', label: 'UTC', meta: 'GMT' },
+  ];
   saves = 0;
   cancels = 0;
 }

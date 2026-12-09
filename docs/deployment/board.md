@@ -200,14 +200,15 @@ them, which `blizzard hub cadence create` and `blizzard hub cadence chore add` d
 
 Selecting a cadence opens its detail at `/gardening/cadences/{project}/{slug}`, or
 `/p/{project}/gardening/cadences/{slug}`: whether it is enabled or retired, its rhythm — its cron and zone, then its
-spacing, as in `0 20 * * * America/Chicago, at least 10 days apart` — its next moment, what needs attention, and, in its
-own Chores panel, each chore — the routine it runs, linked, the scopes it runs over, its mode, whether it promotes —
-with a table of its errands: the scope, the errand's state and why it is stopped, its last run, linked to that run, and
-when it is next due. The detail's actions are **Edit**, **Retire** or **Re-enable**, and each chore's **Edit** and
-**Remove**; editing opens a dialog, and retiring, re-enabling and removing a chore ask first. A chore's edit dialog
-chooses its scopes as the routine's default, all of the routine's scopes, or the scopes picked from a list. Each edit
-carries the revision the detail read, and a retire or re-enable the revision read when its confirmation opened, so one
-made against a cadence someone else has since changed is refused and says so rather than overwriting it.
+spacing and what it counts from, as in `0 20 * * * America/Chicago, at least 10 days apart from started` — its next
+moment, what needs attention, and, in its own Chores panel, each chore — the routine it runs, linked, the scopes it runs
+over, its mode, whether it promotes — with a table of its errands: the scope, the errand's state and why it is stopped,
+its last run, linked to that run, and when it is next due. The detail's actions are **Edit**, **Retire** or
+**Re-enable**, and each chore's **Edit** and **Remove**; editing opens a dialog, and retiring, re-enabling and removing
+a chore ask first. A chore's edit dialog chooses its scopes as the routine's default, all of the routine's scopes, or
+the scopes picked from a list. Each edit carries the revision the detail read, and a retire or re-enable the revision
+read when its confirmation opened, so one made against a cadence someone else has since changed is refused and says so
+rather than overwriting it.
 
 A scope's detail retires and re-enables the scope the same way: each carries the revision read when its confirmation
 opened, so one made against a scope someone else has since changed is refused and says so.

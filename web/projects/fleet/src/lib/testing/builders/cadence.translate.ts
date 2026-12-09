@@ -25,7 +25,7 @@ export function gardenChoreView(overrides: Partial<ChoreView> = {}): ChoreView {
 }
 
 /**
- * An enabled cadence `evening` firing at `0 20 * * *` in America/Chicago, at least ten days apart, keeping no chore and
+ * An enabled cadence `evening` firing at `0 20 * * *` in America/Chicago, at least ten days apart from started, keeping no chore and
  * needing no attention — its next five moments a day apart from the fixture clock's next evening.
  */
 export function gardenCadenceView(overrides: Pick<CadenceView, 'slug'> & Partial<CadenceView>): CadenceView {
@@ -37,7 +37,7 @@ export function gardenCadenceView(overrides: Pick<CadenceView, 'slug'> & Partial
     project_slug: null,
     schedule: { cron: '0 20 * * *', zone: 'America/Chicago' },
     spacing_minutes: 10 * 24 * 60,
-    anchor: null,
+    anchor: 'started',
     chores: [],
     attention: [],
     errand_counts: { due: 0, running: 0, waiting: 0, stopped: 0 },

@@ -18,16 +18,15 @@ export function spacingText(minutes: number): string {
 }
 
 /**
- * A cadence's rhythm as one line: its schedule's cron and zone, then its spacing — `0 20 * * * America/Chicago, at
- * least 10 days apart`. A spacing counted from other than its start names its anchor,
- * an anchor this build does not know included, raw.
+ * A cadence's rhythm as one line: its schedule's cron and zone, then its spacing and the anchor the read carries —
+ * `0 20 * * * America/Chicago, at least 10 days apart from started`. An anchor this build does not know reads raw; a read
+ * carrying none adds nothing.
  */
 export function rhythmText(cadence: Pick<Cadence, 'schedule' | 'spacingMinutes' | 'anchor'>): string {
   const parts: string[] = [];
   if (cadence.schedule !== null) parts.push(`${cadence.schedule.cron} ${cadence.schedule.zone}`);
   if (cadence.spacingMinutes !== null) {
-    const anchored =
-      cadence.anchor === null || cadence.anchor === 'started' ? '' : ` from ${openWord(cadence.anchor)}`;
+    const anchored = cadence.anchor === null ? '' : ` from ${openWord(cadence.anchor)}`;
     parts.push(`at least ${spacingText(cadence.spacingMinutes)} apart${anchored}`);
   }
   return parts.length === 0 ? 'no rhythm' : parts.join(', ');

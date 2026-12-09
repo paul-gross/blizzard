@@ -2,6 +2,7 @@ import { Component, provideZonelessChangeDetection, signal } from '@angular/core
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, RouterOutlet } from '@angular/router';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
+import { FLEET_CLOCK } from 'fleet/core';
 import {
   OPERATOR_ME_RESPONSE,
   gardenCadenceErrandView,
@@ -312,6 +313,19 @@ describe('GardeningCadenceDetail', () => {
       await settle(fixture, 12);
       expect(q('gardening-cadence-edit-dialog')).not.toBeNull();
       expect(q('gardening-cadence-edit-line')).toBeNull();
+    });
+
+    it('offers the zones with their offsets as of opening the edit', async () => {
+      TestBed.overrideProvider(FLEET_CLOCK, { useValue: () => Date.UTC(2026, 6, 15, 12) });
+      const { click, type } = await render();
+
+      await click('gardening-cadence-panel-edit');
+      await type('gardening-cadence-edit-zone', 'America/Chicago');
+
+      const row = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find(
+        (r) => r.querySelector('.label')?.textContent?.trim() === 'America/Chicago',
+      );
+      expect(row?.querySelector('.meta')?.textContent?.trim()).toBe('GMT-5');
     });
 
     it('refuses an invalid edit inline, sending nothing', async () => {

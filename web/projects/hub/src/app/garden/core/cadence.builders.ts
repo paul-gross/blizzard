@@ -22,7 +22,7 @@ export function gardenChore(overrides: Partial<Chore> = {}): Chore {
 }
 
 /**
- * An enabled cadence `evening` firing at `0 20 * * *` in America/Chicago, at least ten days apart, keeping no chore and
+ * An enabled cadence `evening` firing at `0 20 * * *` in America/Chicago, at least ten days apart from started, keeping no chore and
  * needing no attention — its next five moments a day apart from the fixture clock's next evening.
  */
 export function gardenCadence(overrides: Pick<Cadence, 'slug'> & Partial<Cadence>): Cadence {
@@ -35,7 +35,7 @@ export function gardenCadence(overrides: Pick<Cadence, 'slug'> & Partial<Cadence
     projectSlug: null,
     schedule: { cron: '0 20 * * *', zone: 'America/Chicago' },
     spacingMinutes: 10 * 24 * 60,
-    anchor: null,
+    anchor: 'started',
     chores: [],
     attention: [],
     nextMoments: [14, 38, 62, 86, 110].map((hours) => fixtureInstant(hours * 3600)),

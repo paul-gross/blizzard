@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, effect, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { injectProjectMarkerOf } from '../core/project-marker';
 import { apply, form } from '@angular/forms/signals';
-import { errorMessage, injectPendingMutationVariables, isPendingFor, restingAsyncState } from 'fleet/core';
+import { FLEET_CLOCK, errorMessage, injectPendingMutationVariables, isPendingFor, restingAsyncState, zoneOptions } from 'fleet/core';
 import { createRefusalState, type EditBaseline, refusalLine, submitForm } from 'fleet/forms';
 import { type KitAsyncStateValue } from 'fleet/kit';
+import type { ComboOption } from 'fleet/kit/combobox';
 
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { cadenceLifecycleMutationKey, editCadenceMutationKey } from '../../core/mutation-keys';
@@ -123,6 +124,10 @@ export class GardeningCadenceDetail {
   /** The edit's field tree while an edit is under way. */
   protected readonly editForm = computed(() => whileEditing(this.editBaseline(), this.editTree));
 
+  private readonly clock = inject(FLEET_CLOCK);
+  /** The zones the edit offers, with their offsets as of opening it. */
+  protected readonly zones = signal<readonly ComboOption[]>([]);
+
   protected onStartEdit(): void {
     const cadence = this.selected();
     if (cadence === null) return;
@@ -130,6 +135,7 @@ export class GardeningCadenceDetail {
     this.endForms();
     this.editRefusal.clear();
     this.editTree().reset({ ...baseline.draft });
+    this.zones.set(zoneOptions(this.clock()));
     this.editBaseline.set(baseline);
   }
 

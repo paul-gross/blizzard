@@ -16,6 +16,7 @@ import {
   type Tone,
   KitSwatch,
 } from 'fleet/kit';
+import type { ComboOption } from 'fleet/kit/combobox';
 import { KitConfirmDialog, KitDialog } from 'fleet/kit/dialog';
 import { AppLink } from 'fleet/shell';
 
@@ -144,6 +145,8 @@ export class FleetCadencePanel {
   readonly recordProject = input<string | null>(null);
   /** The cadence edit's field tree while an edit is under way, `null` otherwise. */
   readonly editForm = input<FieldTree<CadenceDraft> | null>(null);
+  /** The zones the edit form's Zone field offers. */
+  readonly zones = input<readonly ComboOption[]>([]);
   /** The chore edit under way, `null` otherwise. */
   readonly choreForm = input<ChoreFormVm | null>(null);
   /** The key of the chore whose removal awaits confirmation, `null` otherwise. */

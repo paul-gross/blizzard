@@ -18,7 +18,7 @@ describe('cadence translate', () => {
     expect(baseline).toEqual({
       id: 'cad_evening',
       revision: 4,
-      draft: { name: 'evening', cron: '0 20 * * *', zone: 'America/Chicago', spacing: '90m', anchor: 'unstated' },
+      draft: { name: 'evening', cron: '0 20 * * *', zone: 'America/Chicago', spacing: '90m', anchor: 'started' },
     });
   });
 
