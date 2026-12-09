@@ -14,6 +14,7 @@ import { MembersPage } from './members-page';
 import { member } from './members.builders';
 import type { Member } from './members.domain';
 import { MembersList } from './members-list';
+import { memberRows } from './members-page.model';
 
 /**
  * The members list's real-render proof (the tooled half of `blizzard-context:/verification/blizzard.md`'s
@@ -67,7 +68,7 @@ async function sweep(width: number) {
     providers: [provideZonelessChangeDetection()],
   }).compileComponents();
   const fixture = TestBed.createComponent(MembersList);
-  fixture.componentRef.setInput('members', MEMBERS);
+  fixture.componentRef.setInput('members', memberRows(MEMBERS, []));
   fixture.componentRef.setInput('state', 'loading');
   fixture.componentRef.setInput('label', `Members ${LONG}`);
   fixture.componentRef.setInput('currentUserId', 'usr_admin');
@@ -201,7 +202,7 @@ describe('members list keyboard sweep (web:shell-sweep)', () => {
     after.textContent = 'after';
     document.body.append(before);
     const fixture = TestBed.createComponent(MembersList);
-    fixture.componentRef.setInput('members', [SELF, ASSIGNABLE, PENDING]);
+    fixture.componentRef.setInput('members', memberRows([SELF, ASSIGNABLE, PENDING], []));
     fixture.componentRef.setInput('state', 'ready');
     fixture.componentRef.setInput('currentUserId', SELF.userId);
     fixture.componentRef.setInput('pendingUserIds', [PENDING.userId]);

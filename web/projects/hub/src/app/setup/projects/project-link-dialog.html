@@ -12,7 +12,7 @@
     @if (choices().length > 0) {
       <div class="field">
         <fleet-kit-field [label]="fieldLabel()" [field]="choiceField()">
-          <fleet-kit-select [options]="choices()" [formField]="choiceField()" [ariaLabel]="fieldLabel()" [testid]="testidPrefix() + '-choice'" />
+          <fleet-kit-select [options]="choices()" [formField]="choiceField()" [testid]="testidPrefix() + '-choice'" />
         </fleet-kit-field>
       </div>
       <p class="note">{{ note() }}</p>

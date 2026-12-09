@@ -4,8 +4,10 @@ import {
   signal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { form } from '@angular/forms/signals';
 
 import { KitColorInput } from './kit-color-input';
+import { KitField } from './kit-field';
 
 @Component({
   selector: 'fleet-test-host',
@@ -45,6 +47,14 @@ function type(field: HTMLInputElement, value: string): void {
 }
 
 describe('KitColorInput', () => {
+  it('keeps its own fixed names outside a field', () => {
+    const { text, picker } = render();
+    expect(text.getAttribute('aria-label')).toBe('Custom color, as #rrggbb');
+    expect(picker.getAttribute('aria-label')).toBe('Pick a custom color');
+    expect(text.hasAttribute('aria-labelledby')).toBe(false);
+    expect(picker.hasAttribute('aria-labelledby')).toBe(false);
+  });
+
   it('shows the committed color in both controls', () => {
     const { text, picker } = render();
     expect(text.value).toBe('#14b8a6');
@@ -118,5 +128,71 @@ describe('KitColorInput', () => {
     fixture.detectChanges();
     expect(text.disabled).toBe(true);
     expect(picker.disabled).toBe(true);
+  });
+});
+
+@Component({
+  selector: 'fleet-test-field-host',
+  imports: [KitColorInput, KitField],
+  template: `<fleet-kit-field label="Brand colour" [field]="f">
+      <fleet-kit-color-input [ariaLabel]="ariaLabel()" (touch)="touches = touches + 1" />
+    </fleet-kit-field>
+    <button type="button">outside</button>`,
+})
+class FieldHost {
+  readonly f = form(signal(''));
+  readonly ariaLabel = signal<string | null>(null);
+  touches = 0;
+}
+
+describe('KitColorInput in a field, and focus', () => {
+  async function mount() {
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+    const fixture = TestBed.createComponent(FieldHost);
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    return {
+      fixture,
+      text: root.querySelector<HTMLInputElement>('.text')!,
+      picker: root.querySelector<HTMLInputElement>('.picker')!,
+      outside: root.querySelector<HTMLButtonElement>('button')!,
+    };
+  }
+  const named = (el: Element) =>
+    el
+      .getAttribute('aria-labelledby')
+      ?.split(' ')
+      .map((id) => (id === el.id ? el.getAttribute('aria-label') : document.getElementById(id)?.textContent?.trim()))
+      .join(' ');
+
+  afterEach(() => (document.body.innerHTML = ''));
+
+  it('names the hex field by the field label, and the picker by the label and itself', async () => {
+    const { text, picker } = await mount();
+
+    expect(named(text)).toBe('Brand colour');
+    expect(text.hasAttribute('aria-label')).toBe(false);
+    expect(named(picker)).toBe('Brand colour Pick a custom color');
+  });
+
+  it('lets an explicit ariaLabel win over the field label', async () => {
+    const { fixture, text } = await mount();
+    fixture.componentInstance.ariaLabel.set('Accent, as #rrggbb');
+    await fixture.whenStable();
+
+    expect(text.getAttribute('aria-label')).toBe('Accent, as #rrggbb');
+    expect(text.hasAttribute('aria-labelledby')).toBe(false);
+  });
+
+  it('touches nothing while focus moves between its inputs, and once when it leaves', async () => {
+    const { fixture, text, picker, outside } = await mount();
+
+    picker.focus();
+    text.focus();
+    picker.focus();
+    expect(fixture.componentInstance.touches).toBe(0);
+    outside.focus();
+    expect(fixture.componentInstance.touches).toBe(1);
   });
 });

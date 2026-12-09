@@ -1,6 +1,6 @@
 import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import { KitSelect } from './kit-select';
 import type { KitSelectOption } from './kit-select';
@@ -11,9 +11,11 @@ import type { KitSelectOption } from './kit-select';
     <fleet-kit-select
       ariaLabel="Class filter"
       [options]="options"
-      [selectedValue]="selected"
-      (choose)="chosen = $event"
+      [value]="selected"
+      (valueChange)="selected = $event"
+      (touch)="touches = touches + 1"
     />
+    <button type="button" class="after">after</button>
   `,
 })
 class SelectHost {
@@ -21,8 +23,8 @@ class SelectHost {
     value: `class-${i}`,
     label: `Finding class ${i}`,
   }))];
-  chosen = '';
   selected = 'all';
+  touches = 0;
 }
 
 describe('KitSelect popup shell sweep', () => {
@@ -141,7 +143,6 @@ describe('KitSelect popup shell sweep', () => {
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
 
       options[1].click();
-      fixture.componentInstance.selected = 'a';
       await fixture.whenStable();
       await new Promise((resolve) => requestAnimationFrame(resolve));
       const chosen = trigger.querySelector<HTMLElement>('[role="img"][aria-label="Project One"]')!;
@@ -151,6 +152,81 @@ describe('KitSelect popup shell sweep', () => {
       fixture.destroy();
       root.remove();
       await page.viewport(1280, 800);
+    }
+  });
+
+  it('opens, searches and picks on real keys, returns focus to the trigger, and touches once on Tab away', async () => {
+    await TestBed.configureTestingModule({ imports: [SelectHost], providers: [provideZonelessChangeDetection()] }).compileComponents();
+    const fixture = TestBed.createComponent(SelectHost);
+    fixture.componentInstance.options = [
+      { value: 'all', label: 'All classes' },
+      { value: 'drift', label: 'Drift' },
+      { value: 'gap', label: 'Gap' },
+    ];
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    try {
+      const trigger = root.querySelector<HTMLButtonElement>('button')!;
+      trigger.focus();
+      await userEvent.keyboard('{Enter}');
+      await vi.waitFor(() => expect(document.activeElement?.getAttribute('data-value')).toBe('all'));
+
+      await userEvent.keyboard('g');
+      await vi.waitFor(() => expect(document.activeElement?.getAttribute('data-value')).toBe('gap'));
+      await userEvent.keyboard('{Enter}');
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.selected).toBe('gap');
+      expect(document.body.querySelector('[role="listbox"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      expect(fixture.componentInstance.touches).toBe(0);
+
+      await userEvent.tab();
+      expect(document.activeElement).toBe(root.querySelector('.after'));
+      expect(fixture.componentInstance.touches).toBe(1);
+    } finally {
+      fixture.destroy();
+      root.remove();
+    }
+  });
+
+  it('closes the open popup on a real Tab, moving past the trigger and touching once, with nothing after it to take focus', async () => {
+    await TestBed.configureTestingModule({ imports: [SelectHost], providers: [provideZonelessChangeDetection()] }).compileComponents();
+    const fixture = TestBed.createComponent(SelectHost);
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    try {
+      const trigger = root.querySelector<HTMLButtonElement>('button')!;
+      const after = root.querySelector<HTMLButtonElement>('.after')!;
+      const openByKey = async () => {
+        trigger.focus();
+        await userEvent.keyboard('{Enter}');
+        await vi.waitFor(() => expect(document.activeElement?.getAttribute('data-value')).toBe('all'));
+      };
+
+      await openByKey();
+      await userEvent.tab();
+      expect(document.body.querySelector('[role="listbox"]')).toBeNull();
+      expect(document.activeElement).toBe(after);
+      expect(fixture.componentInstance.touches).toBe(1);
+
+      // With no following control, the popup is next in Tab order: focus must not pass back through it.
+      after.remove();
+      await openByKey();
+      const entered: Element[] = [];
+      const record = (event: Event) => entered.push(event.target as Element);
+      document.addEventListener('focusin', record, true);
+      await userEvent.tab();
+      document.removeEventListener('focusin', record, true);
+      expect(entered.filter((el) => el.getAttribute('role') === 'option')).toEqual([]);
+      expect(document.body.querySelector('[role="listbox"]')).toBeNull();
+      expect(document.activeElement).not.toBe(trigger);
+      expect(fixture.componentInstance.touches).toBe(2);
+    } finally {
+      fixture.destroy();
+      root.remove();
     }
   });
 });

@@ -32,7 +32,7 @@ const meta: Meta<KitTextInput> = {
     valueChange: fn(),
   },
   argTypes: {
-    type: { control: 'inline-radio', options: ['text', 'password', 'number'] },
+    type: { control: 'inline-radio', options: ['text', 'password'] },
     size: { control: 'inline-radio', options: ['default', 'large'] },
   },
   render: (args) => ({
@@ -52,9 +52,6 @@ export const LargeMultiline: Story = {
 };
 export const Password: Story = {
   args: { value: 'hunter2-hunter2', type: 'password' },
-};
-export const Numeric: Story = {
-  args: { value: '7890123', type: 'number', placeholder: 'Installation id', ariaLabel: 'Installation id' },
 };
 export const Multiline: Story = {
   args: {

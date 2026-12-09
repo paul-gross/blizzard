@@ -1,7 +1,7 @@
 <fleet-kit-error-line class="change-error" [message]="changeError()" testid="members-page-change-error" />
 <app-members-list
   [state]="triadState()"
-  [members]="membersQuery.data() ?? []"
+  [members]="rows()"
   label="Members"
   [currentUserId]="currentUserId()"
   [pendingUserIds]="pendingUserIds()"

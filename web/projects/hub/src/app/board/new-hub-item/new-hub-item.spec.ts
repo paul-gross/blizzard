@@ -40,7 +40,13 @@ describe('NewHubItem', () => {
     const el = fixture.nativeElement as HTMLElement;
     el.querySelector<HTMLButtonElement>('[data-testid="new-hub-item"]')!.click();
     await settle(fixture);
-    expect(el.querySelector('[data-testid="new-hub-item-urgency"]')?.getAttribute('aria-label')).toBe('Urgency: Standard');
+    const urgency = el.querySelector('[data-testid="new-hub-item-urgency"]')!;
+    const name = urgency
+      .getAttribute('aria-labelledby')!
+      .split(' ')
+      .map((id) => (id === urgency.id ? urgency.getAttribute('aria-label') : document.getElementById(id)?.textContent?.trim()))
+      .join(' ');
+    expect(name).toBe('Urgency Standard');
     el.querySelector<HTMLButtonElement>('[data-testid="new-hub-item-urgency"]')!.click();
     await settle(fixture);
     expect(document.querySelector('[role="listbox"]')?.textContent).not.toContain('Retired');

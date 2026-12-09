@@ -4,8 +4,8 @@
     [label]="mobile() ? 'Routine' : null"
     testid="gardening-findings-routine-filter"
     [options]="filters.routineChips()"
-    [selectedValue]="filters.routineChipValue()"
-    (choose)="filters.onRoutineChoose($event)"
+    [value]="filters.routineChipValue()"
+    (valueChange)="filters.onRoutineChoose($event)"
   />
 
   <fleet-kit-select
@@ -13,8 +13,8 @@
     [label]="mobile() ? 'Scope' : null"
     testid="gardening-findings-scope-filter"
     [options]="filters.scopeChips()"
-    [selectedValue]="filters.scopeChipValue()"
-    (choose)="filters.onScopeChoose($event)"
+    [value]="filters.scopeChipValue()"
+    (valueChange)="filters.onScopeChoose($event)"
   />
 
   <fleet-kit-select
@@ -22,8 +22,8 @@
     [label]="mobile() ? 'Class' : null"
     testid="gardening-findings-class-filter"
     [options]="filters.classChips()"
-    [selectedValue]="filters.classChipValue()"
-    (choose)="filters.onClassChoose($event)"
+    [value]="filters.classChipValue()"
+    (valueChange)="filters.onClassChoose($event)"
   />
 
   <fleet-kit-select
@@ -31,8 +31,8 @@
     [label]="mobile() ? 'State' : null"
     testid="gardening-findings-state-filter"
     [options]="filters.stateChips"
-    [selectedValue]="filters.stateFilter()"
-    (choose)="filters.onStateChoose($event)"
+    [value]="filters.stateFilter()"
+    (valueChange)="filters.onStateChoose($event)"
   />
 </div>
 

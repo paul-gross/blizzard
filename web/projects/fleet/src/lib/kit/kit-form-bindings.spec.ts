@@ -109,7 +109,7 @@ describe('kit controls bound through [formField]', () => {
     await fixture.whenStable();
     expect(host.model().pick).toBe('y');
     expect(trigger.textContent).toContain('Why');
-    trigger.dispatchEvent(new FocusEvent('focusout', { relatedTarget: document.body }));
+    trigger.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body }));
     expect(host.f.pick().touched()).toBe(true);
     host.locked.set(true);
     await fixture.whenStable();
@@ -125,7 +125,7 @@ describe('kit controls bound through [formField]', () => {
     text.value = '#ABCDEF';
     text.dispatchEvent(new Event('input'));
     expect(host.model().color).toBe('#abcdef');
-    text.dispatchEvent(new FocusEvent('blur', { relatedTarget: document.body }));
+    text.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body }));
     expect(host.f.color().touched()).toBe(true);
     host.locked.set(true);
     await fixture.whenStable();

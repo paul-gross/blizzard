@@ -22,7 +22,6 @@
             <fleet-kit-select
               [formField]="textField(field.key)"
               [options]="optionsFor(field)"
-              [ariaLabel]="field.label"
               [testid]="testidPrefix() + '-field-' + field.key"
               (valueChange)="onChanged(field.key)"
             />

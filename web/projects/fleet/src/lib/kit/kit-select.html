@@ -7,11 +7,12 @@
   aria-haspopup="listbox"
   [attr.aria-expanded]="open()"
   [attr.aria-controls]="open() ? listboxId : null"
+  [id]="triggerId"
   [attr.aria-label]="triggerName()"
+  [attr.aria-labelledby]="triggerLabelledBy()"
   [attr.data-testid]="testid()"
   [disabled]="disabled()"
   (click)="toggle()"
-  (focusout)="onTriggerFocusOut($event)"
 >
   @if (label(); as prefix) {
     <span class="prefix">{{ prefix }} ·</span>
@@ -38,23 +39,31 @@
   <div
     class="popup"
     [class.wrap-options]="wrapOptions()"
-    cdkListbox
+    ngListbox
+    #listbox="ngListbox"
+    selectionMode="explicit"
+    focusMode="roving"
+    tabindex="-1"
+    [wrap]="true"
+    [softDisabled]="false"
     [id]="listboxId"
-    [attr.aria-label]="ariaLabel()"
-    [cdkListboxValue]="selection()"
-    (focusout)="onPopupFocusOut($event)"
+    [attr.aria-label]="listboxName()"
+    [attr.aria-labelledby]="listboxLabelledBy()"
+    [value]="selection()"
+    (click)="onListClick($event)"
+    (keydown)="onListKeydown($event, listbox)"
+    (focusout)="onFocusOut($event)"
   >
     @for (option of options(); track option.value) {
       <div
         class="option"
-        tabindex="-1"
-        [cdkOption]="option.value"
-        [cdkOptionDisabled]="!!option.disabled"
+        ngOption
+        [value]="option.value"
+        [label]="option.label"
+        [disabled]="!!option.disabled"
+        [attr.data-value]="option.value"
         [attr.data-testid]="option.testid ?? null"
         [title]="option.label"
-        (click)="pick(option.value)"
-        (keydown.enter)="pick(option.value)"
-        (keydown.space)="$event.preventDefault(); pick(option.value)"
       >
         @if (option.swatchColor) {
           <fleet-kit-swatch [color]="option.swatchColor" [label]="option.swatchLabel ?? null" />

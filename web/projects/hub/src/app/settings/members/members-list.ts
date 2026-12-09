@@ -12,11 +12,11 @@ import {
   untracked,
 } from '@angular/core';
 
-import { FleetWhen, openWord } from 'fleet/core';
+import { FleetWhen } from 'fleet/core';
 import { type KitAsyncStateValue, KitAsyncState, KitBadge, KitButton } from 'fleet/kit';
 import { type KitChipOption } from 'fleet/kit/chips';
 import { KitSelect } from 'fleet/kit/select';
-import { roleChoices } from './members-page.model';
+import { type MemberRow, roleChoices } from './members-page.model';
 
 /**
  * The members page's list — presentational: one card per member of the board's tenant, with a role selector and a
@@ -43,8 +43,8 @@ export class MembersList {
   /** The query state governing the list body. */
   readonly state = input.required<KitAsyncStateValue>();
 
-  /** `GET /api/members`'s rows. */
-  readonly members = input<readonly Member[]>([]);
+  /** `GET /api/members`'s rows, each with the role its selector or static text shows. */
+  readonly members = input<readonly MemberRow[]>([]);
 
   /** The list's accessible name. */
   readonly label = input('Members');
@@ -108,8 +108,6 @@ export class MembersList {
     const options = roleChoices(member).map((role) => ({ value: role, label: role }));
     return typeof member.role === 'string' ? options : [{ value: member.role.raw, label: member.role.raw }, ...options];
   }
-
-  protected readonly openWord = openWord;
 
   protected onRoleChange(member: Member, role: string): void {
     const chosen = roleChoices(member).find((r) => r === role);

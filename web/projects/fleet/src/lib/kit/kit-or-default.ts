@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import type { FormCheckboxControl } from '@angular/forms/signals';
 
+import { focusLeft } from './focus-leave';
 import { KitChip } from './kit-chips';
 
 /**
@@ -30,7 +31,7 @@ export class KitOrDefault implements FormCheckboxControl {
   readonly checked = model(false);
   readonly disabled = input(false);
   readonly defaultLabel = input.required<string>();
-  /** Emits when focus leaves the chip, so a bound field becomes touched. */
+  /** Emits when focus leaves the whole control, projected control and chip together, so a bound field becomes touched. */
   readonly touch = output<void>();
 
   focus(options?: FocusOptions): void {
@@ -44,8 +45,6 @@ export class KitOrDefault implements FormCheckboxControl {
   }
 
   protected onFocusOut(event: FocusEvent): void {
-    const chip = this.host.nativeElement.querySelector('fleet-kit-chip');
-    if (chip && event.target instanceof Node && chip.contains(event.target))
-      this.touch.emit();
+    if (focusLeft(event, this.host.nativeElement)) this.touch.emit();
   }
 }

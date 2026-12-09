@@ -57,7 +57,7 @@
     </fleet-kit-field>
   </div>
   <fleet-kit-field label="Urgency" [field]="f.urgency">
-    <fleet-kit-select [formField]="f.urgency" [options]="urgencyOptions()" ariaLabel="Urgency" [testid]="testid() + '-urgency'" />
+    <fleet-kit-select [formField]="f.urgency" [options]="urgencyOptions()" [testid]="testid() + '-urgency'" />
   </fleet-kit-field>
   <fleet-kit-field label="Note" [field]="f.note">
     <fleet-kit-text-input [formField]="f.note" [multiline]="true" [rows]="4" [testid]="testid() + '-note'" />

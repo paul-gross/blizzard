@@ -14,7 +14,7 @@ import {
   injectMemberRoleMutation,
   injectRevokeMemberMutation,
 } from './members.mutations';
-import { memberChangeErrorText, pendingMemberIds, revokePrompt } from './members-page.model';
+import { memberChangeErrorText, memberRows, pendingMemberIds, revokePrompt } from './members-page.model';
 
 /**
  * The `/settings/members` route — the members of the tenant the board acts in. A container composing the presentational
@@ -41,6 +41,9 @@ export class MembersPage {
 
   /** The user ids a membership change is in flight for — each row's controls disable on their own id. */
   protected readonly pendingUserIds = computed(() => pendingMemberIds(this.pendingRoles(), this.pendingRevokes()));
+
+  /** The list's rows: each shows the role an in-flight change gives until it settles. */
+  protected readonly rows = computed(() => memberRows(this.membersQuery.data() ?? [], this.pendingRoles()));
 
   protected readonly currentUserId = computed(() => this.meQuery.data()?.user_id ?? null);
 

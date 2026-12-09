@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   ElementRef,
+  inject,
   input,
   linkedSignal,
   model,
@@ -12,6 +13,8 @@ import {
 } from '@angular/core';
 import type { FormValueControl } from '@angular/forms/signals';
 
+import { focusLeft } from './focus-leave';
+import { KIT_FIELD_LABEL } from './kit-field-label';
 import { isHexColor } from './kit-swatch-color';
 
 /**
@@ -20,19 +23,27 @@ import { isHexColor } from './kit-swatch-color';
  * `#rrggbb`: a half-typed or malformed field commits nothing and is marked invalid until it is fixed. Presentational and
  * controlled, like the other kit inputs: the caller owns the committed `value` and passes it back in, and the control
  * knows nothing of which colors the backend accepts.
+ *
+ * Inside a `fleet-kit-field` the field label names the hex field, and names the picker together with the picker's own
+ * text, so the two stay distinct. An explicit `ariaLabel` wins for the hex field.
  */
 @Component({
   selector: 'fleet-kit-color-input',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(focusout)': 'onFocusOut($event)' },
   templateUrl: './kit-color-input.html',
   styleUrl: './kit-color-input.css',
 })
 export class KitColorInput implements FormValueControl<string> {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly fieldLabel = inject(KIT_FIELD_LABEL, { optional: true });
+  protected readonly pickerId = `fleet-kit-color-input-${nextId++}`;
+
   /** The committed color, `#rrggbb`; a value that is not one seeds an empty field. */
   readonly value = model('');
 
-  /** `aria-label` of the hex text field. */
-  readonly ariaLabel = input<string>('Custom color, as #rrggbb');
+  /** `aria-label` of the hex text field; without it, the surrounding field's label names it. */
+  readonly ariaLabel = input<string | null>(null);
 
   readonly testid = input<string | null>(null);
 
@@ -53,10 +64,8 @@ export class KitColorInput implements FormValueControl<string> {
     this.text()?.nativeElement.focus(options);
   }
 
-  protected onBlur(event: FocusEvent): void {
-    const next = event.relatedTarget as Node | null;
-    if (next && (event.currentTarget as HTMLElement).parentElement?.contains(next)) return;
-    this.touch.emit();
+  protected onFocusOut(event: FocusEvent): void {
+    if (focusLeft(event, this.host.nativeElement)) this.touch.emit();
   }
 
   /** What the text field shows: the caller's `value` until the user types over it. */
@@ -95,3 +104,5 @@ export class KitColorInput implements FormValueControl<string> {
     }
   }
 }
+
+let nextId = 0;

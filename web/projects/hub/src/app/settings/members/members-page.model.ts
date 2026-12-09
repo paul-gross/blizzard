@@ -1,4 +1,4 @@
-import { errorMessage } from 'fleet/core';
+import { errorMessage, openWord } from 'fleet/core';
 import { type Member, type MemberRole } from './members.domain';
 
 /** A refused membership change's message through `errorMessage` (its 422 handling included), a generic failure line
@@ -11,6 +11,22 @@ export function memberChangeErrorText(error: unknown): string | null {
 /** The user ids a membership change is in flight for, from the pending mutations' variables. */
 export function pendingMemberIds(...pending: readonly (readonly { readonly userId: string }[])[]): readonly string[] {
   return pending.flatMap((vars) => vars.map((v) => v.userId));
+}
+
+/** A member as the list renders it. */
+export interface MemberRow extends Member {
+  /** The role its row shows: the one an in-flight change gives, else the one held. */
+  readonly shownRole: string;
+}
+
+/** The list's rows, each in-flight role change applied over what the row shows (`bzh:frontend-pending-override`).
+ * `role` stays the held one, which decides the row's controls. */
+export function memberRows(
+  members: readonly Member[],
+  pending: readonly { readonly userId: string; readonly role: MemberRole }[],
+): readonly MemberRow[] {
+  const given = new Map(pending.map((vars) => [vars.userId, vars.role]));
+  return members.map((member) => ({ ...member, shownRole: given.get(member.userId) ?? openWord(member.role) }));
 }
 
 /** The roles a member's selector offers: the roles the hub lets the actor give them, in the hub's order, with the role

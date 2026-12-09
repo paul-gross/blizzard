@@ -1,11 +1,12 @@
 <input
   class="picker"
   type="color"
+  [id]="pickerId"
   aria-label="Pick a custom color"
+  [attr.aria-labelledby]="fieldLabel ? fieldLabel.labelId + ' ' + pickerId : null"
   [value]="pickerValue()"
   [disabled]="disabled()"
   (change)="onPick($event)"
-  (blur)="onBlur($event)"
 />
 <input
   #text
@@ -15,12 +16,12 @@
   autocomplete="off"
   placeholder="#rrggbb"
   maxlength="7"
-  [attr.aria-label]="ariaLabel()"
+  [attr.aria-label]="ariaLabel() ?? (fieldLabel ? null : 'Custom color, as #rrggbb')"
+  [attr.aria-labelledby]="ariaLabel() ? null : (fieldLabel?.labelId ?? null)"
   [attr.aria-invalid]="malformed() ? 'true' : null"
   [attr.data-testid]="testid()"
   [class.invalid]="malformed()"
   [value]="draft()"
   [disabled]="disabled()"
   (input)="onText($event)"
-  (blur)="onBlur($event)"
 />

@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { member } from './members.builders';
 import type { Member } from './members.domain';
 import { MembersList } from './members-list';
+import { memberRows } from './members-page.model';
 
 /** The rows of `GET /api/members` as a tenant admin (`usr_admin`) reads them: the hub's own per-row
  * `assignableRoles` and `revocable`. */
@@ -56,7 +57,7 @@ describe('MembersList', () => {
 
   async function mount(inputs: Partial<{ members: readonly Member[]; currentUserId: string | null; label: string }> = {}) {
     const fixture = TestBed.createComponent(MembersList);
-    fixture.componentRef.setInput('members', inputs.members ?? MEMBERS);
+    fixture.componentRef.setInput('members', memberRows(inputs.members ?? MEMBERS, []));
     fixture.componentRef.setInput('state', inputs.members?.length === 0 ? 'empty' : 'ready');
     fixture.componentRef.setInput('currentUserId', inputs.currentUserId === undefined ? 'usr_admin' : inputs.currentUserId);
     if (inputs.label !== undefined) fixture.componentRef.setInput('label', inputs.label);
