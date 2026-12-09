@@ -665,3 +665,34 @@ def test_list_page_reads_are_flat_as_deleted_chunks_pile_ahead_of_the_page(tmp_p
         assert page().next_cursor is not None
         measured.append((count_queries(hub.engine, page), count_rows_read(hub.engine, page)))
     assert measured[0] == measured[1]
+
+
+def _seed_with_urgencies(hub: HubHarness, extra: int) -> None:
+    """Three chunks on the default urgency, the tenant holding ``extra`` further urgencies no chunk carries."""
+    _seed(hub, 3)
+    for i in range(extra):
+        response = hub.client.post("/api/urgencies", json={"slug": f"spare-{i}"})
+        assert response.status_code == 201, response.text
+
+
+def test_list_chunks_reads_only_its_pages_urgencies(tmp_path: Path) -> None:
+    """The page joins its chunks' urgencies by their ids: statements and rows read stay flat as the tenant's urgency
+    set grows."""
+    (tmp_path / "few").mkdir()
+    (tmp_path / "many").mkdir()
+    few = build_hub(tmp_path / "few")
+    _seed_with_urgencies(few, 1)
+    many = build_hub(tmp_path / "many")
+    _seed_with_urgencies(many, 6)
+    bodies: dict[str, Any] = {}
+
+    def call(hub: HubHarness, key: str) -> None:
+        resp = hub.client.get("/api/chunks")
+        assert resp.status_code == 200, resp.text
+        bodies[key] = [row["urgency"]["slug"] for row in resp.json()["chunks"]]
+
+    assert count_queries(few.engine, lambda: call(few, "few")) == count_queries(many.engine, lambda: call(many, "many"))
+    assert count_rows_read(few.engine, lambda: call(few, "few")) == count_rows_read(
+        many.engine, lambda: call(many, "many")
+    )
+    assert bodies["few"] == bodies["many"] == ["standard"] * 3

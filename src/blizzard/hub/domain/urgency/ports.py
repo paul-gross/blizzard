@@ -6,7 +6,7 @@ transaction it opened (``bzh:transaction-participation``)."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import datetime
 from typing import Protocol
 
@@ -44,6 +44,13 @@ class IReadUrgencyRepository(Protocol):
     def get(self, urgency_id: UrgencyId, *, transaction: Transaction | None = None) -> Urgency | None: ...
 
     def get_by_slug(self, slug: str, *, transaction: Transaction | None = None) -> Urgency | None: ...
+
+    def get_many(
+        self, urgency_ids: Iterable[UrgencyId], *, transaction: ReadTransaction | None = None
+    ) -> dict[UrgencyId, Urgency]:
+        """Each named urgency by id, retired ones included — what :meth:`get` answers per id, in a bounded number of
+        statements per id batch; an id naming no urgency is dropped."""
+        ...
 
     def list_all(self, *, transaction: ReadTransaction | None = None) -> list[Urgency]:
         """Every urgency of the tenant, retired ones included, by slug."""

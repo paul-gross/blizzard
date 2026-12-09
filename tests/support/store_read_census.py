@@ -2763,6 +2763,7 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     ).changes(limit=50, before=None),
     (IReadUrgencyRepository, "get"): lambda w: w.urgencies.get(w.urgency_id),
     (IReadUrgencyRepository, "get_by_slug"): lambda w: w.urgencies.get_by_slug("census-urgent"),
+    (IReadUrgencyRepository, "get_many"): lambda w: w.urgencies.get_many([w.urgency_id]),
     (IReadUrgencyRepository, "list_all"): lambda w: w.urgencies.list_all(),
     (IReadUrgencyRepository, "icon"): lambda w: w.urgencies.icon(w.urgency_id),
     (IReadUrgencyRepository, "icons"): lambda w: w.urgencies.icons(),

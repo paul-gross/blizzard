@@ -9,7 +9,7 @@ from blizzard.wire.urgency import UrgencyRef
 
 
 def urgency_ref(urgency_id: UrgencyId | None, urgencies: Mapping[UrgencyId, Urgency]) -> UrgencyRef | None:
-    """The reference for the urgency ``urgency_id`` names, joined to ``urgencies`` — the tenant's whole set, the
+    """The reference for the urgency ``urgency_id`` names, joined to ``urgencies`` — a set holding it, the
     retired ones included; ``None`` for a record naming none."""
     if urgency_id is None:
         return None

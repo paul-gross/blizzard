@@ -8,7 +8,7 @@ transaction (``bzh:configured-record``); the icon's bytes are read only by :meth
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from datetime import datetime
 from typing import Any, Protocol
@@ -219,6 +219,22 @@ class UrgencyStore:
 
     def get_by_slug(self, slug: str, *, transaction: Transaction | None = None) -> Urgency | None:
         return self._one(urgencies.c.slug == slug, "get_urgency_by_slug", transaction)
+
+    def get_many(
+        self, urgency_ids: Iterable[UrgencyId], *, transaction: ReadTransaction | None = None
+    ) -> dict[UrgencyId, Urgency]:
+        wanted = sorted(set(urgency_ids))
+        if not wanted:
+            return {}
+        with connection_in(self._store, transaction, "get_urgencies") as conn:
+            rows = [
+                row
+                for batch in id_batches(wanted)
+                for row in conn.execute(
+                    self._store.select(urgencies, *_VIEW_COLUMNS).where(urgencies.c.urgency_id.in_(batch))
+                ).all()
+            ]
+            return {urgency.urgency_id: urgency for urgency in _reconstituted(conn, rows)}
 
     def list_all(self, *, transaction: ReadTransaction | None = None) -> list[Urgency]:
         with connection_in(self._store, transaction, "list_urgencies") as conn:
