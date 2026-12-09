@@ -16,7 +16,6 @@ from blizzard.runner.config import SubscriptionDeclaration
 from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSet, HarnessSets
 from blizzard.runner.harness.usage import UsageSample
 from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.lifecycle.spend_ceiling import SpendCeilingCheck
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.loop.host_tick import HostTickInForce
 from blizzard.runner.settings_reader import RunnerSettingsReader
@@ -25,6 +24,7 @@ from blizzard.runner.stores import RunnerStores
 from blizzard.runner.throttle.gate import ThrottleGate
 from blizzard.runner.throttle.pause import USAGE_LIMIT_PARK_CAUSE, PausePark
 from blizzard.runner.throttle.release import releases_between_steps, releases_usage_limited
+from blizzard.runner.throttle.spend_ceiling import SpendCeilingCheck
 from tests.support.composed_host import (
     build_host_process,
     host_get,

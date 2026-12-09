@@ -21,7 +21,8 @@ from blizzard.runner.host_file import (
     write_runner_id,
     write_scaffold,
 )
-from blizzard.runner.host_layout import Graduation, HostHeld, HostLayout, HostLock, hold_host
+from blizzard.runner.host_layout import HostHeld, HostLayout, HostLock, hold_host
+from blizzard.runner.hosting.graduation import Graduation
 from tests.support.config_inputs import STRICT
 
 _FILE = """# kept comment

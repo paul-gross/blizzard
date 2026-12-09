@@ -36,11 +36,11 @@ from blizzard.runner.host_layout import (
     LEGACY_CONFIG_FILENAME,
     LEGACY_STORE_FILENAME,
     MIGRATE_COMMAND,
-    Graduation,
     HostLayout,
     hold_host,
     migrate_remedy,
 )
+from blizzard.runner.hosting.graduation import Graduation
 from blizzard.runner.store import MIGRATIONS_DIR, STORE_NAME
 from blizzard.runner.transfer.runner_stores import IRunnerBoundStoresFactory
 

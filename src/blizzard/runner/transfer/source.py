@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
+from blizzard.runner.hosting.graduation import Graduation
 from blizzard.runner.transfer.refusals import SourceUnsupported
 
 SQLITE_HEADER = b"SQLite format 3\x00"
@@ -17,24 +18,18 @@ class SourceKind(StrEnum):
     UNGRADUATED = "runner directory that has not graduated"
 
 
-class DirectoryState(StrEnum):
-    """The host configuration observed in a source directory."""
-
-    GRADUATED = "graduated"
-    UNGRADUATED = "ungraduated"
-    UNINITIALISED = "uninitialised"
-
-
 def classify_source(
-    spelling: str, *, directory: DirectoryState | None, is_file: bool, header: bytes, host_config_filename: str
+    spelling: str, *, directory: Graduation | None, is_file: bool, header: bytes, host_config_filename: str
 ) -> SourceKind:
     """Decide the source kind or explain why the observed source cannot be ingested."""
     if directory is not None:
-        if directory is DirectoryState.GRADUATED:
-            return SourceKind.HOST_DIRECTORY
-        if directory is DirectoryState.UNGRADUATED:
-            return SourceKind.UNGRADUATED
-        raise SourceUnsupported(f"{spelling} holds no {host_config_filename}, so it is not a host directory")
+        match directory:
+            case Graduation.GRADUATED:
+                return SourceKind.HOST_DIRECTORY
+            case Graduation.UNGRADUATED:
+                return SourceKind.UNGRADUATED
+            case Graduation.UNINITIALISED:
+                raise SourceUnsupported(f"{spelling} holds no {host_config_filename}, so it is not a host directory")
     if is_file:
         if header == SQLITE_HEADER:
             return SourceKind.ARCHIVE

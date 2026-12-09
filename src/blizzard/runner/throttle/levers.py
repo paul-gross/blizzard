@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta, tzinfo
-from typing import Literal
+from typing import Literal, Protocol
 
 from blizzard.foundation.declared_lever import DeclaredLever
 from blizzard.foundation.roles import domain_model
@@ -28,6 +28,7 @@ from blizzard.runner.usage.repository import ExternalUsageSampleSummary, UsageTo
 __all__ = [
     "FRESH_SAMPLE_INTERVALS",
     "LeverAnswer",
+    "LeverSubscription",
     "budget_answer",
     "pace_answer",
     "schedule_answer",
@@ -42,6 +43,15 @@ _SCHEDULE_LOOKAHEAD_DAYS = 8
 
 #: What joins the ends of a span or a run of days in the setting's words.
 _DASH = "\N{EN DASH}"
+
+
+class LeverSubscription(Protocol):
+    """The subscription a runner's usage levers read: its slug and how often it is sampled."""
+
+    @property
+    def slug(self) -> str: ...
+    @property
+    def sample_interval_seconds(self) -> int: ...
 
 
 @domain_model
@@ -63,14 +73,16 @@ def pace_answer(
     settings: PaceSettings,
     *,
     sample: ExternalUsageSampleSummary | None,
-    slug: str,
-    sample_interval_seconds: int,
+    subscription: LeverSubscription | None,
     now: datetime,
-) -> LeverAnswer:
+) -> LeverAnswer | None:
     """Whether the spent share of the paced window is within its elapsed share plus the effective lead. A named window
-    on the sample's ``unlimited`` list has nothing to pace, and admits, read as ``no limit``."""
+    on the sample's ``unlimited`` list has nothing to pace, and admits, read as ``no limit``.
+    ``None`` when the runner's subscription is not one the host serves: it spends none, so the lever is left out."""
+    if subscription is None:
+        return None
     setting = _pace_setting(settings)
-    unread = _unread(sample, slug, sample_interval_seconds, now)
+    unread = _unread(sample, subscription.slug, subscription.sample_interval_seconds, now)
     if unread is not None:
         return LeverAnswer(DeclaredLever.PACE, False, unread, setting)
     assert sample is not None
@@ -104,15 +116,17 @@ def utilization_answer(
     settings: UtilizationSettings,
     *,
     sample: ExternalUsageSampleSummary | None,
-    slug: str,
-    sample_interval_seconds: int,
+    subscription: LeverSubscription | None,
     now: datetime,
-) -> LeverAnswer:
+) -> LeverAnswer | None:
     """Whether every named window (every reported one when none is named) stands under the line. A named window on the
-    sample's ``unlimited`` list stands under it, read as ``no limit``; one the sample merely lacks says no."""
+    sample's ``unlimited`` list stands under it, read as ``no limit``; one the sample merely lacks says no.
+    ``None`` when the runner's subscription is not one the host serves: it spends none, so the lever is left out."""
+    if subscription is None:
+        return None
     setting = _utilization_setting(settings)
     in_force = f"line {settings.below_pct:g}%"
-    unread = _unread(sample, slug, sample_interval_seconds, now)
+    unread = _unread(sample, subscription.slug, subscription.sample_interval_seconds, now)
     if unread is not None:
         return LeverAnswer(DeclaredLever.UTILIZATION, False, unread, setting)
     assert sample is not None

@@ -10,11 +10,11 @@ import os
 from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass
-from enum import StrEnum
 from pathlib import Path
 from types import TracebackType
 
 from blizzard.foundation.roles import collaborator, domain_model
+from blizzard.runner.hosting.graduation import Graduation
 
 HOST_CONFIG_FILENAME = "blizzard-host.toml"
 DATA_DIRNAME = "data"
@@ -50,15 +50,6 @@ _PID_BYTES = 32
 def migrate_remedy(root: Path) -> str:
     """The runnable command that migrates the host directory at ``root``."""
     return f"{MIGRATE_COMMAND} --dir {root}"
-
-
-class Graduation(StrEnum):
-    """Whether a directory is a host: it holds ``blizzard-host.toml`` (``GRADUATED``), holds only the
-    pre-host ``blizzard-runner.toml`` (``UNGRADUATED``), or holds neither (``UNINITIALISED``)."""
-
-    GRADUATED = "graduated"
-    UNGRADUATED = "ungraduated"
-    UNINITIALISED = "uninitialised"
 
 
 @domain_model

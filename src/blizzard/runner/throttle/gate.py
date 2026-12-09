@@ -241,20 +241,14 @@ class ThrottleGate:
         settings = ctx.config.throttle
         if settings is None:
             return ()
-        answers: list[LeverAnswer] = []
-        # A runner whose subscription the host does not serve spends none, so no subscription's usage throttles it.
-        if subscription is not None:
-            slug, interval = subscription.slug, subscription.sample_interval_seconds
-            if settings.pace is not None:
-                answers.append(
-                    pace_answer(settings.pace, sample=sample, slug=slug, sample_interval_seconds=interval, now=now)
-                )
-            if settings.utilization is not None:
-                answers.append(
-                    utilization_answer(
-                        settings.utilization, sample=sample, slug=slug, sample_interval_seconds=interval, now=now
-                    )
-                )
+        usage_levers = (
+            pace_answer(settings.pace, sample=sample, subscription=subscription, now=now) if settings.pace else None,
+            utilization_answer(settings.utilization, sample=sample, subscription=subscription, now=now)
+            if settings.utilization
+            else None,
+        )
+        # An exempt lever answers None and is left out of the verdict.
+        answers = [answer for answer in usage_levers if answer is not None]
         if settings.budget is not None:
             window = timedelta(hours=settings.budget.window_hours)
             answers.append(budget_answer(settings.budget, spend=ctx.stores.usage.usage_since(now - window)))
