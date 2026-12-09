@@ -10,7 +10,12 @@ from typing import Protocol
 
 from blizzard.foundation.event_log import EventLogSeverity
 from blizzard.foundation.roles import domain_model
-from blizzard.hub.domain.chunk.model import DEFAULT_EVENT_LIST_LIMIT, ActivityEntry, OperationalEvent
+from blizzard.hub.domain.chunk.model import (
+    DEFAULT_EVENT_LIST_LIMIT,
+    ActivityEntry,
+    LoggedActivity,
+    OperationalEvent,
+)
 from blizzard.hub.domain.kernel.transactions import Transaction
 from blizzard.hub.domain.projects.model import ProjectId
 
@@ -56,7 +61,7 @@ class IReadChunkEventsRepository(Protocol):
 
     def activity_events_since(
         self, since: datetime, *, limit: int, lens: FeedLens | None = None
-    ) -> list[OperationalEvent]:
+    ) -> list[LoggedActivity]:
         """``event_log`` rows for the activity feed's ``event-logged`` half — newest
         first (``recorded_at`` desc, ``id`` desc tiebreak), a deleted chunk's rows
         excluded, narrowed by ``lens`` when given, bounded by ``limit`` after that ordering. A runner-scoped row

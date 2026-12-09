@@ -1,6 +1,6 @@
 """``ActivityFeed`` (unit tier) — the pure merge/sort/cap behind the board's
 Event log page-load backfill. Built from already-loaded
-:class:`ActivityEntry`/:class:`OperationalEvent`/:class:`RecordedPause` literals — no store; the per-source bounded reads
+:class:`ActivityEntry`/:class:`LoggedActivity`/:class:`RecordedPause` literals — no store; the per-source bounded reads
 are exercised at the component tier (``tests/component/hub/store/internal/test_activity_feed_store.py``).
 """
 
@@ -19,7 +19,7 @@ from blizzard.foundation.hub_event_types import (
     HubEventType,
     RunnerChangeKind,
 )
-from blizzard.hub.domain.chunk.model import ActivityEntry, ActivityFeed, OperationalEvent
+from blizzard.hub.domain.chunk.model import ActivityEntry, ActivityFeed, LoggedActivity
 from blizzard.hub.domain.runners.registration import RecordedPause
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
@@ -35,18 +35,14 @@ def _chunk_changed(
     return ActivityEntry(type="chunk-changed", key=key, at=at, chunk_id=chunk_id, cause=cause)
 
 
-def _event(id_: int, *, at: datetime) -> OperationalEvent:
-    return OperationalEvent(
+def _event(id_: int, *, at: datetime) -> LoggedActivity:
+    return LoggedActivity(
         id=id_,
         recorded_at=at,
         severity=EventLogSeverity.INFO,
         kind="some.kind",
         runner_id="runner-a",
         chunk_id=None,
-        lease_id=None,
-        node_name=None,
-        message="m",
-        detail=None,
     )
 
 

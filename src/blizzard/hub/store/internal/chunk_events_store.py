@@ -7,12 +7,12 @@ Timestamps arrive already stamped (``bzh:injected-clock``)."""
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Column, ColumnElement, Connection, Row, Select, Table, and_, case, or_, true
+from sqlalchemy import Column, ColumnElement, Connection, Row, Select, Table, and_, case, or_
 
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.event_log import (
@@ -23,10 +23,12 @@ from blizzard.foundation.event_log import (
 )
 from blizzard.foundation.hub_event_types import ActivityChunkChangeCause
 from blizzard.foundation.roles import adapter_model
+from blizzard.foundation.store.batching import id_batches
 from blizzard.hub.domain.chunk.model import (
     DEFAULT_EVENT_LIST_LIMIT,
     OWN_OCCURRENCE_RELEASE_CAUSES,
     ActivityEntry,
+    LoggedActivity,
     OperationalEvent,
     RouteReleaseCause,
 )
@@ -57,14 +59,34 @@ def bounded_stmt(
     return stmt.where(ts_col >= since).order_by(ts_col.desc(), pk_col.desc()).limit(limit)
 
 
-def _event_log_in_lens(stmts: ScopedStatements, lens: FeedLens) -> ColumnElement[bool]:
-    """An ``event_log`` row :class:`FeedLens` keeps: one naming a chunk of its project, or one naming no chunk whose
-    runner, if it names one, serves the project."""
+def _event_log_in_lens(stmts: ScopedStatements, lens: FeedLens, runners: Sequence[str]) -> ColumnElement[bool]:
+    """An ``event_log`` row :class:`FeedLens` keeps, its runner arm bound to ``runners`` — one batch of the lens's
+    runner set: a row naming a chunk of its project, or one naming no chunk whose runner, if it names one, is in
+    ``runners``."""
     t = s.event_log
     return or_(
         t.c.chunk_id.in_(chunks_of_project(stmts, lens.project)),
-        and_(t.c.chunk_id.is_(None), or_(t.c.runner_id.is_(None), t.c.runner_id.in_(sorted(lens.runners)))),
+        and_(t.c.chunk_id.is_(None), or_(t.c.runner_id.is_(None), t.c.runner_id.in_(runners))),
     )
+
+
+def _newest_in_lens(
+    conn: Connection, stmts: ScopedStatements, stmt: Select[Any], lens: FeedLens | None, *, limit: int
+) -> list[Row[Any]]:
+    """``stmt``'s newest ``limit`` ``event_log`` rows (``recorded_at`` desc, ``id`` desc), narrowed by ``lens`` when
+    given. A lens binds its runner set one ``id_batches`` batch per statement, each statement cut to ``limit``; the
+    union of every batch's newest ``limit`` holds the lens's newest ``limit``, so the merge dedupes by ``id`` and
+    re-cuts in the same order. An empty runner set is one statement."""
+    t = s.event_log
+    order = (t.c.recorded_at.desc(), t.c.id.desc())
+    if lens is None:
+        return list(conn.execute(stmt.order_by(*order).limit(limit)).all())
+    batches = list(id_batches(sorted(lens.runners))) or [[]]
+    by_id: dict[int, Row[Any]] = {}
+    for batch in batches:
+        lensed = stmt.where(_event_log_in_lens(stmts, lens, batch)).order_by(*order).limit(limit)
+        by_id.update((row.id, row) for row in conn.execute(lensed).all())
+    return sorted(by_id.values(), key=lambda row: (row.recorded_at, row.id), reverse=True)[:limit]
 
 
 def _narrow_persisted_severity(*, kind: str, severity: str) -> EventLogSeverity:
@@ -454,9 +476,6 @@ class ChunkEventsStore:
                 stmt = stmt.where(s.event_log.c.chunk_id == chunk_id)
             if since is not None:
                 stmt = stmt.where(s.event_log.c.recorded_at >= since)
-            if lens is not None:
-                stmt = stmt.where(_event_log_in_lens(self._store, lens))
-            stmt = stmt.order_by(s.event_log.c.recorded_at.desc(), s.event_log.c.id.desc()).limit(limit)
             return [
                 OperationalEvent(
                     id=row.id,
@@ -470,37 +489,31 @@ class ChunkEventsStore:
                     message=row.message,
                     detail=json.loads(row.detail) if row.detail is not None else None,
                 )
-                for row in conn.execute(stmt).all()
+                for row in _newest_in_lens(conn, self._store, stmt, lens, limit=limit)
             ]
 
     def activity_events_since(
         self, since: datetime, *, limit: int, lens: FeedLens | None = None
-    ) -> list[OperationalEvent]:
+    ) -> list[LoggedActivity]:
         """`src/blizzard/hub/domain/chunk/ports/events.py`'s `IReadChunkEventsRepository.activity_events_since`."""
+        t = s.event_log
         with self._store.read("activity_events_since") as conn:
             deleted = deleted_chunk_ids_stmt(self._store)
             stmt = (
-                self._store.select(s.event_log)
-                .where(s.event_log.c.recorded_at >= since)
-                .where(or_(s.event_log.c.chunk_id.is_(None), s.event_log.c.chunk_id.not_in(deleted)))
-                .where(_event_log_in_lens(self._store, lens) if lens is not None else true())
-                .order_by(s.event_log.c.recorded_at.desc(), s.event_log.c.id.desc())
-                .limit(limit)
+                self._store.select(t, t.c.id, t.c.recorded_at, t.c.chunk_id, t.c.runner_id, t.c.severity, t.c.kind)
+                .where(t.c.recorded_at >= since)
+                .where(or_(t.c.chunk_id.is_(None), t.c.chunk_id.not_in(deleted)))
             )
             return [
-                OperationalEvent(
+                LoggedActivity(
                     id=row.id,
                     recorded_at=row.recorded_at,
                     severity=_narrow_persisted_severity(kind=row.kind, severity=row.severity),
                     kind=row.kind,
                     runner_id=row.runner_id,
                     chunk_id=row.chunk_id,
-                    lease_id=row.lease_id,
-                    node_name=row.node_name,
-                    message=row.message,
-                    detail=json.loads(row.detail) if row.detail is not None else None,
                 )
-                for row in conn.execute(stmt).all()
+                for row in _newest_in_lens(conn, self._store, stmt, lens, limit=limit)
             ]
 
     def activity_facts_since(
