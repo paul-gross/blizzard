@@ -227,6 +227,11 @@ resolves, in the apply's transaction, to the `github.token` credential reading t
 when there is none. A field equal to the record's leaves its credential as stored, so a version-2 document re-applied
 over the same records changes nothing.
 
+An entry whose old field resolves this way, naming no `credential`, gets the answer the repository route gives. The
+apply answers `Deprecation: true` and one `warnings` entry per such field. It also records one `config-old-field-used`
+event per field once it commits. A dry run answers the same header and warnings and records no event, because it commits
+nothing. `blizzard hub config apply` prints each warning to stderr.
+
 ## What an apply does
 
 An apply looks at each record the document names, forges and then credentials before work sources and repositories,

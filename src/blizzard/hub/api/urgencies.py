@@ -32,7 +32,7 @@ from blizzard.hub.domain.kernel.unset import UNSET
 from blizzard.hub.domain.urgency.chain import URGENCY_FIELD
 from blizzard.hub.domain.urgency.mark import IconShape
 from blizzard.hub.domain.urgency.model import (
-    MoveTo,
+    StatedUrgency,
     Urgency,
     UrgencyEdit,
     UrgencyInUse,
@@ -107,6 +107,12 @@ def stated_urgency(key: str | None, reading: UrgencyReading) -> Urgency | None:
         return reading.live(URGENCY_FIELD, key)
     except (UrgencyUnknown, UrgencyRetired) as exc:
         raise urgency_refusal(exc) from exc
+
+
+def resolved_urgency(key: str | None, reading: UrgencyReading) -> StatedUrgency | None:
+    """The urgency a request states by id or slug, as resolved here at the edge for the domain to refuse in its own
+    order; ``None`` when it states none."""
+    return None if key is None else StatedUrgency(key, reading.resolve(key))
 
 
 def _view(read: UrgencyRead, caller: ResolvedIdentity) -> UrgencyView:
@@ -296,7 +302,7 @@ def retire_urgency(
     named; 422 `urgency_unknown`, `urgency_retired` or `urgency_move_to_self` for a `move_to` naming no urgency, a
     retired one, or this one. A retire moving open work needs `chunk:control` (403). 409 on a stale `If-Match`."""
     key = None if request is None else request.move_to
-    move_to = None if key is None else MoveTo(key, reading.resolve(key))
+    move_to = resolved_urgency(key, reading)
     try:
         retired = lifecycle.retire(
             urgency,

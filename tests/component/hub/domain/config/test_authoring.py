@@ -526,7 +526,7 @@ def _apply(world: _World, declaration: ConfigDeclaration, ctx: ChangeContext = _
         },
         secrets=dict.fromkeys(declaration.secrets, RecordState.ACTIVE),
     )
-    return world.authoring.apply(declaration, stored, ctx, dry_run=dry_run)
+    return world.authoring.apply(declaration, stored, ctx, dry_run=dry_run).outcomes
 
 
 _DECLARATION = ConfigDeclaration(

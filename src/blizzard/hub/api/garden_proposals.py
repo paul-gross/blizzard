@@ -23,7 +23,7 @@ from blizzard.hub.api.problem_exceptions import ProblemHTTPException
 from blizzard.hub.api.project_label_fields import ProjectLabelFields
 from blizzard.hub.api.project_labels import ProjectLabels
 from blizzard.hub.api.project_params import PathProject, QueryProject, project_of_call
-from blizzard.hub.api.urgencies import urgency_refusal
+from blizzard.hub.api.urgencies import resolved_urgency, urgency_refusal
 from blizzard.hub.auth.models import ResolvedIdentity
 from blizzard.hub.domain.chunk.ingest import IngestConflict
 from blizzard.hub.domain.garden.findings.model import Finding, IReadFindingRepository
@@ -58,6 +58,7 @@ from blizzard.hub.domain.kernel.pagination import DEFAULT_LIMIT, MAX_LIMIT, Malf
 from blizzard.hub.domain.kernel.unset import UNSET
 from blizzard.hub.domain.projects.model import IReadProjectRepository, Project
 from blizzard.hub.domain.urgency.model import UrgencyRetired, UrgencyUnknown
+from blizzard.hub.domain.urgency.services import UrgencyReading
 from blizzard.hub.domain.work_items.model import WorkItemFieldBlank
 from blizzard.hub.events.broker import EventBroker
 from blizzard.hub.work_sources.source import IWorkSourceRegistry
@@ -86,6 +87,7 @@ ProjectReads = FromDishka[IReadProjectRepository]
 Sources = FromDishka[IWorkSourceRegistry]
 Frames = FromDishka[ChunkFrameLoader]
 Events = FromDishka[EventBroker]
+Urgencies = FromDishka[UrgencyReading]
 
 
 def closure_view(closure: GardenProposalClosure) -> GardenProposalClosureView:
@@ -274,6 +276,7 @@ def accept_garden_proposal(
     frames: Frames,
     events: Events,
     projects: ProjectReads,
+    urgencies: Urgencies,
     identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
 ) -> object:
     """Accept the proposal. `mint_work_item` mints a linked hub item from `body` (or the proposal's own), wrapped in
@@ -291,7 +294,7 @@ def accept_garden_proposal(
             body=request.body,
             mint=request.mint_work_item,
             findings=proposal_findings,
-            urgency=request.urgency,
+            urgency=resolved_urgency(request.urgency, urgencies),
         )
     except (UrgencyUnknown, UrgencyRetired) as exc:
         raise urgency_refusal(exc) from exc

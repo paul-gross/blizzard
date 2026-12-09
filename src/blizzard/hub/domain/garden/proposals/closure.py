@@ -30,7 +30,7 @@ from blizzard.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
 from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
 from blizzard.hub.domain.projects.model import ProjectId
 from blizzard.hub.domain.urgency.chain import URGENCY_FIELD
-from blizzard.hub.domain.urgency.services import UrgencyReading
+from blizzard.hub.domain.urgency.model import StatedUrgency, require_live
 from blizzard.hub.domain.work_items.editing import WorkItemEditService
 
 
@@ -97,10 +97,10 @@ class GardenProposalClosure:
         body: str | None,
         by: str,
         at: datetime,
-        urgency: str | None = None,
+        urgency: StatedUrgency | None = None,
     ) -> GardenProposalClosure:
         """The closure of an accept that mints no item. Refuses a closed proposal first, then a
-        `body` override or a stated `urgency` key (:class:`GardenProposalMintFieldWithoutMint`) —
+        `body` override or a stated `urgency` (:class:`GardenProposalMintFieldWithoutMint`) —
         what only a minted item could carry, so the key is never resolved. The reason is
         optional: stored stripped, a blank one as none."""
         proposal.require_legal(GardenProposalVerb.ACCEPT, existing)
@@ -302,10 +302,8 @@ class GardenProposalClosureService:
         default_graph: DefaultGraphEnsurer,
         clock: IClock,
         transactions: IHubTransactions,
-        urgencies: UrgencyReading,
     ) -> None:
         self._transactions = transactions
-        self._urgencies = urgencies
         self._closures = closures
         self._items = items
         self._default_graph = default_graph
@@ -342,11 +340,12 @@ class GardenProposalClosureService:
         body: str | None,
         mint: bool,
         findings: Sequence[Finding],
-        urgency: str | None = None,
+        urgency: StatedUrgency | None = None,
     ) -> AcceptedGardenProposal:
         """Accept ``proposal`` — ``blizzard-context:/domain/findings-and-proposals.md`` §Closing a proposal.
         A closed proposal is refused first (:class:`GardenProposalAlreadyClosed`), whatever else the accept states.
-        ``mint=True`` then resolves the stated ``urgency`` key (by id or slug) and the default graph; its chunk
+        ``mint=True`` then requires the stated ``urgency``, as the edge resolved it, live, and resolves the default
+        graph; its chunk
         carries that urgency or the tenant's default. Raises :class:`GardenProposalMintFieldWithoutMint` for a body
         or urgency on a non-minting accept, :class:`~blizzard.hub.domain.urgency.model.UrgencyUnknown` or
         :class:`~blizzard.hub.domain.urgency.model.UrgencyRetired` for a minting accept's urgency, and
@@ -358,7 +357,7 @@ class GardenProposalClosureService:
         early = MintingAccept.of(
             proposal, self._closures.get(proposal.proposal_id), reason=reason, body=body, findings=findings
         )
-        stated = self._urgencies.live(URGENCY_FIELD, urgency) if urgency is not None else None
+        stated = None if urgency is None else require_live(URGENCY_FIELD, urgency.key, urgency.urgency)
         drafted = self._items.draft_mint(
             RESERVED_HUB_SOURCE_NAME,
             title=early.title,
@@ -393,7 +392,13 @@ class GardenProposalClosureService:
         )
 
     def _accept_declining(
-        self, proposal: GardenProposal, *, reason: str | None, by: str, body: str | None, urgency: str | None
+        self,
+        proposal: GardenProposal,
+        *,
+        reason: str | None,
+        by: str,
+        body: str | None,
+        urgency: StatedUrgency | None,
     ) -> AcceptedGardenProposal:
         """Accept ``proposal`` minting no item (:meth:`GardenProposalClosure.accepted_declining`)."""
         with self._transactions.begin() as transaction:
