@@ -345,8 +345,8 @@ class GardenProposalClosureService:
         """Accept ``proposal`` — ``blizzard-context:/domain/findings-and-proposals.md`` §Closing a proposal.
         A closed proposal is refused first (:class:`GardenProposalAlreadyClosed`), whatever else the accept states.
         ``mint=True`` then requires the stated ``urgency``, as the edge resolved it, live, and resolves the default
-        graph; its chunk carries that urgency or the tenant's default. Raises :class:`GardenProposalMintFieldWithoutMint` for a body
-        or urgency on a non-minting accept, :class:`~blizzard.hub.domain.urgency.model.UrgencyUnknown` or
+        graph; its chunk carries that urgency or the tenant's default. Raises
+        :class:`GardenProposalMintFieldWithoutMint` for a body or urgency on a non-minting accept, :class:`~blizzard.hub.domain.urgency.model.UrgencyUnknown` or
         :class:`~blizzard.hub.domain.urgency.model.UrgencyRetired` for a minting accept's urgency, and
         :class:`~blizzard.hub.domain.chunk.ingest.IngestConflict` on a raced ref."""
         if not mint:
