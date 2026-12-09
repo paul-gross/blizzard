@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Protocol
 
 from blizzard.foundation.crash import crashpoint
@@ -22,6 +22,7 @@ from blizzard.runner.harness.registry import (
     UnavailableHarnessError,
     UnknownHarnessError,
 )
+from blizzard.runner.harness.session_settings import SessionSettings
 from blizzard.runner.harness.spawn_cwd import SpawnCwd
 from blizzard.runner.hub.client import HubClientError
 from blizzard.runner.hub.outbound import OutboundFacts
@@ -515,6 +516,7 @@ class Judgement:
             lease.resolved_model, lease.resolved_effort, lease.resolved_compaction_window
         )
         observe_version = harness.observe_version
+        origin: SessionSettings | None = None
         launch_set: IOwnedHarnessSet | None = None
         if owners is not None:
             worker = WorkerInvocation(lease.lease_id, generation)
@@ -526,7 +528,7 @@ class Judgement:
                 # session to the newly composed set before its first judge.
                 owners.retain(worker)
             current_harness = launch_set.registry.lifecycle_and_verdict(session.harness_id)
-            current_settings = current_harness.launch_settings(
+            settings = current_harness.launch_settings(
                 lease.resolved_model, lease.resolved_effort, lease.resolved_compaction_window
             )
             observe_version = current_harness.observe_version
@@ -537,13 +539,11 @@ class Judgement:
                 origin = harness.launch_settings(
                     lease.resolved_model, lease.resolved_effort, lease.resolved_compaction_window
                 )
-                settings = current_settings.for_session(origin)
             except BaseException:
                 owners.release(key)
                 raise
         stamp = self.ctx.stores.liveness.spawn_settings(lease.lease_id, generation)
-        if stamp is not None and stamp.transcripts_root:
-            settings = replace(settings, transcript_root=stamp.transcripts_root)
+        settings = settings.resumed(origin, stamp.transcripts_root if stamp is not None else None)
         try:
             handle, _ = Spawner(self.ctx).launching(
                 session.harness_id,

@@ -33,8 +33,9 @@ class _RootedSource(FakeTranscriptSource):
         super().__init__(batches_by_session=batches_by_session)
         self.roots: list[str] = []
 
-    def at_root(self, root: str) -> IHarnessTranscriptSource:
-        self.roots.append(root)
+    def at_root(self, root: str | None) -> IHarnessTranscriptSource:
+        if root:
+            self.roots.append(root)
         return self
 
 

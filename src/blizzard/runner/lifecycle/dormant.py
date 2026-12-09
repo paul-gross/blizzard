@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Protocol
@@ -811,14 +811,16 @@ class DormantSession:
             settings = harness.launch_settings(
                 lease.resolved_model, lease.resolved_effort, lease.resolved_compaction_window
             )
-            if origin_owner is not None:
-                origin = origin_owner.registry.lifecycle(session.harness_id).launch_settings(
+            origin = (
+                origin_owner.registry.lifecycle(session.harness_id).launch_settings(
                     lease.resolved_model, lease.resolved_effort, lease.resolved_compaction_window
                 )
-                settings = settings.for_session(origin)
-            stamp = self.ctx.stores.liveness.latest_spawn_settings([lease.lease_id]).get(lease.lease_id)
-            if stamp is not None and stamp.transcripts_root:
-                settings = replace(settings, transcript_root=stamp.transcripts_root)
+                if origin_owner is not None
+                else None
+            )
+            # `generation` is the one this wake launches; the session being resumed ran under the one before.
+            stamp = self.ctx.stores.liveness.spawn_settings(lease.lease_id, generation - 1)
+            settings = settings.resumed(origin, stamp.transcripts_root if stamp is not None else None)
             resumed, version = spawner.launching(
                 session.harness_id,
                 harness.observe_version,

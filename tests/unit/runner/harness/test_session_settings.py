@@ -24,7 +24,7 @@ def rehomed(settings: SessionSettings) -> dict[str, str]:
     """Resume ``settings`` over a session whose environment set every binding's home key."""
     origin = replace(settings, environment=SessionEnvironment(tuple((k, "session") for k in EVERY_HOME_KEY), "/bin/sh"))
     current = replace(settings, environment=SessionEnvironment(tuple((k, "launch") for k in EVERY_HOME_KEY), "/bin/sh"))
-    return current.for_session(origin).environment.variables
+    return current.resumed(origin, None).environment.variables
 
 
 def expected(own: tuple[str, ...]) -> dict[str, str]:
@@ -64,7 +64,7 @@ def test_judge_combines_session_location_with_current_launch_values() -> None:
         prompt_prefix="new-prompt",
         telemetry=HarnessTelemetryPlan(traces=HarnessTelemetryOutcome.CAPTURED),
     )
-    judge = current.for_session(old)
+    judge = current.resumed(old, None)
     assert (judge.binary, judge.config_dir, judge.settings_path, judge.settings_argv) == (
         "new-bin",
         "new-home",
@@ -93,7 +93,7 @@ def test_judge_restores_absent_session_home_variables_without_losing_current_pro
         ),
     )
 
-    judge = current.for_session(origin)
+    judge = current.resumed(origin, None)
 
     assert judge.environment.variables == {"XDG_DATA_HOME": "/old/data", "PATH": "/new/bin"}
     assert judge.environment.shell == "/new/shell"
@@ -123,3 +123,24 @@ def test_an_opencode_resume_rehomes_the_shared_keys_and_its_own_but_no_claude_co
 
 def test_a_launch_naming_no_binding_keys_rehomes_only_the_shared_keys() -> None:
     assert rehomed(SessionSettings(environment=SessionEnvironment((), "/bin/sh"))) == expected(())
+
+
+@pytest.mark.parametrize("has_origin", [True, False])
+@pytest.mark.parametrize("recorded_root", ["/recorded", None])
+def test_resumed_takes_the_origins_locating_values_then_the_recorded_root(
+    has_origin: bool, recorded_root: str | None
+) -> None:
+    current = SessionSettings(
+        environment=SessionEnvironment((("HOME", "/new/home"), ("PATH", "/new/bin")), "/bin/sh"),
+        transcript_root="/configured",
+    )
+    origin = SessionSettings(
+        environment=SessionEnvironment((("HOME", "/old/home"),), "/bin/sh"), transcript_root="/origin"
+    )
+
+    resumed = current.resumed(origin if has_origin else None, recorded_root)
+
+    assert resumed.environment.variables == (
+        {"HOME": "/old/home", "PATH": "/new/bin"} if has_origin else {"HOME": "/new/home", "PATH": "/new/bin"}
+    )
+    assert resumed.transcript_root == (recorded_root or ("/origin" if has_origin else "/configured"))

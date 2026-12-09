@@ -3,12 +3,10 @@ slice that carries nothing else, and surfaces the registry's own refusals untouc
 
 from __future__ import annotations
 
-from typing import cast
-
 import pytest
 
 from blizzard.runner.harness.registry import UnknownHarnessError
-from blizzard.runner.harness.transcript import IHarnessTranscriptSource
+from blizzard.runner.harness.transcript import IHarnessTranscriptSource, NullTranscriptSource
 from blizzard.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
 from blizzard.runner.transcripts.internal.projected_transcript_repository import ProjectedTranscriptRepository
 
@@ -26,7 +24,7 @@ class _TranscriptOnlyRegistry:
 
 
 def test_an_owner_resolves_to_a_projection_of_its_own_transcript_source() -> None:
-    source = cast(IHarnessTranscriptSource, object())
+    source = NullTranscriptSource()
     registry = _TranscriptOnlyRegistry({"a": source})
 
     repository = HarnessTranscriptRepositories(registry).transcript_repository("a")

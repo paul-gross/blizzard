@@ -634,7 +634,7 @@ def test_a_resume_rehomes_the_shared_keys_and_opencodes_own_but_no_claude_code_k
     origin = replace(settings, environment=SessionEnvironment(tuple((k, "session") for k in every), "/bin/sh"))
     current = replace(settings, environment=SessionEnvironment(tuple((k, "launch") for k in every), "/bin/sh"))
 
-    assert current.for_session(origin).environment.variables == {
+    assert current.resumed(origin, None).environment.variables == {
         **dict.fromkeys(keys, "session"),
         "CLAUDE_CONFIG_DIR": "launch",
     }

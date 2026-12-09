@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Literal, Protocol, runtime_checkable
+from typing import Literal, Protocol
 
 import structlog
 
@@ -164,20 +164,18 @@ class TranscriptErrorFactory:
         self._log.debug("transcript not found", session_id=session_id, **fields)
 
 
-@runtime_checkable
-class IRootedTranscriptSource(Protocol):
-    """A file-backed source that can locate an invocation at its recorded root."""
-
-    def at_root(self, root: str) -> IHarnessTranscriptSource: ...
-
-
 class IHarnessTranscriptSource(Protocol):
-    """The per-harness transcript source seam. Five operations, all reads: ``turns_since`` collapses
+    """The per-harness transcript source seam. Five reads and ``at_root``: ``turns_since`` collapses
     the harness's raw session records into :class:`NormalizedTurn`\\ s, reading forward from ``since``
     (``None`` for "from the start"); ``read_raw_lines``/``tail_position``/``size_bytes``/
     ``context_tokens`` sit here too, so the file-location knowledge this seam carries is never
     duplicated outside it. ``size_bytes``/``context_tokens`` are the measurable rotation bounds,
     answering ``None`` for *unmeasurable* — never a zero reading as "under bound"."""
+
+    def at_root(self, root: str | None) -> IHarnessTranscriptSource:
+        """This source located at an invocation's recorded transcript root. A source with no root to
+        relocate, or no recorded ``root`` (``None`` or empty), answers itself."""
+        ...
 
     def turns_since(
         self, session_id: str, *, spawn_cwd: str | None, since: TranscriptPosition | None
@@ -231,6 +229,9 @@ class NullTranscriptSource:
     """The transcript source bound when a harness has no on-disk transcript concept, or a composition
     site has not wired a real one. Every read behaves like an absent-but-healthy transcript, so a
     caller needs no null check of its own."""
+
+    def at_root(self, root: str | None) -> NullTranscriptSource:
+        return self
 
     def turns_since(
         self, session_id: str, *, spawn_cwd: str | None, since: TranscriptPosition | None

@@ -65,17 +65,24 @@ class SessionSettings:
     #: The binding's own environment keys that, beside the shared ones, locate its session/config home.
     home_environment_keys: tuple[str, ...] = ()
 
-    def for_session(self, origin: "SessionSettings") -> "SessionSettings":
-        """Use a session's original locating values with this launch's other values."""
-        env = self.environment.variables
-        original = origin.environment.variables
-        for key in (*_SHARED_HOME_KEYS, *self.home_environment_keys):
-            if key in original:
-                env[key] = original[key]
-            else:
-                env.pop(key, None)
-        return replace(
-            self,
-            environment=SessionEnvironment(tuple(env.items()), self.environment.shell),
-            transcript_root=origin.transcript_root,
-        )
+    def resumed(self, origin: "SessionSettings | None", recorded_root: str | None) -> "SessionSettings":
+        """The settings to resume a session with: this launch's values, the session's original locating
+        values (its home keys and transcript root) where ``origin`` is known, and the transcript root the
+        session's own spawn recorded, when there is one, over either."""
+        settings = self
+        if origin is not None:
+            env = self.environment.variables
+            original = origin.environment.variables
+            for key in (*_SHARED_HOME_KEYS, *self.home_environment_keys):
+                if key in original:
+                    env[key] = original[key]
+                else:
+                    env.pop(key, None)
+            settings = replace(
+                self,
+                environment=SessionEnvironment(tuple(env.items()), self.environment.shell),
+                transcript_root=origin.transcript_root,
+            )
+        if recorded_root:
+            settings = replace(settings, transcript_root=recorded_root)
+        return settings

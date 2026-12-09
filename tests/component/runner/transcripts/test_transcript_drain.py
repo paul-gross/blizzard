@@ -16,7 +16,12 @@ from blizzard.runner.harness.adapter import WorkerHandle
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.transcript import NormalizedTurn, TranscriptBatch, TranscriptPosition
+from blizzard.runner.harness.transcript import (
+    IHarnessTranscriptSource,
+    NormalizedTurn,
+    TranscriptBatch,
+    TranscriptPosition,
+)
 from blizzard.runner.hub.client import TranscriptPush, TranscriptPushAck
 from blizzard.runner.leases.model import NewLease
 from blizzard.runner.loop.context import LoopConfig, LoopContext
@@ -687,6 +692,9 @@ def test_drain_caps_the_pumps_own_deadline_to_a_fraction_of_the_run_budget() -> 
 class _RaisingTranscriptSource:
     """A `turns_since` that always raises — the isolation case no scripted
     :class:`FakeTranscriptSource` batch can trigger."""
+
+    def at_root(self, root: str | None) -> IHarnessTranscriptSource:
+        return self
 
     def turns_since(self, session_id: str, *, spawn_cwd: str | None, since: TranscriptPosition | None):
         raise RuntimeError("transcript source unavailable (scripted)")

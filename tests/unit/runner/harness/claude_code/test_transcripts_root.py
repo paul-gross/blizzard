@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+import structlog
 
 from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
 from blizzard.runner.harness.claude_code.ambient import user_config_dir
@@ -14,6 +15,7 @@ from blizzard.runner.harness.claude_code.declaration import CLAUDE_CODE_DECLARAT
 from blizzard.runner.harness.claude_code.transcript import ClaudeCodeTranscriptSource
 from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
 from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
+from blizzard.runner.harness.transcript import TranscriptErrorFactory
 from blizzard.runner.harness.wiring import shared_inputs
 from blizzard.runner.process.child_env import AllowlistedEnv
 from tests.support.child_launch import CHILDREN, version_probe
@@ -71,3 +73,20 @@ def test_an_explicit_transcripts_root_wins(
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude-home"))
     explicit = tmp_path / "explicit"
     assert _projects_root(tmp_path, spawn_executor, transcripts_root=str(explicit)) == explicit
+
+
+def test_at_root_reads_the_session_at_the_recorded_root(tmp_path: Path) -> None:
+    configured, recorded = tmp_path / "configured", tmp_path / "recorded"
+    (recorded / "-work").mkdir(parents=True)
+    (recorded / "-work" / "sess-1.jsonl").write_text("{}\n")
+    source = ClaudeCodeTranscriptSource(str(configured), TranscriptErrorFactory(structlog.get_logger("test")))
+
+    assert source.tail_position("sess-1", spawn_cwd=None) is None
+    assert source.at_root(str(recorded)).tail_position("sess-1", spawn_cwd=None) is not None
+
+
+@pytest.mark.parametrize("root", [None, ""])
+def test_at_root_without_a_recorded_root_leaves_the_configured_root(tmp_path: Path, root: str | None) -> None:
+    source = ClaudeCodeTranscriptSource(str(tmp_path), TranscriptErrorFactory(structlog.get_logger("test")))
+
+    assert source.at_root(root) is source
