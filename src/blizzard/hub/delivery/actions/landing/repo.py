@@ -13,6 +13,7 @@ from datetime import datetime
 from typing import Any
 
 from blizzard.foundation.escalation_causes import EscalationCause
+from blizzard.foundation.flow_outcomes import FlowOutcome
 from blizzard.foundation.roles import domain_model
 from blizzard.hub.delivery.actions.forge_auth import forge_auth_escalation
 from blizzard.hub.delivery.actions.landing.findings import (
@@ -33,6 +34,7 @@ from blizzard.hub.domain.actions.effects import (
 )
 from blizzard.hub.domain.actions.visit import Visit
 from blizzard.hub.domain.config.repositories import ResolvedRepository
+from blizzard.hub.domain.graph.actions import RESERVED_WAITS
 from blizzard.hub.forge.landing import (
     Comparison,
     ComparisonStatus,
@@ -46,7 +48,7 @@ from blizzard.hub.forge.landing import (
 )
 
 #: The answer a pass gives while anything it waits on is unsettled.
-PENDING = "pending"
+PENDING = FlowOutcome.PENDING.value
 
 _MARKER_PREFIX = "merged/"
 
@@ -224,7 +226,7 @@ class LandingRun:
         return Pass(
             choice=choice,
             log=tuple(self.log),
-            next_poll_at=self.resume_at if choice in {PENDING, "awaiting-merge"} else None,
+            next_poll_at=self.resume_at if choice in RESERVED_WAITS else None,
         )
 
     def escalate(self, escalation: ActionEscalation) -> Pass:

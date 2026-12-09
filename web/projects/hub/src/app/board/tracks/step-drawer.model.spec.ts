@@ -326,8 +326,8 @@ describe('transcriptRefOf', () => {
 
   it.each([
     ['runner', 'runner', true],
-    ['null', null, true],
-    ['unlisted', UNLISTED, true],
+    ['null', null, false],
+    ['unlisted', UNLISTED, false],
     ['hub', 'hub', false],
   ] as const)('reads a %s step only with an epoch', (_, executor, reads) => {
     expect(transcriptRefOf(seg('10:00', null, { executor, epoch: 5 }))?.epoch ?? null).toBe(reads ? 5 : null);

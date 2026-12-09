@@ -1774,6 +1774,17 @@
         "title": "BounceAction",
         "type": "object"
       },
+      "BounceCause": {
+        "description": "Why a bounce sent its chunk back: a landing answer that sends work back, or a poll that ran out its time.",
+        "enum": [
+          "conflict",
+          "failure",
+          "inherited-failure",
+          "poll-timeout"
+        ],
+        "title": "BounceCause",
+        "type": "string"
+      },
       "BounceEnvelope": {
         "description": "Why delivery did not complete: the ``cause``, the repositories not yet landed, and the ``action`` whose pass\nanswered the bounce \u2014 ``null`` when the hub itself judged it, as a poll timeout.\n\n``diagnostic`` is the hub's own account of a bounce no action answered: ``null`` is known \u2014 there is none \u2014 and a\nbody that omits the key is unknown, as every body written before it existed. ``detail`` carries the same text\n(``\"\"`` when ``diagnostic`` is ``null``) for readers that predate ``diagnostic``; a body written before it also\ncarries a sentence the hub generated from the other fields there.",
         "properties": {
@@ -1881,11 +1892,11 @@
         "type": "object"
       },
       "BounceView": {
-        "description": "One recorded delivery kick-back (#64) \u2014 contention, not failure, and never itself a status.\n``envelope`` is the raw JSON kick-back payload verbatim.",
+        "description": "One recorded delivery kick-back \u2014 contention, not failure, and never itself a status.\n``envelope`` is the raw JSON kick-back payload verbatim.",
         "properties": {
           "cause": {
-            "title": "Cause",
-            "type": "string"
+            "$ref": "#/components/schemas/BounceCause",
+            "x-blizzard-open": true
           },
           "envelope": {
             "title": "Envelope",
@@ -12454,13 +12465,13 @@
           "outcome": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/FlowOutcome",
+                "x-blizzard-open": true
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Outcome"
+            ]
           },
           "revision": {
             "anyOf": [
@@ -12571,6 +12582,26 @@
         ],
         "title": "FlowNotFoundProblem",
         "type": "object"
+      },
+      "FlowOutcome": {
+        "description": "A ``turn-ended`` entry's outcome, or a ``withdrawn`` entry's reason for leaving.",
+        "enum": [
+          "landed",
+          "conflict",
+          "failure",
+          "inherited-failure",
+          "pending",
+          "awaiting-merge",
+          "interrupted",
+          "cut-off",
+          "escalated",
+          "superseded",
+          "stopped",
+          "restarted",
+          "completed"
+        ],
+        "title": "FlowOutcome",
+        "type": "string"
       },
       "FlowPlaceState": {
         "description": "Where an open submission stands on a flow it holds.",

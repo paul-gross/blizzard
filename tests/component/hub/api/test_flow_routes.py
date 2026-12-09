@@ -508,3 +508,20 @@ def test_a_turn_on_another_flow_reached_through_a_two_flow_submission_still_shap
         )
 
     assert (behind_the_other_flow, second_state()) == ("waiting", "next")
+
+
+def test_a_stored_cause_and_outcome_outside_the_vocabularies_are_served_raw(line: Line) -> None:
+    line.world.poll_due()
+    line.world.action.answer = Pass(choice="failure")
+    line.world.tick()
+    with line.world.hub.engine.begin() as conn:
+        conn.execute(hub_scoped(sa.update(s.chunk_bounces).values(cause="checks")))
+        conn.execute(
+            hub_scoped(sa.update(s.flow_facts).where(s.flow_facts.c.outcome == "failure").values(outcome="checks"))
+        )
+
+    [bounce] = line.world.detail(line.first)["bounces"]
+    record = line.client.get(f"/api/flows/{line.flow_id}/record").json()["facts"]
+
+    assert bounce["cause"] == "checks"
+    assert "checks" in {f["outcome"] for f in record if f["kind"] == "turn-ended"}

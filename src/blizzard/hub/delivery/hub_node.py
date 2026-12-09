@@ -15,9 +15,11 @@ from datetime import datetime
 from typing import Protocol
 
 from blizzard.foundation.artifacts import ArtifactKind
+from blizzard.foundation.bounce_causes import BounceCause
 from blizzard.foundation.clock import IClock
 from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.foundation.event_log import EventLogKind
+from blizzard.foundation.flow_outcomes import FlowOutcome
 from blizzard.foundation.ids import Id, IdPrefix
 from blizzard.foundation.roles import domain_model
 from blizzard.foundation.wait_kinds import WaitKind
@@ -84,7 +86,7 @@ _EVENT_CAPABILITY_MISSING: EventLogKind = "forge-capability-missing"
 _CAPABILITY_MISSING_STEP = "forge-capability-missing"
 _EVENT_FORGE_AUTH_REFUSED: EventLogKind = "forge-auth-refused"
 HUB_LOG_PREFIX = "hub-log."
-_PENDING = "pending"
+_PENDING = FlowOutcome.PENDING.value
 #: The event each resolution outcome records — ``None`` where the resolution stands. Every refused
 #: outcome records its ``hub-log.<outcome>`` artifact before any pass is taken.
 REFUSAL_EVENT: Mapping[RepositoryOutcome, EventLogKind | None] = {
@@ -861,7 +863,7 @@ class HubNodeRouter:
             project=project.slug,
         )
         envelope = BounceEnvelope.of(
-            cause="poll-timeout",
+            cause=BounceCause.POLL_TIMEOUT.value,
             summary=f"hub node `{node.name}` exceeded its poll_timeout awaiting `{_PENDING}`",
             commits=[{k: v or "" for k, v in c.items()} for c in rows.payload(resolution.qualified, resolution)],
             sources=self._delivery_sources(chunk),
@@ -874,7 +876,7 @@ class HubNodeRouter:
             destination,
             epoch=epoch,
             choice=choice,
-            bounce=("poll-timeout", envelope),
+            bounce=(BounceCause.POLL_TIMEOUT.value, envelope),
             ending=ending,
             findings=findings,
         )

@@ -1,7 +1,10 @@
 /* The `fleet/chunk-page` entry point: the chunk page's data and translators. */
 
 export type {
+  BounceCause,
   ChunkDetail as ChunkDetailAggregate,
+  FlowOutcome,
+  KnownBounceCause,
   ChunkPause,
   ChunkWorkRef,
 } from '../lib/chunk/chunk-page/chunk-detail.model';

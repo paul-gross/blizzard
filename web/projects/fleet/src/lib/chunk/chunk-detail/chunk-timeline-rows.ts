@@ -163,7 +163,8 @@ export function deriveHistoryRows(detail: TimelineDetail, now: Date): readonly H
     sortKey: m.recorded_at,
   }));
   const bounces: HistoryRow[] = (detail.bounces ?? []).map((b) => {
-    const bounce = compactBounce(b.envelope, b.cause);
+    const cause = openWord(b.cause);
+    const bounce = compactBounce(b.envelope, cause);
     return {
       bounce,
       kind: 'bounce' as const,
@@ -173,7 +174,7 @@ export function deriveHistoryRows(detail: TimelineDetail, now: Date): readonly H
       nodeName: 'bounce',
       graphName: null,
       graphId: null,
-      verdict: b.cause,
+      verdict: cause,
       toId: null,
       toName: null,
       actor: null,

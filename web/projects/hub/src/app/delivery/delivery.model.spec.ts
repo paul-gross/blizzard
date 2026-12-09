@@ -10,7 +10,6 @@ import {
   stageTone,
   cardStageLabel,
   chunkLine,
-  deliveredRecently,
   deliveryChunkIds,
   type DeliveryInputs,
   deliveryHoverTitle,
@@ -51,16 +50,16 @@ const JUDGED: Readonly<Record<string, Pick<DeliveryFlowFact, 'verdict' | 'wait' 
   conflict: { verdict: 'bounced', wait: false, rework: true },
 };
 type KnownFactKind = Extract<DeliveryFlowFact['kind'], string>;
-const judged = (kind: KnownFactKind, outcome: string | null | undefined): Pick<DeliveryFlowFact, 'verdict' | 'wait' | 'rework'> => {
+const judged = (kind: KnownFactKind, outcome: DeliveryFlowFact['outcome'] | undefined): Pick<DeliveryFlowFact, 'verdict' | 'wait' | 'rework'> => {
   if (kind !== 'turn-ended') return { verdict: null, wait: false, rework: false };
-  const judgement = outcome ? JUDGED[outcome] : undefined;
+  const judgement = typeof outcome === 'string' ? JUDGED[outcome] : undefined;
   if (judgement === undefined) throw new Error(`no hub judgement for the turn outcome ${String(outcome)}`);
   return judgement;
 };
 
 let factId = 0;
 /** A flow fact `secondsAgo` before the fixture's now. */
-const fact = (flowId: string, chunkId: string, kind: KnownFactKind, secondsAgo: number, outcome: string | null = null): DeliveryFlowFact =>
+const fact = (flowId: string, chunkId: string, kind: KnownFactKind, secondsAgo: number, outcome: DeliveryFlowFact['outcome'] = null): DeliveryFlowFact =>
   deliveryFlowFact({
     id: ++factId,
     flow_id: flowId,
@@ -260,16 +259,6 @@ describe('the list\'s read state', () => {
 });
 
 describe('the phone\'s cards', () => {
-  it('keeps the delivered rows within the board\'s done window', () => {
-    const list = deliveryList(
-      inputs([
-        chunk('ch_new', { landed: true, status: 'done', completed_at: fixtureInstant(-2 * HOUR) }),
-        chunk('ch_old', { landed: true, status: 'done', completed_at: fixtureInstant(-49 * HOUR) }),
-      ]),
-    );
-    expect(deliveredRecently(list, FIXTURE_NOW).map((row) => row.chunk.chunkId)).toEqual(['ch_new']);
-  });
-
   it('names a bounce, a place in line, or the furthest stage, and colours it', () => {
     const bounce = only(inputs([chunk('ch_1', { open_prs: [domainPr()], latest_bounce: domainBounce({ cause: 'conflict', recorded_at: fixtureInstant(-MIN) }), bounce_count: 1 })]));
     const inLine = only(inputs([chunk('ch_1', { flow_places: [place('fl_a', 2)] })]));

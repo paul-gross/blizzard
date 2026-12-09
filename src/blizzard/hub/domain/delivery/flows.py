@@ -15,6 +15,7 @@ from typing import Literal, assert_never, get_args
 
 from blizzard.foundation.chunk_status import ChunkStatus
 from blizzard.foundation.event_log import EventLogKind
+from blizzard.foundation.flow_outcomes import FlowOutcome
 from blizzard.foundation.flow_place_state import FlowPlaceState
 from blizzard.foundation.flow_verdict import FlowVerdict
 from blizzard.foundation.hub_event_types import FlowChangeKind
@@ -32,13 +33,13 @@ from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
 #: Why a submission left its flows: the lever that ended its chunk, or any other move off the visit.
 type Withdrawal = Literal["stopped", "restarted", "completed", "superseded"]
 #: The outcome of a turn that ended without its pass's answer.
-TURN_INTERRUPTED = "interrupted"
+TURN_INTERRUPTED = FlowOutcome.INTERRUPTED.value
 #: The outcome of a turn its driver ended at the pass's deadline or the build's bound, routing nothing.
-TURN_CUT_OFF = "cut-off"
+TURN_CUT_OFF = FlowOutcome.CUT_OFF.value
 #: The outcome of a turn that handed its chunk to a person — never a verdict.
-TURN_ESCALATED = "escalated"
+TURN_ESCALATED = FlowOutcome.ESCALATED.value
 #: The outcome of a turn that found its visit's resources moved under it, or its visit already left.
-TURN_SUPERSEDED = "superseded"
+TURN_SUPERSEDED = FlowOutcome.SUPERSEDED.value
 #: How many turns in a row cut off send a visit to a person on its next.
 STUCK_AFTER = 3
 

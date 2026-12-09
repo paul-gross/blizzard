@@ -6,6 +6,7 @@ import type { ChunkDetail } from '../chunk-page/chunk-detail.model';
 import { formatAbsolute } from '../../core/when';
 import { domainBounce as bounceView, domainChunkDetail as chunkDetail, domainUsageTotal as chunkUsageTotalView, domainUsage as chunkUsageView, domainTransition as transitionView } from 'fleet/testing';
 import { ChunkTimeline } from './chunk-timeline';
+import { openUnknown } from '../../core/open-vocabulary.domain';
 
 /** A step usage cell's session efficiency cost, part by part. */
 function efficiencyParts(usage: Element | null | undefined): string[] {
@@ -271,7 +272,7 @@ describe('ChunkTimeline', () => {
       ...FORENSICS_DETAIL,
       bounces: [
         { cause: 'poll-timeout', envelope: '{"cause":"poll-timeout","detail":"no verdict within 600s"}', recorded_at: '2026-07-13T00:00:02Z', withdrawn: false, rework: false },
-        { cause: 'unknown', envelope: 'not json {', recorded_at: '2026-07-13T00:00:03Z', withdrawn: false, rework: false },
+        { cause: openUnknown('unknown'), envelope: 'not json {', recorded_at: '2026-07-13T00:00:03Z', withdrawn: false, rework: false },
       ],
       restarts: [],
       graph_name: null, current_node_name: null,

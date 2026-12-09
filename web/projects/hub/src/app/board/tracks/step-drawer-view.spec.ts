@@ -363,13 +363,14 @@ describe('StepDrawerView', () => {
       expect(heading(el)).toBe('Transcript');
     });
 
-    it('labels a null executor as unknown and still reads its transcript', async () => {
+    it('labels a null executor as unknown and mounts no transcript reader', async () => {
       const unknown = placed({ executor: null, epoch: 2 });
       const turns = [turnSegmentView({ index: 0 })];
       const { el } = await render({ view: stepView(unknown, { journey: [unknown] }), transcriptState: 'ready', transcript: TRANSCRIPT(turns) });
 
       expect(section(el)).toContain('executor unknown');
-      expect(el.querySelector('fleet-transcript-viewer')).not.toBeNull();
+      expect(section(el)).toContain('no transcript to read for this step');
+      expect(el.querySelector('fleet-transcript-viewer')).toBeNull();
     });
 
     it('does not label a known executor as unknown', async () => {
@@ -379,7 +380,7 @@ describe('StepDrawerView', () => {
       expect(q(el, 'step-drawer-executor-unlisted')).toBeNull();
     });
 
-    it('labels an executor the client does not list by its raw value and still reads its transcript', async () => {
+    it('labels an executor the client does not list by its raw value and mounts no transcript reader', async () => {
       const unlisted = placed({ executor: { kind: 'unknown', raw: 'cloud' }, epoch: 2 });
       const turns = [turnSegmentView({ index: 0 })];
       const { el } = await render({ view: stepView(unlisted, { journey: [unlisted] }), transcriptState: 'ready', transcript: TRANSCRIPT(turns) });
@@ -387,7 +388,8 @@ describe('StepDrawerView', () => {
       expect(q(el, 'step-drawer-executor-unlisted')?.textContent?.trim()).toBe('executor cloud');
       expect(q(el, 'step-drawer-executor-unlisted')?.closest('fleet-kit-section-head')).not.toBeNull();
       expect(section(el)).not.toContain('executor unknown');
-      expect(el.querySelector('fleet-transcript-viewer')).not.toBeNull();
+      expect(section(el)).toContain('no transcript to read for this step');
+      expect(el.querySelector('fleet-transcript-viewer')).toBeNull();
     });
 
     it('labels neither a hub nor a null executor as unlisted', async () => {

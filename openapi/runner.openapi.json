@@ -625,12 +625,23 @@
         "title": "BlockedView",
         "type": "object"
       },
+      "BounceCause": {
+        "description": "Why a bounce sent its chunk back: a landing answer that sends work back, or a poll that ran out its time.",
+        "enum": [
+          "conflict",
+          "failure",
+          "inherited-failure",
+          "poll-timeout"
+        ],
+        "title": "BounceCause",
+        "type": "string"
+      },
       "BounceView": {
-        "description": "One recorded delivery kick-back (#64) \u2014 contention, not failure, and never itself a status.\n``envelope`` is the raw JSON kick-back payload verbatim.",
+        "description": "One recorded delivery kick-back \u2014 contention, not failure, and never itself a status.\n``envelope`` is the raw JSON kick-back payload verbatim.",
         "properties": {
           "cause": {
-            "title": "Cause",
-            "type": "string"
+            "$ref": "#/components/schemas/BounceCause",
+            "x-blizzard-open": true
           },
           "envelope": {
             "title": "Envelope",
@@ -3497,13 +3508,13 @@
           "outcome": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/FlowOutcome",
+                "x-blizzard-open": true
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Outcome"
+            ]
           },
           "revision": {
             "anyOf": [
@@ -3557,6 +3568,26 @@
         ],
         "title": "FlowFactView",
         "type": "object"
+      },
+      "FlowOutcome": {
+        "description": "A ``turn-ended`` entry's outcome, or a ``withdrawn`` entry's reason for leaving.",
+        "enum": [
+          "landed",
+          "conflict",
+          "failure",
+          "inherited-failure",
+          "pending",
+          "awaiting-merge",
+          "interrupted",
+          "cut-off",
+          "escalated",
+          "superseded",
+          "stopped",
+          "restarted",
+          "completed"
+        ],
+        "title": "FlowOutcome",
+        "type": "string"
       },
       "FlowPlaceState": {
         "description": "Where an open submission stands on a flow it holds.",

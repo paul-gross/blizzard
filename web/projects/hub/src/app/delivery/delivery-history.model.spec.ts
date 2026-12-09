@@ -35,9 +35,9 @@ const JUDGED: Readonly<Record<string, Pick<FlowFactView, 'verdict' | 'wait' | 'r
   failure: { verdict: 'bounced', wait: false, rework: false },
   conflict: { verdict: 'bounced', wait: false, rework: true },
 };
-const judged = (kind: KnownFact, outcome: string | null | undefined): Pick<FlowFactView, 'verdict' | 'wait' | 'rework'> => {
+const judged = (kind: KnownFact, outcome: FlowFactView['outcome'] | undefined): Pick<FlowFactView, 'verdict' | 'wait' | 'rework'> => {
   if (kind !== 'turn-ended') return { verdict: null, wait: false, rework: false };
-  const judgement = outcome ? JUDGED[outcome] : undefined;
+  const judgement = typeof outcome === 'string' ? JUDGED[outcome] : undefined;
   if (judgement === undefined) throw new Error(`no hub judgement for the turn outcome ${String(outcome)}`);
   return judgement;
 };
@@ -116,14 +116,19 @@ describe('deliveryHistory', () => {
   });
 
   it('reads a withdrawal on its own with its reason, and drops one that followed a landing into the landing', () => {
-    expect(texts(detail({ flow_record: [fact('fl_a', 'withdrawn', 2, { outcome: 'parked' })] }))).toEqual(['withdrawn (parked)']);
+    expect(texts(detail({ flow_record: [fact('fl_a', 'withdrawn', 2, { outcome: { kind: 'unknown', raw: 'parked' } })] }))).toEqual(['withdrawn (parked)']);
     expect(texts(detail({ flow_record: [fact('fl_a', 'withdrawn', 2)] }))).toEqual(['withdrawn']);
     const landing = [fact('fl_a', 'turn-ended', 4, { outcome: 'landed' }), fact('fl_a', 'landed', 4), fact('fl_a', 'withdrawn', 3, { outcome: 'landed' })];
     expect(texts(detail({ flow_record: landing }))).toEqual(['landed']);
   });
 
+  it('reads an unknown outcome as its raw word on an attempt that judged nothing', () => {
+    const unknown = { ...fact('fl_a', 'turn-ended', 4, { outcome: 'interrupted' }), outcome: { kind: 'unknown', raw: 'future-outcome' } } satisfies FlowFactView;
+    expect(texts(detail({ flow_record: [unknown] }))).toEqual(['landing attempt future-outcome']);
+  });
+
   it('reads a turn that ended judging nothing as its own problem entry, never as a poll', () => {
-    for (const outcome of ['escalated', 'cut-off', 'interrupted']) {
+    for (const outcome of ['escalated', 'cut-off', 'interrupted'] as const) {
       const record = [fact('fl_a', 'turn-started', 6), fact('fl_a', 'turn-ended', 5, { outcome: 'pending' }), fact('fl_a', 'turn-started', 4), fact('fl_a', 'turn-ended', 3, { outcome })];
       const history = deliveryHistory(detail({ flow_record: record }), FORGES, FIXTURE_NOW);
       expect(history.map((entry) => [entry.text, entry.tone])).toEqual([
@@ -158,7 +163,7 @@ describe('deliveryHistory', () => {
   it('keeps distinct raw outcomes at the same instant while merging identical diagnostics', () => {
     const first = fact('fl_a', 'turn-ended', 5, { outcome: 'failure' });
     const second = fact('fl_b', 'turn-ended', 5, { outcome: 'failure' });
-    const distinct = deliveryHistory(detail({ flow_record: [first, { ...second, outcome: 'future-outcome' }] }), FORGES, FIXTURE_NOW);
+    const distinct = deliveryHistory(detail({ flow_record: [first, { ...second, outcome: { kind: 'unknown', raw: 'future-outcome' } }] }), FORGES, FIXTURE_NOW);
     expect(distinct.map((entry) => [entry.text, entry.rawOutcome, entry.repos])).toEqual([
       ['landing attempt delivery failed', 'failure', 'blizzard'],
       ['landing attempt future-outcome', 'future-outcome', 'blizzard-context'],
@@ -286,8 +291,8 @@ describe('deliveryDrawerView', () => {
 
   it('retains future raw causes and outcomes beside the open-vocabulary label', () => {
     const entry = deliveryHistory(detail({
-      bounces: [bounceView({ cause: 'future-cause', envelope: JSON.stringify({ detail: 'raw diagnostic' }) })],
-      flow_record: [{ ...fact('fl_a', 'turn-ended', 5, { outcome: 'failure' }), outcome: 'future-outcome' }],
+      bounces: [bounceView({ cause: { kind: 'unknown', raw: 'future-cause' }, envelope: JSON.stringify({ detail: 'raw diagnostic' }) })],
+      flow_record: [{ ...fact('fl_a', 'turn-ended', 5, { outcome: 'failure' }), outcome: { kind: 'unknown', raw: 'future-outcome' } }],
     }), FORGES, FIXTURE_NOW);
     expect(entry.find((item) => item.bounce)?.text).toBe('bounced · future-cause');
     expect(entry.find((item) => item.bounce)?.bounce?.full).toBe('future-cause\nraw diagnostic');
@@ -295,7 +300,7 @@ describe('deliveryDrawerView', () => {
   });
 
   it('reads a turn or bounce the hub marks as rework waiting, in the repo block and the history, and any other bounce stale', () => {
-    const repo = (outcome: string) => deliveryDrawerView(detail({ flow_record: [fact('fl_a', 'turn-ended', 5, { outcome })] }), FLOWS, REPOSITORIES, FIXTURE_NOW)!.repos[0];
+    const repo = (outcome: 'conflict' | 'failure') => deliveryDrawerView(detail({ flow_record: [fact('fl_a', 'turn-ended', 5, { outcome })] }), FLOWS, REPOSITORIES, FIXTURE_NOW)!.repos[0];
     expect([repo('conflict').tone, repo('conflict').lastAttempt?.tone]).toEqual(['waiting', 'waiting']);
     expect([repo('failure').tone, repo('failure').lastAttempt?.tone]).toEqual(['stale', 'stale']);
     const history = deliveryHistory(detail({ flow_record: [fact('fl_a', 'turn-started', 6), fact('fl_a', 'turn-ended', 5, { outcome: 'conflict' })] }), FORGES, FIXTURE_NOW);

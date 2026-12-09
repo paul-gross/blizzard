@@ -162,9 +162,10 @@ export function stepArtifactsOf(chunk: { chunk_id: string; artifacts: readonly C
   return { chunk_id: chunk.chunk_id, artifacts: chunk.artifacts.filter((a) => mine.has(a.key)) };
 }
 
-/** The transcript to read for a step — its session's, fenced by its epoch — or `null` for a step the hub ran itself. */
+/** The transcript to read for a step — its session's, fenced by its epoch — or `null` for any step not known to have run
+ * on a runner: one the hub ran itself, or one whose executor is unknown or unlisted. */
 export function transcriptRefOf(segment: EnvTimelineSegment | undefined): LeaseTranscriptRef | null {
-  return segment !== undefined && segment.executor !== 'hub' && segment.epoch !== null
+  return segment !== undefined && segment.executor === 'runner' && segment.epoch !== null
     ? { chunkId: segment.chunk_id, nodeId: segment.node_id, epoch: segment.epoch, live: segment.ended_at === null }
     : null;
 }

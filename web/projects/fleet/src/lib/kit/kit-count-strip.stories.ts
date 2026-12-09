@@ -5,7 +5,7 @@ import { KitCountStrip, type KitCountCell } from './kit-count-strip';
 
 const TWO: readonly KitCountCell[] = [
   { key: 'delivering', count: 3, caption: 'delivering', testid: 'cell-delivering', selectable: true },
-  { key: 'recent', count: 12, caption: 'delivered 48h', testid: 'cell-recent', selectable: true },
+  { key: 'delivered', count: 12, caption: 'delivered', testid: 'cell-delivered', selectable: true },
 ];
 
 const FIVE: readonly KitCountCell[] = [

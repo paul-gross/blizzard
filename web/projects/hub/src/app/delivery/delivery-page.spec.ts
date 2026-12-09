@@ -44,7 +44,7 @@ const CHUNKS = [
   chunkSummary({ chunk_id: IDLE, graph_id: 'gr_1', status: 'ready' }),
 ];
 
-const fact = (id: number, chunkId: string, kind: NonNullable<Parameters<typeof flowFactView>[0]>['kind'], secondsAgo: number, outcome: string | null = null) =>
+const fact = (id: number, chunkId: string, kind: NonNullable<Parameters<typeof flowFactView>[0]>['kind'], secondsAgo: number, outcome: NonNullable<Parameters<typeof flowFactView>[0]>['outcome'] = null) =>
   flowFactView({
     id,
     flow_id: 'fl_a',
@@ -248,7 +248,7 @@ describe('DeliveryPage', () => {
       when: entry.querySelector('.when')?.getAttribute('title'),
     }))).toEqual([
       { transition: true, from: 'build/start', to: '→ build/build', reason: null, hover: null, when: formatAbsolute(fixtureInstant(-60)) },
-      { transition: false, from: null, to: null, reason: 'bounced · missing_artifact', hover: 'missing_artifact\nThe step ended without declaring commit.', when: formatAbsolute(fixtureInstant(-7200)) },
+      { transition: false, from: null, to: null, reason: 'bounced · delivery failed', hover: 'failure\nThe step ended without declaring commit.', when: formatAbsolute(fixtureInstant(-7200)) },
     ]);
     expect(repos[0].querySelector('a')?.getAttribute('href')).toBe(prView({ number: 41 }).url);
   });

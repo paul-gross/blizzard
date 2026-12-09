@@ -54,26 +54,26 @@
     emptyTestid="delivery-empty"
   >
     <div loading class="loading-content" data-testid="delivery-glance-loading">
-      <fleet-kit-count-strip-skeleton [cells]="2" [captions]="['delivering', 'delivered 48h']" />
+      <fleet-kit-count-strip-skeleton [cells]="2" [captions]="['delivering', 'delivered']" />
       <ul class="cards">
         @for (rows of loadingDelivering; track $index) {
           <ng-container *ngTemplateOutlet="loadingCard; context: { $implicit: rows }" />
         }
         @if (loadingDelivering.length > 0) {
-          <li class="divider" role="separator" aria-label="Delivering above, delivered in the last 48 hours below">
+          <li class="divider" role="separator" aria-label="Delivering above, delivered below">
             <span>▲ Delivering</span>
             <span class="divider-rule"></span>
-            <span>Delivered 48h ▼</span>
+            <span>Delivered ▼</span>
           </li>
         }
-        @for (rows of loadingRecent; track $index) {
+        @for (rows of loadingDelivered; track $index) {
           <ng-container *ngTemplateOutlet="loadingCard; context: { $implicit: rows }" />
         }
       </ul>
     </div>
     <fleet-kit-count-strip testid="delivery-filter" [cells]="filterCells()" [selected]="filter()" (cellClick)="toggle($event)" />
     <ul class="cards">
-      @if (filter() !== 'recent') {
+      @if (filter() !== 'delivered') {
         @for (row of l.delivering; track row.chunk.chunkId) {
           <ng-container *ngTemplateOutlet="card; context: { $implicit: row }" />
         } @empty {
@@ -83,18 +83,18 @@
         }
       }
       @if (filter() === null) {
-        <li class="divider" role="separator" aria-label="Delivering above, delivered in the last 48 hours below">
+        <li class="divider" role="separator" aria-label="Delivering above, delivered below">
           <span>▲ Delivering</span>
           <span class="divider-rule"></span>
-          <span>Delivered 48h ▼</span>
+          <span>Delivered ▼</span>
         </li>
       }
       @if (filter() !== 'delivering') {
-        @for (row of recent(); track row.chunk.chunkId) {
+        @for (row of l.delivered; track row.chunk.chunkId) {
           <ng-container *ngTemplateOutlet="card; context: { $implicit: row }" />
         } @empty {
-          @if (filter() === 'recent') {
-            <li class="empty">Nothing delivered in the last 48 hours.</li>
+          @if (filter() === 'delivered') {
+            <li class="empty">Nothing delivered.</li>
           }
         }
       }

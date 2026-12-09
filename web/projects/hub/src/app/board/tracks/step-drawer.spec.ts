@@ -9,7 +9,7 @@ import { vi } from 'vitest';
 import { FLEET_CLOCK, formatHeldFor } from 'fleet/core';
 import { assetArtifactView, chunkDetail, type RequestClientStub, settle, stubError, stubHubClient } from 'fleet/testing';
 import { StepDrawer } from './step-drawer';
-import { BUILD, VIEW, unlistedStep } from './step-fixtures.translate';
+import { BUILD, VIEW, executorStep } from './step-fixtures.translate';
 
 describe('StepDrawer', () => {
   let stub: RequestClientStub;
@@ -44,17 +44,31 @@ describe('StepDrawer', () => {
     expect(el.querySelectorAll('[data-testid="artifact-key"]')).toHaveLength(1);
   });
 
-  describe('an executor the client does not list', () => {
+  describe('the transcript read', () => {
     const transcriptReads = () => stub.forRoute('/api/env-timeline/step/transcript', 'GET');
-    it('reads its transcript when it carries an epoch', async () => {
-      await mount('/board?chunk=ch_01&step=lease_01', () => unlistedStep(3));
+    it('reads a runner step\'s transcript by its epoch and mounts the reader', async () => {
+      const { el } = await mount('/board?chunk=ch_01&step=lease_01', () => executorStep('runner', 3));
 
       expect(transcriptReads()).toHaveLength(1);
       expect(transcriptReads()[0].search).toContain('epoch=3');
+      expect(el.querySelector('.sd-transcript fleet-kit-async-state')).not.toBeNull();
+      expect(el.querySelector('[data-testid="step-drawer-transcript-none"]')).toBeNull();
     });
 
-    it('reads no transcript without an epoch', async () => {
-      await mount('/board?chunk=ch_01&step=lease_01', () => unlistedStep(null));
+    it.each([
+      ['null', null],
+      ['unlisted', 'cloud'],
+    ])('reads no transcript and mounts no reader for a %s executor, even with an epoch', async (_, executor) => {
+      const { el } = await mount('/board?chunk=ch_01&step=lease_01', () => executorStep(executor, 3));
+
+      expect(transcriptReads()).toHaveLength(0);
+      expect(el.querySelector('.sd-transcript fleet-kit-async-state')).toBeNull();
+      expect(el.querySelector('fleet-transcript-viewer')).toBeNull();
+      expect(el.querySelector('[data-testid="step-drawer-transcript-none"]')?.textContent).toContain('no transcript to read for this step');
+    });
+
+    it('reads no runner step\'s transcript without an epoch', async () => {
+      await mount('/board?chunk=ch_01&step=lease_01', () => executorStep('runner', null));
 
       expect(transcriptReads()).toHaveLength(0);
     });

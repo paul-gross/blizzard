@@ -1173,6 +1173,25 @@ export type BounceAction = {
 };
 
 /**
+ * BounceCause
+ *
+ * Why a bounce sent its chunk back: a landing answer that sends work back, or a poll that ran out its time.
+ */
+export const BounceCause = {
+    CONFLICT: 'conflict',
+    FAILURE: 'failure',
+    INHERITED_FAILURE: 'inherited-failure',
+    POLL_TIMEOUT: 'poll-timeout'
+} as const;
+
+/**
+ * BounceCause
+ *
+ * Why a bounce sent its chunk back: a landing answer that sends work back, or a poll that ran out its time.
+ */
+export type BounceCause = typeof BounceCause[keyof typeof BounceCause];
+
+/**
  * BounceEnvelope
  *
  * Why delivery did not complete: the ``cause``, the repositories not yet landed, and the ``action`` whose pass
@@ -1243,14 +1262,11 @@ export type BounceUnlandedRepo = {
 /**
  * BounceView
  *
- * One recorded delivery kick-back (#64) — contention, not failure, and never itself a status.
+ * One recorded delivery kick-back — contention, not failure, and never itself a status.
  * ``envelope`` is the raw JSON kick-back payload verbatim.
  */
 export type BounceView = {
-    /**
-     * Cause
-     */
-    cause: string;
+    cause: BounceCause;
     /**
      * Envelope
      */
@@ -7754,10 +7770,7 @@ export type FlowFactView = {
      */
     id: number;
     kind: FlowFactKind;
-    /**
-     * Outcome
-     */
-    outcome: string | null;
+    outcome: FlowOutcome | null;
     /**
      * Revision
      */
@@ -7817,6 +7830,34 @@ export type FlowNotFoundProblem = {
     type: 'urn:blizzard:problem:flow-not-found';
     [key: string]: unknown;
 };
+
+/**
+ * FlowOutcome
+ *
+ * A ``turn-ended`` entry's outcome, or a ``withdrawn`` entry's reason for leaving.
+ */
+export const FlowOutcome = {
+    LANDED: 'landed',
+    CONFLICT: 'conflict',
+    FAILURE: 'failure',
+    INHERITED_FAILURE: 'inherited-failure',
+    PENDING: 'pending',
+    AWAITING_MERGE: 'awaiting-merge',
+    INTERRUPTED: 'interrupted',
+    CUT_OFF: 'cut-off',
+    ESCALATED: 'escalated',
+    SUPERSEDED: 'superseded',
+    STOPPED: 'stopped',
+    RESTARTED: 'restarted',
+    COMPLETED: 'completed'
+} as const;
+
+/**
+ * FlowOutcome
+ *
+ * A ``turn-ended`` entry's outcome, or a ``withdrawn`` entry's reason for leaving.
+ */
+export type FlowOutcome = typeof FlowOutcome[keyof typeof FlowOutcome];
 
 /**
  * FlowPlaceState

@@ -39,7 +39,8 @@ export const VIEW: hubApi.EnvTimelineStepView = {
   step: BUILD,
 };
 
-export function unlistedStep(epoch: number | null): hubApi.EnvTimelineStepView {
-  const step = { ...BUILD, segment: { ...BUILD.segment, executor: 'cloud' as hubApi.Executor, epoch } };
+/** The build step with its executor as sent — `null`, or a value the client does not list cast in — and its epoch. */
+export function executorStep(executor: string | null, epoch: number | null): hubApi.EnvTimelineStepView {
+  const step = { ...BUILD, segment: { ...BUILD.segment, executor: executor as hubApi.Executor | null, epoch } };
   return { ...VIEW, journey: [step], step };
 }

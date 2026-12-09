@@ -162,6 +162,8 @@
           </fleet-kit-section-head>
           @if (s.executor === 'hub') {
             <div class="dim">a hub-side step — no session, so no transcript</div>
+          } @else if (s.executor !== 'runner') {
+            <div class="dim" data-testid="step-drawer-transcript-none">no transcript to read for this step</div>
           } @else {
             <fleet-kit-async-state
               [state]="transcriptState()"

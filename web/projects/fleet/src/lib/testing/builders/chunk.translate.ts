@@ -254,8 +254,8 @@ export function workItemEntry(overrides: Partial<WorkItemEntry> = {}): WorkItemE
 /** A refusal the hub recorded against a worker's result, a minute before {@link FIXTURE_NOW}. */
 export function bounceView(overrides: Partial<BounceView> = {}): BounceView {
   return {
-    cause: 'missing_artifact',
-    envelope: JSON.stringify({ cause: 'missing_artifact', detail: 'The step ended without declaring `commit`.' }),
+    cause: 'failure',
+    envelope: JSON.stringify({ cause: 'failure', detail: 'The step ended without declaring `commit`.' }),
     recorded_at: fixtureInstant(-45),
     withdrawn: false,
     rework: false,

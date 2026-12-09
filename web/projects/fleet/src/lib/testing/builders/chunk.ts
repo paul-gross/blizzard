@@ -56,7 +56,7 @@ export function domainWorkRef(overrides: Partial<ChunkWorkRef> = {}): ChunkWorkR
 }
 
 export function domainBounce(overrides: Partial<ChunkDetail['bounces'][number]> = {}): ChunkDetail['bounces'][number] {
-  return { cause: 'missing_artifact', envelope: JSON.stringify({ cause: 'missing_artifact', detail: 'The step ended without declaring `commit`.' }),
+  return { cause: 'failure', envelope: JSON.stringify({ cause: 'failure', detail: 'The step ended without declaring `commit`.' }),
     recorded_at: fixtureInstant(-45), withdrawn: false, rework: false, ...overrides };
 }
 

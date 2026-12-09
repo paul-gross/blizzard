@@ -47,9 +47,10 @@ held.
 
 Selecting a block opens the step drawer. It names where the step ran — the host, workspace, environment and runner —
 when it began and ended and how long it held, its spend with tokens, and the harness and model its session ran on. It
-lists the step's escalations, the artifacts the node recorded during the step, and the session's transcript, which keeps
-growing while the step runs. Last comes the chunk's path: every step it took, across every environment, on one strip,
-with the waits between them; selecting a step there moves the drawer to it.
+lists the step's escalations, the artifacts the node recorded during the step, and, for a step known to have run on a
+runner, the session's transcript, which keeps growing while the step runs. Last comes the chunk's path: every step it
+took, across every environment, on one strip, with the waits between them; selecting a step there moves the drawer to
+it.
 
 The layout lives in the URL as `?layout=list` or `?layout=tracks`, beside the open chunk's `?chunk=` and under either
 lens, so a reload or a shared link keeps it. With no `layout` the board opens on the grid. Under Tracks the open step
@@ -254,5 +255,5 @@ a picker listing All projects and each project — and today's spend. Its menu o
 for a user [allowed into it](#who-sees-setup-and-settings), Setup, and, for a member of more than one tenant, Switch
 tenant. The mobile board counts and lists the server-selected done chunks, including the newest floor as well as those
 inside the window ([observability.md](./observability.md#list-pagination)), each with when it finished and how long ago.
-The mobile Delivery tab lists the chunks delivering and those delivered in the last 48 hours as cards, and tapping one
-opens that chunk's delivery on a screen of its own.
+The mobile Delivery tab shows a card for each chunk delivering and for each delivered chunk the desktop list shows, and
+tapping one opens that chunk's delivery on a screen of its own.

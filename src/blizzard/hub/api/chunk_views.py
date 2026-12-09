@@ -8,6 +8,7 @@ from enum import Enum
 from functools import partial
 from typing import Final, TypedDict
 
+from blizzard.foundation.bounce_causes import BounceCause
 from blizzard.foundation.chunk_status import TERMINAL_STATUSES
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.roles import dto
@@ -74,6 +75,7 @@ from blizzard.wire.chunk import (
 )
 from blizzard.wire.flow import ChunkFlowPlaceView
 from blizzard.wire.urgency import UrgencyRef
+from blizzard.wire.vocabulary import open_value
 
 
 class _RouteNotInjected(Enum):
@@ -406,7 +408,7 @@ def bounce_views(facts: ChunkFacts, submissions: Sequence[SubmissionRecord]) -> 
     chunk's ``submissions``."""
     return [
         BounceView(
-            cause=b.cause,
+            cause=open_value(BounceCause, b.cause),
             envelope=b.envelope,
             recorded_at=iso_utc(b.recorded_at),
             withdrawn=bounce_withdrew(b, submissions),

@@ -126,9 +126,9 @@ describe('DeliveryDrawer', () => {
     await settle(fixture);
     const el = fixture.nativeElement as HTMLElement;
     const bounce = el.querySelector('.compact-bounce');
-    expect(bounce?.getAttribute('title')).toBe(`missing_artifact\n${full}`);
+    expect(bounce?.getAttribute('title')).toBe(`failure\n${full}`);
     expect(bounce?.textContent).toContain('org/repo · PR #42');
-    expect(bounce?.textContent).toContain('bounced · missing_artifact');
+    expect(bounce?.textContent).toContain('bounced · delivery failed');
     expect(el.querySelector('a.log')?.getAttribute('href')).toBe(`/board/chunk/${CHUNK}/artifact/log-key`);
     expect(el.querySelector(`a[href="${pr.url}"]`)).not.toBeNull();
   });

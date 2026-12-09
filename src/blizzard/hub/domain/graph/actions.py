@@ -11,15 +11,16 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
 
+from blizzard.foundation.flow_outcomes import FlowOutcome
 from blizzard.foundation.roles import domain_model
 
 # Answers that end a pass without moving the chunk: never authored, never routed, never a
 # verdict. A later reserved wait joins this set rather than adding a second rule.
-RESERVED_WAITS: frozenset[str] = frozenset({"pending", "awaiting-merge"})
+RESERVED_WAITS: frozenset[str] = frozenset({FlowOutcome.PENDING.value, FlowOutcome.AWAITING_MERGE.value})
 #: The landing actions' one success answer — the outcome of a turn whose pass landed its submission.
-LANDED = "landed"
+LANDED = FlowOutcome.LANDED.value
 #: The landing actions' answer for a branch that no longer merges cleanly onto its base.
-CONFLICT = "conflict"
+CONFLICT = FlowOutcome.CONFLICT.value
 #: Answers that send a submission back as routine rework — a step the graph authors to take it up — rather than a
 #: failure of the work.
 REWORK_ANSWERS: frozenset[str] = frozenset({CONFLICT})
@@ -95,7 +96,15 @@ LAND = ActionSpec(
     name="land",
     args=frozenset(),
     required_args=frozenset(),
-    answers=frozenset({"landed", "conflict", "failure", "inherited-failure", "pending", "awaiting-merge"}),
+    answers=frozenset(
+        {
+            LANDED,
+            CONFLICT,
+            FlowOutcome.FAILURE.value,
+            FlowOutcome.INHERITED_FAILURE.value,
+            *RESERVED_WAITS,
+        }
+    ),
     answers_from_arg=None,
     lands=True,
 )

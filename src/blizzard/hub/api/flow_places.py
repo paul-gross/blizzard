@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from blizzard.foundation.clock import IClock
+from blizzard.foundation.flow_outcomes import FlowOutcome
 from blizzard.foundation.instants import iso_utc
 from blizzard.foundation.roles import collaborator, dto
 from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts
@@ -27,6 +28,7 @@ from blizzard.wire.flow import (
     FlowTurnView,
     FlowView,
 )
+from blizzard.wire.vocabulary import open_value
 
 
 def fact_view(fact: FlowFact) -> FlowFactView:
@@ -37,7 +39,7 @@ def fact_view(fact: FlowFact) -> FlowFactView:
         chunk_id=fact.chunk_id,
         kind=fact.kind,
         at=iso_utc(fact.at),
-        outcome=fact.outcome,
+        outcome=None if fact.outcome is None else open_value(FlowOutcome, fact.outcome),
         revision=fact.revision,
         verdict=fact.verdict(),
         wait=fact.is_wait(),
