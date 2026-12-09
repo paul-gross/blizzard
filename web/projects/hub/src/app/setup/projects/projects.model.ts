@@ -3,17 +3,13 @@ import type { KitAsyncStateValue, Tone } from 'fleet/kit';
 import type { Project } from '../../core/project.domain';
 import { servingProjectRunners, type ProjectRunner } from '../../core/runners.domain';
 import type { ConfigChange } from '../../core/config-history/config-history.domain';
-import type { ProjectRepository } from '../repositories/repositories.domain';
-import type { ProjectWorkSource } from '../work-sources/work-sources.domain';
 import type { WorkSource } from '../work-sources/work-source.domain';
+import { workSourceKey, workSourceSlug } from '../work-sources/work-sources.model';
 import type { Repository } from '../repositories/repository.domain';
 import { recordRoute } from '../config-links.model';
 import { repositoryCard, type RepositoryCardVm, workSourceCard, type WorkSourceCardVm } from '../cards/record-cards.model';
 import type { ProjectLinkKind, ProjectLinkVars } from './projects.mutations';
 import type { ProjectFigures, ProjectRepositoryLink, ProjectSourceLink } from './project-read.domain';
-
-const workSourceKey = (source: ProjectWorkSource): string => source.work_source_id ?? source.name;
-const workSourceSlug = (source: ProjectWorkSource): string => source.slug ?? source.name;
 
 /** Resolve the selected lens against the settled project read. */
 export function projectIdForSlug(projects: readonly Project[] | undefined, slug: string | null): string | null {
@@ -136,12 +132,12 @@ export interface LinkBranchVm {
 }
 
 /** A repository link's branch as its row shows it, beside the repository record it inherits from. */
-export function linkBranch(link: ProjectRepositoryLink, repository: ProjectRepository | undefined): LinkBranchVm {
+export function linkBranch(link: ProjectRepositoryLink, repository: Repository | undefined): LinkBranchVm {
   return {
     name: link.effective_base_branch,
     marker: link.base_branch === null ? 'inherited' : 'override',
     override: link.base_branch,
-    inherits: repository?.base_branch ?? null,
+    inherits: repository?.baseBranch ?? null,
   };
 }
 
@@ -156,16 +152,16 @@ export function linkedKeys(links: readonly (ProjectSourceLink | ProjectRepositor
 }
 
 /** A source as a link choice describes it. */
-export function sourceDetail(source: ProjectWorkSource | undefined): string {
+export function sourceDetail(source: WorkSource | undefined): string {
   if (!source) return '';
   const name = source.name === workSourceSlug(source) ? null : source.name;
   return [name, source.provider, source.locator].filter((part) => !!part).join(' · ');
 }
 
 /** A repository as a link choice describes it, with the branch a new link inherits. */
-export function repositoryDetail(repository: ProjectRepository | undefined): string {
+export function repositoryDetail(repository: Repository | undefined): string {
   if (!repository) return '';
-  return `${repository.name} · ${repository.owner}/${repository.repo} · ${repository.base_branch}`;
+  return `${repository.name} · ${repository.owner}/${repository.repo} · ${repository.baseBranch}`;
 }
 
 /** The source links in force, built-in first, then by slug. */
@@ -173,7 +169,7 @@ export function sourceLinkRows(
   links: readonly ProjectSourceLink[],
   records: readonly WorkSource[] = [],
 ): readonly ProjectLinkRowVm[] {
-  const recordByKey = new Map(records.map((source) => [source.id ?? source.name, source]));
+  const recordByKey = new Map(records.map((source) => [workSourceKey(source), source]));
   return links
     .filter((link) => link.linked)
     .map((link) => ({
@@ -195,11 +191,9 @@ export function repositoryLinkFor(links: readonly ProjectRepositoryLink[] | unde
 /** The repository links in force, in the project's landing order as the hub lists them. */
 export function repositoryLinkRows(
   links: readonly ProjectRepositoryLink[],
-  repositories: readonly ProjectRepository[],
-  records: readonly Repository[] = [],
+  repositories: readonly Repository[] = [],
 ): readonly ProjectLinkRowVm[] {
-  const byId = new Map(repositories.map((repository) => [repository.repository_id, repository]));
-  const recordById = new Map(records.map((repository) => [repository.id, repository]));
+  const byId = new Map(repositories.map((repository) => [repository.id, repository]));
   return links
     .filter((link) => link.linked)
     .map((link) => ({
@@ -208,7 +202,7 @@ export function repositoryLinkRows(
       builtIn: false,
       revision: link.revision,
       branch: linkBranch(link, byId.get(link.repository_id)),
-      card: repositoryCard(link.slug, recordRoute('repository', link.repository_id), recordById.get(link.repository_id), {
+      card: repositoryCard(link.slug, recordRoute('repository', link.repository_id), byId.get(link.repository_id), {
         name: link.effective_base_branch,
         marker: link.base_branch === null ? 'inherited' : 'override',
       }),
@@ -228,13 +222,13 @@ export function linkChoices(
     readonly key: string;
     readonly name: string;
     readonly retired?: boolean | null;
-    readonly built_in?: boolean | null;
+    readonly builtIn?: boolean | null;
   }[],
   linked: ReadonlySet<string>,
   describe: (key: string) => string,
 ): readonly LinkChoiceVm[] {
   return records
-    .filter((record) => !record.retired && !record.built_in && !linked.has(record.key))
+    .filter((record) => !record.retired && !record.builtIn && !linked.has(record.key))
     .map((record) => {
       const detail = describe(record.key);
       return { value: record.key, label: detail ? `${record.name} — ${detail}` : record.name };
@@ -302,7 +296,7 @@ export function failureFor<K extends string>(failure: PanelFailure<K> | null, ki
 
 /** The work sources a link dialog offers. */
 export function sourceChoices(
-  sources: readonly ProjectWorkSource[] | undefined,
+  sources: readonly WorkSource[] | undefined,
   links: readonly ProjectSourceLink[] | undefined,
 ): readonly LinkChoiceVm[] {
   const byKey = new Map((sources ?? []).map((source) => [workSourceKey(source), source]));
@@ -315,12 +309,12 @@ export function sourceChoices(
 
 /** The repositories a link dialog offers. */
 export function repositoryChoices(
-  repositories: readonly ProjectRepository[] | undefined,
+  repositories: readonly Repository[] | undefined,
   links: readonly ProjectRepositoryLink[] | undefined,
 ): readonly LinkChoiceVm[] {
-  const byId = new Map((repositories ?? []).map((repository) => [repository.repository_id, repository]));
+  const byId = new Map((repositories ?? []).map((repository) => [repository.id, repository]));
   return linkChoices(
-    (repositories ?? []).map((repository) => ({ ...repository, key: repository.repository_id, name: repository.slug })),
+    (repositories ?? []).map((repository) => ({ ...repository, key: repository.id, name: repository.slug })),
     linkedKeys(links ?? []),
     (id) => repositoryDetail(byId.get(id)),
   );

@@ -24,9 +24,8 @@ import { injectProjectRunnersQuery } from '../../core/runners.query';
 import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
 import { lastChange, revisionRows } from '../../core/config-history/config-history.model';
 import { injectConfigHistoryQuery } from '../config-history.query';
-import { injectRecordCardCatalogues } from '../cards/record-cards.catalogues';
-import { injectProjectRepositoriesQuery } from '../repositories/repositories.query';
-import { injectProjectWorkSourcesQuery } from '../work-sources/work-sources.query';
+import { injectRepositoryListQuery } from '../repositories/repositories.query';
+import { injectWorkSourcesQuery } from '../work-sources/work-sources.query';
 import { lensFollowsRename, projectDraft, type ProjectDraft } from './project.domain';
 import { PROJECT_EDIT_FIELDS } from './project-fields';
 import { projectLinkChoices, projectLinkDraft } from './project-link.domain';
@@ -104,9 +103,8 @@ export class ProjectDetail {
 
   private readonly sourceLinksQuery = injectProjectSourceLinksQuery(() => this.projectId());
   private readonly repositoryLinksQuery = injectProjectRepositoryLinksQuery(() => this.projectId());
-  private readonly sourcesQuery = injectProjectWorkSourcesQuery(() => true);
-  private readonly repositoriesQuery = injectProjectRepositoriesQuery(() => true);
-  private readonly cardCatalogues = injectRecordCardCatalogues(['repositories', 'workSources']);
+  private readonly sourcesQuery = injectWorkSourcesQuery(() => true);
+  private readonly repositoriesQuery = injectRepositoryListQuery(() => true);
   private readonly runnersQuery = injectProjectRunnersQuery();
   private readonly historyQuery = injectConfigHistoryQuery('project', () => this.projectId());
   private readonly now = injectNowSignal();
@@ -126,10 +124,10 @@ export class ProjectDetail {
   );
 
   protected readonly sourceRows = computed(() =>
-    sourceLinkRows(this.sourceLinksQuery.data() ?? [], this.cardCatalogues().workSources),
+    sourceLinkRows(this.sourceLinksQuery.data() ?? [], this.sourcesQuery.data()),
   );
   protected readonly repositoryRows = computed(() =>
-    repositoryLinkRows(this.repositoryLinksQuery.data() ?? [], this.repositoriesQuery.data() ?? [], this.cardCatalogues().repositories),
+    repositoryLinkRows(this.repositoryLinksQuery.data() ?? [], this.repositoriesQuery.data()),
   );
   private readonly pendingPositions = injectPendingMutationVariables<LandingPositionVars>(landingPositionMutationKey);
   protected readonly landingOrder = computed(() =>

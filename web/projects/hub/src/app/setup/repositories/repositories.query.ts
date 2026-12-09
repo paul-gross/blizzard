@@ -1,4 +1,3 @@
-import { toProjectRepository } from './repositories.translate';
 import { injectQuery } from '@tanstack/angular-query-experimental';
 
 import {
@@ -29,14 +28,8 @@ function repositoriesOptions(retired: boolean) {
   };
 }
 
-/** `GET /api/repositories` — every repository, retired ones too while `includeRetired()` holds, as the wire
- * reads it, for the callers still outside the domain boundary. Freshness: `hubConfigKey`
- * (`web/projects/hub/src/app/core/query-keys.ts`). */
-export function injectRepositoriesQuery(includeRetired: () => boolean) {
-  return injectQuery(() => repositoriesOptions(includeRetired()));
-}
-
-/** {@link injectRepositoriesQuery}'s read, on the same cache key, as domain {@link Repository} records. */
+/** `GET /api/repositories` — every repository, retired ones too while `includeRetired()` holds, as domain
+ * {@link Repository} records. Freshness: `hubConfigKey` (`web/projects/hub/src/app/core/query-keys.ts`). */
 export function injectRepositoryListQuery(includeRetired: () => boolean) {
   return injectQuery(() => ({
     ...repositoriesOptions(includeRetired()),
@@ -76,13 +69,5 @@ export function injectLandingPolicyChoicesQuery() {
       return data ?? [];
     },
     select: (needs: LandingPolicyNeedsView[]): readonly LandingPolicy[] => fromLandingPolicyNeeds(needs),
-  }));
-}
-
-/** Project projection over the shared repository cache. */
-export function injectProjectRepositoriesQuery(includeRetired: () => boolean) {
-  return injectQuery(() => ({
-    ...repositoriesOptions(includeRetired()),
-    select: (rows: RepositorySummary[]) => rows.map(toProjectRepository),
   }));
 }

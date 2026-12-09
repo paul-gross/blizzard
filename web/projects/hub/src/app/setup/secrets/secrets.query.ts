@@ -1,6 +1,6 @@
 import { injectQuery } from '@tanstack/angular-query-experimental';
 
-import { getSecretApiSecretsNameGet, listSecretsApiSecretsGet } from 'fleet/hub-api';
+import { getSecretApiSecretsNameGet, listSecretsApiSecretsGet, type SecretView } from 'fleet/hub-api';
 import { hubConfigListKey, hubConfigRecordKey } from '../../core/query-keys';
 import type { Secret } from './secret.domain';
 import { fromSecretView } from './secret.translate';
@@ -14,14 +14,15 @@ export function injectSecretsQuery(includeRetired: () => boolean) {
     const retired = includeRetired();
     return {
       queryKey: hubConfigListKey(NOUN, retired),
-      queryFn: async (): Promise<Secret[]> => {
+      queryFn: async (): Promise<SecretView[]> => {
         const { data, error } = await listSecretsApiSecretsGet({
           query: { include_retired: retired },
           throwOnError: false,
         });
         if (error) throw error;
-        return (data ?? []).map(fromSecretView);
+        return data ?? [];
       },
+      select: (wire: SecretView[]): readonly Secret[] => wire.map(fromSecretView),
     };
   });
 }
@@ -33,14 +34,15 @@ export function injectSecretQuery(name: () => string | null) {
     return {
       queryKey: hubConfigRecordKey(NOUN, recordName),
       enabled: recordName !== null,
-      queryFn: async (): Promise<Secret> => {
+      queryFn: async (): Promise<SecretView> => {
         const { data, error } = await getSecretApiSecretsNameGet({
           path: { name: recordName! },
           throwOnError: false,
         });
         if (error) throw error;
-        return fromSecretView(data!);
+        return data!;
       },
+      select: (wire: SecretView): Secret => fromSecretView(wire),
     };
   });
 }
