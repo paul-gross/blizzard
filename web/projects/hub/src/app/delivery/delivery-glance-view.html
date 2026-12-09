@@ -50,20 +50,20 @@
     placement="inline"
     errorText="Failed to read the hub's flows."
     errorTestid="delivery-error"
-    emptyText="Nothing delivering or delivered."
+    emptyText="No delivery activity."
     emptyTestid="delivery-empty"
   >
     <div loading class="loading-content" data-testid="delivery-glance-loading">
-      <fleet-kit-count-strip-skeleton [cells]="2" [captions]="['delivering', 'delivered']" />
+      <fleet-kit-count-strip-skeleton [cells]="2" [captions]="['not landed', 'landed']" />
       <ul class="cards">
         @for (rows of loadingDelivering; track $index) {
           <ng-container *ngTemplateOutlet="loadingCard; context: { $implicit: rows }" />
         }
         @if (loadingDelivering.length > 0) {
-          <li class="divider" role="separator" aria-label="Delivering above, delivered below">
-            <span>▲ Delivering</span>
+          <li class="divider" role="separator" aria-label="Not landed above, landed below">
+            <span>▲ Not landed</span>
             <span class="divider-rule"></span>
-            <span>Delivered ▼</span>
+            <span>Landed ▼</span>
           </li>
         }
         @for (rows of loadingDelivered; track $index) {
@@ -78,15 +78,15 @@
           <ng-container *ngTemplateOutlet="card; context: { $implicit: row }" />
         } @empty {
           @if (filter() === 'delivering') {
-            <li class="empty">Nothing delivering.</li>
+            <li class="empty">Nothing unlanded.</li>
           }
         }
       }
       @if (filter() === null) {
-        <li class="divider" role="separator" aria-label="Delivering above, delivered below">
-          <span>▲ Delivering</span>
+        <li class="divider" role="separator" aria-label="Not landed above, landed below">
+          <span>▲ Not landed</span>
           <span class="divider-rule"></span>
-          <span>Delivered ▼</span>
+          <span>Landed ▼</span>
         </li>
       }
       @if (filter() !== 'delivering') {
@@ -94,7 +94,7 @@
           <ng-container *ngTemplateOutlet="card; context: { $implicit: row }" />
         } @empty {
           @if (filter() === 'delivered') {
-            <li class="empty">Nothing delivered.</li>
+            <li class="empty">Nothing landed.</li>
           }
         }
       }

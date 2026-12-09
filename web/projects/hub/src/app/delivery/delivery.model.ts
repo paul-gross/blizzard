@@ -84,10 +84,10 @@ export interface DeliveryIcon {
 /** The lanes that wait on a human — an in-flight chunk there keeps its own icon. */
 const HUMAN_LANES: ReadonlySet<string> = new Set(['needs', 'waiting']);
 
-/** An in-flight chunk's icon: its own lane where that waits on a human, else the running lane's spinner. */
+/** An in-flight chunk's icon: its own lane when terminal or waiting on a human, else the running lane's spinner. */
 function inFlightIcon(chunk: DeliveryChunk): DeliveryIcon {
   const lane = domainChunkLane({ status: chunk.laneStatus, terminal: chunk.terminal });
-  return HUMAN_LANES.has(lane) ? { lane, status: chunk.laneStatus } : { lane: 'running', status: 'running' };
+  return chunk.terminal || HUMAN_LANES.has(lane) ? { lane, status: chunk.laneStatus } : { lane: 'running', status: 'running' };
 }
 
 /** The chunk's latest recorded bounce, as a row names it. */
@@ -301,7 +301,7 @@ function landedRow(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryRow {
   };
 }
 
-/** The page's list in its two runs: the chunks still delivering, then the chunks delivered. */
+/** The page's list in its two runs: chunks not landed, then chunks landed. */
 export interface DeliveryList {
   readonly delivering: readonly DeliveryRow[];
   readonly delivered: readonly DeliveryRow[];
@@ -313,7 +313,7 @@ function byDate(a: DeliveryRow, b: DeliveryRow): number {
 }
 
 /**
- * The page's list, a row per chunk with any delivery footprint: the unlanded chunks with an open change, a place on a
+ * The page's list, a row per chunk with any delivery footprint: the not-landed chunks with an open change, a place on a
  * flow, or a recent bounce, newest latest flow fact first; then every landed chunk, newest landing first.
  */
 export function deliveryList(inputs: DeliveryInputs): DeliveryList {

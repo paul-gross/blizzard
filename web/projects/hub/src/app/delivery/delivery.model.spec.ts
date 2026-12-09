@@ -339,9 +339,11 @@ describe('a row\'s line, links, step and icon', () => {
     expect(only(inputs([chunk('ch_1', { open_prs: [domainPr()] })])).step).toBeNull();
   });
 
-  it('keeps a human-waiting chunk\'s own icon, draws any other in flight as running, and a landed one as done', () => {
+  it('keeps terminal and human-waiting icons, draws other in-flight chunks as running, and landed ones as done', () => {
     expect(only(inputs([chunk('ch_1', { status: 'needs_human', open_prs: [domainPr()] })])).icon).toEqual({ lane: 'needs', status: 'needs_human' });
     expect(only(inputs([chunk('ch_1', { status: 'delivering', open_prs: [domainPr()] })])).icon).toEqual({ lane: 'running', status: 'running' });
+    expect(only(inputs([chunk('ch_1', { status: 'done', terminal: true, open_prs: [domainPr()] })])).icon).toEqual({ lane: 'done', status: 'done' });
+    expect(only(inputs([chunk('ch_1', { status: 'stopped', terminal: true, open_prs: [domainPr()] })])).icon).toEqual({ lane: 'done', status: 'stopped' });
     expect(only(inputs([chunk('ch_1', { landed: true, status: 'done' })])).icon).toEqual({ lane: 'done', status: 'done' });
   });
 
