@@ -3399,7 +3399,8 @@ export const enableUrgencyApiUrgenciesKeyEnablePost = <ThrowOnError extends bool
  * Get Urgency Icon
  *
  * The urgency's icon, served with its media type, its digest as the entity tag, and a policy that lets no browser
- * run it; 304 when `If-None-Match` names the digest. 404 when the urgency carries none.
+ * run it; 304 when `If-None-Match` names the digest, answered without reading the icon's bytes. 404 when the
+ * urgency carries none.
  */
 export const getUrgencyIconApiUrgenciesKeyIconGet = <ThrowOnError extends boolean = false>(options: Options<GetUrgencyIconApiUrgenciesKeyIconGetData, ThrowOnError>): RequestResult<GetUrgencyIconApiUrgenciesKeyIconGetResponses, GetUrgencyIconApiUrgenciesKeyIconGetErrors, ThrowOnError> => (options.client ?? client).get<GetUrgencyIconApiUrgenciesKeyIconGetResponses, GetUrgencyIconApiUrgenciesKeyIconGetErrors, ThrowOnError>({ url: '/api/urgencies/{key}/icon', ...options });
 

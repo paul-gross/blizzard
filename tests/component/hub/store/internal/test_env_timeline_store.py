@@ -51,6 +51,7 @@ def _route(
     seq: int = 1,
     envs: tuple[str, ...] = ("env_a",),
     runner: str = "rn_1",
+    workspace: str = "w1",
 ) -> str:
     route_id = f"rt_{chunk_id}_{seq}"
     _insert(
@@ -59,7 +60,7 @@ def _route(
         route_id=route_id,
         chunk_id=chunk_id,
         runner_id=runner,
-        workspace_id="w1",
+        workspace_id=workspace,
         created_at=_at(minutes),
         seq=seq,
     )
@@ -159,6 +160,69 @@ def test_routes_narrow_to_one_chunk_or_one_project(tmp_path: Path) -> None:
 
     assert _chunks_of(store, chunk_id="ch_2") == ["ch_2"]
     assert _chunks_of(store, project=other) == ["ch_3"]
+
+
+def _newest(
+    store: EnvTimelineStore,
+    *,
+    since: datetime = _at(0),
+    until: datetime = _at(100),
+    project: str | None = None,
+    excluding: tuple[str, ...] = (),
+) -> list[str]:
+    created, _ = store.newest_routes(since=since, until=until, project=project, excluding=excluding)
+    return sorted(c.route_id for c in created)
+
+
+def test_newest_routes_keeps_one_route_per_runner_workspace_and_environment(tmp_path: Path) -> None:
+    store, engine = _store(tmp_path, *(f"ch_{n}" for n in range(1, 8)))
+    older = _route(engine, "ch_1", 1)
+    newer = _route(engine, "ch_2", 5)
+    other_runner = _route(engine, "ch_3", 2, runner="rn_2")
+    other_workspace = _route(engine, "ch_4", 3, workspace="w2")
+    # Its other environment keeps it, though ``newer`` beats it on ``env_a``.
+    two_envs = _route(engine, "ch_5", 4, envs=("env_a", "env_b"))
+    tied_low = _route(engine, "ch_6", 6, runner="rn_3")
+    tied_high = _route(engine, "ch_7", 6, runner="rn_3")
+
+    assert _newest(store) == sorted([newer, other_runner, other_workspace, two_envs, tied_high])
+    assert older not in _newest(store) and tied_low not in _newest(store)
+
+    created, _ = store.newest_routes(since=_at(0), until=_at(100), project=None, excluding=())
+    assert {c.route_id: c.environment_ids for c in created}[two_envs] == ("env_a", "env_b")
+
+
+def test_newest_routes_never_returns_an_excluded_route_and_reaches_past_it(tmp_path: Path) -> None:
+    store, engine = _store(tmp_path, "ch_1", "ch_2", "ch_3")
+    first = _route(engine, "ch_1", 1)
+    second = _route(engine, "ch_2", 2)
+    third = _route(engine, "ch_3", 3)
+
+    assert _newest(store, excluding=(third,)) == [second]
+    assert _newest(store, excluding=(third, second)) == [first]
+    assert _newest(store, excluding=(third, second, first)) == []
+
+
+def test_a_rival_outside_the_project_or_window_does_not_hide_the_newest_inside_it(tmp_path: Path) -> None:
+    store, engine = _store(tmp_path, "ch_1", "ch_ended", "ch_late")
+    other = seed_project(engine, "other")
+    _insert(engine, s.chunks, chunk_id="ch_other", graph_id="gr_1", minted_at=_T0, project_id=other)
+    kept = _route(engine, "ch_1", 1)
+    in_other_project = _route(engine, "ch_other", 2)
+    ended = _route(engine, "ch_ended", 3)
+    _release(engine, "ch_ended", 4, seq=2)
+    late = _route(engine, "ch_late", 50)
+    with engine.connect() as conn:
+        own = conn.execute(
+            sa.select(s.chunks.c.project_id).where(
+                s.chunks.c.tenant_id == default_tenant(engine), s.chunks.c.chunk_id == "ch_1"
+            )
+        ).scalar_one()
+
+    assert _newest(store, project=own, until=_at(100)) == [late]
+    assert _newest(store, project=own, until=_at(40)) == [ended]
+    assert _newest(store, project=own, since=_at(10), until=_at(40)) == [kept]
+    assert _newest(store, project=other, since=_at(10), until=_at(40)) == [in_other_project]
 
 
 def test_chunk_facts_reads_transitions_and_migrations(tmp_path: Path) -> None:

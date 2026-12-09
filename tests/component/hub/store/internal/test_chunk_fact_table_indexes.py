@@ -520,7 +520,31 @@ _TERMINAL_PROBE_READS: dict[str, Callable[[Engine], object]] = {
     "env_timeline_routes": lambda e: EnvTimelineStore(hub_store_connections(e)).routes(
         since=_NOW, until=_NOW + timedelta(days=1), project=None
     ),
+    "env_timeline_newest_routes": lambda e: _newest_routes(e),
 }
+
+
+def _newest_routes(engine: Engine) -> object:
+    return EnvTimelineStore(hub_store_connections(engine)).newest_routes(
+        since=_NOW, until=_NOW + timedelta(days=1), project="proj_1", excluding=["rt_picked"]
+    )
+
+
+def test_the_newest_route_rival_reads_only_the_windows_qualifying_routes(tmp_path: Path) -> None:
+    """The window's narrowing runs once, into a materialized set, and the rival probe searches that set alone —
+    never route history, and never the narrowing again per rival."""
+    engine = _engine(tmp_path)
+    ((_, plan),) = [
+        (sql, plan) for sql, plan in _issued_plans(engine, lambda: _newest_routes(engine)) if "rival" in sql
+    ]
+    details = [row[3] for row in plan]
+    assert "MATERIALIZE qualifying_routes" in details, plan
+    assert sum(d.startswith("SEARCH qualifying_created ") for d in details) == 1, plan
+    assert sum(d.startswith("SEARCH route_released ") for d in details) == 1, plan
+    rival = [d for d in details if re.search(r"\b(?:SEARCH|SCAN) rival\b", d)]
+    assert rival, plan
+    assert not any(" USING INDEX ix_" in d for d in rival), plan
+
 
 # A probe naming the node reached: a terminal alias, or a ``transitions`` seek covered by its index.
 _TERMINAL_PROBE = re.compile(r"SEARCH (?:terminal_transition|ranked_terminal) |SEARCH transitions USING COVERING ")

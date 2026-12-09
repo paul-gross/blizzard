@@ -263,8 +263,8 @@ class ChunkViewAssembler:
         runner_names = self._registry.names_for(
             route.runner_id for chunk in chunks if (route := routes.get(chunk.chunk_id)) is not None
         )
-        # The tenant's urgencies — one read of the set, joined to every row.
-        urgencies = self._urgency_reading.by_id()
+        # The page's urgencies, retired ones included — one batched read, narrowed to the page.
+        urgencies = self._urgency_reading.get_many({c.urgency_id for c in chunks if c.urgency_id is not None})
         # The page's projects — one batched read, narrowed to the page.
         projects = self._projects.get_many(sorted({c.project_id for c in chunks if c.project_id is not None}))
         # The page's sources, their config revisions read once on each request and never cached across requests.

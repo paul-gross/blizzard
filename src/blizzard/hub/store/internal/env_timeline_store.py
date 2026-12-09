@@ -8,12 +8,13 @@ tenant-scoped through the store's statement builders, and per-chunk reads go one
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, Connection, Table
+import sqlalchemy as sa
+from sqlalchemy import ColumnElement, Connection, FromClause, Table
 
 from blizzard.foundation.roles import adapter_model
 from blizzard.foundation.store.batching import id_batches
@@ -31,6 +32,7 @@ from blizzard.hub.domain.observability.env_timeline import (
     TimelineRunner,
 )
 from blizzard.hub.store import schema as s
+from blizzard.hub.store.internal.newest_fact import newer_row_exists
 from blizzard.hub.store.scoped import ScopedConnections
 
 # --- The timeline's readers: one entry per fact table, each saying which read consumes it ------------------------
@@ -38,11 +40,11 @@ from blizzard.hub.store.scoped import ScopedConnections
 #: One chunk's fact rows from a table, id-batched: ``(chunk_id, item)`` pairs.
 type _Rows = Iterator[tuple[str, Any]]
 #: A predicate over the ``route_created`` row that holds when the chunk's fact ended the route by ``since``.
-type _EndsRoute = Callable[[ScopedConnections, Table, datetime], ColumnElement[bool]]
+type _EndsRoute = Callable[[ScopedConnections, FromClause, datetime], ColumnElement[bool]]
 
 
 #: The filters a window applies to the ``route_created`` row.
-type _Narrow = Callable[[Table], list[ColumnElement[bool]]]
+type _Narrow = Callable[[FromClause], list[ColumnElement[bool]]]
 
 
 @adapter_model
@@ -90,7 +92,7 @@ def _batched(
 def _ended_by(table: Table, column: str) -> _EndsRoute:
     """A chunk-ending fact (completed, stopped) recorded between the route's creation and ``since``."""
 
-    def ends(store: ScopedConnections, created: Table, since: datetime) -> ColumnElement[bool]:
+    def ends(store: ScopedConnections, created: FromClause, since: datetime) -> ColumnElement[bool]:
         return ~store.exists(
             table,
             table.c.chunk_id == created.c.chunk_id,
@@ -101,7 +103,7 @@ def _ended_by(table: Table, column: str) -> _EndsRoute:
     return ends
 
 
-def _reached_terminal(store: ScopedConnections, created: Table, since: datetime) -> ColumnElement[bool]:
+def _reached_terminal(store: ScopedConnections, created: FromClause, since: datetime) -> ColumnElement[bool]:
     tr = s.transitions
     return ~store.exists(
         tr,
@@ -112,7 +114,7 @@ def _reached_terminal(store: ScopedConnections, created: Table, since: datetime)
     )
 
 
-def _released_by(store: ScopedConnections, created: Table, since: datetime) -> ColumnElement[bool]:
+def _released_by(store: ScopedConnections, created: FromClause, since: datetime) -> ColumnElement[bool]:
     # A route a later release of its chunk ended by ``since`` never reaches the window: the first release after a
     # route is no later than any after it.
     released = s.route_released
@@ -244,6 +246,7 @@ def _routes_created(
             environment_ids=tuple(env_ids.get(row.route_id, ())),
             created_at=row.created_at,
             seq=row.seq,
+            route_id=row.route_id,
         )
         for row in rows
     ]
@@ -322,18 +325,10 @@ class EnvTimelineStore:
     def __init__(self, store: ScopedConnections) -> None:
         self._store = store
 
-    def routes(
-        self,
-        *,
-        since: datetime | None,
-        until: datetime | None,
-        chunk_id: str | None = None,
-        project: str | None = None,
-    ) -> tuple[list[RouteCreated], list[RouteReleased]]:
-        window = next(r for r in TIMELINE_READERS.values() if isinstance(r, _RouteWindowReader))
-        batch_reader = next(r for r in TIMELINE_READERS.values() if isinstance(r, _RouteBatchReader))
-
-        def narrow(created: Table) -> list[ColumnElement[bool]]:
+    def _narrow(
+        self, *, since: datetime | None, until: datetime | None, chunk_id: str | None, project: str | None
+    ) -> _Narrow:
+        def narrow(created: FromClause) -> list[ColumnElement[bool]]:
             narrowed = [] if until is None else [created.c.created_at < until]
             if chunk_id is not None:
                 narrowed.append(created.c.chunk_id == chunk_id)
@@ -349,12 +344,72 @@ class EnvTimelineStore:
                 narrowed.extend(ends(self._store, created, since) for ends in _ends_route())
             return narrowed
 
-        with self._store.read("env_timeline.routes") as conn:
+        return narrow
+
+    def _read_routes(self, name: str, narrow: _Narrow) -> tuple[list[RouteCreated], list[RouteReleased]]:
+        window = next(r for r in TIMELINE_READERS.values() if isinstance(r, _RouteWindowReader))
+        batch_reader = next(r for r in TIMELINE_READERS.values() if isinstance(r, _RouteBatchReader))
+        with self._store.read(name) as conn:
             routes = window.read(self._store, conn, narrow)
             released: list[RouteReleased] = []
             for batch in id_batches(sorted({route.chunk_id for route in routes})):
                 released.extend(batch_reader.read(self._store, conn, batch))
         return routes, released
+
+    def routes(
+        self,
+        *,
+        since: datetime | None,
+        until: datetime | None,
+        chunk_id: str | None = None,
+        project: str | None = None,
+    ) -> tuple[list[RouteCreated], list[RouteReleased]]:
+        return self._read_routes(
+            "env_timeline.routes", self._narrow(since=since, until=until, chunk_id=chunk_id, project=project)
+        )
+
+    def newest_routes(
+        self, *, since: datetime, until: datetime, project: str | None, excluding: Collection[str]
+    ) -> tuple[list[RouteCreated], list[RouteReleased]]:
+        """The window's qualifying routes — its narrowing and the exclusion — are read once, one row per route and
+        environment, and the anti-join runs over that set alone: a route stays when, for one of its environments, no
+        qualifying route of the same runner, workspace and environment beats it in ``(created_at, route_id)``. A
+        rival is never sought in route history, so the pick costs the window's one pass however deep each
+        environment's history runs. ``excluding`` binds at most ``LATEST_ROUNDS`` ids per environment — a present
+        read's picks, never a route history."""
+        narrow = self._narrow(since=since, until=until, chunk_id=None, project=project)
+        excluded = sorted(excluding)
+        qualifying, envs = s.route_created.alias("qualifying_created"), s.route_environments.alias("qualifying_env")
+        window = (
+            self._store.select(
+                self._store.scope_join(qualifying, envs, qualifying.c.route_id == envs.c.route_id),
+                qualifying.c.route_id,
+                qualifying.c.runner_id,
+                qualifying.c.workspace_id,
+                envs.c.environment_id,
+                qualifying.c.created_at,
+            )
+            .where(*narrow(qualifying), *([qualifying.c.route_id.not_in(excluded)] if excluded else []))
+            .cte("qualifying_routes")
+            .prefix_with("MATERIALIZED")
+        )
+        candidate, rival = window.alias("candidate"), window.alias("rival")
+        beaten = newer_row_exists(
+            self._store,
+            rival,
+            partition=[
+                (candidate.c.runner_id, rival.c.runner_id),
+                (candidate.c.workspace_id, rival.c.workspace_id),
+                (candidate.c.environment_id, rival.c.environment_id),
+            ],
+            order=[(candidate.c.created_at, rival.c.created_at), (candidate.c.route_id, rival.c.route_id)],
+        )
+        picked = sa.select(candidate.c.route_id).where(~beaten)
+
+        def newest(created: FromClause) -> list[ColumnElement[bool]]:
+            return [created.c.route_id.in_(picked)]
+
+        return self._read_routes("env_timeline.newest_routes", newest)
 
     def chunk_facts(self, chunk_ids: Sequence[str]) -> dict[str, ChunkTimelineFacts]:
         read: dict[str, dict[str, list[Any]]] = defaultdict(lambda: defaultdict(list))

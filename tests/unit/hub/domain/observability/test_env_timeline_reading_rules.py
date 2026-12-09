@@ -4,7 +4,7 @@ lays the chunk's whole path over every route it took."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import cast
@@ -74,6 +74,21 @@ class _Facts:
         created = [c for c in self.created if chunk_id is None or c.chunk_id == chunk_id]
         return created, [r for r in self.released if chunk_id is None or r.chunk_id == chunk_id]
 
+    def newest_routes(
+        self, *, since: datetime, until: datetime, project: str | None, excluding: Collection[str]
+    ) -> tuple[list[RouteCreated], list[RouteReleased]]:
+        newest: dict[tuple[str, str, str], RouteCreated] = {}
+        for c in self.created:
+            if c.route_id in excluding:
+                continue
+            for env in c.environment_ids:
+                held = newest.get((c.runner_id, c.workspace_id, env))
+                if held is None or (c.created_at, c.route_id) > (held.created_at, held.route_id):
+                    newest[(c.runner_id, c.workspace_id, env)] = c
+        created = list({c.route_id: c for c in newest.values()}.values())
+        chunk_ids = {c.chunk_id for c in created}
+        return created, [r for r in self.released if r.chunk_id in chunk_ids]
+
     def chunk_facts(self, chunk_ids: Sequence[str]) -> dict[str, ChunkTimelineFacts]:
         self.read.append(list(chunk_ids))
         return {cid: self.chunks[cid] for cid in chunk_ids if cid in self.chunks}
@@ -82,8 +97,12 @@ class _Facts:
         return ROSTER
 
 
+@dataclass
 class _Graphs:
+    asked: list[str] = field(default_factory=list[str])
+
     def get_many(self, graph_ids: Sequence[str]) -> dict[str, Graph]:
+        self.asked.extend(graph_ids)
         return {g: GRAPH for g in graph_ids if g == "gr"}
 
 
@@ -92,10 +111,10 @@ class _NoArtifacts:
         return {}
 
 
-def _reading(facts: _Facts, *, now: float) -> EnvTimelineReading:
+def _reading(facts: _Facts, *, now: float, graphs: _Graphs | None = None) -> EnvTimelineReading:
     return EnvTimelineReading(
         facts=facts,
-        graphs=cast(IReadGraphRepository, _Graphs()),
+        graphs=cast(IReadGraphRepository, graphs or _Graphs()),
         artifacts=cast(IReadChunkArtifactsRepository, _NoArtifacts()),
         clock=FixedClock(at(now)),
     )
@@ -103,7 +122,7 @@ def _reading(facts: _Facts, *, now: float) -> EnvTimelineReading:
 
 def _held(chunk_id: str, created: float, released: float, seq: int) -> tuple[RouteCreated, RouteReleased]:
     return (
-        RouteCreated(chunk_id, "rn", "ws", ("e1",), at(created), seq=seq),
+        RouteCreated(chunk_id, "rn", "ws", ("e1",), at(created), seq=seq, route_id=f"rt_{chunk_id}_{seq}"),
         RouteReleased(chunk_id, at(released), seq=seq + 1),
     )
 
@@ -152,6 +171,20 @@ def test_the_present_read_looks_back_at_most_latest_rounds_routes() -> None:
     capped = _Facts([held[0], *(c for c, _ in beyond)], [held[1], *(r for _, r in beyond)], chunks)
     assert _lane(_reading(capped, now=60).read_latest(since=T0)) == []
     assert len(capped.read) == LATEST_ROUNDS
+
+
+def test_no_graph_is_read_twice_across_look_back_rounds() -> None:
+    held = _held("ch_held", 0, 10, seq=1)
+    bare = _bare_routes_after(10, 2)
+    chunks = {"ch_held": ChunkTimelineFacts("ch_held", graph_id="gr")} | {
+        c.chunk_id: ChunkTimelineFacts(c.chunk_id, graph_id="gr_gone") for c, _ in bare
+    }
+    facts = _Facts([held[0], *(c for c, _ in bare)], [held[1], *(r for _, r in bare)], chunks)
+    graphs = _Graphs()
+
+    assert _lane(_reading(facts, now=60, graphs=graphs).read_latest(since=T0)) == [("ch_held", "build")]
+    assert len(facts.read) == 3
+    assert sorted(graphs.asked) == ["gr", "gr_gone"]
 
 
 def test_the_step_read_lays_the_chunks_path_over_every_route_it_took() -> None:

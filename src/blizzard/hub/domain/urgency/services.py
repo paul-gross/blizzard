@@ -10,7 +10,7 @@ The caller publishes what a write moved once it commits (``bzh:publish-after-com
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
@@ -200,6 +200,11 @@ class UrgencyReading:
         """Every urgency of the tenant by id, the retired ones included, in one read — what a response naming
         chunks' urgencies joins them to. The read joins ``transaction`` when one is given."""
         return {u.urgency_id: u for u in self._urgencies.list_all(transaction=transaction)}
+
+    def get_many(self, urgency_ids: Iterable[UrgencyId]) -> dict[UrgencyId, Urgency]:
+        """The named urgencies by id, the retired ones included — what a page naming its chunks' urgencies joins
+        them to, read by the page's ids rather than the tenant's whole set."""
+        return self._urgencies.get_many(urgency_ids)
 
     def default_id(self) -> UrgencyId:
         """The id of the urgency the tenant's settings name as the default, in one read of the settings."""

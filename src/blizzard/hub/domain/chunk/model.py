@@ -747,6 +747,20 @@ class OperationalEvent:
 
 @domain_model
 @dataclass(frozen=True)
+class LoggedActivity:
+    """One ``event_log`` row as the activity feed renders it — the :class:`OperationalEvent` columns its
+    ``event-logged`` row carries, and no message or decoded payload."""
+
+    id: int
+    recorded_at: datetime
+    severity: EventLogSeverity
+    kind: str
+    runner_id: str | None
+    chunk_id: str | None
+
+
+@domain_model
+@dataclass(frozen=True)
 class EscalationOpen:
     """One fleet-wide **open** escalation — the input :class:`EventFeed` folds into the
     unified event feed. Carries its own ``chunk_id``, since the read it
@@ -871,7 +885,7 @@ class ActivityFeed:
     def of(
         cls,
         chunk_changed: Sequence[ActivityEntry],
-        events: Sequence[OperationalEvent],
+        events: Sequence[LoggedActivity],
         runner_changed: Sequence[RecordedPause],
         *,
         limit: int,
@@ -885,7 +899,7 @@ class ActivityFeed:
         return cls(merged[:limit])
 
     @staticmethod
-    def _of_event(row: OperationalEvent) -> ActivityEntry:
+    def _of_event(row: LoggedActivity) -> ActivityEntry:
         """One ``event_log`` row reshaped into the feed's common row type — its
         ``event-logged`` half."""
         return ActivityEntry(

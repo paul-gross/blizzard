@@ -17,6 +17,7 @@ from blizzard.hub.store.internal.urgency_chunks_store import UrgencyChunksStore
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
+    capture_statements,
     count_queries,
     emitted_events,
     hub_store_connections,
@@ -137,6 +138,23 @@ def test_the_icon_is_served_by_its_digest_under_a_policy_that_runs_nothing(hub: 
     again = hub.client.get("/api/urgencies/pic/icon", headers={"If-None-Match": served.headers["etag"]})
     assert again.status_code == 304
     assert hub.client.get("/api/urgencies/standard/icon").status_code == 404
+
+
+def test_a_matching_revalidation_answers_304_without_reading_the_icon_bytes(hub: HubHarness) -> None:
+    _create(hub, "pic", icon={"media_type": "image/png", "data": base64.b64encode(_PNG).decode()})
+    served = hub.client.get("/api/urgencies/pic/icon")
+    assert served.status_code == 200
+
+    with capture_statements(hub.engine) as statements:
+        again = hub.client.get("/api/urgencies/pic/icon", headers={"If-None-Match": served.headers["etag"]})
+
+    assert again.status_code == 304
+    assert again.content == b""
+    assert {k: again.headers[k] for k in ("etag", "content-security-policy", "x-content-type-options")} == {
+        k: served.headers[k] for k in ("etag", "content-security-policy", "x-content-type-options")
+    }
+    assert statements
+    assert not [sql for sql, _ in statements if "icon_data" in sql]
 
 
 def test_a_retire_moves_open_work_and_finished_work_keeps_its_urgency(hub: HubHarness) -> None:

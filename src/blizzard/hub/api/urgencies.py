@@ -346,6 +346,12 @@ def enable_urgency(
     return _shown(enabled, reading, identity)
 
 
+def _no_icon(urgency: Urgency) -> ProblemHTTPException:
+    return ProblemHTTPException(
+        partial(problems_admin.urgency_icon_not_found_problem, f"urgency {urgency.slug} carries no icon")
+    )
+
+
 @router.get(
     "/{key}/icon",
     response_class=Response,
@@ -358,14 +364,15 @@ def enable_urgency(
 @inject_sync
 def get_urgency_icon(urgency: PathUrgency, request: Request, reading: Reading) -> object:
     """The urgency's icon, served with its media type, its digest as the entity tag, and a policy that lets no browser
-    run it; 304 when `If-None-Match` names the digest. 404 when the urgency carries none."""
-    icon = reading.icon(urgency)
-    if icon is None:
-        raise ProblemHTTPException(
-            partial(problems_admin.urgency_icon_not_found_problem, f"urgency {urgency.slug} carries no icon")
-        )
-    etag = f'"{icon.digest}"'
+    run it; 304 when `If-None-Match` names the digest, answered without reading the icon's bytes. 404 when the
+    urgency carries none."""
+    if urgency.icon is None:
+        raise _no_icon(urgency)
+    etag = f'"{urgency.icon.digest}"'
     headers = {"ETag": etag, "Content-Security-Policy": _ICON_POLICY, "X-Content-Type-Options": "nosniff"}
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+    icon = reading.icon(urgency)
+    if icon is None:
+        raise _no_icon(urgency)
     return Response(content=icon.data, media_type=icon.media_type.value, headers=headers)

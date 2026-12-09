@@ -87,7 +87,9 @@ NEXT_GRAPH = Graph(
 def _route(
     created: float, *, released: float | None = None, runner: str = "rn", envs: tuple[str, ...] = ("e1",)
 ) -> RouteSpan:
-    return RouteSpan("ch", runner, "ws", envs, at(created), at(released) if released is not None else None)
+    return RouteSpan(
+        "ch", runner, "ws", envs, at(created), at(released) if released is not None else None, f"rt_{runner}_{created}"
+    )
 
 
 def _facts(chunk: ChunkTimelineFacts, *routes: RouteSpan) -> EnvTimelineFacts:
@@ -127,8 +129,8 @@ def _chunk(
 
 def test_each_route_is_released_by_the_first_release_of_its_chunk_after_it() -> None:
     created = [
-        RouteCreated("ch", "rn", "ws", ("e1",), at(0), seq=1),
-        RouteCreated("ch", "rn", "ws", ("e1",), at(10), 3),
+        RouteCreated("ch", "rn", "ws", ("e1",), at(0), seq=1, route_id="rt_1"),
+        RouteCreated("ch", "rn", "ws", ("e1",), at(10), 3, "rt_3"),
     ]
     released = [RouteReleased("ch", at(20), seq=4), RouteReleased("ch", at(5), seq=2)]
 
@@ -138,7 +140,9 @@ def test_each_route_is_released_by_the_first_release_of_its_chunk_after_it() -> 
 
 
 def test_a_route_with_no_release_after_it_still_holds_the_chunk() -> None:
-    (span,) = route_spans([RouteCreated("ch", "rn", "ws", ("e1",), at(10), seq=3)], [RouteReleased("ch", at(5), 2)])
+    (span,) = route_spans(
+        [RouteCreated("ch", "rn", "ws", ("e1",), at(10), seq=3, route_id="rt_3")], [RouteReleased("ch", at(5), 2)]
+    )
     assert span.released_at is None
 
 

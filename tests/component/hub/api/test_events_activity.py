@@ -11,18 +11,25 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from blizzard.foundation.event_log import EventLogSeverity
 from blizzard.foundation.instants import iso_utc
+from blizzard.foundation.store import batching as batching_module
 from blizzard.hub.store.internal.chunk_rows import record_deleted_row
 from tests.support.hub_request_auth import bearer, seed_enrolled
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
     chunk_stores,
+    count_queries,
+    count_rows_read,
     hub_store_connections,
+    most_bound_per_statement,
     seed_chunk,
     seed_graph,
     seed_promote,
+    seed_runner,
 )
 
 
@@ -222,3 +229,72 @@ def test_runner_bearer_token_is_rejected(tmp_path: Path) -> None:
 
     resp = hub.client.get("/api/activity", headers=bearer(token))
     assert resp.status_code == 403
+
+
+#: Each feed route's response field holding its rows.
+_ROWS = {"/api/activity": "activity", "/api/events": "events"}
+
+
+def _log_runner_events(hub: HubHarness, runner_ids: list[str]) -> None:
+    """One runner-scoped ``event_log`` row per runner id, a second apart in the given order."""
+    events = chunk_stores(hub.engine, hub.clock).events
+    for runner_id in runner_ids:
+        events.record_event(
+            severity=EventLogSeverity.WARNING,
+            kind=f"seen-{runner_id}",
+            runner_id=runner_id,
+            chunk_id=None,
+            lease_id=None,
+            node_name=None,
+            message="runner-scoped",
+            detail=None,
+            at=hub.clock.now(),
+        )
+        hub.clock.advance(timedelta(seconds=1))
+
+
+def test_the_feed_reads_the_same_statements_and_rows_however_deep_the_event_history(tmp_path: Path) -> None:
+    """Event history past ``limit`` costs the feed nothing: statements and rows read stay equal."""
+    (tmp_path / "shallow").mkdir()
+    (tmp_path / "deep").mkdir()
+    shallow = build_hub(tmp_path / "shallow")
+    deep = build_hub(tmp_path / "deep")
+    _log_runner_events(shallow, ["r-a"] * 8)
+    _log_runner_events(deep, ["r-a"] * 40)
+
+    def read(hub: HubHarness) -> object:
+        return _activity(hub, limit=5)
+
+    assert count_queries(shallow.engine, lambda: read(shallow)) == count_queries(deep.engine, lambda: read(deep))
+    assert count_rows_read(shallow.engine, lambda: read(shallow)) == count_rows_read(deep.engine, lambda: read(deep))
+
+
+def test_a_lensed_feed_binds_its_serving_runners_per_batch_and_answers_as_one_statement_would(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With more runners serving the project than one batch holds, ``GET /api/activity`` and ``GET /api/events``
+    bind at most a batch of runner ids per statement and still answer the lens's newest rows, cut to ``limit``."""
+    hub = build_hub(tmp_path)
+    runners = [f"r-{i}" for i in range(5)]
+    for runner_id in runners:
+        seed_runner(hub, runner_id, projects=("default",), register=False)
+    _log_runner_events(hub, [*runners, *reversed(runners), *runners])
+
+    def keys(path: str, field: str) -> list[Any]:
+        resp = hub.client.get(path, params={"project": "default", "limit": 6})
+        assert resp.status_code == 200, resp.text
+        return [row[field] for row in resp.json()[_ROWS[path]]]
+
+    def answers() -> tuple[list[Any], list[Any]]:
+        return keys("/api/activity", "key"), keys("/api/events", "id")
+
+    unbatched = answers()
+    monkeypatch.setattr(batching_module, "BATCH_SIZE", 2)
+    batched: list[tuple[list[Any], list[Any]]] = []
+
+    assert most_bound_per_statement(hub.engine, lambda: batched.append(answers()), runners) <= 2
+    assert batched[0] == unbatched
+    activity_keys, event_ids = unbatched
+    assert len(activity_keys) == len(event_ids) == 6
+    assert [f"event_log:{i}" for i in event_ids] == activity_keys
+    assert event_ids == sorted(event_ids, reverse=True)

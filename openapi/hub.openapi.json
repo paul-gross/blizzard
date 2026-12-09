@@ -70937,7 +70937,7 @@
     },
     "/api/urgencies/{key}/icon": {
       "get": {
-        "description": "The urgency's icon, served with its media type, its digest as the entity tag, and a policy that lets no browser\nrun it; 304 when `If-None-Match` names the digest. 404 when the urgency carries none.",
+        "description": "The urgency's icon, served with its media type, its digest as the entity tag, and a policy that lets no browser\nrun it; 304 when `If-None-Match` names the digest, answered without reading the icon's bytes. 404 when the\nurgency carries none.",
         "operationId": "get_urgency_icon_api_urgencies__key__icon_get",
         "parameters": [
           {

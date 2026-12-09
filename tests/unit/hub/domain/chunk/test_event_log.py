@@ -489,11 +489,11 @@ def test_activity_events_since_narrows_an_unknown_severity_by_its_kind_and_an_un
     store, engine, _clock = _store(tmp_path)
     _seed_unrecognized_severities(engine)
 
-    by_message = {e.message: e.severity for e in store.events.activity_events_since(T0, limit=10)}
+    by_kind = {e.kind: e.severity for e in store.events.activity_events_since(T0, limit=10)}
 
-    assert by_message == {
-        "recognized": EventLogSeverity.INFO,
-        "kind-fallback": EventLogSeverity.INFO,
-        "unknown-kind": EventLogSeverity.CRITICAL,
+    assert by_kind == {
+        "attempt-failed": EventLogSeverity.INFO,
+        "attempt-abandoned": EventLogSeverity.INFO,
+        "mystery-kind": EventLogSeverity.CRITICAL,
     }
-    assert all(type(severity) is EventLogSeverity for severity in by_message.values())
+    assert all(type(severity) is EventLogSeverity for severity in by_kind.values())
