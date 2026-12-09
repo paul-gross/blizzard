@@ -5,6 +5,7 @@ readings it refuses to guess at (a missing window, a turned-over window, a stale
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -12,7 +13,7 @@ import pytest
 
 from blizzard.foundation.declared_lever import DeclaredLever
 from blizzard.runner.subscriptions.subscription_sampler import ExternalSubscriptionUsageWindow
-from blizzard.runner.throttle.levers import budget_answer, pace_answer, schedule_answer, utilization_answer
+from blizzard.runner.throttle.levers import LeverAnswer, budget_answer, pace_answer, schedule_answer, utilization_answer
 from blizzard.runner.throttle.settings import (
     BudgetSettings,
     PaceSettings,
@@ -46,12 +47,28 @@ def _sample(
     return ExternalUsageSampleSummary(slug=_SLUG, sampled_at=_NOW - age, windows=windows, unlimited=unlimited)
 
 
-def _pace(settings: PaceSettings, sample: ExternalUsageSampleSummary | None):
-    return pace_answer(settings, sample=sample, slug=_SLUG, sample_interval_seconds=_INTERVAL, now=_NOW)
+@dataclass(frozen=True)
+class _Subscription:
+    slug: str = _SLUG
+    sample_interval_seconds: int = _INTERVAL
 
 
-def _line(settings: UtilizationSettings, sample: ExternalUsageSampleSummary | None):
-    return utilization_answer(settings, sample=sample, slug=_SLUG, sample_interval_seconds=_INTERVAL, now=_NOW)
+def _pace(settings: PaceSettings, sample: ExternalUsageSampleSummary | None) -> LeverAnswer:
+    answer = pace_answer(settings, sample=sample, subscription=_Subscription(), now=_NOW)
+    assert answer is not None
+    return answer
+
+
+def _line(settings: UtilizationSettings, sample: ExternalUsageSampleSummary | None) -> LeverAnswer:
+    answer = utilization_answer(settings, sample=sample, subscription=_Subscription(), now=_NOW)
+    assert answer is not None
+    return answer
+
+
+def test_a_runner_whose_subscription_the_host_does_not_serve_is_exempt_from_pace_and_utilization() -> None:
+    sample = _sample(_week(10))
+    assert pace_answer(PaceSettings(), sample=sample, subscription=None, now=_NOW) is None
+    assert utilization_answer(UtilizationSettings(below_pct=50), sample=sample, subscription=None, now=_NOW) is None
 
 
 # --- pace ------------------------------------------------------------------------------------------------------------

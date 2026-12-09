@@ -80,12 +80,12 @@ from blizzard.runner.host_layout import (
     HOST_CONFIG_FILENAME,
     LEGACY_CONFIG_FILENAME,
     WORKER_SCRATCH_DIRNAME,
-    Graduation,
     HostLayout,
     migrate_remedy,
 )
 from blizzard.runner.host_records.model import HostRecord
 from blizzard.runner.host_records.prompt import EffectiveWorkspacePrompt
+from blizzard.runner.hosting.graduation import Graduation
 from blizzard.runner.hosting.model import HaltedRunner
 from blizzard.runner.hosting.roster import HostRoster
 from blizzard.runner.hub.sealed_tokens import FIRST_REVISION, StoredToken, StoredTokenState

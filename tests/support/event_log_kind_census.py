@@ -85,7 +85,7 @@ EVENT_LOG_KIND_CENSUS: dict[str, Disposition] = {
     "transcript-sidechain-dropped": Recorded(
         "runner/transcripts/transcript_pump.py:TranscriptPump._warn_sidechains_dropped", "warning"
     ),
-    "worker-context-warned": Recorded("runner/lifecycle/context_sample.py:ContextSampleSweep._event", "warning"),
+    "worker-context-warned": Recorded("runner/usage/context_sample.py:ContextSampleSweep._event", "warning"),
     "worker-no-progress": Recorded(
         "runner/lifecycle/execution_observation.py:ExecutionObservationSweep._event", "warning"
     ),

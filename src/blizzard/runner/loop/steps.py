@@ -16,7 +16,6 @@ from blizzard.foundation.logging import get_logger
 from blizzard.runner.lifecycle.advance import AdvanceSweep
 from blizzard.runner.lifecycle.binding_recovery import BindingRecoverySweep
 from blizzard.runner.lifecycle.claim import InterruptedClaims
-from blizzard.runner.lifecycle.context_sample import ContextSampleSweep
 from blizzard.runner.lifecycle.drain import OutboundDrain
 from blizzard.runner.lifecycle.execution_observation import ExecutionObservationSweep
 from blizzard.runner.lifecycle.fill import BindingFill
@@ -27,10 +26,11 @@ from blizzard.runner.lifecycle.registration import Registration
 from blizzard.runner.lifecycle.restart_resume import RestartResume
 from blizzard.runner.lifecycle.retention import RetentionPrune
 from blizzard.runner.lifecycle.spawn import Spawner
-from blizzard.runner.lifecycle.spend_ceiling import SpendCeilingCheck
 from blizzard.runner.loop.context import LoopContext
 from blizzard.runner.throttle.gate import ThrottleGate
 from blizzard.runner.throttle.levers import LeverAnswer
+from blizzard.runner.throttle.spend_ceiling import SpendCeilingCheck
+from blizzard.runner.usage.context_sample import ContextSampleSweep
 
 #: This module's public API — the loop steps it owns, in tick order.
 __all__ = [
@@ -179,7 +179,7 @@ class Retention(Step):
 class ContextSample(Step):
     """Every running lease's live session context, sampled and warned on — never enforced.
 
-    Owned by :class:`~blizzard.runner.lifecycle.context_sample.ContextSampleSweep`."""
+    Owned by :class:`~blizzard.runner.usage.context_sample.ContextSampleSweep`."""
 
     def run(self) -> None:
         ContextSampleSweep(self.ctx).run()

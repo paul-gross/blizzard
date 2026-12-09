@@ -355,7 +355,6 @@ if TYPE_CHECKING:
     from blizzard.runner.lifecycle.attempt import AttemptContext
     from blizzard.runner.lifecycle.binding_recovery import MismatchContext, RecoveryContext
     from blizzard.runner.lifecycle.claim import ClaimContext
-    from blizzard.runner.lifecycle.context_sample import ContextSampleContext
     from blizzard.runner.lifecycle.dormant import DormantContext
     from blizzard.runner.lifecycle.drain import DrainContext
     from blizzard.runner.lifecycle.execution_observation import ExecutionObservationContext
@@ -372,14 +371,15 @@ if TYPE_CHECKING:
     from blizzard.runner.lifecycle.restart_resume import RestartResumeContext
     from blizzard.runner.lifecycle.retention import RetentionContext
     from blizzard.runner.lifecycle.spawn import SpawnContext
-    from blizzard.runner.lifecycle.spend_ceiling import SpendCeilingContext
     from blizzard.runner.lifecycle.usage_limit import UsageLimitContext
     from blizzard.runner.throttle.gate import GateContext
     from blizzard.runner.throttle.overload import OverloadContext
     from blizzard.runner.throttle.release import ReleaseContext
+    from blizzard.runner.throttle.spend_ceiling import SpendCeilingContext
     from blizzard.runner.transcripts.transcript_backfill import TranscriptBackfillContext
     from blizzard.runner.transcripts.transcript_drain import TranscriptDrainContext
     from blizzard.runner.transcripts.transcript_pump import TranscriptPumpContext
+    from blizzard.runner.usage.context_sample import ContextSampleContext
 
     _outbound_conforms: type[OutboundContext] = LoopContext
 

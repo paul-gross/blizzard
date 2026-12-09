@@ -34,6 +34,7 @@ from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY, host_key_provider, se
 from blizzard.runner.host_layout import HOST_CONFIG_FILENAME, HostLayout, hold_host
 from blizzard.runner.host_record_seed import HostRecordReads
 from blizzard.runner.host_settings_reader import HostSettingsReader
+from blizzard.runner.hosting.graduation import Graduation
 from blizzard.runner.hub.client import IHostRecordReader
 from blizzard.runner.runtime import StoreResetRefused, set_aside_sqlite, sqlite_store_file, sqlite_url
 from blizzard.runner.store.store_files import RunnerStoreFiles
@@ -52,7 +53,7 @@ from blizzard.runner.transfer.hosts import (
 )
 from blizzard.runner.transfer.ingest import IHereRecords, IHostCiphers, IIngestStores, ITokenFiles, RunnerIngest
 from blizzard.runner.transfer.refusals import SourceUnsupported
-from blizzard.runner.transfer.source import SQLITE_HEADER, DirectoryState, SourceKind, classify_source
+from blizzard.runner.transfer.source import SQLITE_HEADER, SourceKind, classify_source
 
 
 @adapter_model
@@ -176,11 +177,11 @@ class ConfigSourceHosts:
     _opened: dict[Path, _OpenSource] = field(default_factory=dict[Path, _OpenSource])
 
     def kind(self, source: Path) -> SourceKind:
-        directory = None
+        directory: Graduation | None = None
         is_file = False
         header = b""
         if source.is_dir():
-            directory = DirectoryState(HostLayout(source).graduation().value)
+            directory = HostLayout(source).graduation()
         elif source.is_file():
             is_file = True
             with source.open("rb") as handle:
