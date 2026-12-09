@@ -23,7 +23,7 @@ class _Graphs:
         self.loads.append(graph_id)
         return self.minted.get(graph_id)
 
-    def graph_id_of_enabled_name(self, name: str) -> str | None:
+    def graph_id_of_enabled_name(self, name: str, *, transaction: Any = None) -> str | None:
         return self.newest.get(name)
 
 

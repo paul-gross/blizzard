@@ -7,6 +7,7 @@ mint (:class:`GraphValidationError`); warnings ride along on the minted graph.""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -29,7 +30,7 @@ from blizzard.hub.domain.graph.model import (
     graph_name_lock,
 )
 from blizzard.hub.domain.graph.validation import Validator, cross_graph_warnings
-from blizzard.hub.domain.kernel.transactions import IHubTransactions
+from blizzard.hub.domain.kernel.transactions import IHubTransactions, ReadTransaction
 
 
 class DefaultGraphRetired(Exception):
@@ -78,6 +79,16 @@ def reconciliation_basis(
     if unreadable and every_mint_retired:
         raise UnreadableDefinitionHeld(name)
     return minted
+
+
+@domain_model
+@dataclass(frozen=True)
+class Reconciled:
+    """What reconciling one definition did: ``graph`` is the fresh mint, ``None`` when the name was already up to
+    date; ``had_prior_mint`` is whether the name had a stored mint when that was decided."""
+
+    graph: Graph | None
+    had_prior_mint: bool
 
 
 @domain_model
@@ -220,12 +231,21 @@ class GraphMintService:
     """Validate, reify, and persist a graph.
 
     Holds the *write* graph repository; the model refuses an invalid definition
-    (:class:`~blizzard.hub.domain.graph.validation.GraphValidationError`) before anything persists."""
+    (:class:`~blizzard.hub.domain.graph.validation.GraphValidationError`) before anything persists. ``transactions``
+    opens the unit :meth:`reconcile` re-decides in."""
 
-    def __init__(self, *, graphs: IWriteGraphRepository, clock: IClock, catalogue: HubActionCatalogue) -> None:
+    def __init__(
+        self,
+        *,
+        graphs: IWriteGraphRepository,
+        clock: IClock,
+        catalogue: HubActionCatalogue,
+        transactions: IHubTransactions,
+    ) -> None:
         self._graphs = graphs
         self._clock = clock
         self._catalogue = catalogue
+        self._transactions = transactions
 
     @property
     def graphs(self) -> IWriteGraphRepository:
@@ -244,13 +264,57 @@ class GraphMintService:
         enabled = self._graphs.enabled_names(graph.cross_graph_targets())
         return graph, [*result.warnings, *cross_graph_warnings(graph, enabled_names=enabled)]
 
-    def mint_if_changed(self, doc: GraphDoc, *, definition_yaml: str, minted: GraphDoc | None) -> Graph | None:
-        """Mint ``doc`` only if it differs from ``minted``, the store's newest of its name.
+    def reconcile(
+        self,
+        doc: GraphDoc,
+        *,
+        definition_yaml: str,
+        parse: Callable[[str | None, str], GraphDoc | None],
+        exclusive: bool = False,
+    ) -> Reconciled:
+        """Mint ``doc`` only if it differs from the store's newest mint of its name, deciding under the name's lock.
 
-        Returns the freshly minted :class:`Graph`, ``None`` when already up to date, and
-        raises as :meth:`mint` does — an invalid graph is never skipped as "unchanged".
-        Comparing *parsed* docs, not source YAML, makes "only if changed" correct."""
-        if not doc.differs_from(minted):
-            return None
-        graph, _ = self.mint(doc, definition_yaml=definition_yaml)
-        return graph
+        ``parse`` re-reads a stored definition (``None`` when never minted or no longer parsing), so the codec stays
+        at the edge. Comparing *parsed* docs, not source YAML, makes "only if changed" correct.
+
+        The decision reads the name's newest stored definition and whether any mint of it is enabled, so it runs
+        twice, as :meth:`DefaultGraphService.ensure_default` does: an unlocked pass answers up to date or held
+        without a lock or validation, so an unchanged definition is never validated; only a pass that says mint
+        runs :meth:`prepared`, then opens a unit holding :func:`graph_name_lock` and decides again, so a retire that
+        landed since the first read is honoured. Raises :class:`UnreadableDefinitionHeld` when the stored side no
+        longer parses and every mint of the name is retired, and as :meth:`mint` does — an invalid graph is never
+        skipped as "unchanged".
+
+        ``exclusive`` is for a caller whose own transaction already excludes every other writer of the name — a new
+        tenant's creation — so the first decision stands and no unit is opened."""
+        mint, had_prior = self._decide(doc, parse, None)
+        if not mint:
+            return Reconciled(None, had_prior)
+        graph, _ = self.prepared(doc)
+        if exclusive:
+            self._graphs.mint(graph, definition_yaml=definition_yaml, at=graph.created_at)
+            return Reconciled(graph, had_prior)
+        with self._transactions.begin() as transaction:
+            locked = transaction.lock_set(keys=[graph_name_lock(doc.name)])
+            mint, had_prior = self._decide(doc, parse, locked)
+            if not mint:
+                return Reconciled(None, had_prior)
+            self._graphs.mint(graph, definition_yaml=definition_yaml, at=graph.created_at, transaction=locked)
+        return Reconciled(graph, had_prior)
+
+    def _decide(
+        self, doc: GraphDoc, parse: Callable[[str | None, str], GraphDoc | None], transaction: ReadTransaction | None
+    ) -> tuple[bool, bool]:
+        """Whether ``doc`` should be minted, and whether its name has a stored mint — read in ``transaction``."""
+        stored = self._graphs.newest_definition_yaml(doc.name, transaction=transaction)
+        minted = parse(stored, doc.name)
+        unreadable = stored is not None and minted is None
+        basis = reconciliation_basis(
+            doc.name,
+            minted=minted,
+            unreadable=unreadable,
+            # The name has a stored mint here, so no enabled one means every mint is retired.
+            every_mint_retired=unreadable
+            and self._graphs.graph_id_of_enabled_name(doc.name, transaction=transaction) is None,
+        )
+        return doc.differs_from(basis), stored is not None

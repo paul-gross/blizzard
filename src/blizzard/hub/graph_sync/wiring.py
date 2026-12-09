@@ -12,10 +12,19 @@ from blizzard.hub.documents.codec import IConfigCodec
 from blizzard.hub.domain.graph.actions import HubActionCatalogue
 from blizzard.hub.domain.graph.authoring import GraphMintService
 from blizzard.hub.domain.graph.model import IReadGraphRepository, IWriteGraphRepository
+from blizzard.hub.domain.kernel.transactions import IHubTransactions
 from blizzard.hub.domain.tenancy.administration import PackagedGraphMint
 from blizzard.hub.graph_sync import GraphReconciliation, GraphReconciliations, GraphSyncOutcome
 from blizzard.hub.graphs import PackagedGraphs
 from blizzard.hub.tenancy import STORE_UNAVAILABLE
+
+
+class _NoUnits:
+    """Units a new tenant's creation never opens: its one transaction already holds the tenant exclusively, so its
+    reconciliation is ``exclusive`` and mints through graphs bound to that transaction."""
+
+    def begin(self) -> Any:
+        raise AssertionError("a tenant's creation mints without opening a unit")
 
 
 def packaged_minter(
@@ -26,7 +35,13 @@ def packaged_minter(
 
     def mint(graphs: IWriteGraphRepository) -> list[GraphSyncOutcome]:
         return GraphReconciliation(
-            GraphMintService(graphs=graphs, clock=clock, catalogue=catalogue), graphs, yaml, packaged
+            GraphMintService(
+                graphs=graphs, clock=clock, catalogue=catalogue, transactions=cast(IHubTransactions, _NoUnits())
+            ),
+            graphs,
+            yaml,
+            packaged,
+            exclusive=True,
         ).outcomes()
 
     return mint
