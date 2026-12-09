@@ -13,7 +13,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, Connection, FromClause, Table, and_
+import sqlalchemy as sa
+from sqlalchemy import ColumnElement, Connection, FromClause, Table
 
 from blizzard.foundation.roles import adapter_model
 from blizzard.foundation.store.batching import id_batches
@@ -370,35 +371,43 @@ class EnvTimelineStore:
     def newest_routes(
         self, *, since: datetime, until: datetime, project: str | None, excluding: Collection[str]
     ) -> tuple[list[RouteCreated], list[RouteReleased]]:
-        """The anti-join keeps a route that, for one of its environments, no qualifying route of the same runner,
-        workspace and environment beats in ``(created_at, route_id)``; the rival carries the window's whole
-        narrowing and the exclusion. ``excluding`` binds at most ``LATEST_ROUNDS`` ids per environment — a present
+        """The window's qualifying routes — its narrowing and the exclusion — are read once, one row per route and
+        environment, and the anti-join runs over that set alone: a route stays when, for one of its environments, no
+        qualifying route of the same runner, workspace and environment beats it in ``(created_at, route_id)``. A
+        rival is never sought in route history, so the pick costs the window's one pass however deep each
+        environment's history runs. ``excluding`` binds at most ``LATEST_ROUNDS`` ids per environment — a present
         read's picks, never a route history."""
         narrow = self._narrow(since=since, until=until, chunk_id=None, project=project)
         excluded = sorted(excluding)
-
-        def qualifying(created: FromClause) -> list[ColumnElement[bool]]:
-            return [*narrow(created), *([created.c.route_id.not_in(excluded)] if excluded else [])]
+        qualifying, envs = s.route_created.alias("qualifying_created"), s.route_environments.alias("qualifying_env")
+        window = (
+            self._store.select(
+                self._store.scope_join(qualifying, envs, qualifying.c.route_id == envs.c.route_id),
+                qualifying.c.route_id,
+                qualifying.c.runner_id,
+                qualifying.c.workspace_id,
+                envs.c.environment_id,
+                qualifying.c.created_at,
+            )
+            .where(*narrow(qualifying), *([qualifying.c.route_id.not_in(excluded)] if excluded else []))
+            .cte("qualifying_routes")
+            .prefix_with("MATERIALIZED")
+        )
+        candidate, rival = window.alias("candidate"), window.alias("rival")
+        beaten = newer_row_exists(
+            self._store,
+            rival,
+            partition=[
+                (candidate.c.runner_id, rival.c.runner_id),
+                (candidate.c.workspace_id, rival.c.workspace_id),
+                (candidate.c.environment_id, rival.c.environment_id),
+            ],
+            order=[(candidate.c.created_at, rival.c.created_at), (candidate.c.route_id, rival.c.route_id)],
+        )
+        picked = sa.select(candidate.c.route_id).where(~beaten)
 
         def newest(created: FromClause) -> list[ColumnElement[bool]]:
-            envs = s.route_environments.alias("newest_env")
-            rival_created = s.route_created.alias("rival_created")
-            rival_envs = s.route_environments.alias("rival_env")
-            beaten = newer_row_exists(
-                self._store,
-                self._store.scope_join(rival_created, rival_envs, rival_created.c.route_id == rival_envs.c.route_id),
-                partition=[
-                    (created.c.runner_id, rival_created.c.runner_id),
-                    (created.c.workspace_id, rival_created.c.workspace_id),
-                    (envs.c.environment_id, rival_envs.c.environment_id),
-                ],
-                order=[
-                    (created.c.created_at, rival_created.c.created_at),
-                    (created.c.route_id, rival_created.c.route_id),
-                ],
-                where=and_(*qualifying(rival_created)),
-            ).correlate_except(rival_created, rival_envs)
-            return [*qualifying(created), self._store.exists(envs, envs.c.route_id == created.c.route_id, ~beaten)]
+            return [created.c.route_id.in_(picked)]
 
         return self._read_routes("env_timeline.newest_routes", newest)
 

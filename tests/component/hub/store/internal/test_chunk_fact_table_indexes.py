@@ -530,22 +530,20 @@ def _newest_routes(engine: Engine) -> object:
     )
 
 
-def test_the_newest_route_rival_seeks_newer_routes_by_recency(tmp_path: Path) -> None:
-    """The rival probe reads only routes after its candidate, through the recency index, and joins each one's
-    environments by route — never a runner's or tenant's whole route history per candidate."""
+def test_the_newest_route_rival_reads_only_the_windows_qualifying_routes(tmp_path: Path) -> None:
+    """The window's narrowing runs once, into a materialized set, and the rival probe searches that set alone —
+    never route history, and never the narrowing again per rival."""
     engine = _engine(tmp_path)
     ((_, plan),) = [
         (sql, plan) for sql, plan in _issued_plans(engine, lambda: _newest_routes(engine)) if "rival" in sql
     ]
-    rival = [row[3] for row in plan if re.search(r"\b(?:SEARCH|SCAN) rival_", row[3])]
-    assert any(
-        "rival_created USING INDEX ix_route_created_tenant_created_at_route_id (tenant_id=? AND created_at>?" in d
-        for d in rival
-    ), plan
-    assert any(
-        "rival_env USING INDEX ix_route_environments_tenant_route_id (tenant_id=? AND route_id=?)" in d for d in rival
-    ), plan
-    assert not any(d.startswith("SCAN") for d in rival), plan
+    details = [row[3] for row in plan]
+    assert "MATERIALIZE qualifying_routes" in details, plan
+    assert sum(d.startswith("SEARCH qualifying_created ") for d in details) == 1, plan
+    assert sum(d.startswith("SEARCH route_released ") for d in details) == 1, plan
+    rival = [d for d in details if re.search(r"\b(?:SEARCH|SCAN) rival\b", d)]
+    assert rival, plan
+    assert not any(" USING INDEX ix_" in d for d in rival), plan
 
 
 # A probe naming the node reached: a terminal alias, or a ``transitions`` seek covered by its index.
