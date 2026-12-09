@@ -21,6 +21,7 @@ from blizzard.runner.harness.adapter import (
     IHarnessUsageLimits,
     IHarnessWorkerLifecycle,
 )
+from blizzard.runner.harness.health_cache import IReadHarnessHealth
 from blizzard.runner.harness.observation import IHarnessExecutionObservation
 from blizzard.runner.harness.transcript import IHarnessTranscriptSource
 
@@ -72,6 +73,12 @@ class IHarnessKnownRegistry(Protocol):
 
     @property
     def known_harnesses(self) -> tuple[str, ...]: ...
+
+
+class ICurrentHarnessRegistry(Protocol):
+    """Capture the registry and health cache of one published harness set."""
+
+    def snapshot(self) -> tuple[IHarnessKnownRegistry, IReadHarnessHealth]: ...
 
 
 class IHarnessLifecycleAndVerdictRegistry(Protocol):

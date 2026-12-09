@@ -53,7 +53,7 @@ from blizzard.runner.harness import wiring as harness
 from blizzard.runner.harness.binding_selection import BindingSelection
 from blizzard.runner.harness.bundle import BundleSnapshot
 from blizzard.runner.harness.harness_set import HarnessSets
-from blizzard.runner.harness.registry import IHarnessKnownRegistry, IHarnessSelfTestRegistry
+from blizzard.runner.harness.registry import ICurrentHarnessRegistry, IHarnessKnownRegistry, IHarnessSelfTestRegistry
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_records import wiring as host_records
 from blizzard.runner.hosting import wiring as hosting
@@ -457,6 +457,7 @@ RUNNER_EAGER: tuple[Any, ...] = (
     HarnessSets,
     RunnerHarnessKey,
     IHarnessKnownRegistry,
+    ICurrentHarnessRegistry,
     IHarnessSelfTestRegistry,
     TracingSettings,
     LeaseTraceSweep | None,

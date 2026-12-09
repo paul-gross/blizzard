@@ -97,7 +97,10 @@ class _NoHarnesses:
     def key_for(self, current: RunnerConfig) -> HarnessAssemblyKey:
         return self._key
 
-    def assemble(self, key: HarnessAssemblyKey, current: HarnessSet | None) -> HarnessSet:
+    def active_harness_ids(self) -> frozenset[str]:
+        return frozenset()
+
+    def assemble(self, key: HarnessAssemblyKey, current: HarnessSet | None, active_ids: frozenset[str]) -> HarnessSet:
         return cast("HarnessSet", object())
 
 

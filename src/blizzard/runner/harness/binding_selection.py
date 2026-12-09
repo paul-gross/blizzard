@@ -5,11 +5,11 @@ refuses it."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 from typing import Any, Protocol, cast
 
-from blizzard.foundation.roles import collaborator
+from blizzard.foundation.roles import collaborator, domain_model
 from blizzard.runner.harness.capability_snapshot import BinaryVersionCache
 from blizzard.runner.harness.declaration import HarnessSection, IHarnessDeclaration, IVersionSelectedDeclaration
 
@@ -70,12 +70,55 @@ def select_declaration(
     The probe may reuse successful evidence; health reports a missing binary."""
     if len(family) == 1 or not section.enabled:
         return family[0]
-    candidates = [cast(IVersionSelectedDeclaration[Any], declaration) for declaration in family]
     binary = probed_binary(family, section)
     if not versions.binary_present(binary):
         return family[0]
     raw = versions.observe_version(binary)
-    return next((each for each in candidates if each.admits_version(raw)), family[0])
+    return _admitted_declaration(family, raw) or family[0]
+
+
+def _admitted_declaration(
+    family: Sequence[IHarnessDeclaration[Any]], raw: str | None
+) -> IHarnessDeclaration[Any] | None:
+    return next((item for item in family if cast(IVersionSelectedDeclaration[Any], item).admits_version(raw)), None)
+
+
+@domain_model
+@dataclass(frozen=True)
+class RecoverySelection:
+    declaration_indexes: Mapping[str, int]
+    pending: frozenset[str]
+    forget_binaries: frozenset[str]
+
+
+def select_recovery_bindings(
+    families: HarnessFamilies,
+    sections: Sequence[HarnessSection],
+    active_ids: Set[str],
+    versions: IVersionProbe,
+) -> RecoverySelection:
+    """Select available disabled bindings for active sessions without changing the ordinary sections."""
+    chosen: dict[str, int] = {}
+    pending: set[str] = set()
+    forget: set[str] = set()
+    for section in sections:
+        harness_id = section.harness_id
+        if section.enabled or harness_id not in active_ids:
+            continue
+        family = families[harness_id]
+        binary = probed_binary(family, section)
+        if not versions.binary_present(binary):
+            continue
+        index = 0
+        if len(family) > 1:
+            admitted = _admitted_declaration(family, versions.observe_version(binary))
+            if admitted is None:
+                pending.add(harness_id)
+                forget.add(binary)
+                continue
+            index = next(i for i, declaration in enumerate(family) if declaration is admitted)
+        chosen[harness_id] = index
+    return RecoverySelection(chosen, frozenset(pending), frozenset(forget))
 
 
 def select_bindings(
@@ -94,7 +137,9 @@ __all__ = [
     "BindingSelection",
     "HarnessFamilies",
     "IVersionProbe",
+    "RecoverySelection",
     "probed_binary",
     "select_bindings",
     "select_declaration",
+    "select_recovery_bindings",
 ]

@@ -1,15 +1,19 @@
 import weakref
+from dataclasses import replace
 from unittest.mock import Mock
 
 import pytest
 
 from blizzard.runner.harness.harness_set import (
+    HarnessAssemblyInputs,
     HarnessAssemblyKey,
     HarnessSet,
     HarnessSets,
     JudgeInvocation,
     WorkerInvocation,
 )
+from blizzard.runner.harness.opencode.section import OpenCodeSection
+from blizzard.runner.harness.wiring import HarnessSections
 
 
 def test_only_last_key_is_cached_and_failed_build_does_not_replace_it() -> None:
@@ -30,6 +34,53 @@ def test_only_last_key_is_cached_and_failed_build_does_not_replace_it() -> None:
     assert sets.select(b) is second
     assert sets.select(a) is third
     assert build.call_count == 4
+
+
+def test_recovery_key_preserves_only_enabled_identities_for_same_inputs_and_source() -> None:
+    sections = HarnessSections.defaults()
+    inputs = Mock(spec=HarnessAssemblyInputs, sections=tuple(sections))
+    enabled = next(section for section in sections if section.enabled)
+    disabled = OpenCodeSection(enabled=False)
+    inputs.sections = (enabled, disabled)
+    old = HarnessAssemblyKey((inputs,), ((enabled.harness_id, 1), (disabled.harness_id, 2)), "source")
+    new = HarnessAssemblyKey((inputs,), ((enabled.harness_id, 3), (disabled.harness_id, 4)), "source")
+    sets = HarnessSets(Mock())
+    key = sets.recovery_key(new, old)
+    assert key.binary_identities == ((enabled.harness_id, 1), (disabled.harness_id, 4))
+    assert key.preserve_selection
+    other_source = replace(new, bundle_source_identity="other")
+    assert sets.recovery_key(other_source, old) is other_source
+
+
+def test_recovery_retry_cadence_requires_same_set_and_advances_without_a_session() -> None:
+    sets = HarnessSets(Mock())
+    selected = Mock(spec=HarnessSet, pending_recovery=frozenset({"opencode"}))
+    assert sets.recovery_retry_due(selected, None, 0, 0) == (False, 0)
+    assert sets.recovery_retry_due(selected, selected, 0, 0) == (True, 30)
+    assert sets.recovery_retry_due(selected, selected, 29.99, 30) == (False, 30)
+    assert sets.recovery_retry_due(selected, selected, 30, 30) == (True, 60)
+
+
+def test_recovery_retry_matches_only_active_pending_bindings() -> None:
+    sets = HarnessSets(Mock())
+    selected = Mock(spec=HarnessSet, pending_recovery=frozenset({"opencode"}))
+    assert not sets.recovery_retry_matches(selected, frozenset())
+    assert not sets.recovery_retry_matches(selected, frozenset({"claude_code"}))
+    assert sets.recovery_retry_matches(selected, frozenset({"opencode", "claude_code"}))
+
+
+def test_active_session_supplier_is_read_only_when_building() -> None:
+    built = Mock(spec=HarnessSet, pending_recovery=frozenset({"opencode"}))
+    build = Mock(return_value=built)
+    supplier = Mock(return_value=frozenset({"opencode"}))
+    sets = HarnessSets(build)
+    key = HarnessAssemblyKey((1,))
+    assert sets.select(key, supplier) is built
+    build.assert_called_once_with(key, None, frozenset({"opencode"}))
+    sets.prepare(key, supplier)
+    assert supplier.call_count == 1
+    assert sets.retry_recovery(key, supplier) is built
+    assert supplier.call_count == 2
 
 
 def test_retained_invocations_keep_their_original_set() -> None:

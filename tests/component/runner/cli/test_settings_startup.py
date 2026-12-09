@@ -13,19 +13,21 @@ from blizzard.foundation.secrets.value import SecretValue
 from blizzard.foundation.settings_record.vocabulary import Change, Entry
 from blizzard.runner.harness.adapter import HarnessVersionChangedError
 from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
-from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSet, HarnessSets, WorkerInvocation
+from blizzard.runner.harness.harness_set import HarnessSets, WorkerInvocation
 from blizzard.runner.harness.identity import SessionReference
 from blizzard.runner.harness.opencode_v2.adapter import OpenCodeTwoAdapter
 from blizzard.runner.harness.opencode_v2.driver import ServiceIdentity
 from blizzard.runner.harness.wiring import harness_families
 from blizzard.runner.hosting.model import CLI, OPERATOR, SEED, HostedRunnerOp, HostingFact, RunnerAdmission
 from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.leases.model import NewLease
+from blizzard.runner.leases.model import Lease, NewLease
 from blizzard.runner.lifecycle.registration import Registration
 from blizzard.runner.loop.context import LoopContext
+from blizzard.runner.loop_wiring import RunnerStepper
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
+from blizzard.runner.store.internal.lease_record_store import LeaseRecordStore
 from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from blizzard.runner.store.scoped import RunnerStoreConnections
 from blizzard.runner.store.wiring import runner_admission_store
@@ -224,23 +226,11 @@ def test_recovery_read_failure_keeps_context_and_set_atomic(
             if method == "list_active_leases"
             else runner_get(runner, RunnerStores).liveness
         )
-        original = getattr(type(store), method)
-        prepared = False
-        original_prepare = HarnessSets.prepare
-
-        def prepare(sets: HarnessSets, key: HarnessAssemblyKey) -> HarnessSet:
-            nonlocal prepared
-            result = original_prepare(sets, key)
-            prepared = True
-            return result
 
         def failing(*args: object, **kwargs: object) -> object:
-            if prepared:
-                raise RuntimeError("recovery read failed")
-            return original(*args, **kwargs)
+            raise RuntimeError("recovery read failed")
 
         with monkeypatch.context() as patch:
-            patch.setattr(HarnessSets, "prepare", prepare)
             patch.setattr(type(store), method, failing)
             assert stepper._context() is first  # pyright: ignore[reportPrivateUsage]
         assert runner_get(runner, HarnessSets).current is old_set
@@ -313,6 +303,123 @@ def test_disabled_session_recovers_when_binary_becomes_available(
         assert "opencode" not in runner_get(runner, HarnessSets).current.registry.known_harnesses
     finally:
         stepper.close()
+        graph.close()
+
+
+def test_ready_startup_reads_once_even_with_recursive_recovery(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
+    binary = tmp_path / "opencode"
+    binary.write_text("#!/bin/sh\necho 2.1.0\n")
+    binary.chmod(0o755)
+    url = f"sqlite:///{tmp_path / 'host.db'}"
+    write_minimal_host(
+        tmp_path,
+        top=f'db_url = "{url}"',
+        runner=f'[runner.opencode]\nenabled = false\nbinary = "{binary}"\n',
+    )
+    host = load_host_config(tmp_path)
+    migrated_store_at(url)
+    base = make_store(url, TEST_RUNNER_ID)
+    now = datetime.now(UTC)
+    RunnerIdentityStore(base.connections).record_runner_identity(
+        RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, now)
+    )
+    base.record_mint(new_mint(NewLease("lease_a", "ch_a", "gr_a", "nd_a", "build", 1, 2, now), harness_id="opencode"))
+    base.record_spawn(
+        "lease_a",
+        pid=123,
+        process_start_time="start",
+        spawned_at=now,
+        session=SessionReference("opencode", "session-a"),
+    )
+    ready, _ = seed_runners(host, clock=SystemClock())
+    reads = 0
+    original = LeaseRecordStore.list_active_leases
+
+    def count_reads(store: LeaseRecordStore) -> list[Lease]:
+        nonlocal reads
+        reads += 1
+        return original(store)
+
+    monkeypatch.setattr(LeaseRecordStore, "list_active_leases", count_reads)
+    graph = build_host_process(host, ready)
+    try:
+        selected = runner_get(host_runners(graph)[0], HarnessSets).current
+        assert selected.recovery is not None
+        assert "opencode" in selected.recovery.registry.known_harnesses
+        assert reads == 1
+    finally:
+        graph.close()
+
+
+def test_changed_harness_key_shares_one_lease_read_with_reattachment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
+    binary = tmp_path / "opencode"
+    binary.write_text("#!/bin/sh\necho 2.1.0\n")
+    binary.chmod(0o755)
+    url = f"sqlite:///{tmp_path / 'host.db'}"
+    write_minimal_host(
+        tmp_path,
+        top=f'db_url = "{url}"',
+        runner=f'[runner.opencode]\nenabled = false\nbinary = "{tmp_path / "missing"}"\n',
+    )
+    host = load_host_config(tmp_path)
+    migrated_store_at(url)
+    base = make_store(url, TEST_RUNNER_ID)
+    now = datetime.now(UTC)
+    RunnerIdentityStore(base.connections).record_runner_identity(
+        RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, now)
+    )
+    base.record_mint(new_mint(NewLease("lease_a", "ch_a", "gr_a", "nd_a", "build", 1, 2, now), harness_id="opencode"))
+    base.record_spawn(
+        "lease_a",
+        pid=123,
+        process_start_time="start",
+        spawned_at=now,
+        session=SessionReference("opencode", "session-a"),
+    )
+    ready, _ = seed_runners(host, clock=SystemClock())
+    graph = build_host_process(host, ready)
+    runner = host_runners(graph)[0]
+    stepper = runner_get(runner, RunnerStepper)
+    try:
+        first = stepper._context()  # pyright: ignore[reportPrivateUsage]
+        sets = runner_get(runner, HarnessSets)
+        old_set = sets.current
+        invocation = WorkerInvocation("lease_a", 1)
+        assert sets.find(invocation) is None
+        settings = runner_get(runner, RunnerStores).settings
+        reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
+        assert reader is not None
+        settings.write(
+            Change("edit", sets={"opencode.binary": str(binary)}),
+            if_match=settings.snapshot().revision,
+            validate=reader.validate,
+            door="api",
+            actor="test",
+        )
+        reads = 0
+        list_active = LeaseRecordStore.list_active_leases
+
+        def count_reads(store: LeaseRecordStore) -> list[Lease]:
+            nonlocal reads
+            reads += 1
+            return list_active(store)
+
+        monkeypatch.setattr(LeaseRecordStore, "list_active_leases", count_reads)
+        second = stepper._context()  # pyright: ignore[reportPrivateUsage]
+        assert second is not first
+        assert sets.current is not old_set
+        assert reads == 1
+        recovered = sets.lookup(invocation)
+        assert "opencode_v2" in type(recovered.selection.of("opencode")).__module__
+        assert second.harnesses_for_lease("lease_a").lifecycle("opencode") is not None
+        reads = 0
+        assert stepper._context() is second  # pyright: ignore[reportPrivateUsage]
+        assert reads == 0
+    finally:
         graph.close()
 
 
@@ -431,30 +538,50 @@ def test_recovery_retries_unchanged_binary_version_after_transient_failure(
     )
     ready, _ = seed_runners(host, clock=SystemClock())
     clock = ManualMonotonicClock()
+    reads = 0
+    list_active = LeaseRecordStore.list_active_leases
+
+    def count_reads(store: LeaseRecordStore) -> list[Lease]:
+        nonlocal reads
+        reads += 1
+        return list_active(store)
+
+    monkeypatch.setattr(LeaseRecordStore, "list_active_leases", count_reads)
     graph = build_host_process(host, ready, monotonic_clock=clock)
     runner = host_runners(graph)[0]
-    stepper = stepper_of(runner)
+    stepper = runner_get(runner, RunnerStepper)
     try:
+        assert reads == 1  # Ready startup assembly, including any recursive recovery assembly.
+        reads = 0
         first = stepper._context()  # pyright: ignore[reportPrivateUsage]
+        assert reads == 1
         selected = runner_get(runner, HarnessSets).current
         assert selected.pending_recovery == frozenset({"opencode"})
         assert runner_get(runner, HarnessSets).find(WorkerInvocation("lease_a", 1)) is None
         before = calls.read_text().splitlines()
         assert before == ["x"]
+        reads = 0
         for _ in range(3):
             assert stepper._context() is first  # pyright: ignore[reportPrivateUsage]
+        assert reads == 0
         assert calls.read_text().splitlines() == before
 
         if persistent:
             clock.advance(31)
             assert stepper._context() is first  # pyright: ignore[reportPrivateUsage]
+            assert reads == 1
             assert len(calls.read_text().splitlines()) == len(before) + 1
             assert runner_get(runner, HarnessSets).current is selected
             assert runner_get(runner, HarnessSets).find(WorkerInvocation("lease_a", 1)) is None
+            reads = 0
+            assert stepper._context() is first  # pyright: ignore[reportPrivateUsage]
+            assert reads == 0
 
         answer.write_text("2.1.0")
         clock.advance(31)
+        reads = 0
         second = stepper._context()  # pyright: ignore[reportPrivateUsage]
+        assert reads == 1
         assert second is not first
         assert runner_get(runner, HarnessSets).current.registry is selected.registry
         assert runner_get(runner, HarnessSets).current.health is selected.health
@@ -462,8 +589,10 @@ def test_recovery_retries_unchanged_binary_version_after_transient_failure(
         recovered = runner_get(runner, HarnessSets).lookup(WorkerInvocation("lease_a", 1))
         assert "opencode_v2" in type(recovered.selection.of("opencode")).__module__
         assert "opencode" not in runner_get(runner, HarnessSets).current.registry.known_harnesses
+        reads = 0
+        assert stepper._context() is second  # pyright: ignore[reportPrivateUsage]
+        assert reads == 0
     finally:
-        stepper.close()
         graph.close()
 
 

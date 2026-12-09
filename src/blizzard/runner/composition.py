@@ -83,10 +83,9 @@ from blizzard.runner.environments.workspaces import (
 )
 from blizzard.runner.events.broker import EventBroker, RunnerEventPublisher
 from blizzard.runner.events.publisher import IRunnerEventPublisher
-from blizzard.runner.harness.binding_selection import BindingSelection, CachedVersionProbe, probed_binary
+from blizzard.runner.harness.binding_selection import BindingSelection, CachedVersionProbe, select_recovery_bindings
 from blizzard.runner.harness.bundle import BundleSnapshot
 from blizzard.runner.harness.capability_snapshot import BinaryVersionCache, HarnessVersionCache, default_harness_id
-from blizzard.runner.harness.declaration import IVersionSelectedDeclaration
 from blizzard.runner.harness.harness_set import HarnessAssemblyInputs, HarnessAssemblyKey, HarnessSet, HarnessSets
 from blizzard.runner.harness.health_cache import HarnessHealthCache
 from blizzard.runner.harness.internal.binary_identity import ToolBinaryIdentity
@@ -753,7 +752,24 @@ class RunnerHarnessAssembly:
         """The key a rebuild from ``current`` selects; it publishes as the opening set did."""
         return harness_assembly_key(self._inputs(current, publish=self._first.publish, bundle=self._first.bundle))
 
-    def assemble(self, key: HarnessAssemblyKey, current: HarnessSet | None, *, recovering: bool = False) -> HarnessSet:
+    def active_harness_ids(self) -> frozenset[str]:
+        """Snapshot the durable sessions needed by the opening assembly."""
+        if not self._ready:
+            return frozenset()
+        return frozenset(
+            lease.harness_id
+            for lease in self._lease_records.list_active_leases()
+            if lease.session_id is not None and lease.harness_id is not None
+        )
+
+    def assemble(
+        self,
+        key: HarnessAssemblyKey,
+        current: HarnessSet | None,
+        active_ids: frozenset[str],
+        *,
+        recovering: bool = False,
+    ) -> HarnessSet:
         """The set ``key`` names over the runner's ``current`` set, whose selection a rebuild may keep; ``recovering``
         assembles only the retained bindings' recovery set."""
         inputs = cast(HarnessAssemblyInputs, key.values[0])
@@ -781,44 +797,29 @@ class RunnerHarnessAssembly:
             or select_harness_bindings(sections, versions=versions)
         )
         recovery_sections: tuple[Any, ...] = ()
-        pending_recovery: set[str] = set()
+        pending_recovery: frozenset[str] = frozenset()
         if not recovering and self._ready:
-            active_ids = {
-                lease.harness_id
-                for lease in self._lease_records.list_active_leases()
-                if lease.session_id is not None and lease.harness_id is not None
-            }
-            recovery_ids: set[str] = set()
             families = harness_families()
-            for section in sections:
-                if section.enabled or section.harness_id not in active_ids:
-                    continue
-                family = families[section.harness_id]
-                binary = probed_binary(family, section)
-                if not versions.binary_present(binary):
-                    continue
-                if len(family) > 1:
-                    raw = versions.observe_version(binary)
-                    if not any(cast(IVersionSelectedDeclaration[Any], item).admits_version(raw) for item in family):
-                        pending_recovery.add(section.harness_id)
-                        self._binary_versions.forget(binary)
-                        continue
-                recovery_ids.add(section.harness_id)
-            if recovery_ids:
-                recovery_sections = tuple(
-                    replace(cast(Any, section), enabled=True) if section.harness_id in recovery_ids else section
-                    for section in sections
-                )
-                recovery_selection = select_harness_bindings(
-                    HarnessSections(recovery_sections),
-                    versions=versions,
-                )
+            recovery = select_recovery_bindings(families, tuple(sections), active_ids, versions)
+            pending_recovery = recovery.pending
+            if recovery.declaration_indexes:
                 chosen = BindingSelection(
                     {
-                        harness_id: recovery_selection.of(harness_id) if harness_id in recovery_ids else declaration
-                        for harness_id, declaration in chosen.chosen.items()
+                        **chosen.chosen,
+                        **{
+                            harness_id: families[harness_id][index]
+                            for harness_id, index in recovery.declaration_indexes.items()
+                        },
                     }
                 )
+                recovery_sections = tuple(
+                    replace(cast(Any, section), enabled=True)
+                    if section.harness_id in recovery.declaration_indexes
+                    else section
+                    for section in sections
+                )
+            for binary in recovery.forget_binaries:
+                self._binary_versions.forget(binary)
         if current is not None and key.retry_unresolved and frozenset(pending_recovery) == current.pending_recovery:
             return current
         snapshot = inputs.bundle
@@ -889,7 +890,9 @@ class RunnerHarnessAssembly:
             recovery_key = replace(
                 key, values=(replace(inputs, sections=recovery_sections, publish=False, bundle=snapshot),)
             )
-            selected_set = replace(selected_set, recovery=self.assemble(recovery_key, current, recovering=True))
+            selected_set = replace(
+                selected_set, recovery=self.assemble(recovery_key, current, active_ids, recovering=True)
+            )
         return selected_set
 
 
@@ -929,7 +932,7 @@ def open_runner_harness_sets(assembly: RunnerHarnessAssembly) -> Iterator[Harnes
     """A runner's harness sets, opened on their first set so a bad entry fails the child's opening; closing forgets
     the invocations each set retains."""
     sets = HarnessSets(assembly.assemble)
-    sets.select(assembly.first_key())
+    sets.select(assembly.first_key(), assembly.active_harness_ids)
     try:
         yield sets
     finally:

@@ -12,7 +12,7 @@ from fastapi import APIRouter
 
 from blizzard.runner.harness.health import reported_health
 from blizzard.runner.harness.health_cache import IReadHarnessHealth
-from blizzard.runner.harness.registry import IHarnessKnownRegistry
+from blizzard.runner.harness.registry import ICurrentHarnessRegistry, IHarnessKnownRegistry
 from blizzard.wire.runner_status import HarnessHealthListResponse
 from blizzard.wire.runner_status import HarnessHealthView as HarnessHealthViewWire
 
@@ -21,14 +21,17 @@ router = APIRouter(prefix="/api", tags=["runner"])
 
 @router.get("/harness-health", response_model=HarnessHealthListResponse)
 @inject_sync
-def list_harness_health(
-    harnesses: FromDishka[IHarnessKnownRegistry], health: FromDishka[IReadHarnessHealth]
-) -> HarnessHealthListResponse:
+def list_harness_health(harnesses: FromDishka[ICurrentHarnessRegistry]) -> HarnessHealthListResponse:
     """Every configured harness binding's own computed health."""
-    return harness_health_list(harnesses, health)
+    return harness_health_list(harnesses)
 
 
-def harness_health_list(harnesses: IHarnessKnownRegistry, health: IReadHarnessHealth) -> HarnessHealthListResponse:
+def harness_health_list(current: ICurrentHarnessRegistry) -> HarnessHealthListResponse:
+    harnesses, health = current.snapshot()
+    return _health_list(harnesses, health)
+
+
+def _health_list(harnesses: IHarnessKnownRegistry, health: IReadHarnessHealth) -> HarnessHealthListResponse:
     items: list[HarnessHealthViewWire] = []
     for harness_id in harnesses.known_harnesses:
         result = reported_health(harness_id, health.get(harness_id))

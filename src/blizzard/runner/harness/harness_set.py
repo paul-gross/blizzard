@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Hashable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, cast
 from uuid import uuid4
 
 from blizzard.foundation.roles import domain_model
@@ -23,6 +23,8 @@ from blizzard.runner.harness.registry import (
     IHarnessLifecycleRegistry,
 )
 from blizzard.runner.process.child_env import AllowlistedEnv
+
+RECOVERY_RETRY_SECONDS = 30.0
 
 
 @domain_model
@@ -159,30 +161,74 @@ class HarnessSets:
     """Keep only the last assembly and any sets held by active invocations. ``build`` is handed the current set, if
     any, beside the key it assembles."""
 
-    def __init__(self, build: Callable[[HarnessAssemblyKey, HarnessSet | None], HarnessSet]) -> None:
+    def __init__(
+        self,
+        build: Callable[[HarnessAssemblyKey, HarnessSet | None], HarnessSet]
+        | Callable[[HarnessAssemblyKey, HarnessSet | None, frozenset[str]], HarnessSet],
+    ) -> None:
         self._build = build
         self._key: HarnessAssemblyKey | None = None
         self._current: HarnessSet | None = None
         self._retained: dict[Hashable, HarnessSet] = {}
 
-    def select(self, key: HarnessAssemblyKey) -> HarnessSet:
-        selected = self.prepare(key)
+    def recovery_key(self, key: HarnessAssemblyKey, previous: HarnessAssemblyKey | None) -> HarnessAssemblyKey:
+        """Keep enabled binary identities when only recovery identities may have changed."""
+        if (
+            previous is None
+            or key.values != previous.values
+            or key.bundle_source_identity != previous.bundle_source_identity
+        ):
+            return key
+        inputs = cast(HarnessAssemblyInputs, key.values[0])
+        enabled = {section.harness_id for section in inputs.sections if section.enabled}
+        old = dict(cast(tuple[tuple[str, object], ...], previous.binary_identities))
+        identities = tuple(
+            (harness_id, old.get(harness_id, identity) if harness_id in enabled else identity)
+            for harness_id, identity in cast(tuple[tuple[str, object], ...], key.binary_identities)
+        )
+        return replace(key, binary_identities=identities, preserve_selection=True)
+
+    def recovery_retry_due(
+        self, selected: HarnessSet, previous: HarnessSet | None, now: float, deadline: float
+    ) -> tuple[bool, float]:
+        """Advance the retry cadence when due, before checking for active sessions."""
+        if selected is not previous or not selected.pending_recovery or now < deadline:
+            return False, deadline
+        return True, now + RECOVERY_RETRY_SECONDS
+
+    def recovery_retry_matches(self, selected: HarnessSet, active_ids: frozenset[str]) -> bool:
+        """A due retry needs an active session for a pending binding."""
+        return not selected.pending_recovery.isdisjoint(active_ids)
+
+    def select(self, key: HarnessAssemblyKey, active_ids: Callable[[], frozenset[str]] | None = None) -> HarnessSet:
+        selected = self.prepare(key, active_ids)
         self.publish(key, selected)
         return selected
 
-    def prepare(self, key: HarnessAssemblyKey) -> HarnessSet:
+    def prepare(self, key: HarnessAssemblyKey, active_ids: Callable[[], frozenset[str]] | None = None) -> HarnessSet:
         """Build without changing the owner used by running or new invocations."""
         if self._current is None or key != self._key:
-            built = self._build(key, self._current)
+            built = self._assemble(key, self._current, active_ids)
             if self._current is not None and key.preserve_selection:
                 return replace(self._current, recovery=built.recovery, pending_recovery=built.pending_recovery)
             return built
         return self._current
 
-    def retry_recovery(self, key: HarnessAssemblyKey) -> HarnessSet:
+    def _assemble(
+        self, key: HarnessAssemblyKey, current: HarnessSet | None, active_ids: Callable[[], frozenset[str]] | None
+    ) -> HarnessSet:
+        if active_ids is None:
+            return cast(Callable[[HarnessAssemblyKey, HarnessSet | None], HarnessSet], self._build)(key, current)
+        return cast(Callable[[HarnessAssemblyKey, HarnessSet | None, frozenset[str]], HarnessSet], self._build)(
+            key, current, active_ids()
+        )
+
+    def retry_recovery(
+        self, key: HarnessAssemblyKey, active_ids: Callable[[], frozenset[str]] | None = None
+    ) -> HarnessSet:
         """Retry unresolved recovery without replacing the enabled runtime."""
         current = self.current
-        built = self._build(replace(key, preserve_selection=True, retry_unresolved=True), current)
+        built = self._assemble(replace(key, preserve_selection=True, retry_unresolved=True), current, active_ids)
         if built.pending_recovery == current.pending_recovery:
             return current
         return replace(current, recovery=built.recovery, pending_recovery=built.pending_recovery)
