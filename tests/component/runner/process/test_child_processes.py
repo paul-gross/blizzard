@@ -74,10 +74,13 @@ def test_a_raise_while_a_run_waits_kills_its_grandchild(tmp_path: Path, monkeypa
 
 def test_a_timed_out_run_returns_though_an_escaped_descendant_holds_its_pipe(tmp_path: Path) -> None:
     pid_file = tmp_path / "escaped.pid"
-    script = ShellCommand(f"setsid sleep 60 & echo $! > {pid_file}; wait")
+    # The pid is written from inside the new session, whole, and the shell waits for it before it waits on the child,
+    # so the timeout can only land once the descendant has escaped the group it would be killed with.
+    escaped = f"echo $$ > {pid_file}.tmp && mv {pid_file}.tmp {pid_file}; exec sleep 60"
+    script = ShellCommand(f"setsid sh -c '{escaped}' & while [ ! -e {pid_file} ]; do sleep 0.05; done; wait")
     started = time.monotonic()
     try:
-        result = SubprocessChildProcesses(SystemMonotonicClock()).run(script, cwd=tmp_path, env=_TOOL, timeout=0.5)
+        result = SubprocessChildProcesses(SystemMonotonicClock()).run(script, cwd=tmp_path, env=_TOOL, timeout=5)
         assert result.timed_out
         assert time.monotonic() - started < 15
     finally:
