@@ -203,6 +203,27 @@ _EDITED: _OffersCheck = False
 _UNCHECKED: _OffersCheck = None
 
 
+@domain_model
+@dataclass(frozen=True)
+class AppliedOldField:
+    """An old field an apply resolved to a credential: the record it answers for, labelled as that record's door labels
+    it, and the record's forge."""
+
+    record: str
+    forge: ConfiguredForge
+    use: OldFieldUse
+
+
+@domain_model
+@dataclass(frozen=True)
+class Applied:
+    """An apply's answer: an outcome row per named record, and each old field it resolved that answers a
+    deprecation — those of the attempt that ran to its end."""
+
+    outcomes: tuple[EntryOutcome, ...]
+    old_fields: tuple[AppliedOldField, ...] = ()
+
+
 def _named_credential(decision: CredentialDecision, old: _OldField | None) -> tuple[CredentialId, str] | None:
     """The credential a write acts with and the secret it mirrors: the one ``decision`` names, else the one ``old``
     resolves to — ``None`` when the write leaves its credential as stored."""
@@ -869,7 +890,7 @@ class ConfigAuthoring:
 
     def apply(
         self, declaration: ConfigDeclaration, stored: StoredConfig, ctx: ChangeContext, *, dry_run: bool
-    ) -> tuple[EntryOutcome, ...]:
+    ) -> Applied:
         """Reconcile ``declaration`` against ``stored`` and commit every write in one unit declaring the plan's locks,
         or — under ``dry_run`` — run that same unit and roll it back. The outcomes are the same either way.
 
@@ -878,7 +899,8 @@ class ConfigAuthoring:
         (:meth:`credential_for_old_field`); the apply runs once more naming the credential another write created first
         when the unit read one. The credential writes land next, before any referrer's: a settings edit is held to what
         the enabled repositories acting with the credential need, and a secret move is mirrored to each record acting
-        with it that the document leaves alone (:meth:`_settle_credentials`)."""
+        with it that the document leaves alone (:meth:`_settle_credentials`). The answer carries each old field
+        resolved that answers a deprecation — a dry run's too, since it resolves them as the real apply does."""
         try:
             return self._apply(declaration, stored, ctx, dry_run=dry_run)
         except _ApplyReresolve as moved:
@@ -886,8 +908,9 @@ class ConfigAuthoring:
 
     def _apply(
         self, declaration: ConfigDeclaration, stored: StoredConfig, ctx: ChangeContext, *, dry_run: bool
-    ) -> tuple[EntryOutcome, ...]:
+    ) -> Applied:
         plan = reconcile(declaration, stored, ctx, at=self._clock.now())
+        used: list[AppliedOldField] = []
         self._require_planned_offered(plan, stored.acting_credentials)
         if plan.writes or plan.positions:
             try:
@@ -899,7 +922,9 @@ class ConfigAuthoring:
                         if forges:
                             self._apply_writer.apply(forges, transaction=locked)
                         for old in declaration.old_fields:
-                            self._resolve_declared(old, ctx, locked)
+                            applied = self._resolve_declared(old, ctx, locked)
+                            if applied is not None:
+                                used.append(applied)
                         credentials = tuple(w for w in writes if isinstance(w.record, ConfiguredCredential))
                         if credentials:
                             self._apply_writer.apply(self._judged(credentials, locked), transaction=locked)
@@ -917,7 +942,7 @@ class ConfigAuthoring:
                         raise _Rollback
             except _Rollback:
                 pass
-        return plan.outcomes
+        return Applied(plan.outcomes, tuple(used))
 
     def _settle_credentials(
         self,
@@ -957,11 +982,15 @@ class ConfigAuthoring:
             if "secret" in moved:
                 self._mirror_secret(edited, ctx, locked, at=write.change.recorded_at, skip=declared)
 
-    def _resolve_declared(self, old: DeclaredOldField, ctx: ChangeContext, locked: LockedTransaction) -> None:
+    def _resolve_declared(
+        self, old: DeclaredOldField, ctx: ChangeContext, locked: LockedTransaction
+    ) -> AppliedOldField | None:
         """Resolve the declared old field ``old`` in ``locked`` (:meth:`credential_for_old_field`), each refusal at its
-        entry's old field."""
+        entry's old field — answering its use when it answers a deprecation, on the forge read in ``locked``."""
         try:
-            self.credential_for_old_field(_OldField(old.field, old.forge_id, old.secret_name, old.planned), ctx, locked)
+            resolved = self.credential_for_old_field(
+                _OldField(old.field, old.forge_id, old.secret_name, old.planned), ctx, locked
+            )
         except _Reresolve as moved:
             raise _ApplyReresolve(old.planned, moved.credential_id) from None
         except CredentialUnavailable as refused:
@@ -969,6 +998,10 @@ class ConfigAuthoring:
             raise ApplyEntryRefused(old.section, old.index, unavailable) from refused
         except ConfigFieldError as refused:
             raise ApplyEntryRefused(old.section, old.index, refused) from refused
+        if old.record is None:
+            return None
+        forge = self._forges.get_many([old.forge_id], transaction=locked)[old.forge_id]
+        return AppliedOldField(old.record, forge, OldFieldUse(old.field, resolved))
 
     # --- Carry-over --------------------------------------------------------------
 

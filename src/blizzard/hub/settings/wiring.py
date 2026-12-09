@@ -46,9 +46,9 @@ def settings_footing(graph: HubSettingsGraph) -> HubSettingsFooting:
     return graph.footing
 
 
-def settings_config_source(boot: HubConfig, graph: HubSettingsGraph) -> HubConfigSource:
-    """The live config source over the boot config and the borrowed graph."""
-    return HubConfigSource(boot, graph)
+def settings_config_source(boot: HubConfig, reader: HubSettingsReader, footing: HubSettingsFooting) -> HubConfigSource:
+    """The live config source over the boot config and the settings reader and footing."""
+    return HubConfigSource(boot, (reader, footing))
 
 
 def boot_config_source(boot: HubConfig) -> HubConfigSource:

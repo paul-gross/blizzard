@@ -30,10 +30,10 @@ from blizzard.hub.domain.garden.proposals.closure import (
 from blizzard.hub.domain.garden.proposals.model import GardenProposal, GardenProposalAlreadyClosed, garden_proposal_lock
 from blizzard.hub.domain.graph.model import Graph
 from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
-from blizzard.hub.domain.urgency.model import Urgency, UrgencyUnknown
-from blizzard.hub.domain.urgency.services import UrgencyReading
+from blizzard.hub.domain.urgency.model import StatedUrgency, UrgencyRetired, UrgencyUnknown
 from blizzard.hub.domain.work_items.editing import WorkItemEditService
 from tests.support.fake_transactions import FakeTransactions
+from tests.support.urgency import urgency
 
 _PROJECT = "proj_test"
 
@@ -75,20 +75,8 @@ def _finding(finding_id: str, *, class_: str = "c", locus: str = "l", state: str
     )
 
 
-class _UntouchedUrgencies:
-    def __getattr__(self, name: str) -> Any:
-        raise NotImplementedError(f"should not resolve an urgency ({name!r})")
-
-
-class _UnknownUrgencies:
-    """Knows no urgency — every stated key is refused, recording the keys it was asked."""
-
-    def __init__(self) -> None:
-        self.asked: list[str] = []
-
-    def live(self, field: str, key: str) -> Urgency:
-        self.asked.append(key)
-        raise UrgencyUnknown(field, key)
+_UNKNOWN = StatedUrgency(key="no-such", urgency=None)
+_RETIRED = StatedUrgency(key="gone", urgency=urgency("gone", retired=True))
 
 
 class _UntouchedWorkItemEditService:
@@ -137,7 +125,6 @@ def _service(
     *,
     items: WorkItemEditService | None = None,
     transactions: FakeTransactions | None = None,
-    urgencies: object | None = None,
 ) -> GardenProposalClosureService:
     return GardenProposalClosureService(
         closures=_as_write_repo(repo),
@@ -145,7 +132,6 @@ def _service(
         default_graph=_untouched_default_graph,
         clock=FixedClock(instant=_T0),
         transactions=transactions if transactions is not None else FakeTransactions(),
-        urgencies=cast(UrgencyReading, urgencies if urgencies is not None else _UntouchedUrgencies()),
     )
 
 
@@ -358,7 +344,6 @@ def test_a_minting_accept_decides_on_the_closure_read_under_its_lock() -> None:
         default_graph=lambda: graph,
         clock=FixedClock(instant=_T0),
         transactions=FakeTransactions(),
-        urgencies=cast(UrgencyReading, _UntouchedUrgencies()),
     )
 
     with pytest.raises(GardenProposalAlreadyClosed) as excinfo:
@@ -383,25 +368,27 @@ _CLOSED = GardenProposalClosure(
 
 @pytest.mark.parametrize("mint", [True, False])
 def test_a_closed_proposal_is_refused_closed_before_its_stated_urgency_is_resolved(mint: bool) -> None:
-    service = _service(_FakeGardenProposalClosureRepo(closure=_CLOSED), urgencies=_UntouchedUrgencies())
+    service = _service(_FakeGardenProposalClosureRepo(closure=_CLOSED))
 
     with pytest.raises(GardenProposalAlreadyClosed):
-        service.accept(_proposal(), reason=None, by="u1", body=None, mint=mint, findings=[], urgency="no-such")
+        service.accept(_proposal(), reason=None, by="u1", body=None, mint=mint, findings=[], urgency=_UNKNOWN)
 
 
 def test_a_declining_accept_stating_an_urgency_is_refused_without_resolving_it() -> None:
     repo = _FakeGardenProposalClosureRepo()
-    service = _service(repo, urgencies=_UntouchedUrgencies())
+    service = _service(repo)
 
     with pytest.raises(GardenProposalMintFieldWithoutMint) as excinfo:
-        service.accept(_proposal(), reason=None, by="u1", body=None, mint=False, findings=[], urgency="no-such")
+        service.accept(_proposal(), reason=None, by="u1", body=None, mint=False, findings=[], urgency=_UNKNOWN)
 
     assert excinfo.value.field == "urgency"
     assert repo.declined == []
 
 
-def test_an_open_minting_accept_resolves_its_stated_urgency_before_drafting() -> None:
-    urgencies = _UnknownUrgencies()
+@pytest.mark.parametrize(("stated", "refusal"), [(_UNKNOWN, UrgencyUnknown), (_RETIRED, UrgencyRetired)])
+def test_an_open_minting_accept_refuses_a_dead_stated_urgency_before_drafting(
+    stated: StatedUrgency, refusal: type[Exception]
+) -> None:
     items = _MintingItems()
     service = GardenProposalClosureService(
         closures=_as_write_repo(_FakeGardenProposalClosureRepo()),
@@ -409,11 +396,9 @@ def test_an_open_minting_accept_resolves_its_stated_urgency_before_drafting() ->
         default_graph=_untouched_default_graph,
         clock=FixedClock(instant=_T0),
         transactions=FakeTransactions(),
-        urgencies=cast(UrgencyReading, urgencies),
     )
 
-    with pytest.raises(UrgencyUnknown):
-        service.accept(_proposal(), reason=None, by="u1", body=None, mint=True, findings=[], urgency="no-such")
+    with pytest.raises(refusal):
+        service.accept(_proposal(), reason=None, by="u1", body=None, mint=True, findings=[], urgency=stated)
 
-    assert urgencies.asked == ["no-such"]
     assert items.minted == []

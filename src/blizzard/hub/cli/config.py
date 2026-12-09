@@ -169,6 +169,7 @@ def config_apply(cli: CliContext, file: Path, dry_run: bool) -> None:
         raise click.ClickException(_refusal(refusal))
     cli.check(resp, "POST /config/apply")
     raw, applied = cli.decode(resp, _APPLIED, "POST /config/apply")
+    cli.warn(raw)
     cli.show(raw, ApplyListing(applied.outcomes))
 
 

@@ -1,24 +1,24 @@
-"""The hub's one live config source: the boot config, the config a pass bound, and the settings graph's resolution."""
+"""The hub's one live config source: the boot config, the config a pass bound, and the settings' live resolution."""
 
 from __future__ import annotations
 
 from blizzard.hub.config import HubConfig
-from blizzard.hub.settings.graph import HubSettingsGraph
+from blizzard.hub.settings.footing import HubSettingsFooting
 from blizzard.hub.settings.pass_config import current_pass_config
+from blizzard.hub.settings.reader import HubSettingsReader
 
 
-def resolve_live_config(settings: HubSettingsGraph) -> HubConfig:
-    """The config ``settings`` resolves from its current snapshot."""
-    snapshot = settings.reader.snapshot()
-    return settings.footing.resolve(snapshot.entries)
+def resolve_live_config(reader: HubSettingsReader, footing: HubSettingsFooting) -> HubConfig:
+    """The config ``footing`` resolves from ``reader``'s current snapshot."""
+    return footing.resolve(reader.snapshot().entries)
 
 
 class HubConfigSource:
-    """Where every live reader of the hub's config reads it: ``boot`` alone when the hub holds no settings graph."""
+    """Where every live reader of the hub's config reads it: ``boot`` alone when the hub holds no settings."""
 
-    def __init__(self, boot: HubConfig, settings: HubSettingsGraph | None) -> None:
+    def __init__(self, boot: HubConfig, live: tuple[HubSettingsReader, HubSettingsFooting] | None) -> None:
         self._boot = boot
-        self._settings = settings
+        self._live = live
 
     @property
     def boot(self) -> HubConfig:
@@ -26,8 +26,8 @@ class HubConfigSource:
         return self._boot
 
     def resolved(self) -> HubConfig:
-        """The settings graph's resolution, or the boot config without one — what a pass binds."""
-        return self._boot if self._settings is None else resolve_live_config(self._settings)
+        """The settings' live resolution, or the boot config without settings — what a pass binds."""
+        return self._boot if self._live is None else resolve_live_config(*self._live)
 
     def current(self) -> HubConfig:
         """The config the running pass bound, else :meth:`resolved`."""

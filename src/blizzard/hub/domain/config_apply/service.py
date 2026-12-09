@@ -37,7 +37,7 @@ from blizzard.hub.domain.config.apply import (
     WorkSourceDeclaration,
     require_appliable_forges,
 )
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
+from blizzard.hub.domain.config.authoring import AppliedOldField, ConfigAuthoring
 from blizzard.hub.domain.config.changes import ChangeContext, Door, RecordState
 from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.credential_resolution import (
@@ -129,6 +129,7 @@ class ApplyResult:
 
     apply_id: str | None
     outcomes: tuple[EntryOutcome, ...]
+    old_fields: tuple[AppliedOldField, ...] = ()
 
 
 @domain_model
@@ -230,9 +231,11 @@ class _OldFieldCredentials:
         self._minted: dict[tuple[ForgeId, str], CredentialId] = {}
         self.declared: list[DeclaredOldField] = []
 
-    def planned(self, section: str, index: int, field: str, forge_id: ForgeId, secret_name: str) -> CredentialId:
+    def planned(
+        self, section: str, index: int, field: str, forge_id: ForgeId, secret_name: str, *, record: str | None
+    ) -> CredentialId:
         """The credential the entry at ``section`` and ``index`` names for its old ``field`` naming ``secret_name`` on
-        ``forge_id``."""
+        ``forge_id``; ``record`` labels the entry's record when the field answers a deprecation."""
         held = held_for_old_field(forge_id, secret_name, self._held.all())
         if held is not None:
             planned = held.credential_id
@@ -241,7 +244,7 @@ class _OldFieldCredentials:
             if key not in self._minted:
                 self._minted[key] = CredentialId(Id.mint(IdPrefix.CREDENTIAL, self._clock).value)
             planned = self._minted[key]
-        self.declared.append(DeclaredOldField(section, index, field, forge_id, secret_name, planned))
+        self.declared.append(DeclaredOldField(section, index, field, forge_id, secret_name, planned, record))
         return planned
 
 
@@ -351,8 +354,8 @@ class ConfigApplication:
             reference_guards=guards,
             reference_locks=tuple(sorted({urgency_lock(UrgencyId(guard.urgency_id)) for guard in guards})),
         )
-        outcomes = self._authoring.apply(declaration, stored, ctx, dry_run=dry_run)
-        return ApplyResult(apply_id, tuple(outcomes))
+        applied = self._authoring.apply(declaration, stored, ctx, dry_run=dry_run)
+        return ApplyResult(apply_id, applied.outcomes, applied.old_fields)
 
     def _held_forges(
         self, entries: DocumentEntries, held: dict[str, ConfiguredForge], ctx: ChangeContext
@@ -635,6 +638,7 @@ class ConfigApplication:
             credential: str | UnsetType,
             forge_id: ForgeId,
             *,
+            record: str,
             field: str,
             sent: str | None | UnsetType,
             current: str | None | UnsetType,
@@ -643,13 +647,24 @@ class ConfigApplication:
             """The credential an entry acts with and its secret: the one it names, else the one its old field resolves
             to — ``field`` names it, ``sent`` is the value the entry sends and ``current`` the stored record's
             (:data:`UNSET` for a create); ``None`` leaves the stored record's. Refused at the entry when the named one
-            is unavailable."""
+            is unavailable. The old field answers a deprecation, labelled ``record``, only when the entry names no
+            credential."""
             decision = decide_credential(
                 _NO_CREDENTIAL, sent, current=current, field=field, required=False, forge_moved=forge_moved
             )
             held: tuple[CredentialId, str] | None = None
             if decision.resolve is not None:
-                held = (old_fields.planned(section, index, field, forge_id, decision.resolve), decision.resolve)
+                held = (
+                    old_fields.planned(
+                        section,
+                        index,
+                        field,
+                        forge_id,
+                        decision.resolve,
+                        record=record if isinstance(credential, UnsetType) else None,
+                    ),
+                    decision.resolve,
+                )
             if isinstance(credential, UnsetType):
                 return held
             try:
@@ -689,6 +704,7 @@ class ConfigApplication:
                 index,
                 entry.credential,
                 forge_id,
+                record=f"work source {entry.slug}",
                 field="secret",
                 sent=(UNSET if entry.draft.secret is None else entry.draft.secret)
                 if stored is None
@@ -726,6 +742,7 @@ class ConfigApplication:
                 index,
                 repo.credential,
                 forge_id,
+                record=f"repository {repo.slug}",
                 field="secret_name",
                 sent=(UNSET if repo.draft.secret_name is None else repo.draft.secret_name)
                 if stored_repo is None

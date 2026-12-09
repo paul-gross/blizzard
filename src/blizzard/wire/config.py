@@ -282,7 +282,7 @@ class ConfigApplyResponse(WireModel):
     dry_run: bool
     apply_id: str | None = None
     outcomes: list[ConfigApplyOutcome]
-    #: Always empty.
+    #: One entry per old secret field a version-2 document's entry sent alone and the apply resolved to a credential.
     warnings: list[OldFieldWarning] = Field(default=[], json_schema_extra=DEPRECATED_FIELD)
 
 

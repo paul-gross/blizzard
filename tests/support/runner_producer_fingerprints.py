@@ -14,7 +14,7 @@ src/blizzard/hub/api/chunk_edit.py 3 b78147f9b8c131e7db259cd48ffa5488234ffa1f2e6
 src/blizzard/hub/api/chunk_views.py 1 b76c0da7085a6f79cf674a9ee2cd3dba4cad778ed5390e55b04d7361ac40cbcd
 src/blizzard/hub/api/chunks.py 59 cf6f37a33ed7944a83cc9631199494a0e7fd047ffcfc7e4892fbab6f4b2e3548
 src/blizzard/hub/api/clock.py 6 745d3fe368177b14c1abc62605d05016683895e6da0c8bd54ebc2772e1affcf0
-src/blizzard/hub/api/config.py 5 4fb425ce62ae489a9ccff4a5ae05d7682f2c38e4647494b75d4e08aef9c5e673
+src/blizzard/hub/api/config.py 5 4614da3c6d4e313f3e7a14d8adef4962a0ff4cb55efcb3487dfb2e3446de556d
 src/blizzard/hub/api/credential_params.py 1 29a4c9fa85532ba645b2dbc6d74afc0aa6f4774c0cd5c94925b487633fdb3a9e
 src/blizzard/hub/api/credentials.py 8 4873b3d4dedbcfc7245a39ead180d9ef0eadf47b736b828fa0a1df81263e7d9c
 src/blizzard/hub/api/decisions.py 6 2c32b27ecace4744f17591e0cb8e2aa58247ce790e9ed8fdfdf950ed93283ac4

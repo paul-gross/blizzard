@@ -13,7 +13,7 @@ from functools import partial
 from typing import Annotated, Any
 
 from dishka.integrations.fastapi import FromDishka, inject_sync
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -23,6 +23,7 @@ from blizzard.hub.api import problems, problems_admin
 from blizzard.hub.api.auth import reject_runner_principal
 from blizzard.hub.api.auth_session import RequestTenant, require, tenant_bound
 from blizzard.hub.api.cadences import admission_refused, cadence_shape, chore_scopes, chore_shapes, schedule_shape
+from blizzard.hub.api.forge_warnings import OldFieldWarnings, Warnings
 from blizzard.hub.api.problem_exceptions import ProblemHTTPException
 from blizzard.hub.api.project_params import PROJECT_REQUIRED, QueryProject
 from blizzard.hub.api.urgency_refs import urgency_slug
@@ -677,6 +678,8 @@ def _apply(
     document: ConfigDocumentV2 | ConfigDocumentV3,
     identity: ResolvedIdentity,
     applying: _Applying,
+    response: Response,
+    warnings: OldFieldWarnings,
     *,
     dry_run: bool,
 ) -> ConfigApplyResponse:
@@ -695,6 +698,8 @@ def _apply(
         dry_run=dry_run,
         apply_id=applied.apply_id,
         outcomes=[_outcome(o) for o in applied.outcomes],
+        # The apply has committed, or — a dry run — answers what it would without recording.
+        warnings=warnings.applied(response, applied.old_fields, dry_run=dry_run),
     )
 
 
@@ -726,6 +731,8 @@ async def apply_config(
     request: Request,
     identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
     applying: Annotated[_Applying, Depends(_applying)],
+    response: Response,
+    warnings: Warnings,
     dry_run: bool = False,
 ) -> ConfigApplyResponse:
     """Reconcile a version-2 or version-3 YAML, JSON or TOML document in one transaction.
@@ -733,7 +740,7 @@ async def apply_config(
     A dry run rolls the transaction back; a refusal leaves the store unchanged.
     See https://github.com/paul-gross/blizzard/blob/master/docs/deployment/config-documents.md for details."""
     document = _document(await request.body(), request.headers.get("content-type"))
-    return await run_in_threadpool(_apply, document, identity, applying, dry_run=dry_run)
+    return await run_in_threadpool(_apply, document, identity, applying, response, warnings, dry_run=dry_run)
 
 
 @router.get("/export", response_model=ConfigDocumentV2 | ConfigDocumentV3, dependencies=[_VIEW])

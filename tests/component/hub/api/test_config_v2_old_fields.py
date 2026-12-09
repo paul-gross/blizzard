@@ -1,17 +1,22 @@
 """A version-2 document's old secret fields resolve to credentials in its apply (component tier, wired hub app): a
 repository or work source naming a secret no credential acts for creates the ``github.token`` credential reading it in
 the apply's one unit, under the apply's door and id; one already acting for it is named instead; a retired one is
-refused at the entry's old field; and a dry run writes nothing."""
+refused at the entry's old field; and a dry run writes nothing. Each old field the apply resolves answers a
+deprecation and records a ``config-old-field-used`` event as the repository route does — a dry run answers without
+recording."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
 import pytest
+import sqlalchemy as sa
 
 from blizzard.hub.domain.config.credentials import CredentialSlug, IReadCredentialRepository
-from tests.support.scaffolding import HubHarness, build_hub
+from blizzard.hub.store import schema as s
+from tests.support.scaffolding import HubHarness, build_hub, hub_scoped
 
 _FORGE = {"slug": "enterprise", "kind": "github", "api_base": "https://api.enterprise.test"}
 _REPO = {
@@ -45,15 +50,34 @@ def _changes(hub: HubHarness, kind: str) -> list[dict[str, Any]]:
     return hub.client.get("/api/config/changes", params={"record_kind": kind}).json()["changes"]
 
 
+def _old_field_events(hub: HubHarness) -> list[dict[str, Any]]:
+    with hub.engine.connect() as conn:
+        rows = conn.execute(
+            hub_scoped(
+                sa.select(s.event_log.c.detail)
+                .where(s.event_log.c.kind == "config-old-field-used")
+                .order_by(s.event_log.c.id)
+            )
+        ).all()
+    return [json.loads(detail) for (detail,) in rows]
+
+
 def test_a_repository_and_a_work_source_naming_a_secret_no_credential_acts_for_create_one_and_name_it(
     hub: HubHarness,
 ) -> None:
     applied = _apply(hub, {"forges": [_FORGE], "repositories": [_REPO], "work_sources": [_SOURCE]})
 
     assert applied.status_code == 200, applied.text
-    assert applied.json()["warnings"] == []
-    assert "Deprecation" not in applied.headers
+    assert applied.headers["Deprecation"] == "true"
+    assert [(w["field"], w["forge_slug"]) for w in applied.json()["warnings"]] == [
+        ("secret", "enterprise"),
+        ("secret_name", "enterprise"),
+    ]
     (credential,) = _credentials(hub)
+    assert [(e["record"], e["field"], e["forge_slug"], e["credential_id"]) for e in _old_field_events(hub)] == [
+        ("work source issues", "secret", "enterprise", credential["credential_id"]),
+        ("repository code", "secret_name", "enterprise", credential["credential_id"]),
+    ]
     assert (credential["slug"], credential["binding"], credential["secret_name"], credential["forge_slug"]) == (
         "gh",
         "github.token",
@@ -107,10 +131,14 @@ def test_reapplying_the_document_settles_unchanged_and_creates_no_other_credenti
     document = {"forges": [_FORGE], "repositories": [_REPO], "work_sources": [_SOURCE]}
     assert _apply(hub, document).status_code == 200
     before = hub.client.get("/api/config/changes").json()["total"]
+    recorded = _old_field_events(hub)
 
     again = _apply(hub, document)
 
     assert again.status_code == 200, again.text
+    assert again.json()["warnings"] == []
+    assert "Deprecation" not in again.headers
+    assert _old_field_events(hub) == recorded
     assert {o["op"] for o in again.json()["outcomes"]} == {"unchanged"}
     assert hub.client.get("/api/config/changes").json()["total"] == before
     assert len(_credentials(hub)) == 1
@@ -150,6 +178,7 @@ def test_a_dry_run_writes_nothing_and_answers_the_real_apply_s_outcomes(hub: Hub
 
     assert dry.status_code == 200, dry.text
     assert hub.client.get("/api/config/changes").json()["total"] == before
+    assert _old_field_events(hub) == []
     assert _credentials(hub) == []
     assert hub.default_adapter(IReadCredentialRepository).get_by_slug(CredentialSlug.parse("gh")) is None
     real = _apply(hub, document)
@@ -159,4 +188,11 @@ def test_a_dry_run_writes_nothing_and_answers_the_real_apply_s_outcomes(hub: Hub
         return [(o["kind"], o["key"], o["op"], [d["field"] for d in o["diff"]]) for o in outcomes]
 
     assert shape(dry.json()["outcomes"]) == shape(real.json()["outcomes"])
+    assert dry.headers["Deprecation"] == real.headers["Deprecation"] == "true"
+
+    def answered(warnings: list[dict[str, str]]) -> list[tuple[str, str, str]]:
+        return [(w["field"], w["forge_slug"], w["message"]) for w in warnings]
+
+    assert answered(dry.json()["warnings"]) == answered(real.json()["warnings"])
+    assert len(_old_field_events(hub)) == 2
     assert [d["field"] for d in real.json()["outcomes"][2]["diff"]][-1] == "credential"

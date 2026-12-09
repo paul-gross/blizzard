@@ -354,9 +354,9 @@ def require_live(field: str, key: str, urgency: Urgency | None) -> Urgency:
 
 @domain_model
 @dataclass(frozen=True)
-class MoveTo:
-    """The urgency a retire names for its open work, as the edge resolved ``key``: ``urgency`` is ``None`` when ``key``
-    names none, which the retire refuses only once the refusals before it clear."""
+class StatedUrgency:
+    """An urgency a request stated — a retire's ``move_to``, an accept's ``urgency`` — as the edge resolved ``key``:
+    ``urgency`` is ``None`` when ``key`` names none, which the domain refuses only once the refusals before it clear."""
 
     key: str
     urgency: Urgency | None

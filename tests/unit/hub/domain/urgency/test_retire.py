@@ -12,7 +12,7 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.hub.domain.config.changes import ChangeContext, Door
 from blizzard.hub.domain.kernel.locks import HubLock, LockKey
 from blizzard.hub.domain.kernel.transactions import IHubTransactions, Transaction
-from blizzard.hub.domain.urgency.model import MoveTo, Urgency, UrgencyId
+from blizzard.hub.domain.urgency.model import StatedUrgency, Urgency, UrgencyId
 from blizzard.hub.domain.urgency.ports import (
     IReadTenantSettings,
     IWriteUrgencyChunks,
@@ -103,7 +103,7 @@ def test_a_chunk_found_open_outside_the_locked_set_widens_the_lock_and_retries_w
     retired = lifecycle.retire(
         _RETIRING,
         ChangeContext(actor="usr_op", door=Door.CLI),
-        move_to=MoveTo(key=_TARGET.slug, urgency=_TARGET),
+        move_to=StatedUrgency(key=_TARGET.slug, urgency=_TARGET),
         may_control=True,
         if_match=None,
     )
@@ -130,7 +130,7 @@ def test_re_retiring_a_retired_urgency_with_open_chunks_and_a_move_writes_nothin
     retired = lifecycle.retire(
         _RETIRING,
         ChangeContext(actor="usr_op", door=Door.CLI),
-        move_to=MoveTo(key=_TARGET.slug, urgency=_TARGET),
+        move_to=StatedUrgency(key=_TARGET.slug, urgency=_TARGET),
         may_control=True,
         if_match=None,
     )
@@ -153,7 +153,7 @@ def test_a_retire_locks_both_the_retiring_urgency_and_its_destination() -> None:
     lifecycle.retire(
         _RETIRING,
         ChangeContext(actor="usr_op", door=Door.CLI),
-        move_to=MoveTo(key=_TARGET.slug, urgency=_TARGET),
+        move_to=StatedUrgency(key=_TARGET.slug, urgency=_TARGET),
         may_control=True,
         if_match=None,
     )

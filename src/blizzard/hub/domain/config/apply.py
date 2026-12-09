@@ -166,7 +166,8 @@ class DeclaredOldField:
     """A referrer entry's old secret field — ``secret_name`` of a repository, ``secret`` of a work source — that
     resolves, inside the apply's unit, to the ``github.token`` credential reading ``secret_name`` on ``forge_id``. The
     entry is at ``section`` and ``index``, and ``planned`` is the credential its write names: the one acting as that
-    authority when the edge read it, else a fresh id for the one the apply creates."""
+    authority when the edge read it, else a fresh id for the one the apply creates. ``record`` labels the entry's
+    record as its door's warnings do — ``None`` when the entry names a credential, so the field answers nothing."""
 
     section: str
     index: int
@@ -174,6 +175,7 @@ class DeclaredOldField:
     forge_id: ForgeId
     secret_name: str
     planned: CredentialId
+    record: str | None = None
 
     def locks(self) -> list[LockKey]:
         """The keys resolving it relies on: the forge's, the secret's and the planned credential's."""

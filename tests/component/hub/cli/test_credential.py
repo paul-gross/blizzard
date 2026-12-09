@@ -1,5 +1,6 @@
-"""``blizzard hub credential`` and ``--credential`` on ``repo`` and ``source`` (component tier) — a real
-``build_hosted_app`` the commands' requests are routed into, headers included, so the recorded door is the CLI's own."""
+"""``blizzard hub credential``, ``--credential`` on ``repo`` and ``source``, and the old-field warnings ``config apply``
+prints (component tier) — a real ``build_hosted_app`` the commands' requests are routed into, headers included, so
+the recorded door is the CLI's own."""
 
 from __future__ import annotations
 
@@ -151,6 +152,48 @@ def test_repo_names_its_credential_and_an_old_secret_warns_on_stderr(client: Tes
     assert json.loads(old.stdout)["credential_slug"] == "gh"
     assert neither.exit_code != 0
     assert client.get("/api/repositories/third").status_code == 404
+
+
+def test_config_apply_warns_on_stderr_per_old_field_and_keeps_json_stdout_the_body(
+    client: TestClient, tmp_path: Path
+) -> None:
+    _seed()
+    document = tmp_path / "doc.json"
+    document.write_text(
+        json.dumps(
+            {
+                "version": 2,
+                "repositories": [
+                    {
+                        "slug": "blizzard",
+                        "forge": "forge-invalid",
+                        "owner": "paul-gross",
+                        "repo": "blizzard",
+                        "base_branch": "master",
+                        "secret_name": "gh-test",
+                    }
+                ],
+                "work_sources": [
+                    {
+                        "slug": "issues",
+                        "forge": "forge-invalid",
+                        "provider": "github",
+                        "locator": "paul-gross/blizzard",
+                        "secret": "gh-test",
+                    }
+                ],
+            }
+        )
+    )
+
+    applied = _cli("config", ["apply", str(document), "--json"])
+
+    assert applied.exit_code == 0, applied.output
+    assert [line for line in applied.stderr.splitlines() if line.startswith("warning: ")] == [
+        "warning: `secret` is deprecated; it resolved to credential gh — send `credential`",
+        "warning: `secret_name` is deprecated; it resolved to credential gh — send `credential`",
+    ]
+    assert [w["field"] for w in json.loads(applied.stdout)["warnings"]] == ["secret", "secret_name"]
 
 
 def test_repo_and_source_edit_take_a_credential(client: TestClient) -> None:

@@ -48,6 +48,7 @@ from blizzard.hub.domain.garden.proposals.model import (
 from blizzard.hub.domain.garden.proposals.resolution import DeliveryClosure, delivery_closure, ordered_findings
 from blizzard.hub.domain.garden.routines import Routine
 from blizzard.hub.domain.kernel.unset import UNSET
+from blizzard.hub.domain.urgency.model import StatedUrgency
 
 _PROJECT = "proj_test"
 
@@ -433,11 +434,23 @@ def test_declining_accept_refuses_closed_before_a_body_override() -> None:
 def test_declining_accept_refuses_closed_before_a_stated_urgency() -> None:
     with pytest.raises(GardenProposalAlreadyClosed):
         GardenProposalClosure.accepted_declining(
-            _proposal(), _PASSED, reason=None, body=None, by="u1", at=_T1, urgency="no-such"
+            _proposal(),
+            _PASSED,
+            reason=None,
+            body=None,
+            by="u1",
+            at=_T1,
+            urgency=StatedUrgency(key="no-such", urgency=None),
         )
     with pytest.raises(GardenProposalMintFieldWithoutMint) as excinfo:
         GardenProposalClosure.accepted_declining(
-            _proposal(), None, reason=None, body=None, by="u1", at=_T1, urgency="no-such"
+            _proposal(),
+            None,
+            reason=None,
+            body=None,
+            by="u1",
+            at=_T1,
+            urgency=StatedUrgency(key="no-such", urgency=None),
         )
     assert excinfo.value.field == "urgency"
 

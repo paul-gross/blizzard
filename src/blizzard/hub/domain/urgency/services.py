@@ -26,7 +26,7 @@ from blizzard.hub.domain.urgency.chain import URGENCY_FIELD, ChainLinks, resolve
 from blizzard.hub.domain.urgency.mark import Icon
 from blizzard.hub.domain.urgency.model import (
     URGENCY_KIND,
-    MoveTo,
+    StatedUrgency,
     Urgency,
     UrgencyEdit,
     UrgencyId,
@@ -326,7 +326,7 @@ class UrgencyLifecycle:
         urgency: Urgency,
         ctx: ChangeContext,
         *,
-        move_to: MoveTo | None,
+        move_to: StatedUrgency | None,
         may_control: bool,
         if_match: int | None,
     ) -> Retired:
@@ -352,7 +352,7 @@ class UrgencyLifecycle:
         keys: Sequence[LockKey],
         chunk_ids: frozenset[str],
         *,
-        move_to: MoveTo | None,
+        move_to: StatedUrgency | None,
         may_control: bool,
         if_match: int | None,
     ) -> Retired | frozenset[str]:
