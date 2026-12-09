@@ -130,6 +130,7 @@ class ChunkDetailInputs:
     flow_record: Sequence[FlowFact]
 
 
+@dto
 @dataclass(frozen=True)
 class _DetailRead:
     """What one read unit yields: each work ref's live holder, and every part of :class:`ChunkDetailInputs` but the
