@@ -420,3 +420,101 @@ def test_before_many_snapshots_carry_prev_status_only_and_read_fewer_statements(
     }
     assert all(snapshot.facts is None for snapshot in snapshots.values())
     assert len(narrow) < len(wide)
+
+
+# --- off-pin transition graphs read once per batch ----------------------------------
+
+#: The migration target, two nodes deep, so a transition lands in it after the migration and the source
+#: graph's ``assess -> handoff`` transition is older than the newest one.
+_MIGRATE_DEEP_TARGET_YAML = """
+name: migrate-target
+entry: handle
+nodes:
+  handle:
+    executor: runner
+    prompt: Handle.
+    judgement:
+      prompt: Assess.
+      choices:
+        pass:
+          description: Wrap up.
+          to: wrap
+  wrap:
+    executor: runner
+    prompt: Wrap.
+    judgement:
+      prompt: Assess.
+      choices:
+        pass:
+          description: Done.
+          to: done
+"""
+
+
+def _complete(hub: HubHarness, chunk_id: str, choice: str, from_node_id: str) -> dict[str, Any]:
+    resp = hub.client.post(
+        f"/api/fleet/chunks/{chunk_id}/completions",
+        json={"choice": choice, "epoch": 1, "runner_id": "off-pin", "from_node_id": from_node_id, "artifacts": []},
+    )
+    assert resp.status_code == 200, resp.text
+    body: dict[str, Any] = resp.json()
+    return body
+
+
+def _seed_migrated(hub: HubHarness, m: int) -> list[str]:
+    """``m`` chunks each walked ``assess -> handoff`` in the source graph, migrated onto the target, then
+    ``handle -> wrap`` there — so the source graph is off-pin and names only an older transition."""
+    assert hub.client.post("/api/graphs", json={"definition_yaml": _MIGRATE_DEEP_TARGET_YAML}).status_code == 201
+    assert hub.client.post("/api/graphs", json={"definition_yaml": _MIGRATE_SRC_YAML}).status_code == 201
+    ids: list[str] = []
+    for i in range(m):
+        chunk_id = ingest(hub, [{"source": "default", "ref": f"op{i}"}])
+        claim = hub.client.post(
+            "/api/fleet/routes",
+            json={"chunk_id": chunk_id, "runner_id": "off-pin", "workspace_id": "w-op", "environment_ids": ["e"]},
+        )
+        assert claim.status_code == 201, claim.text
+        handoff = _complete(hub, chunk_id, "pass", claim.json()["envelope"]["node"]["node_id"])
+        migrated = _complete(hub, chunk_id, "migrate", handoff["next_envelope"]["node"]["node_id"])
+        assert migrated["outcome"] == "migrated"
+        reclaim = hub.client.post(
+            "/api/fleet/routes",
+            json={"chunk_id": chunk_id, "runner_id": "off-pin", "workspace_id": "w-op", "environment_ids": ["e"]},
+        )
+        assert reclaim.status_code == 201, reclaim.text
+        _complete(hub, chunk_id, "pass", reclaim.json()["envelope"]["node"]["node_id"])
+        ids.append(chunk_id)
+    return ids
+
+
+def _publish_oldest_transitions(hub: HubHarness, ids: list[str]) -> None:
+    """Each chunk's frame keyed on its oldest transition — the one in its off-pin source graph."""
+    loader = hub.default_adapter(ChunkFrameLoader)
+    states = loader.states(ids)
+    for chunk_id in ids:
+        oldest = states[chunk_id].facts.transitions[0]
+        loader.publish(
+            chunk_id, states[chunk_id], prev_status=None, cause=None, key=f"transitions:{oldest.transition_id}"
+        )
+
+
+def test_off_pin_transition_graph_reads_are_independent_of_batch_size(tmp_path: Path) -> None:
+    """A batch whose keyed transitions name an off-pin graph older than each chunk's newest transition reads
+    that graph inside ``states``' one graph read, never once per published item (``bzh:bulk-reconstitution``):
+    graph statements and total statements stay equal at 2 and 6 chunks, and every frame's
+    ``transition_from``/``transition_to`` carry the off-pin graph's node names."""
+    counts: dict[int, tuple[int, int]] = {}
+    for m in (2, 6):
+        (tmp_path / str(m)).mkdir()
+        hub = build_hub(tmp_path / str(m))
+        ids = _seed_migrated(hub, m)
+        since = hub.events.latest_id()
+        with capture_statements(hub.engine) as statements:
+            _publish_oldest_transitions(hub, ids)
+        graph_reads = sum(1 for sql, _ in statements if "FROM graph" in sql)
+        counts[m] = (graph_reads, len(statements))
+
+        frames = _chunk_changed_frames(hub, since=since)
+        assert [f["chunk_id"] for f in frames] == ids
+        assert all((f["transition_from"], f["transition_to"]) == ("assess", "handoff") for f in frames)
+    assert counts[2] == counts[6]

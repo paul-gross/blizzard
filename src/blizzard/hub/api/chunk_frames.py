@@ -3,8 +3,8 @@ on."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 
 from blizzard.foundation.hub_event_types import ChunkChangeCause
 from blizzard.foundation.roles import dto
@@ -25,7 +25,8 @@ class ChunkFrameState:
     """One chunk's fully-loaded post-write state — everything a ``chunk-changed`` frame's
     enrichment reads. A missing chunk or graph leaves ``from_graph`` as ``None``;
     ``route`` reflects the loader's route read, and ``runner_name`` is its runner's registered
-    name — ``None`` with no route, or when the registry holds no such runner."""
+    name — ``None`` with no route, or when the registry holds no such runner. ``graphs`` holds every
+    graph the chunk's pin and its loaded transitions name, by id; an id absent from it names a gone graph."""
 
     facts: ChunkFacts
     chunk: Chunk | None
@@ -35,6 +36,7 @@ class ChunkFrameState:
     runner_name: str | None = None
     #: The runner a release freed the route of — the frame's runner when no route is left to name one.
     released_by: str | None = None
+    graphs: Mapping[str, Graph] = field(default_factory=dict[str, Graph])
 
 
 class ChunkFrameLoader:
@@ -72,7 +74,9 @@ class ChunkFrameLoader:
     def state(self, chunk_id: str) -> ChunkFrameState:
         """The singular reads a single-chunk write verb's ``publish`` issues."""
         facts = ChunkFacts.or_default(self._facts.load_facts(chunk_id))
-        return self._enriched(chunk_id, facts, self._record.get(chunk_id), self._graphs.get)
+        chunk = self._record.get(chunk_id)
+        held = self._graphs.get_many(_graph_ids_of(chunk, facts)) if chunk is not None else {}
+        return self._enriched(chunk_id, facts, chunk, held)
 
     def state_after_write(self, chunk: Chunk, graphs: RequestGraphs) -> ChunkFrameState:
         """:meth:`state` reusing the caller's ``chunk`` and ``graphs``. The record is re-read when the
@@ -85,22 +89,34 @@ class ChunkFrameLoader:
         migration = facts.newest_migration()
         repinned = migration is not None and migration.to_graph_id != chunk.graph_id
         record = self._record.get(chunk.chunk_id) if repinned else chunk
-        return self._enriched(chunk.chunk_id, facts, record, graphs.get)
+        held: dict[str, Graph] = {}
+        if record is not None:
+            for graph_id in _graph_ids_of(record, facts):
+                graph = graphs.get(graph_id)
+                if graph is not None:
+                    held[graph_id] = graph
+        return self._enriched(chunk.chunk_id, facts, record, held)
 
     def _enriched(
-        self, chunk_id: str, facts: ChunkFacts, chunk: Chunk | None, graph_of: Callable[[str], Graph | None]
+        self, chunk_id: str, facts: ChunkFacts, chunk: Chunk | None, held: Mapping[str, Graph]
     ) -> ChunkFrameState:
-        graph = graph_of(chunk.graph_id) if chunk is not None else None
+        graph = held.get(chunk.graph_id) if chunk is not None else None
         if chunk is None or graph is None:
             return ChunkFrameState(facts=facts, chunk=chunk, graph=graph, from_graph=None, route=None)
 
         off_pin = facts.transition_graph_off_pin(graph.graph_id)
-        from_graph = graph_of(off_pin) if off_pin is not None else None
+        from_graph = held.get(off_pin) if off_pin is not None else None
 
         route = self._route.route_of(chunk_id)
         runner_name = self._registry.names_for([route.runner_id]).get(route.runner_id) if route is not None else None
         return ChunkFrameState(
-            facts=facts, chunk=chunk, graph=graph, from_graph=from_graph, route=route, runner_name=runner_name
+            facts=facts,
+            chunk=chunk,
+            graph=graph,
+            from_graph=from_graph,
+            route=route,
+            runner_name=runner_name,
+            graphs=held,
         )
 
     def states(self, chunk_ids: Sequence[str]) -> dict[str, ChunkFrameState]:
@@ -110,12 +126,9 @@ class ChunkFrameLoader:
         facts_by_id = self._facts.load_facts_for(ids)
         chunks_by_id = self._record.get_many(ids)
 
-        graph_ids: set[str] = {chunk.graph_id for chunk in chunks_by_id.values()}
-        for chunk_id in ids:
-            facts = facts_by_id.get(chunk_id)
-            transition = facts.newest_transition() if facts is not None else None
-            if transition is not None and transition.graph_id is not None:
-                graph_ids.add(transition.graph_id)
+        graph_ids: dict[str, None] = {}
+        for chunk_id, chunk in chunks_by_id.items():
+            graph_ids.update(dict.fromkeys(_graph_ids_of(chunk, ChunkFacts.or_default(facts_by_id.get(chunk_id)))))
         graphs_by_id = self._graphs.get_many(list(graph_ids))
         routes_by_id = self._route.routes_for(ids)
         runner_names = self._registry.names_for(route.runner_id for route in routes_by_id.values())
@@ -137,6 +150,11 @@ class ChunkFrameLoader:
                 from_graph=from_graph,
                 route=route,
                 runner_name=runner_names.get(route.runner_id) if route is not None else None,
+                graphs=(
+                    {gid: graphs_by_id[gid] for gid in _graph_ids_of(chunk, facts) if gid in graphs_by_id}
+                    if chunk is not None
+                    else {}
+                ),
             )
         return states
 
@@ -174,7 +192,7 @@ class ChunkFrameLoader:
         if key is not None and key.startswith("transitions:"):
             fact = next((t for t in facts.transitions if f"transitions:{t.transition_id}" == key), None)
             if fact is not None and fact.graph_id is not None:
-                graph = state.graph if state.graph.graph_id == fact.graph_id else self._graphs.get(fact.graph_id)
+                graph = state.graphs.get(fact.graph_id)
                 if graph is not None:
                     source = graph.node_by_id(fact.from_node_id) if fact.from_node_id else None
                     target = graph.node_by_id(fact.to_node_id)
@@ -208,3 +226,10 @@ class ChunkFrameLoader:
             project_id=project_id,
         )
         return facts
+
+
+def _graph_ids_of(chunk: Chunk, facts: ChunkFacts) -> list[str]:
+    """The chunk's pinned graph id, then every graph id its loaded transitions name, each once."""
+    ids = dict.fromkeys([chunk.graph_id])
+    ids.update(dict.fromkeys(t.graph_id for t in facts.transitions if t.graph_id is not None))
+    return list(ids)
