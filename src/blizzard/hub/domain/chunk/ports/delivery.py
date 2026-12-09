@@ -3,6 +3,7 @@ close-intent tail a delivered chunk leaves behind."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -40,6 +41,11 @@ class IReadChunkDeliveryRepository(Protocol):
     def count_landed_since(self, repo: str, since: datetime) -> int:
         """How many `delivery_repo_landed` rows `repo` has recorded strictly after
         `since`; "landed" is this table's own fact, not a commit count."""
+        ...
+
+    def count_landed_since_for(self, pairs: Iterable[tuple[str, datetime]]) -> dict[tuple[str, datetime], int]:
+        """`count_landed_since` for a set of ``(repo, since)`` pairs, the same repo possibly under several `since`
+        values. Every requested pair answers, 0 when nothing landed."""
         ...
 
     def pending_close_intents(self) -> list[PendingCloseIntent]:

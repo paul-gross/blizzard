@@ -3,6 +3,7 @@ baseline a routine has swept, composed over doubled seams."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, cast
@@ -46,11 +47,11 @@ class _FakeFindingSets:
 @dataclass
 class _FakeDelivery:
     counts: dict[tuple[str, datetime], int] = field(default_factory=dict[tuple[str, datetime], int])
-    calls: list[tuple[str, datetime]] = field(default_factory=list[tuple[str, datetime]])
+    reads: list[set[tuple[str, datetime]]] = field(default_factory=list[set[tuple[str, datetime]]])
 
-    def count_landed_since(self, repo: str, since: datetime) -> int:
-        self.calls.append((repo, since))
-        return self.counts.get((repo, since), 0)
+    def count_landed_since_for(self, pairs: Iterable[tuple[str, datetime]]) -> dict[tuple[str, datetime], int]:
+        self.reads.append(set(pairs))
+        return {pair: self.counts.get(pair, 0) for pair in self.reads[-1]}
 
     def __getattr__(self, name: str) -> Any:
         raise NotImplementedError(f"should not touch {name!r}")
@@ -99,23 +100,29 @@ def test_an_unswept_pair_yields_no_entry_at_all() -> None:
     assert service.baselines_for(_ROUTINE) == []
 
 
-def test_landed_since_is_queried_per_repo_against_the_recorded_instant() -> None:
-    finding_set_id = _finding_set_id(_T0)
-    finding_set = FindingSet(
-        project_id=_PROJECT,
-        finding_set_id=finding_set_id,
-        artifact_id="art_1",
-        chunk_id="ch_1",
-        scope_slug="blizzard",
-        routine_name="gardening",
-        revisions={"blizzard": "a1", "web": "b2"},
-        measurement=None,
-    )
-    service, _fs, delivery = _service(finding_sets=_FakeFindingSets(by_routine={"gardening": [finding_set]}))
+def test_landed_since_is_read_once_for_every_repo_against_its_sets_recorded_instant() -> None:
+    older_at, newer_at = _T0, datetime(2026, 2, 1, tzinfo=UTC)
+    sets = [
+        FindingSet(
+            project_id=_PROJECT,
+            finding_set_id=_finding_set_id(at),
+            artifact_id=f"art_{scope}",
+            chunk_id="ch_1",
+            scope_slug=scope,
+            routine_name="gardening",
+            revisions={"blizzard": "a1", "web": "b2"},
+            measurement=None,
+        )
+        for scope, at in (("one", older_at), ("two", newer_at))
+    ]
+    delivery = _FakeDelivery(counts={("blizzard", older_at): 3, ("blizzard", newer_at): 1})
+    service, *_ = _service(finding_sets=_FakeFindingSets(by_routine={"gardening": sets}), delivery=delivery)
 
-    service.baselines_for(_ROUTINE)
+    baselines = {b.scope_slug: b for b in service.baselines_for(_ROUTINE)}
 
-    assert set(delivery.calls) == {("blizzard", _T0), ("web", _T0)}
+    assert delivery.reads == [{("blizzard", older_at), ("web", older_at), ("blizzard", newer_at), ("web", newer_at)}]
+    assert [r.landed_since for r in baselines["one"].repos] == [3, 0]
+    assert [r.landed_since for r in baselines["two"].repos] == [1, 0]
 
 
 def test_baselines_are_ordered_newest_swept_first() -> None:

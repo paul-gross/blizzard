@@ -645,6 +645,9 @@ HUB_ALLOWED_SCANS: list[Allowance] = [
         IReadChunkDeliveryRepository, "count_landed_since", ("delivery_repo_landed",), _ANALYTICS_REASON
     ),
     IndexWalkAllowance(
+        IReadChunkDeliveryRepository, "count_landed_since_for", ("delivery_repo_landed",), _ANALYTICS_REASON
+    ),
+    IndexWalkAllowance(
         IReadChunkDeliveryRepository,
         "pending_close_intents",
         ("close_intent_attempts", "close_intents"),

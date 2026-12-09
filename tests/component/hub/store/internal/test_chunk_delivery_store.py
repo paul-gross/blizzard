@@ -8,10 +8,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import pytest
 import sqlalchemy as sa
 from sqlalchemy import Engine
 
 from blizzard.foundation.clock import FixedClock
+from blizzard.foundation.store import batching as batching_module
 from blizzard.hub.domain.chunk.model import CloseEnqueueDecision
 from blizzard.hub.store import schema
 from tests.support.chunk_stores import ChunkStores
@@ -19,6 +21,7 @@ from tests.support.hub_node_artifacts import record_landing
 from tests.support.scaffolding import (
     chunk_stores,
     chunk_unit,
+    count_queries,
     default_tenant,
     hub_store_connections,
     migrate_to,
@@ -89,6 +92,80 @@ def test_count_landed_since_is_zero_with_no_landings(tmp_path: Path) -> None:
     delivery = _stores(tmp_path)[1].delivery
 
     assert delivery.count_landed_since("blizzard", _NOW) == 0
+
+
+def _landed_world(tmp_path: Path) -> tuple[Engine, ChunkStores]:
+    engine, stores = _stores(tmp_path)
+    _land(engine, stores, "ch_1", repo="blizzard", commit_hash="a1", at=_NOW - timedelta(hours=1))
+    _land(engine, stores, "ch_2", repo="blizzard", commit_hash="b2", at=_NOW + timedelta(hours=1))
+    _land(engine, stores, "ch_1", repo="web", commit_hash="c3", at=_NOW + timedelta(hours=2))
+    return engine, stores
+
+
+def _pairs() -> list[tuple[str, datetime]]:
+    return [
+        ("blizzard", _NOW),
+        ("blizzard", _NOW - timedelta(hours=2)),
+        ("web", _NOW),
+        ("web", _NOW + timedelta(hours=3)),
+        ("never-landed", _NOW),
+    ]
+
+
+def test_count_landed_since_for_answers_each_pair_as_the_singular_does(tmp_path: Path) -> None:
+    _, stores = _landed_world(tmp_path)
+    delivery = stores.delivery
+
+    counts = delivery.count_landed_since_for(_pairs())
+
+    assert counts == {pair: delivery.count_landed_since(*pair) for pair in _pairs()}
+    assert counts[("blizzard", _NOW)] == 1
+    assert counts[("blizzard", _NOW - timedelta(hours=2))] == 2
+
+
+def test_count_landed_since_for_gives_one_repo_a_distinct_count_per_since(tmp_path: Path) -> None:
+    _, stores = _landed_world(tmp_path)
+
+    counts = stores.delivery.count_landed_since_for([("blizzard", _NOW), ("blizzard", _NOW - timedelta(hours=2))])
+
+    assert sorted(counts.values()) == [1, 2]
+
+
+def test_count_landed_since_for_is_zero_with_no_landings(tmp_path: Path) -> None:
+    delivery = _stores(tmp_path)[1].delivery
+
+    assert delivery.count_landed_since_for([("blizzard", _NOW)]) == {("blizzard", _NOW): 0}
+
+
+def test_count_landed_since_for_issues_no_statement_for_no_pairs(tmp_path: Path) -> None:
+    engine, stores = _stores(tmp_path)
+
+    assert stores.delivery.count_landed_since_for([]) == {}
+    assert count_queries(engine, lambda: stores.delivery.count_landed_since_for([])) == 0
+
+
+def test_count_landed_since_for_statements_are_flat_across_pair_count(tmp_path: Path) -> None:
+    engine, stores = _landed_world(tmp_path)
+    delivery = stores.delivery
+
+    one = count_queries(engine, lambda: delivery.count_landed_since_for(_pairs()[:1]))
+    many = count_queries(engine, lambda: delivery.count_landed_since_for(_pairs()))
+
+    assert one == many
+
+
+def test_count_landed_since_for_stays_correct_across_a_lowered_batch_size(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine, stores = _landed_world(tmp_path)
+    delivery = stores.delivery
+    whole = delivery.count_landed_since_for(_pairs())
+    whole_count = count_queries(engine, lambda: delivery.count_landed_since_for(_pairs()))
+
+    monkeypatch.setattr(batching_module, "BATCH_SIZE", 2)
+
+    assert delivery.count_landed_since_for(_pairs()) == whole
+    assert count_queries(engine, lambda: delivery.count_landed_since_for(_pairs())) == 3 * whole_count
 
 
 def test_landing_history_pages_in_write_order_not_repo_or_timestamp(tmp_path: Path) -> None:

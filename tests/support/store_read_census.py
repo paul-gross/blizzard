@@ -2966,6 +2966,9 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadChunkDeliveryRepository, "count_landed_since"): lambda w: w.read.delivery.count_landed_since(
         "acme/widget", _HUB_BASE
     ),
+    (IReadChunkDeliveryRepository, "count_landed_since_for"): lambda w: w.read.delivery.count_landed_since_for(
+        [("acme/widget", _HUB_BASE)]
+    ),
     (IReadChunkDeliveryRepository, "pending_close_intents"): lambda w: w.read.delivery.pending_close_intents(),
     (IReadChunkDependenciesRepository, "list_standing_edges"): lambda w: w.read.dependencies.list_standing_edges(),
     (IReadChunkDependenciesRepository, "standing_edge"): lambda w: w.read.dependencies.standing_edge(
