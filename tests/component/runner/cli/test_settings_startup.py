@@ -352,6 +352,77 @@ def test_ready_startup_reads_once_even_with_recursive_recovery(tmp_path: Path, m
         graph.close()
 
 
+def test_changed_harness_key_shares_one_lease_read_with_reattachment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BZ_HUB_TOKEN_RUNNER_LOCAL", "test-token")
+    binary = tmp_path / "opencode"
+    binary.write_text("#!/bin/sh\necho 2.1.0\n")
+    binary.chmod(0o755)
+    url = f"sqlite:///{tmp_path / 'host.db'}"
+    write_minimal_host(
+        tmp_path,
+        top=f'db_url = "{url}"',
+        runner=f'[runner.opencode]\nenabled = false\nbinary = "{tmp_path / "missing"}"\n',
+    )
+    host = load_host_config(tmp_path)
+    migrated_store_at(url)
+    base = make_store(url, TEST_RUNNER_ID)
+    now = datetime.now(UTC)
+    RunnerIdentityStore(base.connections).record_runner_identity(
+        RunnerIdentity(TEST_RUNNER_ID, host.runners[0].name, now)
+    )
+    base.record_mint(new_mint(NewLease("lease_a", "ch_a", "gr_a", "nd_a", "build", 1, 2, now), harness_id="opencode"))
+    base.record_spawn(
+        "lease_a",
+        pid=123,
+        process_start_time="start",
+        spawned_at=now,
+        session=SessionReference("opencode", "session-a"),
+    )
+    ready, _ = seed_runners(host, clock=SystemClock())
+    graph = build_host_process(host, ready)
+    runner = host_runners(graph)[0]
+    stepper = runner_get(runner, RunnerStepper)
+    try:
+        first = stepper._context()  # pyright: ignore[reportPrivateUsage]
+        sets = runner_get(runner, HarnessSets)
+        old_set = sets.current
+        invocation = WorkerInvocation("lease_a", 1)
+        assert sets.find(invocation) is None
+        settings = runner_get(runner, RunnerStores).settings
+        reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
+        assert reader is not None
+        settings.write(
+            Change("edit", sets={"opencode.binary": str(binary)}),
+            if_match=settings.snapshot().revision,
+            validate=reader.validate,
+            door="api",
+            actor="test",
+        )
+        reads = 0
+        list_active = LeaseRecordStore.list_active_leases
+
+        def count_reads(store: LeaseRecordStore) -> list[Lease]:
+            nonlocal reads
+            reads += 1
+            return list_active(store)
+
+        monkeypatch.setattr(LeaseRecordStore, "list_active_leases", count_reads)
+        second = stepper._context()  # pyright: ignore[reportPrivateUsage]
+        assert second is not first
+        assert sets.current is not old_set
+        assert reads == 1
+        recovered = sets.lookup(invocation)
+        assert "opencode_v2" in type(recovered.selection.of("opencode")).__module__
+        assert second.harnesses_for_lease("lease_a").lifecycle("opencode") is not None
+        reads = 0
+        assert stepper._context() is second  # pyright: ignore[reportPrivateUsage]
+        assert reads == 0
+    finally:
+        graph.close()
+
+
 def test_recovery_retry_preserves_enabled_opencode_version_hold(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
