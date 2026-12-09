@@ -283,6 +283,8 @@ async def failed_checks(
             "name": check.name,
             "conclusion": check.detail,
             "details_url": check.details_url,
+            "repo": repo.repo,
+            "head_sha": head,
             **(
                 {"signature": rerun_marker(repo.repo, check.name, head)}
                 if check.source is CheckSource.CHECK_RUN
