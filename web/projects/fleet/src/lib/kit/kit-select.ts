@@ -2,6 +2,7 @@ import { Listbox, Option } from '@angular/aria/listbox';
 import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   ElementRef,
   Injector,
@@ -16,6 +17,7 @@ import {
 } from '@angular/core';
 import type { FormValueControl } from '@angular/forms/signals';
 
+import { isTypingAhead } from './aria-typeahead';
 import { focusLeft } from './focus-leave';
 import type { KitChipOption } from './kit-chips';
 import { KIT_FIELD_LABEL } from './kit-field-label';
@@ -42,7 +44,8 @@ export interface KitSelectOption extends KitChipOption {
  * Built on `@angular/aria/listbox` (option semantics, roving focus, arrow-key navigation, typeahead) and
  * `@angular/cdk/overlay` (the popup). The trigger is a button carrying
  * `aria-haspopup`/`aria-expanded`/`aria-controls`; opening moves focus into the listbox with the current value active,
- * and `Escape`, a backdrop click, or a pick closes it and returns focus to the trigger.
+ * and `Escape`, a backdrop click, a pick, or `Tab` closes it and returns focus to the trigger — from which `Tab` then
+ * moves on as it would have.
  *
  * The control is named by `label` or `ariaLabel`, else by the surrounding `fleet-kit-field`'s label; the trigger's
  * name carries the current selection either way.
@@ -57,6 +60,7 @@ export interface KitSelectOption extends KitChipOption {
 })
 export class KitSelect implements FormValueControl<string> {
   private readonly injector = inject(Injector);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly fieldLabel = inject(KIT_FIELD_LABEL, { optional: true });
 
@@ -178,9 +182,16 @@ export class KitSelect implements FormValueControl<string> {
   }
 
   protected onListKeydown(event: KeyboardEvent, listbox: Listbox<string>): void {
-    if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'Tab') {
+      this.close();
+      // The popup leaves the DOM now, before the browser moves focus, so that Tab cannot land back in it.
+      this.changeDetector.detectChanges();
+      return;
+    }
+    if (event.repeat || event.shiftKey) return;
     // A space typed while a type-ahead search runs belongs to the search.
-    if (event.key === 'Enter' || (event.key === ' ' && !listbox._pattern.listBehavior.isTyping())) {
+    if (event.key === 'Enter' || (event.key === ' ' && !isTypingAhead(listbox))) {
       event.preventDefault();
       this.pickTargeted(event);
     }

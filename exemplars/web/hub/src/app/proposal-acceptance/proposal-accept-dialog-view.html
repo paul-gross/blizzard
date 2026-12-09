@@ -20,7 +20,7 @@
 
     @if (!f.urgency().hidden()) {
       <fleet-kit-field label="Urgency" [field]="f.urgency">
-        <fleet-kit-select [formField]="f.urgency" ariaLabel="Urgency" [options]="urgencyOptions()" testid="proposal-accept-urgency" />
+        <fleet-kit-select [formField]="f.urgency" [options]="urgencyOptions()" testid="proposal-accept-urgency" />
       </fleet-kit-field>
     }
 

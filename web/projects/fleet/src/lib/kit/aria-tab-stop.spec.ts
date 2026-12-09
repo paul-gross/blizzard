@@ -21,7 +21,7 @@ class TestHost {
 }
 
 /**
- * Pins the kit's one access to Aria's private `_pattern`: no public `TabList` call moves the roving
+ * Pins `setTabStop`'s access to Aria's private `_pattern`: no public `TabList` call moves the roving
  * stop without focusing, so an Aria upgrade that moves the private field has to fail here. The first
  * assertion on the stale stop also pins why the helper exists — when it fails, Aria follows an
  * outside selection by itself and the helper can go.

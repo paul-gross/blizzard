@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { member } from './members.builders';
 import {
   memberChangeErrorText,
+  memberRows,
   pendingMemberIds,
   revokePrompt,
   roleChoices,
@@ -95,5 +96,16 @@ describe('revokePrompt', () => {
 
   it('names no tenant', () => {
     expect(revokePrompt(GRACE)!.message).toContain('loses access to this tenant');
+  });
+});
+
+describe('memberRows', () => {
+  it('shows an in-flight role on its own row, leaving the held role to decide the controls', () => {
+    const members = [member({ userId: 'a', role: 'guest' }), member({ userId: 'b', role: { kind: 'unknown', raw: 'future' } })];
+
+    const rows = memberRows(members, [{ userId: 'a', role: 'admin' }]);
+
+    expect(rows.map((row) => row.shownRole)).toEqual(['admin', 'future']);
+    expect(rows[0].role).toBe('guest');
   });
 });

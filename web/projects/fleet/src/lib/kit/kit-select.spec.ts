@@ -119,13 +119,13 @@ describe('KitSelect', () => {
     expect(fixture.componentInstance.picks).toEqual([]);
   });
 
-  it.each(['Enter', ' '])('picks the option arrowed to on %o, returning focus to the trigger', async (key) => {
+  it('picks the option arrowed to on Space, returning focus to the trigger', async () => {
     await open();
     await fixture.whenStable();
 
     keydown(document.activeElement, 'ArrowDown');
     await fixture.whenStable();
-    keydown(document.activeElement, key);
+    keydown(document.activeElement, ' ');
     await fixture.whenStable();
 
     expect(fixture.componentInstance.picks).toEqual(['b']);
@@ -174,6 +174,21 @@ describe('KitSelect', () => {
     keydown(document.activeElement, 'Enter');
     await fixture.whenStable();
     expect(fixture.componentInstance.picks).toEqual(['b']);
+    expect(inOverlay('[role="listbox"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it.each([false, true])('closes on Tab (shift: %s) without picking, leaving the browser its move from the trigger', async (shiftKey) => {
+    await open();
+    await fixture.whenStable();
+
+    keydown(document.activeElement, 'ArrowDown');
+    const allowed = keydown(document.activeElement, 'Tab', { shiftKey });
+
+    expect(allowed).toBe(true);
+    expect(inOverlay('[role="listbox"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+    expect(fixture.componentInstance.picks).toEqual([]);
   });
 
   it('skips unavailable options by keyboard and refuses pointer and synthetic picks', async () => {
@@ -400,6 +415,14 @@ describe('KitSelect in a field, and focus', () => {
 
     outside().focus();
     expect(fixture.componentInstance.touches).toBe(1);
+  });
+
+  it('touches nothing on a focusout naming no next target while the popup is open, as a backdrop press makes', async () => {
+    await open();
+
+    (document.activeElement as HTMLElement).blur();
+
+    expect(fixture.componentInstance.touches).toBe(0);
   });
 
   it('touches once when focus leaves from the popup', async () => {

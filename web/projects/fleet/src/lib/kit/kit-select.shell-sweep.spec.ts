@@ -190,4 +190,43 @@ describe('KitSelect popup shell sweep', () => {
       root.remove();
     }
   });
+
+  it('closes the open popup on a real Tab, moving past the trigger and touching once, with nothing after it to take focus', async () => {
+    await TestBed.configureTestingModule({ imports: [SelectHost], providers: [provideZonelessChangeDetection()] }).compileComponents();
+    const fixture = TestBed.createComponent(SelectHost);
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    try {
+      const trigger = root.querySelector<HTMLButtonElement>('button')!;
+      const after = root.querySelector<HTMLButtonElement>('.after')!;
+      const openByKey = async () => {
+        trigger.focus();
+        await userEvent.keyboard('{Enter}');
+        await vi.waitFor(() => expect(document.activeElement?.getAttribute('data-value')).toBe('all'));
+      };
+
+      await openByKey();
+      await userEvent.tab();
+      expect(document.body.querySelector('[role="listbox"]')).toBeNull();
+      expect(document.activeElement).toBe(after);
+      expect(fixture.componentInstance.touches).toBe(1);
+
+      // With no following control, the popup is next in Tab order: focus must not pass back through it.
+      after.remove();
+      await openByKey();
+      const entered: Element[] = [];
+      const record = (event: Event) => entered.push(event.target as Element);
+      document.addEventListener('focusin', record, true);
+      await userEvent.tab();
+      document.removeEventListener('focusin', record, true);
+      expect(entered.filter((el) => el.getAttribute('role') === 'option')).toEqual([]);
+      expect(document.body.querySelector('[role="listbox"]')).toBeNull();
+      expect(document.activeElement).not.toBe(trigger);
+      expect(fixture.componentInstance.touches).toBe(2);
+    } finally {
+      fixture.destroy();
+      root.remove();
+    }
+  });
 });
