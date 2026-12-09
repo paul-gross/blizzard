@@ -6,7 +6,9 @@
 from __future__ import annotations
 
 from blizzard.foundation.clock import IClock, IMonotonicClock
+from blizzard.foundation.registry.internal.recording import RecordingRegistry
 from blizzard.foundation.registry.scopes import OwnedChild
+from blizzard.runner import host_root as production
 from blizzard.runner import wiring as runner_wiring
 from blizzard.runner.composition import (
     build_host_process,
@@ -61,3 +63,11 @@ def open_serving(host_config: HostConfig) -> OpenedHost:
     root owning that infrastructure."""
     host = build_host_process(host_config, extend=disk.register)
     return open_host(host, host_config)
+
+
+def host_free_registered(*, stored: bool) -> RecordingRegistry:
+    """What the graph an app built without a host root declares, with the disk reader declared absent; production adds
+    that line to its own ``host_free_registered``."""
+    registry = production.host_free_registered(stored=stored)
+    disk.register_absent(registry)
+    return registry
