@@ -484,8 +484,12 @@ def test_set_linked_scopes_batches_and_preserves_retained_stamp(
     third = replace(routine, revision=3)
     later = _NOW + timedelta(hours=1)
     change = ConfigChange.of(_CTX, RecordKind.ROUTINE, third.name, 3, ChangeOp.EDIT, (), later)
-    with connections.write("replace") as conn:
-        set_linked_scopes(conn, third, ["blizzard", *new], from_revision=2, change=change)
+
+    def write() -> None:
+        with connections.write("replace") as conn:
+            set_linked_scopes(conn, third, ["blizzard", *new], from_revision=2, change=change)
+
+    assert count_queries(engine, write) == 14
 
     assert _linked_at(engine) == {"blizzard": _NOW, **dict.fromkeys(new, later)}
     assert store.get("rtn_1") == third

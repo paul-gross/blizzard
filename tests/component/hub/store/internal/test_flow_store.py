@@ -151,20 +151,29 @@ def test_submit_and_visit_standing_batch_work(world: _World, monkeypatch: pytest
 
     monkeypatch.setattr(batching, "BATCH_SIZE", 2)
     boundary = exercise(5)
-    assert boundary[0] > small[0] and boundary[1] > small[1]
+    assert boundary == (small[0] + 2, small[1] + 2)
 
 
-def test_visit_standing_counts_only_earlier_open_submissions(world: _World) -> None:
+def test_visit_standing_counts_only_earlier_open_submissions(world: _World, monkeypatch: pytest.MonkeyPatch) -> None:
+    from blizzard.foundation.store import batching
+
+    monkeypatch.setattr(batching, "BATCH_SIZE", 2)
     first = world.submit("ch_first", resources=[_MAIN, _OTHER])
+    world.submit("ch_extra", resources=[_MAIN])
     closed = world.submit("ch_closed", resources=[_MAIN])
     assert first is not None and closed is not None
     world.close(closed, "completed")
-    target = world.submit("ch_target", resources=[_OTHER, _MAIN])
+    target = world.submit("ch_target", resources=[_OTHER, _MAIN, FlowResource("repo_c", "main")])
     assert target is not None
     world.submit("ch_later", resources=[_MAIN])
     standing = world.flows.visit_standing("ch_target", node_id="nd_deliver", epoch=1)
     assert standing is not None
-    assert standing.ahead == (1, 1)
+    assert [flow.resource for flow in standing.submission.flows] == [
+        _MAIN.resource,
+        _OTHER.resource,
+        "repo:repo_c/main",
+    ]
+    assert standing.ahead == (2, 1, 0)
 
 
 def test_withdraw_waiting_batches_and_preserves_order(world: _World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -200,7 +209,7 @@ def test_withdraw_waiting_batches_and_preserves_order(world: _World, monkeypatch
     from blizzard.foundation.store import batching
 
     monkeypatch.setattr(batching, "BATCH_SIZE", 2)
-    assert exercise(5) > small
+    assert exercise(5) == small + 6
 
 
 def test_active_overviews_agree_with_domain_rule(world: _World, flows: FlowStore) -> None:

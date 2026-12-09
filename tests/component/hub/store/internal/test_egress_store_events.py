@@ -272,6 +272,19 @@ def test_drop_segments_statement_count_is_flat_within_a_batch(tmp_path: Path) ->
     assert small == large
 
 
+def test_drop_segments_statement_count_across_batches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import blizzard.hub.store.internal.transcript_event_store as transcript_store
+
+    monkeypatch.setattr(transcript_store, "_DROP_SEGMENTS_BATCH_SIZE", 2)
+    engine = _engine(tmp_path)
+    for index in range(7):
+        _segment(engine, f"sg_{index}")
+    store = TranscriptEventStore(hub_store_connections(engine))
+    small = count_queries(engine, lambda: store.drop_segments(frozenset({"sg_0", "sg_1"}), at=_T0))
+    boundary = count_queries(engine, lambda: store.drop_segments(frozenset(f"sg_{i}" for i in range(2, 7)), at=_T0))
+    assert boundary == small + 8
+
+
 def test_the_backfill_reads_select_epochs_minted_in_the_window_and_their_markers_and_drops(tmp_path: Path) -> None:
     engine = _engine(tmp_path, ("ch_1", "ch_2", "ch_3"))
     seed_lease(engine, "ch_1", epoch=1, runner_id="r1", at=_at(10))
