@@ -54,16 +54,16 @@
     emptyTestid="delivery-empty"
   >
     <div loading class="loading-content" data-testid="delivery-glance-loading">
-      <fleet-kit-count-strip-skeleton [cells]="2" [captions]="['not landed', 'landed']" />
+      <fleet-kit-count-strip-skeleton [cells]="2" [captions]="['no repo landing', 'repo landed']" />
       <ul class="cards">
         @for (rows of loadingDelivering; track $index) {
           <ng-container *ngTemplateOutlet="loadingCard; context: { $implicit: rows }" />
         }
         @if (loadingDelivering.length > 0) {
-          <li class="divider" role="separator" aria-label="Not landed above, landed below">
-            <span>▲ Not landed</span>
+          <li class="divider" role="separator" aria-label="No repository landing above, repository landed below">
+            <span>▲ No repository landing</span>
             <span class="divider-rule"></span>
-            <span>Landed ▼</span>
+            <span>Repository landed ▼</span>
           </li>
         }
         @for (rows of loadingDelivered; track $index) {
@@ -78,15 +78,15 @@
           <ng-container *ngTemplateOutlet="card; context: { $implicit: row }" />
         } @empty {
           @if (filter() === 'delivering') {
-            <li class="empty">Nothing unlanded.</li>
+            <li class="empty">No repository landing.</li>
           }
         }
       }
       @if (filter() === null) {
-        <li class="divider" role="separator" aria-label="Not landed above, landed below">
-          <span>▲ Not landed</span>
+        <li class="divider" role="separator" aria-label="No repository landing above, repository landed below">
+          <span>▲ No repository landing</span>
           <span class="divider-rule"></span>
-          <span>Landed ▼</span>
+          <span>Repository landed ▼</span>
         </li>
       }
       @if (filter() !== 'delivering') {
@@ -94,7 +94,7 @@
           <ng-container *ngTemplateOutlet="card; context: { $implicit: row }" />
         } @empty {
           @if (filter() === 'delivered') {
-            <li class="empty">Nothing landed.</li>
+            <li class="empty">No landed repository.</li>
           }
         }
       }

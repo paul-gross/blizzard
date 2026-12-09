@@ -67,11 +67,11 @@ describe('DeliveryGlanceView', () => {
     expect(cards(el)).toEqual(['ch_pr', 'ch_bounced', 'ch_new', 'ch_old']);
     expect(el.querySelector('[data-testid="delivery-filter-delivering"] .cell-count')?.textContent).toBe('2');
     expect(el.querySelector('[data-testid="delivery-filter-delivered"] .cell-count')?.textContent).toBe('2');
-    expect(el.querySelector('[data-testid="delivery-filter-delivering"] .cell-caption')?.textContent?.trim()).toBe('not landed');
-    expect(el.querySelector('[data-testid="delivery-filter-delivered"] .cell-caption')?.textContent?.trim()).toBe('landed');
+    expect(el.querySelector('[data-testid="delivery-filter-delivering"] .cell-caption')?.textContent?.trim()).toBe('no repo landing');
+    expect(el.querySelector('[data-testid="delivery-filter-delivered"] .cell-caption')?.textContent?.trim()).toBe('repo landed');
     const divider = el.querySelector('.divider');
-    expect([...(divider?.querySelectorAll('span') ?? [])].map((span) => span.textContent?.trim()).filter(Boolean)).toEqual(['▲ Not landed', 'Landed ▼']);
-    expect(divider?.getAttribute('aria-label')).toBe('Not landed above, landed below');
+    expect([...(divider?.querySelectorAll('span') ?? [])].map((span) => span.textContent?.trim()).filter(Boolean)).toEqual(['▲ No repository landing', 'Repository landed ▼']);
+    expect(divider?.getAttribute('aria-label')).toBe('No repository landing above, repository landed below');
     expect(el.querySelector('[data-chunk="ch_bounced"] .stage')?.textContent?.trim()).toBe('merge conflict');
   });
 

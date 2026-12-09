@@ -301,7 +301,7 @@ function landedRow(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryRow {
   };
 }
 
-/** The page's list in its two runs: chunks not landed, then chunks landed. */
+/** The page's list in two runs, by the hub's repository-landing judgment, not the latest turn's verdict. */
 export interface DeliveryList {
   readonly delivering: readonly DeliveryRow[];
   readonly delivered: readonly DeliveryRow[];
@@ -313,8 +313,8 @@ function byDate(a: DeliveryRow, b: DeliveryRow): number {
 }
 
 /**
- * The page's list, a row per chunk with any delivery footprint: the not-landed chunks with an open change, a place on a
- * flow, or a recent bounce, newest latest flow fact first; then every landed chunk, newest landing first.
+ * The page's list, a row per chunk with any delivery footprint: chunks without a repository landing first, then chunks
+ * with one. A no-change landed turn can reach the landed stage without recording a repository landing.
  */
 export function deliveryList(inputs: DeliveryInputs): DeliveryList {
   return {

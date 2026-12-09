@@ -29,10 +29,10 @@
     @for (row of l.delivering; track row.chunk.chunkId) {
       <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: row }" />
     }
-    <div class="divider" data-testid="delivery-divider" role="separator" aria-label="Not landed above, landed below">
-      <span class="divider-label">▲ Not landed</span>
+    <div class="divider" data-testid="delivery-divider" role="separator" aria-label="No repository landing above, repository landed below">
+      <span class="divider-label">▲ No repository landing</span>
       <span class="divider-rule"></span>
-      <span class="divider-label">Landed ▼</span>
+      <span class="divider-label">Repository landed ▼</span>
     </div>
     @for (row of l.delivered; track row.chunk.chunkId) {
       <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: row }" />

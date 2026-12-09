@@ -53,8 +53,8 @@ export class DeliveryGlanceView {
 
   /** The filter strip's two tiles: each group's count over its caption. */
   protected readonly filterCells = computed<readonly KitCountCell[]>(() => [
-    { key: 'delivering', count: this.list().delivering.length, caption: 'not landed', testid: 'delivery-filter-delivering', selectable: true },
-    { key: 'delivered', count: this.list().delivered.length, caption: 'landed', testid: 'delivery-filter-delivered', selectable: true },
+    { key: 'delivering', count: this.list().delivering.length, caption: 'no repo landing', testid: 'delivery-filter-delivering', selectable: true },
+    { key: 'delivered', count: this.list().delivered.length, caption: 'repo landed', testid: 'delivery-filter-delivered', selectable: true },
   ]);
 
   /** Takes a {@link filterCells} key, so always a {@link DeliveryFilter}. */

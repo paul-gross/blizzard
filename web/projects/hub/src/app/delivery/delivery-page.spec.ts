@@ -156,7 +156,7 @@ describe('DeliveryPage', () => {
     expect(listed(el)).toEqual([IN_LINE, 'delivery-divider']);
     const icon = row(el, IN_LINE).querySelector('[data-testid="delivery-lane-icon"]');
     expect(icon?.getAttribute('title')).toBe('Done');
-    expect(el.querySelector('[data-testid="delivery-divider"]')?.getAttribute('aria-label')).toBe('Not landed above, landed below');
+    expect(el.querySelector('[data-testid="delivery-divider"]')?.getAttribute('aria-label')).toBe('No repository landing above, repository landed below');
   });
 
   it('draws a row\'s place in line, its bounce, its step and its links', async () => {
