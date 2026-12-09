@@ -29,23 +29,23 @@ from blizzard.hub.domain.config.repositories import RepositoryCoordinateTaken, R
 from blizzard.hub.domain.config.work_sources import WorkSourceLocatorTaken, WorkSourceSlugTaken
 from blizzard.hub.domain.kernel.transactions import LockedTransaction
 
-# A declared exception of engineering:adapters-stay-apart: config import writes every imported fact in one transaction.
+# A declared exception of bzh:sibling-adapter-independence: config import writes every imported fact in one transaction.
 # ast-grep-ignore: bzh:hub-store-adapter-imports
 from blizzard.hub.store.internal import forge_record_store as forge_writes
 
-# A declared exception of engineering:adapters-stay-apart: config import writes every imported fact in one transaction.
+# A declared exception of bzh:sibling-adapter-independence: config import writes every imported fact in one transaction.
 # ast-grep-ignore: bzh:hub-store-adapter-imports
 from blizzard.hub.store.internal import project_link_store as link_writes
 
-# A declared exception of engineering:adapters-stay-apart: config import writes every imported fact in one transaction.
+# A declared exception of bzh:sibling-adapter-independence: config import writes every imported fact in one transaction.
 # ast-grep-ignore: bzh:hub-store-adapter-imports
 from blizzard.hub.store.internal import repository_record_store as repository_writes
 
-# A declared exception of engineering:adapters-stay-apart: config import writes every imported fact in one transaction.
+# A declared exception of bzh:sibling-adapter-independence: config import writes every imported fact in one transaction.
 # ast-grep-ignore: bzh:hub-store-adapter-imports
 from blizzard.hub.store.internal import work_source_record_store as work_source_writes
 
-# A declared exception of engineering:adapters-stay-apart: config import writes every imported fact in one transaction.
+# A declared exception of bzh:sibling-adapter-independence: config import writes every imported fact in one transaction.
 # ast-grep-ignore: bzh:hub-store-adapter-imports
 from blizzard.hub.store.internal.secret_store import insert_secret
 from blizzard.hub.store.schema import artifacts, config_import_facts
