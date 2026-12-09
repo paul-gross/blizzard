@@ -20,7 +20,6 @@ from blizzard.runner.api.harness_health import harness_health_list
 from blizzard.runner.api.hub_proxy import HubProxies, HubProxy
 from blizzard.runner.api.takeovers import open_takeover_list
 from blizzard.runner.environments.repository import IReadEnvironmentRepository
-from blizzard.runner.harness.health_cache import IReadHarnessHealth
 from blizzard.runner.harness.registry import ICurrentHarnessRegistry
 from blizzard.runner.leases.asks import IReadAskRepository
 from blizzard.runner.status.view import RunnerStatusService
@@ -41,7 +40,6 @@ def get_dashboard(
     asks: FromDishka[IReadAskRepository],
     environments: FromDishka[IReadEnvironmentRepository],
     harnesses: FromDishka[ICurrentHarnessRegistry],
-    health: FromDishka[IReadHarnessHealth],
     hubs: FromDishka[HubProxies],
 ) -> DashboardView:
     """The panel's seven reads composed into one — the six local sections always
@@ -59,7 +57,7 @@ def get_dashboard(
         escalations=escalation_list(service, environments),
         takeovers=open_takeover_list(service),
         facts=fact_list(service, environments, DEFAULT_FACT_LIMIT),
-        harness_health=harness_health_list(harnesses, health),
+        harness_health=harness_health_list(harnesses),
         fleet_summary=fleet,
     )
 

@@ -5,14 +5,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
 import blizzard.runner.composition as composition
 from blizzard.foundation.clock import SystemClock
 from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.runner.api.harness_health import harness_health_list
+from blizzard.runner.app import build_hosted_app
 from blizzard.runner.harness.harness_set import HarnessSets
-from blizzard.runner.harness.health_cache import IReadHarnessHealth
-from blizzard.runner.harness.registry import ICurrentHarnessRegistry, IHarnessKnownRegistry
+from blizzard.runner.harness.registry import IHarnessKnownRegistry
 from blizzard.runner.hub.identity import RunnerIdentity
 from blizzard.runner.settings_reader import RunnerSettingsReader
 from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
@@ -91,32 +91,38 @@ def test_health_listing_tracks_published_harnesses_after_settings_edits(
     )
     ready, halted = seed_runners(config, clock=SystemClock())
     assert not halted
-    host = composed_host.build_host_process(config, ready)
-    runner = host_runners(host)[0]
+    opened = composed_host.open_host(config, ready)
+    hosted = build_hosted_app(config.host_view(), opened)
+    runner = host_runners(opened.host)[0]
     stepper = stepper_of(runner)
     reader = runner_child(runner).resolver.get(RunnerSettingsReader | None)
     assert reader is not None
     settings = runner_get(runner, RunnerStores).settings
-    current = runner_get(runner, ICurrentHarnessRegistry)
     known = runner_get(runner, IHarnessKnownRegistry)
-    health = runner_get(runner, IReadHarnessHealth)
-
-    def ids() -> set[str]:
-        return {item.harness_id for item in harness_health_list(current, health).items}
 
     try:
-        assert "opencode" in ids()
-        for enabled in (False, True):
-            settings.write(
-                Change("edit", sets={"opencode.enabled": enabled}),
-                if_match=settings.snapshot().revision,
-                validate=reader.validate,
-                door="api",
-                actor="test",
-            )
-            stepper._context()  # pyright: ignore[reportPrivateUsage]
-            assert ("opencode" in ids()) is enabled
-            assert "opencode" in known.known_harnesses
+        with TestClient(hosted.app) as client:
+
+            def check(enabled: bool) -> None:
+                prefix = f"/runners/{TEST_RUNNER_ID}/api"
+                health = client.get(f"{prefix}/harness-health")
+                dashboard = client.get(f"{prefix}/dashboard")
+                assert health.status_code == dashboard.status_code == 200
+                for items in (health.json()["items"], dashboard.json()["harness_health"]["items"]):
+                    assert ("opencode" in {item["harness_id"] for item in items}) is enabled
+
+            check(True)
+            for enabled in (False, True):
+                settings.write(
+                    Change("edit", sets={"opencode.enabled": enabled}),
+                    if_match=settings.snapshot().revision,
+                    validate=reader.validate,
+                    door="api",
+                    actor="test",
+                )
+                stepper._context()  # pyright: ignore[reportPrivateUsage]
+                check(enabled)
+                assert "opencode" in known.known_harnesses
     finally:
         stepper.close()
-        host.close()
+        hosted.close()

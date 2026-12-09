@@ -40,7 +40,7 @@ from blizzard.runner.api.app_roles import (
 from blizzard.runner.api.federation import FederationSettings
 from blizzard.runner.api.hub_proxy import HubProxies
 from blizzard.runner.api.wiring import HostRunnerRegistry
-from blizzard.runner.app import create_app, create_app_for_export
+from blizzard.runner.app import _SERVED, create_app, create_app_for_export  # pyright: ignore[reportPrivateUsage]
 from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
 from blizzard.runner.auth.jti_cache import IJtiCache
 from blizzard.runner.auth.jwks_cache import IJwksCache
@@ -55,11 +55,11 @@ from blizzard.runner.environments.repository import IReadEnvironmentRepository, 
 from blizzard.runner.environments.workspaces import HostWorkspaces, WorkspaceRegistry
 from blizzard.runner.harness.harness_set import HarnessSets
 from blizzard.runner.harness.health_cache import IReadHarnessHealth
-from blizzard.runner.harness.registry import IHarnessKnownRegistry, IHarnessSelfTestRegistry
+from blizzard.runner.harness.registry import ICurrentHarnessRegistry, IHarnessKnownRegistry, IHarnessSelfTestRegistry
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_records.ports import IReadHostSubscriptionRecords, IReadHostWorkspaceRecords
 from blizzard.runner.host_records_live import HostRecordsReconcile, HostReportSource
-from blizzard.runner.host_root import HOST_EAGER
+from blizzard.runner.host_root import HOST_EAGER, RUNNER_EAGER
 from blizzard.runner.host_seeding import HostedRunnerSeeder, StoreHostedRunners
 from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
 from blizzard.runner.hosting.model import (
@@ -196,6 +196,7 @@ _RUNNER_LIFETIME: dict[object, Kind] = {
     PauseService | None: Kind.OPTIONAL,
     RunnerFloorClearService | None: Kind.OPTIONAL,
     IHarnessKnownRegistry: Kind.FACTORY,
+    ICurrentHarnessRegistry: Kind.FACTORY,
     IHarnessSelfTestRegistry: Kind.FACTORY,
     IReadHarnessHealth: Kind.FACTORY,
 }
@@ -607,6 +608,11 @@ def test_the_host_free_graph_holds_every_app_service(_host_free: _Served) -> Non
         _host_free.process.resolver.get(key)
 
 
+def test_current_harness_snapshot_is_eager_for_opened_and_served_runners() -> None:
+    assert ICurrentHarnessRegistry in RUNNER_EAGER
+    assert ICurrentHarnessRegistry in _SERVED
+
+
 def test_a_store_less_host_free_runner_holds_its_hub_channels_and_its_own_config(_host_free: _Served) -> None:
     assert isinstance(_host_free.runner.resolver.get(HubProxies), HubProxies)
     config = _host_free.runner.resolver.get(cast("type[Any]", ServedRunnerConfig | None))
@@ -630,6 +636,7 @@ def test_a_store_less_host_free_runner_lends_its_flags_and_refuses_its_runner_se
         RequeueService,
         IReadHarnessHealth,
         IReadIdentifiedBindings,
+        ICurrentHarnessRegistry,
         IReadAskRepository,
         IReadRequeueRepository,
         IReadEscalationRepository,
@@ -643,6 +650,7 @@ def test_a_store_less_host_free_runner_lends_its_flags_and_refuses_its_runner_se
         RequeueService: "requeue service",
         IReadHarnessHealth: "harness health cache",
         IReadIdentifiedBindings: "runner store",
+        ICurrentHarnessRegistry: "harness health cache",
         IReadAskRepository: "runner store",
         IReadRequeueRepository: "runner store",
         IReadEscalationRepository: "runner store",

@@ -127,6 +127,7 @@ from blizzard.runner.config import HostWorkspace, RunnerConfig, SubscriptionDecl
 from blizzard.runner.config_table import ConfigError
 from blizzard.runner.environments.workspaces import IWorkspaces
 from blizzard.runner.harness.health_cache import IReadHarnessHealth
+from blizzard.runner.harness.registry import ICurrentHarnessRegistry
 from blizzard.runner.host_config import BuiltRunner, HostConfig
 from blizzard.runner.host_root import HostRoot, OpenedHost, open_host_free
 from blizzard.runner.hosting.model import (
@@ -815,6 +816,7 @@ _SERVED: tuple[Any, ...] = (
     ITokenIdentityReader,
     ICurrentHubToken,
     IReadHarnessHealth,
+    ICurrentHarnessRegistry,
     LocalLeaseService,
     TranscriptService,
     RunnerStatusService,

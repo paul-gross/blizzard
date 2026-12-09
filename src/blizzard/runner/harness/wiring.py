@@ -444,9 +444,9 @@ class _CurrentHarnessRegistry:
     def __init__(self, sets: HarnessSets) -> None:
         self._sets = sets
 
-    @property
-    def known_harnesses(self) -> tuple[str, ...]:
-        return self._sets.current.registry.known_harnesses
+    def snapshot(self) -> tuple[IHarnessKnownRegistry, IReadHarnessHealth]:
+        selected = self._sets.current
+        return selected.registry, selected.health
 
 
 def current_harnesses(sets: HarnessSets) -> ICurrentHarnessRegistry:
@@ -484,8 +484,17 @@ def registry_known_harnesses(harnesses: IHarnessRegistry) -> IHarnessKnownRegist
     return harnesses
 
 
-def registry_current_harnesses(harnesses: IHarnessRegistry) -> ICurrentHarnessRegistry:
-    return harnesses
+class _FixedHarnessSnapshot:
+    def __init__(self, harnesses: IHarnessRegistry, health: IReadHarnessHealth) -> None:
+        self._harnesses = harnesses
+        self._health = health
+
+    def snapshot(self) -> tuple[IHarnessKnownRegistry, IReadHarnessHealth]:
+        return self._harnesses, self._health
+
+
+def registry_current_harnesses(harnesses: IHarnessRegistry, health: IReadHarnessHealth) -> ICurrentHarnessRegistry:
+    return _FixedHarnessSnapshot(harnesses, health)
 
 
 def registry_self_test_harnesses(harnesses: IHarnessRegistry) -> IHarnessSelfTestRegistry:
