@@ -250,16 +250,19 @@ describe('GardeningScopeDetail', () => {
     expect(stub.forRoute('/api/projects/acme/scopes/blizzard/retire', 'POST')).toHaveLength(1);
   });
 
-  it('retires against the revision captured when the confirmation opened, not the one read at confirm', async () => {
+  it.each([
+    { verb: 'retire', retired: false },
+    { verb: 'enable', retired: true },
+  ])('sends $verb against the revision captured when the confirmation opened, not the one read at confirm', async ({ verb, retired }) => {
     let revision = 1;
     const fixture = await render({
       me: OPERATOR_ME_RESPONSE,
       params: { scopeSlug: 'blizzard' },
-      routeOverride: { 'GET /api/projects/{project}/scopes': () => [{ ...SCOPE, revision }] },
+      routeOverride: { 'GET /api/projects/{project}/scopes': () => [{ ...SCOPE, retired, revision }] },
     });
     const el = fixture.nativeElement as HTMLElement;
 
-    el.querySelector<HTMLButtonElement>('[data-testid="gardening-scope-panel-retire"]')!.click();
+    el.querySelector<HTMLButtonElement>(`[data-testid="gardening-scope-panel-${verb}"]`)!.click();
     await fixture.whenStable();
     revision = 2;
     await TestBed.inject(QueryClient).invalidateQueries({ queryKey: ['hub', 'scopes'] });
@@ -267,7 +270,7 @@ describe('GardeningScopeDetail', () => {
     el.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-confirm"]')!.click();
     await settle(fixture);
 
-    expect(stub.forRoute('/api/projects/acme/scopes/blizzard/retire', 'POST')[0].headers['if-match']).toBe('1');
+    expect(stub.forRoute(`/api/projects/acme/scopes/blizzard/${verb}`, 'POST')[0].headers['if-match']).toBe('1');
   });
 
   it('sends nothing when another project’s same-slug scope is selected under an open confirmation', async () => {

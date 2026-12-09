@@ -53,8 +53,7 @@ export interface AcceptedItemPointer {
 }
 
 /** The pointer to an accepted-and-minted proposal's linked work item — `null` for a
- * waiting, passed, or accepted-and-declined proposal, so the work-item query stays
- * disabled for all three. */
+ * waiting, passed, or accepted-and-declined proposal, none of which has one. */
 export function acceptedItemPointer(
   closure: ProposalClosure | null | undefined,
 ): AcceptedItemPointer | null {

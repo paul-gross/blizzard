@@ -121,8 +121,8 @@ export class FleetScopePanel {
   readonly saveDescription = output<void>();
   /** A retire or enable confirmation opened: the container captures the revision it will act on. */
   readonly confirmOpened = output<void>();
-  readonly retire = output<string>();
-  readonly enable = output<string>();
+  readonly retire = output<void>();
+  readonly enable = output<void>();
 
   /** The lifecycle badge's tone, from the hub's one lifecycle owner. */
   protected readonly lifecycleTone = lifecycleTone;
@@ -169,7 +169,7 @@ export class FleetScopePanel {
       message: `Retire scope ${slug}? It is removed from every picker; its findings stay live, queryable, and attributable.`,
       confirmLabel: 'Retire',
       variant: 'danger',
-      run: () => this.retire.emit(slug),
+      run: () => this.retire.emit(),
     });
   }
 
@@ -183,7 +183,7 @@ export class FleetScopePanel {
       message: `Re-enable scope ${slug}? It resumes appearing in every picker.`,
       confirmLabel: 'Re-enable',
       variant: 'primary',
-      run: () => this.enable.emit(slug),
+      run: () => this.enable.emit(),
     });
   }
 

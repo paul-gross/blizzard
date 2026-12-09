@@ -750,26 +750,28 @@ describe('GardeningRoutineDetail', () => {
     expect(el.querySelector('[data-testid="gardening-routine-panel-retire"]')).toBeTruthy();
   });
 
-  it('retires against the revision captured when the confirmation opened, not the one read at confirm', async () => {
+  it.each([
+    { verb: 'retire', retired: false },
+    { verb: 'enable', retired: true },
+  ])('sends $verb against the revision captured when the confirmation opened, not the one read at confirm', async ({ verb, retired }) => {
     let revision = 1;
     const fixture = await render({
       me: OPERATOR_ME_RESPONSE,
       params: { routineSlug: 'nightly' },
       routes: {
-        'GET /api/routines': () => [{ ...ROUTINE, revision }],
-        'POST /api/routines/{routine_id}/retire': () => ({ ...ROUTINE, retired: true }),
+        'GET /api/routines': () => [{ ...ROUTINE, retired, revision }],
       },
     });
     const el = fixture.nativeElement as HTMLElement;
 
-    await open('gardening-routine-panel-retire', el, fixture);
+    await open(`gardening-routine-panel-${verb}`, el, fixture);
     revision = 2;
     await TestBed.inject(QueryClient).invalidateQueries({ queryKey: ['hub', 'routines'] });
     await settle(fixture);
     el.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-confirm"]')?.click();
     await settle(fixture);
 
-    expect(stub.forRoute('/api/routines/rtn_1/retire', 'POST')[0].headers['if-match']).toBe('1');
+    expect(stub.forRoute(`/api/routines/rtn_1/${verb}`, 'POST')[0].headers['if-match']).toBe('1');
   });
 
   it('sends nothing when another routine is selected under an open confirmation', async () => {

@@ -1,6 +1,6 @@
-import { gardenRoutineView, gardenScopeView } from 'fleet/testing';
+import { gardenRoutineView, gardenScopeView, runRowView } from 'fleet/testing';
 
-import { SCOPE_DESCRIPTION_REFUSALS, fromRoutineView, fromScopeView, toScopeDescriptionRequest } from './scope.translate';
+import { SCOPE_DESCRIPTION_REFUSALS, fromRoutineView, fromScopeView, toScopeDescriptionRequest, toScopeSweep } from './scope.translate';
 
 describe('fromScopeView', () => {
   it('reads a scope, naming its project by name and falling back to its slug', () => {
@@ -30,6 +30,13 @@ describe('fromRoutineView', () => {
       name: 'Nightly',
       defaultScopeSlug: 'web',
     });
+  });
+});
+
+describe('toScopeSweep', () => {
+  it("reads a run as the sweep of its scope, keeping the run's project", () => {
+    const run = runRowView({ chunk_id: 'ch_1', scope_slug: 'web', project_id: 'p_1', project_slug: 'blizzard', minted_at: '2026-01-02T00:00:00Z' });
+    expect(toScopeSweep(run)).toEqual({ scopeSlug: 'web', projectId: 'p_1', projectSlug: 'blizzard', mintedAt: '2026-01-02T00:00:00Z' });
   });
 });
 

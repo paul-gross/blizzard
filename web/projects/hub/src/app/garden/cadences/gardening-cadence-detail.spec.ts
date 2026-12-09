@@ -54,6 +54,7 @@ describe('GardeningCadenceDetail', () => {
       ])) as never,
       'PATCH /api/cadences/{cadence_id}': (opts.patch ?? (() => EVENING)) as never,
       'POST /api/cadences/{cadence_id}/retire': () => ({ ...EVENING, retired: true }),
+      'POST /api/cadences/{cadence_id}/enable': () => EVENING,
       'GET /api/projects/{project}/routines': () => [gardenRoutineView({ routine_id: 'rtn_docs', name: 'Docs', slug: 'docs' })],
       'GET /api/routines/{routine_id}/scopes': (opts.routineScopes ?? (() => ['api', 'web'])) as never,
     });
@@ -171,17 +172,20 @@ describe('GardeningCadenceDetail', () => {
     expect(q('gardening-cadence-panel-error')?.textContent).toContain('Remove chore failed.');
   });
 
-  it('retires against the revision captured when the confirmation opened, not the one read at confirm', async () => {
-    let read = EVENING;
+  it.each([
+    { verb: 'retire', retired: false },
+    { verb: 'enable', retired: true },
+  ])('sends $verb against the revision captured when the confirmation opened, not the one read at confirm', async ({ verb, retired }) => {
+    let read = { ...EVENING, retired };
     const { click, queryClient, fixture } = await render({ cadences: () => [read] });
 
-    await click('gardening-cadence-panel-retire');
-    read = { ...EVENING, revision: 8 };
+    await click(`gardening-cadence-panel-${verb}`);
+    read = { ...read, revision: 8 };
     await queryClient.invalidateQueries({ queryKey: ['hub', 'cadences'] });
     await settle(fixture, 12);
     await click('confirm-dialog-confirm');
 
-    const [call] = stub.forRoute('/api/cadences/cad_evening/retire', 'POST');
+    const [call] = stub.forRoute(`/api/cadences/cad_evening/${verb}`, 'POST');
     expect(call.headers['if-match']).toBe('7');
   });
 
@@ -316,9 +320,11 @@ describe('GardeningCadenceDetail', () => {
     });
 
     it('offers the zones with their offsets as of opening the edit', async () => {
-      TestBed.overrideProvider(FLEET_CLOCK, { useValue: () => Date.UTC(2026, 6, 15, 12) });
+      let now = Date.UTC(2026, 0, 15, 12);
+      TestBed.overrideProvider(FLEET_CLOCK, { useValue: () => now });
       const { click, type } = await render();
 
+      now = Date.UTC(2026, 6, 15, 12);
       await click('gardening-cadence-panel-edit');
       await type('gardening-cadence-edit-zone', 'America/Chicago');
 
