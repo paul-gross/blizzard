@@ -59,6 +59,8 @@ class GraphReconciliation:
     yaml: IConfigCodec
     #: The packaged graph set reconciled into the store.
     packaged: PackagedGraphs
+    #: The reconciliation runs inside a transaction that already excludes every other writer of the graphs.
+    exclusive: bool = False
 
     def outcomes(self) -> list[GraphSyncOutcome]:
         """Reconcile every packaged graph against the store; mint only what changed.
@@ -80,7 +82,9 @@ class GraphReconciliation:
             return GraphSyncOutcome(name=path.parent.name, status=GraphSyncStatus.FAILED, detail=str(exc))
 
         try:
-            reconciled = self.mint_service.reconcile(doc, definition_yaml=definition_yaml, parse=self.parsed)
+            reconciled = self.mint_service.reconcile(
+                doc, definition_yaml=definition_yaml, parse=self.parsed, exclusive=self.exclusive
+            )
         except UnreadableDefinitionHeld as exc:
             _log.warning("retired graph held: its stored definition no longer parses", graph=doc.name)
             return GraphSyncOutcome(name=doc.name, status=GraphSyncStatus.FAILED, detail=str(exc))

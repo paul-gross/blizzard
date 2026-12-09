@@ -19,9 +19,9 @@ import sqlalchemy as sa
 
 from blizzard.hub.domain.chunk.model import Chunk
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.graph.authoring import DefaultGraphRetired, DefaultGraphService, GraphMintService
+from blizzard.hub.domain.graph.authoring import DefaultGraphService, GraphMintService
 from blizzard.hub.domain.graph.lifecycle import GraphLifecycleService
-from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
+from blizzard.hub.domain.graph.model import Graph
 from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
 from blizzard.hub.domain.operations.promote import ChunkNotPromotable, PromoteService
 from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
@@ -162,19 +162,31 @@ def test_two_concurrent_first_default_graph_resolutions_mint_it_once(tmp_path: P
     assert [row.graph_id for row in minted] == [ids["first"]]
 
 
-def test_retiring_the_default_graph_makes_the_default_mint_refuse_rather_than_mint_again(tmp_path: Path) -> None:
-    """The default-graph mint decides under the name lock retire now takes too: a retired name reads
-    minted-but-retired, and ``ensure_default`` refuses rather than minting over the brake."""
+def test_an_enable_landing_after_the_default_graph_read_is_honoured_by_the_locked_reread(tmp_path: Path) -> None:
+    """The default name's only mint is retired, so ``ensure_default``'s unlocked read finds no enabled graph; an
+    operator's enable lands before its locked unit opens. The locked re-read sees it and returns that graph rather
+    than minting a second."""
     hub = build_hub(tmp_path)
     doc = PACKAGED_GRAPHS.default.doc
     service = hub.default_adapter(DefaultGraphService)
     first = service.ensure_default(doc, definition_yaml=packaged_default_yaml())
-    hub.resolve(default_tenant(hub.engine), GraphLifecycleService).retire(first, by="operator")
+    lifecycle = hub.resolve(default_tenant(hub.engine), GraphLifecycleService)
+    lifecycle.retire(first, by="operator")
+    store: Any = hub.default_adapter(GraphMintService).graphs
+    real = store.get_enabled_by_name
 
-    with pytest.raises(DefaultGraphRetired):
-        service.ensure_default(doc, definition_yaml=packaged_default_yaml())
+    def _enabling_after_the_read(name: str, *, transaction: Transaction | None = None) -> Graph | None:
+        answer = real(name, transaction=transaction)
+        if transaction is None:
+            store.get_enabled_by_name = real
+            lifecycle.enable(first, by="operator")
+        return answer
 
-    assert hub.default_adapter(IReadGraphRepository).get_enabled_by_name(doc.name) is None
+    store.get_enabled_by_name = _enabling_after_the_read
+
+    resolved = service.ensure_default(doc, definition_yaml=packaged_default_yaml())
+
+    assert resolved.graph_id == first.graph_id
     with hub.engine.connect() as conn:
         minted = conn.execute(hub_scoped(sa.select(s.graphs.c.graph_id).where(s.graphs.c.name == doc.name))).all()
     assert [row.graph_id for row in minted] == [first.graph_id]

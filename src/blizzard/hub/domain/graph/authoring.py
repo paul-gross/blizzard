@@ -265,7 +265,12 @@ class GraphMintService:
         return graph, [*result.warnings, *cross_graph_warnings(graph, enabled_names=enabled)]
 
     def reconcile(
-        self, doc: GraphDoc, *, definition_yaml: str, parse: Callable[[str | None, str], GraphDoc | None]
+        self,
+        doc: GraphDoc,
+        *,
+        definition_yaml: str,
+        parse: Callable[[str | None, str], GraphDoc | None],
+        exclusive: bool = False,
     ) -> Reconciled:
         """Mint ``doc`` only if it differs from the store's newest mint of its name, deciding under the name's lock.
 
@@ -278,11 +283,17 @@ class GraphMintService:
         runs :meth:`prepared`, then opens a unit holding :func:`graph_name_lock` and decides again, so a retire that
         landed since the first read is honoured. Raises :class:`UnreadableDefinitionHeld` when the stored side no
         longer parses and every mint of the name is retired, and as :meth:`mint` does — an invalid graph is never
-        skipped as "unchanged"."""
+        skipped as "unchanged".
+
+        ``exclusive`` is for a caller whose own transaction already excludes every other writer of the name — a new
+        tenant's creation — so the first decision stands and no unit is opened."""
         mint, had_prior = self._decide(doc, parse, None)
         if not mint:
             return Reconciled(None, had_prior)
         graph, _ = self.prepared(doc)
+        if exclusive:
+            self._graphs.mint(graph, definition_yaml=definition_yaml, at=graph.created_at)
+            return Reconciled(graph, had_prior)
         with self._transactions.begin() as transaction:
             locked = transaction.lock_set(keys=[graph_name_lock(doc.name)])
             mint, had_prior = self._decide(doc, parse, locked)
