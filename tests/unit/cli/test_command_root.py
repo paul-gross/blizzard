@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager
 
 import click
@@ -98,8 +98,28 @@ def test_a_failing_finalizer_leaves_the_commands_message_and_exit_code() -> None
     assert result.stderr == "warning: cleanup failed: RuntimeError: could not flush\nError: refused\n"
 
 
-def test_a_failing_finalizer_fails_a_command_that_otherwise_succeeded() -> None:
-    with pytest.raises(ExceptionGroup) as raised, _scope(_failing_cleanup, held=_Held):
-        pass
+def _exit_zero() -> None:
+    raise click.exceptions.Exit(0)
 
-    assert [str(failure) for failure in raised.value.exceptions] == ["could not flush"]
+
+@pytest.mark.parametrize("ending", [lambda: None, _exit_zero], ids=["normal-return", "exit-zero"])
+def test_a_failing_finalizer_fails_a_command_that_otherwise_succeeded(ending: Callable[[], None]) -> None:
+    sent: list[BaseException | None] = []
+
+    def register(registry: Registry) -> None:
+        def open_held() -> Generator[_Held, BaseException | None]:
+            sent.append((yield _Held()))
+            raise RuntimeError("could not flush")
+
+        registry.resource(open_held, lifetime=Lifetime.COMMAND)
+
+    @click.command()
+    def succeeded() -> None:
+        with _scope(register, held=_Held):
+            ending()
+
+    result = CliRunner().invoke(succeeded)
+
+    assert sent == [None]
+    assert result.exit_code == 1
+    assert result.stderr == "Error: cleanup failed: RuntimeError: could not flush\n"

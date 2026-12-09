@@ -42,16 +42,35 @@ def command_scope(
 
 @contextmanager
 def closing_after(close: Callable[[BaseException | None], None]) -> Generator[None]:
-    """Run ``close`` when the block ends, handing it the block's failure, or ``None``.
+    """Run ``close`` when the block ends, handing it the block's failure, or ``None`` after a success.
 
-    A finalizer failing after the block failed is warned about, and the block's own failure still raised."""
+    A normal return and ``Exit(0)`` are successes. A finalizer failing after a success is one operator-legible error
+    and a nonzero exit; after a failure it is warned about, and the block's own failure still raised."""
     try:
         yield
-    except BaseException as exc:
-        try:
-            close(exc)
-        except ExceptionGroup as failures:
-            for failure in failures.exceptions:
-                click.echo(f"warning: cleanup failed: {type(failure).__name__}: {failure}", err=True)
+    except click.exceptions.Exit as leaving:
+        if leaving.exit_code != 0:
+            _close_after_failure(close, leaving)
+            raise
+        _close_after_success(close)
         raise
-    close(None)
+    except BaseException as exc:
+        _close_after_failure(close, exc)
+        raise
+    _close_after_success(close)
+
+
+def _close_after_success(close: Callable[[BaseException | None], None]) -> None:
+    try:
+        close(None)
+    except ExceptionGroup as failures:
+        details = "; ".join(f"{type(failure).__name__}: {failure}" for failure in failures.exceptions)
+        raise click.ClickException(f"cleanup failed: {details}") from failures
+
+
+def _close_after_failure(close: Callable[[BaseException | None], None], exc: BaseException) -> None:
+    try:
+        close(exc)
+    except ExceptionGroup as failures:
+        for failure in failures.exceptions:
+            click.echo(f"warning: cleanup failed: {type(failure).__name__}: {failure}", err=True)
