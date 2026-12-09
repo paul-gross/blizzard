@@ -1,6 +1,7 @@
 """The permits verbs' registrations: the one service they own, with the finalizer that closes it."""
 
-# exemplar: bzh:dependency-injection — a new command service is one line here and one collaborator at its verb.
+# exemplar: bzh:dependency-injection — a new command service is one line here, in the verb's ``<verb>_wiring.py``, never
+# in the shared client area ``hub/cli/wiring.py`` that every verb composes.
 
 from __future__ import annotations
 
