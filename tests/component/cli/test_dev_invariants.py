@@ -90,3 +90,11 @@ def test_a_refused_config_opens_no_store(tmp_path: Path, monkeypatch: pytest.Mon
 
     assert result.exit_code == 1, result.output
     assert engines.events == []
+
+
+def test_allow_external_db_alone_checks_nothing_and_is_refused() -> None:
+    result = CliRunner().invoke(blizzard, ["dev", "check-invariants", "--allow-external-db"])
+
+    assert result.exit_code == 2, result.output
+    assert "--runner-dir" in result.output
+    assert "invariants hold" not in result.output
