@@ -48,7 +48,7 @@ from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.internal.errand_runs_store import ErrandRunsStore
 from tests.support.packaged_graphs import packaged_default_yaml
-from tests.support.scaffolding import HubHarness, build_hub, default_project, hub_scoped, project_record
+from tests.support.scaffolding import HubHarness, build_hub, count_queries, default_project, hub_scoped, project_record
 
 _CTX = ChangeContext(actor="operator", door=Door.API)
 
@@ -356,3 +356,23 @@ def _scope(hub: HubHarness, slug: str) -> Scope:
     scope = hub.default_adapter(IReadScopeRepository).get(default_project(hub.engine), slug)
     assert scope is not None
     return scope
+
+
+def test_errand_planning_reads_every_baseline_in_one_read(tmp_path: Path) -> None:
+    def planning_cost(routines: int) -> tuple[int, int]:
+        (tmp_path / f"r{routines}").mkdir()
+        hub = build_hub(tmp_path / f"r{routines}")
+        slugs = [f"sweep-{n}" for n in range(routines)]
+        for slug in slugs:
+            _routine(hub, slug)
+        cadence = _cadence(hub, *(ChoreShape(f"chore-{slug}", slug) for slug in slugs))
+        facts = _facts(hub, cadence)
+        due = [(errand, facts) for errand in errands(cadence, facts)]
+        planning = hub.default_adapter(ErrandPlanning)
+        found = planning.inputs(due)
+        assert len(found) == len(due) == routines
+        return len(due), count_queries(hub.engine, lambda: planning.inputs(due))
+
+    (_, one), (_, three) = planning_cost(1), planning_cost(3)
+
+    assert one == three

@@ -12,10 +12,21 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import Engine, insert
 
+from blizzard.foundation.store import batching as batching_module
 from blizzard.hub.store import schema as s
 from blizzard.hub.store.errors import HubStoreError
 from blizzard.hub.store.internal.finding_store import FindingSetStore
-from tests.support.scaffolding import default_project, hub_store_connections, migrate_to, seed_chunk, seed_graph, stamp
+from tests.support.scaffolding import (
+    count_queries,
+    count_rows_read,
+    default_project,
+    hub_store_connections,
+    migrate_to,
+    seed_chunk,
+    seed_graph,
+    seed_project,
+    stamp,
+)
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 
@@ -278,3 +289,112 @@ def test_newest_by_scope_for_routine_ignores_a_different_routine(tmp_path: Path)
     )
 
     assert store.newest_by_scope_for_routine(project, "other-routine") == []
+
+
+def _plant(store: FindingSetStore, engine: Engine, project: str, routine: str, scope: str, finding_set_id: str) -> None:
+    artifact = f"art_{finding_set_id}"
+    with engine.begin() as conn:
+        _seed_artifact(conn, artifact, chunk_id="ch_1", name=f"findings-{finding_set_id}")
+    store.create(
+        finding_set_id,
+        project_id=project,
+        artifact_id=artifact,
+        chunk_id="ch_1",
+        scope_slug=scope,
+        routine_name=routine,
+        revisions={},
+        measurement=None,
+    )
+
+
+def _plurals_world(tmp_path: Path, *, depth: int) -> tuple[FindingSetStore, Engine, str, str]:
+    store, engine = _store(tmp_path)
+    first = default_project(engine)
+    with engine.begin() as conn:
+        conn.execute(insert(s.scopes).values(stamp(s.scopes, slug="web", description="", created_at=_NOW)))
+    second = str(seed_project(engine, "second"))
+    with engine.begin() as conn:
+        for slug in ("blizzard", "web"):
+            conn.execute(
+                insert(s.scopes).values(stamp(s.scopes, slug=slug, description="", created_at=_NOW, project_id=second))
+            )
+    for n in range(depth):
+        for project in (first, second):
+            for routine in ("gardening", "sweep"):
+                for scope in ("blizzard", "web"):
+                    _plant(store, engine, project, routine, scope, f"fins_{n:02d}_{project[-4:]}_{routine}_{scope}")
+    return store, engine, first, second
+
+
+def test_newest_by_scope_for_routines_matches_the_singular_and_never_crosses_pairs(tmp_path: Path) -> None:
+    store, _, first, second = _plurals_world(tmp_path, depth=3)
+
+    keys = [(first, "gardening"), (second, "sweep")]
+    found = store.newest_by_scope_for_routines(keys)
+
+    assert set(found) == set(keys)
+    for project, routine in keys:
+        assert sorted(found[(project, routine)], key=lambda fs: fs.scope_slug) == sorted(
+            store.newest_by_scope_for_routine(project, routine), key=lambda fs: fs.scope_slug
+        )
+        assert all(fs.project_id == project and fs.routine_name == routine for fs in found[(project, routine)])
+
+
+def test_newest_by_scope_for_routines_drops_a_pair_with_no_sets(tmp_path: Path) -> None:
+    store, _, first, _ = _plurals_world(tmp_path, depth=1)
+
+    assert set(store.newest_by_scope_for_routines([(first, "gardening"), (first, "never-ran")])) == {
+        (first, "gardening")
+    }
+
+
+def test_newest_by_scope_for_routines_issues_no_statement_for_no_keys(tmp_path: Path) -> None:
+    store, engine, _, _ = _plurals_world(tmp_path, depth=1)
+
+    assert store.newest_by_scope_for_routines([]) == {}
+    assert count_queries(engine, lambda: store.newest_by_scope_for_routines([])) == 0
+
+
+def test_newest_by_scope_for_routines_stays_correct_across_a_lowered_batch_size(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, engine, first, second = _plurals_world(tmp_path, depth=2)
+    keys = [(first, "gardening"), (first, "sweep"), (second, "gardening"), (second, "sweep")]
+    whole = {
+        key: sorted(v, key=lambda fs: fs.scope_slug) for key, v in store.newest_by_scope_for_routines(keys).items()
+    }
+    whole_count = count_queries(engine, lambda: store.newest_by_scope_for_routines(keys))
+
+    monkeypatch.setattr(batching_module, "BATCH_SIZE", 2)
+
+    split = {
+        key: sorted(v, key=lambda fs: fs.scope_slug) for key, v in store.newest_by_scope_for_routines(keys).items()
+    }
+    assert split == whole
+    assert count_queries(engine, lambda: store.newest_by_scope_for_routines(keys)) == 2 * whole_count
+
+
+def test_newest_by_scope_for_routines_statements_are_flat_across_pair_count(tmp_path: Path) -> None:
+    store, engine, first, second = _plurals_world(tmp_path, depth=1)
+
+    one = count_queries(engine, lambda: store.newest_by_scope_for_routines([(first, "gardening")]))
+    four = count_queries(
+        engine,
+        lambda: store.newest_by_scope_for_routines(
+            [(first, "gardening"), (first, "sweep"), (second, "gardening"), (second, "sweep")]
+        ),
+    )
+
+    assert one == four
+
+
+def test_newest_by_scope_for_routines_rows_read_do_not_grow_with_history(tmp_path: Path) -> None:
+    shallow_store, shallow_engine, first, _ = _plurals_world(tmp_path / "shallow", depth=1)
+    deep_store, deep_engine, deep_first, _ = _plurals_world(tmp_path / "deep", depth=6)
+
+    shallow = count_rows_read(
+        shallow_engine, lambda: shallow_store.newest_by_scope_for_routines([(first, "gardening")])
+    )
+    deep = count_rows_read(deep_engine, lambda: deep_store.newest_by_scope_for_routines([(deep_first, "gardening")]))
+
+    assert deep == shallow

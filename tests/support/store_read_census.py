@@ -3178,6 +3178,9 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadFindingSetRepository, "newest_by_scope_for_routine"): lambda w: w.hub.default_adapter(
         FindingSetStore
     ).newest_by_scope_for_routine(w.project_id, "gardening"),
+    (IReadFindingSetRepository, "newest_by_scope_for_routines"): lambda w: w.hub.default_adapter(
+        FindingSetStore
+    ).newest_by_scope_for_routines([(w.project_id, "gardening")]),
     (IReadGardenProposalClosureRepository, "get"): lambda w: w.hub.default_adapter(
         IReadGardenProposalClosureRepository
     ).get(w.garden_proposal_1),

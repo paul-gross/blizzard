@@ -8,11 +8,11 @@ keep its slug beside it as the label every read here keys on."""
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, Connection, Row, and_, case, desc, func, or_
+from sqlalchemy import ColumnElement, Connection, Row, and_, case, desc, func, or_, tuple_
 
 from blizzard.foundation.findings import FindingState
 from blizzard.foundation.store.batching import id_batches
@@ -657,6 +657,37 @@ class FindingSetStore:
                 )
             ).all()
         return [self._of(row) for row in rows]
+
+    def newest_by_scope_for_routines(self, keys: Iterable[tuple[str, str]]) -> dict[tuple[str, str], list[FindingSet]]:
+        """`newest_by_scope_for_routine` for a set of ``(project_id, routine_name)`` pairs — one group-by-max join per
+        batch, partitioned by pair and scope and matched by a row-value ``IN`` (``bzh:newest-per-key-read``). A pair
+        with no sets is absent."""
+        found: dict[tuple[str, str], list[FindingSet]] = {}
+        wanted = sorted(set(keys))
+        if not wanted:
+            return found
+        with self._store.read("newest_by_scope_for_routines") as conn:
+            for batch in id_batches(wanted):
+                newest = (
+                    self._store.select(
+                        finding_sets,
+                        finding_sets.c.project_id,
+                        finding_sets.c.routine_name,
+                        finding_sets.c.scope_slug,
+                        func.max(finding_sets.c.finding_set_id).label("finding_set_id"),
+                    )
+                    .where(tuple_(finding_sets.c.project_id, finding_sets.c.routine_name).in_(batch))
+                    .group_by(finding_sets.c.project_id, finding_sets.c.routine_name, finding_sets.c.scope_slug)
+                    .subquery()
+                )
+                rows = conn.execute(
+                    self._store.select(finding_sets).join(
+                        newest, finding_sets.c.finding_set_id == newest.c.finding_set_id
+                    )
+                ).all()
+                for row in rows:
+                    found.setdefault((row.project_id, row.routine_name), []).append(self._of(row))
+        return found
 
     @staticmethod
     def _of(row: Row[Any]) -> FindingSet:

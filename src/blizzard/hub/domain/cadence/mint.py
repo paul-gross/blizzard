@@ -82,7 +82,7 @@ def plan_errand(errand: Errand, inputs: ErrandInputs) -> RunPlan:
 
 class ErrandPlanning:
     """Read the planning inputs of a set of due errands in bulk: one graph read per graph name and one baseline read
-    per routine the set names, never a read per errand. The routines, scopes, and links are the facts the errands
+    for the whole set, never a read per errand. The routines, scopes, and links are the facts the errands
     were resolved against."""
 
     def __init__(self, *, graphs: IReadGraphRepository, finding_sets: IReadFindingSetRepository) -> None:
@@ -99,11 +99,11 @@ class ErrandPlanning:
             if routine is not None and scope is not None:
                 resolved.append((errand, routine, scope, facts))
         graphs = self._graphs.get_enabled_by_names(sorted({routine.graph_name for _, routine, _, _ in resolved}))
+        newest = self._finding_sets.newest_by_scope_for_routines(
+            {(routine.project_id, routine.slug) for _, routine, _, _ in resolved}
+        )
         baselines: dict[tuple[str, str], Mapping[str, FindingSet]] = {
-            (project_id, slug): {
-                found.scope_slug: found for found in self._finding_sets.newest_by_scope_for_routine(project_id, slug)
-            }
-            for project_id, slug in sorted({(routine.project_id, routine.slug) for _, routine, _, _ in resolved})
+            key: {found.scope_slug: found for found in sets} for key, sets in newest.items()
         }
         return {
             errand.key: ErrandInputs(
@@ -111,7 +111,7 @@ class ErrandPlanning:
                 scope=scope,
                 linked=facts.linked.get(routine.routine_id, ()),
                 graph=graphs.get(routine.graph_name),
-                baseline=baselines[(routine.project_id, routine.slug)].get(scope.slug),
+                baseline=baselines.get((routine.project_id, routine.slug), {}).get(scope.slug),
             )
             for errand, routine, scope, facts in resolved
         }
