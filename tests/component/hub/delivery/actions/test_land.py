@@ -632,6 +632,7 @@ def test_inherited_status_has_no_rerun_signature_even_with_a_same_named_check_ru
     findings = sink.markers()["delivery-findings"]
     assert "Inherited from the base (not this change):" in findings
     assert "build: failure — https://ci/1" in findings
+    assert f"identity: repo {_WIDGET} · check build · head {_SUBMITTED}" in findings
     assert "re-run" not in findings and "signature" not in findings
 
 

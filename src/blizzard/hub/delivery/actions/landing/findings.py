@@ -295,6 +295,7 @@ class _InheritedFailed(_Section):
     def rows(self) -> Iterator[str]:
         for check in self.record["checks"]:
             yield f"  - {check['name']}: {check['conclusion']} — {check['details_url']}"
+            yield f"    identity: repo {check['repo']} · check {check['name']} · head {check['head_sha']}"
             if "signature" in check:
                 yield f"    re-run signature: {check['signature']}"
         yield from (_check_line(check) for check in self.record.get("others", ()))
