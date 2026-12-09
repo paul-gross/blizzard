@@ -40,3 +40,24 @@ export interface Proposal {
   /** `null` while the proposal is still waiting on a person. */
   readonly closure: ProposalClosure | null;
 }
+
+/** A proposal is still waiting on a person exactly when it carries no closure. */
+export function isGardenProposalWaiting(proposal: Proposal): boolean {
+  return proposal.closure == null;
+}
+
+/** The (source, ref) pair naming an accepted-and-minted proposal's linked work item. */
+export interface AcceptedItemPointer {
+  readonly source: string;
+  readonly ref: string;
+}
+
+/** The pointer to an accepted-and-minted proposal's linked work item — `null` for a
+ * waiting, passed, or accepted-and-declined proposal, so the work-item query stays
+ * disabled for all three. */
+export function acceptedItemPointer(
+  closure: ProposalClosure | null | undefined,
+): AcceptedItemPointer | null {
+  if (closure?.kind !== 'accepted' || closure.itemOutcome !== 'minted') return null;
+  return { source: closure.source!, ref: closure.ref! };
+}

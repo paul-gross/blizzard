@@ -1,17 +1,12 @@
 import { type KitChipOption } from 'fleet/kit/chips';
 import { type KitSelectOption } from 'fleet/kit/select';
 import { type GardenRecordRef, recordKey, recordMatches, recordRef } from '../core/garden-record.domain';
-import type { Proposal } from '../core/proposal.domain';
+import { isGardenProposalWaiting, type Proposal } from '../core/proposal.domain';
 import type { Routine } from '../core/routine.domain';
 import { routineDisplayName } from '../core/routine-display-name';
 import { type GardenProposalAcceptVars, type GardenProposalPassVars } from './garden-proposal.mutations';
 import { type ProjectMarkerOf, swatchOf } from '../core/project-marker';
 import { type ProposalListRowVm } from './proposal-list';
-
-/** A proposal is still waiting on a person exactly when it carries no closure. */
-export function isGardenProposalWaiting(proposal: Proposal): boolean {
-  return proposal.closure == null;
-}
 
 /** The class chip row's "All classes" value. */
 export const ALL_CLASSES = 'all';

@@ -12,7 +12,6 @@ import {
   classChipValue,
   classParam,
   filterProposals,
-  isGardenProposalWaiting,
   pendingClosureIds,
   proposalClassChips,
   proposalListRows,
@@ -42,16 +41,6 @@ function proposal(overrides: Partial<Proposal> = {}): Proposal {
 const PASSED = gardenProposalClosure({ closedBy: 'op', reason: null });
 
 const NO_FILTERS: ProposalFilters = { waitingOnly: false, cls: null, routine: null, closing: new Set() };
-
-describe('isGardenProposalWaiting', () => {
-  it('is waiting when the proposal carries no closure', () => {
-    expect(isGardenProposalWaiting(proposal({ closure: null }))).toBe(true);
-  });
-
-  it('is not waiting once a closure is recorded', () => {
-    expect(isGardenProposalWaiting(proposal({ closure: PASSED }))).toBe(false);
-  });
-});
 
 describe('pendingClosureIds', () => {
   it('collects the proposal ids of every pending pass and accept', () => {

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { type FieldTree, FormField } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 
-import { FleetWhen, type Urgency } from 'fleet/core';
+import { FleetWhen, type Urgency, type UrgencyReference } from 'fleet/core';
 import {
   KitAsyncState,
   KitButton,
@@ -58,7 +58,7 @@ export class GardeningRunDialogView {
   readonly form = input.required<FieldTree<RunDraft>>();
   readonly urgencies = input<readonly Urgency[]>([]);
   /** The urgency a run of the routine mints at when it names none; `null` when the hub could not resolve one. */
-  readonly effectiveUrgency = input<{ id: string; slug: string } | null>(null);
+  readonly effectiveUrgency = input<UrgencyReference | null>(null);
 
   /** Every non-retired scope, previously-swept-by-this-routine first;
    * rendered in the order given. */
