@@ -3,7 +3,7 @@ import { type KitAsyncStateValue } from 'fleet/kit';
 
 import { type Cadence, type CadenceAttention, type CadenceErrand, type Chore } from '../core/cadence.domain';
 import { toChoresBaseline } from '../core/cadence.translate';
-import { type GardenProjectOwned, type GardenRecordRef, recordMatches, recordRef, sameRecord } from '../core/garden-record';
+import { type GardenProjectOwned, type GardenRecordRef, recordMatches, recordRef, sameRecord } from '../core/garden-record.domain';
 import type { ChoresBaseline } from './chore.service';
 import type { CadenceLifecycleVars } from './cadence-lifecycle.mutations';
 import type { AttentionVm, CadencePanelVm, ChorePanelVm, ErrandRowVm } from './cadence-panel';

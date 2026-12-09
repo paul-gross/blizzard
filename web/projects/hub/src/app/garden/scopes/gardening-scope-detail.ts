@@ -19,7 +19,7 @@ import { createScopeDescriptionEditor, type ScopeDescriptionEditor } from './sco
 import { injectScopeService } from './scope.service';
 import { injectHubRoutinesAsScopeRoutinesQuery } from '../core/routines.query';
 import { injectHubScopesQuery, injectHubScopeRoutinesQuery } from '../core/scopes.query';
-import { type GardenRecordRef, qualifierOf, recordKey, recordRef, refOfRecord } from '../core/garden-record';
+import { type GardenRecordRef, qualifierOf, recordKey, recordRef, refOfRecord } from '../core/garden-record.domain';
 import { injectOwnRecordRef, injectRecordsQualified } from '../core/garden-record.route';
 import { injectScopeLifecycleMutation, type ScopeLifecycleVars } from './scope-lifecycle.mutations';
 import { editScopeMutationKey, scopeLifecycleMutationKey } from '../../core/mutation-keys';

@@ -21,7 +21,7 @@ import { KitConfirmDialog, KitDialog } from 'fleet/kit/dialog';
 import { AppLink } from 'fleet/shell';
 
 import { lifecycleTone } from '../../core/lifecycle-tone';
-import { recordCommands } from '../core/garden-record';
+import { recordCommands } from '../core/garden-record.domain';
 import type { ScopeDescriptionDraft } from '../core/scope.domain';
 import type { ScopeSweptVm } from './scope-list';
 import type { ProjectMarker } from '../core/project-marker';

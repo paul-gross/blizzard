@@ -7,7 +7,7 @@ import { FleetScopeList, type ScopeRowVm } from './scope-list';
 import { injectHubScopesQuery } from '../core/scopes.query';
 
 import { injectChildRecordKey, injectRecordsQualified } from '../core/garden-record.route';
-import { parseRecordKey, recordCommands } from '../core/garden-record';
+import { parseRecordKey, recordCommands } from '../core/garden-record.domain';
 import { presentScopeKey, scopeRows } from './gardening-scopes-page.model';
 import { ProjectLens } from '../../core/project-lens';
 import { firstRowToOpen } from '../../core/first-row';

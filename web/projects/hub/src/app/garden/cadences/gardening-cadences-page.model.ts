@@ -1,5 +1,5 @@
 import { type Cadence } from '../core/cadence.domain';
-import { rowKeyOf } from '../core/garden-record';
+import { rowKeyOf } from '../core/garden-record.domain';
 import { openWord } from 'fleet/core';
 import type { CadenceRowVm } from './cadence-list';
 import type { ProjectMarkerOf } from '../core/project-marker';

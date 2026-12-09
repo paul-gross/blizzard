@@ -1,5 +1,7 @@
 // bzh:frontend-domain-boundary — a scope as the hub reads it and as its description form edits it; no wire, no Angular.
 
+import type { GardenProjectOwned } from './garden-record.domain';
+
 /** A scope as the hub reads it. A scope's slug names it only inside its project. */
 export interface Scope {
   readonly slug: string;
@@ -36,9 +38,7 @@ export interface ScopeRoutine {
 }
 
 /** A run that swept a scope: which scope, and when the hub minted the run. */
-export interface ScopeSweep {
+export interface ScopeSweep extends GardenProjectOwned {
   readonly scopeSlug: string;
-  /** The project the swept scope belongs to — its slug, else its id; `null` when the hub names none. */
-  readonly project: string | null;
   readonly mintedAt: string;
 }

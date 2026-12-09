@@ -1,4 +1,5 @@
 import { type Signal, computed } from '@angular/core';
+import type { KitSelectOption } from 'fleet/kit/select';
 
 import { injectProjectDomainsQuery } from '../../core/projects.query';
 import { injectShowProjectColors, projectColorMap } from '../../core/project-lens-colors';
@@ -32,4 +33,13 @@ export function injectProjectMarkerOf(): Signal<ProjectMarkerOf> {
   const shown = injectShowProjectColors();
   const projects = injectProjectDomainsQuery();
   return computed(() => projectMarkers(shown(), projects.data()));
+}
+
+/** The swatch fields of a filter option for a record of `projectId` — none where project colours are not shown. */
+export function swatchOf(
+  markerOf: ProjectMarkerOf,
+  projectId: string | null,
+): Pick<KitSelectOption, 'swatchColor' | 'swatchLabel'> {
+  const marker = markerOf(projectId);
+  return marker === null ? {} : { swatchColor: marker.color, swatchLabel: marker.name };
 }

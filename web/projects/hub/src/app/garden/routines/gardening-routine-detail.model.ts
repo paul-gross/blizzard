@@ -2,7 +2,7 @@ import { type AsyncStateQuery, restingAsyncState, openWord } from 'fleet/core';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { type EditBaseline } from 'fleet/forms';
 import type { Routine, RoutineEditDraft } from '../core/routine.domain';
-import { type GardenRecordRef, recordMatches, recordRef, sameRecord } from '../core/garden-record';
+import { type GardenRecordRef, recordMatches, recordRef, sameRecord } from '../core/garden-record.domain';
 import { toEditBaseline } from '../core/routine.translate';
 import type { RoutineProposalCounts, RoutineSweeps, RoutineTrend } from '../core/routine-read.domain';
 import type { RunRow } from '../core/run.domain';

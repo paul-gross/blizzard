@@ -11,8 +11,8 @@ import { type GardenProposalAcceptVars, type GardenProposalPassVars } from './ga
 import { injectHubGardenProposalsQuery } from './garden-proposals.query';
 import { GardeningProposalsState } from './gardening-proposals-state';
 import { injectHubRoutinesQuery } from '../core/routines.query';
-import { type GardenRecordRef, parseRecordKey } from '../core/garden-record';
-import { injectProjectFilter } from '../../core/project-filter';
+import { type GardenRecordRef, parseRecordKey } from '../core/garden-record.domain';
+import { injectRecordsQualified } from '../core/garden-record.route';
 import type { Proposal } from '../core/proposal.domain';
 import {
   ALL_ROUTINES,
@@ -78,7 +78,7 @@ export class GardeningProposalsPage {
   private readonly routinesQuery = injectHubRoutinesQuery();
   private readonly markerOf = injectProjectMarkerOf();
   /** The lens: on All, a routine chip carries its project, since two projects can share a slug. */
-  private readonly projectFilter = injectProjectFilter();
+  private readonly qualified = injectRecordsQualified();
 
   protected readonly mobile = computed(() => this.viewport.mode() === 'mobile');
 
@@ -137,7 +137,7 @@ export class GardeningProposalsPage {
    * {@link classChips}. A routine-less operator-authored proposal
    * contributes no chip of its own: `null` names no routine to filter by. */
   protected readonly routineChips = computed<readonly KitSelectOption[]>(() =>
-    proposalRoutineChips(this.proposals(), this.routinesQuery.data(), this.projectFilter() === null, this.markerOf()),
+    proposalRoutineChips(this.proposals(), this.routinesQuery.data(), this.qualified(), this.markerOf()),
   );
 
   protected readonly routineChipValue = computed<string>(() => this.url.read('routine') ?? ALL_ROUTINES);

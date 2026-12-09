@@ -1,11 +1,11 @@
 import { type KitChipOption } from 'fleet/kit/chips';
 import { type KitSelectOption } from 'fleet/kit/select';
-import { type GardenRecordRef, ownerOf, recordKey, recordRef } from '../core/garden-record';
+import { type GardenRecordRef, recordKey, recordMatches, recordRef } from '../core/garden-record.domain';
 import type { Proposal } from '../core/proposal.domain';
 import type { Routine } from '../core/routine.domain';
 import { routineDisplayName } from '../core/routine-display-name';
 import { type GardenProposalAcceptVars, type GardenProposalPassVars } from './garden-proposal.mutations';
-import type { ProjectMarkerOf } from '../core/project-marker';
+import { type ProjectMarkerOf, swatchOf } from '../core/project-marker';
 import { type ProposalListRowVm } from './proposal-list';
 
 /** A proposal is still waiting on a person exactly when it carries no closure. */
@@ -108,15 +108,12 @@ export function proposalRoutineChips(
     .sort((a, b) => a.label.localeCompare(b.label));
   return [
     { value: ALL_ROUTINES, label: 'All routines', testid: 'gardening-proposal-routine-all' },
-    ...chips.map(({ ref, projectId, label }) => {
-      const marker = markerOf(projectId);
-      return {
-        value: qualified ? recordKey(ref) : ref.slug,
-        label,
-        testid: `gardening-proposal-routine-item-${qualified ? recordKey(ref) : ref.slug}`,
-        ...(marker === null ? {} : { swatchColor: marker.color, swatchLabel: marker.name }),
-      };
-    }),
+    ...chips.map(({ ref, projectId, label }) => ({
+      value: qualified ? recordKey(ref) : ref.slug,
+      label,
+      testid: `gardening-proposal-routine-item-${qualified ? recordKey(ref) : ref.slug}`,
+      ...swatchOf(markerOf, projectId),
+    })),
   ];
 }
 
@@ -141,7 +138,7 @@ export function filterProposals(
     (p) =>
       (!waitingOnly || (isGardenProposalWaiting(p) && !closing.has(p.id))) &&
       (cls === null || p.proposalClass === cls) &&
-      (routine === null || (p.routineSlug === routine.slug && (routine.project === null || ownerOf(p) === routine.project))),
+      (routine === null || (p.routineSlug !== null && recordMatches(routine, { ...p, slug: p.routineSlug }))),
   );
 }
 

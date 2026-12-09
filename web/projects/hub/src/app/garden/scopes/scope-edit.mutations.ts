@@ -3,7 +3,7 @@ import { QueryClient, injectMutation } from '@tanstack/angular-query-experimenta
 
 import { editProjectScopeApiProjectsProjectScopesSlugPatch } from 'fleet/hub-api';
 import { editScopeMutationKey } from '../../core/mutation-keys';
-import { type GardenRecordRef, recordProject } from '../core/garden-record';
+import { type GardenRecordRef, recordProject } from '../core/garden-record.domain';
 import { hubScopesKey } from '../../core/query-keys';
 
 /** Change a scope's stored description in place — never touches its slug. */

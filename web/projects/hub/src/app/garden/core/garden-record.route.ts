@@ -5,7 +5,7 @@ import { map } from 'rxjs';
 
 import { ProjectLens } from '../../core/project-lens';
 import { injectChildRouteParam } from '../../core/route-state';
-import { type GardenRecordRef, recordKey } from './garden-record';
+import { type GardenRecordRef, recordKey } from './garden-record.domain';
 
 /** The route param naming a record's project in `/gardening/{tab}/{recordProject}/{slug}`, the route a named record
  * has on All. Under a lens the project is the lens's, and the route carries the slug alone. */

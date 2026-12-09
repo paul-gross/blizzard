@@ -11,7 +11,7 @@ import { injectHubRoutinesQuery } from '../core/routines.query';
 
 import { injectProjectMarkerOf } from '../core/project-marker';
 import { injectChildRecordKey, injectRecordsQualified } from '../core/garden-record.route';
-import { parseRecordKey, recordCommands } from '../core/garden-record';
+import { parseRecordKey, recordCommands } from '../core/garden-record.domain';
 import { presentRoutineKey, routineListRows } from './gardening-routines-page.model';
 import { ProjectLens } from '../../core/project-lens';
 import { firstRowToOpen } from '../../core/first-row';

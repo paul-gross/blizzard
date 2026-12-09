@@ -1,4 +1,4 @@
-import { type GardenRecordRef, recordKey, recordMatches, recordRef } from '../core/garden-record';
+import { type GardenRecordRef, recordKey, recordMatches, recordRef } from '../core/garden-record.domain';
 import type { Scope, ScopeRoutine } from '../core/scope.domain';
 import type { ScopeLifecycleVars } from './scope-lifecycle.mutations';
 import type { ScopeSweptVm } from './scope-list';

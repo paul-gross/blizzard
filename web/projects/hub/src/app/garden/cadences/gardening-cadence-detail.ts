@@ -10,7 +10,7 @@ import { cadenceLifecycleMutationKey, editCadenceMutationKey } from '../../core/
 import { injectDomainUrgenciesQuery } from '../../core/urgencies.query';
 import { injectHubCadenceErrandsQuery, injectHubCadencesQuery } from '../core/cadences.query';
 import { injectHubRoutineScopesQuery, injectHubRoutinesQuery } from '../core/routines.query';
-import { qualifierOf, refOfRecord } from '../core/garden-record';
+import { qualifierOf, refOfRecord } from '../core/garden-record.domain';
 import { injectOwnRecordRef, injectRecordsQualified } from '../core/garden-record.route';
 import { type Cadence, type CadenceDraft, type ChoreDraft, EMPTY_CADENCE_DRAFT, EMPTY_CHORE_DRAFT } from '../core/cadence.domain';
 import { toChoreDraft, toChoresBaseline, toEditBaseline } from '../core/cadence.translate';

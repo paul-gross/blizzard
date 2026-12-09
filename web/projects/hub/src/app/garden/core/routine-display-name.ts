@@ -1,4 +1,4 @@
-import { type GardenRecordRef, recordRef, sameRecord } from './garden-record';
+import { type GardenRecordRef, recordRef, sameRecord } from './garden-record.domain';
 import type { Routine } from './routine.domain';
 
 /** The display `name` of the loaded routine `ref` names — its slug inside its own project — or the slug itself while

@@ -1,6 +1,6 @@
 import { asyncState, type AsyncStateQuery } from 'fleet/core';
 import type { GraphSummary } from '../../graphs/graph.domain';
-import { rowKeyOf } from '../core/garden-record';
+import { rowKeyOf } from '../core/garden-record.domain';
 import type { Routine } from '../core/routine.domain';
 import { isRoutineBlocked } from './gardening-effective-graph';
 import type { RoutineListRowVm } from './routine-list';

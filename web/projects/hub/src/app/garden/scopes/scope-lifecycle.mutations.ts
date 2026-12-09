@@ -6,7 +6,7 @@ import {
   retireProjectScopeApiProjectsProjectScopesSlugRetirePost,
 } from 'fleet/hub-api';
 import { scopeLifecycleMutationKey } from '../../core/mutation-keys';
-import { type GardenRecordRef, recordProject } from '../core/garden-record';
+import { type GardenRecordRef, recordProject } from '../core/garden-record.domain';
 import { hubScopesKey } from '../../core/query-keys';
 
 /** Retire or re-enable a scope's reversible brake: a retired scope is

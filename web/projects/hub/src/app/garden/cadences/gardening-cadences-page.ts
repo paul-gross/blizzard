@@ -10,7 +10,7 @@ import { injectHubCadencesQuery } from '../core/cadences.query';
 import { type Cadence } from '../core/cadence.domain';
 import { FleetCadenceList, type CadenceRowVm } from './cadence-list';
 import { injectChildRecordKey, injectRecordsQualified } from '../core/garden-record.route';
-import { parseRecordKey, recordCommands } from '../core/garden-record';
+import { parseRecordKey, recordCommands } from '../core/garden-record.domain';
 import { cadenceRows, presentCadenceKey } from './gardening-cadences-page.model';
 import { injectProjectMarkerOf } from '../core/project-marker';
 import { rowIds } from '../../core/row-ids.model';

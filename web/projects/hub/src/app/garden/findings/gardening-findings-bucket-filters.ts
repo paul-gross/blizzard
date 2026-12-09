@@ -4,12 +4,12 @@ import { injectHubFindingClassesQuery, injectHubFindingsBucketQuery } from '../c
 import { injectHubRoutinesQuery } from '../core/routines.query';
 import { injectHubScopesQuery } from '../core/scopes.query';
 import { injectPendingMutationVariables } from 'fleet/core';
-import { injectProjectFilter } from '../../core/project-filter';
-import { type GardenRecordRef, ownerOf, parseRecordKey, recordKey, recordRef } from '../core/garden-record';
+import { type GardenRecordRef, ownerOf, parseRecordKey, recordKey, recordRef } from '../core/garden-record.domain';
+import { injectRecordsQualified } from '../core/garden-record.route';
 import type { GardenProjectSelection } from '../core/project-selection';
 import { type KitChipOption } from 'fleet/kit/chips';
 import { type KitSelectOption } from 'fleet/kit/select';
-import { injectProjectMarkerOf, type ProjectMarkerOf } from '../core/project-marker';
+import { injectProjectMarkerOf, swatchOf } from '../core/project-marker';
 import { FINDING_STATES, type Finding, type FindingState } from '../core/finding.domain';
 import type { Routine } from '../core/routine.domain';
 import type { Scope } from '../core/scope.domain';
@@ -35,15 +35,6 @@ const ROUTINE_VALUE_PREFIX = 'routine:';
 /** Scope slugs are operator-authored, exactly like `class` above — this prefix
  * keeps a real scope literally named `all` from colliding with {@link ALL_SCOPES}. */
 const SCOPE_VALUE_PREFIX = 'scope:';
-
-/** The swatch fields of a filter option for a record of `projectId` — none where project colours are not shown. */
-function swatchOf(
-  markerOf: ProjectMarkerOf,
-  projectId: string | null,
-): Pick<KitSelectOption, 'swatchColor' | 'swatchLabel'> {
-  const marker = markerOf(projectId);
-  return marker === null ? {} : { swatchColor: marker.color, swatchLabel: marker.name };
-}
 
 export interface FindingsBucketFilters {
   /** The loaded routines — what a finding's routine slug resolves against for its display name. */
@@ -85,7 +76,7 @@ export interface FindingsBucketFilters {
  */
 export function injectFindingsBucketFilters(): FindingsBucketFilters {
   const url = injectQueryFilters();
-  const lens = injectProjectFilter();
+  const qualified = injectRecordsQualified();
   const routinesQuery = injectHubRoutinesQuery();
   const scopesQuery = injectHubScopesQuery();
   const markerOf = injectProjectMarkerOf();
@@ -97,7 +88,7 @@ export function injectFindingsBucketFilters(): FindingsBucketFilters {
 
   /** A record's reference as a filter value carries it: qualified by its project on All, bare under a lens. */
   const valueRef = (owner: Parameters<typeof recordRef>[0], slug: string): GardenRecordRef =>
-    lens() === null ? recordRef(owner, slug) : { project: null, slug };
+    qualified() ? recordRef(owner, slug) : { project: null, slug };
   const routineRef = computed(() => parseRecordKey(selectedRoutine()));
   const scopeRef = computed(() => parseRecordKey(selectedScope()));
 

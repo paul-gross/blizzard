@@ -191,6 +191,11 @@ describe('filterProposals', () => {
     expect(ids(filterProposals(docket, { ...NO_FILTERS, routine: { project: null, slug: 'comments' } }))).toEqual(['gp_1', 'gp_2', 'gp_3']);
   });
 
+  it('keeps no proposal that names no routine once a routine is chosen', () => {
+    const operator = proposal({ id: 'gp_op', routineSlug: null });
+    expect(ids(filterProposals([operator], { ...NO_FILTERS, routine: { project: null, slug: 'comments' } }))).toEqual([]);
+  });
+
   describe("over two projects' same-slug routines", () => {
     const mixed = [
       proposal({ id: 'gp_b', routineSlug: 'nightly', projectId: 'p_b', projectSlug: 'blizzard' }),

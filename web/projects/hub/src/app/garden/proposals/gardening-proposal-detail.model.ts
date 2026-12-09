@@ -5,7 +5,7 @@ import type { Proposal, ProposalClosure } from '../core/proposal.domain';
 import type { Routine } from '../core/routine.domain';
 import type { WorkItem } from '../core/work-item.domain';
 import { type FindingExitVars } from '../core/finding.mutations';
-import { recordRef } from '../core/garden-record';
+import { recordRef } from '../core/garden-record.domain';
 import { routineDisplayName } from '../core/routine-display-name';
 import {
   type ProposalClosureVm,

@@ -1,7 +1,7 @@
 import type { DeliveredSetCounts, RunRow } from '../core/run.domain';
 import { openWord } from 'fleet/core';
 import type { Routine } from '../core/routine.domain';
-import { recordRef } from '../core/garden-record';
+import { recordRef } from '../core/garden-record.domain';
 import { routineDisplayName } from '../core/routine-display-name';
 import type { RunListCountsVm, RunListRowVm } from './run-list';
 import type { ProjectMarkerOf } from '../core/project-marker';

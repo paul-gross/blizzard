@@ -1,6 +1,6 @@
 import type { RunDelta } from '../core/run.domain';
 import type { Routine } from '../core/routine.domain';
-import { recordRef } from '../core/garden-record';
+import { recordRef } from '../core/garden-record.domain';
 import { routineDisplayName } from '../core/routine-display-name';
 import { type RunDeltaVm } from './run-delta';
 

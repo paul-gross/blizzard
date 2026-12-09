@@ -1,6 +1,6 @@
 import type { Finding } from '../core/finding.domain';
 import type { Routine } from '../core/routine.domain';
-import { recordRef } from '../core/garden-record';
+import { recordRef } from '../core/garden-record.domain';
 import { routineDisplayName } from '../core/routine-display-name';
 import { type FindingListRowVm } from '../core/finding-list';
 import type { ProjectMarkerOf } from '../core/project-marker';

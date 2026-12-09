@@ -21,7 +21,7 @@ import { AppLink } from 'fleet/shell';
 
 import { lifecycleTone } from '../../core/lifecycle-tone';
 import type { CadenceDraft, ChoreDraft } from '../core/cadence.domain';
-import { recordCommands } from '../core/garden-record';
+import { recordCommands } from '../core/garden-record.domain';
 import { FleetCadenceForm } from './cadence-form';
 import { FleetChoreForm } from './chore-form';
 import type { ProjectMarker } from '../core/project-marker';
