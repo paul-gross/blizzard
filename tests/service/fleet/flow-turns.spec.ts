@@ -315,7 +315,7 @@ test('test_a_garden_delivery_lands_while_a_chunk_is_held_on_a_branch', async ({ 
   gardenGraph.nodes.survey!.judgement.prompt = "verdict('clean', 'clean sweep')\n";
   expect((await api.post('/api/graphs', { data: { definition_yaml: JSON.stringify(gardenGraph) } })).status).toBe(201);
   const routine = await api.post<{ routine_id: string }>('/api/routines', { data: {
-    name: 'flow-garden', graph_name: 'garden-routine', default_scope_slug: 'flow-garden-clean', default_model: [], default_effort: null,
+    slug: 'flow-garden', name: 'flow-garden', graph_name: 'garden-routine', default_scope_slug: 'flow-garden-clean', default_model: [], default_effort: null,
   } });
   expect(routine.status).toBe(201);
   const run = await api.post<{ chunk_id: string }>(`/api/routines/${routine.body.routine_id}/run`, { data: { scope_slug: 'flow-garden-clean', mode: 'full', note: 'path=clean' } });

@@ -201,7 +201,7 @@ test('test_ideation_runs_end_to_end_on_all_authored_paths', async ({ api, runner
   };
   await mint();
   const created = await api.post<{ routine_id: string }>('/api/routines', { data: {
-    name: ROUTINE, graph_name: 'ideation', default_scope_slug: scopes.novel, default_model: [], default_effort: null,
+    slug: ROUTINE, name: ROUTINE, graph_name: 'ideation', default_scope_slug: scopes.novel, default_model: [], default_effort: null,
   } });
   expect(created.status).toBe(201);
   const routineId = created.body.routine_id;

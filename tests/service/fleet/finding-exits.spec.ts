@@ -17,7 +17,7 @@ interface Garden {
 
 async function garden(api: HubApi, runner: MockRunner, repository: Repository, head: string): Promise<Garden> {
   const created = await api.post('/api/routines', { data: {
-    name: routine, graph_name: 'garden-routine', default_scope_slug: scope, default_model: [], default_effort: null,
+    slug: routine, name: routine, graph_name: 'garden-routine', default_scope_slug: scope, default_model: [], default_effort: null,
   } });
   expect(created.status).toBe(201);
   const registered = await runner.drive('register');
@@ -182,7 +182,7 @@ test.describe('delivering a proposal', () => {
     const secondRoutine = 'garden-service-2';
     expect((await api.post('/api/scopes', { data: { slug: secondScope, description: '' } })).status).toBe(201);
     const created = await api.post('/api/routines', { data: {
-      name: secondRoutine, graph_name: 'garden-routine', default_scope_slug: secondScope, default_model: [], default_effort: null,
+      slug: secondRoutine, name: secondRoutine, graph_name: 'garden-routine', default_scope_slug: secondScope, default_model: [], default_effort: null,
     } });
     expect(created.status).toBe(201);
     const recorded = await deliver(g, [add_op('src/other.py:1')], { scope: secondScope, routineId: created.body.routine_id });

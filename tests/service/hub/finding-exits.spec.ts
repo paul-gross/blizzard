@@ -13,7 +13,7 @@ interface Garden {
 
 async function garden(api: HubApi, runner: MockRunner, repository: Repository, head: string): Promise<Garden> {
   const created = await api.post('/api/routines', { data: {
-    name: routine, graph_name: 'garden-routine', default_scope_slug: scope, default_model: [], default_effort: null,
+    slug: routine, name: routine, graph_name: 'garden-routine', default_scope_slug: scope, default_model: [], default_effort: null,
   } });
   expect(created.status).toBe(201);
   const registered = await runner.drive('register');
@@ -314,7 +314,7 @@ test.describe('routine and scope membership', () => {
     expect(graphs.status).toBe(200);
     expect(graphs.body.some((graph: { name: string }) => graph.name === 'garden-routine')).toBe(true);
     const created = await api.post('/api/routines', { data: {
-      name, graph_name: 'garden-routine', default_scope_slug: slug, default_model: [], default_effort: null,
+      slug: name, name, graph_name: 'garden-routine', default_scope_slug: slug, default_model: [], default_effort: null,
     } });
     expect(created.status).toBe(201);
     const id = created.body.routine_id;
