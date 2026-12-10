@@ -16,7 +16,7 @@ from blizzard.foundation.tenants import (
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.base import WireModel
 from blizzard.wire.graph import GraphSyncEntry
-from blizzard.wire.problem import CommonProblemMembers, ProblemDetails
+from blizzard.wire.problem import ProblemDetails
 from blizzard.wire.vocabulary import OPEN
 
 #: A tenant's name: non-empty, with no leading or trailing whitespace; inner whitespace, line breaks included, is kept.
@@ -37,20 +37,12 @@ class TenantRequiredDetail(BaseModel):
     message: str
 
 
-class TenantRequiredProblem(
-    CommonProblemMembers[Literal["urn:blizzard:problem:tenant-required"], TenantRequiredDetail]
-):
+class TenantRequiredProblem(ProblemDetails[Literal["urn:blizzard:problem:tenant-required"]]):
     """The request must select one of several tenants."""
 
-    status: int | None = None
 
-
-class TenantNotFoundProblem(
-    CommonProblemMembers[Literal["urn:blizzard:problem:tenant-not-found"], Literal["no such tenant"]]
-):
+class TenantNotFoundProblem(ProblemDetails[Literal["urn:blizzard:problem:tenant-not-found"]]):
     """A nonexistent or inaccessible tenant, indistinguishable on the wire."""
-
-    status: int | None = None
 
 
 class TenantCredentialMismatchProblem(ProblemDetails[Literal["urn:blizzard:problem:tenant-credential-mismatch"]]):
@@ -151,10 +143,8 @@ class LastTenantDetail(WireModel):
     message: str
 
 
-class LastTenantProblem(CommonProblemMembers[Literal["urn:blizzard:problem:last-tenant"], LastTenantDetail]):
+class LastTenantProblem(ProblemDetails[Literal["urn:blizzard:problem:last-tenant"]]):
     """The hub's only open tenant cannot be deleted."""
-
-    status: int | None = None
 
 
 TENANT_PROBLEM_TYPES: frozenset[str] = frozenset(

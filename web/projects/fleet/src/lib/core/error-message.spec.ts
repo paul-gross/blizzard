@@ -1,6 +1,13 @@
 import { errorMessage } from './error-message';
 
 describe('errorMessage', () => {
+  it('reads typed validation diagnostics and project choices from extensions', () => {
+    expect(errorMessage({ type: 'urn:blizzard:problem:config-field-invalid', detail: 'Invalid.', errors: [{ loc: ['body', 'name'], msg: 'required' }] }, 'failed'))
+      .toBe('name: required');
+    expect(errorMessage({ type: 'urn:blizzard:problem:project-required', detail: 'Choose.', projects: [{ slug: 'winter', name: 'Winter' }] }, 'failed'))
+      .toBe('Choose. Projects: Winter (winter).');
+    expect(errorMessage({ type: 'urn:other', detail: 'Other.', projects: [{ slug: 'winter' }] }, 'failed')).toBe('Other.');
+  });
   it('accepts both generated proxy 422 variants', () => {
     const problem = {
       type: 'urn:example:refusal', detail: 'refused',

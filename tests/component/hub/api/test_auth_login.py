@@ -276,9 +276,8 @@ def test_callback_rejects_a_bad_state_and_emits_a_login_failed_fact(tmp_path: Pa
 
     resp = hub.client.get("/api/auth/github/callback?code=abc&state=never-minted", follow_redirects=False)
     assert resp.status_code == 400
-    assert resp.json()["error"] == "login_failed"
-    assert resp.headers["content-type"] == "application/problem+json"
     assert resp.json()["type"] == auth_wire.LOGIN_FAILED
+    assert resp.headers["content-type"] == "application/problem+json"
     assert resp.json()["instance"] == "/api/auth/github/callback"
     assert "never-minted" not in resp.text
 
@@ -294,7 +293,7 @@ def test_callback_rejects_a_failed_exchange_and_emits_a_login_failed_fact(tmp_pa
 
     resp = hub.client.get(f"/api/auth/github/callback?code=unknown-code&state={state}", follow_redirects=False)
     assert resp.status_code == 400
-    assert resp.json()["error"] == "login_failed"
+    assert resp.json()["type"] == auth_wire.LOGIN_FAILED
 
 
 def test_callback_refuses_a_state_minted_for_a_different_provider(tmp_path: Path) -> None:
@@ -307,9 +306,8 @@ def test_callback_refuses_a_state_minted_for_a_different_provider(tmp_path: Path
 
     resp = hub.client.get(f"/api/auth/oidc-co/callback?code=abc&state={state}", follow_redirects=False)
     assert resp.status_code == 400
-    assert resp.json()["error"] == "sso_refused"
-    assert resp.headers["content-type"] == "application/problem+json"
     assert resp.json()["type"] == auth_wire.SSO_REFUSED
+    assert resp.headers["content-type"] == "application/problem+json"
     assert state not in resp.text
 
     facts = hub.resolve_hub(AuthFactsService).list_recent()
@@ -329,7 +327,7 @@ def test_callback_state_is_single_use(tmp_path: Path) -> None:
 
     second = hub.client.get(f"/api/auth/github/callback?code=c1&state={state}", follow_redirects=False)
     assert second.status_code == 400
-    assert second.json()["error"] == "login_failed"
+    assert second.json()["type"] == auth_wire.LOGIN_FAILED
 
 
 # --- logout -------------------------------------------------------------------

@@ -1,4 +1,4 @@
-"""Problem serialization preserves the legacy claim status distinction."""
+"""Problem serialization and typed hub refusal contracts."""
 
 import ast
 import importlib
@@ -10,8 +10,6 @@ from types import ModuleType
 from typing import Final, Literal, get_args, get_origin
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 import blizzard.wire as wire
@@ -58,38 +56,27 @@ from blizzard.wire.project import (
     PROJECT_REQUIRED,
     UNKNOWN_PROJECT,
     ProjectRef,
-    ProjectRequiredBody,
     ProjectRequiredProblem,
 )
-from blizzard.wire.release import ReleaseProblem, ReleaseRefusal
 from blizzard.wire.route import (
     CLAIM_CONFLICT,
     CLAIM_TERMINAL,
-    RouteClaimConflict,
     RouteClaimConflictProblem,
-    RouteClaimDependencyDenial,
     RouteClaimDependencyProblem,
-    RouteClaimIncompatibleDenial,
     RouteClaimIncompatibleProblem,
-    RouteClaimTerminalDenial,
     RouteClaimTerminalProblem,
 )
 from blizzard.wire.runner import (
     RUNNER_IDENTITY,
     RUNNER_RETIRE_INTERRUPTED,
     RunnerIdentityProblem,
-    RunnerIdentityRefusal,
     RunnerRetireInterruptedProblem,
     RunnerVersionProblem,
-    RunnerVersionRefusal,
 )
 from blizzard.wire.secret import SECRET_IN_USE
 from blizzard.wire.tenant import (
     LAST_TENANT,
-    TENANT_NOT_FOUND,
     TENANT_REQUIRED,
-    TenantNotFoundProblem,
-    TenantRequiredDetail,
     TenantRequiredProblem,
 )
 from blizzard.wire.work_source import UNKNOWN_WORK_SOURCE
@@ -384,34 +371,18 @@ def test_problem_registry_has_unique_stable_uris() -> None:
     ],
 )
 def test_auth_problem_discriminators(model: type[ProblemDetails[str]], uri: str) -> None:
-    body = {"type": uri, "title": "Refused", "detail": "refused", "instance": "/api/auth/authorize"}
+    body = {"type": uri, "title": "Refused", "detail": "refused", "instance": "/api/auth/authorize", "status": 400}
     assert model.model_validate(body).problem_dump() == body
     assert model.model_json_schema()["properties"]["type"]["const"] == uri
     with pytest.raises(ValidationError):
         model.model_validate({**body, "type": CLAIM_CONFLICT})
 
 
-@pytest.mark.parametrize(
-    ("model", "uri", "error"),
-    [
-        (LoginFailedProblem, LOGIN_FAILED, "login_failed"),
-        (SsoRefusedProblem, SSO_REFUSED, "sso_refused"),
-    ],
-)
-def test_provider_callback_preserves_legacy_error(model: type[ProblemDetails[str]], uri: str, error: str) -> None:
-    body = {
-        "type": uri,
-        "title": "Refused",
-        "detail": "refused",
-        "instance": "/api/auth/provider/callback",
-        "error": error,
-    }
+@pytest.mark.parametrize(("model", "uri"), [(LoginFailedProblem, LOGIN_FAILED), (SsoRefusedProblem, SSO_REFUSED)])
+def test_provider_callback_has_no_legacy_error(model: type[ProblemDetails[str]], uri: str) -> None:
+    body = {"type": uri, "title": "Refused", "detail": "refused", "instance": "/callback", "status": 400}
     assert model.model_validate(body).problem_dump() == body
-    schema = model.model_json_schema()
-    assert "error" in schema["required"]
-    assert schema["properties"]["error"]["deprecated"] is True
-    with pytest.raises(ValidationError):
-        model.model_validate({**body, "error": "other"})
+    assert "error" not in model.model_json_schema()["properties"]
 
 
 def test_partial_runner_retirement_has_distinct_problem_type() -> None:
@@ -438,272 +409,97 @@ def test_pause_missing_chunk_precheck_and_race_share_semantics() -> None:
     assert body.problem_dump()["detail"] == "unknown chunk c"
 
 
-def test_nonterminal_claim_never_accepts_status() -> None:
-    body = {
-        "type": CLAIM_CONFLICT,
-        "title": "Conflict",
-        "detail": "chunk already claimed",
-        "instance": "/routes",
-        "chunk_id": "c",
-        "held_by_runner_id": "r",
-    }
-    problem = RouteClaimConflictProblem.model_validate(body)
-    assert "status" not in problem.model_dump()
-    assert "status" not in problem.model_json_schema()["properties"]
-    with pytest.raises(ValidationError):
-        RouteClaimConflictProblem.model_validate({**body, "status": None})
-
-
 @pytest.mark.parametrize(
-    ("model", "extra"),
-    [
-        (RouteClaimConflictProblem, {"held_by_runner_id": "r"}),
-        (RouteClaimDependencyProblem, {"prerequisite_chunk_id": "p"}),
-        (RouteClaimIncompatibleProblem, {"incompatible_runner_id": "r"}),
-    ],
+    "model", [RouteClaimConflictProblem, RouteClaimDependencyProblem, RouteClaimIncompatibleProblem]
 )
-def test_statusless_claims_allow_extensions_but_reject_status(
-    model: type[RouteClaimConflictProblem] | type[RouteClaimDependencyProblem] | type[RouteClaimIncompatibleProblem],
-    extra: dict[str, str],
-) -> None:
+def test_claims_require_numeric_status_and_keep_typed_extensions(model: type[ProblemDetails[str]]) -> None:
     uri = model.model_json_schema()["properties"]["type"]["const"]
-    body = {"type": uri, "title": "Denied", "detail": "denied", "instance": "/", "chunk_id": "c", **extra}
-    assert model.model_validate({**body, "future": "value"}).problem_dump()["future"] == "value"
-    for status in (None, 409, "done"):
-        with pytest.raises(ValidationError):
-            model.model_validate({**body, "status": status})
-    assert model.model_json_schema(mode="serialization")["not"] == {"required": ["status"]}
-
-    problem = model.model_validate({**body, "future": "value"})
-    problem.status = 409  # pyright: ignore[reportAttributeAccessIssue]  # exercise extra assignment
-    copied = problem.model_copy(update={"status": "done", "another": "extension"})
-    app = FastAPI()
-
-    @app.get("/", response_model=model)
-    def get_problem() -> object:
-        return copied
-
-    for serialized in (
-        problem.model_dump(),
-        problem.problem_dump(),
-        copied.model_dump(mode="json"),
-        TypeAdapter(model).dump_python(copied),
-        TypeAdapter(model).dump_json(copied),
-        copied.model_dump_json(),
-        TestClient(app).get("/").json(),
-    ):
-        if isinstance(serialized, (str, bytes)):
-            serialized = json.loads(serialized)
-        assert "status" not in serialized
-        assert serialized["future"] == "value"
-    assert copied.model_dump()["another"] == "extension"
-
-
-def test_openapi_response_uses_nonnullable_optional_status_and_sent_defaults() -> None:
-    app = FastAPI()
-
-    @app.get("/problem", response_model=RunnerIdentityProblem)
-    def problem() -> RunnerIdentityProblem:
-        return RunnerIdentityProblem.model_validate(
-            {
-                "type": RUNNER_IDENTITY,
-                "title": "Denied",
-                "detail": "denied",
-                "instance": "/",
-                "reason": "missing",
-            }
-        )
-
-    schema = app.openapi()["components"]["schemas"]["RunnerIdentityProblem"]
-    assert "runner_id" in schema["required"]
-    assert "status" not in schema["required"]
-    assert {variant.get("type") for variant in schema["properties"]["status"]["anyOf"]} == {"integer"}
-    assert TestClient(app).get("/problem").json() == {
-        "type": RUNNER_IDENTITY,
-        "title": "Denied",
-        "detail": "denied",
-        "instance": "/",
-        "reason": "missing",
-        "runner_id": None,
-    }
-
-
-@pytest.mark.parametrize("status", [None, 401])
-def test_normal_problem_serializers_preserve_optional_status(status: int | None) -> None:
-    problem = RunnerIdentityProblem.model_validate(
-        {
-            "type": RUNNER_IDENTITY,
-            "title": "Denied",
-            "detail": "denied",
-            "instance": "/",
-            "reason": "missing",
-            "status": status,
-            "future": None,
-        }
-    )
-    expected: dict[str, object] = {
-        "type": RUNNER_IDENTITY,
-        "title": "Denied",
-        "detail": "denied",
-        "instance": "/",
-        "reason": "missing",
-        "runner_id": None,
-        "future": None,
-    }
-    if status is not None:
-        expected["status"] = status
-    assert problem.model_dump() == expected
-    assert json.loads(problem.model_dump_json()) == expected
-    assert problem.problem_dump() == expected
-    assert TypeAdapter(RunnerIdentityProblem).dump_python(problem, mode="json") == expected
-
-
-def test_terminal_claim_keeps_string_status_and_deprecated_extensions() -> None:
-    problem = RouteClaimTerminalProblem(
-        type=CLAIM_TERMINAL, title="Denied", detail="chunk is terminal", instance="/routes", chunk_id="c", status="done"
-    )
-    assert problem.model_dump()["status"] == "done"
-    schema = RouteClaimTerminalProblem.model_json_schema()
-    assert schema["properties"]["status"]["deprecated"] is True
-    assert {"type", "title", "detail", "instance", "status"} <= set(schema["required"])
-
-
-def test_tenant_required_preserves_object_detail_and_required_members() -> None:
-    problem = TenantRequiredProblem(
-        type=TENANT_REQUIRED,
-        title="Tenant required",
-        detail=TenantRequiredDetail(code="tenant_required", message="name the tenant to act in"),
-        instance="/api/hosts",
-        status=409,
-    )
-    assert problem.model_dump(exclude_none=True)["detail"] == {
-        "code": "tenant_required",
-        "message": "name the tenant to act in",
-    }
-    schema = TenantRequiredProblem.model_json_schema()
-    assert {"type", "title", "detail", "instance"} <= set(schema["required"])
-    assert "status" not in schema["required"]
-    with pytest.raises(ValidationError):
-        TenantRequiredProblem.model_validate({**problem.model_dump(), "detail": "tenant_required"})
-
-
-def test_tenant_not_found_preserves_exact_detail() -> None:
-    problem = TenantNotFoundProblem(
-        type=TENANT_NOT_FOUND, title="Not found", detail="no such tenant", instance="/api/hosts", status=404
-    )
-    assert problem.model_dump(exclude_none=True)["detail"] == "no such tenant"
-    with pytest.raises(ValidationError):
-        TenantNotFoundProblem.model_validate({**problem.model_dump(), "detail": "unknown tenant"})
-
-
-def test_project_required_detail_keeps_the_released_choice_shape() -> None:
-    problem = ProjectRequiredProblem(
-        type="urn:blizzard:problem:project-required",
-        title="Project required",
-        detail=ProjectRequiredBody(
-            message="choose a project", projects=[ProjectRef(project_id="p", slug="s", name="n")]
-        ),
-        instance="/api/hosts",
-        status=422,
-    )
-    assert problem.model_dump(exclude_none=True)["detail"] == {
-        "code": "project_required",
-        "message": "choose a project",
-        "projects": [{"project_id": "p", "slug": "s", "name": "n"}],
-    }
-    assert set(ProjectRequiredBody.model_json_schema(mode="serialization")["required"]) == {
-        "code",
-        "message",
-        "projects",
-    }
-
-
-@pytest.mark.parametrize(
-    ("model", "body"),
-    [
-        (
-            RouteClaimIncompatibleProblem,
-            {"type": "urn:blizzard:problem:claim-incompatible", "chunk_id": "c", "incompatible_runner_id": "r"},
-        ),
-        (
-            RunnerVersionProblem,
-            {
-                "type": "urn:blizzard:problem:runner-version",
-                "status": 409,
-                "reason": "too_old",
-                "hub_version": "0.4.0",
-                "floor": "0.2",
-            },
-        ),
-        (
-            RunnerIdentityProblem,
-            {"type": "urn:blizzard:problem:runner-identity", "status": 401, "reason": "missing", "runner_id": None},
-        ),
-        (
-            TenantRequiredProblem,
-            {"type": TENANT_REQUIRED, "status": 409, "detail": {"code": "tenant_required", "message": "choose"}},
-        ),
-    ],
-)
-def test_serialization_schema_requires_every_sent_field(
-    model: type[RouteClaimIncompatibleProblem]
-    | type[RunnerVersionProblem]
-    | type[RunnerIdentityProblem]
-    | type[TenantRequiredProblem],
-    body: dict[str, object],
-) -> None:
-    data = {"title": "Refused", "detail": "refused", "instance": "/api/fleet", **body}
-    problem = model.model_validate(data)
-    serialized = problem.problem_dump()
-    schema = model.model_json_schema(mode="serialization")
-    assert set(schema["required"]) == set(serialized) - ({"status"} if "status" in serialized else set())
+    body = {"type": uri, "title": "Denied", "detail": "denied", "instance": "/", "status": 409}
     if model is RouteClaimIncompatibleProblem:
-        assert "status" not in serialized
-        assert schema["properties"]["reason"]["deprecated"] is True
-    if model is RunnerVersionProblem:
-        assert serialized["runner_version"] is None
+        body["reason"] = "project"
+    problem = model.model_validate(body)
+    assert problem.problem_dump() == body
+    assert "status" in model.model_json_schema()["required"]
+    for bad in (None, "done"):
+        with pytest.raises(ValidationError):
+            model.model_validate({**body, "status": bad})
+    with pytest.raises(ValidationError):
+        model.model_validate({key: value for key, value in body.items() if key != "status"})
+    assert {"chunk_id", "held_by_runner_id", "prerequisite_chunk_id", "incompatible_runner_id"}.isdisjoint(
+        model.model_json_schema()["properties"]
+    )
 
 
-@pytest.mark.parametrize(
-    ("problem", "legacy"),
-    [
-        (RouteClaimConflictProblem, RouteClaimConflict),
-        (RouteClaimTerminalProblem, RouteClaimTerminalDenial),
-        (RouteClaimDependencyProblem, RouteClaimDependencyDenial),
-        (RouteClaimIncompatibleProblem, RouteClaimIncompatibleDenial),
-        (RunnerIdentityProblem, RunnerIdentityRefusal),
-        (RunnerVersionProblem, RunnerVersionRefusal),
-        (ReleaseProblem, ReleaseRefusal),
-    ],
-)
-def test_problem_extends_existing_wire_model(problem: type, legacy: type) -> None:
-    assert issubclass(problem, legacy)
-
-
-def test_optional_status_and_identity_null_are_independent() -> None:
+def test_terminal_claim_has_numeric_status_and_chunk_status() -> None:
     body = {
-        "type": "urn:blizzard:problem:runner-identity",
+        "type": CLAIM_TERMINAL,
         "title": "Denied",
-        "detail": "missing",
+        "detail": "chunk is terminal",
+        "instance": "/routes",
+        "status": 409,
+        "chunk_status": "done",
+    }
+    assert RouteClaimTerminalProblem.model_validate(body).problem_dump() == body
+    schema = RouteClaimTerminalProblem.model_json_schema()
+    assert {"status", "chunk_status"} <= set(schema["required"])
+    assert "chunk_id" not in schema["properties"]
+
+
+def test_identity_serializers_preserve_nullable_runner_id() -> None:
+    body = {
+        "type": RUNNER_IDENTITY,
+        "title": "Denied",
+        "detail": "denied",
         "instance": "/",
+        "status": 401,
         "reason": "missing",
+        "runner_id": None,
     }
     problem = RunnerIdentityProblem.model_validate(body)
-    serialized = problem.problem_dump()
-    assert serialized["runner_id"] is None
-    assert "status" not in serialized
-    assert "status" not in RunnerIdentityProblem.model_json_schema(mode="serialization")["required"]
-    assert problem.model_dump(exclude_unset=True) == body
-    assert RunnerIdentityProblem.model_validate({**body, "status": 401}).status == 401
+    assert problem.problem_dump() == body
+    assert json.loads(problem.model_dump_json()) == body
+    assert TypeAdapter(RunnerIdentityProblem).dump_python(problem, mode="json") == body
+    schema = RunnerIdentityProblem.model_json_schema(mode="serialization")
+    assert {"status", "reason", "runner_id"} <= set(schema["required"])
+    with pytest.raises(ValidationError):
+        RunnerIdentityProblem.model_validate({key: value for key, value in body.items() if key != "status"})
 
 
-def test_legacy_defaults_and_required_fields_survive() -> None:
-    assert RouteClaimConflict(chunk_id="c", held_by_runner_id="r").detail == "chunk already claimed"
-    schema = RouteClaimIncompatibleProblem.model_json_schema(mode="serialization")
-    assert schema["properties"]["reason"]["deprecated"] is True
-    assert "reason" in schema["required"]
-    assert RunnerIdentityProblem.model_json_schema()["properties"]["runner_id"]["deprecated"] is True
-    assert ReleaseProblem.model_json_schema()["properties"]["reason"]["deprecated"] is True
+def test_project_and_tenant_refusals_use_string_detail() -> None:
+    tenant = TenantRequiredProblem(
+        type=TENANT_REQUIRED, title="Tenant required", detail="choose a tenant", instance="/", status=409
+    )
+    project = ProjectRequiredProblem(
+        type=PROJECT_REQUIRED,
+        title="Project required",
+        detail="choose a project",
+        instance="/",
+        status=422,
+        projects=[ProjectRef(project_id="p", slug="s", name="n")],
+    )
+    assert tenant.problem_dump()["detail"] == "choose a tenant"
+    assert project.problem_dump()["projects"] == [{"project_id": "p", "slug": "s", "name": "n"}]
+    for problem in (tenant, project):
+        with pytest.raises(ValidationError):
+            type(problem).model_validate({**problem.problem_dump(), "detail": {"message": "choose"}})
+
+
+def test_runner_version_has_typed_diagnostics() -> None:
+    body = {
+        "type": "urn:blizzard:problem:runner-version",
+        "title": "Refused",
+        "detail": "upgrade",
+        "instance": "/",
+        "status": 409,
+        "reason": "too_old",
+        "hub_version": "0.4.0",
+        "floor": "0.2",
+    }
+    problem = RunnerVersionProblem.model_validate(body)
+    assert problem.problem_dump()["runner_version"] is None
+    assert {"status", "reason", "hub_version", "floor", "runner_version"} <= set(
+        problem.model_json_schema(mode="serialization")["required"]
+    )
 
 
 def test_every_declared_type_constant_is_in_the_registry() -> None:

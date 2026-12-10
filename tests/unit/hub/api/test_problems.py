@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from blizzard.auth_core import Permission
 from blizzard.foundation.chunk_status import ChunkStatus
@@ -74,7 +74,7 @@ from blizzard.hub.domain.runners.registration import (
 )
 from blizzard.hub.domain.runners.served import UnknownServedProject
 from blizzard.hub.domain.runners.version import RunnerVersionRefused, VersionJudgement, VersionRefusal
-from blizzard.wire.problem import CommonProblemMembers
+from blizzard.wire.problem import ProblemDetails
 from blizzard.wire.route import (
     CLAIM_CONFLICT,
     CLAIM_DEPENDENCY,
@@ -86,11 +86,11 @@ from blizzard.wire.route import (
 from blizzard.wire.runner import RunnerIdentityProblem
 
 
-class TerminalProblem(CommonProblemMembers[str, str]):
-    status: str
+class TerminalProblem(ProblemDetails[str]):
+    pass
 
 
-class NonterminalProblem(CommonProblemMembers[str, dict[str, str]]):
+class NonterminalProblem(ProblemDetails[str]):
     diagnostic: str | None = None
     request_id: str = Field(serialization_alias="requestId")
 
@@ -124,14 +124,13 @@ def test_response_rejects_unrelated_model_with_sensitive_instance() -> None:
         instance: str
 
     unrelated = Unrelated(instance="/api/hosts?token=secret")
-    with pytest.raises(TypeError, match="CommonProblemMembers"):
-        problem_response(cast(CommonProblemMembers[Any, Any], unrelated), status_code=400)
+    with pytest.raises(TypeError, match="ProblemDetails"):
+        problem_response(cast(ProblemDetails[Any], unrelated))
 
 
-def test_response_preserves_legacy_string_status_and_headers() -> None:
+def test_response_preserves_numeric_status_and_headers() -> None:
     response = problem_response(
-        TerminalProblem(type="urn:example:terminal", title="Terminal", detail="terminal", instance="/", status="done"),
-        status_code=409,
+        TerminalProblem(type="urn:example:terminal", title="Terminal", detail="terminal", instance="/", status=409),
         headers={"WWW-Authenticate": "Bearer", "Retry-After": "30"},
     )
     assert response.status_code == 409
@@ -143,43 +142,40 @@ def test_response_preserves_legacy_string_status_and_headers() -> None:
         "title": "Terminal",
         "detail": "terminal",
         "instance": "/",
-        "status": "done",
+        "status": 409,
     }
 
 
 def test_response_derives_status_from_an_integer_status_member() -> None:
     problem = problems.tenant_not_found_problem(instance="/")
     assert problem_response(problem).status_code == 404
-    with pytest.raises(TypeError, match="carries its own HTTP status"):
-        problem_response(problem, status_code=404)
 
 
-def test_response_requires_a_status_code_without_an_integer_status_member() -> None:
-    problem = TerminalProblem(
-        type="urn:example:terminal", title="Terminal", detail="terminal", instance="/", status="done"
-    )
-    with pytest.raises(TypeError, match="needs a status_code"):
-        problem_response(problem)
+def test_response_problem_requires_integer_status() -> None:
+    body = {"type": "urn:example:terminal", "title": "Terminal", "detail": "terminal", "instance": "/"}
+    for value in (body, {**body, "status": "done"}, {**body, "status": None}):
+        with pytest.raises(ValidationError):
+            TerminalProblem.model_validate(value)
 
 
-def test_response_preserves_absence_null_object_detail_and_aliases() -> None:
+def test_response_preserves_null_extension_and_aliases() -> None:
     response = problem_response(
         NonterminalProblem(
-            type="urn:example:race", title="Race", detail={"reason": "race"}, instance="/", request_id="r1"
+            type="urn:example:race", title="Race", detail="race", instance="/", status=409, request_id="r1"
         ),
-        status_code=409,
     )
     assert json.loads(bytes(response.body)) == {
         "type": "urn:example:race",
         "title": "Race",
-        "detail": {"reason": "race"},
+        "detail": "race",
         "instance": "/",
+        "status": 409,
         "diagnostic": None,
         "requestId": "r1",
     }
 
 
-def test_response_omits_null_status_but_keeps_null_extension() -> None:
+def test_response_keeps_status_and_null_extension() -> None:
     problem = RunnerIdentityProblem(
         type="urn:blizzard:problem:runner-identity",
         title="Refused",
@@ -187,9 +183,10 @@ def test_response_omits_null_status_but_keeps_null_extension() -> None:
         instance="/api/fleet/identity",
         reason=RunnerTokenRefusalReason.MISSING,
         runner_id=None,
+        status=401,
     )
-    body = json.loads(bytes(problem_response(problem, status_code=401).body))
-    assert "status" not in body
+    body = json.loads(bytes(problem_response(problem).body))
+    assert body["status"] == 401
     assert body["runner_id"] is None
 
 
@@ -219,20 +216,21 @@ def test_claim_problem_mappings_preserve_released_fields() -> None:
         (conflict, RouteClaimConflictProblem, CLAIM_CONFLICT),
         (dependency, RouteClaimDependencyProblem, CLAIM_DEPENDENCY),
     ):
-        response = problem_response(problem, status_code=409)
+        response = problem_response(problem)
         body = json.loads(bytes(response.body))
         assert response.headers["content-type"] == "application/problem+json"
         assert body["type"] == uri
         assert body["instance"] == instance
         assert model.model_validate(body) == problem
-    assert terminal.model_dump()["status"] == "done"
+    assert terminal.model_dump()["status"] == 409
+    assert terminal.model_dump()["chunk_status"] == "done"
     assert terminal.detail == "chunk is terminal"
-    assert conflict.model_dump()["held_by_runner_id"] == "runner"
+    assert "held_by_runner_id" not in conflict.model_dump()
     assert conflict.detail == "chunk already claimed"
-    assert dependency.model_dump()["prerequisite_chunk_id"] == "prerequisite"
+    assert "prerequisite_chunk_id" not in dependency.model_dump()
     assert dependency.detail == "chunk depends on an unmet prerequisite"
-    assert "status" not in conflict.model_dump()
-    assert "status" not in dependency.model_dump()
+    assert conflict.status == 409
+    assert dependency.status == 409
 
 
 def test_declarations_accept_real_wire_variants() -> None:
@@ -363,11 +361,8 @@ def test_federation_problem_mappings_and_declarations() -> None:
         problems.runner_credential_forbidden_problem("r", instance="/").detail
         == "runner token for 'r' is not valid on an operator verb"
     )
-    for problem, error in (
-        (problems.login_failed_problem(instance="/"), "login_failed"),
-        (problems.sso_refused_problem(instance="/"), "sso_refused"),
-    ):
-        assert json.loads(bytes(problem_response(problem).body))["error"] == error
+    for problem in (problems.login_failed_problem(instance="/"), problems.sso_refused_problem(instance="/")):
+        assert "error" not in json.loads(bytes(problem_response(problem).body))
 
 
 def test_incompatible_claim_preserves_capability_and_project_details() -> None:
@@ -381,8 +376,8 @@ def test_incompatible_claim_preserves_capability_and_project_details() -> None:
     assert project.model_dump(mode="json")["reason"] == "project"
     assert project.detail == "runner does not serve the chunk's project slug"
     assert claim_incompatible_problem(project_error, instance="/routes").detail.endswith("project p")
-    assert "status" not in project.model_dump()
-    assert project.model_dump()["incompatible_runner_id"] == "r"
+    assert project.status == 409
+    assert "incompatible_runner_id" not in project.model_dump()
 
 
 def test_binding_claim_denial_names_the_workspace_refusal_under_the_same_problem_type() -> None:
@@ -391,7 +386,8 @@ def test_binding_claim_denial_names_the_workspace_refusal_under_the_same_problem
     body = problem.model_dump(mode="json")
     assert body["reason"] == "binding"
     assert body["detail"] == "runner is not admitted to the chunk's project slug through the claimed workspace"
-    assert (body["incompatible_runner_id"], body["chunk_id"]) == ("r", "c")
+    assert "incompatible_runner_id" not in body
+    assert "chunk_id" not in body
 
 
 def test_paused_claim_preserves_legacy_fields() -> None:
@@ -402,8 +398,6 @@ def test_paused_claim_preserves_legacy_fields() -> None:
         "detail": "runner is paused at the hub",
         "instance": "/routes",
         "status": 403,
-        "chunk_id": "c",
-        "runner_id": "r",
     }
 
 
@@ -413,7 +407,8 @@ def test_release_maps_only_conflicts_and_preserves_reason_and_detail() -> None:
         problem = release_problem(exc, instance="/release")
         assert problem is not None
         body = problem.model_dump(mode="json")
-        assert (body["chunk_id"], body["reason"], body["detail"], body["status"]) == ("c", kind.value, str(exc), 409)
+        assert (body["reason"], body["detail"], body["status"]) == (kind.value, str(exc), 409)
+        assert "chunk_id" not in body
     assert release_problem(ReleaseRefused("c", ReleaseRefusalKind.NOT_HOLDER, "secret"), instance="/release") is None
 
 
@@ -446,10 +441,10 @@ def test_malformed_cursor_does_not_echo_input() -> None:
 def test_additional_claim_errors_preserve_the_existing_denial_bodies() -> None:
     not_ready = ClaimDeniedNotReady(chunk_id="c", status=ChunkStatus.PAUSED)
     result = claim_not_ready_problem(not_ready, instance="/routes").model_dump(mode="json")
-    assert (result["type"], result["chunk_id"], result["status"], result["detail"]) == (
+    assert (result["type"], result["chunk_status"], result["status"], result["detail"]) == (
         "urn:blizzard:problem:claim-not-ready",
-        "c",
         "paused",
+        409,
         str(not_ready),
     )
     retired = RunnerRetired("r", action="claim")
@@ -470,12 +465,10 @@ def test_additional_claim_errors_preserve_the_existing_denial_bodies() -> None:
     ]
     for exc, problem, suffix in cases:
         body = problem.model_dump(mode="json")
-        assert (body["type"], body["detail"], body["status"], body["chunk_id"], body["runner_id"]) == (
+        assert (body["type"], body["detail"], body["status"]) == (
             f"urn:blizzard:problem:{suffix}",
             str(exc),
             403,
-            "c",
-            "r",
         )
 
 
@@ -499,10 +492,7 @@ def test_rekey_and_release_not_holder_mappings_preserve_detail() -> None:
 
 def test_tenant_and_authentication_problem_bodies() -> None:
     tenant = problems.tenant_required_problem(instance="/api/me").model_dump(mode="json")
-    assert tenant["detail"] == {
-        "code": "tenant_required",
-        "message": "name the tenant to act in with X-Blizzard-Tenant",
-    }
+    assert tenant["detail"] == "name the tenant to act in with X-Blizzard-Tenant"
     assert tenant["status"] == 409
     assert problems.tenant_not_found_problem(instance="/api/hosts").detail == "no such tenant"
     assert problems.tenant_credential_mismatch_problem(instance="/api/fleet/routes").status == 400
@@ -542,7 +532,8 @@ def test_resource_and_domain_problem_details() -> None:
     assert lease.detail == "lease segments belong to another runner"
     assert "secret-owner" not in lease.model_dump_json()
     detail = problems.project_required_problem(ProjectRequired(()), instance="/").model_dump(mode="json")["detail"]
-    assert detail == {"code": "project_required", "message": "name a project (this tenant holds: none)", "projects": []}
+    assert detail == "name a project (this tenant holds: none)"
+    assert problems.project_required_problem(ProjectRequired(()), instance="/").projects == []
     assert (
         problems.unknown_served_project_problem(UnknownServedProject(("missing",)), instance="/").detail
         == "no project answers to missing"

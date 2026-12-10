@@ -31,7 +31,8 @@ test('stale release is a problem, malformed release is validation, and neither c
   const stale = await runner.post(path, { data: { epoch: 0, route_token: claim.body.route_token, reason: 'throttled' } });
   expect(stale.status).toBe(409);
   expect(stale.headers['content-type']).toContain('application/problem+json');
-  expect(stale.body).toMatchObject({ type: 'urn:blizzard:problem:release-refusal', instance: path, status: 409, chunk_id: id, reason: 'stale' });
+  expect(stale.body).toMatchObject({ type: 'urn:blizzard:problem:release-refusal', instance: path, status: 409, reason: 'stale' });
+  expect(stale.body.chunk_id).toBeUndefined();
   expect(typeof stale.body.detail).toBe('string');
 
   const malformed = await runner.post(path, { data: { epoch: 1, route_token: claim.body.route_token, reason: '' } });

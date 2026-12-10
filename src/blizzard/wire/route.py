@@ -8,12 +8,12 @@ from __future__ import annotations
 
 from typing import Annotated, Final, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from blizzard.foundation.claim_denials import ClaimDenialReason
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.envelope import NodeEnvelope
-from blizzard.wire.problem import ProblemDetails, ProblemMembers, StatuslessProblemMembers
+from blizzard.wire.problem import ProblemDetails
 from blizzard.wire.vocabulary import OPEN
 
 
@@ -102,86 +102,46 @@ class RouteClaimPausedDenial(BaseModel):
     detail: str = "runner is paused at the hub"
 
 
-class RouteClaimConflictProblem(
-    StatuslessProblemMembers[Literal["urn:blizzard:problem:claim-conflict"]], RouteClaimConflict
-):
-    """A lost claim race; status is deliberately absent."""
-
-    chunk_id: str = Field(deprecated=True)
-    held_by_runner_id: str = Field(deprecated=True)
+class RouteClaimConflictProblem(ProblemDetails[Literal["urn:blizzard:problem:claim-conflict"]]):
+    """A lost claim race."""
 
 
-class RouteClaimTerminalProblem(
-    ProblemMembers[Literal["urn:blizzard:problem:claim-terminal"]], RouteClaimTerminalDenial
-):
-    """A claim denial whose legacy status is a chunk status, not HTTP status."""
+class RouteClaimTerminalProblem(ProblemDetails[Literal["urn:blizzard:problem:claim-terminal"]]):
+    """A claim denial for a terminal chunk."""
 
-    chunk_id: str = Field(deprecated=True)
-    status: str = Field(deprecated=True)
+    chunk_status: str
 
 
-class RouteClaimNotReadyProblem(
-    ProblemMembers[Literal["urn:blizzard:problem:claim-not-ready"]], RouteClaimTerminalDenial
-):
-    """A claim denied for now, retaining the released chunk-status string."""
+class RouteClaimNotReadyProblem(ProblemDetails[Literal["urn:blizzard:problem:claim-not-ready"]]):
+    """A claim denied for now."""
 
-    chunk_id: str = Field(deprecated=True)
-    status: str = Field(deprecated=True)
+    chunk_status: str
 
 
-class RouteClaimDependencyProblem(
-    StatuslessProblemMembers[Literal["urn:blizzard:problem:claim-dependency"]], RouteClaimDependencyDenial
-):
-    """An unmet prerequisite; status is deliberately absent."""
-
-    chunk_id: str = Field(deprecated=True)
-    prerequisite_chunk_id: str = Field(deprecated=True)
+class RouteClaimDependencyProblem(ProblemDetails[Literal["urn:blizzard:problem:claim-dependency"]]):
+    """An unmet prerequisite."""
 
 
-class RouteClaimIncompatibleProblem(
-    StatuslessProblemMembers[Literal["urn:blizzard:problem:claim-incompatible"]], RouteClaimIncompatibleDenial
-):
-    """A runner unable to execute a claim; status is deliberately absent."""
+class RouteClaimIncompatibleProblem(ProblemDetails[Literal["urn:blizzard:problem:claim-incompatible"]]):
+    """A runner unable to execute a claim."""
 
-    chunk_id: str = Field(deprecated=True)
-    incompatible_runner_id: str = Field(deprecated=True)
-    reason: Annotated[ClaimDenialReason | Unrecognized, OPEN] = Field(
-        default=ClaimDenialReason.CAPABILITY, deprecated=True
-    )
+    reason: Annotated[ClaimDenialReason | Unrecognized, OPEN]
 
 
-class RouteClaimPausedProblem(ProblemDetails[Literal["urn:blizzard:problem:claim-paused"]], RouteClaimPausedDenial):
+class RouteClaimPausedProblem(ProblemDetails[Literal["urn:blizzard:problem:claim-paused"]]):
     """A runner barred from claiming."""
 
-    chunk_id: str = Field(deprecated=True)
-    runner_id: str = Field(deprecated=True)
 
-
-class ClaimRunnerRetiredProblem(
-    ProblemDetails[Literal["urn:blizzard:problem:claim-runner-retired"]], RouteClaimPausedDenial
-):
+class ClaimRunnerRetiredProblem(ProblemDetails[Literal["urn:blizzard:problem:claim-runner-retired"]]):
     """A claim from a retired runner."""
 
-    chunk_id: str = Field(deprecated=True)
-    runner_id: str = Field(deprecated=True)
 
-
-class ClaimRunnerUnregisteredProblem(
-    ProblemDetails[Literal["urn:blizzard:problem:claim-runner-unregistered"]], RouteClaimPausedDenial
-):
+class ClaimRunnerUnregisteredProblem(ProblemDetails[Literal["urn:blizzard:problem:claim-runner-unregistered"]]):
     """A claim from a runner not registered at the hub."""
 
-    chunk_id: str = Field(deprecated=True)
-    runner_id: str = Field(deprecated=True)
 
-
-class ClaimRunnerVersionRefusedProblem(
-    ProblemDetails[Literal["urn:blizzard:problem:claim-runner-version-refused"]], RouteClaimPausedDenial
-):
+class ClaimRunnerVersionRefusedProblem(ProblemDetails[Literal["urn:blizzard:problem:claim-runner-version-refused"]]):
     """A claim from a runner refused by the hub's version window."""
-
-    chunk_id: str = Field(deprecated=True)
-    runner_id: str = Field(deprecated=True)
 
 
 class PinnedGraphMissingProblem(ProblemDetails[Literal["urn:blizzard:problem:pinned-graph-missing"]]):

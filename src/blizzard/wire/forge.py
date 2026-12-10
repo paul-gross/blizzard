@@ -11,7 +11,7 @@ from pydantic.config import JsonDict
 from blizzard.foundation.landing_policy import LandingPolicy
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.base import WireModel
-from blizzard.wire.problem import CommonProblemMembers, ProblemDetails
+from blizzard.wire.problem import ProblemDetails
 from blizzard.wire.record_referrer import RecordReferrer
 from blizzard.wire.vocabulary import OPEN
 
@@ -188,34 +188,29 @@ class ForgeSlugTakenDetail(WireModel):
     slug: str
 
 
-class ForgeInUseProblem(CommonProblemMembers[Literal["urn:blizzard:problem:forge-in-use"], ForgeInUseDetail]):
+class ForgeInUseProblem(ProblemDetails[Literal["urn:blizzard:problem:forge-in-use"]]):
     """Enabled records still name the forge."""
 
-    status: int | None = None
+    referrers: list[RecordReferrer]
 
 
-class ForgeRevisionConflictProblem(
-    CommonProblemMembers[Literal["urn:blizzard:problem:forge-revision-conflict"], ForgeRevisionConflictDetail]
-):
+class ForgeRevisionConflictProblem(ProblemDetails[Literal["urn:blizzard:problem:forge-revision-conflict"]]):
     """A forge write read a revision the store no longer holds."""
 
-    status: int | None = None
+    current: int
 
 
-class ForgeOriginTakenProblem(
-    CommonProblemMembers[Literal["urn:blizzard:problem:forge-origin-taken"], ForgeOriginTakenDetail]
-):
+class ForgeOriginTakenProblem(ProblemDetails[Literal["urn:blizzard:problem:forge-origin-taken"]]):
     """Another forge holds the API origin."""
 
-    status: int | None = None
+    holder: str
+    api_base: str
 
 
-class ForgeSlugTakenProblem(
-    CommonProblemMembers[Literal["urn:blizzard:problem:forge-slug-taken"], ForgeSlugTakenDetail]
-):
+class ForgeSlugTakenProblem(ProblemDetails[Literal["urn:blizzard:problem:forge-slug-taken"]]):
     """Another forge holds the slug."""
 
-    status: int | None = None
+    slug: str
 
 
 FORGE_PROBLEM_TYPES: frozenset[str] = frozenset(

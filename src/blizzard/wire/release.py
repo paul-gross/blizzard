@@ -76,11 +76,10 @@ class ReleaseRefusal(WireModel):
     detail: str
 
 
-class ReleaseProblem(ReleaseRefusal, ProblemDetails[Literal["urn:blizzard:problem:release-refusal"]]):
-    """A release refusal with its released discriminator fields."""
+class ReleaseProblem(ProblemDetails[Literal["urn:blizzard:problem:release-refusal"]]):
+    """A release refusal with its reason."""
 
-    chunk_id: str = Field(deprecated=True)
-    reason: Annotated[ReleaseRefusalReason | Unrecognized, OPEN] = Field(deprecated=True)
+    reason: Annotated[ReleaseRefusalReason | Unrecognized, OPEN]
 
 
 RELEASE_REFUSAL: Final = "urn:blizzard:problem:release-refusal"

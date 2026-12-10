@@ -4,7 +4,7 @@ Registration declares the configured projects (``None`` sent as JSON null, never
 hub's answer is kept whole in the store: a reply answering none keeps it, an unreachable hub keeps
 everything, and a reply naming another runner stores nothing. Status reads the stored answer with no
 hub call. ``runner init --project`` scaffolds and adds with the projects it names. A claim's
-incompatible ``409`` — with or without a ``reason`` — is read as an incompatible denial, never a lost
+typed incompatible ``409`` with its required ``reason`` is read as an incompatible denial, never a lost
 race."""
 
 from __future__ import annotations
@@ -91,16 +91,20 @@ def test_a_registration_reads_the_answer_and_a_hub_answering_none() -> None:
 @pytest.mark.parametrize(
     ("extra", "reason"),
     [
-        ({}, ClaimDenialReason.CAPABILITY),
         ({"reason": "capability"}, ClaimDenialReason.CAPABILITY),
         ({"reason": "project"}, ClaimDenialReason.PROJECT),
         ({"reason": "environment"}, ClaimDenialReason.ENVIRONMENT),
     ],
 )
-def test_an_incompatible_claim_denial_with_or_without_a_reason_is_never_a_lost_race(
-    extra: dict[str, str], reason: ClaimDenialReason
-) -> None:
-    body = {"chunk_id": "ch_1", "incompatible_runner_id": "rn_1", "detail": "runner does not serve blizzard", **extra}
+def test_an_incompatible_claim_denial_is_never_a_lost_race(extra: dict[str, str], reason: ClaimDenialReason) -> None:
+    body = {
+        "type": "urn:blizzard:problem:claim-incompatible",
+        "title": "Refused",
+        "status": 409,
+        "instance": "/routes",
+        "detail": "runner does not serve blizzard",
+        **extra,
+    }
 
     def incompatible(_request: httpx2.Request) -> httpx2.Response:
         return httpx2.Response(409, json=body)

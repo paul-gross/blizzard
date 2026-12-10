@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict
 from blizzard.foundation.project_colors import HexColor, ProjectColor
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.base import WireModel
-from blizzard.wire.problem import CommonProblemMembers, ProblemDetails
+from blizzard.wire.problem import ProblemDetails
 from blizzard.wire.vocabulary import OPEN
 
 
@@ -152,12 +152,10 @@ class ProjectRequiredBody(WireModel):
     projects: list[ProjectRef]
 
 
-class ProjectRequiredProblem(
-    CommonProblemMembers[Literal["urn:blizzard:problem:project-required"], ProjectRequiredBody]
-):
-    """A project must be selected; its released detail includes the choices."""
+class ProjectRequiredProblem(ProblemDetails[Literal["urn:blizzard:problem:project-required"]]):
+    """A project must be selected."""
 
-    status: int | None = None
+    projects: list[ProjectRef]
 
 
 class UnknownProjectDetail(BaseModel):
@@ -168,12 +166,10 @@ class UnknownProjectDetail(BaseModel):
     type: Literal["unknown_project"]
 
 
-class UnknownProjectProblem(
-    CommonProblemMembers[Literal["urn:blizzard:problem:unknown-project"], list[UnknownProjectDetail]]
-):
+class UnknownProjectProblem(ProblemDetails[Literal["urn:blizzard:problem:unknown-project"]]):
     """A query names a project the tenant does not hold."""
 
-    status: int | None = None
+    errors: list[UnknownProjectDetail]
 
 
 class SourceNotLinkedBody(BaseModel):
@@ -223,12 +219,8 @@ class LandingOrderConflictDetail(WireModel):
     message: str
 
 
-class LandingOrderConflictProblem(
-    CommonProblemMembers[Literal["urn:blizzard:problem:landing-order-conflict"], LandingOrderConflictDetail]
-):
+class LandingOrderConflictProblem(ProblemDetails[Literal["urn:blizzard:problem:landing-order-conflict"]]):
     """Concurrent landing-order writes kept changing the order."""
-
-    status: int | None = None
 
 
 PROJECT_PROBLEM_TYPES: frozenset[str] = frozenset(

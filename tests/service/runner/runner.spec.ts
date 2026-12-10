@@ -1,4 +1,4 @@
-import { expect, leaseProgress, runningLeaseWithWorker, SPAWN_HOLD, stepUntil, type MockChunkSpec, type MockHub, type RunnerHost, runnerTest as test } from '../../harness/fixtures';
+import { expect, leaseProgress, runningLeaseWithWorker, RUNNER_VERSION, SPAWN_HOLD, stepUntil, type MockChunkSpec, type MockHub, type RunnerHost, runnerTest as test } from '../../harness/fixtures';
 
 // A real runner host stepped against the test's own mock hub, whose levers manufacture the rare states a runner must
 // survive: an unreachable hub, a dropped ack, a stale envelope, a denied claim, a failing or slow transcript route, a
@@ -296,6 +296,9 @@ test('test_a_real_runners_registration_carries_the_gates_it_imposes', async ({ m
 
   await steps(host, 1);
 
+  const registrations = await captured(mockHub, 'POST', '/api/fleet/runners');
+  expect(registrations.length).toBeGreaterThanOrEqual(1);
+  expect(registrations.at(-1)!.body).toMatchObject({ version: RUNNER_VERSION });
   expect((await runnerView(mockHub, host)).gates).toEqual(['build', 'review']);
 });
 

@@ -51,7 +51,11 @@ export function readRefusal<D>(
   const problem: Problem | null =
     typeof error === 'object' && error !== null && !Array.isArray(error) ? error : null;
 
-  const entries = readEntries(problem?.detail);
+  const entries = readEntries(
+    problem?.type === 'urn:blizzard:problem:config-field-invalid'
+      ? (problem as Problem & { errors?: unknown }).errors
+      : problem?.detail,
+  );
   if (entries !== null) {
     const fields: Partial<Record<keyof D, string>> = {};
     let form: string | undefined;

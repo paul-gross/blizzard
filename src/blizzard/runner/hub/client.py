@@ -368,7 +368,7 @@ class ClaimConflict:
     """A lost race: another runner holds the chunk's route."""
 
     chunk_id: str
-    held_by_runner_id: str
+    held_by_runner_id: str | None
     detail: str = "chunk already claimed"
 
 
@@ -389,7 +389,7 @@ class DependencyDenial:
     """The chunk stands on a prerequisite that has not reached ``done``."""
 
     chunk_id: str
-    prerequisite_chunk_id: str
+    prerequisite_chunk_id: str | None
     detail: str = "chunk depends on an unmet prerequisite"
 
 
@@ -401,7 +401,7 @@ class IncompatibleDenial:
     ``detail`` then names. Either way the runner moves on; the reason is for its log."""
 
     chunk_id: str
-    incompatible_runner_id: str
+    incompatible_runner_id: str | None
     detail: str = "runner capabilities no longer satisfy the chunk's reachable lineage"
     reason: ClaimDenialReason | Unrecognized = ClaimDenialReason.CAPABILITY
 
@@ -413,7 +413,7 @@ class PausedDenial:
     names which."""
 
     chunk_id: str
-    runner_id: str
+    runner_id: str | None
     detail: str = "runner is paused at the hub"
 
 

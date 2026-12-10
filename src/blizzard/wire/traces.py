@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from blizzard.foundation.trace_export.settings import TracingState
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.base import WireModel
-from blizzard.wire.problem import ProblemDetails
+from blizzard.wire.problem import ProblemDetails, ProblemMembers
 from blizzard.wire.vocabulary import OPEN
 
 
@@ -72,10 +72,11 @@ class TraceReplayFailure(ProblemDetails[Literal["urn:blizzard:problem:trace-repl
     chunks: int = 0
 
 
-class RunnerTraceReplayFailure(ProblemDetails[Literal["urn:blizzard:problem:trace-replay-failed"]]):
+class RunnerTraceReplayFailure(ProblemMembers[Literal["urn:blizzard:problem:trace-replay-failed"]]):
     """The exporter refused or raised: ``leases``, ``spans`` and ``batches`` count what it accepted before the
     replay stopped. ``detail`` is fixed text, never the exporter's own error."""
 
+    status: int | None = None
     leases: int
     spans: int
     batches: int
