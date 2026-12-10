@@ -83,7 +83,7 @@ test.describe('a delivered garden run', () => {
     const commit = await forge.call('GET', `/repos/${repo.owner}/${repo.name}/commits/main`);
     const head: string = commit.body.sha;
     const created = await api.post('/api/routines', {
-      data: { name: 'garden-service', graph_name: 'garden-routine', default_scope_slug: SCOPE, default_model: [], default_effort: null },
+      data: { slug: 'garden-service', name: 'garden-service', graph_name: 'garden-routine', default_scope_slug: SCOPE, default_model: [], default_effort: null },
     });
     expect(created.status).toBe(201);
     const routineId: string = created.body.routine_id;

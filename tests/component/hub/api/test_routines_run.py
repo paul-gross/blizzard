@@ -33,6 +33,7 @@ def _mint_graph(hub: HubHarness, definition_yaml: str = _GRAPH) -> None:
 
 def _create_routine(hub: HubHarness) -> dict[str, object]:
     body: dict[str, object] = {
+        "slug": "gardening",
         "name": "gardening",
         "graph_name": "alpha",
         "default_scope_slug": "blizzard",

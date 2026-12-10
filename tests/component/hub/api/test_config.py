@@ -959,7 +959,13 @@ nodes:
           to: done
 """
 _SCOPE_ENTRY = {"slug": "core", "description": "the core"}
-_ROUTINE_ENTRY = {"name": "nightly", "graph_name": "alpha", "default_scope_slug": "core", "scopes": ["core", "edge"]}
+_ROUTINE_ENTRY = {
+    "slug": "nightly",
+    "name": "nightly",
+    "graph_name": "alpha",
+    "default_scope_slug": "core",
+    "scopes": ["core", "edge"],
+}
 _GARDEN = {
     "version": 2,
     "scopes": [_SCOPE_ENTRY, {"slug": "edge"}],
@@ -985,7 +991,7 @@ def test_the_schema_endpoint_serves_scopes_and_routines(hub: HubHarness) -> None
     scopes = hub.client.get("/api/config/schema/scopes").json()
     assert scopes["required"] == ["slug"] and scopes["additionalProperties"] is False
     routines = hub.client.get("/api/config/schema/routines").json()
-    assert routines["required"] == ["graph_name", "default_scope_slug"]
+    assert routines["required"] == ["slug", "graph_name", "default_scope_slug"]
     assert {"slug", "name", "scopes"} <= routines["properties"].keys()
     assert "scopes" in routines["properties"] and routines["additionalProperties"] is False
 
@@ -1028,7 +1034,15 @@ def test_a_stated_field_is_edited_an_omitted_one_left_and_a_retired_record_enabl
     document = {
         "version": 2,
         "scopes": [{"slug": "edge", "description": "outer"}],
-        "routines": [{"name": "nightly", "graph_name": "beta", "default_scope_slug": "edge", "scopes": ["edge"]}],
+        "routines": [
+            {
+                "slug": "nightly",
+                "name": "nightly",
+                "graph_name": "beta",
+                "default_scope_slug": "edge",
+                "scopes": ["edge"],
+            }
+        ],
     }
     applied = _apply_json(hub, document)
     assert _rows(applied) == [
@@ -1080,20 +1094,20 @@ def test_an_entry_without_scopes_leaves_the_linked_set(hub: HubHarness) -> None:
     assert hub.client.get(f"/api/routines/{_routine(hub)['routine_id']}/scopes").json() == ["core", "edge"]
 
 
-def test_a_routine_entry_with_neither_slug_nor_name_is_refused_at_its_slug_and_writes_nothing(hub: HubHarness) -> None:
+def test_a_routine_entry_without_a_slug_is_refused_at_its_slug_and_writes_nothing(hub: HubHarness) -> None:
     _mint_graph(hub)
     valid = {"slug": "good", "graph_name": "alpha", "default_scope_slug": "core"}
-    bare = {"graph_name": "alpha", "default_scope_slug": "core"}
+    name_only = {"name": "by-name", "graph_name": "alpha", "default_scope_slug": "core"}
+    document = {"version": 2, "scopes": [_SCOPE_ENTRY], "routines": [valid, name_only]}
 
-    refused = _apply_json(hub, {"version": 2, "scopes": [_SCOPE_ENTRY], "routines": [valid, bare]})
+    for dry_run in (False, True):
+        refused = _apply_json(hub, document, dry_run=dry_run)
 
-    assert refused.status_code == 422, refused.text
-    assert refused.json()["detail"][0]["loc"] == ["body", "routines", 1, "slug"]
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["detail"][0]["loc"] == ["body", "routines", 1, "slug"]
     assert hub.client.get("/api/routines", params={"include_retired": "true"}).json() == []
 
     assert _rows(_apply_json(hub, {"version": 2, "scopes": [_SCOPE_ENTRY], "routines": [valid]}))
-    name_only = {"name": "by-name", "graph_name": "alpha", "default_scope_slug": "core"}
-    assert _rows(_apply_json(hub, {"version": 2, "scopes": [_SCOPE_ENTRY], "routines": [valid, name_only]}))
 
 
 def test_garden_refusals_are_located_at_their_entry_and_leave_the_store_unchanged(hub: HubHarness) -> None:
@@ -1126,7 +1140,7 @@ def test_an_export_with_scopes_and_routines_applies_back_as_a_no_op(hub: HubHarn
     hub.client.post("/api/scopes", json={"slug": "gone"})
     hub.client.post("/api/scopes/gone/retire", json={})
     retired = hub.client.post(
-        "/api/routines", json={"name": "old", "graph_name": "alpha", "default_scope_slug": "core"}
+        "/api/routines", json={"slug": "old", "name": "old", "graph_name": "alpha", "default_scope_slug": "core"}
     ).json()
     hub.client.post(f"/api/routines/{retired['routine_id']}/retire", json={})
     document = hub.client.get("/api/config/export").json()
@@ -1153,17 +1167,19 @@ def test_an_export_with_scopes_and_routines_applies_back_as_a_no_op(hub: HubHarn
     assert _changes(hub) == before
 
 
-def test_a_name_only_entry_leaves_the_routine_and_an_operator_set_name_alone(hub: HubHarness) -> None:
+def test_a_slug_only_entry_leaves_the_routine_and_an_operator_set_name_alone(hub: HubHarness) -> None:
     _mint_graph(hub)
-    _apply_json(hub, _GARDEN)
+    slug_only = {k: v for k, v in _ROUTINE_ENTRY.items() if k != "name"}
+    garden = {**_GARDEN, "routines": [slug_only]}
+    _apply_json(hub, garden)
     routine = _routine(hub)
     assert (routine["slug"], routine["name"]) == ("nightly", "nightly")
-    assert _rows(_apply_json(hub, _GARDEN))[-1] == ("routine", "nightly", "unchanged")
+    assert _rows(_apply_json(hub, garden))[-1] == ("routine", "nightly", "unchanged")
     assert _routine(hub)["revision"] == routine["revision"]
 
     renamed = hub.client.patch(f"/api/routines/{routine['routine_id']}", json={"name": "Nightly Sweep"})
     assert renamed.status_code == 200, renamed.text
-    assert _rows(_apply_json(hub, _GARDEN))[-1] == ("routine", "nightly", "unchanged")
+    assert _rows(_apply_json(hub, garden))[-1] == ("routine", "nightly", "unchanged")
     after = _routine(hub, "Nightly Sweep")
     assert (after["slug"], after["revision"]) == ("nightly", renamed.json()["revision"])
 

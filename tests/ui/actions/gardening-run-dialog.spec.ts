@@ -34,6 +34,7 @@ test('test_gardening_run_dialog_browser', async ({ api, page, project, wideViewp
 
   const routine = await api.post('/api/routines', {
     data: {
+      slug: routineName,
       name: routineName,
       graph_name: graphName,
       default_scope_slug: defaultSlug,

@@ -39,7 +39,8 @@ def test_linking_a_retired_scope_is_legal_and_a_run_against_it_is_still_refused(
     hub = build_hub(tmp_path)
     assert hub.client.post("/api/graphs", json={"definition_yaml": _GRAPH}).status_code == 201
     routine = hub.client.post(
-        "/api/routines", json={"name": "nightly", "graph_name": "alpha", "default_scope_slug": "blizzard"}
+        "/api/routines",
+        json={"slug": "nightly", "name": "nightly", "graph_name": "alpha", "default_scope_slug": "blizzard"},
     ).json()
     hub.client.post("/api/scopes", json={"slug": "cold", "description": ""})
     hub.client.post("/api/scopes/cold/retire", json={"by": "operator"})

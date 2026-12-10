@@ -59,6 +59,7 @@ def test_clear_empties_effort_model_and_harnesses_and_leaves_the_rest(client: Te
     created = client.post(
         "/api/routines",
         json={
+            "slug": "nightly",
             "name": "nightly",
             "graph_name": "alpha",
             "default_scope_slug": "blizzard",

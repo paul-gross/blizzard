@@ -50,7 +50,7 @@ def _graph_name(hub: HubHarness) -> str:
 
 
 def _routine(hub: HubHarness, project: str, name: str = "nightly") -> dict[str, object]:
-    body = {"name": name, "graph_name": _graph_name(hub), "default_scope_slug": "blizzard"}
+    body = {"slug": name, "name": name, "graph_name": _graph_name(hub), "default_scope_slug": "blizzard"}
     return _ok(hub.client.post(f"/api/projects/{project}/routines", json=body), 201)
 
 

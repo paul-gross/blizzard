@@ -372,7 +372,7 @@ _PROBES: dict[tuple[str, str], _Probe] = {
     ("DELETE", "/api/work-sources/{source}/items/{ref}"): _f(ids=_ITEMS),
     # -- routines and scopes ---------------------------------------------------------------------------------
     ("POST", "/api/routines"): _f(
-        {"name": "beta-extra", "graph_name": "{graph_name}", "default_scope_slug": "s"},
+        {"slug": "beta-extra", "name": "beta-extra", "graph_name": "{graph_name}", "default_scope_slug": "s"},
         status=422,
         reason="the body names a graph: one outside the tenant is no enabled graph of that name",
     ),
@@ -535,7 +535,7 @@ _PROBES: dict[tuple[str, str], _Probe] = {
     ("POST", "/api/projects/{project}/scopes/{slug}/retire"): _f({}),
     ("GET", "/api/projects/{project}/scopes/{slug}/routines"): _f(),
     ("POST", "/api/projects/{project}/routines"): _f(
-        {"name": "beta-extra", "graph_name": "{graph_name}", "default_scope_slug": "s"}
+        {"slug": "beta-extra", "name": "beta-extra", "graph_name": "{graph_name}", "default_scope_slug": "s"}
     ),
     ("GET", "/api/projects/{project}/routines"): _f(),
     ("POST", "/api/projects/{project}/cadences"): _f({"slug": "beta-extra", "spacing": "1d"}),

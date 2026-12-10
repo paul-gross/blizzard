@@ -110,7 +110,13 @@ def test_a_routine_run_mints_into_the_routines_project_though_the_tenant_holds_t
     assert hub.client.post("/api/graphs", json={"definition_yaml": _GRAPH}).status_code == 201
     routine = hub.client.post(
         "/api/routines",
-        json={"name": "gardening", "graph_name": "alpha", "default_scope_slug": "blizzard", "default_model": []},
+        json={
+            "slug": "gardening",
+            "name": "gardening",
+            "graph_name": "alpha",
+            "default_scope_slug": "blizzard",
+            "default_model": [],
+        },
     ).json()
     own = default_project(hub.engine)
     seed_project(hub.engine, "second")

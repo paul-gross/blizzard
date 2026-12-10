@@ -24030,7 +24030,7 @@
         "type": "object"
       },
       "RoutineCreateRequest": {
-        "description": "``slug`` is the routine's lineage and handle, ``name`` its display name; at least one is stated, and with\none missing the request resolves to the same value for both. A request stating only ``name`` is deprecated and\nwill be removed in 0.6; state ``slug``.",
+        "description": "``slug`` is the routine's lineage and handle and is required; ``name`` is its display name, and an omitted one\ntakes the slug.",
         "properties": {
           "default_effort": {
             "anyOf": [
@@ -24090,18 +24090,12 @@
             "title": "Name"
           },
           "slug": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Slug"
+            "title": "Slug",
+            "type": "string"
           }
         },
         "required": [
+          "slug",
           "graph_name",
           "default_scope_slug"
         ],
@@ -24330,18 +24324,12 @@
             "type": "array"
           },
           "slug": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Slug"
+            "title": "Slug",
+            "type": "string"
           }
         },
         "required": [
+          "slug",
           "graph_name",
           "default_scope_slug"
         ],

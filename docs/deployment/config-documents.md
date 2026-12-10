@@ -96,15 +96,13 @@ already exist and be active; a document never carries a secret's value, so set o
 the `github.token` credential reading its secret, and [credentials.md](./credentials.md) owns credentials and rebinding
 a record to another one.
 
-A scope entry is keyed by its `slug`, and so is a routine entry; a routine's `name` is its editable display name. An
-entry states its `slug`, its `name`, or both. A `name`-only entry is the older form, deprecated and removed in 0.6: it
-is keyed by the name as the slug, and it never touches the stored display name, so re-applying it after an operator
-renamed the routine leaves that name alone. An entry that states `slug` and `name` sets the display name. A routine's
-`scopes` states its linked scope set, its default scope always among it; an entry that leaves `scopes` out keeps the
-stored set. Every scope a routine entry names, as its `default_scope_slug` or in `scopes`, must be stored already or
-declared in the same document's `scopes` section, and its `graph_name` must name an enabled graph when the entry creates
-the routine or moves it to another graph; otherwise the entry is refused. An apply never creates a scope the document
-does not declare.
+A scope entry is keyed by its `slug`, and so is a routine entry, which must state it; a routine's `name` is its editable
+display name. An entry that states a `name` sets the display name, and one that leaves it out never touches the stored
+display name, so re-applying it after an operator renamed the routine leaves that name alone. A routine's `scopes`
+states its linked scope set, its default scope always among it; an entry that leaves `scopes` out keeps the stored set.
+Every scope a routine entry names, as its `default_scope_slug` or in `scopes`, must be stored already or declared in the
+same document's `scopes` section, and its `graph_name` must name an enabled graph when the entry creates the routine or
+moves it to another graph; otherwise the entry is refused. An apply never creates a scope the document does not declare.
 
 A routine's `default_urgency` and a chore's `urgency` name an urgency by slug, and each must name one stored already or
 declared in the same document's `urgencies` section; one naming neither is refused `422 urgency_unknown`, and one naming

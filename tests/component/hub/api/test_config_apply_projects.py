@@ -167,7 +167,8 @@ def test_an_entry_naming_no_project_lands_in_the_only_one_and_is_refused_with_se
 
 def test_a_project_unknown_to_the_store_and_the_document_is_refused_at_the_entry(hub: HubHarness) -> None:
     refused = _apply(
-        hub, {"routines": [{"name": "n", "graph_name": "alpha", "default_scope_slug": "c", "project": "x"}]}
+        hub,
+        {"routines": [{"slug": "n", "name": "n", "graph_name": "alpha", "default_scope_slug": "c", "project": "x"}]},
     )
     assert refused.status_code == 422
     assert refused.json()["detail"][0]["loc"] == ["body", "routines", 0, "project"]
@@ -242,7 +243,13 @@ def test_a_dry_run_plans_projects_and_links_without_writing_them(hub: HubHarness
 
 def test_an_export_of_a_two_project_tenant_applies_back_as_a_byte_stable_no_op(hub: HubHarness) -> None:
     assert hub.client.post("/api/graphs", json={"definition_yaml": _GRAPH}).status_code == 201
-    routine = {"name": "nightly", "graph_name": "alpha", "default_scope_slug": "core", "scopes": ["core"]}
+    routine = {
+        "slug": "nightly",
+        "name": "nightly",
+        "graph_name": "alpha",
+        "default_scope_slug": "core",
+        "scopes": ["core"],
+    }
     _rows(
         _apply(
             hub,

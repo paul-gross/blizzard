@@ -172,7 +172,8 @@ def test_the_routine_routes_record_the_caller(tmp_path: Path) -> None:
     hub = _signed_in(tmp_path)
     _accepted(hub.client.post("/api/graphs", json={"definition_yaml": _GRAPH}))
     created = hub.client.post(
-        "/api/routines", json={"name": "nightly", "graph_name": "alpha", "default_scope_slug": "blizzard"}
+        "/api/routines",
+        json={"slug": "nightly", "name": "nightly", "graph_name": "alpha", "default_scope_slug": "blizzard"},
     )
     _accepted(created)
     url = f"/api/routines/{created.json()['routine_id']}"

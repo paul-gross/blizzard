@@ -142,7 +142,7 @@ test('test_garden_routine_runs_end_to_end_on_all_six_paths', async ({ api, clock
   const minted = await api.post('/api/graphs', { data: { definition_yaml: scriptedGraph(parse(authoring.body.definition_yaml) as Graph, target.name) } });
   expect(minted.status).toBe(201);
   const created = await api.post<{ routine_id: string }>('/api/routines', { data: {
-    name: ROUTINE, graph_name: 'garden-routine', default_scope_slug: FOUND, default_model: [], default_effort: null,
+    slug: ROUTINE, name: ROUTINE, graph_name: 'garden-routine', default_scope_slug: FOUND, default_model: [], default_effort: null,
   } });
   expect(created.status).toBe(201);
   const routineId = created.body.routine_id;

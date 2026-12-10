@@ -92,7 +92,13 @@ def _config_hub(tmp_path: Path, n: int) -> HubHarness:
             ],
             "scopes": [{"slug": "core", "project": "default"}],
             "routines": [
-                {"name": f"nightly-{i}", "graph_name": f"g{i}", "default_scope_slug": "core", "project": "default"}
+                {
+                    "slug": f"nightly-{i}",
+                    "name": f"nightly-{i}",
+                    "graph_name": f"g{i}",
+                    "default_scope_slug": "core",
+                    "project": "default",
+                }
                 for i in range(n)
             ],
         },

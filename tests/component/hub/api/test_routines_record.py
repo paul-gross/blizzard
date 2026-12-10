@@ -49,6 +49,7 @@ def _mint_graph(hub: HubHarness, name: str = "alpha", headers: dict[str, str] | 
 
 
 class _RoutineBody(TypedDict, total=False):
+    slug: str
     name: str
     graph_name: str
     default_scope_slug: str
@@ -59,7 +60,13 @@ class _RoutineBody(TypedDict, total=False):
 def _create(
     hub: HubHarness, headers: dict[str, str] | None = None, **overrides: Unpack[_RoutineBody]
 ) -> dict[str, object]:
-    body: _RoutineBody = {"name": "nightly", "graph_name": "alpha", "default_scope_slug": "blizzard", **overrides}
+    body: _RoutineBody = {
+        "slug": "nightly",
+        "name": "nightly",
+        "graph_name": "alpha",
+        "default_scope_slug": "blizzard",
+        **overrides,
+    }
     resp = hub.client.post("/api/routines", json=body, headers=headers)
     assert resp.status_code == 201, resp.text
     return resp.json()
@@ -120,6 +127,7 @@ def test_an_older_clis_full_payload_still_succeeds(hub: HubHarness) -> None:
     resp = hub.client.patch(
         f"/api/routines/{created['routine_id']}",
         json={
+            "slug": "nightly",
             "name": "nightly",
             "graph_name": "beta",
             "default_scope_slug": "other",
@@ -164,13 +172,14 @@ def test_a_slug_change_and_an_unknown_field_are_refused(hub: HubHarness) -> None
     assert hub.client.patch(path, json={"routine_id": "rtn_x"}).status_code == 422
 
 
-def test_a_create_refuses_a_misshapen_slug_and_takes_the_slug_from_a_lone_name(hub: HubHarness) -> None:
+def test_a_create_refuses_a_misshapen_slug_and_a_missing_one(hub: HubHarness) -> None:
     body = {"graph_name": "alpha", "default_scope_slug": "blizzard"}
 
     assert hub.client.post("/api/routines", json={**body, "slug": "Bad Slug"}).status_code == 422
-    created = hub.client.post("/api/routines", json={**body, "name": "Arch Sweep"})
+    assert hub.client.post("/api/routines", json={**body, "name": "Arch Sweep"}).status_code == 422
+    created = hub.client.post("/api/routines", json={**body, "slug": "arch-sweep"})
     assert created.status_code == 201, created.text
-    assert (created.json()["slug"], created.json()["name"]) == ("Arch Sweep", "Arch Sweep")
+    assert (created.json()["slug"], created.json()["name"]) == ("arch-sweep", "arch-sweep")
 
 
 @pytest.mark.parametrize(

@@ -180,7 +180,12 @@ def _seed(hub: HubHarness, harness: TenantHarness, label: str) -> _Tenant:
     routine = _ok(
         c.post(
             "/api/routines",
-            json={"name": f"{label}-routine", "graph_name": f"{label}-flow", "default_scope_slug": f"{label}-scope"},
+            json={
+                "slug": f"{label}-routine",
+                "name": f"{label}-routine",
+                "graph_name": f"{label}-flow",
+                "default_scope_slug": f"{label}-scope",
+            },
         ),
         201,
     )
