@@ -48,12 +48,7 @@
   }
   <ng-content select="[chunkCardWorker]" />
   @if (card().blocked; as blocked) {
-    <span class="st blk" data-testid="chunk-blocked-by" [title]="blocked.title">
-      blocked by <span class="blk-ref" [class.blk-count]="blocked.counted">{{ blocked.label }}</span
-      >@if (blocked.state; as blockerStatus) {
-        <span class="blk-state" data-testid="chunk-blocked-by-state"> ({{ blockerStatus }})</span>
-      }
-    </span>
+    <fleet-chunk-blocked [blocked]="blocked" />
   }
   @if (card().showsDelivery) {
     <div class="delivery-links" data-testid="card-delivery">

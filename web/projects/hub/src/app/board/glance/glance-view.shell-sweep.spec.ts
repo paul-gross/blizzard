@@ -78,7 +78,15 @@ describe('glance board layout shell sweep (web:shell-sweep)', () => {
           costUsd: 1.25,
         }),
       ],
-      ready: [row('ch_next', { lane: 'ready', status: 'ready', laneStatus: 'ready', lines: [{ label: 'toy-web#5', title: null }], itemsRead: false })],
+      ready: [
+        row('ch_next', { lane: 'ready', status: 'ready', laneStatus: 'ready', lines: [{ label: 'toy-web#5', title: null }], itemsRead: false }),
+        row('ch_blocked', {
+          lane: 'ready',
+          status: 'ready',
+          laneStatus: 'ready',
+          blocked: { label: 'a-very-long-blocker-reference', counted: false, title: 'ch_prereq', state: 'waiting_on_human' },
+        }),
+      ],
       backlog: [row('ch_later', { lane: 'notready', status: 'not_ready' })],
       done: [row('ch_done', { lane: 'done', status: 'stopped', laneStatus: 'stopped', statusWord: 'stopped', lines: [{ label: 'blizzard#79', title: 'Done item' }] })],
     });
@@ -103,6 +111,7 @@ describe('glance board layout shell sweep (web:shell-sweep)', () => {
           'ch_gate',
           'ch_motion',
           'ch_next',
+          'ch_blocked',
           'glance-ready-divider',
           'ch_later',
           'glance-done-divider',
@@ -137,6 +146,12 @@ describe('glance board layout shell sweep (web:shell-sweep)', () => {
         expect(gateCard.querySelector('.gate')!.getBoundingClientRect().right, `${width}px: the gate pill overflows its card`).toBeLessThanOrEqual(
           gateCard.getBoundingClientRect().right,
         );
+        // A blocked marker keeps to the meta line, inside its card.
+        const blockedRow = root.querySelector<HTMLElement>('[data-testid="glance-card"][data-chunk="ch_blocked"]')!;
+        const marker = blockedRow.querySelector<HTMLElement>('fleet-chunk-blocked')!.getBoundingClientRect();
+        const blockedStep = blockedRow.querySelector<HTMLElement>('.step')!.getBoundingClientRect();
+        expect(Math.abs(marker.top - blockedStep.top), `${width}px: the blocked marker is not on the meta line`).toBeLessThan(4);
+        expect(marker.right, `${width}px: the blocked marker overflows its card`).toBeLessThanOrEqual(blockedRow.getBoundingClientRect().right);
         // A long title wraps to two lines and clamps there.
         const title = motionRow.querySelector<HTMLElement>('[data-testid="glance-title"]')!;
         const lineHeight = parseFloat(getComputedStyle(title).lineHeight);

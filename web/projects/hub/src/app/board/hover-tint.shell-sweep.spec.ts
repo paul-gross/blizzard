@@ -97,9 +97,7 @@ const CARD: BoardCard = {
   costPartial: false,
   estimatedCostUsd: null,
   completedAt: null,
-  blockedOn: null,
-  blockedCount: 0,
-  blockedOnStatus: null,
+  blocked: null,
 };
 
 describe('board-card hover/selection tint shell sweep (web:shell-sweep)', () => {

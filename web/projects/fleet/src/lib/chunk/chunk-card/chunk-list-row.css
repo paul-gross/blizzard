@@ -160,10 +160,6 @@
 .step > :not(.step-name) {
   flex: none;
 }
-.blocked {
-  color: var(--amber);
-  white-space: nowrap;
-}
 /* The runner holding the chunk, its step beneath, then its PRs and landed commits. */
 .holder {
   display: flex;

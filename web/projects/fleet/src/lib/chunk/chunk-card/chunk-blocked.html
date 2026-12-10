@@ -1,0 +1,7 @@
+<span data-testid="chunk-blocked-by" [title]="blocked().title">
+  blocked@if (blocked().label) {
+    by <span class="ref" [class.count]="blocked().counted">{{ blocked().label }}</span
+    >}@if (blocked().state; as blockerStatus) {
+    <span class="state" data-testid="chunk-blocked-by-state"> ({{ blockerStatus }})</span>
+  }
+</span>

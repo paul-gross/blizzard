@@ -2,7 +2,12 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ChunkCard } from 'fleet/chunk-card';
-import { type BoardCard, boardCardView } from './board-card-view.model';
+import { type BoardCard, boardCardView, chunkBlocked } from './board-card-view.model';
+
+const PREREQ = 'ch_01prereq00000000000000000';
+/** The marking the shell derives for `count` unmet prerequisites, the blocker's status `state` when it is on the board. */
+const blockedBy = (count: number, state: string | null = null) =>
+  chunkBlocked({ prerequisite_chunk_id: PREREQ, unmet_count: count }, new Map(state ? [[PREREQ, state]] : []));
 
 const BASE: BoardCard = {
   chunkId: 'ch_01done0000000000000000000',
@@ -20,9 +25,7 @@ const BASE: BoardCard = {
   costPartial: false,
   estimatedCostUsd: null,
   completedAt: '2026-07-13T00:00:01+00:00',
-  blockedOn: null,
-  blockedCount: 0,
-  blockedOnStatus: null,
+  blocked: null,
 };
 
 async function renderFixture(card: BoardCard, gated = false, canControl = false) {
@@ -254,14 +257,14 @@ describe('ChunkCard cost figure', () => {
 });
 
 describe('ChunkCard blocked marking (issue #461)', () => {
-  it('renders nothing when the card carries no blockedOn', async () => {
-    const el = await render({ ...BASE, status: 'ready', laneStatus: 'ready', terminal: false, blockedOn: null, blockedCount: 0 });
+  it('renders nothing when the card carries no blocked marking', async () => {
+    const el = await render({ ...BASE, status: 'ready', laneStatus: 'ready', terminal: false, blocked: null });
 
     expect(el.querySelector('[data-testid="chunk-blocked-by"]')).toBeNull();
   });
 
   it('names the one prerequisite by its compact ref when exactly one is unmet', async () => {
-    const el = await render({ ...BASE, status: 'ready', laneStatus: 'ready', terminal: false, blockedOn: 'ch_01prereq00000000000000000', blockedCount: 1 });
+    const el = await render({ ...BASE, status: 'ready', laneStatus: 'ready', terminal: false, blocked: blockedBy(1) });
 
     const marking = el.querySelector('[data-testid="chunk-blocked-by"]');
     expect(marking?.textContent?.replace(/\s+/g, ' ').trim()).toBe('blocked by C-0000');
@@ -272,9 +275,7 @@ describe('ChunkCard blocked marking (issue #461)', () => {
       ...BASE,
       status: 'ready', laneStatus: 'ready',
       terminal: false,
-      blockedOn: 'ch_01prereq00000000000000000',
-      blockedCount: 1,
-      blockedOnStatus: 'running',
+      blocked: blockedBy(1, 'running'),
     });
 
     const marking = el.querySelector('[data-testid="chunk-blocked-by"]');
@@ -286,9 +287,7 @@ describe('ChunkCard blocked marking (issue #461)', () => {
       ...BASE,
       status: 'ready', laneStatus: 'ready',
       terminal: false,
-      blockedOn: 'ch_01prereq00000000000000000',
-      blockedCount: 2,
-      blockedOnStatus: 'running',
+      blocked: blockedBy(2, 'running'),
     });
 
     expect(el.querySelector('[data-testid="chunk-blocked-by-state"]')).toBeNull();
@@ -296,7 +295,7 @@ describe('ChunkCard blocked marking (issue #461)', () => {
   });
 
   it('counts the prerequisites instead of naming the first when more than one is unmet', async () => {
-    const el = await render({ ...BASE, status: 'ready', laneStatus: 'ready', terminal: false, blockedOn: 'ch_01prereq00000000000000000', blockedCount: 2 });
+    const el = await render({ ...BASE, status: 'ready', laneStatus: 'ready', terminal: false, blocked: blockedBy(2) });
 
     const marking = el.querySelector('[data-testid="chunk-blocked-by"]');
     expect(marking?.textContent?.replace(/\s+/g, ' ').trim()).toBe('blocked by 2 chunks');
@@ -304,21 +303,20 @@ describe('ChunkCard blocked marking (issue #461)', () => {
   });
 
   it('references the prerequisite rather than reaching it — no link, no nested control', async () => {
-    const el = await render({ ...BASE, status: 'ready', laneStatus: 'ready', terminal: false, blockedOn: 'ch_01prereq00000000000000000', blockedCount: 1 });
+    const el = await render({ ...BASE, status: 'ready', laneStatus: 'ready', terminal: false, blocked: blockedBy(1) });
 
     const marking = el.querySelector('[data-testid="chunk-blocked-by"]')!;
     expect(marking.querySelector('a, button')).toBeNull();
     expect(marking.tagName).toBe('SPAN');
   });
 
-  it('keeps every other control and the status unaffected by carrying a blockedOn', async () => {
+  it('keeps every other control and the status unaffected by carrying a blocked marking', async () => {
     const el = await render({
       ...BASE,
       status: 'paused', laneStatus: 'paused',
       terminal: false,
       node: 'build',
-      blockedOn: 'ch_01prereq00000000000000000',
-      blockedCount: 1,
+      blocked: blockedBy(1),
     });
 
     expect(el.querySelector('[data-testid="chunk-status"]')?.textContent?.trim()).toBe('paused');

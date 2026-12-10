@@ -8,6 +8,7 @@ import type { BoardDecision } from '../gates/gates.domain';
 import type { BoardQuestion } from '../questions/questions.domain';
 import { describe, expect, it, vi } from 'vitest';
 
+import { chunkBlocked } from '../board-card/board-card-view.model';
 import { filterGlanceRows, type GlanceFilter, glanceListGroups, glanceVitals, liveRunners } from './glance-board.model';
 
 /** No chunk's work items read yet. */
@@ -84,10 +85,29 @@ describe('glanceListGroups', () => {
       chunk('ch_clear', 'ready'),
     ]);
     expect(list.ready.map((row) => row.blocked)).toEqual([
-      { label: 'C-NGDA', title: 'ch_01M7KSQP45FAZ2X7ZVV0AMNGDA' },
-      { label: '3 chunks', title: 'ch_01M7KSQP45FAZ2X7ZVV0AMNGDA' },
+      { label: 'C-NGDA', counted: false, title: 'ch_01M7KSQP45FAZ2X7ZVV0AMNGDA', state: null },
+      { label: '3 chunks', counted: true, title: 'ch_01M7KSQP45FAZ2X7ZVV0AMNGDA', state: null },
       null,
     ]);
+  });
+  it('gives each blocked chunk the marking the board card gives it', () => {
+    const prereq = 'ch_01M7KSQP45FAZ2X7ZVV0AMNGDA';
+    const chunks = [
+      chunk(prereq, 'running'),
+      chunk('ch_known', 'ready', { blocked: { prerequisite_chunk_id: prereq, unmet_count: 1 } }),
+      chunk('ch_absent', 'ready', { blocked: { prerequisite_chunk_id: 'ch_01OFFBOARD0000000000000000', unmet_count: 1 } }),
+      chunk('ch_many', 'ready', { blocked: { prerequisite_chunk_id: prereq, unmet_count: 3 } }),
+      chunk('ch_default', 'ready', { blocked: { prerequisite_chunk_id: prereq, unmet_count: undefined as unknown as number } }),
+      chunk('ch_clear', 'ready'),
+    ];
+    const statusById = new Map(chunks.map((c) => [c.chunk_id, c.status]));
+    const list = groups(chunks);
+    for (const row of list.ready) {
+      const source = chunks.find((c) => c.chunk_id === row.chunkId)!;
+      expect(row.blocked, row.chunkId).toEqual(chunkBlocked(source.blocked, statusById));
+    }
+    expect(list.ready.find((row) => row.chunkId === 'ch_known')?.blocked).toMatchObject({ state: 'running' });
+    expect(list.ready.find((row) => row.chunkId === 'ch_absent')?.blocked).toMatchObject({ state: null });
   });
   it('leads with needs, then waiting, then running, then an unknown status', () => {
     const list = groups([

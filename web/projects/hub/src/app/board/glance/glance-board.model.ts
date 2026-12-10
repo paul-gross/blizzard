@@ -1,6 +1,7 @@
-import { blockedLabel, workLines } from 'fleet/chunk-card';
+import { type ChunkCardBlocked, workLines } from 'fleet/chunk-card';
 import {
   DONE_LANE,
+  LANE_COLUMNS,
   UNKNOWN_LANE,
   domainChunkLane,
   compactRef,
@@ -11,6 +12,7 @@ import {
 } from 'fleet/core';
 import type { BoardChunk } from '../../core/chunks.model';
 import type { GraphProgressNode } from '../../core/chunks.domain';
+import { chunkBlocked } from '../board-card/board-card-view.model';
 import type { BoardQuestion } from '../questions/questions.domain';
 import type { BoardDecision } from '../gates/gates.domain';
 import type { BoardWorkItems } from '../../core/work-items/board-work-items.domain';
@@ -67,7 +69,7 @@ export interface GlanceRow extends RowWork {
   /** The holding runner's host and name, or `null` when none holds it. */
   readonly runner: RunnerBoardParts | null;
   readonly gated: boolean;
-  readonly blocked?: { readonly label: string; readonly title: string } | null;
+  readonly blocked?: ChunkCardBlocked | null;
   /** An open ask's question, shown under the card. */
   readonly ask: string | null;
   readonly costUsd: number;
@@ -108,6 +110,7 @@ export function glanceListGroups(
 ): GlanceListGroups {
   const asks = new Map(questions.map((question) => [question.chunk_id, question.question]));
   const gated = new Set(decisions.map((decision) => decision.chunk_id));
+  const statusById = new Map(chunks.map((chunk) => [chunk.chunk_id, chunk.status]));
   const byLane = new Map<string, GlanceRow[]>();
   const doneAt = new Map<string, number>();
   for (const chunk of chunks) {
@@ -127,10 +130,7 @@ export function glanceListGroups(
       graphProgress: chunk.graphProgress,
       runner: chunk.runner_id ? runnerBoardParts(chunk.runner_id, chunk.runner_name, runnerHosts.get(chunk.runner_id) ?? null) : null,
       gated: gated.has(chunk.chunk_id),
-      blocked: chunk.blocked ? {
-        label: blockedLabel(chunk.blocked.prerequisite_chunk_id, chunk.blocked.unmet_count ?? 1),
-        title: chunk.blocked.prerequisite_chunk_id,
-      } : null,
+      blocked: chunkBlocked(chunk.blocked, statusById),
       ask: asks.get(chunk.chunk_id) ?? null,
       ...rowWork(chunk, workItems),
       costUsd: chunk.cost?.cost_usd ?? 0,
@@ -158,6 +158,9 @@ export function glanceListGroups(
   };
 }
 
+/** The lanes the human-attention column holds — what the "needs you" vital counts. */
+const HUMAN_LANES = LANE_COLUMNS.find((column) => column.key === 'needs')?.lanes ?? [];
+
 /** A vital the mobile list can be narrowed to. */
 export type GlanceFilter = 'needs' | 'running' | 'ready' | 'done';
 
@@ -165,7 +168,7 @@ export type GlanceFilter = 'needs' | 'running' | 'ready' | 'done';
 export function filterGlanceRows(list: GlanceListGroups, filter: GlanceFilter | null): readonly GlanceRow[] {
   switch (filter) {
     case 'needs':
-      return list.live.filter((row) => row.lane === 'needs' || row.lane === 'waiting');
+      return list.live.filter((row) => HUMAN_LANES.includes(row.lane));
     case 'running':
       return list.live.filter((row) => row.lane === 'running');
     case 'ready':

@@ -1,8 +1,7 @@
-import { compactRef } from '../../core/compact-ref';
 import { workItemEntry, workRefView } from 'fleet/testing';
 import { describe, expect, it } from 'vitest';
 
-import { blockedLabel, cardShowsStatus, finishedWord, foldTitles, stepLabel, workLines, workLinesFailure } from './chunk-card.model';
+import { cardShowsStatus, finishedWord, foldTitles, stepLabel, workLines, workLinesFailure } from './chunk-card.model';
 
 const item = (fields: { title?: string; label?: string; body?: string; web_url?: string }) =>
   workItemEntry({ source: 'hub', ref: '1', fetched_at: 't', label: null, title: null, body: null, web_url: null, ...fields });
@@ -110,13 +109,6 @@ describe('stepLabel', () => {
   it("reads the node's name, or stopped for a stopped chunk", () => {
     expect(stepLabel('running', 'build')).toBe('build');
     expect(stepLabel('stopped', 'deliver')).toBe('stopped');
-  });
-});
-
-describe('blockedLabel', () => {
-  it('names one prerequisite by compact ref, and counts several', () => {
-    expect(blockedLabel('ch_01abcdefghijklmnopqrstuvwx', 1)).toBe(compactRef('ch_01abcdefghijklmnopqrstuvwx'));
-    expect(blockedLabel('ch_01abcdefghijklmnopqrstuvwx', 3)).toBe('3 chunks');
   });
 });
 

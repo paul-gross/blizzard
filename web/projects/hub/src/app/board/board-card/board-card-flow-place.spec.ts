@@ -22,9 +22,7 @@ const DELIVERING: BoardCard = {
   costPartial: false,
   estimatedCostUsd: null,
   completedAt: null,
-  blockedOn: null,
-  blockedCount: 0,
-  blockedOnStatus: null,
+  blocked: null,
 };
 
 const PLACES = placeLines([
