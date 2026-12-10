@@ -535,6 +535,17 @@ def test_nested_and_literal_mappings_do_not_hide_reassigned_receivers() -> None:
     assert any("reasons.get" in item for item in unknown)
 
 
+def test_claim_dispatch_mapping_requires_literal_unreassigned_receiver() -> None:
+    root = repo_root()
+    source = (root / "src/blizzard/runner/hub/internal/http_hub.py").read_text()
+    assert not any("claim_models.get" in item for item in discover(source, root)[1])
+    changed = source.replace(
+        "    _, kind = problem.type_of(body)", "    claim_models = dynamic()\n    _, kind = problem.type_of(body)"
+    )
+    assert changed != source
+    assert any("claim_models.get" in item for item in discover(changed, root)[1])
+
+
 def test_settings_mapping_annotations_require_unreassigned_receivers() -> None:
     root = repo_root()
     source = (root / "src/blizzard/runner/api/settings.py").read_text()
