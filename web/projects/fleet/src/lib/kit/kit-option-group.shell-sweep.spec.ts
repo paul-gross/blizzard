@@ -48,6 +48,9 @@ describe('KitOptionGroup shell sweep', () => {
       expect(radios[0].checked).toBe(true);
       expect(fixture.componentInstance.model().mode).toBe('a');
 
+      // Disabling the focused radio does not blur it until the browser's next focus fixup, so release
+      // focus first: the assertion below is then about whether a disabled radio can take focus.
+      radios[0].blur();
       fixture.componentInstance.locked.set(true);
       await fixture.whenStable();
       expect(radios.every((r) => r.disabled)).toBe(true);
