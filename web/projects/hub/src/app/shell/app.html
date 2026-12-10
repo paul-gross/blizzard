@@ -103,18 +103,15 @@
           </aside>
         }
         @if (mobile()) {
-          <header shell-header class="boot-header boot-header-mobile" aria-label="Blizzard loading">
-            <img class="boot-mark" src="favicon.svg" alt="" width="22" height="22" />
-            <span class="boot-brand">blizzard</span>
-            <span class="boot-placeholder boot-tenant" aria-hidden="true"></span>
-            <span class="boot-spacer"></span>
-            <span class="boot-placeholder boot-account" aria-hidden="true"></span>
-          </header>
+          <fleet-mobile-appbar shell-header testid="boot-appbar" label="Blizzard loading">
+            <fleet-kit-skeleton fleetMobileTitle class="boot-tenant" aria-hidden="true" [rows]="1" />
+            <fleet-kit-skeleton fleetMobileTrailing class="boot-account" aria-hidden="true" [rows]="1" />
+          </fleet-mobile-appbar>
         } @else {
           <div shell-header class="boot-bar" aria-hidden="true">
-            <span class="boot-placeholder boot-tenant"></span>
+            <fleet-kit-skeleton class="boot-tenant" [rows]="1" />
             <span class="boot-spacer"></span>
-            <span class="boot-placeholder boot-account"></span>
+            <fleet-kit-skeleton class="boot-account" [rows]="1" />
           </div>
         }
         <div class="boot-content" data-testid="auth-loading" role="status" aria-label="Loading session"></div>

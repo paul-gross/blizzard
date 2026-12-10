@@ -1,0 +1,13 @@
+<fleet-kit-skeleton class="lane" [rows]="1" />
+<div class="body">
+  <div class="pair"><fleet-kit-skeleton class="ref" [rows]="1" /><fleet-kit-skeleton class="id" [rows]="1" /></div>
+  <fleet-kit-skeleton class="title" [rows]="rows()" />
+  @if (nodes()) {
+    <div class="nodes" data-testid="glance-card-skeleton-nodes">
+      @for (node of nodeIndexes; track node) {
+        <fleet-kit-skeleton class="node" [rows]="1" />
+      }
+    </div>
+  }
+  <div class="pair"><fleet-kit-skeleton class="meta" [rows]="1" /><fleet-kit-skeleton class="cost" [rows]="1" /></div>
+</div>

@@ -20,3 +20,11 @@ export const Cards: Story = { args: { variant: 'card' } };
 export const SingleRow: Story = { args: { rows: 1 } };
 export const ManyRows: Story = { args: { rows: 12 } };
 export const NoRows: Story = { args: { rows: 0 } };
+/** A round placeholder — an account avatar — through `--kit-skeleton-radius`. */
+export const Rounded: Story = {
+  args: { rows: 1 },
+  render: (args) => ({
+    props: args,
+    template: `<fleet-kit-skeleton [rows]="rows" [variant]="variant" style="width: 24px; --kit-skeleton-height: 24px; --kit-skeleton-radius: 50%" />`,
+  }),
+};

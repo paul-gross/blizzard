@@ -21,7 +21,9 @@ import {
   injectNowSignal,
   primaryReadState,
   KitErrorLine,
+  KitSkeleton,
   KitTab,
+  MobileAppbar,
   KitTabStrip,
 } from 'fleet/shell';
 import { ProjectLens } from '../core/project-lens';
@@ -118,8 +120,10 @@ import { HubLiveUpdates } from '../core/live/hub-live-updates';
     NoAccess,
     TenantPicker,
     KitErrorLine,
+    KitSkeleton,
     KitTab,
     KitTabStrip,
+    MobileAppbar,
   ],
   templateUrl: './app.html',
   styleUrl: './app.css',

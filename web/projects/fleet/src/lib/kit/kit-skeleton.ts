@@ -7,7 +7,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
  * slot). Presentational: it takes only a count and a variant, no query.
  *
  * A line bar stands 14px tall unless the consumer sets `--kit-skeleton-height`, so a placeholder
- * can be sized to the text it stands in for.
+ * can be sized to the text it stands in for. Its corners round by 2px unless the consumer sets
+ * `--kit-skeleton-radius` — `50%` with a matching width turns a bar into a round avatar placeholder.
  *
  * The shimmer honors `prefers-reduced-motion` (`kit-async-state.ts`'s own
  * `.dot.offline` blink follows the same rule) — a static bar reads as a

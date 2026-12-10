@@ -27,6 +27,7 @@ import { showsNodeStrip } from '../node-strip/node-strip.model';
 import { boardDonePolicy, type BoardDonePolicy } from '../../core/board-done-policy.model';
 import { graphStepLabel } from '../../core/step-label';
 import { filterGlanceRows, type GlanceFilter, type GlanceListGroups, type GlanceRow } from './glance-board.model';
+import { GlanceCardSkeleton } from '../../core/glance-card-skeleton/glance-card-skeleton';
 
 /** What every chunk row leads with: the chunk's work items, each its work-ref label over its title. */
 export interface RowWork {
@@ -61,7 +62,7 @@ export interface Vitals {
 @Component({
   selector: 'app-glance-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkUrgency, FleetSpend, FleetWhen, NodeStrip, KitAsyncState, KitBadge, KitCountStrip, KitCountStripSkeleton, KitPanel, KitSkeleton, ChunkBlocked, LaneIcon, NgTemplateOutlet, RouterLink, AppLink],
+  imports: [GlanceCardSkeleton, ChunkUrgency, FleetSpend, FleetWhen, NodeStrip, KitAsyncState, KitBadge, KitCountStrip, KitCountStripSkeleton, KitPanel, KitSkeleton, ChunkBlocked, LaneIcon, NgTemplateOutlet, RouterLink, AppLink],
   templateUrl: './glance-view.html',
   styleUrl: './glance-view.css',
 })

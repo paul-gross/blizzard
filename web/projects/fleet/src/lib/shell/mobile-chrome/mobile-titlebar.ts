@@ -1,14 +1,13 @@
 import { ChangeDetectionStrategy, Component, TemplateRef, computed, input } from '@angular/core';
 
-import { BrandMark } from '../../core/design/brand-mark';
 import { KitBeacon } from '../../kit/kit-beacon';
 import { KitMenu } from '../../kit/kit-menu';
+import { MobileAppbar } from './mobile-appbar';
 
 /**
- * The generic mobile titlebar (mock screen C's `.appbar`,
- * `../../../docs/designs/mobile/core-flows.html`) — the brand mark + wordmark,
- * an optional caption beside them, a live dot, and a buried `⋮` overflow menu,
- * for a mobile shell.
+ * The generic mobile titlebar — {@link MobileAppbar}'s frame (the brand mark +
+ * wordmark) wearing an optional caption beside them, a live dot, and a buried
+ * `⋮` overflow menu, for a mobile shell.
  * Presentational only — the `live` boolean and the menu's panel are the
  * consumer's own concern; this component owns only the titlebar chrome.
  *
@@ -23,13 +22,12 @@ import { KitMenu } from '../../kit/kit-menu';
  * An element marked `fleetMobileTitle` is projected right after the wordmark — the hub's tappable project lens —
  * and one marked `fleetMobileStatus` just before the live dot, such as the hub's spend today.
  *
- * Its fill and bottom line read `--frame-bg` and `--frame-line`, defaulting to the brushed-metal titlebar gradient the
- * runner wears; the hub sets both for its flat frame.
+ * Its fill and bottom line are the appbar's, read from `--frame-bg` and `--frame-line`.
  */
 @Component({
   selector: 'fleet-mobile-titlebar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BrandMark, KitBeacon, KitMenu],
+  imports: [KitBeacon, KitMenu, MobileAppbar],
   templateUrl: './mobile-titlebar.html',
   styleUrl: './mobile-titlebar.css',
 })
