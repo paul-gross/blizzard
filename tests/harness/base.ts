@@ -4,6 +4,7 @@ import { type Clock, ClockStack, type ClockMode } from './clock-stack';
 import { LATENCY_ATTACHMENT, recordsOf } from './client/latency';
 import { Ledger } from './client/ledger';
 import { type OtlpSink, startOtlpSink } from './otlp-sink';
+import { markTestStart } from './test-budget';
 
 /** A name from the test's title and a random suffix, so two runs of one test never collide. */
 export function uniqueName(testInfo: TestInfo, prefix = ''): string {
@@ -94,6 +95,8 @@ interface BaseFixtures {
   clock: Clock;
   ledger: Ledger;
   attachLatency: void;
+  /** Internal: marks when the test began, so a wait can bound itself by the test's own timeout. */
+  testBudget: void;
   /** Starts a loopback OTLP/HTTP receiver, closed when the test ends. */
   otlpSink: () => Promise<OtlpSink>;
 }
@@ -111,6 +114,11 @@ export const base = playwrightTest.extend<BaseFixtures, WorkerFixtures>({
     },
     { scope: 'worker' },
   ],
+
+  testBudget: [async ({}, use, testInfo) => {
+    markTestStart(testInfo);
+    await use();
+  }, { auto: true }],
 
   held: [undefined, { option: true }],
 

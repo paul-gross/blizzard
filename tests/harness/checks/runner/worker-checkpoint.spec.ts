@@ -74,3 +74,14 @@ test('a wait spends no stall budget while a worker is at work', async ({ mockHub
 test('a wait fails once its budget of passes changes nothing with no worker at work', async ({ runnerHost }) => {
   await expect(stepUntil(runnerHost, async () => false, (reached) => reached, { stallPasses: 3 })).rejects.toThrow('no progress within 3 passes');
 });
+
+test('a wait with a worker held at work fails with its stall error before the test times out', async ({ mockHub, runnerHost, workerCheckpoint }) => {
+  test.setTimeout(15_000);
+  const chunkId = (await mockHub.seed.chunk(checkpointed(workerCheckpoint.snippet('stuck')))).body.chunk_id;
+  await stepUntilHeld(runnerHost, chunkId, workerCheckpoint, 'stuck');
+  try {
+    await expect(stepUntil(runnerHost, async () => false, (reached) => reached)).rejects.toThrow('a worker at work for the wait');
+  } finally {
+    workerCheckpoint.release('stuck');
+  }
+});

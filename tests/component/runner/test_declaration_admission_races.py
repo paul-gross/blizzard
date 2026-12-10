@@ -18,7 +18,7 @@ from blizzard.foundation.clock import FixedClock
 from blizzard.foundation.leases import LeaseClosureReason
 from blizzard.runner.environments.workspaces import WorkspaceRegistry
 from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.hub.outbound_buffer import COMPLETION_KIND
+from blizzard.runner.hub.outbound_buffer import COMPLETION_KIND, DECISION_KIND
 from blizzard.runner.leases.git_commit_declaration import GitCommitDeclarationTooLate
 from blizzard.runner.leases.lease_lock import ILeaseUnit
 from blizzard.runner.leases.model import Lease, NewLease
@@ -26,10 +26,12 @@ from blizzard.runner.leases.worker_lease import WorkerLease
 from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService, GitCommitScope
 from blizzard.runner.lifecycle.judgement.git_commits import DeclaredCommits
 from blizzard.runner.lifecycle.judgement.judgement import Judgement
+from blizzard.runner.loop.context import LoopConfig
 from blizzard.runner.node_steps.submissions import CompletionArtifact
 from blizzard.runner.operator.attachments import AttachmentService, AttachmentTooLate
 from tests.support.lease_unit_seeds import seed_git_commit_declaration
 from tests.support.runner_fakes import (
+    FIXTURE_RUNNER_ID,
     FakeArtifactChecker,
     FakeHarness,
     FakeHub,
@@ -40,6 +42,7 @@ from tests.support.runner_fakes import (
     make_context,
     make_envelope,
     make_store,
+    serving,
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
@@ -88,12 +91,20 @@ class _World:
 
         self.judgement._capture(self.commits, enqueue)  # pyright: ignore[reportPrivateUsage]
 
+    def buffer_decision(self) -> None:
+        """Capture the gated node-step's outcome the way a judgement does — a decision carrying the artifacts."""
+        self.judgement._buffer_decision(self.commits, [])  # pyright: ignore[reportPrivateUsage]
+
+    def buffered_decision_artifacts(self) -> list[str]:
+        (fact,) = [f for f in self.store.pending_outbound() if f.kind == DECISION_KIND]
+        return [a["commit_hash"] for a in json.loads(fact.payload)["submission"]["artifacts"]]
+
     def buffered_body(self) -> dict[str, object]:
         (fact,) = [f for f in self.store.pending_outbound() if f.kind == COMPLETION_KIND]
         return json.loads(fact.payload)
 
 
-def _world(tmp_path: Path, commits_cls: type[DeclaredCommits] = DeclaredCommits) -> _World:
+def _world(tmp_path: Path, commits_cls: type[DeclaredCommits] = DeclaredCommits, *, gated: bool = False) -> _World:
     store = make_store(f"sqlite:///{tmp_path / 'runner.db'}")
     store.record_mint(
         new_mint(
@@ -118,6 +129,17 @@ def _world(tmp_path: Path, commits_cls: type[DeclaredCommits] = DeclaredCommits)
         harness=FakeHarness(handle=WorkerHandle(session_id="s", pid=1, process_start_time="t", pgid=1), verdict="pass"),
         probe=FakeProbe(),
         worktree_git=FakeWorktreeGit(),
+        config=(
+            LoopConfig(
+                runner_name="r1",
+                runner_id=store.connections.runner_id or FIXTURE_RUNNER_ID,
+                bindings=serving(),
+                agents=1,
+                gates=("build",),
+            )
+            if gated
+            else None
+        ),
     )
     lease = store.active_lease_for_chunk("ch_1")
     assert lease is not None
@@ -167,6 +189,23 @@ def test_a_commit_declared_after_the_final_verify_rides_the_buffered_completion(
     world.declare_commit("c-early")
     world.buffer()
     assert world.buffered_body()["pointers"] == ["c-late"]
+
+
+def test_a_commit_declared_after_the_final_verify_rides_the_buffered_gate_decision(tmp_path: Path) -> None:
+    world = _world(tmp_path, _DeclaresAfterFirstVerify, gated=True)
+    world.declare_commit("c-early")
+    world.buffer_decision()
+    assert world.buffered_decision_artifacts() == ["c-late"]
+
+
+def test_a_commit_declared_after_the_gate_decision_is_buffered_is_refused_and_writes_nothing(tmp_path: Path) -> None:
+    world = _world(tmp_path, gated=True)
+    world.declare_commit("c-early")
+    world.buffer_decision()
+    with pytest.raises(GitCommitDeclarationTooLate):
+        world.declare_commit("c-late")
+    assert world.buffered_decision_artifacts() == ["c-early"]
+    assert world.store.git_commit_declarations_for_lease(_LEASE)[("e1", "widget")].commit == "c-early"
 
 
 def test_an_attachment_declared_before_capture_rides_it(tmp_path: Path) -> None:

@@ -97,6 +97,17 @@ def _open_slow(scope: StoreScope, journal: Journal, gate: Gate) -> Iterator[Slow
         journal.note(f"slow:close:{scope.tenant}")
 
 
+class Held:
+    pass
+
+
+def _open_held(scope: StoreScope, gate: Gate) -> Iterator[Held]:
+    """A resource whose finalizer holds the tenant's close until the gate is released."""
+    yield Held()
+    gate.started.set()
+    gate.release.wait(5)
+
+
 class Marked:
     pass
 
@@ -180,6 +191,7 @@ def _rig(
     registry.service(Shared, lifetime=Lifetime.TENANT)
     registry.resource(_open_marked, lifetime=Lifetime.TENANT)
     registry.resource(_open_slow, lifetime=Lifetime.TENANT)
+    registry.resource(_open_held, lifetime=Lifetime.TENANT)
     registry.factory(_bomb, lifetime=Lifetime.TENANT)
     registry.context(port(Principal), lifetime=Lifetime.REQUEST)
     registry.service(RequestHandler, lifetime=Lifetime.REQUEST)
@@ -472,13 +484,19 @@ def test_an_open_racing_an_eviction_waits_and_gets_a_broker_the_old_scope_did_no
     rig = _rig()
     scope = StoreScope(T1)
     old = rig.containers.resolve(scope, EventBroker)
+    rig.containers.resolve(scope, Held)
     evictor = threading.Thread(target=rig.containers.evict, args=(T1,))
     evictor.start()
+    assert rig.gate.started.wait(5)  # the old scope's close is now held open
     reopened: list[EventBroker] = []
     opener = threading.Thread(target=lambda: reopened.append(rig.containers.resolve(scope, EventBroker)))
     opener.start()
+    opener.join(0.2)
+    assert opener.is_alive()  # the open waits for the close rather than racing it
+    rig.gate.release.set()
     evictor.join(5)
     opener.join(5)
+    assert not opener.is_alive()
     brokers = rig.process.resolver.get(TenantBrokers)
     assert reopened[0] is not old
     assert brokers.for_tenant(T1) is reopened[0]

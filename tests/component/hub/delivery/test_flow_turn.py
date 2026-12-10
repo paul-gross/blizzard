@@ -17,11 +17,12 @@ import pytest
 from sqlalchemy import insert, select, update
 
 from blizzard.foundation.clock import FixedClock
+from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.foundation.landing_policy import LandingPolicy
 from blizzard.hub.delivery.action_registry import HubActions
 from blizzard.hub.delivery.flow_turn import BUILD_BOUND_SECONDS, TurnRunner
 from blizzard.hub.domain.actions.check_observations import missing_checks
-from blizzard.hub.domain.actions.effects import ActionEscalation, IEffectSink, Marker, Pass
+from blizzard.hub.domain.actions.effects import ActionEscalation, IEffectSink, Marker, MissingCapability, Pass
 from blizzard.hub.domain.actions.visit import Visit
 from blizzard.hub.domain.chunk.flow_writes import FlowFactWritten
 from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
@@ -29,7 +30,12 @@ from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from blizzard.hub.domain.config.authoring import ConfigAuthoring
 from blizzard.hub.domain.config.capabilities import Capability
 from blizzard.hub.domain.config.credentials import CredentialDraft, CredentialUnavailable
-from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository, RepositoryEdit, ResolvedRepository
+from blizzard.hub.domain.config.repositories import (
+    IReadRepositoryRecordRepository,
+    RepositoryEdit,
+    RepositoryId,
+    ResolvedRepository,
+)
 from blizzard.hub.domain.config.secrets import SecretName
 from blizzard.hub.domain.delivery.flows import Submission
 from blizzard.hub.domain.delivery.ports.flows import IReadFlows
@@ -822,6 +828,42 @@ def test_a_credential_unavailable_while_checking_what_the_forge_offers_refuses_t
     assert world.hooked.passes == 0
     refusal = _refusal(world, chunk_id)
     assert refusal is not None and "secret fixture-forge-token is retired" in refusal
+
+
+def test_a_credential_retired_before_a_missing_capability_escalates_still_escalates_naming_none(
+    world: _World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def escalating(visit: Visit) -> None:
+        target = visit.resolution.targets[0]
+        missing = MissingCapability.of(RepositoryId(target.record), [Capability.CHANGES_READ])
+        world.hooked.answer = Pass(
+            choice=None, escalation=ActionEscalation(EscalationCause.FORGE_CAPABILITY_MISSING, "needs a read", missing)
+        )
+
+    def retired(repository: Any) -> Any:
+        raise CredentialUnavailable("secret fixture-forge-token", retired=True)
+
+    world.hooked.hook = escalating
+    chunk_id = world.at_step("test.hooked")
+    # Only the escalation asks for the authorization again: the turn's own build has already read it.
+    monkeypatch.setattr(world.hub.default_adapter(ForgeRegistry), "authorization", retired)
+
+    world.tick()
+
+    assert world.hooked.passes == 1
+    assert world.outcomes(chunk_id) == ["escalated"]
+    assert world.detail(chunk_id)["escalation"]["cause"] == "forge-capability-missing"
+    with world.hub.engine.connect() as conn:
+        rows = conn.execute(
+            hub_scoped(
+                select(s.event_log.c.detail).where(
+                    s.event_log.c.chunk_id == chunk_id, s.event_log.c.kind == "forge-capability-missing"
+                )
+            )
+        ).scalars()
+        payloads = [json.loads(row) for row in rows]
+    assert [payload["credential"] for payload in payloads] == [None]
+    assert [payload["capability"] for payload in payloads] == [str(Capability.CHANGES_READ)]
 
 
 # --- a forge that refuses the access an authorization is built on --------------------------------------------------
