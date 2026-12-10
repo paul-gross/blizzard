@@ -14,9 +14,11 @@
  * Named `*.shell-sweep.spec.ts` and excluded from each project's default
  * `ng test` run (`angular.json`'s per-project `test.exclude`) because they
  * need that real browser rather than jsdom — this script is the one
- * documented way to run them:
+ * documented way to run them, and CI runs it as the `upper-tiers / shell sweep
+ * (web:shell-sweep)` job through the `web-shell-sweep` mise task:
  *
- *   npm run shell-sweep   (from web/)
+ *   npm run shell-sweep       (from web/)
+ *   mise run web-shell-sweep  (from the repo root)
  *
  * The specs:
  *   - projects/hub/src/app/shell/app-boot.shell-sweep.spec.ts — the hub's boot
@@ -516,14 +518,27 @@ function checkRoster() {
   return unregistered.length === 0 && dangling.length === 0;
 }
 
-function runSweep({ project, spec }) {
-  console.log(`\nshell-sweep: ${project} (${spec})\n`);
+/** One `ng test` per project, carrying every rostered spec of that project as a repeated
+ * `--include=`: the project's builds are paid once, not once per spec. Vitest names each
+ * failing file inside a batched run, so the script only has to say which project failed. */
+function runProject(project, specs) {
+  console.log(`\nshell-sweep: ${project} (${specs.length} specs)\n`);
   const result = spawnSync(
     'npx',
-    ['ng', 'test', project, '--browsers=ChromiumHeadless', '--watch=false', `--include=${spec}`],
-    { stdio: 'inherit', shell: process.platform === 'win32' },
+    ['ng', 'test', project, '--browsers=ChromiumHeadless', '--watch=false', ...specs.map((spec) => `--include=${spec}`)],
+    { stdio: 'inherit', shell: process.platform === 'win32', env: { ...process.env, SHELL_SWEEP_ISOLATE: '1' } },
   );
   return result.status === 0;
+}
+
+/** Projects in the order they first appear in `SWEEPS`, each with its specs. */
+function byProject() {
+  const projects = new Map();
+  for (const { project, spec } of SWEEPS) {
+    if (!projects.has(project)) projects.set(project, []);
+    projects.get(project).push(spec);
+  }
+  return projects;
 }
 
 function main() {
@@ -533,7 +548,8 @@ function main() {
     return;
   }
 
-  const results = SWEEPS.map((sweep) => ({ ...sweep, ok: runSweep(sweep) }));
+  // Every project runs even after another fails, so one run reports every red project.
+  const results = [...byProject()].map(([project, specs]) => ({ project, ok: runProject(project, specs) }));
   const failed = results.filter((r) => !r.ok);
 
   if (failed.length > 0) {

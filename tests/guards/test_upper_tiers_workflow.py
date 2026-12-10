@@ -9,7 +9,7 @@ from tests.support.repo_files import repo_root
 
 _WORKFLOW = yaml.safe_load((repo_root() / ".github" / "workflows" / "upper-tiers.yml").read_text())
 _JOBS = _WORKFLOW["jobs"]
-_SUITE_JOBS = ("ui", "journey", "image-smoke", "compose-smoke")
+_SUITE_JOBS = ("ui", "journey", "shell-sweep", "image-smoke", "compose-smoke")
 
 
 def test_the_full_suite_input_defaults_off_and_the_crash_sweep_defaults_bounded() -> None:
@@ -29,8 +29,8 @@ def test_a_mock_backed_suite_job_runs_only_when_the_full_suite_is_asked_for(job:
     assert "mock-ref" in _JOBS[job]["needs"]
 
 
-@pytest.mark.parametrize("job", ("image-smoke", "compose-smoke"))
-def test_a_smoke_runs_only_when_the_full_suite_is_asked_for_and_never_lint_only(job: str) -> None:
+@pytest.mark.parametrize("job", ("shell-sweep", "image-smoke", "compose-smoke"))
+def test_a_smoke_or_the_shell_sweep_runs_only_when_the_full_suite_is_asked_for_and_never_lint_only(job: str) -> None:
     assert _JOBS[job]["if"] == "${{ inputs.full_suite && !inputs.lint_only }}"
 
 
@@ -42,7 +42,7 @@ def test_lint_only_skips_the_mock_ref_and_the_service_tier_result() -> None:
 @pytest.mark.parametrize("job", ("service-tier-result", "crash-sweep", *_SUITE_JOBS))
 def test_a_tier_job_name_carries_its_method_id_and_never_its_profile(job: str) -> None:
     name = _JOBS[job]["name"]
-    assert name.endswith(")") and "(blizzard:" in name
+    assert name.endswith(")") and ("(blizzard:" in name or "(web:" in name)
     assert "profile" not in name.lower()
 
 
@@ -52,9 +52,22 @@ def test_the_check_names_the_branch_protection_requires_are_the_ones_the_jobs_em
         "kill-9 crash sweep (blizzard:crash-sweep)",
         "ui (blizzard:ui)",
         "acceptance journey (blizzard:journey)",
+        "shell sweep (web:shell-sweep)",
         "hub image smoke (blizzard:image-smoke)",
         "reference compose smoke (blizzard:compose-smoke)",
     }
+
+
+def test_the_shell_sweep_runs_the_mise_task_after_installing_chromium_from_web() -> None:
+    """The browser must match web's own ``playwright`` pin, which the vitest browser runner drives."""
+    job = _JOBS["shell-sweep"]
+    assert "needs" not in job
+    steps = job["steps"]
+    install = next(step for step in steps if step.get("run") == "cd web && npx playwright install --with-deps chromium")
+    run = next(step for step in steps if step.get("run") == "mise run web-shell-sweep")
+    assert steps.index(install) < steps.index(run)
+    assert not run.get("continue-on-error", False)
+    assert run["timeout-minutes"] <= 30
 
 
 def test_playwright_uv_bootstrap_has_a_pinned_alternate_source_without_weakening_tests() -> None:

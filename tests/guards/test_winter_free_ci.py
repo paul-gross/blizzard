@@ -23,7 +23,7 @@ _WORKFLOWS = sorted((_ROOT / ".github" / "workflows").glob("*.yml"))
 #: Configures the winter provider or hands a fixture a winter source — what a platform-tier module must never do.
 _WINTER_BOUND = re.compile(r"""provider\s*=\s*["']winter["']|--winter-source|winter_source|WINTER_SOURCE""")
 #: A step command that runs tests.
-_RUNS_TESTS = re.compile(r"pytest|mise run journey|mise run playwright|playwright test")
+_RUNS_TESTS = re.compile(r"pytest|mise run journey|mise run playwright|mise run web-shell-sweep|playwright test")
 
 
 def _platform_modules() -> list[Path]:
@@ -108,6 +108,7 @@ def test_the_scan_sees_the_test_running_jobs() -> None:
         ("upper-tiers.yml", "service-playwright"),
         ("upper-tiers.yml", "crash-sweep"),
         ("upper-tiers.yml", "journey"),
+        ("upper-tiers.yml", "shell-sweep"),
         ("isolation-cross-check.yml", "declared"),
         ("isolation-cross-check.yml", "raised"),
     }

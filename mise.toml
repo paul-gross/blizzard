@@ -142,7 +142,7 @@ description = "Run the local equivalent of the PR-to-master merge gate (ruff, py
 run = "./scripts/ci-gate.sh"
 
 [tasks.gate-full]
-description = "blizzard:gate-full — the local mirror of the unconditional pull-request tiers: the merge gate, then service-test, the FULL crash-sweep, journey, image-smoke and compose-smoke, run serially (the smokes bind fixed ports). A red tier does not stop the later ones; the run ends with a per-tier verdict and exits non-zero on any red. Run the conditional checks separately when applicable: mise run store-baseline for store revisions, mise run rehearsal for a release cut. Needs everything its tiers need: the sibling blizzard-mock worktree, Chromium, a docker daemon with compose v2. GATE_FULL_TIERS narrows the run"
+description = "blizzard:gate-full — the local mirror of the unconditional pull-request tiers: the merge gate, then service-test, the FULL crash-sweep, journey, image-smoke, compose-smoke and web-shell-sweep, run serially (the smokes bind fixed ports). A red tier does not stop the later ones; the run ends with a per-tier verdict and exits non-zero on any red. Run the conditional checks separately when applicable: mise run store-baseline for store revisions, mise run rehearsal for a release cut. Needs everything its tiers need: the sibling blizzard-mock worktree, Chromium, a docker daemon with compose v2. GATE_FULL_TIERS narrows the run"
 run = "./scripts/gate-full.sh"
 
 [tasks.build]
@@ -202,3 +202,8 @@ run = "npm run storybook:build"
 description = "Type-check the stories, build the workshop, and render every story in headless Chromium"
 dir = "web"
 run = "npm run story-render"
+
+[tasks.web-shell-sweep]
+description = "Run the real-browser shell-sweep specs, one ng test per Angular project"
+dir = "web"
+run = "npm run shell-sweep"

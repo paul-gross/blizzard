@@ -23,6 +23,16 @@ import { KitUrgencyPill } from './kit-urgency-pill';
 })
 class SweepHost {}
 
+/** Park real keyboard focus on a sentinel ahead of the host, so the next Tab starts from a known
+ * point in the tab order. A focused element an earlier case removed leaves the browser's sequential
+ * focus starting point behind it, and a Tab from there can run off the end of the page. */
+async function startTabOrderBefore(root: HTMLElement): Promise<() => void> {
+  const sentinel = document.createElement('button');
+  document.body.insertBefore(sentinel, root);
+  sentinel.focus();
+  return () => sentinel.remove();
+}
+
 const longName = 'SupercalifragilisticexpialidociousSupercalifragilisticexpialidocious';
 
 @Component({
@@ -45,6 +55,7 @@ describe('KitTooltip shell sweep (web:shell-sweep)', () => {
     document.body.appendChild(root);
     await fixture.whenStable();
 
+    let removeSentinel: () => void = () => undefined;
     try {
       const trigger = root.querySelector<HTMLElement>('.pill')!;
       await userEvent.unhover(trigger);
@@ -67,11 +78,13 @@ describe('KitTooltip shell sweep (web:shell-sweep)', () => {
       assertPanelFits();
       await userEvent.unhover(trigger);
       await fixture.whenStable();
+      removeSentinel = await startTabOrderBefore(root);
       await userEvent.tab();
       await fixture.whenStable();
       expect(document.activeElement).toBe(trigger);
       assertPanelFits();
     } finally {
+      removeSentinel();
       fixture.destroy();
       root.remove();
     }
@@ -88,6 +101,7 @@ describe('KitTooltip shell sweep (web:shell-sweep)', () => {
     document.body.appendChild(root);
     await fixture.whenStable();
 
+    let removeSentinel: () => void = () => undefined;
     try {
       const trigger = root.querySelector<HTMLElement>('[data-testid="trigger"]')!;
 
@@ -114,6 +128,7 @@ describe('KitTooltip shell sweep (web:shell-sweep)', () => {
       expect(document.querySelector('[role="tooltip"]')).toBeNull();
 
       // A real Tab press focusing the trigger also opens it.
+      removeSentinel = await startTabOrderBefore(root);
       await userEvent.tab();
       await fixture.whenStable();
       expect(document.activeElement).toBe(trigger);
@@ -121,6 +136,7 @@ describe('KitTooltip shell sweep (web:shell-sweep)', () => {
       expect(focusedPanel?.textContent?.trim()).toBe('Ships the selected chunk');
       expect(document.getElementById(trigger.getAttribute('aria-describedby')!)).toBe(focusedPanel);
     } finally {
+      removeSentinel();
       root.remove();
     }
   });

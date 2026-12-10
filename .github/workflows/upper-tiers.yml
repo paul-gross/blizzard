@@ -1,5 +1,5 @@
-# The upper tiers — service, kill-9 crash sweep, and (behind `full_suite`) ui, journey and the two
-# container smokes — as a reusable check suite.
+# The upper tiers — service, kill-9 crash sweep, and (behind `full_suite`) ui, journey, the shell
+# sweep and the two container smokes — as a reusable check suite.
 #
 # `pr.yml`, `push.yml` and `release.yml` all call this exactly as they call `gate.yml`, so each tier
 # is defined once and never drifts between triggers — the same reasoning `gate.yml`'s header states
@@ -18,7 +18,8 @@
 # on-disk layout the tiers' discovery expects (`tests/support/fleet_launchers.py`,
 # `tests/crash/support.py`: `blizzard_root().parent / "blizzard-mock"`). The winter
 # binding's own tests are the local-only `winter-binding` tier and never run here. The two smokes
-# build their own wheel and need only docker, compose v2, node and uv.
+# build their own wheel and need only docker, compose v2, node and uv. The shell sweep needs
+# neither the mock nor Python: its specs are standalone component mounts in headless Chromium.
 #
 # The FULL kill-9 sweep is too slow for the push gate, so `push.yml` runs the sweep's bounded CI
 # profile (`crash_sweep_ci: "1"` — a representative crash point per boundary family plus the
@@ -41,7 +42,7 @@ on:
         default: "1"
       full_suite:
         description: >-
-          Run the ui, journey, image-smoke and compose-smoke jobs as well as the
+          Run the ui, journey, shell-sweep, image-smoke and compose-smoke jobs as well as the
           service tier and the crash sweep.
         type: boolean
         default: false
@@ -543,3 +544,37 @@ jobs:
       - name: stand up the reference compose deployment — `mise run compose-smoke`
         timeout-minutes: 30
         run: ./scripts/compose-smoke.sh
+
+  shell-sweep:
+    if: ${{ inputs.full_suite && !inputs.lint_only }}
+    name: shell sweep (web:shell-sweep)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Node from mise.toml
+        uses: jdx/mise-action@v4
+        with:
+          version: 2026.9.2
+          install: true
+          install_args: node
+        env:
+          MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+      - name: install the web dependencies
+        run: cd web && npm ci
+      - name: install chromium
+        run: cd web && npx playwright install --with-deps chromium
+      - name: the real-browser shell sweep — `mise run web-shell-sweep`
+        timeout-minutes: 30
+        env:
+          MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+        run: mise run web-shell-sweep
+      - name: keep the failure captures
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: shell-sweep
+          path: web/projects/**/__screenshots__/
+          retention-days: 14
+          if-no-files-found: ignore
