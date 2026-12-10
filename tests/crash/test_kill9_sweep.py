@@ -2764,49 +2764,46 @@ def test_kill9_at_release_crash_point(crash_env: CrashEnv, tmp_path: Path, point
         if partial_release:
             # The basic provider advertises a one-environment claim limit, so seed a
             # second real basic allocation into the existing route while its worker
-            # is held at the marker. Stop only this fixture's runner during setup.
-            os.kill(runner_proc.pid, signal.SIGSTOP)
+            # is held at the marker. Keep the runner running so it can finish any
+            # transaction that holds SQLite's write lock during fixture setup.
+            store, engine = _runner_store(runner_dir)
             try:
-                store, engine = _runner_store(runner_dir)
-                try:
-                    bindings = store.bindings_for_chunk(chunk_id)
-                    assert len(bindings) == 1
-                    original = bindings[0]
-                    provider = BasicWorkspaceProvider(
-                        str(crash_env.workspace),
-                        repos=world_repos(crash_env.workspace),
-                        max_environments=2,
-                        git=env_git(),
-                    )
-                    second = provider.acquire(chunk_id, 1, [original.environment_id])[0]
-                    store.record_binding(
-                        chunk_id=chunk_id,
-                        environment_id=second.environment_id,
-                        workdir=second.workdir,
-                        bound_at=SystemClock().now(),
-                        workspace_id=original.workspace_id,
-                        project_id=original.project_id,
-                    )
-                finally:
-                    engine.dispose()
-                hub_engine = create_engine_from_url(load_hub_config(hub_dir).db_url)
-                try:
-                    with hub_engine.begin() as conn:
-                        tenant_id = conn.execute(select(hub_schema.tenants.c.tenant_id)).scalar_one()
-                        route = conn.execute(
-                            select(hub_schema.route_environments)
-                            .where(hub_schema.route_environments.c.environment_id == original.environment_id)
-                            .where(hub_schema.route_environments.c.tenant_id == tenant_id)
-                        ).one()
-                        conn.execute(
-                            insert(hub_schema.route_environments).values(
-                                route_id=route.route_id, tenant_id=route.tenant_id, environment_id=second.environment_id
-                            )
-                        )
-                finally:
-                    hub_engine.dispose()
+                bindings = store.bindings_for_chunk(chunk_id)
+                assert len(bindings) == 1
+                original = bindings[0]
+                provider = BasicWorkspaceProvider(
+                    str(crash_env.workspace),
+                    repos=world_repos(crash_env.workspace),
+                    max_environments=2,
+                    git=env_git(),
+                )
+                second = provider.acquire(chunk_id, 1, [original.environment_id])[0]
+                store.record_binding(
+                    chunk_id=chunk_id,
+                    environment_id=second.environment_id,
+                    workdir=second.workdir,
+                    bound_at=SystemClock().now(),
+                    workspace_id=original.workspace_id,
+                    project_id=original.project_id,
+                )
             finally:
-                os.kill(runner_proc.pid, signal.SIGCONT)
+                engine.dispose()
+            hub_engine = create_engine_from_url(load_hub_config(hub_dir).db_url)
+            try:
+                with hub_engine.begin() as conn:
+                    tenant_id = conn.execute(select(hub_schema.tenants.c.tenant_id)).scalar_one()
+                    route = conn.execute(
+                        select(hub_schema.route_environments)
+                        .where(hub_schema.route_environments.c.environment_id == original.environment_id)
+                        .where(hub_schema.route_environments.c.tenant_id == tenant_id)
+                    ).one()
+                    conn.execute(
+                        insert(hub_schema.route_environments).values(
+                            route_id=route.route_id, tenant_id=route.tenant_id, environment_id=second.environment_id
+                        )
+                    )
+            finally:
+                hub_engine.dispose()
             store, engine = _runner_store(runner_dir)
             try:
                 bindings = store.bindings_for_chunk(chunk_id)
