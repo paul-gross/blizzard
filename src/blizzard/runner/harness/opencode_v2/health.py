@@ -6,7 +6,8 @@ its model does not offer. Each is reported as a configuration conflict, so the r
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from time import sleep
 
 from packaging.specifiers import SpecifierSet
 from packaging.version import InvalidVersion, Version
@@ -39,6 +40,7 @@ from blizzard.runner.harness.opencode_v2.version import (
 from blizzard.runner.harness.opencode_v2.version_hold import VersionHold
 
 _log = get_logger("blizzard.runner.harness.opencode")
+_MODEL_RETRY_DELAYS = (0.25, 0.5, 1.0, 2.0, 1.25)
 
 
 class OpenCodeTwoHealthProbe:
@@ -55,6 +57,7 @@ class OpenCodeTwoHealthProbe:
         versions: IVersionProbe,
         model_aliases: Sequence[tuple[str, str]] = (),
         effort_aliases: Sequence[tuple[str, str]] = (),
+        sleeper: Callable[[float], None] = sleep,
     ) -> None:
         self._binary = binary
         self._model_aliases = tuple(model_aliases)
@@ -63,6 +66,7 @@ class OpenCodeTwoHealthProbe:
         self._hold = hold
         self._corpus = corpus
         self._versions = versions
+        self._sleeper = sleeper
         try:
             assert_admitted_range_has_corpus(corpus, OPENCODE_HARNESS_ID, ADMITTED_OPENCODE_V2_RANGE)
         except CorpusConfigurationError as exc:
@@ -115,9 +119,18 @@ class OpenCodeTwoHealthProbe:
         if not tiers:
             return None
         try:
-            listed = {(model.provider_id, model.id): model for model in self._keeper.listed_models()}
+            models = self._keeper.listed_models()
+            for delay in _MODEL_RETRY_DELAYS:
+                if models:
+                    break
+                self._sleeper(delay)
+                models = self._keeper.listed_models()
         except ServiceUnavailableError as exc:
             return str(exc)
+        if not models:
+            _log.debug("OpenCode service model listing remained empty")
+            return None
+        listed = {(model.provider_id, model.id): model for model in models}
         for tier, ref in tiers:
             model: ListedModel | None = listed.get((ref.provider_id, ref.id))
             reference = ref.reference()
