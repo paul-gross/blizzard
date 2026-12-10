@@ -217,7 +217,6 @@ def runner_next(cli: CliContext, runner_id: str) -> None:
 
 @runner_group.command("pause", cls=FleetCommand)
 @click.argument("runner_id")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 def runner_pause(cli: CliContext, runner_id: str) -> None:
     """Pause runner RUNNER_ID — it stops claiming new work; in-flight chunks run on."""
     _set_runner_pause(cli, runner_id, verb="pause")
@@ -225,7 +224,6 @@ def runner_pause(cli: CliContext, runner_id: str) -> None:
 
 @runner_group.command("resume", cls=FleetCommand)
 @click.argument("runner_id")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 def runner_resume(cli: CliContext, runner_id: str) -> None:
     """Resume paused runner RUNNER_ID — it claims work again on its next pull."""
     _set_runner_pause(cli, runner_id, verb="resume")
@@ -271,7 +269,6 @@ def runner_enroll(cli: CliContext, runner_id: str) -> None:
 @runner_group.command("retire", cls=FleetCommand)
 @click.argument("runner_id")
 @click.option("--force", is_flag=True, default=False, help="Release every chunk the runner still holds.")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 def runner_retire(cli: CliContext, runner_id: str, force: bool) -> None:
     """Retire runner RUNNER_ID — revoke its token and refuse its claims and registrations.
 
@@ -291,7 +288,6 @@ def runner_retire(cli: CliContext, runner_id: str, force: bool) -> None:
 
 @runner_group.command("reinstate", cls=FleetCommand)
 @click.argument("runner_id")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 def runner_reinstate(cli: CliContext, runner_id: str) -> None:
     """Reinstate retired runner RUNNER_ID — it stays unenrolled; `enroll` it afresh."""
     resp = cli.post(
@@ -305,7 +301,6 @@ def runner_reinstate(cli: CliContext, runner_id: str) -> None:
 
 @runner_group.command("revoke-token", cls=FleetCommand)
 @click.argument("runner_id")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 def runner_revoke_token(cli: CliContext, runner_id: str) -> None:
     """Revoke runner RUNNER_ID's token — it stays added, and is refused until re-enrolled."""
     resp = cli.post(

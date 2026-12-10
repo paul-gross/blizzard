@@ -12,7 +12,6 @@ from blizzard.foundation.landing_policy import LandingPolicy
 from blizzard.foundation.unrecognized import Unrecognized
 from blizzard.wire.base import WireModel
 from blizzard.wire.cadence import CadenceDocument
-from blizzard.wire.forge import DEPRECATED_FIELD, OldFieldWarning
 from blizzard.wire.problem import CommonProblemMembers, ProblemDetails, ValidationEntry
 from blizzard.wire.routine import RoutineDocument
 from blizzard.wire.scope import ScopeDocument
@@ -282,8 +281,6 @@ class ConfigApplyResponse(WireModel):
     dry_run: bool
     apply_id: str | None = None
     outcomes: list[ConfigApplyOutcome]
-    #: One entry per old secret field a version-2 document's entry sent alone and the apply resolved to a credential.
-    warnings: list[OldFieldWarning] = Field(default=[], json_schema_extra=DEPRECATED_FIELD)
 
 
 class ConfigApplyConflictProblem(ProblemDetails[Literal["urn:blizzard:problem:config-apply-conflict"]]):

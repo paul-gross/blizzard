@@ -93,7 +93,6 @@ def scope_edit(cli: CliContext, slug: str, description: str, project: str | None
 
 @scope_group.command("retire", cls=FleetCommand)
 @click.argument("slug")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 @project_option(required_by_hub=True)
 def scope_retire(cli: CliContext, slug: str, project: str | None) -> None:
     """Retire SLUG — a reversible brake; in-flight users of it are untouched."""
@@ -102,7 +101,6 @@ def scope_retire(cli: CliContext, slug: str, project: str | None) -> None:
 
 @scope_group.command("enable", cls=FleetCommand)
 @click.argument("slug")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 @project_option(required_by_hub=True)
 def scope_enable(cli: CliContext, slug: str, project: str | None) -> None:
     """Re-enable a retired SLUG."""

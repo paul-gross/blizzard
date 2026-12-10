@@ -154,7 +154,7 @@ def test_repo_names_its_credential_and_an_old_secret_warns_on_stderr(client: Tes
     assert client.get("/api/repositories/third").status_code == 404
 
 
-def test_config_apply_warns_on_stderr_per_old_field_and_keeps_json_stdout_the_body(
+def test_config_apply_answers_the_body_alone_and_prints_no_warning_for_an_old_field(
     client: TestClient, tmp_path: Path
 ) -> None:
     _seed()
@@ -189,11 +189,8 @@ def test_config_apply_warns_on_stderr_per_old_field_and_keeps_json_stdout_the_bo
     applied = _cli("config", ["apply", str(document), "--json"])
 
     assert applied.exit_code == 0, applied.output
-    assert [line for line in applied.stderr.splitlines() if line.startswith("warning: ")] == [
-        "warning: `secret` is deprecated; it resolved to credential gh — send `credential`",
-        "warning: `secret_name` is deprecated; it resolved to credential gh — send `credential`",
-    ]
-    assert [w["field"] for w in json.loads(applied.stdout)["warnings"]] == ["secret", "secret_name"]
+    assert "warning: " not in applied.stderr
+    assert "warnings" not in json.loads(applied.stdout)
 
 
 def test_repo_and_source_edit_take_a_credential(client: TestClient) -> None:

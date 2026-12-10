@@ -648,12 +648,6 @@ export type AnswerRequest = {
      * Answer
      */
     answer: string;
-    /**
-     * Answered By
-     *
-     * @deprecated
-     */
-    answered_by?: string;
 };
 
 /**
@@ -1463,12 +1457,7 @@ export type CadenceErrandView = {
  * Retire or re-enable a cadence; the lifecycle fact records the authenticated caller.
  */
 export type CadenceLifecycleRequest = {
-    /**
-     * By
-     *
-     * @deprecated
-     */
-    by?: string;
+    [key: string]: unknown;
 };
 
 /**
@@ -1896,12 +1885,7 @@ export type ChunkChangedPayload = {
  * Manually complete a chunk, from any non-``done`` status — records who completed it.
  */
 export type ChunkCompleteRequest = {
-    /**
-     * By
-     *
-     * @deprecated
-     */
-    by?: string;
+    [key: string]: unknown;
 };
 
 /**
@@ -2010,12 +1994,7 @@ export type ChunkDeleteRefusal = typeof ChunkDeleteRefusal[keyof typeof ChunkDel
  * Delete a chunk — records who deleted it.
  */
 export type ChunkDeleteRequest = {
-    /**
-     * By
-     *
-     * @deprecated
-     */
-    by?: string;
+    [key: string]: unknown;
 };
 
 /**
@@ -2037,12 +2016,6 @@ export type ChunkDeleteResponse = {
  * declared it.
  */
 export type ChunkDependencyDeclareRequest = {
-    /**
-     * By
-     *
-     * @deprecated
-     */
-    by?: string;
     /**
      * Prerequisite Chunk Id
      */
@@ -2093,12 +2066,6 @@ export type ChunkDependencyEdgeView = {
  * addressed by the ordered pair rather than a minted edge id. Records who released it.
  */
 export type ChunkDependencyReleaseRequest = {
-    /**
-     * By
-     *
-     * @deprecated
-     */
-    by?: string;
     /**
      * Prerequisite Chunk Id
      */
@@ -2977,12 +2944,7 @@ export type ChunkPatchResponse = {
  * Set or clear a chunk's operator pause brake — records who flipped it.
  */
 export type ChunkPauseRequest = {
-    /**
-     * By
-     *
-     * @deprecated
-     */
-    by?: string;
+    [key: string]: unknown;
 };
 
 /**
@@ -3057,12 +3019,6 @@ export type ChunkRequeueRequest = {
  * Records who moved it.
  */
 export type ChunkRestartRequest = {
-    /**
-     * By
-     *
-     * @deprecated
-     */
-    by?: string;
     /**
      * Node
      */
@@ -3164,12 +3120,7 @@ export type ChunkStatusView = {
  * Terminally abandon a chunk — records who stopped it.
  */
 export type ChunkStopRequest = {
-    /**
-     * By
-     *
-     * @deprecated
-     */
-    by?: string;
+    [key: string]: unknown;
 };
 
 /**
@@ -3999,12 +3950,6 @@ export type ConfigApplyResponse = {
      * Outcomes
      */
     outcomes: Array<ConfigApplyOutcome>;
-    /**
-     * Warnings
-     *
-     * @deprecated
-     */
-    warnings: Array<OldFieldWarning>;
 };
 
 /**
@@ -5329,12 +5274,6 @@ export type DecisionResolutionRequest = {
      * Note
      */
     note?: string | null;
-    /**
-     * Resolved By
-     *
-     * @deprecated
-     */
-    resolved_by?: string;
 };
 
 /**
@@ -9952,12 +9891,7 @@ export type HostLifecycleConflictProblem = {
  * Revoke a host's token — records who did it.
  */
 export type HostLifecycleRequest = {
-    /**
-     * By
-     *
-     * @deprecated
-     */
-    by?: string;
+    [key: string]: unknown;
 };
 
 /**
@@ -10217,12 +10151,6 @@ export type HostReportRequest = {
  */
 export type HostRetireRequest = {
     /**
-     * By
-     *
-     * @deprecated
-     */
-    by?: string;
-    /**
      * Force
      */
     force?: boolean;
@@ -10367,12 +10295,6 @@ export type HostRunnerView = {
  * Place runners under a host, or return them to standing alone — records who did it.
  */
 export type HostRunnersRequest = {
-    /**
-     * By
-     *
-     * @deprecated
-     */
-    by?: string;
     /**
      * Runner Ids
      */
@@ -15509,12 +15431,7 @@ export type RoutineEntry = {
  * A request to retire or re-enable a routine; the change is attributed to the authenticated caller.
  */
 export type RoutineLifecycleRequest = {
-    /**
-     * By
-     *
-     * @deprecated
-     */
-    by?: string;
+    [key: string]: unknown;
 };
 
 /**
@@ -16469,12 +16386,7 @@ export type RunnerLifecycleConflictProblem = {
  * Reinstate a runner, or revoke its token — records who did it.
  */
 export type RunnerLifecycleRequest = {
-    /**
-     * By
-     *
-     * @deprecated
-     */
-    by?: string;
+    [key: string]: unknown;
 };
 
 /**
@@ -16628,12 +16540,7 @@ export type RunnerOwnershipProblem = {
  * Set a runner's pause brake — records who flipped it.
  */
 export type RunnerPauseRequest = {
-    /**
-     * By
-     *
-     * @deprecated
-     */
-    by?: string;
+    [key: string]: unknown;
 };
 
 /**
@@ -16963,12 +16870,6 @@ export type RunnerRetireInterruptedProblem = {
  * Retire a runner — ``force`` releases every chunk it still holds.
  */
 export type RunnerRetireRequest = {
-    /**
-     * By
-     *
-     * @deprecated
-     */
-    by?: string;
     /**
      * Force
      */
@@ -17310,12 +17211,7 @@ export type ScopeEntry = {
  * Retire or re-enable a scope — the lifecycle fact and the change row both record the authenticated caller.
  */
 export type ScopeLifecycleRequest = {
-    /**
-     * By
-     *
-     * @deprecated
-     */
-    by?: string;
+    [key: string]: unknown;
 };
 
 /**
@@ -21242,10 +21138,100 @@ export type WorkSourcesListView = {
 };
 
 /**
+ * CadenceLifecycleRequest
+ *
+ * Retire or re-enable a cadence; the lifecycle fact records the authenticated caller.
+ */
+export type CadenceLifecycleRequestWritable = {
+    [key: string]: unknown;
+};
+
+/**
+ * ChunkCompleteRequest
+ *
+ * Manually complete a chunk, from any non-``done`` status — records who completed it.
+ */
+export type ChunkCompleteRequestWritable = {
+    [key: string]: unknown;
+};
+
+/**
+ * ChunkDeleteRequest
+ *
+ * Delete a chunk — records who deleted it.
+ */
+export type ChunkDeleteRequestWritable = {
+    [key: string]: unknown;
+};
+
+/**
+ * ChunkPauseRequest
+ *
+ * Set or clear a chunk's operator pause brake — records who flipped it.
+ */
+export type ChunkPauseRequestWritable = {
+    [key: string]: unknown;
+};
+
+/**
+ * ChunkStopRequest
+ *
+ * Terminally abandon a chunk — records who stopped it.
+ */
+export type ChunkStopRequestWritable = {
+    [key: string]: unknown;
+};
+
+/**
+ * HostLifecycleRequest
+ *
+ * Revoke a host's token — records who did it.
+ */
+export type HostLifecycleRequestWritable = {
+    [key: string]: unknown;
+};
+
+/**
  * QueueChangedPayload
  */
 export type QueueChangedPayloadWritable = {
     [key: string]: never;
+};
+
+/**
+ * RoutineLifecycleRequest
+ *
+ * A request to retire or re-enable a routine; the change is attributed to the authenticated caller.
+ */
+export type RoutineLifecycleRequestWritable = {
+    [key: string]: unknown;
+};
+
+/**
+ * RunnerLifecycleRequest
+ *
+ * Reinstate a runner, or revoke its token — records who did it.
+ */
+export type RunnerLifecycleRequestWritable = {
+    [key: string]: unknown;
+};
+
+/**
+ * RunnerPauseRequest
+ *
+ * Set a runner's pause brake — records who flipped it.
+ */
+export type RunnerPauseRequestWritable = {
+    [key: string]: unknown;
+};
+
+/**
+ * ScopeLifecycleRequest
+ *
+ * Retire or re-enable a scope — the lifecycle fact and the change row both record the authenticated caller.
+ */
+export type ScopeLifecycleRequestWritable = {
+    [key: string]: unknown;
 };
 
 /**
@@ -24038,7 +24024,7 @@ export type EditCadenceApiCadencesCadenceIdPatchResponses = {
 export type EditCadenceApiCadencesCadenceIdPatchResponse = EditCadenceApiCadencesCadenceIdPatchResponses[keyof EditCadenceApiCadencesCadenceIdPatchResponses];
 
 export type EnableCadenceApiCadencesCadenceIdEnablePostData = {
-    body: CadenceLifecycleRequest;
+    body: CadenceLifecycleRequestWritable;
     headers?: {
         /**
          * If-Match
@@ -24154,7 +24140,7 @@ export type ListCadenceErrandsApiCadencesCadenceIdErrandsGetResponses = {
 export type ListCadenceErrandsApiCadencesCadenceIdErrandsGetResponse = ListCadenceErrandsApiCadencesCadenceIdErrandsGetResponses[keyof ListCadenceErrandsApiCadencesCadenceIdErrandsGetResponses];
 
 export type RetireCadenceApiCadencesCadenceIdRetirePostData = {
-    body: CadenceLifecycleRequest;
+    body: CadenceLifecycleRequestWritable;
     headers?: {
         /**
          * If-Match
@@ -24383,7 +24369,7 @@ export type IngestChunkApiChunksPostResponses = {
 export type IngestChunkApiChunksPostResponse = IngestChunkApiChunksPostResponses[keyof IngestChunkApiChunksPostResponses];
 
 export type DeleteChunkApiChunksChunkIdDeleteData = {
-    body: ChunkDeleteRequest;
+    body: ChunkDeleteRequestWritable;
     path: {
         /**
          * Chunk Id
@@ -24612,7 +24598,7 @@ export type CloseDiagnosticApiChunksChunkIdCloseDiagnosticGetResponses = {
 export type CloseDiagnosticApiChunksChunkIdCloseDiagnosticGetResponse = CloseDiagnosticApiChunksChunkIdCloseDiagnosticGetResponses[keyof CloseDiagnosticApiChunksChunkIdCloseDiagnosticGetResponses];
 
 export type CompleteChunkApiChunksChunkIdCompletePostData = {
-    body: ChunkCompleteRequest;
+    body: ChunkCompleteRequestWritable;
     path: {
         /**
          * Chunk Id
@@ -25111,7 +25097,7 @@ export type LandingFactsApiChunksChunkIdLandingFactsGetResponses = {
 export type LandingFactsApiChunksChunkIdLandingFactsGetResponse = LandingFactsApiChunksChunkIdLandingFactsGetResponses[keyof LandingFactsApiChunksChunkIdLandingFactsGetResponses];
 
 export type PauseChunkApiChunksChunkIdPausePostData = {
-    body: ChunkPauseRequest;
+    body: ChunkPauseRequestWritable;
     path: {
         /**
          * Chunk Id
@@ -25387,7 +25373,7 @@ export type RestartChunkApiChunksChunkIdRestartPostResponses = {
 export type RestartChunkApiChunksChunkIdRestartPostResponse = RestartChunkApiChunksChunkIdRestartPostResponses[keyof RestartChunkApiChunksChunkIdRestartPostResponses];
 
 export type ResumeChunkApiChunksChunkIdResumePostData = {
-    body: ChunkPauseRequest;
+    body: ChunkPauseRequestWritable;
     path: {
         /**
          * Chunk Id
@@ -25441,7 +25427,7 @@ export type ResumeChunkApiChunksChunkIdResumePostResponses = {
 export type ResumeChunkApiChunksChunkIdResumePostResponse = ResumeChunkApiChunksChunkIdResumePostResponses[keyof ResumeChunkApiChunksChunkIdResumePostResponses];
 
 export type StopChunkApiChunksChunkIdStopPostData = {
-    body: ChunkStopRequest;
+    body: ChunkStopRequestWritable;
     path: {
         /**
          * Chunk Id
@@ -31561,7 +31547,7 @@ export type RetireHostApiHostsHostIdRetirePostResponses = {
 export type RetireHostApiHostsHostIdRetirePostResponse = RetireHostApiHostsHostIdRetirePostResponses[keyof RetireHostApiHostsHostIdRetirePostResponses];
 
 export type RevokeHostTokenApiHostsHostIdTokenRevocationsPostData = {
-    body: HostLifecycleRequest;
+    body: HostLifecycleRequestWritable;
     path: {
         /**
          * Host Id
@@ -33379,7 +33365,7 @@ export type EditProjectScopeApiProjectsProjectScopesSlugPatchResponses = {
 export type EditProjectScopeApiProjectsProjectScopesSlugPatchResponse = EditProjectScopeApiProjectsProjectScopesSlugPatchResponses[keyof EditProjectScopeApiProjectsProjectScopesSlugPatchResponses];
 
 export type EnableProjectScopeApiProjectsProjectScopesSlugEnablePostData = {
-    body: ScopeLifecycleRequest;
+    body: ScopeLifecycleRequestWritable;
     headers?: {
         /**
          * If-Match
@@ -33447,7 +33433,7 @@ export type EnableProjectScopeApiProjectsProjectScopesSlugEnablePostResponses = 
 export type EnableProjectScopeApiProjectsProjectScopesSlugEnablePostResponse = EnableProjectScopeApiProjectsProjectScopesSlugEnablePostResponses[keyof EnableProjectScopeApiProjectsProjectScopesSlugEnablePostResponses];
 
 export type RetireProjectScopeApiProjectsProjectScopesSlugRetirePostData = {
-    body: ScopeLifecycleRequest;
+    body: ScopeLifecycleRequestWritable;
     headers?: {
         /**
          * If-Match
@@ -34897,7 +34883,7 @@ export type RoutineBaselinesApiRoutinesRoutineIdBaselinesGetResponses = {
 export type RoutineBaselinesApiRoutinesRoutineIdBaselinesGetResponse = RoutineBaselinesApiRoutinesRoutineIdBaselinesGetResponses[keyof RoutineBaselinesApiRoutinesRoutineIdBaselinesGetResponses];
 
 export type EnableRoutineApiRoutinesRoutineIdEnablePostData = {
-    body: RoutineLifecycleRequest;
+    body: RoutineLifecycleRequestWritable;
     headers?: {
         /**
          * If-Match
@@ -34961,7 +34947,7 @@ export type EnableRoutineApiRoutinesRoutineIdEnablePostResponses = {
 export type EnableRoutineApiRoutinesRoutineIdEnablePostResponse = EnableRoutineApiRoutinesRoutineIdEnablePostResponses[keyof EnableRoutineApiRoutinesRoutineIdEnablePostResponses];
 
 export type RetireRoutineApiRoutinesRoutineIdRetirePostData = {
-    body: RoutineLifecycleRequest;
+    body: RoutineLifecycleRequestWritable;
     headers?: {
         /**
          * If-Match
@@ -35579,7 +35565,7 @@ export type GetRunnerNextClaimApiRunnersRunnerIdNextClaimGetResponses = {
 export type GetRunnerNextClaimApiRunnersRunnerIdNextClaimGetResponse = GetRunnerNextClaimApiRunnersRunnerIdNextClaimGetResponses[keyof GetRunnerNextClaimApiRunnersRunnerIdNextClaimGetResponses];
 
 export type PauseRunnerApiRunnersRunnerIdPausePostData = {
-    body: RunnerPauseRequest;
+    body: RunnerPauseRequestWritable;
     path: {
         /**
          * Runner Id
@@ -35633,7 +35619,7 @@ export type PauseRunnerApiRunnersRunnerIdPausePostResponses = {
 export type PauseRunnerApiRunnersRunnerIdPausePostResponse = PauseRunnerApiRunnersRunnerIdPausePostResponses[keyof PauseRunnerApiRunnersRunnerIdPausePostResponses];
 
 export type ReinstateRunnerApiRunnersRunnerIdReinstatePostData = {
-    body: RunnerLifecycleRequest;
+    body: RunnerLifecycleRequestWritable;
     path: {
         /**
          * Runner Id
@@ -35687,7 +35673,7 @@ export type ReinstateRunnerApiRunnersRunnerIdReinstatePostResponses = {
 export type ReinstateRunnerApiRunnersRunnerIdReinstatePostResponse = ReinstateRunnerApiRunnersRunnerIdReinstatePostResponses[keyof ReinstateRunnerApiRunnersRunnerIdReinstatePostResponses];
 
 export type ResumeRunnerApiRunnersRunnerIdResumePostData = {
-    body: RunnerPauseRequest;
+    body: RunnerPauseRequestWritable;
     path: {
         /**
          * Runner Id
@@ -35795,7 +35781,7 @@ export type RetireRunnerApiRunnersRunnerIdRetirePostResponses = {
 export type RetireRunnerApiRunnersRunnerIdRetirePostResponse = RetireRunnerApiRunnersRunnerIdRetirePostResponses[keyof RetireRunnerApiRunnersRunnerIdRetirePostResponses];
 
 export type RevokeRunnerTokenApiRunnersRunnerIdTokenRevocationsPostData = {
-    body: RunnerLifecycleRequest;
+    body: RunnerLifecycleRequestWritable;
     path: {
         /**
          * Runner Id
@@ -36180,7 +36166,7 @@ export type EditScopeApiScopesSlugPatchResponses = {
 export type EditScopeApiScopesSlugPatchResponse = EditScopeApiScopesSlugPatchResponses[keyof EditScopeApiScopesSlugPatchResponses];
 
 export type EnableScopeApiScopesSlugEnablePostData = {
-    body: ScopeLifecycleRequest;
+    body: ScopeLifecycleRequestWritable;
     headers?: {
         /**
          * If-Match
@@ -36244,7 +36230,7 @@ export type EnableScopeApiScopesSlugEnablePostResponses = {
 export type EnableScopeApiScopesSlugEnablePostResponse = EnableScopeApiScopesSlugEnablePostResponses[keyof EnableScopeApiScopesSlugEnablePostResponses];
 
 export type RetireScopeApiScopesSlugRetirePostData = {
-    body: ScopeLifecycleRequest;
+    body: ScopeLifecycleRequestWritable;
     headers?: {
         /**
          * If-Match

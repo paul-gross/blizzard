@@ -32,7 +32,7 @@ def test_v2_apply_dry_run_export_round_trip_and_noop(tmp_path: Path) -> None:
     assert hub.default_adapter(IReadForgeRepository).list_all(include_retired=True) == []
     applied = hub.client.post("/api/config/apply", json=document)
     assert applied.status_code == 200, applied.text
-    assert [w["field"] for w in applied.json()["warnings"]] == ["secret", "secret_name"]
+    assert "warnings" not in applied.json()
     exported = hub.client.get("/api/config/export?version=2").json()
     assert exported["version"] == 2, exported
     assert exported["forges"] == [{**FORGE, "name": "enterprise", "web_base": None}]

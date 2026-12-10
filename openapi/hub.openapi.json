@@ -1022,12 +1022,6 @@
           "answer": {
             "title": "Answer",
             "type": "string"
-          },
-          "answered_by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "Answered By",
-            "type": "string"
           }
         },
         "required": [
@@ -2277,14 +2271,7 @@
       },
       "CadenceLifecycleRequest": {
         "description": "Retire or re-enable a cadence; the lifecycle fact records the authenticated caller.",
-        "properties": {
-          "by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "By",
-            "type": "string"
-          }
-        },
+        "properties": {},
         "title": "CadenceLifecycleRequest",
         "type": "object"
       },
@@ -3079,14 +3066,7 @@
       },
       "ChunkCompleteRequest": {
         "description": "Manually complete a chunk, from any non-``done`` status \u2014 records who completed it.",
-        "properties": {
-          "by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "By",
-            "type": "string"
-          }
-        },
+        "properties": {},
         "title": "ChunkCompleteRequest",
         "type": "object"
       },
@@ -3219,14 +3199,7 @@
       },
       "ChunkDeleteRequest": {
         "description": "Delete a chunk \u2014 records who deleted it.",
-        "properties": {
-          "by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "By",
-            "type": "string"
-          }
-        },
+        "properties": {},
         "title": "ChunkDeleteRequest",
         "type": "object"
       },
@@ -3247,12 +3220,6 @@
       "ChunkDependencyDeclareRequest": {
         "description": "Declare that CHUNK depends on ``prerequisite_chunk_id``. Records who\ndeclared it.",
         "properties": {
-          "by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "By",
-            "type": "string"
-          },
           "prerequisite_chunk_id": {
             "title": "Prerequisite Chunk Id",
             "type": "string"
@@ -3325,12 +3292,6 @@
       "ChunkDependencyReleaseRequest": {
         "description": "Release CHUNK's standing dependency on ``prerequisite_chunk_id``,\naddressed by the ordered pair rather than a minted edge id. Records who released it.",
         "properties": {
-          "by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "By",
-            "type": "string"
-          },
           "prerequisite_chunk_id": {
             "title": "Prerequisite Chunk Id",
             "type": "string"
@@ -4904,14 +4865,7 @@
       },
       "ChunkPauseRequest": {
         "description": "Set or clear a chunk's operator pause brake \u2014 records who flipped it.",
-        "properties": {
-          "by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "By",
-            "type": "string"
-          }
-        },
+        "properties": {},
         "title": "ChunkPauseRequest",
         "type": "object"
       },
@@ -5000,12 +4954,6 @@
       "ChunkRestartRequest": {
         "description": "Force a chunk onto a node now, on a freshly minted session (#370, #371). ``to_graph`` \u2014 a graph\nid or name \u2014 moves the chunk onto another graph in the same write; ``node`` names a node on that\ngraph, or on the chunk's own when there is none, and omitted means its current node's own name.\nRecords who moved it.",
         "properties": {
-          "by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "By",
-            "type": "string"
-          },
           "node": {
             "anyOf": [
               {
@@ -5226,14 +5174,7 @@
       },
       "ChunkStopRequest": {
         "description": "Terminally abandon a chunk \u2014 records who stopped it.",
-        "properties": {
-          "by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "By",
-            "type": "string"
-          }
-        },
+        "properties": {},
         "title": "ChunkStopRequest",
         "type": "object"
       },
@@ -6546,22 +6487,12 @@
             },
             "title": "Outcomes",
             "type": "array"
-          },
-          "warnings": {
-            "default": [],
-            "deprecated": true,
-            "items": {
-              "$ref": "#/components/schemas/OldFieldWarning"
-            },
-            "title": "Warnings",
-            "type": "array"
           }
         },
         "required": [
           "dry_run",
           "apply_id",
-          "outcomes",
-          "warnings"
+          "outcomes"
         ],
         "title": "ConfigApplyResponse",
         "type": "object"
@@ -8534,12 +8465,6 @@
               }
             ],
             "title": "Note"
-          },
-          "resolved_by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "Resolved By",
-            "type": "string"
           }
         },
         "required": [
@@ -15884,14 +15809,7 @@
       },
       "HostLifecycleRequest": {
         "description": "Revoke a host's token \u2014 records who did it.",
-        "properties": {
-          "by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "By",
-            "type": "string"
-          }
-        },
+        "properties": {},
         "title": "HostLifecycleRequest",
         "type": "object"
       },
@@ -16338,12 +16256,6 @@
       "HostRetireRequest": {
         "description": "Retire a host and every runner under it \u2014 ``force`` releases every chunk they still hold.",
         "properties": {
-          "by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "By",
-            "type": "string"
-          },
           "force": {
             "default": false,
             "title": "Force",
@@ -16543,12 +16455,6 @@
       "HostRunnersRequest": {
         "description": "Place runners under a host, or return them to standing alone \u2014 records who did it.",
         "properties": {
-          "by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "By",
-            "type": "string"
-          },
           "runner_ids": {
             "items": {
               "type": "string"
@@ -24350,14 +24256,7 @@
       },
       "RoutineLifecycleRequest": {
         "description": "A request to retire or re-enable a routine; the change is attributed to the authenticated caller.",
-        "properties": {
-          "by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "By",
-            "type": "string"
-          }
-        },
+        "properties": {},
         "title": "RoutineLifecycleRequest",
         "type": "object"
       },
@@ -25831,14 +25730,7 @@
       },
       "RunnerLifecycleRequest": {
         "description": "Reinstate a runner, or revoke its token \u2014 records who did it.",
-        "properties": {
-          "by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "By",
-            "type": "string"
-          }
-        },
+        "properties": {},
         "title": "RunnerLifecycleRequest",
         "type": "object"
       },
@@ -26039,14 +25931,7 @@
       },
       "RunnerPauseRequest": {
         "description": "Set a runner's pause brake \u2014 records who flipped it.",
-        "properties": {
-          "by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "By",
-            "type": "string"
-          }
-        },
+        "properties": {},
         "title": "RunnerPauseRequest",
         "type": "object"
       },
@@ -26772,12 +26657,6 @@
       "RunnerRetireRequest": {
         "description": "Retire a runner \u2014 ``force`` releases every chunk it still holds.",
         "properties": {
-          "by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "By",
-            "type": "string"
-          },
           "force": {
             "default": false,
             "title": "Force",
@@ -27267,14 +27146,7 @@
       },
       "ScopeLifecycleRequest": {
         "description": "Retire or re-enable a scope \u2014 the lifecycle fact and the change row both record the authenticated caller.",
-        "properties": {
-          "by": {
-            "default": "operator",
-            "deprecated": true,
-            "title": "By",
-            "type": "string"
-          }
-        },
+        "properties": {},
         "title": "ScopeLifecycleRequest",
         "type": "object"
       },

@@ -164,7 +164,6 @@ def _runners_verb(cli: CliContext, host_id: str, runner_ids: tuple[str, ...], *,
 @runner_host_group.command("adopt", cls=FleetCommand)
 @click.argument("host_id")
 @click.argument("runner_ids", nargs=-1, required=True)
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 def host_adopt(cli: CliContext, host_id: str, runner_ids: tuple[str, ...]) -> None:
     """Place existing runners RUNNER_IDS under host HOST_ID, all or none.
 
@@ -176,7 +175,6 @@ def host_adopt(cli: CliContext, host_id: str, runner_ids: tuple[str, ...]) -> No
 @runner_host_group.command("release", cls=FleetCommand)
 @click.argument("host_id")
 @click.argument("runner_ids", nargs=-1, required=True)
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 def host_release(cli: CliContext, host_id: str, runner_ids: tuple[str, ...]) -> None:
     """Return runners RUNNER_IDS under host HOST_ID to standing alone, keeping their ids and tokens.
 
@@ -187,7 +185,6 @@ def host_release(cli: CliContext, host_id: str, runner_ids: tuple[str, ...]) -> 
 
 @runner_host_group.command("revoke-token", cls=FleetCommand)
 @click.argument("host_id")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 def host_revoke_token(cli: CliContext, host_id: str) -> None:
     """Revoke host HOST_ID's token and issue none — it stays added, and is refused until `enroll` issues a new one."""
     resp = cli.post(
@@ -216,7 +213,6 @@ def host_enroll(cli: CliContext, host_id: str) -> None:
 @runner_host_group.command("retire", cls=FleetCommand)
 @click.argument("host_id")
 @click.option("--force", is_flag=True, default=False, help="Release every chunk the runners under the host hold.")
-@click.option("--by", expose_value=False, deprecated=True, help="Ignored: the hub records the signed-in caller.")
 def host_retire(cli: CliContext, host_id: str, force: bool) -> None:
     """Retire host HOST_ID — revoke its token and retire every runner under it.
 

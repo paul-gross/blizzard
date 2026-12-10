@@ -2311,19 +2311,6 @@
               "type": "text"
             },
             {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
               "help": "Skip the confirmation prompt.",
               "hidden": false,
               "kind": "option",
@@ -2467,19 +2454,6 @@
               "type": "text"
             },
             {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
               "help": "Print the raw response body as JSON.",
               "hidden": false,
               "kind": "option",
@@ -2584,19 +2558,6 @@
                 "chunk_id"
               ],
               "required": true,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
               "secondary_opts": [],
               "type": "text"
             },
@@ -2997,19 +2958,6 @@
               "type": "text"
             },
             {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
               "help": "Print the raw response body as JSON.",
               "hidden": false,
               "kind": "option",
@@ -3195,19 +3143,6 @@
               "type": "text"
             },
             {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
               "help": "Print the raw response body as JSON.",
               "hidden": false,
               "kind": "option",
@@ -3352,19 +3287,6 @@
               "type": "text"
             },
             {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
               "help": "A note binding every later session on the chunk, as an answer does.",
               "hidden": false,
               "kind": "option",
@@ -3427,19 +3349,6 @@
                 "chunk_id"
               ],
               "required": true,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
               "secondary_opts": [],
               "type": "text"
             },
@@ -3620,19 +3529,6 @@
                 "chunk_id"
               ],
               "required": true,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
               "secondary_opts": [],
               "type": "text"
             },
@@ -4847,19 +4743,6 @@
                 "choice"
               ],
               "required": true,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
               "secondary_opts": [],
               "type": "text"
             },
@@ -9073,19 +8956,6 @@
               "type": "text"
             },
             {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
               "help": "Print the raw response body as JSON.",
               "hidden": false,
               "kind": "option",
@@ -10423,19 +10293,6 @@
               "type": "text"
             },
             {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
               "help": "The project the record belongs to, by id or slug. Needed only when the tenant holds several projects; with one, the record goes to it.",
               "hidden": false,
               "kind": "option",
@@ -10721,19 +10578,6 @@
                 "name"
               ],
               "required": true,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
               "secondary_opts": [],
               "type": "text"
             },
@@ -11712,19 +11556,6 @@
               "type": "text"
             },
             {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
               "help": "Print the raw response body as JSON.",
               "hidden": false,
               "kind": "option",
@@ -11779,19 +11610,6 @@
               "type": "text"
             },
             {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
               "help": "Print the raw response body as JSON.",
               "hidden": false,
               "kind": "option",
@@ -11842,19 +11660,6 @@
                 "runner_id"
               ],
               "required": true,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
               "secondary_opts": [],
               "type": "text"
             },
@@ -11925,19 +11730,6 @@
               "type": "boolean"
             },
             {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
               "help": "Print the raw response body as JSON.",
               "hidden": false,
               "kind": "option",
@@ -11988,19 +11780,6 @@
                 "runner_id"
               ],
               "required": true,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
               "secondary_opts": [],
               "type": "text"
             },
@@ -12144,19 +11923,6 @@
                 "runner_ids"
               ],
               "required": true,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
               "secondary_opts": [],
               "type": "text"
             },
@@ -12389,19 +12155,6 @@
               "type": "text"
             },
             {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
               "help": "Print the raw response body as JSON.",
               "hidden": false,
               "kind": "option",
@@ -12468,19 +12221,6 @@
               "type": "boolean"
             },
             {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
               "help": "Print the raw response body as JSON.",
               "hidden": false,
               "kind": "option",
@@ -12531,19 +12271,6 @@
                 "host_id"
               ],
               "required": true,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
               "secondary_opts": [],
               "type": "text"
             },
@@ -12770,19 +12497,6 @@
               "type": "text"
             },
             {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
               "help": "The project the record belongs to, by id or slug. Needed only when the tenant holds several projects; with one, the record goes to it.",
               "hidden": false,
               "kind": "option",
@@ -12966,19 +12680,6 @@
                 "slug"
               ],
               "required": true,
-              "secondary_opts": [],
-              "type": "text"
-            },
-            {
-              "deprecated": true,
-              "help": "Ignored: the hub records the signed-in caller. (DEPRECATED)",
-              "hidden": false,
-              "kind": "option",
-              "name": "by",
-              "opts": [
-                "--by"
-              ],
-              "required": false,
               "secondary_opts": [],
               "type": "text"
             },
