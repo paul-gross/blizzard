@@ -87,6 +87,7 @@ def test_report_sends_the_hosts_facts_and_no_name_and_answers_its_record() -> No
 
 def test_a_report_the_window_refuses_answers_a_version_refusal_with_the_hubs_detail() -> None:
     refusal = {
+        "type": "urn:blizzard:problem:runner-version",
         "reason": "too-old",
         "runner_version": "0.1.4",
         "hub_version": "0.3.0",
@@ -181,8 +182,9 @@ _CALLS: list[Callable[[HttpHostHubClient], object]] = [
 def test_every_host_call_types_a_refused_credential_a_retired_host_and_a_not_found(
     call: Callable[[HttpHostHubClient], object], status: int, reason: HostRefusalReason
 ) -> None:
-    answer = call(_host_client(lambda _r: httpx2.Response(status, json={"detail": "no"})))
-    assert answer == HostRefused(reason=reason, status=status, detail="no")
+    with pytest.raises(HubClientError) as raised:
+        call(_host_client(lambda _r: httpx2.Response(status, json={"detail": "no"})))
+    assert type(raised.value) is HubClientError
 
 
 @pytest.mark.parametrize("call", _CALLS)
@@ -250,13 +252,27 @@ def test_add_host_posts_the_name_under_the_operators_session_when_one_is_held(
 @pytest.mark.parametrize(
     ("status", "body", "reason"),
     [
-        (401, {"detail": "no"}, HostAddRefusalReason.SIGN_IN_REQUIRED),
-        (403, {"detail": "no"}, HostAddRefusalReason.FORBIDDEN),
-        (404, {"detail": "Not Found"}, HostAddRefusalReason.UNSUPPORTED),
-        (405, {"detail": "no"}, HostAddRefusalReason.UNSUPPORTED),
-        (404, {"detail": "no such tenant"}, HostAddRefusalReason.NO_SUCH_TENANT),
-        (409, {"detail": "host name box is taken"}, HostAddRefusalReason.NAME_TAKEN),
-        (409, {"detail": {"code": "tenant_required"}}, HostAddRefusalReason.TENANT_REQUIRED),
+        (
+            401,
+            {"type": "urn:blizzard:problem:authentication-required", "detail": "no"},
+            HostAddRefusalReason.SIGN_IN_REQUIRED,
+        ),
+        (403, {"type": "urn:blizzard:problem:permission-required", "detail": "no"}, HostAddRefusalReason.FORBIDDEN),
+        (
+            404,
+            {"type": "urn:blizzard:problem:tenant-not-found", "detail": "no such tenant"},
+            HostAddRefusalReason.NO_SUCH_TENANT,
+        ),
+        (
+            409,
+            {"type": "urn:blizzard:problem:host-name-taken", "detail": "host name box is taken"},
+            HostAddRefusalReason.NAME_TAKEN,
+        ),
+        (
+            409,
+            {"type": "urn:blizzard:problem:tenant-required", "detail": "select a tenant"},
+            HostAddRefusalReason.TENANT_REQUIRED,
+        ),
     ],
 )
 def test_add_host_refusals_carry_their_reason(status: int, body: object, reason: HostAddRefusalReason) -> None:

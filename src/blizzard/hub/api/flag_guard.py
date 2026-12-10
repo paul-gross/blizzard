@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 
 from blizzard.foundation.flags import FlagOffError, Flags
 from blizzard.hub.api.problem_rendering import problem_response
-from blizzard.wire.flags import FLAG_OFF, FlagOff, FlagOffProblem, FlagOffResponse
+from blizzard.wire.flags import FLAG_OFF, FlagOff, FlagOffResponse, HubFlagOffProblem
 
 
 def flag_guard(
@@ -37,10 +37,11 @@ def refuse_flag_off(request: Request, exc: Exception) -> JSONResponse:
     ``flag_off`` object naming the flag."""
     assert isinstance(exc, FlagOffError)
     return problem_response(
-        FlagOffProblem(
+        HubFlagOffProblem(
             type=FLAG_OFF,
             title="Not available yet",
-            detail=FlagOff.of(exc.flag),
+            detail=FlagOff.of(exc.flag).message,
+            flag=exc.flag,
             instance=request.url.path,
             status=status.HTTP_404_NOT_FOUND,
         )

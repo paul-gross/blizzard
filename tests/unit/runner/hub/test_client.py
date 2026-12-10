@@ -109,9 +109,16 @@ def test_active_dormant_release_sends_exact_route_and_environments() -> None:
     }
 
 
-@pytest.mark.parametrize("status", [403, 404, 409])
-def test_throttled_release_reports_definitive_refusals(status: int) -> None:
-    client = _client(lambda _: httpx2.Response(status, json={"detail": "refused"}))
+@pytest.mark.parametrize(
+    ("status", "kind"),
+    [
+        (403, route_wire.ROUTE_NOT_HELD),
+        (404, route_wire.ROUTE_NOT_FOUND),
+        (409, "urn:blizzard:problem:release-refusal"),
+    ],
+)
+def test_throttled_release_reports_definitive_refusals(status: int, kind: str) -> None:
+    client = _client(lambda _: httpx2.Response(status, json={"type": kind, "detail": "refused"}))
     assert not client.release_throttled("ch", epoch=3, route_id="route", route_token="token")
 
 
@@ -125,10 +132,6 @@ def test_throttled_release_reports_definitive_refusals(status: int) -> None:
             {"type": host_wire.HOST_NAME_TAKEN, "detail": {"code": "tenant_required"}},
             HostAddRefusalReason.NAME_TAKEN,
         ),
-        (404, {"detail": "no such tenant"}, HostAddRefusalReason.NO_SUCH_TENANT),
-        (409, {"detail": {"code": "tenant_required"}}, HostAddRefusalReason.TENANT_REQUIRED),
-        (404, {"detail": "Not Found"}, HostAddRefusalReason.UNSUPPORTED),
-        (409, {"detail": "taken"}, HostAddRefusalReason.NAME_TAKEN),
         (409, {"type": runner_wire.RUNNER_ALREADY_HOSTED, "detail": "changed"}, HostAddRefusalReason.NAME_TAKEN),
         (409, {"type": runner_wire.RUNNER_RETIRED, "detail": "changed"}, HostAddRefusalReason.NAME_TAKEN),
         (409, {"type": runner_wire.RUNNER_LIFECYCLE_CONFLICT, "detail": "changed"}, HostAddRefusalReason.NAME_TAKEN),
@@ -147,8 +150,32 @@ def test_host_add_refusals(status: int, body: dict[str, object], reason: HostAdd
         assert raised.value.detail == "changed"
 
 
-@pytest.mark.parametrize("kind", [None, "unknown", [], tenant_wire.TENANT_REQUIRED])
-def test_host_add_unknown_or_wrong_status_type_is_not_legacy(kind: object) -> None:
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"detail": "no such tenant"},
+        {"detail": {"code": "tenant_required"}},
+        {"detail": "host name taken"},
+    ],
+)
+def test_host_add_untyped_impersonation_is_unexpected(body: dict[str, object]) -> None:
+    transport = httpx2.MockTransport(lambda request: httpx2.Response(409, json=body))
+    client = HttpHubRunnerAdmin(httpx2.Client(base_url="http://hub.test", transport=transport), operator_token=None)
+    with pytest.raises(HubClientError) as raised:
+        client.add_host("host")
+    assert type(raised.value) is HubClientError
+
+
+def test_host_add_type_not_status_decides_reason() -> None:
+    transport = httpx2.MockTransport(lambda request: httpx2.Response(404, json={"type": tenant_wire.TENANT_REQUIRED}))
+    client = HttpHubRunnerAdmin(httpx2.Client(base_url="http://hub.test", transport=transport), operator_token=None)
+    with pytest.raises(HostAddRefused) as raised:
+        client.add_host("host")
+    assert raised.value.reason is HostAddRefusalReason.TENANT_REQUIRED
+
+
+@pytest.mark.parametrize("kind", [None, "unknown", []])
+def test_host_add_unknown_type_is_not_legacy(kind: object) -> None:
     transport = httpx2.MockTransport(
         lambda request: httpx2.Response(404, json={"type": kind, "detail": "no such tenant"})
     )
@@ -209,10 +236,11 @@ def test_host_operation_refusals_respect_type(status: int, kind: str, error: typ
         else:
             client.add_runner("runner")
 
-    bodies: tuple[dict[str, object], ...] = ({"type": kind, "detail": "refused"}, {"detail": "refused"})
-    for body in bodies:
-        with pytest.raises(error):
-            call(body)
+    with pytest.raises(error):
+        call({"type": kind, "detail": "refused"})
+    with pytest.raises(HubClientError) as untyped:
+        call({"detail": "refused"})
+    assert type(untyped.value) is HubClientError
     unknown_types: tuple[object, ...] = (None, "unknown", [])
     for unknown in unknown_types:
         with pytest.raises(HubClientError) as raised:
@@ -220,12 +248,9 @@ def test_host_operation_refusals_respect_type(status: int, kind: str, error: typ
         assert type(raised.value) is HubClientError
 
 
-@pytest.mark.parametrize("typed", [True, False])
-def test_host_retire_interrupted_preserves_full_detail(typed: bool) -> None:
+def test_host_retire_interrupted_preserves_full_detail() -> None:
     detail = "retirement interrupted: " + "failure " * 100
-    body = {"detail": detail}
-    if typed:
-        body["type"] = runner_wire.RUNNER_RETIRE_INTERRUPTED
+    body = {"detail": detail, "type": runner_wire.RUNNER_RETIRE_INTERRUPTED}
     transport = httpx2.MockTransport(lambda request: httpx2.Response(409, json=body))
     client = HttpHostHubClient(httpx2.Client(base_url="http://hub.test", transport=transport), token="token")
     with pytest.raises(HostRunnerRetireRefused) as raised:
@@ -345,89 +370,6 @@ def test_claim_route_201_returns_envelope() -> None:
     assert outcome.claimed.envelope.node.node_name == "build"
 
 
-def test_claim_route_409_is_conflict_not_error() -> None:
-    def handler(request: httpx2.Request) -> httpx2.Response:
-        return httpx2.Response(409, json={"chunk_id": "ch_1", "held_by_runner_id": "r2", "detail": "already claimed"})
-
-    outcome = _client(handler).claim_route(ClaimRequest(chunk_id="ch_1", workspace_id="ws1", environment_ids=["e1"]))
-    assert not outcome.won
-    assert outcome.conflict is not None and outcome.conflict.held_by_runner_id == "r2"
-
-
-def test_claim_route_409_with_a_status_field_is_a_terminal_denial_not_a_conflict() -> None:
-    """The two 409 shapes share a status code but not a body — a
-    terminal denial carries ``status``, a race-loss conflict carries
-    ``held_by_runner_id`` — and the adapter tells them apart on that field alone."""
-
-    def handler(request: httpx2.Request) -> httpx2.Response:
-        return httpx2.Response(409, json={"chunk_id": "ch_1", "status": "stopped", "detail": "chunk is terminal"})
-
-    outcome = _client(handler).claim_route(ClaimRequest(chunk_id="ch_1", workspace_id="ws1", environment_ids=["e1"]))
-    assert not outcome.won
-    assert outcome.conflict is None
-    assert outcome.denied_terminal is not None and outcome.denied_terminal.status == "stopped"
-
-
-def test_claim_route_409_with_a_prerequisite_chunk_id_field_is_a_dependency_denial_not_a_conflict() -> None:
-    """The third 409 shape: a dependency denial carries
-    ``prerequisite_chunk_id`` where a terminal denial carries ``status`` and a race-loss
-    conflict carries ``held_by_runner_id`` — the adapter tells them apart on that field."""
-
-    def handler(request: httpx2.Request) -> httpx2.Response:
-        return httpx2.Response(
-            409,
-            json={
-                "chunk_id": "ch_1",
-                "prerequisite_chunk_id": "ch_0",
-                "detail": "chunk depends on an unmet prerequisite",
-            },
-        )
-
-    outcome = _client(handler).claim_route(ClaimRequest(chunk_id="ch_1", workspace_id="ws1", environment_ids=["e1"]))
-    assert not outcome.won
-    assert outcome.conflict is None
-    assert outcome.denied_terminal is None
-    assert outcome.denied_dependency is not None and outcome.denied_dependency.prerequisite_chunk_id == "ch_0"
-
-
-def test_claim_route_409_with_an_incompatible_runner_id_field_is_an_incompatibility_denial_not_a_conflict() -> None:
-    """The fourth 409 shape, told apart from the other three by its
-    own ``incompatible_runner_id`` field rather than ``status``, ``prerequisite_chunk_id``,
-    or ``held_by_runner_id``."""
-
-    def handler(request: httpx2.Request) -> httpx2.Response:
-        return httpx2.Response(
-            409,
-            json={
-                "chunk_id": "ch_1",
-                "incompatible_runner_id": "r1",
-                "detail": "runner capabilities no longer satisfy the chunk's reachable lineage",
-            },
-        )
-
-    outcome = _client(handler).claim_route(ClaimRequest(chunk_id="ch_1", workspace_id="ws1", environment_ids=["e1"]))
-    assert not outcome.won
-    assert outcome.conflict is None
-    assert outcome.denied_terminal is None
-    assert outcome.denied_dependency is None
-    assert outcome.denied_incompatible is not None and outcome.denied_incompatible.incompatible_runner_id == "r1"
-
-
-def test_claim_route_403_is_a_paused_denial_not_a_conflict() -> None:
-    """A distinct outcome from the 409 race loss: the hub's registry has
-    this runner paused and refused the claim outright."""
-
-    def handler(request: httpx2.Request) -> httpx2.Response:
-        return httpx2.Response(
-            403, json={"chunk_id": "ch_1", "runner_id": "r1", "detail": "runner is paused at the hub"}
-        )
-
-    outcome = _client(handler).claim_route(ClaimRequest(chunk_id="ch_1", workspace_id="ws1", environment_ids=["e1"]))
-    assert not outcome.won
-    assert outcome.conflict is None
-    assert outcome.denied_paused is not None and outcome.denied_paused.runner_id == "r1"
-
-
 @pytest.mark.parametrize(
     ("status", "kind", "arm"),
     [
@@ -446,7 +388,11 @@ def test_claim_problem_type_takes_precedence(status: int, kind: str, arm: str) -
     body = {
         "type": kind,
         "chunk_id": "ch_1",
-        "status": "done",
+        "status": status,
+        "title": "Claim refused",
+        "instance": "/api/fleet/routes",
+        "chunk_status": "done",
+        "reason": "capability",
         "held_by_runner_id": "r2",
         "prerequisite_chunk_id": "ch_0",
         "incompatible_runner_id": "r1",
@@ -466,8 +412,6 @@ def test_claim_problem_type_takes_precedence(status: int, kind: str, arm: str) -
         (403, "unknown"),
         (409, None),
         (403, None),
-        (403, route_wire.CLAIM_CONFLICT),
-        (409, route_wire.CLAIM_PAUSED),
     ],
 )
 def test_claim_unexpected_present_type_fails_safely(status: int, kind: str | None) -> None:
@@ -511,28 +455,28 @@ def test_claim_malformed_known_type_fails_as_hub_error(status: int, kind: str) -
     ],
 )
 def test_claim_malformed_legacy_shapes_fail_as_hub_error(status: int, body: dict[str, object]) -> None:
-    with pytest.raises(HubClientError, match=f"POST /fleet/routes -> {status}: malformed refusal") as error:
+    with pytest.raises(HubClientError, match=f"POST /fleet/routes -> {status}") as error:
         _client(lambda request: httpx2.Response(status, json=body)).claim_route(
             ClaimRequest(chunk_id="ch_1", workspace_id="ws1", environment_ids=[])
         )
-    assert error.value.__cause__ is not None
+    assert type(error.value) is HubClientError
 
 
-@pytest.mark.parametrize(
-    ("status", "body", "arm"),
-    [
-        (403, {"status": "done", "prerequisite_chunk_id": "p", "incompatible_runner_id": "r"}, "denied_paused"),
-        (409, {"status": "done", "prerequisite_chunk_id": "p", "incompatible_runner_id": "r"}, "denied_terminal"),
-        (409, {"prerequisite_chunk_id": "p", "incompatible_runner_id": "r"}, "denied_dependency"),
-        (409, {"incompatible_runner_id": "r"}, "denied_incompatible"),
-    ],
-)
-def test_claim_legacy_shape_precedence(status: int, body: dict[str, str], arm: str) -> None:
-    body.update(chunk_id="ch_1", runner_id="r1", held_by_runner_id="r2", detail="refused")
-    outcome = _client(lambda request: httpx2.Response(status, json=body)).claim_route(
-        ClaimRequest(chunk_id="ch_1", workspace_id="ws1", environment_ids=[])
-    )
-    assert getattr(outcome, arm) is not None
+@pytest.mark.parametrize("status", [403, 409])
+def test_claim_legacy_shape_impersonation_is_an_error(status: int) -> None:
+    body = {
+        "chunk_id": "ch_1",
+        "runner_id": "r1",
+        "held_by_runner_id": "r2",
+        "status": "done",
+        "prerequisite_chunk_id": "p",
+        "incompatible_runner_id": "r",
+        "detail": "refused",
+    }
+    with pytest.raises(HubClientError):
+        _client(lambda request: httpx2.Response(status, json=body)).claim_route(
+            ClaimRequest(chunk_id="ch_1", workspace_id="ws1", environment_ids=[])
+        )
 
 
 @pytest.mark.parametrize("content", [b"not json", b"[]", b"null"])
@@ -724,6 +668,7 @@ def test_a_registration_the_window_refuses_raises_the_typed_refusal() -> None:
         return httpx2.Response(
             409,
             json={
+                "type": runner_wire.RUNNER_VERSION,
                 "reason": "too-old",
                 "runner_version": "0.1.4",
                 "hub_version": "0.3.0",
@@ -901,21 +846,28 @@ def _refusing(status_code: int, **body: Unpack[_ResponseBody]) -> Callable[[http
 
 
 def test_envelope_409_raises_chunk_ended_carrying_the_hub_detail() -> None:
-    client = _client(_refusing(409, json={"detail": "chunk ch_1 has no current runner node"}))
+    client = _client(
+        _refusing(
+            409,
+            json={"type": "urn:blizzard:problem:no-current-node", "detail": "chunk ch_1 has no current runner node"},
+        )
+    )
     with pytest.raises(ChunkEndedError) as raised:
         client.get_envelope("ch_1")
     assert raised.value.detail == "chunk ch_1 has no current runner node"
 
 
 def test_route_token_409_raises_chunk_ended_carrying_the_hub_detail() -> None:
-    client = _client(_refusing(409, json={"detail": "chunk ch_1 is done"}))
+    client = _client(_refusing(409, json={"type": route_wire.ROUTE_TERMINAL, "detail": "chunk ch_1 is done"}))
     with pytest.raises(ChunkEndedError) as raised:
         client.rekey_route_token("ch_1")
     assert raised.value.detail == "chunk ch_1 is done"
 
 
 def test_route_token_404_raises_chunk_ended_carrying_the_hub_detail_without_an_error_log() -> None:
-    client = _client(_refusing(404, json={"detail": "chunk ch_1 has no live route"}))
+    client = _client(
+        _refusing(404, json={"type": route_wire.ROUTE_NOT_FOUND, "detail": "chunk ch_1 has no live route"})
+    )
     with capture_logs() as logs, pytest.raises(ChunkEndedError) as raised:
         client.rekey_route_token("ch_1")
     assert raised.value.detail == "chunk ch_1 has no live route"
@@ -929,17 +881,21 @@ def test_an_unclassified_status_still_logs_a_hub_call_failure_at_error() -> None
     assert [entry["event"] for entry in logs if entry["log_level"] == "error"] == ["hub call failed"]
 
 
-def test_chunk_ended_detail_falls_back_to_the_raw_body_when_it_is_not_json() -> None:
-    with pytest.raises(ChunkEndedError) as envelope:
-        _client(_refusing(409, text="chunk ended")).get_envelope("ch_1")
-    with pytest.raises(ChunkEndedError) as rekey:
-        _client(_refusing(409, text="route gone")).rekey_route_token("ch_1")
-    assert (envelope.value.detail, rekey.value.detail) == ("chunk ended", "route gone")
+def test_untyped_chunk_end_is_an_unexpected_failure() -> None:
+    client = _client(_refusing(409, text="chunk ended"))
+    with pytest.raises(HubClientError) as envelope:
+        client.get_envelope("ch_1")
+    with pytest.raises(HubClientError) as rekey:
+        client.rekey_route_token("ch_1")
+    assert type(envelope.value) is HubClientError
+    assert type(rekey.value) is HubClientError
 
 
 def test_envelope_404_still_raises_chunk_not_found() -> None:
     with pytest.raises(ChunkNotFoundError):
-        _client(_refusing(404, json={"detail": "no chunk ch_1"})).get_envelope("ch_1")
+        _client(_refusing(404, json={"type": chunk_wire.CHUNK_NOT_FOUND, "detail": "no chunk ch_1"})).get_envelope(
+            "ch_1"
+        )
 
 
 @pytest.mark.parametrize(
@@ -976,16 +932,15 @@ def test_release_typed_refusal(status: int, kind: str) -> None:
 
 
 @pytest.mark.parametrize("status", [403, 404, 409])
-def test_release_untyped_refusal_remains_false(status: int) -> None:
+def test_release_untyped_refusal_is_an_error(status: int) -> None:
     client = _client(_refusing(status, json={"detail": "no"}))
-    assert client.release("ch_1", epoch=1, route_token=None, reason="done") is False
-
-
-def test_release_retired_type_on_wrong_status_is_an_error() -> None:
-    client = _client(_refusing(409, json={"type": runner_wire.RUNNER_RETIRED, "detail": "no"}))
-    with pytest.raises(HubClientError) as raised:
+    with pytest.raises(HubClientError):
         client.release("ch_1", epoch=1, route_token=None, reason="done")
-    assert type(raised.value) is HubClientError
+
+
+def test_release_dispatches_on_type_not_transport_status() -> None:
+    client = _client(_refusing(409, json={"type": runner_wire.RUNNER_RETIRED, "detail": "no"}))
+    assert client.release("ch_1", epoch=1, route_token=None, reason="done") is False
 
 
 @pytest.mark.parametrize("status", [403, 404, 409])
@@ -1000,7 +955,7 @@ def test_release_unknown_type_is_an_error(status: int) -> None:
     ("status", "body", "answer"),
     [
         (200, {"chunk_id": "ch_1", "released_id": 1}, True),
-        (404, {"detail": "old hub"}, False),
+        (404, {"type": route_wire.ROUTE_NOT_FOUND, "detail": "gone"}, False),
         (409, {"type": "urn:blizzard:problem:release-refusal", "detail": "stale"}, False),
     ],
 )
@@ -1082,17 +1037,24 @@ def test_identity_reads_the_tenant_the_hub_answers_with(
     ],
 )
 def test_identity_returns_the_hubs_typed_refusal(refusal: TokenRefusal) -> None:
-    body = {"reason": str(refusal.reason), "runner_id": refusal.runner_id}
+    body = {"type": runner_wire.RUNNER_IDENTITY, "reason": str(refusal.reason), "runner_id": refusal.runner_id}
     assert _client(_refusing(401, json=body)).identity() == refusal
 
 
 def test_identity_carries_a_refusal_reason_it_does_not_know_raw() -> None:
-    body = {"reason": "gained", "runner_id": None}
+    body = {"type": runner_wire.RUNNER_IDENTITY, "reason": "gained", "runner_id": None}
     assert _client(_refusing(401, json=body)).identity() == TokenRefusal(reason=Unrecognized("gained"))
 
 
 def test_an_incompatible_claim_carries_a_denial_reason_it_does_not_know_raw() -> None:
-    body = {"chunk_id": "ch_1", "incompatible_runner_id": "r1", "detail": "why", "reason": "gained"}
+    body = {
+        "type": route_wire.CLAIM_INCOMPATIBLE,
+        "title": "Refused",
+        "instance": "/routes",
+        "status": 409,
+        "detail": "why",
+        "reason": "gained",
+    }
 
     def incompatible(request: httpx2.Request) -> httpx2.Response:
         return httpx2.Response(409, json=body)

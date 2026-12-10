@@ -366,7 +366,9 @@ def mock_runner(
 
 
 @contextlib.contextmanager
-def http_hub_client(hub_url: str, *, token: str | None = None, name: str = "runner-parity") -> Generator[HttpHubClient]:
+def http_hub_client(
+    hub_url: str, *, token: str | None = None, name: str = "runner-parity", version: str = "0.6.0"
+) -> Generator[HttpHubClient]:
     """A real :class:`HttpHubClient` pointed at a hub subprocess at ``hub_url``, driven
     directly rather than through the runner loop — for a wire-parity assertion that needs
     a specific ``IHubClient`` method's response (see ``loop_wiring.tick_once`` for the
@@ -377,7 +379,7 @@ def http_hub_client(hub_url: str, *, token: str | None = None, name: str = "runn
             _runner_id, token = add_runner(operator, name)
     client = httpx2.Client(base_url=hub_url, timeout=15.0, headers={"Authorization": f"Bearer {token}"})
     try:
-        yield HttpHubClient(client)
+        yield HttpHubClient(client, version=version)
     finally:
         client.close()
 

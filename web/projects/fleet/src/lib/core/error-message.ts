@@ -1,6 +1,6 @@
 /** Whether `value` reads as a refusal body: an object, whose members are all optional because a hub
  * before problem details sends only `detail`. */
-function isProblem(value: unknown): value is { detail?: unknown; title?: unknown } {
+function isProblem(value: unknown): value is { detail?: unknown; title?: unknown; type?: unknown; projects?: unknown; errors?: unknown } {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -91,8 +91,15 @@ export function problemType(error: unknown): string | undefined {
  * one owner of that read. */
 export function errorMessage(error: unknown, fallback: string): string {
   if (!isProblem(error)) return fallback;
-  const { detail, title } = error;
-  if (typeof detail === 'string') return detail;
+  const { detail, title, type, projects, errors } = error;
+  if (type === 'urn:blizzard:problem:config-field-invalid') {
+    const validation = validationMessage(errors);
+    if (validation !== null) return validation;
+  }
+  if (typeof detail === 'string') {
+    const named = type === 'urn:blizzard:problem:project-required' ? projectNames(projects) : [];
+    return named.length > 0 ? `${detail} Projects: ${named.join(', ')}.` : detail;
+  }
   const fromDetail = validationMessage(detail) ?? refusalMessage(detail);
   if (fromDetail !== null) return fromDetail;
   return typeof title === 'string' && title !== '' ? title : fallback;

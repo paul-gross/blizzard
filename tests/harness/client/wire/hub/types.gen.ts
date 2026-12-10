@@ -21,7 +21,7 @@ export type AbsorberNotLiveProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -808,7 +808,7 @@ export type AuthenticationRequiredProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -837,7 +837,7 @@ export type AuthenticationRevokedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -866,7 +866,7 @@ export type AuthenticationUnresolvedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -1037,7 +1037,7 @@ export type BlankEditValueProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -1231,7 +1231,7 @@ export type CadenceAdmissionRefusedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -1401,7 +1401,7 @@ export type CadenceNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -1463,7 +1463,7 @@ export type CadenceSlugTakenProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -1680,7 +1680,7 @@ export type ChunkAlreadyMovedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -2267,7 +2267,7 @@ export type ChunkHasDependentsProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -2317,7 +2317,7 @@ export type ChunkIngestConflict = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -2430,7 +2430,7 @@ export type ChunkNotDeletableProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -2459,7 +2459,7 @@ export type ChunkNotDemotableProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -2488,7 +2488,7 @@ export type ChunkNotEditableProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -2517,7 +2517,7 @@ export type ChunkNotEscalatedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -2546,7 +2546,7 @@ export type ChunkNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -2575,7 +2575,7 @@ export type ChunkNotGroupableProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -2604,7 +2604,7 @@ export type ChunkNotPausableProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -2633,7 +2633,7 @@ export type ChunkNotPromotableProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -2662,7 +2662,7 @@ export type ChunkNotRestartableProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -2691,7 +2691,7 @@ export type ChunkNotRoutedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -2720,7 +2720,7 @@ export type ChunkNotStoppableProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -3252,7 +3252,7 @@ export type ChunksInDifferentProjectsProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -3307,12 +3307,6 @@ export type ClaimPassReason = 'blocked' | 'ineligible';
  */
 export type ClaimRunnerRetiredProblem = {
     /**
-     * Chunk Id
-     *
-     * @deprecated
-     */
-    chunk_id: string;
-    /**
      * Detail
      */
     detail: string;
@@ -3321,15 +3315,9 @@ export type ClaimRunnerRetiredProblem = {
      */
     instance: string;
     /**
-     * Runner Id
-     *
-     * @deprecated
-     */
-    runner_id: string;
-    /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -3348,12 +3336,6 @@ export type ClaimRunnerRetiredProblem = {
  */
 export type ClaimRunnerUnregisteredProblem = {
     /**
-     * Chunk Id
-     *
-     * @deprecated
-     */
-    chunk_id: string;
-    /**
      * Detail
      */
     detail: string;
@@ -3362,15 +3344,9 @@ export type ClaimRunnerUnregisteredProblem = {
      */
     instance: string;
     /**
-     * Runner Id
-     *
-     * @deprecated
-     */
-    runner_id: string;
-    /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -3389,12 +3365,6 @@ export type ClaimRunnerUnregisteredProblem = {
  */
 export type ClaimRunnerVersionRefusedProblem = {
     /**
-     * Chunk Id
-     *
-     * @deprecated
-     */
-    chunk_id: string;
-    /**
      * Detail
      */
     detail: string;
@@ -3403,15 +3373,9 @@ export type ClaimRunnerVersionRefusedProblem = {
      */
     instance: string;
     /**
-     * Runner Id
-     *
-     * @deprecated
-     */
-    runner_id: string;
-    /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -3456,7 +3420,7 @@ export type CliPkceRequiredProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -3485,7 +3449,7 @@ export type CliRedirectRefusedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -3514,7 +3478,7 @@ export type CliTokenRefusedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -3731,7 +3695,7 @@ export type ConfigApplyConflictProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -3894,13 +3858,17 @@ export type ConfigDocumentError = {
 /**
  * ConfigDocumentInvalidProblem
  *
- * A configuration document, or the version a read names, the hub refuses; ``detail`` locates every error.
+ * A configuration document, or the version a read names, the hub refuses.
  */
 export type ConfigDocumentInvalidProblem = {
     /**
      * Detail
      */
-    detail: Array<ConfigDocumentError>;
+    detail: string;
+    /**
+     * Errors
+     */
+    errors: Array<ConfigDocumentError>;
     /**
      * Instance
      */
@@ -3908,7 +3876,7 @@ export type ConfigDocumentInvalidProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -3988,13 +3956,17 @@ export type ConfigDocumentV3 = {
 /**
  * ConfigFieldInvalidProblem
  *
- * A configured record's field cannot mean anything; ``detail`` locates it in the body.
+ * A configured record's field cannot mean anything.
  */
 export type ConfigFieldInvalidProblem = {
     /**
      * Detail
      */
-    detail: Array<ValidationEntry>;
+    detail: string;
+    /**
+     * Errors
+     */
+    errors: Array<ValidationEntry>;
     /**
      * Instance
      */
@@ -4002,7 +3974,7 @@ export type ConfigFieldInvalidProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -4031,7 +4003,7 @@ export type ConfigMediaTypeUnsupportedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -4060,7 +4032,7 @@ export type ConfigSchemaNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -4131,7 +4103,7 @@ export type ContradictoryPlacementProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -4168,7 +4140,7 @@ export type CredentialAuthorityTakenProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -4226,7 +4198,7 @@ export type CredentialCapabilityMissingProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -4473,7 +4445,7 @@ export type CredentialInUseProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -4576,7 +4548,7 @@ export type CredentialNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -4610,7 +4582,7 @@ export type CredentialNotUsedByProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -4724,7 +4696,7 @@ export type CredentialSlugTakenProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -4852,7 +4824,7 @@ export type CurrentNodeNotOnGraphProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -4907,7 +4879,7 @@ export type DecisionClosedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -4936,7 +4908,7 @@ export type DecisionNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -5003,7 +4975,7 @@ export type DecisionResolutionConflict = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -5228,7 +5200,7 @@ export type DefaultGraphRetiredProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -5330,7 +5302,7 @@ export type DependencyWouldCloseCycleView = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -5345,14 +5317,14 @@ export type DependencyWouldCloseCycleView = {
 /**
  * DependentNotEditableView
  *
- * The 409 problem: the dependent chunk has left its declarable window — no longer
- * ``not_ready`` or ``ready``. Its released ``status`` is the chunk's status, not the HTTP status.
+ * The dependent chunk has left its declarable window.
  */
 export type DependentNotEditableView = {
     /**
      * Chunk Id
      */
     chunk_id: string;
+    chunk_status: ChunkStatus;
     /**
      * Detail
      */
@@ -5361,7 +5333,10 @@ export type DependentNotEditableView = {
      * Instance
      */
     instance: string;
-    status: ChunkStatus;
+    /**
+     * Status
+     */
+    status: number;
     /**
      * Title
      */
@@ -5400,7 +5375,7 @@ export type DuplicateCapabilityHarnessProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -5429,7 +5404,7 @@ export type DuplicateFindingProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -5458,7 +5433,7 @@ export type DuplicateReorderIdsProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -5516,7 +5491,7 @@ export type EgressBackfillFailure = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -5586,7 +5561,7 @@ export type EgressBackfillUnavailableProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -5615,7 +5590,7 @@ export type EgressBackfillWindowRefusedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -5665,7 +5640,7 @@ export type EgressResetRefusedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -5736,7 +5711,7 @@ export type EgressResetUnavailableProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -6294,7 +6269,7 @@ export type EqualPlacementBoundsProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -6523,7 +6498,7 @@ export type FederationClientRefusedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -6552,7 +6527,7 @@ export type FederationNoProviderProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -6581,7 +6556,7 @@ export type FederationResponseModeProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -6845,7 +6820,7 @@ export type FindingNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -6874,7 +6849,7 @@ export type FindingNotInChunkProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -6903,7 +6878,7 @@ export type FindingNoteRequiredProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -6974,7 +6949,7 @@ export type FindingSupersedesItselfProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -7030,7 +7005,7 @@ export type FindingTransitionRefusedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -7142,7 +7117,7 @@ export type FindingWriteContendedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -7369,7 +7344,7 @@ export type FlowNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -7582,7 +7557,7 @@ export type FoldWouldCloseCycleProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -7826,38 +7801,27 @@ export type ForgeEntry = {
 };
 
 /**
- * ForgeInUseDetail
- */
-export type ForgeInUseDetail = {
-    /**
-     * Code
-     */
-    code: 'forge_in_use';
-    /**
-     * Message
-     */
-    message: string;
-    /**
-     * Referrers
-     */
-    referrers: Array<RecordReferrer>;
-};
-
-/**
  * ForgeInUseProblem
  *
  * Enabled records still name the forge.
  */
 export type ForgeInUseProblem = {
-    detail: ForgeInUseDetail;
+    /**
+     * Detail
+     */
+    detail: string;
     /**
      * Instance
      */
     instance: string;
     /**
+     * Referrers
+     */
+    referrers: Array<RecordReferrer>;
+    /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -7886,7 +7850,7 @@ export type ForgeNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -7899,34 +7863,23 @@ export type ForgeNotFoundProblem = {
 };
 
 /**
- * ForgeOriginTakenDetail
- */
-export type ForgeOriginTakenDetail = {
-    /**
-     * Api Base
-     */
-    api_base: string;
-    /**
-     * Code
-     */
-    code: 'forge_origin_taken';
-    /**
-     * Holder
-     */
-    holder: string;
-    /**
-     * Message
-     */
-    message: string;
-};
-
-/**
  * ForgeOriginTakenProblem
  *
  * Another forge holds the API origin.
  */
 export type ForgeOriginTakenProblem = {
-    detail: ForgeOriginTakenDetail;
+    /**
+     * Api Base
+     */
+    api_base: string;
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Holder
+     */
+    holder: string;
     /**
      * Instance
      */
@@ -7934,7 +7887,7 @@ export type ForgeOriginTakenProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -7987,30 +7940,19 @@ export type ForgeReferenceView = {
 };
 
 /**
- * ForgeRevisionConflictDetail
- */
-export type ForgeRevisionConflictDetail = {
-    /**
-     * Code
-     */
-    code: 'revision_conflict';
-    /**
-     * Current
-     */
-    current: number;
-    /**
-     * Message
-     */
-    message: string;
-};
-
-/**
  * ForgeRevisionConflictProblem
  *
  * A forge write read a revision the store no longer holds.
  */
 export type ForgeRevisionConflictProblem = {
-    detail: ForgeRevisionConflictDetail;
+    /**
+     * Current
+     */
+    current: number;
+    /**
+     * Detail
+     */
+    detail: string;
     /**
      * Instance
      */
@@ -8018,7 +7960,7 @@ export type ForgeRevisionConflictProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -8031,38 +7973,27 @@ export type ForgeRevisionConflictProblem = {
 };
 
 /**
- * ForgeSlugTakenDetail
- */
-export type ForgeSlugTakenDetail = {
-    /**
-     * Code
-     */
-    code: 'forge_slug_taken';
-    /**
-     * Message
-     */
-    message: string;
-    /**
-     * Slug
-     */
-    slug: string;
-};
-
-/**
  * ForgeSlugTakenProblem
  *
  * Another forge holds the slug.
  */
 export type ForgeSlugTakenProblem = {
-    detail: ForgeSlugTakenDetail;
+    /**
+     * Detail
+     */
+    detail: string;
     /**
      * Instance
      */
     instance: string;
     /**
+     * Slug
+     */
+    slug: string;
+    /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -8277,7 +8208,7 @@ export type GardenProposalAlreadyClosedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -8489,7 +8420,7 @@ export type GardenProposalInvalidProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -8526,7 +8457,7 @@ export type GardenProposalNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -8675,7 +8606,7 @@ export type GardenWindowInvalidProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -8915,7 +8846,7 @@ export type GraphNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -9106,7 +9037,7 @@ export type GraphValidationReport = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -9365,7 +9296,7 @@ export type HostHoldsRoutesProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -9394,7 +9325,7 @@ export type HostLifecycleConflictProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -9432,7 +9363,7 @@ export type HostNameTakenProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -9461,7 +9392,7 @@ export type HostNotEnrolledProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -9490,7 +9421,7 @@ export type HostNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -9707,7 +9638,7 @@ export type HostRetiredProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -9736,7 +9667,7 @@ export type HostRetirementInterruptedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -9765,7 +9696,7 @@ export type HostRetirementUnfinishedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -10111,7 +10042,7 @@ export type HubStoreUnavailableProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -10147,7 +10078,7 @@ export type IdpDisabledProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -10216,7 +10147,7 @@ export type IngestEmptyProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -10245,7 +10176,7 @@ export type IngestItemProjectMismatchProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -10274,7 +10205,7 @@ export type IngestTokenUnclaimedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -10346,7 +10277,7 @@ export type InvalidHarnessesProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -10394,7 +10325,7 @@ export type InvariantsInProgressProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -10433,7 +10364,7 @@ export type InvitationAlreadyResolvedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -10505,7 +10436,7 @@ export type InvitationNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -10646,26 +10577,15 @@ export type LandingFactsPage = {
 };
 
 /**
- * LandingOrderConflictDetail
- */
-export type LandingOrderConflictDetail = {
-    /**
-     * Code
-     */
-    code: 'landing_order_conflict';
-    /**
-     * Message
-     */
-    message: string;
-};
-
-/**
  * LandingOrderConflictProblem
  *
  * Concurrent landing-order writes kept changing the order.
  */
 export type LandingOrderConflictProblem = {
-    detail: LandingOrderConflictDetail;
+    /**
+     * Detail
+     */
+    detail: string;
     /**
      * Instance
      */
@@ -10673,7 +10593,7 @@ export type LandingOrderConflictProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -10761,7 +10681,7 @@ export type LastAdminKeptProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -10790,7 +10710,7 @@ export type LastHubAdminProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -10803,26 +10723,15 @@ export type LastHubAdminProblem = {
 };
 
 /**
- * LastTenantDetail
- */
-export type LastTenantDetail = {
-    /**
-     * Code
-     */
-    code: 'last_tenant';
-    /**
-     * Message
-     */
-    message: string;
-};
-
-/**
  * LastTenantProblem
  *
  * The hub's only open tenant cannot be deleted.
  */
 export type LastTenantProblem = {
-    detail: LastTenantDetail;
+    /**
+     * Detail
+     */
+    detail: string;
     /**
      * Instance
      */
@@ -10830,7 +10739,7 @@ export type LastTenantProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -10859,7 +10768,7 @@ export type LeaseOwnershipProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -10925,7 +10834,7 @@ export type LoginDisabledProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -10948,19 +10857,13 @@ export type LoginFailedProblem = {
      */
     detail: string;
     /**
-     * Error
-     *
-     * @deprecated
-     */
-    error: 'login_failed';
-    /**
      * Instance
      */
     instance: string;
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -10989,7 +10892,7 @@ export type LoginProviderUnknownProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -11018,7 +10921,7 @@ export type LoginThrottledProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -11047,7 +10950,7 @@ export type MachineCredentialForbiddenProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -11076,7 +10979,7 @@ export type MalformedCursorProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -11186,7 +11089,7 @@ export type MemberNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -11269,7 +11172,7 @@ export type MembershipChangeRefusedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -11318,7 +11221,7 @@ export type MigrationTargetIsCurrentPinProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -11547,7 +11450,7 @@ export type NoAnsweredProposalProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -11576,7 +11479,7 @@ export type NoCurrentNodeProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -11605,7 +11508,7 @@ export type NoRunContextProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -11642,7 +11545,7 @@ export type NoStandingDependencyView = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -11786,7 +11689,7 @@ export type NodeNotOnGraphProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -11815,7 +11718,7 @@ export type NodeStepNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -11844,7 +11747,7 @@ export type NotADecisionChoiceProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -11873,7 +11776,7 @@ export type NotInListProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -12044,7 +11947,7 @@ export type PermissionRequiredProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -12073,7 +11976,7 @@ export type PinnedGraphMissingProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -12102,7 +12005,7 @@ export type PlacementBoundsReversedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -12131,7 +12034,7 @@ export type PlacementGapNotAdjacentProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -12231,7 +12134,7 @@ export type PrerequisiteIsEphemeralView = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -12383,7 +12286,7 @@ export type ProjectLinkNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -12412,7 +12315,7 @@ export type ProjectNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -12493,18 +12396,25 @@ export type ProjectRequiredBody = {
 /**
  * ProjectRequiredProblem
  *
- * A project must be selected; its released detail includes the choices.
+ * A project must be selected.
  */
 export type ProjectRequiredProblem = {
-    detail: ProjectRequiredBody;
+    /**
+     * Detail
+     */
+    detail: string;
     /**
      * Instance
      */
     instance: string;
     /**
+     * Projects
+     */
+    projects: Array<ProjectRef>;
+    /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -12533,7 +12443,7 @@ export type ProjectSlugTakenProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -12646,7 +12556,7 @@ export type QuestionAlreadyAnsweredProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -12778,7 +12688,7 @@ export type QuestionClosedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -12807,7 +12717,7 @@ export type QuestionNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -12931,7 +12841,7 @@ export type QuestionWriteFencedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -13148,7 +13058,7 @@ export type ReDeriveScopeRefusedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -13260,15 +13170,9 @@ export type RecordReferrer = {
 /**
  * ReleaseProblem
  *
- * A release refusal with its released discriminator fields.
+ * A release refusal with its reason.
  */
 export type ReleaseProblem = {
-    /**
-     * Chunk Id
-     *
-     * @deprecated
-     */
-    chunk_id: string;
     /**
      * Detail
      */
@@ -13277,14 +13181,11 @@ export type ReleaseProblem = {
      * Instance
      */
     instance: string;
-    /**
-     * @deprecated
-     */
     reason: ReleaseRefusalReason;
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -13366,7 +13267,7 @@ export type RepositoryCoordinateTakenProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -13561,7 +13462,7 @@ export type RepositoryNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -13638,7 +13539,7 @@ export type RepositorySlugTakenProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -13859,7 +13760,7 @@ export type RestartGraphPinChangedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -13951,7 +13852,7 @@ export type RevisionConflictProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -13999,7 +13900,7 @@ export type RoleNotAssignableProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -14064,29 +13965,21 @@ export type RouteClaim = {
 /**
  * RouteClaimConflictProblem
  *
- * A lost claim race; status is deliberately absent.
+ * A lost claim race.
  */
 export type RouteClaimConflictProblem = {
-    /**
-     * Chunk Id
-     *
-     * @deprecated
-     */
-    chunk_id: string;
     /**
      * Detail
      */
     detail: string;
     /**
-     * Held By Runner Id
-     *
-     * @deprecated
-     */
-    held_by_runner_id: string;
-    /**
      * Instance
      */
     instance: string;
+    /**
+     * Status
+     */
+    status: number;
     /**
      * Title
      */
@@ -14101,15 +13994,9 @@ export type RouteClaimConflictProblem = {
 /**
  * RouteClaimDependencyProblem
  *
- * An unmet prerequisite; status is deliberately absent.
+ * An unmet prerequisite.
  */
 export type RouteClaimDependencyProblem = {
-    /**
-     * Chunk Id
-     *
-     * @deprecated
-     */
-    chunk_id: string;
     /**
      * Detail
      */
@@ -14119,11 +14006,9 @@ export type RouteClaimDependencyProblem = {
      */
     instance: string;
     /**
-     * Prerequisite Chunk Id
-     *
-     * @deprecated
+     * Status
      */
-    prerequisite_chunk_id: string;
+    status: number;
     /**
      * Title
      */
@@ -14138,33 +14023,22 @@ export type RouteClaimDependencyProblem = {
 /**
  * RouteClaimIncompatibleProblem
  *
- * A runner unable to execute a claim; status is deliberately absent.
+ * A runner unable to execute a claim.
  */
 export type RouteClaimIncompatibleProblem = {
-    /**
-     * Chunk Id
-     *
-     * @deprecated
-     */
-    chunk_id: string;
     /**
      * Detail
      */
     detail: string;
     /**
-     * Incompatible Runner Id
-     *
-     * @deprecated
-     */
-    incompatible_runner_id: string;
-    /**
      * Instance
      */
     instance: string;
-    /**
-     * @deprecated
-     */
     reason: ClaimDenialReason;
+    /**
+     * Status
+     */
+    status: number;
     /**
      * Title
      */
@@ -14179,15 +14053,13 @@ export type RouteClaimIncompatibleProblem = {
 /**
  * RouteClaimNotReadyProblem
  *
- * A claim denied for now, retaining the released chunk-status string.
+ * A claim denied for now.
  */
 export type RouteClaimNotReadyProblem = {
     /**
-     * Chunk Id
-     *
-     * @deprecated
+     * Chunk Status
      */
-    chunk_id: string;
+    chunk_status: string;
     /**
      * Detail
      */
@@ -14198,10 +14070,8 @@ export type RouteClaimNotReadyProblem = {
     instance: string;
     /**
      * Status
-     *
-     * @deprecated
      */
-    status: string;
+    status: number;
     /**
      * Title
      */
@@ -14220,12 +14090,6 @@ export type RouteClaimNotReadyProblem = {
  */
 export type RouteClaimPausedProblem = {
     /**
-     * Chunk Id
-     *
-     * @deprecated
-     */
-    chunk_id: string;
-    /**
      * Detail
      */
     detail: string;
@@ -14234,15 +14098,9 @@ export type RouteClaimPausedProblem = {
      */
     instance: string;
     /**
-     * Runner Id
-     *
-     * @deprecated
-     */
-    runner_id: string;
-    /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -14287,15 +14145,13 @@ export type RouteClaimResponse = {
 /**
  * RouteClaimTerminalProblem
  *
- * A claim denial whose legacy status is a chunk status, not HTTP status.
+ * A claim denial for a terminal chunk.
  */
 export type RouteClaimTerminalProblem = {
     /**
-     * Chunk Id
-     *
-     * @deprecated
+     * Chunk Status
      */
-    chunk_id: string;
+    chunk_status: string;
     /**
      * Detail
      */
@@ -14306,10 +14162,8 @@ export type RouteClaimTerminalProblem = {
     instance: string;
     /**
      * Status
-     *
-     * @deprecated
      */
-    status: string;
+    status: number;
     /**
      * Title
      */
@@ -14338,7 +14192,7 @@ export type RouteNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -14367,7 +14221,7 @@ export type RouteNotHeldProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -14396,7 +14250,7 @@ export type RouteTerminalProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -14553,7 +14407,7 @@ export type RoutineDefinitionInvalidProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -14682,7 +14536,7 @@ export type RoutineNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -14711,7 +14565,7 @@ export type RoutineNotRunnableProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -14828,7 +14682,7 @@ export type RoutineScopeNotRelatedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -15022,7 +14876,7 @@ export type RunNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -15137,7 +14991,7 @@ export type RunnerAlreadyHostedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -15281,7 +15135,7 @@ export type RunnerCredentialForbiddenProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -15452,7 +15306,7 @@ export type RunnerHoldsRoutesProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -15491,7 +15345,7 @@ export type RunnerIdentityProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -15552,7 +15406,7 @@ export type RunnerLifecycleConflictProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -15590,7 +15444,7 @@ export type RunnerNotEnrolledProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -15619,7 +15473,7 @@ export type RunnerNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -15648,7 +15502,7 @@ export type RunnerNotRegisteredProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -15677,7 +15531,7 @@ export type RunnerNotRetiredProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -15706,7 +15560,7 @@ export type RunnerOwnershipProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -16007,7 +15861,7 @@ export type RunnerReinstateInterruptedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -16036,7 +15890,7 @@ export type RunnerRetireInterruptedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -16090,7 +15944,7 @@ export type RunnerRetiredProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -16172,7 +16026,7 @@ export type RunnerVersionProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -16376,7 +16230,7 @@ export type ScopeNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -16405,7 +16259,7 @@ export type ScopeSlugInvalidProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -16498,7 +16352,7 @@ export type SecretAlreadyExistsProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -16523,38 +16377,27 @@ export type SecretCreateRequest = {
 };
 
 /**
- * SecretInUseDetail
- */
-export type SecretInUseDetail = {
-    /**
-     * Code
-     */
-    code: 'secret_in_use';
-    /**
-     * Message
-     */
-    message: string;
-    /**
-     * Referrers
-     */
-    referrers: Array<RecordReferrer>;
-};
-
-/**
  * SecretInUseProblem
  *
  * Active records still reference the secret.
  */
 export type SecretInUseProblem = {
-    detail: SecretInUseDetail;
+    /**
+     * Detail
+     */
+    detail: string;
     /**
      * Instance
      */
     instance: string;
     /**
+     * Referrers
+     */
+    referrers: Array<RecordReferrer>;
+    /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -16583,7 +16426,7 @@ export type SecretNameInvalidProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -16612,7 +16455,7 @@ export type SecretNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -16653,7 +16496,7 @@ export type SecretRetiredProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -16682,7 +16525,7 @@ export type SecretValueBlankProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -16755,7 +16598,7 @@ export type SelfAnchoredMoveProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -16837,7 +16680,7 @@ export type SettingNotLiveProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -16876,7 +16719,7 @@ export type SettingUnknownProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -16928,7 +16771,7 @@ export type SettingsInvalidProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -17106,7 +16949,7 @@ export type SpendInstantInvalidProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -17129,19 +16972,13 @@ export type SsoRefusedProblem = {
      */
     detail: string;
     /**
-     * Error
-     *
-     * @deprecated
-     */
-    error: 'sso_refused';
-    /**
      * Instance
      */
     instance: string;
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -17170,7 +17007,7 @@ export type SubmissionNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -17356,7 +17193,7 @@ export type SweepNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -17414,7 +17251,7 @@ export type SweepServesNoTenantProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -17443,7 +17280,7 @@ export type SystemArtifactNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -17488,7 +17325,7 @@ export type TargetGraphRetiredProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -17534,7 +17371,7 @@ export type TenantCredentialMismatchProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -17563,7 +17400,7 @@ export type TenantDeletedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -17641,7 +17478,7 @@ export type TenantNameRefusedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -17662,7 +17499,7 @@ export type TenantNotFoundProblem = {
     /**
      * Detail
      */
-    detail: 'no such tenant';
+    detail: string;
     /**
      * Instance
      */
@@ -17670,7 +17507,7 @@ export type TenantNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -17695,28 +17532,15 @@ export type TenantRenameRequest = {
 };
 
 /**
- * TenantRequiredDetail
- *
- * The released object carried in the tenant-selection refusal's detail.
- */
-export type TenantRequiredDetail = {
-    /**
-     * Code
-     */
-    code: 'tenant_required';
-    /**
-     * Message
-     */
-    message: string;
-};
-
-/**
  * TenantRequiredProblem
  *
  * The request must select one of several tenants.
  */
 export type TenantRequiredProblem = {
-    detail: TenantRequiredDetail;
+    /**
+     * Detail
+     */
+    detail: string;
     /**
      * Instance
      */
@@ -17724,7 +17548,7 @@ export type TenantRequiredProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -17869,7 +17693,7 @@ export type TraceReplayFailure = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Steps
      */
@@ -17951,7 +17775,7 @@ export type TraceReplayUnavailableProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -17980,7 +17804,7 @@ export type TraceReplayWindowRefusedProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -18224,7 +18048,7 @@ export type TranscriptSegmentNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -18577,7 +18401,11 @@ export type UnknownProjectProblem = {
     /**
      * Detail
      */
-    detail: Array<UnknownProjectDetail>;
+    detail: string;
+    /**
+     * Errors
+     */
+    errors: Array<UnknownProjectDetail>;
     /**
      * Instance
      */
@@ -18585,7 +18413,7 @@ export type UnknownProjectProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -18614,7 +18442,7 @@ export type UnknownRoleProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -18643,7 +18471,7 @@ export type UnknownServedProjectProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -18684,7 +18512,11 @@ export type UnknownWorkSourceProblem = {
     /**
      * Detail
      */
-    detail: Array<UnknownWorkSourceDetail>;
+    detail: string;
+    /**
+     * Errors
+     */
+    errors: Array<UnknownWorkSourceDetail>;
     /**
      * Instance
      */
@@ -18692,7 +18524,7 @@ export type UnknownWorkSourceProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -18805,7 +18637,7 @@ export type UrgencyIconNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -18858,7 +18690,7 @@ export type UrgencyInUseProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -18891,7 +18723,7 @@ export type UrgencyIsDefaultProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -18920,7 +18752,7 @@ export type UrgencyNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -19202,7 +19034,7 @@ export type UserNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -19526,7 +19358,7 @@ export type WorkItemFieldBlankProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -19555,7 +19387,7 @@ export type WorkItemHeldByDependentsProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -19584,7 +19416,7 @@ export type WorkItemHeldByLiveChunkProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -19613,7 +19445,7 @@ export type WorkItemNotEditableProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -19642,7 +19474,7 @@ export type WorkItemNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -19896,7 +19728,7 @@ export type WorkSourceLocatorTakenProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -19925,7 +19757,7 @@ export type WorkSourceNoEditorProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -19954,7 +19786,7 @@ export type WorkSourceNotFoundProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */
@@ -20021,7 +19853,7 @@ export type WorkSourceSlugTakenProblem = {
     /**
      * Status
      */
-    status?: number;
+    status: number;
     /**
      * Title
      */

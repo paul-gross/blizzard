@@ -204,7 +204,8 @@ def test_a_claim_on_a_finished_chunk_is_denied_as_terminal_not_as_held(tmp_path:
     assert resp.headers["content-type"] == "application/problem+json"
     assert body["type"] == CLAIM_TERMINAL
     assert body["instance"] == "/api/fleet/routes"
-    assert body["status"] == "done"
+    assert body["status"] == 409
+    assert body["chunk_status"] == "done"
     assert "held_by_runner_id" not in body
 
 
@@ -281,8 +282,8 @@ def test_second_claim_loses_with_409(tmp_path: Path) -> None:
     assert loser.status_code == 409
     assert loser.headers["content-type"] == "application/problem+json"
     assert loser.json()["type"] == CLAIM_CONFLICT
-    assert "status" not in loser.json()
-    assert loser.json()["held_by_runner_id"] == "r1"
+    assert loser.json()["status"] == 409
+    assert hub.client.get(f"/api/chunks/{chunk_id}").json()["route"]["runner_id"] == "r1"
 
 
 def test_claim_on_unknown_chunk_is_404(tmp_path: Path) -> None:
@@ -322,8 +323,7 @@ def test_claim_denied_while_hub_paused(tmp_path: Path) -> None:
     body = resp.json()
     assert resp.headers["content-type"] == "application/problem+json"
     assert body["type"] == CLAIM_PAUSED
-    assert body["chunk_id"] == chunk_id
-    assert body["runner_id"] == "r1"
+    assert body["status"] == 403
     # Distinguishable from a 409 conflict: no other runner holds this chunk, it was
     # simply never allowed to enter the race — it stays claimable.
     assert hub.client.get(f"/api/chunks/{chunk_id}").json()["status"] != "running"
@@ -394,8 +394,7 @@ def test_claim_from_an_unregistered_runner_is_denied_before_the_race(tmp_path: P
     assert resp.status_code == 403
     body = resp.json()
     assert body["type"] == CLAIM_RUNNER_UNREGISTERED
-    assert body["chunk_id"] == chunk_id
-    assert body["runner_id"] == "r-unregistered"
+    assert body["status"] == 403
     assert body["detail"] == "runner r-unregistered is not registered at the hub"
     assert hub.client.get(f"/api/chunks/{chunk_id}").json()["status"] == "ready"
 
@@ -434,8 +433,8 @@ def test_claim_denied_when_the_chunk_is_already_stopped(tmp_path: Path) -> None:
 
     assert resp.status_code == 409, resp.text
     body = resp.json()
-    assert body["chunk_id"] == chunk_id
-    assert body["status"] == "stopped"
+    assert body["status"] == 409
+    assert body["chunk_status"] == "stopped"
     # Distinguishable from a race-loss 409 (`RouteClaimConflict`): no other runner
     # holds this chunk, it was simply never eligible to claim in the first place.
     assert "held_by_runner_id" not in body

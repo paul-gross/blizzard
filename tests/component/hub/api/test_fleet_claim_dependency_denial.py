@@ -21,6 +21,7 @@ from blizzard.hub.domain.chunk.ports.dependencies import (
 from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from blizzard.hub.domain.kernel.transactions import LockedTransaction
 from blizzard.hub.domain.operations.complete import CompleteService
+from blizzard.hub.domain.runners.version_window import VersionWindow
 from blizzard.wire.route import CLAIM_DEPENDENCY
 from tests.support.scaffolding import HubHarness, build_hub, count_queries, ingest
 
@@ -50,11 +51,10 @@ def test_claim_denied_when_the_dependency_is_unmet(tmp_path: Path) -> None:
     assert resp.headers["content-type"] == "application/problem+json"
     assert body["type"] == CLAIM_DEPENDENCY
     assert body["instance"] == "/api/fleet/routes"
-    assert body["chunk_id"] == dependent_id
-    assert body["prerequisite_chunk_id"] == prerequisite_id
     # Distinguishable from the other two 409 shapes.
     assert "held_by_runner_id" not in body
-    assert "status" not in body
+    assert body["status"] == 409
+    assert "chunk_status" not in body
     # The claim did not sneak a route onto the blocked chunk before refusing.
     assert hub.client.get(f"/api/chunks/{dependent_id}").json()["route"] is None
 
@@ -159,7 +159,17 @@ def test_claim_denied_the_instant_the_edge_is_declared_mid_tick(tmp_path: Path) 
 
 
 def test_claim_denial_names_the_earliest_declared_unmet_prerequisite(tmp_path: Path) -> None:
-    hub = build_hub(tmp_path)
+    hub = build_hub(tmp_path, hub_version="0.6", version_window=VersionWindow(floor="0.5"))
+    registration = hub.client.post(
+        "/api/fleet/runners",
+        json={
+            "runner_id": "r1",
+            "workspace_id": "w1",
+            "version": "0.5.0",
+            "capabilities": [{"harness_id": "claude", "default": True}],
+        },
+    )
+    assert registration.status_code == 201, registration.text
     dependent_id = ingest(hub, [{"source": "default", "ref": "dependent"}])
     first_prereq_id = ingest(hub, [{"source": "default", "ref": "prereq-1"}])
     second_prereq_id = ingest(hub, [{"source": "default", "ref": "prereq-2"}])

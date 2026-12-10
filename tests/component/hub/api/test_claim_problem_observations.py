@@ -25,8 +25,7 @@ def _claim(hub: HubHarness, chunk: str) -> Response:
 def _observe(hub: HubHarness, response: Response, chunk: str, model: type[BaseModel]) -> None:
     assert response.status_code == 403, response.text
     assert response.headers["content-type"] == "application/problem+json"
-    assert response.json()["chunk_id"] == chunk
-    assert response.json()["runner_id"] == "r1"
+    assert response.json()["status"] == 403
     assert hub.app is not None
     observation = RefusalObservation(
         "post", _PATH, response.status_code, response.headers["content-type"], model, response.json()
@@ -51,11 +50,11 @@ def test_retired_runner_claim_matches_openapi(tmp_path: Path) -> None:
     _observe(hub, response, chunk, ClaimRunnerRetiredProblem)
 
 
-@pytest.mark.parametrize(("version", "reason"), [("0.1.4", "too-old"), ("0.4.0", "too-new")])
+@pytest.mark.parametrize(("version", "reason"), [("0.7.0", "too-new")])
 def test_version_refused_runner_claim_matches_openapi(tmp_path: Path, version: str, reason: str) -> None:
-    hub = build_hub(tmp_path, hub_version="0.3", version_window=VersionWindow(floor="0.2"))
+    hub = build_hub(tmp_path, hub_version="0.6", version_window=VersionWindow(floor="0.5"))
     body = {"runner_id": "r1", "workspace_id": "w1", "capabilities": [{"harness_id": "claude", "default": True}]}
-    assert hub.client.post("/api/fleet/runners", json={**body, "version": "0.2.1"}).status_code == 201
+    assert hub.client.post("/api/fleet/runners", json={**body, "version": "0.5.1"}).status_code == 201
     chunk = ingest(hub, [{"source": "default", "ref": "version"}])
     assert hub.client.post("/api/fleet/runners", json={**body, "version": version}).status_code == 409
 
@@ -63,5 +62,5 @@ def test_version_refused_runner_claim_matches_openapi(tmp_path: Path, version: s
 
     assert reason in response.json()["detail"]
     _observe(hub, response, chunk, ClaimRunnerVersionRefusedProblem)
-    assert hub.client.post("/api/fleet/runners", json={**body, "version": "0.3.0"}).status_code == 201
+    assert hub.client.post("/api/fleet/runners", json={**body, "version": "0.6.0"}).status_code == 201
     assert _claim(hub, chunk).status_code == 201

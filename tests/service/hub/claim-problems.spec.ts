@@ -2,7 +2,8 @@ import { expect, test, RUNNER_VERSION } from '../../harness/fixtures';
 
 test.use({ isolation: 'fresh-tenant' });
 
-test('claim refusals preserve problem and legacy fields without routing the chunk', async ({ api, fleet, issue }) => {
+test('claim refusals return canonical problems without routing the chunk', async ({ api, fleet, issue }) => {
+  expect((await api.get('/api/health')).body.version).toBe(RUNNER_VERSION);
   const { chunk } = await issue('claim problem refusals');
   const id = chunk.chunk_id;
   const runner = await fleet('claim-problems');
@@ -11,13 +12,18 @@ test('claim refusals preserve problem and legacy fields without routing the chun
   const unregistered = await claim();
   expect(unregistered.status).toBe(403);
   expect(unregistered.headers['content-type']).toContain('application/problem+json');
-  expect(unregistered.body).toMatchObject({ type: 'urn:blizzard:problem:claim-runner-unregistered', instance: '/api/fleet/routes', status: 403, chunk_id: id, runner_id: runner.runnerId });
+  expect(unregistered.body).toMatchObject({ type: 'urn:blizzard:problem:claim-runner-unregistered', instance: '/api/fleet/routes', status: 403 });
+  expect(unregistered.body.chunk_id).toBeUndefined();
+  expect(unregistered.body.runner_id).toBeUndefined();
 
-  expect((await runner.post('/api/fleet/runners', { data: { version: RUNNER_VERSION, workspace_id: 'w1', capabilities: [{ harness_id: 'claude', default: true }] } })).status).toBe(201);
+  const registered = await runner.post('/api/fleet/runners', { data: { version: RUNNER_VERSION, workspace_id: 'w1', capabilities: [{ harness_id: 'claude', default: true }] } });
+  expect(registered.status).toBe(201);
+  expect(registered.body.hub_version).toBe(RUNNER_VERSION);
   const notReady = await claim();
   expect(notReady.status).toBe(409);
   expect(notReady.headers['content-type']).toContain('application/problem+json');
-  expect(notReady.body).toMatchObject({ type: 'urn:blizzard:problem:claim-not-ready', instance: '/api/fleet/routes', status: 'not_ready', chunk_id: id });
+  expect(notReady.body).toMatchObject({ type: 'urn:blizzard:problem:claim-not-ready', instance: '/api/fleet/routes', status: 409, chunk_status: 'not_ready' });
+  expect(notReady.body.chunk_id).toBeUndefined();
   const malformed = await runner.post('/api/fleet/routes', { data: { chunk_id: [] } });
   expect(malformed.status).toBe(422);
   expect(malformed.headers['content-type']).toContain('application/json');
