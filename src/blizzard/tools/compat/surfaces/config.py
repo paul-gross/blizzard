@@ -58,5 +58,7 @@ def classify_config(base: dict[str, Any], head: dict[str, Any]) -> list[Violatio
     head_paths = {p["path"] for p in head.get("paths", [])}
     for entry in base.get("paths", []):
         if entry["path"] not in head_paths:
-            findings.append(Violation(SURFACE, entry["path"], "durable path removed", bool(entry.get("deprecated"))))
+            # A durable path carries no `deprecated` flag; its `holds` prose opens "deprecated:" for one on its way out.
+            deprecated = bool(entry.get("deprecated")) or str(entry.get("holds", "")).startswith("deprecated:")
+            findings.append(Violation(SURFACE, entry["path"], "durable path removed", deprecated))
     return findings
