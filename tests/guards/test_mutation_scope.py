@@ -721,10 +721,15 @@ def _blocked_thread_wchan_is_readable() -> bool:
 
     thread = threading.Thread(target=park, daemon=True)
     thread.start()
+    channel = ""
     try:
         parked.wait(5)
-        time.sleep(0.05)  # let the thread reach its blocking wait
-        channel = Path(f"/proc/self/task/{tid[0]}/wchan").read_text().strip()
+        deadline = time.monotonic() + 2.0
+        while time.monotonic() < deadline:  # the thread may not yet be parked: poll before concluding "unreadable"
+            channel = Path(f"/proc/self/task/{tid[0]}/wchan").read_text().strip()
+            if channel not in ("", "0"):
+                break
+            time.sleep(0.02)
     except OSError:
         return False
     finally:
