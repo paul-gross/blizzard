@@ -35,6 +35,7 @@ class WorktreeTarget:
     repo: str
     base_branch: str
     inherited: bool
+    history: str = "any"
 
     @property
     def qualified(self) -> str:

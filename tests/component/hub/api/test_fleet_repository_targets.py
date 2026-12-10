@@ -81,6 +81,7 @@ def test_a_peek_that_opts_in_names_the_offered_chunks_targets(tmp_path: Path) ->
         "repo": "widget",
         "base_branch": "rust-rewrite",
         "inherited": False,
+        "history": "any",
     }
 
 

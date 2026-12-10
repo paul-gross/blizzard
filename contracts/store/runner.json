@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261210_1000_usage_effort",
+  "head_revision": "20261212_1000_merge_history_usage",
   "store": "runner",
   "tables": {
     "asks": {
@@ -449,6 +449,12 @@
           "nullable": false,
           "server_default": false,
           "type": "Integer"
+        },
+        "history": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": true,
+          "type": "String"
         },
         "id": {
           "deprecated": null,

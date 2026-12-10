@@ -49,6 +49,7 @@ test('test_two_projects_on_one_repository_land_on_their_own_branches_through_one
   });
   await host.originCommit(repo.name, REWRITE, 'REWRITE.md', 'the rewrite\n', 'feat: start the rewrite');
   await setBase(api, overriding.id, repo, REWRITE);
+  expect((await api.patch(`/api/repositories/${repo.name}`, { data: { history: 'linear' } })).status).toBe(200);
   expect((await api.post('/api/graphs', { data: { definition_yaml: graph(repo) } })).status).toBe(201);
 
   const rewriteBase = await host.originHead(repo.name, REWRITE);
@@ -60,6 +61,8 @@ test('test_two_projects_on_one_repository_land_on_their_own_branches_through_one
 
   expect(await targetOf(api, onRewrite)).toEqual({ base_branch: REWRITE, inherited: false, captured: true });
   expect(await targetOf(api, onMain)).toEqual({ base_branch: 'main', inherited: true, captured: true });
+  expect((await detail(api, onRewrite)).repository_targets[0]!.history).toBe('linear');
+  expect((await detail(api, onMain)).repository_targets[0]!.history).toBe('linear');
   expect(await baseOf(host, repo, onRewrite)).toBe(rewriteBase);
   expect(await baseOf(host, repo, onMain)).toBe(mainBase);
   const rewriteTree = await host.originTree(repo.name, REWRITE);
@@ -72,12 +75,16 @@ test('test_two_projects_on_one_repository_land_on_their_own_branches_through_one
 
   // Clearing the override sends the project's next chunk to the repository's own branch.
   await setBase(api, overriding.id, repo, null);
+  expect((await api.patch(`/api/repositories/${repo.name}`, { data: { history: 'single-commit' } })).status).toBe(200);
+  expect((await detail(api, onRewrite)).repository_targets[0]!.history).toBe('linear');
+  expect((await detail(api, onMain)).repository_targets[0]!.history).toBe('linear');
   const clearedBase = await host.originHead(repo.name, 'main');
   const rewriteHead = await host.originHead(repo.name, REWRITE);
   const cleared = await ingest(api, forge, repo, overriding.slug, 'after the override is cleared');
   expect((await api.post(`/api/chunks/${cleared}/promote`)).status).toBe(202);
   await untilDone(host, api, [cleared]);
   expect(await targetOf(api, cleared)).toEqual({ base_branch: 'main', inherited: true, captured: true });
+  expect((await detail(api, cleared)).repository_targets[0]!.history).toBe('single-commit');
   expect(await baseOf(host, repo, cleared)).toBe(clearedBase);
   expect(await host.originTree(repo.name, 'main')).toContain(`${cleared}.md`);
   expect(await host.originHead(repo.name, REWRITE)).toBe(rewriteHead);

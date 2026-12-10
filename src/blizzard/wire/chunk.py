@@ -200,6 +200,7 @@ class ChunkRepositoryTargetView(WireModel):
     repository_slug: str
     base_branch: str
     inherited: bool
+    history: str = "any"
     captured_at: str | None = None
 
 

@@ -1,0 +1,30 @@
+"""Repository history is a required, sparse-editable configuration field."""
+
+import pytest
+from pydantic import ValidationError
+
+from blizzard.foundation.repository_history import RepositoryHistory
+from blizzard.hub.domain.config.errors import ConfigFieldError
+from blizzard.hub.domain.config.forges import ForgeId
+from blizzard.hub.domain.config.repositories import RepositoryEdit, RepositoryFields, merge
+from blizzard.wire.repository import RepositoryCreateRequest
+
+
+def test_history_defaults_and_sparse_edit() -> None:
+    fields = RepositoryFields(ForgeId("fg_1"), "owner", "repo", "main", "secret")
+    assert fields.history == RepositoryHistory.ANY
+    changed = merge(fields, RepositoryEdit(history=RepositoryHistory.LINEAR))
+    assert changed.history == RepositoryHistory.LINEAR
+    assert merge(changed, RepositoryEdit()).history == RepositoryHistory.LINEAR
+    with pytest.raises(ConfigFieldError):
+        merge(changed, RepositoryEdit(history=None))
+
+
+def test_create_rejects_unknown_history() -> None:
+    body = {"slug": "repo", "owner": "owner", "repo": "repo", "base_branch": "main"}
+    assert RepositoryCreateRequest.model_validate(body).history == RepositoryHistory.ANY
+    assert RepositoryCreateRequest.model_validate({**body, "history": "single-commit"}).history == (
+        RepositoryHistory.SINGLE_COMMIT
+    )
+    with pytest.raises(ValidationError):
+        RepositoryCreateRequest.model_validate({**body, "history": "unknown"})

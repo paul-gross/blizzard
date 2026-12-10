@@ -927,7 +927,12 @@ def claim_route(
             workspace_id=claim.workspace_id,
             environment_ids=claim.environment_ids,
             repository_targets=(
-                {target.repository_id: target.base_branch for target in claim.repository_targets}
+                {
+                    target.repository_id: (
+                        target.base_branch if target.history is None else (target.base_branch, target.history)
+                    )
+                    for target in claim.repository_targets
+                }
                 if claim.repository_targets is not None
                 else None
             ),

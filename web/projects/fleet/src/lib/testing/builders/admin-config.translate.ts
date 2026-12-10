@@ -98,6 +98,7 @@ export function repositorySummary(overrides: Partial<RepositorySummary> = {}): R
     forge_name: 'GitHub',
     forge_slug: 'github',
     landing_policy: 'merge',
+    history: 'any',
     allow_no_ci: false,
     park_timeout_hours: null,
     retired: false,

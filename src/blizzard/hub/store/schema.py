@@ -595,6 +595,7 @@ repositories = Table(
     Column("forge_id", String, ForeignKey("forges.forge_id", name="fk_repositories_forges"), nullable=False),
     # How work lands into the repository; the hub writes it explicitly, the default speaks for an older writer.
     Column("landing_policy", String, nullable=False, server_default="merge-on-checks"),
+    Column("history", String, nullable=False, server_default="any"),
     Column("allow_no_ci", Boolean, nullable=False, server_default=false()),
     # How long a parked change may wait; null is the default.
     Column("park_timeout_hours", Integer, nullable=True),
@@ -1689,6 +1690,7 @@ chunk_repository_targets = Table(
     Column("base_branch", String, nullable=False),
     # True when the branch is the repository record's own, false when the link's override named it.
     Column("inherited", Boolean, nullable=False),
+    Column("history", String, nullable=False, server_default="any"),
     Column("captured_at", UtcDateTime, nullable=False),
     Column(
         "tenant_id",

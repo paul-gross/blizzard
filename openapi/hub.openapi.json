@@ -4958,6 +4958,11 @@
             ],
             "title": "Captured At"
           },
+          "history": {
+            "$ref": "#/components/schemas/RepositoryHistoryName",
+            "default": "any",
+            "x-blizzard-open": true
+          },
           "inherited": {
             "title": "Inherited",
             "type": "boolean"
@@ -4976,6 +4981,7 @@
           "repository_slug",
           "base_branch",
           "inherited",
+          "history",
           "captured_at"
         ],
         "title": "ChunkRepositoryTargetView",
@@ -5987,6 +5993,17 @@
             "title": "Base Branch",
             "type": "string"
           },
+          "history": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "History"
+          },
           "repository_id": {
             "title": "Repository Id",
             "type": "string"
@@ -6880,6 +6897,126 @@
           "version"
         ],
         "title": "ConfigDocumentV3",
+        "type": "object"
+      },
+      "ConfigDocumentV3WithHistory": {
+        "additionalProperties": false,
+        "description": "A version-3 document including repository history requirements.",
+        "properties": {
+          "cadences": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CadenceEntry"
+            },
+            "title": "Cadences",
+            "type": "array"
+          },
+          "credentials": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CredentialEntry"
+            },
+            "title": "Credentials",
+            "type": "array"
+          },
+          "forges": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ForgeEntry"
+            },
+            "title": "Forges",
+            "type": "array"
+          },
+          "projects": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProjectDocument"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "repositories": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RepositoryEntryV3WithHistory"
+            },
+            "title": "Repositories",
+            "type": "array"
+          },
+          "routines": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RoutineEntry"
+            },
+            "title": "Routines",
+            "type": "array"
+          },
+          "scopes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ScopeEntry"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "secrets": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets",
+            "type": "array"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettingsEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "urgencies": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/UrgencyEntry"
+            },
+            "title": "Urgencies",
+            "type": "array"
+          },
+          "urgency_order": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Urgency Order"
+          },
+          "version": {
+            "const": 3,
+            "title": "Version",
+            "type": "integer"
+          },
+          "work_sources": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WorkSourceEntryV3"
+            },
+            "title": "Work Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "ConfigDocumentV3WithHistory",
         "type": "object"
       },
       "ConfigFieldInvalidProblem": {
@@ -22125,6 +22262,10 @@
             ],
             "title": "Forge"
           },
+          "history": {
+            "$ref": "#/components/schemas/RepositoryHistoryName",
+            "default": "any"
+          },
           "landing_policy": {
             "$ref": "#/components/schemas/LandingPolicyName",
             "default": "merge-on-checks"
@@ -22249,6 +22390,97 @@
         ],
         "title": "RepositoryEntryV3",
         "type": "object"
+      },
+      "RepositoryEntryV3WithHistory": {
+        "additionalProperties": false,
+        "description": "A version-3 repository entry including its history requirement.",
+        "properties": {
+          "allow_no_ci": {
+            "default": false,
+            "title": "Allow No Ci",
+            "type": "boolean"
+          },
+          "base_branch": {
+            "title": "Base Branch",
+            "type": "string"
+          },
+          "credential": {
+            "title": "Credential",
+            "type": "string"
+          },
+          "forge": {
+            "title": "Forge",
+            "type": "string"
+          },
+          "history": {
+            "$ref": "#/components/schemas/RepositoryHistoryName",
+            "default": "any"
+          },
+          "landing_policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LandingPolicyName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "park_timeout_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Park Timeout Hours"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "forge",
+          "owner",
+          "repo",
+          "base_branch",
+          "credential"
+        ],
+        "title": "RepositoryEntryV3WithHistory",
+        "type": "object"
+      },
+      "RepositoryHistoryName": {
+        "description": "History shapes accepted by a repository.",
+        "enum": [
+          "any",
+          "linear",
+          "single-commit"
+        ],
+        "title": "RepositoryHistoryName",
+        "type": "string"
       },
       "RepositoryLinkPatchRequest": {
         "additionalProperties": false,
@@ -22442,6 +22674,16 @@
             ],
             "title": "Forge"
           },
+          "history": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryHistoryName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "landing_policy": {
             "anyOf": [
               {
@@ -22605,6 +22847,11 @@
             "title": "Forge Slug",
             "type": "string"
           },
+          "history": {
+            "$ref": "#/components/schemas/RepositoryHistoryName",
+            "default": "any",
+            "x-blizzard-open": true
+          },
           "landing_policy": {
             "title": "Landing Policy",
             "type": "string"
@@ -22670,6 +22917,7 @@
           "repo",
           "base_branch",
           "landing_policy",
+          "history",
           "allow_no_ci",
           "park_timeout_hours",
           "revision",
@@ -22691,6 +22939,11 @@
           "base_branch": {
             "title": "Base Branch",
             "type": "string"
+          },
+          "history": {
+            "$ref": "#/components/schemas/RepositoryHistoryName",
+            "default": "any",
+            "x-blizzard-open": true
           },
           "inherited": {
             "title": "Inherited",
@@ -22719,7 +22972,8 @@
           "owner",
           "repo",
           "base_branch",
-          "inherited"
+          "inherited",
+          "history"
         ],
         "title": "RepositoryTarget",
         "type": "object"
@@ -43790,17 +44044,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConfigDocumentV3"
+                "$ref": "#/components/schemas/ConfigDocumentV3WithHistory"
               }
             },
             "application/toml": {
               "schema": {
-                "$ref": "#/components/schemas/ConfigDocumentV3"
+                "$ref": "#/components/schemas/ConfigDocumentV3WithHistory"
               }
             },
             "application/yaml": {
               "schema": {
-                "$ref": "#/components/schemas/ConfigDocumentV3"
+                "$ref": "#/components/schemas/ConfigDocumentV3WithHistory"
               }
             }
           },
@@ -44079,7 +44333,7 @@
     },
     "/api/config/export": {
       "get": {
-        "description": "Every project with its standing links, every live urgency \u2014 an icon as its media type and base64 bytes \u2014 in\norder with the tenant's default, every active forge, every active, non-built-in work source and\nrepository, and every active scope, routine (its linked scope set included), and cadence named in its project by\nslug, with every field, every active secret name, and every active credential \u2014 and each retired one a work source\nor repository names, so the document applies \u2014 as a version-3 document that applies back as a no-op. Each work\nsource and repository names the credential it acts with by slug. Retired records are left out, since applying one\nwould enable it. 422 `config_version_retired` for any `version` but 3.",
+        "description": "Export the legacy document representation without repository history requirements.",
         "operationId": "export_config_api_config_export_get",
         "parameters": [
           {
@@ -44172,6 +44426,51 @@
           }
         },
         "summary": "Export Config",
+        "tags": [
+          "config"
+        ]
+      }
+    },
+    "/api/config/export/full": {
+      "get": {
+        "description": "Every project with its standing links, every live urgency \u2014 an icon as its media type and base64 bytes \u2014 in\norder with the tenant's default, every active forge, every active, non-built-in work source and\nrepository, and every active scope, routine (its linked scope set included), and cadence named in its project by\nslug, with every field, every active secret name, and every active credential \u2014 and each retired one a work source\nor repository names, so the document applies \u2014 as a version-3 document that applies back as a no-op. Each work\nsource and repository names the credential it acts with by slug. Retired records are left out, since applying one\nwould enable it. 422 `config_version_retired` for any `version` but 3.",
+        "operationId": "export_config_full_api_config_export_full_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "minimum": 1,
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigDocumentV3WithHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Config Full",
         "tags": [
           "config"
         ]

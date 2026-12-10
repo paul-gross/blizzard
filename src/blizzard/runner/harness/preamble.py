@@ -96,12 +96,12 @@ class Preamble:
         node: str,
         prior: PreambleFingerprint | None = None,
         prior_node: str | None = None,
-        repository_bases: Sequence[tuple[str, str]] = (),
+        repository_bases: Sequence[tuple[str, str, str]] = (),
     ) -> Preamble:
         """``prior`` fingerprints the standing prose the resumed session was last sent (``None`` resuming nothing),
         choosing the full render or one collapsing unchanged layers and announcing changed ones. ``node`` — required,
         so no call site suppresses the role-change line — names this turn's node-step, a differing ``prior_node``
-        composing that line in. ``repository_bases`` pairs each targeted ``owner/repo`` with its integration branch."""
+        composing that line in. ``repository_bases`` pairs each target with its integration branch and history rule."""
         # No runner id row before the runner's first registration at its hub has named one.
         rows = [("runner id", runner_id)] if runner_id is not None else []
         rows += [
@@ -111,7 +111,8 @@ class Preamble:
         for env in environments:
             rows.append(("environment name", env.environment_id))
             rows.append(("environment workdir", env.workdir))
-        rows += [(f"repository {repository} base", branch) for repository, branch in repository_bases]
+        for repository, branch, history in repository_bases:
+            rows += [(f"repository {repository} base", branch), (f"repository {repository} history", history)]
 
         table_lines = ["| Field | Value |", "|-------|-------|"]
         table_lines += [f"| {field} | `{value}` |" for field, value in rows]

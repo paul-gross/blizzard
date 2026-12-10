@@ -194,6 +194,7 @@ binding_targets = Table(
     Column("repo", String, nullable=False),
     Column("base_branch", String, nullable=False),
     Column("inherited", Boolean, nullable=False),
+    Column("history", String, nullable=False, server_default="any"),
     Column("runner_id", String, nullable=False),
     info={"scope": "runner"},
 )

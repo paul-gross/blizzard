@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 import pytest
 
 from blizzard.foundation.landing_policy import LandingPolicy
+from blizzard.foundation.repository_history import RepositoryHistory
 from blizzard.hub.domain.config.changes import ChangeContext, Door, FieldChange
 from blizzard.hub.domain.config.credential_naming import CredentialId
 from blizzard.hub.domain.config.errors import ConfigFieldError
@@ -161,6 +162,7 @@ def test_a_create_diff_lists_every_field_against_none() -> None:
         FieldChange("landing_policy", None, LandingPolicy.MERGE_ON_CHECKS),
         FieldChange("allow_no_ci", None, False),
         FieldChange("credential", None, "cred_gh"),
+        FieldChange("history", None, RepositoryHistory.ANY),
     )
 
 

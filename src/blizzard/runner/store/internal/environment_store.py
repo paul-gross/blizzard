@@ -232,6 +232,7 @@ class EnvironmentStore:
                             "repo": target.repo,
                             "base_branch": target.base_branch,
                             "inherited": target.inherited,
+                            "history": target.history,
                         }
                         for target in targets
                     ],
@@ -305,6 +306,7 @@ class EnvironmentStore:
                 repo=str(r.repo),
                 base_branch=str(r.base_branch),
                 inherited=bool(r.inherited),
+                history=str(r.history),
             )
             for r in self._store.all(stmt)
         )
