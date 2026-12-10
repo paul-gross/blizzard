@@ -3,20 +3,40 @@ placement in its list, and the success line naming where it landed."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Sequence
 from typing import Any, Protocol
 
 import click
 from pydantic import TypeAdapter
 
+from blizzard.hub.cli.command import FleetCommand
 from blizzard.hub.cli.context import CliContext
 
 #: In ``--gap``, the edge standing for the front (as LEFT) or the end (as RIGHT).
 OPEN_EDGE = "-"
 
-POSITION_DEPRECATION = "Name the place with --front, --after, --before, --between or --gap instead."
+_FORMS = "--front, --after, --before, --between or --gap"
 
-_FORMS = "POSITION, --front, --after, --before, --between or --gap"
+_EXTRA_ARGUMENTS = re.compile(r"^Got unexpected extra arguments? \((?P<tokens>.*)\)$")
+
+_REMOVED_POSITION = (
+    "A numeric POSITION is no longer accepted. Name the place with {forms} instead: POSITION 0 becomes --front, "
+    "and any other index N becomes --after the chunk at index N-1 of the list with CHUNK_ID left out."
+)
+
+
+class MoveCommand(FleetCommand):
+    """A ``move`` verb: a numeric positional, once the legacy absolute index, is refused with its replacement."""
+
+    def parse_args(self, ctx: click.Context, args: list[str]) -> list[str]:
+        try:
+            return super().parse_args(ctx, args)
+        except click.UsageError as exc:
+            extra = _EXTRA_ARGUMENTS.match(exc.message)
+            if extra and any(token.lstrip("+-").isdecimal() for token in extra["tokens"].split()):
+                raise click.UsageError(_REMOVED_POSITION.format(forms=_FORMS), ctx=ctx) from exc
+            raise
 
 
 class _RankedListEntry(Protocol):
@@ -56,15 +76,14 @@ def placement_options[F: Callable[..., Any]](func: F) -> F:
 
 
 def placement_of(
-    position: int | None,
     front: bool,
     after: str | None,
     before: str | None,
     between: tuple[str, str] | None,
     gap: tuple[str, str] | None,
-) -> dict[str, object] | None:
-    """The placement one option form names, ``None`` for the numeric POSITION; refused unless exactly one is given."""
-    given = [position is not None, front, after is not None, before is not None, bool(between), bool(gap)]
+) -> dict[str, object]:
+    """The placement the one option form names; refused unless exactly one is given."""
+    given = [front, after is not None, before is not None, bool(between), bool(gap)]
     if sum(given) != 1:
         raise click.UsageError(f"Name exactly one of {_FORMS}.")
     if front:
@@ -75,14 +94,13 @@ def placement_of(
         return {"kind": "before", "anchor_chunk_id": before}
     if between:
         return {"kind": "between", "after_chunk_id": between[0], "before_chunk_id": between[1]}
-    if gap:
-        left, right = gap
-        return {
-            "kind": "gap",
-            "after_chunk_id": None if left == OPEN_EDGE else left,
-            "before_chunk_id": None if right == OPEN_EDGE else right,
-        }
-    return None
+    assert gap
+    left, right = gap
+    return {
+        "kind": "gap",
+        "after_chunk_id": None if left == OPEN_EDGE else left,
+        "before_chunk_id": None if right == OPEN_EDGE else right,
+    }
 
 
 def place[O: _Order](

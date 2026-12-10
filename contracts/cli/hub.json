@@ -1054,7 +1054,7 @@
           "short_help": "Show the whole backlog, front first, at its whole-list positions."
         },
         "move": {
-          "help": "Move CHUNK_ID to the place one form names in the backlog, whole list counted.\n\nName exactly one: --front, --after, --before, --between or --gap, or the deprecated POSITION (0 is the front).\nNo other chunk changes place. Refused when CHUNK_ID or a chunk it is placed against is\nnot in the backlog, a ready chunk included.",
+          "help": "Move CHUNK_ID to the place one form names in the backlog, whole list counted.\n\nName exactly one: --front, --after, --before, --between or --gap.\nNo other chunk changes place. Refused when CHUNK_ID or a chunk it is placed against is\nnot in the backlog, a ready chunk included.",
           "params": [
             {
               "hidden": false,
@@ -1066,18 +1066,6 @@
               "required": true,
               "secondary_opts": [],
               "type": "text"
-            },
-            {
-              "deprecated": true,
-              "hidden": false,
-              "kind": "argument",
-              "name": "position",
-              "opts": [
-                "position"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "integer"
             },
             {
               "help": "Place CHUNK_ID at the front.",
@@ -9249,7 +9237,7 @@
           "short_help": "Show the whole ready queue, front first."
         },
         "move": {
-          "help": "Move CHUNK_ID to the place one form names in the ready queue, whole list counted.\n\nName exactly one: --front, --after, --before, --between or --gap, or the deprecated POSITION (0 is the front).\nNo other chunk changes place. Refused when CHUNK_ID or a chunk it is placed against is\nnot ready, a backlog chunk included.",
+          "help": "Move CHUNK_ID to the place one form names in the ready queue, whole list counted.\n\nName exactly one: --front, --after, --before, --between or --gap.\nNo other chunk changes place. Refused when CHUNK_ID or a chunk it is placed against is\nnot ready, a backlog chunk included.",
           "params": [
             {
               "hidden": false,
@@ -9261,18 +9249,6 @@
               "required": true,
               "secondary_opts": [],
               "type": "text"
-            },
-            {
-              "deprecated": true,
-              "hidden": false,
-              "kind": "argument",
-              "name": "position",
-              "opts": [
-                "position"
-              ],
-              "required": false,
-              "secondary_opts": [],
-              "type": "integer"
             },
             {
               "help": "Place CHUNK_ID at the front.",
