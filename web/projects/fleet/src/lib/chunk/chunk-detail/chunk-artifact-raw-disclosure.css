@@ -5,12 +5,8 @@
   min-height: 0;
   min-width: 0;
 }
-.rd-toggle {
-  align-self: flex-start;
-}
 .rd-raw {
-  flex: 1;
-  min-height: 0;
+  max-height: 50vh;
   overflow: auto;
   margin: 0;
   padding: 4px;

@@ -1,8 +1,8 @@
 import { assetArtifactView, chunkDetail, chunkEscalationView, chunkNeighborhoodView, chunkNeighborView, decisionView, prView, questionView, transitionView } from 'fleet/testing';
 import type { ChunkStatus } from '../../api/hub';
-import { projectChunkDetail } from './chunk-detail.query';
+import { fromChunkDetail } from './chunk-detail.translate';
 
-describe('projectChunkDetail', () => {
+describe('fromChunkDetail', () => {
   it('projects unknown and absent statuses without changing the cached wire aggregate', () => {
     const wire = chunkDetail({
       status: 'future' as ChunkStatus,
@@ -11,7 +11,7 @@ describe('projectChunkDetail', () => {
         dependents: [chunkNeighborView({ status: null })],
       }),
     });
-    const projected = projectChunkDetail(wire);
+    const projected = fromChunkDetail(wire);
     expect(projected.status).toEqual({ kind: 'unknown', raw: 'future' });
     expect(projected.neighborhood.prerequisites[0].laneStatus).toEqual('paused');
     expect(projected.neighborhood.dependents[0].laneStatus).toBeNull();
@@ -20,23 +20,23 @@ describe('projectChunkDetail', () => {
   });
 
   it('translates the urgency reference, keeping an absent one null', () => {
-    expect(projectChunkDetail(chunkDetail({ urgency: { urgency_id: 'urg_1', slug: 'soon' } })).urgency).toEqual({ id: 'urg_1', slug: 'soon' });
-    expect(projectChunkDetail(chunkDetail({ urgency: null })).urgency).toBeNull();
+    expect(fromChunkDetail(chunkDetail({ urgency: { urgency_id: 'urg_1', slug: 'soon' } })).urgency).toEqual({ id: 'urg_1', slug: 'soon' });
+    expect(fromChunkDetail(chunkDetail({ urgency: null })).urgency).toBeNull();
   });
 
   it('copies artifact records and selects domain artifacts without changing the cache', () => {
     const artifact = assetArtifactView();
     const wire = chunkDetail({ artifacts: [artifact] });
-    const projected = projectChunkDetail(wire);
+    const projected = fromChunkDetail(wire);
     expect(projected.artifacts).not.toBe(wire.artifacts);
     expect(projected.artifacts[0]).not.toBe(wire.artifacts[0]);
     expect(projected.artifacts).toEqual([{ ...artifact, kind: 'asset' }]);
-    expect(projectChunkDetail(chunkDetail({ artifacts: [] })).artifacts).toEqual([]);
+    expect(fromChunkDetail(chunkDetail({ artifacts: [] })).artifacts).toEqual([]);
   });
   it('copies history and projects transcript history and current-step facts', () => {
     const history = [transitionView({ from_node_id: 'build', from_node_name: 'Build', epoch: 7, reason: 'Assessment passed' })];
     const wire = chunkDetail({ history, current_node_id: 'review', current_node_name: null, latest_epoch: 8, current_node_terminal: false });
-    const projected = projectChunkDetail(wire);
+    const projected = fromChunkDetail(wire);
     expect(projected.history).toEqual([{
       choice_name: history[0].choice_name,
       epoch: 7,
@@ -56,12 +56,12 @@ describe('projectChunkDetail', () => {
       current: { nodeId: 'review', nodeName: null, epoch: 8, terminal: false },
     });
     expect(projected.transcriptContext.history[0]).not.toBe(history[0]);
-    expect(projectChunkDetail(chunkDetail({ history: [] })).transcriptContext.history).toEqual([]);
+    expect(fromChunkDetail(chunkDetail({ history: [] })).transcriptContext.history).toEqual([]);
   });
 
   it('composes the awaiting-human projection at the wire read', () => {
     const wire = chunkDetail({ questions: [questionView({ answered: false })] });
-    const projected = projectChunkDetail(wire);
+    const projected = fromChunkDetail(wire);
     expect(projected.awaitingHuman.chunk_id).toBe(wire.chunk_id);
     expect(projected.awaitingHuman.terminal).toBe(wire.terminal);
     expect(projected.awaitingHuman.open_questions).toHaveLength(1);
@@ -70,7 +70,7 @@ describe('projectChunkDetail', () => {
 
   it('copies escalation facts without retaining the cached nested object', () => {
     const wire = chunkDetail({ escalation: chunkEscalationView({ cause: 'future-cause' }) });
-    const projected = projectChunkDetail(wire);
+    const projected = fromChunkDetail(wire);
     expect(projected.escalation).toEqual(wire.escalation);
     expect(projected.escalation).not.toBe(wire.escalation);
   });
@@ -82,7 +82,7 @@ describe('projectChunkDetail', () => {
       history: [transitionView()],
       questions: [questionView()],
     });
-    const result = projectChunkDetail(wire);
+    const result = fromChunkDetail(wire);
     expect(result.open_prs).toEqual(wire.open_prs);
     expect(result.open_prs[0]).not.toBe(wire.open_prs[0]);
     expect(result.awaitingHuman.live_decision?.decision_id).toEqual(wire.decision!.decision_id);

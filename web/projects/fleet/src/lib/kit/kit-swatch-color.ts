@@ -113,3 +113,12 @@ export function legibleOnDark(hex: string): string {
   }
   return format(fromOklab(high, a, b));
 }
+
+/**
+ * A project or urgency color as the ink a mark is drawn in on the dark surfaces: a `#rrggbb` custom color lifted by
+ * {@link legibleOnDark}, a palette name resolved to its token by {@link projectColorValue}. The one place the
+ * hex-or-name choice is made.
+ */
+export function legibleInk(color: string): string {
+  return isHexColor(color) ? legibleOnDark(color) : projectColorValue(color);
+}

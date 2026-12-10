@@ -252,7 +252,8 @@ describe('ChunkArtifactBody', () => {
     expect(el.querySelector('[data-testid="artifact-bounce-cause"]')?.textContent).toContain('poll-timeout');
     expect(el.querySelector('[data-testid="artifact-bounce-detail"]')?.textContent).toContain('no verdict');
     expect(el.querySelector('[data-testid="artifact-bounce-unlanded-0"]')?.textContent).toContain('acme/one');
-    el.querySelector<HTMLElement>('[data-testid="artifact-bounce-raw-toggle"]')!.click();
+    el.querySelector<HTMLElement>('[data-testid="artifact-bounce-raw-toggle"] [data-testid="accordion-section-head"]')!.click();
+    await fixture.whenStable();
     await fixture.whenStable();
     expect(el.querySelector('[data-testid="artifact-bounce-raw"]')?.textContent).toBe(raw);
   });

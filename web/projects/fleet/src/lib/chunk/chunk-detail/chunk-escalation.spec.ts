@@ -125,14 +125,20 @@ describe('ChunkEscalation', () => {
     expect(el.querySelector('.esc-hint')?.textContent).toContain(
       "Run as the runner's service account",
     );
-    const fallback = el.querySelector<HTMLDetailsElement>(
+    const fallback = el.querySelector<HTMLElement>(
       '[data-testid="takeover-command-raw-fallback"]',
     );
     expect(fallback).not.toBeNull();
+    const head = fallback!.querySelector<HTMLElement>('[data-testid="accordion-section-head"]')!;
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(fallback?.querySelector('[data-testid="takeover-command-raw"]')).toBeNull();
+    head.click();
+    await fixture.whenStable();
+    await fixture.whenStable();
+    expect(head.getAttribute('aria-expanded')).toBe('true');
     expect(fallback?.textContent).toContain(
       'cd /work/ch_01esc00000000000000000000000 && claude --resume se_01',
     );
-    expect(fallback?.open).toBe(false);
   });
 
   it('renders no command box or copy button, with a distinct message, when the escalation carries neither form', async () => {

@@ -26,15 +26,6 @@
 .raw-fallback {
   margin-top: 6px;
 }
-.raw-fallback summary {
-  cursor: pointer;
-  color: var(--label-dim);
-  font-size: var(--fs-xs);
-  list-style: none;
-}
-.raw-fallback summary::-webkit-details-marker {
-  display: none;
-}
 .raw-fallback .cmd {
   display: block;
   margin-top: 4px;

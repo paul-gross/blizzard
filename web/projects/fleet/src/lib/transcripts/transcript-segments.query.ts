@@ -5,6 +5,7 @@ import * as runnerApi from '../api/runner';
 import { type DaemonTarget, targetKeyRoot } from '../core/daemon-target/daemon-target';
 import { chunkTranscriptSegmentKey, chunkTranscriptsKey } from '../core/query-keys';
 import type { TranscriptSegmentContent, TranscriptSegmentIndex } from './transcript-turn';
+import { fromTranscriptSegmentIndexView } from './transcript-segments.translate';
 import { translateTranscriptTurn } from './transcript-turn.translate';
 
 /** One chunk's segment index through the target's own generated function
@@ -89,24 +90,7 @@ export function injectChunkTranscriptsQuery(target: () => DaemonTarget | null, c
         return data!;
       },
       select: (data: NonNullable<Awaited<ReturnType<typeof fetchSegmentIndex>>['data']>): TranscriptSegmentIndex => {
-        return {
-          chunk_id: data.chunk_id,
-          segments: data.segments.map((segment) => ({
-            segment_id: segment.segment_id,
-            node_id: segment.node_id,
-            epoch: segment.epoch,
-            spawn_generation: segment.spawn_generation,
-            turn_range_start: segment.turn_range_start,
-            turn_range_end: segment.turn_range_end,
-            byte_count: segment.byte_count,
-            final: segment.final,
-            truncated: segment.truncated,
-            harness_id: segment.harness_id,
-            harness_version: segment.harness_version,
-            normalizer_version: segment.normalizer_version,
-            received_at: segment.received_at,
-          })),
-        };
+        return fromTranscriptSegmentIndexView(data);
       },
       retry: shouldRetryTranscriptFetch,
       refetchInterval: false as const,

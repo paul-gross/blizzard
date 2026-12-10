@@ -360,12 +360,12 @@ describe('chunk page General tab layout shell sweep (web:shell-sweep)', () => {
       primary.scrollLeft = 99999;
       expect(primary.scrollLeft, 'wrapped command is clipped, not scrollable').toBeGreaterThan(0);
 
-      const fallback = root.querySelector<HTMLDetailsElement>('[data-testid="takeover-command-raw-fallback"]');
+      const fallback = root.querySelector<HTMLElement>('[data-testid="takeover-command-raw-fallback"]');
       expect(fallback, 'no raw fallback disclosure in the DOM').not.toBeNull();
-      fallback!.open = true;
-      await new Promise((resolve) => requestAnimationFrame(resolve));
+      fallback!.querySelector<HTMLElement>('[data-testid="accordion-section-head"]')!.click();
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-      const raw = fallback!.querySelector<HTMLElement>('.cmd')!;
+      const raw = fallback!.querySelector<HTMLElement>('[data-testid="takeover-command-raw"]')!;
       expect(
         raw.scrollWidth,
         'fixture defect: raw fallback fits 320px, so scrollability is unprovable',

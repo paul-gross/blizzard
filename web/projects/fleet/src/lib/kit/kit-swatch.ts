@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { isHexColor, legibleOnDark, projectColorValue } from './kit-swatch-color';
+import { legibleInk } from './kit-swatch-color';
 
 /**
  * A project's color as a small rounded square — the palette name resolves to its `--project-<name>` token, and an
@@ -22,8 +22,5 @@ export class KitSwatch {
   /** The accessible name and tooltip; `null` marks the swatch decorative. */
   readonly label = input<string | null>(null);
 
-  protected readonly fill = computed(() => {
-    const color = this.color();
-    return isHexColor(color) ? legibleOnDark(color) : projectColorValue(color);
-  });
+  protected readonly fill = computed(() => legibleInk(this.color()));
 }

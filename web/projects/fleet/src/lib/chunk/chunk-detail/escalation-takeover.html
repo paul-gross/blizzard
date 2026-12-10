@@ -22,8 +22,10 @@
   </div>
 }
 @if (hasWrapped() && hasCommand()) {
-  <details class="raw-fallback" data-testid="takeover-command-raw-fallback">
-    <summary>Unwrapped fallback — cds directly into the &lt;workdir&gt;</summary>
-    <code class="cmd">{{ raw() }}</code>
-  </details>
+  <div class="raw-fallback" fleetKitAccordionGroup>
+    <fleet-kit-accordion-section sectionId="takeover-raw-fallback" data-testid="takeover-command-raw-fallback">
+      <span accordionHeader>Unwrapped fallback — cds directly into the &lt;workdir&gt;</span>
+      <code class="cmd" data-testid="takeover-command-raw">{{ raw() }}</code>
+    </fleet-kit-accordion-section>
+  </div>
 }

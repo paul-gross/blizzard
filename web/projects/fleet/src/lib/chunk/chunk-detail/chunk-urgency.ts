@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { Urgency, UrgencyReference } from '../../core/urgency/urgency.domain';
-import { isHexColor, legibleOnDark, projectColorValue } from '../../kit/kit-swatch-color';
+import { legibleInk } from '../../kit/kit-swatch-color';
+import { KitUrgencyMark } from '../../kit/kit-urgency-mark';
 import type { ChunkControl } from './chunk-control';
 
 @Component({
   selector: 'fleet-chunk-urgency',
+  imports: [KitUrgencyMark],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './chunk-urgency.html',
   styleUrl: './chunk-urgency.css',
@@ -17,8 +19,6 @@ export class ChunkUrgency {
   readonly resolvedUrgency = input<Urgency | null>(null);
   /** The banner's image mark, read by the host; shown only in banner mode when the urgency has no emoji. */
   readonly iconUrl = input<string | null>(null);
-  protected urgencyColor(color: string): string {
-    return isHexColor(color) ? legibleOnDark(color) : projectColorValue(color);
-  }
+  protected readonly legibleInk = legibleInk;
   protected readonly selected = computed(() => this.control()?.urgency?.values().find((u) => u.id === this.urgency()?.id) ?? this.resolvedUrgency());
 }
