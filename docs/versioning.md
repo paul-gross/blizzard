@@ -165,8 +165,9 @@ other runners carry on, and retries registration on its tick; its panel's host p
 ([`docs/remote-runner.md`](./remote-runner.md)); a hub whose own line is below `floor` refuses to start. What is checked
 is every committed surface document against every supported release: `blizzard:compat` (`bzh:released-surface-additive`)
 fails a pull request or a push that breaks one unless the break is one the window admits, or one a recorded allowance
-admits because that release line's consumers survive it ([`contracts/compat/README.md`](../contracts/compat/README.md)),
-and `release.yml` runs it again at a tag. [`docs/ci.md`](./ci.md) owns where each run happens.
+admits because that release line's supported consumers survive it
+([`contracts/compat/README.md`](../contracts/compat/README.md)), and `release.yml` runs it again at a tag.
+[`docs/ci.md`](./ci.md) owns where each run happens.
 
 A vocabulary field a response carries is open: a client reads a value outside the vocabulary it knows as unrecognized
 and carries the raw string on, instead of failing. A response field is declared closed only where acting without knowing
@@ -203,13 +204,12 @@ authoritative registry. Operation response declarations and the OpenAPI document
 return. Clients dispatch on `type`, not prose or legacy field presence; an unknown present type is an unexpected
 refusal, not a reason to guess a known outcome.
 
-Hub problems carry `type`, `title`, string `detail` and `instance`; `status`, when present, is a numeric HTTP status.
-HTTP status is authoritative. Structured validation information moves to the `errors` extension, and other structured
-diagnostics use named extensions. Terminal and not-ready claims name the chunk's state `chunk_status`. For a registered
-0.5 runner, the claim endpoint retains the legacy claim refusal shapes, including string chunk `status` or absent
-`status` where those runners expect them. This seam preserves the runner skew window; it is not the shape for other
-clients. Authentication and throttling responses preserve applicable headers, including `WWW-Authenticate` and
-`Retry-After`.
+Hub problems carry `type`, `title`, string `detail`, `instance` and numeric HTTP `status`. HTTP status is authoritative.
+Structured validation information moves to the `errors` extension, and other structured diagnostics use named
+extensions. Terminal and not-ready claims name the chunk's state `chunk_status`. For a registered 0.5 runner, the claim
+endpoint retains the legacy claim refusal shapes, including string chunk `status` or absent `status` where those runners
+expect them. This seam preserves the runner skew window; it is not the shape for other clients. Authentication and
+throttling responses preserve applicable headers, including `WWW-Authenticate` and `Retry-After`.
 
 A runner's local API refuses with the same registered `urn:blizzard:problem:<refusal-name>` types: opening and ending a
 takeover, requeueing a chunk, clearing a usage-limit floor, starting a selftest, replaying traces, reading a transcript
