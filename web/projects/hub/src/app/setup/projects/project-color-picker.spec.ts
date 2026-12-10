@@ -34,7 +34,6 @@ describe('ProjectColorPicker', () => {
     const chosen: string[] = [];
     fixture.componentInstance.choose.subscribe((color) => chosen.push(color));
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="project-color-pink"]')!.click();
-    await fixture.whenStable();
     expect(chosen).toEqual(['pink']);
   });
 
@@ -47,7 +46,6 @@ describe('ProjectColorPicker', () => {
     option.focus();
     option.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
     option.click();
-    await fixture.whenStable();
     expect(chosen).toEqual(['pink']);
   });
 
@@ -86,7 +84,6 @@ describe('ProjectColorPicker', () => {
     input.value = 'bad'; input.dispatchEvent(new Event('input'));
     expect(invalid.at(-1)).toBe(true);
     root.querySelector<HTMLButtonElement>('[data-testid="project-color-pink"]')!.click();
-    await fixture.whenStable();
     expect(invalid.at(-1)).toBe(false);
   });
 

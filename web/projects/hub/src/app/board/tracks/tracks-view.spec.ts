@@ -103,7 +103,6 @@ describe('TracksView', () => {
 
     expect(['6h', '24h', '3d', '7d'].map((v) => q(el, `tracks-span-${v}`) !== null)).toEqual([true, true, true, true]);
     q(el, 'tracks-span-3d')!.click();
-    await fixture.whenStable();
 
     expect(chosen).toEqual(['3d']);
   });

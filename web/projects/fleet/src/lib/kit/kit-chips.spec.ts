@@ -54,10 +54,7 @@ describe('KitChips', () => {
     expect(options[0].getAttribute('aria-selected')).toBe('true');
     expect(options[1].getAttribute('aria-selected')).toBe('false');
 
-    fixture.componentInstance.selected.set(null);
-    await fixture.whenStable();
     (options[0] as HTMLElement).click();
-    await fixture.whenStable();
     expect(fixture.componentInstance.chosen).toBe('a');
   });
 
@@ -87,7 +84,6 @@ describe('KitChips', () => {
     options[0].click();
     await fixture.whenStable();
     options[0].click();
-    await fixture.whenStable();
     expect(fixture.componentInstance.choices).toEqual(['a', 'a']);
   });
 
@@ -114,7 +110,6 @@ describe('KitChips', () => {
     expect(selectedOptions()).toHaveLength(0);
     expect(fixture.componentInstance.choices).toEqual([]);
     options[1].click();
-    await fixture.whenStable();
     expect(fixture.componentInstance.choices).toEqual(['new-1']);
   });
 
@@ -154,7 +149,7 @@ describe('KitChips', () => {
     expect(fixture.componentInstance.choices).toEqual(['b', 'b']);
   });
 
-  it('emits a keyboard change, and nothing on returning to the controlled value', async () => {
+  it('emits keyboard changes even when returning to the controlled value', async () => {
     const fixture = TestBed.createComponent(TestHost);
     fixture.componentInstance.options.set([{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]);
     fixture.componentInstance.selected.set('a');
@@ -162,10 +157,8 @@ describe('KitChips', () => {
     const options = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[role=option]');
     options[0].focus();
     options[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    await fixture.whenStable();
     options[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
-    await fixture.whenStable();
-    expect(fixture.componentInstance.choices).toEqual(['b']);
+    expect(fixture.componentInstance.choices).toEqual(['b', 'a']);
   });
 
   it('blocks a disabled generated option but allows an enabled option', async () => {
@@ -181,7 +174,6 @@ describe('KitChips', () => {
     expect(fixture.componentInstance.choices).toEqual([]);
 
     options[0].click();
-    await fixture.whenStable();
     expect(fixture.componentInstance.choices).toEqual(['a']);
   });
 
@@ -205,7 +197,6 @@ describe('KitChips', () => {
     fixture.componentInstance.disabled.set(false);
     await fixture.whenStable();
     options[1].click();
-    await fixture.whenStable();
     expect(fixture.componentInstance.choices).toEqual(['b']);
   });
 

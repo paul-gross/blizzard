@@ -7,8 +7,9 @@ export type KitGlyphName = 'pause' | 'stop' | 'info' | 'warning' | 'critical' | 
 
 /**
  * A small inline-SVG glyph for a row too dense for a word or a badge. It strokes in
- * `currentColor`, so the consumer colours it, and sizes to `--kit-glyph-size` (12px by default). `--kit-glyph-stroke` sets its stroke width in
- * the 12-unit `viewBox` (1.5 by default), so a larger glyph can keep a fine line.
+ * `currentColor`, so the consumer colours it, and sizes to `--kit-glyph-size` (12px by default).
+ * `--kit-glyph-stroke` sets its stroke width in the 12-unit `viewBox` (1.5 by default), so a
+ * larger glyph can keep a fine line.
  * `label` is its tooltip and accessible name — a glyph never stands without one.
  *
  * Presentational, input-only.
