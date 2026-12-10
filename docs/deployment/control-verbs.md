@@ -135,7 +135,7 @@ operator hand-completed it, no graph cooperation needed.
 
 A graph choice may also point at the reserved target `escalate` (`to: escalate`) instead of `done`: taking it records no
 transition and parks the chunk `needs_human` with an `escalate-choice` escalation, on the node whose choice was taken —
-by a worker's judgement or a gate's resolution. Requeue the chunk to re-run that node at a fresh epoch, with a note that
+by a worker's judgement or a gate's resolution. Requeue the chunk to re-run that node from the start, with a note that
 settles what led to the escalation; stop it to end it. It is legal on runner nodes only.
 
 At a graph-declared human gate no worker re-runs. The requeue opens a new decision, and the chunk waits

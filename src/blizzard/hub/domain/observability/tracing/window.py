@@ -2,7 +2,8 @@
 
 Contract: ``blizzard-product:/delivered/tracing/fleet-spans/spec/emission.md`` §What a sweep does and §The cursor.
 A close or finish is known only from a chunk's whole facts, so the window reads candidates by closing-fact time,
-hydrates them whole, and selects in the domain."""
+hydrates them whole, and selects in the domain.
+The ``oldest_unsent`` lag path alone reads facts completed with their graphs only, so its items are never assembled."""
 
 from __future__ import annotations
 

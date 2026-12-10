@@ -89,10 +89,6 @@ class TraceStore:
         return self._completed(chunk_ids, self._complete_whole)
 
     def closing_step_facts_for(self, chunk_ids: Sequence[str]) -> dict[str, StepFacts]:
-        """The corpus's step facts completed only as far as a step's close and a chunk's finish are told: the graphs
-        that name each node, and nothing else — no runner names, project, tenant name or work-source labels. The same
-        chunks are left out as :meth:`step_facts_for` leaves out, so a lag scan and a window agree on which closing
-        facts close something."""
         return self._completed(chunk_ids, self._complete_graphs)
 
     def _completed(

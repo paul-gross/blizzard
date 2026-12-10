@@ -114,8 +114,9 @@ def get_bulk_work_items(
     include_comments: bool = False,
 ) -> ChunkWorkItemsView:
     """Many chunks' pass-through work items in one read — repeatable ``chunk_id``, at most 100 (``422`` beyond).
-    Each GitHub source is asked once however many items it holds. An unknown or ephemeral chunk id is omitted, never
-    a 404; a per-pointer failure is that entry's own ``error``. Comments are empty unless ``include_comments``."""
+    A GitHub source is asked at most once however many items it holds, and not at all when every item is held. An
+    unknown or ephemeral chunk id is omitted, never a 404; a per-pointer failure is that entry's own ``error``.
+    Comments are empty unless ``include_comments``."""
     if not chunk_id:
         raise ProblemHTTPException(problems_runners.work_items_chunk_ids_required_problem)
     return ChunkWorkItemsView(

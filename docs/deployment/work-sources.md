@@ -296,7 +296,9 @@ asking the source. A read with comments is held apart from one without, and also
 the first read with comments after one without asks again. So do reads that arrive together before the first is
 answered, and the first read after one of the hub's own writes.
 
-- An edit made on the forge shows within 5 minutes. An entry's `fetched_at` says when the item was read.
+- An edit made on the forge shows in the hub's reads within 5 minutes. An entry's `fetched_at` says when the item was
+  read. The board holds the titles it has read for 45 to 75 minutes ([board.md](./board.md)), so an edit can take that
+  long to show there.
 - The hub's own label and close writes show on the next read.
 - A failed read is not held: the next read asks the source again. An item already held keeps answering when the forge
   starts refusing.

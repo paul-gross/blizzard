@@ -177,7 +177,7 @@ class IReadTraceSteps(Protocol):
     def closing_step_facts_for(self, chunk_ids: Sequence[str]) -> dict[str, StepFacts]:
         """As :meth:`step_facts_for`, completed only with the graphs that name each node — ``runner_names``, the
         project and tenant labels and the work-source labels are left unread. What telling a step's close or a
-        chunk's finish needs, and what telling its spans does not."""
+        chunk's finish needs. These facts are not enough to assemble spans."""
         ...
 
     def newest_cursor(self) -> TraceCheckpoint | None:

@@ -94,7 +94,8 @@ The titles are a second read, made after the chunk list has answered, so the lan
 chunks in batches of 16, and each batch's cards gain their titles as that batch answers. Until then each title is a
 one-line placeholder under its label. While the chunk list itself is first loading, each lane and the list fill with
 placeholder cards and rows. Each batch is one request to the hub's bulk read of work items
-([work-sources.md](./work-sources.md)), which asks each work source once however many of the batch's items it holds.
+([work-sources.md](./work-sources.md)), which asks each work source at most once however many of the batch's items it
+holds, and not at all when the hub holds every one of them.
 
 The board keeps each chunk's titles for about an hour, anywhere from 45 to 75 minutes so that they do not all age out
 together, and reuses them across live updates and reconnects alike. As a chunk's titles age out, the open board re-reads
