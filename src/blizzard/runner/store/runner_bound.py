@@ -1,8 +1,9 @@
 """The store package's own types for registering runner-bound stores: a runner's bound connections and binding, and
 what a caller that names its runner builds settings stores through.
 
-A registration resolves by annotation and the host owns these adapters for the process, so a runner's bound instance
-needs a role of its own. :class:`RunnerSettingsAdapters` and :class:`RunnerLeaseRecords` serve any runner asked."""
+A registration resolves by annotation and the host owns the runner-bound adapters for the process, so a runner's
+bound instance needs a role of its own. :class:`RunnerSettingsAdapters` and :class:`RunnerLeaseRecords` serve any
+runner asked."""
 
 from __future__ import annotations
 

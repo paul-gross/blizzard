@@ -844,7 +844,7 @@ export const getWorkItemsApiChunksChunkIdWorkItemsGet = <ThrowOnError extends bo
  * Reconcile a version-2 or version-3 YAML, JSON or TOML document in one transaction.
  *
  * A dry run rolls the transaction back; a refusal leaves the store unchanged.
- * See https://github.com/paul-gross/blizzard/blob/master/docs/deployment/config-documents.md for details.
+ * See the [config documents guide](https://github.com/paul-gross/blizzard/blob/master/docs/deployment/config-documents.md).
  */
 export const applyConfigApiConfigApplyPost = <ThrowOnError extends boolean = false>(options: Options<ApplyConfigApiConfigApplyPostData, ThrowOnError>): RequestResult<ApplyConfigApiConfigApplyPostResponses, ApplyConfigApiConfigApplyPostErrors, ThrowOnError> => (options.client ?? client).post<ApplyConfigApiConfigApplyPostResponses, ApplyConfigApiConfigApplyPostErrors, ThrowOnError>({
     url: '/api/config/apply',
@@ -3453,8 +3453,9 @@ export const assignRoleApiUsersUserIdRolePost = <ThrowOnError extends boolean = 
  * Get Bulk Work Items
  *
  * Many chunks' pass-through work items in one read — repeatable ``chunk_id``, at most 100 (``422`` beyond).
- * Each GitHub source is asked once however many items it holds. An unknown or ephemeral chunk id is omitted, never
- * a 404; a per-pointer failure is that entry's own ``error``. Comments are empty unless ``include_comments``.
+ * A GitHub source is asked at most once however many items it holds, and not at all when every item is held. An
+ * unknown or ephemeral chunk id is omitted, never a 404; a per-pointer failure is that entry's own ``error``.
+ * Comments are empty unless ``include_comments``.
  */
 export const getBulkWorkItemsApiWorkItemsGet = <ThrowOnError extends boolean = false>(options: Options<GetBulkWorkItemsApiWorkItemsGetData, ThrowOnError>): RequestResult<GetBulkWorkItemsApiWorkItemsGetResponses, GetBulkWorkItemsApiWorkItemsGetErrors, ThrowOnError> => (options.client ?? client).get<GetBulkWorkItemsApiWorkItemsGetResponses, GetBulkWorkItemsApiWorkItemsGetErrors, ThrowOnError>({ url: '/api/work-items', ...options });
 

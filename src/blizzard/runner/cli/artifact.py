@@ -180,7 +180,7 @@ def _is_not_found(exc: click.ClickException) -> bool:
     "epoch",
     type=click.IntRange(min=0),
     default=None,
-    help="Read the entry of a node-scope series that `--all-epochs` lists under this number (a bare read "
+    help="Read the entry of a node-scope series that `artifact list --all-epochs` lists under this number (a bare read "
     "returns the newest). This narrows to node scope, so pairing it with `--scope graph`/`--scope system` "
     "is refused. A number the series does not hold is refused, naming those it holds.",
 )

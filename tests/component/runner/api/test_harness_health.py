@@ -4,7 +4,7 @@ determinism) harness binary, and an injected cache proving degradations surface 
 
 The route itself never probes — it only reads the last result some
 earlier ``refresh()`` computed, the way the loop's own tick populates the cache it shares
-with the served app (``HostedApp.harness_health``) — so every test here calls ``refresh()``
+with the served app — so every test here calls ``refresh()``
 on the injected cache itself before reading the route, standing in for that tick."""
 
 from __future__ import annotations

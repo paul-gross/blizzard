@@ -44050,7 +44050,7 @@
     },
     "/api/config/apply": {
       "post": {
-        "description": "Reconcile a version-2 or version-3 YAML, JSON or TOML document in one transaction.\n\nA dry run rolls the transaction back; a refusal leaves the store unchanged.\nSee https://github.com/paul-gross/blizzard/blob/master/docs/deployment/config-documents.md for details.",
+        "description": "Reconcile a version-2 or version-3 YAML, JSON or TOML document in one transaction.\n\nA dry run rolls the transaction back; a refusal leaves the store unchanged.\nSee the [config documents guide](https://github.com/paul-gross/blizzard/blob/master/docs/deployment/config-documents.md).",
         "operationId": "apply_config_api_config_apply_post",
         "parameters": [
           {
@@ -71449,7 +71449,7 @@
     },
     "/api/work-items": {
       "get": {
-        "description": "Many chunks' pass-through work items in one read \u2014 repeatable ``chunk_id``, at most 100 (``422`` beyond).\nEach GitHub source is asked once however many items it holds. An unknown or ephemeral chunk id is omitted, never\na 404; a per-pointer failure is that entry's own ``error``. Comments are empty unless ``include_comments``.",
+        "description": "Many chunks' pass-through work items in one read \u2014 repeatable ``chunk_id``, at most 100 (``422`` beyond).\nA GitHub source is asked at most once however many items it holds, and not at all when every item is held. An\nunknown or ephemeral chunk id is omitted, never a 404; a per-pointer failure is that entry's own ``error``.\nComments are empty unless ``include_comments``.",
         "operationId": "get_bulk_work_items_api_work_items_get",
         "parameters": [
           {

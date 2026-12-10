@@ -1,9 +1,11 @@
-"""The hub store's adapter registrations: every adapter and transaction primitive ``hub/store`` defines, each over the
-tenant's one :class:`ScopedConnections` and handed back as the ``Ref`` an area aliases its ports onto — the transaction
-primitives aliased onto ``IHubTransactions`` and ``IHubReadUnits`` here. The store-free graph declares each registered
-key absent, from the same roster.
+"""The hub store's adapter registrations: every adapter and transaction primitive ``hub/store`` defines, handed back as
+the ``Ref`` an area aliases its ports onto — the transaction primitives aliased onto ``IHubTransactions`` and
+``IHubReadUnits`` here. The tenant-scoped adapters are registered over the tenant's one :class:`ScopedConnections`. The
+store-free graph declares each registered key absent, from the same roster.
 
-The only module besides the composition roots naming ``hub/store/internal``; it acquires nothing."""
+The only module besides the composition roots naming ``hub/store/internal``; it acquires nothing.
+The process registrations (``register_process``, ``register_tenancy``), the exports and the invariant checker are
+process-scoped, not over a tenant's connections."""
 
 from __future__ import annotations
 

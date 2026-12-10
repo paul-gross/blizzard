@@ -1,6 +1,6 @@
 """Subscription routes — the tenant's subscriptions consolidated across hosts by the account fingerprint each sample
 reports. The grouping rule is :mod:`blizzard.hub.domain.runners.consolidated_subscriptions`; this controller reads,
-builds the members, and maps the entries to the wire."""
+and maps the entries to the wire. ``tenant_members`` there builds the members."""
 
 from __future__ import annotations
 
