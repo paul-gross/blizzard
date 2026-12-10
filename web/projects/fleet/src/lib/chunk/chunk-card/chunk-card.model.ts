@@ -1,5 +1,4 @@
 import type { ChunkLandedRepo, ChunkPr } from '../chunk-page/chunk-detail.model';
-import { compactRef } from '../../core/compact-ref';
 import type { Tone } from '../../kit/tone';
 
 /** A group past this many titles folds to its first {@link FOLDED_TITLES} until opened. */
@@ -111,12 +110,6 @@ export function stepLabel(status: string, node: string): string {
   return status === 'stopped' ? 'stopped' : node;
 }
 
-/** What a blocked marking names: the one unmet prerequisite's compact ref, or a count once
- * more than one is unmet. */
-export function blockedLabel(blockedOn: string | null, blockedCount: number): string {
-  return blockedCount > 1 ? `${blockedCount} chunks` : compactRef(blockedOn ?? '');
-}
-
 /** One place a chunk holds on a delivery flow, as a card or row draws it: its line, in its state's tone. */
 export interface ChunkCardPlace {
   /** What keeps the place distinct among the chunk's places — the flow it is on. */
@@ -136,7 +129,7 @@ export interface ChunkCardHolder {
 
 /** A chunk's blocked marking: what it names, and the blocker's own status beside it. */
 export interface ChunkCardBlocked {
-  /** The one unmet prerequisite's compact ref, or the count once more than one is unmet ({@link blockedLabel}). */
+  /** The one unmet prerequisite's compact ref, or the count once more than one is unmet. */
   readonly label: string;
   /** Whether {@link label} is a count rather than a ref. */
   readonly counted: boolean;

@@ -1,4 +1,4 @@
-import { LANES, UNKNOWN_LANE, laneTone, STATUS_LANE, STATUS_TONE, chunkLane, unknownLane } from './chunk-lanes';
+import { columnCount, HUMAN_COLUMN, LANE_COLUMNS, LANES, UNKNOWN_LANE, laneTone, STATUS_LANE, STATUS_TONE, chunkLane, unknownLane } from './chunk-lanes';
 
 /** A status a newer hub may send that this build's generated vocabulary does not list. */
 const NEWER_STATUS = 'newer-status';
@@ -66,5 +66,26 @@ describe('laneTone', () => {
   it('reads idle for the unknown lane and any other key', () => {
     expect(laneTone(UNKNOWN_LANE)).toBe('idle');
     expect(laneTone('toString')).toBe('idle');
+  });
+});
+
+describe('LANE_COLUMNS', () => {
+  it('is LANES left to right with WAIT/HUMAN folded into the human column', () => {
+    expect(LANE_COLUMNS.map((column) => column.key)).toEqual(LANES.map((lane) => lane.key).filter((key) => key !== 'waiting'));
+    expect(LANE_COLUMNS).toContain(HUMAN_COLUMN);
+    expect(HUMAN_COLUMN).toEqual({ key: 'needs', label: 'HUMAN ATTENTION', headerLabel: 'Human', lanes: ['needs', 'waiting'] });
+  });
+
+  it('holds every lane in exactly one column', () => {
+    expect(LANE_COLUMNS.flatMap((column) => column.lanes).sort()).toEqual(LANES.map((lane) => lane.key).sort());
+  });
+});
+
+describe('columnCount', () => {
+  it('sums the column’s member lanes, a lane the map omits counting zero', () => {
+    const human = LANE_COLUMNS.find((column) => column.key === 'needs')!;
+    expect(columnCount(human, new Map([['needs', 2], ['waiting', 3], ['running', 9]]))).toBe(5);
+    expect(columnCount(human, new Map([['waiting', 3]]))).toBe(3);
+    expect(columnCount(human, new Map())).toBe(0);
   });
 });

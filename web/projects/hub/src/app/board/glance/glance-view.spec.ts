@@ -71,23 +71,23 @@ describe('GlanceView', () => {
   }
 
   it('shows a blocked marking on a ready card and omits it on an unblocked card', async () => {
-    const rendered = await cards({ ready: [row({ lane: 'ready', status: 'ready', blocked: { label: 'C-NGDA', title: 'ch_prerequisite' } }), row({ lane: 'ready', status: 'ready' })] });
-    const marking = rendered[0].querySelector('[data-testid="glance-blocked"]');
-    expect(text(marking)).toBe('blocked · C-NGDA');
+    const rendered = await cards({ ready: [row({ lane: 'ready', status: 'ready', blocked: { label: 'C-NGDA', counted: false, title: 'ch_prerequisite', state: 'running' } }), row({ lane: 'ready', status: 'ready' })] });
+    const marking = rendered[0].querySelector('[data-testid="chunk-blocked-by"]');
+    expect(text(marking)).toBe('blocked by C-NGDA (running)');
     expect(marking?.getAttribute('title')).toBe('ch_prerequisite');
-    expect(rendered[1].querySelector('[data-testid="glance-blocked"]')).toBeNull();
+    expect(rendered[1].querySelector('[data-testid="chunk-blocked-by"]')).toBeNull();
   });
 
-  it('shows blocked without a separator when the blocker label is empty', async () => {
-    const [card] = await cards({ ready: [row({ blocked: { label: '', title: '' } })] });
-    expect(text(card.querySelector('[data-testid="glance-blocked"]'))).toBe('blocked');
+  it('shows blocked alone when the blocker label is empty', async () => {
+    const [card] = await cards({ ready: [row({ blocked: { label: '', counted: false, title: '', state: null } })] });
+    expect(text(card.querySelector('[data-testid="chunk-blocked-by"]'))).toBe('blocked');
   });
 
   it('allows a long blocker to shrink with an ellipsis while retaining its full title', async () => {
     const label = 'a-very-long-blocker-reference-that-exceeds-a-phone-width';
-    const [card] = await cards({ ready: [row({ blocked: { label, title: label } })] });
-    const marking = card.querySelector<HTMLElement>('[data-testid="glance-blocked"]')!;
-    const style = getComputedStyle(marking);
+    const [card] = await cards({ ready: [row({ blocked: { label, counted: false, title: label, state: null } })] });
+    const marking = card.querySelector<HTMLElement>('[data-testid="chunk-blocked-by"]')!;
+    const style = getComputedStyle(card.querySelector('fleet-chunk-blocked')!);
     expect(marking.title).toBe(label);
     expect(style.textOverflow).toBe('ellipsis');
     expect(style.minWidth).toBe('0px');

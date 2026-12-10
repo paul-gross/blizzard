@@ -1,8 +1,8 @@
 /* The `fleet/chunk-card` entry point: the chunk card, list row, and work-ref link. */
 
 export {
-  blockedLabel,
   cardShowsStatus,
+  type ChunkCardBlocked,
   type ChunkCardView,
   finishedWord,
   foldTitles,
@@ -12,6 +12,7 @@ export {
   workLines,
   workLinesFailure,
 } from '../lib/chunk/chunk-card/chunk-card.model';
+export { ChunkBlocked } from '../lib/chunk/chunk-card/chunk-blocked';
 export { ChunkCard, ChunkCardProgress } from '../lib/chunk/chunk-card/chunk-card';
 export { ChunkListRow } from '../lib/chunk/chunk-card/chunk-list-row';
 export { LaneIcon } from '../lib/chunk/chunk-card/lane-icon';

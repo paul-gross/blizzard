@@ -26,6 +26,39 @@ export const LANES: readonly Lane[] = [
   { key: 'done', label: 'DONE', headerLabel: 'Done' },
 ];
 
+/**
+ * A board column: one or more {@link LANES} drawn as a single column. The human-attention lanes
+ * share one column; every other lane is its own. It sits beside {@link LANES} rather than
+ * replacing it, because lane placement ({@link STATUS_LANE}, {@link laneCounts}) stays per lane.
+ */
+export interface LaneColumn {
+  /** The column's key — its first member lane's. */
+  readonly key: string;
+  /** The column's engraved heading. */
+  readonly label: string;
+  /** The titlebar stat cell's label. */
+  readonly headerLabel: string;
+  /** The lane keys the column holds, in the order its cards read. */
+  readonly lanes: readonly string[];
+}
+
+/** The column holding the lanes that want a person: NEEDS HUMAN and WAIT/HUMAN. */
+export const HUMAN_COLUMN: LaneColumn = { key: 'needs', label: 'HUMAN ATTENTION', headerLabel: 'Human', lanes: ['needs', 'waiting'] };
+
+/** The board's columns, left → right: {@link LANES} with WAIT/HUMAN folded into the human column. */
+export const LANE_COLUMNS: readonly LaneColumn[] = [
+  { key: 'notready', label: 'BACKLOG', headerLabel: 'Backlog', lanes: ['notready'] },
+  { key: 'ready', label: 'READY', headerLabel: 'Ready', lanes: ['ready'] },
+  HUMAN_COLUMN,
+  { key: 'running', label: 'RUNNING', headerLabel: 'Running', lanes: ['running'] },
+  { key: 'done', label: 'DONE', headerLabel: 'Done', lanes: ['done'] },
+];
+
+/** A column's count: the sum of its member lanes' counts in `perLane`, a lane it omits counting zero. */
+export function columnCount(column: LaneColumn, perLane: ReadonlyMap<string, number>): number {
+  return column.lanes.reduce((sum, lane) => sum + (perLane.get(lane) ?? 0), 0);
+}
+
 /** The DONE lane's key — where every chunk the hub flags `terminal` sits. */
 export const DONE_LANE = 'done';
 

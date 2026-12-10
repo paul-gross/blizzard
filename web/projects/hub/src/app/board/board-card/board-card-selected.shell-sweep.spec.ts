@@ -34,9 +34,7 @@ const CARD: BoardCard = {
   costPartial: false,
   estimatedCostUsd: null,
   completedAt: null,
-  blockedOn: null,
-  blockedCount: 0,
-  blockedOnStatus: null,
+  blocked: null,
   openPrs: [{ repo: 'owner/repo', number: 7, url: 'https://example.test/pr/7' }],
 } as BoardCard;
 

@@ -28,9 +28,7 @@ const CARD: BoardCard = {
   costPartial: false,
   estimatedCostUsd: null,
   completedAt: null,
-  blockedOn: null,
-  blockedCount: 0,
-  blockedOnStatus: null,
+  blocked: null,
 };
 
 const card = (suffix: string, fields: Partial<BoardCard> = {}): BoardCard => ({

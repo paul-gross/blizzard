@@ -1,13 +1,14 @@
 import {
-  blockedLabel,
   cardShowsStatus,
+  type ChunkCardBlocked,
   type ChunkCardView,
   finishedWord,
   stepLabel,
   type WorkLine,
 } from 'fleet/chunk-card';
 import { type ChunkDetailAggregate } from 'fleet/chunk-page';
-import { domainStatusLane, domainStatusTone, formatCost, hasCostFigure, type LaneStatus, openWord, runnerBoardLabel, runnerBoardParts, runnerTitle, type UrgencyReference } from 'fleet/core';
+import { compactRef, domainStatusLane, domainStatusTone, formatCost, hasCostFigure, type LaneStatus, openWord, runnerBoardLabel, runnerBoardParts, runnerTitle, type UrgencyReference } from 'fleet/core';
+import type { BoardChunk } from '../../core/chunks.model';
 import type { FlowPlaceLine } from '../../core/flow-place.model';
 import type { GraphProgressNode } from '../../core/chunks.domain';
 import { graphStepLabel, STEP_RUNNER_SEP } from '../../core/step-label';
@@ -46,17 +47,9 @@ export interface BoardCard {
   /** The chunk's derived completion instant, from `ChunkSummary.completed_at`
    * — null for every non-terminal status. */
   readonly completedAt: string | null;
-  /** The unmet prerequisite's chunk id, from `ChunkSummary.blocked` — null
-   * for every card outside `not_ready`/`ready` (`blizzard-context:/domain/work/statuses.md`),
-   * and for one inside it with no standing edge. Names the immediate prerequisite only. */
-  readonly blockedOn: string | null;
-  /** How many prerequisites are unmet in total, from `BlockedView.unmet_count` — 0 whenever
-   * {@link blockedOn} is null. The count-vs-list choice above 1 is pinned by
-   * `board-card-view.spec.ts`'s "counts the prerequisites instead of naming the first…" case. */
-  readonly blockedCount: number;
-  /** The blocking chunk's own derived status, when exactly one known chunk blocks this
-   * one — null otherwise. */
-  readonly blockedOnStatus: string | null;
+  /** The blocked marking, from `ChunkSummary.blocked` through {@link chunkBlocked} — null for every card outside
+   * `not_ready`/`ready` (`blizzard-context:/domain/work/statuses.md`), and for one inside it with no standing edge. */
+  readonly blocked: ChunkCardBlocked | null;
   readonly openPrs?: readonly ChunkDetailAggregate['open_prs'][number][];
   readonly landedRepos?: readonly ChunkDetailAggregate['landed_repos'][number][];
   readonly awaitingExternalMerge?: boolean;
@@ -75,6 +68,27 @@ export interface BoardCard {
   /** The host the holding runner runs on, joined from the host registry by `ChunkSummary.runner_id` — null when no
    * runner holds the chunk or its host is unknown. */
   readonly hostName?: string | null;
+}
+
+/**
+ * A board chunk's blocked marking as a card and a glance row draw it, or `null` for a chunk with none. The one place the
+ * `unmet_count ?? 1` default is applied — it is optional on the wire, so an older payload with a marking and no count
+ * still counts as the one prerequisite it names — and the one place the blocker's status is looked up: the blocker is
+ * itself a chunk on the board, so `statusById` answers without a second read. The state is named only when exactly one
+ * known chunk blocks; a blocker absent from the lookup degrades to its ref alone.
+ */
+export function chunkBlocked(
+  blocked: BoardChunk['blocked'],
+  statusById: ReadonlyMap<string, string>,
+): ChunkCardBlocked | null {
+  if (!blocked) return null;
+  const count = blocked.unmet_count ?? 1;
+  return {
+    label: count > 1 ? `${count} chunks` : compactRef(blocked.prerequisite_chunk_id),
+    counted: count > 1,
+    title: blocked.prerequisite_chunk_id,
+    state: count === 1 ? (statusById.get(blocked.prerequisite_chunk_id) ?? null) : null,
+  };
 }
 
 /** Whether the card draws its delivery block: only in the lanes where a chunk's delivery is in flight (RUNNING,
@@ -125,14 +139,7 @@ export function boardCardView(card: BoardCard, surface: BoardCardSurface = 'card
     workLines: card.workLines,
     itemsRead: card.itemsRead,
     holder: runnerId && parts ? { ...parts, title: runnerTitle(runnerId, runnerName, hostName) } : null,
-    blocked: card.blockedOn
-      ? {
-          label: blockedLabel(card.blockedOn, card.blockedCount),
-          counted: card.blockedCount > 1,
-          title: card.blockedOn,
-          state: card.blockedCount === 1 ? card.blockedOnStatus : null,
-        }
-      : null,
+    blocked: card.blocked,
     showsDelivery: showsDelivery(card),
     places: (card.flowPlaces ?? []).map((place) => ({ key: place.flowId, text: place.text, tone: place.tone, title: place.flowId })),
     awaitingExternalMerge: card.awaitingExternalMerge,

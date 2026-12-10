@@ -1,7 +1,9 @@
 import { workLines } from 'fleet/chunk-card';
 import type { ChunkControl } from 'fleet/chunk-detail';
 import {
+  columnCount,
   domainLaneCounts,
+  LANE_COLUMNS,
   type Urgency,
   type LaneCounts,
   compactRef,
@@ -17,7 +19,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import type { BoardWorkItems } from '../../core/work-items/board-work-items.domain';
 import type { BoardChunk } from '../../core/chunks.model';
-import type { BoardCard } from '../board-card/board-card-view.model';
+import { type BoardCard, chunkBlocked } from '../board-card/board-card-view.model';
 import { placeLines } from '../../core/flow-place.model';
 import { boardDonePolicy, type BoardDonePolicy } from '../../core/board-done-policy.model';
 import { boardLayoutOf, type BoardLayout } from '../../core/board-layout.model';
@@ -136,17 +138,21 @@ export class BoardShell {
 
   protected readonly columns = computed(() => {
     const unknown = domainUnknownLane(this.chunks().map((chunk) => ({ status: chunk.laneStatus, terminal: chunk.terminal })));
-    const lanes = LANES.filter((lane) => lane.key !== 'waiting').map((lane) => {
-      if (lane.key === 'needs') return { ...lane, label: 'HUMAN ATTENTION' };
-      return lane.key === DONE_LANE ? { ...lane, label: this.donePolicy().heading } : lane;
-    });
+    const lanes = LANE_COLUMNS.map((column) =>
+      column.key === DONE_LANE ? { ...column, label: this.donePolicy().heading } : column,
+    );
     return unknown === null ? lanes : [...lanes, unknown];
   });
+
+  /** The lane keys a column holds — itself alone for a column the declaration omits (the unknown lane). */
+  private memberLanes(columnKey: string): readonly string[] {
+    return LANE_COLUMNS.find((column) => column.key === columnKey)?.lanes ?? [columnKey];
+  }
 
   protected skeletonsFor(columnKey: string): number {
     if (this.state() !== 'loading') return 0;
     const counts = this.laneSkeletons();
-    return (counts.get(columnKey) ?? 0) + (columnKey === 'needs' ? (counts.get('waiting') ?? 0) : 0);
+    return this.memberLanes(columnKey).reduce((sum, lane) => sum + (counts.get(lane) ?? 0), 0);
   }
   protected readonly layoutTabs = LAYOUT_TABS;
 
@@ -172,8 +178,7 @@ export class BoardShell {
   private readonly cards = computed<Map<string, BoardCard[]>>(() => {
     const grouped = new Map<string, BoardCard[]>(LANES.map((lane) => [lane.key, []]));
     grouped.set(UNKNOWN_LANE, []);
-    // Every chunk's status by id, so a blocked card can name its blocker's state without
-    // a second read — the blocker is itself a chunk on this board.
+    // Every chunk's status by id, so a blocked card can name its blocker's state without a second read.
     const statusById = new Map(this.chunks().map((c) => [c.chunk_id, c.status]));
     for (const chunk of this.chunks()) {
       const workItems = this.workItems().get(chunk.chunk_id);
@@ -193,14 +198,7 @@ export class BoardShell {
         costPartial: chunk.cost?.cost_partial ?? false,
         estimatedCostUsd: chunk.cost?.estimated_cost_usd ?? null,
         completedAt: chunk.completed_at ?? null,
-        blockedOn: chunk.blocked?.prerequisite_chunk_id ?? null,
-        // `unmet_count` is optional on the wire (it defaults server-side), so an older
-        // payload carrying a marking without one still counts as the one it names.
-        blockedCount: chunk.blocked ? (chunk.blocked.unmet_count ?? 1) : 0,
-        // The blocker's status comes from the board's own chunk list — every chunk on
-        // the board is in it, so no extra read, and a blocker somehow absent from it
-        // degrades to naming the ref alone.
-        blockedOnStatus: chunk.blocked ? (statusById.get(chunk.blocked.prerequisite_chunk_id) ?? null) : null,
+        blocked: chunkBlocked(chunk.blocked, statusById),
         openPrs: chunk.open_prs ?? [],
         landedRepos: chunk.landed_repos ?? [],
         awaitingExternalMerge: chunk.awaiting_external_merge ?? false,
@@ -264,7 +262,8 @@ export class BoardShell {
     if (columnKey === DONE_LANE) return this.state() === 'loading' ? null : this.cardsFor(columnKey).length;
     const totals = this.laneTotals();
     if (totals === null) return null;
-    return (totals.get(columnKey) ?? 0) + (columnKey === 'needs' ? (totals.get('waiting') ?? 0) : 0);
+    const column = LANE_COLUMNS.find((candidate) => candidate.key === columnKey);
+    return column === undefined ? (totals.get(columnKey) ?? 0) : columnCount(column, totals);
   }
 
   /** The all-time Done total, or null while the lane totals are unknown. */
@@ -282,8 +281,6 @@ export class BoardShell {
   }
 
   protected boardCardsFor(columnKey: string): readonly BoardCard[] {
-    return columnKey === 'needs'
-      ? [...this.cardsFor('needs'), ...this.cardsFor('waiting')]
-      : this.cardsFor(columnKey);
+    return this.memberLanes(columnKey).flatMap((lane) => this.cardsFor(lane));
   }
 }

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { page } from 'vitest/browser';
 
 import { ChunkCard } from 'fleet/chunk-card';
-import { type BoardCard, boardCardView } from './board-card-view.model';
+import { type BoardCard, boardCardView, chunkBlocked } from './board-card-view.model';
 
 /**
  * A card's rows stack in one order at their fullest — the title, the blocked marking, the
@@ -29,9 +29,7 @@ const CARD: BoardCard = {
   costPartial: false,
   estimatedCostUsd: null,
   completedAt: null,
-  blockedOn: 'ch_01prereq00000000000000000',
-  blockedCount: 1,
-  blockedOnStatus: 'running',
+  blocked: chunkBlocked({ prerequisite_chunk_id: 'ch_01prereq00000000000000000', unmet_count: 1 }, new Map([['ch_01prereq00000000000000000', 'running']])),
   openPrs: [{ repo: 'owner/repo', number: 7, url: 'https://example.test/pr/7' }],
 };
 
@@ -137,10 +135,10 @@ describe('board card row order shell sweep (web:shell-sweep)', () => {
   }
 
   it('keeps a multi-prerequisite count in view, unclipped, at 320px', async () => {
-    const root = await renderCard(320, { ...CARD, blockedCount: 4 });
+    const root = await renderCard(320, { ...CARD, blocked: chunkBlocked({ prerequisite_chunk_id: 'ch_01prereq00000000000000000', unmet_count: 4 }, new Map()) });
     try {
-      const marking = root.querySelector<HTMLElement>('[data-testid="chunk-blocked-by"]')!;
-      const count = marking.querySelector<HTMLElement>('.blk-ref')!;
+      const marking = root.querySelector<HTMLElement>('fleet-chunk-blocked')!;
+      const count = marking.querySelector<HTMLElement>('.count')!;
 
       expect(count.textContent).toBe('4 chunks');
       expect(count.getBoundingClientRect().right, 'the count is clipped off the marking').toBeLessThanOrEqual(

@@ -73,7 +73,7 @@
         <fleet-kit-badge class="gate" tone="waiting" variant="pill">gate</fleet-kit-badge>
       }
       @if (card().blocked; as blocked) {
-        <span class="blocked" [title]="blocked.title">blocked · {{ blocked.label }}</span>
+        <fleet-chunk-blocked [blocked]="blocked" />
       }
     </span>
     <ng-content select="[chunkRowWorker]" />

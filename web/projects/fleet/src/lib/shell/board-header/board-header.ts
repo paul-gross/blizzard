@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { LANES, laneCounts, type LaneCounts } from '../../core/chunk-lanes';
+import { columnCount, LANE_COLUMNS, laneCounts, type LaneCounts } from '../../core/chunk-lanes';
 import { BrandMark } from '../../core/design/brand-mark';
 import { formatCost } from '../../core/cost-format';
 
@@ -123,10 +123,10 @@ export class BoardHeader {
     const perLane = laneCounts(counts);
     return [
       { key: 'total', label: 'Chunks', value: counts.total },
-      ...LANES.filter((lane) => lane.key !== 'waiting').map((lane) => ({
-        key: lane.key,
-        label: lane.key === 'needs' ? 'Human' : lane.headerLabel,
-        value: (perLane.get(lane.key) ?? 0) + (lane.key === 'needs' ? (perLane.get('waiting') ?? 0) : 0),
+      ...LANE_COLUMNS.map((column) => ({
+        key: column.key,
+        label: column.headerLabel,
+        value: columnCount(column, perLane),
       })),
     ];
   });

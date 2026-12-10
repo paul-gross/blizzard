@@ -1,5 +1,5 @@
 import { urgencyPill } from '../../core/urgencies.model';
-import { type WorkLine, LaneIcon, WORK_LINE_FAILURE, workLinesFailure } from 'fleet/chunk-card';
+import { type WorkLine, ChunkBlocked, LaneIcon, WORK_LINE_FAILURE, workLinesFailure } from 'fleet/chunk-card';
 import { ChunkUrgency } from 'fleet/chunk-detail';
 import { domainStatusTone, DONE_LANE, FleetWhen, formatCost, formatSeenTag, hasCostFigure, injectNowSignal, type LaneStatus, laneTone, openWord, type Urgency } from 'fleet/core';
 import {
@@ -61,7 +61,7 @@ export interface Vitals {
 @Component({
   selector: 'app-glance-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkUrgency, FleetSpend, FleetWhen, NodeStrip, KitAsyncState, KitBadge, KitCountStrip, KitCountStripSkeleton, KitPanel, KitSkeleton, LaneIcon, NgTemplateOutlet, RouterLink, AppLink],
+  imports: [ChunkUrgency, FleetSpend, FleetWhen, NodeStrip, KitAsyncState, KitBadge, KitCountStrip, KitCountStripSkeleton, KitPanel, KitSkeleton, ChunkBlocked, LaneIcon, NgTemplateOutlet, RouterLink, AppLink],
   templateUrl: './glance-view.html',
   styleUrl: './glance-view.css',
 })

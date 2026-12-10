@@ -231,24 +231,11 @@
   font-size: var(--fs-xs);
   white-space: nowrap;
 }
-/* The blocked marking under the titles: "BLOCKED BY" carries `.st`'s own engraved
-   label style, and the prerequisite it names reads gold against it — the one part of
-   the line that identifies another chunk. */
-.blk {
-  min-width: 0;
-}
-.blk-ref {
-  color: var(--amber);
-}
-/* A count stands in for the refs it replaces, so it is weighted to read as the
-   substantive word in the phrase rather than as one more label. */
-.blk-count {
-  font-weight: bold;
-}
-/* The blocker's own status beside its ref — the row's label grey, so the ref stays the
-   thing the eye lands on. */
-.blk-state {
-  color: var(--label);
+/* The blocked marking under the titles: on a card it reads in the engraved label style. */
+fleet-chunk-blocked {
+  font-size: var(--fs-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 /* The open-decision marker sits on the step row and never shrinks: it is the
    one thing on the card that says a person is being waited on. */

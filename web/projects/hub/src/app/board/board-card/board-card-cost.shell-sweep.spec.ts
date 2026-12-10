@@ -28,9 +28,7 @@ const CARD: BoardCard = {
   costPartial: true,
   estimatedCostUsd: 678.9,
   completedAt: '2026-07-20T09:30:00Z',
-  blockedOn: null,
-  blockedCount: 0,
-  blockedOnStatus: null,
+  blocked: null,
 };
 
 const WIDTHS = [800, 390, 320];
