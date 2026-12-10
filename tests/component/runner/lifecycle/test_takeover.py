@@ -53,6 +53,7 @@ from blizzard.runner.lifecycle.takeover import (
 from blizzard.runner.loop.steps import Advance, Fill, Pull, Reap, Resume
 from blizzard.runner.node_steps.chunk_state import ChunkState
 from blizzard.runner.process.child_env import AllowlistedEnv
+from tests.support import scaffolding as support
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.runner_fakes import (
     FakeHarness,
@@ -1133,6 +1134,37 @@ def test_startup_recovery_kills_the_worker_and_ends_every_unentered_takeover(tmp
     assert reopened.takeover_id != "tko_1"
     # A repeat finds nothing to do.
     assert _recovery(store, probe).run() == 0
+
+
+def _recovery_lease_reads(tmp_path: Path, size: int) -> list[str]:
+    store = make_store(f"sqlite:///{tmp_path / f'runner-{size}.db'}")
+    for index in range(size):
+        chunk, lease, pid = f"ch_{index}", f"lease_{index}", 100 + index
+        _seed_lease(store, chunk=chunk, lease=lease, pid=pid)
+        record_takeover_in_unit(
+            store,
+            takeover_id=f"tko_{index}",
+            chunk_id=chunk,
+            lease_id=lease,
+            session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
+            workdir="/ws/e1",
+            fence_epoch=2,
+            hold_epoch=1,
+            opened_at=_NOW,
+            fence_payload=f'{{"chunk_id": "{chunk}", "epoch": 2}}',
+            lease_token_hash=f"new-token-hash-{index}",
+        )
+    recovery = _recovery(store, FakeProbe())
+    with support.capture_statements(store.engine) as statements:
+        assert recovery.run() == size
+    return [text for text, _ in statements if text.lstrip().startswith("SELECT") and "FROM leases" in text]
+
+
+def test_startup_recovery_reads_are_flat_across_interrupted_takeovers(tmp_path: Path) -> None:
+    """The interrupted takeovers' leases are read in one plural, whatever the set's size; the displacement's own
+    per-lease elicitation probe and the per-takeover writes are not this read."""
+    one, four = _recovery_lease_reads(tmp_path, 1), _recovery_lease_reads(tmp_path, 4)
+    assert len(one) == len(four) == 1
 
 
 def test_startup_recovery_leaves_an_entered_takeover_untouched(tmp_path: Path) -> None:

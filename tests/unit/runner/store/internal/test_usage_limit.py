@@ -88,6 +88,28 @@ def test_a_same_instant_tie_goes_to_the_later_row(host: SubscriptionUsageLimitSt
     assert host.latest_floor_clear("anthropic") == FloorClear(cleared_at=_T0, by="second")
 
 
+def test_the_plurals_answer_each_slug_as_its_singular_does(host: SubscriptionUsageLimitStore) -> None:
+    host.record_usage_limit_mark("anthropic", _mark(_T0 + timedelta(minutes=5), generation=2))
+    host.record_usage_limit_mark("anthropic", _mark(_T0, generation=1))
+    host.record_usage_limit_mark("openai", _mark(_T0, generation=3, detail="first"))
+    host.record_usage_limit_mark("openai", _mark(_T0, generation=4, detail="second"))  # a same-instant tie
+    host.record_floor_clear("anthropic", FloorClear(cleared_at=_T0, by="first"))
+    host.record_floor_clear("anthropic", FloorClear(cleared_at=_T0, by="second"))
+    host.record_floor_clear("openai", FloorClear(cleared_at=_T0 + timedelta(minutes=9), by="newer"))
+    host.record_floor_clear("openai", FloorClear(cleared_at=_T0, by="older"))
+    slugs = ["anthropic", "openai", "unmarked"]
+
+    marks = host.latest_usage_limit_marks_by_slug(slugs)
+    clears = host.latest_floor_clears_by_slug(slugs)
+
+    assert marks == {s: m for s in slugs if (m := host.latest_usage_limit_mark(s)) is not None}
+    assert clears == {s: c for s in slugs if (c := host.latest_floor_clear(s)) is not None}
+    assert set(marks) == set(clears) == {"anthropic", "openai"}
+    assert marks["openai"].detail == "second"
+    assert clears["anthropic"].by == "second"
+    assert host.latest_usage_limit_marks_by_slug([]) == {}
+
+
 def test_a_mark_with_no_reset_and_no_held_window_reads_back_as_written(host: SubscriptionUsageLimitStore) -> None:
     bare = UsageLimitMark(
         marked_at=_T0,

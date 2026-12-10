@@ -1288,6 +1288,51 @@ def test_resume_marking_on_shutdown_drains_the_marked_leases_recorded_group(tmp_
     assert sleeps == [0.5]
 
 
+def test_resume_marking_drain_signals_exactly_the_active_marked_leases(tmp_path: Path) -> None:
+    """A closed lease carrying a stale mark and an active lease the marking skips are both left unsignalled."""
+    store = _seeded_running_lease_store(tmp_path)
+    for lease_id, chunk_id, pgid in (("lease_1", "ch_1", 100), ("lease_2", "ch_2", 200), ("lease_3", "ch_3", 300)):
+        if lease_id != "lease_1":
+            store.record_mint(
+                new_mint(
+                    NewLease(
+                        lease_id=lease_id,
+                        chunk_id=chunk_id,
+                        graph_id="gr_1",
+                        node_id="nd_build",
+                        node_name="build",
+                        epoch=1,
+                        retries_max=2,
+                        created_at=_NOW,
+                    )
+                )
+            )
+        store.record_spawn(
+            lease_id,
+            pid=pgid,
+            process_start_time=f"start-{pgid}",
+            session=SessionReference(CLAUDE_CODE_HARNESS_ID, f"sess-{pgid}"),
+            spawned_at=_NOW,
+            pgid=pgid,
+        )
+    store.record_resume_intent(lease_id="lease_2", marked_at=_NOW)
+    store.record_closure(lease_id="lease_2", chunk_id="ch_2", node_id="nd_build", reason="completed", closed_at=_NOW)
+    store.record_park(lease_id="lease_3", chunk_id="ch_3", question_id="qn_1", parked_at=_NOW)
+    probe = FakeProbe(alive={(pgid, f"start-{pgid}") for pgid in (100, 200, 300)}, groups_alive={100, 200, 300})
+
+    def sleep(_seconds: float) -> None:
+        probe.groups_alive.discard(100)
+
+    marking = ResumeMarking(
+        make_stores(store), make_host_stores(store).daemon_liveness, FixedClock(_NOW), probe, _NO_HARNESSES, sleep
+    )
+
+    marking.on_shutdown()
+
+    assert probe.interrupted_groups == [100]
+    assert probe.killed_groups == []
+
+
 def test_resume_marking_on_shutdown_orphans_a_survivor_through_its_harness_owner(tmp_path: Path) -> None:
     store = _seeded_running_lease_store(tmp_path)
     store.record_spawn(

@@ -954,6 +954,10 @@ RUNNER_CENSUS: dict[tuple[type, str], RunnerRecipe] = {
         w.read.lease_record.latest_lease_with_session_for_chunk(w.chunk_1)
     ),
     (IReadLeaseRecordRepository, "lease"): lambda w: w.read.lease_record.lease(w.lease_1),
+    (IReadLeaseRecordRepository, "leases_for"): lambda w: w.read.lease_record.leases_for([w.lease_1, w.lease_2]),
+    (IReadLeaseRecordRepository, "active_leases_for"): lambda w: w.read.lease_record.active_leases_for(
+        [w.lease_1, w.lease_2]
+    ),
     (IReadLeaseRecordRepository, "list_closed_leases"): lambda w: w.read.lease_record.list_closed_leases(10),
     (IReadLeaseRecordRepository, "attempt_count"): lambda w: w.read.lease_record.attempt_count(w.chunk_1, w.node_a),
     (IReadLeaseRecordRepository, "latest_epoch"): lambda w: w.read.lease_record.latest_epoch(w.chunk_1),
@@ -1131,6 +1135,9 @@ RUNNER_CENSUS: dict[tuple[type, str], RunnerRecipe] = {
     (IReadExternalUsageRepository, "external_usage_sample_at"): lambda w: (
         w.host_read.external_usage.external_usage_sample_at(w.usage_slug, _BASE + timedelta(days=1))
     ),
+    (IReadExternalUsageRepository, "external_usage_samples_at_by_slug"): lambda w: (
+        w.host_read.external_usage.external_usage_samples_at_by_slug({w.usage_slug: _BASE + timedelta(days=1)})
+    ),
     (IReadExternalUsageRepository, "latest_external_usage_attempts_by_slug"): lambda w: (
         w.host_read.external_usage.latest_external_usage_attempts_by_slug([w.usage_slug])
     ),
@@ -1161,6 +1168,12 @@ RUNNER_CENSUS: dict[tuple[type, str], RunnerRecipe] = {
     ),
     (IReadSubscriptionUsageLimitRepository, "latest_floor_clear"): lambda w: (
         w.host_read.usage_limits.latest_floor_clear(w.usage_slug)
+    ),
+    (IReadSubscriptionUsageLimitRepository, "latest_usage_limit_marks_by_slug"): lambda w: (
+        w.host_read.usage_limits.latest_usage_limit_marks_by_slug([w.usage_slug])
+    ),
+    (IReadSubscriptionUsageLimitRepository, "latest_floor_clears_by_slug"): lambda w: (
+        w.host_read.usage_limits.latest_floor_clears_by_slug([w.usage_slug])
     ),
     (IReadRunnerUsageLimitRepository, "latest_usage_limit_mark"): lambda w: (
         w.read.usage_limits.latest_usage_limit_mark()

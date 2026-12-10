@@ -12,6 +12,7 @@ from typing import Any
 from sqlalchemy import Connection, Row, and_, exists, func, inspect, select
 
 from blizzard.foundation.logging import get_logger
+from blizzard.foundation.store.batching import id_batches
 from blizzard.runner.hosting.model import (
     SEED,
     HostedRoster,
@@ -82,7 +83,7 @@ class HostHostedRunnerStore:
 
     def host(self, runner_ids: Sequence[str], hosting: HostingFact) -> tuple[str, ...]:
         with self._store.begin() as conn:
-            hosted = tuple(runner_id for runner_id in runner_ids if _host_locked(conn, runner_id, hosting))
+            hosted = _host_all_locked(conn, runner_ids, hosting)
         if hosted:
             _log.info("runners hosted", runner_ids=list(hosted), door=hosting.door, actor=hosting.actor)
         return hosted
@@ -156,15 +157,35 @@ def _host_beside(conn: Connection, runner_id: str, hosting: HostingFact, alongsi
     """Host ``runner_id`` on ``conn``'s open transaction; a store hosting no runner yet first hosts every runner
     ``alongside`` under the seed's door and actor. Whether ``runner_id`` was hosted."""
     if alongside and not _hosts_any_locked(conn):
-        seeded = HostingFact(actor=SEED, door=SEED, at=hosting.at)
-        for named in alongside:
-            _host_locked(conn, named, seeded)
-    return _host_locked(conn, runner_id, hosting)
+        _host_all_locked(conn, alongside, HostingFact(actor=SEED, door=SEED, at=hosting.at))
+    return bool(_host_all_locked(conn, [runner_id], hosting))
 
 
 def _hosts_any_locked(conn: Connection) -> bool:
     """Whether the store holds any hosted row, read on ``conn``'s open transaction."""
     return bool(conn.execute(select(func.count()).select_from(hosted_runners)).scalar_one())
+
+
+def _host_all_locked(conn: Connection, runner_ids: Sequence[str], hosting: HostingFact) -> tuple[str, ...]:
+    """Host each of ``runner_ids`` the store does not already hold — added or retired, so a retired runner is never
+    brought back — on ``conn``'s open transaction, reading the held ones in one batched read. The ones hosted, in
+    order."""
+    held: set[str] = set()
+    for batch in id_batches(list(dict.fromkeys(runner_ids))):
+        held.update(
+            str(runner_id)
+            for runner_id in conn.execute(
+                select(hosted_runners.c.runner_id).where(hosted_runners.c.runner_id.in_(batch))
+            ).scalars()
+        )
+    hosted: list[str] = []
+    for runner_id in runner_ids:
+        if runner_id in held:
+            continue
+        _insert_hosted_locked(conn, runner_id, hosting)
+        held.add(runner_id)
+        hosted.append(runner_id)
+    return tuple(hosted)
 
 
 def _host_locked(conn: Connection, runner_id: str, hosting: HostingFact) -> bool:
@@ -173,9 +194,13 @@ def _host_locked(conn: Connection, runner_id: str, hosting: HostingFact) -> bool
     held = conn.execute(select(hosted_runners.c.runner_id).where(hosted_runners.c.runner_id == runner_id)).first()
     if held is not None:
         return False
+    _insert_hosted_locked(conn, runner_id, hosting)
+    return True
+
+
+def _insert_hosted_locked(conn: Connection, runner_id: str, hosting: HostingFact) -> None:
     conn.execute(hosted_runners.insert().values(runner_id=runner_id, added_at=hosting.at, added_by=hosting.actor))
     _append_fact_locked(conn, runner_id, HostedRunnerOp.ADDED, hosting)
-    return True
 
 
 def _append_fact_locked(conn: Connection, runner_id: str, op: HostedRunnerOp, hosting: HostingFact) -> None:

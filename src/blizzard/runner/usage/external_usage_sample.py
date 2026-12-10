@@ -8,7 +8,7 @@ never holds a runner's tick (``bzh:lane-contract`` clause 5)."""
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -77,11 +77,12 @@ class IExternalUsageAttemptSink(Protocol):
 
 
 class IEarlySampleTriggers(Protocol):
-    """Whether a subscription is due a sample ahead of its cadence — what its exhaustion asks of the pass."""
+    """Which subscriptions are due a sample ahead of their cadence — what their exhaustion asks of the pass."""
 
-    def due_early(self, slug: str, *, last_attempt_at: datetime | None, now: datetime) -> bool:
-        """``slug`` should be sampled now although its cadence has not come round, given its newest attempt (a miss
-        included) ``last_attempt_at``. Each early sample fires once: the attempt it records is then the newest."""
+    def due_early(self, last_attempt_at_by_slug: Mapping[str, datetime | None], *, now: datetime) -> frozenset[str]:
+        """The slugs of ``last_attempt_at_by_slug`` that should be sampled now although their cadence has not come
+        round, each given its newest attempt (a miss included). Each early sample fires once: the attempt it records
+        is then the newest."""
         ...
 
 
@@ -230,23 +231,37 @@ class ExternalUsageSamplePass:
         return self._subscriptions
 
     def run(self) -> None:
-        """One pass over every declared subscription that is due."""
-        for subscription in self._subscriptions:
+        """One pass over every declared subscription that is due, decided from one read of every anchor before any
+        sample is taken."""
+        bound = [subscription for subscription in self._subscriptions if subscription.sampler is not None]
+        if not bound:
+            return
+        try:
+            due = self._due(bound)
+        except Exception as exc:  # the pass's own reads failed: nothing is sampled this pass
+            _log.warning("external subscription usage sample pass failed", detail=str(exc))
+            return
+        for subscription in bound:
+            if subscription.slug not in due:
+                continue
             try:
                 self._sample_one(subscription)
             except Exception as exc:  # second line of defense — the sampler contract already promises this
                 _log.warning("external subscription usage sample pass failed", slug=subscription.slug, detail=str(exc))
 
+    def _due(self, bound: Sequence[SampledSubscription]) -> frozenset[str]:
+        """The bound slugs due now — by cadence on their newest attempt, else by an early trigger."""
+        attempts = self._attempts.latest_external_usage_attempts_by_slug([s.slug for s in bound])
+        anchors = {s.slug: (a.sampled_at if (a := attempts.get(s.slug)) is not None else None) for s in bound}
+        now = self._clock.now()
+        cadence = {s.slug for s in bound if sample_due(anchors[s.slug], now, s.sample_interval_seconds)}
+        rest = {slug: anchor for slug, anchor in anchors.items() if slug not in cadence}
+        early = self._early.due_early(rest, now=now) if rest else frozenset[str]()
+        return frozenset(cadence) | early
+
     def _sample_one(self, subscription: SampledSubscription) -> None:
         sampler = subscription.sampler
         if sampler is None:
-            return
-        anchor = self._attempts.last_external_usage_attempt_at(subscription.slug)
-        now = self._clock.now()
-        due = sample_due(anchor, now, subscription.sample_interval_seconds) or self._early.due_early(
-            subscription.slug, last_attempt_at=anchor, now=now
-        )
-        if not due:
             return
         attempt = external_usage_attempt(sampler.sample(), slug=subscription.slug, at=self._clock.now())
         result = attempt.result
