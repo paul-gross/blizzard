@@ -30,20 +30,17 @@ with the key ignored.
 `blizzard hub runner add <name>` mints the runner's id — `rn_` followed by a ULID, which never changes — and its bearer
 token together, and records the runner under that name as never connected. It prints both once, the token on a line of
 its own beside the `blizzard runner token set --runner <name>` command that seals it in the host's store, read on stdin
-([The host's token store](#the-hosts-token-store)); there is no read-back. The line after it names the
-`BZ_HUB_TOKEN_<NAME>` variable a host from before that store reads from its directory's `.env` — `<NAME>` is the
-runner's name upper-cased with every character outside `A-Z0-9` replaced by `_`, so `r-claude` names
-`BZ_HUB_TOKEN_R_CLAUDE`. The runner's first registration with that token resolves it to the id, and from then on the
-`name` its `[[runner]]` in `blizzard-host.toml` declares replaces the one `add` was given
-([remote-runner.md](../remote-runner.md#point-it-at-the-hub) owns naming).
+([The host's token store](#the-hosts-token-store)); there is no read-back. The runner's first registration with that
+token resolves it to the id, and from then on the `name` its `[[runner]]` in `blizzard-host.toml` declares replaces the
+one `add` was given ([remote-runner.md](../remote-runner.md#point-it-at-the-hub) owns naming).
 
-A fresh `blizzard-runner init` scaffolds the runner as `runner-local` and looks for `BZ_HUB_TOKEN_RUNNER_LOCAL`, so to
-keep a runner added by hand, add it as `runner-local` and put its token in the new directory's `.env` as
-`BZ_HUB_TOKEN_RUNNER_LOCAL=<token>` before running init; a token under another name's variable is not found, and init
-adds a second runner. The host's first start seals that token in its store. To give the runner another name afterwards,
-change `name`: a sealed token is keyed by the runner's id, so it follows the rename. Only before the host's first start,
-while the token still sits in `.env`, does the variable need renaming to match
-([remote-runner.md](../remote-runner.md#point-it-at-the-hub)).
+A fresh `blizzard-runner init` scaffolds the runner as `runner-local` and, holding no token for it, adds it at the hub
+and seals the token the hub issues in the host's store. To keep a runner added by hand instead, scaffold the directory
+first — `init` against a hub that does not answer writes the host file and a migrated store and adds nothing — then set
+the file's `hub_url` to the hub and the runner's id as the `id` of its `[[runner]]`, seal its token with
+`blizzard runner token set --runner runner-local`, and run init against the hub: it finds the sealed token and keeps
+that runner. To give the runner another name afterwards, change `name`: a sealed token is keyed by the runner's id, so
+it follows the rename ([remote-runner.md](../remote-runner.md#point-it-at-the-hub)).
 
 `add` adds the runner in the tenant the call acts in — `--tenant <tenant_id>`, needed only when you belong to several
 ([tenants.md](./tenants.md#naming-the-tenant-a-call-acts-in)). The runner belongs to that tenant for as long as it
@@ -56,7 +53,8 @@ each project its own repeated `--project` names, and adds the runner serving the
 ([projects.md](./projects.md#runners-serve-projects)).
 
 `blizzard-runner init <dir>` registers the host at the hub its config names — `--hub <url>` or else `BZ_HUB_URL` sets it
-on a fresh config — then joins each `[[runner]]` under it, writing each token the hub issues as it is issued.
+on a fresh config — then joins each `[[runner]]` under it, sealing each runner token the hub issues in the host's store
+as it is issued.
 
 It looks for the host's token first, as the host resolves it: `BZ_HOST_TOKEN` in the process environment, the host
 file's `host_token`, then `BZ_HOST_TOKEN` in the directory's `.env`. A held host token is checked with
@@ -82,9 +80,8 @@ own token and with no side effects) and acts on the answer:
 | a retired runner                                            | stops, naming `hub runner reinstate <id>` then `enroll <id>` — retiring revoked the token, and an add would undo the retirement                |
 | nothing, or an error                                        | fails and adds nothing, so an unreachable hub never gains a duplicate runner                                                                   |
 
-Both stops on a revoked token or a retired runner say where the new token goes: the runtime dir's `.env`, or the source
-that supplied the token init presented, which overrides that file — the host's store, set with
-`blizzard runner token set`, or a deprecated variable or `[hub_tokens]` entry.
+Both stops on a revoked token or a retired runner say where the new token goes: the host's store, set with
+`blizzard runner token set`.
 
 An unknown token means one of two things, and only you can tell which. The hub's data was deliberately reset — a
 development hub started over — and the runner's id went with it: re-run init with `--allow-readd`, and it adds a fresh
@@ -112,23 +109,22 @@ and restore the right store, since a reset would drop the history of the runner 
 runners, restore that runner's token, or reset the store with `blizzard runner store reset <dir>`, which drops every
 fact below the hub's high-water mark, so only for a runner with no history.
 
-A runner's token variable is derived from its `name`, as above; the host file has no key to rename it. Init reads the
-token a runner holds from the host's store first, then from the first of the process environment's
-`BZ_HUB_TOKEN_<NAME>`, the host file's `[hub_tokens]` table keyed by the runner's name (`[hub_tokens] r-claude = "…"`),
-and `BZ_HUB_TOKEN_<NAME>` in the host directory's `.env`, which init writes; a stored token that does not open under the
-host's key stops init, naming `blizzard runner token set`, and never reads as no token. A host file that holds
-`[hub_tokens]` or `host_token` and is readable by anyone but its owner draws a start-up warning. Init replaces only the
-token's line in `.env`, keeps every other line in systemd `EnvironmentFile` syntax, writes the file owner-only (`0600`)
-through an atomic rename, and so replaces a symlinked `.env` with a regular file. When init keeps a token that a
-hand-written `.env` holds, it makes that file owner-only too, leaving its bytes as they are, or warns when it cannot. A
-token the store, the process environment or the host file supplies wins, so when the hub does not know it, init stops
-rather than write a replacement that would go unread.
+Init reads the token a runner holds from the host's store alone, keyed by the runner's id; a stored token that does not
+open under the host's key stops init, naming `blizzard runner token set`, and never reads as no token. Init readies the
+host's key before it reaches the hub, minting one when the host holds none, so a key that cannot seal stops init before
+anything is added. It seals an added runner's token in the store with the runner's identity row, before it writes the
+runner's id to the host file, so a re-run finds that token and keeps the runner.
+
+Init writes only the host's token to `.env`. It replaces only that line, keeps every other line in systemd
+`EnvironmentFile` syntax, writes the file owner-only (`0600`) through an atomic rename, and so replaces a symlinked
+`.env` with a regular file. When init keeps a host token that a hand-written `.env` holds, it makes that file owner-only
+too, leaving its bytes as they are, or warns when it cannot. A host file that holds `host_token` and is readable by
+anyone but its owner draws a start-up warning.
 
 If the hub adds the host but its token cannot be written, init exits naming
-`blizzard hub runner-host retire <id> --hub-url <hub>`. If the hub adds a runner but its token cannot be written, init
-exits naming `blizzard hub runner retire <id> --hub-url <hub>`: the hub holds that runner as never connected, under a
-token nobody has. Retire it, then re-run init. An init interrupted between the two leaves the same runner, which
-`hub runner list` shows as never connected.
+`blizzard hub runner-host retire <id> --hub-url <hub>`. An init interrupted after the hub adds a runner and before its
+token is sealed leaves that runner at the hub as never connected, under a token nobody has, and `hub runner list` shows
+it so: retire it with `blizzard hub runner retire <id> --hub-url <hub>`, then re-run init.
 
 ## The host's token store
 
@@ -136,14 +132,11 @@ A runner's hub token lives in the host's store, sealed with AES-256-GCM under th
 id and the row's revision, so a sealed token copied to another runner's row or restored at an older revision does not
 open. The host reads it from there at every start and every identity check; it is never logged or printed.
 
-Each start, and each offline `blizzard runner tick`, first imports the token of every `[[runner]]` with an id that holds
-no stored token yet: the first of `BZ_HUB_TOKEN_<NAME>` in the process environment, the host file's `[hub_tokens]`, and
-`BZ_HUB_TOKEN_<NAME>` in `.env`, sealed at revision 1. The import never overwrites a stored token, so once a runner's
-token is stored those sources are no longer read for it, and editing them changes nothing: the host warns at start, once
-per runner, while one still holds a token, naming `blizzard runner token set`. They are deprecated, and read only by
-that import. A runner with neither a stored token nor one to import halts, naming `blizzard runner token set`.
-`blizzard runner init` still writes a token it is issued to `.env`, and the next start imports it; `blizzard runner add`
-seals the token it is issued in the store directly.
+The store is the only place a host reads a runner's token. `blizzard runner init` and `blizzard runner add` seal the
+token the hub issues to a runner they add, `blizzard runner token set` replaces one, and `blizzard runner ingest`
+carries a moved runner's token across. A runner with no stored token halts, naming `blizzard runner token set` and
+`blizzard hub runner enroll`. No variable or file supplies a runner's token: `BZ_HUB_TOKEN_<NAME>` in the environment or
+`.env` is not read, and a host file that holds `[hub_tokens]` is refused at load, naming `blizzard runner token set`.
 
 `blizzard runner token set [--runner <name|id>] [<dir>|--dir <dir>]` replaces a runner's token. It reads the value from
 stdin only, strips a trailing newline, refuses an empty one, and never prints it:
@@ -462,8 +455,8 @@ hub does not hold, or holds in another tenant, as `HALTED:` with why.
 
 Each check first compares the revision of the runner's stored token with the one it holds, and opens the token again
 only when it has moved, so setting the token with `blizzard runner token set` resumes a refusing runner in-process, with
-no restart, and a runner that is not refusing presents the new token from its next check. The deprecated token sources
-are not re-read ([The host's token store](#the-hosts-token-store)).
+no restart, and a runner that is not refusing presents the new token from its next check
+([The host's token store](#the-hosts-token-store)).
 
 When the store, not the token or the `id`, is what is wrong, `blizzard runner store reset <dir>` moves the store aside
 under a timestamped name and migrates a fresh one in its place. It deletes nothing: the old store keeps its undelivered

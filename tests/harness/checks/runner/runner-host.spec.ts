@@ -338,13 +338,18 @@ test.describe('an unstarted host', () => {
     expect(fs.readFileSync(envFile, 'utf8')).toBe(before.env);
     expect(runnerHost.runners[name]?.id).toBe(before.id);
     const enrolled = (await mockHub.seed.runner({ name: 'standalone' })).body;
+    // `runner token set` refuses a runner the store does not name, so the store starts over for the enrolled runner.
+    runnerHost.removeStore();
+    expect((await runnerHost.cli(['migrate'])).code).toBe(0);
     runnerHost.prepareStopped({ runnerIds: { [name]: enrolled.runner_id }, runnerTokens: { [name]: enrolled.token } });
     expect(runnerHost.runners[name]?.id).toBe(enrolled.runner_id);
-    expect(fs.readFileSync(path.join(runnerHost.dir, '.env'), 'utf8')).toContain(`BZ_HUB_TOKEN_RUNNER_LOCAL=${enrolled.token}`);
+    expect(runnerHost.hubTokens().runners[name]).toBe(enrolled.token);
+    expect(fs.readFileSync(path.join(runnerHost.dir, '.env'), 'utf8')).not.toContain('BZ_HUB_TOKEN_');
     await runnerHost.restart();
     expect((await runnerHost.api.health()).status).toBe(200);
-    expect((await runnerHost.api.ready()).body.detail).toContain(enrolled.runner_id);
-    expect((await runnerHost.runners[name]?.expecting(503).status())?.status).toBe(503);
+    // The hub resolves the carried token to the enrolled runner, which it holds under no host, so the runner is not held.
+    await runnerHost.step();
+    expect((await runnerHost.runners[name]?.status())?.body.identity?.state).toBe('not_held');
   });
 });
 

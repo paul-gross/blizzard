@@ -16,7 +16,7 @@ function database(dir: string): DatabaseSync {
 
 function tokenFor(dir: string, variable: string): string {
   const entry = fs.readFileSync(path.join(dir, '.env'), 'utf8').split('\n').find((line) => line.startsWith(`${variable}=`));
-  expect(entry, `the CLI must enroll and write ${variable}`).toBeDefined();
+  expect(entry, `the CLI must register the host and write ${variable}`).toBeDefined();
   return entry!.slice(variable.length + 1);
 }
 
@@ -42,7 +42,7 @@ test('test_a_store_that_names_another_runner_halts_that_runner_while_the_host_se
   expect((await host.api.ready()).body.detail).toContain(foreign);
   expect((await host.api.ready()).body.detail).toContain(runner.id);
   expect((await runner.expecting(503).status()).status).toBe(503);
-  expect((await mockHub.runner(tokenFor(host.dir, 'BZ_HUB_TOKEN_RUNNER_LOCAL'), runner.id, 409)).status).toBe(409);
+  expect((await mockHub.runner(host.hubTokens().runners['runner-local']!, runner.id, 409)).status).toBe(409);
   await host.stop();
   const stopped = database(host.dir);
   try {
@@ -67,7 +67,7 @@ test('test_a_host_with_a_token_reports_itself_and_records_its_identity', async (
   expect(record.last_seen_at).not.toBeNull();
   for (const runner of Object.values(host.runners)) {
     await host.step(runner.name);
-    const own = (await mockHub.runner(tokenFor(host.dir, `BZ_HUB_TOKEN_${runner.name.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`), runner.id)).body;
+    const own = (await mockHub.runner(host.hubTokens().runners[runner.name]!, runner.id)).body;
     expect(own.bindings).toEqual([{ project: 'default', workspace_id: 'workspace-local', workspace_unreported: false }]);
     expect(own.subscription).toBe('anthropic');
     expect(own.subscription_unrostered).toBe(false);

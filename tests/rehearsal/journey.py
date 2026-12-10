@@ -356,6 +356,7 @@ class Rehearsal:
         (self.root / "release-refusal-routes.json").write_text(
             json.dumps({route: "available" if route in paths else "unavailable" for route in routes}, indent=2) + "\n"
         )
+        # The baseline's `runner init` wrote the runner's token to `.env`; this release's init seals it instead.
         token = HubTokenFile.of(self.work.dir, hub_token_variable("rehearsal-work")).held()
         if not token:
             raise self._fail(step, "baseline runner has no token")

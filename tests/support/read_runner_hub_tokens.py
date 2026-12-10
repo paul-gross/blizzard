@@ -1,0 +1,34 @@
+"""Print the hub token each runner of a host directory holds sealed in its store, as JSON by runner name — ``null`` for
+a runner with no id or no stored token. The Playwright harness reads a runner's issued token here, since `runner init`
+seals it in the store and writes it nowhere else; the host's key is read from this process's environment, never
+minted."""
+
+import json
+import os
+from pathlib import Path
+from sys import argv
+from typing import cast
+
+from blizzard.cli.config_inputs import packaged_flag_registry, strict_config
+from blizzard.foundation.clock import SystemClock
+from blizzard.runner.cli.host_command_root import host_command_root
+from blizzard.runner.host_config import HostConfig
+from blizzard.runner.hub.sealed_tokens import HubTokens, StoredTokenState
+
+
+def main() -> None:
+    root = Path(argv[1]).resolve()
+    config = HostConfig.load(root, flag_registry=packaged_flag_registry(), strict=strict_config())
+    held: dict[str, str | None] = {}
+    with host_command_root(
+        config, clock=SystemClock(), environ=os.environ, collaborators={"tokens": HubTokens}
+    ) as opened:
+        tokens = cast(HubTokens, opened["tokens"])
+        for entry in config.runners:
+            stored = tokens.stored(entry.id) if entry.id is not None else None
+            held[entry.name] = stored.value if stored is not None and stored.state is StoredTokenState.OPENED else None
+    print(json.dumps(held))
+
+
+if __name__ == "__main__":
+    main()

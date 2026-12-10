@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -124,8 +125,8 @@ export interface RunnerHostOptions {
   runnerAdopted: { name: string; runnerId: string; token: string } | undefined;
   /**
    * A directory the test already initialized, which the host boots over instead of one the fixture creates: enrollment
-   * and `add` are skipped, local runtime files are reconciled when the profile selects harnesses, runners and tokens are read from its
-   * host file and `.env`, and the directory is left to its owner when the host is disposed.
+   * and `add` are skipped, local runtime files are reconciled when the profile selects harnesses, runners are read from its
+   * host file and tokens from its `.env` and store, and the directory is left to its owner when the host is disposed.
    */
   runnerDir: string | undefined;
   /** Forge-backed bare origins supplied by repositories the test owns, replacing the fixture's same-named origins. */
@@ -190,22 +191,19 @@ export interface RunnerHost extends OriginReads {
   /** The whole host log, across restarts. */
   log(): string;
   /**
-   * The hub tokens enrollment issued: each read from the host's `.env` under the variable the host contract derives
-   * for the runner's current name, else the one the handle recorded for it at a rename. The host itself reads a
-   * runner's token from its sealed store once its first boot has imported it, so this is what was issued, not what
-   * the store holds after a `runner token set`.
+   * The host's hub tokens: its host token from `.env`, and each runner's sealed in the store under its id, opened
+   * under the host's key — what `init` sealed, or a later `runner token set`.
    */
   hubTokens(): HostHubTokens;
   /**
-   * Empties the stopped host's `.env` and the tokens the handle recorded, as a host no hub added holds no token. It
-   * holds only before the host's first boot: from then on the store holds each runner's sealed token, which this does
-   * not clear. Throws when the host is running.
+   * Empties the stopped host's `.env` and deletes every runner's sealed token from its store, as a host no hub added
+   * holds no token. Throws when the host is running.
    */
   clearHubTokens(): void;
   /**
-   * The operator's rename on the stopped host: the runner `from` is named `to` in the host file. Its `.env` line is left as it is — the store holds its token
-   * under its id — and the handle records that token under `to`. The handle's `runners` and `hubTokens()` follow the
-   * new name, under the same id. Throws when the host is running, or names no runner `from` or one already named `to`.
+   * The operator's rename on the stopped host: the runner `from` is named `to` in the host file. The store holds its
+   * token under its id, so the handle's `runners` and `hubTokens()` follow the new name, under the same id. Throws when
+   * the host is running, or names no runner `from` or one already named `to`.
    */
   renameRunner(from: string, to: string): void;
   /** Deletes the stopped host's store, `data/host.db` and its sidecars; the next boot builds it anew. Throws when the host is running. */
@@ -237,7 +235,10 @@ export interface RunnerHost extends OriginReads {
    * on its stdin. A non-zero exit is the result, not an error.
    */
   shell(command: string, input?: string): Promise<CliResult>;
-  /** Change documented host files only while stopped; tokens must have been minted by enrollment, not this seam. */
+  /**
+   * Change documented host files only while stopped; tokens must have been minted by enrollment, not this seam. A
+   * runner's token is sealed through the stopped host's `runner token set`, after its id is written.
+   */
   prepareStopped(layout: { hostToken?: string; runnerTokens?: Record<string, string>; runnerSubscriptions?: Record<string, string>; runnerIds?: Record<string, string> }): void;
   /** Whether the winter trap has been run since the host was built; `false` on a host built without `runnerWinterTrap`. */
   winterInvoked(): boolean;
@@ -311,7 +312,7 @@ export interface RunnerHostBuilder {
   disposeAll(): Promise<void>;
 }
 
-/** The tokens a host's `.env` holds: the host's own, and each runner's by runner name. */
+/** A host's hub tokens: its own from `.env`, and each runner's sealed in its store, by runner name. */
 export interface HostHubTokens {
   host: string | undefined;
   runners: Record<string, string | undefined>;
@@ -344,21 +345,23 @@ export function parseDotenv(text: string): Record<string, string> {
   return assigned;
 }
 
-/** The host's issued tokens, by the contract's variable names. */
-export function readHubTokens(dir: string, runnerNames: string[]): HostHubTokens {
+/** The host token `.env` holds, under the contract's one fixed variable. */
+export function readHostToken(dir: string): string | undefined {
   const contract = hostEnvContract();
   const file = path.join(dir, contract.file);
   const assigned = fs.existsSync(file) ? parseDotenv(fs.readFileSync(file, 'utf8')) : {};
   const fixed = contract.variables.find((variable) => variable.name_rule === null);
   if (fixed === undefined) throw new Error(`contracts/config/host.json declares no host token variable: ${JSON.stringify(contract)}`);
-  return { host: assigned[fixed.name], runners: Object.fromEntries(runnerNames.map((name) => [name, assigned[runnerTokenVariable(name)]])) };
+  return assigned[fixed.name];
 }
 
-/** The variable the host contract's name rule derives for a runner's hub token. */
-function runnerTokenVariable(runnerName: string): string {
-  const rule = hostEnvContract().variables.find((variable) => variable.name_rule !== null)?.name_rule;
-  if (rule == null) throw new Error('contracts/config/host.json declares no per-runner token variable');
-  return rule.prefix + (rule.upper_case ? runnerName.toUpperCase() : runnerName).replace(new RegExp(rule.replace_pattern, 'g'), rule.replacement);
+/** Each runner's hub token the host at `dir` holds sealed, by runner name, opened under the key `env` resolves. */
+function readSealedRunnerTokens(dir: string, env: NodeJS.ProcessEnv): Record<string, string | undefined> {
+  const script = path.join(BLIZZARD_ROOT, 'tests', 'support', 'read_runner_hub_tokens.py');
+  const read = spawnSync(requireBinary(binDir(), 'python'), [script, dir], { env, encoding: 'utf8' });
+  if (read.status !== 0) throw new Error(`reading the sealed runner tokens of ${dir} exited ${read.status}:\n${read.stdout}${read.stderr}`);
+  const held = JSON.parse(read.stdout) as Record<string, string | null>;
+  return Object.fromEntries(Object.entries(held).map(([name, token]) => [name, token ?? undefined]));
 }
 
 /** The contract's path entries, for the file a handle edit touches. */
@@ -706,8 +709,6 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
       }
 
       const entries = runnerEntries(readHostFile(dir));
-      /** Each renamed runner's issued token, under its new name: a rename moves no `.env` line. */
-      const renamedTokens: Record<string, string | undefined> = {};
 
       // The default runner's root, which the mock worker reads as `BZ_TRANSCRIPTS_ROOT`; a `runnerEnv` naming it wins.
       const transcriptsRoot = (): string => {
@@ -771,13 +772,18 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
         logTail: () => logTail(logPath),
         log: () => (fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8') : ''),
         hubTokens() {
-          const read = readHubTokens(dir, entries.map((entry) => entry.name));
-          return { host: read.host, runners: Object.fromEntries(Object.entries(read.runners).map(([name, token]) => [name, token ?? renamedTokens[name]])) };
+          const sealed = readSealedRunnerTokens(dir, hostEnv());
+          return { host: readHostToken(dir), runners: Object.fromEntries(entries.map((entry) => [entry.name, sealed[entry.name]])) };
         },
         clearHubTokens() {
           if (daemon !== undefined && isAlive(daemon.pid)) throw new Error('the host is running; stop() it before clearHubTokens()');
           fs.writeFileSync(path.join(dir, hostEnvContract().file), '');
-          for (const name of Object.keys(renamedTokens)) delete renamedTokens[name];
+          const store = new DatabaseSync(hostPath(dir, 'data/host.db'));
+          try {
+            store.exec('DELETE FROM runner_hub_tokens');
+          } finally {
+            store.close();
+          }
         },
         renameRunner(from, to) {
           if (daemon !== undefined && isAlive(daemon.pid)) throw new Error('the host is running; stop() it before renameRunner()');
@@ -785,11 +791,8 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
           const renamed = ((file.runner ?? []) as TomlTable[]).find((entry) => entry.name === from);
           if (renamed === undefined) throw new Error(`the host file names no runner ${from}`);
           if (entries.some((entry) => entry.name === to)) throw new Error(`the host already has a runner named ${to}`);
-          const held = readHubTokens(dir, [from]).runners[from] ?? renamedTokens[from];
           renamed.name = to;
           fs.writeFileSync(path.join(dir, 'blizzard-host.toml'), stringify(file));
-          delete renamedTokens[from];
-          renamedTokens[to] = held;
           const entry = entries.find((candidate) => candidate.name === from);
           if (entry !== undefined) entry.name = to;
           const known = runners[from];
@@ -891,10 +894,7 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
           }
           const tokens: Record<string, string> = {};
           if (layout.hostToken !== undefined) tokens.BZ_HOST_TOKEN = layout.hostToken;
-          for (const [name, token] of Object.entries(layout.runnerTokens ?? {})) {
-            tokens[`BZ_HUB_TOKEN_${name.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`] = token;
-          }
-          for (const [key, token] of Object.entries(tokens)) {
+          for (const [key, token] of [...Object.entries(tokens), ...Object.entries(layout.runnerTokens ?? {})]) {
             if (/\r|\n/.test(token)) throw new Error(`token for ${key} contains a newline`);
           }
           for (const [name, subscription] of Object.entries(layout.runnerSubscriptions ?? {})) {
@@ -913,6 +913,10 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
           }
           if (layout.runnerSubscriptions !== undefined || layout.runnerIds !== undefined) fs.writeFileSync(path.join(dir, 'blizzard-host.toml'), stringify(file));
           if (envText !== undefined) fs.writeFileSync(path.join(dir, '.env'), envText, { mode: 0o600 });
+          for (const [name, token] of Object.entries(layout.runnerTokens ?? {})) {
+            const set = spawnSync(runner, ['token', 'set', '--runner', name, dir], { env: hostEnv(), cwd: root, input: token, encoding: 'utf8' });
+            if (set.status !== 0) throw new Error(`\`runner token set --runner ${name}\` exited ${set.status}:\n${set.stdout}${set.stderr}`);
+          }
           for (const [name, id] of Object.entries(layout.runnerIds ?? {})) {
             runners[name] = { ...api.runner(id), id, name };
           }

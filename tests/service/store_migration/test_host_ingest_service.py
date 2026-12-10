@@ -22,6 +22,7 @@ from blizzard.runner.hub.internal.token_file import HubTokenFile
 from tests.support.config_inputs import load_host_config
 from tests.support.fleet_launchers import await_http, terminate
 from tests.support.host_files import init_runner_environment, state_tick_seconds, write_host_file
+from tests.support.hub_tokens import seal_runner_token
 from tests.support.mock_fleet import mock_hub, poll_until, require_mock_fleet, service_gate
 from tests.support.runner_join import RUNNER_BIN, JoinedRunner, runner_spawn_env
 from tests.support.runner_store_sql import insert as insert_rows
@@ -62,7 +63,7 @@ def _runner(hub: httpx2.Client, name: str, host_id: str) -> JoinedRunner:
 
 
 def _host_directory(root: Path, runner: JoinedRunner, *, hub_url: str, port: int) -> None:
-    """``root`` as a host of ``runner`` alone, its token in ``.env`` under the runner's own variable."""
+    """``root`` as a host of ``runner`` alone, holding no token for it yet."""
     config = init_runner_environment(root)
     write_host_file(
         dataclasses.replace(
@@ -75,7 +76,6 @@ def _host_directory(root: Path, runner: JoinedRunner, *, hub_url: str, port: int
             subscriptions=(),
         )
     )
-    HubTokenFile.of(root, hub_token_variable(runner.runner_name)).write(runner.token)
 
 
 def _relative_prompt_file(root: Path) -> None:
@@ -198,6 +198,9 @@ def test_a_host_that_ingested_a_colliding_runner_resumes_both_and_delivers_each_
         HubTokenFile.of(here, HOST_TOKEN_VARIABLE).write(host["token"])
         _seed(here, staying, "a")
         _seed(there, moving, "b")
+        seal_runner_token(here, load_host_config(here).db_url, staying.runner_id, staying.token)
+        # The source is from before sealed tokens: its `.env` line is the only copy of the moving runner's token.
+        HubTokenFile.of(there, hub_token_variable(_MOVING)).write(moving.token)
 
         ingested = subprocess.run(
             [
@@ -228,7 +231,8 @@ def test_a_host_that_ingested_a_colliding_runner_resumes_both_and_delivers_each_
         assert {r["runner_id"] for r in routes} == {staying.runner_id, moving.runner_id}
         assert len(select(store, "graph_artifacts", ["name"], {"graph_id": _GRAPH_ID})) == 1
         # The token is sealed under this host's key, the source's `.env` line gone and none written here.
-        assert [r["runner_id"] for r in select(store, "runner_hub_tokens", ["runner_id"])] == [moving.runner_id]
+        sealed = {r["runner_id"] for r in select(store, "runner_hub_tokens", ["runner_id"])}
+        assert {staying.runner_id, moving.runner_id} <= sealed, sealed
         assert HubTokenFile.of(here, hub_token_variable(_MOVING)).held() == ""
         assert HubTokenFile.of(there, hub_token_variable(_MOVING)).held() == ""
         invariants = subprocess.run(

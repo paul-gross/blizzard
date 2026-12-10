@@ -16,12 +16,12 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from blizzard.foundation.runner_token_names import hub_token_variable
 from blizzard.runner.host_layout import HostLayout
 from blizzard.runner.runtime import migration_runner
-from tests.support.config_inputs import init_host
+from tests.support.config_inputs import init_host, load_host_config
 from tests.support.fleet_launchers import await_http, terminate
 from tests.support.host_files import state_tick_seconds
+from tests.support.hub_tokens import seal_runner_token
 from tests.support.mock_fleet import mock_hub, poll_until, require_mock_fleet, service_gate
 from tests.support.runner_join import RUNNER_BIN, JoinedRunner, runner_spawn_env, seed_pinned_runner
 from tests.support.runner_store_sql import select, utc_text
@@ -146,7 +146,7 @@ def _seed_store(store: Path) -> None:
 def _graduate(root: Path) -> None:
     """The graduation conversion an operator makes by hand: the flat file's keys move to their host homes, a
     ``db_url`` naming the directory's own ``data/runner.db`` is dropped, the old ``max_agents`` becomes the runner's
-    ``agents``, and the token moves to the runner's own variable."""
+    ``agents``, and the token leaves ``.env``, to be sealed in the store once it is migrated."""
     layout = HostLayout(root)
     flat = tomllib.loads(layout.legacy_config_path.read_text())
     projects = list(flat["projects"])
@@ -174,9 +174,7 @@ def _graduate(root: Path) -> None:
         "[runner.harness]\n"
         f'autonomy = "{flat["harness"]["autonomy"]}"\n'
     )
-    env = root / ".env"
-    token = env.read_text().strip().removeprefix(f"{flat['token_env']}=")
-    env.write_text(f"{hub_token_variable(flat['name'])}={token}\n")
+    (root / ".env").write_text("")
     layout.legacy_config_path.unlink()
 
 
@@ -216,6 +214,7 @@ def test_a_graduated_pre_host_directory_resumes_its_leases_and_delivers_its_back
         assert migrated.returncode == 0, migrated.stdout + migrated.stderr
         layout = HostLayout(root)
         assert layout.store_path.is_file() and not layout.legacy_store_path.exists()
+        seal_runner_token(root, load_host_config(root).db_url, _RUNNER.runner_id, _RUNNER.token)
 
         log, listening = root / "daemon.log", root / LISTENING_FILE
         state_tick_seconds(root, 0.5)

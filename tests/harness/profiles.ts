@@ -288,7 +288,6 @@ export function mergeHostProfile(base: TomlTable, profile: TomlTable): TomlTable
 export const HOST_OWNED_KEYS = [
   'hub_url',
   'host_token',
-  'hub_tokens',
   'host',
   'port',
   'db_url',
