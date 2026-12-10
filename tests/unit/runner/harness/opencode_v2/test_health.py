@@ -5,6 +5,7 @@ every configured variant offered by its model."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -36,6 +37,8 @@ class _Service:
     is_disabled: bool | None = False
     models: tuple[ListedModel, ...] | None = (_LUNA,)
     started: list[str] = field(default_factory=list[str])
+    listings: list[tuple[ListedModel, ...] | None] = field(default_factory=list[tuple[ListedModel, ...] | None])
+    reads: int = 0
 
     def answering(self) -> ServiceIdentity | None:
         return None if self.version is None else ServiceIdentity("svc", 1, self.version)
@@ -54,9 +57,11 @@ class _Service:
         return self.is_disabled
 
     def listed_models(self) -> tuple[ListedModel, ...]:
-        if self.models is None:
+        self.reads += 1
+        models = self.listings.pop(0) if self.listings else self.models
+        if models is None:
             raise ServiceUnavailableError("cannot read the OpenCode service's model listing: 401")
-        return self.models
+        return models
 
 
 class _Tiers:
@@ -71,6 +76,7 @@ def _probe(
     binary_version: str = "2.1.4",
     tiers: tuple[tuple[str, str], ...] = _TIERS,
     efforts: tuple[tuple[str, str], ...] = (),
+    sleeper: Callable[[float], None] = lambda _: None,
 ) -> OpenCodeTwoHealthProbe:
     binary = tmp_path / "opencode"
     binary.write_text(f"#!/bin/sh\necho '{binary_version}'\n")
@@ -83,6 +89,7 @@ def _probe(
         versions=VersionProbe(CHILDREN, tool_env()),
         model_aliases=tiers,
         effort_aliases=efforts,
+        sleeper=sleeper,
     )
 
 
@@ -200,3 +207,51 @@ def test_a_failing_check_leaves_the_capability_unavailable_as_a_named_conflict(t
     result = cache.refresh("opencode", adapter=_Tiers(), observed_version="2.1.4")
     assert result is not None and not result.available and result.cause is HarnessHealthCause.CONFIG_CONFLICT
     assert {d.key for d in result.degradations} == {"permission_rules", "session_environment"}
+
+
+def test_empty_listing_recovers_in_the_health_snapshot(tmp_path: Path) -> None:
+    service = _Service(listings=[(), (_LUNA,)])
+    waits: list[float] = []
+    cache = HarnessHealthCache(
+        clock=FixedClock(datetime(2026, 11, 5, tzinfo=UTC)),
+        probes={"opencode": _probe(tmp_path, service, sleeper=waits.append)},
+        corpus=CommittedCorpus(),
+        selftest_results=None,
+    )
+    result = cache.refresh("opencode", adapter=_Tiers(), observed_version="2.1.4")
+    assert result is not None and result.available
+    assert waits == [0.25] and service.reads == 2
+
+
+def test_persistently_empty_listing_fails_open_with_bounded_waits(tmp_path: Path) -> None:
+    service = _Service(models=())
+    waits: list[float] = []
+    assert _probe(tmp_path, service, sleeper=waits.append).config_conflicts() == ()
+    assert waits == [0.25, 0.5, 1.0, 2.0, 1.25]
+    assert sum(waits) == 5 and service.reads == len(waits) + 1
+
+
+@pytest.mark.parametrize(
+    ("models", "efforts", "message"),
+    [
+        ((ListedModel("other", "model", ()),), (), "no provider"),
+        ((_LUNA,), (("max", "xhigh"),), "offers no variant xhigh"),
+        (None, (), "model listing"),
+    ],
+)
+def test_nonempty_or_failed_listing_is_not_retried(
+    tmp_path: Path, models: tuple[ListedModel, ...] | None, efforts: tuple[tuple[str, str], ...], message: str
+) -> None:
+    service = _Service(models=models)
+    waits: list[float] = []
+    (conflict,) = _probe(tmp_path, service, efforts=efforts, sleeper=waits.append).config_conflicts()
+    assert message in conflict
+    assert service.reads == 1 and waits == []
+
+
+def test_listing_error_after_empty_is_reported_without_further_retry(tmp_path: Path) -> None:
+    service = _Service(listings=[(), None])
+    waits: list[float] = []
+    (conflict,) = _probe(tmp_path, service, sleeper=waits.append).config_conflicts()
+    assert "model listing" in conflict
+    assert service.reads == 2 and waits == [0.25]
