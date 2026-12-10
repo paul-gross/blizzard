@@ -3,12 +3,6 @@
   flex-direction: column;
   gap: 6px;
 }
-.gd-lbl {
-  font-size: var(--fs-label);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--label);
-}
 table.sessions {
   width: 100%;
   border-collapse: collapse;

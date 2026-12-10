@@ -67,7 +67,7 @@ async function sweep(width: number) {
     expect(swatch.width, 'the swatch has no width').toBeGreaterThan(0);
     expect(swatch.left, `the swatch is not beside the light at ${width}px`).toBeGreaterThanOrEqual(light.right - 0.5);
 
-    const painted = (testid: string) => getComputedStyle(root.querySelector<HTMLElement>(`[data-testid="${testid}"]`)!).backgroundColor;
+    const painted = (testid: string) => getComputedStyle(root.querySelector<HTMLElement>(`[data-testid="${testid}"] .beacon`)!).backgroundColor;
     const token = (name: string) => {
       const probe = document.createElement('span');
       probe.style.background = `var(${name})`;

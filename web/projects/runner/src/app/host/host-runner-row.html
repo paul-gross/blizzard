@@ -35,7 +35,7 @@
     <fleet-kit-fact-list class="facts" [rows]="facts()" />
     @if (!row().halted) {
       <div class="held">
-        <div class="held-hd">Held chunks{{ row().heldPending ? '' : ' · ' + row().held.length }}</div>
+        <fleet-kit-section-head label="Held chunks" [count]="row().heldPending ? null : row().held.length" />
         <fleet-kit-async-state
           [state]="heldState()"
           placement="inline"

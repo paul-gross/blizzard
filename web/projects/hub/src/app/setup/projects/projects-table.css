@@ -22,12 +22,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.light {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
 .sub {
   display: flex;
   align-items: center;

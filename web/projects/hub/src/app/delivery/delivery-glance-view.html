@@ -32,17 +32,6 @@
   </li>
 </ng-template>
 
-<ng-template #loadingCard let-rows>
-  <li class="loading-card" data-testid="delivery-loading-card">
-    <fleet-kit-skeleton class="sk-lane" [rows]="1" />
-    <div class="sk-body">
-      <div class="sk-pair"><fleet-kit-skeleton class="sk-ref" [rows]="1" /><fleet-kit-skeleton class="sk-id" [rows]="1" /></div>
-      <fleet-kit-skeleton class="sk-title" [rows]="rows" />
-      <div class="sk-pair"><fleet-kit-skeleton class="sk-stage" [rows]="1" /><fleet-kit-skeleton class="sk-age" [rows]="1" /></div>
-    </div>
-  </li>
-</ng-template>
-
 <div class="glance" data-testid="delivery-glance">
   <fleet-kit-async-state
     [state]="state()"
@@ -57,7 +46,7 @@
       <fleet-kit-count-strip-skeleton [cells]="2" [captions]="['no repo landing', 'repo landed']" />
       <ul class="cards">
         @for (rows of loadingDelivering; track $index) {
-          <ng-container *ngTemplateOutlet="loadingCard; context: { $implicit: rows }" />
+          <li><app-glance-card-skeleton data-testid="delivery-loading-card" [rows]="rows" /></li>
         }
         @if (loadingDelivering.length > 0) {
           <li class="divider" role="separator" aria-label="No repository landing above, repository landed below">
@@ -67,7 +56,7 @@
           </li>
         }
         @for (rows of loadingDelivered; track $index) {
-          <ng-container *ngTemplateOutlet="loadingCard; context: { $implicit: rows }" />
+          <li><app-glance-card-skeleton data-testid="delivery-loading-card" [rows]="rows" /></li>
         }
       </ul>
     </div>

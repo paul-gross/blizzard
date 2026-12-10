@@ -91,9 +91,11 @@ describe('app boot chrome (web:shell-sweep)', () => {
         expect(bootNav).not.toBeNull();
         expect(bootNav.querySelectorAll('a,button')).toHaveLength(0);
         expect(bootNav.querySelector('.active')?.textContent?.trim()).toBe('Events');
-        expect(root.querySelector('.boot-mark')).not.toBeNull();
+        const bootAppbar = root.querySelector<HTMLElement>('fleet-mobile-appbar [data-testid="boot-appbar"]')!;
+        expect(bootAppbar.getAttribute('aria-label')).toBe('Blizzard loading');
+        expect(bootAppbar.querySelector('fleet-brand-mark')).not.toBeNull();
         const before = bootNav.getBoundingClientRect();
-        const bootHeader = root.querySelector<HTMLElement>('.boot-header-mobile')!.getBoundingClientRect();
+        const bootHeader = bootAppbar.getBoundingClientRect();
         expect(before.height).toBeGreaterThanOrEqual(50);
         expect(before.bottom).toBeCloseTo(root.getBoundingClientRect().bottom, 0);
 

@@ -5,7 +5,7 @@ import { AppLink } from 'fleet/shell';
 import { fleetIdOf, type HostMembership } from '../core/runners.domain';
 
 import { compactRef, runnerDisplayName, runnerTitle, FleetWhen, openLookup, openWord } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitSkeleton } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitGlyph, type KitGlyphName, KitSkeleton } from 'fleet/kit';
 import { type KitChipOption } from 'fleet/kit/chips';
 import { KitSelect } from 'fleet/kit/select';
 import { eventFingerprints } from './event-detail.model';
@@ -30,7 +30,7 @@ const SEVERITY_OPTIONS: readonly KitChipOption[] = [
   })),
 ];
 
-const SEVERITY_ICON = openLookup<(typeof EVENT_SEVERITIES)[number], string>(
+const SEVERITY_ICON = openLookup<(typeof EVENT_SEVERITIES)[number], KitGlyphName>(
   { critical: 'critical', warning: 'warning', info: 'info' }, () => 'unknown',
 );
 
@@ -50,7 +50,7 @@ const SEVERITY_ICON = openLookup<(typeof EVENT_SEVERITIES)[number], string>(
 @Component({
   selector: 'app-events-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FleetWhen, KitAsyncState, KitSelect, KitSkeleton, AppLink, RouterLink],
+  imports: [FleetWhen, KitAsyncState, KitGlyph, KitSelect, KitSkeleton, AppLink, RouterLink],
   templateUrl: './events-view.html',
   styleUrl: './events-view.css',
 })
@@ -133,7 +133,7 @@ export class EventsView {
     ];
   }
 
-  protected iconFor(severity: EventSeverity): string { return SEVERITY_ICON(openWord(severity)); }
+  protected iconFor(severity: EventSeverity): KitGlyphName { return SEVERITY_ICON(openWord(severity)); }
 
   protected severityText(severity: EventSeverity): string { return openWord(severity); }
 

@@ -19,11 +19,10 @@
 .kind { color: var(--cyan); overflow-wrap: anywhere; }
 .time { color: var(--label-dim); font-size: var(--fs-xs); white-space: nowrap; }
 .msg { color: var(--text); overflow-wrap: anywhere; }
-.severity-icon { display: block; width: 20px; height: 20px; max-width: 20px; max-height: 20px; overflow: hidden; color: var(--label-dim); }
-.severity-icon[data-icon='info'] { color: var(--cyan); }
-.severity-icon[data-icon='warning'] { color: var(--amber, #e5ad46); }
-.severity-icon[data-icon='critical'] { color: var(--red, #ef5b5b); }
-.severity-icon svg { display: block; width: 20px; height: 20px; max-width: 20px; max-height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+fleet-kit-glyph.severity { --kit-glyph-size: 20px; --kit-glyph-stroke: 0.9; color: var(--label-dim); }
+fleet-kit-glyph.severity[data-glyph='info'] { color: var(--cyan); }
+fleet-kit-glyph.severity[data-glyph='warning'] { color: var(--amber, #e5ad46); }
+fleet-kit-glyph.severity[data-glyph='critical'] { color: var(--red, #ef5b5b); }
 .meta { padding: 4px 10px 10px 40px; color: var(--label-dim); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .meta a { color: var(--cyan); text-decoration: underline; }
 .meta a:hover { filter: brightness(1.2); }

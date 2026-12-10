@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { harnessName } from 'fleet/core';
+import { KitSectionHead } from 'fleet/kit';
 import type { GraphSession } from './graph.domain';
 
 /**
@@ -22,6 +23,7 @@ import type { GraphSession } from './graph.domain';
 @Component({
   selector: 'app-graph-session-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KitSectionHead],
   templateUrl: './graph-session-table.html',
   styleUrl: './graph-session-table.css',
 })

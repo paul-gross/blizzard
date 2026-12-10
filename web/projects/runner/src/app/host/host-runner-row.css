@@ -129,13 +129,6 @@ a.name:hover, a.name:focus-visible { text-decoration: underline; }
   font-size: var(--fs-xs);
   letter-spacing: 0.08em;
 }
-.held-hd {
-  margin-bottom: 4px;
-  color: var(--label);
-  font-size: var(--fs-label);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
 .claims {
   display: flex;
   flex-direction: column;

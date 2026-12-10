@@ -39,7 +39,7 @@
   <div class="rgrid">
     <fleet-kit-fact-list class="facts" [rows]="facts()" />
     <div class="held">
-      <div class="held-hd">Held chunks · {{ row().claims.length }}</div>
+      <fleet-kit-section-head label="Held chunks" [count]="row().claims.length" />
       <fleet-kit-async-state
         [state]="row().claims.length > 0 ? 'ready' : 'empty'"
         placement="inline"

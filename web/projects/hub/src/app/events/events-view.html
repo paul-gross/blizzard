@@ -21,14 +21,7 @@
               [attr.aria-label]="'Open event ' + ev.kind + ', ' + severityText(ev.severity)" data-testid="events-open"></a>
             <div class="card-main">
               <span class="card-layout">
-              <span class="severity-icon" [attr.data-icon]="iconFor(ev.severity)" [attr.title]="severityText(ev.severity)" [attr.aria-label]="severityText(ev.severity)">
-                @switch (iconFor(ev.severity)) {
-                  @case ('info') { <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10v6M12 7v.2"/></svg> }
-                  @case ('warning') { <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2L12 3ZM12 9v5M12 17v.2"/></svg> }
-                  @case ('critical') { <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8l6 6v8l-6 6H8l-6-6V8l6-6ZM12 7v7M12 17v.2"/></svg> }
-                  @default { <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1 .7-1.5 1.2-1.5 2.5M12 17v.2"/></svg> }
-                }
-              </span>
+              <fleet-kit-glyph class="severity" [glyph]="iconFor(ev.severity)" [label]="severityText(ev.severity)" />
               <span class="card-content">
                 <span class="headline"><span class="kind" data-testid="events-kind">{{ ev.kind }}</span><fleet-when class="time" data-testid="events-time" [iso]="ev.recordedAt" /></span>
                 <span class="msg" data-testid="events-message">{{ ev.message }}</span>

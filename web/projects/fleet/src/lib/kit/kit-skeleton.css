@@ -5,7 +5,7 @@
 }
 .bar {
   height: var(--kit-skeleton-height, 14px);
-  border-radius: 2px;
+  border-radius: var(--kit-skeleton-radius, 2px);
   overflow: hidden;
 }
 /* A neutral grey washed over whatever surface it sits on, with a brighter sweep across it — the

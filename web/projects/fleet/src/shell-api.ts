@@ -38,6 +38,8 @@ export { KitTab, KitTabStrip } from './lib/kit/kit-tab';
 export { KitChip } from './lib/kit/kit-chips';
 export { KitSwatch } from './lib/kit/kit-swatch';
 export { MobileTabBar, type MobileTabItem } from './lib/shell/mobile-chrome/mobile-tab-bar';
+export { MobileAppbar } from './lib/shell/mobile-chrome/mobile-appbar';
+export { KitSkeleton } from './lib/kit/kit-skeleton';
 
 export { KitButton } from './lib/kit/kit-button';
 export { KitErrorLine } from './lib/kit/kit-error-line';

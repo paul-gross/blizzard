@@ -1,0 +1,29 @@
+/* The glance card's own box — the lane track beside the work, the resting surface, a neutral edge. */
+:host {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 8px;
+  padding: 7px 8px;
+  border-left: 2px solid var(--line);
+  background: var(--surface-resting);
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lane { --kit-skeleton-height: 16px; }
+.ref { width: 35%; --kit-skeleton-height: 11px; }
+.id { width: 18%; --kit-skeleton-height: 13px; }
+.title { width: 80%; --kit-skeleton-height: 12px; }
+.nodes { display: flex; gap: 2px; margin: 3px 0 2px; }
+.node { width: 1.5rem; --kit-skeleton-height: 9px; }
+.meta { width: 45%; --kit-skeleton-height: 10px; }
+.cost { width: 15%; --kit-skeleton-height: 10px; }

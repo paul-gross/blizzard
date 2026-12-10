@@ -50,4 +50,18 @@ describe('KitGlyph', () => {
     expect(el.querySelector('svg')?.getAttribute('role')).toBe('img');
     expect(el.querySelector('svg')?.getAttribute('aria-label')).toBe('Paused by runner');
   });
+
+  it.each([
+    { glyph: 'info', outline: 'circle', mark: 'M6 5v3M6 3.5v.1' },
+    { glyph: 'warning', outline: null, mark: 'M6 1.5 11 10H1L6 1.5ZM6 4.5v2.5M6 8.5v.1' },
+    { glyph: 'critical', outline: null, mark: 'M4 1h4l3 3v4l-3 3H4L1 8V4l3-3ZM6 3.5v3.5M6 8.5v.1' },
+    { glyph: 'unknown', outline: 'circle', mark: 'M4.75 4.5a1.25 1.25 0 1 1 2 1c-.5.35-.75.6-.75 1.25M6 8.5v.1' },
+  ] as const)('draws $glyph as its own shape, with round caps', async ({ glyph, outline, mark }) => {
+    const el = await render(glyph);
+    const drawn = el.querySelector('svg g.round');
+
+    expect(el.querySelector('fleet-kit-glyph')?.getAttribute('data-glyph')).toBe(glyph);
+    expect([...drawn!.children].map((child) => child.tagName.toLowerCase())).toEqual(outline ? [outline, 'path'] : ['path']);
+    expect(drawn!.querySelector('path')?.getAttribute('d')).toBe(mark);
+  });
 });

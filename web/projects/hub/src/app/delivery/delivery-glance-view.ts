@@ -14,6 +14,7 @@ import {
 } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
 import { cardStageColor, cardStageLabel, deliveryHoverTitle, type DeliveryList, type DeliveryRow } from './delivery.model';
+import { GlanceCardSkeleton } from '../core/glance-card-skeleton/glance-card-skeleton';
 
 /** The phone list's two groups. */
 type DeliveryFilter = 'delivering' | 'delivered';
@@ -26,7 +27,7 @@ type DeliveryFilter = 'delivering' | 'delivered';
 @Component({
   selector: 'app-delivery-glance-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitCountStrip, KitCountStripSkeleton, KitSkeleton, LaneIcon, AppLink, NgTemplateOutlet, RouterLink],
+  imports: [GlanceCardSkeleton, KitAsyncState, KitCountStrip, KitCountStripSkeleton, KitSkeleton, LaneIcon, AppLink, NgTemplateOutlet, RouterLink],
   templateUrl: './delivery-glance-view.html',
   styleUrl: './delivery-glance-view.css',
 })

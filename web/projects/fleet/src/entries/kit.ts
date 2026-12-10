@@ -16,7 +16,7 @@ export { KitErrorLine } from '../lib/kit/kit-error-line';
 export { type KitFact, KitFactList } from '../lib/kit/kit-fact-list';
 export { KitField } from '../lib/kit/kit-field';
 export { KitForm } from '../lib/kit/kit-form';
-export { KitGlyph } from '../lib/kit/kit-glyph';
+export { KitGlyph, type KitGlyphName } from '../lib/kit/kit-glyph';
 export { KitMarkdown } from '../lib/kit/kit-markdown';
 export { KitMasterDetail } from '../lib/kit/kit-master-detail';
 export { KitNumberInput } from '../lib/kit/kit-number-input';

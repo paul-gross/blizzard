@@ -8,6 +8,21 @@
       <path d="M3.9 0.75h4.2l3.15 3.15v4.2l-3.15 3.15h-4.2l-3.15-3.15v-4.2z" />
       <path d="M3.5 6h5" />
     }
+    @case ('info') {
+      <g class="round"><circle cx="6" cy="6" r="4.5" /><path d="M6 5v3M6 3.5v.1" /></g>
+    }
+    @case ('warning') {
+      <g class="round"><path d="M6 1.5 11 10H1L6 1.5ZM6 4.5v2.5M6 8.5v.1" /></g>
+    }
+    @case ('critical') {
+      <g class="round"><path d="M4 1h4l3 3v4l-3 3H4L1 8V4l3-3ZM6 3.5v3.5M6 8.5v.1" /></g>
+    }
+    @case ('unknown') {
+      <g class="round">
+        <circle cx="6" cy="6" r="4.5" />
+        <path d="M4.75 4.5a1.25 1.25 0 1 1 2 1c-.5.35-.75.6-.75 1.25M6 8.5v.1" />
+      </g>
+    }
     @default {}
   }
 </svg>

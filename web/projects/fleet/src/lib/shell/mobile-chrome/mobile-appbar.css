@@ -1,0 +1,26 @@
+:host {
+  display: block;
+  flex: none;
+}
+.mt-appbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--frame-bg, linear-gradient(180deg, var(--header-hi), var(--header-lo)));
+  border-bottom: 1px solid var(--frame-line, var(--bezel));
+  font-family: var(--mono);
+}
+fleet-brand-mark {
+  flex: none;
+}
+.word {
+  flex: none;
+  color: var(--snow);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.spacer {
+  flex: 1;
+}
