@@ -194,7 +194,7 @@ def test_ingest_moves_a_colliding_runner_under_a_new_workspace_id_and_reads_the_
     added = host.sole_runner(MOVING)
     assert (added.id, [b.workspace for b in added.bindings]) == (MOVING_ID, [_NEW_WORKSPACE])
     assert isinstance(host.project(added, _stored(hosts.here), {}), BuiltRunner)
-    assert added.own is not None and str(hosts.here / "runners" / MOVING) in str(
+    assert added.own is not None and str(hosts.here / "ingested" / MOVING_ID) in str(
         added.own.harness_sections.of("opencode")
     )
     _holds_sealed(hosts.here, _TOKEN)
@@ -729,8 +729,9 @@ def test_ingest_of_a_directory_that_has_not_graduated_takes_its_runner_and_moves
         r for r in tomllib.loads(HostLayout(hosts.here).config_path.read_text())["runner"] if r["name"] == MOVING
     ]
     assert (declared["agents"], "agents" in declared["projects"][0]) == (2, False)
-    assert declared["harness"]["config_dir"] == str(hosts.here / "runners" / MOVING / "bundle")
-    assert (hosts.here / "runners" / MOVING / "bundle" / "settings.json").exists()
+    assert declared["harness"]["config_dir"] == str(hosts.here / "ingested" / MOVING_ID / "bundle")
+    assert (hosts.here / "ingested" / MOVING_ID / "bundle" / "settings.json").exists()
+    assert not (hosts.here / "runners").exists()
     _holds_sealed(hosts.here, _PRE_HOST_TOKEN)
     assert HubTokenFile.of(legacy, "BZ_HUB_TOKEN").held() == ""
     here = _engine(hosts.here)

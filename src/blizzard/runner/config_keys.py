@@ -60,8 +60,8 @@ from blizzard.runner.host_layout import (
     HOST_LOCK_FILENAME,
     HOST_SOCKET_FILENAME,
     HOST_STORE_FILENAME,
+    INGESTED_DIRNAME,
     LEGACY_WORKER_SCRATCH_DIRNAME,
-    RUNNERS_DIRNAME,
     SECRET_KEYS_DIRNAME,
     WORKER_SCRATCH_DIRNAME,
     WORKER_STDOUT_DIRNAME,
@@ -306,11 +306,11 @@ HOST_REGISTRY = ConfigRegistry(
         ),
         DurablePath(f"{DATA_DIRNAME}/{HOST_LOCK_FILENAME}", "the lock that keeps one host process on the directory"),
         DurablePath(HOST_SOCKET_FILENAME, "the host's local API socket"),
-        DurablePath(RUNNERS_DIRNAME, "deprecated: each runner's own files, by runner name"),
+        DurablePath(INGESTED_DIRNAME, "the path files ingested runners read, by runner id", written_by=("ingest",)),
         DurablePath(
-            f"{RUNNERS_DIRNAME}/<name>",
-            "deprecated: one runner's own directory, named for the runner; only an ingest still creates it, for the "
-            "path files its carried [[runner]] reads",
+            f"{INGESTED_DIRNAME}/<runner-id>",
+            "one ingested runner's copies of the path files its carried [[runner]] reads, keyed by the hub-minted "
+            "runner id",
             written_by=("ingest",),
         ),
         DurablePath(WORKER_STDOUT_DIRNAME, "each worker's harness stdout, one file per lease generation"),

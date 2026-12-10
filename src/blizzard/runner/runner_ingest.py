@@ -150,7 +150,7 @@ def ingest_host(config: HostConfig) -> IngestHost:
     return IngestHost(
         root=config.root,
         data_dir=config.layout.data_dir,
-        runners_dir=config.layout.runners_dir,
+        ingested_dir=config.layout.ingested_dir,
         db_url=config.db_url,
         hub_url=config.hub_url,
         holds_host_token=bool(config.host_token.value),

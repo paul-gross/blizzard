@@ -304,7 +304,7 @@ reports itself as it always has. A registered host:
 
 A host's runners are records in its store: each runner the host serves has a `hosted_runners` row, and an append-only
 history of facts says when it was added and when it was retired. The store, not the host file, says which runners are
-the host's, and neither verb below writes `.env` or `blizzard-host.toml`, nor creates `runners/<name>/`.
+the host's, and neither verb below writes `.env` or `blizzard-host.toml`, nor creates a directory for the runner.
 
 `blizzard runner add <name> --project <p>` adds a runner to a registered host under the host's own token, with no hub
 sign-in. It first judges the name, projects and settings as a settings write would, and refuses every failing key before
@@ -395,7 +395,7 @@ this build's schema, so the source's store is not written until the runner's row
 2. appends the runner's `[[workspace]]` unless this host declares one with the same root and environments, with a
    relative `prompt_file` made absolute against the source host's directory, its `[[subscription]]` unless this host
    declares that slug, and its `[[runner]]`, with each path key that points into the source rewritten to a copy of that
-   file or directory under `runners/<name>/`;
+   file or directory under `ingested/<runner-id>/`, keyed by the runner's hub-minted id;
 3. removes the runner's token from the source's `.env`, if it holds one; this host's `.env` is not written;
 4. deletes the runner's rows from the source, its stored token with them. A source store left with no runner is moved
    aside whole under a timestamped name.

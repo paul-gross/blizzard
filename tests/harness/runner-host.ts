@@ -203,8 +203,7 @@ export interface RunnerHost extends OriginReads {
    */
   clearHubTokens(): void;
   /**
-   * The operator's rename on the stopped host: the runner `from` is named `to` in the host file, and its
-   * `runners/<name>` directory, when there is one, follows. Its `.env` line is left as it is — the store holds its token
+   * The operator's rename on the stopped host: the runner `from` is named `to` in the host file. Its `.env` line is left as it is — the store holds its token
    * under its id — and the handle records that token under `to`. The handle's `runners` and `hubTokens()` follow the
    * new name, under the same id. Throws when the host is running, or names no runner `from` or one already named `to`.
    */
@@ -791,8 +790,6 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
           fs.writeFileSync(path.join(dir, 'blizzard-host.toml'), stringify(file));
           delete renamedTokens[from];
           renamedTokens[to] = held;
-          const own = hostPath(dir, 'runners');
-          if (fs.existsSync(path.join(own, from))) fs.renameSync(path.join(own, from), path.join(own, to));
           const entry = entries.find((candidate) => candidate.name === from);
           if (entry !== undefined) entry.name = to;
           const known = runners[from];

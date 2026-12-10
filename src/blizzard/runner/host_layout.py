@@ -25,8 +25,8 @@ SECRET_KEYS_DIRNAME = "secret-keys"
 #: The host's local API socket, in the host directory itself.
 HOST_SOCKET_FILENAME = "host.sock"
 
-#: Where a host keeps each runner's own files, by runner name.
-RUNNERS_DIRNAME = "runners"
+#: Where an ingest copies a moved runner's path files, by runner id.
+INGESTED_DIRNAME = "ingested"
 
 #: A runner's runtime root keeps three directories across restarts: each worker's stdout, each elicitation's output
 #: (both lease-keyed files), and the default and legacy per-lease scratch roots.
@@ -68,8 +68,8 @@ class HostLayout:
         return self.root / DATA_DIRNAME
 
     @property
-    def runners_dir(self) -> Path:
-        return self.root / RUNNERS_DIRNAME
+    def ingested_dir(self) -> Path:
+        return self.root / INGESTED_DIRNAME
 
     @property
     def store_path(self) -> Path:

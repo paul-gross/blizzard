@@ -90,7 +90,7 @@ def test_an_absent_source_is_copied_as_nothing(files: HostFiles[HostLayout], tmp
 def test_directory_creation_makes_parents_and_tolerates_one_present(
     files: HostFiles[HostLayout], tmp_path: Path
 ) -> None:
-    nested = tmp_path / "runners" / "r2"
+    nested = tmp_path / "ingested" / "rn_2"
 
     files.make_directory(nested)
     files.make_directory(nested)

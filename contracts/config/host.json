@@ -1885,6 +1885,22 @@
       "written_by": []
     },
     {
+      "holds": "the path files ingested runners read, by runner id",
+      "mode": null,
+      "path": "ingested",
+      "written_by": [
+        "ingest"
+      ]
+    },
+    {
+      "holds": "one ingested runner's copies of the path files its carried [[runner]] reads, keyed by the hub-minted runner id",
+      "mode": null,
+      "path": "ingested/<runner-id>",
+      "written_by": [
+        "ingest"
+      ]
+    },
+    {
       "holds": "the opencode harness's worker config, the default location that the opencode section's `worker_config_path` overrides",
       "mode": null,
       "path": "opencode-worker-config.json",
@@ -1898,20 +1914,6 @@
       "path": "plugins/blizzard-heartbeat.ts",
       "written_by": [
         "init"
-      ]
-    },
-    {
-      "holds": "deprecated: each runner's own files, by runner name",
-      "mode": null,
-      "path": "runners",
-      "written_by": []
-    },
-    {
-      "holds": "deprecated: one runner's own directory, named for the runner; only an ingest still creates it, for the path files its carried [[runner]] reads",
-      "mode": null,
-      "path": "runners/<name>",
-      "written_by": [
-        "ingest"
       ]
     },
     {

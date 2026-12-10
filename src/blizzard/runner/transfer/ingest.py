@@ -533,7 +533,7 @@ class RunnerIngest:
         self, source: SourceHost, entry: RunnerDeclaration, ids: Mapping[str, str]
     ) -> tuple[str, tuple[tuple[Path, Path], ...]]:
         """The source's ``[[runner]]`` text with its bindings renamed and every path key pointing into the source
-        rewritten to its copy under this host's ``runners/<name>/``, and the copies to make."""
+        rewritten to its copy under this host's ``ingested/<runner-id>/``, and the copies to make."""
         projects = (
             tuple(DeclaredBinding(b.project, ids.get(b.workspace, b.workspace)) for b in entry.bindings)
             if ids
@@ -544,8 +544,8 @@ class RunnerIngest:
             located,
             tuple(located),
             source.declared.root if source.declared is not None else Path(),
-            self.host.runners_dir.relative_to(self.host.root) / entry.name,
-            self.host.runners_dir / entry.name,
+            self.host.ingested_dir.relative_to(self.host.root) / _runner_id(entry),
+            self.host.ingested_dir / _runner_id(entry),
         )
         return self.sources.carried(source, entry.name, projects=projects, copies=copies), files
 
@@ -635,7 +635,7 @@ class RunnerIngest:
         if plan.runner_table is not None:
             for located, copied in plan.files:
                 self.files.copy_path(located, copied)
-            self.files.make_directory(self.host.runners_dir / entry.name)
+            self.files.make_directory(self.host.ingested_dir / _runner_id(entry))
             if entry.name not in self.host_file.declared(root, "runner", "name"):
                 self.host_file.append_runner(root, plan.runner_table)
         if source.declared is not None:
@@ -660,3 +660,9 @@ def _absolute(prompt_file: str, root: Path) -> str:
         return ""
     located = Path(prompt_file)
     return str(located if located.is_absolute() else root / located)
+
+
+def _runner_id(entry: RunnerDeclaration) -> str:
+    """The hub-minted id of a runner ``_entry`` admitted, which always states one."""
+    assert entry.id is not None
+    return entry.id
