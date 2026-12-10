@@ -16,5 +16,5 @@ one gets the same answer as one that does not, and the hub records the signed-in
 ## Upgrade
 
 Remove `--by` from every `blizzard hub` script before upgrading the CLI; the option now fails with a usage error. A
-client may stop sending `by`, `answered_by` and `resolved_by` at any time. The response fields that report who acted
-are unchanged.
+client may stop sending `by`, `answered_by` and `resolved_by` at any time. The response fields that report who acted are
+unchanged.
