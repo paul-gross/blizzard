@@ -154,6 +154,7 @@ from tests.support.route_resolution import (
     service_bundle_route_violations,
     unanswered_host_free_dependencies,
     unresolved_runner_app_dependencies,
+    unserved_runner_dependencies,
 )
 from tests.support.runner_fakes import make_store
 
@@ -522,6 +523,21 @@ def test_the_runner_app_gate_fails_a_planted_runner_route_its_child_cannot_resol
         "GET /runners/{runner_id}/api/planted: _Unregistered in the runner: NoFactoryError",
         "GET /api/host/planted: _Unregistered in the process: NoFactoryError",
         "GET /api/host/usage: IReadUsageRepository in the process: NoFactoryError",
+    ]
+
+
+def test_every_runner_route_dependency_is_wired_with_the_runner(_host_routes: list[RouteDependency]) -> None:
+    assert unserved_runner_dependencies(_host_routes, _SERVED) == []
+
+
+def test_the_served_gate_fails_a_planted_runner_route_dependency_outside_the_served_keys() -> None:
+    planted = [
+        RouteDependency("GET /runners/{runner_id}/api/planted", tenant=False, dependency=_Unregistered),
+        RouteDependency("GET /runners/{runner_id}/api/served", tenant=False, dependency=LocalLeaseService),
+        RouteDependency("GET /api/host/planted", tenant=False, dependency=_Unregistered),
+    ]
+    assert unserved_runner_dependencies(planted, _SERVED) == [
+        "GET /runners/{runner_id}/api/planted: _Unregistered is not wired with the runner"
     ]
 
 

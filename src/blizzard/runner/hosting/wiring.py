@@ -14,7 +14,6 @@ from blizzard.runner.hosting.ports import (
     IWriteHostedRunnerRepository,
 )
 from blizzard.runner.hosting.reconcile import (
-    HostRunnerReconcile,
     HostRunnerRoster,
     HostRunnerSet,
     RunnerStartFailures,
@@ -44,11 +43,13 @@ def register_host_hub_port(registry: Registry, hub: Ref[IHostRunnerHub]) -> None
     registry.alias(port(IHostRunnerHub), hub)
 
 
-def register_host_infrastructure(registry: Registry) -> None:
+def register_host_infrastructure(registry: Registry, *, store_hosts: bool) -> None:
+    """The host's process services; its start failures answer ``None`` on a host whose tick starts no runner, the
+    registered ``RunnerStartFailures`` where ``store_hosts``."""
     registry.service(RetirementNotices, lifetime=Lifetime.PROCESS)
-    registry.service(RunnerStartFailures, lifetime=Lifetime.PROCESS)
+    failures = registry.service(RunnerStartFailures, lifetime=Lifetime.PROCESS)
     registry.factory(host_runner_set, lifetime=Lifetime.PROCESS)
-    registry.factory(reconciled_start_failures, lifetime=Lifetime.PROCESS)
+    registry.optional(port(RunnerStartFailures), failures if store_hosts else None, lifetime=Lifetime.PROCESS)
 
 
 def register_runner_infrastructure(registry: Registry) -> Ref[HubNoticedRetirement]:
@@ -73,8 +74,3 @@ def register_store_free(registry: Registry) -> None:
 def host_runner_set(roster: HostRunnerRoster) -> HostRunnerSet[Any, Any, Any]:
     """The host's live runner set over its roster — the set the first root attached to the host scope binds."""
     return HostRunnerSet(roster)
-
-
-def reconciled_start_failures(reconcile: HostRunnerReconcile[Any, Any, Any] | None) -> RunnerStartFailures | None:
-    """The runners whose latest start failed — ``None`` on a host whose tick starts no runner."""
-    return reconcile.failures if reconcile is not None else None

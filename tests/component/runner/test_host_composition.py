@@ -22,7 +22,8 @@ import blizzard.runner.composition as composition
 import blizzard.runner.loop_wiring as loop_wiring
 from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
 from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.foundation.registry.interface import ScopeClosed
+from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, ServiceAbsent
+from blizzard.foundation.registry.internal.recording import Kind, RecordingRegistry
 from blizzard.foundation.store.readiness import ReadinessService
 from blizzard.runner import host_records_live
 from blizzard.runner.app import build_hosted_app_over_process
@@ -108,10 +109,15 @@ def _config(tmp_path: Path) -> RunnerConfig:
     return config
 
 
-def _host(config: RunnerConfig, *runner_ids: str, halted: tuple[HaltedRunner, ...] = ()) -> HostProcess:
+def _host(
+    config: RunnerConfig,
+    *runner_ids: str,
+    halted: tuple[HaltedRunner, ...] = (),
+    extend: Callable[[RecordingRegistry], None] | None = None,
+) -> HostProcess:
     """The host the config's file declares, with one built runner for each of ``runner_ids``."""
     built = [BuiltRunner(rid, dataclasses.replace(config, runner_id=rid)) for rid in runner_ids]
-    return build_host_process(host_config_of(config), built, halted=halted)
+    return build_host_process(host_config_of(config), built, halted=halted, extend=extend)
 
 
 @pytest.mark.parametrize("version, recover", [("2.1.0", True), ("99.0.0", False), (None, False)])
@@ -426,17 +432,39 @@ def test_worker_config_change_rebuilds_and_republishes_bundle(tmp_path: Path, mo
         host.close()
 
 
-def _reachable_runner_owned(root: object) -> list[str]:
-    """The paths from ``root`` to a runner-owned object, never walking through the host's runner roster."""
+def _host_graph_instances(host: HostProcess, recorded: RecordingRegistry) -> dict[str, object]:
+    """Each process-lifetime instance the host's graph records, by its key's name; a key the host answers as absent
+    holds none. Any other refusal fails the walk."""
+    found: dict[str, object] = {}
+    for entry in recorded.entries:
+        if entry.lifetime is not Lifetime.PROCESS or entry.kind is Kind.ABSENT:
+            continue
+        try:
+            found[str(entry.key)] = host.infrastructure.resolver.get(cast("type[Any]", entry.key))
+        except ServiceAbsent:
+            continue
+    return found
+
+
+#: What the walk stops at: the host's live runner set and its entries — the runners; a child scope, the host's own
+#: ``infrastructure`` type, is where the runners live, so it is a boundary too.
+_RUNNER_BOUNDARY = (HostRunnerRoster, HostRunnerSet, RunnerProcess)
+
+
+def _reachable_runner_owned(instances: dict[str, object], scope: type) -> list[str]:
+    """The paths from the host's process-lifetime ``instances`` to a runner-owned object, never walking through the
+    host's runners or a ``scope`` — the type of a child scope."""
     found: list[str] = []
     seen: set[int] = set()
 
     def walk(value: object, path: str) -> None:
-        if id(value) in seen or isinstance(value, (str, bytes, int, float, bool, type(None), Path)):
+        if id(value) in seen or isinstance(value, (str, bytes, int, float, bool, type(None), Path, type)):
             return
         seen.add(id(value))
         if isinstance(value, _RUNNER_OWNED):
             found.append(path)
+            return
+        if isinstance(value, (*_RUNNER_BOUNDARY, scope)):
             return
         if isinstance(value, (list, tuple, set, frozenset)):
             for index, item in enumerate(cast("Iterable[object]", value)):
@@ -444,26 +472,52 @@ def _reachable_runner_owned(root: object) -> list[str]:
         elif isinstance(value, dict):
             for key, item in cast("dict[object, object]", value).items():
                 walk(item, f"{path}[{key!r}]")
-        elif dataclasses.is_dataclass(value) and not isinstance(value, type):
+        elif dataclasses.is_dataclass(value):
             for member in dataclasses.fields(value):
-                if isinstance(value, HostProcess) and member.name == "runner_roster":
-                    continue
                 walk(getattr(value, member.name), f"{path}.{member.name}")
         elif type(value).__module__.startswith("blizzard") and hasattr(value, "__dict__"):
             for name, item in list(vars(value).items()):
                 walk(item, f"{path}.{name}")
 
-    walk(root, "host")
+    for key, instance in instances.items():
+        walk(instance, key)
     return found
 
 
+@dataclasses.dataclass
+class _PlantedHolder:
+    pool: ThreadPoolExecutor
+
+
+def _planted_holder() -> _PlantedHolder:
+    return _PlantedHolder(ThreadPoolExecutor(max_workers=1))
+
+
 def test_no_runner_owned_object_is_reachable_from_the_host_except_through_its_runners(tmp_path: Path) -> None:
-    host = _host(_config(tmp_path), "rn_a")
+    recorded: list[RecordingRegistry] = []
+    host = _host(_config(tmp_path), "rn_a", extend=recorded.append)
     try:
         assert len(host_runners(host)) == 1
-        assert _reachable_runner_owned(host) == []
-        # The walk is not vacuous: the runner's own graph holds every type it forbids elsewhere.
-        assert _reachable_runner_owned(host_runners(host)[0]) != []
+        instances = _host_graph_instances(host, recorded[0])
+        assert str(HostRunnerRoster) in instances
+        assert _reachable_runner_owned(instances, type(host.infrastructure)) == []
+    finally:
+        host.close()
+
+
+def test_the_host_reach_walk_reports_a_runner_owned_object_a_process_registration_holds(tmp_path: Path) -> None:
+    recorded: list[RecordingRegistry] = []
+
+    def plant(registry: RecordingRegistry) -> None:
+        registry.factory(_planted_holder, lifetime=Lifetime.PROCESS)
+        recorded.append(registry)
+
+    host = _host(_config(tmp_path), "rn_a", extend=plant)
+    try:
+        instances = _host_graph_instances(host, recorded[0])
+        assert _reachable_runner_owned(instances, type(host.infrastructure)) == [f"{_PlantedHolder}.pool"]
+        holder = host.infrastructure.resolver.get(_PlantedHolder)
+        holder.pool.shutdown()
     finally:
         host.close()
 
